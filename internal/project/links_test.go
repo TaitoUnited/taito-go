@@ -150,3 +150,47 @@ func TestDatabaseValidation(t *testing.T) {
 		}
 	}
 }
+
+// TestDatabaseAliasesOfBash rejects a database alias that no db_ALIAS_
+// setting can name with a legacy section, and leaves the database out of
+// the settings of the Bash runtime without one.
+func TestDatabaseAliasesOfBash(t *testing.T) {
+	databases := "databases:\n  main-db: {dialect: postgres, host: h, name: n}\n  main: {dialect: postgres, host: h, name: m}\n"
+
+	if err := check("version: 1\nlegacy: {}\n" + databases); err == nil || !strings.Contains(err.Error(), `taito.yaml:4:3: database alias "main-db" cannot contain - or .`) {
+		t.Errorf("with a legacy section: error %v", err)
+	}
+
+	file, err := parseConfig([]byte("version: 1\n" + databases))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := file.Resolve("")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config.Legacy = &LegacyConfig{}
+	variables, err := config.BashVariables(nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if variables["taito_databases"] != "main" || variables["db_main_name"] != "m" {
+		t.Errorf("variables %v", variables)
+	}
+}
+
+// TestLinkURLsLeaveOutStars leaves the links that link_urls cannot hold
+// out of it; taito.yaml without a legacy section may have them.
+func TestLinkURLsLeaveOutStars(t *testing.T) {
+	links := map[string]Link{"a": {URL: "https://a.example", Description: "a * b"}, "b": {URL: "https://b.example/*"}, "c": {URL: "https://c.example"}}
+
+	if got := linkURLs(links); got != "* c=https://c.example" {
+		t.Errorf("link_urls %q", got)
+	}
+}

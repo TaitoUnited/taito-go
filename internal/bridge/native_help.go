@@ -161,14 +161,18 @@ func (step nativeStep) finishCommand() error {
 			return err
 		}
 
-		if err := os.MkdirAll("tmp", 0o755); err != nil {
+		// The dump holds the data of the source database.
+		if err := os.MkdirAll("tmp", 0o700); err != nil {
 			return err
 		}
 
 		dump := fmt.Sprintf("./tmp/dump-%d.sql", time.Now().Unix())
 		destination := step.getenv("taito_dest_env")
 		h1s, h1e := step.getenv("H1Ps"), step.getenv("H1Pe")
+		// The host runs the script in a subshell, whose exit removes the
+		// dump, also after a failure.
 		after = fmt.Sprintf(`
+    trap %[10]s EXIT
     echo
     export taito_command_root_context=%[1]s
     export taito_command_context='db dump'
@@ -185,10 +189,12 @@ func (step nativeStep) finishCommand() error {
     echo -e '%[2]sdb import%[3]s Importing database'
     taito %[4]s %[9]s %[6]s %[7]s
   `, root, h1s, h1e, options, process.Quote("db-dump:"+targetEnv), process.Quote(dump), process.QuoteArgs(step.args[:min(1, len(step.args))]),
-			process.Quote("db-recreate:"+destination), process.Quote("db-import:"+destination))
+			process.Quote("db-recreate:"+destination), process.Quote("db-import:"+destination), process.Quote("rm -f "+process.Quote(dump)))
 	}
 
-	if after != "" && step.hasArg("--clean") {
+	// The script of db copy between ends with a line of its own, where the
+	// option would run as a command.
+	if after != "" && command != "db-copy-between" && step.hasArg("--clean") {
 		after += " --clean"
 	}
 

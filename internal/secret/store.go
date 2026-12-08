@@ -253,8 +253,21 @@ type FileStore struct {
 	Fetch func(ctx context.Context, name, file string) error
 }
 
-func (store FileStore) Read(ctx context.Context, _, name, method string) (string, error) {
+// file returns the file name of the secret name.
+func (FileStore) file(name string) (string, error) {
 	group, property, err := SplitName(name)
+
+	if err != nil {
+		return "", err
+	}
+
+	base := group + "." + property
+
+	return base, checkFileName(base)
+}
+
+func (store FileStore) Read(ctx context.Context, _, name, method string) (string, error) {
+	base, err := store.file(name)
 
 	if err != nil {
 		return "", err
@@ -266,10 +279,10 @@ func (store FileStore) Read(ctx context.Context, _, name, method string) (string
 		return "", err
 	}
 
-	file := filepath.Join(directory, group+"."+property)
+	file := filepath.Join(directory, base)
 
 	if store.Fetch != nil {
-		if err := store.Fetch(ctx, group+"."+property, file); err != nil {
+		if err := store.Fetch(ctx, base, file); err != nil {
 			return "", fmt.Errorf("fetch secret %s from the host: %w", name, err)
 		}
 	}
@@ -287,15 +300,21 @@ func (store FileStore) Read(ctx context.Context, _, name, method string) (string
 	return Encode(data, method), nil
 }
 
+// directories returns the directory of the values and that of the copies
+// of the changed ones.
+func (store FileStore) directories() []string {
+	return []string{filepath.Join(store.Directory, store.Env), filepath.Join(store.Directory, "changed", store.Env)}
+}
+
 func (store FileStore) Write(_ context.Context, _, name, _ string, data []byte) error {
-	group, property, err := SplitName(name)
+	base, err := store.file(name)
 
 	if err != nil {
 		return err
 	}
 
-	for _, directory := range []string{filepath.Join(store.Directory, store.Env), filepath.Join(store.Directory, "changed", store.Env)} {
-		if err := WriteFile(directory, group+"."+property, func(out io.Writer) error {
+	for _, directory := range store.directories() {
+		if err := WriteFile(directory, base, func(out io.Writer) error {
 			_, err := out.Write(data)
 			return err
 		}); err != nil {
@@ -306,17 +325,19 @@ func (store FileStore) Write(_ context.Context, _, name, _ string, data []byte) 
 	return nil
 }
 
+// Delete removes the value and its copy as a changed value, which Docker
+// Compose would otherwise still get.
 func (store FileStore) Delete(_ context.Context, _, name string) error {
-	group, property, err := SplitName(name)
+	base, err := store.file(name)
 
 	if err != nil {
 		return err
 	}
 
-	err = os.Remove(filepath.Join(store.Directory, store.Env, group+"."+property))
-
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, directory := range store.directories() {
+		if err := os.Remove(filepath.Join(directory, base)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 
 	return nil

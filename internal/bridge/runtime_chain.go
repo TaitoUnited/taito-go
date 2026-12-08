@@ -15,7 +15,6 @@ import (
 // planChain finds the hooks and handlers for the command.
 func (run *runtime) planChain(extensionSpecs string) error {
 	_ = os.Unsetenv("TAITO_GO_CALL_CHAIN")
-	_ = os.Unsetenv("TAITO_GO_COMMAND_HANDLERS")
 
 	// The configuration can replace the extension list.
 	if current := os.Getenv("taito_enabled_extensions"); current != strings.ReplaceAll(extensionSpecs, ";", " ") {
@@ -102,7 +101,6 @@ func (run *runtime) planChain(extensionSpecs string) error {
 	// The process environment, like the chain, reaches the steps that run
 	// in a child process, without tracing the settings in every command.
 	setenv(settingsVariable, settings)
-	setenv("TAITO_GO_COMMAND_HANDLERS", strings.Join(handlers, "\n"))
 	setenv("TAITO_GO_CALL_CHAIN", strings.Join(chain, "\n"))
 	setenv("taito_commands_only_chain", strings.Join(handlers, " "))
 	setenv("taito_command_chain", strings.Join(chain, " "))

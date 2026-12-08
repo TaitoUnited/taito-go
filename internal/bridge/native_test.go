@@ -301,10 +301,14 @@ func TestFinishCommandQuotesTheHostScript(t *testing.T) {
 	script := runner.Calls[0].Arguments[4]
 
 	for _, want := range []string{`export taito_command_root_context='it'\''s'`, "taito -c db-dump:dev ./tmp/dump-",
-		"taito -c db-recreate:test 'my db'", "taito -c db-import:test ./tmp/dump-"} {
+		"taito -c db-recreate:test 'my db'", "taito -c db-import:test ./tmp/dump-", "\n    trap 'rm -f ./tmp/dump-"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("missing %q in %q", want, script)
 		}
+	}
+
+	if info, err := os.Stat("tmp"); err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("dump directory: %v, %v", info, err)
 	}
 
 	step, _, runner = testStep(t, env)
@@ -328,5 +332,27 @@ func TestManualSecretSaysWhyItAsksAgain(t *testing.T) {
 		!strings.Contains(output.String(), "Values did not match. Try again.") ||
 		!strings.Contains(output.String(), "The value must be at least 8 characters. Try again.") {
 		t.Fatalf("%q, %v, output %q", value, err, output.String())
+	}
+}
+
+func TestPrintConfigurationMasksSecrets(t *testing.T) {
+	step, output, _ := testStep(t, nil)
+	step.environment = []string{
+		"taito_project=acme", "secret_value_1=hunter2", "default_secret_value_2=hunter3", "taito_auth_id_token=jwt",
+		"AWS_SECRET_ACCESS_KEY=aws", "DO_API_KEY=do", "secret_name_1=db.password",
+	}
+
+	if err := step.printConfiguration(); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, value := range []string{"hunter2", "hunter3", "jwt", "=aws", "=do"} {
+		if strings.Contains(output.String(), value) {
+			t.Fatalf("printed %q: %s", value, output)
+		}
+	}
+
+	if !strings.Contains(output.String(), "\ntaito_project=acme\n") || !strings.Contains(output.String(), "\nsecret_value_1='***'\n") {
+		t.Fatalf("output %s", output)
 	}
 }

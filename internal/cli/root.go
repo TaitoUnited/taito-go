@@ -153,8 +153,8 @@ func withoutGlobals(root *cobra.Command, args []string) []string {
 		switch {
 		case strings.HasPrefix(name, "--") && len(name) > 2:
 			flag = flags.Lookup(name[2:])
-		case strings.HasPrefix(name, "-") && len(name) == 2:
-			flag = flags.ShorthandLookup(name[1:])
+		case strings.HasPrefix(name, "-") && len(name) > 1:
+			flag, hasValue = globalShorthands(flags, args[0][1:])
 		}
 
 		if flag == nil {
@@ -174,6 +174,28 @@ func withoutGlobals(root *cobra.Command, args []string) []string {
 	}
 
 	return args
+}
+
+// globalShorthands reads combined shorthands, such as -nv or -ve dev or
+// -edev, the way pflag does. It returns the last flag, with hasValue true
+// when the word itself holds its value, or nil when a shorthand is not a
+// global option.
+func globalShorthands(flags *pflag.FlagSet, shorthands string) (flag *pflag.Flag, hasValue bool) {
+	for index := range len(shorthands) {
+		flag = flags.ShorthandLookup(shorthands[index : index+1])
+
+		if flag == nil {
+			return nil, false
+		}
+
+		// An option that takes a value has the rest of the word as it; a
+		// bool option may have one after "=", such as -n=false.
+		if flag.NoOptDefVal == "" || strings.HasPrefix(shorthands[index+1:], "=") {
+			return flag, index+1 < len(shorthands)
+		}
+	}
+
+	return flag, false
 }
 
 // entries lists every runnable native command in tree order, without the

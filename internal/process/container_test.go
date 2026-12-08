@@ -268,13 +268,24 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 	got := strings.Join(wrapped.Arguments, " ")
 
 	for _, want := range []string{
-		"--env DATABASE_URL --env MYSQL_HOST=host.docker.internal --env NO_PROXY --env PGHOST=host.docker.internal ",
+		"--env DATABASE_URL --env MYSQL_HOST --env NO_PROXY --env PGHOST ",
 		"--network bridge --add-host host.docker.internal:host-gateway ",
 		"tools:1 --host host.docker.internal --port=5432 postgres://app@host.docker.internal:6000/db --command SELECT 'localhost'",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in\n%s", want, got)
 		}
+	}
+
+	// The changed settings reach the docker client as secrets, after those
+	// of the command, and never show.
+	secrets := []string{
+		"DATABASE_URL=postgres://app:secret@127.0.0.1/db", "DATABASE_URL=postgres://app:secret@host.docker.internal/db",
+		"MYSQL_HOST=host.docker.internal", "PGHOST=host.docker.internal",
+	}
+
+	if !slices.Equal(wrapped.Secrets, secrets) || strings.Contains(wrapped.String(), "secret@") {
+		t.Errorf("secrets %q, command %s", wrapped.Secrets, wrapped.String())
 	}
 
 	for name, test := range map[string]struct {
@@ -316,5 +327,143 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 
 	if got := strings.Join(wrapped.Arguments, " "); strings.Contains(got, HostAlias) || !strings.Contains(got, "--host 127.0.0.1") {
 		t.Errorf("the host network: %s", got)
+	}
+}
+
+// The values of the settings that a container on another network gets
+// stay out of the docker command, and the value of the command wins over
+// that of taito.
+func TestContainerPassesBridgedSettingsByName(t *testing.T) {
+	container, _, project := testContainer(t, nil)
+	container.Network = func() string { return "bridge" }
+	container.Environ = []string{"HTTPS_PROXY=http://user:pw@127.0.0.1:3128", "TF_VAR_database_url=postgres://app:stale@localhost/db"}
+
+	command := New(project, "terraform", "plan")
+	command.Secrets = []string{"TF_VAR_database_url=postgres://app:fresh@localhost/db"}
+	command.Inherited = []string{"TF_VAR_cache=redis://localhost:6379"}
+
+	wrapped, err := container.Wrap(command, false, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := strings.Join(wrapped.Arguments, " ")
+
+	if !strings.Contains(got, "--env HTTPS_PROXY --env TF_VAR_cache --env TF_VAR_database_url --network bridge ") ||
+		strings.Contains(got, "pw@") || strings.Contains(got, "stale") || strings.Contains(got, "fresh") || strings.Contains(wrapped.String(), "pw@") {
+		t.Errorf("arguments: %s\ncommand: %s", got, wrapped.String())
+	}
+
+	// The process gets the last entry of a name.
+	environment := map[string]string{}
+
+	for _, entry := range slices.Concat(container.Environ, wrapped.Inherited, wrapped.Environment, wrapped.Secrets) {
+		name, value, _ := strings.Cut(entry, "=")
+		environment[name] = value
+	}
+
+	for name, want := range map[string]string{
+		"HTTPS_PROXY":         "http://user:pw@host.docker.internal:3128",
+		"TF_VAR_database_url": "postgres://app:fresh@host.docker.internal/db",
+		"TF_VAR_cache":        "redis://host.docker.internal:6379",
+	} {
+		if environment[name] != want {
+			t.Errorf("%s = %q, want %q", name, environment[name], want)
+		}
+	}
+}
+
+// A command for a pod and the SQL of a database client run on other
+// computers, whose loopback hosts are their own.
+func TestContainerKeepsTheLoopbackHostsOfOtherComputers(t *testing.T) {
+	container, _, project := testContainer(t, nil)
+	container.Network = func() string { return "bridge" }
+
+	for _, test := range []struct{ argv, want []string }{
+		{
+			[]string{"kubectl", "--server", "https://localhost:6443", "exec", "web", "--", "curl", "http://localhost:3000"},
+			[]string{"--server", "https://host.docker.internal:6443", "exec", "web", "--", "curl", "http://localhost:3000"},
+		},
+		{
+			[]string{"psql", "-h", "localhost", "-c", "COPY t FROM PROGRAM 'curl http://localhost/x'", "--command=SELECT 'http://localhost/'"},
+			[]string{"-h", "host.docker.internal", "-c", "COPY t FROM PROGRAM 'curl http://localhost/x'", "--command=SELECT 'http://localhost/'"},
+		},
+		{
+			[]string{"mysql", "-h", "127.0.0.1", "--execute", "SELECT 'http://localhost/'", "-e", "SELECT '@localhost/'", "--execute=SELECT '/localhost/'"},
+			[]string{"-h", "host.docker.internal", "--execute", "SELECT 'http://localhost/'", "-e", "SELECT '@localhost/'", "--execute=SELECT '/localhost/'"},
+		},
+		{
+			// The options are SQL only for their own clients.
+			[]string{"pg_dump", "-h", "localhost", "-c", "--file=/localhost/x"},
+			[]string{"-h", "host.docker.internal", "-c", "--file=/host.docker.internal/x"},
+		},
+	} {
+		wrapped, err := container.Wrap(New(project, test.argv...), false, false)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := wrapped.Arguments[slices.Index(wrapped.Arguments, "tools:1")+1:]; !slices.Equal(got, test.want) {
+			t.Errorf("%q:\n got %q\nwant %q", test.argv, got, test.want)
+		}
+	}
+}
+
+// Docker refuses two mounts on one path, so the home directory is either
+// empty or mounted, and never mounted whole for a file in it.
+func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
+	container, home, _ := testContainer(t, nil)
+	container.Project = func() string { return "" }
+
+	count := func(command Command, target string) int {
+		found := 0
+
+		for index, argument := range command.Arguments {
+			if (argument == "--tmpfs" || argument == "--volume") && strings.HasPrefix(command.Arguments[index+1], target+":") {
+				found++
+			}
+		}
+
+		return found
+	}
+
+	// Outside a project in the home directory, the tool works in it.
+	wrapped, err := container.Wrap(New(home, "psql", "-f", "in.sql"), false, false)
+
+	if err != nil || count(wrapped, home) != 1 || slices.Contains(wrapped.Arguments, "--tmpfs") ||
+		!slices.Contains(wrapped.Arguments, home+":"+home) || !slices.Contains(wrapped.Arguments, "HOME="+home) {
+		t.Errorf("in the home directory: %v, %q", err, wrapped.Arguments)
+	}
+
+	// A new file directly in the home directory would need all of it.
+	elsewhere := t.TempDir()
+
+	for _, argument := range []string{filepath.Join(home, "new.sql"), "--file=" + filepath.Join(home, "new.sql"), home} {
+		wrapped, err = container.Wrap(New(elsewhere, "pg_dump", argument), false, false)
+
+		if err == nil || !strings.Contains(err.Error(), "does not mount the whole home directory") {
+			t.Errorf("%s: %v, %q", argument, err, wrapped.Arguments)
+		}
+	}
+
+	// An existing file of the home directory is mounted by itself, and one
+	// in a directory under it with its directory.
+	existing := filepath.Join(home, "old.sql")
+
+	if err := os.WriteFile(existing, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Mkdir(filepath.Join(home, "dumps"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	wrapped, err = container.Wrap(New(elsewhere, "pg_dump", "-f", existing, filepath.Join(home, "dumps", "new.sql")), false, false)
+
+	if err != nil || count(wrapped, home) != 1 || !slices.Contains(wrapped.Arguments, existing+":"+existing) ||
+		!slices.Contains(wrapped.Arguments, filepath.Join(home, "dumps")+":"+filepath.Join(home, "dumps")) {
+		t.Errorf("files in the home directory: %v, %q", err, wrapped.Arguments)
 	}
 }

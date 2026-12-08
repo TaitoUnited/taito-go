@@ -192,9 +192,16 @@ var extensionPatternTexts = map[string]string{
 	"settingName": "letters, digits, `_` and `-`, starting with a letter",
 }
 
+// localSegment is a path segment other than `..`, without lookahead, which
+// the JSON Schema guidance on portable patterns leaves out.
+const localSegment = `([^./][^/]*|\.[^./][^/]*|\.\.[^/]+|\.)`
+
+// localPathPattern matches a relative path without a `..` segment.
+const localPathPattern = `^` + localSegment + `(/` + localSegment + `?)*$`
+
 var extraPatterns = map[string]pattern{
-	"relativePath":   {`^[^/]`, "a path relative to the project root, without `..`"},
-	"modulePath":     {`^[^/]`, "a path relative to the module directory, without `..`"},
+	"relativePath":   {localPathPattern, "a path relative to the project root, without `..`"},
+	"modulePath":     {localPathPattern, "a path relative to the module directory, without `..`"},
 	"noSpace":        {`^\S*$`, "no whitespace"},
 	"imageReference": {`^[^\s-]\S*$`, "an image reference without whitespace, not starting with `-`"},
 	"controller":     {`^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$`, "`deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`"},

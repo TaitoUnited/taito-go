@@ -2,6 +2,7 @@ package exttest_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -39,5 +40,30 @@ func TestRun(t *testing.T) {
 
 	if !slices.Equal(outputs, want) {
 		t.Fatalf("outputs %+v", outputs)
+	}
+}
+
+// TestRunDecodesSettings checks that a step gets settings with the types of
+// a real run, where they come from JSON.
+func TestRunDecodesSettings(t *testing.T) {
+	step := func(_ context.Context, invocation *ext.Invocation, _ *ext.Writer) error {
+		if replicas, _ := invocation.Setting("replicas"); replicas != 3.0 {
+			t.Errorf("replicas = %#v; want float64 3", replicas)
+		}
+
+		if paths, _ := invocation.Setting("paths"); !reflect.DeepEqual(paths, []any{"a", "b"}) {
+			t.Errorf("paths = %#v; want []any", paths)
+		}
+
+		if invocation.NumberSetting("replicas") != 3 || !slices.Equal(invocation.ListSetting("paths"), []string{"a", "b"}) {
+			t.Error("typed settings")
+		}
+
+		return nil
+	}
+	settings := map[string]any{"replicas": 3, "paths": []string{"a", "b"}}
+
+	if _, err := exttest.Run(context.Background(), step, ext.Invocation{Settings: settings}); err != nil {
+		t.Fatal(err)
 	}
 }

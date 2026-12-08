@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -96,7 +97,18 @@ func (step nativeStep) doPrepare() error {
 		return step.missingCIVariable("ERROR: DO_API_KEY environment variable not set.", "Configure DO_API_KEY in your CI/CD settings.")
 	}
 
-	if err := step.toolTo("taito_dout", "doctl", "-t", key, "auth", "init"); err != nil {
+	// doctl auth init takes the token as an argument here, as in 1.x, so
+	// other local users can see it in the process list while doctl runs.
+	// It is masked in traces.
+	initialize := process.New("", "doctl", "-t", key, "auth", "init")
+	initialize.Redact = []string{key}
+
+	out, done := step.outputFile("taito_dout")
+	err := step.runTo(initialize, out)
+
+	done()
+
+	if err != nil {
 		return err
 	}
 

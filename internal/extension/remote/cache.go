@@ -83,7 +83,8 @@ func NewCache(notes io.Writer) Cache {
 	return Cache{Dir: DefaultDir(), Notes: notes, Interactive: process.Interactive(notes)}
 }
 
-// Lookup returns the cache entry of source, or ErrNotFetched.
+// Lookup returns the cache entry of source, or ErrNotFetched, also when
+// its files have gone.
 func (cache Cache) Lookup(source Source) (Entry, error) {
 	directory := filepath.Join(cache.Dir, source.Key())
 	data, err := os.ReadFile(filepath.Join(directory, metadataName))
@@ -103,6 +104,10 @@ func (cache Cache) Lookup(source Source) (Entry, error) {
 	}
 
 	entry.Dir = filepath.Join(directory, entry.Files)
+
+	if info, err := os.Stat(entry.Dir); err != nil || !info.IsDir() {
+		return Entry{}, fmt.Errorf("%w: %s", ErrNotFetched, source)
+	}
 
 	return entry, nil
 }
@@ -131,15 +136,17 @@ func (cache Cache) Locator(ctx context.Context, fetch bool) func(Source) (string
 
 // Fetch fetches source into the cache unless it is there already. With
 // update it fetches it again, which moves a branch or tag to its current
-// commit; an Immutable source cannot move, so it is not fetched again.
-// Nothing from the fetched files runs.
+// commit; an Immutable source cannot move, so it is fetched again only when
+// its entry is invalid. Nothing from the fetched files runs.
 func (cache Cache) Fetch(ctx context.Context, source Source, update bool) (Entry, error) {
 	if !source.Remote() {
 		return Entry{}, fmt.Errorf("plugin source %q is a local path", source.Raw)
 	}
 
 	if !update || source.Immutable() {
-		if entry, err := cache.Lookup(source); !errors.Is(err, ErrNotFetched) {
+		entry, err := cache.Lookup(source)
+
+		if err == nil || (!update && !errors.Is(err, ErrNotFetched)) {
 			return entry, err
 		}
 	}
@@ -193,14 +200,14 @@ func (cache Cache) Fetch(ctx context.Context, source Source, update bool) (Entry
 // an update.
 func (cache Cache) install(source Source, entry Entry, update bool) (Entry, error) {
 	directory := filepath.Dir(entry.Dir)
+	existing, err := cache.Lookup(source)
+	replaced := err == nil
 
-	if !update {
-		if existing, err := cache.Lookup(source); err == nil {
-			return existing, os.RemoveAll(entry.Dir)
-		}
+	if replaced && !update {
+		return existing, os.RemoveAll(entry.Dir)
 	}
 
-	err := fsutil.WriteAtomic(filepath.Join(directory, metadataName), 0o644, func(out io.Writer) error {
+	err = fsutil.WriteAtomic(filepath.Join(directory, metadataName), 0o644, func(out io.Writer) error {
 		return json.NewEncoder(out).Encode(entry)
 	})
 
@@ -208,7 +215,13 @@ func (cache Cache) install(source Source, entry Entry, update bool) (Entry, erro
 		return Entry{}, errors.Join(err, os.RemoveAll(entry.Dir))
 	}
 
-	// Files that an update replaced may still be in use for a while.
+	// Files that an update replaced may still be in use for a while: they
+	// are kept for staleAge from now, not from when they were fetched.
+	if replaced {
+		now := time.Now()
+		_ = os.Chtimes(existing.Dir, now, now)
+	}
+
 	items, _ := os.ReadDir(directory)
 
 	for _, item := range items {
@@ -259,7 +272,8 @@ func (entry Entry) Manifest(source Source) (string, error) {
 }
 
 // checkSymlinks rejects absolute symbolic links, which would depend on the
-// machine, and relative ones that do not resolve inside root.
+// machine, relative ones that point outside root, and ones that do not
+// resolve.
 func checkSymlinks(root string) error {
 	resolved, err := filepath.EvalSymlinks(root)
 
@@ -279,12 +293,26 @@ func checkSymlinks(root string) error {
 			return absoluteLink(filepath.ToSlash(relative), link)
 		}
 
-		if target, err := filepath.EvalSymlinks(path); err != nil || !inside(resolved, target) {
-			return fmt.Errorf("symbolic link %s points outside the plugin", filepath.ToSlash(relative))
+		if err == nil && !inside(resolved, filepath.Join(filepath.Dir(path), link)) {
+			return outsideLink(filepath.ToSlash(relative))
+		}
+
+		target, err := filepath.EvalSymlinks(path)
+
+		if err != nil {
+			return fmt.Errorf("symbolic link %s to %s does not resolve", filepath.ToSlash(relative), link)
+		}
+
+		if !inside(resolved, target) {
+			return outsideLink(filepath.ToSlash(relative))
 		}
 
 		return nil
 	})
+}
+
+func outsideLink(name string) error {
+	return fmt.Errorf("symbolic link %s points outside the plugin", name)
 }
 
 func absoluteLink(name, target string) error {

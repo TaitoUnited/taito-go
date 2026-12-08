@@ -51,6 +51,10 @@ func TestDOPrepareInitializesCIAccess(t *testing.T) {
 		t.Fatalf("ran %q", runner.Lines())
 	}
 
+	if !slices.Equal(runner.Calls[0].Redact, []string{"key"}) {
+		t.Fatalf("the token is not masked in traces: %q", runner.Calls[0].Redact)
+	}
+
 	delete(env, "DO_API_KEY")
 	step, output, _ := testStep(t, env)
 

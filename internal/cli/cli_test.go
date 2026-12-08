@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -116,6 +117,13 @@ func TestRouting(t *testing.T) {
 		{[]string{"--env=dev", "-n", "-o", "json", "compose", "status"}, true},
 		{[]string{"-e", "dev", "-v", "config", "explain"}, true},
 		{[]string{"-q", "--plan", "task", "run", "lint"}, true},
+		// Combined shorthands, as pflag reads them.
+		{[]string{"-nv", "task", "run", "lint"}, true},
+		{[]string{"-ve", "dev", "links"}, true},
+		{[]string{"-vedev", "links"}, true},
+		{[]string{"-n=false", "links"}, true},
+		{[]string{"-ve"}, false},
+		{[]string{"-vd", "links"}, false},
 		{[]string{"--env", "dev", "status:dev"}, false},
 		{[]string{"--env", "dev", "config"}, false},
 		{[]string{"--env"}, false},
@@ -317,7 +325,7 @@ databases:
 		runs []string
 	}{
 		{name: "published", text: "- port: 15432"},
-		{name: "override", args: []string{"15433", "--output=json"}, text: `"host":"127.0.0.1","port":"15433","database":"demo"`},
+		{name: "json", args: []string{"--output=json"}, text: `"host":"127.0.0.1","port":"15432","database":"demo"`},
 		{name: "run", args: []string{"--", "client", "two words"}, runs: []string{"client 'two words'"}},
 		{name: "plan", args: []string{"--plan", "--output=json", "--", "client", "two words"}, text: `"arguments":["client","two words"]`},
 	} {
@@ -337,6 +345,13 @@ databases:
 				t.Fatalf("command does not run in the current directory: %q, %+v", out.stdout, out.runner.Calls)
 			}
 		})
+	}
+
+	// Nothing forwards another port to a local proxy.
+	var usage UsageError
+
+	if out := invoke(t, config, "database", "proxy", "app", "15433"); !errors.As(out.err, &usage) || out.stdout != "" {
+		t.Errorf("PORT for a local proxy: %q, %v", out.stdout, out.err)
 	}
 }
 
@@ -392,6 +407,21 @@ environments:
 			}
 		}
 	}
+
+	// CI/CD needs --yes too on a terminal, rather than cancelling.
+	t.Setenv("TAITO_CONTEXT", "")
+	t.Setenv("taito_mode", "ci")
+
+	previous := stdinIsTerminal
+	stdinIsTerminal = func(io.Reader) bool { return true }
+
+	t.Cleanup(func() { stdinIsTerminal = previous })
+
+	out := invoke(t, config, "database", "import", "--env", "dev", "app", "data.file")
+
+	if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "pass --yes to confirm in CI/CD") || len(out.runner.Calls) != 0 {
+		t.Errorf("import in CI/CD: ran %q: %v", out.runner.Text(), out.err)
+	}
 }
 
 func TestDatabaseCommandsPrintPlans(t *testing.T) {
@@ -410,10 +440,10 @@ environments:
 	}{
 		{[]string{"status", "app"}, "psql -h db -p 5432 -d demo -U admin -X -v ON_ERROR_STOP=1 -c "},
 		{[]string{"dump", "app", "out.sql"}, "pg_dump -h db -p 5432 -d demo -U admin -f "},
-		{[]string{"dump", "shop", "out.sql"}, "mysqldump --single-transaction --quick --lock-tables=false -p -h db -P 3306 -u admin -- shop"},
+		{[]string{"dump", "shop", "out.sql"}, "mysqldump --single-transaction --quick --lock-tables=false -h db -P 3306 -u admin -- shop"},
 		// A plan asks for no confirmation outside the local environment.
 		{[]string{"import", "--env", "dev", "--single-transaction", "app", "fix.sql"}, "fix.sql --single-transaction"},
-		{[]string{"import", "shop", "fix.sql"}, "mysql -p -h db -P 3306 -D shop -u admin"},
+		{[]string{"import", "shop", "fix.sql"}, "mysql -h db -P 3306 -D shop -u admin"},
 		{[]string{"restore", "--env", "dev", "app", "backup.dump"}, "pg_restore -h db -p 5432 -d demo -U admin -- "},
 	} {
 		out := invoke(t, config, append([]string{"database", "--plan"}, test.args...)...)
@@ -511,6 +541,41 @@ secrets:
 
 	if out := invoke(t, config, "secret", "read", "--plan", "nope"); out.err == nil {
 		t.Error("planned an unknown secret")
+	}
+}
+
+// A task replaces taito, so --verbose prints it before, as the runner does
+// for other commands, with secret values hidden.
+func TestVerboseTaskIsTraced(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("TAITO_VERBOSE", "")
+
+	var executed []string
+
+	previous := execProcess
+	execProcess = func(_ string, argv, _ []string) error {
+		executed = argv
+		return nil
+	}
+
+	t.Cleanup(func() { execProcess = previous })
+
+	out := invoke(t, fixtureConfig, "--verbose", "task", "run", "lint")
+
+	if out.err != nil || !slices.Equal(executed, []string{"echo", "lint"}) || !strings.Contains(out.stderr, "+ cd ") ||
+		!strings.Contains(out.stderr, " && TAITO_ENV='' echo lint\n") {
+		t.Errorf("ran %q: %v\n%s", executed, out.err, out.stderr)
+	}
+
+	if out := invoke(t, fixtureConfig, "task", "run", "lint"); out.err != nil || strings.Contains(out.stderr, "echo lint") {
+		t.Errorf("traced without --verbose: %v\n%s", out.err, out.stderr)
+	}
+
+	plan := taskPlan{directory: "/project", config: project.Effective{Environment: "dev"}}
+	trace := plan.trace([]string{"run", "--token-file", "x"}, map[string]string{"API_TOKEN": "s3cret"}).String()
+
+	if trace != "cd /project && TAITO_ENV=dev API_TOKEN=*** run --token-file x" {
+		t.Errorf("trace = %q", trace)
 	}
 }
 
@@ -819,6 +884,9 @@ func TestPassthroughKeepsToolOptions(t *testing.T) {
 		{[]string{"compose", "run", "web", "docker", "run", "--env", "A=1", "--env=application"}, "--entrypoint docker -- app run --env A=1 --env=application", true},
 		{[]string{"compose", "run", "web", "npm", "--", "--plan", "--env", "dev"}, "--entrypoint npm -- app -- --plan --env dev", false},
 		{[]string{"compose", "run", "--", "web", "npm", "--plan"}, "--entrypoint npm -- app --plan", false},
+		// The shorthands are too common in tools to warn about.
+		{[]string{"compose", "run", "web", "sed", "-n", "1p"}, "--entrypoint sed -- app -n 1p", false},
+		{[]string{"compose", "run", "web", "grep", "-e", "x", "-o"}, "--entrypoint grep -- app -e x -o", false},
 	} {
 		out := invoke(t, fixtureConfig, test.args...)
 
@@ -845,6 +913,8 @@ func TestPassthroughRefusesMisplacedTaitoOptions(t *testing.T) {
 		{[]string{"kubernetes", "exec", "web", "--plan", "ls"}, "taito kubernetes exec --plan web ls"},
 		{[]string{"compose", "exec", "--index", "1", "web", "env", "--env", "dev"}, "taito compose exec --index=1 --env dev web env"},
 		{[]string{"compose", "run", "web", "npm", "test", "--env=dev"}, "taito compose run --env=dev web npm test"},
+		{[]string{"task", "run", "lint", "-e", "dev"}, "taito task run -e dev lint"},
+		{[]string{"compose", "run", "web", "npm", "test", "-e=dev"}, "taito compose run -e=dev web npm test"},
 	} {
 		out := invoke(t, fixtureConfig, test.args...)
 
@@ -1060,6 +1130,26 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 		t.Fatalf("doctor: %v, ran %s\n%s", out.err, out.runner.Text(), out.stdout)
 	}
 
+	// A version check that fails under --strict gets no hint to use --strict.
+	{
+		directory := t.TempDir()
+
+		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		var stdout bytes.Buffer
+
+		runner := &processtest.Runner{}
+		runner.On("terraform", "version").Fails(1, "boom")
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		_ = run(context.Background(), app, []string{"doctor", "--strict"})
+
+		if strings.Contains(stdout.String(), "--strict checks it") || !strings.Contains(stdout.String(), "(the project requires 1.15): version check failed") {
+			t.Errorf("failed version check:\n%s", stdout.String())
+		}
+	}
+
 	for config, want := range map[string]string{
 		"version: 1\ntools:\n  versions:\n    nginx: \"1\"\n":          `unknown tool "nginx"`,
 		"version: 1\ntools:\n  versions:\n    terraform: \">=1.15\"\n": "tools.versions.terraform must be a version",
@@ -1165,14 +1255,29 @@ func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
 		t.Errorf("notes %q: %v", out.stdout, out.err)
 	}
 
-	if out := invoke(t, "", "version"); out.err != nil || out.stdout == "" || out.stdout[0] < '0' || out.stdout[0] > '9' {
+	// taito version prints the stamped version, as taito --version does,
+	// not the newest heading of the changelog.
+	stamped := runtimeVersion
+	runtimeVersion = "9.8.7"
+
+	t.Cleanup(func() { runtimeVersion = stamped })
+
+	if out := invoke(t, "", "version"); out.err != nil || out.stdout != "9.8.7\n" {
 		t.Errorf("version %q: %v", out.stdout, out.err)
+	}
+
+	var report struct{ Version string }
+
+	out := invoke(t, "", "version", "--output", "json")
+
+	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil || out.err != nil || report.Version != "9.8.7" {
+		t.Errorf("version json %+v: %v", report, out.err)
 	}
 
 	plugin := filepath.Join(t.TempDir(), "acme")
 	writeFile(t, filepath.Join(plugin, "env-apply-25"), "#!/bin/bash -e\ntaito::call_next \"$@\"\n")
 
-	out := invoke(t, "", "extension", "migrate", filepath.Dir(plugin))
+	out = invoke(t, "", "extension", "migrate", filepath.Dir(plugin))
 
 	if out.err != nil || !strings.Contains(out.stdout, "name: acme") {
 		t.Errorf("migrate %q %q: %v", out.stdout, out.stderr, out.err)

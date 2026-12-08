@@ -19,8 +19,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 const manifest = "version: 2\nname: vault\n"
@@ -491,5 +493,143 @@ func TestGitTool(t *testing.T) {
 
 	if slices.Contains(interactive.Environment, "GIT_TERMINAL_PROMPT=0") {
 		t.Error("an interactive fetch cannot prompt for credentials")
+	}
+}
+
+// TestFetchRepairsAnInvalidEntry checks that an update fetches an
+// immutable source again when its entry is broken, and that a fetch
+// replaces an entry whose files have gone.
+func TestFetchRepairsAnInvalidEntry(t *testing.T) {
+	data, sum := tarball(t, entry{name: "taito-plugin.yaml", kind: tar.TypeReg, content: manifest})
+	server := serve(t, data)
+	cache := Cache{Dir: t.TempDir(), Client: server.Client()}
+	source := mustParse(t, server.URL+"/vault.tar.gz#sha256="+sum)
+	ctx := context.Background()
+	fetched, err := cache.Fetch(ctx, source, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	metadata := filepath.Join(cache.Dir, source.Key(), metadataName)
+
+	if err := os.WriteFile(metadata, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := cache.Fetch(ctx, source, false); err == nil || !strings.Contains(err.Error(), "fetch it again with taito extension fetch --update") {
+		t.Errorf("Fetch of an invalid entry = %v", err)
+	}
+
+	repaired, err := cache.Fetch(ctx, source, true)
+
+	if err != nil || repaired.Dir == fetched.Dir {
+		t.Fatalf("Fetch with update of an invalid entry = %+v, %v", repaired, err)
+	}
+
+	if err := os.RemoveAll(repaired.Dir); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := cache.Lookup(source); !errors.Is(err, ErrNotFetched) {
+		t.Errorf("Lookup without the files = %v; want ErrNotFetched", err)
+	}
+
+	if path, err := cache.Manifest(ctx, source, true); err != nil || !fileExists(path) {
+		t.Errorf("Manifest without the files = %q, %v", path, err)
+	}
+}
+
+// TestUpdateKeepsReplacedFiles checks that an update keeps the files that
+// it replaces for staleAge however old they are, and removes those that an
+// earlier update replaced.
+func TestUpdateKeepsReplacedFiles(t *testing.T) {
+	data, sum := tarball(t, entry{name: "taito-plugin.yaml", kind: tar.TypeReg, content: manifest})
+	server := serve(t, data)
+	cache := Cache{Dir: t.TempDir(), Client: server.Client()}
+	source := mustParse(t, server.URL+"/vault.tar.gz#sha256="+sum)
+	first, err := cache.Fetch(context.Background(), source, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old := time.Now().Add(-2 * staleAge)
+	install := func(files string) Entry {
+		t.Helper()
+
+		next := first
+		next.Files, next.Dir = files, filepath.Join(filepath.Dir(first.Dir), files)
+
+		if err := os.Mkdir(next.Dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := cache.install(source, next, true); err != nil {
+			t.Fatal(err)
+		}
+
+		return next
+	}
+
+	if err := os.Chtimes(first.Dir, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	second := install("files-second")
+
+	if _, err := os.Stat(first.Dir); err != nil {
+		t.Fatalf("the update removed the files it replaced: %v", err)
+	}
+
+	if err := os.Chtimes(first.Dir, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	install("files-third")
+
+	if _, err := os.Stat(first.Dir); !os.IsNotExist(err) {
+		t.Errorf("files replaced over staleAge ago are kept: %v", err)
+	}
+
+	if _, err := os.Stat(second.Dir); err != nil {
+		t.Errorf("the update removed the files it replaced: %v", err)
+	}
+}
+
+func TestCheckSymlinks(t *testing.T) {
+	for link, want := range map[string]string{
+		"missing":           "symbolic link dangling to missing does not resolve",
+		"../outside":        "symbolic link dangling points outside the plugin",
+		"taito-plugin.yaml": "",
+	} {
+		root := t.TempDir()
+		writeFiles(t, root, map[string]string{"taito-plugin.yaml": manifest})
+
+		if err := os.Symlink(link, filepath.Join(root, "dangling")); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := checkSymlinks(root); want == "" && err != nil || want != "" && (err == nil || err.Error() != want) {
+			t.Errorf("checkSymlinks with a link to %s = %v; want %q", link, err, want)
+		}
+	}
+}
+
+// TestFetchGitKeepsTheCause checks that a failed git command shows its
+// diagnostics and still unwraps to its error.
+func TestFetchGitKeepsTheCause(t *testing.T) {
+	runner := &processtest.Runner{}
+	failure := runner.On("git").Interrupts()
+	failure.Stderr = "fatal: interrupted"
+	cache := Cache{Git: process.Tool{Runner: runner}}
+	_, err := cache.fetchGit(context.Background(), mustParse(t, "git+https://example.com/org/p.git#v1"), t.TempDir())
+
+	if err == nil || err.Error() != "fatal: interrupted" {
+		t.Fatalf("fetchGit = %v; want the diagnostics of git", err)
+	}
+
+	if !process.IsInterrupted(context.Background(), err) {
+		t.Errorf("fetchGit = %v; want an interruption", err)
 	}
 }

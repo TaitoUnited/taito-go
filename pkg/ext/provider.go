@@ -48,16 +48,13 @@ type SecretStore interface {
 	Delete(ctx context.Context, request SecretRequest) error
 }
 
-// ServeSecretStore runs the provider protocol with the operation in
-// os.Args[1], stdin and stdout, and exits with status 1 on errors. The
-// context of the store is cancelled on SIGTERM, SIGINT or SIGHUP.
+// ServeSecretStore runs the provider protocol with the operation in the
+// last argument, stdin and stdout, and exits with status 1 on errors. Taito
+// appends the operation to the provider command line of the manifest, which
+// may give the provider arguments of its own. The context of the store is
+// cancelled on SIGTERM, SIGINT or SIGHUP.
 func ServeSecretStore(store SecretStore) {
-	operation := ""
-
-	if len(os.Args) > 1 {
-		operation = os.Args[1]
-	}
-
+	operation := lastArgument(os.Args)
 	ctx, stop := signal.NotifyContext(context.Background(), stopSignals...)
 	err := handleSecretStore(ctx, store, operation, os.Stdin, os.Stdout)
 
@@ -67,6 +64,15 @@ func ServeSecretStore(store SecretStore) {
 		fmt.Fprintln(os.Stderr, "ERROR:", err)
 		os.Exit(1)
 	}
+}
+
+// lastArgument returns the last of args after the program name, or "".
+func lastArgument(args []string) string {
+	if len(args) < 2 {
+		return ""
+	}
+
+	return args[len(args)-1]
 }
 
 // handleSecretStore answers one provider request.

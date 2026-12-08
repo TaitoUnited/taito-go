@@ -102,7 +102,9 @@ func (source *Source) parseGit(fragment string) error {
 		return fmt.Errorf("plugin source %q: the repository URL has no host", source.Raw)
 	}
 
-	if _, set := parsed.User.Password(); set {
+	// An ssh source names its user, such as git@; any other user, or a
+	// password, would be a credential.
+	if _, password := parsed.User.Password(); password || (parsed.User != nil && parsed.Scheme != "ssh") {
 		return fmt.Errorf("plugin source %q: do not put credentials in taito.yaml; git uses your credential helper or ssh agent", source.Raw)
 	}
 

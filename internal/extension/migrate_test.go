@@ -3,6 +3,8 @@ package extension
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -128,5 +130,40 @@ func TestMigrateNotesALowercasedName(t *testing.T) {
 
 	if want := "the manifest is named legacy: steps of other extensions anchored to Legacy/STEP must use legacy/STEP"; migration.Notes[0] != want {
 		t.Fatalf("note %q", migration.Notes[0])
+	}
+}
+
+// TestMigrationApplyRefusesAnInvalidDraft checks that a handler whose
+// command has no valid version 2 name stops Apply before it moves files.
+func TestMigrationApplyRefusesAnInvalidDraft(t *testing.T) {
+	plugin := legacyPlugin(t)
+	handler := filepath.Join(plugin.Directory, "db_proxy-50")
+
+	if err := os.WriteFile(handler, []byte("#!/bin/bash\ntaito::call_next \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	plugin, err := inspectPlugin("legacy", plugin.Directory)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	migration, err := Migrate(plugin, func(string) []Anchor { return nil })
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.ContainsFunc(migration.Notes, func(note string) bool { return strings.Contains(note, "the command db_proxy") }) {
+		t.Errorf("notes %q", migration.Notes)
+	}
+
+	if err := migration.Apply(); err == nil || !strings.Contains(err.Error(), "db_proxy-50: the command db_proxy is not a valid command name") {
+		t.Fatalf("Apply = %v", err)
+	}
+
+	if !fileExists(handler) || fileExists(filepath.Join(plugin.Directory, ManifestName)) {
+		t.Fatal("Apply moved a handler or wrote the manifest")
 	}
 }

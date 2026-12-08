@@ -3,6 +3,7 @@ package bridge
 import (
 	"bufio"
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
@@ -207,5 +208,14 @@ func TestHostQueueForwardsTheRequestsLeftWhenStopped(t *testing.T) {
 
 	if shell.String() != "first\nsecond\n" {
 		t.Fatalf("forwarded %q", shell.String())
+	}
+}
+
+func TestRunHostActionRejectsARequestWithoutAKind(t *testing.T) {
+	runner := &processtest.Runner{}
+	payload := base64.StdEncoding.EncodeToString([]byte(`{"action":"down"}`))
+
+	if err := RunHostAction(t.Context(), runner, process.IO{}, []string{payload}); err == nil || len(runner.Calls) != 0 {
+		t.Fatalf("ran a request without a kind: %v, %q", err, runner.Lines())
 	}
 }

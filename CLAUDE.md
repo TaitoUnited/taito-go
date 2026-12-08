@@ -16,7 +16,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 - `pkg/ext`: the public extension SDK.
 - `legacy/`: the 1.x Bash runtime and plugins, still run by the Go binary through `internal/bridge`.
 - `docs/`: the Astro Starlight docs site. `reference/cli/`, `reference/config/` and `public/schema/` are generated; never edit them by hand.
-- `test/`: smoke, preview, parity and catalogue scripts. `release/`, `docker/`: archives and tools images.
+- `test/`: smoke, preview and catalogue scripts. `release/`, `docker/`: archives and tools images.
 
 ## Rules
 

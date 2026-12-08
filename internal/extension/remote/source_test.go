@@ -39,6 +39,8 @@ func TestParseErrors(t *testing.T) {
 		"http://example.com/vault.tar.gz#sha256=" + checksum: "plain http is not allowed",
 		"git@github.com:org/plugins.git":                     "write git sources as git+https://",
 		"git+https://user:token@github.com/org/p.git#v1":     "do not put credentials in taito.yaml",
+		"git+https://token@github.com/org/p.git#v1":          "do not put credentials in taito.yaml",
+		"git+ssh://git:secret@github.com/org/p.git#v1":       "do not put credentials in taito.yaml",
 		"git+https://github.com/org/p.git#--upload-pack=x":   "invalid ref",
 		"git+https://github.com/org/p.git#v1..v2":            "invalid ref",
 		"git+https://github.com/org/p.git#v1:../outside":     "SUBDIR must be a path inside",

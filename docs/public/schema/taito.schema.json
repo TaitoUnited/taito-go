@@ -94,7 +94,7 @@
       "properties": {
         "credentialsFile": {
           "description": "A service account key file, relative to the project root.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "instance": {
@@ -127,7 +127,7 @@
         "credentialsFile": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -182,7 +182,7 @@
         "files": {
           "description": "The Compose files, relative to the project root.",
           "items": {
-            "pattern": "^[^/]",
+            "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
             "type": "string"
           },
           "type": "array"
@@ -214,7 +214,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "^[^/]",
+                "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
                 "type": "string"
               },
               "type": "array"
@@ -314,7 +314,7 @@
         },
         "migrationsDirectory": {
           "description": "The Sqitch project of the `taito database migrate` commands, relative to the project root.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "mysqlTLS": {
@@ -335,9 +335,9 @@
           "type": "string"
         },
         "port": {
-          "description": "The TCP port of `host`.",
+          "description": "The TCP port of `host`. 0 is the same as leaving it out.",
           "maximum": 65535,
-          "minimum": 1,
+          "minimum": 0,
           "type": "integer"
         },
         "postgresTLS": {
@@ -354,9 +354,9 @@
           "type": "string"
         },
         "realPort": {
-          "description": "The port of realHost.",
+          "description": "The port of realHost. 0 is the same as leaving it out.",
           "maximum": 65535,
-          "minimum": 1,
+          "minimum": 0,
           "type": "integer"
         },
         "roles": {
@@ -498,7 +498,7 @@
         "migrationsDirectory": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -556,14 +556,14 @@
           "anyOf": [
             {
               "maximum": 65535,
-              "minimum": 1,
+              "minimum": 0,
               "type": "integer"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The TCP port of `host`."
+          "description": "The TCP port of `host`. 0 is the same as leaving it out."
         },
         "postgresTLS": {
           "anyOf": [
@@ -603,14 +603,14 @@
           "anyOf": [
             {
               "maximum": 65535,
-              "minimum": 1,
+              "minimum": 0,
               "type": "integer"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The port of realHost."
+          "description": "The port of realHost. 0 is the same as leaving it out."
         },
         "roles": {
           "anyOf": [
@@ -971,17 +971,17 @@
       "properties": {
         "ca": {
           "description": "The certificate authority that signed the server certificate.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "certificate": {
           "description": "The client certificate. It needs `key`.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "key": {
           "description": "The private key of the client certificate. It needs `certificate`.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         }
       },
@@ -994,7 +994,7 @@
         "ca": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -1006,7 +1006,7 @@
         "certificate": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -1018,7 +1018,7 @@
         "key": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -1515,7 +1515,7 @@
       "properties": {
         "chart": {
           "description": "The chart directory, relative to the project root.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "forceConflicts": {
@@ -1544,7 +1544,7 @@
         "values": {
           "description": "Values files, relative to the project root, in the order Helm reads them.",
           "items": {
-            "pattern": "^[^/]",
+            "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
             "type": "string"
           },
           "type": "array"
@@ -1567,7 +1567,7 @@
         "chart": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -1638,7 +1638,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "^[^/]",
+                "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
                 "type": "string"
               },
               "type": "array"
@@ -1669,7 +1669,7 @@
       "properties": {
         "bakeFile": {
           "description": "The Docker Bake file, relative to the project root.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "bakeTarget": {
@@ -1696,7 +1696,7 @@
         "bakeFile": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -2336,17 +2336,17 @@
       "properties": {
         "ca": {
           "description": "The certificate authority that signed the server certificate.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "certificate": {
           "description": "The client certificate. It needs `key`.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "key": {
           "description": "The private key of the client certificate. It needs `certificate`.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "mode": {
@@ -2374,7 +2374,7 @@
         "ca": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -2386,7 +2386,7 @@
         "certificate": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -2398,7 +2398,7 @@
         "key": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -2635,7 +2635,7 @@
         "backendConfigs": {
           "description": "Backend configuration files, passed to `terraform init` as `-backend-config`. Terraform runs in the module directory, so the paths are relative to `directory`, not to the project root.",
           "items": {
-            "pattern": "^[^/]",
+            "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
             "type": "string"
           },
           "type": "array"
@@ -2649,7 +2649,7 @@
         },
         "directory": {
           "description": "The module, relative to the project root.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         },
         "imageTagVariable": {
@@ -2677,7 +2677,7 @@
         },
         "state": {
           "description": "A local state file, passed to Terraform as `-state`. Terraform runs in the module directory, so the path is relative to `directory`, not to the project root. Remote backends ignore it.",
-          "pattern": "^[^/]",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
           "type": "string"
         }
       },
@@ -2708,7 +2708,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "^[^/]",
+                "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
                 "type": "string"
               },
               "type": "array"
@@ -2736,7 +2736,7 @@
         "directory": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {
@@ -2799,7 +2799,7 @@
         "state": {
           "anyOf": [
             {
-              "pattern": "^[^/]",
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
               "type": "string"
             },
             {

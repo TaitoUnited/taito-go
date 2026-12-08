@@ -264,6 +264,24 @@ func TestKubeDatabaseProxyForwardsToTheWorkloadOrTheProxyInstance(t *testing.T) 
 	}
 }
 
+func TestAroundProxiesStartsTheProxyWithTheRunnerOfTheStep(t *testing.T) {
+	fakePortForward(t)
+
+	step, _, _ := kubeStep(t, nil)
+
+	var trace strings.Builder
+
+	step.runner = process.Exec{Trace: &trace}
+
+	if err := step.aroundProxies(kubeForwardReady, process.New("", "kubectl", "port-forward", "db", "6432:5432")); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(trace.String(), "+ kubectl port-forward db 6432:5432") {
+		t.Fatalf("trace %q", trace.String())
+	}
+}
+
 // fakePortForward puts a kubectl on PATH whose port-forward runs until it
 // is stopped, recording its arguments and the stop in directory.
 func fakePortForward(t *testing.T) string {

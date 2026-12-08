@@ -186,6 +186,10 @@ Store the passwords first, for example with
 taito database create --env dev app
 ```
 
+Taito sends the passwords to the server in SQL statements, never as command
+arguments. A server that logs statements, such as PostgreSQL with
+`log_statement` set to `ddl` or `all`, may write them to its log.
+
 | Role      | Meaning                                         | Privileges in PostgreSQL                                   | Privileges in MySQL |
 | --------- | ----------------------------------------------- | ---------------------------------------------------------- | ------------------- |
 | `manager` | Owns the database and runs migrations           | Everything in the database; may create databases           | Everything          |

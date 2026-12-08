@@ -48,7 +48,7 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 
 The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`), the module path is `github.com/TaitoUnited/taito-go`, and the docs and the GitHub Action point to this repository. Still open:
 
-- **CI:** the taito-cli workflows are replaced by `ci.yaml` (Go checks, Bats, the integration suite and the docs build), `tools-image.yaml`, `release.yaml` and `deploy-docs.yml`. None has run on GitHub yet: check the first runs, and fix what differs on its runners.
+- **CI:** the taito-cli workflows are replaced by `ci.yaml` (Go checks, Bats, the integration suite and the docs build), `tools-image.yaml`, `release.yaml` and `deploy-docs.yml`. The first run of `ci.yaml` passed the integration and docs jobs; the Go and Bats jobs failed and were fixed, so check the next run. `tools-image.yaml` now runs the CI checks before it publishes, and `release.yaml` has not run yet.
 - **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decided: the Go version publishes its tools image as `taito-tools` (see "Tools in a container or on the host"), so that publishing from here does not change the images 1.x projects pull; move the references over when that image exists. Inside the images the code is still at `/taito-cli`.
 - **Docs deployment is off**, until the Go version has been tried in a real project: the deploy job and the artifact upload of `deploy-docs.yml` are disabled with `false &&`. Remove both to publish; the workflow then deploys only when run by hand from `main`.
 - **Docs hosting:** the site now defaults to `https://taitounited.github.io/taito-go/`, and the `# yaml-language-server` headers and JSON Schema IDs use that address. Enable GitHub Pages there, or set `DOCS_SITE` and `DOCS_BASE` and run `make docs` if the docs go elsewhere.
@@ -295,5 +295,17 @@ Do this after the fixes above.
 
 ### Code review and cleanup
 
-- **Review:** read the whole Go code base (`cmd/`, `internal/`, `pkg/ext`) and the scripts under `test/` and `release/` for correctness, error handling, naming, duplication and test coverage. Fix what the review finds, or list it here.
+- **Review:** one round is done: the Go code, the scripts and the workflows were read and about 70 findings fixed. Repeat it before the release. Left open from that round:
+  - **Test variables in docker arguments:** the 1.x test step (`internal/bridge/native_docker_suites.go`) passes `test_all_*` and `test_TARGET_*` values as `-e NAME=VALUE` words, so they show in the process list. Fix: a 0600 env file per run passed with `--env-file` (`docker compose run` needs `--env-from-file` or an override file), removed with a trap.
+  - **DigitalOcean token:** `doctl -t TOKEN auth init` keeps the token in the arguments (masked in traces). Check whether `doctl auth init` reads `DIGITALOCEAN_ACCESS_TOKEN` without asking, and pass it by environment.
+  - **Plugin task commands:** `internal/cli/task.go` resolves a plugin task `command` with a path separator against the plugin directory without rejecting `..`, unlike the manifest executables.
+  - **`COMPOSE_HTTP_TIMEOUT`:** the bridge still sets it (`native_compose.go`, `native_docker_suites.go`), although Compose v2 ignores it.
+  - **`secret generate --plan`** still generates a value in memory before it returns; `internal/secret/generate` needs an exported validator.
+  - **Database passwords in SQL:** `database create` sends role passwords as plain SQL, which a server that logs statements may record. PostgreSQL could get a client-computed SCRAM-SHA-256 verifier.
+  - **MySQL password policy:** the 1.x provisioning requires passwords of 20 characters and rejects duplicate users; the `roles` of `database create` accept any password. Decide on one policy.
+  - **MySQL and `~/.my.cnf`:** without `passwordEnv` or `passwordSecret` the client gets `-p`, which overrides a password in `~/.my.cnf`.
+  - **Downloads without checksums:** `docker/tools/Dockerfile` checks kubectl, helm, terraform and kubelogin, but not `cloud-sql-proxy` or the AWS CLI.
+  - **`action.yml` and `docker/Dockerfile-*`** still build on the taito-cli images; see "New repository".
+  - **Flaky test:** `TestStopRemovesTheContainerOfAKilledCommand` in `internal/process` fails now and then under load.
+  - **actionlint** has not been run on the workflows.
 - **Clean up:** remove dead code, leftovers of the Bash migration that nothing uses, stale comments and unused test fixtures. Keep `make verify` and the docs checks passing.

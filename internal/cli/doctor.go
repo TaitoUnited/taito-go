@@ -510,7 +510,8 @@ func (report doctorReport) writeText(out io.Writer) error {
 		switch {
 		case tool.Version != "":
 			value += " (" + tool.Version + ")"
-		case tool.Required != "" && tool.Path == "":
+		// A version check that ran under --strict and failed needs no hint.
+		case tool.Required != "" && (tool.Path == "" || tool.Problem != ""):
 			value += " (the project requires " + tool.Required + ")"
 		case tool.Required != "":
 			value += " (the project requires " + tool.Required + "; --strict checks it)"

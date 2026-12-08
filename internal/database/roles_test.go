@@ -151,7 +151,8 @@ func TestRolesCreateTheMySQLUsersAndDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := "CREATE DATABASE `my_shop`; GRANT ALL PRIVILEGES ON `my\\_shop`.* TO 'shop'@'%'; " +
+	// The user names are literals in which a backslash is no escape.
+	want := "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'; CREATE DATABASE `my_shop`; GRANT ALL PRIVILEGES ON `my\\_shop`.* TO 'shop'@'%'; " +
 		"GRANT ALL PRIVILEGES ON `my\\_shop`.* TO 'shop_app'@'%'; GRANT SELECT ON `my\\_shop`.* TO 'shop_viewer'@'%'"
 
 	if got := create.Arguments[len(create.Arguments)-1]; got != want || !strings.Contains(create.String(), "-D mysql -u admin") {
@@ -171,6 +172,37 @@ func TestRolesRejectUnsafeNames(t *testing.T) {
 
 		if _, err := roles.Create(); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// The managed users and the compatibility scripts create MySQL users and
+// grant privileges with the same statements.
+func TestRolesMatchTheMySQLProvisioning(t *testing.T) {
+	roles := testRoles("mysql")
+	roles.Manager.Password = "manager-password-of-20'\\"
+	provision := MySQLProvision{
+		Connection: roles.Admin, Manager: roles.Manager, Application: roles.Application, Viewer: roles.Viewer,
+	}
+	users, err := roles.Users(true)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	create, err := roles.Create()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	provisioned := provision.defaultSQL(roles.managed(), "create-users") + provision.defaultSQL(roles.managed(), "create")
+	statements := strings.Split(input(t, users), "\n")
+	statements = append(statements, strings.Split(create.Arguments[len(create.Arguments)-1], "; ")...)
+
+	for _, statement := range statements {
+		if statement = strings.TrimSuffix(statement, ";"); statement != "" && !strings.Contains(provisioned, statement+";\n") {
+			t.Errorf("the provisioning lacks %q:\n%s", statement, provisioned)
 		}
 	}
 }

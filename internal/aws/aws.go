@@ -83,7 +83,10 @@ func (client Client) Configure(ctx context.Context) error {
 }
 
 // DisableURLParameterFetch switches off fetching URL parameters, which
-// turns URL values into the contents of the page.
+// turns URL values into the contents of the page. Like 1.x, it runs without
+// --profile, so it writes the profile of AWS_PROFILE, which the aws project
+// plugin exports before it authenticates, or [default] when that is unset,
+// as for zones. AWS CLI v2 no longer follows URL parameters by default.
 func (client Client) DisableURLParameterFetch(ctx context.Context) error {
 	tool := client.Tool()
 	tool.Args = nil

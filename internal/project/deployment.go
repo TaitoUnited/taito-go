@@ -98,6 +98,14 @@ type Deployments struct {
 	Lifecycle map[string]string `yaml:"lifecycle" schema:"keyenum=apply|destroy|init|output|info"`
 }
 
+// The actions of deployments.lifecycle and of workflow steps. The enum
+// and keyenum lists of the schema tags repeat them; a test compares them.
+var (
+	lifecycleActions = []string{"apply", "destroy", "init", "output", "info"}
+	terraformActions = []string{"apply", "plan", "destroy", "output"}
+	helmActions      = []string{"upgrade", "uninstall", "status"}
+)
+
 func (config Deployments) validate() error {
 	problems := []error{
 		validateEach(config.Terraform, "Terraform module", []string{"deployments", "terraform"}, TerraformModule.validate),
@@ -108,13 +116,10 @@ func (config Deployments) validate() error {
 	for _, action := range slices.Sorted(maps.Keys(config.Lifecycle)) {
 		path := []string{"deployments", "lifecycle", action}
 
-		switch action {
-		case "apply", "destroy", "init", "output", "info":
-			if _, found := config.Workflows[config.Lifecycle[action]]; !found {
-				problems = append(problems, entry(fmt.Errorf("unknown workflow %q", config.Lifecycle[action]), path...))
-			}
-		default:
+		if !slices.Contains(lifecycleActions, action) {
 			problems = append(problems, entry(fmt.Errorf("unknown environment action %q", action), path...))
+		} else if _, found := config.Workflows[config.Lifecycle[action]]; !found {
+			problems = append(problems, entry(fmt.Errorf("unknown workflow %q", config.Lifecycle[action]), path...))
 		}
 	}
 
@@ -202,9 +207,7 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 				return fmt.Errorf("deployments.workflows entry %q step %d refers to unknown Terraform module %q", name, index+1, step.Terraform)
 			}
 
-			switch step.Action {
-			case "", "apply", "plan", "destroy", "output":
-			default:
+			if step.Action != "" && !slices.Contains(terraformActions, step.Action) {
 				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Terraform action %q", name, index+1, step.Action)
 			}
 		case step.Helm != "":
@@ -212,9 +215,7 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 				return fmt.Errorf("deployments.workflows entry %q step %d refers to unknown Helm release %q", name, index+1, step.Helm)
 			}
 
-			switch step.Action {
-			case "", "upgrade", "uninstall", "status":
-			default:
+			if step.Action != "" && !slices.Contains(helmActions, step.Action) {
 				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Helm action %q", name, index+1, step.Action)
 			}
 		case step.Action != "":

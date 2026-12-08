@@ -405,8 +405,8 @@ func writeExports(p *page, exports []export) {
 	}
 
 	p.heading("Exports to plugins")
-	p.paragraph("When `taito.yaml` has a `legacy` section, the Bash runtime and its plugins get these settings as environment variables. " +
-		"NAME stands for the name of an entry.")
+	p.paragraph("The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, " +
+		"unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.")
 
 	var rows [][]string
 
@@ -737,8 +737,9 @@ var sectionGuides = map[string]sectionGuide{
 		},
 	},
 	"legacy": {
-		intro: "Only projects that still use Taito CLI 1.x plugins need this section. With it, the commands that are not " +
-			"Go commands run in the Taito CLI 1.x compatibility runtime, which gets the settings of `taito.yaml` as Bash variables.",
+		intro: "Only projects that still use Taito CLI 1.x plugins need this section. The commands that are not Go commands run in " +
+			"the Taito CLI 1.x compatibility runtime, which gets the settings of `taito.yaml` as Bash variables, unless the project " +
+			"still has a `taito-config.sh` and no `legacy` section. This section adds the plugins and other settings of that runtime.",
 		related: []link{
 			{"Taito CLI 1.x", "legacy/taito-cli-1/"},
 			{"Migrate from Taito CLI 1.x", "legacy/migrate/"},
@@ -772,6 +773,7 @@ var validationRules = map[string][]string{
 		"`maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.",
 		"`mysqlTLS` requires `ca`.",
 		"A Kubernetes proxy must name a target of `kubernetes.targets`.",
+		"With a `legacy` section, the name of a `databases` entry cannot contain `-` or `.`; without one, the Taito CLI 1.x commands do not get such a database.",
 	},
 	"project.DatabaseProxy": {"Set exactly one of `cloudSQL`, `kubernetes` and `local`."},
 	"project.DatabaseTLS":   {"Set `certificate` and `key` together."},
@@ -794,7 +796,7 @@ var validationRules = map[string][]string{
 		"`secretRefs` must name secrets of `secrets`.",
 		"A project task cannot have the name of a plugin task.",
 	},
-	"project.Link":        {"With a `legacy` section, `url` and `description` cannot contain `*`."},
+	"project.Link":        {"With a `legacy` section, `url` and `description` cannot contain `*`; without one, the Taito CLI 1.x commands do not get a link that contains it."},
 	"project.PluginEntry": {"Local manifests are relative to the project root; remote sources must be pinned to a ref or checksum.", "`environments` must name environments of `environments`.", "`settings` must match the settings that the manifest declares, and give every required one.", "Two plugins cannot have the same name."},
 	"section.zone": {
 		"A zone requires `legacy.plugins`, which lists its zone plugins, and cannot configure `cloudRun`.",

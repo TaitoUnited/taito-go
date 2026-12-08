@@ -272,8 +272,10 @@ func (manifest *Manifest) Validate() error {
 			add("providers.secretStore: invalid name %q", name)
 		}
 
-		if len(manifest.Providers.SecretStore[name]) == 0 || manifest.Providers.SecretStore[name][0] == "" {
+		if line := manifest.Providers.SecretStore[name]; len(line) == 0 || line[0] == "" {
 			add("providers.secretStore.%s: set the provider command", name)
+		} else if outsidePlugin(line[0]) {
+			add("providers.secretStore.%s: %s", name, outsideMessage("the provider", line[0]))
 		}
 	}
 
@@ -304,6 +306,8 @@ func (hook Hook) check() []error {
 		add("set run or service")
 	case service && hook.Service[0] == "":
 		add("set service to a command line")
+	case service && outsidePlugin(hook.Service[0]):
+		add(outsideMessage("service", hook.Service[0]))
 	case !service:
 		if err := hook.Executable.check(); err != nil {
 			problems = append(problems, err)
@@ -351,6 +355,18 @@ func (executable Executable) check() error {
 		return errors.New("set run to a command line")
 	}
 
+	if len(executable.Plan) > 0 && executable.Plan[0] == "" {
+		return errors.New("set plan to a command line")
+	}
+
+	if outsidePlugin(executable.Run[0]) {
+		return errors.New(outsideMessage("run", executable.Run[0]))
+	}
+
+	if len(executable.Plan) > 0 && outsidePlugin(executable.Plan[0]) {
+		return errors.New(outsideMessage("plan", executable.Plan[0]))
+	}
+
 	for _, entry := range executable.SecretEnv {
 		if variable, secret, ok := strings.Cut(entry, "="); !ok || !variablePattern.MatchString(variable) || secret == "" {
 			return fmt.Errorf("secretEnv %q: use VARIABLE=SECRET", entry)
@@ -358,6 +374,17 @@ func (executable Executable) check() error {
 	}
 
 	return nil
+}
+
+// outsidePlugin reports whether a relative executable leaves the plugin
+// directory, which may be a fetched copy of the plugin.
+func outsidePlugin(executable string) bool {
+	return (strings.HasPrefix(executable, "./") || strings.HasPrefix(executable, "../")) &&
+		!filepath.IsLocal(filepath.FromSlash(executable))
+}
+
+func outsideMessage(field, executable string) string {
+	return fmt.Sprintf("%s %q is outside the plugin directory; ./ paths are relative to it", field, executable)
 }
 
 // Resolve returns a command line with a ./ executable made absolute.
@@ -368,7 +395,7 @@ func (manifest *Manifest) Resolve(line []string) []string {
 
 	resolved := slices.Clone(line)
 
-	if strings.HasPrefix(resolved[0], "./") || strings.HasPrefix(resolved[0], "../") {
+	if strings.HasPrefix(resolved[0], "./") {
 		resolved[0] = filepath.Join(manifest.Directory, resolved[0])
 	}
 

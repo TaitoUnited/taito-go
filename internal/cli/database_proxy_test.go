@@ -3,12 +3,15 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/TaitoUnited/taito-go/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
@@ -111,4 +114,79 @@ databases:
 			}
 		}
 	})
+}
+
+// taito database proxy TARGET -- COMMAND runs the command once the port
+// accepts connections, which may be a moment after the proxy reports that
+// it is ready.
+func TestDatabaseProxyCommandWaitsForThePort(t *testing.T) {
+	const config = `version: 1
+kubernetes:
+  context: ctx
+  namespace: ns
+  targets:
+    postgres: {selector: app=postgres}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5433
+    name: demo
+    proxy: {kubernetes: {target: postgres, port: 5432}}
+`
+
+	tools := t.TempDir()
+	script := "#!/bin/sh\necho 'Forwarding from 127.0.0.1:6000 -> 5432'\nexec sleep 30\n"
+
+	if err := os.WriteFile(filepath.Join(tools, "kubectl"), []byte(script), 0o755); err != nil { //nolint:gosec // an executable
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	// The port opens at the third check.
+	var checks atomic.Int32
+
+	previous := listening
+	listening = func(address string) bool {
+		return address == "127.0.0.1:6000" && checks.Add(1) >= 3
+	}
+
+	t.Cleanup(func() { listening = previous })
+
+	directory := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+
+	checked := int32(0)
+	runner := &processtest.Runner{}
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").
+		Returns(`{"items": [{"metadata": {"name": "postgres-0"}, "spec": {"containers": [{"name": "db"}]}, "status": {"phase": "Running"}}]}`)
+	runner.On("client").Respond = func(process.Command) string {
+		checked = checks.Load()
+		return ""
+	}
+
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+
+	if err := run(context.Background(), app, []string{"database", "proxy", "app", "6000", "--", "client"}); err != nil {
+		t.Fatal(err, stderr.String())
+	}
+
+	if calls := runner.Lines(); len(calls) != 2 || calls[1] != "client" || checked < 3 {
+		t.Errorf("ran %q after %d port checks", calls, checked)
+	}
+
+	// A running proxy prints no JSON.
+	var usage UsageError
+
+	out := invoke(t, config, "database", "proxy", "--output", "json", "app")
+
+	if !errors.As(out.err, &usage) || len(out.runner.Calls) != 0 {
+		t.Errorf("--output json: ran %q: %v", out.runner.Text(), out.err)
+	}
 }

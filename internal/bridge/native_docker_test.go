@@ -938,6 +938,15 @@ func TestDockerTestStopsTheComposeContainersAfterAFailureAndMasksSecrets(t *test
 	if strings.Contains(output.String(), "TOKEN=a b") || !strings.Contains(output.String(), "TOKEN=***") {
 		t.Fatalf("printed the test secret: %s", output)
 	}
+
+	// taito::execute_on_host_fg would echo the unmasked script to taito_vout.
+	tests := slices.IndexFunc(runner.Calls, func(call process.Command) bool {
+		return len(call.Arguments) == 5 && strings.Contains(call.Arguments[4], "TEST server:prod")
+	})
+
+	if tests < 0 || !slices.Contains(runner.Calls[tests].Environment, "taito_vout=/dev/null") {
+		t.Fatalf("the helper echoes the script: %q", runner.Lines())
+	}
 }
 
 func TestDockerTestRunsTheDevelopmentImageAndWarnsAboutTheFilter(t *testing.T) {

@@ -19,8 +19,8 @@ type Database struct {
 	// Host is the address that clients connect to. With a proxy it is the
 	// local end of the proxy, such as `127.0.0.1`.
 	Host string `yaml:"host" schema:"required"`
-	// Port is the TCP port of `host`.
-	Port int `yaml:"port,omitempty" schema:"min=1,max=65535" default:"5432 for postgres, 3306 for mysql"`
+	// Port is the TCP port of `host`. 0 is the same as leaving it out.
+	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"5432 for postgres, 3306 for mysql"`
 	// Name is the name of the database on the server.
 	Name string `yaml:"name" schema:"required"`
 	// User is the user of database connections. Without it the Taito CLI 1.x
@@ -64,8 +64,8 @@ type Database struct {
 	// RealHost is the address of the database itself, for the Taito CLI 1.x
 	// plugins, when `host` is the local end of a proxy.
 	RealHost string `yaml:"realHost,omitempty" schema:"pattern=noSpace"`
-	// RealPort is the port of realHost.
-	RealPort int `yaml:"realPort,omitempty" schema:"min=1,max=65535"`
+	// RealPort is the port of realHost. 0 is the same as leaving it out.
+	RealPort int `yaml:"realPort,omitempty" schema:"min=0,max=65535"`
 	// MasterUser is the administrator of the database server. `taito
 	// database create` creates the users of `roles` as this user, and
 	// otherwise as the user of the database commands.
@@ -275,6 +275,13 @@ type GoogleSecret struct {
 	Name string `yaml:"name" schema:"required,pattern=name"`
 }
 
+// The database dialects and PostgreSQL TLS modes. The enum lists of the
+// schema tags repeat them; a test compares them.
+var (
+	databaseDialects = []string{"postgres", "mysql"}
+	postgresTLSModes = []string{"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
+)
+
 func validateDatabases(databases map[string]Database, secrets map[string]Secret) error {
 	return validateEach(databases, "database", []string{"databases"}, func(db Database, alias string) error {
 		return db.validate(alias, secrets)
@@ -282,7 +289,7 @@ func validateDatabases(databases map[string]Database, secrets map[string]Secret)
 }
 
 func (db Database) validate(alias string, secrets map[string]Secret) error {
-	if db.Dialect != "postgres" && db.Dialect != "mysql" {
+	if !slices.Contains(databaseDialects, db.Dialect) {
 		return fmt.Errorf("databases entry %q needs a dialect of postgres or mysql", alias)
 	}
 
@@ -292,7 +299,7 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 
 	for _, port := range []int{db.Port, db.RealPort} {
 		if port < 0 || port > workload.MaxTCPPort {
-			return fmt.Errorf("databases entry %q needs TCP ports from 1 to %d", alias, workload.MaxTCPPort)
+			return fmt.Errorf("databases entry %q needs TCP ports from 0 (the default) to %d", alias, workload.MaxTCPPort)
 		}
 	}
 
@@ -342,9 +349,7 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 			return fmt.Errorf("databases entry %q needs valid PostgreSQL TLS paths", alias)
 		}
 
-		switch tls.Mode {
-		case "disable", "allow", "prefer", "require", "verify-ca", "verify-full":
-		default:
+		if !slices.Contains(postgresTLSModes, tls.Mode) {
 			return fmt.Errorf("databases entry %q has an invalid PostgreSQL TLS mode %q", alias, tls.Mode)
 		}
 	}

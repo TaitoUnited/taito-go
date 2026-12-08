@@ -76,9 +76,7 @@ func RunHostAction(ctx context.Context, runner process.Runner, streams process.I
 		}
 
 		return git.Repository{Runner: runner, Streams: streams}.Checkout(ctx, action.Branch)
-	case "compose", "":
-		// Runners before contract version 1 sent Compose requests without
-		// a kind. Drop "" once no deployed image predates version 1.
+	case "compose":
 		var action composeAction
 
 		if err := json.Unmarshal(payload, &action); err != nil {

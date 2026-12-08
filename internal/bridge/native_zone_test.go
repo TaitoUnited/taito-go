@@ -259,3 +259,26 @@ func TestKubeZoneHooks(t *testing.T) {
 		t.Fatalf("stopped %q, output %q", stopped, out.String())
 	}
 }
+
+func TestInstallZoneChartDebugsOnlyInDebugMode(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	if err := os.MkdirAll(filepath.Join("helm", "ingress"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join("helm", "ingress", "values.yaml"), []byte("password: ${db_password}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for debug, want := range map[string]string{
+		"false": "helm upgrade --install --namespace taito-zone -f ./helm/ingress/values-tmp.yaml ingress ./helm/ingress",
+		"true":  "helm upgrade --debug --install --namespace taito-zone -f ./helm/ingress/values-tmp.yaml ingress ./helm/ingress",
+	} {
+		step, _, runner := testStep(t, map[string]string{"taito_debug": debug, "db_password": "secret"})
+
+		if err := step.installZoneChart("ingress"); err != nil || !slices.Equal(runner.Lines(), []string{"helm dependency update ./helm/ingress", want}) {
+			t.Fatalf("debug %s: %v, ran %q", debug, err, runner.Lines())
+		}
+	}
+}

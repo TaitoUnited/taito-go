@@ -52,7 +52,11 @@ var toolVariables = []string{
 // kubectl port-forward. With another network the container has a loopback
 // address of its own, so Wrap bridges the two: a loopback host in the
 // arguments and settings of a tool becomes HostAlias, and the ports that
-// a proxy or port-forward listens on are published on the host.
+// a proxy or port-forward listens on are published on the host. A changed
+// setting is still passed by name, with its new value in the Secrets of
+// the docker command, and the arguments that are meant for another
+// computer, after the -- of kubectl and the SQL of psql -c and mysql -e,
+// keep their loopback hosts.
 type Container struct {
 	Runner Runner
 	// Image returns the tools image. It is called for each tool, so that
@@ -93,6 +97,62 @@ var loopbackHost = regexp.MustCompile(`(^|[=@/])(127\.0\.0\.1|localhost)($|[:/])
 // toHostAlias returns value with its loopback hosts replaced by HostAlias.
 func toHostAlias(value string) string {
 	return loopbackHost.ReplaceAllString(value, "${1}"+HostAlias+"${3}")
+}
+
+// sqlOptions are the options of the database clients whose values are SQL,
+// which runs on the database server: a loopback host in it is that of the
+// server.
+var sqlOptions = map[string][]string{"mysql": {"-e", "--execute"}, "psql": {"-c", "--command"}}
+
+// bridgedArguments returns arguments with their loopback hosts replaced by
+// HostAlias, except in what is meant for another computer: a command after
+// the -- of kubectl, and the SQL of a database client.
+func bridgedArguments(arguments []string) []string {
+	changed := slices.Clone(arguments)
+	program := arguments[0]
+
+	for index := 1; index < len(changed); index++ {
+		argument := changed[index]
+
+		if argument == "--" && program == "kubectl" {
+			break
+		}
+
+		if slices.Contains(sqlOptions[program], argument) {
+			// The value is the next argument.
+			index++
+
+			continue
+		}
+
+		if option, _, found := strings.Cut(argument, "="); found && slices.Contains(sqlOptions[program], option) {
+			continue
+		}
+
+		changed[index] = toHostAlias(argument)
+	}
+
+	return changed
+}
+
+// bridgedValues returns the NAME=value entries of the variables, by their
+// names, whose values in the container differ from those of the host,
+// where a loopback host becomes HostAlias. Wrap puts them in Secrets of the
+// docker command, which passes the variables by name: values that may hold
+// credentials, such as a database URL, stay out of its arguments and
+// traces.
+func (container Container) bridgedValues(command Command, variables []string) []string {
+	values := container.values(command, true)
+
+	var entries []string
+
+	for _, name := range variables {
+		if value, known := values[name]; known && toHostAlias(value) != value {
+			entries = append(entries, name+"="+toHostAlias(value))
+		}
+	}
+
+	return entries
 }
 
 var (
@@ -279,12 +339,30 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 
 	args = append(args, "--user", strconv.Itoa(container.UID)+":"+strconv.Itoa(container.GID))
 
+	project := directory
+
+	if container.Project != nil {
+		if root := container.Project(); root != "" {
+			project = root
+		}
+	}
+
 	var mounted []string
 
-	if home := container.Home; home != "" {
-		// The mounts below would otherwise leave a home directory that
-		// only root can write to.
-		args = append(args, "--env", "HOME="+home, "--tmpfs", home+":exec,mode=1777")
+	// tmpfs is the home directory when it is empty in the container: not
+	// when the tool works in it, which mounts it, and Docker refuses two
+	// mounts on one path.
+	home, tmpfs := container.Home, ""
+
+	if home != "" {
+		args = append(args, "--env", "HOME="+home)
+
+		if home != project && home != directory {
+			// The mounts below would otherwise leave a home directory that
+			// only root can write to.
+			tmpfs = home
+			args = append(args, "--tmpfs", home+":exec,mode=1777")
+		}
 
 		for _, name := range credentialDirectories {
 			path := filepath.Join(home, filepath.FromSlash(name))
@@ -296,14 +374,6 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		}
 	}
 
-	project := directory
-
-	if container.Project != nil {
-		if root := container.Project(); root != "" {
-			project = root
-		}
-	}
-
 	args = append(args, "--volume", project+":"+project)
 	mounted = append(mounted, project)
 
@@ -312,7 +382,13 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		mounted = append(mounted, directory)
 	}
 
-	for _, path := range container.files(command, directory, mounted) {
+	files, err := container.files(command, directory, mounted, tmpfs)
+
+	if err != nil {
+		return Command{}, err
+	}
+
+	for _, path := range files {
 		args = append(args, "--volume", path+":"+path)
 	}
 
@@ -322,14 +398,9 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 
 	network := container.network()
 	bridged := network != HostNetwork
-	values := container.values(command, false)
+	variables := container.variables(command)
 
-	for _, name := range container.variables(command) {
-		// The value of a setting that Wrap changes shows in the command.
-		if value, known := values[name]; known && bridged && toHostAlias(value) != value {
-			name += "=" + toHostAlias(value)
-		}
-
+	for _, name := range variables {
 		args = append(args, "--env", name)
 	}
 
@@ -345,11 +416,7 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		changed, publish := listening(arguments)
 
 		if len(publish) == 0 {
-			changed = make([]string, len(arguments))
-
-			for index, argument := range arguments {
-				changed[index] = toHostAlias(argument)
-			}
+			changed = bridgedArguments(arguments)
 		}
 
 		for _, port := range publish {
@@ -364,6 +431,10 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 
 	wrapped := command
 	wrapped.Arguments = slices.Concat(args, arguments[1:])
+
+	if bridged {
+		wrapped.Secrets = slices.Concat(command.Secrets, container.bridgedValues(command, variables))
+	}
 
 	if wrapped.Label == "" {
 		wrapped.Label = label(command.Arguments[0], command.Arguments[1:])
@@ -392,12 +463,18 @@ func within(path string, directories []string) bool {
 // names and the container needs: the files and directories in its
 // arguments and in its tool settings, such as KUBECONFIG. For a file that
 // an argument names and that does not exist yet, such as the target of a
-// dump, it is the directory of the file.
-func (container Container) files(command Command, directory string, mounted []string) []string {
-	var paths []string
+// dump, it is the directory of the file. It fails when an argument would
+// need home, the home directory that is a tmpfs in the container, such as
+// a new file directly in it: mounting it would give the tool every file
+// of the home directory, and Docker refuses two mounts on one path.
+func (container Container) files(command Command, directory string, mounted []string, home string) ([]string, error) {
+	var (
+		paths []string
+		err   error
+	)
 
 	add := func(value string, create bool) {
-		if value == "" || strings.Contains(value, "://") {
+		if value == "" || strings.Contains(value, "://") || err != nil {
 			return
 		}
 
@@ -425,6 +502,16 @@ func (container Container) files(command Command, directory string, mounted []st
 			return
 		}
 
+		if home != "" && path == home {
+			// A setting that names the home directory gets the empty one.
+			if create {
+				err = fmt.Errorf("%s in the tools image cannot use %s: taito does not mount the whole home directory %s; "+
+					"use a path in a directory under it, or run taito in the home directory", command.Arguments[0], value, home)
+			}
+
+			return
+		}
+
 		paths = append(paths, path)
 	}
 
@@ -441,7 +528,7 @@ func (container Container) files(command Command, directory string, mounted []st
 		add(argument, true)
 	}
 
-	values := container.values(command, true)
+	values := container.values(command, false)
 
 	for _, name := range container.variables(command) {
 		for _, value := range filepath.SplitList(values[name]) {
@@ -451,7 +538,7 @@ func (container Container) files(command Command, directory string, mounted []st
 		}
 	}
 
-	return paths
+	return paths, err
 }
 
 func (container Container) network() string {
@@ -484,15 +571,14 @@ func (container Container) Background(command Command) (Command, error) {
 	return wrapped, nil
 }
 
-// values returns the environment of command that is not secret, by name.
-// The inherited entries, which may hold secrets, are left out unless
-// inherited is set.
-func (container Container) values(command Command, inherited bool) map[string]string {
+// values returns the environment of command, by name, as the program
+// gets it: a later entry wins. Secrets are left out unless secrets is set.
+func (container Container) values(command Command, secrets bool) map[string]string {
 	values := map[string]string{}
-	entries := slices.Concat(container.Environ, command.Environment)
+	entries := slices.Concat(container.Environ, command.Inherited, command.Environment)
 
-	if inherited {
-		entries = slices.Concat(container.Environ, command.Inherited, command.Environment)
+	if secrets {
+		entries = append(entries, command.Secrets...)
 	}
 
 	for _, entry := range entries {

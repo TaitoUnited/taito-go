@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TaitoUnited/taito-go/internal/database"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 	"github.com/TaitoUnited/taito-go/internal/project"
@@ -100,8 +101,63 @@ func TestDatabaseConnectionReadsPasswordVariable(t *testing.T) {
 		t.Fatal("missing password variable accepted")
 	}
 
-	if _, err := providers.DatabaseConnection(context.Background(), fixture(), "main", false); err != nil {
-		t.Fatal(err)
+	// A plan leaves the password out, but knows that one is configured.
+	if connection, err := providers.DatabaseConnection(context.Background(), fixture(), "main", false); err != nil ||
+		connection.Password != "" || !connection.PasswordConfigured {
+		t.Fatalf("plan connection = %+v, %v", connection, err)
+	}
+
+	config := fixture()
+	db := config.Databases["main"]
+	db.PasswordEnv = ""
+	config.Databases["main"] = db
+
+	if connection, err := providers.DatabaseConnection(context.Background(), config, "main", true); err != nil || connection.PasswordConfigured {
+		t.Fatalf("connection without a password = %+v, %v", connection, err)
+	}
+}
+
+// A MySQL plan shows the client that runs: with a configured password it
+// does not ask for one.
+func TestMySQLConnectPlanMatchesTheRun(t *testing.T) {
+	config := fixture()
+	config.Databases["shop"] = project.Database{Dialect: "mysql", Host: "h", Name: "shop", User: "u", PasswordEnv: "DB_PASSWORD"}
+	providers := Providers{LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" }}
+	request := database.Request{Dialect: "mysql", Operation: "connect"}
+
+	var lines []string
+
+	for _, credentials := range []bool{false, true} {
+		connection, err := providers.DatabaseConnection(context.Background(), config, "shop", credentials)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		lines = append(lines, process.QuoteArgs(request.Command(connection).Arguments))
+	}
+
+	if lines[0] != lines[1] || strings.Contains(lines[0], "-p") {
+		t.Fatalf("plan %q, run %q", lines[0], lines[1])
+	}
+}
+
+// A secret target without a provider fails the same way everywhere.
+func TestSecretsWithoutProvider(t *testing.T) {
+	config := fixture()
+	config.Secrets["none"] = project.Secret{}
+	providers := Providers{Runner: &processtest.Runner{}}
+
+	if _, _, err := providers.FindSecret(context.Background(), config, "none"); err == nil || !strings.Contains(err.Error(), "has no provider") {
+		t.Errorf("find: %v", err)
+	}
+
+	if err := providers.WriteSecret(context.Background(), config, "none", []byte("v"), true); err == nil || !strings.Contains(err.Error(), "has no provider") {
+		t.Errorf("write: %v", err)
+	}
+
+	if _, err := providers.SecretCommand(config, "none", false); err == nil || !strings.Contains(err.Error(), "has no provider") {
+		t.Errorf("command: %v", err)
 	}
 }
 

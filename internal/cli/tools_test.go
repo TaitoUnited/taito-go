@@ -108,7 +108,8 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 		}
 	}
 
-	if len(reachable.Calls) != 1 || !strings.Contains(reachable.Text(), "--entrypoint bash tools:1 -c ") {
+	// The check never pulls the image.
+	if len(reachable.Calls) != 1 || !strings.Contains(reachable.Text(), "--pull=never --entrypoint bash tools:1 -c ") {
 		t.Errorf("checks: %s", reachable.Text())
 	}
 
@@ -130,6 +131,13 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 
 	if len(unreachable.Calls) != 1 || strings.Count(note.String(), "With Docker Desktop") != 1 {
 		t.Errorf("checks: %s\nnote: %s", unreachable.Text(), note.String())
+	}
+
+	// The answer for the first endpoint is still remembered.
+	t.Setenv("DOCKER_HOST", "unix:///test.sock")
+
+	if network := app.toolsNetwork(reachable); network != process.HostNetwork || len(reachable.Calls) != 1 {
+		t.Errorf("network = %q, checks: %s", network, reachable.Text())
 	}
 
 	// Without the image there is no answer to remember.

@@ -117,13 +117,12 @@ func (config Effective) BashVariables(environments []string) (map[string]string,
 		}
 	}
 
-	databases := slices.Sorted(maps.Keys(config.Databases))
+	// Validation rejects an alias that no db_ALIAS_ setting can name when
+	// taito.yaml has a legacy section. Without one the 1.x commands still
+	// get the databases whose aliases they can name.
+	databases := slices.DeleteFunc(slices.Sorted(maps.Keys(config.Databases)), func(alias string) bool { return !legacyDatabaseAlias(alias) })
 
 	for _, alias := range databases {
-		if !LegacyVariable("db_" + alias + "_name") {
-			return nil, fmt.Errorf("database alias %q cannot be represented in Bash settings", alias)
-		}
-
 		for name, value := range config.Databases[alias].legacySettings() {
 			variables["db_"+alias+"_"+name] = value
 		}
@@ -144,6 +143,32 @@ func (config Effective) BashVariables(environments []string) (map[string]string,
 	}
 
 	return variables, nil
+}
+
+// legacyDatabaseAlias reports whether the db_ALIAS_ settings of the Bash
+// runtime can name the database alias: Bash variable names have no - or .
+// in them.
+func legacyDatabaseAlias(alias string) bool {
+	return LegacyVariable("db_" + alias + "_name")
+}
+
+// validateLegacyDatabases rejects, with a legacy section, the database
+// aliases that the Bash runtime cannot name.
+func (data config) validateLegacyDatabases() error {
+	if data.Legacy == nil {
+		return nil
+	}
+
+	var problems []error
+
+	for _, alias := range slices.Sorted(maps.Keys(data.Databases)) {
+		if ValidName(alias) && !legacyDatabaseAlias(alias) {
+			problems = append(problems, entry(fmt.Errorf("database alias %q cannot contain - or . with a legacy section: "+
+				"the Bash runtime names its settings db_ALIAS_*", alias), "databases", alias))
+		}
+	}
+
+	return errors.Join(problems...)
 }
 
 // CloudRunServiceVariable names the setting that overrides the Cloud Run

@@ -213,16 +213,23 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 	root.Content = nil
 
 	var problems []error
+	var environments *yaml.Node
 
 	for index := 0; index+1 < len(document.Content); index += 2 {
 		key, value := document.Content[index], document.Content[index+1]
 
-		if key.Value != "environments" {
+		switch {
+		case key.Value != "environments":
 			root.Content = append(root.Content, key, value)
-			continue
-		}
+		case environments != nil:
+			// checkFields reports the other repeated keys, but it does not see
+			// environments.
+			problems = append(problems, positioned(key, fmt.Errorf("mapping key %q already defined at line %d", key.Value, environments.Line)))
+		default:
+			environments = key
 
-		problems = append(problems, file.addEnvironments(value)...)
+			problems = append(problems, file.addEnvironments(value)...)
+		}
 	}
 
 	file.root = &root
@@ -303,6 +310,7 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 			}
 
 			problems = append(problems, checkFields(plugins, reflect.TypeFor[map[string]pluginOverride]())...)
+			problems = append(problems, checkPluginOverrides(key.Value, plugins)...)
 			file.pluginOverlays[key.Value] = plugins
 		}
 
@@ -434,6 +442,7 @@ func (file File) validate(environment string, node *yaml.Node, data config) erro
 		data.Zone.validate(),
 		data.validateZone(),
 		validateLinks(data.Links, data.Legacy != nil),
+		data.validateLegacyDatabases(),
 		data.Kubernetes.validate(),
 		validateSecrets(data.Secrets),
 		validateDatabases(data.Databases, data.Secrets),

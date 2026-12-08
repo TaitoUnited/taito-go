@@ -157,6 +157,29 @@ type mysqlRole struct {
 	privileges string
 }
 
+// mysqlNoBackslashEscapes makes a backslash in a string literal of the
+// session an ordinary character, as mysqlLiteral expects.
+const mysqlNoBackslashEscapes = "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'"
+
+// grant returns the statement that grants role its privileges on database.
+// The pattern escapes _ and %, which would otherwise match other databases.
+func (role mysqlRole) grant(database string) string {
+	pattern := mysqlIdentifier(strings.NewReplacer("_", "\\_", "%", "\\%").Replace(database))
+
+	return fmt.Sprintf("GRANT %s ON %s.* TO %s", role.privileges, pattern, mysqlAccount(role.User))
+}
+
+// writeMySQLUser writes the statements that create the user of
+// credentials, or give an existing one its password, to sql; they run
+// after mysqlNoBackslashEscapes. The password is plain text in them: the
+// server rewrites it out of its general, slow and binary logs, but not
+// with --log-raw, and an audit plugin or a proxy in between may see it.
+func writeMySQLUser(sql *strings.Builder, credentials Credentials) {
+	account, password := mysqlAccount(credentials.User), mysqlLiteral(credentials.Password)
+	fmt.Fprintf(sql, "CREATE USER IF NOT EXISTS %s IDENTIFIED BY %s WITH MAX_USER_CONNECTIONS 40;\n", account, password)
+	fmt.Fprintf(sql, "ALTER USER %s IDENTIFIED BY %s;\n", account, password)
+}
+
 func validateMySQLRoles(roles []mysqlRole, admin string, passwords bool) error {
 	seen := map[string]bool{admin: true}
 
@@ -180,24 +203,20 @@ func (request MySQLProvision) defaultSQL(roles []mysqlRole, action string) strin
 
 	var sql strings.Builder
 
-	sql.WriteString("SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES';\n")
+	sql.WriteString(mysqlNoBackslashEscapes + ";\n")
 
 	switch action {
 	case "create":
 		fmt.Fprintf(&sql, "CREATE DATABASE %s;\n", database)
 
-		grantTarget := mysqlIdentifier(strings.NewReplacer("_", "\\_", "%", "\\%").Replace(request.Name))
-
 		for _, role := range roles {
-			fmt.Fprintf(&sql, "GRANT %s ON %s.* TO %s;\n", role.privileges, grantTarget, mysqlAccount(role.User))
+			sql.WriteString(role.grant(request.Name) + ";\n")
 		}
 	case "drop":
 		fmt.Fprintf(&sql, "DROP DATABASE IF EXISTS %s;\nDROP DATABASE IF EXISTS %s;\n", database, mysqlIdentifier(request.Name+"old"))
 	case "create-users":
 		for _, role := range roles {
-			account, password := mysqlAccount(role.User), mysqlLiteral(role.Password)
-			fmt.Fprintf(&sql, "CREATE USER IF NOT EXISTS %s IDENTIFIED BY %s WITH MAX_USER_CONNECTIONS 40;\n", account, password)
-			fmt.Fprintf(&sql, "ALTER USER %s IDENTIFIED BY %s;\n", account, password)
+			writeMySQLUser(&sql, role.Credentials)
 		}
 	case "drop-users":
 		for _, role := range roles {

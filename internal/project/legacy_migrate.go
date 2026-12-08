@@ -798,7 +798,7 @@ func difference(document, base map[string]any) map[string]any {
 				override[key] = changes
 			}
 		case !reflect.DeepEqual(value, baseValue):
-			override[key] = value
+			override[key] = replacement(value, baseValue)
 		}
 	}
 
@@ -809,6 +809,48 @@ func difference(document, base map[string]any) map[string]any {
 	}
 
 	return override
+}
+
+// replacement returns the override that replaces base with value as a
+// whole, such as a section. The loader deep-merges mappings, so the keys
+// of base that value lacks, at any depth, are set to null to remove them.
+func replacement(value, base any) any {
+	fields, isMapping := mapping(value)
+	baseFields, baseMapping := mapping(base)
+
+	if !isMapping || !baseMapping {
+		return value
+	}
+
+	override := make(map[string]any, len(fields))
+
+	for key, field := range fields {
+		override[key] = replacement(field, baseFields[key])
+	}
+
+	for key := range baseFields {
+		if _, found := fields[key]; !found {
+			override[key] = nil
+		}
+	}
+
+	if _, isSection := value.(section); isSection {
+		return section(override)
+	}
+
+	return override
+}
+
+// mapping returns value as a map if it is a section or a map.
+func mapping(value any) (map[string]any, bool) {
+	switch fields := value.(type) {
+	case section:
+		return fields, true
+	case map[string]any:
+		return fields, true
+	default:
+		return nil, false
+	}
 }
 
 // verify loads the converted configuration and compares the settings that

@@ -70,7 +70,8 @@ func (app *App) extensionCommand() *cobra.Command {
 			short: "Run one step of a plugin manifest, to test it",
 			long: "Run runs one step, command or hook of a taito-plugin.yaml outside of a workflow, to test a\n" +
 				"plugin. It prints the outputs and secrets that the step writes as JSON lines on stdout, and the\n" +
-				"output of the step on stderr. --context gives a JSON context file,\n" +
+				"output of the step on stderr. The outputs are JSON lines with or without --output json, which\n" +
+				"it accepts for scripts that pass it. --context gives a JSON context file,\n" +
 				"in the format that steps receive, and arguments after STEP replace its args.\n\n" +
 				"The secrets of the secretEnv of the step are added to the context, with their values from the\n" +
 				"environment variables of the same names, as in 'DB_PASSWORD=secret taito extension run ...'.",
@@ -78,7 +79,7 @@ func (app *App) extensionCommand() *cobra.Command {
 				"taito extension run extensions/vault/taito-plugin.yaml \"vault login\"",
 				"# Run the first step against a context fixture; options go before MANIFEST",
 				"taito extension run --context test/dev-context.json extensions/vault/taito-plugin.yaml steps/0",
-				"DB_PASSWORD=secret taito extension run --output json extensions/vault/taito-plugin.yaml steps/1",
+				"DB_PASSWORD=secret taito extension run extensions/vault/taito-plugin.yaml steps/1",
 			),
 			args:        cobra.MinimumNArgs(2),
 			passthrough: true,

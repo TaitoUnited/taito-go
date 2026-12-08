@@ -57,6 +57,22 @@ func sqlScripts(projectPath, pluginPath, name string) (string, error) {
 
 var legacyIdentifier = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$`)
 
+// postgresMaintenance returns the maintenance database that the statements
+// on database run in: configured, or postgres by default.
+func postgresMaintenance(configured, database string) (string, error) {
+	maintenance := configured
+
+	if maintenance == "" {
+		maintenance = "postgres"
+	}
+
+	if !legacyIdentifier.MatchString(maintenance) || maintenance == database {
+		return "", fmt.Errorf("choose a valid PostgreSQL maintenance database other than %q", database)
+	}
+
+	return maintenance, nil
+}
+
 // Run runs the scripts of action, skipping create when the database
 // exists.
 func (request PostgresProvision) Run(ctx context.Context, action string) error {
@@ -72,14 +88,10 @@ func (request PostgresProvision) Run(ctx context.Context, action string) error {
 		return fmt.Errorf("invalid PostgreSQL database name %q for compatibility scripts", request.Name)
 	}
 
-	maintenance := request.MaintenanceDatabase
+	maintenance, err := postgresMaintenance(request.MaintenanceDatabase, request.Name)
 
-	if maintenance == "" {
-		maintenance = "postgres"
-	}
-
-	if !legacyIdentifier.MatchString(maintenance) || maintenance == request.Name {
-		return fmt.Errorf("choose a valid PostgreSQL maintenance database other than %q", request.Name)
+	if err != nil {
+		return err
 	}
 
 	admin := request.Connection

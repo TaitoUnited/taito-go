@@ -21,7 +21,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | --- | --- | --- | --- | --- |
 | `dialect` | string | yes | - | The database engine. One of `postgres`, `mysql`. |
 | `host` | string | yes | - | The address that clients connect to. With a proxy it is the local end of the proxy, such as `127.0.0.1`. |
-| `port` | integer | - | 5432 for postgres, 3306 for mysql | The TCP port of `host`. From 1 to 65535. |
+| `port` | integer | - | 5432 for postgres, 3306 for mysql | The TCP port of `host`. 0 is the same as leaving it out. From 0 to 65535. |
 | `name` | string | yes | - | The name of the database on the server. |
 | `user` | string | - | roles.default.user, then roles.manager.user, then name | The user of database connections. Without it the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager. Format: no whitespace. |
 | `passwordEnv` | string | - | - | Names the environment variable that holds the password of `user`. The database commands fail when it is not set. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
@@ -34,7 +34,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `instance` | string | - | - | The database server of a zone. Format: no whitespace. |
 | `create` | boolean | - | - | Tells whether environment creation creates the database. |
 | `realHost` | string | - | - | The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy. Format: no whitespace. |
-| `realPort` | integer | - | - | The port of `realHost`. From 1 to 65535. |
+| `realPort` | integer | - | - | The port of `realHost`. 0 is the same as leaving it out. From 0 to 65535. |
 | `masterUser` | string | - | - | The administrator of the database server. `taito database create` creates the users of `roles` as this user, and otherwise as the user of the database commands. Format: no whitespace. |
 | `masterPasswordEnv` | string | - | - | Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `masterPasswordSecret` | string | - | - | Names a secret of `secrets` that holds the password of `masterUser`. It cannot be combined with `masterPasswordEnv`. |
@@ -47,6 +47,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 - `maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.
 - `mysqlTLS` requires `ca`.
 - A Kubernetes proxy must name a target of `kubernetes.targets`.
+- With a `legacy` section, the name of a `databases` entry cannot contain `-` or `.`; without one, the Taito CLI 1.x commands do not get such a database.
 
 ## databases.NAME.postgresTLS
 
@@ -185,7 +186,7 @@ Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `m
 
 ## Exports to plugins
 
-When `taito.yaml` has a `legacy` section, the Bash runtime and its plugins get these settings as environment variables. NAME stands for the name of an entry.
+The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
 
 | Setting | Variables |
 | --- | --- |

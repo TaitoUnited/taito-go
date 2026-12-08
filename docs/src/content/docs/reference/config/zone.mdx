@@ -28,7 +28,7 @@ Only the base configuration sets `zone`; environments cannot override it.
 
 ## Exports to plugins
 
-When `taito.yaml` has a `legacy` section, the Bash runtime and its plugins get these settings as environment variables. NAME stands for the name of an entry.
+The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
 
 | Setting | Variables |
 | --- | --- |

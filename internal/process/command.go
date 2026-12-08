@@ -39,6 +39,7 @@
 package process
 
 import (
+	"encoding/json"
 	"io"
 	"os/exec"
 	"slices"
@@ -140,7 +141,7 @@ func (command Command) String() string {
 		name, value, _ := strings.Cut(entry, "=")
 		shown := Quote(value)
 
-		if value != "" && (SecretName(name) || slices.Contains(hidden, value)) {
+		if masked(name, value, hidden) {
 			shown = "***"
 		}
 
@@ -155,6 +156,37 @@ func (command Command) String() string {
 	line.WriteString(QuoteArgs(command.redacted()))
 
 	return line.String()
+}
+
+// MarshalJSON serializes command for plans with the values that String
+// masks as ***: Environment values whose names look secret, and the values
+// in Secrets and Redact. Inherited and Secrets are left out.
+func (command Command) MarshalJSON() ([]byte, error) {
+	hidden := command.hiddenValues()
+
+	var environment []string
+
+	for _, entry := range command.Environment {
+		name, value, _ := strings.Cut(entry, "=")
+
+		if masked(name, value, hidden) {
+			entry = name + "=***"
+		}
+
+		environment = append(environment, entry)
+	}
+
+	return json.Marshal(struct {
+		Directory   string   `json:"directory,omitempty"`
+		Arguments   []string `json:"arguments"`
+		Environment []string `json:"environment,omitempty"`
+	}{command.Directory, command.redacted(), environment})
+}
+
+// masked reports whether String hides the value of the Environment entry
+// name, given the values in Secrets and Redact.
+func masked(name, value string, hidden []string) bool {
+	return value != "" && (SecretName(name) || slices.Contains(hidden, value))
 }
 
 // SecretName reports whether an environment variable name looks like it

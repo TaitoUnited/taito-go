@@ -249,4 +249,19 @@ func TestMigrateLegacyConfig(t *testing.T) {
 	if out := migrate(); out.err != nil || !strings.Contains(out.stdout, "version: 1") {
 		t.Fatalf("print: %v\n%s", out.err, out.stdout)
 	}
+
+	// A write that fails reports no file as written.
+	target := filepath.Join(directory, "taito.yaml")
+
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Join(target, "occupied"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if out := migrate("--write", "--force", "--no-user-config"); out.err == nil || strings.Contains(out.stderr, "Wrote") {
+		t.Fatalf("failed write: %v\n%s", out.err, out.stderr)
+	}
 }

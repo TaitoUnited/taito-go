@@ -19,15 +19,20 @@ type question struct {
 	text string
 	// yes is the answer for an empty answer, the end of input and CI/CD.
 	yes bool
-	// terminal requires stdin to be a terminal. Without one, cmd fails with
-	// a usage error that asks for --yes.
+	// terminal requires stdin to be a terminal and a person: without one,
+	// and in CI/CD, cmd fails with a usage error that asks for --yes.
 	terminal bool
 }
 
 // ask asks q on stderr and reads the answer from stdin.
 func (app *App) ask(cmd *cobra.Command, q question) (bool, error) {
-	if q.terminal && !process.IsTerminal(app.Stdin) {
+	if q.terminal && !stdinIsTerminal(app.Stdin) {
 		return false, usageErrorf(cmd, "pass --yes to confirm when stdin is not a terminal")
+	}
+
+	// CI/CD answers no question that needs a person, even on a terminal.
+	if q.terminal && ciMode() {
+		return false, usageErrorf(cmd, "pass --yes to confirm in CI/CD")
 	}
 
 	if ciMode() {
@@ -60,6 +65,9 @@ func (app *App) ask(cmd *cobra.Command, q question) (bool, error) {
 		return false, nil
 	}
 }
+
+// stdinIsTerminal reports whether stdin is a terminal; tests replace it.
+var stdinIsTerminal = func(stdin io.Reader) bool { return process.IsTerminal(stdin) }
 
 // errCancelled ends a command whose change the user declined, with the
 // status of the cancelled commands of the runtime.

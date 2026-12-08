@@ -11,10 +11,9 @@ import (
 )
 
 type Bake struct {
-	Runner         process.Runner `json:"-"`
-	Streams        process.IO     `json:"-"`
-	Inherited      []string       `json:"-"`
-	Directory      string
+	Runner         process.Runner
+	Streams        process.IO
+	Inherited      []string
 	Context        string
 	Dockerfile     string
 	Target         string
@@ -140,7 +139,7 @@ func (options Bake) Run(ctx context.Context, targets []string) error {
 		return fmt.Errorf("write Bake manifest: %w", err)
 	}
 
-	step := BakeFile(options.Directory, file.Name(), options.Builder, targets...)
+	step := BakeFile("", file.Name(), options.Builder, targets...)
 	step.Inherited = options.Inherited
 
 	return process.Use(options.Runner).Run(ctx, step, options.Streams)

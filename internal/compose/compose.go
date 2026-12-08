@@ -90,10 +90,6 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 
 	if request.Dockerfile != "" {
 		compose.Environment = append(compose.Environment, "dockerfile="+request.Dockerfile)
-
-		if request.Clean {
-			compose.Environment = append(compose.Environment, "COMPOSE_HTTP_TIMEOUT=180")
-		}
 	}
 
 	invocation := func(args ...string) process.Command {

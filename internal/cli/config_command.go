@@ -420,7 +420,10 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 			_, err := out.Write(migration.YAML)
 			return err
 		})
-		report += fmt.Sprintf("Wrote %s. It replaces %s for taito; review it and the notes above.\n", target, project.LegacyConfigName)
+
+		if err == nil {
+			report += fmt.Sprintf("Wrote %s. It replaces %s for taito; review it and the notes above.\n", target, project.LegacyConfigName)
+		}
 	} else {
 		_, err = app.Stdout.Write(migration.YAML)
 	}

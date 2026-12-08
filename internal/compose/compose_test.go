@@ -85,3 +85,17 @@ func TestPlanLabelsSteps(t *testing.T) {
 		t.Fatalf("summary %q", got)
 	}
 }
+
+// TestPlanEnvironment checks that a clean start gets only the Dockerfile:
+// docker compose v2 ignores the COMPOSE_HTTP_TIMEOUT of Compose v1.
+func TestPlanEnvironment(t *testing.T) {
+	plan, err := Request{Action: "start", Clean: true, Dockerfile: "Dockerfile.build"}.Plan(false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := plan[0].Environment; len(got) != 1 || got[0] != "dockerfile=Dockerfile.build" {
+		t.Errorf("environment = %q; want only the dockerfile", got)
+	}
+}

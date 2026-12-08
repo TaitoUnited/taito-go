@@ -212,7 +212,8 @@ tasks: # the same format as the tasks of taito.yaml
 
 - **Executables** (`run`, `service`, `plan`, task `command`) are command
   lines: an executable and its arguments. A first word starting with `./` is
-  relative to the plugin directory. Steps, commands and hooks run in the
+  relative to the plugin directory; in `run`, `service`, `plan` and providers
+  it must stay inside it. Steps, commands and hooks run in the
   project root with the arguments of the command appended, and get
   `TAITO_EXTENSION_DIR`, the plugin directory.
 - **Version 1** manifests declare only `tasks`. Use `version: 2` for

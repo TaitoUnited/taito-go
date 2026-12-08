@@ -3,6 +3,7 @@ package process
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -44,6 +45,39 @@ func TestCommandStringRedactsSecrets(t *testing.T) {
 
 	if got != want {
 		t.Fatalf("String() = %q, want %q", got, want)
+	}
+}
+
+// A JSON plan masks what String masks, and keeps the field names.
+func TestCommandJSONRedactsSecrets(t *testing.T) {
+	command := New("/work", "az", "login", "-p", "hunter2", "--federated-token=tok3n")
+	command.Environment = []string{"PGHOST=db", "PGPASSWORD=pw", "EMPTY_TOKEN=", "URL=postgres://u:s3cret@db/x"}
+	command.Secrets = []string{"DATABASE_URL=postgres://u:s3cret@db/x"}
+	command.Inherited = []string{"taito_secret=inherited"}
+	command.Redact = []string{"hunter2", "tok3n"}
+
+	data, err := json.Marshal(command)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := `{"directory":"/work","arguments":["az","login","-p","***","--federated-token=***"],` +
+		`"environment":["PGHOST=db","PGPASSWORD=***","EMPTY_TOKEN=","URL=***"]}`
+
+	if string(data) != want {
+		t.Fatalf("JSON\n got %s\nwant %s", data, want)
+	}
+
+	// Empty fields are left out as before, and a plan reads back.
+	if data, err = json.Marshal(New("", "true")); err != nil || string(data) != `{"arguments":["true"]}` {
+		t.Fatalf("JSON %s: %v", data, err)
+	}
+
+	var back Command
+
+	if err := json.Unmarshal([]byte(want), &back); err != nil || back.Directory != "/work" || len(back.Environment) != 4 {
+		t.Fatalf("unmarshal %+v: %v", back, err)
 	}
 }
 

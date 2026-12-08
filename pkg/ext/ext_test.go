@@ -271,7 +271,9 @@ func TestLookupDatabase(t *testing.T) {
 func TestSettings(t *testing.T) {
 	var invocation Invocation
 
-	if err := json.Unmarshal([]byte(`{"settings": {"region": "eu", "replicas": 3}}`), &invocation); err != nil {
+	data := `{"settings": {"region": "eu", "replicas": 3, "verbose": true, "paths": ["a", "b"]}}`
+
+	if err := json.Unmarshal([]byte(data), &invocation); err != nil {
 		t.Fatal(err)
 	}
 
@@ -281,5 +283,31 @@ func TestSettings(t *testing.T) {
 
 	if invocation.StringSetting("region") != "eu" || invocation.StringSetting("replicas") != "" || invocation.StringSetting("x") != "" {
 		t.Fatal("string settings")
+	}
+
+	if !invocation.BoolSetting("verbose") || invocation.BoolSetting("region") || invocation.BoolSetting("x") {
+		t.Fatal("boolean settings")
+	}
+
+	if invocation.NumberSetting("replicas") != 3 || invocation.NumberSetting("region") != 0 || invocation.NumberSetting("x") != 0 {
+		t.Fatal("number settings")
+	}
+
+	if paths := invocation.ListSetting("paths"); !slices.Equal(paths, []string{"a", "b"}) {
+		t.Fatalf("paths %q", paths)
+	}
+
+	if invocation.ListSetting("region") != nil || invocation.ListSetting("x") != nil {
+		t.Fatal("list settings")
+	}
+}
+
+// TestSecretStoreOperationIsTheLastArgument checks that a provider whose
+// manifest gives it arguments finds the operation that taito appends.
+func TestSecretStoreOperationIsTheLastArgument(t *testing.T) {
+	for args, want := range map[string]string{"provider read": "read", "provider --address x write": "write", "provider": ""} {
+		if got := lastArgument(strings.Fields(args)); got != want {
+			t.Errorf("lastArgument(%q) = %q; want %q", args, got, want)
+		}
 	}
 }

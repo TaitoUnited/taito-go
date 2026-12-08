@@ -54,7 +54,6 @@ var bridgeEnvironment = map[string]string{
 	"TAITO_GO_CHAIN_PLANNER":         "Go: path of the taito-go binary that plans plugin chains",
 	"TAITO_GO_CALL_CHAIN":            "Go: newline-separated plugin call chain",
 	"TAITO_GO_EXTENSION_NOTICE":      "Go: set once the legacy extension notice is shown",
-	"TAITO_GO_COMMAND_HANDLERS":      "Go: newline-separated command handlers",
 	"TAITO_GO_CONTAINER_RUNNER":      "user: run Bash commands with this container launcher",
 	"TAITO_GO_DATABASE_PROXY_ACTIVE": "Go: set to true while a database proxy serves the command",
 	"TAITO_GO_KUBE_CONTEXT":          "Go: kubectl context of taito.yaml for the kubectl steps",

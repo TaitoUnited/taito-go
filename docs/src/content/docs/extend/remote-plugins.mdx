@@ -108,6 +108,7 @@ plugins:
   or for SHA-256 repositories 64, hex digits) or a checksum cannot change, so
   `--update` leaves it as cached and reports it as
   `pinned to commit X, up to date` (or `pinned to sha256 X, up to date`).
+  It fetches the source again only when its cache entry is broken.
 - Taito fetches every remote plugin that `taito.yaml` lists, also those whose
   `environments` do not include the current environment: validating the
   configuration, such as the settings overrides of every environment and the

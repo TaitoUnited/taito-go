@@ -24,6 +24,14 @@ func notify(signals chan<- os.Signal) {
 	}
 }
 
+// NotifyShutdown relays SIGINT, SIGTERM and SIGHUP to signals, like
+// signal.Notify, except the ones that taito was started with ignored. Call
+// signal.Stop as soon as the caller stops reading signals: until then the
+// signals do not stop taito.
+func NotifyShutdown(signals chan<- os.Signal) {
+	notify(signals)
+}
+
 // WithSignals returns a copy of parent that is cancelled on the first
 // SIGINT, SIGTERM or SIGHUP, with an Interrupted cause, so that taito
 // starts no more commands and runs its deferred cleanup instead of dying.

@@ -5,7 +5,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -77,25 +76,16 @@ func (app *App) versionCommand() *cobra.Command {
 				return err
 			}
 
-			version := runtimeVersion
-
-			for line := range strings.Lines(string(taitogo.Changelog)) {
-				title, isHeading := strings.CutPrefix(line, "## ")
-
-				if isHeading && title != "" && title[0] >= '0' && title[0] <= '9' {
-					version = strings.TrimSpace(title)
-					break
-				}
-			}
-
+			// The stamped release version, as taito --version prints it. The
+			// changelog's newest heading is the last 1.x release, not this build.
 			report := struct {
 				SchemaVersion int    `json:"schemaVersion"`
 				Version       string `json:"version"`
 				Revision      string `json:"revision,omitempty"`
-			}{1, version, revision()}
+			}{1, runtimeVersion, revision()}
 
 			return app.write(report, func(out io.Writer) error {
-				_, err := fmt.Fprintln(out, version)
+				_, err := fmt.Fprintln(out, runtimeVersion)
 
 				return err
 			})

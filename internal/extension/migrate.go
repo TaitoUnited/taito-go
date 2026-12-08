@@ -112,6 +112,10 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 		workflow := strings.ReplaceAll(handler.Command, "-", " ")
 		anchors := builtin(handler.Command)
 
+		if !commandPattern.MatchString(workflow) {
+			migration.Notes = append(migration.Notes, invalidCommand(handler).Error())
+		}
+
 		if len(anchors) == 0 {
 			if _, _, exists := migration.Manifest.CommandOf(handler.Command); !exists {
 				if migration.Manifest.Commands == nil {
@@ -148,15 +152,29 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 	return migration, nil
 }
 
+// invalidCommand reports a handler whose command has no valid version 2
+// name, such as one with an underscore.
+func invalidCommand(handler Handler) error {
+	return fmt.Errorf("%s: the command %s is not a valid command name in version 2 (lowercase letters, digits and -); "+
+		"rename the handler file", handler.Name(), handler.Command)
+}
+
 // Apply writes the manifest and moves the handler files under bin/. It
-// refuses to replace an existing manifest or file. It is all or nothing:
-// the manifest is written aside first, and when a move or the final rename
-// fails, the files that were moved are moved back.
+// refuses to replace an existing manifest or file, and a draft that would
+// not load. It is all or nothing: the manifest is written aside first, and
+// when a move or the final rename fails, the files that were moved are
+// moved back.
 func (migration Migration) Apply() (err error) {
 	path := filepath.Join(migration.Plugin.Directory, ManifestName)
 
 	if fileExists(path) {
 		return fmt.Errorf("%s exists; migrate a plugin only once", path)
+	}
+
+	for _, handler := range migration.Plugin.Handlers {
+		if handler.Hook == "" && !commandPattern.MatchString(strings.ReplaceAll(handler.Command, "-", " ")) {
+			return fmt.Errorf("plugin %s: %w", migration.Plugin.Name, invalidCommand(handler))
+		}
 	}
 
 	sources := slices.Sorted(maps.Keys(migration.Moves))
@@ -171,6 +189,10 @@ func (migration Migration) Apply() (err error) {
 
 	if err != nil {
 		return err
+	}
+
+	if _, err := ParseManifest(data); err != nil {
+		return fmt.Errorf("plugin %s: the drafted manifest is invalid: %w", migration.Plugin.Name, err)
 	}
 
 	if err := os.MkdirAll(filepath.Join(migration.Plugin.Directory, "bin"), 0o755); err != nil {

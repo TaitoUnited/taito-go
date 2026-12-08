@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -211,6 +212,10 @@ func TestSchemaRejectsWhatTheLoaderRejects(t *testing.T) {
 		"version: 1\nenvironments:\n  dev:\n    kubernetes:\n      namespacee: x\n",
 		"version: 1\nkubernetes:\n  context: x\n  namespace: Not_A_Label\n",
 		"version: 1\ndeployments:\n  lifecycle:\n    deploy: app\n",
+		"version: 1\ncompose:\n  files: [../compose.yaml]\n",
+		"version: 1\ncompose:\n  files: [a/../../compose.yaml]\n",
+		"version: 1\ncompose:\n  files: [/compose.yaml]\n",
+		"version: 1\ndeployments:\n  terraform:\n    app: {directory: app, state: ../state}\n",
 	} {
 		if validateYAML(schema, []byte(content)) == nil {
 			t.Errorf("the schema accepts:\n%s", content)
@@ -302,6 +307,40 @@ func TestArgumentsSplitTheSynopsis(t *testing.T) {
 	} {
 		if got := arguments(&cobra.Command{Use: use}); !slices.Equal(got, want) {
 			t.Errorf("arguments(%q) = %q, want %q", use, got, want)
+		}
+	}
+}
+
+// TestLocalPathPattern matches the relative paths of localPath, except
+// that it also rejects a `..` segment that stays inside the project.
+func TestLocalPathPattern(t *testing.T) {
+	pattern := regexp.MustCompile(localPathPattern)
+
+	for path, want := range map[string]bool{
+		"a": true, "a/b.yaml": true, ".": true, "./a": true, ".env": true, "..a": true, "a/...": true, "a//b": true, "a/": true,
+		"": false, "/a": false, "..": false, "../a": false, "a/..": false, "a/../b": false,
+	} {
+		if got := pattern.MatchString(path); got != want {
+			t.Errorf("%q: match %v, want %v", path, got, want)
+		}
+	}
+}
+
+// TestSchemaAcceptsWhatTheLoaderAccepts checks edge cases that the loader
+// accepts, such as a port of 0, which is the default port.
+func TestSchemaAcceptsWhatTheLoaderAccepts(t *testing.T) {
+	schema := compile(t, false)
+
+	for _, content := range []string{
+		"version: 1\ndatabases:\n  db: {dialect: postgres, host: x, name: y, port: 0, realPort: 0}\n",
+		"version: 1\ncompose:\n  files: [./compose.yaml, .env/compose.yaml]\n",
+	} {
+		if err := loadExample(t, content); err != nil {
+			t.Errorf("the loader rejects:\n%s%v", content, err)
+		}
+
+		if err := validateYAML(schema, []byte(content)); err != nil {
+			t.Errorf("the schema rejects:\n%s%v", content, err)
 		}
 	}
 }

@@ -49,6 +49,11 @@ func TestDifference(t *testing.T) {
 		{"sections are replaced whole", map[string]any{"cloudRun": section{"project": "p", "region": "b"}},
 			map[string]any{"cloudRun": section{"project": "p", "region": "a"}},
 			map[string]any{"cloudRun": section{"project": "p", "region": "b"}}},
+		// The loader deep-merges an override, so the keys of the base section
+		// that the environment lacks are removed with null.
+		{"sections remove what they lack", map[string]any{"cloudRun": section{"project": "p", "targets": map[string]any{"c": "s"}}},
+			map[string]any{"cloudRun": section{"project": "p", "region": "a", "targets": map[string]any{"a": "s", "b": "t"}}},
+			map[string]any{"cloudRun": section{"project": "p", "region": nil, "targets": map[string]any{"a": nil, "b": nil, "c": "s"}}}},
 		{"lists are replaced whole", map[string]any{"plugins": []any{"a", "b"}}, map[string]any{"plugins": []any{"a"}},
 			map[string]any{"plugins": []any{"a", "b"}}},
 	} {

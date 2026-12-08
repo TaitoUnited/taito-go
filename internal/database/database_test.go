@@ -73,13 +73,38 @@ func TestPostgresImportInOneTransaction(t *testing.T) {
 	}
 }
 
+// Only connect asks for a missing password, and not for a plan of a
+// configured one, so that the plan shows what runs.
 func TestMySQLPromptsForMissingPassword(t *testing.T) {
-	request, _ := Parse([]string{"mysql", "connect"})
-	db := connection()
-	db.Password = ""
+	for _, test := range []struct {
+		args       []string
+		configured bool
+		prompt     bool
+	}{
+		{[]string{"mysql", "connect"}, false, true},
+		{[]string{"mysql", "connect"}, true, false},
+		{[]string{"mysql", "dump", "out.sql"}, false, true},
+		{[]string{"mysql", "dump", "out.sql"}, true, false},
+		{[]string{"mysql", "import", "in.sql"}, false, true},
+	} {
+		request, _ := Parse(test.args)
+		db := connection()
+		db.Password, db.PasswordConfigured = "", test.configured
+		command := request.client(db)
 
-	if args := request.client(db).Arguments; !slices.Contains(args, "-p") {
-		t.Fatalf("arguments %q lack -p", args)
+		if slices.Contains(command.Arguments, "-p") != test.prompt || len(command.Secrets) != 0 {
+			t.Errorf("%q, configured %v: arguments %q, secrets %q", test.args, test.configured, command.Arguments, command.Secrets)
+		}
+	}
+
+	// The statements of a configured password do not ask either.
+	admin := connection()
+	admin.Password, admin.PasswordConfigured = "", true
+
+	lifecycle, err := Lifecycle{Dialect: "mysql", Operation: "create"}.Command(admin)
+
+	if err != nil || slices.Contains(lifecycle.Arguments, "-p") || slices.Contains(mysqlScript(admin, "SELECT 1;", true).Arguments, "-p") {
+		t.Errorf("statements ask for a password: %v, %q", err, lifecycle.Arguments)
 	}
 }
 

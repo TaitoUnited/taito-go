@@ -412,8 +412,11 @@ func synopsis(cmd *cobra.Command) string {
 // user surely meant the taito option: --plan, and --env with an environment
 // of taito.yaml, would otherwise run the command for real or in the wrong
 // environment. Other taito options there get a warning, as tools often have
-// one of the same name, such as docker run --env NAME=VALUE. A "--" ends
-// the check; it and the arguments after it reach the tool unchanged.
+// one of the same name, such as docker run --env NAME=VALUE. Of the
+// shorthands only -e with an environment is refused: the others, such as
+// head -n 5 and kubectl get -o yaml, are too common in tools to warn about.
+// A "--" ends the check; it and the arguments after it reach the tool
+// unchanged.
 func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 || cmd.ArgsLenAtDash() == 0 {
 		return nil
@@ -427,12 +430,12 @@ func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
 		name, value, hasValue := strings.Cut(arg, "=")
 		size := 1
 
-		if name == "--env" && !hasValue && i+2 < len(args) {
+		if (name == "--env" || name == "-e") && !hasValue && i+2 < len(args) {
 			value, size = args[i+2], 2
 		}
 
 		switch {
-		case name == "--plan" || name == "--env" && app.isEnvironment(value):
+		case name == "--plan" || (name == "--env" || name == "-e") && app.isEnvironment(value):
 			at := i + 1
 			path := strings.Fields(strings.TrimPrefix(cmd.CommandPath(), rootName+" "))
 			corrected := slices.Concat([]string{"taito"}, path, givenOptions(cmd), args[at:at+size], args[:at], args[at+size:])

@@ -118,12 +118,19 @@ func ParseLinkURLs(text string) []LinkEntry {
 	return entries
 }
 
-// linkURLs writes links as link_urls, an entry a line in name order.
+// linkURLs writes links as link_urls, an entry a line in name order. It
+// leaves out a link whose URL or description contains *, which separates
+// the entries: validation rejects one only with a legacy section.
 func linkURLs(links map[string]Link) string {
 	lines := make([]string, 0, len(links))
 
 	for _, name := range slices.Sorted(maps.Keys(links)) {
 		link := links[name]
+
+		if strings.Contains(link.URL+link.Description, "*") {
+			continue
+		}
+
 		line := "* " + name + linkSuffixes[link.EnvSuffix]
 
 		if link.Label != "" {

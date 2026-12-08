@@ -84,7 +84,9 @@ has a loopback address of its own, so Taito bridges the two:
 
 - A loopback host in the arguments and settings of a tool, such as
   `--host 127.0.0.1` or `PGHOST=localhost`, becomes `host.docker.internal`,
-  the name of your computer in a container.
+  the name of your computer in a container. What runs elsewhere keeps its
+  host: the command after `--` of `kubectl`, and the SQL of `psql -c` and
+  `mysql -e`.
 - The ports of `taito kubernetes forward` and `taito database proxy` are
   published on your computer, and the tool listens on every address of its
   container (`Forwarding from 0.0.0.0:8080`).

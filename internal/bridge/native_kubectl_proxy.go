@@ -142,7 +142,9 @@ func (step nativeStep) aroundProxies(ready string, proxies ...process.Command) e
 	for _, command := range slices.Backward(proxies) {
 		inner := run
 		run = func(ctx context.Context) error {
-			proxy := database.Proxy{Command: command, Ready: ready, Streams: step.streams}
+			// The runner of the step traces the proxy and, in container
+			// mode, runs it in the tools container.
+			proxy := database.Proxy{Command: command, Ready: ready, Runner: step.runner}
 
 			if process.Verbose() || step.ci() {
 				proxy.Log = step.stderr()

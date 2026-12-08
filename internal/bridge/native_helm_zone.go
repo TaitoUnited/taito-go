@@ -98,8 +98,14 @@ func (step nativeStep) installZoneChart(chart string) error {
 		return err
 	}
 
-	upgrade := process.New("", "helm", "upgrade", "--debug", "--install", "--namespace", "taito-zone").
-		With(options...).With(chart, chartPath)
+	upgrade := process.New("", "helm", "upgrade")
+
+	// --debug prints the values, which have the secrets substituted in.
+	if step.getenv("taito_debug") == "true" {
+		upgrade = upgrade.With("--debug")
+	}
+
+	upgrade = upgrade.With("--install", "--namespace", "taito-zone").With(options...).With(chart, chartPath)
 
 	return step.run(upgrade)
 }

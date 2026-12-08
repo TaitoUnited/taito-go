@@ -93,6 +93,11 @@ func TestFileStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The copy for Docker Compose goes too.
+	if _, err := os.Stat(filepath.Join(directory, "changed", "dev", "app-db.cert")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the changed copy remains: %v", err)
+	}
+
 	if value, err := store.Read(ctx, "", "app-db.cert", "manual"); err != nil || value != "" {
 		t.Fatalf("deleted value = %q, %v", value, err)
 	}
@@ -101,6 +106,37 @@ func TestFileStore(t *testing.T) {
 
 	if _, err := store.Read(ctx, "", "app-db.cert", "manual"); !process.IsInterrupted(ctx, err) {
 		t.Fatalf("a failed fetch reads as %v", err)
+	}
+}
+
+// A name never reaches a file outside the directory of the environment.
+func TestFileStoreRejectsPaths(t *testing.T) {
+	directory := t.TempDir()
+	outside := filepath.Join(directory, "outside.y")
+
+	if err := os.WriteFile(outside, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	store := FileStore{Directory: filepath.Join(directory, "secrets"), Env: "dev"}
+	ctx := context.Background()
+
+	for _, name := range []string{"x/../../../outside.y", "a/b.c"} {
+		if value, err := store.Read(ctx, "", name, "manual"); err == nil {
+			t.Errorf("read %s: %q", name, value)
+		}
+
+		if err := store.Delete(ctx, "", name); err == nil {
+			t.Errorf("deleted %s", name)
+		}
+
+		if err := store.Write(ctx, "", name, "manual", []byte("x")); err == nil {
+			t.Errorf("wrote %s", name)
+		}
+	}
+
+	if data, err := os.ReadFile(outside); err != nil || string(data) != "keep" {
+		t.Fatalf("outside = %q, %v", data, err)
 	}
 }
 

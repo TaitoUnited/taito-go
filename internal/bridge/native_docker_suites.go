@@ -155,6 +155,10 @@ func (step nativeStep) dockerTest() error {
 
 	run := process.Bash(`taito::execute_on_host_fg "$1"`, before+commands)
 	run.Redact = secrets
+	// The helper echoes the script, test values included, to taito_vout.
+	// The script was printed above with the secrets masked, so silence that
+	// echo. A taito that the script runs sets its own taito_vout.
+	run.Environment = []string{"taito_vout=/dev/null"}
 
 	if err := step.run(run); err != nil {
 		if process.IsInterrupted(step.ctx, err) {

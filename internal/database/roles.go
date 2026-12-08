@@ -89,14 +89,10 @@ func (roles Roles) maintenance(connection Connection) (Connection, error) {
 		return connection, nil
 	}
 
-	admin := roles.MaintenanceDatabase
+	admin, err := postgresMaintenance(roles.MaintenanceDatabase, roles.Admin.Name)
 
-	if admin == "" {
-		admin = "postgres"
-	}
-
-	if !legacyIdentifier.MatchString(admin) || admin == roles.Admin.Name {
-		return Connection{}, fmt.Errorf("choose a valid PostgreSQL maintenance database other than %q", roles.Admin.Name)
+	if err != nil {
+		return Connection{}, err
 	}
 
 	connection.Name = admin
@@ -129,12 +125,10 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 	var sql strings.Builder
 
 	if roles.Dialect == "mysql" {
-		sql.WriteString("SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES';\n")
+		sql.WriteString(mysqlNoBackslashEscapes + ";\n")
 
 		for _, role := range roles.managed() {
-			account, password := mysqlAccount(role.User), mysqlLiteral(role.Password)
-			fmt.Fprintf(&sql, "CREATE USER IF NOT EXISTS %s IDENTIFIED BY %s WITH MAX_USER_CONNECTIONS 40;\n", account, password)
-			fmt.Fprintf(&sql, "ALTER USER %s IDENTIFIED BY %s;\n", account, password)
+			writeMySQLUser(&sql, role.Credentials)
 		}
 
 		command := mysqlScript(admin, sql.String(), true)
@@ -159,6 +153,9 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 
 		fmt.Fprintf(&sql, "SELECT %s WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s) \\gexec\n",
 			postgresLiteral("CREATE ROLE "+user), postgresLiteral(role.User))
+		// The password is plain text in the statement, which the server
+		// log records when log_statement is ddl or all, or when the
+		// statement fails; the server stores only its hash.
 		fmt.Fprintf(&sql, "ALTER ROLE %s WITH LOGIN PASSWORD %s%s CONNECTION LIMIT %d;\n", user, postgresLiteral(role.Password), options, limit)
 		fmt.Fprintf(&sql, "ALTER ROLE %s SET statement_timeout = '%s';\n", user, timeout)
 	}
@@ -189,11 +186,12 @@ func (roles Roles) Create() (process.Command, error) {
 
 	if roles.Dialect == "mysql" {
 		admin, _ := roles.maintenance(roles.Admin)
-		pattern := mysqlIdentifier(strings.NewReplacer("_", "\\_", "%", "\\%").Replace(name))
-		statements := []string{"CREATE DATABASE " + mysqlIdentifier(name)}
+		// The user names are string literals, which mysqlLiteral quotes for
+		// this mode.
+		statements := []string{mysqlNoBackslashEscapes, "CREATE DATABASE " + mysqlIdentifier(name)}
 
 		for _, role := range roles.managed() {
-			statements = append(statements, fmt.Sprintf("GRANT %s ON %s.* TO %s", role.privileges, pattern, mysqlAccount(role.User)))
+			statements = append(statements, role.grant(name))
 		}
 
 		return clientCommand("mysql", "", "", nil, admin).With("--protocol=TCP", "--execute", strings.Join(statements, "; ")), nil

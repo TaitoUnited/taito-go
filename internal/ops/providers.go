@@ -106,6 +106,10 @@ func (providers Providers) FindSecret(ctx context.Context, config project.Effect
 		return value, found, nil
 	}
 
+	if ref.Google == nil {
+		return nil, false, noSecretProvider(config, alias)
+	}
+
 	client := providers.google(config, ref.Google.Project)
 
 	return client.Read(ctx, ref.Google.Name)
@@ -138,7 +142,7 @@ func (providers Providers) SecretCommand(config project.Effective, alias string,
 	}
 
 	if ref.Google == nil {
-		return process.Command{}, fmt.Errorf("secret target %q has no provider in %s", alias, config.Path)
+		return process.Command{}, noSecretProvider(config, alias)
 	}
 
 	client := providers.google(config, ref.Google.Project)
@@ -148,6 +152,11 @@ func (providers Providers) SecretCommand(config project.Effective, alias string,
 	}
 
 	return client.ReadCommand(ref.Google.Name), nil
+}
+
+// noSecretProvider is the error of a secret target without a provider.
+func noSecretProvider(config project.Effective, alias string) error {
+	return fmt.Errorf("secret target %q has no provider in %s", alias, config.Path)
 }
 
 // SecretVariable reads a secret for use as an environment variable value.
@@ -188,6 +197,10 @@ func (providers Providers) WriteSecret(ctx context.Context, config project.Effec
 		return client.Write(ctx, kube.Name, map[string][]byte{kube.Key: value}, create)
 	}
 
+	if ref.Google == nil {
+		return noSecretProvider(config, alias)
+	}
+
 	client := providers.google(config, ref.Google.Project)
 
 	return client.Write(ctx, ref.Google.Name, value, create)
@@ -204,7 +217,8 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 
 	connection := database.Connection{
 		Directory: config.Directory, Name: db.Name, Host: db.Host, Port: strconv.Itoa(db.TCPPort()),
-		Credentials: database.Credentials{User: db.ConnectionUser()},
+		Credentials:        database.Credentials{User: db.ConnectionUser()},
+		PasswordConfigured: db.PasswordEnv != "" || db.PasswordSecret != "",
 	}
 
 	if credentials {
@@ -284,6 +298,7 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 
 	if db.MasterUser != "" {
 		admin.Credentials = database.Credentials{User: db.MasterUser}
+		admin.PasswordConfigured = db.MasterPasswordEnv != "" || db.MasterPasswordSecret != ""
 
 		if credentials {
 			if admin.Password, err = providers.password(ctx, config, alias, db.MasterPasswordEnv, db.MasterPasswordSecret); err != nil {

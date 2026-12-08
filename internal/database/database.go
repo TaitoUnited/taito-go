@@ -27,8 +27,12 @@ type Connection struct {
 	Port      string
 	Name      string
 	Credentials
-	MySQLTLS    *MySQLTLS
-	Environment []string
+	// PasswordConfigured tells that the configuration has a password for
+	// the user, which a connection for a plan leaves out. Without a
+	// password and without it, the MySQL client asks for one.
+	PasswordConfigured bool
+	MySQLTLS           *MySQLTLS
+	Environment        []string
 }
 
 // MySQLTLS configures the TLS of a MySQL client: an --ssl-mode such as
@@ -237,7 +241,10 @@ func clientCommand(dialect, operation, file string, options []string, connection
 
 		argv = append(argv, connection.MySQLTLS.options()...)
 
-		if credentials.Password == "" {
+		// Without a password in the configuration the client asks for one,
+		// as psql does by itself. A plan leaves a configured password out,
+		// and must not show the prompt that the run does not have.
+		if credentials.Password == "" && !connection.PasswordConfigured {
 			argv = append(argv, "-p")
 		}
 
@@ -261,7 +268,8 @@ func clientCommand(dialect, operation, file string, options []string, connection
 }
 
 // passwordSecret sets variable to password, or leaves it unset without a
-// password so that the client can use its own password file.
+// password so that the client can use its own password file, such as
+// ~/.pgpass or ~/.my.cnf.
 func passwordSecret(variable, password string) []string {
 	if password == "" {
 		return nil

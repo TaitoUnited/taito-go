@@ -14,8 +14,10 @@ func (app *App) doctorCommand() *cobra.Command {
 		use:   "doctor",
 		short: "Check the project configuration and the tools it needs",
 		long: "Doctor finds the nearest taito.yaml, checks that it loads, and reports where each tool that the\n" +
-			"project needs is installed, such as docker, kubectl, terraform or psql. It does not run the tools\n" +
-			"or change anything. With --env it checks the tools of that environment.\n\n" +
+			"project needs is installed, such as docker, kubectl, terraform or psql. It changes nothing. It runs\n" +
+			"the tools only for their versions, with --strict, and in container mode it starts a short-lived\n" +
+			"container of the tools image, if Docker has it, to check how the tools reach the ports of this\n" +
+			"computer. With --env it checks the tools of that environment.\n\n" +
 			"For a missing tool it tells how to install it. It also lists the tools of tools.versions in\n" +
 			"taito.yaml, with the version that the project requires.\n\n" +
 			"Doctor exits with status 0 even when tools are missing. With --strict it also checks tool versions\n" +

@@ -146,6 +146,8 @@ func TestPluginEntryErrors(t *testing.T) {
 		"version: 1\nplugins: [acme.yaml]\n":                                                                                                                      "taito.yaml:2:11: plugin acme: set required setting \"region\"; limit the plugin with environments",
 		"version: 1\nplugins: [{path: acme.yaml, environments: [dev]}]\nenvironments: {dev: {}}\n":                                                                "taito.yaml:2:11: environment \"dev\": plugin acme: set required setting \"region\"",
 		"version: 1\nplugins: [{path: acme.yaml, environments: [dev], settings: {region: eu}}]\nenvironments: {dev: {plugins: {acme: {settings: {debug: 1}}}}}\n": "taito.yaml:3:57: environment \"dev\": plugin acme: setting debug: want a boolean",
+		"version: 1\nplugins: [{path: acme.yaml, settings: {region: eu}}]\nenvironments: {dev: {plugins: {acme: nonsense}}}\n":                                    "taito.yaml:3:38: environment \"dev\": plugins.acme must be a mapping with settings",
+		"version: 1\nplugins: [{path: acme.yaml, settings: {region: eu}}]\nenvironments: {dev: {plugins: {acme: {settings: [1, 2]}}}}\n":                          "taito.yaml:3:49: environment \"dev\": plugins.acme.settings must map setting names to values",
 	} {
 		root := writeProject(t, map[string]string{ConfigName: config, "acme.yaml": settingsManifest})
 		file, err := LoadFrom(root)
@@ -168,5 +170,32 @@ func TestVersionOnePluginsHaveNoSettings(t *testing.T) {
 
 	if _, err := LoadFrom(root); err == nil || !strings.Contains(err.Error(), `unknown setting "x"`) {
 		t.Fatalf("error %v", err)
+	}
+}
+
+// TestNullPluginOverrides keeps the settings of the entry when an
+// environment overrides a plugin or its settings with null.
+func TestNullPluginOverrides(t *testing.T) {
+	root := writeProject(t, map[string]string{
+		ConfigName: "version: 1\nplugins: [{path: acme.yaml, settings: {region: eu, replicas: 3}}]\n" +
+			"environments: {dev: {plugins: {acme: {settings: null}}}, test: {plugins: {acme: null}}}\n",
+		"acme.yaml": settingsManifest,
+	})
+	file, err := LoadFrom(root)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, environment := range []string{"dev", "test"} {
+		config, err := file.Resolve(environment)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if settings := config.Plugins[0].Settings; settings["region"] != "eu" || settings["replicas"] != 3 {
+			t.Errorf("%s: settings %v", environment, settings)
+		}
 	}
 }

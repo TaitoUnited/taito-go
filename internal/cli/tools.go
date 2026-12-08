@@ -175,7 +175,8 @@ func (app *App) toolsNetwork(docker process.Runner) string {
 // network reaches a port on the loopback address of this computer. It does
 // on Linux; in a Docker virtual machine it depends on the product and its
 // settings. checked is false when the check could not run, such as when
-// Docker has no such image.
+// Docker has no such image: the check never pulls one, which could take
+// longer than its timeout.
 func hostNetworkReachesHost(docker process.Runner, image string) (reaches, checked bool) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 
@@ -200,7 +201,7 @@ func hostNetworkReachesHost(docker process.Runner, image string) (reaches, check
 
 	defer cancel()
 
-	probe := process.New("", "docker", "run", "--rm", "--network", process.HostNetwork, "--entrypoint", "bash", image,
+	probe := process.New("", "docker", "run", "--rm", "--network", process.HostNetwork, "--pull=never", "--entrypoint", "bash", image,
 		"-c", "exec 3<>/dev/tcp/127.0.0.1/"+port)
 	probe.Label = "tools network check"
 
@@ -293,7 +294,16 @@ func (cache networkCache) write(network string) {
 		return
 	}
 
-	entries := map[string]cachedNetwork{cache.key: {Network: network, Checked: time.Now().UTC()}}
+	// Keep the answers for other Docker endpoints that are still fresh.
+	entries := cache.entries()
+
+	for key, entry := range entries {
+		if time.Since(entry.Checked) > 7*24*time.Hour {
+			delete(entries, key)
+		}
+	}
+
+	entries[cache.key] = cachedNetwork{Network: network, Checked: time.Now().UTC()}
 	data, err := json.Marshal(entries)
 
 	if err != nil || os.MkdirAll(filepath.Dir(cache.path), 0o755) != nil {

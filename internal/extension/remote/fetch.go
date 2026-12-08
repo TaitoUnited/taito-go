@@ -65,7 +65,7 @@ func (cache Cache) fetchGit(ctx context.Context, source Source, files string) (s
 		output, err := git.Output(ctx, args...)
 
 		if stderr := strings.TrimSpace(process.Stderr(err)); stderr != "" {
-			err = errors.New(stderr)
+			err = gitError{message: stderr, err: err}
 		}
 
 		return strings.TrimSpace(string(output)), err
@@ -102,6 +102,17 @@ func (cache Cache) fetchGit(ctx context.Context, source Source, files string) (s
 
 	return commit, os.RemoveAll(filepath.Join(files, ".git"))
 }
+
+// gitError shows the diagnostics of a failed git command, and unwraps to
+// its error, so that callers still see an interruption or the exit status.
+type gitError struct {
+	message string
+	err     error
+}
+
+func (err gitError) Error() string { return err.message }
+
+func (err gitError) Unwrap() error { return err.err }
 
 // httpsOnly is the client for archives: it follows only https redirects.
 var httpsOnly = &http.Client{

@@ -113,13 +113,14 @@ func TestSecretGenerate(t *testing.T) {
 		}
 	}
 
-	for _, args := range [][]string{
-		{"secret", "generate", "--type", "hex", "jwt"},
-		{"secret", "generate", "--type", "uuid", "--length", "4", "jwt"},
-		{"secret", "generate", "--length", "0", "jwt"},
+	// The error names the option at fault.
+	for flag, args := range map[string][]string{
+		"--type hex: ": {"secret", "generate", "--type", "hex", "jwt"},
+		"--length 4: ": {"secret", "generate", "--type", "uuid", "--length", "4", "jwt"},
+		"--length 0: ": {"secret", "generate", "--length", "0", "jwt"},
 	} {
-		if out := secretRun(t, &processtest.Runner{}, "", args...); out.err == nil || len(out.runner.Calls) != 0 {
-			t.Errorf("%q: accepted: %v", args, out.err)
+		if out := secretRun(t, &processtest.Runner{}, "", args...); out.err == nil || !strings.HasPrefix(out.err.Error(), flag) || len(out.runner.Calls) != 0 {
+			t.Errorf("%q: accepted or wrong option: %v", args, out.err)
 		}
 	}
 

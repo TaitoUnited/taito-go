@@ -223,11 +223,32 @@ func (app *App) execTask(ctx context.Context, plan taskPlan) error {
 		return fmt.Errorf("find executable for task %q: %w", plan.name, err)
 	}
 
-	if err := syscall.Exec(program, command, plan.environment(secrets)); err != nil {
+	// The runner traces the other commands; this one replaces taito.
+	if app.verbose || process.Verbose() {
+		_, _ = fmt.Fprintln(app.Stderr, "+", plan.trace(command, secrets).String())
+	}
+
+	if err := execProcess(program, command, plan.environment(secrets)); err != nil {
 		return fmt.Errorf("start task %q: %w", plan.name, err)
 	}
 
 	return nil
+}
+
+// execProcess replaces taito with a program; tests replace it.
+var execProcess = syscall.Exec
+
+// trace returns the command that a verbose trace prints for the task: the
+// variables that taito sets, with the values of the secrets as ***.
+func (plan taskPlan) trace(invocation []string, secrets map[string]string) process.Command {
+	command := process.New(plan.directory, invocation...)
+	command.Environment = []string{plan.selectedEnvironment()}
+
+	for _, name := range sortedKeys(secrets) {
+		command.Secrets = append(command.Secrets, name+"="+secrets[name])
+	}
+
+	return command
 }
 
 func (plan taskPlan) checkEnvironment() error {

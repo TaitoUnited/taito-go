@@ -9,7 +9,7 @@ sidebar:
 
 Enables the Taito CLI 1.x compatibility runtime and its Bash plugins for the project.
 
-Only projects that still use Taito CLI 1.x plugins need this section. With it, the commands that are not Go commands run in the Taito CLI 1.x compatibility runtime, which gets the settings of `taito.yaml` as Bash variables.
+Only projects that still use Taito CLI 1.x plugins need this section. The commands that are not Go commands run in the Taito CLI 1.x compatibility runtime, which gets the settings of `taito.yaml` as Bash variables, unless the project still has a `taito-config.sh` and no `legacy` section. This section adds the plugins and other settings of that runtime.
 
 Environments can override the section; see [environments](/reference/config/environments/).
 
@@ -24,7 +24,7 @@ Environments can override the section; see [environments](/reference/config/envi
 
 ## Exports to plugins
 
-When `taito.yaml` has a `legacy` section, the Bash runtime and its plugins get these settings as environment variables. NAME stands for the name of an entry.
+The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
 
 | Setting | Variables |
 | --- | --- |

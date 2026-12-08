@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/signal"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -67,10 +66,10 @@ func (proxy Proxy) Run(ctx context.Context, continuation []string) error {
 // runs run and stops the proxy afterwards. The context of run is cancelled
 // when the proxy exits under it.
 func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) error {
-	// Until run takes over the terminal, a signal stops the proxy and
-	// taito. While it runs, the runner handles them.
+	// Until the proxy is ready, a signal stops the proxy and taito. Then the
+	// signals are left to run, its runner and WithSignals, or stop taito.
 	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	process.NotifyShutdown(signals)
 
 	defer signal.Stop(signals)
 
@@ -98,12 +97,14 @@ func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) 
 	case <-background.Done():
 		return proxyStopped(background, output, "before it was ready")
 	case <-timer.C:
-		return fmt.Errorf("database proxy did not report readiness within %s", timeout)
+		return withTail(fmt.Errorf("database proxy did not report readiness within %s", timeout), output)
 	case received := <-signals:
 		return process.Interrupted{Signal: received}
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	}
+
+	signal.Stop(signals)
 
 	// The database command is stopped when the proxy exits under it.
 	ctx, cancel := context.WithCancelCause(ctx)
@@ -138,8 +139,13 @@ func proxyStopped(background *process.Background, output *process.Marker, when s
 		err = fmt.Errorf("%w: %w", err, exit)
 	}
 
+	return withTail(err, output)
+}
+
+// withTail adds the latest output of the proxy to err.
+func withTail(err error, output *process.Marker) error {
 	if tail := strings.TrimSpace(output.Tail()); tail != "" {
-		err = fmt.Errorf("%w\n%s", err, tail)
+		return fmt.Errorf("%w\n%s", err, tail)
 	}
 
 	return err

@@ -24,11 +24,11 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `label` | string | - | - | Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it. Format: no whitespace, `*`, `=` or `#`. |
 | `envSuffix` | string | - | - | How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. One of `optional`, `required`. |
 
-- With a `legacy` section, `url` and `description` cannot contain `*`.
+- With a `legacy` section, `url` and `description` cannot contain `*`; without one, the Taito CLI 1.x commands do not get a link that contains it.
 
 ## Exports to plugins
 
-When `taito.yaml` has a `legacy` section, the Bash runtime and its plugins get these settings as environment variables. NAME stands for the name of an entry.
+The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
 
 | Setting | Variables |
 | --- | --- |

@@ -26,6 +26,7 @@ func TestProjectConfigValidation(t *testing.T) {
 		"version: 1\nunknown: true":   "taito.yaml:2:1: field unknown is not allowed here",
 		"version: 1\nversion: 1":      "taito.yaml:2:1: mapping key \"version\" already defined at line 1",
 		"version: 1\n---\nversion: 1": "single YAML document",
+		"version: 1\nenvironments: {dev: {}}\nenvironments: {prod: {}}":                                         "taito.yaml:3:1: mapping key \"environments\" already defined at line 2",
 		"version: 1\ntasks: {x: {command: 'echo hello'}}":                                                       "cannot unmarshal",
 		"version: 1\ntasks: {x: {command: []}}":                                                                 "taito.yaml:2:9: task \"x\" needs a command",
 		"version: 1\ntasks: {x: {command: [echo], workingDirectory: ../outside}}":                               "relative to the project root",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -99,14 +100,22 @@ printf '{"type":"value","name":"args","value":"%s"}\n' "$*" >> "$TAITO_OUTPUT"
 `)
 	writeFile(t, filepath.Join(dir, "context.json"), `{"protocol":1,"command":"env-apply","environment":"dev","args":["ignored"]}`)
 
-	var stdout, stderr bytes.Buffer
+	// The outputs are JSON lines with or without --output json, as the
+	// help says.
+	for _, options := range [][]string{nil, {"--output", "json"}} {
+		var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: process.Exec{}, Dir: dir}
-	err := run(t.Context(), app, []string{"extension", "run", "--context", filepath.Join(dir, "context.json"),
-		filepath.Join(dir, "taito-plugin.yaml"), "sync", "one", "--two"})
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: process.Exec{}, Dir: dir}
+		err := run(t.Context(), app, slices.Concat(options, []string{"extension", "run", "--context", filepath.Join(dir, "context.json"),
+			filepath.Join(dir, "taito-plugin.yaml"), "sync", "one", "--two"}))
 
-	if err != nil || stdout.String() != `{"type":"value","name":"args","value":"fixed one --two"}`+"\n" {
-		t.Fatalf("outputs %q, %v\n%s", stdout.String(), err, stderr.String())
+		if err != nil || stdout.String() != `{"type":"value","name":"args","value":"fixed one --two"}`+"\n" {
+			t.Fatalf("%q: outputs %q, %v\n%s", options, stdout.String(), err, stderr.String())
+		}
+	}
+
+	if help := invoke(t, "", "extension", "run", "--help"); !strings.Contains(help.stdout, "with or without --output json") {
+		t.Errorf("help: %s", help.stdout)
 	}
 }
 

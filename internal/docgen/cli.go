@@ -683,6 +683,12 @@ var environmentVariables = [][2]string{
 	{"TAITO_GO_CONTAINER_RUNNER", "The Taito CLI 1.x runtime that runs the commands that are not Go commands in the current environment, instead of in a new tools container. " +
 		"The Taito CLI images set it to `/taito-cli/legacy/src/taito`, because taito already runs in the tools container there. " +
 		"On your computer, leave it unset: the commands then run in the tools container."},
+	{"TAITO_TOOLS", "Where the commands in `taito --help` run their tools: `host` from `PATH`, `container` in containers of the tools image. " +
+		"It overrides `tools.mode` of `~/.taito/settings.yaml`. Without either, the tools run in the tools image when one is set and Docker is installed, and from `PATH` otherwise."},
+	{"TAITO_TOOLS_IMAGE", "The tools image of container mode. It overrides `tools.image` of `taito.yaml`, which overrides `tools.image` of `~/.taito/settings.yaml`."},
+	{"TAITO_TOOLS_NETWORK", "The Docker network of the tool containers: `host`, `bridge` or the name of another network. It overrides `tools.network` of `~/.taito/settings.yaml`. " +
+		"Unset or `auto` uses the host network where a container reaches this computer through it, and `bridge` where it does not."},
+	{"TAITO_TOOLS_RUN_OPTIONS", "Extra options of `docker run` for the tool containers, separated by spaces."},
 	{"TAITO_CONTEXT", "Set for extension steps: the JSON file that describes the command. The `taito ext` helpers read it."},
 	{"TAITO_OUTPUT", "Set for extension steps: the file that steps write their outputs and secrets to, as `taito ext secret set` does."},
 	{"The `passwordEnv` of a database", "The variable that `passwordEnv` names in a database of taito.yaml holds the password of the database user."},

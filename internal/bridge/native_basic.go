@@ -58,7 +58,8 @@ func (step nativeStep) saveAdminCredentials() error {
 	return nil
 }
 
-// printConfiguration prints the exported configuration.
+// printConfiguration prints the exported configuration, with the values of
+// names that look secret, such as secret_value_1, masked as ***.
 func (step nativeStep) printConfiguration() error {
 	entries := step.environ()
 	slices.Sort(entries)
@@ -68,6 +69,10 @@ func (step nativeStep) printConfiguration() error {
 
 		if strings.HasPrefix(name, "BASH_FUNC_") {
 			continue
+		}
+
+		if process.SecretName(name) && value != "" {
+			value = "***"
 		}
 
 		step.println(name + "=" + process.Quote(value))

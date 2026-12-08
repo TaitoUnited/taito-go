@@ -295,7 +295,32 @@ func (file File) resolvePlugins(environment string) ([]Plugin, error) {
 	return resolved, errors.Join(problems...)
 }
 
-// settingsOverride returns environments.ENV.plugins.NAME.settings, or nil.
+// checkPluginOverrides checks that each plugin of environments.ENV.plugins
+// and its settings are mappings or null. Merged onto the settings of the
+// entry, any other value would replace them all.
+func checkPluginOverrides(environment string, plugins *yaml.Node) []error {
+	var problems []error
+
+	for index := 0; plugins != nil && index+1 < len(plugins.Content); index += 2 {
+		name, override := plugins.Content[index].Value, dereference(plugins.Content[index+1])
+
+		if !isNull(override) && override.Kind != yaml.MappingNode {
+			problems = append(problems, positioned(override, fmt.Errorf("environment %q: plugins.%s must be a mapping with settings", environment, name)))
+			continue
+		}
+
+		if index := keyIndex(override, "settings"); index >= 0 {
+			if settings := dereference(override.Content[index+1]); !isNull(settings) && settings.Kind != yaml.MappingNode {
+				problems = append(problems, positioned(settings, fmt.Errorf("environment %q: plugins.%s.settings must map setting names to values", environment, name)))
+			}
+		}
+	}
+
+	return problems
+}
+
+// settingsOverride returns environments.ENV.plugins.NAME.settings, or nil
+// when the environment does not override them; a null overrides nothing.
 func (file File) settingsOverride(environment, name string) *yaml.Node {
 	overlay := file.pluginOverlays[environment]
 
@@ -305,6 +330,10 @@ func (file File) settingsOverride(environment, name string) *yaml.Node {
 		}
 
 		overlay = dereference(overlay.Content[keyIndex(overlay, key)+1])
+	}
+
+	if overlay == nil || overlay.Kind != yaml.MappingNode {
+		return nil
 	}
 
 	return overlay

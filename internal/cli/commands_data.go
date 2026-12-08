@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -246,16 +247,27 @@ func (app *App) throughProxy(ctx context.Context, config project.Effective, alia
 	}
 
 	return proxy.Around(ctx, func(ctx context.Context) error {
-		for deadline := time.Now().Add(proxyPortWait); !listening(address) && time.Now().Before(deadline); {
-			select {
-			case <-ctx.Done():
-				return context.Cause(ctx)
-			case <-time.After(100 * time.Millisecond):
-			}
+		if err := waitForPort(ctx, address); err != nil {
+			return err
 		}
 
 		return run(ctx)
 	})
+}
+
+// waitForPort waits up to proxyPortWait for address to accept connections,
+// after the proxy that forwards it has reported that it is ready. It does
+// not fail when the time is up: the command that follows tells why.
+func waitForPort(ctx context.Context, address string) error {
+	for deadline := time.Now().Add(proxyPortWait); !listening(address) && time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+
+	return nil
 }
 
 func (app *App) migrateCommand() *cobra.Command {
@@ -417,6 +429,11 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 	if len(args) == 2 {
 		var err error
 
+		// Nothing forwards a port to a database with a local proxy.
+		if db.Proxy.Local != nil {
+			return usageErrorf(cmd, "database target %q has a local proxy, which forwards no port; omit PORT", args[0])
+		}
+
 		if port, err = workload.ParseTCPPort(args[1]); err != nil {
 			return asUsageError(cmd, err)
 		}
@@ -436,6 +453,11 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 		endpoint := database.PublishedEndpoint(port, db.Name)
 
 		return app.write(endpoint, endpoint.Write)
+	}
+
+	// A running proxy prints the proxy's own output, not JSON.
+	if app.jsonOutput() && !app.plan {
+		return usageErrorf(cmd, "--output json needs --plan, or a database with a local proxy")
 	}
 
 	if app.plan && db.Proxy.Kubernetes != nil {
@@ -458,21 +480,29 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 		return app.execute(cmd.Context(), config, append([]process.Command{proxy}, steps...))
 	}
 
-	// The proxy expects the command after a "--" and runs it in the current
-	// directory.
-	var continuation []string
-
-	if len(command) > 0 {
-		continuation = append([]string{"--"}, command...)
-	}
-
 	run := database.Proxy{Command: proxy, Ready: ready, Runner: app.Runner, Streams: app.streams()}
 
 	if app.verbose {
 		run.Log = app.Stderr
 	}
 
-	return run.Run(cmd.Context(), continuation)
+	if len(command) == 0 {
+		return run.Run(cmd.Context(), nil)
+	}
+
+	// The command runs in the current directory once the port accepts
+	// connections, as with the proxy that the database commands start: a
+	// proxy may report that it is ready a moment before its port opens.
+	step := process.New("", command...)
+	step.Environment = []string{database.ProxyActive + "=true"}
+
+	return run.Around(cmd.Context(), func(ctx context.Context) error {
+		if err := waitForPort(ctx, net.JoinHostPort(database.LoopbackAddress, port)); err != nil {
+			return err
+		}
+
+		return process.Use(app.Runner).Run(ctx, step, run.Streams)
+	})
 }
 
 func (app *App) secretCommands() []*cobra.Command {
@@ -616,10 +646,18 @@ func (app *App) generateSecret(cmd *cobra.Command, alias, kind string, length in
 		size = []string{strconv.Itoa(length)}
 	}
 
+	// The generator also checks the options, so a plan generates a value
+	// too, which it does not use.
 	value, err := generate.Random(kind, size)
 
-	if err != nil {
+	switch {
+	case err == nil:
+	case !slices.Contains([]string{"string", "words", "uuid"}, kind):
 		return usageErrorf(cmd, "--type %s: %v", kind, err)
+	case len(size) > 0:
+		return usageErrorf(cmd, "--length %d: %v", length, err)
+	default:
+		return err
 	}
 
 	config, err := app.resolve()

@@ -39,11 +39,11 @@ zone() {
 kubectl config set-context acme-zone --namespace=kube-system --cluster=acme-cluster --user=acme-admin
 kubectl config use-context acme-zone
 helm dependency update ./helm/ingress
-helm upgrade --debug --install --namespace taito-zone -f ./helm/ingress/values-tmp.yaml ingress ./helm/ingress
+helm upgrade --install --namespace taito-zone -f ./helm/ingress/values-tmp.yaml ingress ./helm/ingress
 ip: 203.0.113.5
 missing: ""
 helm dependency update ./helm/monitoring
-helm upgrade --debug --install --namespace taito-zone monitoring ./helm/monitoring
+helm upgrade --install --namespace taito-zone monitoring ./helm/monitoring
 EXPECTED
   [[ ! -e helm/ingress/values-tmp.yaml ]]
 }

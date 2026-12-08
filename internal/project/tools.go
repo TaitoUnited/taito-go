@@ -42,17 +42,20 @@ func (tools *Tools) validate() error {
 	var problems []error
 
 	if tools.Image != "" && !validImageReference(tools.Image) {
-		problems = append(problems, errors.New("tools.image must be an image reference without spaces"))
+		problems = append(problems, entry(errors.New("tools.image must be an image reference without spaces"), "tools", "image"))
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(tools.Versions)) {
 		if !slices.Contains(VersionedTools, name) {
-			problems = append(problems, fmt.Errorf("tools.versions has an unknown tool %q; known tools: %s", name, strings.Join(VersionedTools, ", ")))
+			problems = append(problems, entry(fmt.Errorf("tools.versions has an unknown tool %q; known tools: %s", name, strings.Join(VersionedTools, ", ")),
+				"tools", "versions", name))
+
 			continue
 		}
 
 		if !versionPrefix.MatchString(tools.Versions[name]) {
-			problems = append(problems, fmt.Errorf("tools.versions.%s must be a version such as \"4\", \"1.15\" or \"1.15.8\"", name))
+			problems = append(problems, entry(fmt.Errorf("tools.versions.%s must be a version such as \"4\", \"1.15\" or \"1.15.8\"", name),
+				"tools", "versions", name))
 		}
 	}
 

@@ -20,7 +20,8 @@
 // # Secret store providers
 //
 // A secret store provider is an executable that gets an operation (read,
-// write or delete) as its argument and a request as JSON on stdin:
+// write or delete) as its last argument, after any arguments that the
+// manifest gives it, and a request as JSON on stdin:
 //
 //	{"protocol": 1, "name": "db.password", "namespace": "app-dev",
 //	 "method": "random", "location": "...", "project": "app",
@@ -100,7 +101,9 @@ type Invocation struct {
 	Databases []Database `json:"databases,omitempty"`
 	// Settings holds the settings that the manifest declares, as the
 	// project gives them in taito.yaml for the environment, defaults
-	// included: strings, numbers (float64), booleans and lists of strings.
+	// included. They are decoded from JSON: a string is a string, a number
+	// a float64, a boolean a bool and a list a []any of strings. The
+	// typed accessors, such as StringSetting, convert them.
 	Settings map[string]any `json:"settings,omitempty"`
 }
 
@@ -115,6 +118,40 @@ func (invocation *Invocation) Setting(name string) (any, bool) {
 func (invocation *Invocation) StringSetting(name string) string {
 	value, _ := invocation.Settings[name].(string)
 	return value
+}
+
+// BoolSetting returns a setting of type boolean, or false when it is not
+// set.
+func (invocation *Invocation) BoolSetting(name string) bool {
+	value, _ := invocation.Settings[name].(bool)
+	return value
+}
+
+// NumberSetting returns a setting of type number, or 0 when it is not set.
+func (invocation *Invocation) NumberSetting(name string) float64 {
+	value, _ := invocation.Settings[name].(float64)
+	return value
+}
+
+// ListSetting returns a setting of type list, or nil when it is not set.
+// Items that are not strings are left out.
+func (invocation *Invocation) ListSetting(name string) []string {
+	switch value := invocation.Settings[name].(type) {
+	case []string:
+		return value
+	case []any:
+		list := make([]string, 0, len(value))
+
+		for _, item := range value {
+			if text, ok := item.(string); ok {
+				list = append(list, text)
+			}
+		}
+
+		return list
+	default:
+		return nil
+	}
 }
 
 // Secret is a secret of the project configuration.

@@ -16,17 +16,16 @@ import (
 func TestContainerMode(t *testing.T) {
 	t.Parallel()
 
-	image := os.Getenv("TAITO_TOOLS_IMAGE")
-
-	if image == "" {
-		image = "taito-tools:base"
-	}
+	image := toolsImage()
 
 	if exec.Command("docker", "image", "inspect", image).Run() != nil {
 		t.Skipf("no %s image; build it with make tools-image", image)
 	}
 
-	network, _ := startBackend(t, postgresImage, []string{"--env", "POSTGRES_PASSWORD=" + databasePassword}, nil,
+	// The database is also published at a port of this computer, as a
+	// database of Docker Compose is.
+	network, server := startBackend(t, postgresImage,
+		[]string{"--env", "POSTGRES_PASSWORD=" + databasePassword, "--publish", "127.0.0.1::5432"}, nil,
 		"pg_isready", "--host", "127.0.0.1", "--username", "postgres")
 
 	p := newProject(t, `version: 1
@@ -40,15 +39,22 @@ databases:
     user: postgres
     passwordEnv: DEMO_DATABASE_PASSWORD
     migrationsDirectory: migrations
+  local:
+    dialect: postgres
+    host: 127.0.0.1
+    port: `+publishedPort(t, server, "5432")+`
+    name: demo
+    user: postgres
+    passwordEnv: DEMO_DATABASE_PASSWORD
 deployments:
   terraform:
     infra:
       directory: infra
 `)
-	p.dockerClient()
-	p.setenv("TAITO_TOOLS", "container")
+	hostNetwork, reason := p.containerMode(image)
+
 	// The tool containers join the network of the database.
-	p.setenv("TAITO_TOOLS_RUN_OPTIONS", "--network "+network)
+	p.setenv("TAITO_TOOLS_NETWORK", network)
 	p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
 
 	t.Run("database commands", func(t *testing.T) {
@@ -95,6 +101,18 @@ deployments:
 		// terraform init runs first and must leave the answer for apply.
 		if out := p.ok("yes\n", "terraform", "module", "apply", "infra"); !strings.Contains(out, "from the container") {
 			t.Fatalf("apply: %s", out)
+		}
+	})
+
+	t.Run("a local port through the host network", func(t *testing.T) {
+		if !hostNetwork {
+			t.Skip(reason)
+		}
+
+		p.setenv("TAITO_TOOLS_NETWORK", "auto")
+
+		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local"); !strings.Contains(got, "notes=2") {
+			t.Fatalf("notes through the published port: %q", got)
 		}
 	})
 

@@ -45,6 +45,14 @@ func Start(command Command, streams IO) (*Background, error) {
 // StartWith is Start for a command that belongs with the commands of
 // runner: it is traced like them.
 func StartWith(runner Runner, command Command, streams IO) (*Background, error) {
+	if container, ok := Use(runner).(Container); ok {
+		var err error
+
+		if command, err = container.Background(command); err != nil {
+			return nil, err
+		}
+	}
+
 	if trace := traceOf(runner); trace != nil {
 		_, _ = fmt.Fprintln(trace, "+", command.String())
 	}

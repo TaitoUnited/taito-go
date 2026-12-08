@@ -33,16 +33,22 @@ type toolCheck struct {
 }
 
 type doctorReport struct {
-	SchemaVersion int         `json:"schemaVersion"`
-	Platform      string      `json:"platform"`
-	Directory     string      `json:"directory"`
-	NativeConfig  string      `json:"nativeConfig,omitempty"`
-	ConfigError   string      `json:"configError,omitempty"`
-	Environment   string      `json:"environment,omitempty"`
-	ProjectConfig string      `json:"projectConfig,omitempty"`
-	Runtime       string      `json:"legacyRuntime,omitempty"`
-	RuntimeError  string      `json:"legacyRuntimeError,omitempty"`
-	Tools         []toolCheck `json:"tools"`
+	SchemaVersion int    `json:"schemaVersion"`
+	Platform      string `json:"platform"`
+	Directory     string `json:"directory"`
+	NativeConfig  string `json:"nativeConfig,omitempty"`
+	ConfigError   string `json:"configError,omitempty"`
+	Environment   string `json:"environment,omitempty"`
+	ProjectConfig string `json:"projectConfig,omitempty"`
+	Runtime       string `json:"legacyRuntime,omitempty"`
+	RuntimeError  string `json:"legacyRuntimeError,omitempty"`
+	// ToolsMode is "host" or "container"; in container mode ToolsImage and
+	// ToolsNetwork tell where the tools of the image run.
+	ToolsMode    string      `json:"toolsMode"`
+	ToolsImage   string      `json:"toolsImage,omitempty"`
+	ToolsNetwork string      `json:"toolsNetwork,omitempty"`
+	ToolsError   string      `json:"toolsError,omitempty"`
+	Tools        []toolCheck `json:"tools"`
 	// Extensions are informational: legacy layouts still run.
 	Extensions []extensionCheck `json:"extensions,omitempty"`
 	// ExtensionSteps are steps of version 2 extensions that do not run
@@ -173,6 +179,18 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		report.RemotePlugins = inspectRemotePlugins(report.NativeConfig)
 	}
 
+	report.ToolsMode = "host"
+
+	if container, ok := app.Runner.(process.Container); ok {
+		report.ToolsMode = "container"
+
+		if report.ToolsImage, err = container.Image(); err != nil {
+			report.ToolsError = err.Error()
+		} else {
+			report.ToolsNetwork = container.Network()
+		}
+	}
+
 	slices.Sort(tools)
 
 	for _, name := range slices.Compact(tools) {
@@ -263,6 +281,10 @@ func (report *doctorReport) inspectExtensions(legacy []*project.LegacyConfig, ma
 	}
 }
 
+// toolsImagePath stands for the path of a tool that runs in the tools
+// image.
+const toolsImagePath = "in the tools image"
+
 // checkTool looks a tool up on PATH. With version it also runs the tool to
 // read its version, and compares it with the required one, if any.
 func (app *App) checkTool(ctx context.Context, name, required string, version bool) toolCheck {
@@ -275,6 +297,12 @@ func (app *App) checkTool(ctx context.Context, name, required string, version bo
 
 	tool := toolCheck{Name: name, Required: required}
 	tool.Path, _ = exec.LookPath(executable)
+
+	// In container mode the tool is that of the tools image, which the
+	// version check then runs.
+	if _, container := app.Runner.(process.Container); container && process.ContainerTool(executable) {
+		tool.Path = toolsImagePath
+	}
 
 	if tool.Path == "" {
 		tool.Install = installHint(name, runtime.GOOS)
@@ -316,6 +344,10 @@ func (report doctorReport) problems(legacy bool) int {
 	count := 0
 
 	if report.ConfigError != "" {
+		count++
+	}
+
+	if report.ToolsError != "" {
 		count++
 	}
 
@@ -439,6 +471,15 @@ func (report doctorReport) writeText(out io.Writer) error {
 		text.line("Compatibility runtime", report.Runtime)
 	} else {
 		text.line("Compatibility runtime", report.RuntimeError)
+	}
+
+	switch {
+	case report.ToolsError != "":
+		text.line("Tools", "container: "+report.ToolsError)
+	case report.ToolsMode == "container":
+		text.line("Tools", fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork))
+	default:
+		text.line("Tools", "host")
 	}
 
 	for _, tool := range report.Tools {

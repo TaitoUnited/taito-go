@@ -1,10 +1,17 @@
 package cli
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
@@ -16,20 +23,35 @@ const (
 	toolsModeVariable = "TAITO_TOOLS"
 	// toolsImageVariable overrides tools.image of taito.yaml.
 	toolsImageVariable = "TAITO_TOOLS_IMAGE"
+	// toolsNetworkVariable is the Docker network of the tool containers:
+	// "host", another network, or "auto" (the default), which uses the
+	// host network where a container reaches the host through it.
+	toolsNetworkVariable = "TAITO_TOOLS_NETWORK"
 	// toolsOptionsVariable holds extra options of docker run for the tool
 	// containers, separated by spaces.
 	toolsOptionsVariable = "TAITO_TOOLS_RUN_OPTIONS"
 )
 
+// bridgeNetwork is the default network of Docker.
+const bridgeNetwork = "bridge"
+
+// containerMode reports whether TAITO_TOOLS selects the tools image.
+func containerMode() (bool, error) {
+	switch mode := os.Getenv(toolsModeVariable); mode {
+	case "", "host":
+		return false, nil
+	case "container":
+		return true, nil
+	default:
+		return false, fmt.Errorf("%s must be host or container, not %q", toolsModeVariable, mode)
+	}
+}
+
 // selectTools makes the runner of app run the tools where TAITO_TOOLS
 // says: on the host, or in containers of the tools image.
 func (app *App) selectTools() error {
-	switch mode := os.Getenv(toolsModeVariable); mode {
-	case "", "host":
-		return nil
-	case "container":
-	default:
-		return fmt.Errorf("%s must be host or container, not %q", toolsModeVariable, mode)
+	if container, err := containerMode(); err != nil || !container {
+		return err
 	}
 
 	// The configuration is read when the first tool runs: commands that
@@ -44,9 +66,186 @@ func (app *App) selectTools() error {
 		return config.Directory
 	}
 
-	app.Runner = process.NewContainer(app.Runner, app.toolsImage, project, strings.Fields(os.Getenv(toolsOptionsVariable)))
+	// The network is found with the runner that runs docker itself.
+	docker := app.Runner
+	network := sync.OnceValue(func() string { return app.toolsNetwork(docker) })
+
+	app.Runner = process.NewContainer(app.Runner, app.toolsImage, project, network, strings.Fields(os.Getenv(toolsOptionsVariable)))
 
 	return nil
+}
+
+// toolsNetwork returns the Docker network of the tool containers:
+// TAITO_TOOLS_NETWORK, or the host network where it reaches the host.
+func (app *App) toolsNetwork(docker process.Runner) string {
+	if network := os.Getenv(toolsNetworkVariable); network != "" && network != "auto" {
+		return network
+	}
+
+	image, err := app.toolsImage()
+
+	if err != nil {
+		return bridgeNetwork
+	}
+
+	cache := newNetworkCache()
+
+	if network := cache.read(); network != "" {
+		return network
+	}
+
+	network := bridgeNetwork
+	reaches, checked := hostNetworkReachesHost(docker, image)
+
+	// Without an answer, such as without the image, the next command asks
+	// again.
+	if !checked {
+		return network
+	}
+
+	if reaches {
+		network = process.HostNetwork
+	} else {
+		fmt.Fprintf(app.Stderr, "taito: tool containers cannot use the network of this computer, so they do not reach local ports such as a database\n"+
+			"at 127.0.0.1, and proxies and port-forwards run on this computer. With Docker Desktop, enable host networking in\n"+
+			"Settings > Resources > Network. Set %s=%s to silence this note.\n", toolsNetworkVariable, bridgeNetwork)
+	}
+
+	cache.write(network)
+
+	return network
+}
+
+// hostNetworkReachesHost reports whether a container of image on the host
+// network reaches a port on the loopback address of this computer. It does
+// on Linux; in a Docker virtual machine it depends on the product and its
+// settings. checked is false when the check could not run, such as when
+// Docker has no such image.
+func hostNetworkReachesHost(docker process.Runner, image string) (reaches, checked bool) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+
+	if err != nil {
+		return false, false
+	}
+
+	defer listener.Close()
+
+	reached := make(chan struct{})
+
+	go func() {
+		if connection, err := listener.Accept(); err == nil {
+			_ = connection.Close()
+
+			close(reached)
+		}
+	}()
+
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+
+	defer cancel()
+
+	probe := process.New("", "docker", "run", "--rm", "--network", process.HostNetwork, "--entrypoint", "bash", image,
+		"-c", "exec 3<>/dev/tcp/127.0.0.1/"+port)
+	probe.Label = "tools network check"
+
+	_, err = docker.Output(ctx, probe, io.Discard)
+
+	var exited interface{ ExitCode() int }
+
+	// Docker exits with 125 or more when it could not run the command.
+	if err != nil && (!errors.As(err, &exited) || exited.ExitCode() >= 125) {
+		return false, false
+	}
+
+	select {
+	case <-reached:
+		return true, true
+	case <-time.After(200 * time.Millisecond):
+		return false, true
+	}
+}
+
+// networkCache remembers the network that toolsNetwork found for a Docker
+// endpoint, so that the check does not run for every command.
+type networkCache struct {
+	path, key string
+}
+
+type cachedNetwork struct {
+	Network string    `json:"network"`
+	Checked time.Time `json:"checked"`
+}
+
+func newNetworkCache() networkCache {
+	directory, err := os.UserCacheDir()
+
+	if err != nil {
+		return networkCache{}
+	}
+
+	// The Docker endpoint is that of DOCKER_HOST or of the context, which
+	// the Docker configuration names.
+	key := os.Getenv("DOCKER_HOST") + "|" + os.Getenv("DOCKER_CONTEXT")
+	config := os.Getenv("DOCKER_CONFIG")
+
+	if config == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			config = filepath.Join(home, ".docker")
+		}
+	}
+
+	if info, err := os.Stat(filepath.Join(config, "config.json")); err == nil {
+		key += "|" + info.ModTime().UTC().Format(time.RFC3339Nano)
+	}
+
+	return networkCache{path: filepath.Join(directory, "taito", "tools-network.json"), key: key}
+}
+
+func (cache networkCache) entries() map[string]cachedNetwork {
+	entries := map[string]cachedNetwork{}
+
+	if data, err := os.ReadFile(cache.path); err == nil {
+		_ = json.Unmarshal(data, &entries)
+	}
+
+	return entries
+}
+
+// read returns the cached network, or "". A host network is trusted for a
+// week; another answer for an hour, because a setting of Docker changes it.
+func (cache networkCache) read() string {
+	if cache.path == "" {
+		return ""
+	}
+
+	entry, found := cache.entries()[cache.key]
+	age := 7 * 24 * time.Hour
+
+	if entry.Network != process.HostNetwork {
+		age = time.Hour
+	}
+
+	if !found || time.Since(entry.Checked) > age {
+		return ""
+	}
+
+	return entry.Network
+}
+
+func (cache networkCache) write(network string) {
+	if cache.path == "" {
+		return
+	}
+
+	entries := map[string]cachedNetwork{cache.key: {Network: network, Checked: time.Now().UTC()}}
+	data, err := json.Marshal(entries)
+
+	if err != nil || os.MkdirAll(filepath.Dir(cache.path), 0o755) != nil {
+		return
+	}
+
+	_ = os.WriteFile(cache.path, data, 0o644)
 }
 
 // toolsImage returns the tools image: TAITO_TOOLS_IMAGE, or tools.image of

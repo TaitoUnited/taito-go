@@ -42,9 +42,11 @@ var toolVariables = []string{
 //     show in the docker command;
 //   - a terminal, when taito has one.
 //
-// The container has a network of its own: a tool does not reach the
-// loopback address of the host, and a port that it listens on is not
-// reachable from the host. RunOptions can change that.
+// With the host network a tool also reaches what listens on the loopback
+// address of the host, such as a database that Docker Compose publishes,
+// and the host reaches the ports that a tool listens on, such as those of
+// kubectl port-forward. With another network it does neither, and tools
+// that only listen (see Background) stay on the host.
 type Container struct {
 	Runner Runner
 	// Image returns the tools image. It is called for each tool, so that
@@ -52,7 +54,10 @@ type Container struct {
 	Image func() (string, error)
 	// Project returns the project directory, or "" outside a project.
 	Project func() string
-	// RunOptions are extra options of docker run, such as --network host.
+	// Network returns the Docker network of the tool containers, such as
+	// HostNetwork, or "" for the default one of Docker.
+	Network func() string
+	// RunOptions are extra options of docker run.
 	RunOptions []string
 	// Home, Environ, UID and GID default to those of taito.
 	Home     string
@@ -60,12 +65,21 @@ type Container struct {
 	UID, GID int
 }
 
+// HostNetwork is the Docker network that shares the network of the host.
+const HostNetwork = "host"
+
+// ContainerTool reports whether a Container runner runs the program name
+// in the tools image.
+func ContainerTool(name string) bool {
+	return slices.Contains(containerTools, name)
+}
+
 // NewContainer returns a Container runner for the user of taito.
-func NewContainer(runner Runner, image func() (string, error), project func() string, options []string) Container {
+func NewContainer(runner Runner, image func() (string, error), project func() string, network func() string, options []string) Container {
 	home, _ := os.UserHomeDir()
 
 	return Container{
-		Runner: Use(runner), Image: image, Project: project, RunOptions: options,
+		Runner: Use(runner), Image: image, Project: project, Network: network, RunOptions: options,
 		Home: home, Environ: os.Environ(), UID: os.Getuid(), GID: os.Getgid(),
 	}
 }
@@ -101,7 +115,7 @@ func (container Container) Output(ctx context.Context, command Command, stderr i
 // the container reads the input of the command, and with terminal it gets
 // a terminal.
 func (container Container) Wrap(command Command, input, terminal bool) (Command, error) {
-	if len(command.Arguments) == 0 || !slices.Contains(containerTools, command.Arguments[0]) {
+	if len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) {
 		return command, nil
 	}
 
@@ -163,6 +177,10 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		args = append(args, "--env", name)
 	}
 
+	if network := container.network(); network != "" {
+		args = append(args, "--network", network)
+	}
+
 	args = append(args, container.RunOptions...)
 	args = append(args, "--workdir", directory, "--entrypoint", command.Arguments[0], image)
 
@@ -174,6 +192,26 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 	}
 
 	return wrapped, nil
+}
+
+func (container Container) network() string {
+	if container.Network == nil {
+		return ""
+	}
+
+	return container.Network()
+}
+
+// Background returns the command that Start runs for command: the docker
+// run command when the tool containers share the network of the host, so
+// that the port of a proxy or port-forward is reachable. Otherwise it is
+// command itself, on the host.
+func (container Container) Background(command Command) (Command, error) {
+	if container.network() != HostNetwork {
+		return command, nil
+	}
+
+	return container.Wrap(command, false, false)
 }
 
 // variables returns the names of the environment variables that the tool

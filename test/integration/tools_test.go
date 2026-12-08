@@ -7,8 +7,10 @@ package integration
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -453,4 +455,72 @@ func ownedByUser(info os.FileInfo) bool {
 	stat, ok := info.Sys().(*syscall.Stat_t)
 
 	return ok && int(stat.Uid) == os.Getuid()
+}
+
+// publishedPort returns the port of the host that Docker publishes the
+// port of a container at.
+func publishedPort(t *testing.T, container, port string) string {
+	t.Helper()
+
+	_, published, found := strings.Cut(strings.TrimSpace(strings.Split(docker(t, "port", container, port), "\n")[0]), ":")
+
+	if !found {
+		t.Fatalf("container %s publishes no port %s", container, port)
+	}
+
+	return published
+}
+
+// freePort returns a port of the loopback address that nothing listens on.
+func freePort(t *testing.T) string {
+	t.Helper()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer listener.Close()
+
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+
+	return port
+}
+
+// containerMode sets the project up for container mode: docker is the only
+// tool on its PATH. It returns false, with the reason, when the tools image
+// is missing or its containers do not reach this computer through the host
+// network, as with Docker Desktop without host networking.
+func (p *project) containerMode(image string) (hostNetwork bool, reason string) {
+	p.t.Helper()
+
+	if exec.Command("docker", "image", "inspect", image).Run() != nil {
+		return false, "no " + image + " image; build it with make tools-image"
+	}
+
+	p.dockerClient()
+	p.setenv("TAITO_TOOLS", "container")
+	p.setenv("TAITO_TOOLS_IMAGE", image)
+
+	var report struct{ ToolsNetwork string }
+
+	if err := json.Unmarshal([]byte(p.ok("", "doctor", "--output", "json")), &report); err != nil {
+		p.t.Fatal(err)
+	}
+
+	if report.ToolsNetwork != "host" {
+		return false, "tool containers do not reach this computer through the host network"
+	}
+
+	return true, ""
+}
+
+// toolsImage is the taito-tools image of the container mode tests.
+func toolsImage() string {
+	if image := os.Getenv("TAITO_TOOLS_IMAGE"); image != "" {
+		return image
+	}
+
+	return "taito-tools:base"
 }

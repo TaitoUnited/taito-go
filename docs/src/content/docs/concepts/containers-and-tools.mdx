@@ -54,20 +54,39 @@ A tool in the container gets what it has on your computer:
 `kubelogin` run in the image. Docker and Docker Compose, Git, tasks and the
 commands that you pass to `taito` run on your computer as before.
 
+#### The network of the tool containers
+
+A tool container uses the network of your computer where Docker lets it, so
+that tools work as they do from `PATH`: `psql` reaches a database that Docker
+Compose publishes at `127.0.0.1`, and the ports of
+`taito kubernetes forward` and `taito database proxy` are ports of your
+computer. That is the case on Linux, with OrbStack, and with Docker Desktop
+once you enable host networking in **Settings > Resources > Network**.
+
+Taito checks this once for each Docker endpoint, by connecting from a
+container to a port that it listens on, and `taito doctor` shows the result:
+
+```text
+Tools                  container (image taito-tools:gcp, host network)
+```
+
+Where the check fails, the tool containers use the default network of Docker,
+Taito says so once, and local ports are out of reach; proxies and
+port-forwards then run from `PATH`. `TAITO_TOOLS_NETWORK` sets the network
+yourself: `host`, `bridge`, or the name of a Docker network, such as the one
+of a Compose project.
+
 <Aside type="caution" title="What does not work yet">
   The tools image is not published: build it from a checkout with
-  `make tools-image`. A tool container has a network of its own, so:
+  `make tools-image`. Host mode stays the default until these are solved:
 
-- a database at `127.0.0.1`, such as one that Docker Compose publishes, is
-  out of reach;
-- the ports of `taito kubernetes forward` and `taito database proxy` are not
-  reachable from your computer;
-- a file argument outside the project directory is not found;
+- `gcloud auth login` and `aws sso login` in a container cannot open your
+  browser; sign in with tools on your computer, or with their options for a
+  sign-in without a browser.
+- A file argument outside the project directory is not found.
 - `--plan` prints the tool command, not the `docker run` around it.
 
-`TAITO_TOOLS_RUN_OPTIONS` adds options to `docker run`: on Linux,
-`--network host` lifts the first two limits. Host mode stays the default
-until these are solved.
+`TAITO_TOOLS_RUN_OPTIONS` adds options to `docker run`.
 
 </Aside>
 
@@ -140,6 +159,7 @@ Platform               darwin/arm64
 Directory              /home/me/shop
 Config                 no taito-config.sh found
 Go config              /home/me/shop/taito.yaml
+Tools                  host
 Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
 docker                 /usr/local/bin/docker
 docker compose         /usr/local/bin/docker

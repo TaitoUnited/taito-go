@@ -44,7 +44,8 @@ func testContainer(t *testing.T, runner Runner) (Container, string, string) {
 		Runner:     runner,
 		Image:      func() (string, error) { return "tools:1", nil },
 		Project:    func() string { return project },
-		RunOptions: []string{"--network", "host"},
+		Network:    func() string { return HostNetwork },
+		RunOptions: []string{"--pull", "never"},
 		Home:       home,
 		Environ:    []string{"KUBECONFIG=/k", "PGPASSWORD=p", "PATH=/bin", "EDITOR=vi", "TF_VAR_a=1"},
 		UID:        501, GID: 20,
@@ -71,7 +72,7 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 		"--volume", filepath.Join(home, ".kube") + ":" + filepath.Join(home, ".kube"),
 		"--volume", project + ":" + project,
 		"--env", "KUBECONFIG", "--env", "PGPASSWORD", "--env", "TF_DATA_DIR", "--env", "TF_VAR_a", "--env", "TOKEN",
-		"--network", "host",
+		"--network", "host", "--pull", "never",
 		"--workdir", filepath.Join(project, "infra"), "--entrypoint", "terraform", "tools:1", "plan", "-input=false",
 	}
 

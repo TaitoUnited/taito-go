@@ -4,6 +4,8 @@ package integration
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,7 +54,9 @@ func TestKubernetesAndHelmCommands(t *testing.T) {
 	t.Parallel()
 
 	network, cluster := startBackend(t, k3sImage,
-		[]string{"--privileged", "--tmpfs", "/run", "--tmpfs", "/var/run"},
+		// The API server is also published at a port of this computer, for
+		// the tools of container mode on the host network.
+		[]string{"--privileged", "--tmpfs", "/run", "--tmpfs", "/var/run", "--publish", "127.0.0.1::6443"},
 		[]string{"server", "--tls-san", backendHost, "--disable", "traefik,metrics-server,servicelb,local-storage"},
 		"kubectl", "get", "serviceaccount", "default", "--namespace", "default")
 
@@ -378,6 +382,64 @@ secrets:
 		}
 
 		forwardStopped()
+	})
+
+	// In container mode on the host network, the ports that the tools
+	// listen on are ports of this computer, as they are with tools on PATH.
+	t.Run("container mode", func(t *testing.T) {
+		p := newProject(t, strings.Replace(config, "__NAMESPACE__", kubernetesNamespace, 1))
+
+		if hostNetwork, reason := p.containerMode(toolsImage()); !hostNetwork {
+			t.Skip(reason)
+		}
+
+		local := strings.ReplaceAll(access, backendHost+":6443", "127.0.0.1:"+publishedPort(t, cluster, "6443"))
+		p.write("kubeconfig", local)
+		p.setenv("KUBECONFIG", filepath.Join(p.root, "kubeconfig"))
+		p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
+
+		if got := p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
+			t.Fatalf("RELEASE_TAG in the pod: %q", got)
+		}
+
+		port := freePort(t)
+		forwarding := p.start("kubernetes", "forward", "web", port+":8080")
+		forwarding.waitFor("Forwarding from 127.0.0.1:" + port)
+
+		// Docker on macOS brings a port of the host network to this
+		// computer a moment after the tool starts to listen.
+		response, err := http.Get("http://127.0.0.1:" + port + "/")
+
+		for deadline := time.Now().Add(15 * time.Second); err != nil && time.Now().Before(deadline); {
+			time.Sleep(200 * time.Millisecond)
+
+			response, err = http.Get("http://127.0.0.1:" + port + "/")
+		}
+
+		if err != nil {
+			t.Fatalf("page through the forwarded port: %v\n%s", err, forwarding.report())
+		}
+
+		page, _ := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+
+		if strings.TrimSpace(string(page)) != "forwarded" {
+			t.Fatalf("page through the forwarded port: %q", page)
+		}
+
+		if out := forwarding.interrupt(); out.code != 130 {
+			t.Fatalf("forward: exit status %d\nstderr: %s", out.code, out.stderr)
+		}
+
+		// The proxy and the client run in containers of their own, and
+		// meet at the port of this computer.
+		port = freePort(t)
+		got := p.ok("", "database", "proxy", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
+			"--tuples-only", "--command", "SELECT 'container=' || 6 * 7")
+
+		if !strings.Contains(got, "container=42") {
+			t.Fatalf("command through the proxy: %q", got)
+		}
 	})
 
 	t.Run("edit", func(t *testing.T) {

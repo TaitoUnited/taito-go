@@ -7,11 +7,13 @@
 # Targets: base (Docker client, kubectl, Helm, Terraform, database clients),
 # gcp, aws and azure (base and the tools of one provider), and all.
 
-ARG GO_VERSION=1.27.4
+# The Go version comes from release/go-version: docker/tools/build and the
+# workflow pass it. A build without it fails.
+ARG GO_VERSION
 ARG DEBIAN_VERSION=13
 ARG MYSQL_VERSION=8.4
 
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS build
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION:?set-the-build-argument-GO_VERSION-from-release/go-version} AS build
 ARG TARGETOS TARGETARCH
 ARG TAITO_VERSION=development
 ARG TAITO_REVISION=

@@ -3,19 +3,22 @@ name: "tools image"
 
 # Builds the taito-tools image (docker/tools) in its variants.
 #
-# Pull requests that change the image, and manual runs, build each variant
-# for amd64 and print the versions of its tools. Nothing is pushed.
+# The build job builds each variant for amd64 and prints the versions of its
+# tools, on pull requests that change the image, on manual runs and on v*
+# tags. It pushes nothing and cannot: it has no packages permission.
 #
-# A v* tag publishes the variants for amd64 and arm64 to the registry, but
-# only when the repository variable PUBLISH_TOOLS_IMAGE is 'true'. Until
-# then a tag only builds, like a pull request. The tags are VARIANT-VERSION,
-# such as base-2.0.0, and for a version without a pre-release part also the
-# moving tag VARIANT.
+# The publish job pushes the variants for amd64 and arm64 to the registry.
+# It runs only when a v* tag is pushed (a manual run on a tag does not
+# publish) and the repository variable PUBLISH_TOOLS_IMAGE is 'true', and
+# only after the checks of ci.yaml and the build job have passed. The tags
+# are VARIANT-VERSION, such as base-2.0.0, and for a version without a
+# pre-release part also the moving tag VARIANT.
 
 on:
   pull_request:
     paths:
       - "docker/tools/**"
+      - ".dockerignore"
       - "release/go-version"
       - "go.mod"
       - ".github/workflows/tools-image.yaml"
@@ -34,6 +37,66 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, gcp, aws, azure, all]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Choose the version
+        id: settings
+        run: |
+          version=development
+
+          if [[ ${GITHUB_REF} == refs/tags/v* ]]; then
+            version=${GITHUB_REF_NAME#v}
+          fi
+
+          {
+            echo "version=${version}"
+            echo "go=$(sed 's/^go//' release/go-version)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/tools/Dockerfile
+          target: ${{ matrix.variant }}
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: taito-tools:${{ matrix.variant }}
+          build-args: |
+            GO_VERSION=${{ steps.settings.outputs.go }}
+            TAITO_VERSION=${{ steps.settings.outputs.version }}
+            TAITO_REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=tools-${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=tools-${{ matrix.variant }}
+
+      - name: Print the versions of the tools
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: docker run --rm "taito-tools:${VARIANT}" taito-tools-versions
+
+  # The checks of ci.yaml, run only when the tag is about to be published.
+  checks:
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_TOOLS_IMAGE == 'true' }}
+    uses: ./.github/workflows/ci.yaml
+
+  publish:
+    # The same condition as checks. Without a condition of its own a job
+    # needs every job in needs to succeed, so a failed or skipped checks or
+    # build job also skips this one.
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_TOOLS_IMAGE == 'true' }}
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: write
@@ -45,72 +108,52 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Choose the version, the tags and whether to publish
+      - name: Choose the version and the tags
         id: settings
         env:
           VARIANT: ${{ matrix.variant }}
-          PUBLISH_VARIABLE: ${{ vars.PUBLISH_TOOLS_IMAGE }}
         run: |
-          version=development
-          publish=false
-          platforms=linux/amd64
-          tags="taito-tools:${VARIANT}"
+          version=${GITHUB_REF_NAME#v}
+          tags="${IMAGE}:${VARIANT}-${version}"
 
-          if [[ ${GITHUB_REF} == refs/tags/v* ]]; then
-            version=${GITHUB_REF_NAME#v}
-
-            if [[ ${PUBLISH_VARIABLE} == true ]]; then
-              publish=true
-              platforms=linux/amd64,linux/arm64
-              tags="${IMAGE}:${VARIANT}-${version}"
-
-              # A pre-release, such as 2.0.0-preview.1, leaves the moving tag.
-              if [[ ${version} != *-* ]]; then
-                tags="${tags},${IMAGE}:${VARIANT}"
-              fi
-            fi
+          # A pre-release, such as 2.0.0-preview.1, leaves the moving tag.
+          if [[ ${version} != *-* ]]; then
+            tags="${tags},${IMAGE}:${VARIANT}"
           fi
 
           {
             echo "version=${version}"
-            echo "publish=${publish}"
-            echo "platforms=${platforms}"
             echo "tags=${tags}"
             echo "go=$(sed 's/^go//' release/go-version)"
           } >> "${GITHUB_OUTPUT}"
 
       - name: Set up QEMU
-        if: steps.settings.outputs.publish == 'true'
         uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to the registry
-        if: steps.settings.outputs.publish == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build
+      - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
           file: docker/tools/Dockerfile
           target: ${{ matrix.variant }}
-          platforms: ${{ steps.settings.outputs.platforms }}
-          push: ${{ steps.settings.outputs.publish == 'true' }}
-          load: ${{ steps.settings.outputs.publish != 'true' }}
+          platforms: linux/amd64,linux/arm64
+          push: true
           tags: ${{ steps.settings.outputs.tags }}
           build-args: |
             GO_VERSION=${{ steps.settings.outputs.go }}
             TAITO_VERSION=${{ steps.settings.outputs.version }}
             TAITO_REVISION=${{ github.sha }}
-          cache-from: type=gha,scope=tools-${{ matrix.variant }}
-          cache-to: type=gha,mode=max,scope=tools-${{ matrix.variant }}
-
-      - name: Print the versions of the tools
-        if: steps.settings.outputs.publish != 'true'
-        run: docker run --rm "taito-tools:${{ matrix.variant }}" taito-tools-versions
+          cache-from: |
+            type=gha,scope=tools-${{ matrix.variant }}
+            type=gha,scope=tools-${{ matrix.variant }}-publish
+          cache-to: type=gha,mode=max,scope=tools-${{ matrix.variant }}-publish

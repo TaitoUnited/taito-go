@@ -50,8 +50,15 @@ jobs:
             echo "version=0.0.0-${GITHUB_SHA::12}" >> "${GITHUB_OUTPUT}"
           fi
 
+      # Builds two archives into a temporary directory and tests activation,
+      # upgrade and rollback with the pinned Go.
+      - name: Test packaging and activation
+        run: ./test/package-preview
+
       - name: Package the archives
-        run: release/package-preview "${{ steps.version.outputs.version }}" dist
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: release/package-preview "${VERSION}" dist
 
       - name: Upload the archives
         uses: actions/upload-artifact@v4

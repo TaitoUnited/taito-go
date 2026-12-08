@@ -89,7 +89,8 @@ taito-go_1.0.0_darwin_arm64/activate-preview taito-go_1.0.0_darwin_arm64 "$HOME/
 `activate-preview RELEASE BIN_DIRECTORY` checks that the directory is a release
 bundle and that its binary runs, and then atomically points the symlink
 `BIN_DIRECTORY/taito-go` at it. It refuses to replace a file or a symlink that
-does not point into another release bundle. To roll back, activate the previous
+does not point into another release bundle; a symlink left dangling by a
+deleted bundle (its target ends in `/bin/taito-go`) is replaced. To roll back, activate the previous
 extracted directory again. Installed releases mount their own compatibility
 runtime into the tools container, so the host binary and the container runtime
 always match.
@@ -97,8 +98,9 @@ always match.
 ## Release workflow
 
 `.github/workflows/release.yaml` runs on `v*` tags. It first runs the checks
-of `ci.yaml`, then builds the archives with `release/package-preview`, using
-the Go version of `release/go-version`, and attaches them with their checksums
+of `ci.yaml`, then runs `./test/package-preview` and builds the archives with
+`release/package-preview`, both with the Go version of `release/go-version`,
+and attaches them with their checksums
 to a **draft** GitHub release. A maintainer reviews the draft and publishes it
 by hand. A tag with a pre-release part, such as `v2.0.0-preview.1`, is marked
 as a pre-release.
@@ -147,8 +149,13 @@ docker run --rm taito-tools:base taito-tools-versions
 | `all`   | Everything above                                                                                                     |
 
 - **Versions** are build arguments at the top of each stage in
-  `docker/tools/Dockerfile`. `docker/tools/install` downloads the tools and
-  checks the checksums that their publishers provide.
+  `docker/tools/Dockerfile`, except the Go version of the build stage, which
+  `docker/tools/build` and the workflow pass from `release/go-version`; a
+  build without it fails. `docker/tools/install` downloads the tools and
+  checks the SHA-256 checksums that their publishers provide for `kubectl`,
+  `helm`, `terraform` and `kubelogin`. The APT packages are checked by the
+  signing keys of their repositories. `cloud-sql-proxy` and the AWS CLI are
+  downloaded over HTTPS without a checksum check.
 - **MySQL:** `mysql` and `mysqldump` come from the official MySQL image,
   because Oracle has Debian packages for amd64 only and the MariaDB client
   lacks the `--ssl-mode` option that Taito uses.
@@ -161,18 +168,21 @@ docker run --rm taito-tools:base taito-tools-versions
 
 `.github/workflows/tools-image.yaml` builds every variant for `linux/amd64`
 and prints the versions of its tools, on pull requests that change
-`docker/tools` and on manual runs. It pushes nothing.
+`docker/tools`, on manual runs and on `v*` tags. This build pushes nothing;
+`taito-tools-versions` fails it when a tool of the image does not run.
 
-On a `v*` tag it publishes the variants for `linux/amd64` and `linux/arm64` to
-`ghcr.io/taitounited/taito-tools`, tagged `VARIANT-VERSION` (such as
-`base-2.0.0`), and for a version without a pre-release part also as the moving
-tag `VARIANT`.
+When a `v*` tag is pushed, the workflow also runs the checks of `ci.yaml`,
+and when they and the build have passed it publishes the variants for
+`linux/amd64` and `linux/arm64` to `ghcr.io/taitounited/taito-tools`, tagged
+`VARIANT-VERSION` (such as `base-2.0.0`), and for a version without a
+pre-release part also as the moving tag `VARIANT`. Only that publish job can
+write packages. A manual run on a tag never publishes.
 
 <Aside type="caution" title="Publishing is switched off">
   The workflow publishes only when the repository variable `PUBLISH_TOOLS_IMAGE`
   is `true` (Settings, Secrets and variables, Actions, Variables). Without it a
-  tag only builds the images. After the first image is published, set
-  `defaultToolsImage` in `internal/cli/tools.go` to it.
+  tag only builds the images for `linux/amd64`. After the first image is
+  published, set `defaultToolsImage` in `internal/cli/tools.go` to it.
 </Aside>
 
 ## Documentation site

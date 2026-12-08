@@ -16,7 +16,7 @@ version, Taito CLI 1.x, is in
 | Tool                   | Needed for                                                                                                                                                                                                 |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Go                     | Everything. `go.mod` sets the minimum version and the toolchain; release builds require exactly the version in [release/go-version](https://github.com/TaitoUnited/taito-go/blob/main/release/go-version). |
-| Bash and Git           | The smoke, preview and parity scripts under `test/`.                                                                                                                                                       |
+| Bash and Git           | The smoke and preview scripts under `test/`.                                                                                                                                                               |
 | bats-core and jq       | The Bats provider suite (`brew install bats-core jq` on macOS). `make verify` skips it when `bats` is missing.                                                                                             |
 | Docker                 | Taito CLI 1.x commands, which run in the tools image `ghcr.io/taitounited/taito-cli:cli`, and `./test/compose-preview`.                                                                                    |
 | Node.js 22.12 or newer | The documentation site in `docs/`; see [Writing documentation](/contributing/writing-documentation/).                                                                                                      |
@@ -61,21 +61,19 @@ uses mocked tools. [Testing](/contributing/testing/) describes each suite.
 
 Run `make help` for the list.
 
-| Target                 | What it does                                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------------------------- |
-| `make build`           | Build `bin/taito-go`.                                                                              |
-| `make fmt`             | Format Go code with golangci-lint (gofmt and the `wsl_v5` blank-line rules).                       |
-| `make lint`            | Run golangci-lint with `.golangci.yml`.                                                            |
-| `make test`            | Run the Go tests with the race detector and coverage.                                              |
-| `make coverage`        | Run the Go tests and fail when total coverage drops below 50%.                                     |
-| `make vuln`            | Check dependencies and the standard library with govulncheck.                                      |
-| `make test-smoke`      | Run the smoke suite and `./test/go-preview`.                                                       |
-| `make test-bats`       | Run only the Bats provider suite.                                                                  |
-| `make test-providers`  | Run `./test/verify --providers`: the Go checks, smoke tests and the Bats suite.                    |
-| `make test-parity`     | Compare mocked Bash and Go tool calls.                                                             |
-| `make catalogue-check` | Check that `docs/migration-status.md` is current.                                                  |
-| `make docs`            | Regenerate the reference pages and JSON Schemas of the documentation site.                         |
-| `make verify`          | Run lint, tests, smoke tests, parity and the catalogue check, and the Bats suite if `bats` exists. |
+| Target                 | What it does                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| `make build`           | Build `bin/taito-go`.                                                                      |
+| `make fmt`             | Format Go code with golangci-lint (gofmt and the `wsl_v5` blank-line rules).               |
+| `make lint`            | Run golangci-lint with `.golangci.yml`.                                                    |
+| `make test`            | Run the Go tests with the race detector and coverage.                                      |
+| `make coverage`        | Run the Go tests and fail when total coverage drops below 50%.                             |
+| `make vuln`            | Check dependencies and the standard library with govulncheck.                              |
+| `make test-smoke`      | Run the smoke suite and `./test/go-preview`.                                               |
+| `make test-bats`       | Run the Bats provider suite against a fresh build.                                         |
+| `make catalogue-check` | Check that `docs/migration-status.md` is current.                                          |
+| `make docs`            | Regenerate the reference pages and JSON Schemas of the documentation site.                 |
+| `make verify`          | Run lint, tests, smoke tests and the catalogue check, and the Bats suite if `bats` exists. |
 
 ## Editor setup
 

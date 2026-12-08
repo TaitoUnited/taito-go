@@ -1,6 +1,6 @@
 ---
 title: Testing
-description: 'How to test Taito CLI: Go tests, integration tests with real tools, smoke and preview scripts, the Bats sandboxes, the parity harness, the command catalogue and the documentation checks.'
+description: 'How to test Taito CLI: Go tests, integration tests with real tools, smoke and preview scripts, the Bats sandboxes, the command catalogue and the documentation checks.'
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -12,13 +12,13 @@ credentials, a cluster or a database. Run them all with:
 make verify
 ```
 
-`make verify` runs `make lint`, `make test`, `make test-smoke`,
-`make test-parity` and `make catalogue-check`, and then `make test-bats` if
-`bats` is installed (it prints a skip message otherwise). The GitHub Actions
-workflow `.github/workflows/ci.yaml` runs the same Make targets on every pull
-request and push to `main`, in four jobs: `make lint`, `make coverage`,
-`make vuln`, `make test-smoke`, `make test-parity` and `make catalogue-check`;
-`make test-bats`; `make test-integration`; and the
+`make verify` runs `make lint`, `make test`, `make test-smoke` and
+`make catalogue-check`, and then `make test-bats` if `bats` is installed (it
+prints a skip message otherwise). The GitHub Actions workflow
+`.github/workflows/ci.yaml` runs the same Make targets on every pull request
+and push to `main`, in four jobs: `make lint`, `make coverage`, `make vuln`,
+`make test-smoke` and `make catalogue-check`; `make test-bats`;
+`make tools-image` and `make test-integration`; and the
 [documentation checks](#documentation-checks).
 
 ## Go tests
@@ -45,7 +45,6 @@ go test ./internal/project/...
 | `./test/all smoke`           | Builds the binary and copies `legacy/examples/project-and-extension` into a sandbox. Checks host completion and descriptions, help, project extension dispatch through the container entry point, and Git staging. |
 | `./test/go-preview`          | Compares the launchers with mocked executables (a fake `docker` records its arguments). Covers extension precedence, hook ordering, continuation, overrides, failure propagation and version 2 extensions.         |
 | `./test/go-native-providers` | Run by `go-preview`: native configuration, planning and execution in a project path with spaces.                                                                                                                   |
-| `./test/verify`              | `gofmt`, `go vet`, `go test`, the smoke suite and `go-preview`. `--staticcheck` adds staticcheck; `--providers` adds the Bats suite, `--providers-only` runs only that.                                            |
 
 `make test-smoke` runs `./test/all smoke` and `./test/go-preview`. Each script
 runs in a temporary directory with an isolated `HOME` and `PATH`, so your own
@@ -113,8 +112,8 @@ These are not part of `make verify`:
   verifies their checksums, and checks installation, upgrade and rollback in an
   isolated directory. See [Release process](/contributing/release-process/).
 - `./test/all SUITE` runs a legacy integration suite (`basic`, `ci`, `db`,
-  `env`, `git`, `npm`, `operation`, `zone`). `./test/all` with no arguments
-  runs every suite.
+  `env`, `git`, `npm`, `operation`, `zone`). It needs the suite names: without
+  them it lists the suites and exits.
 
 <Aside type="caution">
   The legacy integration suites use the installed `taito`, and some of them can
@@ -133,7 +132,7 @@ brew install bats-core jq
 make test-bats
 ```
 
-`make test-bats` runs `./test/verify --providers-only`, which builds the binary
+`make test-bats` runs `./test/verify`, which builds the binary
 into a temporary directory and runs:
 
 ```sh
@@ -143,24 +142,6 @@ TAITO_GO_CHAIN_PLANNER=/path/to/taito-go taito_cli_path="$PWD/legacy" \
 
 To run one file, use the same environment with its path, for example
 `bats legacy/plugins/helm-zone`.
-
-## Parity harness
-
-`./test/parity` (`make test-parity`) compares the tool calls of the Bash and Go
-routes for the same command. Each case is a file `test/parity-cases/NAME.bash`
-that defines a `parity_run` function; the harness calls it once with `bash` and
-once with `go` in a clean environment, and the case writes its tool calls to
-`TAITO_PARITY_LOG`. The two call logs must match.
-
-- Add `NAME.bash.calls` and `NAME.go.calls` to record a deliberate difference.
-- Add `NAME.status` when the command is expected to fail with that status.
-- Run selected cases with `./test/parity NAME ...`.
-
-<Aside>
-  Every built-in plugin now runs in Go, and no parity cases are left, so the
-  harness prints `No parity cases.` It stays for comparing behavior when a
-  change needs it.
-</Aside>
 
 ## Command catalogue
 

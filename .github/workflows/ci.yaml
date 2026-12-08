@@ -53,9 +53,6 @@ jobs:
       - name: Smoke and preview tests
         run: make test-smoke
 
-      - name: Compare mocked Bash and Go tool calls
-        run: make test-parity
-
       - name: Check the legacy command catalogue
         run: make catalogue-check
 
@@ -80,7 +77,8 @@ jobs:
 
   # Real tools against backends in local containers: databases, a k3s
   # cluster, Terraform with local state and Docker Compose. It reaches no
-  # cloud; it pulls public images.
+  # cloud; it pulls public images. The container mode tests run the tools
+  # in taito-tools:base, which the job builds first.
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -93,6 +91,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+
+      - name: Build the taito-tools image
+        run: make tools-image
 
       - name: Integration suite
         run: make test-integration

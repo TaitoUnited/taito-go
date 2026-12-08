@@ -1,11 +1,30 @@
 #!/bin/sh
 # Prints the versions of the tools in the taito-tools image, one per line.
-# A tool that the image variant does not have is left out.
+# A tool that the image variant does not have is left out. A tool that is
+# there but fails to print its version is reported on stderr, and the
+# script then exits with 1 after printing the other tools.
+status=0
+
+# show NAME COMMAND... prints the first non-empty line of the output of
+# COMMAND, if its program exists. show_matching PATTERN NAME COMMAND...
+# prints the first line that matches the grep PATTERN instead.
 show() {
-  name=$1
-  shift
+  show_matching '[^[:space:]]' "$@"
+}
+
+show_matching() {
+  pattern=$1
+  name=$2
+  shift 2
   command -v "$1" > /dev/null 2>&1 || return 0
-  printf '%-16s %s\n' "${name}" "$("$@" 2>&1 | head -n 1)"
+
+  if output=$("$@" 2>&1); then
+    printf '%-16s %s\n' "${name}" "$(printf '%s\n' "${output}" | grep -e "${pattern}" | head -n 1)"
+  else
+    code=$?
+    printf '%-16s failed with exit status %s:\n%s\n' "${name}" "${code}" "${output}" >&2
+    status=1
+  fi
 }
 
 show taito taito version
@@ -23,4 +42,7 @@ show gcloud gcloud version
 show cloud-sql-proxy cloud-sql-proxy --version
 show aws aws --version
 show az az version --query '"azure-cli"' --output tsv
-show kubelogin sh -c "kubelogin --version | grep -i version"
+# The first line of kubelogin --version is only "kubelogin version".
+show_matching '^git hash:' kubelogin kubelogin --version
+
+exit "${status}"

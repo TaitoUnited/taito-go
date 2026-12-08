@@ -19,7 +19,9 @@ bin=$(cd -- "$2" && pwd -P)
 link="${bin}/taito-go"
 if [[ -L ${link} ]]; then
   previous=$(readlink "${link}")
-  if [[ ${previous} != */bin/taito-go || ! -f "${previous%/bin/taito-go}/VERSION" ]]; then
+  # A symlink into a bundle, or a dangling one left by a deleted bundle.
+  if [[ ${previous} != */bin/taito-go ]] ||
+    [[ -e ${link} &&! -f "${previous%/bin/taito-go}/VERSION" ]]; then
     printf 'Existing symlink points outside a preview bundle: %s\n' "${link}" >&2
     exit 1
   fi

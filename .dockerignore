@@ -1,7 +1,17 @@
-examples
-node_modules
-support
-# NOTE: test directory required for unit tests
-# test
+# The build context of docker/tools/Dockerfile and of the docker/Dockerfile-*
+# images. The tools image builds the binary from go.mod, go.sum, changelog.go
+# with the CHANGELOG.md that it embeds, cmd, internal and pkg, and copies
+# files from docker/tools. The Dockerfile-* images copy the whole context and
+# need legacy and docker (install-runtime and the runtimes in docker/runtime).
+.git
+.github
+**/node_modules
 docs
+examples
+support
+test
+dist
 bin/taito-go*
+coverage.out
+verify.log
+*.log

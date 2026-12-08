@@ -1,6 +1,6 @@
 # Remaining work
 
-What is left before the Go version of Taito CLI replaces 1.x. The plan is to move the Go version into its own repository once this list is short; items that only make sense there are marked **(new repo)**.
+What is left before the Go version of Taito CLI replaces 1.x. The Go version now lives in this repository, `TaitoUnited/taito-go`; the Bash version stays in `TaitoUnited/taito-cli`.
 
 ## 1. Verify in real projects
 
@@ -29,14 +29,17 @@ Everything was verified with Go tests, Bats sandboxes and mocked tools only.
 - Publish preview builds: there are no Go release archives on GitHub yet, so the installation page tells people to get an archive from the maintainers or build from source.
 - Shrink the tools image to the provider tools; it no longer needs Bash plugins. Retire old image variants and the Linux companion binary if the container launcher no longer needs it.
 - Rebuild and publish the images so they carry the current runtime (contract 23).
-- Automate releases: tags, archives, checksums, images. **(new repo)**
+- Automate releases: tags, archives, checksums, images.
 
 ## 4. New repository
 
-- CI: Go tests, `make lint`, the docs staleness test (`make docs`), the site build with link validation. **(new repo)**
-- Docs hosting: pick the site address, then set `DOCS_SITE` and `DOCS_BASE`, and update the JSON Schema URL used in `# yaml-language-server` headers (`internal/docgen/examples.go`). The current default, `taitounited.github.io/taito-cli/`, is where the 1.x docs live. **(new repo)**
-- Move the GitHub Action, and tell users to pin a version instead of `@master`. **(new repo)**
-- Update the module path, the edit links in `www/astro.config.mjs` and the repository links in the docs. **(new repo)**
+The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`), the module path is `github.com/TaitoUnited/taito-go`, and the docs and the GitHub Action point to this repository. Still open:
+
+- **Push:** nothing has been pushed to GitHub yet.
+- **CI:** Go tests, `make lint`, the docs staleness test (`make docs`) and the site build with link validation. The workflows in `.github/workflows/` came from taito-cli: `build.yaml` publishes the tools images, `deploy-www.yml` the docs and `test.yaml` runs the tests. Review or replace them before the first push.
+- **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decide whether the Go version publishes under new names, so that publishing from here does not change the images 1.x projects pull. Inside the images the code is still at `/taito-cli`.
+- **Docs hosting:** the site now defaults to `https://taitounited.github.io/taito-go/`, and the `# yaml-language-server` headers and JSON Schema IDs use that address. Enable GitHub Pages there, or set `DOCS_SITE` and `DOCS_BASE` and run `make docs` if the docs go elsewhere.
+- **First release tag**, so users can pin the action to a tag instead of a commit SHA.
 
 ## 5. Open questions
 

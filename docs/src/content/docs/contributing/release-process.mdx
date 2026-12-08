@@ -119,9 +119,10 @@ the branch or tag: `master` has none (`cli`), other branches add `-BRANCH`
 
 ## Documentation site
 
-`.github/workflows/deploy-www.yml` builds the site in `docs/` on pull requests
-that touch it, and deploys it to GitHub Pages on pushes to
-`master` and on manual runs from `dev` or `master`.
+`.github/workflows/deploy-docs.yml` builds the site in `docs/` on pull requests
+that touch it. Deployment to GitHub Pages is switched off in the workflow for
+now; when it is on, pushes to `master` and manual runs from `dev` or `master`
+deploy the site.
 Run `make docs` before the release so the generated reference matches the
 code; see [Writing documentation](/contributing/writing-documentation/).
 

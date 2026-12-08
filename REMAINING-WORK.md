@@ -49,9 +49,9 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 
 The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`), the module path is `github.com/TaitoUnited/taito-go`, and the docs and the GitHub Action point to this repository. Still open:
 
-- **Push:** nothing has been pushed to GitHub yet.
-- **CI:** Go tests, `make lint`, the docs staleness test (`make docs`) and the site build with link validation. The workflows in `.github/workflows/` came from taito-cli: `build.yaml` publishes the tools images, `deploy-www.yml` the docs and `test.yaml` runs the tests. Review or replace them before the first push.
+- **CI:** Go tests, `make lint`, the docs staleness test (`make docs`) and the site build with link validation. The workflows in `.github/workflows/` came from taito-cli: `build.yaml` publishes the tools images on pushes to `dev`, `canary` and `master` (not `main`), `deploy-docs.yml` builds the docs, and `test.yaml` runs the tests. Review or replace them.
 - **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decide whether the Go version publishes under new names, so that publishing from here does not change the images 1.x projects pull. Inside the images the code is still at `/taito-cli`.
+- **Docs deployment is off:** the deploy job and the artifact upload of `deploy-docs.yml` are disabled with `false &&` while the docs are worked on locally. Remove both to publish.
 - **Docs hosting:** the site now defaults to `https://taitounited.github.io/taito-go/`, and the `# yaml-language-server` headers and JSON Schema IDs use that address. Enable GitHub Pages there, or set `DOCS_SITE` and `DOCS_BASE` and run `make docs` if the docs go elsewhere.
 - **Contributor pages:** `release-process.mdx`, `testing.mdx` and the Hosting section of `writing-documentation.mdx` describe the taito-cli workflows and their `dev`, `canary` and `master` branches; update them with the CI decision. If the docs move from `/taito-go`, also update the base path in `writing-documentation.mdx` and `docs/README.md`.
 - **First release tag**, so users can pin the action to a tag instead of a commit SHA.

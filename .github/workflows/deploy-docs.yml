@@ -1,5 +1,5 @@
 ---
-name: "deploy www"
+name: "deploy docs"
 
 on:
   push:
@@ -8,14 +8,14 @@ on:
     paths:
       - "docs/**"
       - "!docs/.prettierrc.mjs"
-      - ".github/workflows/deploy-www.yml"
+      - ".github/workflows/deploy-docs.yml"
   pull_request:
     # ready_for_review builds a draft PR once it's marked ready
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "docs/**"
       - "!docs/.prettierrc.mjs"
-      - ".github/workflows/deploy-www.yml"
+      - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ permissions:
 
 # One Pages deployment at a time, PR builds are cancelled when superseded
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('www-{0}', github.ref) || 'pages' }}
+  group: ${{ github.event_name == 'pull_request' && format('docs-{0}', github.ref) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -55,16 +55,20 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Deployment is off for now (see the deploy job).
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
+        if: false && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: docs/dist
 
   deploy:
     needs: build
+    # Deployment to GitHub Pages is off while the docs are worked on locally:
+    # remove "false &&" here and in the upload step to turn it on again.
     # Manual dispatch or push to master triggers deployment
     if: >-
+      false &&
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest

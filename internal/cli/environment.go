@@ -27,8 +27,11 @@ func (app *App) environmentCommand() *cobra.Command {
 	action := func(name, short, long string, destructive bool, example string) *cobra.Command {
 		var options workflowOptions
 
+		// The workflows that only read have a JSON form.
+		reads := name == "output" || name == "info"
+
 		return app.command(spec{
-			use: name, short: short, args: cobra.NoArgs, plan: true, flags: options.bind,
+			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: options.bind,
 			long:    long + "\n\n" + workflowHelp,
 			example: example,
 			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {
@@ -66,13 +69,16 @@ func (app *App) environmentCommand() *cobra.Command {
 			)),
 		action("output", "Print the outputs of an environment",
 			"Output runs the workflow that deployments.lifecycle.output names, usually Terraform output steps\n"+
-				"that print values such as URLs and resource names.", false, examples(
+				"that print values such as URLs and resource names.\n\n"+workflowJSONHelp, false, examples(
 				"taito environment output --env dev",
+				"# One JSON document with the outputs of every step",
+				"taito environment output --env dev --output json",
 			)),
 		action("info", "Show the state of an environment",
 			"Info runs the workflow that deployments.lifecycle.info names, usually steps that change nothing,\n"+
-				"such as Terraform output and Helm status.", false, examples(
+				"such as Terraform output and Helm status.\n\n"+workflowJSONHelp, false, examples(
 				"taito environment info --env prod",
+				"taito environment info --env prod --output json",
 				"# Show the commands of the workflow",
 				"taito environment info --env prod --plan",
 			)),
@@ -136,6 +142,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 	if app.plan {
 		return app.execute(cmd.Context(), config, commands)
+	}
+
+	if app.jsonOutput() {
+		return app.writeWorkflowResults(cmd, config, name, plan)
 	}
 
 	if (plan.Destructive || destructive) && !options.yes {

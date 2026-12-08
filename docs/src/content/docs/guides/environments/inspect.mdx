@@ -85,24 +85,23 @@ namespace, revision, status (`deployed`) and the chart notes.
 
 <Tabs>
   <TabItem label="JSON outputs">
-    The environment commands print the output of the tools as is; they have no
-    JSON form of their own. For machine-readable Terraform outputs, run
-    `terraform output -json` as a task and use it in the workflow:
+    `--output json` runs the steps with the JSON output of their tools and
+    prints one document, for scripts and agents:
 
-    ```yaml title="taito.yaml"
-    tasks:
-      terraform-outputs:
-        description: Print the Terraform outputs as JSON
-        workingDirectory: infra/app
-        command: [terraform, output, -json]
-
-    deployments:
-      workflows:
-        outputs:
-          - task: terraform-outputs
-      lifecycle:
-        output: outputs
+    ```bash
+    taito environment info --env dev --output json
     ```
+
+    ```json
+    {"schemaVersion":1,"configPath":"/home/me/example/taito.yaml","environment":"dev","workflow":"inspect","steps":[{"terraform":"app","action":"output","result":{"url":{"sensitive":false,"type":"string","value":"https://dev.example.com"}}},{"helm":"app","action":"status","result":{"info":{"status":"deployed"},"name":"example","namespace":"example-dev","version":3}}]}
+    ```
+
+    - The workflow may have only Terraform `output` and Helm `status` steps;
+      with any other step the command fails before it runs anything.
+    - The values of sensitive Terraform outputs are left out, as in the text
+      output. Read them with `terraform output -json` yourself.
+    - Of a Helm release, only the name, namespace, version and `info` are
+      kept: its values and manifest can hold secrets.
 
   </TabItem>
   <TabItem label="Preview as JSON">
@@ -138,8 +137,10 @@ namespace, revision, status (`deployed`) and the chart notes.
 - **`environment output` prints nothing:** the Terraform state has no outputs,
   or `state` points to another file. Check the module settings with
   `taito config explain --env dev`.
-- **`--output json` is rejected:** the commands support JSON only together
-  with `--plan`. Use a task as shown under Variations.
+- **`workflow "…" step 1 has no JSON output`:** with `--output json`, the
+  workflow may have only Terraform `output` and Helm `status` steps. Move
+  tasks and other steps to another workflow, or run the command without
+  `--output json`.
 
 <Aside type="tip">
   The output workflow may run any read-only step, including tasks. Keep

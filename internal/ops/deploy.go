@@ -168,6 +168,12 @@ type WorkflowPlan struct {
 type WorkflowStep struct {
 	Commands []process.Command
 	Task     string
+	// Terraform or Helm is the alias of the module or release of a provider
+	// step, and Action what the step does with it, such as "apply",
+	// "plan", "output", "upgrade" or "status".
+	Terraform string
+	Helm      string
+	Action    string
 }
 
 // Workflow resolves every provider step before execution begins.
@@ -193,10 +199,10 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 		var steps []process.Command
 		var err error
 
+		action := step.Action
+
 		switch {
 		case step.Terraform != "":
-			action := step.Action
-
 			if action == "" {
 				action = "apply"
 			}
@@ -208,6 +214,7 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 			bound = bound || action != "output" && config.Deployments.Terraform[step.Terraform].ImageTagVariable != ""
 			steps, err = Terraform(config, step.Terraform, action, imageTag)
 		case step.Helm != "" && (step.Action == "" || step.Action == "upgrade"):
+			action = "upgrade"
 			bound = bound || config.Deployments.Helm[step.Helm].ImageTagValue != ""
 			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag)
 		case step.Helm != "":
@@ -218,7 +225,9 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 			return WorkflowPlan{}, fmt.Errorf("workflow %q step %d: %w", name, i+1, err)
 		}
 
-		plan.Steps = append(plan.Steps, WorkflowStep{Commands: steps, Task: step.Task})
+		plan.Steps = append(plan.Steps, WorkflowStep{
+			Commands: steps, Task: step.Task, Terraform: step.Terraform, Helm: step.Helm, Action: action,
+		})
 	}
 
 	if imageTag != "" && !bound {

@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 const environmentFixture = `version: 1
@@ -147,5 +151,65 @@ func TestWorkflowTasksGetTheSelectedEnvironment(t *testing.T) {
 		if other := out.runner.Calls[2]; slices.Contains(other.Environment, want) {
 			t.Errorf("%q: helm got %v", env, other.Environment)
 		}
+	}
+}
+
+func TestEnvironmentInfoPrintsOneJSONDocument(t *testing.T) {
+	directory := t.TempDir()
+	writeFile(t, filepath.Join(directory, "taito.yaml"), environmentFixture)
+
+	var stdout bytes.Buffer
+
+	runner := &processtest.Runner{}
+	runner.On("terraform", "output").Returns(`{"url":{"sensitive":false,"type":"string","value":"https://demo"},` +
+		`"token":{"sensitive":true,"type":"string","value":"keep-out"}}`)
+	runner.On("helm").Returns(`{"name":"demo","namespace":"dev-demo","version":3,"info":{"status":"deployed"},` +
+		`"config":{"password":"keep-out"},"manifest":"keep-out"}`)
+
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+
+	if err := run(context.Background(), app, []string{"environment", "info", "--env=dev", "--output=json"}); err != nil {
+		t.Fatal(err)
+	}
+
+	var results struct {
+		Workflow string
+		Steps    []struct {
+			Terraform, Helm, Action string
+			Result                  map[string]json.RawMessage
+		}
+	}
+
+	if err := json.Unmarshal(stdout.Bytes(), &results); err != nil || results.Workflow != "inspect" || len(results.Steps) != 2 {
+		t.Fatalf("results %q: %v", stdout.String(), err)
+	}
+
+	lines := runner.Lines()
+
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], "terraform output -state=state.tfstate -json") ||
+		!strings.HasSuffix(lines[1], "status demo --output json") {
+		t.Errorf("ran %q", lines)
+	}
+
+	terraform, helm := results.Steps[0], results.Steps[1]
+
+	if terraform.Terraform != "app" || terraform.Action != "output" || !strings.Contains(string(terraform.Result["url"]), "https://demo") ||
+		!strings.Contains(string(terraform.Result["token"]), `"sensitive":true`) {
+		t.Errorf("terraform step %+v", terraform)
+	}
+
+	if helm.Helm != "app" || helm.Action != "status" || string(helm.Result["version"]) != "3" || len(helm.Result) != 4 {
+		t.Errorf("helm step %+v", helm)
+	}
+
+	if strings.Contains(stdout.String(), "keep-out") {
+		t.Errorf("results hold secrets: %s", stdout.String())
+	}
+
+	// A workflow with other steps has no JSON form, and runs nothing.
+	out := invoke(t, strings.Replace(environmentFixture, "info: inspect", "info: provision", 1), "environment", "info", "--output=json")
+
+	if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "step 1 has no JSON output") || len(out.runner.Calls) != 0 {
+		t.Errorf("provision as info: ran %q: %v", out.runner.Text(), out.err)
 	}
 }

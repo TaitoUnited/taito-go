@@ -214,7 +214,7 @@ func TestUsageErrorsExitWithStatusTwo(t *testing.T) {
 		{"task", "list", "--output=yaml"},
 		{"task", "list", "--env=bad name"},
 		{"doctor", "--plan"},
-		{"environment", "info", "--output=json"},
+		{"environment", "apply", "--output=json"},
 		{"version", "--notes", "--output=json"},
 		{"compose", "stop", "-o", "json"},
 		{"database", "proxy", "db", "--"},

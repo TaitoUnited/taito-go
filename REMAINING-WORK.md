@@ -57,18 +57,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Command line
 
-#### `environment output` and `info` have JSON only for plans (gap)
-
-- **Symptom:** `environment output` and `environment info` accept
-  `--output json` only with `--plan`; the outputs themselves are the text
-  that Terraform and Helm print.
-- **Where:** `runWorkflow` in `internal/cli/environment.go` streams the tool
-  output.
-- **Fix:** collect `terraform output -json` and `helm status --output json`
-  of the workflow steps into one JSON document.
-
-### Configuration
-
 #### No user or organization defaults for taito.yaml (gap)
 
 - **Symptom:** there is no user-level or organization-level `taito.yaml`;

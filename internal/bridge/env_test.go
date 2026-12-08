@@ -93,3 +93,38 @@ func TestProjectEnvironmentExportsTheZone(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectEnvironmentWithoutALegacySection(t *testing.T) {
+	directory := t.TempDir()
+	config := "version: 1\nenvironments: {dev: {}, prod: {}}\n"
+
+	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var out strings.Builder
+
+	if err := WriteProjectEnvironment(&out, []string{directory, "dev"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "taito_environments=dev prod\x00"; !strings.HasPrefix(out.String(), "yaml\x00") || !strings.Contains(out.String(), want) {
+		t.Errorf("got %q, want the yaml source with %q", out.String(), want)
+	}
+
+	// taito-config.sh keeps configuring the 1.x commands until the project
+	// has a legacy section.
+	if err := os.WriteFile(filepath.Join(directory, "taito-config.sh"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out.Reset()
+
+	if err := WriteProjectEnvironment(&out, []string{directory, "dev"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if out.String() != "bash\x00ok\x00" {
+		t.Errorf("got %q, want the bash source", out.String())
+	}
+}

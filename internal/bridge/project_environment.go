@@ -32,9 +32,16 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 		return err
 	}
 
+	// Without a legacy section, taito-config.sh still configures the 1.x
+	// commands of a project that has one. A project with only taito.yaml
+	// gets its environments and typed sections.
 	if config.Legacy == nil {
-		_, err = io.WriteString(out, "bash\x00ok\x00")
-		return err
+		if _, err := os.Stat(filepath.Join(args[0], "taito-config.sh")); err == nil {
+			_, err = io.WriteString(out, "bash\x00ok\x00")
+			return err
+		}
+
+		config.Legacy = &project.LegacyConfig{}
 	}
 
 	variables, err := config.BashVariables(environments)

@@ -275,3 +275,19 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Where:** `release/`; no release workflow for the Go version.
 - **Fix:** add a release workflow that builds, signs and publishes the
   bundles and images, and rename the binary to `taito`.
+
+## 7. Final review and polish
+
+Do these after the fixes above, in this order.
+
+### Code review and cleanup
+
+- **Review:** read the whole Go code base (`cmd/`, `internal/`, `pkg/ext`) and the scripts under `test/` and `release/` for correctness, error handling, naming, duplication and test coverage. Fix what the review finds, or list it here.
+- **Clean up:** remove dead code, leftovers of the Bash migration that nothing uses, stale comments and unused test fixtures. Keep `make verify` and the docs checks passing.
+
+### Documentation review
+
+- **Starlight components:** go through every hand-written page under `www/src/content/docs/` and use the [built-in components](https://starlight.astro.build/components/using-components/) where they improve reading: `Aside` for notes, cautions and tips, `Tabs` for per-provider, per-environment or per-OS variations, and `Steps` for procedures. Also consider `CardGrid`, `LinkCard`, `FileTree` and `Badge`. Do not add components where plain prose reads better, and check that each page still reads well as Markdown (`[...slug].md.ts` converts the components).
+- **Theme:** base the site theme on the Taito primary brand colour `#008C41`, with both a dark and a light theme (Starlight accent and grey CSS variables in a custom stylesheet). Check contrast in both.
+- **Fonts:** use [Geist Pixel](https://fonts.google.com/specimen/Geist+Pixel) for headings and [Geist](https://fonts.google.com/specimen/Geist) for body text.
+- **Contributor page:** describe the theme, the fonts and the component rules in `writing-documentation.mdx`.

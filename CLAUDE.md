@@ -1,0 +1,47 @@
+# Taito CLI, Go version
+
+The Go rewrite of Taito CLI, imported from the `taito-go` branch of TaitoUnited/taito-cli at commit `190047b4`. The Bash version (Taito CLI 1.x) stays in the taito-cli repository and is out of scope here.
+
+Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the list of open work) and the contributor pages in `www/src/content/docs/contributing/` (development-setup, architecture, testing, writing-documentation, release-process).
+
+## Layout
+
+- `cmd/taito`: entry point; calls `cli.Main`. `make build` writes `bin/taito-go`.
+- `internal/cli`: cobra command tree, routing, help, plans. The only package that may import `internal/bridge` (depguard).
+- `internal/project`: the `taito.yaml` model, validation, `config migrate`.
+- `internal/ops`: turns the resolved configuration into command plans. Provider packages (`internal/compose`, `kube`, `database`, `terraform`, `helm`, …) build the tool calls.
+- `internal/process`: runs every external program; tests use the recording runner in `internal/process/processtest`.
+- `internal/bridge`: the compatibility runtime that runs 1.x commands. Bump `ContractVersion` in `contract.go` when what Bash and Go exchange changes.
+- `internal/docgen`: generates the reference pages and JSON Schemas.
+- `pkg/ext`: the public extension SDK.
+- `legacy/`: the 1.x Bash runtime and plugins, still run by the Go binary through `internal/bridge`.
+- `www/`: the Astro Starlight docs site. `reference/cli/`, `reference/config/` and `public/schema/` are generated; never edit them by hand.
+- `test/`: smoke, preview, parity and catalogue scripts. `release/`, `docker/`: archives and tools images.
+
+## Rules
+
+- **Git:** commit locally only. Never push, never open pull requests, never change anything on GitHub.
+- **Commits:** conventional commit messages, no attribution lines.
+- **Testing:** only Go unit tests, mocked tools and Bats sandboxes. Never run commands that could reach real clusters, clouds, registries or databases. The opt-in suites (`./test/all SUITE` other than `smoke`, `./test/compose-preview`) are off limits.
+- **Go style:** code must pass `make lint`, including the `wsl_v5` spacing rule. Run `make fmt` before committing.
+- **Docs:** the docs describe the Go version. Links meant for 1.x users deliberately point to taito-cli and taitounited.github.io/taito-cli; leave them.
+- **REMAINING-WORK.md:** keep it current. Remove items you finish and add any you find.
+- **Owner decisions:** ask before acting on the container image names, whether to keep the old GitHub workflows, and docs hosting.
+
+## Checks before each commit
+
+Run the ones that cover what you changed.
+
+- **Go:** `gofmt -l .`, `go build ./...`, `make lint`, `go test -race ./...`
+- **Full suite:**
+
+  ```sh
+  PATH=/private/tmp/bats-core-1.13.0/bin:$PATH make verify < /dev/null > verify.log 2>&1
+  grep -E '^not ok|FAIL|Error' verify.log
+  ```
+
+  If bats is missing from that path, ask the owner. `verify.log` is ignored by Git.
+
+- **Catalogue and preview:** `./test/catalogue --check` and `bash test/go-preview`
+- **Docs, in `www/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npx prettier --check .`
+- **After changing commands, flags or the config model:** `make docs`. A test (`TestReferenceIsCurrent`) fails when the generated reference is out of date.

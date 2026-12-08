@@ -24,7 +24,7 @@ func sqitchProject(p *project, engine string) {
 func TestPostgresDatabaseCommands(t *testing.T) {
 	t.Parallel()
 
-	network, server := startBackend(t, postgresImage, []string{"--env", "POSTGRES_PASSWORD=" + databasePassword},
+	network, server := startBackend(t, postgresImage, []string{"--env", "POSTGRES_PASSWORD=" + databasePassword}, nil,
 		"pg_isready", "--host", "127.0.0.1", "--username", "postgres")
 
 	p := newProject(t, `version: 1
@@ -161,7 +161,7 @@ databases:
 func TestMySQLDatabaseCommands(t *testing.T) {
 	t.Parallel()
 
-	network, _ := startBackend(t, mysqlImage, []string{"--env", "MYSQL_ROOT_PASSWORD=" + databasePassword},
+	network, _ := startBackend(t, mysqlImage, []string{"--env", "MYSQL_ROOT_PASSWORD=" + databasePassword}, nil,
 		"mysqladmin", "ping", "--host", "127.0.0.1", "--user", "root", "--password="+databasePassword)
 
 	p := newProject(t, `version: 1

@@ -4,7 +4,7 @@ What is left before the Go version of Taito CLI replaces 1.x. The Go version now
 
 ## 1. Verify in real projects
 
-Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, and the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state.
+Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state, and the `kubernetes`, `helm` and Kubernetes `secret` commands and the Helm steps of the workflows against a k3s cluster.
 
 - **Local commands first:** `doctor`, `config validate/explain/migrate`, `compose`, `task`, `links`, `database` against a local proxy. Follow the [development setup](docs/src/content/docs/contributing/development-setup.mdx) page to run a build against a project.
 - **Remote environments:** `environment apply/destroy`, `deploy`, `image`, `helm`, `terraform`, `kubernetes`, `cloud-run`, `secret`, on one non-production environment per provider that projects actually use.
@@ -19,7 +19,8 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 
 `test/integration` runs the built binary against real tools in pinned container images and backends in local Docker containers. Mocks prove that Taito calls a tool as intended; only this suite proves that the tool accepts the call. Next, in order:
 
-- **Kubernetes, Helm and secrets:** a local cluster (kind or k3d) for `kubernetes`, `helm`, the Helm steps of the `environment` workflows (including `info --output json`), `secret read/write` with Kubernetes secrets, and `database proxy` with a Kubernetes proxy.
+- **More Kubernetes:** `kubernetes logs`, `forward`, `shell` and `edit`, which follow or need a terminal, `status --all`, and `database proxy` with a Kubernetes proxy: the port-forward listens inside the kubectl container of the suite, so the client must share its network.
+- **Helm 3:** the suite runs Helm 4 only; run the Helm cases with the Helm version of the tools image too.
 - **More Terraform:** `backendConfigs`, `initOptions`, `importState` and tasks in workflows.
 - **Compose and tasks:** `compose` commands and container tasks against real Docker Compose; fold in what `./test/compose-preview` checks.
 - **Recorded fixtures:** capture real tool output (`helm status --output json`, `terraform output -json`, `kubectl get pods -o json`) from the suite into `testdata/` and feed it to the unit-test mocks in place of hand-written JSON.
@@ -214,6 +215,22 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   SSH proxy.
 
 ### Build and deploy
+
+#### `helm upgrade` fails after `kubernetes scale` with Helm 4 (gap)
+
+- **Symptom:** when the chart sets `replicas` and `taito kubernetes scale`
+  has changed them, the next `taito helm upgrade`, `deploy` or
+  `environment apply` fails with `conflict with "kubectl" with subresource
+  "scale" … .spec.replicas` (seen with Helm 4.3.2 in the integration suite).
+  Helm 4 applies on the server and does not take over a field that kubectl
+  owns. The help of `kubernetes scale` says that the next deployment may
+  change the number again.
+- **Where:** `HelmUpgrade` in `internal/ops/deploy.go` builds the options;
+  `Scale` in `internal/kube`.
+- **Fix:** decide between passing `--force-conflicts` to Helm 4 (Helm 3 has
+  no such flag, so detect the version), and documenting that charts used
+  with `kubernetes scale` should leave `replicas` out. Then correct the help
+  of `kubernetes scale`.
 
 #### The `state` setting of a Terraform module uses a deprecated flag (polish)
 

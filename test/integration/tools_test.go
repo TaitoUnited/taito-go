@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,9 @@ const (
 	mysqlImage     = "mysql:8.4"
 	sqitchImage    = "sqitch/sqitch:v1.5.2"
 	terraformImage = "hashicorp/terraform:1.17.1"
+	k3sImage       = "rancher/k3s:v1.37.3-k3s1"
+	kubectlImage   = "registry.k8s.io/kubectl:v1.37.3"
+	helmImage      = "alpine/helm:4.3.2"
 )
 
 // ansi matches the escape sequences that colour terminal output.
@@ -91,7 +95,7 @@ const backendHost = "backend"
 //
 // Tools reach the backend over the network rather than through 127.0.0.1,
 // which the PostgreSQL image trusts without a password.
-func startBackend(t *testing.T, image string, options []string, ready ...string) (network, container string) {
+func startBackend(t *testing.T, image string, options, command []string, ready ...string) (network, container string) {
 	t.Helper()
 
 	container = fmt.Sprintf("taito-integration-%d-%d", os.Getpid(), time.Now().UnixNano())
@@ -103,13 +107,13 @@ func startBackend(t *testing.T, image string, options []string, ready ...string)
 		"run", "--detach", "--rm", "--name", container, "--label", "taito-integration=true",
 		"--network", network, "--network-alias", backendHost,
 	}
-	docker(t, append(append(args, options...), image)...)
+	docker(t, slices.Concat(args, options, []string{image}, command)...)
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", "--volumes", container).Run() })
 
 	probe := func() bool {
 		return exec.Command("docker", append([]string{"exec", container}, ready...)...).Run() == nil
 	}
-	deadline := time.Now().Add(90 * time.Second)
+	deadline := time.Now().Add(3 * time.Minute)
 
 	for {
 		if probe() {

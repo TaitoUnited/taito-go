@@ -59,14 +59,16 @@ integration suite in `test/integration` covers that, without any cloud:
 make test-integration   # go test -tags integration -count=1 ./test/integration/...
 ```
 
-It needs only Docker. The suite builds the `taito` binary and runs it as a
+It needs only Docker, and takes under a minute. The k3s container runs
+privileged. The suite builds the `taito` binary and runs it as a
 user would, in a temporary project:
 
 - **Backends** run in containers that the test starts and removes:
-  PostgreSQL and MySQL so far. Terraform needs none: its module uses local
-  state and no provider plugins.
+  PostgreSQL, MySQL and a k3s cluster. Terraform needs none: its module uses
+  local state and no provider plugins.
 - **Tools** are the real programs from pinned images (`psql`, `pg_dump`,
-  `pg_restore`, `mysql`, `mysqldump`, `sqitch`, `terraform`). The test puts a small script
+  `pg_restore`, `mysql`, `mysqldump`, `sqitch`, `terraform`, `kubectl`,
+  `helm`). The test puts a small script
   for each on the `PATH` of `taito`; the script runs the program in a
   container with the arguments unchanged, the project mounted at the same
   path, and only the environment variables that Taito sets for it. The host
@@ -75,8 +77,9 @@ user would, in a temporary project:
   import or the tables after a migration, not the command line.
 
 The images are constants in `test/integration/tools_test.go`. The suite covers
-the `taito database` commands, the Terraform steps of the
-`taito environment` workflows and the `taito terraform module` commands;
+the `taito database` commands, the Terraform and Helm steps of the
+`taito environment` workflows, and the `taito terraform module`,
+`taito kubernetes`, `taito helm` and `taito secret` commands;
 `REMAINING-WORK.md` lists what to add next.
 When you add or change a command that runs a tool, add a case here as well as
 a unit test with the recording runner.

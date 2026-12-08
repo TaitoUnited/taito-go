@@ -6,7 +6,7 @@ What is left before the Go version of Taito CLI replaces 1.x. The Go version now
 
 Everything was verified with Go tests, Bats sandboxes and mocked tools only.
 
-- **Local commands first:** `doctor`, `config validate/explain/migrate`, `compose`, `task`, `links`, `database` against a local proxy. Follow the [development setup](www/src/content/docs/contributing/development-setup.mdx) page to run a build against a project.
+- **Local commands first:** `doctor`, `config validate/explain/migrate`, `compose`, `task`, `links`, `database` against a local proxy. Follow the [development setup](docs/src/content/docs/contributing/development-setup.mdx) page to run a build against a project.
 - **Remote environments:** `environment apply/destroy`, `deploy`, `image`, `helm`, `terraform`, `kubernetes`, `cloud-run`, `secret`, on one non-production environment per provider that projects actually use.
 - **Zones:** the 1.x `zone` commands through the compatibility runtime.
 - **Secret handling:** compare against commit `53c1e752`, the last commit before the secret steps moved to Go.
@@ -21,7 +21,7 @@ Everything was verified with Go tests, Bats sandboxes and mocked tools only.
 - **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
 - **Delete the legacy code:** `legacy/bin`, `legacy/src`, `legacy/plugins`, the Bats suites (after porting their remaining cases to Go tests), `internal/bridge` and the depguard rule that allows importing it. Keep only what the extension adapter still needs, if A6 keeps it.
 - **Port what still needs the 1.x runtime first:** zone commands, secret generation and rotation, user and organization defaults, PR and feature environments, plugin steps and hooks in the Go commands. See the product gaps below.
-- **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `docs/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
+- **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `test/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
 
 ## 3. Packaging and release
 
@@ -39,7 +39,7 @@ The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`
 - **CI:** Go tests, `make lint`, the docs staleness test (`make docs`) and the site build with link validation. The workflows in `.github/workflows/` came from taito-cli: `build.yaml` publishes the tools images, `deploy-www.yml` the docs and `test.yaml` runs the tests. Review or replace them before the first push.
 - **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decide whether the Go version publishes under new names, so that publishing from here does not change the images 1.x projects pull. Inside the images the code is still at `/taito-cli`.
 - **Docs hosting:** the site now defaults to `https://taitounited.github.io/taito-go/`, and the `# yaml-language-server` headers and JSON Schema IDs use that address. Enable GitHub Pages there, or set `DOCS_SITE` and `DOCS_BASE` and run `make docs` if the docs go elsewhere.
-- **Contributor pages:** `release-process.mdx`, `testing.mdx` and the Hosting section of `writing-documentation.mdx` describe the taito-cli workflows and their `dev`, `canary` and `master` branches; update them with the CI decision. If the docs move from `/taito-go`, also update the base path in `writing-documentation.mdx` and `www/README.md`.
+- **Contributor pages:** `release-process.mdx`, `testing.mdx` and the Hosting section of `writing-documentation.mdx` describe the taito-cli workflows and their `dev`, `canary` and `master` branches; update them with the CI decision. If the docs move from `/taito-go`, also update the base path in `writing-documentation.mdx` and `docs/README.md`.
 - **First release tag**, so users can pin the action to a tag instead of a commit SHA.
 
 ## 5. Open questions
@@ -51,7 +51,7 @@ The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`
 
 ## 6. Product gaps
 
-Gaps and bugs of the Go version that the docs work around or explain. Each was checked against the code. When one is fixed, update the docs pages that mention it (search `www/src/content/docs` for the symptom) and remove it here.
+Gaps and bugs of the Go version that the docs work around or explain. Each was checked against the code. When one is fixed, update the docs pages that mention it (search `docs/src/content/docs` for the symptom) and remove it here.
 
 Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature that 1.x users or the docs expect), **polish** (wording, naming, convenience).
 

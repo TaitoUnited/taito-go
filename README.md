@@ -8,15 +8,15 @@ This repository is the **Go version** of Taito CLI: one binary, `taito`, configu
 
 ## Documentation
 
-The documentation site is in [`www/`](www/). Start with:
+The documentation site is in [`docs/`](docs/). Start with:
 
-- [What is Taito CLI](www/src/content/docs/start/what-is-taito.mdx)
-- [Installation](www/src/content/docs/start/installation.mdx) and [Quick start](www/src/content/docs/start/quick-start.mdx)
-- [Write taito.yaml](www/src/content/docs/guides/configure/write-taito-yaml.mdx)
-- [Migrate from Taito CLI 1.x](www/src/content/docs/legacy/migrate.mdx)
-- [CLI reference](www/src/content/docs/reference/cli/index.mdx) and [taito.yaml reference](www/src/content/docs/reference/config/index.mdx)
+- [What is Taito CLI](docs/src/content/docs/start/what-is-taito.mdx)
+- [Installation](docs/src/content/docs/start/installation.mdx) and [Quick start](docs/src/content/docs/start/quick-start.mdx)
+- [Write taito.yaml](docs/src/content/docs/guides/configure/write-taito-yaml.mdx)
+- [Migrate from Taito CLI 1.x](docs/src/content/docs/legacy/migrate.mdx)
+- [CLI reference](docs/src/content/docs/reference/cli/index.mdx) and [taito.yaml reference](docs/src/content/docs/reference/config/index.mdx)
 
-To build and preview the site, see [www/README.md](www/README.md).
+To build and preview the site, see [docs/README.md](docs/README.md).
 
 ## Status
 
@@ -32,7 +32,7 @@ make build
 make verify
 ```
 
-See the contributor guide: [Development setup](www/src/content/docs/contributing/development-setup.mdx), [Architecture](www/src/content/docs/contributing/architecture.mdx), [Testing](www/src/content/docs/contributing/testing.mdx), [Writing documentation](www/src/content/docs/contributing/writing-documentation.mdx) and [Release process](www/src/content/docs/contributing/release-process.mdx).
+See the contributor guide: [Development setup](docs/src/content/docs/contributing/development-setup.mdx), [Architecture](docs/src/content/docs/contributing/architecture.mdx), [Testing](docs/src/content/docs/contributing/testing.mdx), [Writing documentation](docs/src/content/docs/contributing/writing-documentation.mdx) and [Release process](docs/src/content/docs/contributing/release-process.mdx).
 
 ## License
 

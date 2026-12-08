@@ -6,12 +6,12 @@ description: How this documentation site is organized, how to write and preview 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 This site is built with [Astro Starlight](https://starlight.astro.build/) from
-the `www/` directory. It documents the Go version of Taito CLI; the Taito CLI
+the `docs/` directory. It documents the Go version of Taito CLI; the Taito CLI
 1.x docs live at [taitounited.github.io/taito-cli](https://taitounited.github.io/taito-cli/).
 
 ## Where pages live
 
-Every page is an `.mdx` file under `www/src/content/docs/`, and its path is its
+Every page is an `.mdx` file under `docs/src/content/docs/`, and its path is its
 URL: `guides/databases/connect.mdx` is served at
 `/taito-go/guides/databases/connect/`.
 
@@ -29,9 +29,9 @@ URL: `guides/databases/connect.mdx` is served at
 | `tutorial/`         | Tutorial                      | The course, `NN-name.mdx`                                                  |
 | `contributing/`     | Contributing                  | Architecture, development setup, testing, docs, releases                   |
 
-The sidebar is defined in `www/astro.config.mjs`. Add a new hand-written page to
+The sidebar is defined in `docs/astro.config.mjs`. Add a new hand-written page to
 it explicitly; the generated `reference/cli/` and `reference/config/` groups use
-`autogenerate`. JSON Schemas for editors are served from `www/public/schema/`
+`autogenerate`. JSON Schemas for editors are served from `docs/public/schema/`
 at `/taito-go/schema/taito.schema.json` and
 `/taito-go/schema/taito-plugin.schema.json`.
 
@@ -91,12 +91,12 @@ make docs
 
 It runs:
 
-| Command                                                                                    | Writes                                                                                |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `go generate ./internal/docgen`                                                            | `internal/docgen/comments_gen.go`: the doc comments of the configuration types.       |
-| `go run ./cmd/taito docs reference --out www/src/content/docs/reference`                   | `cli/*.mdx` and `config/*.mdx`, removing other `.mdx` files in those two directories. |
-| `go run ./cmd/taito docs schema --out www/public/schema/taito.schema.json`                 | The JSON Schema of `taito.yaml`.                                                      |
-| `go run ./cmd/taito docs schema --plugin --out www/public/schema/taito-plugin.schema.json` | The JSON Schema of `taito-plugin.yaml` manifests.                                     |
+| Command                                                                                     | Writes                                                                                |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `go generate ./internal/docgen`                                                             | `internal/docgen/comments_gen.go`: the doc comments of the configuration types.       |
+| `go run ./cmd/taito docs reference --out docs/src/content/docs/reference`                   | `cli/*.mdx` and `config/*.mdx`, removing other `.mdx` files in those two directories. |
+| `go run ./cmd/taito docs schema --out docs/public/schema/taito.schema.json`                 | The JSON Schema of `taito.yaml`.                                                      |
+| `go run ./cmd/taito docs schema --plugin --out docs/public/schema/taito-plugin.schema.json` | The JSON Schema of `taito-plugin.yaml` manifests.                                     |
 
 `taito docs` is a hidden command. Its sources are:
 
@@ -112,7 +112,7 @@ It runs:
   Never edit `reference/cli/` or `reference/config/` by hand: `make docs`
   overwrites them, and a Go test (`TestReferenceIsCurrent`) fails when the
   committed pages or schemas differ from what the code generates. Prettier skips
-  them (`www/.prettierignore`). Fix the wording in the Go code instead.
+  them (`docs/.prettierignore`). Fix the wording in the Go code instead.
 </Aside>
 
 See [Testing](/contributing/testing/#documentation-checks) for the tests that
@@ -153,7 +153,7 @@ keep the generated pages current.
   security and surprising behaviour, and `tip` for a shortcut.
 - Do not put a whole section in an aside or in tabs, and do not nest
   components more than one level (code blocks and lists inside them are fine).
-- Every page is also served as Markdown. `www/src/pages/[...slug].md.ts`
+- Every page is also served as Markdown. `docs/src/pages/[...slug].md.ts`
   converts `Steps`, `Tabs`, `Aside`, `Card` and `LinkCard`; add a conversion
   there before you use another component.
 
@@ -162,7 +162,7 @@ keep the generated pages current.
 - Link to other pages with root-relative links with a trailing slash and
   without the base, such as
   `[Connect and proxy](/guides/databases/connect/)`. The remark plugin
-  `www/src/plugins/remark-base-links.mjs` adds the base path.
+  `docs/src/plugins/remark-base-links.mjs` adds the base path.
 - Link to a heading with its anchor:
   `[documentation checks](/contributing/testing/#documentation-checks)`.
 - Avoid page-relative links (`../connect/`): the link validator does not check
@@ -172,7 +172,7 @@ keep the generated pages current.
 
 ## Theme and fonts
 
-`www/src/styles/custom.css` sets the theme, in a dark and a light version:
+`docs/src/styles/custom.css` sets the theme, in a dark and a light version:
 
 - **Colours:** the accent is the Taito primary brand colour `#008c41`, with a
   low and a high tone for each theme, and greys with a little of the same hue.
@@ -180,7 +180,7 @@ keep the generated pages current.
   reach a contrast of 4.5:1 on white.
 - **Fonts:** body text uses Geist and headings use Geist Pixel. Both are
   installed from `@fontsource` packages and listed in `customCss` in
-  `www/astro.config.mjs`, so the site loads no fonts from other hosts. Geist
+  `docs/astro.config.mjs`, so the site loads no fonts from other hosts. Geist
   Pixel has one weight, so headings are not bold.
 
 Check a change to the theme in both themes, with the theme switch in the page
@@ -191,19 +191,19 @@ header.
 The logos are keycaps that the reader can press: each press animates the key
 and plays a key sound.
 
-- **Sources:** `www/src/keycap/keycap.js`, `glyphs.js`, `keycap-press.js` and
+- **Sources:** `docs/src/keycap/keycap.js`, `glyphs.js`, `keycap-press.js` and
   `keycap.css` are copied from the Taito keycap kit. Keep them as they are, so
   that a newer kit can replace them; ESLint and Prettier skip them.
-- **Landing page:** `www/src/components/Hero.astro` puts the "prompt on green"
+- **Landing page:** `docs/src/components/Hero.astro` puts the "prompt on green"
   keycap in the hero.
-- **Page header:** `www/src/components/SiteTitle.astro` draws the word "taito"
+- **Page header:** `docs/src/components/SiteTitle.astro` draws the word "taito"
   as five keys. The keys only play; the "CLI" text after them is the link to
   the landing page.
-- **Key sound:** `www/src/components/SoundSelect.astro` adds the sound menu
+- **Key sound:** `docs/src/components/SoundSelect.astro` adds the sound menu
   next to the theme switch and binds the keys. The choice, including **No
-  sound**, is kept in the browser's local storage. `www/src/keycap/sounds.ts`
+  sound**, is kept in the browser's local storage. `docs/src/keycap/sounds.ts`
   lists the sounds and the default.
-- **Sound files:** `www/public/sounds/` holds the files of the
+- **Sound files:** `docs/public/sounds/` holds the files of the
   [button-sounds](https://www.npmjs.com/package/button-sounds) package (MIT;
   see the `LICENSE` file there), which also plays them.
 
@@ -216,7 +216,7 @@ Install Node.js 22.12 or newer, then:
 1. Install the dependencies:
 
    ```sh
-   cd www
+   cd docs
    npm install
    ```
 
@@ -253,16 +253,16 @@ Markdown, because agents read that version.
   and one file per custom set under `_llms-txt/` (`guides.txt`,
   `reference.txt`, `extending.txt`, `tutorial.txt`) with
   [starlight-llms-txt](https://github.com/delucis/starlight-llms-txt). Its
-  `details` in `www/astro.config.mjs` give agents the command-line rules and
+  `details` in `docs/astro.config.mjs` give agents the command-line rules and
   point them to the schemas and reference. The Contributing section is left
   out.
-- **Markdown pages:** `www/src/pages/[...slug].md.ts` serves every page as
+- **Markdown pages:** `docs/src/pages/[...slug].md.ts` serves every page as
   Markdown at its path with `.md` instead of the trailing slash
   (`/index.md` for the landing page). It removes MDX imports and comments,
   turns Starlight components into plain Markdown and makes links absolute.
-- **Copy page:** `www/src/components/PageTitle.astro` adds **Copy page** and
+- **Copy page:** `docs/src/components/PageTitle.astro` adds **Copy page** and
   **View as Markdown** under each page title, and
-  `www/src/components/Head.astro` adds a `<link rel="alternate"
+  `docs/src/components/Head.astro` adds a `<link rel="alternate"
 type="text/markdown">` to each page.
 - **Agents guide:** [Using Taito with AI agents](/guides/ai-agents/) has the
   discovery steps, safety rules and an `AGENTS.md` snippet. Keep it in step
@@ -279,7 +279,7 @@ DOCS_SITE=https://docs.example.com DOCS_BASE=/ npm run build
 ```
 
 `.github/workflows/deploy-www.yml` lints and builds the site on pull requests
-that touch `www/` or `docs/`, and deploys it to GitHub Pages; see
+that touch `docs/`, and deploys it to GitHub Pages; see
 [Release process](/contributing/release-process/#documentation-site).
 
 ## Related

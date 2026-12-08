@@ -2,7 +2,7 @@
 
 The Go rewrite of Taito CLI, imported from the `taito-go` branch of TaitoUnited/taito-cli at commit `190047b4`. The Bash version (Taito CLI 1.x) stays in the taito-cli repository and is out of scope here.
 
-Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the list of open work) and the contributor pages in `www/src/content/docs/contributing/` (development-setup, architecture, testing, writing-documentation, release-process).
+Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the list of open work) and the contributor pages in `docs/src/content/docs/contributing/` (development-setup, architecture, testing, writing-documentation, release-process).
 
 ## Layout
 
@@ -15,7 +15,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 - `internal/docgen`: generates the reference pages and JSON Schemas.
 - `pkg/ext`: the public extension SDK.
 - `legacy/`: the 1.x Bash runtime and plugins, still run by the Go binary through `internal/bridge`.
-- `www/`: the Astro Starlight docs site. `reference/cli/`, `reference/config/` and `public/schema/` are generated; never edit them by hand.
+- `docs/`: the Astro Starlight docs site. `reference/cli/`, `reference/config/` and `public/schema/` are generated; never edit them by hand.
 - `test/`: smoke, preview, parity and catalogue scripts. `release/`, `docker/`: archives and tools images.
 
 ## Rules
@@ -43,5 +43,5 @@ Run the ones that cover what you changed.
   If bats is missing from that path, ask the owner. `verify.log` is ignored by Git.
 
 - **Catalogue and preview:** `./test/catalogue --check` and `bash test/go-preview`
-- **Docs, in `www/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npx prettier --check .`
+- **Docs, in `docs/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npx prettier --check .`
 - **After changing commands, flags or the config model:** `make docs`. A test (`TestReferenceIsCurrent`) fails when the generated reference is out of date.

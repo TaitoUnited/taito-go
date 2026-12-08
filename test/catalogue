@@ -4,12 +4,12 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 case "${1:-}" in
   "")
-    output=$(mktemp docs/.migration-status.XXXXXXXX)
+    output=$(mktemp test/.migration-status.XXXXXXXX)
     trap 'rm -f -- "${output}"' EXIT
     go run ./test/catalogue.go > "${output}"
     chmod 644 "${output}"
-    mv -f -- "${output}" docs/migration-status.md
+    mv -f -- "${output}" test/migration-status.md
     ;;
-  --check) go run ./test/catalogue.go | diff -u docs/migration-status.md - ;;
+  --check) go run ./test/catalogue.go | diff -u test/migration-status.md - ;;
   *) printf 'Usage: test/catalogue [--check]\n' >&2; exit 2 ;;
 esac

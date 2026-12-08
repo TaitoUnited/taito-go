@@ -4,7 +4,7 @@
     {
       "name": "docs",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "www", "run", "dev"],
+      "runtimeArgs": ["--prefix", "docs", "run", "dev"],
       "port": 4321
     }
   ]

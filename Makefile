@@ -50,9 +50,9 @@ catalogue-check: ## Check the generated legacy command catalogue
 
 docs: ## Regenerate the reference pages and JSON Schemas of the docs site
 	go generate ./internal/docgen
-	go run ./cmd/taito docs reference --out www/src/content/docs/reference
-	go run ./cmd/taito docs schema --out www/public/schema/taito.schema.json
-	go run ./cmd/taito docs schema --plugin --out www/public/schema/taito-plugin.schema.json
+	go run ./cmd/taito docs reference --out docs/src/content/docs/reference
+	go run ./cmd/taito docs schema --out docs/public/schema/taito.schema.json
+	go run ./cmd/taito docs schema --plugin --out docs/public/schema/taito-plugin.schema.json
 
 verify: lint test test-smoke test-parity catalogue-check ## Run Go, smoke and local Bats checks
 	@if command -v bats >/dev/null 2>&1; then \

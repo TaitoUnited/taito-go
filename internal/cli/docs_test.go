@@ -9,8 +9,8 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/docgen"
 )
 
-const regenerate = "run `make docs` (go run ./cmd/taito docs reference --out www/src/content/docs/reference, " +
-	"and docs schema for www/public/schema) and commit the result"
+const regenerate = "run `make docs` (go run ./cmd/taito docs reference --out docs/src/content/docs/reference, " +
+	"and docs schema for docs/public/schema) and commit the result"
 
 // TestReferenceIsCurrent fails when the committed reference pages or
 // schemas differ from what the commands and configuration types generate.
@@ -21,7 +21,7 @@ func TestReferenceIsCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, problem := range docgen.Diff(pages, filepath.Join("..", "..", "www", "src", "content", "docs", "reference")) {
+	for _, problem := range docgen.Diff(pages, filepath.Join("..", "..", "docs", "src", "content", "docs", "reference")) {
 		t.Errorf("reference page %s: %s", problem, regenerate)
 	}
 
@@ -32,10 +32,10 @@ func TestReferenceIsCurrent(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		got, err := os.ReadFile(filepath.Join("..", "..", "www", "public", "schema", file))
+		got, err := os.ReadFile(filepath.Join("..", "..", "docs", "public", "schema", file))
 
 		if err != nil || string(got) != string(want) {
-			t.Errorf("www/public/schema/%s is stale: %s", file, regenerate)
+			t.Errorf("docs/public/schema/%s is stale: %s", file, regenerate)
 		}
 	}
 }

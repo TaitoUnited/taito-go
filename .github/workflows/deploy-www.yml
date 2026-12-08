@@ -6,17 +6,15 @@ on:
     branches:
       - master
     paths:
-      - "www/**"
-      - "!www/.prettierrc.mjs"
       - "docs/**"
+      - "!docs/.prettierrc.mjs"
       - ".github/workflows/deploy-www.yml"
   pull_request:
     # ready_for_review builds a draft PR once it's marked ready
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - "www/**"
-      - "!www/.prettierrc.mjs"
       - "docs/**"
+      - "!docs/.prettierrc.mjs"
       - ".github/workflows/deploy-www.yml"
   workflow_dispatch:
 
@@ -36,7 +34,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: www
+        working-directory: docs
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -46,7 +44,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: www/package-lock.json
+          cache-dependency-path: docs/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -61,7 +59,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: www/dist
+          path: docs/dist
 
   deploy:
     needs: build

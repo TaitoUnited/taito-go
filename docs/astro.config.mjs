@@ -41,7 +41,7 @@ export default defineConfig({
         },
       ],
       editLink: {
-        baseUrl: 'https://github.com/TaitoUnited/taito-go/edit/main/www/',
+        baseUrl: 'https://github.com/TaitoUnited/taito-go/edit/main/docs/',
       },
       lastUpdated: true,
       pagination: true,

@@ -19,7 +19,7 @@ version, Taito CLI 1.x, is in
 | Bash and Git           | The smoke, preview and parity scripts under `test/`.                                                                                                                                                       |
 | bats-core and jq       | The Bats provider suite (`brew install bats-core jq` on macOS). `make verify` skips it when `bats` is missing.                                                                                             |
 | Docker                 | Taito CLI 1.x commands, which run in the tools image `ghcr.io/taitounited/taito-cli:cli`, and `./test/compose-preview`.                                                                                    |
-| Node.js 22.12 or newer | The documentation site in `www/`; see [Writing documentation](/contributing/writing-documentation/).                                                                                                       |
+| Node.js 22.12 or newer | The documentation site in `docs/`; see [Writing documentation](/contributing/writing-documentation/).                                                                                                      |
 
 `golangci-lint` and `govulncheck` need no installation: the Makefile runs
 pinned versions with `go run`.

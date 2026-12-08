@@ -1,8 +1,7 @@
-docs
 examples
 node_modules
 support
 # NOTE: test directory required for unit tests
 # test
-www
+docs
 bin/taito-go*

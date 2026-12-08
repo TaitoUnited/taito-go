@@ -38,8 +38,9 @@ other command.
 ## Native commands
 
 <Aside>
-  The cobra root is named `taito-go` in the code, because the binary is still
-  built as `bin/taito-go`. The documentation calls the command `taito`.
+  The binary is still built as `bin/taito-go`, but the cobra root is named
+  `taito`, so help, usage errors and `--version` say `taito`, as the
+  documentation does.
 </Aside>
 
 1. `internal/cli` parses flags and the global options (`--env`, `--output`,

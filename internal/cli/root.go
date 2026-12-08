@@ -12,7 +12,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
-const rootName = "taito-go"
+const rootName = "taito"
 
 func init() {
 	// List commands and actions in the order they are declared.
@@ -24,7 +24,7 @@ func newRoot(app *App) *cobra.Command {
 	app.targets = map[*cobra.Command]func(project.Effective) []string{}
 	root := &cobra.Command{
 		Use:           rootName,
-		Short:         "Taito Go preview",
+		Short:         "Taito CLI",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		// Bash owns every command that is not native; see isNative.
@@ -203,7 +203,7 @@ func entries(root *cobra.Command) []*cobra.Command {
 func writeRootHelp(out io.Writer, root *cobra.Command) error {
 	var help strings.Builder
 
-	help.WriteString("Taito Go preview\n\nUsage: taito-go COMMAND [OPTIONS] [ARG ...]\n\nGo commands\n")
+	help.WriteString("Taito CLI\n\nUsage: " + rootName + " COMMAND [OPTIONS] [ARG ...]\n\nGo commands\n")
 
 	for _, cmd := range entries(root) {
 		fmt.Fprintf(&help, "  %s\n      %s\n", synopsis(cmd), cmd.Short)
@@ -212,7 +212,7 @@ func writeRootHelp(out io.Writer, root *cobra.Command) error {
 	help.WriteString("\nOptions for every Go command\n")
 	help.WriteString(root.PersistentFlags().FlagUsages())
 	help.WriteString("\nExisting Taito commands are available through the Bash launcher.\n")
-	help.WriteString("Run taito-go --legacy-help for the existing command reference.\n")
+	help.WriteString("Run " + rootName + " --legacy-help for the existing command reference.\n")
 	_, err := io.WriteString(out, help.String())
 
 	return err

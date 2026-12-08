@@ -343,7 +343,7 @@ func projectTools(config project.Effective) []string {
 
 func (report doctorReport) writeText(out io.Writer) error {
 	text := newReport(out)
-	text.text("Taito Go preview")
+	text.text("Taito CLI")
 	text.line("Platform", report.Platform)
 	text.line("Directory", report.Directory)
 

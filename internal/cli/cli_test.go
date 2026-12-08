@@ -44,7 +44,7 @@ type result struct {
 	runner         *processtest.Runner
 }
 
-// invoke runs taito-go with args in a project created from config.
+// invoke runs taito with args in a project created from config.
 func invoke(t *testing.T, config string, args ...string) result {
 	t.Helper()
 	directory := t.TempDir()
@@ -140,10 +140,10 @@ func TestSharedGroupsShowNativeHelp(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"config", "--help"}, []string{"Usage: taito-go config ACTION", "validate", "explain", "migrate", "Without an action"}},
-		{[]string{"secret", "-h"}, []string{"Usage: taito-go secret ACTION", "read", "write", "--legacy-help"}},
-		{[]string{"secret"}, []string{"Usage: taito-go secret ACTION"}},
-		{[]string{"--env", "dev", "terraform"}, []string{"Usage: taito-go terraform ACTION", "module"}},
+		{[]string{"config", "--help"}, []string{"Usage: taito config ACTION", "validate", "explain", "migrate", "Without an action"}},
+		{[]string{"secret", "-h"}, []string{"Usage: taito secret ACTION", "read", "write", "--legacy-help"}},
+		{[]string{"secret"}, []string{"Usage: taito secret ACTION"}},
+		{[]string{"--env", "dev", "terraform"}, []string{"Usage: taito terraform ACTION", "module"}},
 	} {
 		out := invoke(t, "", test.args...)
 
@@ -198,7 +198,7 @@ func TestEveryNativeCommandHasHelp(t *testing.T) {
 			continue
 		}
 
-		if !strings.Contains(out.stdout, "Usage: taito-go "+strings.Join(args[:len(args)-1], " ")) {
+		if !strings.Contains(out.stdout, "Usage: taito "+strings.Join(args[:len(args)-1], " ")) {
 			t.Errorf("%s printed:\n%s", strings.Join(args, " "), out.stdout)
 		}
 	}

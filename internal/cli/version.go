@@ -24,11 +24,11 @@ func writeVersion(out io.Writer) error {
 	}
 
 	if revision == "" {
-		_, err := fmt.Fprintf(out, "taito-go %s\n", runtimeVersion)
+		_, err := fmt.Fprintf(out, "taito %s\n", runtimeVersion)
 		return err
 	}
 
-	_, err := fmt.Fprintf(out, "taito-go %s (%s)\n", runtimeVersion, revision)
+	_, err := fmt.Fprintf(out, "taito %s (%s)\n", runtimeVersion, revision)
 
 	return err
 }

@@ -76,16 +76,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Fix:** print the planned client, Sqitch and provider commands, as the
   other database commands do.
 
-#### Help and usage errors name the binary `taito-go` (polish)
-
-- **Symptom:** `Usage: taito-go …`, `Run 'taito-go config validate --help'
-  for usage.`, and `Run taito-go --legacy-help …`, while errors start with
-  `taito:` and the docs say `taito`. The root help title is
-  `Taito Go preview`.
-- **Where:** `rootName` and the root command in `internal/cli`.
-- **Fix:** name the root command `taito` (or the name the binary was
-  invoked as).
-
 #### Some commands need `TAITO_LEGACY_ROOT` (gap)
 
 - **Symptom:** outside a checkout's `bin/`, `taito extension migrate DIR`,

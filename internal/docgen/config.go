@@ -728,6 +728,13 @@ var sectionGuides = map[string]sectionGuide{
 			{"Project links", "guides/links-and-tools/links/"},
 		},
 	},
+	"tools": {
+		intro: "Pin the tool versions that the project needs, so that everyone finds out when theirs differ. " +
+			"[`taito doctor`](" + SiteBase + "reference/cli/doctor/) lists the tools, and `taito doctor --strict` fails when an installed version differs.",
+		related: []link{
+			{"Containers and tools", "concepts/containers-and-tools/"},
+		},
+	},
 	"legacy": {
 		intro: "Only projects that still use Taito CLI 1.x plugins need this section. With it, the commands that are not " +
 			"Go commands run in the Taito CLI 1.x compatibility runtime, which gets the settings of `taito.yaml` as Bash variables.",

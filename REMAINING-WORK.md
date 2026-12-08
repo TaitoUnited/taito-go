@@ -49,17 +49,31 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`), the module path is `github.com/TaitoUnited/taito-go`, and the docs and the GitHub Action point to this repository. Still open:
 
 - **CI:** Go tests, `make lint`, the docs staleness test (`make docs`) and the site build with link validation. The workflows in `.github/workflows/` came from taito-cli: `build.yaml` publishes the tools images on pushes to `dev`, `canary` and `master` (not `main`), `deploy-docs.yml` builds the docs, and `test.yaml` runs the tests. Review or replace them.
-- **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decide whether the Go version publishes under new names, so that publishing from here does not change the images 1.x projects pull. Inside the images the code is still at `/taito-cli`.
+- **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decided: the Go version publishes its tools image as `taito-tools` (see "Tools in a container or on the host"), so that publishing from here does not change the images 1.x projects pull; move the references over when that image exists. Inside the images the code is still at `/taito-cli`.
 - **Docs deployment is off:** the deploy job and the artifact upload of `deploy-docs.yml` are disabled with `false &&` while the docs are worked on locally. Remove both to publish.
 - **Docs hosting:** the site now defaults to `https://taitounited.github.io/taito-go/`, and the `# yaml-language-server` headers and JSON Schema IDs use that address. Enable GitHub Pages there, or set `DOCS_SITE` and `DOCS_BASE` and run `make docs` if the docs go elsewhere.
 - **Contributor pages:** `release-process.mdx`, `testing.mdx` and the Hosting section of `writing-documentation.mdx` describe the taito-cli workflows and their `dev`, `canary` and `master` branches; update them with the CI decision. If the docs move from `/taito-go`, also update the base path in `writing-documentation.mdx` and `docs/README.md`.
 - **First release tag**, so users can pin the action to a tag instead of a commit SHA.
 
+### Tools in a container or on the host
+
+Decided: Taito offers both, as a setting of each developer, and **container mode is the default**, so that 1.x users need to install only Docker and `taito`. The image is named `taito-tools`.
+
+- **`host` mode** is what the Go commands do today: tools run from `PATH`. `tools.versions` in `taito.yaml` and `taito doctor --strict` keep the versions in line, and doctor tells how to install a missing tool.
+- **`container` mode:** `taito` itself still runs on the host and wraps each tool call in `docker run` of the tools image, with the project mounted at its own path and the credential directories mounted (`~/.kube`, `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh`). Docker and Compose, browsers, editors and tasks without an `image` stay on the host. `test/integration` already runs tools this way.
+
+Still to build, in order:
+
+1. **The `taito-tools` image:** the provider tools without the Bash runtime, in per-provider variants and with dated tags, published from this repository. CI uses the same image, with `taito` in it running in host mode.
+2. **`tools.image`** in `taito.yaml`, so that a project pins the image as it pins `tools.versions`.
+3. **Container mode in `internal/process`,** first for tools that neither listen nor need a terminal. Then the hard parts: publishing the ports of `kubectl port-forward` and the Cloud SQL proxy, terminals and signals, the sign-in of `gcloud` and `aws` without a browser, and the start-up cost of a container for each call (a session container with `docker exec` avoids it). `--plan` says that the command runs in the image.
+4. **The setting:** a user-level configuration file (see "No user or organization defaults" below), an environment variable to override it, and `taito doctor` reporting the mode and checking the image instead of `PATH`.
+5. **Docs:** installation, "Containers and tools" and the CI/CD guides.
+
 ## 5. Open questions
 
 - **Usage:** which providers do current Taito projects use? That decides what to test first and what to deprecate.
 - **Old projects:** must `taito-config.sh` projects keep working after the 1.x runtime is removed, or is converting to `taito.yaml` required?
-- **Containers:** keep the tools-image workflow long term, or assume tools are installed on the host and use `doctor --strict`?
 - **Step protocol variables:** should version 2 steps receive only the JSON context, or also the `taito_*` variables by default? Today they get them only with `legacyEnvironment: true`.
 
 ## 6. Product gaps

@@ -332,6 +332,14 @@ environments:
       app:
         url: https://my-project-dev.example.com
 `,
+	"tools": `version: 1
+tools:
+  versions:
+    terraform: "1.15"
+    helm: "4"
+    kubectl: "1.35"
+    psql: "18"
+`,
 	"zone": `version: 1
 zone:
   name: my-zone

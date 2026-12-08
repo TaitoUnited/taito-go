@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -918,6 +920,103 @@ func TestDoctorStrictChecksVersions(t *testing.T) {
 
 	if out.err != nil || len(out.runner.Calls) != 0 {
 		t.Fatalf("doctor: %v, ran %s", out.err, out.runner.Text())
+	}
+}
+
+func TestDoctorChecksRequiredVersions(t *testing.T) {
+	bin := t.TempDir()
+
+	for _, name := range []string{"git", "terraform", "mysql"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Setenv("PATH", bin)
+
+	config := "version: 1\ntools:\n  versions:\n    terraform: \"1.15\"\n    mysql: \"10\"\n    helm: \"4\"\n"
+
+	for _, test := range []struct {
+		terraform string
+		problems  int
+	}{
+		// helm is missing in both cases.
+		{"Terraform v1.15.8\non darwin_arm64\n", 1},
+		{"Terraform v1.16.0\n", 2},
+	} {
+		directory := t.TempDir()
+
+		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		var stdout bytes.Buffer
+
+		runner := &processtest.Runner{}
+		runner.On("terraform", "version").Returns(test.terraform)
+		runner.On("mysql", "--version").Returns("mysql  Ver 15.1 Distrib 10.11.18-MariaDB, for debian-linux-gnu\n")
+		runner.On("git", "--version").Returns("git version 2.50.1\n")
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		err := run(context.Background(), app, []string{"doctor", "--strict", "--output", "json"})
+
+		if want := fmt.Sprintf("doctor found %d problem(s)", test.problems); err == nil || err.Error() != want {
+			t.Errorf("%q: err = %v, want %s\n%s", test.terraform, err, want, stdout.String())
+		}
+
+		var report doctorReport
+
+		if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+			t.Fatal(err)
+		}
+
+		tools := map[string]toolCheck{}
+
+		for _, tool := range report.Tools {
+			tools[tool.Name] = tool
+		}
+
+		if tool := tools["helm"]; tool.Path != "" || tool.Required != "4" || tool.Install != installHint("helm", runtime.GOOS) || tool.Install == "" {
+			t.Errorf("helm: %+v", tool)
+		}
+
+		if tool := tools["mysql"]; tool.Problem != "" || tool.Required != "10" {
+			t.Errorf("mysql: %+v", tool)
+		}
+
+		if tool := tools["terraform"]; (tool.Problem == "the project requires version 1.15") != (test.problems == 2) {
+			t.Errorf("terraform %q: %+v", test.terraform, tool)
+		}
+	}
+
+	// Without --strict the required version is shown but not checked.
+	out := invoke(t, config, "doctor")
+
+	if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, "(the project requires 1.15; --strict checks it)") ||
+		!strings.Contains(out.stdout, " (the project requires 4)\n") {
+		t.Fatalf("doctor: %v, ran %s\n%s", out.err, out.runner.Text(), out.stdout)
+	}
+
+	for config, want := range map[string]string{
+		"version: 1\ntools:\n  versions:\n    nginx: \"1\"\n":          `unknown tool "nginx"`,
+		"version: 1\ntools:\n  versions:\n    terraform: \">=1.15\"\n": "tools.versions.terraform must be a version",
+	} {
+		if out := invoke(t, config, "config", "validate"); out.err == nil || !strings.Contains(out.stderr+out.err.Error(), want) {
+			t.Errorf("config validate: %v\n%s", out.err, out.stderr)
+		}
+	}
+}
+
+func TestInstallHints(t *testing.T) {
+	if got := installHint("psql", "darwin"); got != "brew install libpq" {
+		t.Errorf("psql on macOS: %q", got)
+	}
+
+	if got := installHint("psql", "linux"); got != "https://www.postgresql.org/download/" {
+		t.Errorf("psql on Linux: %q", got)
+	}
+
+	if got := installHint("bash", "linux"); got != "" {
+		t.Errorf("bash: %q", got)
 	}
 }
 

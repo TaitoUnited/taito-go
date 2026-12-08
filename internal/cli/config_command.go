@@ -239,6 +239,12 @@ func (app *App) explainConfig(config project.Effective) error {
 		}
 	}
 
+	if config.Tools != nil {
+		for _, tool := range sortedKeys(config.Tools.Versions) {
+			report.line("Tool version", tool+" "+config.Tools.Versions[tool])
+		}
+	}
+
 	return report.flush()
 }
 
@@ -344,8 +350,9 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 		Deployments project.Deployments         `yaml:"deployments,omitempty"`
 		Tasks       map[string]explainedTask    `yaml:"tasks,omitempty"`
 		Links       map[string]project.Link     `yaml:"links,omitempty"`
+		Tools       *project.Tools              `yaml:"tools,omitempty"`
 	}{config.Compose, config.CloudRun, config.Kubernetes, config.Databases, config.Secrets, config.Images,
-		config.Deployments, tasks, config.Links}
+		config.Deployments, tasks, config.Links, config.Tools}
 
 	// The configuration types carry the field names of taito.yaml as YAML
 	// tags, so the report goes through YAML to get them.

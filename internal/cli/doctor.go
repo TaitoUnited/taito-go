@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,10 +21,14 @@ import (
 )
 
 type toolCheck struct {
-	Name     string `json:"name"`
-	Path     string `json:"path,omitempty"`
-	Version  string `json:"version,omitempty"`
+	Name    string `json:"name"`
+	Path    string `json:"path,omitempty"`
+	Version string `json:"version,omitempty"`
+	// Required is the version that tools.versions of taito.yaml asks for.
+	Required string `json:"required,omitempty"`
 	Problem  string `json:"problem,omitempty"`
+	// Install tells how to install a tool that is missing.
+	Install  string `json:"install,omitempty"`
 	Optional bool   `json:"optional,omitempty"`
 }
 
@@ -58,16 +63,66 @@ type versionCheck struct {
 }
 
 var versionChecks = map[string]versionCheck{
-	"bats":           {"bats", []string{"--version"}, 0},
-	"docker":         {"docker", []string{"version", "--format", "{{.Client.Version}}"}, 0},
-	"docker compose": {"docker", []string{"compose", "version", "--short"}, 2},
-	"docker buildx":  {"docker", []string{"buildx", "version"}, 0},
-	"helm":           {"helm", []string{"version", "--short"}, 3},
-	"kubectl":        {"kubectl", []string{"version", "--client"}, 0},
-	"terraform":      {"terraform", []string{"version"}, 0},
+	"bats":            {"bats", []string{"--version"}, 0},
+	"cloud-sql-proxy": {"cloud-sql-proxy", []string{"--version"}, 0},
+	"docker":          {"docker", []string{"version", "--format", "{{.Client.Version}}"}, 0},
+	"docker compose":  {"docker", []string{"compose", "version", "--short"}, 2},
+	"docker buildx":   {"docker", []string{"buildx", "version"}, 0},
+	"gcloud":          {"gcloud", []string{"version"}, 0},
+	"git":             {"git", []string{"--version"}, 0},
+	"helm":            {"helm", []string{"version", "--short"}, 3},
+	"kubectl":         {"kubectl", []string{"version", "--client"}, 0},
+	"mysql":           {"mysql", []string{"--version"}, 0},
+	"psql":            {"psql", []string{"--version"}, 0},
+	"sqitch":          {"sqitch", []string{"--version"}, 0},
+	"terraform":       {"terraform", []string{"version"}, 0},
 }
 
-var versionNumber = regexp.MustCompile(`v?(\d+)\.\d+(\.\d+)?`)
+// versionNumber finds the version in the first line that a tool prints,
+// such as "Terraform v1.15.8" or "psql (PostgreSQL) 18.6".
+var versionNumber = regexp.MustCompile(`(\d+)\.\d+(\.\d+)?`)
+
+// toolVersion returns the version number in the output of a version check.
+func toolVersion(line string) string {
+	// MariaDB prints the protocol version of the client first:
+	// "mysql  Ver 15.1 Distrib 10.11.18-MariaDB".
+	if _, distribution, found := strings.Cut(line, "Distrib "); found {
+		line = distribution
+	}
+
+	return versionNumber.FindString(line)
+}
+
+// installHints tell how to install the tools: with Homebrew on macOS where
+// a formula has the tool, and from the page of the tool elsewhere.
+var installHints = map[string]struct{ brew, page string }{
+	"cloud-sql-proxy": {"", "https://cloud.google.com/sql/docs/postgres/sql-proxy#install"},
+	"docker":          {"", "https://docs.docker.com/get-docker/"},
+	"docker buildx":   {"", "https://docs.docker.com/get-docker/"},
+	"docker compose":  {"", "https://docs.docker.com/get-docker/"},
+	"gcloud":          {"", "https://cloud.google.com/sdk/docs/install"},
+	"git":             {"brew install git", "https://git-scm.com/downloads"},
+	"helm":            {"brew install helm", "https://helm.sh/docs/intro/install/"},
+	"kubectl":         {"brew install kubectl", "https://kubernetes.io/docs/tasks/tools/"},
+	"mysql":           {"brew install mysql-client", "https://dev.mysql.com/downloads/"},
+	"mysqldump":       {"brew install mysql-client", "https://dev.mysql.com/downloads/"},
+	"pg_dump":         {"brew install libpq", "https://www.postgresql.org/download/"},
+	"pg_restore":      {"brew install libpq", "https://www.postgresql.org/download/"},
+	"psql":            {"brew install libpq", "https://www.postgresql.org/download/"},
+	"sqitch":          {"", "https://sqitch.org/download/"},
+	"terraform":       {"brew install hashicorp/tap/terraform", "https://developer.hashicorp.com/terraform/install"},
+}
+
+// installHint returns how to install a tool on a platform, or "".
+func installHint(name, platform string) string {
+	hint := installHints[name]
+
+	if platform == "darwin" && hint.brew != "" {
+		return hint.brew
+	}
+
+	return hint.page
+}
 
 func (app *App) doctor(ctx context.Context, strict bool) error {
 	report, err := app.discover()
@@ -86,6 +141,7 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 
 	var legacySettings []*project.LegacyConfig
 	var manifests []string
+	var required map[string]string
 
 	if report.NativeConfig != "" || app.env != "" {
 		config, err := app.resolve()
@@ -95,6 +151,10 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		} else {
 			report.Environment = config.Environment
 			tools = append(tools, projectTools(config)...)
+
+			if config.Tools != nil {
+				required = config.Tools.Versions
+			}
 
 			if config.Legacy != nil {
 				legacySettings = append(legacySettings, config.Legacy)
@@ -106,6 +166,9 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 
 	report.inspectExtensions(legacySettings, manifests)
 
+	// The tools of tools.versions are tools of the project too.
+	tools = slices.AppendSeq(tools, maps.Keys(required))
+
 	if report.NativeConfig != "" {
 		report.RemotePlugins = inspectRemotePlugins(report.NativeConfig)
 	}
@@ -113,10 +176,10 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 	slices.Sort(tools)
 
 	for _, name := range slices.Compact(tools) {
-		report.Tools = append(report.Tools, app.checkTool(ctx, name, strict))
+		report.Tools = append(report.Tools, app.checkTool(ctx, name, required[name], strict))
 	}
 
-	bats := app.checkTool(ctx, "bats", strict)
+	bats := app.checkTool(ctx, "bats", "", strict)
 	bats.Optional = true
 	report.Tools = append(report.Tools, bats)
 
@@ -200,7 +263,9 @@ func (report *doctorReport) inspectExtensions(legacy []*project.LegacyConfig, ma
 	}
 }
 
-func (app *App) checkTool(ctx context.Context, name string, version bool) toolCheck {
+// checkTool looks a tool up on PATH. With version it also runs the tool to
+// read its version, and compares it with the required one, if any.
+func (app *App) checkTool(ctx context.Context, name, required string, version bool) toolCheck {
 	check, known := versionChecks[name]
 	executable := name
 
@@ -208,8 +273,12 @@ func (app *App) checkTool(ctx context.Context, name string, version bool) toolCh
 		executable = check.executable
 	}
 
-	tool := toolCheck{Name: name}
+	tool := toolCheck{Name: name, Required: required}
 	tool.Path, _ = exec.LookPath(executable)
+
+	if tool.Path == "" {
+		tool.Install = installHint(name, runtime.GOOS)
+	}
 
 	if tool.Path == "" || !version || !known {
 		return tool
@@ -224,17 +293,18 @@ func (app *App) checkTool(ctx context.Context, name string, version bool) toolCh
 
 	tool.Version, _, _ = strings.Cut(strings.TrimSpace(string(output)), "\n")
 
+	number := toolVersion(tool.Version)
+
 	if check.minimum > 0 {
-		match := versionNumber.FindStringSubmatch(tool.Version)
-		major := 0
+		major, _, _ := strings.Cut(number, ".")
 
-		if match != nil {
-			major, _ = strconv.Atoi(match[1])
-		}
-
-		if major < check.minimum {
+		if found, _ := strconv.Atoi(major); found < check.minimum {
 			tool.Problem = fmt.Sprintf("version %d or later is required", check.minimum)
 		}
+	}
+
+	if required != "" && !project.VersionMatches(required, number) {
+		tool.Problem = fmt.Sprintf("the project requires version %s", required)
 	}
 
 	return tool
@@ -378,8 +448,17 @@ func (report doctorReport) writeText(out io.Writer) error {
 			value = "not found on PATH"
 		}
 
-		if tool.Version != "" {
+		if tool.Install != "" {
+			value += "; install: " + tool.Install
+		}
+
+		switch {
+		case tool.Version != "":
 			value += " (" + tool.Version + ")"
+		case tool.Required != "" && tool.Path == "":
+			value += " (the project requires " + tool.Required + ")"
+		case tool.Required != "":
+			value += " (the project requires " + tool.Required + "; --strict checks it)"
 		}
 
 		if tool.Problem != "" {

@@ -97,9 +97,13 @@ Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/l
 docker                 /usr/local/bin/docker
 docker compose         /usr/local/bin/docker
 git                    /usr/bin/git
-psql                   not found on PATH
+psql                   not found on PATH; install: brew install libpq
 bats                   not found on PATH (optional)
 ```
+
+For a missing tool, doctor tells how to install it: a Homebrew command on
+macOS where a formula has the tool, and the download page of the tool
+otherwise.
 
 The list depends on the configuration of the selected environment:
 
@@ -124,9 +128,40 @@ plugins that the project uses, and whether the compatibility runtime is
 found.
 
 - `--strict` also checks versions (Docker Compose 2 or newer, Helm 3 or
-  newer) and exits with status 1 when something is missing or too old, with
+  newer, and the versions that the project requires) and exits with status 1
+  when something is missing, too old or another version, with
   `doctor found N problem(s)`. Use it in CI/CD.
 - `--output json` prints the same report as JSON.
+
+## Require tool versions
+
+Tools installed on each computer drift apart. Declare the versions that the
+project needs in `tools.versions`, so that everyone finds out when theirs
+differ:
+
+```yaml title="taito.yaml"
+version: 1
+
+tools:
+  versions:
+    terraform: '1.15'
+    helm: '4'
+    psql: '18'
+```
+
+A version is a prefix: `"1.15"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and
+`"4"` accepts every 4.x version. Quote the versions, so that YAML does not
+read them as numbers. `taito doctor` lists these tools with the required
+version, and `taito doctor --strict` runs each tool and fails when its version
+differs:
+
+```text
+terraform              /opt/homebrew/bin/terraform (Terraform v1.16.0): the project requires version 1.15
+```
+
+An environment can override the versions, as it overrides any other section.
+See the [`tools` reference](/reference/config/tools/) for the tools that can
+be listed.
 
 <Aside>
   `taito doctor` checks that the tools exist, not that you are signed in. A

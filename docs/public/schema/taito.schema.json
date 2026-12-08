@@ -1363,6 +1363,17 @@
             }
           ],
           "description": "Project commands, such as linting or loading test data, that `taito task run` runs, by name."
+        },
+        "tools": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolsOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tells which versions of the tools the project needs, for `taito doctor` to check."
         }
       },
       "type": "object"
@@ -2736,6 +2747,80 @@
       },
       "type": "object"
     },
+    "Tools": {
+      "additionalProperties": false,
+      "description": "Tools tells which versions of the programs that taito runs the project needs.",
+      "properties": {
+        "versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Maps tools to the version that the project needs, as a version prefix: `\"1.15\"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `\"4\"` accepts every 4.x version. `taito doctor` lists these tools, and with `--strict` it fails when an installed version differs.",
+          "propertyNames": {
+            "enum": [
+              "cloud-sql-proxy",
+              "docker",
+              "docker buildx",
+              "docker compose",
+              "gcloud",
+              "git",
+              "helm",
+              "kubectl",
+              "mysql",
+              "psql",
+              "sqitch",
+              "terraform"
+            ]
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ToolsOverlay": {
+      "additionalProperties": false,
+      "description": "Tools tells which versions of the programs that taito runs the project needs.",
+      "properties": {
+        "versions": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "enum": [
+                  "cloud-sql-proxy",
+                  "docker",
+                  "docker buildx",
+                  "docker compose",
+                  "gcloud",
+                  "git",
+                  "helm",
+                  "kubectl",
+                  "mysql",
+                  "psql",
+                  "sqitch",
+                  "terraform"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps tools to the version that the project needs, as a version prefix: `\"1.15\"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `\"4\"` accepts every 4.x version. `taito doctor` lists these tools, and with `--strict` it fails when an installed version differs."
+        }
+      },
+      "type": "object"
+    },
     "Zone": {
       "additionalProperties": false,
       "description": "Zone configures a directory of shared infrastructure: the cloud project or account, Kubernetes cluster and databases that many projects deploy into. A zone directory runs the Taito CLI 1.x zone commands, such as `taito zone apply`, through the plugins that `legacy.plugins` lists.",
@@ -2879,6 +2964,10 @@
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
       },
       "type": "object"
+    },
+    "tools": {
+      "$ref": "#/$defs/Tools",
+      "description": "Tells which versions of the tools the project needs, for `taito doctor` to check."
     },
     "version": {
       "description": "The format version of taito.yaml. It is required, and only version 1 exists.",

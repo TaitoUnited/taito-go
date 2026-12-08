@@ -60,6 +60,9 @@ type config struct {
 	// Tasks are project commands, such as linting or loading test data, that
 	// `taito task run` runs, by name.
 	Tasks map[string]Task `yaml:"tasks" schema:"keys=name"`
+	// Tools tells which versions of the tools the project needs, for `taito
+	// doctor` to check.
+	Tools *Tools `yaml:"tools"`
 	// Links are URLs of the project, such as the application, admin pages
 	// and dashboards, that `taito links` lists and `taito open` opens, by
 	// name.
@@ -143,6 +146,7 @@ type Effective struct {
 	// in the order of plugins.
 	Plugins []Plugin
 	Links   map[string]Link
+	Tools   *Tools
 	Legacy  *LegacyConfig
 	Zone    *Zone
 }
@@ -385,6 +389,7 @@ func (file File) Resolve(name string) (Effective, error) {
 		DisabledTasks: disabled,
 		Plugins:       plugins,
 		Links:         data.Links,
+		Tools:         data.Tools,
 		Legacy:        data.Legacy,
 		Zone:          data.Zone,
 	}, nil
@@ -435,6 +440,7 @@ func (file File) validate(environment string, node *yaml.Node, data config) erro
 		data.Deployments.validate(),
 		validateImages(data.Images),
 		validateTasks(data.Tasks),
+		data.Tools.validate(),
 		data.validateReferences(),
 	}
 

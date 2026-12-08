@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-The site is served at <http://localhost:4321/taito-cli/>. Search (Pagefind) works only in a build: run `npm run build && npm run preview`.
+The site is served at <http://localhost:4321/taito-go/>. Search (Pagefind) works only in a build: run `npm run build && npm run preview`.
 
 | Command           | Description                                                                  |
 | ----------------- | ---------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ The site is served at <http://localhost:4321/taito-cli/>. Search (Pagefind) work
 | `npm run lint`    | Lint with ESLint                                                             |
 | `npm run format`  | Format with Prettier                                                         |
 
-The site can be hosted anywhere. `DOCS_SITE` (default `https://taitounited.github.io`) and `DOCS_BASE` (default `/taito-cli`) set the origin and base path at build time:
+The site can be hosted anywhere. `DOCS_SITE` (default `https://taitounited.github.io`) and `DOCS_BASE` (default `/taito-go`) set the origin and base path at build time:
 
 ```sh
 DOCS_SITE=https://docs.example.com DOCS_BASE=/ npm run build
@@ -28,7 +28,7 @@ DOCS_SITE=https://docs.example.com DOCS_BASE=/ npm run build
 
 ## Content layout
 
-Every page is an `.mdx` file under [`src/content/docs/`](src/content/docs/). The path is the URL: `guides/databases/connect.mdx` is served at `/taito-cli/guides/databases/connect/`. The sidebar is defined in [`astro.config.mjs`](astro.config.mjs); add a new page to it explicitly.
+Every page is an `.mdx` file under [`src/content/docs/`](src/content/docs/). The path is the URL: `guides/databases/connect.mdx` is served at `/taito-go/guides/databases/connect/`. The sidebar is defined in [`astro.config.mjs`](astro.config.mjs); add a new page to it explicitly.
 
 | Directory           | Sidebar group                 | Contents                                                      |
 | ------------------- | ----------------------------- | ------------------------------------------------------------- |

@@ -13,7 +13,7 @@ the `www/` directory. It documents the Go version of Taito CLI; the Taito CLI
 
 Every page is an `.mdx` file under `www/src/content/docs/`, and its path is its
 URL: `guides/databases/connect.mdx` is served at
-`/taito-cli/guides/databases/connect/`.
+`/taito-go/guides/databases/connect/`.
 
 | Directory           | Sidebar group                 | Contents                                                                   |
 | ------------------- | ----------------------------- | -------------------------------------------------------------------------- |
@@ -32,8 +32,8 @@ URL: `guides/databases/connect.mdx` is served at
 The sidebar is defined in `www/astro.config.mjs`. Add a new hand-written page to
 it explicitly; the generated `reference/cli/` and `reference/config/` groups use
 `autogenerate`. JSON Schemas for editors are served from `www/public/schema/`
-at `/taito-cli/schema/taito.schema.json` and
-`/taito-cli/schema/taito-plugin.schema.json`.
+at `/taito-go/schema/taito.schema.json` and
+`/taito-go/schema/taito-plugin.schema.json`.
 
 ## Front matter
 
@@ -148,8 +148,8 @@ keep the generated pages current.
   `[documentation checks](/contributing/testing/#documentation-checks)`.
 - Avoid page-relative links (`../connect/`): the link validator does not check
   them. Only the landing page uses them, for its hero and cards.
-- Link to files in the repository with full GitHub URLs on the `taito-go`
-  branch.
+- Link to files in the repository with full GitHub URLs on the `main`
+  branch of the `taito-go` repository.
 
 ## Preview and check the site
 
@@ -164,7 +164,7 @@ Install Node.js 22.12 or newer, then:
    npm install
    ```
 
-2. Serve the site with live reload at `http://localhost:4321/taito-cli/`:
+2. Serve the site with live reload at `http://localhost:4321/taito-go/`:
 
    ```sh
    npm run dev
@@ -215,7 +215,7 @@ type="text/markdown">` to each page.
 ## Hosting
 
 `DOCS_SITE` (default `https://taitounited.github.io`) and `DOCS_BASE` (default
-`/taito-cli`) set the origin and base path at build time, so the site can be
+`/taito-go`) set the origin and base path at build time, so the site can be
 hosted anywhere:
 
 ```sh

@@ -278,15 +278,15 @@ func (app *App) kubernetesCommand() *cobra.Command {
 			use: "status", short: "Show the pods and jobs of the project", args: cobra.NoArgs, plan: true,
 			long: "Status lists the cron jobs and pods that match kubernetes.selector in the namespace of the\n" +
 				"environment, with pod details and resource usage. Without kubernetes.selector it lists everything\n" +
-				"in the namespace. --all adds nodes, ingresses and jobs, and --all-namespaces, which requires\n" +
-				"kubernetes.selector, searches every namespace. It changes nothing.",
+				"in the namespace. --all adds ingresses and jobs, and nodes when there is no kubernetes.selector.\n" +
+				"--all-namespaces, which requires kubernetes.selector, searches every namespace. It changes nothing.",
 			example: examples(
 				"taito kubernetes status --env dev",
-				"# Include nodes, ingresses and jobs",
+				"# Include ingresses and jobs",
 				"taito kubernetes status --env dev --all",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.BoolVar(&status.All, "all", false, "include nodes, ingresses and jobs")
+				flags.BoolVar(&status.All, "all", false, "include ingresses, jobs and, without a selector, nodes")
 				flags.BoolVar(&status.AllNamespaces, "all-namespaces", false, "search every namespace")
 			},
 			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {

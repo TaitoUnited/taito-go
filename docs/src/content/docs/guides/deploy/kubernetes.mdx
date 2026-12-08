@@ -90,20 +90,20 @@ line shows.
 
 ## Commands
 
-| Command                                       | What it does                                                                           |
-| --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `status [--all] [--all-namespaces]`           | Show workloads matching `kubernetes.selector`; `--all` adds nodes, ingresses and jobs. |
-| `exec TARGET [INDEX] COMMAND [ARG ...]`       | Run a command in a pod.                                                                |
-| `shell TARGET [INDEX]`                        | Open a shell in a pod.                                                                 |
-| `logs TARGET [INDEX] [CONTAINER]`             | Describe a pod, then follow its last 100 log lines.                                    |
-| `copy-to TARGET [INDEX] SOURCE DESTINATION`   | Copy a local path into a pod.                                                          |
-| `copy-from TARGET [INDEX] SOURCE DESTINATION` | Copy a pod path to the host.                                                           |
-| `forward TARGET [INDEX] LOCAL:REMOTE`         | Forward a local port to a pod, on `127.0.0.1`.                                         |
-| `restart TARGET [INDEX]`                      | Delete a pod so that its controller replaces it.                                       |
-| `show TARGET`                                 | Print the target's controller as YAML.                                                 |
-| `edit TARGET`                                 | Edit the target's controller with `kubectl edit`.                                      |
-| `scale TARGET REPLICAS`                       | Scale the target's controller.                                                         |
-| `wait TARGET [TIMEOUT]`                       | Wait for the controller's rollout; the default timeout is `2m`.                        |
+| Command                                       | What it does                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `status [--all] [--all-namespaces]`           | Show workloads matching `kubernetes.selector`; `--all` adds ingresses and jobs, and nodes without a selector. |
+| `exec TARGET [INDEX] COMMAND [ARG ...]`       | Run a command in a pod.                                                                                       |
+| `shell TARGET [INDEX]`                        | Open a shell in a pod.                                                                                        |
+| `logs TARGET [INDEX] [CONTAINER]`             | Describe a pod, then follow its last 100 log lines.                                                           |
+| `copy-to TARGET [INDEX] SOURCE DESTINATION`   | Copy a local path into a pod.                                                                                 |
+| `copy-from TARGET [INDEX] SOURCE DESTINATION` | Copy a pod path to the host.                                                                                  |
+| `forward TARGET [INDEX] LOCAL:REMOTE`         | Forward a local port to a pod, on `127.0.0.1`.                                                                |
+| `restart TARGET [INDEX]`                      | Delete a pod so that its controller replaces it.                                                              |
+| `show TARGET`                                 | Print the target's controller as YAML.                                                                        |
+| `edit TARGET`                                 | Edit the target's controller with `kubectl edit`.                                                             |
+| `scale TARGET REPLICAS`                       | Scale the target's controller.                                                                                |
+| `wait TARGET [TIMEOUT]`                       | Wait for the controller's rollout; the default timeout is `2m`.                                               |
 
 `show`, `edit`, `scale` and `wait` need the target's `controller`
 (`deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`).

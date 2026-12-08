@@ -5,15 +5,17 @@ package integration
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const kubernetesNamespace = "demo"
 
-// The chart runs one busybox container that does nothing, labelled as the
-// target of the tests. The image tag of the release shows in RELEASE_TAG.
+// The chart runs one busybox container, labelled as a pod of the project
+// and as the target of the tests, that logs a line and serves a page on port 8080. The image tag of the release shows in RELEASE_TAG.
 // The chart sets replicas, which "kubectl scale" changes too.
 var chartFiles = map[string]string{
 	"charts/app/Chart.yaml":  "apiVersion: v2\nname: app\nversion: 0.1.0\n",
@@ -29,13 +31,16 @@ spec:
     matchLabels: {app: demo}
   template:
     metadata:
-      labels: {app: demo}
+      labels: {app: demo, project: demo}
     spec:
       terminationGracePeriodSeconds: 1
       containers:
         - name: main
           image: busybox:1.37
-          command: [sleep, infinity]
+          command:
+            - sh
+            - -c
+            - mkdir /www && echo forwarded > /www/index.html && echo started && exec httpd -f -p 8080 -h /www
           env:
             - name: RELEASE_TAG
               value: {{ .Values.image.tag | quote }}
@@ -63,12 +68,26 @@ func TestKubernetesAndHelmCommands(t *testing.T) {
 kubernetes:
   context: default
   namespace: __NAMESPACE__
-  selector: app=demo
+  selector: project=demo
   targets:
     web:
       selector: app=demo
       container: main
       controller: deployment/demo
+    db:
+      selector: app=db
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 6432
+    name: postgres
+    user: postgres
+    passwordEnv: DEMO_DATABASE_PASSWORD
+    proxy:
+      kubernetes:
+        target: db
+        port: 5432
 deployments:
   helm:
     app:
@@ -113,10 +132,34 @@ secrets:
 	}
 
 	p.setenv("KUBECONFIG", kubeconfig)
-	p.tool("kubectl", kubectlImage, network, "KUBECONFIG")
+	p.tool("kubectl", kubectlImage, network, "KUBECONFIG", "KUBE_EDITOR", "SHELL")
 	p.tool("helm", helmImage, network, "KUBECONFIG")
 
+	// The container of a port-forward gets this name, and clients of the
+	// forwarded port join its network: kubectl listens on its own loopback
+	// address.
+	forward := cluster + "-forward"
+	p.setenv(forwardVariable, forward)
+	p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
+	p.tool("psql", postgresImage, "container:"+forward, "PGPASSWORD")
+
+	forwardStopped := func() {
+		t.Helper()
+
+		for deadline := time.Now().Add(30 * time.Second); exec.Command("docker", "inspect", forward).Run() == nil; {
+			if time.Now().After(deadline) {
+				t.Fatalf("the port-forward container %s is still there", forward)
+			}
+
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+
 	inCluster("create", "namespace", kubernetesNamespace)
+	// The database of the proxy test; its image is pulled while the other
+	// tests run.
+	inCluster("run", "db", "--namespace", kubernetesNamespace, "--image", postgresImage, "--labels", "project=demo,app=db",
+		"--env", "POSTGRES_PASSWORD="+databasePassword)
 	inCluster("create", "secret", "generic", "demo-server", "--namespace", kubernetesNamespace, "--from-literal=JWT_SECRET=old-value")
 
 	t.Run("a dry run installs nothing", func(t *testing.T) {
@@ -249,6 +292,118 @@ secrets:
 
 		if got := p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
 			t.Fatalf("RELEASE_TAG after rollback: %q", got)
+		}
+	})
+
+	t.Run("status of everything", func(t *testing.T) {
+		out := p.ok("", "kubernetes", "status", "--all")
+
+		// The project has a selector, so the nodes are left out.
+		for _, want := range []string{"Ingress\n", "Jobs\n", "NOMINATED NODE", "demo-"} {
+			if !strings.Contains(out, want) {
+				t.Fatalf("status --all has no %q: %s", want, out)
+			}
+		}
+	})
+
+	t.Run("shell", func(t *testing.T) {
+		if out := p.ok("echo shell-in-$RELEASE_TAG\n", "kubernetes", "shell", "web"); !strings.Contains(out, "shell-in-v1") {
+			t.Fatalf("shell: %s", out)
+		}
+	})
+
+	t.Run("logs follow until interrupted", func(t *testing.T) {
+		logs := p.start("kubernetes", "logs", "web")
+		logs.waitFor("started\n")
+
+		out := logs.interrupt()
+
+		// The pod is described before its logs.
+		if out.code != 130 || !strings.Contains(out.stdout, "Namespace:") || strings.Contains(out.stderr, "rror") {
+			t.Fatalf("logs: exit status %d\nstdout: %s\nstderr: %s", out.code, out.stdout, out.stderr)
+		}
+	})
+
+	t.Run("forward", func(t *testing.T) {
+		forwarding := p.start("kubernetes", "forward", "web", "9000:8080")
+		forwarding.waitFor("Forwarding from 127.0.0.1:9000")
+
+		page := docker(t, "run", "--rm", "--network", "container:"+forward, "busybox:1.37", "wget", "-q", "-O", "-", "http://127.0.0.1:9000/")
+
+		if strings.TrimSpace(page) != "forwarded" {
+			t.Fatalf("page through the forwarded port: %q", page)
+		}
+
+		if out := forwarding.interrupt(); out.code != 130 {
+			t.Fatalf("forward: exit status %d\nstderr: %s", out.code, out.stderr)
+		}
+
+		forwardStopped()
+	})
+
+	t.Run("database through a Kubernetes proxy", func(t *testing.T) {
+		// The server accepts TCP connections only after its first start.
+		for deadline := time.Now().Add(3 * time.Minute); ; time.Sleep(time.Second) {
+			ready := exec.Command("docker", "exec", cluster, "kubectl", "exec", "db", "--namespace", kubernetesNamespace, "--",
+				"pg_isready", "--host", "127.0.0.1")
+
+			if ready.Run() == nil {
+				break
+			}
+
+			if time.Now().After(deadline) {
+				t.Fatalf("the database pod is not ready:\n%s", inCluster("describe", "pod", "db", "--namespace", kubernetesNamespace))
+			}
+		}
+
+		// Database commands do not start the proxy themselves.
+		if out := p.taito("SELECT 1;", "database", "connect", "app"); out.code == 0 {
+			t.Fatalf("connected without the proxy: %s", out.stdout)
+		}
+
+		got := p.ok("SELECT 'through=' || current_database();", "database", "proxy", "app", "--", taitoBinary, "database", "connect", "app")
+
+		if !strings.Contains(got, "through=postgres") {
+			t.Fatalf("query through the proxy: %q", got)
+		}
+
+		forwardStopped()
+
+		// Any command runs while the proxy is up, and the port can differ.
+		got = p.ok("", "database", "proxy", "app", "6000", "--", "psql", "--host", "127.0.0.1", "--port", "6000", "--username", "postgres",
+			"--tuples-only", "--command", "SELECT 'command=' || 6 * 7")
+
+		if !strings.Contains(got, "command=42") {
+			t.Fatalf("command through the proxy: %q", got)
+		}
+
+		forwardStopped()
+	})
+
+	t.Run("edit", func(t *testing.T) {
+		// kubectl runs the editor in its own container, which has no shell:
+		// busybox, copied into the project, is both the shell and the editor.
+		holder := strings.TrimSpace(docker(t, "create", "busybox:1.37-musl"))
+
+		defer docker(t, "rm", holder)
+
+		if err := os.Mkdir(filepath.Join(p.root, "editor"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, applet := range []string{"sh", "sed"} {
+			docker(t, "cp", holder+":/bin/busybox", filepath.Join(p.root, "editor", applet))
+		}
+
+		p.setenv("SHELL", filepath.Join(p.root, "editor", "sh"))
+		p.setenv("KUBE_EDITOR", filepath.Join(p.root, "editor", "sed")+" -i 's/terminationGracePeriodSeconds: 1$/terminationGracePeriodSeconds: 2/'")
+		p.ok("", "kubernetes", "edit", "web")
+
+		grace := inCluster("get", "deployment", "demo", "--namespace", kubernetesNamespace, "--output",
+			"jsonpath={.spec.template.spec.terminationGracePeriodSeconds}")
+
+		if grace != "2" {
+			t.Fatalf("terminationGracePeriodSeconds after edit: %q", grace)
 		}
 	})
 

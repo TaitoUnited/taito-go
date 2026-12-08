@@ -77,6 +77,11 @@ user would, in a temporary project:
   needs none of the tools.
 - **Assertions** check the result in the backend, such as the rows after an
   import or the tables after a migration, not the command line.
+- **Commands that run until Ctrl-C**, such as `taito kubernetes logs` and
+  `forward`, start in a process group of their own; the test waits for their
+  output and interrupts the group, as a terminal does. A port-forward listens
+  on the loopback address of its `kubectl` container, so the container gets
+  a name and the client of the test joins its network.
 
 The images are constants in `test/integration/tools_test.go`. The suite covers
 the `taito database` commands, the Terraform and Helm steps of the

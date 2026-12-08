@@ -19,7 +19,7 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 
 `test/integration` runs the built binary against real tools in pinned container images and backends in local Docker containers. Mocks prove that Taito calls a tool as intended; only this suite proves that the tool accepts the call. Next, in order:
 
-- **More Kubernetes:** `kubernetes logs`, `forward`, `shell` and `edit`, which follow or need a terminal, `status --all`, and `database proxy` with a Kubernetes proxy: the port-forward listens inside the kubectl container of the suite, so the client must share its network.
+- **More Kubernetes:** `kubernetes status --all` without `kubernetes.selector` (node details and usage) and `--all-namespaces`, `logs` of a failing pod and of another container, and the commands with a terminal (`shell`, `exec` and `database connect` with `--tty`), which need a pseudo-terminal in the harness.
 - **Helm 3:** the suite runs Helm 4 only; run the Helm cases with the Helm version of the tools image too.
 - **More Terraform:** `backendConfigs`, `initOptions`, `importState` and tasks in workflows.
 - **More Compose:** `compose logs` and `shell`, which follow or need a terminal, `--index` with replicas, `start --clean` and `down --volumes`. `./test/compose-preview` still covers the 1.x launcher against Compose; drop it with the 1.x runtime.

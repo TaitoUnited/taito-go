@@ -15,6 +15,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -33,6 +35,10 @@ const (
 
 // ansi matches the escape sequences that colour terminal output.
 var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// forwardVariable names the environment variable with the name for the
+// container of a port-forward; see tool.
+const forwardVariable = "TAITO_TEST_FORWARD"
 
 // taitoBinary is the taito binary that TestMain builds.
 var taitoBinary string
@@ -221,10 +227,15 @@ func (p *project) tool(name, image, network string, variables ...string) {
 		pass.WriteString(" --env " + variable)
 	}
 
+	// A port-forward listens on the loopback address of its own container.
+	// With forwardVariable set, that container gets a name, so that a
+	// client can join its network.
 	script := fmt.Sprintf(`#!/bin/sh
-exec %q run --rm --interactive --network %s --user "$(id -u):$(id -g)" \
+name=
+case " $* " in *" port-forward "*) name=${%s:+--name $%s} ;; esac
+exec %q run --rm --interactive $name --network %s --user "$(id -u):$(id -g)" \
   --env HOME=/tmp --volume %q:%q --workdir "$PWD"%s --entrypoint %s %s "$@"
-`, docker, network, p.root, p.root, pass.String(), name, image)
+`, forwardVariable, forwardVariable, docker, network, p.root, p.root, pass.String(), name, image)
 
 	if err := os.WriteFile(filepath.Join(p.tools, name), []byte(script), 0o755); err != nil {
 		p.t.Fatal(err)
@@ -277,20 +288,27 @@ type result struct {
 	code           int
 }
 
+// command returns taito with args, set up to run in the project.
+func (p *project) command(args ...string) *exec.Cmd {
+	cmd := exec.Command(taitoBinary, args...)
+	cmd.Dir = p.root
+
+	cmd.Env = append([]string{
+		"PATH=" + p.tools + ":/usr/bin:/bin", "HOME=" + filepath.Dir(p.root), "TAITO_LEGACY_ROOT=",
+	}, p.environment...)
+
+	return cmd
+}
+
 // taito runs taito in the project with stdin.
 func (p *project) taito(stdin string, args ...string) result {
 	p.t.Helper()
 
 	var stdout, stderr bytes.Buffer
 
-	cmd := exec.Command(taitoBinary, args...)
-	cmd.Dir = p.root
+	cmd := p.command(args...)
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-
-	cmd.Env = append([]string{
-		"PATH=" + p.tools + ":/usr/bin:/bin", "HOME=" + filepath.Dir(p.root), "TAITO_LEGACY_ROOT=",
-	}, p.environment...)
 
 	out := result{}
 	err := cmd.Run()
@@ -320,4 +338,103 @@ func (p *project) ok(stdin string, args ...string) string {
 	}
 
 	return out.stdout
+}
+
+// output collects what a running command prints.
+type output struct {
+	mutex sync.Mutex
+	data  bytes.Buffer
+}
+
+func (o *output) Write(data []byte) (int, error) {
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
+
+	return o.data.Write(data)
+}
+
+func (o *output) String() string {
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
+
+	return ansi.ReplaceAllString(o.data.String(), "")
+}
+
+// running is a taito command that runs until it is interrupted, such as
+// one that follows logs or forwards a port.
+type running struct {
+	t              *testing.T
+	name           string
+	cmd            *exec.Cmd
+	stdout, stderr output
+	done           chan struct{}
+}
+
+// start starts taito in the project, in a process group of its own, as a
+// shell starts a foreground command. The test stops it if it still runs.
+func (p *project) start(args ...string) *running {
+	p.t.Helper()
+
+	r := &running{t: p.t, name: "taito " + strings.Join(args, " "), cmd: p.command(args...), done: make(chan struct{})}
+	r.cmd.Stdout, r.cmd.Stderr = &r.stdout, &r.stderr
+	r.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+
+	if err := r.cmd.Start(); err != nil {
+		p.t.Fatalf("%s: %v", r.name, err)
+	}
+
+	go func() {
+		_ = r.cmd.Wait()
+
+		close(r.done)
+	}()
+
+	p.t.Cleanup(func() {
+		_ = syscall.Kill(-r.cmd.Process.Pid, syscall.SIGKILL)
+
+		<-r.done
+	})
+
+	return r
+}
+
+func (r *running) report() string {
+	return fmt.Sprintf("stdout: %s\nstderr: %s", r.stdout.String(), r.stderr.String())
+}
+
+// waitFor waits until the command has printed text to stdout or stderr.
+func (r *running) waitFor(text string) {
+	r.t.Helper()
+
+	deadline := time.Now().Add(time.Minute)
+
+	for !strings.Contains(r.stdout.String(), text) && !strings.Contains(r.stderr.String(), text) {
+		select {
+		case <-r.done:
+			r.t.Fatalf("%s exited before it printed %q\n%s", r.name, text, r.report())
+		case <-time.After(100 * time.Millisecond):
+		}
+
+		if time.Now().After(deadline) {
+			r.t.Fatalf("%s did not print %q\n%s", r.name, text, r.report())
+		}
+	}
+}
+
+// interrupt sends the command and its children an interrupt, as Ctrl-C
+// does, and returns what it printed and its exit status.
+func (r *running) interrupt() result {
+	r.t.Helper()
+
+	if err := syscall.Kill(-r.cmd.Process.Pid, syscall.SIGINT); err != nil {
+		r.t.Fatalf("interrupt %s: %v", r.name, err)
+	}
+
+	select {
+	case <-r.done:
+	case <-time.After(30 * time.Second):
+		r.t.Fatalf("%s did not stop after an interrupt\n%s", r.name, r.report())
+	}
+
+	return result{stdout: r.stdout.String(), stderr: r.stderr.String(), code: r.cmd.ProcessState.ExitCode()}
 }

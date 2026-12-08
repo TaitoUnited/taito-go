@@ -1,0 +1,49 @@
+/* taito keycap press animation.
+   The SVGs from keycap.js put each moving cap in <g class="cap">. Add .down to the
+   cap (or to an ancestor .keycap) to press it; remove it to release.
+   Press: 40ms ease-in, travels (5px, 7px) toward the plate shadow.
+   Release: 190ms overshoot spring back. */
+
+.cap {
+  transition: transform 190ms cubic-bezier(.3, 1.7, .5, 1);
+}
+.cap.down,
+.keycap.down .cap {
+  transform: translate(5px, 7px);
+  transition: transform 40ms cubic-bezier(.2, 0, .4, 1);
+}
+
+/* Wrapper button for a single key: <button class="keycap">…svg…</button> */
+.keycap {
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 16px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.keycap svg {
+  display: block;
+  overflow: visible; /* the pressed cap and tilt can reach past the viewBox by a few px */
+}
+.keycap:focus-visible {
+  outline: 3px solid #008C41;
+  outline-offset: 3px;
+}
+
+/* Interactive word: caps are focusable <g role="button"> inside the SVG. */
+.keycap-word svg { display: block; width: 100%; height: auto; overflow: visible; }
+.keycap-word .cap { cursor: pointer; outline: none; }
+.keycap-word .cap:focus-visible > rect:nth-child(2) { stroke: #008C41; stroke-width: 4; }
+.keycap-word { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cap,
+  .cap.down,
+  .keycap.down .cap { transition: none; }
+}

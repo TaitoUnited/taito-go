@@ -186,6 +186,27 @@ keep the generated pages current.
 Check a change to the theme in both themes, with the theme switch in the page
 header.
 
+### Keycap logos
+
+The logos are keycaps that the reader can press: each press animates the key
+and plays a key sound.
+
+- **Sources:** `www/src/keycap/keycap.js`, `glyphs.js`, `keycap-press.js` and
+  `keycap.css` are copied from the Taito keycap kit. Keep them as they are, so
+  that a newer kit can replace them; ESLint and Prettier skip them.
+- **Landing page:** `www/src/components/Hero.astro` puts the "prompt on green"
+  keycap in the hero.
+- **Page header:** `www/src/components/SiteTitle.astro` draws the word "taito"
+  as five keys. The keys only play; the "CLI" text after them is the link to
+  the landing page.
+- **Key sound:** `www/src/components/SoundSelect.astro` adds the sound menu
+  next to the theme switch and binds the keys. The choice, including **No
+  sound**, is kept in the browser's local storage. `www/src/keycap/sounds.ts`
+  lists the sounds and the default.
+- **Sound files:** `www/public/sounds/` holds the files of the
+  [button-sounds](https://www.npmjs.com/package/button-sounds) package (MIT;
+  see the `LICENSE` file there), which also plays them.
+
 ## Preview and check the site
 
 Install Node.js 22.12 or newer, then:

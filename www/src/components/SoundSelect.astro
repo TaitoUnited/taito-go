@@ -1,0 +1,129 @@
+---
+// Chooses the sound of the keycap logos (src/keycap/), or none. The choice
+// is kept in localStorage.
+import Select from '@astrojs/starlight/components/Select.astro';
+
+import { SOUNDS, DEFAULT_SOUND, NO_SOUND } from '../keycap/sounds';
+
+const options = [
+  { label: 'No sound', value: NO_SOUND, selected: false },
+  ...SOUNDS.map(({ id, label }) => ({
+    label,
+    value: id,
+    selected: id === DEFAULT_SOUND,
+  })),
+];
+---
+
+<taito-sound-select>
+  <Select label="Key sound" width="7.5em" options={options}>
+    <svg
+      slot="icon"
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M11 5 6 9H2v6h4l5 4V5z"></path>
+      <path
+        class="waves"
+        d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"
+      ></path>
+      <path class="muted" d="m16 9 6 6m0-6-6 6"></path>
+    </svg>
+  </Select>
+</taito-sound-select>
+
+{/* Inlined so that the stored choice shows before the page script loads. */}
+<script is:inline>
+  (() => {
+    const sound =
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem('taito-key-sound');
+    if (sound)
+      document.querySelectorAll('taito-sound-select select').forEach((s) => {
+        s.value = sound;
+      });
+  })();
+</script>
+
+<style>
+  taito-sound-select:has([value='none']:checked) .waves,
+  taito-sound-select:has([value='none']:not(:checked)) .muted {
+    display: none;
+  }
+</style>
+
+<script>
+  import {
+    bindKeycap,
+    bindWord,
+    setMuted,
+    setSoundPath,
+  } from '../keycap/keycap-press.js';
+  import { DEFAULT_SOUND, NO_SOUND, SOUNDS } from '../keycap/sounds';
+
+  const storageKey = 'taito-key-sound';
+  const known = (value: unknown): value is string =>
+    value === NO_SOUND || SOUNDS.some(({ id }) => id === value);
+
+  function stored(): string {
+    const value =
+      typeof localStorage !== 'undefined' && localStorage.getItem(storageKey);
+
+    return known(value) ? value : DEFAULT_SOUND;
+  }
+
+  // The MP3 files are in public/sounds, under the base path of the site.
+  setSoundPath(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/sounds/`);
+
+  let sound = stored();
+
+  setMuted(sound === NO_SOUND);
+
+  const options = { sound: sound === NO_SOUND ? DEFAULT_SOUND : sound };
+  const keys = [
+    ...[...document.querySelectorAll('[data-keycap]')].map((key) =>
+      bindKeycap(key, options)
+    ),
+    ...[...document.querySelectorAll('[data-keycap-word]')].flatMap((word) =>
+      bindWord(word, options)
+    ),
+  ];
+
+  function choose(next: string): void {
+    sound = known(next) ? next : DEFAULT_SOUND;
+    setMuted(sound === NO_SOUND);
+
+    if (sound !== NO_SOUND) keys.forEach((key) => key.set({ sound }));
+
+    document
+      .querySelectorAll<HTMLSelectElement>('taito-sound-select select')
+      .forEach((select) => {
+        select.value = sound;
+      });
+
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(storageKey, sound);
+    }
+  }
+
+  class TaitoSoundSelect extends HTMLElement {
+    constructor() {
+      super();
+      this.querySelector('select')?.addEventListener('change', (event) => {
+        if (event.currentTarget instanceof HTMLSelectElement) {
+          choose(event.currentTarget.value);
+        }
+      });
+    }
+  }
+
+  choose(sound);
+  customElements.define('taito-sound-select', TaitoSoundSelect);
+</script>

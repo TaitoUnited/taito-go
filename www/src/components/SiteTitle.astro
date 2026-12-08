@@ -1,0 +1,53 @@
+---
+// The site title as the pressable "taito" keycap word, followed by "CLI",
+// which is the link to the front page: the keys play, they do not navigate.
+import { wordSVG } from '../keycap/keycap.js';
+
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+
+// The keys are decoration for the mouse and touch: keyboard and screen
+// reader users get the link, not five more buttons on every page.
+const word = wordSVG('green', { interactive: true }).replaceAll(
+  'tabindex="0"',
+  'tabindex="-1"'
+);
+---
+
+<div class="site-title sl-flex">
+  <div
+    class="keycap-word"
+    data-keycap-word
+    aria-hidden="true"
+    set:html={word}
+  />
+  <a href={siteTitleHref} aria-label={`${siteTitle} front page`} translate="no">
+    CLI
+  </a>
+</div>
+
+<style>
+  .site-title {
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .keycap-word {
+    /* The word is 712 by 182 units. */
+    height: calc(var(--sl-nav-height) - 2 * var(--sl-nav-pad-y));
+    aspect-ratio: 712 / 182;
+    flex-shrink: 0;
+  }
+
+  a {
+    font-family: var(--taito-font-heading);
+    font-size: var(--sl-text-h4);
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+</style>

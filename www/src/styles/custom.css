@@ -53,3 +53,10 @@
   font-weight: 400;
   font-synthesis: none;
 }
+
+/* The keycap in the hero of the landing page fills the image column. */
+.hero-keycap,
+.hero-keycap svg {
+  width: 100%;
+  height: auto;
+}

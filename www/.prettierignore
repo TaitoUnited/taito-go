@@ -6,3 +6,6 @@ package-lock.json
 src/content/docs/reference/cli/
 src/content/docs/reference/config/
 public/schema/
+# Copied from the Taito keycap kit; keep them as they are.
+src/keycap/*.js
+src/keycap/keycap.css

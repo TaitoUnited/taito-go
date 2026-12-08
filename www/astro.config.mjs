@@ -33,11 +33,6 @@ export default defineConfig({
     starlight({
       title: 'Taito CLI',
       description,
-      logo: {
-        light: './src/assets/taito-char-light.png',
-        dark: './src/assets/taito-char-dark.png',
-        alt: 'Taito CLI',
-      },
       social: [
         {
           icon: 'github',
@@ -55,13 +50,20 @@ export default defineConfig({
       customCss: [
         '@fontsource-variable/geist',
         '@fontsource/geist-pixel',
+        './src/keycap/keycap.css',
         './src/styles/custom.css',
       ],
       // Markdown version of each page: a head link and the "Copy page" and
       // "View as Markdown" controls under the title (src/pages/[...slug].md.ts).
+      // The keycap logos (src/keycap/): the "taito" word as the site title, a
+      // single key in the hero, and the key sound picker before the theme
+      // picker.
       components: {
         Head: './src/components/Head.astro',
+        Hero: './src/components/Hero.astro',
         PageTitle: './src/components/PageTitle.astro',
+        SiteTitle: './src/components/SiteTitle.astro',
+        ThemeSelect: './src/components/ThemeSelect.astro',
       },
       plugins: [
         // Content links are root-relative (`/guides/…/`) and checked; only the

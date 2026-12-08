@@ -1,0 +1,18 @@
+---
+// The default hero, with the pressable "prompt on green" keycap as its image.
+import Default from '@astrojs/starlight/components/Hero.astro';
+
+import { keycapSVG } from '../keycap/keycap.js';
+
+const { data } = Astro.locals.starlightRoute.entry;
+
+if (data.hero) {
+  // The default component renders hero.image.html as it is.
+  data.hero.image = {
+    alt: '',
+    html: `<button type="button" class="keycap hero-keycap" data-keycap aria-label="Press the taito key">${keycapSVG('prompt-on-green', { label: null })}</button>`,
+  };
+}
+---
+
+<Default />

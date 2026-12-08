@@ -28,10 +28,16 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 		args := call.Arguments
 		image := slices.Index(args, "example.com/tools:1")
 
-		if image < 0 || !slices.Equal(args[:3], []string{"docker", "run", "--rm"}) || args[image+1] != "--context" ||
+		if image < 0 || !slices.Equal(args[:4], []string{"docker", "run", "--rm", "--init"}) || args[image+1] != "--context" ||
 			!slices.Equal(args[image-2:image], []string{"--entrypoint", "kubectl"}) || !slices.Contains(args, "host") {
 			t.Errorf("not kubectl in the tools image: %q", args)
 		}
+	}
+
+	// A plan shows the tool commands, and names the image they run in.
+	if out := invoke(t, config, "kubernetes", "scale", "web", "3", "--plan"); out.err != nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.stdout, "Tools image    example.com/tools:1\n") || !strings.Contains(out.stdout, `["kubectl" `) {
+		t.Errorf("plan: %v\n%s", out.err, out.stdout)
 	}
 
 	// TAITO_TOOLS_IMAGE overrides tools.image.
@@ -122,7 +128,7 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 		}
 	}
 
-	if len(unreachable.Calls) != 1 || strings.Count(note.String(), "enable host networking") != 1 {
+	if len(unreachable.Calls) != 1 || strings.Count(note.String(), "With Docker Desktop") != 1 {
 		t.Errorf("checks: %s\nnote: %s", unreachable.Text(), note.String())
 	}
 

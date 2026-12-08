@@ -2,12 +2,16 @@ package process
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
+	"os/user"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // containerTools are the programs that a Container runner runs in the
@@ -45,8 +49,10 @@ var toolVariables = []string{
 // With the host network a tool also reaches what listens on the loopback
 // address of the host, such as a database that Docker Compose publishes,
 // and the host reaches the ports that a tool listens on, such as those of
-// kubectl port-forward. With another network it does neither, and tools
-// that only listen (see Background) stay on the host.
+// kubectl port-forward. With another network the container has a loopback
+// address of its own, so Wrap bridges the two: a loopback host in the
+// arguments and settings of a tool becomes HostAlias, and the ports that
+// a proxy or port-forward listens on are published on the host.
 type Container struct {
 	Runner Runner
 	// Image returns the tools image. It is called for each tool, so that
@@ -67,10 +73,95 @@ type Container struct {
 	Home     string
 	Environ  []string
 	UID, GID int
+	// Passwd is a user database with the user of taito in it, for tools
+	// such as ssh that refuse to run as a user without a name. Empty
+	// leaves that of the image.
+	Passwd string
 }
 
 // HostNetwork is the Docker network that shares the network of the host.
 const HostNetwork = "host"
+
+// HostAlias is the name of the host in a container that does not share
+// its network.
+const HostAlias = "host.docker.internal"
+
+// loopbackHost matches a loopback host as a whole argument, as the value
+// of an option or setting, or in a URL.
+var loopbackHost = regexp.MustCompile(`(^|[=@/])(127\.0\.0\.1|localhost)($|[:/])`)
+
+// toHostAlias returns value with its loopback hosts replaced by HostAlias.
+func toHostAlias(value string) string {
+	return loopbackHost.ReplaceAllString(value, "${1}"+HostAlias+"${3}")
+}
+
+var (
+	localPort   = regexp.MustCompile(`^(\d+)(:\d+)?$`)
+	anyAddress  = "0.0.0.0"
+	loopbackIP4 = "127.0.0.1"
+)
+
+// listening returns the arguments of a tool that listens for connections,
+// kubectl port-forward or cloud-sql-proxy, changed to listen on every
+// address of its container, and the ports to publish on the host for it, as
+// values of the --publish option of docker run. It returns no ports for
+// other commands.
+func listening(arguments []string) (changed, publish []string) {
+	var ports []string
+
+	switch {
+	case arguments[0] == "kubectl" && slices.Contains(arguments, "port-forward"):
+		for _, argument := range arguments[slices.Index(arguments, "port-forward")+1:] {
+			if match := localPort.FindStringSubmatch(argument); match != nil {
+				ports = append(ports, match[1])
+			}
+		}
+	case arguments[0] == "cloud-sql-proxy":
+		for index, argument := range arguments {
+			if value, found := strings.CutPrefix(argument, "--port="); found {
+				ports = append(ports, value)
+			} else if argument == "--port" && index+1 < len(arguments) {
+				ports = append(ports, arguments[index+1])
+			}
+		}
+	}
+
+	if len(ports) == 0 {
+		return arguments, nil
+	}
+
+	address := loopbackIP4
+	changed = slices.Clone(arguments)
+
+	for index, argument := range changed {
+		value, inline := strings.CutPrefix(argument, "--address=")
+
+		switch {
+		case inline:
+			changed[index] = "--address=" + anyAddress
+		case argument == "--address" && index+1 < len(changed):
+			value, changed[index+1] = changed[index+1], anyAddress
+		default:
+			continue
+		}
+
+		// Only the loopback address and every address make sense for a
+		// port of the host.
+		if value == anyAddress {
+			address = anyAddress
+		}
+	}
+
+	if !slices.ContainsFunc(changed, func(argument string) bool { return strings.HasPrefix(argument, "--address") }) {
+		changed = append(changed, "--address", anyAddress)
+	}
+
+	for _, port := range ports {
+		publish = append(publish, address+":"+port+":"+port)
+	}
+
+	return changed, publish
+}
 
 // ContainerTool reports whether a Container runner runs the program name
 // in the tools image.
@@ -82,10 +173,42 @@ func ContainerTool(name string) bool {
 func NewContainer(runner Runner, image func() (string, error), project func() string, network func() string, options []string) Container {
 	home, _ := os.UserHomeDir()
 
-	return Container{
+	container := Container{
 		Runner: Use(runner), Image: image, Project: project, Network: network, RunOptions: options,
 		Home: home, Environ: os.Environ(), UID: os.Getuid(), GID: os.Getgid(),
 	}
+	container.Passwd = container.passwd()
+
+	return container
+}
+
+// passwd writes the user database of the tool containers to the cache
+// directory of the user and returns its path, or "" when it cannot.
+func (container Container) passwd() string {
+	cache, err := os.UserCacheDir()
+
+	if err != nil || container.UID == 0 {
+		return ""
+	}
+
+	name := "taito"
+
+	if account, err := user.Current(); err == nil && !strings.ContainsAny(account.Username, ":\n\\ ") && account.Username != "" {
+		name = account.Username
+	}
+
+	path := filepath.Join(cache, "taito", "passwd-"+strconv.Itoa(container.UID))
+	content := fmt.Sprintf("root:x:0:0:root:/root:/bin/bash\n%s:x:%d:%d::%s:/bin/bash\n", name, container.UID, container.GID, container.Home)
+
+	if existing, err := os.ReadFile(path); err == nil && string(existing) == content {
+		return path
+	}
+
+	if os.MkdirAll(filepath.Dir(path), 0o755) != nil || os.WriteFile(path, []byte(content), 0o644) != nil {
+		return ""
+	}
+
+	return path
 }
 
 // Active reports whether the tools run in the image.
@@ -142,7 +265,9 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		}
 	}
 
-	args := []string{"docker", "run", "--rm"}
+	// With --init the tool is not process 1, which ignores the signals
+	// that it does not handle.
+	args := []string{"docker", "run", "--rm", "--init"}
 
 	if input {
 		args = append(args, "--interactive")
@@ -154,6 +279,8 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 
 	args = append(args, "--user", strconv.Itoa(container.UID)+":"+strconv.Itoa(container.GID))
 
+	var mounted []string
+
 	if home := container.Home; home != "" {
 		// The mounts below would otherwise leave a home directory that
 		// only root can write to.
@@ -164,6 +291,7 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				args = append(args, "--volume", path+":"+path)
+				mounted = append(mounted, path)
 			}
 		}
 	}
@@ -177,30 +305,153 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 	}
 
 	args = append(args, "--volume", project+":"+project)
+	mounted = append(mounted, project)
 
-	if relative, err := filepath.Rel(project, directory); err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+	if !within(directory, mounted) {
 		args = append(args, "--volume", directory+":"+directory)
+		mounted = append(mounted, directory)
 	}
 
+	for _, path := range container.files(command, directory, mounted) {
+		args = append(args, "--volume", path+":"+path)
+	}
+
+	if container.Passwd != "" {
+		args = append(args, "--volume", container.Passwd+":/etc/passwd:ro")
+	}
+
+	network := container.network()
+	bridged := network != HostNetwork
+	values := container.values(command, false)
+
 	for _, name := range container.variables(command) {
+		// The value of a setting that Wrap changes shows in the command.
+		if value, known := values[name]; known && bridged && toHostAlias(value) != value {
+			name += "=" + toHostAlias(value)
+		}
+
 		args = append(args, "--env", name)
 	}
 
-	if network := container.network(); network != "" {
+	if network != "" {
 		args = append(args, "--network", network)
+	}
+
+	arguments := command.Arguments
+
+	if bridged {
+		args = append(args, "--add-host", HostAlias+":host-gateway")
+
+		changed, publish := listening(arguments)
+
+		if len(publish) == 0 {
+			changed = make([]string, len(arguments))
+
+			for index, argument := range arguments {
+				changed[index] = toHostAlias(argument)
+			}
+		}
+
+		for _, port := range publish {
+			args = append(args, "--publish", port)
+		}
+
+		arguments = changed
 	}
 
 	args = append(args, container.RunOptions...)
 	args = append(args, "--workdir", directory, "--entrypoint", command.Arguments[0], image)
 
 	wrapped := command
-	wrapped.Arguments = slices.Concat(args, command.Arguments[1:])
+	wrapped.Arguments = slices.Concat(args, arguments[1:])
 
 	if wrapped.Label == "" {
 		wrapped.Label = label(command.Arguments[0], command.Arguments[1:])
 	}
 
 	return wrapped, nil
+}
+
+// systemDirectories hold the programs and settings of the image. A path in
+// them is never mounted: it would replace what the tools need, and is
+// often a path in another computer, as in "kubectl exec web -- /bin/sh".
+var systemDirectories = []string{
+	"/bin", "/dev", "/etc", "/lib", "/lib64", "/opt", "/proc", "/run", "/sbin", "/sys", "/usr", "/var/lib", "/var/run",
+}
+
+// within reports whether path is one of directories or in one of them.
+func within(path string, directories []string) bool {
+	return slices.ContainsFunc(directories, func(directory string) bool {
+		relative, err := filepath.Rel(directory, path)
+
+		return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+	})
+}
+
+// files returns the paths outside the mounted directories that command
+// names and the container needs: the files and directories in its
+// arguments and in its tool settings, such as KUBECONFIG. For a file that
+// an argument names and that does not exist yet, such as the target of a
+// dump, it is the directory of the file.
+func (container Container) files(command Command, directory string, mounted []string) []string {
+	var paths []string
+
+	add := func(value string, create bool) {
+		if value == "" || strings.Contains(value, "://") {
+			return
+		}
+
+		path := value
+
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(directory, path)
+		}
+
+		path = filepath.Clean(path)
+
+		if _, err := os.Stat(path); err != nil {
+			if !create {
+				return
+			}
+
+			path = filepath.Dir(path)
+
+			if info, err := os.Stat(path); err != nil || !info.IsDir() {
+				return
+			}
+		}
+
+		if path == string(filepath.Separator) || within(path, systemDirectories) || within(path, mounted) || within(path, paths) {
+			return
+		}
+
+		paths = append(paths, path)
+	}
+
+	for _, argument := range command.Arguments[1:] {
+		// What follows is a command for another computer.
+		if argument == "--" && command.Arguments[0] == "kubectl" {
+			break
+		}
+
+		if option, value, found := strings.Cut(argument, "="); found && strings.HasPrefix(option, "-") {
+			argument = value
+		}
+
+		add(argument, true)
+	}
+
+	values := container.values(command, true)
+
+	for _, name := range container.variables(command) {
+		for _, value := range filepath.SplitList(values[name]) {
+			if filepath.IsAbs(value) {
+				add(value, false)
+			}
+		}
+	}
+
+	return paths
 }
 
 func (container Container) network() string {
@@ -212,15 +463,44 @@ func (container Container) network() string {
 }
 
 // Background returns the command that Start runs for command: the docker
-// run command when the tool containers share the network of the host, so
-// that the port of a proxy or port-forward is reachable. Otherwise it is
-// command itself, on the host.
+// run command of Wrap, with a name for the container.
 func (container Container) Background(command Command) (Command, error) {
-	if len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) || !container.Active() || container.network() != HostNetwork {
+	if len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) || !container.Active() {
 		return command, nil
 	}
 
-	return container.Wrap(command, false, false)
+	wrapped, err := container.Wrap(command, false, false)
+
+	if err != nil {
+		return Command{}, err
+	}
+
+	// The container gets a name, so that Stop can remove it when it has to
+	// kill the docker client, which then leaves the container running.
+	name := "taito-" + command.Arguments[0] + "-" + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano()%1_000_000, 36)
+	wrapped.Arguments = slices.Concat(wrapped.Arguments[:4], []string{"--name", name}, wrapped.Arguments[4:])
+	wrapped.containerName = name
+
+	return wrapped, nil
+}
+
+// values returns the environment of command that is not secret, by name.
+// The inherited entries, which may hold secrets, are left out unless
+// inherited is set.
+func (container Container) values(command Command, inherited bool) map[string]string {
+	values := map[string]string{}
+	entries := slices.Concat(container.Environ, command.Environment)
+
+	if inherited {
+		entries = slices.Concat(container.Environ, command.Inherited, command.Environment)
+	}
+
+	for _, entry := range entries {
+		name, value, _ := strings.Cut(entry, "=")
+		values[name] = value
+	}
+
+	return values
 }
 
 // variables returns the names of the environment variables that the tool

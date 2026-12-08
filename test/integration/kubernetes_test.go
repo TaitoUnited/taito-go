@@ -442,6 +442,59 @@ secrets:
 		}
 	})
 
+	// Without the host network, here in the network of the cluster, taito
+	// publishes the ports that the tools listen on, and names this computer
+	// to the tools that connect to them.
+	t.Run("container mode without the host network", func(t *testing.T) {
+		image := toolsImage()
+
+		if exec.Command("docker", "image", "inspect", image).Run() != nil {
+			t.Skipf("no %s image; build it with make tools-image", image)
+		}
+
+		p := newProject(t, strings.Replace(config, "__NAMESPACE__", kubernetesNamespace, 1))
+		p.containerMode(image)
+		p.write("kubeconfig", access)
+		p.setenv("KUBECONFIG", filepath.Join(p.root, "kubeconfig"))
+		p.setenv("TAITO_TOOLS_NETWORK", network)
+		p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
+
+		port := freePort(t)
+		forwarding := p.start("kubernetes", "forward", "web", port+":8080")
+		forwarding.waitFor("Forwarding from 0.0.0.0:" + port)
+
+		response, err := http.Get("http://127.0.0.1:" + port + "/")
+
+		for deadline := time.Now().Add(15 * time.Second); err != nil && time.Now().Before(deadline); {
+			time.Sleep(200 * time.Millisecond)
+
+			response, err = http.Get("http://127.0.0.1:" + port + "/")
+		}
+
+		if err != nil {
+			t.Fatalf("page through the published port: %v\n%s", err, forwarding.report())
+		}
+
+		page, _ := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+
+		if strings.TrimSpace(string(page)) != "forwarded" {
+			t.Fatalf("page through the published port: %q", page)
+		}
+
+		if out := forwarding.interrupt(); out.code != 130 {
+			t.Fatalf("forward: exit status %d\nstderr: %s", out.code, out.stderr)
+		}
+
+		port = freePort(t)
+		got := p.ok("", "database", "proxy", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
+			"--tuples-only", "--command", "SELECT 'published=' || 6 * 7")
+
+		if !strings.Contains(got, "published=42") {
+			t.Fatalf("command through the proxy: %q", got)
+		}
+	})
+
 	t.Run("edit", func(t *testing.T) {
 		// kubectl runs the editor in its own container, which has no shell:
 		// busybox, copied into the project, is both the shell and the editor.

@@ -79,6 +79,9 @@ type Command struct {
 	// Label names the command in step summaries, such as "kubectl get
 	// pods". Without it, summaries use the program and its leading words.
 	Label string `json:"-"`
+	// containerName is the name of the container of a background command
+	// that a Container runner wrapped.
+	containerName string
 }
 
 // New returns a command for argv in directory.

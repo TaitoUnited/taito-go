@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
@@ -18,6 +19,9 @@ type workloadPlan struct {
 	Target        string        `json:"target,omitempty"`
 	CloudRun      *cloudRunPlan `json:"cloudRun,omitempty"`
 	Kubernetes    *kubePlan     `json:"kubernetes,omitempty"`
+	// ToolsImage is the image that the tool of the action runs in; it is
+	// empty when the tool runs from PATH.
+	ToolsImage string `json:"toolsImage,omitempty"`
 }
 
 type cloudRunPlan struct {
@@ -53,6 +57,7 @@ func (app *App) writeKubernetesPlan(config project.Effective, scope kube.Scope, 
 	details.Context, details.Namespace = scope.Context, scope.Namespace
 	plan := newWorkloadPlan(config, "kubernetes", action, target)
 	plan.Kubernetes = &details
+	plan.ToolsImage = app.planToolsImage([]process.Command{process.New("", "kubectl")})
 
 	return app.write(plan, plan.writeText)
 }
@@ -61,6 +66,7 @@ func (app *App) writeKubernetesPlan(config project.Effective, scope kube.Scope, 
 func (app *App) writeCloudRunPlan(config project.Effective, action, target string, details cloudRunPlan) error {
 	plan := newWorkloadPlan(config, "cloud-run", action, target)
 	plan.CloudRun = &details
+	plan.ToolsImage = app.planToolsImage([]process.Command{process.New("", "gcloud")})
 
 	return app.write(plan, plan.writeText)
 }
@@ -71,6 +77,10 @@ func (plan workloadPlan) writeText(out io.Writer) error {
 	text.line("Environment", environmentLabel(plan.Environment))
 	text.line("Directory", plan.Directory)
 	text.line("Action", plan.Provider+" "+plan.Action)
+
+	if plan.ToolsImage != "" {
+		text.line("Tools image", plan.ToolsImage)
+	}
 
 	if plan.Target != "" {
 		text.line("Target", plan.Target)

@@ -117,6 +117,16 @@ deployments:
 		}
 	})
 
+	// Without the host network, the loopback address of the configuration
+	// is that of the tool container, so taito names the host instead.
+	t.Run("a local port without the host network", func(t *testing.T) {
+		p.setenv("TAITO_TOOLS_NETWORK", "bridge")
+
+		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local"); !strings.Contains(got, "notes=2") {
+			t.Fatalf("notes through the published port: %q", got)
+		}
+	})
+
 	// Nobody chose a mode: the tools image is used because one is set, and
 	// the user settings choose the tools of PATH, where only docker is.
 	t.Run("the default mode and the user settings", func(t *testing.T) {

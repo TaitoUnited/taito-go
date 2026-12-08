@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // recorder records the commands and whether each got input.
@@ -66,7 +67,7 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 	}
 
 	want := []string{
-		"docker", "run", "--rm", "--interactive", "--tty", "--user", "501:20",
+		"docker", "run", "--rm", "--init", "--interactive", "--tty", "--user", "501:20",
 		"--env", "HOME=" + home, "--tmpfs", home + ":exec,mode=1777",
 		"--volume", filepath.Join(home, ".config/gcloud") + ":" + filepath.Join(home, ".config/gcloud"),
 		"--volume", filepath.Join(home, ".kube") + ":" + filepath.Join(home, ".kube"),
@@ -134,5 +135,186 @@ func TestContainerSequenceGivesInputToTheLastCommand(t *testing.T) {
 
 	if err := RunAll(t.Context(), record, commands, IO{Stdin: strings.NewReader("yes\n")}); err != nil || !slices.Equal(record.input, []bool{true, true}) {
 		t.Errorf("host sequence: %v, input %v", err, record.input)
+	}
+}
+
+func volumes(command Command) []string {
+	var mounts []string
+
+	for index, argument := range command.Arguments {
+		if argument == "--volume" {
+			mounts = append(mounts, command.Arguments[index+1])
+		}
+	}
+
+	return mounts
+}
+
+// Files that a command names outside the project are mounted too.
+func TestContainerMountsTheFilesOfACommand(t *testing.T) {
+	container, home, project := testContainer(t, nil)
+	outside := t.TempDir()
+	dump, kubeconfig := filepath.Join(outside, "dumps", "old.sql"), filepath.Join(outside, "kubeconfig")
+
+	for _, path := range []string{dump, kubeconfig, filepath.Join(project, "in.sql"), filepath.Join(home, ".kube", "config")} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	container.Environ = []string{"KUBECONFIG=" + kubeconfig + string(os.PathListSeparator) + filepath.Join(home, ".kube", "config"), "PGSSLROOTCERT=/missing/ca.pem"}
+	container.Passwd = filepath.Join(outside, "passwd")
+	target := filepath.Join(outside, "new", "out.sql")
+
+	wrapped, err := container.Wrap(New(project, "psql", "--file", dump, "--output="+filepath.Join(outside, "dumps", "new.sql"), "-f", "in.sql",
+		"--log-file", target, "/bin/sh", "/", "https://example.com/a"), false, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := volumes(wrapped)
+	want := []string{
+		filepath.Join(home, ".config/gcloud"), filepath.Join(home, ".kube"), project,
+		// The file that exists, then the directory of the one that does not.
+		dump, filepath.Join(outside, "dumps"), kubeconfig,
+	}
+
+	for index, path := range want {
+		want[index] = path + ":" + path
+	}
+
+	want = append(want, container.Passwd+":/etc/passwd:ro")
+
+	if !slices.Equal(got, want) {
+		t.Errorf("volumes:\n got %q\nwant %q", got, want)
+	}
+
+	// What follows -- of kubectl is a command for the pod.
+	wrapped, err = container.Wrap(New(project, "kubectl", "exec", "web", "--", "cat", dump), false, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if slices.Contains(volumes(wrapped), dump+":"+dump) {
+		t.Errorf("a path of the pod is mounted: %q", volumes(wrapped))
+	}
+}
+
+// A background tool gets a named container, which Stop removes when it had
+// to kill the docker client.
+func TestStopRemovesTheContainerOfAKilledCommand(t *testing.T) {
+	container, _, project := testContainer(t, nil)
+
+	wrapped, err := container.Background(New(project, "kubectl", "port-forward", "web", "8080"))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name := wrapped.Arguments[slices.Index(wrapped.Arguments, "--name")+1]
+
+	if !strings.HasPrefix(name, "taito-kubectl-") || wrapped.containerName != name {
+		t.Fatalf("container name: %q in %q", name, wrapped.Arguments)
+	}
+
+	// A docker that ignores SIGTERM, and records what it removes.
+	removed := filepath.Join(project, "removed")
+	docker := filepath.Join(project, "docker")
+	script := "#!/bin/sh\nif [ \"$1\" = rm ]; then echo \"$@\" > " + removed + "; exit 0; fi\ntrap '' TERM\nwhile :; do sleep 0.05; done\n"
+
+	if err := os.WriteFile(docker, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	wrapped.Arguments[0] = docker
+
+	background, err := Start(wrapped, IO{})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	time.Sleep(200 * time.Millisecond)
+	background.Stop(300 * time.Millisecond)
+
+	if got, _ := os.ReadFile(removed); strings.TrimSpace(string(got)) != "rm --force "+name {
+		t.Errorf("removed: %q", got)
+	}
+}
+
+// On a network of its own, a container reaches the host by its alias, and
+// the host reaches the ports of a proxy through published ports.
+func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
+	container, _, project := testContainer(t, nil)
+	container.Network = func() string { return "bridge" }
+	container.Environ = []string{"PGHOST=localhost", "NO_PROXY=localhost,127.0.0.1"}
+
+	command := New(project, "psql", "--host", "127.0.0.1", "--port=5432", "postgres://app@localhost:6000/db", "--command", "SELECT 'localhost'")
+	command.Environment = []string{"MYSQL_HOST=127.0.0.1"}
+	command.Secrets = []string{"DATABASE_URL=postgres://app:secret@127.0.0.1/db"}
+
+	wrapped, err := container.Wrap(command, false, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := strings.Join(wrapped.Arguments, " ")
+
+	for _, want := range []string{
+		"--env DATABASE_URL --env MYSQL_HOST=host.docker.internal --env NO_PROXY --env PGHOST=host.docker.internal ",
+		"--network bridge --add-host host.docker.internal:host-gateway ",
+		"tools:1 --host host.docker.internal --port=5432 postgres://app@host.docker.internal:6000/db --command SELECT 'localhost'",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+
+	for name, test := range map[string]struct {
+		command Command
+		want    string
+	}{
+		"port-forward": {
+			New(project, "kubectl", "--context", "c", "port-forward", "web-1", "8080:80", "--address", "127.0.0.1"),
+			"--publish 127.0.0.1:8080:8080 --pull never --workdir " + project + " --entrypoint kubectl tools:1 --context c port-forward web-1 8080:80 --address 0.0.0.0",
+		},
+		"port-forward on every address": {
+			New(project, "kubectl", "port-forward", "web-1", "8080", "--address=0.0.0.0"),
+			"--publish 0.0.0.0:8080:8080 --pull never --workdir " + project + " --entrypoint kubectl tools:1 port-forward web-1 8080 --address=0.0.0.0",
+		},
+		"Cloud SQL proxy": {
+			New(project, "cloud-sql-proxy", "--address", "127.0.0.1", "--port", "5001", "p:r:i"),
+			"--publish 127.0.0.1:5001:5001 --pull never --workdir " + project + " --entrypoint cloud-sql-proxy tools:1 --address 0.0.0.0 --port 5001 p:r:i",
+		},
+	} {
+		wrapped, err := container.Background(test.command)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := strings.Join(wrapped.Arguments, " "); !strings.HasSuffix(got, test.want) || !strings.Contains(got, " --name taito-") {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, test.want)
+		}
+	}
+
+	// With the network of the host nothing changes.
+	container.Network = func() string { return HostNetwork }
+
+	wrapped, err = container.Wrap(command, false, false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := strings.Join(wrapped.Arguments, " "); strings.Contains(got, HostAlias) || !strings.Contains(got, "--host 127.0.0.1") {
+		t.Errorf("the host network: %s", got)
 	}
 }

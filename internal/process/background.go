@@ -2,6 +2,7 @@ package process
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os/exec"
@@ -115,6 +116,15 @@ func (background *Background) Stop(grace time.Duration) {
 		_ = syscall.Kill(group, syscall.SIGKILL)
 
 		<-background.done
+
+		// Killing a docker client leaves its container running.
+		if name := background.command.containerName; name != "" {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+
+			defer cancel()
+
+			_ = exec.CommandContext(ctx, background.command.Arguments[0], "rm", "--force", name).Run()
+		}
 	}
 }
 

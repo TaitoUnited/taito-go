@@ -161,9 +161,9 @@ func (app *App) toolsNetwork(docker process.Runner) string {
 	if reaches {
 		network = process.HostNetwork
 	} else {
-		fmt.Fprintf(app.Stderr, "taito: tool containers cannot use the network of this computer, so they do not reach local ports such as a database\n"+
-			"at 127.0.0.1, and proxies and port-forwards run on this computer. With Docker Desktop, enable host networking in\n"+
-			"Settings > Resources > Network. Set %s=%s to silence this note.\n", toolsNetworkVariable, bridgeNetwork)
+		fmt.Fprintf(app.Stderr, "taito: tool containers cannot use the network of this computer, so they reach its local ports as %s.\n"+
+			"A cluster or a server that accepts only the name localhost stays out of reach. With Docker Desktop, enable host\n"+
+			"networking in Settings > Resources > Network. Set %s=%s to silence this note.\n", process.HostAlias, toolsNetworkVariable, bridgeNetwork)
 	}
 
 	cache.write(network)

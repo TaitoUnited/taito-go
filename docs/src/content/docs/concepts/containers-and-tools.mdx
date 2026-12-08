@@ -78,11 +78,33 @@ container to a port that it listens on, and `taito doctor` shows the result:
 Tools                  container (image taito-tools:gcp, host network)
 ```
 
-Where the check fails, the tool containers use the default network of Docker,
-Taito says so once, and local ports are out of reach; proxies and
-port-forwards then run from `PATH`. `TAITO_TOOLS_NETWORK` sets the network
+Where the check fails, as with Docker Desktop by default, the tool containers
+use the default network of Docker, and Taito says so once. A container there
+has a loopback address of its own, so Taito bridges the two:
+
+- A loopback host in the arguments and settings of a tool, such as
+  `--host 127.0.0.1` or `PGHOST=localhost`, becomes `host.docker.internal`,
+  the name of your computer in a container.
+- The ports of `taito kubernetes forward` and `taito database proxy` are
+  published on your computer, and the tool listens on every address of its
+  container (`Forwarding from 0.0.0.0:8080`).
+
+What a tool reads from a file is not changed: a kubeconfig of a local cluster
+at `127.0.0.1` needs the host network. `TAITO_TOOLS_NETWORK` sets the network
 yourself: `host`, `bridge`, or the name of a Docker network, such as the one
 of a Compose project.
+
+#### Files and the user
+
+A file or directory outside the project that a command names is mounted too:
+one in an argument, such as the target of `taito database dump`, and one in a
+tool setting, such as `KUBECONFIG` or `GOOGLE_APPLICATION_CREDENTIALS`. Paths
+in system directories such as `/etc` and `/usr` are those of the image. The
+tool runs as you, with your user name, which `ssh` needs for Git modules of
+Terraform.
+
+`--plan` shows the tool commands as they are, and names the image that they
+run in (`Tools image`).
 
 `TAITO_TOOLS_RUN_OPTIONS` adds options to `docker run`.
 
@@ -93,8 +115,8 @@ of a Compose project.
 - `gcloud auth login` and `aws sso login` in a container cannot open your
   browser; sign in with tools on your computer, or with their options for a
   sign-in without a browser.
-- A file argument outside the project directory is not found.
-- `--plan` prints the tool command, not the `docker run` around it.
+- A kubeconfig of a local cluster at `127.0.0.1` works only with the host
+  network.
 
 </Aside>
 

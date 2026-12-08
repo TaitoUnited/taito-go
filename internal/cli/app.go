@@ -120,8 +120,10 @@ func (app *App) resolve() (project.Effective, error) {
 // execute runs commands in order, or prints them in plan mode.
 func (app *App) execute(ctx context.Context, config project.Effective, commands []process.Command) error {
 	if app.plan {
-		return app.write(newProcessPlan(config, commands), func(out io.Writer) error {
-			return writeProcessPlan(out, config, commands)
+		image := app.planToolsImage(commands)
+
+		return app.write(newProcessPlan(config, image, commands), func(out io.Writer) error {
+			return writeProcessPlan(out, config, image, commands)
 		})
 	}
 

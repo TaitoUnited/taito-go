@@ -82,7 +82,8 @@ EXPECTED
   ! grep -Fq 'ENABLE TERRAFORM BACKEND' terraform/main.tf
   [[ ! -e terraform/terraform.tfstate && ! -e terraform/id_rsa ]]
   [[ -f ${HOME}/.ssh/acme-zone_rsa && -f ${HOME}/.ssh/acme-zone_rsa.pub ]]
-  [[ $(stat -f %Lp "${HOME}/.ssh/acme-zone_rsa" 2> /dev/null || stat -c %a "${HOME}/.ssh/acme-zone_rsa") == 600 ]]
+  # GNU stat first: its -f prints the file system and does not fail.
+  [[ $(stat -c %a "${HOME}/.ssh/acme-zone_rsa" 2> /dev/null || stat -f %Lp "${HOME}/.ssh/acme-zone_rsa") == 600 ]]
   grep -Fxq 'Host 192.0.2.10' "${HOME}/.ssh/config"
   grep -Fxq '    IdentityFile ~/.ssh/acme-zone_rsa' "${HOME}/.ssh/config"
   diff -u - "${mock_terraform_calls}" <<'EXPECTED'

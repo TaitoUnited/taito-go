@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // hostQueuePoll is how often the background queue is checked for new

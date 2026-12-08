@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/admin"
-	"github.com/TaitoUnited/taito-cli/internal/bridge/address"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/admin"
+	"github.com/TaitoUnited/taito-go/internal/bridge/address"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // runtime runs one compatibility command in place of the former Bash

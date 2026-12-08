@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/azure"
+	"github.com/TaitoUnited/taito-go/internal/azure"
 )
 
 func (step nativeStep) azureClient() azure.Client {

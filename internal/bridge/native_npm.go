@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // npmScripts returns the scripts of ./package.json, or nil without one.

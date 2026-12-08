@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/gcloud"
-	"github.com/TaitoUnited/taito-cli/internal/kube"
-	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/gcloud"
+	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 var ctx = context.Background()

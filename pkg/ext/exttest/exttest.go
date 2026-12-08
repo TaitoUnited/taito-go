@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"context"
 
-	"github.com/TaitoUnited/taito-cli/pkg/ext"
+	"github.com/TaitoUnited/taito-go/pkg/ext"
 )
 
 // Run runs a step function against invocation and returns its outputs, as

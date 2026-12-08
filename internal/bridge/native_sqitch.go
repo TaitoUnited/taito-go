@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // The steps of the sqitch-db plugin, which migrates the databases with

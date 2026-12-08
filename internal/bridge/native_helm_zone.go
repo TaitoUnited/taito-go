@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // The zone keeps its own Helm charts in ./helm, one chart per directory.

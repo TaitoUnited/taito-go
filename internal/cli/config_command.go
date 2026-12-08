@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/fsutil"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // migrateOptions are the options of config migrate.

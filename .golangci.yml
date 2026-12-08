@@ -40,7 +40,7 @@ linters:
             # The migration catalogue reports which handlers the bridge implements.
             - "!**/test/catalogue.go"
           deny:
-            - pkg: github.com/TaitoUnited/taito-cli/internal/bridge
+            - pkg: github.com/TaitoUnited/taito-go/internal/bridge
               desc: only internal/cli may depend on the Bash bridge
     errcheck:
       # Output policy: build a report in a strings.Builder (whose Fprint*

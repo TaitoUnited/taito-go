@@ -3,7 +3,7 @@ package bridge
 import (
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // cloudPlugin places a cloud provider plugin in the workflows. Each step

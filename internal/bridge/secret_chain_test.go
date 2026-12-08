@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 // secretStep is a step that reads the process environment, which the

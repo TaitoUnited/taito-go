@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // remotePlugin describes a remote plugin of taito.yaml and its cache entry.

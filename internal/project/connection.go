@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/workload"
+	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
 // Database is a database target: how the database commands and the legacy

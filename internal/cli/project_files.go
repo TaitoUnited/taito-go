@@ -9,8 +9,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-cli/internal/bridge"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/bridge"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 func (app *App) readmeCommand() *cobra.Command {

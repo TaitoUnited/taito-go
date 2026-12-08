@@ -12,11 +12,11 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/TaitoUnited/taito-cli/internal/admin"
-	"github.com/TaitoUnited/taito-cli/internal/bridge/address"
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/prompt"
+	"github.com/TaitoUnited/taito-go/internal/admin"
+	"github.com/TaitoUnited/taito-go/internal/bridge/address"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/prompt"
 )
 
 const defaultImage = "ghcr.io/taitounited/taito-cli:cli"

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // Version 2 extensions add commands, steps, hooks and services to the

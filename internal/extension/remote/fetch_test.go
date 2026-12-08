@@ -20,7 +20,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 const manifest = "version: 2\nname: vault\n"

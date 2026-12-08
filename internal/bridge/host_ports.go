@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/workload"
+	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
 // publishPorts publishes the host port of a database proxy or port forward.

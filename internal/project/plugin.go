@@ -13,8 +13,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
 )
 
 type pluginManifest struct {

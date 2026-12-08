@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // sshOptions uses ~/.ssh/config.taito as the configuration when it exists.

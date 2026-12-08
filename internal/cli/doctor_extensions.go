@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/bridge"
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/bridge"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // extensionCheck describes an enabled extension.

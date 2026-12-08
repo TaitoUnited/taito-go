@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/compose"
-	"github.com/TaitoUnited/taito-cli/internal/workload"
+	"github.com/TaitoUnited/taito-go/internal/compose"
+	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
 type composeAction struct {

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/extprotocol"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
-	"github.com/TaitoUnited/taito-cli/pkg/ext"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/extprotocol"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/pkg/ext"
 )
 
 func extensionPlan(manifest *extension.Manifest, executable func(nativeStep) extension.Executable) func(nativeStep) string {

@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // ProxyActive is set to true for the commands that run while a proxy

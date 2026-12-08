@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/TaitoUnited/taito-cli/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
 // runSecretFile saves standard input as a secret file: directory, name and

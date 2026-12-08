@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/aws"
-	"github.com/TaitoUnited/taito-cli/internal/azure"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/aws"
+	"github.com/TaitoUnited/taito-go/internal/azure"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
 // secretStore is the store of a secret plugin. It checks the variables that

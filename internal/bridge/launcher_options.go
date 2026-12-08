@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // launcherOption is an option of the taito launchers with its value, if

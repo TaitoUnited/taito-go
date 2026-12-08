@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/pkg/ext"
-	"github.com/TaitoUnited/taito-cli/pkg/ext/exttest"
+	"github.com/TaitoUnited/taito-go/pkg/ext"
+	"github.com/TaitoUnited/taito-go/pkg/ext/exttest"
 )
 
 func TestRun(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/TaitoUnited/taito-cli/internal/render"
+	"github.com/TaitoUnited/taito-go/internal/render"
 )
 
 // terraformWorkspace is a Terraform module of a project.

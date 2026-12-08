@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/TaitoUnited/taito-cli/internal/secret/generate"
+	"github.com/TaitoUnited/taito-go/internal/secret/generate"
 )
 
 func (app *App) randomCommand() *cobra.Command {

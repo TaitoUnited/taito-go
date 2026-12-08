@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
-	"github.com/TaitoUnited/taito-cli/pkg/ext"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/pkg/ext"
 )
 
 // fakeStep sets up the context and output files of a running step and

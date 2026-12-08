@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // linkHelp lists the configured links as open and link commands.

@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // The launchers own the environment of this process: Bash plugin handlers

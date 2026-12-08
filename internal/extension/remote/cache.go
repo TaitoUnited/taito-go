@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/fsutil"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Cache holds fetched plugins. DIR/KEY/source.json describes an entry and

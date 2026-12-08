@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/bridge"
+	"github.com/TaitoUnited/taito-go/internal/bridge"
 )
 
 // legacyCommand matches Bash plugin command files such as "secret-show-50".

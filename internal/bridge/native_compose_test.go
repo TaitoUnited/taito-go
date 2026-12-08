@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 // composeStep is a step of the acme-chat project in the local environment,

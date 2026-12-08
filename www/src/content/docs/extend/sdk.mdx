@@ -29,7 +29,7 @@ prompts, secrets and database settings.
    ```sh
    mkdir -p plugins/notify && cd plugins/notify
    go mod init example.com/taito-notify
-   go get github.com/TaitoUnited/taito-cli@COMMIT
+   go get github.com/TaitoUnited/taito-go@COMMIT
    ```
 
 2. Write the step with `ext.Run`:
@@ -46,7 +46,7 @@ prompts, secrets and database settings.
    	"net/url"
    	"strings"
 
-   	"github.com/TaitoUnited/taito-cli/pkg/ext"
+   	"github.com/TaitoUnited/taito-go/pkg/ext"
    )
 
    func main() {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // middlewareSteps run around the commands they apply to. Each declares when

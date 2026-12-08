@@ -16,7 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/extension"
 )
 
 // Note kinds of a migration report.

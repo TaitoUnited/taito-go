@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
 // secretStoreItem prefixes the items of the secret stores of a manifest:

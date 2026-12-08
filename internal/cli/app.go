@@ -14,11 +14,11 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-cli/internal/docgen"
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
-	"github.com/TaitoUnited/taito-cli/internal/ops"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/docgen"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/ops"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // App holds the streams, runner and global options of one invocation.

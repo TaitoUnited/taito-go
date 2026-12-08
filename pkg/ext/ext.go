@@ -56,7 +56,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/TaitoUnited/taito-cli/internal/extprotocol"
+	"github.com/TaitoUnited/taito-go/internal/extprotocol"
 )
 
 // ProtocolVersion is the version of the step and provider protocols. Newer

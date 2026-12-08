@@ -15,7 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
 )
 
 const ConfigName = "taito.yaml"

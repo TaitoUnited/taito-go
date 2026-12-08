@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // goStep is a step of a built-in plugin, implemented in Go.

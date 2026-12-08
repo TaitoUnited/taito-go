@@ -8,9 +8,9 @@ import (
 	"os/exec"
 	"syscall"
 
-	"github.com/TaitoUnited/taito-cli/internal/bridge"
-	"github.com/TaitoUnited/taito-cli/internal/bridge/address"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/bridge"
+	"github.com/TaitoUnited/taito-go/internal/bridge/address"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 func Main() {

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/secret/generate"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/secret/generate"
 )
 
 // RunProvider runs a Go provider command of the Bash helper library: the

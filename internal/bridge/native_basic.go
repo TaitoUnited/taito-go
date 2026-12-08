@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/secret/generate"
-	"github.com/TaitoUnited/taito-cli/internal/style"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/secret/generate"
+	"github.com/TaitoUnited/taito-go/internal/style"
 )
 
 // The steps of the basic plugin, which every project has: printing the

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/aws"
+	"github.com/TaitoUnited/taito-go/internal/aws"
 )
 
 const iamUsersConsole = "https://console.aws.amazon.com/iam/home?#users"

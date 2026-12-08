@@ -13,11 +13,11 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
-	"github.com/TaitoUnited/taito-cli/internal/secret"
-	"github.com/TaitoUnited/taito-cli/internal/workload"
+	"github.com/TaitoUnited/taito-go/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
 func (app *App) databaseCommand() *cobra.Command {

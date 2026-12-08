@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // WriteProjectEnvironment writes the source and NUL-terminated assignments

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Write updates only the supplied keys. Existing Secret types and unrelated

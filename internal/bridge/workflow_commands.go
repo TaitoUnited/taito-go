@@ -1,6 +1,6 @@
 package bridge
 
-import "github.com/TaitoUnited/taito-cli/internal/workflow"
+import "github.com/TaitoUnited/taito-go/internal/workflow"
 
 // commandSteps are the steps of the commands that one or a few plugins
 // implement on their own.

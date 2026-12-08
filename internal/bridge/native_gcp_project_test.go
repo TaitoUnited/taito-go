@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/database"
 )
 
 // gcpStep is a step of the gcp plugin in a project without a kubeconfig.

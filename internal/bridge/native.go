@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/style"
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/style"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // nativeStep is a chain step that runs in Go. It sees the environment of the

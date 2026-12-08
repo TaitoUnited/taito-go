@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 // fakeProxy is a shell script that stands in for cloud-sql-proxy.

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## Unreleased
+
+- The Go version moved to its own repository, TaitoUnited/taito-go. Its Go module path is now `github.com/TaitoUnited/taito-go`: extensions that import `pkg/ext` must change their imports from `github.com/TaitoUnited/taito-cli/pkg/ext` to `github.com/TaitoUnited/taito-go/pkg/ext`.
+
 ## 0.321.0
 
 - Remove built-in hour reporting for Toggl and Jira Tempo.

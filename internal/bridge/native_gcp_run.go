@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/cloudrun"
-	"github.com/TaitoUnited/taito-cli/internal/gcloud"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/cloudrun"
+	"github.com/TaitoUnited/taito-go/internal/gcloud"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // gcpRunKill is the reference of the kill step of gcp-run, which needs no

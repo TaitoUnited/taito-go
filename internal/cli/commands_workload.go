@@ -8,10 +8,10 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-cli/internal/compose"
-	"github.com/TaitoUnited/taito-cli/internal/kube"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/compose"
+	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 func (app *App) composeCommand() *cobra.Command {

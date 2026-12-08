@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // LegacyEvaluator runs a taito-config.sh the way the compatibility runtime

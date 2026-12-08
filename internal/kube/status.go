@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 type StatusOptions struct {

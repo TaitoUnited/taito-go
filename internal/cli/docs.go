@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-cli/internal/docgen"
+	"github.com/TaitoUnited/taito-go/internal/docgen"
 )
 
 // docsCommand generates the reference of the docs site. It is hidden: make

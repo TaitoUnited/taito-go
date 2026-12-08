@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 func writeDatabaseDump(ctx context.Context, runner process.Runner, streams process.IO, file string, command process.Command, dialect string) error {

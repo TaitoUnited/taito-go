@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // SchemaBase is where the docs site publishes the JSON Schemas.

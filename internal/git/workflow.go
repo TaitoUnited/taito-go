@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Repository runs Git commands in Directory (the current directory when

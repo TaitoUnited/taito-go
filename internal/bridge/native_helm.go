@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/helm"
-	"github.com/TaitoUnited/taito-cli/internal/kube"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/render"
+	"github.com/TaitoUnited/taito-go/internal/helm"
+	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/render"
 )
 
 // The steps of the helm plugin, which deploys the Helm chart of the project

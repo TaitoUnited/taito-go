@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/gcloud"
-	"github.com/TaitoUnited/taito-cli/internal/kube"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/gcloud"
+	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Kubernetes keeps secrets as Kubernetes Secrets in the namespace of Scope.

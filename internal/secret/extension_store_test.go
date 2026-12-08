@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 func TestExtensionStore(t *testing.T) {

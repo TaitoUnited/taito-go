@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // planChain finds the hooks and handlers for the command.

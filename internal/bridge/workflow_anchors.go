@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/extension"
 )
 
 // AnchorProblem is a step of a version 2 extension that does not run where

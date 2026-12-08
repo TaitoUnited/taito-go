@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Client runs az and the Kubernetes tools that use its credentials.

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/render"
-	"github.com/TaitoUnited/taito-cli/internal/terraform"
+	"github.com/TaitoUnited/taito-go/internal/render"
+	"github.com/TaitoUnited/taito-go/internal/terraform"
 )
 
 // The steps of the terraform plugin, which applies the Terraform modules of

@@ -9,11 +9,11 @@ import (
 	"regexp"
 	"strconv"
 
-	"github.com/TaitoUnited/taito-cli/internal/helm"
-	"github.com/TaitoUnited/taito-cli/internal/image"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
-	"github.com/TaitoUnited/taito-cli/internal/terraform"
+	"github.com/TaitoUnited/taito-go/internal/helm"
+	"github.com/TaitoUnited/taito-go/internal/image"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/terraform"
 )
 
 var imageTagPattern = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$`)

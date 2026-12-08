@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // The steps of the openshift plugin.

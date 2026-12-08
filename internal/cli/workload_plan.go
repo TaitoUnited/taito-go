@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/TaitoUnited/taito-cli/internal/kube"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 type workloadPlan struct {

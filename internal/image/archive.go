@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // LoadArchives prepares one Docker load per archive, preserving the caller's order.

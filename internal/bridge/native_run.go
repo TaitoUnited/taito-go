@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // The run plugin runs the commands of the run_for_PLUGIN, run_bg_for_PLUGIN

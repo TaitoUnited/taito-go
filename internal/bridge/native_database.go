@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"errors"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // The steps of the postgres-db and mysql-db plugins. The plugins share their

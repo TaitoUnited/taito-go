@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/TaitoUnited/taito-cli/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
 // chainSecret is a configured secret as the secret variables of the chain

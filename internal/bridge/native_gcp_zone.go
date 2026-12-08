@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/gcloud"
-	"github.com/TaitoUnited/taito-cli/internal/prompt"
+	"github.com/TaitoUnited/taito-go/internal/gcloud"
+	"github.com/TaitoUnited/taito-go/internal/prompt"
 )
 
 func (step nativeStep) gcloudClient() gcloud.Client {

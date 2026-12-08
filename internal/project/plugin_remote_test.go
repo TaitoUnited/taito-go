@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
 )
 
 const remoteConfig = `version: 1

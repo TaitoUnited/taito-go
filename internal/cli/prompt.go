@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/prompt"
-	"github.com/TaitoUnited/taito-cli/pkg/ext"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/prompt"
+	"github.com/TaitoUnited/taito-go/pkg/ext"
 )
 
 // question is a yes or no question for the person running taito.

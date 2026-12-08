@@ -4,10 +4,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
-	"github.com/TaitoUnited/taito-cli/internal/gcloud"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/workflow"
+	"github.com/TaitoUnited/taito-go/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/gcloud"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
 // gcpSteps are the steps of the gcp plugin, other than authentication,

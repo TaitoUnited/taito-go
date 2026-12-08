@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/database"
 )
 
 // The local database containers of the docker-compose plugin.

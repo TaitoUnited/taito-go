@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/bridge"
+	"github.com/TaitoUnited/taito-go/internal/bridge"
 )
 
 var (

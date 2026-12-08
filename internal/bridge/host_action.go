@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/TaitoUnited/taito-cli/internal/git"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/git"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 type branchAction struct {

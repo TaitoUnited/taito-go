@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 var abbreviatedCommit = regexp.MustCompile(`^[0-9a-f]{7,64}$`)

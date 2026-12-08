@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // gcloudOutput returns the stdout of gcloud. Its errors go to stderr.

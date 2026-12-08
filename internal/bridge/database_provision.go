@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"path/filepath"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/database"
 )
 
 // mysqlProvision manages the MySQL database of step as database_username,

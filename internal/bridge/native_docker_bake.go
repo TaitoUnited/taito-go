@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/fsutil"
-	"github.com/TaitoUnited/taito-cli/internal/image"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/image"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // The opt-in Bake build mode (taito_docker_build_mode=bake). It builds the

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TaitoUnited/taito-cli/internal/gcloud"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/gcloud"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Client runs Cloud Run operations with gcloud in one project and region.

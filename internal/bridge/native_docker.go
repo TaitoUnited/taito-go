@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/image"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/image"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // The steps of the docker plugin, which builds the images of containers,

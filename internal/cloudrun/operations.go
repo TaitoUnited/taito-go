@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // restartNonceName is the environment variable that restart sets to a new

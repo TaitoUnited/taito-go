@@ -9,13 +9,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/cloudrun"
-	"github.com/TaitoUnited/taito-cli/internal/database"
-	"github.com/TaitoUnited/taito-cli/internal/gcloud"
-	"github.com/TaitoUnited/taito-cli/internal/kube"
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/project"
-	"github.com/TaitoUnited/taito-cli/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/cloudrun"
+	"github.com/TaitoUnited/taito-go/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/gcloud"
+	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
 // Providers builds provider clients for a resolved configuration.

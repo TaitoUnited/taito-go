@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/docgen"
+	"github.com/TaitoUnited/taito-go/internal/docgen"
 )
 
 const regenerate = "run `make docs` (go run ./cmd/taito docs reference --out www/src/content/docs/reference, " +

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // parseLinks returns the global links and the links of the project.

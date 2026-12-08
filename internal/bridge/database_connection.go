@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/database"
 )
 
 // The database settings of the steps: the connection, credentials and TLS

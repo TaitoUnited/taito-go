@@ -1,6 +1,6 @@
 package bridge
 
-import "github.com/TaitoUnited/taito-cli/internal/process"
+import "github.com/TaitoUnited/taito-go/internal/process"
 
 // ExitStatus is the exit status of a compatibility command whose message,
 // if any, has already been written.

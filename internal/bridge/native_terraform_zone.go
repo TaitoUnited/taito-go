@@ -13,9 +13,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/render"
-	"github.com/TaitoUnited/taito-cli/internal/terraform"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/render"
+	"github.com/TaitoUnited/taito-go/internal/terraform"
 )
 
 // The zone Terraform module lives in ./terraform of the zone directory.

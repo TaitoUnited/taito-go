@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
-	"github.com/TaitoUnited/taito-cli/internal/workload"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
 type PostgresProvision struct {

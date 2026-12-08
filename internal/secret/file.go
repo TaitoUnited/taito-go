@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
 )
 
 // WriteFile atomically writes the local secret file name in directory,

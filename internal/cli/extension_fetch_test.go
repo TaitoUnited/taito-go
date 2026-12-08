@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
-	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 // servePlugin serves a tar.gz with a plugin manifest and returns its

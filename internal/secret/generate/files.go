@@ -18,9 +18,9 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/TaitoUnited/taito-cli/internal/fsutil"
-	"github.com/TaitoUnited/taito-cli/internal/render"
-	"github.com/TaitoUnited/taito-cli/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/render"
+	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
 type CSR struct {

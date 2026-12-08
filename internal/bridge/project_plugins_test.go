@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
+	"github.com/TaitoUnited/taito-go/internal/extension/remote"
 )
 
 // The runtime plans with a remote plugin from the cache, without the

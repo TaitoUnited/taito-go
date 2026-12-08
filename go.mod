@@ -1,4 +1,4 @@
-module github.com/TaitoUnited/taito-cli
+module github.com/TaitoUnited/taito-go
 
 go 1.26.0
 

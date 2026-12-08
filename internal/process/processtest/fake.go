@@ -11,7 +11,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Response is a canned result for commands whose arguments start with Prefix.

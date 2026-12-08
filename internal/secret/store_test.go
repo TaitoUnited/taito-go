@@ -3,14 +3,14 @@ package secret
 import (
 	"context"
 	"errors"
-	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/TaitoUnited/taito-cli/internal/aws"
-	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/aws"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 // The stores are interchangeable.

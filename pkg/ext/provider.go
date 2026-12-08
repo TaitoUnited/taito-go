@@ -9,7 +9,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/TaitoUnited/taito-cli/internal/extprotocol"
+	"github.com/TaitoUnited/taito-go/internal/extprotocol"
 )
 
 // Secret store operations.

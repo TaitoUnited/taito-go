@@ -1,6 +1,6 @@
 package bridge
 
-import "github.com/TaitoUnited/taito-cli/internal/workflow"
+import "github.com/TaitoUnited/taito-go/internal/workflow"
 
 // secretPlugin describes a secret plugin and the steps it adds.
 type secretPlugin struct {

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/secret/generate"
+	"github.com/TaitoUnited/taito-go/internal/secret/generate"
 )
 
 const hintLine = "------------------------------------------------------------------------------"

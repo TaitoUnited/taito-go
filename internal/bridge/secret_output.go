@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
 // runSecretOutput prints secret values for Bash helpers: a show-files

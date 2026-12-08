@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/TaitoUnited/taito-cli/internal/extension"
-	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/extension"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // configReference returns the taito.yaml and plugin manifest reference

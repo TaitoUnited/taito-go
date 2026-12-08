@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/TaitoUnited/taito-cli/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
 )
 
 // Expand replaces shell-style variable references. When escapeDollar is set,

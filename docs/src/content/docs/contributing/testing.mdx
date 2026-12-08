@@ -15,9 +15,11 @@ make verify
 `make verify` runs `make lint`, `make test`, `make test-smoke`,
 `make test-parity` and `make catalogue-check`, and then `make test-bats` if
 `bats` is installed (it prints a skip message otherwise). The GitHub Actions
-workflow `.github/workflows/test.yaml` runs the same Make targets on every pull
-request: `make lint`, `make coverage`, `make vuln` and `make test-smoke` in one
-job and `make test-bats` in another.
+workflow `.github/workflows/ci.yaml` runs the same Make targets on every pull
+request and push to `main`, in four jobs: `make lint`, `make coverage`,
+`make vuln`, `make test-smoke`, `make test-parity` and `make catalogue-check`;
+`make test-bats`; `make test-integration`; and the
+[documentation checks](#documentation-checks).
 
 ## Go tests
 

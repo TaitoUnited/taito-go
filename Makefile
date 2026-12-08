@@ -1,4 +1,4 @@
-# Developer and CI entry points; .github/workflows/test.yaml runs the same targets.
+# Developer and CI entry points; .github/workflows/ci.yaml runs the same targets.
 
 GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)

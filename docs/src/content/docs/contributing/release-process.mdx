@@ -1,6 +1,6 @@
 ---
 title: Release process
-description: How Taito CLI releases are built with the pinned compiler, packaged as archives with checksums, verified, activated and shipped in the tools images.
+description: How Taito CLI releases are built with the pinned compiler, packaged as archives with checksums by the release workflow, verified and activated, and how the tools image is built.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
@@ -10,8 +10,8 @@ A Taito CLI release consists of two kinds of artifacts:
 - **Release archives** for macOS and Linux, built by `release/package-preview`.
   Each holds the host binary, both Linux runtimes and the Bash compatibility
   runtime.
-- **Tools images** (`ghcr.io/taitounited/taito-cli:*`), built by GitHub Actions,
-  which contain the Linux runtime for their architecture.
+- **The tools image** (`taito-tools`), built from `docker/tools`, which holds
+  `taito` and the tools that its commands run.
 
 <Aside type="note">
   The Go version is still released as a preview: the binary is named `taito-go`,
@@ -35,6 +35,9 @@ revision into `internal/cli` from `TAITO_RUNTIME_VERSION` (default
 `taito --version` prints.
 
 ## Build and package
+
+The release workflow runs these steps; run them yourself to try a change to
+the packaging.
 
 <Steps>
 
@@ -91,31 +94,43 @@ extracted directory again. Installed releases mount their own compatibility
 runtime into the tools container, so the host binary and the container runtime
 always match.
 
-## Tools images
+## Release workflow
 
-`.github/workflows/build.yaml` runs on pushes to `dev`, `canary` and `master`
-and on `v*` tags. It first runs the test workflow, then:
+`.github/workflows/release.yaml` runs on `v*` tags. It first runs the checks
+of `ci.yaml`, then builds the archives with `release/package-preview`, using
+the Go version of `release/go-version`, and attaches them with their checksums
+to a **draft** GitHub release. A maintainer reviews the draft and publishes it
+by hand. A tag with a pre-release part, such as `v2.0.0-preview.1`, is marked
+as a pre-release.
 
-1. builds the Linux runtimes with the pinned compiler:
-   `release/build-runtime docker/runtime linux_amd64 linux_arm64`;
-2. builds and pushes the images for `linux/amd64` and `linux/arm64` from
-   `docker/Dockerfile-*`: `cli`, `all`, `ci`, `ci-deploy`, `ci-dockerd`,
-   `ci-all`, `ci-aws`, `ci-azure`, `ci-do`, `ci-gcp`, `ci-upcloud` and
-   `ci-openshift`.
+<Steps>
 
-`docker/install-runtime` installs the runtime that matches the image
-architecture as `/usr/local/bin/taito` and `taito-go`. The images set
-`TAITO_GO_CONTAINER_RUNNER=/taito-cli/legacy/src/taito`, so `taito` in an image
-runs Taito CLI 1.x commands with that runtime directly instead of starting
-another tools container. The tag suffix comes from
-the branch or tag: `master` has none (`cli`), other branches add `-BRANCH`
-(`cli-dev`), and a tag `v1.2.3` adds `-1.2.3`.
+1. Update `CHANGELOG.md` and merge it to `main`.
+
+2. Tag the commit and push the tag:
+
+   ```sh
+   git tag -a v2.0.0-preview.1 -m v2.0.0-preview.1
+   git push origin v2.0.0-preview.1
+   ```
+
+3. When the workflow has finished, open the draft under Releases on GitHub,
+   check the archives and the notes, and publish it.
+
+</Steps>
+
+To try the packaging without a tag, run the workflow by hand from the Actions
+tab: it uploads the archives as a workflow artifact and creates no release.
+
+## Tools image
 
 ### The taito-tools image
 
-`docker/tools` builds the image that replaces the images above: `taito` and
-the tools that its commands run, without the Taito CLI 1.x runtime. Nothing
-publishes it yet.
+`docker/tools` builds the image: `taito` and the tools that its commands run,
+without the Taito CLI 1.x runtime. It replaces the `taito-cli` images of Taito
+CLI 1.x, which are still published from the taito-cli repository; the
+`docker/Dockerfile-*` files here build those images with the Go runtime, and
+no workflow publishes them.
 
 ```sh
 make tools-image                       # taito-tools:base
@@ -144,18 +159,29 @@ docker run --rm taito-tools:base taito-tools-versions
   TAITO_TOOLS_IMAGE=taito-tools:base make test-integration
   ```
 
-<Aside type="caution">
-  Creating the version tag and publishing the release archives are not
-  automated: the tag step in `build.yaml` is commented out, and no workflow
-  uploads the output of `release/package-preview`.
+`.github/workflows/tools-image.yaml` builds every variant for `linux/amd64`
+and prints the versions of its tools, on pull requests that change
+`docker/tools` and on manual runs. It pushes nothing.
+
+On a `v*` tag it publishes the variants for `linux/amd64` and `linux/arm64` to
+`ghcr.io/taitounited/taito-tools`, tagged `VARIANT-VERSION` (such as
+`base-2.0.0`), and for a version without a pre-release part also as the moving
+tag `VARIANT`.
+
+<Aside type="caution" title="Publishing is switched off">
+  The workflow publishes only when the repository variable `PUBLISH_TOOLS_IMAGE`
+  is `true` (Settings, Secrets and variables, Actions, Variables). Without it a
+  tag only builds the images. After the first image is published, set
+  `defaultToolsImage` in `internal/cli/tools.go` to it.
 </Aside>
 
 ## Documentation site
 
-`.github/workflows/deploy-docs.yml` builds the site in `docs/` on pull requests
-that touch it. Deployment to GitHub Pages is switched off in the workflow for
-now; when it is on, pushes to `master` and manual runs from `dev` or `master`
-deploy the site.
+`ci.yaml` lints, checks and builds the site in `docs/` on every pull request
+and push to `main`. `.github/workflows/deploy-docs.yml` deploys it to GitHub
+Pages, and is switched off: its deploy job and upload step have `false &&` in
+their conditions. With those removed, it deploys only when it is run by hand
+from `main`.
 Run `make docs` before the release so the generated reference matches the
 code; see [Writing documentation](/contributing/writing-documentation/).
 

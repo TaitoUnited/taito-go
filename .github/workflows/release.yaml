@@ -1,0 +1,76 @@
+---
+name: "release"
+
+# Packages the release archives (release/package-preview) for macOS and
+# Linux, amd64 and arm64, with their checksums.
+#
+# A v* tag runs the checks, builds the archives and attaches them to a draft
+# GitHub release, which a maintainer reviews and publishes by hand. A manual
+# run builds the archives as a workflow artifact only, to try the packaging.
+
+on:
+  push:
+    tags:
+      - v*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yaml
+
+  archives:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read the Go version of releases
+        id: go
+        run: echo "version=$(sed 's/^go//' release/go-version)" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache-dependency-path: go.sum
+
+      - name: Choose the version
+        id: version
+        run: |
+          if [[ ${GITHUB_REF} == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "version=0.0.0-${GITHUB_SHA::12}" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Package the archives
+        run: release/package-preview "${{ steps.version.outputs.version }}" dist
+
+      - name: Upload the archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: taito-go_${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Create a draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          options=(--draft --verify-tag --title "Taito CLI ${VERSION}" --generate-notes)
+
+          # A version with a pre-release part, such as 2.0.0-preview.1.
+          if [[ ${VERSION} == *-* ]]; then
+            options+=(--prerelease)
+          fi
+
+          gh release create "${GITHUB_REF_NAME}" dist/* "${options[@]}"

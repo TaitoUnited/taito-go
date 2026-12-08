@@ -26,7 +26,7 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 - **Recorded fixtures:** capture real tool output (`helm status --output json`, `terraform output -json`, `kubectl get pods -o json`) from the suite into `testdata/` and feed it to the unit-test mocks in place of hand-written JSON.
 - **Golden files** for plans and JSON output, with an update flag, where tests now match substrings.
 - **Tool versions:** the suite runs its tools from their own images by default, and from a `taito-tools` image with `TAITO_TOOLS_IMAGE`. Make the `taito-tools` image the default when CI can build or pull it, and keep the separate images only for what it lacks (Helm 3).
-- **CI:** run `make test-integration` in a workflow job; this waits for the decision on the workflows.
+- **CI:** `ci.yaml` runs `make test-integration` on GitHub's Linux runners. The suite was written on macOS with OrbStack, so check its first runs there, and add a run with the `taito-tools` image.
 - **Cloud sandbox, last:** only what local backends cannot fake (Cloud SQL proxy, Secret Manager, Cloud Run), in a dedicated project with teardown.
 
 ## 2. Remove the 1.x runtime
@@ -39,20 +39,20 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 ## 3. Packaging and release
 
 - Rename the binary from `taito-go` to `taito`, and make `release/package-preview` the normal release.
-- Publish preview builds: there are no Go release archives on GitHub yet, so the installation page tells people to get an archive from the maintainers or build from source.
+- Publish preview builds: `release.yaml` packages the archives on a `v*` tag and attaches them to a draft GitHub release, but no tag has been pushed and the workflow has not run yet. Until a release is published, the installation page tells people to get an archive from the maintainers or build from source; update it then.
 - Shrink the tools image to the provider tools; it no longer needs Bash plugins. Retire old image variants and the Linux companion binary if the container launcher no longer needs it.
-- Rebuild and publish the images so they carry the current runtime (contract 23).
-- Automate releases: tags, archives, checksums, images.
+- Rebuild and publish the 1.x `taito-cli` images so they carry the current runtime (contract 23). The workflow that published them from this repository is removed, so that publishing from here does not change the images 1.x projects pull; decide where they are built.
+- Releases: sign the archives, and create the tag from the changelog.
 
 ## 4. New repository
 
 The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`), the module path is `github.com/TaitoUnited/taito-go`, and the docs and the GitHub Action point to this repository. Still open:
 
-- **CI:** Go tests, `make lint`, the docs staleness test (`make docs`) and the site build with link validation. The workflows in `.github/workflows/` came from taito-cli: `build.yaml` publishes the tools images on pushes to `dev`, `canary` and `master` (not `main`), `deploy-docs.yml` builds the docs, and `test.yaml` runs the tests. Review or replace them.
+- **CI:** the taito-cli workflows are replaced by `ci.yaml` (Go checks, Bats, the integration suite and the docs build), `tools-image.yaml`, `release.yaml` and `deploy-docs.yml`. None has run on GitHub yet: check the first runs, and fix what differs on its runners.
 - **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decided: the Go version publishes its tools image as `taito-tools` (see "Tools in a container or on the host"), so that publishing from here does not change the images 1.x projects pull; move the references over when that image exists. Inside the images the code is still at `/taito-cli`.
-- **Docs deployment is off:** the deploy job and the artifact upload of `deploy-docs.yml` are disabled with `false &&` while the docs are worked on locally. Remove both to publish.
+- **Docs deployment is off**, until the Go version has been tried in a real project: the deploy job and the artifact upload of `deploy-docs.yml` are disabled with `false &&`. Remove both to publish; the workflow then deploys only when run by hand from `main`.
 - **Docs hosting:** the site now defaults to `https://taitounited.github.io/taito-go/`, and the `# yaml-language-server` headers and JSON Schema IDs use that address. Enable GitHub Pages there, or set `DOCS_SITE` and `DOCS_BASE` and run `make docs` if the docs go elsewhere.
-- **Contributor pages:** `release-process.mdx`, `testing.mdx` and the Hosting section of `writing-documentation.mdx` describe the taito-cli workflows and their `dev`, `canary` and `master` branches; update them with the CI decision. If the docs move from `/taito-go`, also update the base path in `writing-documentation.mdx` and `docs/README.md`.
+- **Contributor pages:** if the docs move from `/taito-go`, update the base path in `writing-documentation.mdx` and `docs/README.md`.
 - **First release tag**, so users can pin the action to a tag instead of a commit SHA.
 
 ### Tools in a container or on the host
@@ -64,7 +64,7 @@ Decided: Taito offers both, as a setting of each developer, and **container mode
 
 Still to build, in order:
 
-1. **Publish the `taito-tools` image.** `docker/tools` builds it, for one computer, in the variants `base`, `gcp`, `aws`, `azure` and `all`, and the integration suite passes with its tools. Still open: a workflow that builds both architectures and pushes them with dated tags (it waits for the decision on the workflows), the registry path, a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito` in it running in host mode.
+1. **Publish the `taito-tools` image.** `docker/tools` builds it in the variants `base`, `gcp`, `aws`, `azure` and `all`, and the integration suite passes with its tools. `tools-image.yaml` builds them on pull requests, and on a `v*` tag publishes both architectures to `ghcr.io/taitounited/taito-tools` as `VARIANT-VERSION`, but only when the repository variable `PUBLISH_TOOLS_IMAGE` is `true`: set it to publish. Both architectures build locally. Still open: rebuilds between releases for tool updates (dated tags), a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito` in it running in host mode.
 2. **Finish container mode.** `TAITO_TOOLS=container` runs the tools in `tools.image` or `TAITO_TOOLS_IMAGE` (`process.Container`), and `test/integration` covers the database commands, Sqitch and Terraform that way. Still open:
    - **Without the host network** (Docker Desktop by default, Colima), Taito rewrites loopback hosts in arguments and settings to `host.docker.internal` and publishes the ports of proxies and port-forwards. Not covered: hosts inside files, such as a kubeconfig of a local cluster at `127.0.0.1`, and Linux with a bridge network, where `host.docker.internal` does not reach ports published at `127.0.0.1`. Not tried with Docker Desktop or Colima themselves, only with OrbStack and `TAITO_TOOLS_NETWORK`.
    - **Sign-in:** `gcloud auth login` and `aws sso login` in a container cannot open a browser.
@@ -280,14 +280,14 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 
 ### Release
 
-#### Releases are not automated (gap)
+#### The binary is still named `taito-go` (gap)
 
-- **Symptom:** the preview is packaged by hand (`release/package-preview`,
-  `release/build-runtime`), the binary is still named `taito-go`, and no CI
-  publishes the bundles or the images with a matching runtime.
-- **Where:** `release/`; no release workflow for the Go version.
-- **Fix:** add a release workflow that builds, signs and publishes the
-  bundles and images, and rename the binary to `taito`.
+- **Symptom:** the release workflow packages the preview bundles
+  (`release/package-preview`) into a draft release, but the binary is still
+  named `taito-go`, the bundles are not signed, and the 1.x images with a
+  matching runtime are not published from here.
+- **Where:** `release/`; `.github/workflows/release.yaml`.
+- **Fix:** rename the binary to `taito`, and sign the bundles.
 
 ## 7. Final review and polish
 

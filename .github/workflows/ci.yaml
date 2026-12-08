@@ -1,0 +1,132 @@
+---
+name: "ci"
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  # release.yaml runs these checks before it packages a release.
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the run of the older one.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Lint
+        run: make lint
+
+      # The tests include the check that the generated reference pages and
+      # JSON Schemas of the docs are current (make docs).
+      - name: Test with coverage
+        run: make coverage
+
+      - name: Upload coverage profile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+          if-no-files-found: ignore
+
+      - name: Check for known vulnerabilities
+        run: make vuln
+
+      - name: Smoke and preview tests
+        run: make test-smoke
+
+      - name: Compare mocked Bash and Go tool calls
+        run: make test-parity
+
+      - name: Check the legacy command catalogue
+        run: make catalogue-check
+
+  providers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Install Bats
+        run: sudo apt-get update && sudo apt-get install --yes bats
+
+      - name: Bats provider suite
+        run: make test-bats
+
+  # Real tools against backends in local containers: databases, a k3s
+  # cluster, Terraform with local state and Docker Compose. It reaches no
+  # cloud; it pulls public images.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Integration suite
+        run: make test-integration
+
+  # Builds the docs site, which validates its links. Nothing is published:
+  # deploy-docs.yml does that, and it is switched off.
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Check types and content
+        run: npx astro check
+
+      - name: Build
+        run: npm run build

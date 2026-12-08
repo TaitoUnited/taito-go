@@ -25,7 +25,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 - **Go style:** code must pass `make lint`, including the `wsl_v5` spacing rule. Run `make fmt` before committing.
 - **Docs:** the docs describe the Go version. Links meant for 1.x users deliberately point to taito-cli and taitounited.github.io/taito-cli; leave them.
 - **REMAINING-WORK.md:** keep it current. Remove items you finish and add any you find.
-- **Owner decisions:** ask before acting on the container image names, whether to keep the old GitHub workflows, and docs hosting.
+- **Owner decisions:** ask before publishing anything: the tools image (the repository variable `PUBLISH_TOOLS_IMAGE`), a release tag, or the docs site, whose deployment stays off until the owner has tried the Go version in a real project.
 
 ## Checks before each commit
 

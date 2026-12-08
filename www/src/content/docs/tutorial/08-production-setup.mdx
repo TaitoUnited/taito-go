@@ -170,11 +170,15 @@ differences are in how you work:
 Taito does not manage DNS or certificates; the cluster does. With an ingress
 controller and cert-manager in the cluster:
 
+<Steps>
+
 1. Point a DNS record for `api.notebook.example.com` to the address of the
    ingress controller. A zone usually manages the DNS zone of the domain.
 2. Deploy. cert-manager sees the `cert-manager.io/cluster-issuer` annotation,
    gets a certificate for the host, and stores it in the secret
    `notebook-api-tls`.
+
+</Steps>
 
 ## The first release
 

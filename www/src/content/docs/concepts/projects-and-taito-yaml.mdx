@@ -3,6 +3,8 @@ title: Projects and taito.yaml
 description: A Taito project is a directory with a taito.yaml file that describes its environments, targets, deployments, secrets, plugins and tasks.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 A Taito project is a directory tree with a `taito.yaml` file at its root. The
 file describes what the project consists of, so that the same commands work in
 every project.
@@ -53,7 +55,9 @@ environments:
 | `zone`         | Makes the directory an infrastructure zone.                     | Zone commands                             |
 | `legacy`       | Settings of the Taito CLI 1.x compatibility runtime.            | Taito CLI 1.x commands                    |
 
-Every section except `version` is optional: add only those the project uses.
+<Aside type="tip">
+  Every section except `version` is optional: add only those the project uses.
+</Aside>
 
 ## Why it exists
 
@@ -81,9 +85,13 @@ taito: no taito.yaml found from /home/me/somewhere
 Relative paths in the file, such as `compose.files`, `deployments.helm.*.chart`
 or `databases.*.migrationsDirectory`, start at the project root, the
 directory of `taito.yaml`. Tasks run in the project root unless they set a
-`workingDirectory`. The exception is the `state` and `backendConfigs` of a
-Terraform module, which are relative to the module directory; see
-[Terraform modules](/guides/deploy/terraform/).
+`workingDirectory`.
+
+<Aside type="caution" title="Terraform paths are the exception">
+  The `state` and `backendConfigs` of a Terraform module are relative to the
+  module directory, not the project root; see [Terraform
+  modules](/guides/deploy/terraform/).
+</Aside>
 
 ## How it relates to other concepts
 

@@ -3,6 +3,8 @@ title: Infrastructure zones
 description: A zone is the shared infrastructure, such as a cloud project, Kubernetes cluster and database servers, that the environments of many projects run on.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 A zone is a set of shared infrastructure, such as a cloud project or account,
 a Kubernetes cluster, database servers and monitoring, that the environments
 of many projects run on. A zone has its own directory, with its own
@@ -22,9 +24,11 @@ zone: acme-dev                         zone: acme-prod
     blog-dev                               blog-prod
 ```
 
-A Taito zone is not a cloud provider region or availability zone. A zone can
-span several regions; zones are separated mainly for maintenance and security
-reasons, so that a change to the development zone cannot break production.
+<Aside title="Not a cloud region">
+  A Taito zone is not a cloud provider region or availability zone. A zone can
+  span several regions; zones are separated mainly for maintenance and security
+  reasons, so that a change to the development zone cannot break production.
+</Aside>
 
 ## Why it exists
 
@@ -60,11 +64,14 @@ legacy:
 | `location`    | The provider availability zone.                                                                                   |
 | `stateBucket` | The bucket for the Terraform state of the zone.                                                                   |
 
-A zone also needs `legacy.plugins`, because the zone commands (creating,
-applying, checking and maintaining a zone) still run as Taito CLI 1.x commands
-through the compatibility runtime, with zone plugins such as `terraform-zone`,
-`kubectl-zone` and `helm-zone`. A zone cannot set `cloudRun`, and an
-environment cannot override `zone`.
+<Aside title="Zone commands are Taito CLI 1.x commands">
+  A zone also needs `legacy.plugins`, because the zone commands (creating,
+  applying, checking and maintaining a zone) still run through the compatibility
+  runtime, with zone plugins such as `terraform-zone`, `kubectl-zone` and
+  `helm-zone`.
+</Aside>
+
+A zone cannot set `cloudRun`, and an environment cannot override `zone`.
 
 ## How it relates to other concepts
 

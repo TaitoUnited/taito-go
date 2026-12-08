@@ -3,6 +3,8 @@ title: Environments and overrides
 description: Environments such as dev and prod share the base settings of taito.yaml and override only what differs; --env selects one.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 An environment is one place where the project runs, such as your computer,
 a dev server or production. In `taito.yaml`, environments share the base
 settings and override only the values that differ.
@@ -55,6 +57,11 @@ The merge rules:
   through `environments.NAME.plugins.PLUGIN.settings`.
 - **Some keys cannot be overridden:** `version`, `environments` and `zone`.
 
+<Aside type="tip">
+  `taito config explain --env NAME` prints the result of the merge, so you can
+  check an override before a command uses it.
+</Aside>
+
 ## Why it exists
 
 Environments of one project are mostly alike: the same services, databases and
@@ -84,10 +91,13 @@ taito: environment "pr-123" is not defined
 
 ### Pull request and feature environments
 
-Short-lived environments, such as one per pull request, are not built in, and
-names are literal: there are no patterns such as `pr-*`. Define a fixed set of
-names, such as `feat1` and `feat2`, and point their overrides at the resources
-they use.
+<Aside title="Not built in">
+  Short-lived environments, such as one per pull request, are not built in, and
+  names are literal: there are no patterns such as `pr-*`.
+</Aside>
+
+Define a fixed set of names, such as `feat1` and `feat2`, and point their
+overrides at the resources they use.
 
 ### Environments that share resources
 

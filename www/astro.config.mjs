@@ -50,7 +50,13 @@ export default defineConfig({
       },
       lastUpdated: true,
       pagination: true,
-      customCss: ['./src/styles/custom.css'],
+      // Geist for body text and Geist Pixel for headings; custom.css applies
+      // them and sets the brand colours.
+      customCss: [
+        '@fontsource-variable/geist',
+        '@fontsource/geist-pixel',
+        './src/styles/custom.css',
+      ],
       // Markdown version of each page: a head link and the "Copy page" and
       // "View as Markdown" controls under the title (src/pages/[...slug].md.ts).
       components: {

@@ -3,6 +3,8 @@ title: What is Taito CLI
 description: Taito CLI gives every project the same commands for local development, environments, databases, secrets and deployments, whatever the cloud provider.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 Taito CLI is a command-line tool that gives every project the same set of
 commands for running it locally, connecting to its databases, reading its
 secrets and deploying it, whatever tools and cloud provider the project uses.
@@ -65,9 +67,11 @@ taito deploy --env dev app       # run the app deployment workflow in dev
   [plugins](/extend/plugins/) add project-specific commands and steps without
   changing Taito itself.
 
-Taito does not hide the tools: everything it runs is an ordinary command that
-you could run yourself. You can stop using Taito at any time and keep the
-configuration files of the underlying tools.
+<Aside type="tip" title="No lock-in">
+  Taito does not hide the tools: everything it runs is an ordinary command that
+  you could run yourself. You can stop using Taito at any time and keep the
+  configuration files of the underlying tools.
+</Aside>
 
 ## Two generations
 

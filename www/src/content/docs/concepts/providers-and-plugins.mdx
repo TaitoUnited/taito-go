@@ -3,6 +3,8 @@ title: Providers and plugins
 description: Taito commands run provider tools chosen by the sections of taito.yaml, and plugins add tasks, commands, workflow steps, hooks and secret stores.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 Taito does not implement databases, clusters or clouds itself. Each command
 runs the tools of a **provider**, such as `kubectl` or `gcloud`, and
 **plugins** add project- or organization-specific behavior on top.
@@ -84,8 +86,12 @@ A command does its work as an ordered list of steps.
   order.
 - **Taito CLI 1.x commands** run a workflow of built-in steps from the enabled
   plugins. Version 2 plugins add steps to these workflows, anchored before or
-  after a named built-in step, and hooks that run around them. Plugin steps
-  and hooks do not join the workflows of the commands in `taito --help`.
+  after a named built-in step, and hooks that run around them.
+
+<Aside type="caution">
+  Plugin steps and hooks do not join the workflows of the commands in `taito
+  --help`, such as `taito deploy`. They run only with Taito CLI 1.x commands.
+</Aside>
 
 In both cases, `--plan` shows the steps in order without running them, and a
 failing step stops the rest:

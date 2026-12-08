@@ -124,9 +124,12 @@ plugins:
 
 Git runs as you would run it: private repositories work with your git
 credential helper (`git+https://`) or your ssh agent and keys (`git+ssh://`).
-Do not put tokens in `taito.yaml`. Without a terminal, git fails instead of
-asking for credentials, so provide credentials in CI/CD through the credential
-helper or an ssh key.
+Without a terminal, git fails instead of asking for credentials, so provide
+credentials in CI/CD through the credential helper or an ssh key.
+
+<Aside type="caution">
+  Do not put tokens in `taito.yaml`, for example in the URL of a plugin.
+</Aside>
 
 ### CI/CD
 

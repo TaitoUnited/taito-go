@@ -241,6 +241,8 @@ with the settings of the environment. See
 To use a cluster of your organization instead of kind, usually one that an
 [infrastructure zone](/tutorial/11-zones/) provides:
 
+<Steps>
+
 1. Sign in with the provider's CLI, find the context with
    `kubectl config get-contexts`, and create the namespace with
    `kubectl --context YOUR-CONTEXT create namespace notebook-dev`.
@@ -266,6 +268,8 @@ To use a cluster of your organization instead of kind, usually one that an
    REGISTRY=europe-north1-docker.pkg.dev/acme-dev/notebook TAG=1.0.0 \
      taito image bake --env dev server
    ```
+
+</Steps>
 
 ## Deploy a change and roll it back
 

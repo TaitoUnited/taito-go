@@ -1,15 +1,55 @@
-/* Brand accent colours, from the Taito green scale of the former theme.ts. */
+/*
+ * Taito theme for Starlight: colours based on the Taito primary brand colour
+ * #008c41, Geist for body text and Geist Pixel for headings. The font files
+ * come from the @fontsource packages listed in customCss (astro.config.mjs).
+ */
 
-/* Dark mode */
+/* Dark theme (the default) */
 :root {
-  --sl-color-accent-low: #023118;
-  --sl-color-accent: #00c45c;
-  --sl-color-accent-high: #adfdd3;
+  --taito-green: #008c41;
+
+  --sl-color-accent-low: #06301b;
+  --sl-color-accent: var(--taito-green);
+  --sl-color-accent-high: #a5ecc4;
+
+  /* Greys with a little of the brand hue. */
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #e8f0eb;
+  --sl-color-gray-2: #bcc8c1;
+  --sl-color-gray-3: #84958b;
+  --sl-color-gray-4: #506158;
+  --sl-color-gray-5: #2f3e36;
+  --sl-color-gray-6: #1e2a24;
+  --sl-color-black: #121915;
+
+  --sl-font: 'Geist Variable', 'Geist';
+  --taito-font-heading: 'Geist Pixel', var(--__sl-font);
 }
 
-/* Light mode */
+/* Light theme */
 :root[data-theme='light'] {
-  --sl-color-accent-low: #adfdd3;
-  --sl-color-accent: #00803c;
-  --sl-color-accent-high: #004520;
+  --sl-color-accent-low: #c5f0d7;
+  --sl-color-accent: var(--taito-green);
+  --sl-color-accent-high: #064424;
+
+  /* #008c41 on white is just under the 4.5:1 contrast of body text. */
+  --sl-color-text-accent: #007a39;
+
+  --sl-color-white: #121915;
+  --sl-color-gray-1: #1e2a24;
+  --sl-color-gray-2: #2f3e36;
+  --sl-color-gray-3: #506158;
+  --sl-color-gray-4: #84958b;
+  --sl-color-gray-5: #bcc8c1;
+  --sl-color-gray-6: #e8f0eb;
+  --sl-color-gray-7: #f4f8f5;
+  --sl-color-black: #ffffff;
+}
+
+/* Geist Pixel has one weight, so headings must not be synthesized bold. */
+:is(h1, h2, h3, h4, h5, h6),
+.site-title {
+  font-family: var(--taito-font-heading);
+  font-weight: 400;
+  font-synthesis: none;
 }

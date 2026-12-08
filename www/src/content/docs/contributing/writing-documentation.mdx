@@ -135,8 +135,27 @@ keep the generated pages current.
 - Give every code block a language: `sh` for commands, `yaml` for
   configuration, `text` for output. Add a `title` for file contents, such as
   `title="taito.yaml"` after the language.
-- Use Starlight components where they help: `Steps`, `Tabs`, `Aside`,
-  `CardGrid` and `LinkCard`, imported from `@astrojs/starlight/components`.
+- Use the Starlight components, imported from
+  `@astrojs/starlight/components`, where they help; see
+  [Components](#components).
+
+### Components
+
+| Component              | Use it for                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `Steps`                | A procedure that the reader follows in order. Not for exercises or ordered lists of facts.  |
+| `Tabs` and `TabItem`   | The same thing in several variants: per provider, environment, operating system or dialect. |
+| `Aside`                | One thing the reader must not miss: a note, a `tip`, a `caution` or a `danger`.             |
+| `CardGrid`, `LinkCard` | Navigation on landing pages. Other pages end with a plain **Related** list.                 |
+
+- Keep asides rare and short: at most a few on a page, with a `title` when the
+  default (Note, Tip, Caution) says too little. Use `caution` for data loss,
+  security and surprising behaviour, and `tip` for a shortcut.
+- Do not put a whole section in an aside or in tabs, and do not nest
+  components more than one level (code blocks and lists inside them are fine).
+- Every page is also served as Markdown. `www/src/pages/[...slug].md.ts`
+  converts `Steps`, `Tabs`, `Aside`, `Card` and `LinkCard`; add a conversion
+  there before you use another component.
 
 ### Links
 
@@ -150,6 +169,22 @@ keep the generated pages current.
   them. Only the landing page uses them, for its hero and cards.
 - Link to files in the repository with full GitHub URLs on the `main`
   branch of the `taito-go` repository.
+
+## Theme and fonts
+
+`www/src/styles/custom.css` sets the theme, in a dark and a light version:
+
+- **Colours:** the accent is the Taito primary brand colour `#008c41`, with a
+  low and a high tone for each theme, and greys with a little of the same hue.
+  The light theme uses a slightly darker green (`#007a39`) for link text, to
+  reach a contrast of 4.5:1 on white.
+- **Fonts:** body text uses Geist and headings use Geist Pixel. Both are
+  installed from `@fontsource` packages and listed in `customCss` in
+  `www/astro.config.mjs`, so the site loads no fonts from other hosts. Geist
+  Pixel has one weight, so headings are not bold.
+
+Check a change to the theme in both themes, with the theme switch in the page
+header.
 
 ## Preview and check the site
 

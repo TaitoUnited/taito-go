@@ -41,12 +41,17 @@ func (client Kubernetes) patch(ctx context.Context, name string, data any) error
 		return err
 	}
 
-	tool := client.tool()
-	patch := tool.Command("patch", "secret", "--type=merge", "--patch-file=/dev/stdin", "--", name)
+	patch := client.PatchCommand(name)
 	patch.Stdin = bytes.NewReader(payload)
-	_, err = tool.OutputCommand(ctx, patch)
+	_, err = client.tool().OutputCommand(ctx, patch)
 
 	return err
+}
+
+// PatchCommand returns the kubectl command that updates the data of a
+// Secret. It reads the patch on stdin.
+func (client Kubernetes) PatchCommand(name string) process.Command {
+	return client.tool().Command("patch", "secret", "--type=merge", "--patch-file=/dev/stdin", "--", name)
 }
 
 func (client Kubernetes) create(ctx context.Context, name string, values map[string][]byte) error {
@@ -155,7 +160,7 @@ func (client Google) Write(ctx context.Context, id string, data []byte, create b
 
 		return err
 	}
-	add := func() error { return run("secrets", "versions", "add", id, "--data-file=-") }
+	add := func() error { return run(client.addArguments(id)...) }
 	err := add()
 
 	if create && googleNotFound(err) {
@@ -171,6 +176,16 @@ func (client Google) Write(ctx context.Context, id string, data []byte, create b
 	}
 
 	return nil
+}
+
+func (Google) addArguments(id string) []string {
+	return []string{"secrets", "versions", "add", id, "--data-file=-"}
+}
+
+// AddCommand returns the gcloud command that adds a version to a secret. It
+// reads the value on stdin.
+func (client Google) AddCommand(id string) process.Command {
+	return client.tool().Command(client.addArguments(id)...)
 }
 
 // Delete deletes a Secret Manager secret with all of its versions.

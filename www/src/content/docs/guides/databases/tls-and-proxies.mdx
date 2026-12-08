@@ -123,8 +123,8 @@ When the proxy runs, it prints its own log, including
             port: 5432
     ```
 
-    Taito picks the pod when the proxy starts, so `--plan` is not available
-    for Kubernetes proxies.
+    Taito picks the pod when the proxy starts, so `--plan` prints the pod
+    lookup and names the pod `POD` in the `kubectl port-forward` command.
 
   </TabItem>
   <TabItem label="Local">
@@ -216,8 +216,6 @@ database behind it usually needs no client TLS settings.
 - **`database proxy "app" requires kubernetes.context and kubernetes.namespace`:**
   add the `kubernetes` section, with the target that `proxy.kubernetes.target`
   names.
-- **`preview is unavailable for proxies that resolve a Kubernetes pod at runtime`:**
-  run the proxy without `--plan`.
 - **`databases entry "app" needs valid PostgreSQL TLS paths`:** a path is not
   relative to the project root, or only one of `certificate` and `key` is set.
 - **`databases entry "app" has an invalid PostgreSQL TLS mode`:** use one of

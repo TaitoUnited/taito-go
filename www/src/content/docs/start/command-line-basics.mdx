@@ -143,8 +143,8 @@ cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev 
 
 <Aside type="tip" title="Plan before you change a remote environment">
   Run a command with `--plan` first whenever it has `--env`. Not every command
-  can plan: some, such as `secret read`, `secret write` and `links`, answer
-  `does not support --plan`.
+  can plan: some, such as `links` and `doctor`, answer `does not support
+  --plan`.
 </Aside>
 
 `--verbose` runs the command and prints each tool command to stderr, prefixed

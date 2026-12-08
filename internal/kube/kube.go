@@ -331,5 +331,22 @@ func (scope Scope) PortForwardCommand(ctx context.Context, target Target, mappin
 		return process.Command{}, err
 	}
 
-	return scope.Tool().Command("port-forward", pod.Metadata.Name, mapping, "--address", address), nil
+	return scope.portForward(pod.Metadata.Name, mapping, address), nil
+}
+
+// PodPlaceholder stands for the name of a pod in a plan, where the pod is
+// not known before the command runs.
+const PodPlaceholder = "POD"
+
+// PortForwardPlan returns the commands of PortForwardCommand for a plan,
+// without running anything: the pod lookup, and the port-forward with
+// PodPlaceholder for the pod that the lookup selects.
+func (scope Scope) PortForwardPlan(target Target, mapping, address string) []process.Command {
+	lookup := append([]string{"get", "pods", "-o", "json"}, selectorArgs(target.Selector)...)
+
+	return []process.Command{scope.Tool().Command(lookup...), scope.portForward(PodPlaceholder, mapping, address)}
+}
+
+func (scope Scope) portForward(pod, mapping, address string) process.Command {
+	return scope.Tool().Command("port-forward", pod, mapping, "--address", address)
 }

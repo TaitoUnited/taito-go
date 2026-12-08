@@ -100,6 +100,45 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 	return nil, fmt.Errorf("secret target %q has no value in its configured provider", alias)
 }
 
+// SecretCommand returns the provider command that reads the secret with
+// the given alias, or the one that writes it, for plans. The write command
+// reads the new value on stdin.
+func (providers Providers) SecretCommand(config project.Effective, alias string, write bool) (process.Command, error) {
+	ref, ok := config.Secrets[alias]
+
+	if !ok {
+		return process.Command{}, fmt.Errorf("configure secret target %q in %s", alias, config.Path)
+	}
+
+	if kube := ref.Kubernetes; kube != nil {
+		scope, err := providers.Kubernetes(config)
+
+		if err != nil {
+			return process.Command{}, err
+		}
+
+		client := secret.Kubernetes{Scope: scope}
+
+		if write {
+			return client.PatchCommand(kube.Name), nil
+		}
+
+		return client.ReadCommand(kube.Name), nil
+	}
+
+	if ref.Google == nil {
+		return process.Command{}, fmt.Errorf("secret target %q has no provider in %s", alias, config.Path)
+	}
+
+	client := providers.google(config, ref.Google.Project)
+
+	if write {
+		return client.AddCommand(ref.Google.Name), nil
+	}
+
+	return client.ReadCommand(ref.Google.Name), nil
+}
+
 // SecretVariable reads a secret for use as an environment variable value.
 func (providers Providers) SecretVariable(ctx context.Context, config project.Effective, alias string) (string, error) {
 	value, err := providers.ReadSecret(ctx, config, alias)
@@ -244,21 +283,53 @@ func (providers Providers) DatabaseProxy(ctx context.Context, config project.Eff
 		return cmd, database.CloudSQLReadyMessage, err
 	}
 
+	scope, workload, mapping, err := providers.kubernetesProxy(config, db, port)
+
+	if err != nil {
+		return process.Command{}, "", err
+	}
+
+	cmd, err := scope.PortForwardCommand(ctx, workload, mapping, database.LoopbackAddress)
+
+	return cmd, "Forwarding from ", err
+}
+
+// KubernetesProxyPlan returns the commands of a Kubernetes database proxy
+// for a plan: the pod lookup, and the port-forward with kube.PodPlaceholder
+// for the pod. It runs nothing.
+func (providers Providers) KubernetesProxyPlan(config project.Effective, alias, port string) ([]process.Command, error) {
+	db, ok := config.Databases[alias]
+
+	if !ok || db.Proxy == nil || db.Proxy.Kubernetes == nil {
+		return nil, fmt.Errorf("configure a Kubernetes proxy for database target %q in %s", alias, config.Path)
+	}
+
+	scope, workload, mapping, err := providers.kubernetesProxy(config, db, port)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return scope.PortForwardPlan(workload, mapping, database.LoopbackAddress), nil
+}
+
+// kubernetesProxy returns the scope, pod target and port mapping of the
+// Kubernetes proxy of db.
+func (providers Providers) kubernetesProxy(config project.Effective, db project.Database, port string) (kube.Scope, kube.Target, string, error) {
 	settings := db.Proxy.Kubernetes
 	scope, err := providers.Kubernetes(config)
 
 	if err != nil {
-		return process.Command{}, "", err
+		return kube.Scope{}, kube.Target{}, "", err
 	}
 
 	target, err := config.Kubernetes.Target(settings.Target)
 
 	if err != nil {
-		return process.Command{}, "", err
+		return kube.Scope{}, kube.Target{}, "", err
 	}
 
 	workload := kube.Target{Name: settings.Target, Selector: target.Selector, Container: target.Container}
-	cmd, err := scope.PortForwardCommand(ctx, workload, port+":"+strconv.Itoa(settings.Port), database.LoopbackAddress)
 
-	return cmd, "Forwarding from ", err
+	return scope, workload, port + ":" + strconv.Itoa(settings.Port), nil
 }

@@ -461,6 +461,57 @@ environments:
 	}
 }
 
+func TestSecretAndKubernetesProxyPlans(t *testing.T) {
+	const config = `version: 1
+kubernetes:
+  context: ctx
+  namespace: ns
+  targets:
+    postgres: {selector: app=postgres}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5433
+    name: demo
+    proxy: {kubernetes: {target: postgres, port: 5432}}
+secrets:
+  token: {google: {project: demo-dev, name: registry-token}}
+  jwt: {kubernetes: {name: demo-server, key: JWT_SECRET}}
+`
+
+	for _, test := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"secret", "read", "--plan", "token"}, []string{"gcloud --project=demo-dev secrets versions access latest --secret=registry-token"}},
+		{[]string{"secret", "read", "--plan", "jwt"}, []string{"kubectl --context ctx --namespace ns get secret --ignore-not-found -o json -- demo-server"}},
+		{[]string{"secret", "write", "--plan", "token"}, []string{"gcloud --project=demo-dev secrets versions add registry-token --data-file=-"}},
+		{[]string{"secret", "write", "--plan", "jwt"}, []string{"kubectl --context ctx --namespace ns patch secret --type=merge --patch-file=/dev/stdin -- demo-server"}},
+		{[]string{"database", "proxy", "--plan", "app", "6000", "--", "client"}, []string{
+			"kubectl --context ctx --namespace ns get pods -o json --selector app=postgres\n",
+			"kubectl --context ctx --namespace ns port-forward POD 6000:5432 --address 127.0.0.1\n",
+			"client\n",
+		}},
+	} {
+		out := invoke(t, config, test.args...)
+
+		if out.err != nil || len(out.runner.Calls) != 0 {
+			t.Errorf("%q: ran %q: %v", test.args, out.runner.Text(), out.err)
+		}
+
+		for _, want := range test.want {
+			if !strings.Contains(out.stdout, want) {
+				t.Errorf("%q: plan %q lacks %q", test.args, out.stdout, want)
+			}
+		}
+	}
+
+	if out := invoke(t, config, "secret", "read", "--plan", "nope"); out.err == nil {
+		t.Error("planned an unknown secret")
+	}
+}
+
 func TestTaskEnvironmentHasTheSelectedEnvironment(t *testing.T) {
 	t.Setenv("TAITO_ENV", "stale")
 

@@ -266,7 +266,8 @@ func (app *App) databaseProxyCommand() *cobra.Command {
 			"With a command after '--', the proxy runs until the command exits, and the command runs in the\n" +
 			"current directory. A database with a local proxy, such as one that Docker Compose publishes, needs\n" +
 			"no proxy: the command prints its connection details, or runs the command directly.\n\n" +
-			"--plan is not available for a Kubernetes proxy, which finds its pod when it runs.",
+			"For a Kubernetes proxy, --plan prints the pod lookup and names the pod POD in the port-forward\n" +
+			"command, because the proxy finds its pod when it runs.",
 		example: examples(
 			"# Forward the dev database to its configured port until Ctrl-C",
 			"taito database proxy --env dev database",
@@ -348,7 +349,13 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 	}
 
 	if app.plan && db.Proxy.Kubernetes != nil {
-		return usageErrorf(cmd, "preview is unavailable for proxies that resolve a Kubernetes pod at runtime")
+		proxy, err := app.providers().KubernetesProxyPlan(config, args[0], port)
+
+		if err != nil {
+			return err
+		}
+
+		return app.execute(cmd.Context(), config, append(proxy, steps...))
 	}
 
 	proxy, ready, err := app.providers().DatabaseProxy(cmd.Context(), config, args[0], port)
@@ -388,12 +395,14 @@ func (app *App) secretCommands() []*cobra.Command {
 			long: "Read reads a secret of taito.yaml from its store, the latest version in Google Secret Manager or a\n" +
 				"key of a Kubernetes secret, and prints the value to stdout exactly as stored. --file writes it to a\n" +
 				"file that only you can read instead. A binary value is not printed to a terminal unless --force\n" +
-				"is given.",
-			args: cobra.ExactArgs(1), targets: secretTargets,
+				"is given. --plan prints the provider command without reading the secret.",
+			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
 				"taito secret read --env dev registry-token",
 				"# Write the value to a new file that only you can read",
 				"taito secret read --env dev --file tmp/service-account.json service-account",
+				"# Show the provider command without reading the secret",
+				"taito secret read --env dev --plan registry-token",
 			),
 			flags: func(flags *pflag.FlagSet) {
 				flags.StringVar(&readFile, "file", "", "write the value to a file that only you can read, instead of stdout")
@@ -408,8 +417,9 @@ func (app *App) secretCommands() []*cobra.Command {
 			long: "Write reads a value from stdin, or from a file with --file, and stores it as a secret of taito.yaml:\n" +
 				"as a new version in Google Secret Manager, or in the key of a Kubernetes secret. The secret must\n" +
 				"exist already. The value is stored exactly as read, including a trailing newline, so pipe it with\n" +
-				"printf rather than echo. Write does not ask for confirmation.",
-			args: cobra.ExactArgs(1), targets: secretTargets,
+				"printf rather than echo. Write does not ask for confirmation. --plan prints the provider command,\n" +
+				"which gets the value on stdin, without reading the value or changing the secret.",
+			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
 				"printf '%s' \"$TOKEN\" | taito secret write --env dev registry-token",
 				"taito secret write --env dev --file service-account.json service-account",
@@ -436,6 +446,10 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 		return err
 	}
 
+	if app.plan {
+		return app.planSecret(cmd, config, alias, false)
+	}
+
 	value, err := app.providers().ReadSecret(cmd.Context(), config, alias)
 
 	if err != nil {
@@ -456,6 +470,17 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 		_, err := file.Write(value)
 		return err
 	})
+}
+
+// planSecret prints the provider command that reads or writes a secret.
+func (app *App) planSecret(cmd *cobra.Command, config project.Effective, alias string, write bool) error {
+	step, err := app.providers().SecretCommand(config, alias, write)
+
+	if err != nil {
+		return err
+	}
+
+	return app.execute(cmd.Context(), config, []process.Command{step})
 }
 
 func (app *App) writeSecret(cmd *cobra.Command, alias, source string) error {
@@ -481,6 +506,11 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source string) error {
 
 	if err != nil {
 		return err
+	}
+
+	// A plan does not wait for a value on stdin.
+	if app.plan {
+		return app.planSecret(cmd, config, alias, true)
 	}
 
 	data, err := io.ReadAll(input)

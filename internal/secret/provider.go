@@ -33,7 +33,8 @@ func (client Kubernetes) failure(action, name string, err error) error {
 
 // Read returns the data of a Secret, and whether it exists.
 func (client Kubernetes) Read(ctx context.Context, name string) (map[string][]byte, bool, error) {
-	output, err := client.tool().Output(ctx, "get", "secret", "--ignore-not-found", "-o", "json", "--", name)
+	tool := client.tool()
+	output, err := tool.OutputCommand(ctx, client.ReadCommand(name))
 
 	if err != nil {
 		return nil, false, client.failure("read", name, err)
@@ -52,6 +53,11 @@ func (client Kubernetes) Read(ctx context.Context, name string) (map[string][]by
 	}
 
 	return secret.Data, true, nil
+}
+
+// ReadCommand returns the kubectl command that Read runs.
+func (client Kubernetes) ReadCommand(name string) process.Command {
+	return client.tool().Command("get", "secret", "--ignore-not-found", "-o", "json", "--", name)
 }
 
 // Google keeps secrets in Google Secret Manager of Project.
@@ -82,7 +88,8 @@ func googleNotFound(err error) bool {
 
 // Read returns the latest version of a secret, and whether it exists.
 func (client Google) Read(ctx context.Context, id string) ([]byte, bool, error) {
-	output, err := client.tool().Output(ctx, "secrets", "versions", "access", "latest", "--secret="+id, "--format=get(payload.data)")
+	tool := client.tool()
+	output, err := tool.OutputCommand(ctx, client.ReadCommand(id))
 
 	if err != nil {
 		if googleNotFound(err) {
@@ -100,4 +107,9 @@ func (client Google) Read(ctx context.Context, id string) ([]byte, bool, error) 
 	}
 
 	return value, true, nil
+}
+
+// ReadCommand returns the gcloud command that Read runs.
+func (client Google) ReadCommand(id string) process.Command {
+	return client.tool().Command("secrets", "versions", "access", "latest", "--secret="+id, "--format=get(payload.data)")
 }

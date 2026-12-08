@@ -439,7 +439,7 @@ Proxy forwards a remote database to a port of 127.0.0.1 so that clients, GUI too
 
 With a command after `--`, the proxy runs until the command exits, and the command runs in the current directory. A database with a local proxy, such as one that Docker Compose publishes, needs no proxy: the command prints its connection details, or runs the command directly.
 
-`--plan` is not available for a Kubernetes proxy, which finds its pod when it runs.
+For a Kubernetes proxy, `--plan` prints the pod lookup and names the pod POD in the port-forward command, because the proxy finds its pod when it runs.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

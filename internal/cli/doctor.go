@@ -45,6 +45,7 @@ type doctorReport struct {
 	// ToolsMode is "host" or "container"; in container mode ToolsImage and
 	// ToolsNetwork tell where the tools of the image run.
 	ToolsMode    string      `json:"toolsMode"`
+	ToolsReason  string      `json:"toolsReason,omitempty"`
 	ToolsImage   string      `json:"toolsImage,omitempty"`
 	ToolsNetwork string      `json:"toolsNetwork,omitempty"`
 	ToolsError   string      `json:"toolsError,omitempty"`
@@ -179,15 +180,26 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		report.RemotePlugins = inspectRemotePlugins(report.NativeConfig)
 	}
 
-	report.ToolsMode = "host"
+	report.ToolsMode = toolsOnHost
 
-	if container, ok := app.Runner.(process.Container); ok {
-		report.ToolsMode = "container"
+	// Without a Container runner the developer chose the host.
+	container, ok := app.Runner.(process.Container)
+
+	switch {
+	case !ok:
+	case container.Active():
+		report.ToolsMode = toolsInContainer
 
 		if report.ToolsImage, err = container.Image(); err != nil {
 			report.ToolsError = err.Error()
 		} else {
 			report.ToolsNetwork = container.Network()
+		}
+	default:
+		report.ToolsReason = "Docker is not installed"
+
+		if _, err := app.toolsImage(); err != nil {
+			report.ToolsReason = "no tools image is set"
 		}
 	}
 
@@ -300,7 +312,7 @@ func (app *App) checkTool(ctx context.Context, name, required string, version bo
 
 	// In container mode the tool is that of the tools image, which the
 	// version check then runs.
-	if _, container := app.Runner.(process.Container); container && process.ContainerTool(executable) {
+	if container, ok := app.Runner.(process.Container); ok && container.Active() && process.ContainerTool(executable) {
 		tool.Path = toolsImagePath
 	}
 
@@ -478,8 +490,10 @@ func (report doctorReport) writeText(out io.Writer) error {
 		text.line("Tools", "container: "+report.ToolsError)
 	case report.ToolsMode == "container":
 		text.line("Tools", fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork))
+	case report.ToolsReason != "":
+		text.line("Tools", fmt.Sprintf("%s (%s)", report.ToolsMode, report.ToolsReason))
 	default:
-		text.line("Tools", "host")
+		text.line("Tools", report.ToolsMode)
 	}
 
 	for _, tool := range report.Tools {

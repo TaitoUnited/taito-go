@@ -90,7 +90,7 @@ func RunEach(ctx context.Context, runner Runner, commands []Command, streams IO,
 		// A container reads its input eagerly, so only the last command
 		// of a sequence gets input that is not a terminal: an earlier one
 		// would use up what the last one is to read.
-		if _, eager := Use(runner).(Container); eager && index < len(commands)-1 && !IsTerminal(streams.Stdin) {
+		if container, eager := Use(runner).(Container); eager && index < len(commands)-1 && !IsTerminal(streams.Stdin) && container.Active() {
 			input.Stdin = nil
 		}
 

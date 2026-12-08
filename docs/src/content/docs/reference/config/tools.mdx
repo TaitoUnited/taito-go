@@ -17,7 +17,7 @@ Environments can override the section; see [environments](/reference/config/envi
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `image` | string | - | - | The tools image that taito runs the tools in when the developer uses container mode (`TAITO_TOOLS=container`), such as an image of your organization with extra tools. The environment variable `TAITO_TOOLS_IMAGE` overrides it. Format: an image reference without whitespace, not starting with `-`. |
+| `image` | string | - | - | The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it. Format: an image reference without whitespace, not starting with `-`. |
 | `versions` | map of strings | - | - | Maps tools to the version that the project needs, as a version prefix: `"1.15"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `"4"` accepts every 4.x version. `taito doctor` lists these tools, and with `--strict` it fails when an installed version differs. Names: `cloud-sql-proxy`, `docker`, `docker buildx`, `docker compose`, `gcloud`, `git`, `helm`, `kubectl`, `mysql`, `psql`, `sqitch`, `terraform`. |
 
 ## Example

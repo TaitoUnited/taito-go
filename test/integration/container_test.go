@@ -5,6 +5,7 @@ package integration
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -114,6 +115,37 @@ deployments:
 		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local"); !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes through the published port: %q", got)
 		}
+	})
+
+	// Nobody chose a mode: the tools image is used because one is set, and
+	// the user settings choose the tools of PATH, where only docker is.
+	t.Run("the default mode and the user settings", func(t *testing.T) {
+		p.setenv("TAITO_TOOLS", "")
+		p.setenv("TAITO_TOOLS_NETWORK", network)
+
+		if got := p.ok("SELECT 'default=' || 6 * 7;", "database", "connect", "app"); !strings.Contains(got, "default=42") {
+			t.Fatalf("query in the default mode: %q", got)
+		}
+
+		settings := filepath.Join(filepath.Dir(p.root), ".taito", "settings.yaml")
+
+		if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(settings, []byte("tools:\n  mode: host\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		if out := p.taito("SELECT 1;", "database", "connect", "app"); out.code == 0 || !strings.Contains(out.stderr, "psql") {
+			t.Fatalf("host mode from the user settings: exit status %d\n%s", out.code, out.stderr)
+		}
+
+		if err := os.Remove(settings); err != nil {
+			t.Fatal(err)
+		}
+
+		p.setenv("TAITO_TOOLS", "container")
 	})
 
 	t.Run("a missing image is reported", func(t *testing.T) {

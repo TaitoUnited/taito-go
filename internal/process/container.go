@@ -57,6 +57,10 @@ type Container struct {
 	// Network returns the Docker network of the tool containers, such as
 	// HostNetwork, or "" for the default one of Docker.
 	Network func() string
+	// Enabled tells whether the tools run in the image at all; when it
+	// returns false, every command runs on the host. It is asked when the
+	// first tool runs. Nil means that they do.
+	Enabled func() bool
 	// RunOptions are extra options of docker run.
 	RunOptions []string
 	// Home, Environ, UID and GID default to those of taito.
@@ -82,6 +86,11 @@ func NewContainer(runner Runner, image func() (string, error), project func() st
 		Runner: Use(runner), Image: image, Project: project, Network: network, RunOptions: options,
 		Home: home, Environ: os.Environ(), UID: os.Getuid(), GID: os.Getgid(),
 	}
+}
+
+// Active reports whether the tools run in the image.
+func (container Container) Active() bool {
+	return container.Enabled == nil || container.Enabled()
 }
 
 func (container Container) Run(ctx context.Context, command Command, streams IO) error {
@@ -115,7 +124,7 @@ func (container Container) Output(ctx context.Context, command Command, stderr i
 // the container reads the input of the command, and with terminal it gets
 // a terminal.
 func (container Container) Wrap(command Command, input, terminal bool) (Command, error) {
-	if len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) {
+	if len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) || !container.Active() {
 		return command, nil
 	}
 
@@ -207,7 +216,7 @@ func (container Container) network() string {
 // that the port of a proxy or port-forward is reachable. Otherwise it is
 // command itself, on the host.
 func (container Container) Background(command Command) (Command, error) {
-	if container.network() != HostNetwork {
+	if len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) || !container.Active() || container.network() != HostNetwork {
 		return command, nil
 	}
 

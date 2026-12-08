@@ -2752,7 +2752,7 @@
       "description": "Tools tells which versions of the programs that taito runs the project needs.",
       "properties": {
         "image": {
-          "description": "The tools image that taito runs the tools in when the developer uses container mode (`TAITO_TOOLS=container`), such as an image of your organization with extra tools. The environment variable `TAITO_TOOLS_IMAGE` overrides it.",
+          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.",
           "pattern": "^[^\\s-]\\S*$",
           "type": "string"
         },
@@ -2796,7 +2796,7 @@
               "type": "null"
             }
           ],
-          "description": "The tools image that taito runs the tools in when the developer uses container mode (`TAITO_TOOLS=container`), such as an image of your organization with extra tools. The environment variable `TAITO_TOOLS_IMAGE` overrides it."
+          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it."
         },
         "versions": {
           "anyOf": [

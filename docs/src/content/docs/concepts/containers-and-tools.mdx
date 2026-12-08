@@ -11,29 +11,37 @@ the kind of command.
 
 ## What it is
 
-| Command kind                                   | Where the tools run                                               | Configured by                 |
-| ---------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
-| Commands in `taito --help`                     | On your computer, from `PATH`                                     | `taito.yaml`                  |
-| The same commands in container mode (preview)  | In a container of the tools image, with `docker run`              | `TAITO_TOOLS`, `tools.image`  |
-| Tasks with an `image`                          | In a container of that image, with `docker run`                   | `tasks.NAME.image`            |
-| Taito CLI 1.x commands (`taito --legacy-help`) | In the Taito CLI tools image, `ghcr.io/taitounited/taito-cli:cli` | `legacy` or `taito-config.sh` |
+| Command kind                                   | Where the tools run                                               | Configured by                                          |
+| ---------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
+| Commands in `taito --help`, in host mode       | On your computer, from `PATH`                                     | `TAITO_TOOLS`, `~/.taito/settings.yaml`                |
+| The same commands in container mode            | In a container of the tools image, with `docker run`              | `tools.image`, `TAITO_TOOLS`, `~/.taito/settings.yaml` |
+| Tasks with an `image`                          | In a container of that image, with `docker run`                   | `tasks.NAME.image`                                     |
+| Taito CLI 1.x commands (`taito --legacy-help`) | In the Taito CLI tools image, `ghcr.io/taitounited/taito-cli:cli` | `legacy` or `taito-config.sh`                          |
+
+The commands in `taito --help` run their tools in the tools image when one is
+set, and from `PATH` when none is. Each developer can choose otherwise; see
+[Choose where the tools run](#choose-where-the-tools-run).
 
 ### Tools on your computer
 
-The commands in `taito --help` start the tools directly, as child processes in
+In host mode, `taito` starts the tools directly, as child processes in
 the current terminal. You install the tools that your projects need, in the
 versions they need, and sign in with the provider's own CLI. Taito passes your
 terminal, environment, credentials and kubeconfig through unchanged.
 
-### Container mode (preview)
+### Container mode
 
-With `TAITO_TOOLS=container`, `taito` still runs on your computer, but runs
-each tool in a container of a tools image instead of from `PATH`. You need
-only Docker and `taito`:
+In container mode, `taito` still runs on your computer, but runs each tool in
+a container of a tools image instead of from `PATH`. You need only Docker and
+`taito`. A project names its image in `taito.yaml`, and its commands then use
+it:
+
+```yaml
+tools:
+  image: taito-tools:gcp
+```
 
 ```sh
-export TAITO_TOOLS=container
-export TAITO_TOOLS_IMAGE=taito-tools:gcp   # or tools.image in taito.yaml
 taito terraform module plan --env dev infra
 ```
 
@@ -76,9 +84,11 @@ port-forwards then run from `PATH`. `TAITO_TOOLS_NETWORK` sets the network
 yourself: `host`, `bridge`, or the name of a Docker network, such as the one
 of a Compose project.
 
+`TAITO_TOOLS_RUN_OPTIONS` adds options to `docker run`.
+
 <Aside type="caution" title="What does not work yet">
-  The tools image is not published: build it from a checkout with
-  `make tools-image`. Host mode stays the default until these are solved:
+  The tools image is not published, so no image is used unless you set one:
+  build it from a checkout with `make tools-image`.
 
 - `gcloud auth login` and `aws sso login` in a container cannot open your
   browser; sign in with tools on your computer, or with their options for a
@@ -86,9 +96,31 @@ of a Compose project.
 - A file argument outside the project directory is not found.
 - `--plan` prints the tool command, not the `docker run` around it.
 
-`TAITO_TOOLS_RUN_OPTIONS` adds options to `docker run`.
-
 </Aside>
+
+### Choose where the tools run
+
+Where the tools run is a choice of each developer, not of the project. Taito
+takes the first of these that is set:
+
+1. `TAITO_TOOLS`: `container` or `host`.
+2. `tools.mode` in your settings file, `~/.taito/settings.yaml`.
+3. Otherwise `container` when a tools image is set, and `host` when none is
+   or Docker is not installed.
+
+```yaml
+# ~/.taito/settings.yaml
+tools:
+  mode: host # or container
+  image: taito-tools:all # for projects that set no tools.image
+  network: auto # or host, bridge, or the name of a Docker network
+```
+
+The tools image is the first of `TAITO_TOOLS_IMAGE`, `tools.image` of the
+project and `tools.image` of your settings file. `TAITO_TOOLS=container`
+without any of them is an error. In the `taito-tools` image itself,
+`TAITO_TOOLS` is `host`, so a CI job that runs in the image uses its tools
+directly.
 
 ### Container tasks
 
@@ -159,7 +191,7 @@ Platform               darwin/arm64
 Directory              /home/me/shop
 Config                 no taito-config.sh found
 Go config              /home/me/shop/taito.yaml
-Tools                  host
+Tools                  host (no tools image is set)
 Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
 docker                 /usr/local/bin/docker
 docker compose         /usr/local/bin/docker
@@ -247,7 +279,9 @@ be listed.
 
 ## Where to configure it
 
-- Install the tools with your package manager; see
+- `tools.image` in `taito.yaml` for the tools image of a project, and
+  `~/.taito/settings.yaml` or `TAITO_TOOLS` for your own choice.
+- In host mode, install the tools with your package manager; see
   [Installation](/start/installation/).
 - `tasks.NAME.image` for container tasks.
 - `taito_image` in `~/.taito/taito-config.sh` for the Taito CLI 1.x image.

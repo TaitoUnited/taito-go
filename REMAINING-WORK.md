@@ -57,7 +57,7 @@ The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`
 
 ### Tools in a container or on the host
 
-Decided: Taito offers both, as a setting of each developer, and **container mode is the default**, so that 1.x users need to install only Docker and `taito`. The image is named `taito-tools`.
+Decided: Taito offers both, as a setting of each developer, and **container mode is the default** wherever a tools image is set, so that 1.x users need to install only Docker and `taito`. The image is named `taito-tools`.
 
 - **`host` mode** is what the Go commands do today: tools run from `PATH`. `tools.versions` in `taito.yaml` and `taito doctor --strict` keep the versions in line, and doctor tells how to install a missing tool.
 - **`container` mode:** `taito` itself still runs on the host and wraps each tool call in `docker run` of the tools image, with the project mounted at its own path and the credential directories mounted (`~/.kube`, `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh`). Docker and Compose, browsers, editors and tasks without an `image` stay on the host. `test/integration` already runs tools this way.
@@ -65,7 +65,7 @@ Decided: Taito offers both, as a setting of each developer, and **container mode
 Still to build, in order:
 
 1. **Publish the `taito-tools` image.** `docker/tools` builds it, for one computer, in the variants `base`, `gcp`, `aws`, `azure` and `all`, and the integration suite passes with its tools. Still open: a workflow that builds both architectures and pushes them with dated tags (it waits for the decision on the workflows), the registry path, a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito` in it running in host mode.
-2. **Finish container mode.** `TAITO_TOOLS=container` runs the tools in `tools.image` or `TAITO_TOOLS_IMAGE` (`process.Container`), and `test/integration` covers the database commands, Sqitch and Terraform that way. Still open, and the reason host mode is the default for now:
+2. **Finish container mode.** `TAITO_TOOLS=container` runs the tools in `tools.image` or `TAITO_TOOLS_IMAGE` (`process.Container`), and `test/integration` covers the database commands, Sqitch and Terraform that way. Still open:
    - **Without the host network** (Docker Desktop with host networking off, Colima), a tool container reaches no local port, and proxies and port-forwards run from `PATH`. Taito notes it once. A fallback could publish the ports and rewrite loopback hosts to `host.docker.internal`.
    - **A proxy that is killed** after the grace period leaves its container running: only the `docker` client is killed. Name the containers and remove them.
    - **Sign-in:** `gcloud auth login` and `aws sso login` in a container cannot open a browser.
@@ -74,7 +74,7 @@ Still to build, in order:
    - **Start-up cost:** one container for each tool call; a session container with `docker exec` avoids it.
    - **`--plan`** prints the tool command, not the `docker run` around it, and the user has no name in the container (`ssh` complains).
    - **Tests:** Helm, the Cloud SQL proxy and a terminal in container mode, and Docker Desktop.
-3. **The setting:** a user-level configuration file (see "No user or organization defaults" below) that `TAITO_TOOLS` overrides, and container mode as the default. `taito doctor` already reports the mode, image and network, and checks the versions of the tools in the image.
+3. **The default image.** The mode is settled: `TAITO_TOOLS`, then `tools.mode` of `~/.taito/settings.yaml`, and otherwise the tools image when one is set (`TAITO_TOOLS_IMAGE`, `tools.image` of the project or of the settings file) and `PATH` when none is or Docker is missing. `defaultToolsImage` in `internal/cli/tools.go` is empty, so a project without an image still runs its tools from `PATH`: set it to the published image, with a tag that matches the release, to make container mode the default everywhere. A command that writes the settings file (`taito config tools`) is still missing.
 4. **Docs:** installation, "Containers and tools" and the CI/CD guides.
 
 ## 5. Open questions

@@ -32,6 +32,9 @@ type App struct {
 	// directory.
 	Dir string
 
+	// settings are the user settings.
+	settings userSettings
+
 	env     string
 	output  string
 	plan    bool

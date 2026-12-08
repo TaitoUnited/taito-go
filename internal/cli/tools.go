@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -19,7 +21,8 @@ import (
 // The environment variables that select where the tools run.
 const (
 	// toolsModeVariable is "host", for the tools on PATH, or "container",
-	// for the tools of the tools image.
+	// for the tools of the tools image. It overrides tools.mode of the
+	// user settings.
 	toolsModeVariable = "TAITO_TOOLS"
 	// toolsImageVariable overrides tools.image of taito.yaml.
 	toolsImageVariable = "TAITO_TOOLS_IMAGE"
@@ -32,25 +35,54 @@ const (
 	toolsOptionsVariable = "TAITO_TOOLS_RUN_OPTIONS"
 )
 
+// lookPath finds a program on PATH; tests replace it.
+var lookPath = exec.LookPath
+
 // bridgeNetwork is the default network of Docker.
 const bridgeNetwork = "bridge"
 
-// containerMode reports whether TAITO_TOOLS selects the tools image.
-func containerMode() (bool, error) {
-	switch mode := os.Getenv(toolsModeVariable); mode {
-	case "", "host":
-		return false, nil
-	case "container":
-		return true, nil
+// The modes of the tools.
+const (
+	toolsOnHost      = "host"
+	toolsInContainer = "container"
+)
+
+func validToolsMode(mode string) error {
+	switch mode {
+	case "", toolsOnHost, toolsInContainer:
+		return nil
 	default:
-		return false, fmt.Errorf("%s must be host or container, not %q", toolsModeVariable, mode)
+		return fmt.Errorf("must be %s or %s, not %q", toolsOnHost, toolsInContainer, mode)
 	}
 }
 
-// selectTools makes the runner of app run the tools where TAITO_TOOLS
-// says: on the host, or in containers of the tools image.
+// toolsMode returns where the developer chose to run the tools:
+// TAITO_TOOLS, or tools.mode of the user settings. It is "" when they
+// chose nothing.
+func (app *App) toolsMode() (string, error) {
+	mode := os.Getenv(toolsModeVariable)
+
+	if err := validToolsMode(mode); err != nil {
+		return "", fmt.Errorf("%s %w", toolsModeVariable, err)
+	}
+
+	return cmp.Or(mode, app.settings.Tools.Mode), nil
+}
+
+// selectTools makes the runner of app run the tools where toolsMode says:
+// on the host, or in containers of the tools image. When the developer
+// chose neither, the tools run in the tools image if one is set, and on the
+// host if none is.
 func (app *App) selectTools() error {
-	if container, err := containerMode(); err != nil || !container {
+	var err error
+
+	if app.settings, err = loadUserSettings(); err != nil {
+		return err
+	}
+
+	mode, err := app.toolsMode()
+
+	if err != nil || mode == toolsOnHost {
 		return err
 	}
 
@@ -70,7 +102,30 @@ func (app *App) selectTools() error {
 	docker := app.Runner
 	network := sync.OnceValue(func() string { return app.toolsNetwork(docker) })
 
-	app.Runner = process.NewContainer(app.Runner, app.toolsImage, project, network, strings.Fields(os.Getenv(toolsOptionsVariable)))
+	container := process.NewContainer(app.Runner, app.toolsImage, project, network, strings.Fields(os.Getenv(toolsOptionsVariable)))
+
+	// Whether an image is set is found when the first tool runs, as the
+	// configuration is read only then.
+	if mode == "" {
+		container.Enabled = sync.OnceValue(func() bool {
+			image, err := app.toolsImage()
+
+			if err != nil {
+				return false
+			}
+
+			if _, err := lookPath("docker"); err != nil {
+				fmt.Fprintf(app.Stderr, "taito: Docker is not installed, so the tools run from PATH and not in the tools image %s.\n"+
+					"Set %s=%s to silence this note.\n", image, toolsModeVariable, toolsOnHost)
+
+				return false
+			}
+
+			return true
+		})
+	}
+
+	app.Runner = container
 
 	return nil
 }
@@ -78,7 +133,7 @@ func (app *App) selectTools() error {
 // toolsNetwork returns the Docker network of the tool containers:
 // TAITO_TOOLS_NETWORK, or the host network where it reaches the host.
 func (app *App) toolsNetwork(docker process.Runner) string {
-	if network := os.Getenv(toolsNetworkVariable); network != "" && network != "auto" {
+	if network := cmp.Or(os.Getenv(toolsNetworkVariable), app.settings.Tools.Network); network != "" && network != "auto" {
 		return network
 	}
 
@@ -248,8 +303,13 @@ func (cache networkCache) write(network string) {
 	_ = os.WriteFile(cache.path, data, 0o644)
 }
 
-// toolsImage returns the tools image: TAITO_TOOLS_IMAGE, or tools.image of
-// taito.yaml.
+// defaultToolsImage is the tools image of a project that sets none. It is
+// empty until the taito-tools image is published; with none, such a project
+// runs its tools from PATH.
+const defaultToolsImage = ""
+
+// toolsImage returns the tools image: TAITO_TOOLS_IMAGE, tools.image of
+// taito.yaml, tools.image of the user settings, or the default one.
 func (app *App) toolsImage() (string, error) {
 	if image := os.Getenv(toolsImageVariable); image != "" {
 		return image, nil
@@ -257,6 +317,10 @@ func (app *App) toolsImage() (string, error) {
 
 	if config, err := app.resolve(); err == nil && config.Tools != nil && config.Tools.Image != "" {
 		return config.Tools.Image, nil
+	}
+
+	if image := cmp.Or(app.settings.Tools.Image, defaultToolsImage); image != "" {
+		return image, nil
 	}
 
 	return "", errors.New("container mode needs a tools image: set tools.image in taito.yaml or " + toolsImageVariable)

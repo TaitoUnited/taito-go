@@ -2,6 +2,7 @@ package cli
 
 import (
 	"net"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 		t.Errorf("config validate without an image: %v", out.err)
 	}
 
-	// On the host, which is also the default, nothing is wrapped.
+	// On the host nothing is wrapped.
 	t.Setenv(toolsModeVariable, "host")
 
 	out = invoke(t, config, "kubernetes", "scale", "web", "3")
@@ -146,5 +147,105 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 
 	if network := app.toolsNetwork(missing); network != "project_default" || len(missing.Calls) != 2 {
 		t.Errorf("network = %q, checks: %s", network, missing.Text())
+	}
+}
+
+// Nobody chose a mode: a project with a tools image runs its tools in it,
+// and the user settings choose otherwise.
+func TestToolsModeDefaultsToTheImage(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("TAITO_HOME", home)
+	t.Setenv(toolsNetworkVariable, "host")
+
+	settings := func(content string) {
+		t.Helper()
+
+		if err := os.MkdirAll(filepath.Join(home, ".taito"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(home, ".taito", "settings.yaml"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	first := func(config string) string {
+		t.Helper()
+
+		out := invoke(t, config, "kubernetes", "scale", "web", "3")
+
+		if out.err != nil || len(out.runner.Calls) == 0 {
+			t.Fatalf("scale: %v", out.err)
+		}
+
+		return strings.Join(out.runner.Calls[0].Arguments, " ")
+	}
+
+	withImage := fixtureConfig + "tools:\n  image: example.com/tools:1\n"
+
+	if got := first(withImage); !strings.Contains(got, "--entrypoint kubectl example.com/tools:1 ") {
+		t.Errorf("a project with an image: %s", got)
+	}
+
+	if got := first(fixtureConfig); !strings.HasPrefix(got, "kubectl ") {
+		t.Errorf("a project without an image: %s", got)
+	}
+
+	// Without Docker the tools of PATH are all there is.
+	found := lookPath
+	lookPath = func(string) (string, error) { return "", os.ErrNotExist }
+
+	out := invoke(t, withImage, "kubernetes", "scale", "web", "3")
+
+	lookPath = found
+
+	if out.err != nil || out.runner.Calls[0].Arguments[0] != "kubectl" || !strings.Contains(out.stderr, "Docker is not installed") {
+		t.Errorf("without Docker: %v, %s\n%s", out.err, out.runner.Text(), out.stderr)
+	}
+
+	out = invoke(t, fixtureConfig, "doctor")
+
+	if !strings.Contains(out.stdout, "host (no tools image is set)") {
+		t.Errorf("doctor does not tell why the tools run on the host:\n%s", out.stdout)
+	}
+
+	// The image of the user settings serves projects without one.
+	t.Setenv(toolsNetworkVariable, "")
+	settings("tools:\n  image: example.com/mine:2\n  network: mine\n")
+
+	if got := first(fixtureConfig); !strings.Contains(got, "--network mine ") || !strings.Contains(got, "--entrypoint kubectl example.com/mine:2 ") {
+		t.Errorf("the image of the user settings: %s", got)
+	}
+
+	if got := first(withImage); !strings.Contains(got, "--entrypoint kubectl example.com/tools:1 ") {
+		t.Errorf("the image of the project comes first: %s", got)
+	}
+
+	t.Setenv(toolsNetworkVariable, "host")
+
+	// The mode of the user settings, which TAITO_TOOLS overrides.
+	settings("tools:\n  mode: host\n")
+
+	if got := first(withImage); !strings.HasPrefix(got, "kubectl ") {
+		t.Errorf("host mode in the user settings: %s", got)
+	}
+
+	t.Setenv(toolsModeVariable, "container")
+
+	if got := first(withImage); !strings.HasPrefix(got, "docker run ") {
+		t.Errorf("%s over the user settings: %s", toolsModeVariable, got)
+	}
+
+	t.Setenv(toolsModeVariable, "")
+
+	for content, message := range map[string]string{
+		"tools:\n  mode: docker\n": "tools.mode must be host or container",
+		"tools:\n  mod: host\n":    "field mod not found",
+	} {
+		settings(content)
+
+		if out := invoke(t, fixtureConfig, "version"); out.err == nil || !strings.Contains(out.err.Error(), message) {
+			t.Errorf("settings %q: %v", content, out.err)
+		}
 	}
 }

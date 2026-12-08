@@ -44,6 +44,8 @@ RUN /usr/local/lib/taito-tools/install base
 COPY --from=mysql /usr/bin/mysql /usr/bin/mysqldump /usr/local/bin/
 COPY --from=build /out/taito /usr/local/bin/taito
 COPY docker/tools/versions /usr/local/bin/taito-tools-versions
+# taito in the image runs the tools of the image.
+ENV TAITO_TOOLS=host
 WORKDIR /project
 
 FROM base AS gcp

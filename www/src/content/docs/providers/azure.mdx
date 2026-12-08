@@ -1,0 +1,143 @@
+---
+title: Azure
+description: 'Use Taito CLI with Microsoft Azure: AKS through kubectl and Helm, Azure Container Registry, Terraform, and Azure databases with TLS or Microsoft Entra ID tokens.'
+---
+
+Taito CLI works with Azure through Azure's own tools and the generic sections
+of `taito.yaml`: kubectl (with `kubelogin`) and Helm for AKS, Docker for Azure
+Container Registry, and Terraform for the rest. You log in with the Azure CLI.
+Azure Key Vault is not a secret store of Taito.
+
+## What works with Azure
+
+| Task                          | Support          | Commands and notes                                                          |
+| ----------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools   | `az login`; the `auth` command exists only in 1.x                           |
+| Build and push images         | Go command       | `image bake`, to Azure Container Registry                                   |
+| Promote images                | Go command       | `image promote`                                                             |
+| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy` on AKS                                       |
+| Cloud Run services            | Not applicable   | Google Cloud only                                                           |
+| Terraform                     | Go command       | `terraform module`, `deploy`, `environment` with the `azurerm` provider     |
+| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments     |
+| Databases                     | Go command       | Azure Database for PostgreSQL and MySQL that your machine reaches, with TLS |
+| Secret store                  | Not supported    | Use Kubernetes secrets, or Key Vault outside Taito                          |
+| CI/CD image                   | `ci-azure`       | See [CI images](/guides/ci-cd/overview/#ci-images)                          |
+| Zones                         | 1.x runtime only | `zone.provider: azure`; see [Create a zone](/guides/zones/create/)          |
+
+**Go command** means a `taito` command of the Go version does it. **1.x
+runtime only** means it runs through a Taito CLI 1.x plugin in the
+compatibility runtime. **Provider tools** means you use Azure's own tool.
+
+## Before you start
+
+Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli),
+kubectl, `kubelogin`, and the tools that `taito doctor --env dev` lists. Then
+authenticate:
+
+```sh
+# The Azure CLI and Terraform's azurerm provider
+az login
+az account set --subscription acme-dev
+
+# A kubeconfig context for an AKS cluster, named after the cluster
+az aks get-credentials --resource-group acme-dev --name acme-cluster
+kubelogin convert-kubeconfig -l azurecli
+
+# Docker pushes and pulls to Azure Container Registry
+az acr login --name acmeregistry
+```
+
+In CI, log in with federated credentials or a service principal; see
+[CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
+
+## Configure taito.yaml
+
+This example uses an AKS context and an Azure Database for PostgreSQL server
+that requires TLS:
+
+```yaml title="taito.yaml"
+version: 1
+
+kubernetes:
+  context: acme-cluster
+  namespace: acme-dev
+  selector: app.kubernetes.io/part-of=acme
+
+databases:
+  app:
+    dialect: postgres
+    host: acme-dev.postgres.database.azure.com
+    name: acme
+    user: acme_app
+    passwordEnv: APP_DB_PASSWORD
+    postgresTLS:
+      mode: require
+
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+
+# Every environment that --env selects must be declared.
+environments:
+  dev: {}
+```
+
+| Section                 | Azure use                                                                 |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `kubernetes`            | `context` is the cluster name that `az aks get-credentials` writes.       |
+| `deployments.terraform` | Terraform modules that use the `azurerm` provider.                        |
+| `deployments.helm`      | Helm releases on AKS.                                                     |
+| `images`                | Images in Azure Container Registry (`NAME.azurecr.io/…`).                 |
+| `databases`             | Azure Database for PostgreSQL or MySQL, with `postgresTLS` or `mysqlTLS`. |
+
+## Common commands
+
+With Microsoft Entra ID authentication, an access token is the database
+password. Put it in the variable that `passwordEnv` names:
+
+```sh
+export APP_DB_PASSWORD="$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)"
+taito database connect --env dev app
+```
+
+```sh
+# Check the AKS workloads that match kubernetes.selector
+taito kubernetes status --env dev
+```
+
+## Secret store
+
+The `secrets` section of `taito.yaml` supports Kubernetes and Google Secret
+Manager only. On Azure, use Kubernetes secrets on AKS
+(`secrets.NAME.kubernetes`; see [Kubernetes](/providers/kubernetes/#secret-store)),
+or Key Vault outside Taito, for example through the Azure Key Vault provider
+for the Secrets Store CSI Driver.
+
+## 1.x compatibility plugins
+
+Taito CLI 1.x projects and zones list Azure plugins in `legacy.plugins`:
+`azure`, `azure-ci`, `azure-secrets` and `azure-zone`. They run only through
+the compatibility runtime. `azure-secrets` provides only an access token for
+Azure databases; it does not read or write Key Vault. See the
+[plugin catalogue](/reference/plugin-catalogue/#azure) and the
+[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/) for
+details.
+
+## Limitations and troubleshooting
+
+- `taito secret read` and `secret write` cannot reach Key Vault.
+- There is no Go database proxy for private Azure databases. Reach them
+  through a VPN, or a `kubernetes` proxy to a pod that can reach them.
+- `azure-storage` and `azure-monitoring` have no Go commands.
+- **`kubectl` asks for a device login or fails with `exec plugin` errors:** run
+  `kubelogin convert-kubeconfig -l azurecli` after `az aks get-credentials`.
+- **The database rejects the password:** Entra ID tokens are short-lived; fetch a
+  new one.
+
+## Related
+
+- [Kubernetes](/providers/kubernetes/)
+- [GitLab, Bitbucket and Azure Pipelines](/guides/ci-cd/gitlab-bitbucket-azure/)
+- [TLS and database proxies](/guides/databases/tls-and-proxies/)
+- [`databases` in taito.yaml](/reference/config/databases/)

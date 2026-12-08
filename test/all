@@ -1,0 +1,35 @@
+#!/bin/bash -e
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+suites=("$@")
+if [[ $# -eq 0 ]]; then
+  for suite_file in */suite; do
+    [[ -x ${suite_file} ]] && suites+=("${suite_file%/suite}")
+  done
+fi
+
+if [[ ${#suites[@]} -eq 0 ]]; then
+  echo "No test suites found." >&2
+  exit 1
+fi
+
+for suite in "${suites[@]}"; do
+  if [[ -z ${suite} || ${suite} == .* || ${suite} == */* || ! -x ${suite}/suite ]]; then
+    printf 'Unknown test suite: %s\n' "${suite}" >&2
+    exit 2
+  fi
+done
+
+failed=0
+for suite in "${suites[@]}"; do
+  printf 'SUITE: %s\n' "${suite}"
+  if (cd -- "${suite}" && ./suite); then
+    printf 'SUITE %s - PASSED\n' "${suite}"
+  else
+    printf 'SUITE %s - FAILED\n' "${suite}" >&2
+    failed=1
+  fi
+done
+
+exit "${failed}"

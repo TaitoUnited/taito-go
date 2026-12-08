@@ -1,0 +1,201 @@
+---
+title: Architecture
+description: How Taito CLI is built, covering native commands, compatibility workflows of named steps, the Bash bridge, process supervision and the package map.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito CLI is one Go binary, built from `cmd/taito`. It runs a command in one of
+two ways:
+
+- **Native commands** are the structured commands of the
+  [CLI reference](/reference/cli/), such as `taito database connect` or
+  `taito environment apply`. They read `taito.yaml`, plan external tool calls
+  and run them on the host.
+- **Compatibility commands** are Taito CLI 1.x command addresses, such as
+  `env apply:dev`. They read `taito-config.sh` (or the `legacy` block of
+  `taito.yaml`) and run as workflows of named steps that plugins contribute,
+  usually inside the tools container.
+
+## How a command is dispatched
+
+`internal/cli/main.go` decides the route for every invocation:
+
+```text
+taito ARGS
+ ├─ internal runtime command (__taito_go_*)  → internal/bridge (called by Bash or the container)
+ ├─ --version, -h, --help, help              → version or root help
+ ├─ a native command (cobra tree)            → internal/cli → internal/ops → provider packages
+ └─ anything else                            → compatibility route
+      ├─ inside the tools image (TAITO_GO_CONTAINER_RUNNER set) → legacy/src/taito
+      └─ on the host                         → bridge.RunHost: launch the tools container
+```
+
+A command is native when the cobra tree in `internal/cli/root.go` (`newRoot`)
+finds it and it carries the native annotation (`isNative`). Bash owns every
+other command.
+
+## Native commands
+
+<Aside>
+  The cobra root is named `taito-go` in the code, because the binary is still
+  built as `bin/taito-go`. The documentation calls the command `taito`.
+</Aside>
+
+1. `internal/cli` parses flags and the global options (`--env`, `--output`,
+   `--plan`, `--verbose`; see [Global options](/reference/cli/global-options/)).
+2. `internal/project` finds the nearest `taito.yaml`, loads it with its plugin
+   manifests, applies the overrides of the selected environment and returns the
+   resolved configuration (`project.Effective`).
+3. `internal/ops` turns the resolved configuration into provider requests and
+   command plans: lists of `process.Command` values.
+4. With `--plan`, `internal/cli` prints the plan (as text or, with
+   `--output=json`, as a JSON document with `schemaVersion`, `configPath`,
+   `environment` and `steps`) and stops. Otherwise a `process.Runner` runs the
+   commands.
+
+Provider packages (`internal/compose`, `internal/kube`, `internal/database`,
+`internal/terraform`, `internal/helm` and so on) build the tool invocations.
+Every external call goes through `process.Runner`, so tests replace it with the
+recording runner of `internal/process/processtest`.
+
+Deployment workflows (`deployments.workflows` in `taito.yaml`) and environment
+lifecycle commands (`taito environment apply` and friends) are native: their
+steps are the configured Terraform modules, Helm releases, image operations and
+tasks, run in order by `process.RunEach`.
+
+## Compatibility commands
+
+### From the host to the runtime
+
+On the host, `taito` launches compatibility commands in the tools container
+(`internal/bridge/host.go`). `legacy/src/host-config.bash` reads the user and
+project configuration files for the launcher. While the container runs, Go
+evaluates the shell lines that steps queue for the host (`taito_run`); it
+evaluates the foreground queue (`taito_run_fg`) after the container exits
+successfully.
+
+In the container, `legacy/src/taito` finds the Go runtime and hands the
+command to it. Go parses the runtime options, resolves the address
+(`internal/bridge/address`), validates the environment and target, confirms
+risky operations, plans the workflow and runs its steps.
+`legacy/src/config.bash` reads the Bash configuration files for Go and returns
+the resulting environment, including the exported helper functions that legacy
+handlers use. There is no Bash-only dispatcher: the Go runtime is required.
+
+Everything that Bash and Go exchange is listed in `internal/bridge/contract.go`.
+Change `ContractVersion` whenever a name, argument list or output format there
+changes; the launcher refuses a runtime with a different contract version.
+
+### Workflows of named steps
+
+`internal/workflow` runs a command as an ordered list of named steps.
+Plugins contribute steps to the workflow of a command:
+
+- **Go steps** of the built-in plugins, declared in
+  `internal/bridge/workflow_*.go` (for example `workflow_commands.go`,
+  `workflow_hooks.go`, `workflow_secrets.go`, `workflow_environments.go` and
+  `workflow_cloud.go`). They appear in the chain as references such as
+  `go:/kubectl/secrets.save`.
+- **Legacy handler files** of Bash extensions (`COMMAND-NN`, `hooks/pre-NN`,
+  `hooks/post-NN`), which run as external steps in their old place.
+- **Version 2 extension items** from `taito-plugin.yaml` manifests, which appear
+  as `ext:MANIFEST#command`, `ext:MANIFEST#steps/N` and `ext:MANIFEST#hooks/N`.
+  See [Writing a plugin](/extend/plugins/).
+
+Steps are ordered by phase (`before`, `main`, `after`, the former pre hooks,
+command handlers and post hooks), then by order number, then by a sort key.
+The order numbers are those of the former `NN`-suffixed handler files, so
+external handlers keep their place among the built-in steps. Version 2 steps
+are placed after the built-in steps are sorted, by their `after` or `before`
+anchor, or by `order` as a fallback.
+
+`taito --plan COMMAND` lists the steps of a compatibility command in order,
+with the plugin of each, without running them; for example
+`taito --plan env apply:dev`.
+
+| Rule                 | Behavior                                                                                                                                                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Address              | The segments after `NAME:` identify the first two recognized environments and the target. `sample-continue:web:dev:stag` selects `dev`, the target `web` and the destination `stag`. The default environment is `local` and `master` maps to `prod`.                          |
+| Enabled plugins      | The environment qualifies the plugin list. `runtime:dev` applies in `dev`, and `runtime:-local` applies outside `local`. The first extension root that contains a plugin supplies it. `basic` is always enabled, and an unqualified `google-global` is moved first.           |
+| Project plugins      | Version 2 plugins listed in `taito.yaml` `plugins` are placed after the plugins of `taito_plugins`, in listed order. Their resolved settings reach every step as `TAITO_EXTENSION_SETTINGS`.                                                                                  |
+| Conditions           | A Go step can declare when it applies (`When`). The condition is checked when planning, so `--plan` lists only what the command runs, and again before the step runs.                                                                                                         |
+| Continuation         | An external handler takes over the rest of the workflow: it calls `taito::call_next "$@"`, and a child process resolves the remaining steps by reference. A Go step can do the same with `Call.Continue`, to clean up after the remaining steps or to change their arguments. |
+| Stopping             | A handler that exits without continuing ends the workflow, including on failure. An error that short-circuits the workflow also skips the `after` steps.                                                                                                                      |
+| State                | Values that steps pass on live in a per-run chain state. Go steps write it; Bash handlers and the tools that steps run receive it as environment variables. Version 2 step outputs travel as `TAITO_EXTENSION_VALUES`.                                                        |
+| Overrides            | The `npm` plugin's `script` step is the override layer: a `taito-COMMAND` script in `package.json` replaces the remaining steps, and a `COMMAND` script runs before them. `-z` (`taito_skip_override=true`) skips the overrides.                                              |
+| Skips                | `taito::skip_to_next` continues at once with the supplied arguments. `taito::skip_if_not TYPES` continues when the current target is not of one of the types.                                                                                                                 |
+| Handler inventory    | `taito_commands_only_chain` lists the command handlers of the whole workflow, without hooks, for routing checks such as the fallback that reports unimplemented commands.                                                                                                     |
+| `-continue` commands | A name ending in `-continue` selects its own handlers. It does not run the original command's handlers.                                                                                                                                                                       |
+| Prompts              | `-c` bypasses the production preflight confirmation, as do quiet and CI modes. Command-specific prompts still apply. `taito::confirm` returns 130 on a declined prompt; in CI mode it answers with the prompt's default.                                                      |
+
+## Process supervision
+
+`internal/process` runs every external program. Children share the process
+group of `taito`, so Ctrl-C reaches them directly:
+
+- A Ctrl-C from the terminal is the child's business, as in a shell: `psql`
+  cancels a query, Terraform shuts down cleanly. Only if the child dies of
+  SIGINT is the command interrupted.
+- Any other signal, such as SIGTERM or a SIGINT sent to `taito` alone, is passed
+  on to the child. A second one sends SIGTERM, then SIGKILL after a grace
+  period; a third one kills the child at once.
+- An interrupted command fails with `process.Interrupted`, whose exit code is
+  128 plus the signal number. See [Exit codes and errors](/reference/exit-codes/).
+- Background commands (`Start`), such as database proxies, run in process groups
+  of their own, and their owners stop them.
+
+`process.WithSignals` in `cli.Main` cancels the command context on the first
+signal, so `taito` starts no more commands and runs its deferred cleanup.
+
+## Package map
+
+| Package                                                                                  | Responsibility                                                                                                                    |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `cmd/taito`                                                                              | Entry point; calls `cli.Main`.                                                                                                    |
+| `internal/cli`                                                                           | The cobra command tree, routing, help, completion, output, plans and prompts. The only package that may import `internal/bridge`. |
+| `internal/project`                                                                       | `taito.yaml`: loading, validation, environment overrides, plugin entries, and `config import` and `config migrate`.               |
+| `internal/ops`                                                                           | Turns a resolved configuration into provider requests and command plans.                                                          |
+| `internal/process`                                                                       | Describes and runs external programs: runners, signals, background commands, tracing. `processtest` records calls in tests.       |
+| `internal/workflow`                                                                      | Ordered workflows of named steps, with phases, continuation and plan output.                                                      |
+| `internal/bridge`                                                                        | The compatibility runtime: host launcher, tools container, address resolution, workflows of the built-in plugins, Bash contract.  |
+| `internal/extension`, `internal/extension/remote`                                        | Extension directories, version 2 manifests, plugin settings, `extension migrate`, and fetching remote plugins into the cache.     |
+| `internal/extprotocol`                                                                   | The wire format of the step and secret store protocols, shared by `taito` and the SDK.                                            |
+| `pkg/ext`                                                                                | The public extension SDK; see [Extension SDK](/extend/sdk/).                                                                      |
+| `internal/compose`, `internal/kube`, `internal/cloudrun`, `internal/workload`            | Runtimes: Docker Compose, Kubernetes, Cloud Run, and shared exec, copy and port helpers.                                          |
+| `internal/database`                                                                      | Database connections, proxies, dumps and imports, migrations and provisioning.                                                    |
+| `internal/secret`, `internal/secret/generate`                                            | Secret stores and locally generated credentials.                                                                                  |
+| `internal/terraform`, `internal/helm`, `internal/image`, `internal/render`               | Deployment tools: Terraform modules and variables, Helm releases, image builds, and rendered environment files.                   |
+| `internal/aws`, `internal/azure`, `internal/gcloud`                                      | Clients for the `aws`, `az`, `gcloud` and `gsutil` command-line tools.                                                            |
+| `internal/git`, `internal/admin`, `internal/prompt`, `internal/style`, `internal/fsutil` | Git branches, administrator credential archives, terminal prompts, output styles and file helpers.                                |
+| `internal/docgen`                                                                        | Generates the reference pages and JSON Schemas of this site; see [Writing documentation](/contributing/writing-documentation/).   |
+| `legacy/`                                                                                | The Bash compatibility runtime: `legacy/src` (entry point, configuration loaders, shared library) and `legacy/plugins`.           |
+| `release/`, `docker/`                                                                    | Release archives, Linux runtimes and the tools images; see [Release process](/contributing/release-process/).                     |
+| `test/`                                                                                  | Local checks and opt-in integration suites; see [Testing](/contributing/testing/).                                                |
+
+## Where to add code
+
+- **A new command:** add it to the cobra tree in `internal/cli` (`root.go` and
+  the `commands_*.go` files), with an `example`, and plan its tool calls in
+  `internal/ops` or a provider package so that `--plan` works. Regenerate the
+  reference with `make docs`.
+- **A new `taito.yaml` setting:** add the field to the types in
+  `internal/project` with a doc comment; the comment becomes the field
+  description on the generated configuration page.
+- **A step of a built-in plugin:** declare it in the matching
+  `internal/bridge/workflow_*.go` file. Run `./test/catalogue` afterwards.
+- **A change to what Bash and Go exchange:** edit `internal/bridge/contract.go`
+  and bump `ContractVersion` if it breaks compatibility.
+- **A new setting that the 1.x runtime or a Go handler reads:** regenerate
+  `internal/project/legacy_readers.txt` with `go generate ./internal/project`.
+  `taito config migrate` keeps only the `legacy.variables` that this list (or a
+  project file) reads, so that the binary does not need the legacy tree;
+  `TestLegacyReaders` fails when the list is stale.
+
+## Related
+
+- [Development setup](/contributing/development-setup/)
+- [Testing](/contributing/testing/)
+- [Containers and tools](/concepts/containers-and-tools/)
+- [Providers and plugins](/concepts/providers-and-plugins/)
+- [Global options and environment variables](/reference/cli/global-options/)

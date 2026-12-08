@@ -1,0 +1,397 @@
+package project
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/TaitoUnited/taito-cli/internal/workload"
+)
+
+// Database is a database target: how the database commands and the legacy
+// database plugins reach one database.
+type Database struct {
+	// Dialect is the database engine.
+	Dialect string `yaml:"dialect" schema:"required,enum=postgres|mysql"`
+	// Host is the address that clients connect to. With a proxy it is the
+	// local end of the proxy, such as `127.0.0.1`.
+	Host string `yaml:"host" schema:"required"`
+	// Port is the TCP port of `host`.
+	Port int `yaml:"port,omitempty" schema:"min=1,max=65535" default:"5432 for postgres, 3306 for mysql"`
+	// Name is the name of the database on the server.
+	Name string `yaml:"name" schema:"required"`
+	// User is the user of database connections. Without it the Taito CLI 1.x
+	// plugins pick a user for each operation, and the Go commands connect as
+	// the default user, then the manager.
+	User string `yaml:"user,omitempty" schema:"pattern=noSpace" default:"roles.default.user, then roles.manager.user, then name"`
+	// PasswordEnv names the environment variable that holds the password of
+	// `user`. The database commands fail when it is not set.
+	PasswordEnv string `yaml:"passwordEnv,omitempty" schema:"pattern=variable"`
+	// PasswordSecret names a secret of `secrets` that holds the password of
+	// `user`; the database commands read it from its store. It cannot be
+	// combined with `passwordEnv`.
+	PasswordSecret string `yaml:"passwordSecret,omitempty"`
+	// MigrationsDirectory is the Sqitch project of the `taito database
+	// migrate` commands, relative to the project root.
+	MigrationsDirectory string `yaml:"migrationsDirectory,omitempty" schema:"pattern=relativePath"`
+	// MaintenanceDatabase is the PostgreSQL database that `taito database
+	// create`, `drop`, `recreate` and `kill` connect to, because a database
+	// cannot be created or dropped while connected to it.
+	MaintenanceDatabase string `yaml:"maintenanceDatabase,omitempty" default:"postgres"`
+	// PostgresTLS configures TLS for the PostgreSQL clients of the `taito
+	// database` commands.
+	PostgresTLS *PostgresTLS `yaml:"postgresTLS,omitempty"`
+	// MySQLTLS configures TLS for the MySQL clients of the `taito database`
+	// commands.
+	MySQLTLS *DatabaseTLS `yaml:"mysqlTLS,omitempty"`
+	// Proxy tells how `taito database proxy` reaches a database that clients
+	// cannot reach directly. The other database commands connect to `host`
+	// and `port`, so start the proxy first.
+	Proxy *DatabaseProxy `yaml:"proxy,omitempty"`
+
+	// The settings of the legacy database plugins, which they read as
+	// db_ALIAS_* settings.
+
+	// Instance is the database server of a zone.
+	Instance string `yaml:"instance,omitempty" schema:"pattern=noSpace"`
+	// Create tells whether environment creation creates the database.
+	Create *bool `yaml:"create,omitempty"`
+	// RealHost is the address of the database itself, for the Taito CLI 1.x
+	// plugins, when `host` is the local end of a proxy.
+	RealHost string `yaml:"realHost,omitempty" schema:"pattern=noSpace"`
+	// RealPort is the port of realHost.
+	RealPort int `yaml:"realPort,omitempty" schema:"min=1,max=65535"`
+	// MasterUser is the administrator of the database server.
+	MasterUser string `yaml:"masterUser,omitempty" schema:"pattern=noSpace"`
+	// MasterPasswordHint tells where to find the password of masterUser.
+	MasterPasswordHint string `yaml:"masterPasswordHint,omitempty"`
+	// UserSuffix is appended to the names of the database users.
+	UserSuffix string `yaml:"userSuffix,omitempty" schema:"pattern=noSpace"`
+	// Roles are the users that the Taito CLI 1.x database plugins create and
+	// use.
+	Roles DatabaseRoles `yaml:"roles,omitempty"`
+	// SSL turns TLS on or off for the Taito CLI 1.x database plugins;
+	// `postgresTLS` and `mysqlTLS` configure the clients of the Go commands.
+	SSL DatabaseSSL `yaml:"ssl,omitempty"`
+}
+
+// DatabaseRoles are the users that the legacy plugins create and use.
+type DatabaseRoles struct {
+	// App is the user of the application.
+	App DatabaseRole `yaml:"app,omitempty"`
+	// Manager owns the schema and runs migrations.
+	Manager DatabaseRole `yaml:"manager,omitempty"`
+	// Viewer has read-only access.
+	Viewer DatabaseRole `yaml:"viewer,omitempty"`
+	// Default is the user of connections that name no other user.
+	Default DatabaseRole `yaml:"default,omitempty"`
+}
+
+// DatabaseRole is a database user of the legacy plugins.
+type DatabaseRole struct {
+	// User is the name of the user.
+	User string `yaml:"user,omitempty" schema:"pattern=noSpace"`
+	// Secret names the secret of the password in the legacy secrets.
+	Secret string `yaml:"secret,omitempty" schema:"pattern=noSpace"`
+	// Suffix is appended to the name of the user.
+	Suffix string `yaml:"suffix,omitempty" schema:"pattern=noSpace"`
+}
+
+// DatabaseSSL turns TLS features on or off for the legacy database
+// plugins.
+type DatabaseSSL struct {
+	// Enabled turns TLS on for database connections.
+	Enabled *bool `yaml:"enabled,omitempty"`
+	// Proxy turns TLS on for connections through the database proxy.
+	Proxy *bool `yaml:"proxy,omitempty"`
+	// ClientCert makes clients present a client certificate.
+	ClientCert *bool `yaml:"clientCert,omitempty"`
+	// ServerCert makes clients verify the server certificate.
+	ServerCert *bool `yaml:"serverCert,omitempty"`
+}
+
+// ConnectionUser is the user of the Go commands: user, or like the legacy
+// plugins the default user, then the manager, whose name defaults to that
+// of the database.
+func (db Database) ConnectionUser() string {
+	return cmp.Or(db.User, db.Roles.Default.User, db.Roles.Manager.User, db.Name)
+}
+
+// DatabaseTLS holds the certificate files of a TLS connection, relative to
+// the project root.
+type DatabaseTLS struct {
+	// CA is the certificate authority that signed the server certificate.
+	CA string `yaml:"ca,omitempty" schema:"pattern=relativePath"`
+	// Certificate is the client certificate. It needs `key`.
+	Certificate string `yaml:"certificate,omitempty" schema:"pattern=relativePath"`
+	// Key is the private key of the client certificate. It needs
+	// `certificate`.
+	Key string `yaml:"key,omitempty" schema:"pattern=relativePath"`
+}
+
+// PostgresTLS configures TLS for the PostgreSQL clients.
+type PostgresTLS struct {
+	// Mode is the PostgreSQL sslmode, which taito passes as PGSSLMODE.
+	Mode        string `yaml:"mode,omitempty" schema:"required,enum=disable|allow|prefer|require|verify-ca|verify-full"`
+	DatabaseTLS `yaml:",inline"`
+}
+
+// DatabaseProxy tells how to reach a database. Set exactly one of its
+// providers.
+type DatabaseProxy struct {
+	// CloudSQL forwards a Google Cloud SQL instance with the Cloud SQL Auth
+	// Proxy.
+	CloudSQL *CloudSQLProxy `yaml:"cloudSQL,omitempty"`
+	// Kubernetes forwards a port of a pod with kubectl port-forward.
+	Kubernetes *KubernetesProxy `yaml:"kubernetes,omitempty"`
+	// Local marks a database that already listens on a local port, such as
+	// one that Docker Compose publishes.
+	Local *LocalProxy `yaml:"local,omitempty"`
+}
+
+// LocalProxy is a database that already listens on a local port.
+type LocalProxy struct {
+	// Port is the published local port.
+	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"the port of the database"`
+}
+
+// CloudSQLProxy forwards a Google Cloud SQL instance.
+type CloudSQLProxy struct {
+	// Project is the Google Cloud project of the instance.
+	Project string `yaml:"project,omitempty" schema:"required,pattern=name"`
+	// Region is the region of the instance.
+	Region string `yaml:"region,omitempty" schema:"required,pattern=name"`
+	// Instance is the name of the Cloud SQL instance.
+	Instance string `yaml:"instance,omitempty" schema:"required,pattern=name"`
+	// CredentialsFile is a service account key file, relative to the
+	// project root.
+	CredentialsFile string `yaml:"credentialsFile,omitempty" schema:"pattern=relativePath" default:"the gcloud application default credentials"`
+}
+
+// KubernetesProxy forwards a port of a pod of a Kubernetes target.
+type KubernetesProxy struct {
+	// Target names a target of `kubernetes.targets` whose pod runs the
+	// database.
+	Target string `yaml:"target,omitempty" schema:"required,pattern=name"`
+	// Port is the port of the database in the pod.
+	Port int `yaml:"port,omitempty" schema:"required,min=1,max=65535"`
+}
+
+func (proxy *DatabaseProxy) validate(alias string) error {
+	if proxy == nil {
+		return nil
+	}
+
+	providers := 0
+
+	for _, present := range []bool{proxy.CloudSQL != nil, proxy.Kubernetes != nil, proxy.Local != nil} {
+		if present {
+			providers++
+		}
+	}
+
+	if providers != 1 {
+		return fmt.Errorf("databases entry %q needs exactly one proxy provider", alias)
+	}
+
+	if local := proxy.Local; local != nil && (local.Port < 0 || local.Port > workload.MaxTCPPort) {
+		return fmt.Errorf("databases entry %q has an invalid published local port", alias)
+	}
+
+	if cloud := proxy.CloudSQL; cloud != nil {
+		if !ValidName(cloud.Project) || !ValidName(cloud.Region) || !ValidName(cloud.Instance) {
+			return fmt.Errorf("databases entry %q needs a Cloud SQL project, region, and instance", alias)
+		}
+
+		if cloud.CredentialsFile != "" && !localPath(cloud.CredentialsFile) {
+			return fmt.Errorf("databases entry %q needs a relative Cloud SQL credentials path", alias)
+		}
+	}
+
+	if kube := proxy.Kubernetes; kube != nil && (!ValidName(kube.Target) || kube.Port < 1 || kube.Port > workload.MaxTCPPort) {
+		return fmt.Errorf("databases entry %q needs a Kubernetes target and port for its proxy", alias)
+	}
+
+	return nil
+}
+
+// Secret tells where the value of a secret is stored. Set exactly one
+// provider.
+type Secret struct {
+	// Kubernetes stores the value in a key of a Kubernetes secret in the
+	// namespace of the `kubernetes` section.
+	Kubernetes *KubernetesSecret `yaml:"kubernetes"`
+	// Google stores the value in Google Secret Manager.
+	Google *GoogleSecret `yaml:"google"`
+}
+
+// KubernetesSecret is a key of a Kubernetes secret.
+type KubernetesSecret struct {
+	// Name is the name of the Kubernetes secret.
+	Name string `yaml:"name" schema:"required,pattern=name"`
+	// Key is the key of the value in the secret.
+	Key string `yaml:"key" schema:"required,pattern=name"`
+}
+
+// GoogleSecret is a secret of Google Secret Manager. Taito reads its
+// latest version.
+type GoogleSecret struct {
+	// Project is the Google Cloud project of the secret.
+	Project string `yaml:"project" schema:"required,pattern=name"`
+	// Name is the name of the secret.
+	Name string `yaml:"name" schema:"required,pattern=name"`
+}
+
+func validateDatabases(databases map[string]Database, secrets map[string]Secret) error {
+	return validateEach(databases, "database", []string{"databases"}, func(db Database, alias string) error {
+		return db.validate(alias, secrets)
+	})
+}
+
+func (db Database) validate(alias string, secrets map[string]Secret) error {
+	if db.Dialect != "postgres" && db.Dialect != "mysql" {
+		return fmt.Errorf("databases entry %q needs a dialect of postgres or mysql", alias)
+	}
+
+	if strings.TrimSpace(db.Host) == "" || strings.TrimSpace(db.Name) == "" {
+		return fmt.Errorf("databases entry %q requires host and name", alias)
+	}
+
+	for _, port := range []int{db.Port, db.RealPort} {
+		if port < 0 || port > workload.MaxTCPPort {
+			return fmt.Errorf("databases entry %q needs TCP ports from 1 to %d", alias, workload.MaxTCPPort)
+		}
+	}
+
+	roles := db.Roles
+
+	for _, value := range []string{db.User, db.Instance, db.RealHost, db.MasterUser, db.UserSuffix,
+		roles.App.User, roles.App.Secret, roles.App.Suffix, roles.Manager.User, roles.Manager.Secret, roles.Manager.Suffix,
+		roles.Viewer.User, roles.Viewer.Secret, roles.Viewer.Suffix, roles.Default.User, roles.Default.Secret, roles.Default.Suffix} {
+		if strings.ContainsFunc(value, isSpace) || strings.ContainsRune(value, 0) {
+			return fmt.Errorf("databases entry %q needs users, secrets, suffixes, instance and realHost without whitespace", alias)
+		}
+	}
+
+	if db.PasswordEnv != "" && !environmentVariableName.MatchString(db.PasswordEnv) {
+		return fmt.Errorf("databases entry %q has an invalid passwordEnv variable", alias)
+	}
+
+	if db.PasswordSecret != "" {
+		if _, found := secrets[db.PasswordSecret]; !found || db.PasswordEnv != "" {
+			return fmt.Errorf("databases entry %q needs a configured passwordSecret and no passwordEnv", alias)
+		}
+	}
+
+	if db.MigrationsDirectory != "" && !localPath(db.MigrationsDirectory) {
+		return fmt.Errorf("databases entry %q needs a relative migrations directory", alias)
+	}
+
+	if db.MaintenanceDatabase != "" && db.Dialect != "postgres" {
+		return fmt.Errorf("databases entry %q can only set maintenanceDatabase for PostgreSQL", alias)
+	}
+
+	if err := db.Proxy.validate(alias); err != nil {
+		return err
+	}
+
+	if tls := db.MySQLTLS; tls != nil &&
+		(db.Dialect != "mysql" || !localPath(tls.CA) || !tls.validPaths()) {
+		return fmt.Errorf("databases entry %q needs a relative CA path and paired certificate and key paths for MySQL TLS", alias)
+	}
+
+	if tls := db.PostgresTLS; tls != nil {
+		if db.Dialect != "postgres" || !tls.validPaths() {
+			return fmt.Errorf("databases entry %q needs valid PostgreSQL TLS paths", alias)
+		}
+
+		switch tls.Mode {
+		case "disable", "allow", "prefer", "require", "verify-ca", "verify-full":
+		default:
+			return fmt.Errorf("databases entry %q has an invalid PostgreSQL TLS mode %q", alias, tls.Mode)
+		}
+	}
+
+	return nil
+}
+
+func (tls DatabaseTLS) validPaths() bool {
+	if (tls.Certificate == "") != (tls.Key == "") {
+		return false
+	}
+
+	for _, path := range []string{tls.CA, tls.Certificate, tls.Key} {
+		if path != "" && !localPath(path) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func validateSecrets(secrets map[string]Secret) error {
+	return validateEach(secrets, "secret", []string{"secrets"}, Secret.validate)
+}
+
+func (ref Secret) validate(alias string) error {
+	if (ref.Kubernetes == nil) == (ref.Google == nil) {
+		return fmt.Errorf("secrets entry %q needs one provider", alias)
+	}
+
+	if kube := ref.Kubernetes; kube != nil && (!ValidName(kube.Name) || !ValidName(kube.Key)) {
+		return fmt.Errorf("secrets entry %q needs a valid Kubernetes secret name and key", alias)
+	}
+
+	if google := ref.Google; google != nil && (!ValidName(google.Project) || !ValidName(google.Name)) {
+		return fmt.Errorf("secrets entry %q needs a valid Google project and secret name", alias)
+	}
+
+	return nil
+}
+
+func (config config) validateReferences() error {
+	var problems []error
+
+	if config.Kubernetes == nil && len(config.Deployments.Helm) != 0 {
+		problems = append(problems, entry(errors.New("deployments.helm requires kubernetes.context and kubernetes.namespace"), "deployments", "helm"))
+	}
+
+	for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
+		if config.Kubernetes == nil && config.Secrets[alias].Kubernetes != nil {
+			problems = append(problems, entry(fmt.Errorf("secrets entry %q requires kubernetes.context and kubernetes.namespace", alias), "secrets", alias))
+		}
+	}
+
+	for _, alias := range slices.Sorted(maps.Keys(config.Databases)) {
+		proxy := config.Databases[alias].Proxy
+
+		if proxy == nil || proxy.Kubernetes == nil {
+			continue
+		}
+
+		path := []string{"databases", alias, "proxy", "kubernetes"}
+
+		if config.Kubernetes == nil {
+			problems = append(problems, entry(fmt.Errorf("database proxy %q requires kubernetes.context and kubernetes.namespace", alias), path...))
+		} else if _, err := config.Kubernetes.Target(proxy.Kubernetes.Target); err != nil {
+			problems = append(problems, entry(fmt.Errorf("database proxy %q: %w", alias, err), path...))
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
+func (db Database) TCPPort() int {
+	if db.Port != 0 {
+		return db.Port
+	}
+
+	if db.Dialect == "mysql" {
+		return 3306
+	}
+
+	return 5432
+}

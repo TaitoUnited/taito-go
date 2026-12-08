@@ -1,0 +1,214 @@
+package compose
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/workload"
+)
+
+type Project struct {
+	Directory string
+	Name      string
+	Files     []string
+}
+
+// Request contains the already selected project and service.
+type Request struct {
+	Project       Project
+	Action        string
+	Service       string
+	Index         int
+	Command       []string
+	Clean         bool
+	Detach        bool
+	RemoveVolumes bool
+	KeepContainer bool
+	Dockerfile    string
+	Runner        process.Runner
+	Streams       process.IO
+}
+
+func (request Request) validate() error {
+	switch request.Action {
+	case "start", "stop", "restart", "status", "down", "clean":
+	case "exec", "run", "logs", "copy-to", "copy-from":
+		if request.Service == "" {
+			return fmt.Errorf("a target is required for Compose %s", request.Action)
+		}
+
+		if request.Index < 0 || request.Index >= math.MaxInt32 ||
+			(request.Action == "exec" || request.Action == "run") && len(request.Command) == 0 ||
+			request.Action == "logs" && len(request.Command) != 0 {
+			return fmt.Errorf("invalid arguments for Compose %s", request.Action)
+		}
+
+		if request.Action == "copy-to" || request.Action == "copy-from" {
+			if err := workload.ValidateCopyPaths(request.Command); err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("unknown Compose action %q", request.Action)
+	}
+
+	if strings.HasPrefix(request.Service, "-") || strings.ContainsRune(request.Service, 0) {
+		return fmt.Errorf("invalid Compose service %q", request.Service)
+	}
+
+	if (request.Clean || request.Detach) && request.Service != "" {
+		return errors.New("clean and detach apply to a Compose project, not a single service")
+	}
+
+	return nil
+}
+
+func (request Request) Plan(terminal bool) ([]process.Command, error) {
+	if err := request.validate(); err != nil {
+		return nil, err
+	}
+
+	compose := process.Tool{Name: "docker", Args: []string{"compose"}, Directory: request.Project.Directory}
+
+	if request.Project.Name != "" {
+		compose.Args = append(compose.Args, "--project-name", request.Project.Name)
+	}
+
+	for _, file := range request.Project.Files {
+		if request.Project.Directory != "" && !filepath.IsAbs(file) {
+			file = filepath.Join(request.Project.Directory, file)
+		}
+
+		compose.Args = append(compose.Args, "-f", file)
+	}
+
+	if request.Dockerfile != "" {
+		compose.Environment = append(compose.Environment, "dockerfile="+request.Dockerfile)
+
+		if request.Clean {
+			compose.Environment = append(compose.Environment, "COMPOSE_HTTP_TIMEOUT=180")
+		}
+	}
+
+	invocation := func(args ...string) process.Command {
+		command := compose.Command(args...)
+		command.Label = "docker compose " + args[0]
+
+		return command
+	}
+
+	switch request.Action {
+	case "start":
+		if request.Service != "" {
+			return []process.Command{invocation("start", request.Service)}, nil
+		}
+
+		return []process.Command{invocation(request.upArgs()...)}, nil
+	case "stop":
+		if request.Service != "" {
+			return []process.Command{invocation("stop", request.Service)}, nil
+		}
+
+		return []process.Command{invocation("stop")}, nil
+	case "status":
+		if request.Service != "" {
+			return []process.Command{invocation("ps", "--", request.Service)}, nil
+		}
+
+		return []process.Command{invocation("ps")}, nil
+	case "down":
+		if request.RemoveVolumes {
+			return []process.Command{invocation("down", "--volumes")}, nil
+		}
+
+		return []process.Command{invocation("down")}, nil
+	case "clean":
+		if request.Service == "" {
+			return []process.Command{invocation("down", "--rmi", "local", "--volumes", "--remove-orphans")}, nil
+		}
+
+		return []process.Command{
+			invocation("stop", request.Service),
+			invocation("rm", "--force", request.Service),
+			invocation("up", "--force-recreate", "--build", "--no-start", request.Service),
+			invocation("start", request.Service),
+		}, nil
+	case "run":
+		args := []string{"run", "--no-deps"}
+
+		if !request.KeepContainer {
+			args = append(args, "--rm")
+		}
+
+		if !terminal {
+			args = append(args, "-T")
+		}
+
+		// Compose parses --entrypoint as a shell word list.
+		args = append(args, "--entrypoint", process.Quote(request.Command[0]), "--", request.Service)
+
+		return []process.Command{invocation(append(args, request.Command[1:]...)...)}, nil
+	case "exec":
+		args := []string{"exec", "--index", strconv.Itoa(request.Index + 1)}
+
+		if !terminal {
+			args = append(args, "-T")
+		}
+
+		args = append(args, "--", request.Service)
+
+		return []process.Command{invocation(append(args, request.Command...)...)}, nil
+	case "copy-to", "copy-from":
+		paths, err := workload.ContainerCopyArgs(request.Action, request.Service, request.Command, false)
+
+		if err != nil {
+			return nil, err
+		}
+
+		args := []string{"cp", "--index", strconv.Itoa(request.Index + 1), "--"}
+
+		return []process.Command{invocation(append(args, paths...)...)}, nil
+	case "logs":
+		return []process.Command{invocation("logs", "--follow", "--tail", "400",
+			"--index", strconv.Itoa(request.Index+1), "--", request.Service)}, nil
+	case "restart":
+		if request.Service != "" {
+			return []process.Command{invocation("restart", request.Service)}, nil
+		}
+
+		return []process.Command{invocation("stop"), invocation(request.upArgs()...)}, nil
+	}
+
+	return nil, fmt.Errorf("unknown Compose action %q", request.Action)
+}
+
+func (request Request) upArgs() []string {
+	args := []string{"up"}
+
+	if request.Clean {
+		args = append(args, "--force-recreate", "--build", "--remove-orphans", "--renew-anon-volumes")
+	}
+
+	if request.Detach {
+		args = append(args, "--detach")
+	}
+
+	return args
+}
+
+// Run runs the plan of the request with its streams.
+func (request Request) Run(ctx context.Context) error {
+	plan, err := request.Plan(process.Interactive(request.Streams.Stdout))
+
+	if err != nil {
+		return err
+	}
+
+	return process.RunAll(ctx, request.Runner, plan, request.Streams)
+}

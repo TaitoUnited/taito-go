@@ -1,0 +1,103 @@
+---
+title: What is Taito CLI
+description: Taito CLI gives every project the same commands for local development, environments, databases, secrets and deployments, whatever the cloud provider.
+---
+
+Taito CLI is a command-line tool that gives every project the same set of
+commands for running it locally, connecting to its databases, reading its
+secrets and deploying it, whatever tools and cloud provider the project uses.
+
+> Taito is a Finnish word meaning "ability" or "skill".
+
+## The problem
+
+Every project tends to grow its own scripts for everyday tasks: start the
+containers, open a database shell on the dev server, read a secret, run the
+deployment. The scripts differ between projects, and the knowledge of how to
+run them lives in READMEs and in people's heads. Moving between projects, or
+helping a colleague with theirs, means learning a new set of commands first.
+
+Many of these tasks also take several steps. Connecting to a remote database
+means finding the right host, starting a proxy, fetching the password and
+starting a client with the right options. Each step is simple, but together
+they are easy to get wrong.
+
+## How it works
+
+Taito defines one command set, and each project describes in a `taito.yaml`
+file what the commands act on:
+
+```yaml title="taito.yaml"
+version: 1
+
+compose:
+  files: [compose.yaml]
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5432
+    name: example
+    user: example_app
+    passwordEnv: APP_DB_PASSWORD
+```
+
+With that file in place, the commands are the same in every project:
+
+```bash
+taito compose start --detach     # start the local containers
+taito database connect app       # open psql on the app database
+taito deploy --env dev app       # run the app deployment workflow in dev
+```
+
+- **One command set.** Commands are grouped by what they act on: `compose`,
+  `database`, `kubernetes`, `cloud-run`, `deploy`, `environment`, `secret`,
+  `image` and so on. See [Command-line basics](/start/command-line-basics/).
+- **Configured in `taito.yaml`.** The file names the databases, containers,
+  workloads, secrets, images and deployment steps of the project, and each
+  environment overrides only what differs. See
+  [Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
+- **Runs the tools you already use.** Taito runs `docker compose`, `psql`,
+  `kubectl`, `helm`, `terraform` or `gcloud` with the right arguments. Add
+  `--plan` to any command that supports it to see exactly what it would run.
+- **Extensible.** Project [tasks](/extend/tasks/) and
+  [plugins](/extend/plugins/) add project-specific commands and steps without
+  changing Taito itself.
+
+Taito does not hide the tools: everything it runs is an ordinary command that
+you could run yourself. You can stop using Taito at any time and keep the
+configuration files of the underlying tools.
+
+## Two generations
+
+This site documents the Go version of Taito CLI. It is a single `taito`
+binary, configured with `taito.yaml`, whose commands use flags, such as
+`taito database connect app --env dev`.
+
+Taito CLI 1.x was a Bash tool configured with `taito-config.sh`. The Go
+version still runs its commands through a compatibility runtime, so existing
+projects keep working while they move to `taito.yaml`. See
+[Taito CLI 1.x](/legacy/taito-cli-1/) and
+[Migrate to the Go version](/legacy/migrate/).
+
+## When not to use Taito
+
+- **A single project with one simple deployment.** If a short `Makefile` or a
+  few `package.json` scripts already cover everything, Taito adds a layer
+  without much benefit.
+- **You need a tool's full feature set.** Taito covers common operations, not
+  every option of every tool. Run the tool directly, or add a
+  [task](/extend/tasks/) for it.
+- **Windows without WSL.** Taito runs on macOS and Linux; on Windows use
+  WSL 2.
+
+## Next steps
+
+- [Installation](/start/installation/): install the `taito` binary.
+- [Quick start](/start/quick-start/): run a project locally with Docker
+  Compose.
+- [Command-line basics](/start/command-line-basics/): how commands, targets and
+  options work.
+- [Projects and taito.yaml](/concepts/projects-and-taito-yaml/): the
+  configuration model.

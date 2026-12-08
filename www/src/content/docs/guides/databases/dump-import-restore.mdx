@@ -1,0 +1,151 @@
+---
+title: Dump, import and restore
+description: Export a database to an SQL file and load it back with taito database dump and import, or restore a PostgreSQL archive with taito database restore.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`taito database dump` writes a database to a file, `taito database import`
+runs an SQL file against a database, and `taito database restore` loads a
+PostgreSQL archive. Together they copy data between environments, for example
+from `dev` to your local database.
+
+## Before you start
+
+- You can connect to the database; see [Connect and proxy](/guides/databases/connect/).
+  The examples use its configuration, where the `dev` database is reached
+  through a Cloud SQL proxy on local port 5433.
+- Install the clients: `pg_dump`, `psql` and `pg_restore` for PostgreSQL;
+  `mysqldump` and `mysql` for MySQL. Use client versions at least as new as
+  the server.
+- Dumps contain your data. Keep them out of version control, for example in a
+  `tmp/` directory that `.gitignore` lists.
+
+## Steps
+
+<Steps>
+
+1. Dump the `dev` database to a file:
+
+   ```bash
+   taito database proxy --env dev app -- taito database dump --env dev app tmp/dev.sql
+   ```
+
+2. Empty the local database, so that the import does not collide with existing
+   tables:
+
+   ```bash
+   taito database recreate app
+   ```
+
+3. Load the dump into the local database:
+
+   ```bash
+   taito database import app tmp/dev.sql
+   ```
+
+</Steps>
+
+## Expected result
+
+`dump` prints `Dumping database to /home/me/example/tmp/dev.sql` and writes a
+plain SQL file that only you can read (mode 0600). `import` prints the output of
+`psql` or `mysql`, such as `CREATE TABLE` and `COPY 42` lines. Check the data
+with `taito database connect app`.
+
+## What each command runs
+
+| Command                              | PostgreSQL                        | MySQL                                                        |
+| ------------------------------------ | --------------------------------- | ------------------------------------------------------------ |
+| `taito database dump TARGET FILE`    | `pg_dump` (plain SQL)             | `mysqldump --single-transaction --quick --lock-tables=false` |
+| `taito database import TARGET FILE`  | `psql -v ON_ERROR_STOP=1 -f FILE` | `mysql` with FILE on stdin                                   |
+| `taito database restore TARGET FILE` | `pg_restore FILE`                 | Not supported                                                |
+
+- `FILE` is relative to the current directory.
+- `dump` writes to a temporary file next to `FILE` and renames it when the
+  dump succeeds, so a failed dump never replaces an earlier one.
+- `import` stops at the first failing SQL statement and exits with a non-zero
+  status: `psql` gets `ON_ERROR_STOP`, and `mysql` reading a file stops at
+  the first error by default. The statements before the failing one stay
+  applied, unless you pass `--single-transaction` (PostgreSQL only), which
+  runs the whole file in one transaction and rolls it back on an error:
+
+  ```bash
+  taito database import --env dev --single-transaction app tmp/fix.sql
+  ```
+
+  A file that manages transactions itself, or runs statements such as
+  `CREATE DATABASE` or `VACUUM` that cannot run in a transaction, fails with
+  `--single-transaction`.
+
+- `restore` is for archives made with `pg_dump --format=custom`, `directory`
+  or `tar`. Load a plain SQL dump, such as one from `taito database dump`,
+  with `import`.
+
+## Variations
+
+<Tabs>
+  <TabItem label="PostgreSQL archive">
+    `taito database dump` always writes plain SQL. To make a custom-format
+    archive, run `pg_dump` yourself while the proxy is up, then restore it with
+    Taito:
+
+    ```bash
+    taito database proxy --env dev app -- pg_dump --format=custom -h 127.0.0.1 -p 5433 -U example_app -d example_dev -f tmp/dev.dump
+    taito database restore app tmp/dev.dump
+    ```
+
+  </TabItem>
+  <TabItem label="Local database">
+    A local Docker Compose database needs no proxy:
+
+    ```bash
+    taito database dump app tmp/local.sql
+    taito database import app tmp/local.sql
+    ```
+
+  </TabItem>
+  <TabItem label="Remote target">
+    To load data into a remote environment, run the import through the proxy:
+
+    ```bash
+    taito database proxy --env dev app -- taito database import --env dev app tmp/fixtures.sql
+    ```
+
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="No confirmation">
+  `import` and `restore` do not ask for confirmation and have no `--plan`
+  preview, in any environment. Check `--env` and the target before you load data
+  into a shared or production database, and take a dump first.
+</Aside>
+
+## Troubleshooting
+
+- **`db restore requires PostgreSQL`:** MySQL has no archive format; use
+  `dump` and `import`.
+- **`pg_dump: error: aborting because of server version mismatch`:** install
+  a client at least as new as the server.
+- **`ERROR: relation "…" already exists` during import:** the target database
+  is not empty, and the import stopped at that statement. Recreate the
+  database first with `taito database recreate`, then import again.
+- **`--single-transaction is for PostgreSQL`:** MySQL commits DDL statements
+  such as `CREATE TABLE` at once, so it cannot roll an import back. Import into
+  an empty or recreated database instead.
+- **`ERROR: role "…" does not exist`:** the dump refers to users that the
+  target server does not have, for example in `OWNER TO` or `GRANT`
+  statements. Create the users, or edit the statements out of the dump.
+- **The password is asked for or rejected:** see
+  [Database users and roles](/guides/databases/users-and-roles/).
+
+## Related commands and settings
+
+- [Connect and proxy](/guides/databases/connect/)
+- [Create, drop and recreate](/guides/databases/create-drop-recreate/)
+- [Schema migrations with Sqitch](/guides/databases/migrations/)
+
+### Reference
+
+- [`taito database` commands](/reference/cli/database/)
+- [`databases` settings](/reference/config/databases/)

@@ -1,0 +1,387 @@
+package project
+
+import (
+	"context"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSecretValue(t *testing.T) {
+	for value, want := range map[string]bool{
+		"":                           false,
+		"orders-dev-db-app.password": false,
+		"projects/acme/notificationChannels/1234567890123456789": false,
+		"TAITO_RESOURCE_NAMESPACE_PREFIX_SHA1SUM":                false,
+		"0123456789abcdef0123456789abcdef01234567":               false,
+		"https://orders.example.com/api":                         false,
+		"-----BEGIN RSA PRIVATE KEY-----\nMIIE\n":                true,
+		"AKIAABCDEFGHIJKLMNOP":                                   true,
+		"ghp_abcdefghijklmnopqrstuvwxyz0123456789":               true,
+		"https://hooks.slack.com/services/T000/B000/XXXX":        true,
+		"postgres://admin:hunter2@db.example.com/orders":         true,
+		"Zx8kQ2mN4pR7sT1vW3yA5bC6dE9fG0hJ2kL4":                   true,
+	} {
+		if got := secretValue(value); got != want {
+			t.Errorf("secretValue(%q) = %v, want %v", value, got, want)
+		}
+	}
+}
+
+func TestDifference(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		document, base map[string]any
+		want           map[string]any
+	}{
+		{"same", map[string]any{"a": "1"}, map[string]any{"a": "1"}, map[string]any{}},
+		{"changed and added", map[string]any{"a": "2", "b": "3"}, map[string]any{"a": "1"}, map[string]any{"a": "2", "b": "3"}},
+		{"removed", map[string]any{}, map[string]any{"a": "1"}, map[string]any{"a": nil}},
+		{"nested", map[string]any{"legacy": map[string]any{"variables": map[string]any{"a": "1", "b": "2"}}},
+			map[string]any{"legacy": map[string]any{"variables": map[string]any{"a": "1", "b": "1"}}},
+			map[string]any{"legacy": map[string]any{"variables": map[string]any{"b": "2"}}}},
+		{"sections are replaced whole", map[string]any{"cloudRun": section{"project": "p", "region": "b"}},
+			map[string]any{"cloudRun": section{"project": "p", "region": "a"}},
+			map[string]any{"cloudRun": section{"project": "p", "region": "b"}}},
+		{"lists are replaced whole", map[string]any{"plugins": []any{"a", "b"}}, map[string]any{"plugins": []any{"a"}},
+			map[string]any{"plugins": []any{"a", "b"}}},
+	} {
+		if got := difference(test.document, test.base); !reflect.DeepEqual(got, test.want) {
+			t.Errorf("%s: difference = %v, want %v", test.name, got, test.want)
+		}
+	}
+}
+
+func TestDatabaseSection(t *testing.T) {
+	complete := map[string]string{"db_main_type": "pg", "db_main_host": "127.0.0.1", "db_main_port": "5001",
+		"db_main_name": "orders_dev", "db_main_default_username": "orders_dev"}
+
+	with := func(name, value string) map[string]string {
+		variables := maps.Clone(complete)
+		variables[name] = value
+
+		return variables
+	}
+
+	main := Database{Dialect: "postgres", Host: "127.0.0.1", Port: 5001, Name: "orders_dev", Roles: DatabaseRoles{Default: DatabaseRole{User: "orders_dev"}}}
+	proxied := main
+	proxied.Proxy = &DatabaseProxy{Local: &LocalProxy{Port: 6000}}
+	mysql := main
+	mysql.Dialect = "mysql"
+	user := main
+	user.User, user.Roles = "orders_dev", DatabaseRoles{}
+	enabled, disabled := true, false
+	legacy := main
+	legacy.Instance, legacy.RealPort, legacy.MasterPasswordHint = "common", 5432, "${hint}"
+	legacy.Roles.App = DatabaseRole{User: "orders_dev_app", Secret: "orders-dev-db-app.password", Suffix: "_app"}
+	legacy.SSL = DatabaseSSL{Enabled: &disabled, Proxy: &enabled}
+	settings := maps.Clone(complete)
+	maps.Copy(settings, map[string]string{"db_main_instance": "common", "db_main_real_port": "5432", "db_main_master_password_hint": "${hint}",
+		"db_main_app_username": "orders_dev_app", "db_main_app_secret": "orders-dev-db-app.password", "db_main_app_user_suffix": "_app",
+		"db_main_ssl_enabled": "false", "db_main_proxy_ssl_enabled": "true", "db_main_create": "yes", "db_main_username_suffix": ""})
+
+	for _, test := range []struct {
+		name      string
+		variables map[string]string
+		want      Database
+		problem   string
+	}{
+		{"complete", complete, main, ""},
+		{"local proxy", with("db_main_external_port", "6000"), proxied, ""},
+		{"mysql", with("db_main_type", "mysql"), mysql, ""},
+		{"same user", with("db_main_username", "orders_dev"), user, ""},
+		{"legacy plugin settings", settings, legacy, ""},
+		{"unknown type", with("db_main_type", "mongo"), Database{}, "is not pg or mysql"},
+		{"no host", with("db_main_host", ""), Database{}, "are required"},
+		{"bad port", with("db_main_port", "x"), Database{}, "TCP ports"},
+		{"bad real port", with("db_main_real_port", "70000"), Database{}, "TCP ports"},
+	} {
+		got, problem := databaseSection("main", test.variables)
+
+		if !reflect.DeepEqual(got, test.want) || !strings.Contains(problem, test.problem) || (test.problem == "") != (problem == "") {
+			t.Errorf("%s: got %+v, %q", test.name, got, problem)
+		}
+	}
+}
+
+// TestDatabasesExportTheSame keeps the databases in legacy.variables when
+// the section would export settings that taito-config.sh does not set, and
+// the settings that the section does not export in any case.
+func TestDatabasesExportTheSame(t *testing.T) {
+	variables := map[string]string{"taito_databases": " main ", "db_main_type": "pg", "db_main_host": "127.0.0.1", "db_main_port": "5001",
+		"db_main_name": "orders", "db_main_username": "orders", "db_main_default_username": "orders", "db_main_real_host": "10.0.0.3",
+		"db_main_username_suffix": "", "db_main_create": "yes"}
+
+	for _, test := range []struct {
+		name   string
+		change func(map[string]string)
+		mapped bool
+	}{
+		{"complete", func(map[string]string) {}, true},
+		{"username unset", func(settings map[string]string) { delete(settings, "db_main_username") }, true},
+		{"other default user", func(settings map[string]string) { settings["db_main_default_username"] = "app" }, true},
+		{"default user unset", func(settings map[string]string) { delete(settings, "db_main_default_username") }, false},
+		{"port unset", func(settings map[string]string) { delete(settings, "db_main_port") }, false},
+	} {
+		m := migrator{notes: map[[3]string]map[string]bool{}}
+		settings := maps.Clone(variables)
+		test.change(settings)
+
+		databases := m.databases("dev", settings)
+		_, left := settings["db_main_name"]
+		_, suffix := settings["db_main_username_suffix"]
+
+		if (databases != nil) != test.mapped || left == test.mapped || (settings["db_main_real_host"] == "") != test.mapped ||
+			!suffix || settings["db_main_create"] != "yes" {
+			t.Errorf("%s: databases %v, left %v, notes %v", test.name, databases, settings, m.notes)
+		}
+	}
+}
+
+func TestCleanLegacySettings(t *testing.T) {
+	m := migrator{directory: "/work/orders", home: "/home/me", notes: map[[3]string]map[string]bool{}}
+	kept := m.clean("dev", LegacyRun{Variables: map[string]string{
+		"taito_project":      "orders",
+		"taito_zone":         "acme",
+		"taito_host_uname":   "Darwin",
+		"taito_db_password":  "secret1234",
+		"slack_webhook_url":  "https://hooks.slack.com/services/T000/B000/XXXX",
+		"bucket":             "assets",
+		"SECONDS":            "3",
+		"taito_state_path":   "/work/orders/state/dev",
+		"taito_project_root": "/work/orders",
+		"docker_volume":      "/work/orders:/service",
+		"gcloud_config":      "/home/me/.config/gcloud",
+	}})
+	want := map[string]string{"taito_project": "orders", "taito_zone": "acme", "taito_state_path": "state/dev", "taito_project_root": "."}
+
+	if !reflect.DeepEqual(kept, want) {
+		t.Fatalf("kept %v, want %v", kept, want)
+	}
+
+	dropped := map[string]bool{}
+
+	for key := range m.notes {
+		if key[0] == NoteDropped {
+			dropped[key[1]] = true
+		}
+	}
+
+	for _, name := range []string{"taito_host_uname", "taito_db_password", "slack_webhook_url", "bucket", "docker_volume", "gcloud_config"} {
+		if !dropped[name] {
+			t.Errorf("%s was not reported as dropped: %v", name, m.notes)
+		}
+	}
+}
+
+func TestConvertLegacy(t *testing.T) {
+	root := t.TempDir()
+	runs := map[string]LegacyRun{}
+
+	for _, environment := range []string{"dev", "prod", "local"} {
+		runs[environment] = LegacyRun{Variables: map[string]string{
+			"taito_project": "orders", "taito_plugins": "gcp-run docker", "taito_zone": "acme-" + environment,
+			"taito_provider_region": "europe-west1", "gcp_run_service_server": "orders-" + environment + "-server",
+			"link_urls": "* app=https://" + environment + ".example.com",
+		}}
+	}
+
+	runs["local"].Variables["taito_plugins"] = "docker-compose"
+	runs["local"].Variables["taito_zone"] = ""
+
+	migration, err := convertLegacy(migrator{directory: root, listed: []string{"dev", "prod"}}, runs)
+
+	if err != nil || migration.Problem != nil {
+		t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
+	}
+
+	if err := os.WriteFile(filepath.Join(root, ConfigName), migration.YAML, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := LoadFile(filepath.Join(root, ConfigName))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for environment, want := range map[string]*CloudRun{
+		"dev":   {Project: "acme-dev", Region: "europe-west1", Targets: map[string]string{"server": "orders-dev-server"}},
+		"prod":  {Project: "acme-prod", Region: "europe-west1", Targets: map[string]string{"server": "orders-prod-server"}},
+		"local": nil,
+	} {
+		config, err := file.Resolve(environment)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !reflect.DeepEqual(config.CloudRun, want) {
+			t.Errorf("%s: cloudRun %+v, want %+v", environment, config.CloudRun, want)
+		}
+	}
+
+	for _, note := range migration.Notes {
+		if note.Kind == NoteReview && strings.Contains(note.Message, "exports a different") {
+			t.Errorf("unexpected note %+v", note)
+		}
+	}
+}
+
+// TestMigrateLegacyProject evaluates the fixture project, which is modelled
+// on full-stack-template, and checks that taito.yaml exports what the
+// shell produced for each environment.
+func TestMigrateLegacyProject(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash is not installed")
+	}
+
+	root := t.TempDir()
+
+	if err := os.CopyFS(root, os.DirFS(filepath.Join("testdata", "legacy-project"))); err != nil {
+		t.Fatal(err)
+	}
+
+	evaluator := LegacyEvaluator{File: filepath.Join(root, LegacyConfigName), Home: t.TempDir(), UserConfig: true,
+		Path: os.Getenv("PATH"), Timeout: time.Minute}
+	migration, err := MigrateLegacy(context.Background(), evaluator, nil)
+
+	if err != nil || migration.Problem != nil {
+		t.Fatalf("migrate: %v, %v\n%s", err, migration.Problem, migration.YAML)
+	}
+
+	if !slices.Equal(migration.Environments, []string{"dev", "local", "prod"}) {
+		t.Fatalf("environments %v", migration.Environments)
+	}
+
+	// default_organization and default_domain_suffix only feed the
+	// configuration, taito_cdn_domain and db_database_username_suffix are
+	// empty, and helm.yaml refers to
+	// default_alert_email; plugins tell an empty taito_functions from unset.
+	dropped := map[string]bool{}
+
+	for _, note := range migration.Notes {
+		for _, name := range note.Names {
+			dropped[name] = true
+		}
+
+		if note.Kind == NoteReview && !slices.Contains([]string{"kubernetes", "environments", "taito_state_path"}, note.Subject) {
+			t.Errorf("unexpected note %+v", note)
+		}
+	}
+
+	if !reflect.DeepEqual(dropped, map[string]bool{"default_organization": true, "default_domain_suffix": true, "taito_cdn_domain": true,
+		"db_database_username_suffix": true}) {
+		t.Errorf("dropped %v", dropped)
+	}
+
+	for _, leak := range []string{"secret1234", "taito_host_uname", "Darwin", "Linux", root} {
+		if strings.Contains(string(migration.YAML), leak) {
+			t.Errorf("taito.yaml contains %q:\n%s", leak, migration.YAML)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(root, ConfigName), migration.YAML, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := LoadFile(filepath.Join(root, ConfigName))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Validate(); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, environment := range migration.Environments {
+		config, err := file.Resolve(environment)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		exported, err := config.BashVariables(file.Environments())
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		run, err := evaluator.Evaluate(context.Background(), environment)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for name, value := range run.Variables {
+			switch {
+			case !LegacyVariable(name) || credentialSetting(name) || name == "taito_host_uname" || dropped[name]:
+			case name == "taito_plugins" || name == "taito_databases":
+				plugins := slices.DeleteFunc(strings.Fields(value), func(plugin string) bool { return plugin == "audit" })
+
+				if !slices.Equal(plugins, strings.Fields(exported[name])) {
+					t.Errorf("%s: %s = %q, shell %q", environment, name, exported[name], value)
+				}
+			case name == "link_urls":
+				if !SameLinkURLs(exported[name], value) {
+					t.Errorf("%s: %s = %q, shell %q", environment, name, exported[name], value)
+				}
+			case name == "taito_state_path":
+				if exported[name] != "state/"+environment {
+					t.Errorf("%s: %s = %q", environment, name, exported[name])
+				}
+			case exported[name] != value:
+				t.Errorf("%s: %s = %q, shell %q", environment, name, exported[name], value)
+			}
+		}
+
+		if functions, found := exported["taito_functions"]; !found || functions != "" || exported["default_alert_email"] != "ops@example.com" ||
+			exported["taito_environments"] != "dev prod" {
+			t.Errorf("%s: exported %v", environment, exported)
+		}
+
+		db := config.Databases["database"]
+
+		if db.Name != "orders_"+environment || db.User != "" || db.Roles.App.User != db.Name+"_app" || db.SSL.Enabled == nil ||
+			*db.SSL.Enabled != (environment == "prod") || db.MasterPasswordHint != "${default_postgres_master_password_hint}" ||
+			len(config.Plugins) != 1 || config.Plugins[0].Name != "audit" {
+			t.Errorf("%s: databases %+v, plugins %+v", environment, config.Databases, config.Plugins)
+		}
+
+		if len(config.Links) != 4+boolInt(environment == "prod") || config.Links["admin"].Label != "administration" ||
+			config.Links["logs"].EnvSuffix != "required" || config.Links["git"].EnvSuffix != "" {
+			t.Errorf("%s: links %+v", environment, config.Links)
+		}
+
+		if master, found := exported["db_database_master_username"]; !found || master != map[bool]string{true: "", false: "postgres"}[environment == "prod"] {
+			t.Errorf("%s: master user %q, %v", environment, master, found)
+		}
+	}
+}
+
+func TestParseDumps(t *testing.T) {
+	dumps, sources, err := parseDumps([]byte("a=1\x00\x00a=1\x00\x00a=2\x00b=x=y\x00\x00/p/b.sh\x00/p/a.sh\x00/p/b.sh\x00\x00"))
+
+	if err != nil || len(dumps) != 3 || dumps[2]["b"] != "x=y" || dumps[0]["a"] != "1" || !slices.Equal(sources, []string{"/p/a.sh", "/p/b.sh"}) {
+		t.Fatalf("dumps %v, %v, %v", dumps, sources, err)
+	}
+
+	if _, _, err := parseDumps([]byte("a=1\x00\x00a=1\x00\x00a=2\x00\x00")); err == nil {
+		t.Fatal("an unfinished configuration was accepted")
+	}
+}
+
+func boolInt(value bool) int {
+	if value {
+		return 1
+	}
+
+	return 0
+}

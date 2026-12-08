@@ -1,0 +1,305 @@
+---
+title: GitHub Actions
+description: Run taito commands in GitHub Actions with the Taito CLI action or in a job container, pass arguments safely, pin the action version and authenticate to Google Cloud, AWS or Azure.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Run `taito` in GitHub Actions either with the Taito CLI action, for single
+build and test commands, or in a job container, for deployments that need
+cloud tools and credentials.
+
+| Option                                  | Image                                       | Use it for                                                                 |
+| --------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
+| The action, `TaitoUnited/taito-cli`     | always `ghcr.io/taitounited/taito-cli:ci`   | One `taito` command per step: `config validate`, builds, tests.            |
+| A job container (`container:` of a job) | a CI image of your choice, such as `ci-gcp` | Several `run` steps that share cloud credentials: deployments, migrations. |
+
+## Before you start
+
+- The repository has a `taito.yaml` that passes `taito config validate`.
+- Decide how the workflow authenticates to the cloud provider, preferably with
+  OpenID Connect so that no long-lived keys are stored; see
+  [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
+- Pick the [CI image](/guides/ci-cd/overview/#ci-images) for your provider.
+
+## Steps
+
+<Steps>
+
+1. Run build and test commands with the action. Its only input, `args`, is the
+   `taito` command line without `taito`. Pin the action to a full commit SHA
+   of the `TaitoUnited/taito-cli` repository; see
+   [Pin the action version](#pin-the-action-version):
+
+   ```yaml title=".github/workflows/test.yaml"
+   name: test
+   on:
+     pull_request:
+
+   jobs:
+     test:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         # Replace FULL_COMMIT_SHA with a 40-character commit SHA of taito-cli
+         - uses: TaitoUnited/taito-cli@FULL_COMMIT_SHA
+           with:
+             args: config validate
+         - uses: TaitoUnited/taito-cli@FULL_COMMIT_SHA
+           with:
+             args: task run --env dev unit-test
+   ```
+
+2. Deploy in a job container with the CI image of your cloud provider. This
+   example builds, migrates, deploys and promotes on pushes to `dev`, and
+   authenticates to Google Cloud with Workload Identity Federation:
+
+   ```yaml title=".github/workflows/deploy.yaml"
+   name: deploy
+   on:
+     push:
+       branches: [dev]
+
+   permissions:
+     contents: read
+     id-token: write
+
+   jobs:
+     deploy:
+       runs-on: ubuntu-latest
+       container: ghcr.io/taitounited/taito-cli:ci-gcp
+       env:
+         ENV: dev
+       steps:
+         - uses: actions/checkout@v4
+         - uses: google-github-actions/auth@v2
+           with:
+             workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+             service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+         - uses: google-github-actions/get-gke-credentials@v2
+           with:
+             cluster_name: acme-cluster
+             location: europe-north1
+         - run: gcloud auth configure-docker europe-docker.pkg.dev --quiet
+         - run: TAG="$GITHUB_SHA" taito image bake --env "$ENV" web
+         - run: taito database migrate deploy --env "$ENV" app
+         - run: taito deploy --env "$ENV" --image-tag "$GITHUB_SHA" app
+         - run: taito kubernetes wait --env "$ENV" web 5m
+         - run: taito image promote --env "$ENV" web
+   ```
+
+   `TAG` is a variable of the Bake file, not a Taito option; see
+   [Build and bake images](/guides/build-and-release/build-images/). If the
+   database is reachable only through a proxy, wrap the migration in
+   `taito database proxy`; see
+   [Databases behind a proxy](/guides/ci-cd/overview/#databases-behind-a-proxy).
+
+3. Push the workflows, and follow the runs in the **Actions** tab of the
+   repository.
+
+</Steps>
+
+## Expected result
+
+Each step prints the output of the tools that Taito runs. A failed command
+fails its step, and GitHub skips the rest of the job. Add `--verbose` to a
+command to print each tool command before it runs.
+
+## How the action reads `args`
+
+The action runs this command in the `ci` image:
+
+```sh
+sh -c 'eval "set -- ${INPUT_ARGS}" && exec taito "$@"'
+```
+
+GitHub passes `args` to the container in the `INPUT_ARGS` environment
+variable, and the shell splits it into words like a command line:
+
+- Spaces separate words, and quotes group them:
+  `args: database import --env dev app 'dumps/my file.sql'` runs `taito` with
+  six arguments, the last one `dumps/my file.sql`.
+- `$NAME` and `$(…)` expand, as in a shell. A variable in double quotes,
+  `"$NAME"`, stays one word, and its value is not expanded again.
+- Variables come from the step's `env` and the variables that GitHub sets in
+  every container, such as `GITHUB_SHA`.
+
+<Aside type="caution" title="Never put untrusted ${{ }} values in args">
+  GitHub substitutes `${{ }}` expressions into `args` before the shell reads
+  it, so the shell runs whatever the value contains: a pull request title with
+  `$(…)` in it runs that command with the job's credentials. Treat pull
+  request titles and bodies, branch names, issue comments and commit messages
+  as untrusted. Set them in the step's `env`, and refer to the variable in
+  double quotes:
+
+```yaml
+- uses: TaitoUnited/taito-cli@FULL_COMMIT_SHA
+  env:
+    PR_TITLE: ${{ github.event.pull_request.title }}
+  with:
+    args: task run --env dev notify "$PR_TITLE"
+```
+
+The same rule applies to `run` steps in a job container.
+
+</Aside>
+
+## Pin the action version
+
+`TaitoUnited/taito-cli@master` runs whatever `action.yml` the `master` branch
+has when the job starts, so a change to the action can break, or change, your
+pipeline without notice. Pin the action instead:
+
+- **A full commit SHA** (`@` and 40 hexadecimal characters) cannot move. This
+  is what GitHub recommends for third-party actions.
+- **A release tag** (`@vN.N.N`) is easier to read, but a tag can be moved.
+  Pick one that contains the Go version of the action, with the `args`
+  splitting described above; older versions pass `args` to `taito` as one
+  word.
+
+The action always pulls the `ci` image, which follows the `master` branch, so
+pinning the action does not pin the Taito CLI version inside it. To pin that
+too, run the commands in a job container with a version-tagged image, such as
+`ghcr.io/taitounited/taito-cli:ci-N.N.N`.
+
+## Variations
+
+### Authenticate to the cloud provider
+
+The `kubernetes.context` of `taito.yaml` must match the context that the
+credentials step writes to the kubeconfig, so set it per environment.
+
+<Tabs syncKey="provider">
+<TabItem label="Google Cloud">
+
+`google-github-actions/auth` writes a credentials file and points `gcloud`,
+Terraform and the Cloud SQL Auth Proxy to it.
+`get-gke-credentials` writes a kubeconfig with the context
+`gke_PROJECT_LOCATION_CLUSTER`:
+
+```yaml title="taito.yaml"
+version: 1
+
+environments:
+  dev:
+    kubernetes:
+      context: gke_acme-dev_europe-north1_acme-cluster
+      namespace: acme-dev
+```
+
+</TabItem>
+<TabItem label="AWS">
+
+```yaml title=".github/workflows/deploy.yaml"
+container: ghcr.io/taitounited/taito-cli:ci-aws
+steps:
+  - uses: actions/checkout@v4
+  - uses: aws-actions/configure-aws-credentials@v4
+    with:
+      role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+      aws-region: eu-north-1
+  - run: aws eks update-kubeconfig --name acme-cluster --alias acme-dev
+  - run: |
+      aws ecr get-login-password |
+        docker login --username AWS --password-stdin 123456789012.dkr.ecr.eu-north-1.amazonaws.com
+```
+
+With `--alias`, the kubeconfig context is `acme-dev`, so set
+`kubernetes.context: acme-dev`.
+
+</TabItem>
+<TabItem label="Azure">
+
+```yaml title=".github/workflows/deploy.yaml"
+container: ghcr.io/taitounited/taito-cli:ci-azure
+steps:
+  - uses: actions/checkout@v4
+  - uses: azure/login@v2
+    with:
+      client-id: ${{ vars.AZURE_CLIENT_ID }}
+      tenant-id: ${{ vars.AZURE_TENANT_ID }}
+      subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  - run: az aks get-credentials --resource-group acme --name acme-cluster
+  - run: az acr login --name acmeregistry
+```
+
+The kubeconfig context is the cluster name, `acme-cluster`. AKS clusters with
+Microsoft Entra ID authentication also need
+`kubelogin convert-kubeconfig -l azurecli`.
+
+</TabItem>
+</Tabs>
+
+### Pick the environment from the branch
+
+```yaml title=".github/workflows/deploy.yaml"
+on:
+  push:
+    branches: [dev, test, main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container: ghcr.io/taitounited/taito-cli:ci-gcp
+    environment: ${{ github.ref_name == 'main' && 'prod' || github.ref_name }}
+    env:
+      ENV: ${{ github.ref_name == 'main' && 'prod' || github.ref_name }}
+```
+
+A GitHub environment with the same name keeps secrets per environment and can
+require an approval for `prod`. The `branches` filter limits `ENV` to known
+branch names.
+
+### Layer caching
+
+The GitHub Actions cache (`type=gha` in the Bake file) needs
+`ACTIONS_RUNTIME_TOKEN` and `ACTIONS_CACHE_URL` or `ACTIONS_RESULTS_URL`,
+which GitHub gives only to actions. Expose them with
+`crazy-max/ghaction-github-runtime@v3` before the bake step, or use a registry
+cache. See [Build and bake images](/guides/build-and-release/build-images/).
+
+<Aside type="caution" title="Cache trust">
+  If production promotes images that branch builds produce, keep untrusted
+  builds, such as pull requests from forks, from writing to the shared image and
+  build caches; see [CI secrets and image
+  registries](/guides/ci-cd/secrets-and-registries/#keep-untrusted-builds-away-from-shared-caches).
+</Aside>
+
+### Destroy an environment
+
+Teardown needs `--yes`, because the job has no terminal:
+
+```yaml
+- run: taito environment destroy --env "$ENV" --yes
+```
+
+The environment must be declared under `environments` in `taito.yaml`. Taito
+has no pull request or other temporary environments.
+
+## Troubleshooting
+
+- **`pass --yes to confirm when stdin is not a terminal`:** the command would
+  destroy resources. Check it with `--plan`, then add `--yes`.
+- **`executable file not found` for `kubectl`, `helm`, `terraform` or
+  `gcloud`:** the action always uses the `ci` image, which has no deployment
+  tools. Run deployment commands in a job container with an image such as
+  `ci-gcp`.
+- **A shell error such as `unexpected EOF while looking for matching` from the
+  action:** a quote in `args` has no closing pair. Quote words as in a shell.
+- **The action runs `taito` with all of `args` as one argument:** the pinned
+  version predates the `args` splitting. Pin a newer commit.
+- **`error: context "…" does not exist`:** `kubernetes.context` does not match
+  the context that the credentials step wrote. List the contexts with
+  `kubectl config get-contexts`.
+- **`--env is passed on to the command, not used by taito`:** put Taito
+  options before the target of `task run`, `database migrate` and the `exec`
+  commands; see
+  [Command-line basics](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).
+
+## Related commands and settings
+
+- [How CI pipelines call Taito](/guides/ci-cd/overview/)
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
+- [Build and bake images](/guides/build-and-release/build-images/)
+- [Deployment workflows](/guides/deploy/workflows/)
+- [The action definition (action.yml)](https://github.com/TaitoUnited/taito-cli/blob/master/action.yml)

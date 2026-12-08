@@ -1,0 +1,166 @@
+---
+title: Validate and explain configuration
+description: Check taito.yaml and every environment with taito config validate, see what an environment resolves to with taito config explain, and check tools with taito doctor.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Three commands check a project without changing anything:
+`taito config validate` finds mistakes in `taito.yaml`,
+`taito config explain` shows what one environment resolves to, and
+`taito doctor` checks the tools that the configuration needs.
+
+## Before you start
+
+- Have a project with a `taito.yaml`; see
+  [Write taito.yaml](/guides/configure/write-taito-yaml/).
+
+## Steps
+
+<Steps>
+
+1. Validate the whole file, every environment included:
+
+   ```bash
+   taito config validate
+   ```
+
+   If the project lists remote plugins that are not in the cache yet, fetch
+   and check them too:
+
+   ```bash
+   taito config validate --fetch
+   ```
+
+2. See what an environment resolves to:
+
+   ```bash
+   taito config explain --env dev
+   ```
+
+3. Check the tools that the environment needs:
+
+   ```bash
+   taito doctor --env dev
+   ```
+
+4. See the exact tool commands of one operation:
+
+   ```bash
+   taito deploy --env dev --plan app
+   ```
+
+</Steps>
+
+## Expected result
+
+### config validate
+
+```text
+Valid configuration: /home/me/example/taito.yaml
+```
+
+`taito config validate` checks:
+
+- the base settings and the result of merging each environment onto them;
+- field names and types, required fields, names and paths;
+- references between sections, such as workflow steps that name Terraform
+  modules, Helm releases and tasks, `passwordSecret` and `secretRefs` that
+  name secrets, and Helm releases or Kubernetes secrets without a
+  `kubernetes` section;
+- the manifests of the plugins in `plugins`, their settings, and that the
+  steps of version 2 plugins name known workflows and anchors;
+- the sources of remote plugins, and the manifests of those in the cache.
+
+It reports every problem at once, each with the file, line and column, and
+exits with status 1:
+
+```text
+taito: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace "Bad_NS" must be a lowercase DNS label of up to 63 characters
+/home/me/example/taito.yaml:13:7: environment "dev": databases entry "app" needs TCP ports from 1 to 65535
+```
+
+### config explain
+
+`taito config explain` prints the effective configuration of one environment,
+one line per setting, and where each task comes from. For example
+(shortened):
+
+```text
+Configuration        /home/me/example/taito.yaml
+Version              1
+Environment          dev
+Compose              /home/me/example (compose.yaml)
+Compose name         example-dev
+Compose target       web → app
+Kubernetes           example-cluster (example-dev)
+Kubernetes target    web → project=example,app=web
+Terraform            app (infra/app, state dev/terraform.tfstate)
+Helm release         app → example-web (charts/app)
+Deployment           app
+  Terraform          app
+  Helm               app
+Environment          apply → app
+Database             app (postgres, 127.0.0.1:5432/example)
+Secret               registry-token (Google Secret Manager example-project/example-registry-token)
+Task                 greet (/home/me/example, host) [tasks.greet + environments.dev.tasks.greet]
+```
+
+The part in brackets after a task lists the sources that define it: the base
+`tasks`, an environment override, or a plugin manifest. Without `--env`, it shows
+the base settings, with `Environment` set to `project defaults`.
+
+### doctor
+
+`taito doctor` lists the tools with their paths, or `not found on PATH`. See
+[Containers and tools](/concepts/containers-and-tools/#check-the-tools-with-taito-doctor)
+for the full report and the tools that each section needs.
+
+## Variations
+
+- **In CI/CD**, fail the pipeline early on a broken configuration or a missing
+  tool:
+
+  ```bash
+  taito config validate --fetch
+  taito doctor --strict --env prod
+  ```
+
+- **For scripts and agents**, `taito doctor --output json` and
+  `--plan --output json` print machine-readable output. `config validate` and
+  `config explain` print text only.
+
+<Aside>
+  Other commands also validate, but only the base settings and the selected
+  environment. A mistake in `prod` does not stop `taito compose start`; it stops
+  `taito config validate` and any command run with `--env prod`.
+</Aside>
+
+## Troubleshooting
+
+- **`field NAME is not allowed here`:** a misspelled or misplaced field.
+  Fields are checked strictly; compare with the reference of the section.
+- **`environment "NAME": …`:** the base settings are valid, but the merged
+  settings of that environment are not. Check the override, and remember that
+  lists replace the base list.
+- **`environment "NAME" is not defined`:** `--env` names an environment that is
+  not under `environments`.
+- **`no taito.yaml found from DIR`:** run the command inside the project.
+- **Remote plugin errors:** run `taito config validate --fetch`, or
+  `taito extension fetch`, with network access and Git credentials; see
+  [Remote plugins](/extend/remote-plugins/).
+- **`config validate does not support --output json`:** `config validate` and
+  `config explain` print text only; see
+  [JSON output](/start/command-line-basics/#json-output) for the commands
+  that have a JSON form.
+
+## Related commands and settings
+
+- [Write taito.yaml](/guides/configure/write-taito-yaml/)
+- [Environment overrides](/guides/configure/environment-overrides/)
+- [Troubleshooting](/guides/troubleshooting/)
+
+## Reference
+
+- [`taito config`](/reference/cli/config/)
+- [`taito doctor`](/reference/cli/doctor/)

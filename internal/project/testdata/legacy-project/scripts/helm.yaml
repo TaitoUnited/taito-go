@@ -1,0 +1,5 @@
+# Helm values that taito renders from the settings.
+monitoring:
+  email: ${default_alert_email}
+  namespace: ${taito_namespace}
+  replicas: ${kubernetes_replicas}

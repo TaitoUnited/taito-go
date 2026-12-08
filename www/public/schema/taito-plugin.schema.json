@@ -1,0 +1,396 @@
+{
+  "$defs": {
+    "Command": {
+      "additionalProperties": false,
+      "description": "Command is a new top-level command.",
+      "properties": {
+        "description": {
+          "description": "Shown in the help of the command.",
+          "type": "string"
+        },
+        "legacyEnvironment": {
+          "description": "Gives the executable the `taito_*` variables and the Bash library of Taito CLI 1.x, for scripts migrated from handler files.",
+          "type": "boolean"
+        },
+        "plan": {
+          "description": "A command line that describes the step for --plan on one line of stdout. Without it, plans show the run command line.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run": {
+          "description": "The command line to run: an executable and its arguments.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "secretEnv": {
+          "description": "Gives the executable secrets as environment variables: `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the project configuration.",
+          "items": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*=.+$",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "description": "Condition limits a step or hook.",
+      "properties": {
+        "environments": {
+          "description": "Lists the environments that the step or hook runs in; empty means every environment.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Hook": {
+      "additionalProperties": false,
+      "description": "Hook runs around commands: `run` before them (or after them with `phase: after`), `service` in the background until the command ends.",
+      "properties": {
+        "commands": {
+          "description": "Limits the hook; empty means every command.",
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "legacyEnvironment": {
+          "description": "Gives the executable the `taito_*` variables and the Bash library of Taito CLI 1.x, for scripts migrated from handler files.",
+          "type": "boolean"
+        },
+        "order": {
+          "description": "Places the hook among the built-in hooks by their former numbers; without it, hooks run first (or last with phase after).",
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phase": {
+          "default": "before",
+          "description": "Runs the hook before or after the command.",
+          "enum": [
+            "before",
+            "after"
+          ],
+          "type": "string"
+        },
+        "plan": {
+          "description": "A command line that describes the step for --plan on one line of stdout. Without it, plans show the run command line.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ready": {
+          "$ref": "#/$defs/Ready",
+          "description": "Tells when the service can be used."
+        },
+        "run": {
+          "description": "The command line to run: an executable and its arguments.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "secretEnv": {
+          "description": "Gives the executable secrets as environment variables: `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the project configuration.",
+          "items": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*=.+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "service": {
+          "description": "A command line that runs in the background while the command runs, such as a proxy. Set `run` or `service`, not both.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "when": {
+          "$ref": "#/$defs/Condition",
+          "description": "Limits the hook to some environments."
+        }
+      },
+      "type": "object"
+    },
+    "Providers": {
+      "additionalProperties": false,
+      "description": "Providers are implementations of built-in interfaces, by name.",
+      "properties": {
+        "secretStore": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "description": "Maps a store name to the command line of a provider executable; see the provider protocol of the Go extension SDK (package ext).",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "Ready": {
+      "additionalProperties": false,
+      "description": "Ready tells when a service can be used.",
+      "properties": {
+        "port": {
+          "description": "A local TCP port that accepts connections once the service is up.",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "timeout": {
+          "default": 30,
+          "description": "The number of seconds to wait.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "port"
+      ],
+      "type": "object"
+    },
+    "Setting": {
+      "additionalProperties": false,
+      "description": "Setting declares a value that a project gives a plugin in taito.yaml.",
+      "properties": {
+        "default": {
+          "description": "The value when a project gives none. It has the type of the setting."
+        },
+        "description": {
+          "description": "Tells project authors what the setting does.",
+          "type": "string"
+        },
+        "required": {
+          "description": "Makes projects give the setting a value. A required setting has no default.",
+          "type": "boolean"
+        },
+        "type": {
+          "description": "The type of the value: `string`, `number`, `boolean` or `list` (a list of strings).",
+          "enum": [
+            "string",
+            "number",
+            "boolean",
+            "list"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "description": "Step adds a step to the workflow of a built-in command.",
+      "properties": {
+        "after": {
+          "description": "Anchors the step after a built-in step, by its name (`secrets.generate`) or plugin and name (`kubectl/secrets.generate`). Without an anchor the step runs after the other main steps.",
+          "type": "string"
+        },
+        "before": {
+          "description": "Anchors the step before a built-in step, by name like `after`. Set `after` or `before`, not both.",
+          "type": "string"
+        },
+        "legacyEnvironment": {
+          "description": "Gives the executable the `taito_*` variables and the Bash library of Taito CLI 1.x, for scripts migrated from handler files.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Names the step in plans; it defaults to the executable.",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$",
+          "type": "string"
+        },
+        "order": {
+          "description": "The number of a migrated handler file. It places the step among the built-in steps by their former numbers when there is no anchor or the anchor is not in the workflow, as handler files were.",
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "plan": {
+          "description": "A command line that describes the step for --plan on one line of stdout. Without it, plans show the run command line.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run": {
+          "description": "The command line to run: an executable and its arguments.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "secretEnv": {
+          "description": "Gives the executable secrets as environment variables: `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the project configuration.",
+          "items": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*=.+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "when": {
+          "$ref": "#/$defs/Condition",
+          "description": "Limits the step to some environments."
+        },
+        "workflow": {
+          "description": "The Taito CLI 1.x command whose workflow the step joins, such as `env apply` or `env-apply`.",
+          "pattern": "^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflow",
+        "run"
+      ],
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "description": "Task is a project command that `taito task run` runs.",
+      "properties": {
+        "command": {
+          "description": "The executable and its arguments, as a list. Arguments given to `taito task run` are appended.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "description": {
+          "description": "Shown by `taito task list`.",
+          "type": "string"
+        },
+        "image": {
+          "description": "Runs the task with docker run in a container of this image, with the project mounted at /project, instead of on the host.",
+          "pattern": "^[^\\s-]\\S*$",
+          "type": "string"
+        },
+        "secretEnv": {
+          "description": "Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them.",
+          "items": {
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "secretRefs": {
+          "additionalProperties": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+            "type": "string"
+          },
+          "description": "Maps environment variables of the task to names of secrets, whose values taito reads from their store when the task runs.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+          },
+          "type": "object"
+        },
+        "workingDirectory": {
+          "description": "Where the task runs, relative to the project root.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The manifest of a Taito CLI plugin.",
+  "properties": {
+    "commands": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Command"
+      },
+      "description": "Adds new top-level commands, by command name such as `vault login`. The compatibility runtime runs them, with the Taito CLI 1.x address: `taito vault login:dev`.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$"
+      },
+      "type": "object"
+    },
+    "hooks": {
+      "description": "Commands that run before or after the Taito CLI 1.x commands of the compatibility runtime, or services that run while they do. The Go commands in `taito --help` do not run hooks.",
+      "items": {
+        "$ref": "#/$defs/Hook"
+      },
+      "type": "array"
+    },
+    "name": {
+      "description": "The plugin name. It qualifies the tasks of the plugin, as in `NAME.TASK`, and selects the plugin in `environments.ENV.plugins`.",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "type": "string"
+    },
+    "providers": {
+      "$ref": "#/$defs/Providers",
+      "description": "Implementations of built-in interfaces, such as secret stores."
+    },
+    "settings": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Setting"
+      },
+      "description": "Declares the values that projects give the plugin in the `plugins` section of taito.yaml; steps read them from the context.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+      },
+      "type": "object"
+    },
+    "steps": {
+      "description": "Adds steps to the workflows of the Taito CLI 1.x commands that the compatibility runtime runs, such as `env apply`. The Go commands in `taito --help` do not run plugin steps.",
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "type": "array"
+    },
+    "tasks": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Task"
+      },
+      "description": "Tasks that the plugin adds to the projects that use it, in the format of the tasks of taito.yaml. Relative executables are relative to the manifest.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "type": "object"
+    },
+    "version": {
+      "description": "The manifest format: 1 declares tasks only, 2 also commands, steps, hooks, providers and settings.",
+      "enum": [
+        1,
+        2
+      ],
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "name"
+  ],
+  "title": "taito-plugin.yaml",
+  "type": "object"
+}

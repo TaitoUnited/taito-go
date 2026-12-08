@@ -1,0 +1,63 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $# != 2 || ! $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
+  echo "Usage: release/package-preview VERSION OUTPUT_DIRECTORY" >&2
+  exit 2
+fi
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+version=$1
+mkdir -p -- "$2"
+output=$(cd -- "$2" && pwd -P)
+platforms=(darwin_arm64 darwin_amd64 linux_arm64 linux_amd64)
+prefix="taito-go_${version}"
+
+export COPYFILE_DISABLE=1
+
+scratch=$(mktemp -d "${output}/.taito-package.XXXXXX")
+trap 'rm -rf -- "${scratch}"' EXIT
+mkdir "${scratch}/source" "${scratch}/binaries" "${scratch}/artifacts"
+revision=$(git -C "${repo}" rev-parse HEAD)
+
+git -C "${repo}" archive "${revision}" -- cmd/taito internal go.mod go.sum legacy bin/taito release/activate-preview release/build-runtime release/go-version support/bash/complete support/zsh-completion/_taito LICENSE CHANGELOG.md |
+  tar -xf - -C "${scratch}/source"
+
+cd "${scratch}/source"
+TAITO_RUNTIME_VERSION="${version}" TAITO_RUNTIME_REVISION="${revision}" \
+  release/build-runtime "${scratch}/binaries" "${platforms[@]}"
+
+for platform in "${platforms[@]}"; do
+  name="${prefix}_${platform}"
+  bundle="${scratch}/${name}"
+  mkdir -p "${bundle}/bin"
+  cp -R legacy "${bundle}/legacy"
+  cp -R support "${bundle}/support"
+  cp LICENSE CHANGELOG.md "${bundle}/"
+  cp internal/secret/generate/WORDLIST-LICENSE "${bundle}/"
+  cp release/activate-preview "${bundle}/activate-preview"
+  cp bin/taito "${bundle}/bin/taito"
+  cp "${scratch}/binaries/${platform}" "${bundle}/bin/taito-go"
+  cp "${scratch}/binaries/linux_amd64" "${bundle}/bin/taito-go-linux-amd64"
+  cp "${scratch}/binaries/linux_arm64" "${bundle}/bin/taito-go-linux-arm64"
+  printf '%s\n' "${version}" > "${bundle}/VERSION"
+  printf '%s\n' "${revision}" > "${bundle}/SOURCE"
+  tar -czf "${scratch}/artifacts/${name}.tar.gz" -C "${scratch}" "${name}"
+done
+
+cd "${scratch}/artifacts"
+if command -v sha256sum > /dev/null; then
+  sha256sum ./*.tar.gz > "${prefix}_SHA256SUMS"
+else
+  shasum -a 256 ./*.tar.gz > "${prefix}_SHA256SUMS"
+fi
+for artifact in ./*; do
+  if [[ -e "${output}/${artifact##*/}" || -L "${output}/${artifact##*/}" ]]; then
+    printf 'Release artifact already exists: %s\n' "${output}/${artifact##*/}" >&2
+    exit 1
+  fi
+done
+for artifact in ./*; do
+  ln -- "${artifact}" "${output}/${artifact##*/}"
+  printf '%s\n' "${output}/${artifact##*/}"
+done

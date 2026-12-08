@@ -1,0 +1,132 @@
+---
+title: Linux hosts over SSH
+description: Run a project on a plain Linux server with Docker Compose over DOCKER_HOST=ssh://, reach its database through an SSH tunnel, and see which SSH features need the 1.x runtime.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A project can run on a plain Linux server, usually with Docker Compose on the
+host. The Go commands reach the host through Docker's own SSH support: set
+`DOCKER_HOST=ssh://USER@HOST` and use the `compose` section as for a local
+environment. Host shells and automatic SSH database tunnels exist only in the
+1.x `ssh` plugin.
+
+## What works with Linux hosts
+
+| Task                          | Support          | Commands and notes                                                                     |
+| ----------------------------- | ---------------- | -------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools   | An SSH key in `~/.ssh` or your SSH agent                                               |
+| Build and push images         | Go command       | `image bake`, to the registry that the host pulls from                                 |
+| Promote images                | Go command       | `image promote`                                                                        |
+| Kubernetes workloads and Helm | Not applicable   | See [Kubernetes](/providers/kubernetes/)                                               |
+| Cloud Run services            | Not applicable   | Google Cloud only                                                                      |
+| Terraform                     | Go command       | `terraform module`, `deploy`, `environment`, if you manage the servers with it         |
+| Docker Compose                | Go command       | `compose` with `DOCKER_HOST=ssh://…` or a Docker context                               |
+| Databases                     | Go command       | Through an SSH tunnel that you open, with a `local` proxy                              |
+| Secret store                  | Not supported    | Keep secrets in an environment file on the host                                        |
+| CI/CD image                   | `ci-deploy`      | See [CI images](/guides/ci-cd/overview/#ci-images)                                     |
+| Zones                         | 1.x runtime only | `zone.provider: linux` with `ansible-zone`; see [Create a zone](/guides/zones/create/) |
+
+**Go command** means a `taito` command of the Go version does it. **1.x
+runtime only** means it runs through a Taito CLI 1.x plugin in the
+compatibility runtime. **Provider tools** means you use the system's own
+tool.
+
+## Before you start
+
+- SSH access to the host with a key. Taito runs plain `ssh` and has no key
+  management of its own.
+- Docker with the Compose plugin on the host, and a user that can run
+  `docker` without `sudo`.
+
+Test the connection:
+
+```sh
+ssh deploy@app1.example.com docker version
+```
+
+## Configure taito.yaml
+
+Use the `compose` section, with production files for the remote
+environment, and mark the database as local because you open the tunnel
+yourself:
+
+```yaml title="taito.yaml"
+version: 1
+
+compose:
+  files: [compose.yaml]
+  projectName: acme
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5001
+    name: acme
+    passwordEnv: APP_DB_PASSWORD
+    proxy:
+      local: {}
+
+environments:
+  prod:
+    compose:
+      files: [compose.yaml, compose.prod.yaml]
+      projectName: acme-prod
+```
+
+Docker reads the Compose files on your machine, and builds and bind mounts
+are relative to it. Use prebuilt images from a registry in the production
+Compose file.
+
+## Common commands
+
+```sh
+# Start and check the services on the host
+DOCKER_HOST=ssh://deploy@app1.example.com taito compose start --env prod --detach
+DOCKER_HOST=ssh://deploy@app1.example.com taito compose status --env prod
+
+# Open a database tunnel in one terminal, connect in another
+ssh -N -L 5001:localhost:5432 deploy@app1.example.com
+taito database connect --env prod app
+```
+
+<Aside>
+  A Docker context saves repeating the address: `docker context create app1
+  --docker host=ssh://deploy@app1.example.com`, then `docker context use app1`.
+  `DOCKER_HOST=ssh://…` opens a new SSH connection for each Docker call.
+</Aside>
+
+## Secret store
+
+There is no host secret store. Keep the secrets in an environment file on the
+host that the Compose file reads (`env_file:`), readable only by the
+deployment user.
+
+## 1.x compatibility plugins
+
+In Taito CLI 1.x projects, the `ssh` plugin, usually with `docker-compose`,
+adds `shell` on the host, `ssh run`, an SSH tunnel for `db proxy`, and runs
+the Docker commands of remote environments on the host in `taito_host_dir`.
+It runs only through the compatibility runtime and reads `taito_host`,
+`taito_host_dir` and `ssh_db_proxy` from `legacy.variables`. See the
+[plugin catalogue](/reference/plugin-catalogue/#ssh) and the
+[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
+
+## Limitations and troubleshooting
+
+- There is no Go command for a host shell or an SSH tunnel; use `ssh`
+  directly.
+- Server provisioning (users, Docker, firewall) is done by your own tooling,
+  or by a zone with the `ansible-zone` plugin.
+- **`permission denied while trying to connect to the Docker daemon socket`:**
+  add the SSH user to the `docker` group on the host.
+- **`connection refused` from a database command:** the SSH tunnel is not
+  running, or `port` does not match its local port.
+
+## Related
+
+- [Docker Compose](/providers/docker-compose/)
+- [Connect and proxy](/guides/databases/connect/)
+- [Migrate to the Go version](/legacy/migrate/)
+- [`compose` in taito.yaml](/reference/config/compose/)

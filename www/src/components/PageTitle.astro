@@ -1,0 +1,115 @@
+---
+// The default page title, followed by "Copy page" and "View as Markdown".
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+
+import { markdownUrl } from './markdown-url';
+
+const { entry } = Astro.locals.starlightRoute;
+const url = markdownUrl(entry.id);
+---
+
+<Default />
+<page-actions class="page-actions" data-url={url}>
+  <button type="button" class="page-action" hidden>
+    <span class="label">Copy page</span>
+  </button>
+  <a class="page-action" href={url} type="text/markdown">
+    View as Markdown
+  </a>
+  <span class="sr-only" role="status" aria-live="polite"></span>
+</page-actions>
+
+<script>
+  class PageActions extends HTMLElement {
+    connectedCallback() {
+      const url = this.dataset.url;
+      const button = this.querySelector('button');
+      const label = this.querySelector('.label');
+      const status = this.querySelector('[role="status"]');
+      if (!url || !button || !label || !status || !navigator.clipboard) return;
+
+      button.hidden = false;
+      button.addEventListener('click', async () => {
+        try {
+          await copy(url);
+          this.announce(label, status, 'Copied');
+        } catch {
+          this.announce(label, status, 'Copy failed');
+        }
+      });
+    }
+
+    announce(label: Element, status: Element, message: string) {
+      label.textContent = message;
+      status.textContent = `${message}: page as Markdown`;
+      setTimeout(() => {
+        label.textContent = 'Copy page';
+        status.textContent = '';
+      }, 2000);
+    }
+  }
+
+  async function fetchText(url: string): Promise<string> {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${response.status} ${url}`);
+    return response.text();
+  }
+
+  // Safari allows clipboard writes only during the click, so hand the clipboard
+  // a promise where ClipboardItem supports it.
+  async function copy(url: string) {
+    if (
+      typeof ClipboardItem !== 'undefined' &&
+      ClipboardItem.supports?.('text/plain')
+    ) {
+      const blob = fetchText(url).then(
+        (text) => new Blob([text], { type: 'text/plain' })
+      );
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'text/plain': blob }),
+      ]);
+      return;
+    }
+    await navigator.clipboard.writeText(await fetchText(url));
+  }
+
+  customElements.define('page-actions', PageActions);
+</script>
+
+<style>
+  .page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .page-action {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    font-size: var(--sl-text-xs);
+    line-height: 1.5;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .page-action:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+
+  .page-action:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .page-action[hidden] {
+    display: none;
+  }
+</style>

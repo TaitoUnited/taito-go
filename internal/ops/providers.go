@@ -1,0 +1,264 @@
+package ops
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/TaitoUnited/taito-cli/internal/cloudrun"
+	"github.com/TaitoUnited/taito-cli/internal/database"
+	"github.com/TaitoUnited/taito-cli/internal/gcloud"
+	"github.com/TaitoUnited/taito-cli/internal/kube"
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-cli/internal/secret"
+)
+
+// Providers builds provider clients for a resolved configuration.
+type Providers struct {
+	Runner process.Runner
+	// Output receives provider output that is not a command's own.
+	Output io.Writer
+	// LookupEnv reads password variables. It defaults to os.LookupEnv.
+	LookupEnv func(string) (string, bool)
+}
+
+func (providers Providers) lookupEnv(name string) (string, bool) {
+	if providers.LookupEnv != nil {
+		return providers.LookupEnv(name)
+	}
+
+	return os.LookupEnv(name)
+}
+
+// Kubernetes returns the Kubernetes scope configured for config.
+func (providers Providers) Kubernetes(config project.Effective) (kube.Scope, error) {
+	if config.Kubernetes == nil {
+		return kube.Scope{}, fmt.Errorf("configure kubernetes.context and kubernetes.namespace in %s", config.Path)
+	}
+
+	return kube.Scope{
+		Context: config.Kubernetes.Context, Namespace: config.Kubernetes.Namespace,
+		Directory: config.Directory, Streams: process.Terminal(providers.Output), Runner: providers.Runner,
+	}, nil
+}
+
+// CloudRun returns the Cloud Run client configured for config.
+func (providers Providers) CloudRun(config project.Effective) (cloudrun.Client, error) {
+	if config.CloudRun == nil {
+		return cloudrun.Client{}, fmt.Errorf("configure cloudRun in %s to use the host Cloud Run commands", config.Path)
+	}
+
+	return cloudrun.Client{
+		Client:  gcloud.Client{Directory: config.Directory, Runner: providers.Runner, Streams: process.Terminal(providers.Output)},
+		Project: config.CloudRun.Project, Region: config.CloudRun.Region,
+	}, nil
+}
+
+func (providers Providers) google(config project.Effective, project string) secret.Google {
+	return secret.Google{Client: gcloud.Client{Directory: config.Directory, Runner: providers.Runner}, Project: project}
+}
+
+// ReadSecret reads the secret with the given alias from its provider.
+func (providers Providers) ReadSecret(ctx context.Context, config project.Effective, alias string) ([]byte, error) {
+	ref, ok := config.Secrets[alias]
+
+	if !ok {
+		return nil, fmt.Errorf("configure secret target %q in %s", alias, config.Path)
+	}
+
+	if kube := ref.Kubernetes; kube != nil {
+		scope, err := providers.Kubernetes(config)
+
+		if err != nil {
+			return nil, err
+		}
+
+		client := secret.Kubernetes{Scope: scope}
+		values, _, err := client.Read(ctx, kube.Name)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if value, ok := values[kube.Key]; ok {
+			return value, nil
+		}
+	} else if google := ref.Google; google != nil {
+		client := providers.google(config, google.Project)
+		value, found, err := client.Read(ctx, google.Name)
+
+		if err != nil || found {
+			return value, err
+		}
+	}
+
+	return nil, fmt.Errorf("secret target %q has no value in its configured provider", alias)
+}
+
+// SecretVariable reads a secret for use as an environment variable value.
+func (providers Providers) SecretVariable(ctx context.Context, config project.Effective, alias string) (string, error) {
+	value, err := providers.ReadSecret(ctx, config, alias)
+
+	if err != nil {
+		return "", err
+	}
+
+	text := string(value)
+
+	if strings.ContainsRune(text, 0) {
+		return "", fmt.Errorf("secret %q contains a null byte and cannot be used as an environment variable", alias)
+	}
+
+	return text, nil
+}
+
+// WriteSecret replaces the value of the secret with the given alias.
+func (providers Providers) WriteSecret(ctx context.Context, config project.Effective, alias string, value []byte) error {
+	ref, ok := config.Secrets[alias]
+
+	if !ok {
+		return fmt.Errorf("configure secret target %q in %s", alias, config.Path)
+	}
+
+	if kube := ref.Kubernetes; kube != nil {
+		scope, err := providers.Kubernetes(config)
+
+		if err != nil {
+			return err
+		}
+
+		client := secret.Kubernetes{Scope: scope}
+
+		return client.Write(ctx, kube.Name, map[string][]byte{kube.Key: value}, false)
+	}
+
+	client := providers.google(config, ref.Google.Project)
+
+	return client.Write(ctx, ref.Google.Name, value, false)
+}
+
+// DatabaseConnection describes how to reach the database with the given
+// alias. Without credentials the password is left empty.
+func (providers Providers) DatabaseConnection(ctx context.Context, config project.Effective, alias string, credentials bool) (database.Connection, error) {
+	db, ok := config.Databases[alias]
+
+	if !ok {
+		return database.Connection{}, fmt.Errorf("configure database target %q in %s", alias, config.Path)
+	}
+
+	connection := database.Connection{
+		Directory: config.Directory, Name: db.Name, Host: db.Host, Port: strconv.Itoa(db.TCPPort()),
+		Credentials: database.Credentials{User: db.ConnectionUser()},
+	}
+
+	if credentials {
+		switch {
+		case db.PasswordEnv != "":
+			password, ok := providers.lookupEnv(db.PasswordEnv)
+
+			if !ok {
+				return database.Connection{}, fmt.Errorf("database target %q requires environment variable %s", alias, db.PasswordEnv)
+			}
+
+			connection.Password = password
+		case db.PasswordSecret != "":
+			value, err := providers.SecretVariable(ctx, config, db.PasswordSecret)
+
+			if err != nil {
+				return database.Connection{}, err
+			}
+
+			connection.Password = value
+		}
+	}
+
+	path := func(path string) string {
+		if path == "" {
+			return ""
+		}
+
+		return filepath.Join(config.Directory, path)
+	}
+
+	if tls := db.MySQLTLS; tls != nil {
+		connection.MySQLTLS = &database.MySQLTLS{CA: path(tls.CA), Certificate: path(tls.Certificate), Key: path(tls.Key)}
+	}
+
+	if tls := db.PostgresTLS; tls != nil {
+		connection.Environment = []string{"PGSSLMODE=" + tls.Mode}
+
+		if tls.CA != "" {
+			connection.Environment = append(connection.Environment, "PGSSLROOTCERT="+path(tls.CA))
+		}
+
+		if tls.Certificate != "" {
+			connection.Environment = append(connection.Environment, "PGSSLCERT="+path(tls.Certificate), "PGSSLKEY="+path(tls.Key))
+		}
+	}
+
+	return connection, nil
+}
+
+func (providers Providers) DatabaseLifecycle(ctx context.Context, config project.Effective, alias, operation string, credentials bool) (process.Command, error) {
+	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials)
+
+	if err != nil {
+		return process.Command{}, err
+	}
+
+	db := config.Databases[alias]
+	request := database.Lifecycle{
+		Dialect: db.Dialect, Operation: operation, MaintenanceDatabase: db.MaintenanceDatabase,
+	}
+
+	return request.Command(connection)
+}
+
+// DatabaseProxy returns the command that forwards the database with the
+// given alias to port on the loopback address, and the output line that
+// marks it as ready.
+func (providers Providers) DatabaseProxy(ctx context.Context, config project.Effective, alias, port string) (process.Command, string, error) {
+	db, ok := config.Databases[alias]
+
+	if !ok || db.Proxy == nil || db.Proxy.Local != nil {
+		return process.Command{}, "", fmt.Errorf("configure a proxy for database target %q in %s", alias, config.Path)
+	}
+
+	if cloud := db.Proxy.CloudSQL; cloud != nil {
+		proxy := database.CloudSQLProxy{
+			Project: cloud.Project, Region: cloud.Region, Instance: cloud.Instance,
+			Port: port, Address: database.LoopbackAddress, Directory: config.Directory,
+		}
+
+		if cloud.CredentialsFile != "" {
+			proxy.CredentialsFile = filepath.Join(config.Directory, cloud.CredentialsFile)
+		}
+
+		cmd, err := proxy.Command()
+
+		return cmd, database.CloudSQLReadyMessage, err
+	}
+
+	settings := db.Proxy.Kubernetes
+	scope, err := providers.Kubernetes(config)
+
+	if err != nil {
+		return process.Command{}, "", err
+	}
+
+	target, err := config.Kubernetes.Target(settings.Target)
+
+	if err != nil {
+		return process.Command{}, "", err
+	}
+
+	workload := kube.Target{Name: settings.Target, Selector: target.Selector, Container: target.Container}
+	cmd, err := scope.PortForwardCommand(ctx, workload, port+":"+strconv.Itoa(settings.Port), database.LoopbackAddress)
+
+	return cmd, "Forwarding from ", err
+}

@@ -1,0 +1,93 @@
+#!/bin/bash
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+sandbox=$(mktemp -d)
+trap 'rm -rf -- "${sandbox}"' EXIT
+mkdir "${sandbox}/home"
+(cd -- "${repo}" && go build -o "${sandbox}/taito-go" ./cmd/taito)
+cp -R "${repo}/legacy/examples/project-and-extension" "${sandbox}/project"
+cd -- "${sandbox}/project"
+printf '%s\n' 'link_urls="runbook=https://example.invalid/runbook Project runbook"' >> taito-config.sh
+
+# Keep the user's config, credentials, and Git settings out of the fixture.
+git_directory=$(dirname -- "$(type -P git)")
+isolated=(env -i "HOME=${sandbox}/home" "taito_lib_path=${repo}/legacy/lib"
+  "PATH=${git_directory}:/usr/bin:/bin" GIT_CONFIG_NOSYSTEM=1
+  "TAITO_GO_CHAIN_PLANNER=${sandbox}/taito-go" "TAITO_LEGACY_ROOT=${repo}")
+
+assert_contains() {
+  local expected=$1
+  local output_file=$2
+  if ! grep -Fq -- "${expected}" "${output_file}"; then
+    printf 'Expected %s in %s\n' "${expected}" "${output_file}" >&2
+    cat -- "${output_file}" >&2
+    exit 1
+  fi
+}
+
+echo "Checking host completion and descriptions"
+"${isolated[@]}" "${sandbox}/taito-go" autocomplete > "${sandbox}/completion"
+"${isolated[@]}" "${sandbox}/taito-go" descriptions > "${sandbox}/descriptions"
+assert_contains "example status:dev" "${sandbox}/completion"
+assert_contains "env merge" "${sandbox}/completion"
+assert_contains "env merge" "${sandbox}/descriptions"
+
+echo "Checking help and project extension dispatch through the container entry point"
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+  "${repo}/legacy/src/taito" -q --help > "${sandbox}/help"
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused taito_enabled_extensions="${PWD}/extension" \
+  "${repo}/legacy/src/taito" -q example status:dev > "${sandbox}/extension"
+assert_contains "QUICK EXAMPLES" "${sandbox}/help"
+assert_contains "env merge" "${sandbox}/help"
+assert_contains "Project runbook" "${sandbox}/help"
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+  "${repo}/legacy/src/taito" -q db connect --help > "${sandbox}/scoped-help"
+assert_contains "Access database" "${sandbox}/scoped-help"
+assert_contains "- project: example-project" "${sandbox}/extension"
+assert_contains "- env: dev" "${sandbox}/extension"
+
+echo "Checking that retired commands are absent"
+for catalog in help completion descriptions; do
+  if grep -E '^[[:space:]]*(issue|hours|open hours|passwd|hash generate|jwt decode|--search|topic|sync (to|from)|db diff|project (create|migrate|upgrade|settings|generate)|curl|util (browser|random)|helm2|(un)?stage|(un)?tag [A-Z]|commit (revert|undo|erase|empty)|pull|push|discard|feat|storage (ls|copy|sync)|workspace (clean|kill)|save|util commit|build publish|deployment build)([[:space:]:]|\[|$)' "${sandbox}/${catalog}"; then
+    printf 'Unexpected retired command in %s\n' "${catalog}" >&2
+    exit 1
+  fi
+done
+
+echo "Checking retired host commands fail with guidance"
+if "${isolated[@]}" "${sandbox}/taito-go" workspace kill > "${sandbox}/retired" 2>&1; then
+  echo "Expected workspace kill to fail" >&2
+  exit 1
+fi
+assert_contains "Use taito stop" "${sandbox}/retired"
+if "${isolated[@]}" "${sandbox}/taito-go" db copyquick between:dev:stag > "${sandbox}/retired" 2>&1; then
+  echo "Retired database quick copy unexpectedly succeeded" >&2
+  exit 1
+fi
+assert_contains "Use db copy between" "${sandbox}/retired"
+for command in "build publish" "deployment build:dev"; do
+  if "${isolated[@]}" "${sandbox}/taito-go" ${command} > "${sandbox}/retired" 2>&1; then
+    printf 'Expected %s to fail\n' "${command}" >&2
+    exit 1
+  fi
+  assert_contains "placeholder was removed" "${sandbox}/retired"
+done
+for command in "project create full-stack-template" "project settings"; do
+  if "${isolated[@]}" "${sandbox}/taito-go" ${command} > "${sandbox}/retired" 2>&1; then
+    printf 'Expected %s to fail\n' "${command}" >&2
+    exit 1
+  fi
+  assert_contains "Project templates were retired" "${sandbox}/retired"
+done
+if "${isolated[@]}" "${sandbox}/taito-go" project generate > "${sandbox}/retired" 2>&1; then
+  echo "Expected project generate to fail" >&2
+  exit 1
+fi
+assert_contains "README.md links was retired" "${sandbox}/retired"
+if "${isolated[@]}" "${sandbox}/taito-go" curl server:dev 10 > "${sandbox}/retired" 2>&1; then
+  echo "Expected curl to fail" >&2
+  exit 1
+fi
+assert_contains "curl was retired" "${sandbox}/retired"
+

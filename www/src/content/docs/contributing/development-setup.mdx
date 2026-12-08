@@ -1,0 +1,180 @@
+---
+title: Development setup
+description: Build Taito CLI from source, run its checks, and try your build in a real project without uninstalling the released Taito CLI.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Set up a checkout of Taito CLI, build it, run the checks, and try the build in
+a real project. The Go version is developed on the `taito-go` branch.
+
+## Before you start
+
+| Tool                   | Needed for                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Go                     | Everything. `go.mod` sets the minimum version and the toolchain; release builds require exactly the version in [release/go-version](https://github.com/TaitoUnited/taito-cli/blob/taito-go/release/go-version). |
+| Bash and Git           | The smoke, preview and parity scripts under `test/`.                                                                                                                                                            |
+| bats-core and jq       | The Bats provider suite (`brew install bats-core jq` on macOS). `make verify` skips it when `bats` is missing.                                                                                                  |
+| Docker                 | Taito CLI 1.x commands, which run in the tools image `ghcr.io/taitounited/taito-cli:cli`, and `./test/compose-preview`.                                                                                         |
+| Node.js 22.12 or newer | The documentation site in `www/`; see [Writing documentation](/contributing/writing-documentation/).                                                                                                            |
+
+`golangci-lint` and `govulncheck` need no installation: the Makefile runs
+pinned versions with `go run`.
+
+## Build and check
+
+<Steps>
+
+1. Clone the repository and switch to the Go branch:
+
+   ```sh
+   git clone https://github.com/TaitoUnited/taito-cli.git
+   cd taito-cli
+   git switch taito-go
+   ```
+
+2. Build the binary:
+
+   ```sh
+   make build
+   ./bin/taito-go --help
+   ```
+
+3. Run every local check before you push:
+
+   ```sh
+   make verify
+   ```
+
+</Steps>
+
+`make build` writes `bin/taito-go`. The binary is still named `taito-go`; the
+rest of this site calls it `taito`. `bin/taito` is a small script that runs
+`bin/taito-go`, kept for installations that link to it.
+
+`make verify` needs no cloud credentials, cluster or database: every check
+uses mocked tools. [Testing](/contributing/testing/) describes each suite.
+
+## Make targets
+
+Run `make help` for the list.
+
+| Target                 | What it does                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `make build`           | Build `bin/taito-go`.                                                                              |
+| `make fmt`             | Format Go code with golangci-lint (gofmt and the `wsl_v5` blank-line rules).                       |
+| `make lint`            | Run golangci-lint with `.golangci.yml`.                                                            |
+| `make test`            | Run the Go tests with the race detector and coverage.                                              |
+| `make coverage`        | Run the Go tests and fail when total coverage drops below 50%.                                     |
+| `make vuln`            | Check dependencies and the standard library with govulncheck.                                      |
+| `make test-smoke`      | Run the smoke suite and `./test/go-preview`.                                                       |
+| `make test-bats`       | Run only the Bats provider suite.                                                                  |
+| `make test-providers`  | Run `./test/verify --providers`: the Go checks, smoke tests and the Bats suite.                    |
+| `make test-parity`     | Compare mocked Bash and Go tool calls.                                                             |
+| `make catalogue-check` | Check that `docs/migration-status.md` is current.                                                  |
+| `make docs`            | Regenerate the reference pages and JSON Schemas of the documentation site.                         |
+| `make verify`          | Run lint, tests, smoke tests, parity and the catalogue check, and the Bats suite if `bats` exists. |
+
+## Editor setup
+
+- Use `gopls` with the Go version of `go.mod`.
+- Point your editor's linter at golangci-lint with the repository's
+  `.golangci.yml`, or run `make lint` before committing. Its `depguard` rule
+  allows only `internal/cli` (and `test/catalogue.go`) to import
+  `internal/bridge`.
+- Format with `make fmt`, which also applies the blank-line rules that gofmt
+  does not.
+- Add the schema header to a test `taito.yaml` to get completion and
+  validation in editors with the YAML language server:
+
+  ```yaml title="taito.yaml"
+  # yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito.schema.json
+  version: 1
+  ```
+
+## Try your build in a project
+
+### Go commands
+
+The Go commands, the ones in the [CLI reference](/reference/cli/), run on the
+host and need no container. Run them from a project directory with the binary
+that you built:
+
+```sh
+cd ~/Projects/my-project
+~/Projects/taito/taito-cli/bin/taito-go config validate
+~/Projects/taito/taito-cli/bin/taito-go config explain --env dev
+~/Projects/taito/taito-cli/bin/taito-go compose status --plan
+```
+
+`--plan` prints the tool commands without running them. Use it before you run
+a command against a remote environment.
+
+### Taito CLI 1.x commands
+
+Taito CLI 1.x commands, such as `taito env apply` or `taito status:dev`, run
+in the tools container. In dev mode (`-d`), `bin/taito-go` mounts the checkout
+into the container at `/taito-cli`, and the container runs
+`legacy/src/taito`, which starts the Linux build `bin/taito-go-linux`. Both
+builds must come from the same commit: the launcher checks that their contract
+versions match.
+
+<Steps>
+
+1. Build the host binary and the Linux runtime for the architecture of your
+   Docker (`arm64` on Apple Silicon, otherwise usually `amd64`):
+
+   ```sh
+   make build
+   GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o bin/taito-go-linux ./cmd/taito
+   ```
+
+   Rebuild both after every `git pull` or local change.
+
+2. Project scripts and Taito itself call `taito` again on the host, for
+   example a `taito-host-init` script in `package.json`. Put a `taito` shim
+   first on `PATH` so that those calls reach your build too, only in the
+   terminal that you test in:
+
+   ```sh
+   mkdir -p ~/.taito-go-shim
+   printf '#!/bin/sh\nexec "$HOME/Projects/taito/taito-cli/bin/taito-go" -d "$@"\n' > ~/.taito-go-shim/taito
+   chmod +x ~/.taito-go-shim/taito
+   export PATH="$HOME/.taito-go-shim:$PATH"
+   ```
+
+3. Check that the shim is used. `command -v taito` prints the shim path:
+
+   ```sh
+   command -v taito
+   taito version
+   ```
+
+4. Run the project's local commands, such as `taito env apply --clean`,
+   `taito start`, `taito status`, `taito db connect` and `taito test`. Keep
+   remote environments and `zone` commands for later: their cloud, secret and
+   CI/CD code has been tested only with mocked tools.
+
+</Steps>
+
+To go back to the released Taito CLI, close the terminal or remove
+`~/.taito-go-shim` from `PATH`. Nothing else changes.
+
+## Troubleshooting
+
+| Symptom                                          | Fix                                                                                                                                                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERROR: … implements Taito contract version …`   | The host binary and the Linux runtime are from different commits. Rebuild both.                                                                                |
+| `ERROR: The taito-go runtime was not found.`     | `bin/taito-go-linux` is missing, or you ran `bin/taito-go` without `-d`.                                                                                       |
+| `find the compatibility runtime: …`              | The binary is outside the checkout's `bin/`. Set `TAITO_LEGACY_ROOT` to the absolute path of the checkout or its `legacy/` directory.                          |
+| The wrong tools image runs                       | `taito_image` in `~/.taito/taito-config.sh` replaces `ghcr.io/taitounited/taito-cli:cli`. That image must have Docker, Docker Compose and the project's tools. |
+| A 1.x command prints what to use instead         | Some commands, such as `taito feat` and `taito storage ls`, were retired on purpose.                                                                           |
+| A 1.x step is missing or runs in the wrong order | `taito --plan COMMAND` lists the steps of a 1.x command with their plugins, for example `taito --plan env apply:dev`.                                          |
+| A command fails and you need details             | Run it again with `--verbose` and compare with the released Taito CLI in a terminal without the shim.                                                          |
+
+## Related
+
+- [Architecture](/contributing/architecture/)
+- [Testing](/contributing/testing/)
+- [Containers and tools](/concepts/containers-and-tools/)
+- [Troubleshooting](/guides/troubleshooting/)

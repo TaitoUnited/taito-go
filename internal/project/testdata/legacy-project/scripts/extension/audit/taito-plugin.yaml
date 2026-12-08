@@ -1,0 +1,6 @@
+version: 2
+name: audit
+settings:
+  level: {type: string, default: info}
+hooks:
+  - run: [./audit]

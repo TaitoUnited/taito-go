@@ -1,0 +1,163 @@
+---
+title: Terraform modules
+description: Plan and apply the Terraform root modules of a project with taito terraform module plan and apply, configured in deployments.terraform.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+`deployments.terraform` names the Terraform root modules of a project, such as
+the cloud resources of one environment. `taito terraform module plan MODULE`
+and `taito terraform module apply MODULE` run `terraform init` and then
+`plan` or `apply` in the module directory. Deployment workflows run the same
+modules as steps.
+
+## Before you start
+
+- Install Terraform. `taito doctor` lists it when `deployments.terraform` is
+  set.
+- Authenticate to the cloud provider whose resources the module manages, in
+  the way its Terraform provider expects (for example
+  `gcloud auth application-default login`); see the
+  [provider pages](/providers/google-cloud/).
+- Have a Terraform root module in the project, for example in `infra/app`.
+
+## Steps
+
+<Steps>
+
+1. Add the module to `taito.yaml`. Only `directory` is required:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   deployments:
+     terraform:
+       app:
+         directory: infra/app
+         backendConfigs: [dev.backend.tfvars]
+
+   environments:
+     dev: {}
+     prod:
+       deployments:
+         terraform:
+           app:
+             backendConfigs: [prod.backend.tfvars]
+   ```
+
+2. See what would change:
+
+   ```sh
+   taito terraform module plan --env dev app
+   ```
+
+3. Apply the changes. Terraform asks for approval unless `applyOptions`
+   includes `-auto-approve`:
+
+   ```sh
+   taito terraform module apply --env dev app
+   ```
+
+</Steps>
+
+## Expected result
+
+Add `--plan` to see the commands. `module plan` runs a fresh `terraform init`
+and then `terraform plan`:
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+cd /home/me/acme/infra/app && TF_CLI_ARGS='' TF_CLI_ARGS_init='' terraform init -reconfigure -backend-config=dev.backend.tfvars
+cd /home/me/acme/infra/app && terraform plan
+```
+
+`module apply` runs `terraform init -reconfigure` and `terraform apply`. The
+output is Terraform's own.
+
+<Aside>
+  For `plan`, Taito clears `TF_CLI_ARGS` and `TF_CLI_ARGS_init` for the init
+  command and leaves out `initOptions`, so that a plan cannot migrate or copy
+  backend state.
+</Aside>
+
+## Module settings
+
+| Field              | Use                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `directory`        | The root module, relative to the project root. Required.                                                    |
+| `state`            | A local state file, passed as `-state=`. It applies to the local backend only.                              |
+| `backendConfigs`   | Backend configuration files, passed to `terraform init` as `-backend-config=`.                              |
+| `initOptions`      | Extra options of `terraform init`, except for `plan`.                                                       |
+| `planOptions`      | Extra options of `terraform plan`.                                                                          |
+| `applyOptions`     | Extra options of `terraform apply`, for example `-auto-approve`.                                            |
+| `destroyOptions`   | Extra options of `terraform destroy` in teardown workflows.                                                 |
+| `importState`      | Run the module's `import_state` script, if there is one, after `init`. Only for `apply`.                    |
+| `imageTagVariable` | The variable that gets `--image-tag` in workflows; see [Versioning](/guides/build-and-release/versioning/). |
+
+Taito manages `-chdir`, `-state`, `-state-out` and `-backend-config` itself,
+so the option lists cannot contain them.
+
+<Aside type="caution" title="Path resolution">
+  Terraform runs in `directory`, and Taito passes `state` and `backendConfigs`
+  to it as written. They therefore resolve relative to the module directory:
+  `backendConfigs: [dev.backend.tfvars]` above reads
+  `infra/app/dev.backend.tfvars`. Validation rejects absolute paths and `..`, so
+  the files must be inside the module directory.
+</Aside>
+
+## Variations
+
+### Use variables files per environment
+
+Pass `-var-file` in the plan and apply options:
+
+```yaml title="taito.yaml"
+deployments:
+  terraform:
+    app:
+      directory: infra/app
+      planOptions: [-var-file=dev.tfvars]
+      applyOptions: [-var-file=dev.tfvars]
+```
+
+Override both lists in each environment. Lists replace the base list.
+
+### Run modules as part of a deployment
+
+Use the module as a workflow step, with an `action` of `apply` (default),
+`plan`, `destroy` or `output`:
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    infra:
+      - terraform: app
+```
+
+See [Deployment workflows](/guides/deploy/workflows/). `destroy` and `output`
+are available only as workflow steps, for example in
+`deployments.lifecycle.destroy` and `deployments.lifecycle.output`.
+
+## Troubleshooting
+
+- **`configure Terraform module "app" in …/taito.yaml`:** the module is not in
+  `deployments.terraform` for the selected environment.
+- **`deployments.terraform entry "app" uses a flag managed by Taito: -state`:**
+  remove the flag from the option lists and use the matching field instead.
+- **`Error: Backend initialization required`:** the backend changed. Taito
+  always runs `init -reconfigure`; migrate existing state by hand with
+  `terraform init -migrate-state` in the module directory.
+- **`Error: Failed to read variables file`:** the path is relative to the
+  module directory, not to the project root.
+
+## Related commands and settings
+
+- [Deployment workflows](/guides/deploy/workflows/)
+- [Create an environment](/guides/environments/create/)
+- [Create a zone](/guides/zones/create/)
+
+### Reference
+
+- [`taito terraform`](/reference/cli/deploy/#taito-terraform-module-plan)
+- [`deployments` in taito.yaml](/reference/config/deployments/)

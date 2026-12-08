@@ -1,0 +1,124 @@
+package helm
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+)
+
+func TestReleaseCommands(t *testing.T) {
+	release := Release{Context: "ctx", Namespace: "ns"}
+
+	for _, test := range []struct {
+		operation string
+		args      []string
+		want      string
+	}{
+		{"history", []string{"app"}, "helm --kube-context ctx --namespace ns history app"},
+		{"rollback", []string{"app", "3"}, "helm --kube-context ctx --namespace ns rollback app 3"},
+		{"upgrade", []string{"--install", "app", "./chart"}, "helm --kube-context ctx --namespace ns upgrade --install app ./chart"},
+		{"list", nil, "helm --kube-context ctx --namespace ns list"},
+		{"uninstall", []string{"app"}, "helm --kube-context ctx --namespace ns uninstall app"},
+		{"debug", []string{"app"}, "helm --kube-context ctx --namespace ns --debug uninstall app"},
+	} {
+		release, operation := release, test.operation
+
+		if operation == "debug" {
+			release.Debug, operation = true, "uninstall"
+		}
+
+		commands, err := release.Commands(operation, test.args)
+
+		if err != nil {
+			t.Fatalf("%s: %v", test.operation, err)
+		}
+
+		lines := make([]string, len(commands))
+
+		for i, command := range commands {
+			lines[i] = process.QuoteArgs(command.Arguments)
+		}
+
+		if got := strings.Join(lines, "\n"); got != test.want {
+			t.Errorf("%s:\n got  %s\n want %s", test.operation, got, test.want)
+		}
+	}
+}
+
+func TestReleaseCommandErrors(t *testing.T) {
+	for _, test := range []struct {
+		release   Release
+		operation string
+		args      []string
+	}{
+		{Release{}, "history", []string{"app"}},
+		{Release{Context: "c"}, "history", []string{"app"}},
+		{Release{Context: "c", Namespace: "n"}, "rollback", []string{"app"}},
+		{Release{Context: "c", Namespace: "n"}, "list", []string{"app"}},
+		{Release{Context: "c", Namespace: "n"}, "upgrade", []string{"app"}},
+		{Release{Context: "c", Namespace: "n"}, "delete", []string{"app"}},
+	} {
+		if _, err := test.release.Commands(test.operation, test.args); err == nil {
+			t.Errorf("%s %q succeeded", test.operation, test.args)
+		}
+	}
+}
+
+func TestUpgradeFetchesDeclaredDependencies(t *testing.T) {
+	directory := t.TempDir()
+	chart := filepath.Join(directory, "chart")
+
+	if err := os.Mkdir(chart, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	write := func(name, content string) {
+		t.Helper()
+
+		if err := os.WriteFile(filepath.Join(chart, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upgrade := func(args ...string) string {
+		t.Helper()
+
+		commands, err := (Release{Context: "ctx", Namespace: "ns", Directory: directory}).Commands("upgrade", append(args, "app", "chart"))
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		lines := make([]string, len(commands)-1)
+
+		for i, command := range commands[:len(commands)-1] {
+			lines[i] = process.QuoteArgs(command.Arguments)
+		}
+
+		return strings.Join(lines, "\n")
+	}
+
+	write("Chart.yaml", "apiVersion: v2\nname: app\n")
+
+	if got := upgrade(); got != "" {
+		t.Errorf("no dependencies: %q", got)
+	}
+
+	write("Chart.yaml", "apiVersion: v2\nname: app\ndependencies:\n  - name: redis\n    version: 1.0.0\n")
+
+	if got := upgrade(); got != "helm dependency update chart" {
+		t.Errorf("unlocked: %q", got)
+	}
+
+	if got := upgrade("--dry-run=client"); got != "" {
+		t.Errorf("unlocked dry run: %q", got)
+	}
+
+	write("Chart.lock", "dependencies: []\n")
+
+	if got := upgrade("--dry-run=client"); got != "helm dependency build chart" {
+		t.Errorf("locked dry run: %q", got)
+	}
+}

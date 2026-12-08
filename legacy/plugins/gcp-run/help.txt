@@ -1,0 +1,19 @@
+CLOUD RUN
+
+  status[:TARGET][:ENV]
+    Show readiness and current revision of configured Cloud Run services, or of
+    the service of TARGET.
+
+  restart[:TARGET][:ENV]
+    Create a ready revision using the deployed image. No build or Terraform apply.
+    Requires single-container services with 100% untagged traffic following latest.
+    Sets TAITO_RESTART_NONCE on the service to force the new revision.
+
+  logs:TARGET[:ENV]
+    Follow Cloud Run service logs. Instance indexes are unsupported.
+
+  shell:TARGET[:ENV]
+    Connect using preview Cloud Run SSH (must be enabled). No instance indexes.
+
+  kill:TARGET[:ENV]
+    Unsupported on Cloud Run: prints a note to use restart:TARGET:ENV instead.

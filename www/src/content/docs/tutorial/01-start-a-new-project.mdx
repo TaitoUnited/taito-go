@@ -1,0 +1,274 @@
+---
+title: 1. Start a new project
+description: Create the example project of the tutorial, a web app, an API and a PostgreSQL database, and describe it to Taito CLI in taito.yaml.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+This tutorial takes one small project, **notebook**, from your laptop to
+production. In this first chapter you create the project, describe it in
+`taito.yaml`, and check that Taito understands it.
+
+## The course
+
+Each chapter adds one layer to the same project and ends with a working
+result, so do them in order.
+
+| Chapter                                                                       | What you add to notebook                                |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 1. Start a new project                                                        | The application and a first `taito.yaml`                |
+| [2. Local development](/tutorial/02-local-development/)                       | Local runs with `taito compose`, database access, tasks |
+| [3. Version control and checks](/tutorial/03-version-control/)                | Git, commit conventions and a `check` task              |
+| [4. Remote environments](/tutorial/04-remote-environments/)                   | A `dev` environment on Kubernetes, deployed with Helm   |
+| [5. Configuration and secrets](/tutorial/05-configuration-and-secrets/)       | Per-environment settings and a database password secret |
+| [6. Databases and files](/tutorial/06-databases-and-files/)                   | Migrations, example data and a database in `dev`        |
+| [7. Cloud services and Terraform](/tutorial/07-cloud-services-and-terraform/) | The `dev` infrastructure as a Terraform module          |
+| [8. Production setup](/tutorial/08-production-setup/)                         | A `prod` environment and the first release              |
+| [9. Running in production](/tutorial/09-running-in-production/)               | Daily checks, dashboards and a practice incident        |
+| [10. Custom tasks and plugins](/tutorial/10-custom-tasks-and-plugins/)        | A smoke test in every deployment and a shared plugin    |
+| [11. Zones and next steps](/tutorial/11-zones/)                               | The shared infrastructure behind the environments       |
+
+Chapters 1 to 3 need only Docker. Chapters 4 to 7 use a local
+[kind](https://kind.sigs.k8s.io/) cluster, so you need no cloud account until
+chapter 8.
+
+## Goals
+
+- Create the example project: a static web app, a small API server and a
+  PostgreSQL database, run with Docker Compose.
+- Write a first `taito.yaml` with the Compose project, the database and the
+  project links.
+- Check the configuration with `taito config validate`,
+  `taito config explain` and `taito doctor`.
+
+At the end of the chapter you have a `notebook` directory with the
+application, a Compose file and a `taito.yaml` that Taito accepts.
+
+## Before you start
+
+- [Install Taito CLI](/start/installation/), Docker with Docker Compose 2,
+  and the PostgreSQL client `psql`. Taito runs the tools installed on your
+  computer; it does not bring its own.
+- Know the basics of the command line, Git and Docker. If Docker is new to
+  you, the [Docker getting started guide](https://docs.docker.com/get-started/)
+  is a good companion to this tutorial.
+
+## How Taito sees a project
+
+A Taito project is a directory with a `taito.yaml` at its root. The file does
+not replace your Compose file, Helm chart or Terraform modules. It tells Taito
+where they are and how the parts are named, so that the same commands work in
+every project: `taito compose start`, `taito database connect database`,
+`taito deploy --env dev app`. Read
+[Projects and taito.yaml](/concepts/projects-and-taito-yaml/) for the full
+picture.
+
+The example project of this tutorial is called **notebook**:
+
+| Part       | What it is                                     | Local address           |
+| ---------- | ---------------------------------------------- | ----------------------- |
+| `web`      | A static page served by nginx                  | `http://localhost:8080` |
+| `server`   | A Node.js API without dependencies             | `http://localhost:8081` |
+| `database` | PostgreSQL, which later chapters give a schema | `127.0.0.1:5433`        |
+
+## Create the application
+
+<Steps>
+
+1. Create the project directory:
+
+   ```bash
+   mkdir notebook && cd notebook
+   ```
+
+2. Add the web page:
+
+   ```html title="web/index.html"
+   <!doctype html>
+   <html lang="en">
+     <head>
+       <meta charset="utf-8" />
+       <title>Notebook</title>
+     </head>
+     <body>
+       <h1>Notebook</h1>
+       <p id="message">Loading…</p>
+       <script>
+         fetch('http://localhost:8081/')
+           .then((response) => response.json())
+           .then((body) => {
+             document.getElementById('message').textContent = body.message;
+           });
+       </script>
+     </body>
+   </html>
+   ```
+
+3. Add the API server and its Dockerfile. The server answers `/healthz` for
+   health checks, and returns a message from the `API_MESSAGE` environment
+   variable on every other path:
+
+   ```js title="server/index.mjs"
+   import http from 'node:http';
+
+   const message = process.env.API_MESSAGE ?? 'Hello';
+
+   http
+     .createServer((request, response) => {
+       response.setHeader('content-type', 'application/json');
+       response.setHeader('access-control-allow-origin', '*');
+       if (request.url === '/healthz') {
+         response.end(JSON.stringify({ status: 'ok' }));
+         return;
+       }
+       response.end(JSON.stringify({ message }));
+     })
+     .listen(8080);
+   ```
+
+   ```dockerfile title="server/Dockerfile"
+   FROM node:24-alpine
+   WORKDIR /app
+   COPY index.mjs .
+   USER node
+   EXPOSE 8080
+   CMD ["node", "index.mjs"]
+   ```
+
+4. Add a Compose file that runs the three parts. The database is published on
+   port 5433, so that it does not clash with a PostgreSQL server that may
+   already run on 5432:
+
+   ```yaml title="compose.yaml"
+   services:
+     web:
+       image: nginx:alpine
+       ports:
+         - '8080:80'
+       volumes:
+         - ./web:/usr/share/nginx/html:ro
+     server:
+       build: ./server
+       environment:
+         API_MESSAGE: Hello from your laptop
+       ports:
+         - '8081:8080'
+     database:
+       image: postgres:17-alpine
+       environment:
+         POSTGRES_DB: notebook
+         POSTGRES_USER: notebook
+         POSTGRES_PASSWORD: secret
+       ports:
+         - '5433:5432'
+       volumes:
+         - database:/var/lib/postgresql/data
+
+   volumes:
+     database: {}
+   ```
+
+</Steps>
+
+## Describe the project to Taito
+
+<Steps>
+
+1. Add `taito.yaml` to the project root:
+
+   ```yaml title="taito.yaml"
+   # yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito.schema.json
+   version: 1
+
+   compose:
+     projectName: notebook
+     files: [compose.yaml]
+
+   databases:
+     database:
+       dialect: postgres
+       host: 127.0.0.1
+       port: 5433
+       name: notebook
+       user: notebook
+       passwordEnv: NOTEBOOK_DB_PASSWORD
+
+   links:
+     web:
+       url: http://localhost:8080
+       description: The web app
+     api:
+       url: http://localhost:8081
+       description: The API
+   ```
+
+   - `compose` names the Compose project and its files.
+   - `databases` describes how to reach the database. The password is not in
+     the file: `passwordEnv` names the environment variable that holds it.
+   - `links` lists the addresses of the project.
+
+   The first line connects the file to its JSON Schema, so editors with the
+   YAML language server (such as VS Code with the Red Hat YAML extension)
+   complete and check the settings as you type.
+
+2. Validate the file:
+
+   ```bash
+   taito config validate
+   ```
+
+3. See how Taito reads it:
+
+   ```bash
+   taito config explain
+   ```
+
+4. Check that the tools the project needs are installed:
+
+   ```bash
+   taito doctor
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito config validate` prints `Valid configuration:` and the path of your
+  `taito.yaml`. `taito config explain` lists the database (`database (postgres,
+  127.0.0.1:5433/notebook)`), and `taito doctor` shows a path for `docker`,
+  `docker compose` and `psql`. A tool marked `not found on PATH` needs to be
+  installed before the chapter that uses it. You can ignore the `Compatibility
+  runtime` line: this tutorial does not use it.
+</Aside>
+
+## Starting from a template instead
+
+For a real project you would usually start from a
+[project template](/extend/templates/), such as
+[full-stack-template](https://github.com/TaitoUnited/full-stack-template),
+which comes with application code, CI/CD and infrastructure. The templates
+still ship a Taito CLI 1.x `taito-config.sh`; `taito config migrate --write`
+converts it to a `taito.yaml`, and
+[Migrate to the Go version](/legacy/migrate/) explains what to review. This
+tutorial builds the project by hand, so that you see every part.
+
+## Exercises
+
+1. Break the file on purpose: change `dialect: postgres` to
+   `dialect: oracle`, run `taito config validate`, and read the error. Then
+   undo the change.
+2. Run `taito --help` and `taito database connect --help`. Find the global
+   options, and note that they come after the command words, as in
+   `taito links --output json`.
+3. Add a link named `docs` that points to this tutorial, and check it with
+   `taito links`.
+
+## Learn more
+
+- [Projects and taito.yaml](/concepts/projects-and-taito-yaml/)
+- [Write taito.yaml](/guides/configure/write-taito-yaml/)
+- [Validate and explain configuration](/guides/configure/validate-and-explain/)
+- [Command-line basics](/start/command-line-basics/)
+- Reference: [`taito.yaml`](/reference/config/),
+  [`compose`](/reference/config/compose/),
+  [`databases`](/reference/config/databases/),
+  [`taito config`](/reference/cli/config/), [`taito doctor`](/reference/cli/doctor/)

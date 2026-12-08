@@ -1,0 +1,15 @@
+/* Brand accent colours, from the Taito green scale of the former theme.ts. */
+
+/* Dark mode */
+:root {
+  --sl-color-accent-low: #023118;
+  --sl-color-accent: #00c45c;
+  --sl-color-accent-high: #adfdd3;
+}
+
+/* Light mode */
+:root[data-theme='light'] {
+  --sl-color-accent-low: #adfdd3;
+  --sl-color-accent: #00803c;
+  --sl-color-accent-high: #004520;
+}

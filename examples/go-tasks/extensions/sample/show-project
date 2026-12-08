@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+printf 'Project directory: %s\n' "$(pwd -P)"

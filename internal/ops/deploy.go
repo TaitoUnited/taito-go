@@ -1,0 +1,265 @@
+// Package ops turns a resolved project configuration into provider requests
+// and command plans. Command-line parsing and output stay in internal/cli.
+package ops
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"strconv"
+
+	"github.com/TaitoUnited/taito-cli/internal/helm"
+	"github.com/TaitoUnited/taito-cli/internal/image"
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+	"github.com/TaitoUnited/taito-cli/internal/terraform"
+)
+
+var imageTagPattern = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$`)
+
+// ValidImageTag reports whether tag can be passed to deployment steps.
+func ValidImageTag(tag string) bool { return imageTagPattern.MatchString(tag) }
+
+// Terraform plans a provider operation for a configured module.
+func Terraform(config project.Effective, alias, operation, imageTag string) ([]process.Command, error) {
+	switch operation {
+	case "apply", "plan", "destroy", "output":
+	default:
+		return nil, fmt.Errorf("unknown Terraform module action %q", operation)
+	}
+
+	module, ok := config.Deployments.Terraform[alias]
+
+	if !ok {
+		return nil, fmt.Errorf("configure Terraform module %q in %s", alias, config.Path)
+	}
+
+	var backend []string
+
+	for _, path := range module.BackendConfigs {
+		backend = append(backend, "-backend-config="+path)
+	}
+
+	initOptions := module.InitOptions
+
+	if operation == "plan" {
+		initOptions = nil
+	}
+
+	operationOptions := module.ApplyOptions
+
+	if operation == "destroy" {
+		operationOptions = module.DestroyOptions
+	}
+
+	request := terraform.Deployment{
+		Directory: filepath.Join(config.Directory, module.Directory), State: module.State, Backend: backend,
+		InitOptions: initOptions, PlanOptions: module.PlanOptions, ApplyOptions: operationOptions,
+		ImportState: module.ImportState && operation == "apply",
+	}
+
+	var options []string
+
+	if operation == "output" {
+		if module.State != "" {
+			options = []string{"-state=" + module.State}
+		}
+
+		command, err := request.Action(operation, options)
+
+		return []process.Command{command}, err
+	}
+
+	if imageTag != "" && module.ImageTagVariable != "" {
+		options = append(options, "-var="+module.ImageTagVariable+"="+imageTag)
+	}
+
+	return request.Commands(operation, options)
+}
+
+func helmRelease(config project.Effective, alias string) (helm.Release, project.HelmRelease, error) {
+	if config.Kubernetes == nil {
+		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure kubernetes.context and kubernetes.namespace in %s", config.Path)
+	}
+
+	target, ok := config.Deployments.Helm[alias]
+
+	if !ok {
+		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure Helm release %q in %s", alias, config.Path)
+	}
+
+	release := helm.Release{Context: config.Kubernetes.Context, Namespace: config.Kubernetes.Namespace, Directory: config.Directory}
+
+	return release, target, nil
+}
+
+// HelmHistory lists the revisions of the release with the given alias.
+func HelmHistory(config project.Effective, alias string) ([]process.Command, error) {
+	release, target, err := helmRelease(config, alias)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return release.Commands("history", []string{target.Name})
+}
+
+// HelmRollback rolls the release back to revision.
+func HelmRollback(config project.Effective, alias, revision string) ([]process.Command, error) {
+	release, target, err := helmRelease(config, alias)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if number, err := strconv.ParseUint(revision, 10, 32); err != nil || number == 0 {
+		return nil, fmt.Errorf("invalid Helm revision %q", revision)
+	}
+
+	return release.Commands("rollback", []string{target.Name, revision})
+}
+
+// HelmUpgrade installs or upgrades the release. A dry run renders the
+// release on the client.
+func HelmUpgrade(config project.Effective, alias string, dryRun bool, imageTag string) ([]process.Command, error) {
+	release, target, err := helmRelease(config, alias)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var options []string
+
+	if dryRun {
+		options = append(options, "--dry-run=client", "--hide-secret")
+	}
+
+	if target.Install {
+		options = append(options, "--install")
+	}
+
+	if target.Wait {
+		options = append(options, "--wait")
+	}
+
+	if target.SkipCRDs {
+		options = append(options, "--skip-crds")
+	}
+
+	for _, file := range target.Values {
+		options = append(options, "--values", filepath.Join(config.Directory, file))
+	}
+
+	if imageTag != "" && target.ImageTagValue != "" {
+		options = append(options, "--set-string", target.ImageTagValue+"="+imageTag)
+	}
+
+	options = append(options, target.Name, filepath.Join(config.Directory, target.Chart))
+
+	return release.Commands("upgrade", options)
+}
+
+type WorkflowPlan struct {
+	Steps       []WorkflowStep
+	Destructive bool
+}
+
+type WorkflowStep struct {
+	Commands []process.Command
+	Task     string
+}
+
+// Workflow resolves every provider step before execution begins.
+func Workflow(config project.Effective, name string, dryRun bool, imageTag string) (WorkflowPlan, error) {
+	workflow, ok := config.Deployments.Workflows[name]
+
+	if !ok {
+		return WorkflowPlan{}, fmt.Errorf("configure deployment workflow %q in %s", name, config.Path)
+	}
+
+	var plan WorkflowPlan
+
+	bound := false
+
+	for i, step := range workflow {
+		destructive := step.Action == "destroy" || step.Action == "uninstall"
+		plan.Destructive = plan.Destructive || destructive
+
+		if dryRun && (destructive || step.Task != "") {
+			return WorkflowPlan{}, fmt.Errorf("use --plan to preview workflow %q with a task or teardown step", name)
+		}
+
+		var steps []process.Command
+		var err error
+
+		switch {
+		case step.Terraform != "":
+			action := step.Action
+
+			if action == "" {
+				action = "apply"
+			}
+
+			if dryRun && action == "apply" {
+				action = "plan"
+			}
+
+			bound = bound || action != "output" && config.Deployments.Terraform[step.Terraform].ImageTagVariable != ""
+			steps, err = Terraform(config, step.Terraform, action, imageTag)
+		case step.Helm != "" && (step.Action == "" || step.Action == "upgrade"):
+			bound = bound || config.Deployments.Helm[step.Helm].ImageTagValue != ""
+			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag)
+		case step.Helm != "":
+			steps, err = helmWorkflowStep(config, step.Helm, step.Action)
+		}
+
+		if err != nil {
+			return WorkflowPlan{}, fmt.Errorf("workflow %q step %d: %w", name, i+1, err)
+		}
+
+		plan.Steps = append(plan.Steps, WorkflowStep{Commands: steps, Task: step.Task})
+	}
+
+	if imageTag != "" && !bound {
+		return WorkflowPlan{}, errors.New("configure imageTagVariable or imageTagValue on a deployment step to pass an image tag")
+	}
+
+	return plan, nil
+}
+
+func helmWorkflowStep(config project.Effective, alias, action string) ([]process.Command, error) {
+	release, target, err := helmRelease(config, alias)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return release.Commands(action, []string{target.Name})
+}
+
+// Image builds (bake) or promotes the image target with the given alias.
+func Image(config project.Effective, operation, alias string) (process.Command, error) {
+	target, ok := config.Images[alias]
+
+	if !ok {
+		return process.Command{}, fmt.Errorf("configure image target %q in %s", alias, config.Path)
+	}
+
+	switch operation {
+	case "bake":
+		if target.BakeFile == "" {
+			return process.Command{}, fmt.Errorf("configure a Bake file for image target %q", alias)
+		}
+
+		return image.BakeFile(config.Directory, filepath.Join(config.Directory, target.BakeFile), target.Builder, target.BakeTarget), nil
+	case "promote":
+		if target.Promote == nil {
+			return process.Command{}, fmt.Errorf("configure a promotion for image target %q", alias)
+		}
+
+		return image.Promotion(config.Directory, target.Promote.From, target.Promote.To)
+	default:
+		return process.Command{}, fmt.Errorf("unknown image operation %q", operation)
+	}
+}

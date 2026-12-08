@@ -1,0 +1,211 @@
+---
+title: 2. Local development
+description: 'Run the example project locally with taito compose: start, status, logs, shells, the database client and project tasks.'
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+In this chapter you run the notebook project on your computer, look inside the
+running containers, connect to the database, and add your first project
+tasks.
+
+## Goals
+
+- Start, inspect and stop the project with `taito compose`.
+- Follow logs, open a shell and run commands in a container.
+- Connect to the local database with `taito database connect`.
+- Add project tasks to `taito.yaml` and run them with `taito task run`.
+
+At the end of the chapter the project runs on your computer, and
+`taito.yaml` has two tasks that anyone on the team can run.
+
+## Before you start
+
+- Finish [chapter 1](/tutorial/01-start-a-new-project/).
+- Have `curl` installed, for the task in this chapter.
+
+## How local commands work
+
+The `taito compose` commands run `docker compose` with the project name and
+files of the `compose` section, so they work from any directory of the
+project. Commands without `--env` use the base settings of `taito.yaml`,
+which in this project describe your computer. Add `--plan` to any of them to
+see the Docker command without running it. See
+[Containers and tools](/concepts/containers-and-tools/).
+
+## Run the project
+
+<Steps>
+
+1. Preview the command, then start the containers in the background:
+
+   ```bash
+   taito compose start --plan
+   taito compose start --detach
+   ```
+
+2. Check the containers:
+
+   ```bash
+   taito compose status
+   ```
+
+3. Open the web app and the API:
+
+   ```bash
+   taito links
+   taito open web
+   ```
+
+   The page shows `Hello from your laptop`, which comes from the API.
+
+4. Follow the logs of the API server. Press Ctrl-C to stop following:
+
+   ```bash
+   taito compose logs server
+   ```
+
+5. Run a command in the running server container, and open a shell in it.
+   Type `exit` to leave the shell:
+
+   ```bash
+   taito compose exec server node --version
+   taito compose shell server
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito compose status` lists three running containers, `web`, `server` and
+  `database`, and `http://localhost:8081/` answers
+  `{"message":"Hello from your laptop"}`.
+</Aside>
+
+## Change the configuration
+
+<Steps>
+
+1. Change the `API_MESSAGE` value of the `server` service in `compose.yaml`,
+   for example to `Hello again from your laptop`.
+
+2. Rebuild and restart the service:
+
+   ```bash
+   taito compose recreate server
+   ```
+
+   `taito compose restart` would restart the existing container with its old
+   configuration. Use `recreate` after a change in `compose.yaml`, and after
+   a change in the server code, because the server image is built from it.
+
+3. Reload the web page and check the new message.
+
+</Steps>
+
+## Connect to the database
+
+<Steps>
+
+1. Export the password that `passwordEnv` names. It matches
+   `POSTGRES_PASSWORD` in `compose.yaml`:
+
+   ```bash
+   export NOTEBOOK_DB_PASSWORD=secret
+   ```
+
+   Put it in your shell profile or a tool such as
+   [direnv](https://direnv.net/) so that you do not need to repeat it.
+
+2. Open `psql` on the local database:
+
+   ```bash
+   taito database connect database
+   ```
+
+3. Run a query and leave the client:
+
+   ```sql
+   select current_user, version();
+   \q
+   ```
+
+</Steps>
+
+## Add project tasks
+
+Tasks are the project's own commands. They run an executable with fixed
+arguments, on your computer or in a container image, so they work the same
+for everyone and in CI/CD.
+
+<Steps>
+
+1. Add a `tasks` section to `taito.yaml`:
+
+   ```yaml title="taito.yaml"
+   tasks:
+     check-api:
+       description: Check that the API answers
+       command: [curl, -fsS, http://localhost:8081/healthz]
+     lint-server:
+       description: Check the syntax of the API server
+       image: node:24-alpine
+       command: [node, --check, server/index.mjs]
+   ```
+
+   `lint-server` runs in the `node:24-alpine` image with the project mounted
+   at `/project`, so it needs no Node.js on your computer.
+
+2. List and run the tasks:
+
+   ```bash
+   taito task list
+   taito task run check-api
+   taito task run lint-server
+   ```
+
+3. See what a task would run:
+
+   ```bash
+   taito task run --plan lint-server
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito task run check-api` prints `{"status":"ok"}`, and
+  `taito task run lint-server` prints nothing and exits with status 0. The plan
+  of `lint-server` shows a `docker run` command with `--workdir /project`.
+</Aside>
+
+## Stop the project
+
+```bash
+taito compose stop
+```
+
+`taito compose down` also removes the containers, and
+`taito compose down --volumes` removes the database data as well.
+
+## Exercises
+
+1. Arguments after the task name are appended to the task's command. Run
+   `taito task run check-api --include` and look at the response headers.
+   Why does `taito task run check-api --env dev` not select an environment?
+   (See [Command-line basics](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).)
+2. Stop the project with `taito compose stop`, start only the database with
+   `taito compose start database`, and check with `taito compose status`.
+   With a service name, `start` starts its existing container; `--detach` and
+   `--clean` apply only to the whole project.
+3. Run `taito compose start --verbose --detach` and find the `docker compose`
+   command in the output.
+4. Add a task named `psql-version` that runs `psql --version`, and run it.
+
+## Learn more
+
+- [Start, stop and restart](/guides/local-development/start-and-stop/)
+- [Logs, shell and exec](/guides/local-development/logs-shell-exec/)
+- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/)
+- [Connect and proxy](/guides/databases/connect/)
+- [Project tasks](/extend/tasks/)
+- Reference: [`taito compose`](/reference/cli/compose/),
+  [`taito task`](/reference/cli/task/), [`tasks`](/reference/config/tasks/)

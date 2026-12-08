@@ -1,0 +1,222 @@
+package project
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// TerraformModule is a Terraform root module that workflows and `taito terraform
+// module plan` and `apply` run.
+type TerraformModule struct {
+	// Directory is the module, relative to the project root.
+	Directory string `yaml:"directory" schema:"required,pattern=relativePath"`
+	// State is a local state file, passed to Terraform as `-state`.
+	// Terraform runs in the module directory, so the path is relative to
+	// `directory`, not to the project root. Remote backends ignore it.
+	State string `yaml:"state" schema:"pattern=modulePath" default:"the backend of the module"`
+	// BackendConfigs are backend configuration files, passed to `terraform
+	// init` as `-backend-config`. Terraform runs in the module directory, so
+	// the paths are relative to `directory`, not to the project root.
+	BackendConfigs []string `yaml:"backendConfigs" schema:"items=modulePath"`
+	// InitOptions are extra options of terraform init.
+	InitOptions []string `yaml:"initOptions"`
+	// PlanOptions are extra options of terraform plan.
+	PlanOptions []string `yaml:"planOptions"`
+	// ApplyOptions are extra options of terraform apply.
+	ApplyOptions []string `yaml:"applyOptions"`
+	// DestroyOptions are extra options of terraform destroy.
+	DestroyOptions []string `yaml:"destroyOptions"`
+	// ImportState runs the `import_state` script of the module directory, if
+	// there is one, after `terraform init`, except for plan.
+	ImportState bool `yaml:"importState"`
+	// ImageTagVariable is the Terraform variable that gets the `--image-tag`
+	// of `taito deploy` and the `taito environment` commands.
+	ImageTagVariable string `yaml:"imageTagVariable" schema:"pattern=variable"`
+}
+
+// HelmRelease is a Helm release that workflows and the `taito helm` commands
+// manage, in the namespace of the `kubernetes` section.
+type HelmRelease struct {
+	// Name is the release name.
+	Name string `yaml:"name" schema:"required,pattern=dnsLabel,maxLength=53"`
+	// Chart is the chart directory, relative to the project root.
+	Chart string `yaml:"chart" schema:"required,pattern=relativePath"`
+	// Values are values files, relative to the project root, in the order
+	// Helm reads them.
+	Values []string `yaml:"values" schema:"items=relativePath"`
+	// Install installs the release when it does not exist yet, with `helm
+	// upgrade --install`.
+	Install bool `yaml:"install"`
+	// Wait waits until the resources of the release are ready.
+	Wait bool `yaml:"wait"`
+	// SkipCRDs leaves out the custom resource definitions of the chart.
+	SkipCRDs bool `yaml:"skipCRDs"`
+	// ImageTagValue is the dot-separated chart value, such as `image.tag`,
+	// that gets the `--image-tag` of `taito deploy` and the `taito
+	// environment` commands.
+	ImageTagValue string `yaml:"imageTagValue" schema:"pattern=valuePath"`
+}
+
+// DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`
+// and `task`.
+type DeploymentStep struct {
+	// Terraform names a module of deployments.terraform to run.
+	Terraform string `yaml:"terraform"`
+	// Helm names a release of deployments.helm to run.
+	Helm string `yaml:"helm"`
+	// Task names a task to run, from `tasks` or a plugin.
+	Task string `yaml:"task"`
+	// Action is what the step does: for Terraform `apply` (the default),
+	// `plan`, `destroy` or `output`, and for Helm `upgrade` (the default),
+	// `uninstall` or `status`. Task steps take no action.
+	Action string `yaml:"action" schema:"enum=apply|plan|destroy|output|upgrade|uninstall|status" default:"apply for Terraform, upgrade for Helm"`
+}
+
+// Deployments configures what `taito deploy` and the `taito environment`
+// commands run.
+type Deployments struct {
+	// Terraform configures Terraform modules by name.
+	Terraform map[string]TerraformModule `yaml:"terraform" schema:"keys=name"`
+	// Helm configures Helm releases by name.
+	Helm map[string]HelmRelease `yaml:"helm" schema:"keys=name"`
+	// Workflows are ordered lists of steps that `taito deploy` and the
+	// `taito environment` commands run, by name. A workflow stops at the
+	// first step that fails.
+	Workflows map[string][]DeploymentStep `yaml:"workflows" schema:"keys=name,minItems=1"`
+	// Lifecycle maps the `taito environment` commands (`apply`, `destroy`,
+	// `init`, `output` and `info`) to the workflows they run.
+	Lifecycle map[string]string `yaml:"lifecycle" schema:"keyenum=apply|destroy|init|output|info"`
+}
+
+func (config Deployments) validate() error {
+	problems := []error{
+		validateEach(config.Terraform, "Terraform module", []string{"deployments", "terraform"}, TerraformModule.validate),
+		validateEach(config.Helm, "Helm release", []string{"deployments", "helm"}, HelmRelease.validate),
+		validateEach(config.Workflows, "workflow", []string{"deployments", "workflows"}, config.validateWorkflow),
+	}
+
+	for _, action := range slices.Sorted(maps.Keys(config.Lifecycle)) {
+		path := []string{"deployments", "lifecycle", action}
+
+		switch action {
+		case "apply", "destroy", "init", "output", "info":
+			if _, found := config.Workflows[config.Lifecycle[action]]; !found {
+				problems = append(problems, entry(fmt.Errorf("unknown workflow %q", config.Lifecycle[action]), path...))
+			}
+		default:
+			problems = append(problems, entry(fmt.Errorf("unknown environment action %q", action), path...))
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
+func (module TerraformModule) validate(name string) error {
+	if !localPath(module.Directory) || module.State != "" && !localPath(module.State) {
+		return fmt.Errorf("deployments.terraform entry %q needs a relative directory, and a relative state path if it sets one", name)
+	}
+
+	for _, path := range module.BackendConfigs {
+		if !localPath(path) {
+			return fmt.Errorf("deployments.terraform entry %q has an invalid backend config path %q", name, path)
+		}
+	}
+
+	if module.ImageTagVariable != "" && !environmentVariableName.MatchString(module.ImageTagVariable) {
+		return fmt.Errorf("deployments.terraform entry %q has an invalid imageTagVariable", name)
+	}
+
+	for _, option := range slices.Concat(module.InitOptions, module.PlanOptions, module.ApplyOptions, module.DestroyOptions) {
+		flag, _, _ := strings.Cut(option, "=")
+
+		switch strings.TrimLeft(flag, "-") {
+		case "", "chdir", "state", "state-out", "backend-config":
+			return fmt.Errorf("deployments.terraform entry %q uses a flag managed by Taito: %s", name, flag)
+		}
+
+		if strings.ContainsRune(option, 0) {
+			return fmt.Errorf("deployments.terraform entry %q has an option containing a null byte", name)
+		}
+	}
+
+	return nil
+}
+
+func (release HelmRelease) validate(name string) error {
+	if !localPath(release.Chart) {
+		return fmt.Errorf("deployments.helm entry %q needs a relative chart path", name)
+	}
+
+	if !validDNSLabel(release.Name, 53) {
+		return fmt.Errorf("deployments.helm entry %q needs a release name that is a lowercase DNS label of up to 53 characters", name)
+	}
+
+	for _, path := range release.Values {
+		if !localPath(path) {
+			return fmt.Errorf("deployments.helm entry %q has an invalid values path %q", name, path)
+		}
+	}
+
+	if release.ImageTagValue != "" {
+		for key := range strings.SplitSeq(release.ImageTagValue, ".") {
+			if !ValidName(key) {
+				return fmt.Errorf("deployments.helm entry %q needs a dot-separated imageTagValue", name)
+			}
+		}
+	}
+
+	return nil
+}
+
+func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) error {
+	if len(steps) == 0 {
+		return fmt.Errorf("deployments.workflows entry %q needs at least one step", name)
+	}
+
+	for index, step := range steps {
+		selected := 0
+
+		for _, target := range []string{step.Terraform, step.Helm, step.Task} {
+			if target != "" {
+				selected++
+			}
+		}
+
+		if selected != 1 {
+			return fmt.Errorf("deployments.workflows entry %q step %d must select one Terraform module, Helm release or task", name, index+1)
+		}
+
+		switch {
+		case step.Terraform != "":
+			if _, ok := config.Terraform[step.Terraform]; !ok {
+				return fmt.Errorf("deployments.workflows entry %q step %d refers to unknown Terraform module %q", name, index+1, step.Terraform)
+			}
+
+			switch step.Action {
+			case "", "apply", "plan", "destroy", "output":
+			default:
+				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Terraform action %q", name, index+1, step.Action)
+			}
+		case step.Helm != "":
+			if _, ok := config.Helm[step.Helm]; !ok {
+				return fmt.Errorf("deployments.workflows entry %q step %d refers to unknown Helm release %q", name, index+1, step.Helm)
+			}
+
+			switch step.Action {
+			case "", "upgrade", "uninstall", "status":
+			default:
+				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Helm action %q", name, index+1, step.Action)
+			}
+		case step.Action != "":
+			return fmt.Errorf("deployments.workflows entry %q step %d configures an action for a task", name, index+1)
+		}
+	}
+
+	return nil
+}
+
+func localPath(path string) bool { return filepath.IsLocal(path) && !strings.ContainsRune(path, 0) }

@@ -1,0 +1,255 @@
+---
+title: Your first remote environment
+description: Describe a dev environment in taito.yaml, provision it with taito environment apply, deploy to it with taito deploy, and open its links.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+This guide adds a `dev` environment to a project, provisions its
+infrastructure with Terraform, deploys the application with Helm, and opens
+the result. The commands only run what `taito.yaml` describes, so most of the
+work is writing that description once.
+
+## Before you start
+
+- Finish the [Quick start](/start/quick-start/), or have a project with a
+  `taito.yaml`.
+- Have a Terraform module for the infrastructure of the environment and a Helm
+  chart for the application, in the project repository. This guide uses
+  `terraform/` and `helm/`.
+- Install `terraform`, `helm` and `kubectl`, and sign in to your cloud
+  provider with its own CLI, such as `gcloud auth login`. Taito uses your
+  existing credentials and `kubectl` context; it does not sign in for you.
+- Read [Environments and overrides](/concepts/environments/) for how the
+  `environments` section works.
+
+## Steps
+
+<Steps>
+
+1. Tell Taito which cluster and namespace the environment uses, and which
+   workloads it has. Add a `kubernetes` section and a `dev` environment to
+   `taito.yaml`:
+
+   ```yaml title="taito.yaml"
+   kubernetes:
+     context: acme-dev-cluster
+     namespace: quickstart-dev
+     selector: app.kubernetes.io/instance=quickstart
+     targets:
+       web:
+         selector: app.kubernetes.io/name=web
+         controller: deployment/quickstart-web
+
+   environments:
+     dev:
+       links:
+         web:
+           url: https://quickstart-dev.example.com
+           description: The web server in dev
+   ```
+
+   `context` is a context of your kubeconfig (`kubectl config get-contexts`
+   lists them). The `dev` block overrides only the link; the other settings
+   apply to every environment unless an environment overrides them.
+
+2. Describe the deployment: the Terraform module, the Helm release, and the
+   workflows that run them in order. `deployments.lifecycle` connects the
+   `taito environment` commands to workflows:
+
+   ```yaml title="taito.yaml"
+   deployments:
+     terraform:
+       infra:
+         directory: terraform
+     helm:
+       web:
+         name: quickstart-web
+         chart: helm
+         values: [helm/values-dev.yaml]
+         install: true
+         wait: true
+         imageTagValue: image.tag
+     workflows:
+       provision:
+         - terraform: infra
+       app:
+         - helm: web
+       inspect:
+         - terraform: infra
+           action: output
+         - helm: web
+           action: status
+       teardown:
+         - helm: web
+           action: uninstall
+         - terraform: infra
+           action: destroy
+     lifecycle:
+       apply: provision
+       output: inspect
+       destroy: teardown
+   ```
+
+3. Validate the file and check the tools:
+
+   ```bash
+   taito config validate
+   taito doctor --env dev
+   ```
+
+4. Preview what provisioning would run, first as commands and then as a
+   Terraform plan:
+
+   ```bash
+   taito environment apply --env dev --plan
+   taito environment apply --env dev --dry-run
+   ```
+
+   `--plan` prints the commands and runs nothing. `--dry-run` runs them in
+   simulation mode: `terraform plan` instead of `terraform apply`, and Helm
+   with `--dry-run=client`.
+
+5. Provision the environment:
+
+   ```bash
+   taito environment apply --env dev
+   ```
+
+   Taito runs `terraform init` and `terraform apply` in `terraform/`.
+   Terraform shows its plan and asks you to confirm it.
+
+6. Deploy the application with an image tag:
+
+   ```bash
+   taito deploy --env dev --image-tag 1.0.0 app
+   ```
+
+   The `app` workflow runs `helm upgrade --install` with
+   `--set-string image.tag=1.0.0`, because the release sets
+   `imageTagValue: image.tag`. A Terraform module gets the tag through
+   `imageTagVariable` instead.
+
+7. Check the result and open the site:
+
+   ```bash
+   taito environment output --env dev
+   taito kubernetes status --env dev
+   taito links --env dev
+   taito open --env dev web
+   ```
+
+</Steps>
+
+## Expected result
+
+- `taito environment output --env dev` prints the Terraform outputs and the
+  Helm release status.
+- `taito kubernetes status --env dev` lists the workloads that match
+  `kubernetes.selector` in the `quickstart-dev` namespace.
+- `taito open --env dev web` opens `https://quickstart-dev.example.com` in
+  your browser.
+
+A workflow runs its steps in order and stops at the first step that fails,
+with a message such as `step 2 of 3 failed: terraform apply`.
+
+## Variations
+
+<Tabs>
+  <TabItem label="Kubernetes and Helm">
+    The steps above. Add a `prod` environment the same way, overriding
+    `kubernetes.namespace`, `deployments.helm.web.values` and the links:
+
+    ```yaml title="taito.yaml"
+    environments:
+      prod:
+        kubernetes:
+          context: acme-prod-cluster
+          namespace: quickstart-prod
+        deployments:
+          helm:
+            web:
+              values: [helm/values-prod.yaml]
+    ```
+
+  </TabItem>
+  <TabItem label="Cloud Run and Terraform">
+    A Terraform module can deploy the Cloud Run service itself. Pass the image
+    tag to it with `imageTagVariable`, and add a `cloudRun` section so that the
+    `taito cloud-run` commands find the service:
+
+    ```yaml title="taito.yaml"
+    cloudRun:
+      project: acme-dev
+      region: europe-north1
+      targets:
+        web: quickstart-web
+
+    deployments:
+      terraform:
+        service:
+          directory: terraform
+          imageTagVariable: image_tag
+      workflows:
+        app:
+          - terraform: service
+      lifecycle:
+        apply: app
+    ```
+
+    ```bash
+    taito deploy --env dev --image-tag 1.0.0 app
+    taito cloud-run status --env dev web
+    ```
+
+    See [Deploy to Cloud Run](/guides/deploy/cloud-run/).
+
+  </TabItem>
+</Tabs>
+
+## Tear the environment down
+
+```bash
+taito environment destroy --env dev
+```
+
+Taito asks for confirmation before it runs a workflow that destroys
+resources. In CI/CD, or when stdin is not a terminal, pass `--yes`. See
+[Destroy an environment](/guides/environments/destroy/).
+
+## Troubleshooting
+
+- **`configure deployments.lifecycle.apply in …/taito.yaml`:** the
+  `taito environment` action has no workflow. Map it under
+  `deployments.lifecycle`.
+- **`environment "dev" is not defined`:** add `dev` under `environments`, even
+  as an empty mapping (`dev: {}`).
+- **`deployments.helm requires kubernetes.context and kubernetes.namespace`:**
+  Helm releases deploy into the namespace of the `kubernetes` section. Add
+  it.
+- **Authentication errors from `kubectl`, `helm`, `terraform` or `gcloud`:**
+  sign in with the provider's CLI and check the context with
+  `kubectl config current-context`. Run the command with `--verbose` to see
+  the failing tool command.
+- **`pass --yes to confirm when stdin is not a terminal`:** a destroying
+  workflow needs `--yes` in scripts and CI/CD.
+
+<Aside>
+  Projects created from Taito CLI 1.x templates provision environments with
+  their 1.x commands until they move to `deployments` workflows. See [Migrate to
+  the Go version](/legacy/migrate/).
+</Aside>
+
+## Related commands and settings
+
+- [Create an environment](/guides/environments/create/)
+- [Deployment workflows](/guides/deploy/workflows/)
+- [Helm](/guides/deploy/helm/) and [Terraform modules](/guides/deploy/terraform/)
+- [Project links](/guides/links-and-tools/links/)
+
+## Reference
+
+- [`taito environment`](/reference/cli/environment/)
+- [`taito deploy`](/reference/cli/deploy/)
+- [`deployments` in taito.yaml](/reference/config/deployments/)
+- [`kubernetes` in taito.yaml](/reference/config/kubernetes/)

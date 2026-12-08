@@ -1,0 +1,11 @@
+version: 1
+plugins: [extensions/sample/taito-plugin.yaml]
+tasks:
+  greet:
+    description: Print a greeting for the supplied name
+    command: [printf, 'Hello, %s\n']
+environments:
+  dev:
+    tasks:
+      greet:
+        command: [printf, 'Hello from dev, %s\n']

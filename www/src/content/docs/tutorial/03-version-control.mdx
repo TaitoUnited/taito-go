@@ -1,0 +1,157 @@
+---
+title: 3. Version control and checks
+description: Put the example project in Git, write Conventional Commits that release tooling can read, and add a check task to run before every push and in CI/CD.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Taito leaves Git to Git. This chapter puts the notebook project under version
+control and sets up two habits that later chapters rely on: commit messages
+that release tooling can read, and one command that checks the project before
+every push.
+
+## Goals
+
+- Put the project in Git with a suitable `.gitignore`.
+- Add a `check` task that runs every project check in one command.
+- Write commit messages in the Conventional Commits format.
+
+At the end of the chapter the project is a Git repository, and
+`taito task run check` is the one command that you, a Git hook and CI/CD run
+before code moves on.
+
+## Before you start
+
+- Finish [chapter 2](/tutorial/02-local-development/).
+- Have Git installed. A Git hosting service, such as GitHub or GitLab, is
+  optional.
+
+<Aside>
+  The Go version has no version control commands (Taito CLI 1.x had `taito vc`).
+  Use `git`, your Git host's CLI or your editor.
+</Aside>
+
+## Put the project in Git
+
+<Steps>
+
+1. Ignore files that must not be committed: local environment files with
+   passwords, temporary files such as database dumps, and the local
+   Terraform state and plugins of chapter 7:
+
+   ```text title=".gitignore"
+   .env
+   tmp/
+   .terraform/
+   *.tfstate
+   *.tfstate.backup
+   ```
+
+2. Create the repository and the first commit:
+
+   ```bash
+   git init --initial-branch=main
+   git add .
+   git commit -m 'feat: notebook web app, API and database'
+   ```
+
+3. Optionally, push it to your Git host, for example with the GitHub CLI:
+
+   ```bash
+   gh repo create notebook --private --source . --push
+   ```
+
+</Steps>
+
+## Add a check task
+
+A task runs one executable, so use a small script for several checks. The
+script can call `taito` itself.
+
+<Steps>
+
+1. Write the script and make it executable:
+
+   ```sh title="scripts/check.sh"
+   #!/bin/sh
+   set -e
+   taito config validate
+   taito task run lint-server
+   ```
+
+   ```bash
+   chmod +x scripts/check.sh
+   ```
+
+2. Add the task to the `tasks` section of `taito.yaml`, next to the tasks of
+   chapter 2:
+
+   ```yaml title="taito.yaml"
+   tasks:
+     check:
+       description: Run the project checks
+       command: [./scripts/check.sh]
+   ```
+
+3. Run it, and commit the result:
+
+   ```bash
+   taito task run check
+   git add .
+   git commit -m 'build: add a check task'
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito task run check` prints `Valid configuration:` and exits with status 0.
+  `taito task list` shows `check`, `check-api` and `lint-server`, and `git log
+  --oneline` shows two commits.
+</Aside>
+
+## Commit messages that drive releases
+
+Chapter 8 releases the project with a version number, and tools such as
+[semantic-release](https://github.com/semantic-release/semantic-release)
+compute that version from the commit messages. In the
+[Conventional Commits](https://www.conventionalcommits.org/) format:
+
+| Commit message                                   | Version change |
+| ------------------------------------------------ | -------------- |
+| `fix: return 404 for unknown paths`              | Patch: 1.0.1   |
+| `feat: list notes`                               | Minor: 1.1.0   |
+| `feat!: remove the message endpoint`             | Major: 2.0.0   |
+| `docs: describe the API`, `build: …`, `chore: …` | No release     |
+
+Work in short-lived branches, run `taito task run check` before you push, and
+merge through pull requests. See
+[Versioning and semantic release](/guides/build-and-release/versioning/).
+
+## Branches and environments
+
+Many teams map branches to environments: `dev` deploys to the dev
+environment, `main` to production. Taito does not read branch names; the
+mapping lives in your CI/CD configuration, which runs commands such as
+`taito deploy --env dev app`. You meet those commands in
+[chapter 4](/tutorial/04-remote-environments/), and the
+[CI/CD guides](/guides/ci-cd/overview/) show complete pipelines.
+
+## Exercises
+
+1. Write commit messages for a fixed typo in the page title, a new endpoint
+   that lists notes, and the removal of an endpoint that clients use. Which
+   version change does each one cause?
+2. Make `scripts/check.sh` also run `taito task run check-api`. What happens
+   when the project is not running? How would you keep the check useful in
+   CI/CD, where nothing runs?
+3. Add a Git `pre-push` hook that runs the check: write
+   `taito task run check` in `.git/hooks/pre-push` after a `#!/bin/sh` line,
+   make it executable, and push a branch.
+
+## Learn more
+
+- [Project tasks](/extend/tasks/)
+- [Versioning and semantic release](/guides/build-and-release/versioning/)
+- [How CI pipelines call Taito](/guides/ci-cd/overview/)
+- [Pro Git](https://git-scm.com/book/en/v2), a free book on Git
+- Reference: [`taito task`](/reference/cli/task/), [`tasks`](/reference/config/tasks/)

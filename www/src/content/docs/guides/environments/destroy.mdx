@@ -1,0 +1,162 @@
+---
+title: Destroy an environment
+description: Tear down a remote environment safely with taito environment destroy, previewing the teardown workflow first and confirming it with --yes in noninteractive runs.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`taito environment destroy` runs the teardown workflow that
+`deployments.lifecycle.destroy` names, for example uninstalling the Helm
+release and destroying the Terraform resources of the environment.
+
+## Before you start
+
+- Make sure that you have backups of the data that you need. A teardown
+  workflow can delete databases and storage; see
+  [Dump, import and restore](/guides/databases/dump-import-restore/).
+- You are signed in to the providers that the workflow uses.
+- Read [Create an environment](/guides/environments/create/) for the
+  workflow format.
+
+## Steps
+
+<Steps>
+
+1. Add a teardown workflow and map it to `destroy`. Remove the workloads
+   before the infrastructure that they run on:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   kubernetes:
+     context: example-cluster
+     namespace: example-dev
+
+   deployments:
+     terraform:
+       infra:
+         directory: infra/app
+     helm:
+       app:
+         name: example
+         chart: charts/app
+     workflows:
+       teardown:
+         - helm: app
+           action: uninstall
+         - terraform: infra
+           action: destroy
+     lifecycle:
+       destroy: teardown
+
+   environments:
+     dev: {}
+   ```
+
+2. Preview the commands, and check that they target the right environment:
+
+   ```bash
+   taito environment destroy --env dev --plan
+   ```
+
+3. Run the teardown and answer `y` to the confirmation:
+
+   ```bash
+   taito environment destroy --env dev
+   ```
+
+</Steps>
+
+## Expected result
+
+The preview lists the commands in order:
+
+```text
+# Configuration  /home/me/example/taito.yaml
+# Environment    dev
+cd /home/me/example && helm --kube-context example-cluster --namespace example-dev uninstall example
+cd /home/me/example/infra/app && terraform init -reconfigure
+cd /home/me/example/infra/app && terraform destroy
+```
+
+Without `--plan`, Taito asks first:
+
+```text
+Run teardown workflow "teardown" for dev? [y/N]
+```
+
+Any answer other than `y` or `yes` prints `Cancelled` and exits with status 130. After confirmation the steps run in order and stop at the first failure.
+`terraform destroy` asks for its own approval unless the module's
+`destroyOptions` include `-auto-approve`.
+
+## Variations
+
+<Tabs>
+  <TabItem label="Interactive">
+    Run the command in a terminal and answer the prompt, as in the steps above.
+  </TabItem>
+  <TabItem label="CI/CD and scripts">
+    Without a terminal, the command fails with
+    `pass --yes to confirm when stdin is not a terminal`. Confirm the teardown
+    explicitly, and let Terraform destroy without its own prompt:
+
+    ```bash
+    taito environment destroy --env dev --yes
+    ```
+
+    ```yaml title="taito.yaml"
+    deployments:
+      terraform:
+        infra:
+          directory: infra/app
+          destroyOptions: [-auto-approve]
+    ```
+
+  </TabItem>
+</Tabs>
+
+<Aside type="caution">
+  `environment destroy` always asks for confirmation, whatever the workflow
+  contains. Other commands ask too when their workflow has a `destroy` or
+  `uninstall` step, so a mistaken `lifecycle` mapping cannot tear down an
+  environment silently.
+</Aside>
+
+## Troubleshooting
+
+- **`use --plan to preview workflow "teardown" with a task or teardown step`:**
+  `--dry-run` cannot simulate teardown steps. Use `--plan`.
+- **`configure deployments.lifecycle.destroy in …/taito.yaml`:** add the
+  `destroy` key and a teardown workflow.
+- **The Helm release is already gone:** `helm uninstall` fails for a release
+  that does not exist, which stops the workflow. Check with
+  `taito helm history --env dev app`. To finish the teardown, add a workflow
+  with only the remaining steps to the configuration and run it with
+  `taito deploy`, which asks for the same confirmation:
+
+  ```yaml title="taito.yaml"
+  deployments:
+    workflows:
+      destroy-infra:
+        - terraform: infra
+          action: destroy
+  ```
+
+  ```bash
+  taito deploy --env dev destroy-infra
+  ```
+
+- **Secrets remain:** the Go version does not delete the secrets of `secrets`;
+  delete them in the secret store, or in Terraform if it created them.
+
+## Related commands and settings
+
+- [Create an environment](/guides/environments/create/)
+- [Deployment workflows](/guides/deploy/workflows/)
+- [Helm](/guides/deploy/helm/)
+- [Terraform modules](/guides/deploy/terraform/)
+
+### Reference
+
+- [`taito environment` commands](/reference/cli/environment/)
+- [`deployments` settings](/reference/config/deployments/)

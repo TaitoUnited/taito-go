@@ -1,0 +1,327 @@
+---
+title: 6. Databases and files
+description: Give the example database a schema with Sqitch migrations, load and dump data, reach the dev database through a proxy, and copy files to and from containers.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+The database of the notebook project is still empty. In this chapter you give
+it a schema with migrations, load example data, and run the same migrations
+against a database in the dev environment through a proxy.
+
+## Goals
+
+- Manage the schema with Sqitch migrations through `taito database migrate`.
+- Load, dump and recreate data with `taito database import`, `dump` and
+  `recreate`.
+- Reach a remote database through `taito database proxy`.
+- Copy files to and from containers and pods.
+
+At the end of the chapter the schema of notebook lives in Git as a Sqitch
+migration, and the same command deploys it to your local database and to the
+database in `dev`.
+
+## Before you start
+
+- Finish [chapter 5](/tutorial/05-configuration-and-secrets/).
+- Install [Sqitch](https://sqitch.org/download/) with its PostgreSQL driver,
+  and the PostgreSQL client tools (`psql`, `pg_dump`).
+- Start the project locally with `taito compose start --detach`, and export
+  `NOTEBOOK_DB_PASSWORD` as in [chapter 2](/tutorial/02-local-development/).
+
+## Migrations
+
+A migration is a numbered change to the schema, with a script that deploys it,
+one that reverts it and one that verifies it. Migrations live in Git, so every
+environment gets the same schema in the same order. Taito runs
+[Sqitch](https://sqitch.org/) with the connection settings of `taito.yaml`, so
+the command is the same for your computer and for `dev`. See
+[Schema migrations with Sqitch](/guides/databases/migrations/).
+
+## Add the schema
+
+<Steps>
+
+1. Create a Sqitch project in the `database` directory:
+
+   ```bash
+   mkdir database
+   (cd database && sqitch init notebook --engine pg)
+   ```
+
+2. Point the database at it in `taito.yaml`:
+
+   ```yaml title="taito.yaml" ins={9}
+   databases:
+     database:
+       dialect: postgres
+       host: 127.0.0.1
+       port: 5433
+       name: notebook
+       user: notebook
+       passwordEnv: NOTEBOOK_DB_PASSWORD
+       migrationsDirectory: database
+   ```
+
+3. Add a migration:
+
+   ```bash
+   taito database migrate add database notes -n 'Add notes table'
+   ```
+
+   Everything after the target `database` goes to Sqitch, so `-n` here is
+   Sqitch's note option, not Taito's `-n` (`--plan`). Taito options such as
+   `--env` go before the target.
+
+4. Write its three scripts:
+
+   ```sql title="database/deploy/notes.sql"
+   BEGIN;
+   CREATE TABLE notes (
+     id serial PRIMARY KEY,
+     text text NOT NULL,
+     created_at timestamptz NOT NULL DEFAULT now()
+   );
+   COMMIT;
+   ```
+
+   ```sql title="database/revert/notes.sql"
+   BEGIN;
+   DROP TABLE notes;
+   COMMIT;
+   ```
+
+   ```sql title="database/verify/notes.sql"
+   SELECT id, text, created_at FROM notes WHERE false;
+   ```
+
+5. Deploy it to the local database, and look at the log:
+
+   ```bash
+   taito database migrate deploy database
+   taito database migrate log database
+   ```
+
+</Steps>
+
+## Load and dump data
+
+<Steps>
+
+1. Add example data:
+
+   ```sql title="data/example.sql"
+   INSERT INTO notes (text) VALUES
+     ('Buy milk'),
+     ('Read the Taito CLI tutorial');
+   ```
+
+   ```bash
+   taito database import database data/example.sql
+   ```
+
+2. Check it in `psql`:
+
+   ```bash
+   taito database connect database
+   ```
+
+   ```sql
+   SELECT * FROM notes;
+   \q
+   ```
+
+3. Dump the database to a file. `tmp/` is ignored by Git:
+
+   ```bash
+   mkdir -p tmp
+   taito database dump database tmp/notebook.sql
+   ```
+
+4. Start over from an empty database, and rebuild it from the migrations and
+   the data:
+
+   ```bash
+   taito database recreate database
+   taito database migrate deploy database
+   taito database import database data/example.sql
+   ```
+
+   `recreate` asks for confirmation before it drops the database.
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito database migrate log database` lists the change `notes`, and `SELECT *
+  FROM notes` returns two rows, also after the recreate.
+</Aside>
+
+## Run the migrations in dev
+
+A database in an environment is usually not reachable from your computer.
+`taito database proxy` opens a tunnel to it and points the database commands
+at the local end. For practice, run PostgreSQL in the dev namespace of your
+kind cluster. In a real project the database server usually comes from the
+[zone](/tutorial/11-zones/); see
+[A database server in the cloud](#a-database-server-in-the-cloud).
+
+<Steps>
+
+1. Run a database pod in `dev`. It takes its password from the secret of
+   [chapter 5](/tutorial/05-configuration-and-secrets/):
+
+   ```yaml title="k8s/database-dev.yaml"
+   apiVersion: v1
+   kind: Pod
+   metadata:
+     name: notebook-database
+     labels:
+       app.kubernetes.io/name: notebook
+       app.kubernetes.io/component: database
+   spec:
+     containers:
+       - name: postgres
+         image: postgres:17-alpine
+         env:
+           - name: POSTGRES_DB
+             value: notebook
+           - name: POSTGRES_USER
+             value: notebook
+           - name: POSTGRES_PASSWORD
+             valueFrom:
+               secretKeyRef:
+                 name: notebook-server
+                 key: DATABASE_PASSWORD
+         ports:
+           - containerPort: 5432
+   ```
+
+   ```bash
+   kubectl --context kind-notebook --namespace notebook-dev apply -f k8s/database-dev.yaml
+   ```
+
+   The pod has no volume, so its data is lost when it restarts. That is fine
+   for practice, not for a real environment.
+
+2. Tell Taito how to reach it in `dev`:
+
+   ```yaml title="taito.yaml"
+   kubernetes:
+     targets:
+       database:
+         selector: app.kubernetes.io/component=database
+
+   environments:
+     dev:
+       databases:
+         database:
+           port: 6001
+           passwordEnv: null
+           passwordSecret: database-password
+           proxy:
+             kubernetes:
+               target: database
+               port: 5432
+   ```
+
+   Add the `database` target next to `server` under `kubernetes.targets`, and
+   the `databases` block to the existing `dev` entry. The proxy forwards local
+   port 6001 to port 5432 of the pod, and the password comes from the secret
+   instead of an environment variable.
+
+3. Run the migrations through the proxy. Taito starts the proxy, runs the
+   command after `--`, and stops the proxy:
+
+   ```bash
+   taito database proxy --env dev database -- taito database migrate deploy --env dev database
+   ```
+
+4. For interactive work, keep the proxy open in one terminal, and connect in
+   another:
+
+   ```bash
+   taito database proxy --env dev database
+   ```
+
+   ```bash
+   taito database connect --env dev database
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito config explain --env dev` shows `Proxy Kubernetes database:5432`, and
+  `\dt` in the dev database lists the table `notes`.
+</Aside>
+
+### A database server in the cloud
+
+With a Cloud SQL instance, the
+[Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/postgres/sql-proxy)
+is the tunnel. Install `cloud-sql-proxy`, sign in with
+`gcloud auth application-default login`, and replace the `databases` block of
+the `dev` entry. A database has exactly one proxy, so remove the `kubernetes`
+proxy:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    databases:
+      database:
+        port: 6001
+        user: notebook_app
+        passwordEnv: null
+        passwordSecret: database-password
+        proxy:
+          cloudSQL:
+            project: acme-dev
+            region: europe-north1
+            instance: acme-dev-postgres
+```
+
+Create the database user `notebook_app` on the server first; see
+[Database users and roles](/guides/databases/users-and-roles/). The commands
+stay the same. See
+[TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/)
+for AWS, Azure and other servers.
+
+## Files
+
+Taito has no commands for object storage: create buckets with Terraform, as
+in [chapter 7](/tutorial/07-cloud-services-and-terraform/), and use the
+provider's CLI or SDK for the files in them. For files in containers and pods,
+such as uploads or generated reports, there are copy commands:
+
+```bash
+# Copy a file into the local server container and back
+taito compose copy-to server data/example.sql /tmp/example.sql
+taito compose copy-from server /tmp/example.sql tmp/example-copy.sql
+
+# Copy a file from a pod of the dev server
+taito kubernetes copy-from --env dev server /app/index.mjs tmp/index.mjs
+```
+
+## Exercises
+
+1. Add a second migration, `notes-done`, that adds a boolean column `done`
+   with the default `false`. Deploy it, then revert it with
+   `taito database migrate revert database --to @HEAD^`.
+2. Dump the dev database through the proxy to `tmp/dev.sql`, and import it
+   into your local database.
+3. Run `taito database status database` while `psql` is open in another
+   terminal, and find your session.
+4. Run `taito database migrate deploy database --env dev`, with `--env dev`
+   at the end, and read the error. How would you pass an option that really
+   is meant for Sqitch?
+
+## Learn more
+
+- [Schema migrations with Sqitch](/guides/databases/migrations/)
+- [Dump, import and restore](/guides/databases/dump-import-restore/)
+- [Create, drop and recreate](/guides/databases/create-drop-recreate/)
+- [Connect and proxy](/guides/databases/connect/) and
+  [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/)
+- [Copy files to and from containers](/guides/local-development/copy-files/)
+- [Sqitch tutorial for PostgreSQL](https://sqitch.org/docs/manual/sqitchtutorial/)
+- Reference: [`taito database`](/reference/cli/database/),
+  [`databases`](/reference/config/databases/)

@@ -1,0 +1,204 @@
+// Package docgen generates the reference documentation of the docs site:
+// a page per command group from the Cobra command tree, a page per
+// taito.yaml section and the plugin manifest page from the configuration
+// types, and JSON Schemas for taito.yaml and taito-plugin.yaml.
+//
+// Field descriptions come from the doc comments of the configuration
+// types. The binary has no sources to read them from, so gencomments copies
+// them to comments_gen.go, and a test fails when that file is stale.
+package docgen
+
+//go:generate go run ./gencomments
+
+import (
+	"path"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/TaitoUnited/taito-cli/internal/extension"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+// rules are the schema tags of a field; see project/schema.go.
+type rules struct {
+	required, short, unique bool
+	enum, keyEnum, require  []string
+	pattern, keys, values   string
+	items, format, def      string
+	min, max, minItems      *int
+	maxLength               *int
+}
+
+func parseRules(field reflect.StructField) rules {
+	r := rules{def: field.Tag.Get("default")}
+
+	for item := range strings.SplitSeq(field.Tag.Get("schema"), ",") {
+		key, value, _ := strings.Cut(item, "=")
+		number := func() *int { n, _ := strconv.Atoi(value); return &n }
+
+		switch key {
+		case "required":
+			r.required = true
+		case "short":
+			r.short = true
+		case "unique":
+			r.unique = true
+		case "enum":
+			r.enum = strings.Split(value, "|")
+		case "keyenum":
+			r.keyEnum = strings.Split(value, "|")
+		case "require":
+			r.require = strings.Split(value, "|")
+		case "pattern":
+			r.pattern = value
+		case "keys":
+			r.keys = value
+		case "values":
+			r.values = value
+		case "items":
+			r.items = value
+		case "format":
+			r.format = value
+		case "min":
+			r.min = number()
+		case "max":
+			r.max = number()
+		case "minItems":
+			r.minItems = number()
+		case "maxLength":
+			r.maxLength = number()
+		}
+	}
+
+	return r
+}
+
+// field is a YAML field of a configuration struct.
+type field struct {
+	name   string
+	goName string
+	typ    reflect.Type
+	// owner declares the field, which may be inlined into another struct.
+	owner reflect.Type
+	rules rules
+}
+
+func (f field) doc() string { return docComments[typeKey(f.owner)+"."+f.goName] }
+
+// fieldsOf lists the YAML fields of a struct in declaration order, with
+// inline structs expanded.
+func fieldsOf(t reflect.Type) []field {
+	var fields []field
+
+	for index := range t.NumField() {
+		structField := t.Field(index)
+		name, options, _ := strings.Cut(structField.Tag.Get("yaml"), ",")
+
+		switch {
+		case !structField.IsExported() || name == "-":
+		case strings.Contains(options, "inline"):
+			required := parseRules(structField).require
+
+			for _, inner := range fieldsOf(structField.Type) {
+				inner.rules.required = inner.rules.required || slices.Contains(required, inner.name)
+				fields = append(fields, inner)
+			}
+		default:
+			if name == "" {
+				name = strings.ToLower(structField.Name)
+			}
+
+			fields = append(fields, field{name: name, goName: structField.Name, typ: structField.Type, owner: t, rules: parseRules(structField)})
+		}
+	}
+
+	return fields
+}
+
+// typeKey names a type as the doc comment table does: package.Type.
+func typeKey(t reflect.Type) string { return path.Base(t.PkgPath()) + "." + t.Name() }
+
+func typeDoc(t reflect.Type) string { return docComments[typeKey(t)] }
+
+var nodeType = reflect.TypeFor[yaml.Node]()
+
+// manifestTasks is the type of the tasks of a plugin manifest, which the
+// manifest keeps as a YAML node for the project package to decode.
+var manifestTasks = reflect.TypeFor[map[string]project.Task]()
+
+// elem returns t without pointers, and the type of plugin manifest tasks
+// for a YAML node.
+func elem(t reflect.Type) reflect.Type {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	if t == nodeType {
+		return manifestTasks
+	}
+
+	return t
+}
+
+// pattern is a regular expression of a schema tag and how the reference
+// describes it.
+type pattern struct{ expr, text string }
+
+// patternOf resolves a pattern name of a field of owner: the expressions of
+// the package that validates owner, then the ones docgen spells out.
+func patternOf(owner reflect.Type, name string) pattern {
+	own, other := project.Patterns(), extension.Patterns()
+	texts, otherTexts := projectPatternTexts, extensionPatternTexts
+
+	if owner.PkgPath() == reflect.TypeFor[extension.Manifest]().PkgPath() {
+		own, other, texts, otherTexts = other, own, otherTexts, texts
+	}
+
+	if expression, found := own[name]; found {
+		return pattern{expression.String(), texts[name]}
+	}
+
+	if extra, found := extraPatterns[name]; found {
+		return extra
+	}
+
+	// Projects give plugins settings that the manifests declare.
+	if expression, found := other[name]; found {
+		return pattern{expression.String(), otherTexts[name]}
+	}
+
+	return pattern{}
+}
+
+var projectPatternTexts = map[string]string{
+	"name":           "letters, digits, `.`, `_` and `-`, starting with a letter or digit",
+	"variable":       "an environment variable name: letters, digits and `_`, not starting with a digit",
+	"dnsLabel":       "a lowercase DNS label: lowercase letters, digits and `-`, starting and ending with a letter or digit",
+	"composeProject": "lowercase letters, digits, `_` and `-`, starting with a letter or digit",
+	"zone":           "lowercase letters, digits and `-`, starting with a letter, at most 63 characters",
+	"legacyPlugin":   "letters, digits and `_ . / ~ # @ : -`, starting with a letter or digit",
+	"legacyVariable": "a lowercase Bash setting such as `taito_vc_repository`; not one that the runtime sets, such as `taito_env`, `taito_project`, `taito_plugins` or `taito_go_*`",
+}
+
+var extensionPatternTexts = map[string]string{
+	"name":        "lowercase letters, digits, `_` and `-`, starting with a letter or digit",
+	"command":     "lowercase words of letters, digits and `-`, separated by single spaces, such as `vault login`",
+	"stepName":    "lowercase letters, digits, `.`, `_` and `-`, starting with a letter or digit",
+	"variable":    "an environment variable name: letters, digits and `_`, not starting with a digit",
+	"settingName": "letters, digits, `_` and `-`, starting with a letter",
+}
+
+var extraPatterns = map[string]pattern{
+	"relativePath":   {`^[^/]`, "a path relative to the project root, without `..`"},
+	"modulePath":     {`^[^/]`, "a path relative to the module directory, without `..`"},
+	"noSpace":        {`^\S*$`, "no whitespace"},
+	"imageReference": {`^[^\s-]\S*$`, "an image reference without whitespace, not starting with `-`"},
+	"controller":     {`^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$`, "`deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`"},
+	"valuePath":      {`^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$`, "dot-separated names, such as `image.tag`"},
+	"label":          {`^[^\s*=#]*$`, "no whitespace, `*`, `=` or `#`"},
+	"secretEnv":      {`^[A-Za-z_][A-Za-z0-9_]*=.+$`, "`VARIABLE=SECRET`, where SECRET names a secret of the project"},
+}

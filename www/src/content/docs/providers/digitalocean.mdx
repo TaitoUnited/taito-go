@@ -1,0 +1,131 @@
+---
+title: DigitalOcean
+description: 'Use Taito CLI with DigitalOcean: DigitalOcean Kubernetes, the DigitalOcean Container Registry, managed databases over TLS and Terraform, with doctl for login.'
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito CLI works with DigitalOcean through `doctl`, kubectl, Helm, Terraform
+and Docker, and the generic sections of `taito.yaml`. You log in with
+`doctl`. DigitalOcean has no secret store of its own in Taito.
+
+## What works with DigitalOcean
+
+| Task                          | Support          | Commands and notes                                                           |
+| ----------------------------- | ---------------- | ---------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools   | `doctl auth init`; the `auth` command exists only in 1.x                     |
+| Build and push images         | Go command       | `image bake`, to `registry.digitalocean.com`                                 |
+| Promote images                | Go command       | `image promote`                                                              |
+| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy` on DigitalOcean Kubernetes                    |
+| Cloud Run services            | Not applicable   | Google Cloud only                                                            |
+| Terraform                     | Go command       | `terraform module`, `deploy`, `environment` with the `digitalocean` provider |
+| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments      |
+| Databases                     | Go command       | Managed PostgreSQL and MySQL that your machine reaches, with TLS             |
+| Secret store                  | Not supported    | Use Kubernetes secrets                                                       |
+| CI/CD image                   | `ci-do`          | See [CI images](/guides/ci-cd/overview/#ci-images)                           |
+| Zones                         | 1.x runtime only | `zone.provider: do`; see [Create a zone](/guides/zones/create/)              |
+
+**Go command** means a `taito` command of the Go version does it. **1.x
+runtime only** means it runs through a Taito CLI 1.x plugin in the
+compatibility runtime. **Provider tools** means you use DigitalOcean's own
+tool.
+
+## Before you start
+
+Install [doctl](https://docs.digitalocean.com/reference/doctl/how-to/install/),
+kubectl, and the tools that `taito doctor --env dev` lists. Create a personal
+access token in the [control panel](https://cloud.digitalocean.com/account/api/tokens),
+then:
+
+```sh
+# doctl
+doctl auth init
+
+# A kubeconfig context for a cluster, named do-REGION-CLUSTER
+doctl kubernetes cluster kubeconfig save acme-cluster
+
+# Docker pushes and pulls to the DigitalOcean registry
+doctl registry login
+```
+
+Terraform's `digitalocean` provider reads the token from
+`DIGITALOCEAN_TOKEN`.
+
+## Configure taito.yaml
+
+This example uses a DigitalOcean Kubernetes context and a managed PostgreSQL
+database, which listens on a non-default port and requires TLS:
+
+```yaml title="taito.yaml"
+version: 1
+
+kubernetes:
+  context: do-ams3-acme-cluster
+  namespace: acme-dev
+  selector: app.kubernetes.io/part-of=acme
+
+databases:
+  app:
+    dialect: postgres
+    host: acme-db-do-user-1234567-0.db.ondigitalocean.com
+    port: 25060
+    name: acme
+    user: acme_app
+    passwordEnv: APP_DB_PASSWORD
+    postgresTLS:
+      mode: require
+
+# Every environment that --env selects must be declared.
+environments:
+  dev: {}
+```
+
+| Section                 | DigitalOcean use                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `kubernetes`            | `context` is `do-REGION-CLUSTER`, as `doctl kubernetes cluster kubeconfig save` writes it. |
+| `deployments.terraform` | Terraform modules that use the `digitalocean` provider.                                    |
+| `deployments.helm`      | Helm releases on the cluster.                                                              |
+| `images`                | Images in `registry.digitalocean.com/REGISTRY/…`.                                          |
+| `databases`             | Managed PostgreSQL or MySQL, with `postgresTLS` or `mysqlTLS`.                             |
+
+## Common commands
+
+```sh
+# Open a client to the managed database
+APP_DB_PASSWORD=… taito database connect --env dev app
+
+# Check the workloads of the namespace
+taito kubernetes status --env dev
+```
+
+## Secret store
+
+Use Kubernetes secrets on the cluster (`secrets.NAME.kubernetes`); see
+[Kubernetes](/providers/kubernetes/#secret-store).
+
+## 1.x compatibility plugins
+
+Taito CLI 1.x projects and zones list `do` and `do-zone` in `legacy.plugins`.
+They run only through the compatibility runtime. See the
+[plugin catalogue](/reference/plugin-catalogue/#do) and the
+[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/) for
+details.
+
+## Limitations and troubleshooting
+
+- Spaces and App Platform have no Go commands, and `do-storage` adds nothing.
+- **A database command times out:** managed databases accept connections only
+  from trusted sources. Add your IP address to the database's trusted sources,
+  or run the command from inside the VPC.
+
+<Aside>
+  Managed databases use a non-default port, such as `25060`, and require TLS.
+  Set `port` and `postgresTLS.mode: require` (or `mysqlTLS`).
+</Aside>
+
+## Related
+
+- [Kubernetes](/providers/kubernetes/)
+- [TLS and database proxies](/guides/databases/tls-and-proxies/)
+- [Create a zone](/guides/zones/create/)
+- [`databases` in taito.yaml](/reference/config/databases/)

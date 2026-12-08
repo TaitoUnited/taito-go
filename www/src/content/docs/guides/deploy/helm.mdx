@@ -1,0 +1,171 @@
+---
+title: Helm releases
+description: Install or upgrade, list the revisions of, and roll back Helm releases configured in deployments.helm with taito helm.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+`deployments.helm` names the Helm releases of a project. Each entry points to a
+chart directory in the project and the values files to use. The `taito helm`
+commands run Helm against the Kubernetes context and namespace of the
+`kubernetes` section:
+
+- `taito helm upgrade RELEASE` installs or upgrades the release.
+- `taito helm history RELEASE` lists its revisions.
+- `taito helm rollback RELEASE REVISION` rolls it back.
+
+`RELEASE` is the key of the entry in `deployments.helm`, not the Helm release
+name.
+
+## Before you start
+
+- Install Helm 3 and kubectl.
+- Have a kubectl context for the cluster; see the
+  [Kubernetes provider page](/providers/kubernetes/).
+- Have the chart in the project, for example in `charts/web`. Taito installs
+  local chart directories, not charts from a chart repository.
+
+## Steps
+
+<Steps>
+
+1. Configure the cluster and the release:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   kubernetes:
+     context: acme-cluster
+     namespace: acme
+
+   deployments:
+     helm:
+       web:
+         name: acme-web
+         chart: charts/web
+         values: [charts/values.yaml]
+         install: true
+         wait: true
+
+   environments:
+     dev:
+       kubernetes:
+         namespace: acme-dev
+       deployments:
+         helm:
+           web:
+             values: [charts/values.yaml, charts/dev-values.yaml]
+     prod: {}
+   ```
+
+2. Render the release on the client to check the manifests:
+
+   ```sh
+   taito helm upgrade --env dev --dry-run web
+   ```
+
+3. Install or upgrade the release:
+
+   ```sh
+   taito helm upgrade --env dev web
+   ```
+
+4. List the revisions:
+
+   ```sh
+   taito helm history --env dev web
+   ```
+
+</Steps>
+
+## Expected result
+
+With `--plan`, `helm upgrade` shows the Helm command:
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrade --install --wait --values /home/me/acme/charts/values.yaml --values /home/me/acme/charts/dev-values.yaml acme-web /home/me/acme/charts/web
+```
+
+`helm history` prints Helm's revision table:
+
+```text
+REVISION  UPDATED                   STATUS      CHART      APP VERSION  DESCRIPTION
+1         Mon Dec  1 10:12:03 2026  superseded  web-0.1.0  1.0.0        Install complete
+2         Fri Dec  5 14:40:51 2026  deployed    web-0.1.0  1.0.0        Upgrade complete
+```
+
+## Release settings
+
+| Field           | Use                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `name`          | The Helm release name: a lowercase DNS label of up to 53 characters. Required.         |
+| `chart`         | The chart directory, relative to the project root. Required.                           |
+| `values`        | Values files, relative to the project root, in the order Helm reads them.              |
+| `install`       | Add `--install`, so that `upgrade` creates a missing release.                          |
+| `wait`          | Add `--wait`, so that `upgrade` waits until the resources are ready.                   |
+| `skipCRDs`      | Add `--skip-crds`.                                                                     |
+| `imageTagValue` | The chart value, such as `image.tag`, that gets `--image-tag` in deployment workflows. |
+
+## Variations
+
+### Roll back after a failed deployment
+
+Find the last good revision with `helm history`, then roll back to it:
+
+```sh
+taito helm history --env prod web
+taito helm rollback --env prod web 2
+```
+
+A rollback creates a new revision with the configuration of the old one.
+
+### Run the release in a workflow
+
+Use the release as a workflow step. The `action` is `upgrade` (default),
+`status` or `uninstall`:
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    app:
+      - helm: web
+    teardown:
+      - helm: web
+        action: uninstall
+```
+
+`helm status` and `helm uninstall` are available only as workflow steps. See
+[Deployment workflows](/guides/deploy/workflows/).
+
+<Aside>
+  `--dry-run` renders on the client (`--dry-run=client`) and hides the contents
+  of Secret resources (`--hide-secret`). It does not contact the cluster for
+  lookups, so charts that use `lookup` render without the live values.
+</Aside>
+
+## Troubleshooting
+
+- **`configure kubernetes.context and kubernetes.namespace in …`:** add the
+  `kubernetes` section; Helm commands use its context and namespace.
+- **`configure Helm release "web" in …`:** the key is not in
+  `deployments.helm` for the selected environment.
+- **`invalid Helm revision "x"`:** the revision is a positive number from
+  `helm history`.
+- **`Error: UPGRADE FAILED: "acme-web" has no deployed releases`:** the release
+  does not exist yet. Set `install: true`.
+- **`Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress`:**
+  an earlier run was interrupted. Roll back to the last deployed revision.
+
+## Related commands and settings
+
+- [Deployment workflows](/guides/deploy/workflows/)
+- [Kubernetes operations](/guides/deploy/kubernetes/)
+- [Versioning and semantic release](/guides/build-and-release/versioning/)
+
+### Reference
+
+- [`taito helm`](/reference/cli/deploy/#taito-helm-upgrade)
+- [`deployments` in taito.yaml](/reference/config/deployments/)
+- [`kubernetes` in taito.yaml](/reference/config/kubernetes/)

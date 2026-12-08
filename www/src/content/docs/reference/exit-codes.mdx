@@ -1,0 +1,122 @@
+---
+title: Exit codes and errors
+description: The exit statuses of taito commands, how errors are printed, and what the common error messages mean.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito exits with status 0 when a command succeeds. When it fails, it prints
+the error on stderr with the prefix `taito:` and exits with one of the
+statuses below. [Global options](/reference/cli/global-options/#exit-status)
+summarizes them; this page explains each one and lists the common errors.
+
+## Exit statuses
+
+| Status       | Meaning                                                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `0`          | The command succeeded.                                                                                                              |
+| `1`          | The command failed: invalid configuration, a missing target or setting, a provider error, or a failed check such as `taito doctor`. |
+| `2`          | Invalid arguments or options. The message is followed by `Run 'taito COMMAND --help' for usage.`                                    |
+| `130`        | You declined a confirmation, and taito printed `Cancelled`. Also Ctrl-C (SIGINT).                                                   |
+| `128 + N`    | A signal ended taito or the command it ran: `130` for SIGINT (Ctrl-C), `143` for SIGTERM, `129` for SIGHUP.                         |
+| Other values | An external command failed, and taito exits with its status: `taito task run` of a script that exits with `7` exits with `7` too.   |
+
+Scripts can tell an interrupt from a declined confirmation only by the
+message: both exit with `130`.
+
+## Errors and usage errors
+
+Taito separates two kinds of failure:
+
+- **Usage errors** (status `2`) mean that the command line is wrong: an
+  unknown option, a missing or extra argument, an unknown `--output` format,
+  or an option that the command does not support:
+
+  ```text
+  taito: links does not support --plan
+  Run 'taito links --help' for usage.
+  ```
+
+- **Errors** (status `1`) mean that the command line is valid but the command
+  cannot run or did not succeed. Errors in `taito.yaml` point at the line and
+  column:
+
+  ```text
+  taito: /home/me/acme/taito.yaml:2:1: field databses is not allowed here
+  ```
+
+When a command runs several external commands in order, such as a
+deployment workflow, a failing step stops the rest and the message names it:
+
+```text
+taito: step 2 of 3 failed: helm upgrade --install acme-dev ./helm
+```
+
+When an external command fails on its own, its stderr has already been shown
+and taito exits with its status without adding a message.
+
+## Interrupts and cleanup
+
+The first Ctrl-C or termination signal stops taito from starting further
+commands and runs its cleanup, such as stopping a database proxy that it
+started. The exit status is `128` plus the signal number.
+
+A Ctrl-C that the foreground program handles itself, such as `psql` cancelling
+a query, is left to that program, and taito keeps running.
+
+## Confirmations
+
+Commands that change or delete something ask for confirmation, such as
+`taito environment destroy` or `taito database drop`.
+
+- Declining prints `Cancelled` and exits with status `130`.
+- Some confirmations need a terminal. Without one, the command fails with the
+  usage error `pass --yes to confirm when stdin is not a terminal`; pass
+  `--yes` where the command supports it.
+- With `taito_mode=ci`, questions take their default answers.
+
+## Common errors
+
+| Message                                                    | Cause and fix                                                                                                                                                                                                                           |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no taito.yaml found from DIR`                             | The command needs a project, and neither the current directory nor its parents have `taito.yaml`. Change to the project directory, or create the file; see [Write taito.yaml](/guides/configure/write-taito-yaml/).                     |
+| `FILE:LINE:COLUMN: field NAME is not allowed here`         | A misspelled or misplaced field in `taito.yaml`. Compare with the [taito.yaml reference](/reference/config/).                                                                                                                           |
+| `environment "NAME" is not defined`                        | `--env` names an environment that is not under `environments` in `taito.yaml`.                                                                                                                                                          |
+| `configure database target "NAME" in FILE`                 | The target is not under `databases` in the selected environment. The same form is used for other sections, such as `configure secret target`. See [Targets](/concepts/targets/).                                                        |
+| `kubernetes target "NAME" is not configured`               | The target is not under `kubernetes.targets`.                                                                                                                                                                                           |
+| `task "NAME" is not defined in FILE for ENV`               | No task of that name in the project or its plugins for the selected environment. Run `taito task list`.                                                                                                                                 |
+| `task "NAME" requires environment variable VAR`            | A variable that the task lists in `secretEnv` is not set. Export it before running the task; see [Project tasks](/extend/tasks/).                                                                                                       |
+| `database target "NAME" requires environment variable VAR` | The `passwordEnv` variable of the database is not set.                                                                                                                                                                                  |
+| `COMMAND does not support --plan` or `--output json`       | Usage error. Only some commands have a plan or a JSON form; the [command reference](/reference/cli/) says which.                                                                                                                        |
+| `unknown output format "X" (use text or json)`             | Usage error. `--output` takes `text` or `json`.                                                                                                                                                                                         |
+| `pass --yes to confirm when stdin is not a terminal`       | Usage error. The command asks for confirmation, and stdin is a pipe or file, as in CI/CD. Pass `--yes`.                                                                                                                                 |
+| `doctor found N problem(s)`                                | `taito doctor` found missing tools or invalid configuration. The lines above the message list them; see [Troubleshooting](/guides/troubleshooting/).                                                                                    |
+| `find the compatibility runtime: …`                        | A Taito CLI 1.x command was run, but the Bash runtime is not installed next to the binary. Set `TAITO_LEGACY_ROOT`; see [Global options](/reference/cli/global-options/#environment-variables).                                         |
+| `Unknown option: '--NAME'.`                                | The Taito CLI 1.x runtime of the tools image does not know a taito option, usually because the image is older than taito. Update the image; see [Troubleshooting](/guides/troubleshooting/#installation-and-the-compatibility-runtime). |
+| `Unknown command: 'NAME'.`                                 | A Taito CLI 1.x command that no enabled plugin implements. Check `legacy.plugins` and the [plugin catalogue](/reference/plugin-catalogue/).                                                                                             |
+
+## Taito CLI 1.x commands
+
+Commands that run in the compatibility runtime follow the same rules, with a
+few additions:
+
+- A failed chain prints `ERROR! Command failed.` and exits with the status of
+  the failing step.
+- A declined confirmation or an interrupt prints `Cancelled`.
+- Retired commands, such as `taito feat` or `taito util random string`, print
+  what replaces them and exit with status `1`.
+- Removed commands, such as `taito vc`, and some invalid invocations, such as
+  `taito auth` in the `local` environment or `taito zone apply` outside a zone
+  directory, print a note and exit with status `130`.
+
+<Aside>
+  Add `--verbose` to print each external command before it runs, which shows the
+  command whose status taito returned. See
+  [Troubleshooting](/guides/troubleshooting/).
+</Aside>
+
+## Related
+
+- [Global options](/reference/cli/global-options/)
+- [Command-line basics](/start/command-line-basics/)
+- [Troubleshooting](/guides/troubleshooting/)

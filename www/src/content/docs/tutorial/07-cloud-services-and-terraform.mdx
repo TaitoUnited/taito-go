@@ -1,0 +1,306 @@
+---
+title: 7. Cloud services and Terraform
+description: Describe the infrastructure of the dev environment as a Terraform module, run it with taito environment apply and the deployments lifecycle, and add a cloud service such as a storage bucket.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+In chapters 4 to 6 you created the namespace, the secret and the database of
+`dev` by hand. In this chapter you describe them as a Terraform module, so
+that `taito environment apply` creates the whole environment, and
+`taito environment destroy` removes it.
+
+## Goals
+
+- Write a Terraform module for the infrastructure of an environment.
+- Connect it to Taito with `deployments.terraform`, workflows and
+  `deployments.lifecycle`.
+- Preview with `--plan` and `--dry-run`, then provision with
+  `taito environment apply`.
+- Add a cloud service, such as a storage bucket, to the module.
+
+At the end of the chapter `taito environment apply --env dev` creates the
+`dev` environment from code, and `taito environment destroy --env dev`
+removes it.
+
+## Before you start
+
+- Finish [chapter 6](/tutorial/06-databases-and-files/).
+- Install [Terraform](https://developer.hashicorp.com/terraform/install). If
+  Terraform is new to you, its
+  [get started tutorials](https://developer.hashicorp.com/terraform/tutorials)
+  cover the basics in an hour.
+
+## Environments as code
+
+`taito environment apply`, `output`, `info`, `init` and `destroy` run the
+workflows that `deployments.lifecycle` names. A workflow is an ordered list of
+Terraform modules, Helm releases and tasks, so you decide what "create the
+environment" means for your project. Taito passes the settings of the
+environment, such as the module directory, and stops at the first step that
+fails. See [Create an environment](/guides/environments/create/) and
+[Terraform modules](/guides/deploy/terraform/).
+
+This project uses one small root module per environment, `terraform/dev`,
+which calls a shared module with the environment's values.
+
+## Write the module
+
+<Steps>
+
+1. Write the shared module. It creates the namespace, a random database
+   password, and the Kubernetes secret that holds it:
+
+   ```hcl title="terraform/modules/environment/main.tf"
+   terraform {
+     required_providers {
+       kubernetes = { source = "hashicorp/kubernetes" }
+       random     = { source = "hashicorp/random" }
+     }
+   }
+
+   variable "namespace" {
+     type = string
+   }
+
+   resource "kubernetes_namespace_v1" "this" {
+     metadata {
+       name = var.namespace
+     }
+   }
+
+   resource "random_password" "database" {
+     length  = 32
+     special = false
+   }
+
+   resource "kubernetes_secret_v1" "server" {
+     metadata {
+       name      = "notebook-server"
+       namespace = kubernetes_namespace_v1.this.metadata[0].name
+     }
+     data = {
+       DATABASE_PASSWORD = random_password.database.result
+     }
+     # Allow taito secret write to change the value later.
+     lifecycle {
+       ignore_changes = [data]
+     }
+   }
+
+   output "namespace" {
+     value = kubernetes_namespace_v1.this.metadata[0].name
+   }
+   ```
+
+2. Write the root module of `dev`:
+
+   ```hcl title="terraform/dev/main.tf"
+   provider "kubernetes" {
+     config_path    = "~/.kube/config"
+     config_context = "kind-notebook"
+   }
+
+   module "environment" {
+     source    = "../modules/environment"
+     namespace = "notebook-dev"
+   }
+
+   output "namespace" {
+     value = module.environment.namespace
+   }
+   ```
+
+   Terraform keeps its state in `terraform/dev/terraform.tfstate`, which
+   `.gitignore` leaves out of Git. On a team, store the state in a
+   [remote backend](https://developer.hashicorp.com/terraform/language/backend),
+   such as a cloud storage bucket, so that everyone and CI/CD share it.
+
+</Steps>
+
+## Connect it to Taito
+
+<Steps>
+
+1. Add the module, the workflows and the lifecycle to `deployments` in
+   `taito.yaml`. Keep the Helm release from chapter 4:
+
+   ```yaml title="taito.yaml"
+   deployments:
+     terraform:
+       infra:
+         directory: terraform/dev
+     helm:
+       server:
+         name: notebook-server
+         chart: helm/notebook
+         values: [helm/values-dev.yaml]
+         install: true
+         wait: true
+         imageTagValue: image.tag
+     workflows:
+       provision:
+         - terraform: infra
+       app:
+         - helm: server
+       inspect:
+         - terraform: infra
+           action: output
+         - helm: server
+           action: status
+       teardown:
+         - helm: server
+           action: uninstall
+         - terraform: infra
+           action: destroy
+     lifecycle:
+       apply: provision
+       output: inspect
+       destroy: teardown
+   ```
+
+2. Validate, and look at the commands that provisioning would run:
+
+   ```bash
+   taito config validate
+   taito environment apply --env dev --plan
+   ```
+
+3. Ask Terraform what it would change, without changing anything:
+
+   ```bash
+   taito environment apply --env dev --dry-run
+   ```
+
+   `--dry-run` runs `terraform plan` instead of `terraform apply`. It shows
+   that Terraform wants to create a namespace and a secret that already
+   exist, because you created them by hand.
+
+</Steps>
+
+## Recreate dev from code
+
+The hand-made resources are not in the Terraform state. On a practice cluster
+the simplest fix is to remove them and let Terraform create everything.
+
+<Aside type="caution">
+  This deletes everything in the `notebook-dev` namespace, including the dev
+  database pod. Do this only on your practice cluster. For real environments,
+  [import existing
+  resources](https://developer.hashicorp.com/terraform/language/import) into the
+  Terraform state instead.
+</Aside>
+
+<Steps>
+
+1. Delete the namespace that you created by hand:
+
+   ```bash
+   kubectl --context kind-notebook delete namespace notebook-dev
+   ```
+
+2. Provision the environment. Terraform shows its plan and asks you to
+   confirm it with `yes`:
+
+   ```bash
+   taito environment apply --env dev
+   ```
+
+3. Deploy the server, run the database pod, and run the migrations again:
+
+   ```bash
+   taito deploy --env dev --image-tag 1.0.1 app
+   kubectl --context kind-notebook --namespace notebook-dev apply -f k8s/database-dev.yaml
+   taito database proxy --env dev database -- taito database migrate deploy --env dev database
+   ```
+
+4. Look at the environment:
+
+   ```bash
+   taito environment output --env dev
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito environment output --env dev` prints the Terraform output `namespace =
+  "notebook-dev"` and the status of the Helm release, and `taito task run --env
+  dev check-database-password` prints `Password OK` with the password that
+  Terraform generated.
+</Aside>
+
+## Add a cloud service
+
+Cloud services, such as storage buckets, queues or managed databases, go into
+the same module. Taito does not need to know about them: it runs the module,
+and the application gets the names through its configuration.
+
+<Tabs>
+<TabItem label="Google Cloud Storage">
+
+Add the Google provider to the root module and a bucket to the shared module:
+
+```hcl title="terraform/modules/environment/storage.tf"
+variable "bucket" {
+  type = string
+}
+
+resource "google_storage_bucket" "files" {
+  name                        = var.bucket
+  location                    = "EUROPE-NORTH1"
+  uniform_bucket_level_access = true
+}
+```
+
+```hcl title="terraform/dev/main.tf" ins={1-3,8}
+provider "google" {
+  project = "acme-dev"
+}
+
+module "environment" {
+  source    = "../modules/environment"
+  namespace = "notebook-dev"
+  bucket    = "acme-notebook-dev-files"
+}
+```
+
+Add `google = { source = "hashicorp/google" }` to `required_providers` of the
+shared module, sign in with `gcloud auth application-default login`, and run
+`taito environment apply --env dev` again.
+
+</TabItem>
+<TabItem label="Cloud Run instead of Kubernetes">
+
+A Terraform module can also deploy the application itself, for example as a
+Cloud Run service. Then the `app` workflow runs the module with the image tag
+in a Terraform variable (`imageTagVariable`), and the `cloudRun` section lets
+`taito cloud-run status`, `logs` and `shell` find the service. See
+[Cloud Run services](/guides/deploy/cloud-run/).
+
+</TabItem>
+</Tabs>
+
+## Exercises
+
+1. Add a link named `bucket` to the `dev` entry that opens the bucket in the
+   cloud console, and open it with `taito open --env dev bucket`.
+2. Map `info` in `deployments.lifecycle` to the `inspect` workflow and run
+   `taito environment info --env dev`.
+3. Add a `test` environment: a `terraform/test` root module with the
+   namespace `notebook-test`, and a `test` entry in `taito.yaml` that
+   overrides `kubernetes.namespace`, the Terraform module directory and the
+   Helm values. Provision and deploy it.
+4. Remove the `test` environment with `taito environment destroy --env test`.
+   What does Taito ask before it runs the teardown workflow?
+
+## Learn more
+
+- [Create an environment](/guides/environments/create/)
+- [Inspect outputs and info](/guides/environments/inspect/)
+- [Destroy an environment](/guides/environments/destroy/)
+- [Terraform modules](/guides/deploy/terraform/) and
+  [Deployment workflows](/guides/deploy/workflows/)
+- [Cloud Run services](/guides/deploy/cloud-run/)
+- Reference: [`taito environment`](/reference/cli/environment/),
+  [`taito deploy`](/reference/cli/deploy/) (also `terraform module`),
+  [`deployments`](/reference/config/deployments/)

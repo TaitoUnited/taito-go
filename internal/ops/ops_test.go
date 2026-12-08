@@ -1,0 +1,161 @@
+package ops
+
+import (
+	"context"
+	"encoding/base64"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+func fixture() project.Effective {
+	return project.Effective{
+		Path: "/p/taito.yaml", Directory: "/p",
+		Kubernetes: &project.Kubernetes{Context: "ctx", Namespace: "ns", Targets: map[string]project.KubernetesTarget{
+			"db": {Selector: "app=db"},
+		}},
+		Deployments: project.Deployments{
+			Terraform: map[string]project.TerraformModule{"infra": {Directory: "tf", ImageTagVariable: "image_tag"}},
+			Helm:      map[string]project.HelmRelease{"app": {Name: "demo", Chart: "chart", Install: true, Values: []string{"v.yaml"}}},
+			Workflows: map[string][]project.DeploymentStep{"all": {{Terraform: "infra"}, {Helm: "app"}}},
+		},
+		Secrets: map[string]project.Secret{"token": {Kubernetes: &project.KubernetesSecret{Name: "s", Key: "k"}}},
+		Databases: map[string]project.Database{
+			"main": {Dialect: "postgres", Host: "h", Name: "n", User: "u", PasswordEnv: "DB_PASSWORD",
+				Proxy: &project.DatabaseProxy{Kubernetes: &project.KubernetesProxy{Target: "db", Port: 5432}}},
+		},
+	}
+}
+
+func text(commands []process.Command) string {
+	var lines []string
+
+	for _, command := range commands {
+		lines = append(lines, command.String())
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+func TestWorkflowDryRun(t *testing.T) {
+	plan, err := Workflow(fixture(), "all", true, "v1")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := `cd /p/tf && TF_CLI_ARGS='' TF_CLI_ARGS_init='' terraform init -reconfigure
+cd /p/tf && terraform plan -var=image_tag=v1
+cd /p && helm --kube-context ctx --namespace ns upgrade --dry-run=client --hide-secret --install --values /p/v.yaml demo /p/chart`
+
+	if len(plan.Steps) != 2 {
+		t.Fatalf("plan contains %d steps", len(plan.Steps))
+	}
+
+	if got := text(slices.Concat(plan.Steps[0].Commands, plan.Steps[1].Commands)); got != want {
+		t.Fatalf("commands:\n%s", got)
+	}
+}
+
+func TestWorkflowRejectsUnboundImageTag(t *testing.T) {
+	config := fixture()
+	config.Deployments.Workflows["helm"] = []project.DeploymentStep{{Helm: "app"}}
+
+	if _, err := Workflow(config, "helm", false, "v1"); err == nil || !strings.Contains(err.Error(), "imageTagValue") {
+		t.Fatalf("err = %v", err)
+	}
+
+	if _, err := Workflow(config, "missing", false, ""); err == nil {
+		t.Fatal("unknown workflow accepted")
+	}
+}
+
+func TestHelmRollbackValidatesRevision(t *testing.T) {
+	if _, err := HelmRollback(fixture(), "app", "0"); err == nil {
+		t.Fatal("revision 0 accepted")
+	}
+
+	commands, err := HelmRollback(fixture(), "app", "3")
+
+	if err != nil || text(commands) != "cd /p && helm --kube-context ctx --namespace ns rollback demo 3" {
+		t.Fatalf("%s, %v", text(commands), err)
+	}
+}
+
+func TestDatabaseConnectionReadsPasswordVariable(t *testing.T) {
+	providers := Providers{LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" }}
+	connection, err := providers.DatabaseConnection(context.Background(), fixture(), "main", true)
+
+	if err != nil || connection.Password != "secret" || connection.Port != "5432" || connection.Directory != "/p" {
+		t.Fatalf("connection = %+v, %v", connection, err)
+	}
+
+	providers.LookupEnv = func(string) (string, bool) { return "", false }
+
+	if _, err := providers.DatabaseConnection(context.Background(), fixture(), "main", true); err == nil {
+		t.Fatal("missing password variable accepted")
+	}
+
+	if _, err := providers.DatabaseConnection(context.Background(), fixture(), "main", false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestDatabaseConnectionUser connects as user, and without one like the
+// legacy plugins as the default user, then the manager, then the database.
+func TestDatabaseConnectionUser(t *testing.T) {
+	for _, test := range []struct {
+		roles project.DatabaseRoles
+		user  string
+		want  string
+	}{
+		{project.DatabaseRoles{Default: project.DatabaseRole{User: "default"}}, "u", "u"},
+		{project.DatabaseRoles{Default: project.DatabaseRole{User: "default"}, Manager: project.DatabaseRole{User: "mgr"}}, "", "default"},
+		{project.DatabaseRoles{Manager: project.DatabaseRole{User: "mgr"}}, "", "mgr"},
+		{project.DatabaseRoles{}, "", "n"},
+	} {
+		config := fixture()
+		db := config.Databases["main"]
+		db.User, db.Roles = test.user, test.roles
+		config.Databases["main"] = db
+
+		if connection, err := (Providers{}).DatabaseConnection(context.Background(), config, "main", false); err != nil || connection.User != test.want {
+			t.Errorf("%+v: connection = %+v, %v", test, connection, err)
+		}
+	}
+}
+
+func TestSecretVariableRejectsNullBytes(t *testing.T) {
+	runner := &processtest.Runner{}
+	encoded := base64.StdEncoding.EncodeToString([]byte("a\x00b"))
+	runner.On("kubectl").Returns(`{"data": {"k": "` + encoded + `"}}`)
+	providers := Providers{Runner: runner}
+
+	if _, err := providers.SecretVariable(context.Background(), fixture(), "token"); err == nil || !strings.Contains(err.Error(), "null byte") {
+		t.Fatalf("err = %v", err)
+	}
+
+	value, err := providers.ReadSecret(context.Background(), fixture(), "token")
+
+	if err != nil || string(value) != "a\x00b" {
+		t.Fatalf("ReadSecret = %q, %v", value, err)
+	}
+}
+
+func TestDatabaseProxyForwardsKubernetesTarget(t *testing.T) {
+	runner := &processtest.Runner{}
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").Returns(`{"items": [{"metadata": {"name": "db-0"}, "spec": {"containers": [{"name": "postgres"}]}, "status": {"phase": "Running"}}]}`)
+	command, ready, err := Providers{Runner: runner}.DatabaseProxy(context.Background(), fixture(), "main", "15432")
+
+	if err != nil {
+		t.Fatalf("%v (ran %s)", err, runner.Text())
+	}
+
+	if ready != "Forwarding from " || !slices.Contains(command.Arguments, "15432:5432") {
+		t.Fatalf("proxy = %s, %q", command, ready)
+	}
+}

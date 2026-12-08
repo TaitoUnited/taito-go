@@ -1,0 +1,245 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+func (app *App) listTasks(config project.Effective) error {
+	var text strings.Builder
+
+	for _, name := range sortedKeys(config.Tasks) {
+		text.WriteString(name)
+
+		if description := config.Tasks[name].Description; description != "" {
+			text.WriteString("\t" + description)
+		}
+
+		text.WriteString("\n")
+	}
+
+	_, err := io.WriteString(app.Stdout, text.String())
+
+	return err
+}
+
+func (app *App) writeTaskPlan(plan taskPlan) error {
+	invocation, err := plan.invocation(false)
+
+	if err != nil {
+		return err
+	}
+
+	report := taskReport{
+		SchemaVersion: 1,
+		ConfigPath:    plan.config.Path,
+		Environment:   plan.config.Environment,
+		Name:          plan.name,
+		Directory:     plan.directory,
+		Image:         plan.image,
+		Arguments:     invocation,
+		SecretEnv:     plan.secretEnv,
+		SecretRefs:    plan.secretRefs,
+	}
+
+	return app.write(report, func(out io.Writer) error {
+		text := newReport(out)
+		text.line("# Configuration", report.ConfigPath)
+		text.line("# Environment", environmentLabel(report.Environment))
+		text.line("# Task", report.Name)
+
+		if len(report.SecretEnv) > 0 {
+			text.line("# Secret env", strings.Join(report.SecretEnv, ", "))
+		}
+
+		for _, name := range sortedKeys(report.SecretRefs) {
+			text.line("# Secret ref", name+" → "+report.SecretRefs[name])
+		}
+
+		if err := text.flush(); err != nil {
+			return err
+		}
+
+		_, err := io.WriteString(out, process.New(plan.directory, invocation...).String()+"\n")
+
+		return err
+	})
+}
+
+type taskReport struct {
+	SchemaVersion int               `json:"schemaVersion"`
+	ConfigPath    string            `json:"configPath"`
+	Environment   string            `json:"environment,omitempty"`
+	Name          string            `json:"name"`
+	Directory     string            `json:"directory"`
+	Image         string            `json:"image,omitempty"`
+	Arguments     []string          `json:"arguments"`
+	SecretEnv     []string          `json:"secretEnv,omitempty"`
+	SecretRefs    map[string]string `json:"secretRefs,omitempty"`
+}
+
+// taskPlan is a task invocation in the configuration it was planned for.
+type taskPlan struct {
+	name       string
+	image      string
+	directory  string
+	command    []string
+	secretEnv  []string
+	secretRefs map[string]string
+	config     project.Effective
+}
+
+func planTask(config project.Effective, args []string) (taskPlan, error) {
+	name := args[0]
+	task, found := config.Tasks[name]
+
+	if disabled, ok := config.DisabledTasks[name]; ok && !found {
+		return taskPlan{}, fmt.Errorf("task %q is from plugin %s, which is not enabled in %s; it is enabled in %s",
+			name, disabled.Plugin, environmentLabel(config.Environment), strings.Join(disabled.Environments, ", "))
+	}
+
+	if !found {
+		return taskPlan{}, fmt.Errorf("task %q is not defined in %s for %s", name, config.Path, environmentLabel(config.Environment))
+	}
+
+	command := append(slices.Clone(task.Command), args[1:]...)
+
+	if task.Manifest != "" && strings.ContainsRune(command[0], os.PathSeparator) && !filepath.IsAbs(command[0]) {
+		command[0] = filepath.Join(filepath.Dir(task.Manifest), command[0])
+
+		if task.Image != "" {
+			relative, err := filepath.Rel(config.Directory, command[0])
+
+			if err != nil || !filepath.IsLocal(relative) {
+				return taskPlan{}, fmt.Errorf("executable for container task %q must be within the project", name)
+			}
+
+			command[0] = path.Join("/project", filepath.ToSlash(relative))
+		}
+	}
+
+	return taskPlan{
+		name:       name,
+		image:      task.Image,
+		directory:  task.Directory(config.Directory),
+		command:    command,
+		secretEnv:  task.SecretEnv,
+		secretRefs: task.SecretRefs,
+		config:     config,
+	}, nil
+}
+
+func environmentLabel(env string) string {
+	if env != "" {
+		return env
+	}
+
+	return "project defaults"
+}
+
+// execTask replaces taito with the task's process.
+func (app *App) execTask(ctx context.Context, plan taskPlan) error {
+	if err := plan.checkEnvironment(); err != nil {
+		return err
+	}
+
+	command, err := plan.invocation(process.Interactive(app.Stdout))
+
+	if err != nil {
+		return err
+	}
+
+	secrets, err := app.resolveTaskSecrets(ctx, plan)
+
+	if err != nil {
+		return err
+	}
+
+	if err := os.Chdir(plan.directory); err != nil {
+		return fmt.Errorf("set working directory for task %q: %w", plan.name, err)
+	}
+
+	program, err := exec.LookPath(command[0])
+
+	if err != nil {
+		return fmt.Errorf("find executable for task %q: %w", plan.name, err)
+	}
+
+	if err := syscall.Exec(program, command, plan.environment(secrets)); err != nil {
+		return fmt.Errorf("start task %q: %w", plan.name, err)
+	}
+
+	return nil
+}
+
+func (plan taskPlan) checkEnvironment() error {
+	for _, name := range plan.secretEnv {
+		if _, found := os.LookupEnv(name); !found {
+			return fmt.Errorf("task %q requires environment variable %s", plan.name, name)
+		}
+	}
+
+	return nil
+}
+
+// resolveTaskSecrets reads the secrets that the task's secretRefs name,
+// reading each secret once.
+func (app *App) resolveTaskSecrets(ctx context.Context, plan taskPlan) (map[string]string, error) {
+	resolved := make(map[string]string, len(plan.secretRefs))
+	byAlias := make(map[string]string, len(plan.secretRefs))
+
+	for _, name := range sortedKeys(plan.secretRefs) {
+		alias := plan.secretRefs[name]
+		value, found := byAlias[alias]
+
+		if !found {
+			var err error
+
+			value, err = app.providers().SecretVariable(ctx, plan.config, alias)
+
+			if err != nil {
+				return nil, fmt.Errorf("resolve %s for task %q: %w", name, plan.name, err)
+			}
+
+			byAlias[alias] = value
+		}
+
+		resolved[name] = value
+	}
+
+	return resolved, nil
+}
+
+func (plan taskPlan) environment(resolved map[string]string) []string {
+	base := os.Environ()
+	environment := make([]string, 0, len(base)+len(resolved)+1)
+
+	for _, entry := range base {
+		name, _, _ := strings.Cut(entry, "=")
+
+		if _, replaced := resolved[name]; !replaced && name != "PWD" {
+			environment = append(environment, entry)
+		}
+	}
+
+	if _, replaced := resolved["PWD"]; !replaced {
+		environment = append(environment, "PWD="+plan.directory)
+	}
+
+	for _, name := range sortedKeys(resolved) {
+		environment = append(environment, name+"="+resolved[name])
+	}
+
+	return environment
+}

@@ -1,0 +1,163 @@
+---
+title: Versioning and semantic release
+description: Version releases with Conventional Commits and semantic-release, and bind one image tag across a deployment with --image-tag, imageTagVariable and imageTagValue.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Taito leaves version numbers and release notes to your release tooling, such as
+[semantic-release](https://github.com/semantic-release/semantic-release), and
+takes care of one thing: deploying the same image tag in every step of a
+deployment. Pass the tag with `--image-tag`, and `taito.yaml` tells each
+Terraform module and Helm release where to put it.
+
+## Before you start
+
+- Configure a [deployment workflow](/guides/deploy/workflows/).
+- Decide what the image tag is: the commit SHA, a version number, or both.
+
+## Commit messages
+
+semantic-release computes the next version from the commit messages since the
+last release, so write them in the
+[Conventional Commits](https://www.conventionalcommits.org/) format:
+
+```text
+feat(dashboard): show news on the dashboard
+```
+
+```text
+fix(login): fix header alignment
+
+Closes #87
+```
+
+```text
+feat(api): remove the v1 endpoints
+
+BREAKING CHANGE: clients must use the v2 endpoints.
+```
+
+| Type                                                                          | Effect on the next version  |
+| ----------------------------------------------------------------------------- | --------------------------- |
+| `fix`                                                                         | patch (`1.4.2` → `1.4.3`)   |
+| `feat`                                                                        | minor (`1.4.2` → `1.5.0`)   |
+| `BREAKING CHANGE:` footer, or `!` after the type                              | major (`1.4.2` → `2.0.0`)   |
+| `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert` | none with the default rules |
+
+## Steps
+
+<Steps>
+
+1. Mark where each deployment step takes the tag. `imageTagVariable` names a
+   Terraform variable, and `imageTagValue` a dot-separated chart value:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   kubernetes:
+     context: acme-cluster
+     namespace: acme-dev
+
+   deployments:
+     terraform:
+       app:
+         directory: infra/app
+         imageTagVariable: image_tag
+     helm:
+       web:
+         name: acme-web
+         chart: charts/web
+         install: true
+         imageTagValue: image.tag
+     workflows:
+       app:
+         - terraform: app
+         - helm: web
+
+   environments:
+     dev:
+       kubernetes:
+         namespace: acme-dev
+     prod:
+       kubernetes:
+         namespace: acme-prod
+   ```
+
+2. Check that both steps get the tag:
+
+   ```sh
+   taito deploy --env dev --image-tag 1.4.2 --plan app
+   ```
+
+3. In CI, release first, then deploy the tag that the release produced. With
+   semantic-release this runs on the release branch only:
+
+   ```sh
+   npx semantic-release
+   VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
+   taito deploy --env prod --image-tag "$VERSION" app
+   ```
+
+</Steps>
+
+## Expected result
+
+The plan shows the tag as a Terraform variable and as a Helm value:
+
+```text
+cd /home/me/acme/infra/app && terraform init -reconfigure
+cd /home/me/acme/infra/app && terraform apply -var=image_tag=1.4.2
+cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrade --install --set-string image.tag=1.4.2 acme-web /home/me/acme/charts/web
+```
+
+`environment apply` takes the same `--image-tag` option.
+
+## Variations
+
+### Tag images with the commit SHA
+
+Commit SHAs need no release step, and every build has a unique tag. Build with
+the SHA as the tag, and deploy the same SHA:
+
+```sh
+TAG="$GITHUB_SHA" taito image bake web
+taito deploy --env dev --image-tag "$GITHUB_SHA" app
+```
+
+See [Build and bake images](/guides/build-and-release/build-images/) for the
+`TAG` variable of the Bake file.
+
+### Release notes
+
+semantic-release writes the release notes to the Git hosting service (for
+example as a GitHub release) and can update a `CHANGELOG.md`. It needs a token
+of the Git hosting service in CI, such as `GITHUB_TOKEN` or `GL_TOKEN`.
+
+<Aside>
+  `taito version` prints the version of Taito CLI itself, not of your project.
+</Aside>
+
+## Troubleshooting
+
+- **`invalid deployment image tag "…"`:** a tag is 1–128 characters of
+  letters, digits, `_`, `.` and `-`, and does not start with `.` or `-`. Strip
+  the `refs/tags/` prefix from Git refs.
+- **`configure imageTagVariable or imageTagValue on a deployment step to pass an image tag`:**
+  no step of the workflow takes the tag, so Taito refuses to drop it silently.
+- **The tag reaches Terraform but not Helm:** `imageTagValue` applies only to
+  `upgrade` steps (the default Helm action).
+- **semantic-release finds no release:** the commits since the last tag have no
+  `fix`, `feat` or breaking change, or CI cloned the repository without its
+  tags. Fetch the full history (`fetch-depth: 0` in GitHub Actions).
+
+## Related commands and settings
+
+- [Deployment workflows](/guides/deploy/workflows/)
+- [Promote images between environments](/guides/build-and-release/promote-images/)
+- [How CI pipelines call Taito](/guides/ci-cd/overview/)
+
+### Reference
+
+- [`taito deploy`](/reference/cli/deploy/)
+- [`deployments` in taito.yaml](/reference/config/deployments/)

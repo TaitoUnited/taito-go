@@ -1,0 +1,229 @@
+---
+title: 10. Custom tasks and plugins
+description: Automate the example project with environment-specific tasks, run a task as a deployment step, and share tasks between projects with a plugin.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Every project has chores that are not built into Taito: smoke tests, release
+notes, data fixes. In this chapter you turn them into tasks, run one as part
+of every deployment, and move a reusable one into a plugin that other
+projects can use too.
+
+## Goals
+
+- Override a task per environment.
+- Run a task as a step of a deployment workflow.
+- Write a plugin manifest that adds tasks, and use it from `taito.yaml`.
+- Know where to go for plugins that do more than tasks.
+
+At the end of the chapter every deployment of notebook ends with a smoke
+test, and a plugin gives the project a release notes task that other
+projects can reuse.
+
+## Before you start
+
+- Finish [chapter 8](/tutorial/08-production-setup/). Chapter 9 is not
+  needed.
+
+## Tasks, workflows and plugins
+
+- A **task** is a named command in `taito.yaml`: an executable with fixed
+  arguments, run on your computer or in a container image. Environments can
+  override it like any other setting.
+- A **workflow step** can be a task, so a deployment can run checks or
+  scripts between its Terraform and Helm steps.
+- A **plugin** is a directory with a `taito-plugin.yaml` manifest. A
+  version 1 manifest adds tasks, named after the plugin, to every project that
+  lists it under `plugins`. Version 2 manifests can also add commands,
+  workflow steps, hooks and secret stores; see
+  [Writing a plugin](/extend/plugins/).
+
+Prefer the simplest of these that does the job: a task first, a plugin when
+several projects need the same task.
+
+## A smoke test for every environment
+
+<Steps>
+
+1. Add a `smoke-test` task that checks the local API, and override its
+   command in the remote environments. In `dev`, the check runs inside the
+   pod, because the cluster has no ingress; in `prod` it uses the public
+   address:
+
+   ```yaml title="taito.yaml"
+   tasks:
+     smoke-test:
+       description: Check that the API of the environment answers
+       command: [curl, -fsS, http://localhost:8081/healthz]
+
+   environments:
+     dev:
+       tasks:
+         smoke-test:
+           command:
+             - taito
+             - kubernetes
+             - exec
+             - --env
+             - dev
+             - server
+             - wget
+             - -qO-
+             - http://localhost:8080/healthz
+     prod:
+       tasks:
+         smoke-test:
+           command: [curl, -fsS, https://api.notebook.example.com/healthz]
+   ```
+
+   Add the `tasks` blocks to the existing `dev` and `prod` entries. A task
+   can call `taito` itself; it does not know the selected environment, so the
+   dev command names it.
+
+2. Run the task in each environment:
+
+   ```bash
+   taito task run smoke-test
+   taito task run --env dev smoke-test
+   ```
+
+3. Make it part of every deployment, after the Helm release:
+
+   ```yaml title="taito.yaml"
+   deployments:
+     workflows:
+       app:
+         - helm: server
+         - task: smoke-test
+   ```
+
+4. Deploy and watch the workflow run the task:
+
+   ```bash
+   taito deploy --env dev --image-tag 1.0.1 --plan app
+   taito deploy --env dev --image-tag 1.0.1 app
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  The plan of the deployment lists two commands: `helm upgrade --install` and
+  the `taito kubernetes exec` command of the task. The deployment ends with
+  `{"status":"ok"}`, and fails if the smoke test fails.
+</Aside>
+
+<Aside type="caution">
+  `taito deploy --dry-run` refuses a workflow with a task step (`use --plan to
+  preview workflow "app" with a task or teardown step`). Use `--plan` to preview
+  the `app` workflow from now on.
+</Aside>
+
+## Share a task with a plugin
+
+Release notes are the same in every project of your team, so they belong in a
+plugin.
+
+<Steps>
+
+1. Write the script and the manifest in their own directory:
+
+   ```sh title="plugins/team-tools/release-notes.sh"
+   #!/bin/sh
+   # Print the commit subjects since the latest version tag.
+   set -e
+   latest="$(git describe --tags --abbrev=0)"
+   git log --pretty='- %s' "$latest..HEAD"
+   ```
+
+   ```yaml title="plugins/team-tools/taito-plugin.yaml"
+   # yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json
+   version: 1
+   name: team-tools
+   tasks:
+     release-notes:
+       description: Print the changes since the latest release
+       command: [./release-notes.sh]
+   ```
+
+   ```bash
+   chmod +x plugins/team-tools/release-notes.sh
+   ```
+
+   A command that starts with `./` in a manifest is relative to the plugin
+   directory. The task still runs in the project root, so `git` sees the
+   project.
+
+2. List the plugin in `taito.yaml`:
+
+   ```yaml title="taito.yaml"
+   plugins:
+     - plugins/team-tools/taito-plugin.yaml
+   ```
+
+3. Validate, and find the new task:
+
+   ```bash
+   taito config validate
+   taito task list
+   taito config explain
+   ```
+
+4. Run it:
+
+   ```bash
+   taito task run team-tools.release-notes
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito task list` shows `team-tools.release-notes` next to the project's own
+  tasks, and `taito config explain` shows that it comes from
+  `plugins/team-tools/taito-plugin.yaml`.
+</Aside>
+
+## Use the plugin in other projects
+
+Move `plugins/team-tools` to a Git repository of your team, tag a release, and
+list it in each project with a pinned version instead of a path:
+
+```yaml title="taito.yaml"
+plugins:
+  - git+https://github.com/acme/taito-plugins.git#v1.0.0:team-tools
+```
+
+`taito extension fetch` downloads the remote plugins of a project into a
+cache, and `taito config validate --fetch` fetches and checks them. See
+[Remote plugins](/extend/remote-plugins/).
+
+## Your own project template
+
+When the notebook project is how your team wants to start new projects, make
+it a template: remove the application-specific code, keep `taito.yaml`, the
+Compose file, the chart, the Terraform modules and the CI/CD files, and
+document in the README what to change. See
+[Project templates](/extend/templates/).
+
+## Exercises
+
+1. Add a `seed` task that imports `data/example.sql` into the local
+   database by running `taito database import database data/example.sql`.
+2. Add a `prod` override for `seed` that fails with a clear message, such as
+   `command: [sh, -c, 'echo "Do not seed production" >&2; exit 1']`.
+3. Add a task to the plugin that runs in a container image with `image`,
+   and check its plan with `taito task run --plan`.
+4. Run `taito task run --plan team-tools.release-notes` and find the
+   absolute path of the script in the output.
+
+## Learn more
+
+- [Project tasks](/extend/tasks/)
+- [Writing a plugin](/extend/plugins/) and
+  [Plugin settings and environments](/extend/plugin-settings/)
+- [Remote plugins](/extend/remote-plugins/)
+- [Deployment workflows](/guides/deploy/workflows/)
+- [Providers and plugins](/concepts/providers-and-plugins/)
+- Reference: [`taito task`](/reference/cli/task/),
+  [`tasks`](/reference/config/tasks/), [`plugins`](/reference/config/plugins/),
+  [Plugin manifest](/reference/config/plugin-manifest/)

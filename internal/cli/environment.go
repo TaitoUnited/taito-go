@@ -1,0 +1,164 @@
+package cli
+
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/TaitoUnited/taito-cli/internal/ops"
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+type workflowOptions struct {
+	dryRun, yes bool
+	imageTag    string
+}
+
+func (options *workflowOptions) bind(flags *pflag.FlagSet) {
+	flags.BoolVar(&options.dryRun, "dry-run", false, "plan Terraform changes and render Helm releases without applying them")
+	flags.BoolVar(&options.yes, "yes", false, "confirm a workflow that destroys resources")
+	flags.StringVar(&options.imageTag, "image-tag", "", "pass an image tag to steps with imageTagVariable or imageTagValue")
+}
+
+func (app *App) environmentCommand() *cobra.Command {
+	// destructive actions ask for confirmation whatever their workflow does.
+	action := func(name, short, long string, destructive bool, example string) *cobra.Command {
+		var options workflowOptions
+
+		return app.command(spec{
+			use: name, short: short, args: cobra.NoArgs, plan: true, flags: options.bind,
+			long:    long + "\n\n" + workflowHelp,
+			example: example,
+			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {
+				workflow := config.Deployments.Lifecycle[name]
+
+				if workflow == "" {
+					return fmt.Errorf("configure deployments.lifecycle.%s in %s", name, config.Path)
+				}
+
+				return app.runWorkflow(cmd, config, workflow, options, destructive)
+			},
+		})
+	}
+
+	return app.group("environment", "Run configured environment workflows",
+		action("apply", "Create or update an environment",
+			"Apply runs the workflow that deployments.lifecycle.apply names, usually Terraform modules and Helm\n"+
+				"releases that create or update the infrastructure and deployments of the environment.", false, examples(
+				"taito environment apply --env dev",
+				"# Preview the changes without applying them",
+				"taito environment apply --env dev --dry-run",
+			)),
+		action("destroy", "Remove an environment",
+			"Destroy runs the workflow that deployments.lifecycle.destroy names, usually steps that uninstall\n"+
+				"Helm releases and destroy Terraform resources. It always asks for confirmation unless --yes is\n"+
+				"given, whatever steps the workflow has.", true, examples(
+				"taito environment destroy --env dev",
+				"# Confirm without a prompt, such as in CI/CD",
+				"taito environment destroy --env dev --yes",
+			)),
+		action("init", "Prepare an environment",
+			"Init runs the workflow that deployments.lifecycle.init names, for one-time setup that apply needs,\n"+
+				"such as a Terraform module that creates a state bucket.", false, examples(
+				"taito environment init --env dev",
+			)),
+		action("output", "Print the outputs of an environment",
+			"Output runs the workflow that deployments.lifecycle.output names, usually Terraform output steps\n"+
+				"that print values such as URLs and resource names.", false, examples(
+				"taito environment output --env dev",
+			)),
+		action("info", "Show the state of an environment",
+			"Info runs the workflow that deployments.lifecycle.info names, usually steps that change nothing,\n"+
+				"such as Terraform output and Helm status.", false, examples(
+				"taito environment info --env prod",
+				"# Show the commands of the workflow",
+				"taito environment info --env prod --plan",
+			)),
+	)
+}
+
+// runWorkflow runs the named deployment workflow. A destructive workflow,
+// or one whose steps destroy resources, needs confirmation.
+func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name string, options workflowOptions, destructive bool) error {
+	if options.imageTag != "" && !ops.ValidImageTag(options.imageTag) {
+		return usageErrorf(cmd, "invalid deployment image tag %q", options.imageTag)
+	}
+
+	plan, err := ops.Workflow(config, name, options.dryRun, options.imageTag)
+
+	if err != nil {
+		return err
+	}
+
+	var commands []process.Command
+
+	// tasks holds the task of each command that runs one.
+	tasks := map[int]taskPlan{}
+
+	for _, step := range plan.Steps {
+		if step.Task == "" {
+			commands = append(commands, step.Commands...)
+			continue
+		}
+
+		task, err := planTask(config, []string{step.Task})
+
+		if err != nil {
+			return err
+		}
+
+		arguments, err := task.invocation(!app.plan && process.Interactive(app.Stdout))
+
+		if err != nil {
+			return err
+		}
+
+		if !app.plan {
+			if err := task.checkEnvironment(); err != nil {
+				return err
+			}
+		}
+
+		tasks[len(commands)] = task
+		commands = append(commands, process.New(task.directory, arguments...))
+	}
+
+	if app.plan {
+		return app.execute(cmd.Context(), config, commands)
+	}
+
+	if (plan.Destructive || destructive) && !options.yes {
+		prompt := fmt.Sprintf("Run teardown workflow %q for %s", name, environmentLabel(config.Environment))
+
+		if err := app.confirmChange(cmd, prompt); err != nil {
+			return err
+		}
+	}
+
+	// Task secrets are resolved just before their step runs.
+	return process.RunEach(cmd.Context(), app.Runner, commands, app.streams(), func(index int, command *process.Command) error {
+		task, found := tasks[index]
+
+		if !found {
+			return nil
+		}
+
+		values, err := app.resolveTaskSecrets(cmd.Context(), task)
+
+		if err != nil {
+			return err
+		}
+
+		secrets := make([]string, 0, len(values))
+
+		for _, name := range sortedKeys(values) {
+			secrets = append(secrets, name+"="+values[name])
+		}
+
+		command.Secrets = append(command.Secrets[:len(command.Secrets):len(command.Secrets)], secrets...)
+
+		return nil
+	})
+}

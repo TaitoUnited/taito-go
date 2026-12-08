@@ -1,0 +1,68 @@
+---
+name: "test"
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - dev
+      - canary
+      - master
+  # build.yaml runs these checks before it builds images.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Lint
+        run: make lint
+
+      - name: Test with coverage
+        run: make coverage
+
+      - name: Upload coverage profile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+          if-no-files-found: ignore
+
+      - name: Check for known vulnerabilities
+        run: make vuln
+
+      - name: Smoke and preview tests
+        run: make test-smoke
+
+  providers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Install Bats
+        run: sudo apt-get update && sudo apt-get install --yes bats
+
+      - name: Bats provider suite
+        run: make test-bats

@@ -1,0 +1,106 @@
+---
+title: Copy files to and from containers
+description: Copy files and directories between the host and a local container with taito compose copy-to and copy-from.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`taito compose copy-to` copies a local path into a container of the local
+Docker Compose environment, and `taito compose copy-from` copies a path from a
+container to the host. Both run `docker compose cp`.
+
+## Before you start
+
+- The project has a `compose` section in `taito.yaml`; see
+  [Start, stop and restart](/guides/local-development/start-and-stop/).
+- The container of the service exists. It does not need to be running.
+
+## Steps
+
+<Steps>
+
+1. Copy a local file or directory into a container. The arguments are the
+   service, the local source and the destination in the container:
+
+   ```bash
+   taito compose copy-to web ./fixtures /tmp/fixtures
+   ```
+
+2. Copy a file or directory from a container to the host. The arguments are
+   the service, the source in the container and the local destination:
+
+   ```bash
+   taito compose copy-from web /app/coverage ./coverage
+   ```
+
+</Steps>
+
+## Expected result
+
+The command prints the progress of `docker compose cp` and exits with status 0.
+Directories are copied recursively. To see the command first, add `--plan`. For
+a project whose Compose service is called `web`:
+
+```bash
+taito compose copy-from --plan web /app/coverage ./coverage
+```
+
+```text
+# Configuration  /home/me/example/taito.yaml
+# Environment    project defaults
+cd /home/me/example && docker compose --project-name example -f /home/me/example/compose.yaml cp --index 1 -- web:/app/coverage ./coverage
+```
+
+Docker Compose numbers replicas from 1, so the first replica (`--index 0`, the
+default) appears as `--index 1`.
+
+## Variations
+
+<Tabs>
+  <TabItem label="Replicas">
+    Choose a replica with `--index`, starting at zero. Put the option before
+    the service name:
+
+    ```bash
+    taito compose copy-from --index 1 web /app/logs ./logs-replica-2
+    ```
+
+  </TabItem>
+  <TabItem label="Kubernetes">
+    For a pod in a remote environment, use the Kubernetes commands. They take
+    an optional pod index after the target:
+
+    ```bash
+    taito kubernetes copy-from --env dev web /app/logs ./logs
+    taito kubernetes copy-to --env dev web ./fixtures /tmp/fixtures
+    ```
+
+    See [Kubernetes operations](/guides/deploy/kubernetes/).
+
+  </TabItem>
+</Tabs>
+
+## Troubleshooting
+
+- **`copy requires a source and destination path`:** give both paths; neither
+  can be empty.
+- **A local path with a colon is read as a container path:** Taito prefixes a
+  relative local path that contains `:` with `./`, so `data:1.json` works. The
+  Kubernetes commands reject local paths with a colon.
+- **`No such container`:** the service has no container yet. Run
+  `taito compose start` first.
+
+<Aside type="caution">
+  Files copied into a container are lost when the container is recreated, for
+  example by `taito compose recreate` or `taito compose start --clean`. Use a
+  volume in the Compose file for data that must persist.
+</Aside>
+
+## Related commands and settings
+
+- [Logs, shell and exec](/guides/local-development/logs-shell-exec/)
+- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/)
+
+### Reference
+
+- [`taito compose` commands](/reference/cli/compose/)

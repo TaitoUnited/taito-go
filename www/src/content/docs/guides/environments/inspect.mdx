@@ -1,0 +1,160 @@
+---
+title: Inspect outputs and info
+description: Show the outputs and status of a remote environment with taito environment output and taito environment info, which run the workflows of deployments.lifecycle.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`taito environment output` and `taito environment info` run read-only
+workflows that you choose, for example Terraform outputs and Helm release
+status, so that everyone inspects an environment the same way.
+
+## Before you start
+
+- The environment exists; see [Create an environment](/guides/environments/create/).
+- You are signed in to the providers that the workflows use.
+- Read [Deployment workflows](/guides/deploy/workflows/) for the workflow
+  format.
+
+## Steps
+
+<Steps>
+
+1. Add read-only workflows and map them to `output` and `info` under
+   `deployments.lifecycle`. A Terraform step with `action: output` runs
+   `terraform output`; a Helm step with `action: status` runs `helm status`:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   kubernetes:
+     context: example-cluster
+     namespace: example-dev
+
+   deployments:
+     terraform:
+       infra:
+         directory: infra/app
+     helm:
+       app:
+         name: example
+         chart: charts/app
+     workflows:
+       outputs:
+         - terraform: infra
+           action: output
+       status:
+         - helm: app
+           action: status
+     lifecycle:
+       output: outputs
+       info: status
+
+   environments:
+     dev: {}
+   ```
+
+2. Print the outputs of the environment:
+
+   ```bash
+   taito environment output --env dev
+   ```
+
+3. Show the status of the environment:
+
+   ```bash
+   taito environment info --env dev
+   ```
+
+</Steps>
+
+## Expected result
+
+`environment output` prints what `terraform output` prints for each module,
+such as:
+
+```text
+database_instance = "example-dev"
+ingress_ip = "203.0.113.10"
+```
+
+`environment info` prints what `helm status` prints: the release name,
+namespace, revision, status (`deployed`) and the chart notes.
+
+## Variations
+
+<Tabs>
+  <TabItem label="JSON outputs">
+    The environment commands print the output of the tools as is; they have no
+    JSON form of their own. For machine-readable Terraform outputs, run
+    `terraform output -json` as a task and use it in the workflow:
+
+    ```yaml title="taito.yaml"
+    tasks:
+      terraform-outputs:
+        description: Print the Terraform outputs as JSON
+        workingDirectory: infra/app
+        command: [terraform, output, -json]
+
+    deployments:
+      workflows:
+        outputs:
+          - task: terraform-outputs
+      lifecycle:
+        output: outputs
+    ```
+
+  </TabItem>
+  <TabItem label="Preview as JSON">
+    `--plan --output json` prints the commands that a workflow would run, for
+    scripts and agents:
+
+    ```bash
+    taito environment info --env dev --plan --output json
+    ```
+
+    ```json
+    {"schemaVersion":1,"configPath":"/home/me/example/taito.yaml","environment":"dev","steps":[{"directory":"/home/me/example","arguments":["helm","--kube-context","example-cluster","--namespace","example-dev","status","example"]}]}
+    ```
+
+  </TabItem>
+  <TabItem label="Other views">
+    Other commands show other parts of an environment:
+
+    ```bash
+    taito config explain --env dev      # the resolved settings and targets
+    taito kubernetes status --env dev   # the workloads of kubernetes.selector
+    taito cloud-run status --env dev    # Cloud Run readiness and revisions
+    taito links --env dev               # the links of the environment
+    ```
+
+  </TabItem>
+</Tabs>
+
+## Troubleshooting
+
+- **`configure deployments.lifecycle.info in …/taito.yaml`:** the command has
+  no workflow; add `info` (or `output`) under `deployments.lifecycle`.
+- **`environment output` prints nothing:** the Terraform state has no outputs,
+  or `state` points to another file. Check the module settings with
+  `taito config explain --env dev`.
+- **`--output json` is rejected:** the commands support JSON only together
+  with `--plan`. Use a task as shown under Variations.
+
+<Aside type="tip">
+  The output workflow may run any read-only step, including tasks. Keep
+  `destroy` and `uninstall` steps out of it: a workflow that has them always
+  asks for confirmation.
+</Aside>
+
+## Related commands and settings
+
+- [Create an environment](/guides/environments/create/)
+- [Validate and explain configuration](/guides/configure/validate-and-explain/)
+- [Kubernetes operations](/guides/deploy/kubernetes/)
+- [Project links](/guides/links-and-tools/links/)
+
+### Reference
+
+- [`taito environment` commands](/reference/cli/environment/)
+- [`deployments` settings](/reference/config/deployments/)

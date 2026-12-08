@@ -1,0 +1,6 @@
+version: 1
+name: sample
+tasks:
+  show-project:
+    description: Run a project inspection executable from the extension
+    command: [./show-project]

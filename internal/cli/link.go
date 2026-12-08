@@ -1,0 +1,120 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+// legacyOpen preserves the space-separated legacy alias, open NAME[:ENV],
+// for projects with a legacy block, whose links the runtime exports as
+// link_urls, and for YAML projects without links. Explicit native options
+// use Cobra.
+func (app *App) legacyOpen(args []string) bool {
+	if len(args) < 2 || args[0] != "open" || slices.ContainsFunc(args[1:], func(arg string) bool { return strings.HasPrefix(arg, "-") }) {
+		return false
+	}
+
+	config, err := app.resolve()
+
+	if err != nil {
+		return errors.Is(err, project.ErrConfigNotFound)
+	}
+
+	if config.Legacy != nil {
+		return true
+	}
+
+	if config.Links != nil {
+		return false
+	}
+
+	_, err = os.Stat(filepath.Join(config.Directory, project.LegacyConfigName))
+
+	return err == nil
+}
+
+func (app *App) linksCommand() *cobra.Command {
+	return app.command(spec{
+		use: "links", short: "List the links of the project", args: cobra.NoArgs, json: true,
+		long: "Links prints the name, URL and description of each link of taito.yaml, as the selected\n" +
+			"environment overrides them. Open one with 'taito open'.",
+		example: examples(
+			"taito links --env dev",
+			"taito links --env dev --output json",
+		),
+		runConfig: func(_ *cobra.Command, _ []string, config project.Effective) error {
+			links := config.Links
+
+			if links == nil {
+				links = map[string]project.Link{}
+			}
+
+			return app.write(links, func(out io.Writer) error {
+				var report strings.Builder
+
+				for _, name := range sortedKeys(links) {
+					link := links[name]
+					fmt.Fprintf(&report, "%s\t%s", name, link.URL)
+
+					if link.Description != "" {
+						fmt.Fprintf(&report, "\t%s", link.Description)
+					}
+
+					fmt.Fprintln(&report)
+				}
+
+				_, err := io.WriteString(out, report.String())
+
+				return err
+			})
+		},
+	})
+}
+
+func (app *App) openCommand() *cobra.Command {
+	return app.command(spec{
+		use: "open LINK", short: "Open a link of the project in the browser", args: cobra.ExactArgs(1),
+		long: "Open opens the URL of a link of taito.yaml in the default browser, as the selected environment\n" +
+			"overrides it.\n\n" +
+			"In a project with a legacy section, or with a taito-config.sh and no links, 'taito open' without\n" +
+			"options goes to the Taito CLI 1.x compatibility runtime instead, as in 'taito open app:dev'.",
+		example: examples(
+			"taito open --env dev app",
+			"# Print the browser command instead of running it",
+			"taito open --env prod --plan admin",
+		),
+		targets: linkTargets,
+		steps: func(_ *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
+			link, found := config.Links[args[0]]
+
+			if !found {
+				return nil, fmt.Errorf("link %q is not configured in %s", args[0], config.Path)
+			}
+
+			return []process.Command{browserCommand(link.URL)}, nil
+		},
+	})
+}
+
+// browserCommand opens url in the default browser.
+func browserCommand(url string) process.Command {
+	switch runtime.GOOS {
+	case "darwin":
+		return process.New("", "open", url)
+	case "windows":
+		return process.New("", "rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		return process.New("", "xdg-open", url)
+	}
+}

@@ -1,0 +1,432 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/TaitoUnited/taito-cli/internal/docgen"
+	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
+	"github.com/TaitoUnited/taito-cli/internal/ops"
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+// App holds the streams, runner and global options of one invocation.
+type App struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+	// Runner starts external tools. Nil selects process.Default.
+	Runner process.Runner
+	// Dir is where the project search starts. Empty selects the working
+	// directory.
+	Dir string
+
+	env     string
+	output  string
+	plan    bool
+	verbose bool
+
+	// targets lists completion candidates for each command that takes a
+	// configured target.
+	targets map[*cobra.Command]func(project.Effective) []string
+	// loadFile reads taito.yaml once per invocation.
+	loadFile func() (project.File, error)
+	// cachedPlugins leaves out the remote plugins that are not fetched,
+	// instead of fetching them, for completion and checks.
+	cachedPlugins bool
+}
+
+func (app *App) streams() process.IO {
+	return process.IO{Stdin: app.Stdin, Stdout: app.Stdout, Stderr: app.Stderr}
+}
+
+func (app *App) jsonOutput() bool { return app.output == "json" }
+
+// write prints value as JSON with --output json, and with text otherwise.
+func (app *App) write(value any, text func(io.Writer) error) error {
+	if app.jsonOutput() {
+		return json.NewEncoder(app.Stdout).Encode(value)
+	}
+
+	return text(app.Stdout)
+}
+
+// providers builds provider clients that use the app's runner and output.
+func (app *App) providers() ops.Providers {
+	return ops.Providers{Runner: app.Runner, Output: app.Stdout}
+}
+
+// workDir returns where the project search starts: Dir, or the working
+// directory.
+func (app *App) workDir() (string, error) {
+	if app.Dir != "" {
+		return app.Dir, nil
+	}
+
+	directory, err := os.Getwd()
+
+	if err != nil {
+		return "", fmt.Errorf("get working directory: %w", err)
+	}
+
+	return directory, nil
+}
+
+// load reads the nearest taito.yaml. The file is read once and shared by
+// routing, completion and the command itself.
+func (app *App) load() (project.File, error) {
+	if app.loadFile == nil {
+		app.loadFile = sync.OnceValues(func() (project.File, error) {
+			directory, err := app.workDir()
+
+			if err != nil {
+				return project.File{}, err
+			}
+
+			cache := remote.NewCache(app.Stderr)
+
+			return project.LoadFromWith(directory, project.LoadOptions{Plugins: cache.Locator(context.Background(), !app.cachedPlugins)})
+		})
+	}
+
+	return app.loadFile()
+}
+
+// resolve loads taito.yaml for the selected environment.
+func (app *App) resolve() (project.Effective, error) {
+	file, err := app.load()
+
+	if err != nil {
+		return project.Effective{}, err
+	}
+
+	return file.Resolve(app.env)
+}
+
+// execute runs commands in order, or prints them in plan mode.
+func (app *App) execute(ctx context.Context, config project.Effective, commands []process.Command) error {
+	if app.plan {
+		return app.write(newProcessPlan(config, commands), func(out io.Writer) error {
+			return writeProcessPlan(out, config, commands)
+		})
+	}
+
+	return process.RunAll(ctx, app.Runner, commands, app.streams())
+}
+
+// spec declares one command. It is the single source of the command's
+// syntax, help, argument rules, plan support and completion candidates.
+type spec struct {
+	// use is the command name followed by its argument synopsis.
+	use   string
+	short string
+	long  string
+	// example lists example command lines, built with examples.
+	example string
+	// args validates the positional arguments. Its errors are usage errors;
+	// errors that are not UsageErrors already report the synopsis.
+	args cobra.PositionalArgs
+	// passthrough stops option parsing at the first positional argument, so
+	// that everything after the target reaches the underlying tool as is.
+	// Taito options among those arguments get a warning.
+	passthrough bool
+	// raw disables option parsing entirely, for commands whose arguments
+	// all belong to the underlying tool.
+	raw bool
+	// plan marks commands that support --plan; with --plan they also
+	// support --output json.
+	plan bool
+	// json marks commands whose output has a JSON form.
+	json    bool
+	flags   func(*pflag.FlagSet)
+	targets func(project.Effective) []string
+
+	// Exactly one of run, runConfig and steps runs the command.
+	run func(cmd *cobra.Command, args []string) error
+	// runConfig runs the command with the configuration of the selected
+	// environment.
+	runConfig func(cmd *cobra.Command, args []string, config project.Effective) error
+	// steps lists the external commands to run for the configuration of the
+	// selected environment. It implies plan support: --plan prints them.
+	steps func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error)
+}
+
+// The reference generator reads the annotations of the commands.
+const (
+	annotationNative = docgen.AnnotationNative
+	annotationPlan   = docgen.AnnotationPlan
+	annotationJSON   = docgen.AnnotationJSON
+	// annotationForwards tells the reference which commands pass their
+	// arguments on.
+	annotationForwards = docgen.AnnotationForwards
+)
+
+// command builds a native command from s.
+func (app *App) command(s spec) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:                   s.use,
+		Short:                 s.short,
+		Long:                  s.long,
+		Example:               s.example,
+		Args:                  usageArgs(s.args),
+		DisableFlagParsing:    s.raw,
+		DisableFlagsInUseLine: true,
+		Annotations:           map[string]string{annotationNative: "true"},
+		RunE:                  app.runner(s),
+	}
+
+	if s.plan || s.steps != nil {
+		cmd.Annotations[annotationPlan] = "true"
+	}
+
+	if s.json {
+		cmd.Annotations[annotationJSON] = "true"
+	}
+
+	if s.flags != nil {
+		s.flags(cmd.Flags())
+	}
+
+	if s.passthrough {
+		cmd.Flags().SetInterspersed(false)
+		cmd.Annotations[annotationForwards] = "true"
+	}
+
+	if s.targets != nil {
+		app.targets[cmd] = s.targets
+	}
+
+	return cmd
+}
+
+// runner returns the function that runs the command s declares.
+func (app *App) runner(s spec) func(*cobra.Command, []string) error {
+	run := s.run
+
+	switch {
+	case s.steps != nil:
+		run = func(cmd *cobra.Command, args []string) error {
+			config, err := app.resolve()
+
+			if err != nil {
+				return err
+			}
+
+			commands, err := s.steps(cmd, args, config)
+
+			if err != nil {
+				return err
+			}
+
+			return app.execute(cmd.Context(), config, commands)
+		}
+	case s.runConfig != nil:
+		run = func(cmd *cobra.Command, args []string) error {
+			config, err := app.resolve()
+
+			if err != nil {
+				return err
+			}
+
+			return s.runConfig(cmd, args, config)
+		}
+	}
+
+	if !s.passthrough {
+		return run
+	}
+
+	return func(cmd *cobra.Command, args []string) error {
+		if err := app.checkPassedOptions(cmd, args); err != nil {
+			return err
+		}
+
+		return run(cmd, args)
+	}
+}
+
+// usageArgs makes the errors of check usage errors. Errors from Cobra's
+// validators, such as "accepts 1 arg(s), received 2", become the synopsis.
+func usageArgs(check cobra.PositionalArgs) cobra.PositionalArgs {
+	if check == nil {
+		return nil
+	}
+
+	return func(cmd *cobra.Command, args []string) error {
+		err := check(cmd, args)
+
+		if err == nil {
+			return nil
+		}
+
+		var usage UsageError
+
+		if errors.As(err, &usage) {
+			return err
+		}
+
+		return usageErrorf(cmd, "expected %s", synopsis(cmd))
+	}
+}
+
+// examples formats example command lines for the help, indented like the
+// options. Lines that start with # are comments.
+func examples(lines ...string) string { return "  " + strings.Join(lines, "\n  ") }
+
+// described sets the long help of cmd, for commands that helpers build.
+func described(long string, cmd *cobra.Command) *cobra.Command {
+	cmd.Long = long
+
+	return cmd
+}
+
+// group builds a native command whose actions are subcommands.
+func (app *App) group(use, short string, actions ...*cobra.Command) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:                   use + " ACTION",
+		Short:                 short,
+		Args:                  cobra.ArbitraryArgs,
+		DisableFlagsInUseLine: true,
+		Annotations:           map[string]string{annotationNative: "true"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return usageErrorf(cmd, "unknown %s action %q", strings.TrimPrefix(cmd.CommandPath(), rootName+" "), args[0])
+			}
+
+			return cmd.Help()
+		},
+	}
+	cmd.AddCommand(actions...)
+
+	return cmd
+}
+
+// container groups native commands under a name that also exists in the
+// Bash CLI. The bare name and unknown subcommands go to Bash.
+func container(use string, children ...*cobra.Command) *cobra.Command {
+	cmd := &cobra.Command{Use: use, Hidden: true, DisableFlagsInUseLine: true}
+	cmd.AddCommand(children...)
+
+	return cmd
+}
+
+// UsageError reports invalid arguments. It exits with status 2.
+type UsageError struct {
+	Command string
+	Err     error
+}
+
+func (err UsageError) Error() string { return err.Err.Error() }
+func (err UsageError) Unwrap() error { return err.Err }
+func (UsageError) ExitCode() int     { return 2 }
+
+func usageErrorf(cmd *cobra.Command, format string, args ...any) error {
+	return UsageError{Command: cmd.CommandPath(), Err: fmt.Errorf(format, args...)}
+}
+
+// asUsageError reports err, an invalid option or argument value, as a
+// usage error of cmd.
+func asUsageError(cmd *cobra.Command, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	var usage UsageError
+
+	if errors.As(err, &usage) {
+		return err
+	}
+
+	return UsageError{Command: cmd.CommandPath(), Err: err}
+}
+
+// synopsis renders the command path and argument synopsis without the
+// program name.
+func synopsis(cmd *cobra.Command) string {
+	path := strings.TrimPrefix(cmd.CommandPath(), rootName+" ")
+
+	if _, arguments, ok := strings.Cut(cmd.Use, " "); ok {
+		return path + " " + arguments
+	}
+
+	return path
+}
+
+// checkPassedOptions refuses taito options that ended up among the
+// arguments passed to a tool, such as "task run build --plan", where the
+// user surely meant the taito option: --plan, and --env with an environment
+// of taito.yaml, would otherwise run the command for real or in the wrong
+// environment. Other taito options there get a warning, as tools often have
+// one of the same name, such as docker run --env NAME=VALUE. A "--" ends
+// the check; it and the arguments after it reach the tool unchanged.
+func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 || cmd.ArgsLenAtDash() == 0 {
+		return nil
+	}
+
+	for i, arg := range args[1:] {
+		if arg == "--" {
+			return nil
+		}
+
+		name, value, hasValue := strings.Cut(arg, "=")
+		size := 1
+
+		if name == "--env" && !hasValue && i+2 < len(args) {
+			value, size = args[i+2], 2
+		}
+
+		switch {
+		case name == "--plan" || name == "--env" && app.isEnvironment(value):
+			at := i + 1
+			path := strings.Fields(strings.TrimPrefix(cmd.CommandPath(), rootName+" "))
+			corrected := slices.Concat([]string{"taito"}, path, givenOptions(cmd), args[at:at+size], args[:at], args[at+size:])
+
+			return usageErrorf(cmd, "%s is passed on to the command, not used by taito; put it before %s:\n  %s\n"+
+				"To pass it on to the command, put -- before %s.", name, args[0], process.QuoteArgs(corrected), args[0])
+		case name == "--env" || name == "--output":
+			_, _ = fmt.Fprintf(app.Stderr, "taito: %s is passed on to the command; put it before %s to use it as a taito option\n", name, args[0])
+		}
+	}
+
+	return nil
+}
+
+// isEnvironment reports whether name is local or an environment of
+// taito.yaml.
+func (app *App) isEnvironment(name string) bool {
+	if name == "local" {
+		return true
+	}
+
+	file, err := app.load()
+
+	return err == nil && slices.Contains(file.Environments(), name)
+}
+
+// givenOptions renders the options given to cmd, for a corrected command
+// line.
+func givenOptions(cmd *cobra.Command) []string {
+	var options []string
+
+	cmd.Flags().Visit(func(flag *pflag.Flag) {
+		if flag.Value.Type() == "bool" {
+			options = append(options, "--"+flag.Name)
+		} else {
+			options = append(options, "--"+flag.Name+"="+flag.Value.String())
+		}
+	})
+
+	return options
+}

@@ -1,0 +1,155 @@
+---
+title: 11. Zones and next steps
+description: Learn where the cluster, registry and database server of the example project come from, point its environments at an infrastructure zone, and find where to go after the tutorial.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Throughout this tutorial the production cluster, the registry and the
+database server already existed. In most organizations they come from an
+**infrastructure zone**: shared infrastructure, kept in its own repository,
+that the environments of many projects run on. This last chapter shows how
+notebook connects to a zone, and where to go next.
+
+## Goals
+
+- Know what a zone provides to a project.
+- Move the `dev` environment of notebook from the kind cluster to a zone.
+- Know where to read about creating and maintaining zones.
+
+At the end of the chapter you know which `taito.yaml` settings tie a project
+to its zone, and you have finished the course.
+
+## Before you start
+
+- Finish [chapter 8](/tutorial/08-production-setup/).
+- Read [Infrastructure zones](/concepts/zones/).
+- To connect `dev` for real, you need access to a development zone of your
+  organization. Without one, do the steps with the example names: they still
+  pass `taito config validate`.
+
+## What a zone provides
+
+A zone is usually one cloud project or account with a Kubernetes cluster,
+database servers, a container registry, DNS and monitoring. Most
+organizations have two: one for development and testing, and one for
+production. Projects do not name the zone in `taito.yaml`; their environments
+point at its resources:
+
+| Notebook setting                             | Resource of the zone                          |
+| -------------------------------------------- | --------------------------------------------- |
+| `kubernetes.context`                         | The Kubernetes cluster                        |
+| `databases.database.proxy.cloudSQL`          | The PostgreSQL server                         |
+| `image.repository` in the Helm values        | The container registry                        |
+| The ingress host and the cert-manager issuer | Add-ons that the zone installs in the cluster |
+
+The `prod` environment of [chapter 8](/tutorial/08-production-setup/)
+already works this way: its cluster, database server and registry belong to
+the production zone.
+
+## Move dev to a zone
+
+<Steps>
+
+1. Point the `dev` entry of `taito.yaml` at the cluster and the database
+   server of the development zone. Add the `kubernetes` override, and replace
+   the `databases` block: the Cloud SQL proxy takes the place of the
+   Kubernetes proxy of the practice database pod, because a database has
+   exactly one proxy.
+
+   ```yaml title="taito.yaml"
+   environments:
+     dev:
+       kubernetes:
+         context: gke_acme-dev_europe-north1_common-kube
+       databases:
+         database:
+           port: 6001
+           user: notebook_app
+           passwordEnv: null
+           passwordSecret: database-password
+           proxy:
+             cloudSQL:
+               project: acme-dev
+               region: europe-north1
+               instance: common-postgres
+   ```
+
+2. Change `config_context` in `terraform/dev/main.tf` to the same context,
+   and `image.repository` in `helm/values-dev.yaml` to the zone's registry,
+   as in [Use a cloud cluster](/tutorial/04-remote-environments/#use-a-cloud-cluster).
+
+3. Check the result without changing anything:
+
+   ```bash
+   taito config validate
+   taito config explain --env dev
+   taito environment apply --env dev --plan
+   ```
+
+4. With access to the zone, create the database user `notebook_app` on its
+   server, as in [chapter 8](/tutorial/08-production-setup/), and repeat the
+   first release steps of that chapter with `--env dev`.
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito config explain --env dev` shows `Kubernetes
+  gke_acme-dev_europe-north1_common-kube (notebook-dev)` and the database behind
+  `Proxy Cloud SQL acme-dev/europe-north1/common-postgres`.
+</Aside>
+
+## Create and maintain a zone
+
+A zone is created from an infrastructure template and maintained by the
+people who run the shared infrastructure, usually not by each project team.
+
+<Aside type="caution" title="Zone commands use the 1.x runtime">
+  The Go version has no zone commands yet. `taito zone create`, `zone apply`,
+  `zone status` and the other zone commands are Taito CLI 1.x commands that run
+  through the compatibility runtime, with 1.x options and output, and `--plan`
+  does not preview them.
+</Aside>
+
+The zone guides cover the routines:
+
+- [Create a zone](/guides/zones/create/) from a template.
+- [Maintain and upgrade a zone](/guides/zones/maintain/): cluster versions,
+  certificates and secrets.
+- [Monitor a zone](/guides/zones/monitoring/).
+- [Backup and recovery](/guides/zones/backup-and-recovery/).
+
+## Exercises
+
+1. Draw the zones of your organization, and the notebook environments that
+   would run in each one.
+2. List what notebook's `prod` environment needs from the production zone,
+   and which `taito.yaml` setting or file refers to each item.
+3. Plan a recovery drill for `dev`: which commands from this tutorial
+   recreate the environment, its schema and its example data from scratch?
+
+## Where to go next
+
+You have taken notebook from a laptop to production. From here:
+
+- **Configure more:** [Write taito.yaml](/guides/configure/write-taito-yaml/)
+  and [Environment overrides](/guides/configure/environment-overrides/).
+- **Automate:** the [CI/CD guides](/guides/ci-cd/overview/) turn the commands
+  of chapters 4 and 8 into pipelines.
+- **Use your cloud:** the provider pages, such as
+  [Google Cloud](/providers/google-cloud/) and
+  [Kubernetes](/providers/kubernetes/).
+- **Extend Taito:** [Writing a plugin](/extend/plugins/) and
+  [Project templates](/extend/templates/).
+- **Work with an AI agent:** [Using Taito with AI agents](/guides/ai-agents/).
+- **Look things up:** the [command reference](/reference/cli/) and the
+  [`taito.yaml` reference](/reference/config/).
+
+## Learn more
+
+- [Infrastructure zones](/concepts/zones/)
+- [Create a zone](/guides/zones/create/)
+- [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/)
+- [Troubleshooting](/guides/troubleshooting/)
+- Reference: [`zone`](/reference/config/zone/),
+  [`environments`](/reference/config/environments/)

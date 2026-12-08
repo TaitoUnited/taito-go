@@ -1,0 +1,909 @@
+#!/bin/bash
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+sandbox=$(mktemp -d)
+trap 'rm -rf -- "${sandbox}"' EXIT
+
+cd -- "${repo}"
+go build -o "${sandbox}/taito-go" ./cmd/taito
+
+"${repo}/test/go-native-providers" "${sandbox}/taito-go"
+
+mkdir "${sandbox}/home" "${sandbox}/bin" "${sandbox}/project" "${sandbox}/project with spaces"
+cat > "${sandbox}/bin/docker" <<'DOCKER'
+#!/bin/bash
+for arg in "$@"; do
+  case ${arg} in
+    taito_run=*|taito_run_fg=*) printf '%s\n' "${arg%%=*}" ;;
+    *) printf '%s\n' "${arg}" ;;
+  esac
+done > "${DOCKER_ARGS}"
+if [[ ${DOCKER_CWD:-} ]]; then
+  pwd -P > "${DOCKER_CWD}"
+fi
+if [[ ${DOCKER_HISTORY:-} ]]; then
+  printf '%s\n' "$*" >> "${DOCKER_HISTORY}"
+fi
+if [[ ${taito_admin_key:-} == "synthetic-admin-key" ]]; then
+  printf '%s\n' 'admin key received via environment' >> "${DOCKER_ARGS}"
+fi
+if [[ ${taito_db_proxy_host_port:-} ]]; then
+  printf 'database on host port %s\n' "${taito_db_proxy_host_port}" >> "${DOCKER_ARGS}"
+fi
+exit "${DOCKER_STATUS:-0}"
+DOCKER
+
+chmod +x "${sandbox}/bin/"*
+touch "${sandbox}/project/taito-config.sh" "${sandbox}/project with spaces/taito-config.sh"
+isolated=(env -i "HOME=${sandbox}/home" "PATH=${sandbox}/bin:/usr/bin:/bin"
+  "TAITO_LEGACY_ROOT=${repo}")
+
+# The GitHub Action splits its args input into words like a shell.
+mkdir "${sandbox}/action-bin"
+printf '%s\n' '#!/bin/sh' 'printf "<%s>\n" "$@"' > "${sandbox}/action-bin/taito"
+chmod +x "${sandbox}/action-bin/taito"
+action_script=$(sed -n "s/^ *- '\(eval .*\)'\$/\1/p" "${repo}/action.yml")
+[[ ${action_script} ]]
+env -i PATH="${sandbox}/action-bin:/usr/bin:/bin" INPUT_ARGS="database import --env dev app 'my file.sql'" \
+  sh -c "${action_script}" taito > "${sandbox}/action-args"
+printf '<%s>\n' database import --env dev app 'my file.sql' | diff - "${sandbox}/action-args"
+env -i PATH="${sandbox}/action-bin:/usr/bin:/bin" INPUT_ARGS="config validate" \
+  sh -c "${action_script}" taito > "${sandbox}/action-args"
+printf '<%s>\n' config validate | diff - "${sandbox}/action-args"
+
+cd -- "${sandbox}/project"
+"${sandbox}/taito-go" --help > "${sandbox}/preview-help"
+grep -Fq 'config validate' "${sandbox}/preview-help"
+grep -Fq 'task run' "${sandbox}/preview-help"
+# config migrate evaluates a sourced, environment-specific taito-config.sh.
+cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-project"
+(
+  cd -- "${sandbox}/legacy-project"
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write 2> "${sandbox}/migrate-report"
+  "${sandbox}/taito-go" config validate > /dev/null
+  "${sandbox}/taito-go" config migrate --write 2> /dev/null && exit 1
+  grep -Fxq '  taito_default_password: credential setting; keep the value in a secret store' "${sandbox}/migrate-report"
+  grep -Fq 'only the sourced configuration reads them (default_ 2)' "${sandbox}/migrate-report"
+  grep -Fxq '  - scripts/extension/audit/taito-plugin.yaml' taito.yaml
+  ! grep -Eq 'secret1234|taito_host_uname|'"${sandbox}" taito.yaml
+)
+"${isolated[@]}" "${sandbox}/taito-go" autocomplete > "${sandbox}/preview-completion"
+grep -Fq 'task run' "${sandbox}/preview-completion"
+grep -Fxq -- '--help' "${sandbox}/preview-completion"
+"${isolated[@]}" DOCKER_ARGS="${sandbox}/go" "${sandbox}/taito-go" build 'hello world' '*'
+printf '%s\n' --entrypoint taito --rm ghcr.io/taitounited/taito-cli:cli build 'hello world' '*' |
+  diff -u - <(tail -n 7 "${sandbox}/go")
+grep -Fxq -- "${sandbox}/home/.ssh:/home/taito/.ssh" "${sandbox}/go"
+grep -Fxq -- "taito_mode=normal" "${sandbox}/go"
+if [[ -n $(ls -A "${sandbox}/home/.taito/tmp") ]]; then
+  echo "The launcher left host request queues behind." >&2
+  exit 1
+fi
+
+cd -- "${sandbox}/project with spaces"
+exit_code=0
+"${isolated[@]}" DOCKER_ARGS="${sandbox}/go-spaces" DOCKER_STATUS=43 \
+  "${sandbox}/taito-go" build 'hello world' '*' || exit_code=$?
+if [[ ${exit_code} != 43 ]]; then
+  printf 'Expected Docker exit status 43, got %s\n' "${exit_code}" >&2
+  exit 1
+fi
+project=$(pwd -P)
+grep -Fxq -- "${project}:/project" "${sandbox}/go-spaces"
+grep -Fxq -- "taito_host_project_path=${project}" "${sandbox}/go-spaces"
+grep -Fxq -- 'hello world' "${sandbox}/go-spaces"
+grep -Fxq -- '*' "${sandbox}/go-spaces"
+
+printf '%s\n' 'taito_extensions="./extension"' > taito-config.sh
+mkdir extension
+"${isolated[@]}" DOCKER_ARGS="${sandbox}/go-dev" "${sandbox}/taito-go" \
+  -d --mount "${project}/data dir:/data:ro" build
+grep -Fxq -- "${project}/data dir:/data:ro" "${sandbox}/go-dev"
+grep -Fxq -- "${project}/extension:${project}/extension" "${sandbox}/go-dev"
+grep -Fxq -- "taito_enabled_extensions=${project}/extension" "${sandbox}/go-dev"
+grep -Fxq -- "${repo}:/taito-cli" "${sandbox}/go-dev"
+grep -Fxq -- "taito_mode=dev" "${sandbox}/go-dev"
+grep -Fxq -- "/taito-cli/legacy/src/taito" "${sandbox}/go-dev"
+
+cd -- "${sandbox}/project"
+if printf '%s\n' 'too-short' | "${isolated[@]}" DOCKER_ARGS="${sandbox}/go-admin" "${sandbox}/taito-go" -a build \
+  > "${sandbox}/admin-error"; then
+  echo "Expected the launcher to reject a short admin key." >&2
+  exit 1
+fi
+grep -Fq 'at least 16 characters' "${sandbox}/admin-error"
+printf '%s\n' 'synthetic-admin-key' | \
+  "${isolated[@]}" DOCKER_ARGS="${sandbox}/go-admin" "${sandbox}/taito-go" -a -r build
+grep -Fxq -- 'admin key received via environment' "${sandbox}/go-admin"
+grep -Fxq -- '0:0' "${sandbox}/go-admin"
+grep -Fxq -- '/var/run/docker.sock:/var/run/docker.sock' "${sandbox}/go-admin"
+grep -Fxq -- "${sandbox}/home/.taito:/root/.taito" "${sandbox}/go-admin"
+if grep -Fq -e 'synthetic-admin-key' -e ':/root/.aws' "${sandbox}/go-admin"; then
+  echo "Admin key or standard credentials appeared in Docker arguments." >&2
+  exit 1
+fi
+
+for route in "${sandbox}/taito-go"; do
+  "${isolated[@]}" DOCKER_ARGS="${sandbox}/forward-launch" "${route}" -q forward:server 1 6600 6379
+  grep -Fxq -- '127.0.0.1:6600:6600' "${sandbox}/forward-launch"
+  grep -Fxq -- '6379' "${sandbox}/forward-launch"
+
+  rm -- "${sandbox}/forward-launch"
+  if "${isolated[@]}" DOCKER_ARGS="${sandbox}/forward-launch" "${route}" forward:server 70000 2 \
+    > "${sandbox}/forward-error" 2>&1; then
+    echo "Expected the launcher to reject an invalid forward port." >&2
+    exit 1
+  fi
+  grep -Fq 'ports must be between 1 and 65535' "${sandbox}/forward-error"
+  [[ ! -e "${sandbox}/forward-launch" ]]
+done
+
+cat > taito-config.sh <<'CONFIG'
+taito_databases="db"
+db_db_name=fixture
+db_db_port=6432
+db_db_proxy_port=16432
+CONFIG
+for route in "${sandbox}/taito-go"; do
+  "${isolated[@]}" DOCKER_ARGS="${sandbox}/db-proxy-launch" "${route}" -q db proxy:db:dev
+  grep -Fxq -- '127.0.0.1:16432:6432' "${sandbox}/db-proxy-launch"
+  grep -Fxq -- 'database on host port 16432' "${sandbox}/db-proxy-launch"
+  "${isolated[@]}" DOCKER_ARGS="${sandbox}/db-proxy-launch" "${route}" -q db proxy:db:pr-123 46432
+  grep -Fxq -- '127.0.0.1:46432:46432' "${sandbox}/db-proxy-launch"
+  grep -Fxq -- 'database on host port 46432' "${sandbox}/db-proxy-launch"
+
+  rm -- "${sandbox}/db-proxy-launch"
+  if "${isolated[@]}" DOCKER_ARGS="${sandbox}/db-proxy-launch" "${route}" -q db proxy:db:dev 0 \
+    > "${sandbox}/db-proxy-error" 2>&1; then
+    echo "Expected the launcher to reject an invalid database proxy port." >&2
+    exit 1
+  fi
+  grep -Fq 'ports must be between 1 and 65535' "${sandbox}/db-proxy-error"
+  [[ ! -e "${sandbox}/db-proxy-launch" ]]
+done
+
+cat > "${sandbox}/home/.taito/taito-config.sh" <<'CONFIG'
+if [[ ${taito_target_env} == dev && ${taito_target} == web ]]; then
+  taito_image=fixture/tool:dev-web
+fi
+CONFIG
+cat > taito-config.sh <<'CONFIG'
+printf 'project config loaded\n' >> "${CONFIG_CALLS}"
+CONFIG
+"${isolated[@]}" DOCKER_ARGS="${sandbox}/host-selection" CONFIG_CALLS="${sandbox}/config-calls" \
+  "${sandbox}/taito-go" -q status:dev:web
+grep -Fxq 'fixture/tool:dev-web' "${sandbox}/host-selection"
+[[ $(wc -l < "${sandbox}/config-calls") -eq 1 ]]
+rm "${sandbox}/home/.taito/taito-config.sh"
+
+echo "Go preview Docker contract passed."
+
+cd -- "${sandbox}/project"
+cp -R "${repo}/examples/go-tasks/extensions" .
+awk '/^environments:/ {exit} {print}' "${repo}/examples/go-tasks/taito.yaml" > taito.yaml
+cat >> taito.yaml <<'YAML'
+  fixture:
+    workingDirectory: nested
+    command: [/bin/sh, -c, 'touch ran && exit 43']
+  container:
+    image: registry.example/build-tools:1
+    workingDirectory: nested
+    command: [printf, '%s']
+    secretEnv: [FIXTURE_TASK_TOKEN]
+environments:
+  dev:
+    tasks:
+      greet:
+        command: [printf, 'Hello from dev, %s\n']
+    compose:
+      projectName: preview-dev
+      targets:
+        jobs: worker-dev
+  ci:
+    tasks:
+      container:
+        secretEnv: []
+    compose:
+      files: []
+      projectName: ""
+      targets: null
+YAML
+mkdir nested
+cd nested
+"${sandbox}/taito-go" config validate
+"${sandbox}/taito-go" task list > "${sandbox}/preview-output"
+grep -q '^greet' "${sandbox}/preview-output"
+"${sandbox}/taito-go" task run --plan greet 'Taito developer' > "${sandbox}/preview-output"
+grep -Fq "'Taito developer'" "${sandbox}/preview-output"
+result=$("${sandbox}/taito-go" task run greet 'Taito developer')
+[[ ${result} == 'Hello, Taito developer' ]]
+result=$("${sandbox}/taito-go" task run --env=dev greet 'Taito developer')
+[[ ${result} == 'Hello from dev, Taito developer' ]]
+"${sandbox}/taito-go" config explain --env=dev > "${sandbox}/preview-output"
+grep -Fq 'environments.dev.tasks.greet' "${sandbox}/preview-output"
+"${sandbox}/taito-go" task run --plan fixture > /dev/null
+[[ ! -e ran ]]
+exit_code=0
+"${sandbox}/taito-go" task run fixture || exit_code=$?
+[[ ${exit_code} == 43 && -f ran ]]
+"${sandbox}/taito-go" task list > "${sandbox}/preview-output"
+grep -q '^sample.show-project' "${sandbox}/preview-output"
+plugin_output=$("${sandbox}/taito-go" task run sample.show-project)
+project=$(cd .. && pwd -P)
+[[ ${plugin_output} == "Project directory: ${project}" ]]
+"${sandbox}/taito-go" config explain > "${sandbox}/preview-output"
+grep -Fq 'extensions/sample/taito-plugin.yaml' "${sandbox}/preview-output"
+"${sandbox}/taito-go" task run --plan container 'two words' > "${sandbox}/preview-output"
+grep -Fq 'registry.example/build-tools:1' "${sandbox}/preview-output"
+if "${isolated[@]}" DOCKER_ARGS="${sandbox}/go-task-docker" "${sandbox}/taito-go" task run container > "${sandbox}/preview-output" 2>&1; then
+  echo "Expected the task to require a secret environment variable." >&2
+  exit 1
+fi
+grep -Fq 'requires environment variable FIXTURE_TASK_TOKEN' "${sandbox}/preview-output"
+[[ ! -e "${sandbox}/go-task-docker" ]]
+"${isolated[@]}" FIXTURE_TASK_TOKEN='synthetic task token' DOCKER_ARGS="${sandbox}/go-task-docker" \
+  "${sandbox}/taito-go" task run container 'two words'
+grep -Fxq -- "/project/nested" "${sandbox}/go-task-docker"
+grep -Fxq -- "registry.example/build-tools:1" "${sandbox}/go-task-docker"
+grep -Fxq -- "two words" "${sandbox}/go-task-docker"
+grep -Fxq -- "FIXTURE_TASK_TOKEN" "${sandbox}/go-task-docker"
+FIXTURE_TASK_TOKEN='synthetic task token' "${sandbox}/taito-go" task run --plan --output=json container > "${sandbox}/json-plan"
+grep -Fq '"secretEnv":["FIXTURE_TASK_TOKEN"]' "${sandbox}/json-plan"
+if grep -Fq 'synthetic task token' "${sandbox}/json-plan" "${sandbox}/go-task-docker"; then
+  echo "A task secret value appeared in arguments or planning output." >&2
+  exit 1
+fi
+"${isolated[@]}" DOCKER_ARGS="${sandbox}/go-task-docker" "${sandbox}/taito-go" task run --env=ci container
+if grep -Fxq -- "FIXTURE_TASK_TOKEN" "${sandbox}/go-task-docker"; then
+  echo "The CI environment should clear the task secret reference." >&2
+  exit 1
+fi
+"${sandbox}/taito-go" task run --plan --output=json --env=dev greet --output=application > "${sandbox}/json-plan"
+grep -Fq '"schemaVersion":1' "${sandbox}/json-plan"
+grep -Fq '"environment":"dev"' "${sandbox}/json-plan"
+grep -Fq '"--output=application"' "${sandbox}/json-plan"
+echo "Go preview native task contract passed."
+
+cat >> ../taito.yaml <<'YAML'
+compose:
+  projectName: preview-project
+  files: [compose.yaml, 'config/work override.yaml']
+  targets:
+    jobs: worker
+YAML
+"${sandbox}/taito-go" config explain > "${sandbox}/preview-output"
+grep -Fq 'compose.yaml, config/work override.yaml' "${sandbox}/preview-output"
+run_native_compose() {
+  "${isolated[@]}" DOCKER_ARGS="${sandbox}/native-compose-args" DOCKER_CWD="${sandbox}/native-compose-cwd" \
+    "${sandbox}/taito-go" compose "$@"
+}
+run_native_compose exec --index=2 jobs printf '%s' 'literal "quotes" and *'
+compose_root=$(cd .. && pwd -P)
+printf '%s\n' compose --project-name preview-project -f "${compose_root}/compose.yaml" \
+  -f "${compose_root}/config/work override.yaml" \
+  exec --index 3 -T -- worker printf '%s' 'literal "quotes" and *' > "${sandbox}/native-compose-expected"
+diff -u "${sandbox}/native-compose-expected" "${sandbox}/native-compose-args"
+(cd .. && pwd -P) | diff -u - "${sandbox}/native-compose-cwd"
+run_native_compose exec --env=dev jobs printenv --env=application
+printf '%s\n' compose --project-name preview-dev -f "${compose_root}/compose.yaml" \
+  -f "${compose_root}/config/work override.yaml" exec --index 1 -T -- worker-dev printenv --env=application |
+  diff -u - "${sandbox}/native-compose-args"
+run_native_compose status --env=ci jobs
+printf '%s\n' compose ps -- jobs | diff -u - "${sandbox}/native-compose-args"
+"${sandbox}/taito-go" config explain --env=dev > "${sandbox}/preview-output"
+grep -Fq 'preview-dev' "${sandbox}/preview-output"
+grep -Fq 'worker-dev' "${sandbox}/preview-output"
+if run_native_compose status --env=missing > "${sandbox}/preview-output" 2>&1; then
+  echo "Expected Compose to reject an unknown environment." >&2
+  exit 1
+fi
+grep -Fq 'environment "missing" is not defined' "${sandbox}/preview-output"
+run_native_compose down
+if grep -Fxq -- '--volumes' "${sandbox}/native-compose-args"; then
+  echo "Native Compose down unexpectedly removed volumes." >&2
+  exit 1
+fi
+run_native_compose down --volumes
+grep -Fxq -- '--volumes' "${sandbox}/native-compose-args"
+echo "Go native Compose configuration and execution contracts passed."
+
+cd -- "${sandbox}/project"
+printf '%s\n' 'taito_project="chain-fixture"' 'taito_environments="dev"' 'taito_plugins="runtime:dev"' > taito-config.sh
+mkdir -p extension/runtime/hooks shadow/runtime
+cat > extension/runtime/hooks/pre-20 <<'PLUGIN'
+#!/bin/bash -e
+echo "pre:${taito_env}"
+export CHAIN_FROM_HOOK="first handler"
+trap 'echo "cleanup:${CHAIN_FROM_HOOK}"' EXIT
+taito::call_next "$@"
+PLUGIN
+cat > extension/runtime/hooks/pre-05 <<'PLUGIN'
+#!/bin/bash -e
+echo "pre-first:$(pwd -P):${CHAIN_MARKER}"
+taito::call_next "$@"
+PLUGIN
+cat > extension/runtime/status-30 <<'PLUGIN'
+#!/bin/bash -e
+taito::skip_if_not function "$@"
+echo "unexpected function handler"
+exit 98
+PLUGIN
+cat > extension/runtime/status-40 <<'PLUGIN'
+#!/bin/bash -e
+[[ ${1:-} != "fail" ]] || exit 47
+[[ ${CHAIN_FROM_HOOK} == "first handler" ]]
+[[ ${taito_commands_only_chain} == *"runtime/status-30 "*"/status-40" ]]
+[[ ${taito_commands_only_chain} != *"/hooks/"* ]]
+if [[ ${1:-} == nested ]]; then
+  taito -q version
+fi
+printf 'status:<%s>\n' "$@"
+taito::call_next "$@"
+PLUGIN
+cat > extension/runtime/sample-continue-50 <<'PLUGIN'
+#!/bin/bash -e
+[[ ${taito_skip_override} == true ]]
+[[ ${taito_command} == sample-continue && ${taito_target_env} == dev &&
+   ${taito_dest_env} == stag && ${taito_target} == web ]]
+if taito::confirm no; then
+  exit 97
+fi
+taito::confirm yes
+printf 'continue:<%s>\n' "$@"
+taito::call_next "$@"
+PLUGIN
+cat > extension/runtime/hooks/post-80 <<'PLUGIN'
+#!/bin/bash -e
+echo "post"
+taito::call_next "$@"
+PLUGIN
+cat > shadow/runtime/status-00 <<'PLUGIN'
+#!/bin/bash -e
+echo "shadowed handler"
+exit 99
+PLUGIN
+chmod +x extension/runtime/*-?? extension/runtime/hooks/* shadow/runtime/status-00
+run_chain_fixture() (
+  local planner=$1
+  local roots="${PWD}/extension;${PWD}/shadow"
+  shift
+  cd nested
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused CHAIN_MARKER=from-caller \
+    "taito_enabled_extensions=${roots}" TAITO_GO_CHAIN_PLANNER="${planner}" \
+    "${repo}/legacy/src/taito" -q status:dev "$@"
+)
+for route in go; do
+  planner="${sandbox}/taito-go"
+  run_chain_fixture "${planner}" 'hello world' $'first\nsecond' '' > "${sandbox}/chain-${route}"
+  code=0
+  run_chain_fixture "${planner}" fail > "${sandbox}/chain-failed" || code=$?
+  [[ ${code} == 47 ]]
+  if grep -Fxq post "${sandbox}/chain-failed"; then
+    echo "The chain ran a post-hook after a handler failed." >&2
+    exit 1
+  fi
+  grep -Fxq "cleanup:first handler" "${sandbox}/chain-failed"
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused CHAIN_MARKER=from-caller \
+    "taito_enabled_extensions=${PWD}/extension" TAITO_GO_CHAIN_PLANNER="${planner}" \
+    "${repo}/legacy/src/taito" -q -c -z sample-continue:web:dev:stag 'spaced value' > "${sandbox}/chain-continue-${route}"
+  grep -Fxq 'continue:<spaced value>' "${sandbox}/chain-continue-${route}"
+done
+(
+  cd nested
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+    "taito_enabled_extensions=${PWD}/../extension" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+    "${repo}/legacy/src/taito" --plan status:dev
+) > "${sandbox}/chain-plan" 2>&1
+grep -Fq "uses legacy handler files; convert it with 'taito extension migrate" "${sandbox}/chain-plan"
+grep -Eq 'runtime +.*/status-40 +legacy extension handler' "${sandbox}/chain-plan"
+printf '%s\n' "pre-first:$(pwd -P):from-caller" pre:dev 'status:<hello world>' \
+  $'status:<first\nsecond>' 'status:<>' post 'cleanup:first handler' > "${sandbox}/chain-expected"
+diff -u "${sandbox}/chain-expected" "${sandbox}/chain-go"
+cp -R extension "extension with spaces"
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused CHAIN_MARKER=from-caller \
+  "taito_enabled_extensions=${PWD}/extension with spaces;${PWD}/shadow" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+  "${repo}/legacy/src/taito" -q status:dev 'hello world' $'first\nsecond' '' > "${sandbox}/chain-spaces"
+diff -u "${sandbox}/chain-expected" "${sandbox}/chain-spaces"
+
+# A version 2 extension adds a command, a step anchored to a handler file and
+# a hook, and passes a value from the step to the command. The step sets a
+# secret that the hook reads, and uses the database and host helpers.
+mkdir -p modern/modern
+cat > modern/modern/taito-plugin.yaml <<'PLUGIN'
+version: 2
+name: modern
+commands:
+  hello world:
+    run: [./hello]
+steps:
+  - workflow: status
+    name: modern.status
+    after: runtime/status-30
+    run: [./status-step]
+hooks:
+  - commands: [status]
+    phase: after
+    run: [./after]
+    secretEnv: [API_KEY=api.key]
+PLUGIN
+cat > modern/modern/hello <<'PLUGIN'
+#!/bin/bash -e
+taito ext title "Hello"
+grep -q '"command":"hello-world"' "${TAITO_CONTEXT}"
+printf 'hello:<%s>\n' "$@"
+PLUGIN
+cat > modern/modern/status-step <<'PLUGIN'
+#!/bin/bash -e
+echo "modern step"
+echo '{"type":"value","name":"seen","value":"yes"}' >> "${TAITO_OUTPUT}"
+printf 'generated\n' | taito ext secret set api.key
+taito ext database env
+taito ext run-on-host printf 'host:<%s>\n' 'a b'
+PLUGIN
+cat > modern/modern/after <<'PLUGIN'
+#!/bin/bash -e
+grep -q '"modern.seen":"yes"' "${TAITO_CONTEXT}"
+echo "modern after"
+printf 'secret:<%s>\n' "$(taito ext secret get api.key)"
+PLUGIN
+chmod +x modern/modern/hello modern/modern/status-step modern/modern/after
+printf '#!/bin/sh\nexec "%s" "$@"\n' "${repo}/legacy/src/taito" > "${sandbox}/bin/taito"
+chmod +x "${sandbox}/bin/taito"
+cp taito-config.sh taito-config.sh.saved
+printf '%s\n' 'taito_plugins="runtime:dev modern"' 'taito_namespace=modern-dev' 'taito_secrets="api.key:manual"' \
+  'taito_databases="db"' 'db_db_type=pg' 'db_db_name=modern' 'db_db_host=127.0.0.1' 'db_db_port=5432' >> taito-config.sh
+run_modern() (
+  cd nested
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused CHAIN_MARKER=from-caller \
+    "taito_enabled_extensions=${PWD}/../extension;${PWD}/../modern" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+    "${repo}/legacy/src/taito" "$@"
+)
+run_modern -q hello-world:dev 'a b' > "${sandbox}/modern-command"
+grep -Fxq 'hello:<a b>' "${sandbox}/modern-command"
+grep -Fq 'Hello' "${sandbox}/modern-command"
+run_modern -q status:dev 'x' > "${sandbox}/modern-status"
+grep -Fxq 'modern step' "${sandbox}/modern-status"
+grep -Fxq 'modern after' "${sandbox}/modern-status"
+grep -Fxq 'export database_host=127.0.0.1' "${sandbox}/modern-status"
+grep -Fxq 'export database_username=modern_app' "${sandbox}/modern-status"
+grep -Fxq 'host:<a b>' "${sandbox}/modern-status"
+grep -Fxq 'secret:<generated>' "${sandbox}/modern-status"
+run_modern --plan status:dev > "${sandbox}/modern-plan" 2>&1
+grep -Eq 'main +modern +modern.status +Run .*/modern/modern/status-step' "${sandbox}/modern-plan"
+mv taito-config.sh.saved taito-config.sh
+echo "Go version 2 extension contract passed."
+
+printf '#!/bin/sh\nexit 88\n' > "${sandbox}/bin/taito"
+chmod +x "${sandbox}/bin/taito"
+"${isolated[@]}" taito_mode=dev SSH_AUTH_SOCK=unused CHAIN_MARKER=from-caller \
+  "taito_enabled_extensions=${PWD}/extension" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+  "${repo}/legacy/src/taito" -q status:dev nested > "${sandbox}/chain-nested"
+version=$(sed -n '/## [0-9]\./p' "${repo}/CHANGELOG.md" | cut -c 4- | head -n1)
+[[ ${version} ]]
+grep -Fq -- "${version}" "${sandbox}/chain-nested"
+echo "Go provider chain contract passed."
+
+install_fixture="${sandbox}/image-root"
+mkdir -p "${install_fixture}/taito-cli/docker"
+if TAITO_RUNTIME_DESTDIR="${install_fixture}" "${repo}/docker/install-runtime" 2> /dev/null; then
+  echo "The tool image installed without the Go runtime." >&2
+  exit 1
+fi
+mkdir -p "${install_fixture}/taito-cli/docker/runtime"
+case $(uname -m) in
+  x86_64) install_arch=amd64 ;;
+  aarch64|arm64) install_arch=arm64 ;;
+esac
+cp "${sandbox}/taito-go" "${install_fixture}/taito-cli/docker/runtime/linux_${install_arch}"
+TAITO_RUNTIME_DESTDIR="${install_fixture}" "${repo}/docker/install-runtime"
+for command in taito taito-go; do
+  [[ $(readlink "${install_fixture}/usr/local/bin/${command}") == /usr/local/lib/taito/taito-go ]]
+done
+[[ ! -e ${install_fixture}/taito-cli/docker/runtime ]]
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused TAITO_GO_CONTAINER_RUNNER="${repo}/legacy/src/taito" \
+  "${install_fixture}/usr/local/lib/taito/taito-go" autocomplete > "${sandbox}/container-suggestions"
+grep -Fxq 'version --notes' "${sandbox}/container-suggestions"
+echo "Go runtime is the primary tools-image entry point."
+
+mkdir -p "${sandbox}/yaml-compat/nested" "${sandbox}/yaml-compat/extension/runtime" "${sandbox}/yaml-compat/greeter"
+(
+  cd -- "${sandbox}/yaml-compat"
+  # A version 2 plugin of taito.yaml joins the workflow with its settings.
+  cat > taito.yaml <<'CONFIG'
+version: 1
+plugins:
+  - path: greeter/taito-plugin.yaml
+    settings: {greeting: hello}
+    environments: [dev]
+legacy:
+  project: yaml-project
+  plugins: [runtime:dev]
+  variables:
+    link_urls: |-
+      two words
+      $(exit 91)
+databases:
+  database:
+    dialect: postgres
+    host: db
+    name: example
+    user: cli
+environments:
+  dev:
+    databases:
+      database:
+        host: dev-db
+    plugins:
+      greeter:
+        settings: {greeting: hi}
+CONFIG
+  cat > greeter/taito-plugin.yaml <<'PLUGIN'
+version: 2
+name: greeter
+settings:
+  greeting: {type: string, required: true}
+steps:
+  - workflow: status
+    after: runtime/status-50
+    run: [./greet]
+PLUGIN
+  printf '%s\n' '#!/bin/sh' 'grep -o '"'"'"greeting":"[^"]*"'"'"' "${TAITO_CONTEXT}"' > greeter/greet
+  chmod +x greeter/greet
+  cat > extension/runtime/status-50 <<'PLUGIN'
+#!/bin/bash -e
+printf '%s\n' "${taito_project}" "${taito_target_env}" "${db_database_type}/${db_database_host}/${db_database_port}" "${link_urls}"
+taito::call_next "$@"
+PLUGIN
+  chmod +x extension/runtime/status-50
+  run_yaml_fixture() (
+    local roots="${PWD}/extension"
+    cd nested
+    "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+      "taito_enabled_extensions=${roots}" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+      "${repo}/legacy/src/taito" -q status:dev
+  )
+  printf '%s\n' yaml-project dev pg/dev-db/5432 'two words' '$(exit 91)' '"greeting":"hi"' > expected
+  run_yaml_fixture > received
+  diff -u expected received
+  printf '%s\n' 'exit 90' > taito-config.sh
+  run_yaml_fixture > received
+  diff -u expected received
+)
+echo "Go YAML configuration drives the Bash compatibility handlers."
+
+printf '# Fixture README\n\nLiteral \\n text\n' > "${sandbox}/yaml-compat/README.md"
+(
+  cd "${sandbox}/yaml-compat/nested"
+  "${isolated[@]}" "${sandbox}/taito-go" readme > ../readme-output
+)
+cmp "${sandbox}/yaml-compat/README.md" "${sandbox}/yaml-compat/readme-output"
+
+for route in native compatibility; do
+  if [[ ${route} == native ]]; then
+    random_cmd=("${isolated[@]}" "${sandbox}/taito-go" random)
+  else
+    random_cmd=(
+      "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go"
+      "${repo}/legacy/src/taito" -q random
+    )
+  fi
+  value=$("${random_cmd[@]}" string 32)
+  [[ ${#value} == 32 ]]
+  "${random_cmd[@]}" words 4 | grep -Eq '^[a-z]+(-[a-z]+){3}$'
+  "${random_cmd[@]}" uuid | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+done
+echo "Go random generators work through native and compatibility commands."
+
+mkdir "${sandbox}/git-project"
+(
+  cd -- "${sandbox}/git-project"
+  cat > taito-config.sh <<'CONFIG'
+taito_project=preview-git-fixture
+taito_environments="dev stag prod"
+taito_plugins=git-global
+CONFIG
+  git_directory=$(dirname -- "$(type -P git)")
+  git_environment=("${isolated[@]}" "PATH=${git_directory}:/usr/bin:/bin" GIT_CONFIG_NOSYSTEM=1)
+  run_git() {
+    "${git_environment[@]}" git "$@"
+  }
+  run_git_command() {
+    local planner=$1
+    shift
+    "${git_environment[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+      TAITO_GO_CHAIN_PLANNER="${planner}" "${repo}/legacy/src/taito" -q "$@"
+  }
+  run_git init -q -b dev
+  run_git config user.name "Taito Preview Test"
+  run_git config user.email "preview@example.invalid"
+  run_git add taito-config.sh
+  run_git commit -qm initial
+  run_git branch stag
+  run_git remote add origin "${sandbox}/unused-remote"
+  run_git update-ref refs/remotes/origin/stag HEAD
+
+  run_git_command "${sandbox}/taito-go" env list | grep -Fq stag
+  run_git_command "${sandbox}/taito-go" env:stag
+  [[ $(run_git branch --show-current) == stag ]]
+  if run_git_command "${sandbox}/taito-go" feat list > "${sandbox}/git-retired" 2>&1; then
+    echo "Expected the retired feat workflow to fail." >&2
+    exit 1
+  fi
+  grep -Fq "feat branch workflow was retired" "${sandbox}/git-retired"
+  if run_git_command "${sandbox}/taito-go" stage > "${sandbox}/git-retired" 2>&1; then
+    echo "Expected the retired stage wrapper to fail." >&2
+    exit 1
+  fi
+  grep -Fq "Run git directly, for example 'git add .'" "${sandbox}/git-retired"
+)
+echo "Go Git command discovery and local dispatch contracts passed."
+
+printf '%s\n' 'taito_project="chain-fixture"' 'taito_plugins="docker-compose:local"' > taito-config.sh
+touch docker-compose.yaml
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+  TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DOCKER_ARGS="${sandbox}/compose-args" \
+  DOCKER_HISTORY="${sandbox}/compose-history" \
+  "${repo}/legacy/src/taito" -q restart
+printf '%s\n' 'compose -f docker-compose.yaml stop' 'compose -f docker-compose.yaml up' > "${sandbox}/compose-expected"
+diff -u "${sandbox}/compose-expected" "${sandbox}/compose-history"
+
+touch "${sandbox}/compose-queue"
+"${isolated[@]}" taito_mode=normal SSH_AUTH_SOCK=unused \
+  TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" "taito_go_host_executable=${sandbox}/taito-go" \
+  "taito_run_fg=${sandbox}/compose-queue" \
+  "${repo}/legacy/src/taito" -q start -b
+"${isolated[@]}" DOCKER_ARGS="${sandbox}/compose-args" bash "${sandbox}/compose-queue"
+grep -Fxq -- '--detach' "${sandbox}/compose-args"
+printf '%s\n' 'taito_containers="server"' >> taito-config.sh
+for operation in exec logs; do
+  command=(0)
+  [[ ${operation} != exec ]] || command+=(printf '%s' 'literal "quotes" and *')
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+    TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DOCKER_ARGS="${sandbox}/compose-args" \
+    "${repo}/legacy/src/taito" -q "${operation}:server" "${command[@]}"
+  grep -Fxq -- "${operation}" "${sandbox}/compose-args"
+  grep -Fxq -- 'chain-fixture-server' "${sandbox}/compose-args"
+  grep -Fxq -- '1' "${sandbox}/compose-args"
+  if [[ ${operation} == exec ]]; then
+    grep -Fxq -- 'literal "quotes" and *' "${sandbox}/compose-args"
+    grep -Fxq -- '-T' "${sandbox}/compose-args"
+  fi
+done
+for operation in status status:server down; do
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+    TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DOCKER_ARGS="${sandbox}/compose-args" \
+    DOCKER_HISTORY="${sandbox}/compose-history" \
+    "${repo}/legacy/src/taito" -q "${operation}"
+done
+printf '%s\n' 'compose -f docker-compose.yaml ps' \
+    'compose -f docker-compose.yaml ps -- chain-fixture-server' \
+    'compose -f docker-compose.yaml down --volumes' > "${sandbox}/compose-expected"
+tail -3 "${sandbox}/compose-history" | diff -u "${sandbox}/compose-expected" -
+echo "Go Compose lifecycle, status, exec, and logs contracts passed."
+
+cat > "${sandbox}/bin/psql" <<'CLIENT'
+#!/bin/bash
+printf '<%s>\n' "$@" > "${DATABASE_ARGS}"
+if [[ ${PGPASSWORD:-${MYSQL_PWD:-}} == "synthetic-db-password" ]]; then
+  echo 'password passed via environment' >> "${DATABASE_ARGS}"
+fi
+CLIENT
+cp "${sandbox}/bin/psql" "${sandbox}/bin/mysql"
+chmod +x "${sandbox}/bin/psql" "${sandbox}/bin/mysql"
+for dialect in pg mysql; do
+  plugin=postgres-db
+  [[ ${dialect} != mysql ]] || plugin=mysql-db
+  cat > taito-config.sh <<CONFIG
+taito_plugins="${plugin}:local"
+taito_project="chain-fixture"
+taito_databases="db"
+db_db_type="${dialect}"
+db_db_host="localhost"
+db_db_port="8000"
+db_db_name="fixture"
+taito_version=1
+taito_namespace="chain-fixture"
+taito_secrets="fixture-db-mgr.password:manual"
+secret_value_0="synthetic-db-password"
+db_db_mgr_username="fixture_user"
+db_db_ssl_enabled="false"
+db_db_proxy_ssl_enabled="false"
+CONFIG
+  "${isolated[@]}" taito_mode=ci ci_disable_db_proxy=true SSH_AUTH_SOCK=unused \
+    TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DATABASE_ARGS="${sandbox}/db-args" \
+    "${repo}/legacy/src/taito" -q db connect:db
+  grep -Fxq -- '<fixture_user>' "${sandbox}/db-args"
+  grep -Fxq -- 'password passed via environment' "${sandbox}/db-args"
+  if grep -Fq -- synthetic-db-password "${sandbox}/db-args"; then
+    echo "Database password appeared in client arguments." >&2
+    exit 1
+  fi
+  "${isolated[@]}" taito_mode=ci ci_disable_db_proxy=true SSH_AUTH_SOCK=unused \
+    TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DATABASE_ARGS="${sandbox}/db-args" \
+    "${repo}/legacy/src/taito" -q db connect:db 'custom user'
+  grep -Fxq -- '<custom user>' "${sandbox}/db-args"
+  if grep -Fq -- 'password passed via environment' "${sandbox}/db-args"; then
+    echo "An explicit username unexpectedly used the configured secret." >&2
+    exit 1
+  fi
+done
+echo "Go database connect contract passed."
+
+cat > "${sandbox}/bin/pg_dump" <<'DUMP'
+#!/bin/bash
+printf '<%s>\n' "$@" > "${DATABASE_ARGS}"
+while [[ $# -gt 0 ]]; do
+  if [[ $1 == -f ]]; then
+    echo "new backup" > "$2"
+    exit "${DUMP_EXIT:-0}"
+  fi
+  shift
+done
+exit 1
+DUMP
+chmod +x "${sandbox}/bin/pg_dump"
+printf '%s\n' 'taito_plugins=postgres-db:local' 'db_db_type=pg' >> taito-config.sh
+run_db_status() {
+  "${isolated[@]}" taito_mode=ci ci_disable_db_proxy=true SSH_AUTH_SOCK=unused \
+    TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DATABASE_ARGS="${sandbox}/db-args" \
+    "${repo}/legacy/src/taito" -q db status:db "$@"
+}
+run_db_status
+grep -Fxq -- '<fixture_user>' "${sandbox}/db-args"
+grep -Fxq -- 'password passed via environment' "${sandbox}/db-args"
+grep -Fxq -- 'WHERE datname = current_database()' "${sandbox}/db-args"
+run_db_status 'another user'
+grep -Fxq -- '<another user>' "${sandbox}/db-args"
+if grep -Fq 'password passed via environment' "${sandbox}/db-args"; then
+  echo "An explicit status username unexpectedly used the configured secret." >&2
+  exit 1
+fi
+echo "Go PostgreSQL status contract passed."
+
+run_dump() {
+  "${isolated[@]}" taito_mode=ci ci_disable_db_proxy=true SSH_AUTH_SOCK=unused \
+    TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DATABASE_ARGS="${sandbox}/db-args" DUMP_EXIT="$1" \
+    "${repo}/legacy/src/taito" -q db dump:db 'db backup.sql' -- '--schema=space name'
+}
+printf '%s\n' 'previous backup' > 'db backup.sql'
+status_code=0
+run_dump 43 || status_code=$?
+[[ ${status_code} == 43 ]]
+grep -Fxq 'previous backup' 'db backup.sql'
+run_dump 0
+grep -Fxq 'new backup' 'db backup.sql'
+grep -Fxq -- '<--schema=space name>' "${sandbox}/db-args"
+"${isolated[@]}" taito_mode=ci ci_disable_db_proxy=true SSH_AUTH_SOCK=unused \
+  TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" DATABASE_ARGS="${sandbox}/db-args" \
+  "${repo}/legacy/src/taito" -q db import:db 'db backup.sql' -- '-v' 'ON_ERROR_STOP=1'
+grep -Fxq -- '<db backup.sql>' "${sandbox}/db-args"
+grep -Fxq -- '<ON_ERROR_STOP=1>' "${sandbox}/db-args"
+echo "Go database transfer contract passed."
+
+mkdir -p extension/secret-fixture
+cat > extension/secret-fixture/secret-show-50 <<'PLUGIN'
+#!/bin/bash -e
+if [[ ${1:-} == "--save-as-taito-secrets" ]]; then
+  taito::print_secret_values true false ""
+elif [[ ${1:-} ]]; then
+  taito::print_secret_values false true "$1"
+else
+  taito::print_secret_values false false ""
+fi
+taito::call_next "$@"
+PLUGIN
+chmod +x extension/secret-fixture/secret-show-50
+cat > taito-config.sh <<'CONFIG'
+taito_project=chain-fixture
+taito_namespace=chain-fixture
+taito_plugins=secret-fixture
+taito_secrets="fixture-token:manual fixture-cert:file"
+secret_value_0="synthetic-token"
+secret_value_1="c3ludGhldGljLWNlcnQK"
+CONFIG
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+  "taito_enabled_extensions=${PWD}/extension" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+  "${repo}/legacy/src/taito" -q secret show > "${sandbox}/secret-go"
+printf '%s\n' synthetic-token FILE > "${sandbox}/secret-expected"
+diff -u "${sandbox}/secret-expected" "${sandbox}/secret-go"
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+  "taito_enabled_extensions=${PWD}/extension" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+  "${repo}/legacy/src/taito" -q secret show fixture-cert > "${sandbox}/secret-file"
+grep -Fxq -- synthetic-cert "${sandbox}/secret-file"
+cat > extension/secret-fixture/secret-export-50 <<'PLUGIN'
+#!/bin/bash -e
+fixture_value() {
+  case "$3" in
+    fixture-token) printf '%s' "synthetic 'quoted' token" ;;
+    fixture-cert) printf '%s' 'c3ludGhldGljLWNlcnQK' ;;
+  esac
+}
+taito::export_secrets fixture_value true "${1:-}"
+taito::call_next "$@"
+PLUGIN
+chmod +x extension/secret-fixture/secret-export-50
+run_secret() {
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+    "taito_enabled_extensions=${PWD}/extension" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+    "${repo}/legacy/src/taito" -q secret "$@"
+}
+run_secret export
+grep -Fxq -- "synthetic 'quoted' token" tmp/secrets/local/fixture-token
+grep -Fxq -- synthetic-cert tmp/secrets/local/fixture-cert
+cat >> taito-config.sh <<'CONFIG'
+secret_value_0="synthetic 'quoted' token"
+CONFIG
+run_secret show --save-as-taito-secrets
+fixture_output=$(bash -c '. ./tmp/secrets/taito-secrets; printf "%s" "$secret_value_0"')
+[[ ${fixture_output} == "synthetic 'quoted' token" ]]
+echo "Go secret display and export contracts passed."
+
+cat > "${sandbox}/bin/kubectl" <<'KUBECTL'
+#!/bin/bash
+case $1 in
+  config) exit 0 ;;
+  --context)
+    printf '<%s>\n' "$@" >> "${SECRET_CALLS:?}"
+    [[ $2 == fixture-project && $4 == fixture-project && ${!#} == fixture-binary ]] || exit 47
+    printf '%s\n' '{"data":{"blob":"+/8ACg==","blob.METHOD":"ZmlsZQ=="}}'
+    ;;
+  *) exit 47 ;;
+esac
+KUBECTL
+cat > "${sandbox}/bin/gcloud" <<'GCLOUD'
+#!/bin/bash
+printf '<%s>\n' "$@" >> "${SECRET_CALLS:?}"
+case " $* " in
+  *" --secret=fixture-project_fixture-binary_blob "*)
+    if [[ ${MOCK_SECRET_DENIED:-} == true ]]; then
+      echo 'PERMISSION_DENIED: synthetic-diagnostic' >&2
+      exit 1
+    fi
+    printf '%s\n' '-_8ACg'
+    ;;
+  *" --secret=fixture-project_fixture-missing_blob "*)
+    echo 'NOT_FOUND: missing' >&2
+    exit 1
+    ;;
+  *) exit 47 ;;
+esac
+GCLOUD
+chmod +x "${sandbox}/bin/kubectl" "${sandbox}/bin/gcloud"
+rm -f tmp/secrets/taito-secrets
+cat > taito-config.sh <<'CONFIG'
+taito_project=fixture-project
+taito_namespace=fixture-project
+taito_version=1
+kubernetes_cluster=fixture-cluster
+taito_provider_secrets_location=fixture-gcp
+taito_secrets="fixture-binary.blob:file"
+CONFIG
+for provider in kubectl gcp-secrets; do
+  printf 'taito_plugins=%s:local\n' "${provider}" >> taito-config.sh
+  "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+    SECRET_CALLS="${sandbox}/${provider}-secret-calls" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+    "${repo}/legacy/src/taito" -q secret export fixture-binary > "${sandbox}/secret-provider-output"
+  printf '\373\377\000\012' | cmp - tmp/secrets/local/fixture-binary.blob
+done
+grep -Fxq '<--ignore-not-found>' "${sandbox}/kubectl-secret-calls"
+grep -Fxq '<--project=fixture-gcp>' "${sandbox}/gcp-secrets-secret-calls"
+grep -Fxq '<--format=get(payload.data)>' "${sandbox}/gcp-secrets-secret-calls"
+printf '%s\n' 'taito_secrets="fixture-missing.blob:file fixture-binary.blob:file"' >> taito-config.sh
+"${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
+  SECRET_CALLS="${sandbox}/gcp-secrets-secret-calls" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+  "${repo}/legacy/src/taito" -q secret export fixture-missing > "${sandbox}/secret-provider-output"
+[[ ! -e tmp/secrets/local/fixture-missing.blob ]]
+if "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused MOCK_SECRET_DENIED=true \
+  SECRET_CALLS="${sandbox}/gcp-secrets-secret-calls" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
+  "${repo}/legacy/src/taito" -q secret export fixture-binary > "${sandbox}/secret-provider-output" 2>&1; then
+  echo "Expected secret export to fail when the provider denies access." >&2
+  exit 1
+fi
+grep -Fq 'permission denied' "${sandbox}/secret-provider-output"
+if grep -Fq 'synthetic-diagnostic' "${sandbox}/secret-provider-output"; then
+  echo "Unexpected raw provider error in secret export output." >&2
+  exit 1
+fi
+printf '\373\377\000\012' | cmp - tmp/secrets/local/fixture-binary.blob
+echo "Go Kubernetes and Secret Manager retrieval contracts passed."

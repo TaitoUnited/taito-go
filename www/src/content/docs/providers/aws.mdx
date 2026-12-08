@@ -1,0 +1,148 @@
+---
+title: AWS
+description: 'Use Taito CLI with Amazon Web Services: EKS through kubectl and Helm, ECR images, Terraform with an S3 backend, RDS databases, and where AWS secrets need other tools.'
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito CLI works with AWS through AWS's own tools and the generic sections of
+`taito.yaml`: kubectl and Helm for EKS, Docker for ECR, and Terraform for the
+rest. You log in with the AWS CLI. AWS Secrets Manager and SSM Parameter Store
+are not secret stores of the Go commands.
+
+## What works with AWS
+
+| Task                          | Support          | Commands and notes                                                              |
+| ----------------------------- | ---------------- | ------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools   | `aws configure` or `aws sso login`; the `auth` command exists only in 1.x       |
+| Build and push images         | Go command       | `image bake`, to ECR                                                            |
+| Promote images                | Go command       | `image promote`, between ECR repositories or tags                               |
+| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy` on EKS                                           |
+| Cloud Run services            | Not applicable   | Google Cloud only                                                               |
+| Terraform                     | Go command       | `terraform module`, `deploy`, `environment` with the `aws` provider             |
+| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments         |
+| Databases                     | Go command       | RDS and Aurora that your machine reaches, or through a `kubernetes` proxy       |
+| Secret store                  | 1.x runtime only | Secrets Manager and Parameter Store through `aws-secrets` and `aws-secrets-ssm` |
+| CI/CD image                   | `ci-aws`         | See [CI images](/guides/ci-cd/overview/#ci-images)                              |
+| Zones                         | 1.x runtime only | `zone.provider: aws`; see [Create a zone](/guides/zones/create/)                |
+
+**Go command** means a `taito` command of the Go version does it. **1.x
+runtime only** means it runs through a Taito CLI 1.x plugin in the
+compatibility runtime. **Provider tools** means you use AWS's own tool.
+
+## Before you start
+
+Install the [AWS CLI v2](https://docs.aws.amazon.com/cli/), kubectl, and the
+other tools that `taito doctor --env dev` lists. Then authenticate them:
+
+```sh
+# Credentials for the AWS CLI, Terraform and kubectl (or aws sso login)
+aws configure --profile acme
+
+# A kubeconfig context for an EKS cluster, named acme-dev
+aws eks update-kubeconfig --name acme-cluster --region eu-north-1 --alias acme-dev --profile acme
+
+# Docker pushes and pulls to ECR
+aws ecr get-login-password --region eu-north-1 --profile acme |
+  docker login --username AWS --password-stdin 123456789012.dkr.ecr.eu-north-1.amazonaws.com
+```
+
+Select the profile with `AWS_PROFILE=acme` when you run `taito`. In CI, assume
+a role with OpenID Connect; see
+[CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
+
+## Configure taito.yaml
+
+This example uses the EKS context that `update-kubeconfig --alias` wrote,
+applies a Terraform module with an S3 backend, and promotes an ECR image:
+
+```yaml title="taito.yaml"
+version: 1
+
+kubernetes:
+  context: acme-dev
+  namespace: acme-dev
+
+deployments:
+  terraform:
+    app:
+      directory: infra/aws
+      backendConfigs: [dev.s3.tfbackend]
+      applyOptions: [-auto-approve]
+  workflows:
+    app:
+      - terraform: app
+
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+    promote:
+      from: 123456789012.dkr.ecr.eu-north-1.amazonaws.com/acme/web:tested
+      to: 123456789012.dkr.ecr.eu-north-1.amazonaws.com/acme/web:release
+
+# Every environment that --env selects must be declared.
+environments:
+  dev: {}
+```
+
+| Section                 | AWS use                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `kubernetes`            | `context` is the context that `update-kubeconfig` wrote, such as its `--alias`.               |
+| `deployments.terraform` | Modules that use the `aws` provider. `backendConfigs` are relative to the module `directory`. |
+| `deployments.helm`      | Helm releases on EKS.                                                                         |
+| `images`                | Images in ECR.                                                                                |
+| `databases`             | RDS and Aurora databases for PostgreSQL and MySQL.                                            |
+
+## Common commands
+
+```sh
+# Preview, then apply the Terraform module
+taito terraform module plan --env dev app
+AWS_PROFILE=acme taito deploy --env dev app
+
+# Copy the tested image to its release tag in ECR
+taito image promote --env dev web
+```
+
+## Secret store
+
+The `secrets` section of `taito.yaml` supports Kubernetes and Google Secret
+Manager only. On AWS, choose one of these:
+
+- **Kubernetes secrets** on EKS, with `secrets.NAME.kubernetes`; see
+  [Kubernetes](/providers/kubernetes/#secret-store).
+- **Secrets Manager or Parameter Store** through the AWS CLI, or through the
+  `aws-secrets` and `aws-secrets-ssm` plugins of 1.x commands. Applications
+  read them with the AWS SDK, or through the External Secrets Operator on EKS.
+
+## 1.x compatibility plugins
+
+Taito CLI 1.x projects and zones list AWS plugins in `legacy.plugins`: `aws`,
+`aws-ci`, `aws-secrets`, `aws-secrets-ssm` and `aws-zone`. They run only
+through the compatibility runtime. See the
+[plugin catalogue](/reference/plugin-catalogue/#aws) for what each adds, and
+the [Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/)
+for details.
+
+## Limitations and troubleshooting
+
+- `taito secret read` and `secret write` cannot reach Secrets Manager or
+  Parameter Store; use `aws secretsmanager` or `aws ssm`.
+- There is no Go database proxy for private RDS instances. Open an AWS Systems
+  Manager port forward or an SSH tunnel yourself and mark the database
+  `proxy.local`, or use a `kubernetes` proxy to a pod that can reach it.
+- Lambda functions, S3 assets and CloudFront have no Go commands.
+- **`error: context "acme-dev" does not exist`:** run `aws eks update-kubeconfig`
+  with the same `--alias`, or check the names with
+  `kubectl config get-contexts`.
+
+<Aside>If `aws` commands open a pager in scripts, set `AWS_PAGER=""`.</Aside>
+
+## Related
+
+- [Kubernetes](/providers/kubernetes/)
+- [Terraform modules](/guides/deploy/terraform/)
+- [GitHub Actions](/guides/ci-cd/github-actions/)
+- [Secret stores](/guides/secrets/secret-stores/)
+- [`deployments` in taito.yaml](/reference/config/deployments/)

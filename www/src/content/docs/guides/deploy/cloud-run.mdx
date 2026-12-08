@@ -1,0 +1,162 @@
+---
+title: Cloud Run services
+description: Check the status of, restart, follow the logs of and open a shell in Google Cloud Run services from the cloudRun section of taito.yaml with taito cloud-run.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+The `taito cloud-run` commands troubleshoot the Cloud Run services of a
+project. The `cloudRun` section maps target names, such as `web`, to service
+names in one Google Cloud project and region, so that each environment can
+point the same target at its own service.
+
+Taito does not deploy Cloud Run services. Deploy them with Terraform (see
+[Terraform modules](/guides/deploy/terraform/)) or with `gcloud run deploy`.
+
+## Before you start
+
+- Install the Google Cloud CLI (`gcloud`) and log in with `gcloud auth login`;
+  see [Google Cloud Run](/providers/google-cloud-run/) for the permissions that
+  each command needs.
+- `logs` and `shell` run `gcloud beta` commands, so install the `beta`
+  component. `logs` also needs `log-streaming`:
+  `gcloud components install beta log-streaming`.
+
+## Steps
+
+<Steps>
+
+1. Configure the project, region and targets:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   cloudRun:
+     project: acme-prod
+     region: europe-north1
+     targets:
+       web: acme-prod-web
+       api: acme-prod-api
+
+   environments:
+     dev:
+       cloudRun:
+         project: acme-dev
+         targets:
+           web: acme-dev-web
+           api: acme-dev-api
+   ```
+
+2. Show the readiness and revisions of every service, or of one target:
+
+   ```sh
+   taito cloud-run status --env dev
+   taito cloud-run status --env dev web
+   ```
+
+3. Follow the logs of a service:
+
+   ```sh
+   taito cloud-run logs --env dev web
+   ```
+
+</Steps>
+
+## Expected result
+
+`status` describes up to four services at a time and prints one row for each,
+in target order. A service that cannot be described gets an `error:` row, and
+the command then fails. `READY` is `Unknown` when Cloud Run reports no Ready
+condition.
+
+`--plan` shows the services that a command would address:
+
+```text
+Configuration  /home/me/acme/taito.yaml
+Environment    dev
+Directory      /home/me/acme
+Action         cloud-run status
+Project        acme-dev
+Region         europe-north1
+Services       ["acme-dev-api" "acme-dev-web"]
+```
+
+## Commands
+
+| Command            | What it does                                                            | Target        |
+| ------------------ | ----------------------------------------------------------------------- | ------------- |
+| `status [TARGET]`  | Show readiness and the latest ready revision.                           | optional: all |
+| `restart [TARGET]` | Roll out a new revision of the deployed image digest.                   | optional: all |
+| `logs TARGET`      | Follow the service logs until you press Ctrl-C.                         | one service   |
+| `shell TARGET`     | Open a shell in an instance of the serving revision over Cloud Run SSH. | one service   |
+
+Without a target, `status` and `restart` use every service of
+`cloudRun.targets`, once even if several targets name the same service.
+
+## Variations
+
+### Restart services
+
+```sh
+taito cloud-run restart --env dev web
+```
+
+`restart` creates a new ready revision from the image digest that is already
+deployed, without a build or a Terraform apply. To force the new revision it
+sets the `TAITO_RESTART_NONCE` environment variable on the service to a new
+value, and leaves it there; a later Terraform apply may remove it.
+
+- Only ready, single-container services with 100% of the traffic on the latest
+  revision, without tags, can be restarted.
+- Taito checks every service before it changes any. It then restarts them one
+  at a time and stops at the first failure without rolling back. The error
+  lists the completed, failed and unattempted services.
+- Do not run it during a deployment: a service that changes during the
+  restart fails with `changed during restart; retry after deployment completes`.
+- Secret environment references to `latest` are read again on startup;
+  numbered secret versions stay pinned.
+
+### Open a shell
+
+```sh
+taito cloud-run shell --env dev web
+```
+
+`shell` uses Google's preview SSH support for Cloud Run. The service must be a
+second-generation, single-container service with one serving revision, and SSH
+must be enabled on the revision (or the service), as described in
+[Cloud Run SSH](https://cloud.google.com/run/docs/troubleshooting/ssh). Taito
+does not enable SSH or change permissions; keep those settings in your
+Terraform so that a later apply does not undo them. Google picks the instance
+and may start one.
+
+<Aside>
+  The Cloud Run commands do not take an instance index, unlike the Kubernetes
+  and Compose commands.
+</Aside>
+
+## Troubleshooting
+
+- **`configure Cloud Run target "web"`:** the target is not in
+  `cloudRun.targets` for the selected environment.
+- **`cloudRun requires project and region`:** both fields are required, also
+  after the environment overrides.
+- **`expected cloud-run logs TARGET`:** `logs` and `shell` need a target.
+- **`… restart requires a ready single-container service with 100% untagged traffic following latest`:**
+  the service splits traffic, uses tags or has sidecars.
+- **`acme-dev-web: enable Cloud Run SSH before connecting (see gcp-run README)`:**
+  enable SSH on the revision template, as described in
+  [Cloud Run SSH](https://cloud.google.com/run/docs/troubleshooting/ssh). The
+  README that the message mentions belongs to a 1.x plugin.
+- **`could not describe Cloud Run service 'acme-dev-web'`:** the service name,
+  project or region is wrong, or the account lacks the Cloud Run Viewer role.
+
+## Related commands and settings
+
+- [Google Cloud Run](/providers/google-cloud-run/)
+- [Terraform modules](/guides/deploy/terraform/)
+
+### Reference
+
+- [`taito cloud-run`](/reference/cli/cloud-run/)
+- [`cloudRun` in taito.yaml](/reference/config/cloud-run/)

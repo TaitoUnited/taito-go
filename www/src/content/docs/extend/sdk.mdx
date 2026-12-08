@@ -1,0 +1,264 @@
+---
+title: Extension SDK and helper commands
+description: Write plugin steps in Go with the pkg/ext SDK, or in any language with the taito ext helper commands for prompts, secrets and databases.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Plugin steps are executables that speak the
+[step protocol](/extend/plugins/#the-step-protocol). Go steps can use the
+`pkg/ext` package, which implements the protocol. Steps in other languages
+read the context file themselves and use the `taito ext` helper commands for
+prompts, secrets and database settings.
+
+## Before you start
+
+- Read [Writing a plugin](/extend/plugins/) for the manifest and the step
+  protocol.
+- For Go, install the Go version that the
+  [go.mod of Taito CLI](https://github.com/TaitoUnited/taito-cli/blob/taito-go/go.mod)
+  requires.
+
+## Write a step in Go
+
+<Steps>
+
+1. Create a Go module for the plugin and add the SDK. Until the SDK is in a
+   tagged release, require a commit of Taito CLI:
+
+   ```sh
+   mkdir -p plugins/notify && cd plugins/notify
+   go mod init example.com/taito-notify
+   go get github.com/TaitoUnited/taito-cli@COMMIT
+   ```
+
+2. Write the step with `ext.Run`:
+
+   ```go title="plugins/notify/main.go"
+   // Command post is a step of the notify plugin: it posts a message about
+   // the environment to a chat webhook.
+   package main
+
+   import (
+   	"context"
+   	"fmt"
+   	"net/http"
+   	"net/url"
+   	"strings"
+
+   	"github.com/TaitoUnited/taito-cli/pkg/ext"
+   )
+
+   func main() {
+   	ext.Run(post)
+   }
+
+   func post(ctx context.Context, step *ext.Invocation, out *ext.Writer) error {
+   	channel := step.StringSetting("channel")
+   	message := fmt.Sprintf("%s: %s applied to %s", step.Project, step.Command, step.Environment)
+
+   	if dryRun, _ := step.Setting("dryRun"); dryRun == true || step.Options.Plan {
+   		fmt.Printf("Would post to %s: %s\n", channel, message)
+   		return nil
+   	}
+
+   	secret, err := step.LookupSecret("notify.webhook")
+   	if err != nil {
+   		return err
+   	}
+
+   	webhook, err := secret.Value()
+   	if err != nil {
+   		return err
+   	}
+
+   	form := url.Values{"channel": {channel}, "text": {message}}
+   	request, err := http.NewRequestWithContext(ctx, http.MethodPost, webhook, strings.NewReader(form.Encode()))
+   	if err != nil {
+   		return err
+   	}
+
+   	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+   	response, err := http.DefaultClient.Do(request)
+   	if err != nil {
+   		return err
+   	}
+   	defer response.Body.Close()
+
+   	if response.StatusCode >= 300 {
+   		return fmt.Errorf("post to %s: %s", channel, response.Status)
+   	}
+
+   	return out.Value("posted", channel)
+   }
+   ```
+
+3. Build the executable into the plugin directory:
+
+   ```sh
+   go build -o bin/post .
+   ```
+
+4. Declare the step in the manifest. `secretEnv` gives the step the webhook
+   secret of the project:
+
+   ```yaml title="plugins/notify/taito-plugin.yaml"
+   version: 2
+   name: notify
+   settings:
+     channel: { type: string, required: true }
+     dryRun: { type: boolean, default: false }
+   steps:
+     - workflow: env apply
+       name: notify.post
+       run: [./bin/post]
+       secretEnv: [NOTIFY_WEBHOOK=notify.webhook]
+   ```
+
+</Steps>
+
+The step needs `notify.webhook` among the secrets of the project, and the
+command must fetch it, as `env apply` does. Test the step with
+`exttest.Run` and `taito extension run`; see
+[Testing a plugin](/extend/testing-plugins/).
+
+## The Go SDK
+
+The [`pkg/ext`](https://github.com/TaitoUnited/taito-cli/tree/taito-go/pkg/ext)
+package implements the step and secret store protocols.
+
+| API                                                      | Does                                                                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ext.Run(step)`                                          | Reads the context, opens the output file, runs `step` and exits with status 1 and `ERROR: …` on stderr when it fails.                                         |
+| `ctx` of the step                                        | Cancelled on SIGTERM, SIGINT or SIGHUP, when Taito cancels the command.                                                                                       |
+| `step.Setting(NAME)`                                     | A setting of the plugin and whether it is set. Numbers are `float64`, lists `[]any`.                                                                          |
+| `step.StringSetting(NAME)`                               | A string setting, or `""`.                                                                                                                                    |
+| `step.LookupSecret(NAME)`                                | A secret of the project; an error wrapping `ext.ErrSecret` when the project does not declare it.                                                              |
+| `secret.Value()`                                         | The value from the `secretEnv` variable. An error when the step does not declare the secret, and `ext.ErrSecretNotFetched` when the command did not fetch it. |
+| `step.LookupDatabase(TARGET)`                            | The settings of a database. With `""`: the command target when it is a database, then the database called `database`, then the only database.                 |
+| `out.Value(NAME, VALUE)`                                 | Outputs a value that later steps get as `EXTENSION.NAME`.                                                                                                     |
+| `out.Secret(NAME, METHOD, VALUE)`                        | Sets the value of a secret of the project.                                                                                                                    |
+| `out.Stop()`                                             | Ends the command successfully after the step.                                                                                                                 |
+| `ext.ServeSecretStore(store)`                            | Serves a `SecretStore` (`Read`, `Write`, `Delete` of bytes) as a [secret store provider](/extend/plugins/#secret-store-providers) executable.                 |
+| `exttest.Run(ctx, step, invocation)` (`pkg/ext/exttest`) | Runs a step function against an invocation in a unit test and returns its outputs.                                                                            |
+
+`ext.ServeSecretStore` takes care of the base64 encoding of values that are
+not text, and of the methods that the store keeps. `Read` returns
+`ext.ErrNotFound` for a missing secret. Context and output readers ignore
+fields that they do not know, so newer versions of Taito and the SDK can add
+fields; `protocol` changes only for breaking changes.
+
+## Helper commands
+
+Steps in any language get the same prompts and output style from `taito ext`:
+
+| Command                                                              | Does                                                                                                                                                                   |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taito ext title TEXT`                                               | Prints a step title.                                                                                                                                                   |
+| `taito ext note TEXT ...`                                            | Prints a note.                                                                                                                                                         |
+| `taito ext confirm [--default no] QUESTION`                          | Asks a yes or no question; exits with status 1 for no. CI/CD and an empty answer get the default, `yes` unless set.                                                    |
+| `taito ext open URL`                                                 | Opens a URL in the browser, or prints it in CI/CD.                                                                                                                     |
+| `taito ext secret get NAME`                                          | Prints the value of a secret that the step declares in `secretEnv`.                                                                                                    |
+| `taito ext secret set NAME`                                          | Sets a secret of the project to the value on stdin (one trailing newline dropped), like a `secret` output.                                                             |
+| `taito ext database env [--role app\|manager] [--password] [TARGET]` | Prints the connection settings of a database as `export database_SETTING=VALUE` lines for `type`, `name`, `host`, `port` and `username`, or JSON with `--output json`. |
+| `taito ext run-on-host [--background] COMMAND [ARG ...]`             | Runs a command on the host from the tools container.                                                                                                                   |
+
+- **Secrets** never pass through arguments. `secret get` reads the variable
+  that `secretEnv` gives the step, and `secret set` reads stdin and appends a
+  `secret` line to `TAITO_OUTPUT`. Both fail outside a step and for secrets
+  that the project does not declare. `secret get` prints an empty secret as
+  an empty line, and fails for a secret that the command did not fetch.
+  `secret set` stores the value as given: the method of the secret, such as
+  `random`, does not apply, so the step generates the value itself.
+- **`database env`** picks the database like `LookupDatabase`. It prints the
+  application user, or with `--role manager` the manager user, which owns the
+  schema, such as for migrations. `--password` adds `database_password`:
+  declare the secret of the password (`passwordSecret` or
+  `managerPasswordSecret` in the context) in `secretEnv`.
+- **`run-on-host`** in the tools container queues the command for the host: it
+  runs in the terminal after the command has finished successfully. With
+  `--background` it runs at once in a background shell on the host. On the
+  host and in CI/CD the command runs at once. In a remote environment with
+  `taito_host`, docker commands run at once on that host over ssh, in
+  `taito_host_dir`. The arguments are quoted, so pass a shell script as
+  `run-on-host bash -c 'SCRIPT'`.
+
+The reference of every helper command is [taito ext](/reference/cli/ext/).
+
+## Steps in other languages
+
+<Tabs>
+  <TabItem label="Bash">
+
+```bash title="bin/migrate"
+#!/bin/bash
+set -euo pipefail
+
+taito ext title "Migrate the database"
+taito ext confirm "Run the migrations?" || exit 0
+
+# Manager user and password, for schema changes
+eval "$(taito ext database env --role manager --password)"
+PGPASSWORD="${database_password}" psql -h "${database_host}" -p "${database_port}" \
+  -U "${database_username}" -d "${database_name}" -f migrations/latest.sql
+
+printf '%s\n' "$(date -u +%FT%TZ)" | taito ext secret set migrate.timestamp
+```
+
+  </TabItem>
+  <TabItem label="Python">
+
+```python title="bin/post"
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+
+with open(os.environ["TAITO_CONTEXT"]) as file:
+    context = json.load(file)
+
+channel = context.get("settings", {}).get("channel", "")
+subprocess.run(["taito", "ext", "title", f"Notify {channel}"], check=True)
+print(f"Applied {context['command']} to {context.get('environment', '')}")
+
+with open(os.environ["TAITO_OUTPUT"], "a") as output:
+    output.write(json.dumps({"type": "value", "name": "posted", "value": channel}) + "\n")
+```
+
+  </TabItem>
+  <TabItem label="Node.js">
+
+```js title="bin/post.mjs"
+#!/usr/bin/env node
+import { appendFileSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+const context = JSON.parse(readFileSync(process.env.TAITO_CONTEXT, 'utf8'));
+const channel = context.settings?.channel ?? '';
+
+execFileSync('taito', ['ext', 'title', `Notify ${channel}`], {
+  stdio: 'inherit',
+});
+console.log(`Applied ${context.command} to ${context.environment ?? ''}`);
+
+appendFileSync(
+  process.env.TAITO_OUTPUT,
+  JSON.stringify({ type: 'value', name: 'posted', value: channel }) + '\n'
+);
+```
+
+  </TabItem>
+</Tabs>
+
+<Aside>
+  The Bash example declares the secret of the manager password in `secretEnv`
+  and `migrate.timestamp` among the secrets of the project; otherwise
+  `--password` and `secret set` fail.
+</Aside>
+
+## Related
+
+- [Writing a plugin](/extend/plugins/)
+- [Testing a plugin](/extend/testing-plugins/)
+- [taito ext reference](/reference/cli/ext/)
+- [Plugin manifest reference](/reference/config/plugin-manifest/)

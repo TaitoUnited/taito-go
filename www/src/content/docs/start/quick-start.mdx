@@ -1,0 +1,225 @@
+---
+title: Quick start
+description: Create a small project with taito.yaml and run it locally with Docker Compose, links, a database shell and a task in about ten minutes.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+This guide takes you from an empty directory to a running local environment.
+You describe a web server and a database in `taito.yaml`, start them with
+Docker Compose, open the site, connect to the database and run a project task.
+
+## Before you start
+
+- [Install Taito CLI](/start/installation/), and Docker with Docker Compose 2
+  or newer. Start Docker.
+- For the database step, install the PostgreSQL client `psql` (or `pgcli`) on
+  your computer, for example with `brew install libpq` or
+  `apt install postgresql-client`. Taito runs the client on your computer, not
+  in a container.
+- Ports 8080 and 5433 must be free. To use others, change them in both files
+  below.
+
+## Create the project
+
+<Steps>
+
+1. Create a directory for the project:
+
+   ```bash
+   mkdir quickstart && cd quickstart
+   ```
+
+2. Add a Compose file with a web server and a PostgreSQL database. The
+   database is published on port 5433, so that it does not clash with a
+   PostgreSQL server that may already run on 5432:
+
+   ```yaml title="compose.yaml"
+   services:
+     web:
+       image: nginx:alpine
+       ports:
+         - '8080:80'
+     database:
+       image: postgres:17-alpine
+       environment:
+         POSTGRES_DB: quickstart
+         POSTGRES_USER: quickstart
+         POSTGRES_PASSWORD: secret
+       ports:
+         - '5433:5432'
+   ```
+
+3. Add `taito.yaml` next to it. It tells Taito which Compose project to use,
+   how to reach the database, which links the project has, and one task:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   compose:
+     projectName: quickstart
+     files: [compose.yaml]
+
+   databases:
+     database:
+       dialect: postgres
+       host: 127.0.0.1
+       port: 5433
+       name: quickstart
+       user: quickstart
+       passwordEnv: QUICKSTART_DB_PASSWORD
+
+   links:
+     web:
+       url: http://localhost:8080
+       description: The web server
+
+   tasks:
+     greet:
+       description: Print a greeting
+       command: [printf, 'Hello, %s\n']
+   ```
+
+4. Check the configuration and the tools that it needs:
+
+   ```bash
+   taito config validate
+   taito doctor
+   ```
+
+   `taito config validate` prints `Valid configuration:` and the path of the
+   file. `taito doctor` lists the tools that this configuration needs:
+   `docker` and `docker compose` for the `compose` section, `psql`,
+   `pg_dump` and `pg_restore` for the PostgreSQL database, and `git`. Each
+   has its path, or `not found on PATH`.
+
+</Steps>
+
+## Run it locally
+
+<Steps>
+
+1. Start the containers in the background:
+
+   ```bash
+   taito compose start --detach
+   ```
+
+   Docker pulls the `nginx` and `postgres` images the first time. Without
+   `--detach`, the containers run in the foreground and stop when you press
+   Ctrl-C.
+
+2. Check that the containers are running, and follow the logs of the web
+   server. Press Ctrl-C to stop following:
+
+   ```bash
+   taito compose status
+   taito compose logs web
+   ```
+
+   `taito compose status` lists `quickstart-web-1` and
+   `quickstart-database-1` with the status `Up`.
+
+3. List the project links, and open the site in your browser:
+
+   ```bash
+   taito links
+   taito open web
+   ```
+
+   `taito links` prints each link on its own line, with its name, URL and
+   description:
+
+   ```text
+   web	http://localhost:8080	The web server
+   ```
+
+   The browser shows the nginx welcome page.
+
+4. Connect to the database. Taito reads the password from the variable that
+   `passwordEnv` names, and starts `psql` (or `pgcli` if you have it):
+
+   ```bash
+   export QUICKSTART_DB_PASSWORD=secret
+   taito database connect database
+   ```
+
+   Type `\q` to leave the client.
+
+5. Run the project task:
+
+   ```bash
+   taito task run greet World
+   ```
+
+   ```text
+   Hello, World
+   ```
+
+6. Stop the containers when you are done:
+
+   ```bash
+   taito compose stop
+   ```
+
+   `taito compose start --detach` starts them again, with the database data
+   kept. To remove the containers and the database data for good, run
+   `taito compose down --volumes`.
+
+</Steps>
+
+<Aside type="tip">
+  Add `--plan` to a command, as in `taito compose start --detach --plan`, to
+  print the tool commands that it would run without running them. Add
+  `--verbose` to print each tool command as it runs.
+</Aside>
+
+## Expected result
+
+You have a project directory with `compose.yaml` and `taito.yaml`, and you
+have used the everyday commands: `compose start`, `compose status`,
+`compose logs`, `links`, `open`, `database connect`, `task run` and
+`compose stop`. Every Taito project uses the same commands; only its
+`taito.yaml` differs.
+
+## Start from a project template
+
+[Project templates](/extend/templates/), such as
+[full-stack-template](https://github.com/TaitoUnited/full-stack-template),
+give you a complete application with CI/CD and infrastructure. The templates
+still ship a Taito CLI 1.x `taito-config.sh`; convert it with
+`taito config migrate --write` as
+[Migrate to the Go version](/legacy/migrate/) describes, then add a `compose`
+section like the one above.
+
+## Troubleshooting
+
+- **`no taito.yaml found from DIR`:** run the command inside the project
+  directory or one of its subdirectories.
+- **`configure compose in …/taito.yaml to use the host Compose commands`:**
+  `taito.yaml` has no `compose` section. Add one.
+- **`database target "database" requires environment variable QUICKSTART_DB_PASSWORD`:**
+  export the variable in the same shell before running
+  `taito database connect`.
+- **`psql: exec: "psql": executable file not found in $PATH`:** install the
+  PostgreSQL client. With Homebrew's `libpq`, also add its `bin` directory to
+  `PATH`, as `brew info libpq` shows.
+- **A Taito CLI 1.x help text appears, or `find the compatibility runtime`:**
+  an option came before the command words. Write `taito compose start --detach`,
+  not `taito --detach compose start`. See
+  [Command-line basics](/start/command-line-basics/).
+- **A port is already in use:** change the published ports in `compose.yaml`,
+  and the `port` of the database or the link URL in `taito.yaml` to match.
+- **`Cannot connect to the Docker daemon`:** start Docker and run the command
+  again.
+
+## Next steps
+
+- [Your first remote environment](/start/first-remote-environment/): deploy to
+  a dev environment.
+- [Local development guides](/guides/local-development/start-and-stop/): logs,
+  shells, copying files and cleaning up.
+- [Command-line basics](/start/command-line-basics/): targets, `--env` and the
+  global options.
+- [Write taito.yaml](/guides/configure/write-taito-yaml/): the other sections
+  of the file.

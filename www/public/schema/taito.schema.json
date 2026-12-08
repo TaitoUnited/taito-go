@@ -1,0 +1,2885 @@
+{
+  "$defs": {
+    "CloudRun": {
+      "additionalProperties": false,
+      "description": "CloudRun selects the Google Cloud Run services of a project.",
+      "properties": {
+        "project": {
+          "description": "The Google Cloud project of the services.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "region": {
+          "description": "The region of the services.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "targets": {
+          "additionalProperties": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+            "type": "string"
+          },
+          "description": "Maps target names to Cloud Run service names. `taito cloud-run status` and `restart` without a target use every service.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "project",
+        "region"
+      ],
+      "type": "object"
+    },
+    "CloudRunOverlay": {
+      "additionalProperties": false,
+      "description": "CloudRun selects the Google Cloud Run services of a project.",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Google Cloud project of the services."
+        },
+        "region": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The region of the services."
+        },
+        "targets": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps target names to Cloud Run service names. `taito cloud-run status` and `restart` without a target use every service."
+        }
+      },
+      "type": "object"
+    },
+    "CloudSQLProxy": {
+      "additionalProperties": false,
+      "description": "CloudSQLProxy forwards a Google Cloud SQL instance.",
+      "properties": {
+        "credentialsFile": {
+          "description": "A service account key file, relative to the project root.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "instance": {
+          "description": "The name of the Cloud SQL instance.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "project": {
+          "description": "The Google Cloud project of the instance.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "region": {
+          "description": "The region of the instance.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "region",
+        "instance"
+      ],
+      "type": "object"
+    },
+    "CloudSQLProxyOverlay": {
+      "additionalProperties": false,
+      "description": "CloudSQLProxy forwards a Google Cloud SQL instance.",
+      "properties": {
+        "credentialsFile": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A service account key file, relative to the project root."
+        },
+        "instance": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the Cloud SQL instance."
+        },
+        "project": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Google Cloud project of the instance."
+        },
+        "region": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The region of the instance."
+        }
+      },
+      "type": "object"
+    },
+    "Compose": {
+      "additionalProperties": false,
+      "description": "Compose is the Docker Compose project of the compose commands.",
+      "properties": {
+        "files": {
+          "description": "The Compose files, relative to the project root.",
+          "items": {
+            "pattern": "^[^/]",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "projectName": {
+          "description": "The Compose project name.",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "type": "string"
+        },
+        "targets": {
+          "additionalProperties": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+            "type": "string"
+          },
+          "description": "Maps target names to Compose service names. Other names are used as service names as is.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ComposeOverlay": {
+      "additionalProperties": false,
+      "description": "Compose is the Docker Compose project of the compose commands.",
+      "properties": {
+        "files": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[^/]",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Compose files, relative to the project root."
+        },
+        "projectName": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Compose project name."
+        },
+        "targets": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps target names to Compose service names. Other names are used as service names as is."
+        }
+      },
+      "type": "object"
+    },
+    "Database": {
+      "additionalProperties": false,
+      "description": "Database is a database target: how the database commands and the legacy database plugins reach one database.",
+      "properties": {
+        "create": {
+          "description": "Tells whether environment creation creates the database.",
+          "type": "boolean"
+        },
+        "dialect": {
+          "description": "The database engine.",
+          "enum": [
+            "postgres",
+            "mysql"
+          ],
+          "type": "string"
+        },
+        "host": {
+          "description": "The address that clients connect to. With a proxy it is the local end of the proxy, such as `127.0.0.1`.",
+          "type": "string"
+        },
+        "instance": {
+          "description": "The database server of a zone.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        },
+        "maintenanceDatabase": {
+          "description": "The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it.",
+          "type": "string"
+        },
+        "masterPasswordHint": {
+          "description": "Tells where to find the password of masterUser.",
+          "type": "string"
+        },
+        "masterUser": {
+          "description": "The administrator of the database server.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        },
+        "migrationsDirectory": {
+          "description": "The Sqitch project of the `taito database migrate` commands, relative to the project root.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "mysqlTLS": {
+          "$ref": "#/$defs/DatabaseTLS",
+          "description": "Configures TLS for the MySQL clients of the `taito database` commands."
+        },
+        "name": {
+          "description": "The name of the database on the server.",
+          "type": "string"
+        },
+        "passwordEnv": {
+          "description": "Names the environment variable that holds the password of `user`. The database commands fail when it is not set.",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+          "type": "string"
+        },
+        "passwordSecret": {
+          "description": "Names a secret of `secrets` that holds the password of `user`; the database commands read it from its store. It cannot be combined with `passwordEnv`.",
+          "type": "string"
+        },
+        "port": {
+          "description": "The TCP port of `host`.",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "postgresTLS": {
+          "$ref": "#/$defs/PostgresTLS",
+          "description": "Configures TLS for the PostgreSQL clients of the `taito database` commands."
+        },
+        "proxy": {
+          "$ref": "#/$defs/DatabaseProxy",
+          "description": "Tells how `taito database proxy` reaches a database that clients cannot reach directly. The other database commands connect to `host` and `port`, so start the proxy first."
+        },
+        "realHost": {
+          "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        },
+        "realPort": {
+          "description": "The port of realHost.",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "roles": {
+          "$ref": "#/$defs/DatabaseRoles",
+          "description": "The users that the Taito CLI 1.x database plugins create and use."
+        },
+        "ssl": {
+          "$ref": "#/$defs/DatabaseSSL",
+          "description": "Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands."
+        },
+        "user": {
+          "description": "The user of database connections. Without it the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        },
+        "userSuffix": {
+          "description": "Appended to the names of the database users.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dialect",
+        "host",
+        "name"
+      ],
+      "type": "object"
+    },
+    "DatabaseOverlay": {
+      "additionalProperties": false,
+      "description": "Database is a database target: how the database commands and the legacy database plugins reach one database.",
+      "properties": {
+        "create": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tells whether environment creation creates the database."
+        },
+        "dialect": {
+          "anyOf": [
+            {
+              "enum": [
+                "postgres",
+                "mysql"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The database engine."
+        },
+        "host": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The address that clients connect to. With a proxy it is the local end of the proxy, such as `127.0.0.1`."
+        },
+        "instance": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The database server of a zone."
+        },
+        "maintenanceDatabase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it."
+        },
+        "masterPasswordHint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tells where to find the password of masterUser."
+        },
+        "masterUser": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The administrator of the database server."
+        },
+        "migrationsDirectory": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Sqitch project of the `taito database migrate` commands, relative to the project root."
+        },
+        "mysqlTLS": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseTLSOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures TLS for the MySQL clients of the `taito database` commands."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the database on the server."
+        },
+        "passwordEnv": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names the environment variable that holds the password of `user`. The database commands fail when it is not set."
+        },
+        "passwordSecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the password of `user`; the database commands read it from its store. It cannot be combined with `passwordEnv`."
+        },
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The TCP port of `host`."
+        },
+        "postgresTLS": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PostgresTLSOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures TLS for the PostgreSQL clients of the `taito database` commands."
+        },
+        "proxy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseProxyOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tells how `taito database proxy` reaches a database that clients cannot reach directly. The other database commands connect to `host` and `port`, so start the proxy first."
+        },
+        "realHost": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy."
+        },
+        "realPort": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The port of realHost."
+        },
+        "roles": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseRolesOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The users that the Taito CLI 1.x database plugins create and use."
+        },
+        "ssl": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseSSLOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands."
+        },
+        "user": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The user of database connections. Without it the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager."
+        },
+        "userSuffix": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Appended to the names of the database users."
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseProxy": {
+      "additionalProperties": false,
+      "description": "DatabaseProxy tells how to reach a database. Set exactly one of its providers.",
+      "properties": {
+        "cloudSQL": {
+          "$ref": "#/$defs/CloudSQLProxy",
+          "description": "Forwards a Google Cloud SQL instance with the Cloud SQL Auth Proxy."
+        },
+        "kubernetes": {
+          "$ref": "#/$defs/KubernetesProxy",
+          "description": "Forwards a port of a pod with kubectl port-forward."
+        },
+        "local": {
+          "$ref": "#/$defs/LocalProxy",
+          "description": "Marks a database that already listens on a local port, such as one that Docker Compose publishes."
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseProxyOverlay": {
+      "additionalProperties": false,
+      "description": "DatabaseProxy tells how to reach a database. Set exactly one of its providers.",
+      "properties": {
+        "cloudSQL": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CloudSQLProxyOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Forwards a Google Cloud SQL instance with the Cloud SQL Auth Proxy."
+        },
+        "kubernetes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KubernetesProxyOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Forwards a port of a pod with kubectl port-forward."
+        },
+        "local": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalProxyOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Marks a database that already listens on a local port, such as one that Docker Compose publishes."
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseRole": {
+      "additionalProperties": false,
+      "description": "DatabaseRole is a database user of the legacy plugins.",
+      "properties": {
+        "secret": {
+          "description": "Names the secret of the password in the legacy secrets.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        },
+        "suffix": {
+          "description": "Appended to the name of the user.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        },
+        "user": {
+          "description": "The name of the user.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseRoleOverlay": {
+      "additionalProperties": false,
+      "description": "DatabaseRole is a database user of the legacy plugins.",
+      "properties": {
+        "secret": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names the secret of the password in the legacy secrets."
+        },
+        "suffix": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Appended to the name of the user."
+        },
+        "user": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the user."
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseRoles": {
+      "additionalProperties": false,
+      "description": "DatabaseRoles are the users that the legacy plugins create and use.",
+      "properties": {
+        "app": {
+          "$ref": "#/$defs/DatabaseRole",
+          "description": "The user of the application."
+        },
+        "default": {
+          "$ref": "#/$defs/DatabaseRole",
+          "description": "The user of connections that name no other user."
+        },
+        "manager": {
+          "$ref": "#/$defs/DatabaseRole",
+          "description": "Owns the schema and runs migrations."
+        },
+        "viewer": {
+          "$ref": "#/$defs/DatabaseRole",
+          "description": "Has read-only access."
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseRolesOverlay": {
+      "additionalProperties": false,
+      "description": "DatabaseRoles are the users that the legacy plugins create and use.",
+      "properties": {
+        "app": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseRoleOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The user of the application."
+        },
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseRoleOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The user of connections that name no other user."
+        },
+        "manager": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseRoleOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Owns the schema and runs migrations."
+        },
+        "viewer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatabaseRoleOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Has read-only access."
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseSSL": {
+      "additionalProperties": false,
+      "description": "DatabaseSSL turns TLS features on or off for the legacy database plugins.",
+      "properties": {
+        "clientCert": {
+          "description": "Makes clients present a client certificate.",
+          "type": "boolean"
+        },
+        "enabled": {
+          "description": "Turns TLS on for database connections.",
+          "type": "boolean"
+        },
+        "proxy": {
+          "description": "Turns TLS on for connections through the database proxy.",
+          "type": "boolean"
+        },
+        "serverCert": {
+          "description": "Makes clients verify the server certificate.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseSSLOverlay": {
+      "additionalProperties": false,
+      "description": "DatabaseSSL turns TLS features on or off for the legacy database plugins.",
+      "properties": {
+        "clientCert": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Makes clients present a client certificate."
+        },
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Turns TLS on for database connections."
+        },
+        "proxy": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Turns TLS on for connections through the database proxy."
+        },
+        "serverCert": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Makes clients verify the server certificate."
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseTLS": {
+      "additionalProperties": false,
+      "description": "DatabaseTLS holds the certificate files of a TLS connection, relative to the project root.",
+      "properties": {
+        "ca": {
+          "description": "The certificate authority that signed the server certificate.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "certificate": {
+          "description": "The client certificate. It needs `key`.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "key": {
+          "description": "The private key of the client certificate. It needs `certificate`.",
+          "pattern": "^[^/]",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "DatabaseTLSOverlay": {
+      "additionalProperties": false,
+      "description": "DatabaseTLS holds the certificate files of a TLS connection, relative to the project root.",
+      "properties": {
+        "ca": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The certificate authority that signed the server certificate."
+        },
+        "certificate": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The client certificate. It needs `key`."
+        },
+        "key": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The private key of the client certificate. It needs `certificate`."
+        }
+      },
+      "type": "object"
+    },
+    "DeploymentStep": {
+      "additionalProperties": false,
+      "description": "DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm` and `task`.",
+      "properties": {
+        "action": {
+          "description": "What the step does: for Terraform `apply` (the default), `plan`, `destroy` or `output`, and for Helm `upgrade` (the default), `uninstall` or `status`. Task steps take no action.",
+          "enum": [
+            "apply",
+            "plan",
+            "destroy",
+            "output",
+            "upgrade",
+            "uninstall",
+            "status"
+          ],
+          "type": "string"
+        },
+        "helm": {
+          "description": "Names a release of deployments.helm to run.",
+          "type": "string"
+        },
+        "task": {
+          "description": "Names a task to run, from `tasks` or a plugin.",
+          "type": "string"
+        },
+        "terraform": {
+          "description": "Names a module of deployments.terraform to run.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Deployments": {
+      "additionalProperties": false,
+      "description": "Deployments configures what `taito deploy` and the `taito environment` commands run.",
+      "properties": {
+        "helm": {
+          "additionalProperties": {
+            "$ref": "#/$defs/HelmRelease"
+          },
+          "description": "Configures Helm releases by name.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        },
+        "lifecycle": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Maps the `taito environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run.",
+          "propertyNames": {
+            "enum": [
+              "apply",
+              "destroy",
+              "init",
+              "output",
+              "info"
+            ]
+          },
+          "type": "object"
+        },
+        "terraform": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TerraformModule"
+          },
+          "description": "Configures Terraform modules by name.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        },
+        "workflows": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/DeploymentStep"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "description": "Ordered lists of steps that `taito deploy` and the `taito environment` commands run, by name. A workflow stops at the first step that fails.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "DeploymentsOverlay": {
+      "additionalProperties": false,
+      "description": "Deployments configures what `taito deploy` and the `taito environment` commands run.",
+      "properties": {
+        "helm": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/HelmReleaseOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures Helm releases by name."
+        },
+        "lifecycle": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "enum": [
+                  "apply",
+                  "destroy",
+                  "init",
+                  "output",
+                  "info"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps the `taito environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run."
+        },
+        "terraform": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TerraformModuleOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures Terraform modules by name."
+        },
+        "workflows": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/DeploymentStep"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ordered lists of steps that `taito deploy` and the `taito environment` commands run, by name. A workflow stops at the first step that fails."
+        }
+      },
+      "type": "object"
+    },
+    "Environment": {
+      "additionalProperties": false,
+      "description": "Settings of one environment, deep-merged onto the base configuration.",
+      "properties": {
+        "cloudRun": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CloudRunOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Selects the Google Cloud Run services of the `taito cloud-run` commands."
+        },
+        "compose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComposeOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures the Docker Compose project of the `taito compose` commands."
+        },
+        "databases": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/DatabaseOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures the databases of the project by target name, as the `taito database` commands address them."
+        },
+        "deployments": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DeploymentsOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures Terraform modules, Helm releases and the workflows that run them."
+        },
+        "images": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ImageOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures the container images that `taito image bake` builds and `taito image promote` copies, by target name."
+        },
+        "kubernetes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KubernetesOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Selects the cluster, namespace and workloads of the `taito kubernetes` commands, Helm releases and Kubernetes secrets."
+        },
+        "legacy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LegacyConfigOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Enables the Taito CLI 1.x compatibility runtime and its Bash plugins for the project."
+        },
+        "links": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/LinkOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "URLs of the project, such as the application, admin pages and dashboards, that `taito links` lists and `taito open` opens, by name."
+        },
+        "plugins": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EnvironmentPlugin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": "Plugin settings for the environment, by plugin name. They are merged onto the settings that plugins gives the plugin.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "secrets": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SecretOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps secret names to where their values are stored."
+        },
+        "tasks": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TaskOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Project commands, such as linting or loading test data, that `taito task run` runs, by name."
+        }
+      },
+      "type": "object"
+    },
+    "EnvironmentPlugin": {
+      "additionalProperties": false,
+      "description": "pluginOverride is a plugin of environments.ENV.plugins, by plugin name.",
+      "properties": {
+        "settings": {
+          "additionalProperties": {},
+          "description": "Overrides settings of the plugin for the environment.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "GoogleSecret": {
+      "additionalProperties": false,
+      "description": "GoogleSecret is a secret of Google Secret Manager. Taito reads its latest version.",
+      "properties": {
+        "name": {
+          "description": "The name of the secret.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "project": {
+          "description": "The Google Cloud project of the secret.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "name"
+      ],
+      "type": "object"
+    },
+    "GoogleSecretOverlay": {
+      "additionalProperties": false,
+      "description": "GoogleSecret is a secret of Google Secret Manager. Taito reads its latest version.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the secret."
+        },
+        "project": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Google Cloud project of the secret."
+        }
+      },
+      "type": "object"
+    },
+    "HelmRelease": {
+      "additionalProperties": false,
+      "description": "HelmRelease is a Helm release that workflows and the `taito helm` commands manage, in the namespace of the `kubernetes` section.",
+      "properties": {
+        "chart": {
+          "description": "The chart directory, relative to the project root.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "imageTagValue": {
+          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito deploy` and the `taito environment` commands.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$",
+          "type": "string"
+        },
+        "install": {
+          "description": "Installs the release when it does not exist yet, with `helm upgrade --install`.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The release name.",
+          "maxLength": 53,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        },
+        "skipCRDs": {
+          "description": "Leaves out the custom resource definitions of the chart.",
+          "type": "boolean"
+        },
+        "values": {
+          "description": "Values files, relative to the project root, in the order Helm reads them.",
+          "items": {
+            "pattern": "^[^/]",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "wait": {
+          "description": "Waits until the resources of the release are ready.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "chart"
+      ],
+      "type": "object"
+    },
+    "HelmReleaseOverlay": {
+      "additionalProperties": false,
+      "description": "HelmRelease is a Helm release that workflows and the `taito helm` commands manage, in the namespace of the `kubernetes` section.",
+      "properties": {
+        "chart": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The chart directory, relative to the project root."
+        },
+        "imageTagValue": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito deploy` and the `taito environment` commands."
+        },
+        "install": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Installs the release when it does not exist yet, with `helm upgrade --install`."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 53,
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The release name."
+        },
+        "skipCRDs": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Leaves out the custom resource definitions of the chart."
+        },
+        "values": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[^/]",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Values files, relative to the project root, in the order Helm reads them."
+        },
+        "wait": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Waits until the resources of the release are ready."
+        }
+      },
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "description": "Image is a container image that `taito image bake` builds with Docker Bake and `taito image promote` copies to a release reference. Set `bakeFile`, `promote` or both.",
+      "properties": {
+        "bakeFile": {
+          "description": "The Docker Bake file, relative to the project root.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "bakeTarget": {
+          "description": "The target of the Bake file to build. It is required with `bakeFile`.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "builder": {
+          "description": "The Buildx builder to build with.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "promote": {
+          "$ref": "#/$defs/ImagePromotion",
+          "description": "Copies a built image to another reference."
+        }
+      },
+      "type": "object"
+    },
+    "ImageOverlay": {
+      "additionalProperties": false,
+      "description": "Image is a container image that `taito image bake` builds with Docker Bake and `taito image promote` copies to a release reference. Set `bakeFile`, `promote` or both.",
+      "properties": {
+        "bakeFile": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Docker Bake file, relative to the project root."
+        },
+        "bakeTarget": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The target of the Bake file to build. It is required with `bakeFile`."
+        },
+        "builder": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Buildx builder to build with."
+        },
+        "promote": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImagePromotionOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Copies a built image to another reference."
+        }
+      },
+      "type": "object"
+    },
+    "ImagePromotion": {
+      "additionalProperties": false,
+      "description": "ImagePromotion copies an image from one reference to another.",
+      "properties": {
+        "from": {
+          "description": "The image reference to copy.",
+          "pattern": "^[^\\s-]\\S*$",
+          "type": "string"
+        },
+        "to": {
+          "description": "The image reference to copy to. It must differ from `from`.",
+          "pattern": "^[^\\s-]\\S*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "ImagePromotionOverlay": {
+      "additionalProperties": false,
+      "description": "ImagePromotion copies an image from one reference to another.",
+      "properties": {
+        "from": {
+          "anyOf": [
+            {
+              "pattern": "^[^\\s-]\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The image reference to copy."
+        },
+        "to": {
+          "anyOf": [
+            {
+              "pattern": "^[^\\s-]\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The image reference to copy to. It must differ from `from`."
+        }
+      },
+      "type": "object"
+    },
+    "Kubernetes": {
+      "additionalProperties": false,
+      "description": "Kubernetes selects the cluster, namespace and workloads of a project.",
+      "properties": {
+        "context": {
+          "description": "The kubectl context of the cluster.",
+          "type": "string"
+        },
+        "namespace": {
+          "description": "The Kubernetes namespace of the project.",
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        },
+        "selector": {
+          "description": "A label selector that `taito kubernetes status` lists, and that is added to the selector of every target.",
+          "type": "string"
+        },
+        "targets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/KubernetesTarget"
+          },
+          "description": "The workloads that the `taito kubernetes` commands address, by target name.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "context",
+        "namespace"
+      ],
+      "type": "object"
+    },
+    "KubernetesOverlay": {
+      "additionalProperties": false,
+      "description": "Kubernetes selects the cluster, namespace and workloads of a project.",
+      "properties": {
+        "context": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The kubectl context of the cluster."
+        },
+        "namespace": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Kubernetes namespace of the project."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A label selector that `taito kubernetes status` lists, and that is added to the selector of every target."
+        },
+        "targets": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/KubernetesTargetOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The workloads that the `taito kubernetes` commands address, by target name."
+        }
+      },
+      "type": "object"
+    },
+    "KubernetesProxy": {
+      "additionalProperties": false,
+      "description": "KubernetesProxy forwards a port of a pod of a Kubernetes target.",
+      "properties": {
+        "port": {
+          "description": "The port of the database in the pod.",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "target": {
+          "description": "Names a target of `kubernetes.targets` whose pod runs the database.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "port"
+      ],
+      "type": "object"
+    },
+    "KubernetesProxyOverlay": {
+      "additionalProperties": false,
+      "description": "KubernetesProxy forwards a port of a pod of a Kubernetes target.",
+      "properties": {
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The port of the database in the pod."
+        },
+        "target": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a target of `kubernetes.targets` whose pod runs the database."
+        }
+      },
+      "type": "object"
+    },
+    "KubernetesSecret": {
+      "additionalProperties": false,
+      "description": "KubernetesSecret is a key of a Kubernetes secret.",
+      "properties": {
+        "key": {
+          "description": "The key of the value in the secret.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name of the Kubernetes secret.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "key"
+      ],
+      "type": "object"
+    },
+    "KubernetesSecretOverlay": {
+      "additionalProperties": false,
+      "description": "KubernetesSecret is a key of a Kubernetes secret.",
+      "properties": {
+        "key": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The key of the value in the secret."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the Kubernetes secret."
+        }
+      },
+      "type": "object"
+    },
+    "KubernetesTarget": {
+      "additionalProperties": false,
+      "description": "KubernetesTarget is a workload that the `taito kubernetes` commands address.",
+      "properties": {
+        "container": {
+          "description": "The container of the pod that commands run in.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "controller": {
+          "description": "The controller of the pods, which `taito kubernetes show`, `edit`, `scale` and `wait` address.",
+          "pattern": "^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "selector": {
+          "description": "The label selector of the pods of the target.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "type": "object"
+    },
+    "KubernetesTargetOverlay": {
+      "additionalProperties": false,
+      "description": "KubernetesTarget is a workload that the `taito kubernetes` commands address.",
+      "properties": {
+        "container": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The container of the pod that commands run in."
+        },
+        "controller": {
+          "anyOf": [
+            {
+              "pattern": "^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The controller of the pods, which `taito kubernetes show`, `edit`, `scale` and `wait` address."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The label selector of the pods of the target."
+        }
+      },
+      "type": "object"
+    },
+    "LegacyConfig": {
+      "additionalProperties": false,
+      "description": "LegacyConfig enables the Bash compatibility layer for a YAML project.",
+      "properties": {
+        "organization": {
+          "description": "The organization of the project, taito_organization of the Bash runtime.",
+          "type": "string"
+        },
+        "plugins": {
+          "description": "Lists the Bash plugins of the project in the order that they run, such as `docker` or `gcp-db:-local`.",
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "project": {
+          "description": "The project name, taito_project of the Bash runtime.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "variables": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Other settings of the Bash runtime and its plugins, such as `taito_vc_repository`, by variable name.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*_[a-zA-Z0-9_]+$"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "LegacyConfigOverlay": {
+      "additionalProperties": false,
+      "description": "LegacyConfig enables the Bash compatibility layer for a YAML project.",
+      "properties": {
+        "organization": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The organization of the project, taito_organization of the Bash runtime."
+        },
+        "plugins": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lists the Bash plugins of the project in the order that they run, such as `docker` or `gcp-db:-local`."
+        },
+        "project": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The project name, taito_project of the Bash runtime."
+        },
+        "variables": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*_[a-zA-Z0-9_]+$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Other settings of the Bash runtime and its plugins, such as `taito_vc_repository`, by variable name."
+        }
+      },
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "Link is a URL of the project that `taito links` lists and `taito open` opens.",
+      "properties": {
+        "description": {
+          "description": "Shown next to the URL by `taito links`.",
+          "type": "string"
+        },
+        "envSuffix": {
+          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`.",
+          "enum": [
+            "optional",
+            "required"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "description": "Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it.",
+          "pattern": "^[^\\s*=#]*$",
+          "type": "string"
+        },
+        "url": {
+          "description": "An absolute HTTP or HTTPS URL without user information.",
+          "format": "uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "LinkOverlay": {
+      "additionalProperties": false,
+      "description": "Link is a URL of the project that `taito links` lists and `taito open` opens.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shown next to the URL by `taito links`."
+        },
+        "envSuffix": {
+          "anyOf": [
+            {
+              "enum": [
+                "optional",
+                "required"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`."
+        },
+        "label": {
+          "anyOf": [
+            {
+              "pattern": "^[^\\s*=#]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it."
+        },
+        "url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An absolute HTTP or HTTPS URL without user information."
+        }
+      },
+      "type": "object"
+    },
+    "LocalProxy": {
+      "additionalProperties": false,
+      "description": "LocalProxy is a database that already listens on a local port.",
+      "properties": {
+        "port": {
+          "description": "The published local port.",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "LocalProxyOverlay": {
+      "additionalProperties": false,
+      "description": "LocalProxy is a database that already listens on a local port.",
+      "properties": {
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The published local port."
+        }
+      },
+      "type": "object"
+    },
+    "PluginEntry": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "environments": {
+              "description": "Limits the plugin to these environments.",
+              "items": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "path": {
+              "description": "The manifest (taito-plugin.yaml) relative to the project root, or a pinned remote source: `git+https://HOST/ORG/REPO.git#REF[:SUBDIR]`, `git+ssh://USER@HOST/ORG/REPO.git#REF[:SUBDIR]` or `https://HOST/PATH.tar.gz#sha256=HEX[:SUBDIR]`. An entry can be just the path.",
+              "type": "string"
+            },
+            "settings": {
+              "additionalProperties": {},
+              "description": "Gives values to the settings that the manifest declares.",
+              "propertyNames": {
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "PluginEntry is an item of `plugins` in taito.yaml: the path of a plugin manifest, or a mapping with the path, the settings of the plugin and the environments that it is limited to."
+    },
+    "PostgresTLS": {
+      "additionalProperties": false,
+      "description": "PostgresTLS configures TLS for the PostgreSQL clients.",
+      "properties": {
+        "ca": {
+          "description": "The certificate authority that signed the server certificate.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "certificate": {
+          "description": "The client certificate. It needs `key`.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "key": {
+          "description": "The private key of the client certificate. It needs `certificate`.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "mode": {
+          "description": "The PostgreSQL sslmode, which taito passes as PGSSLMODE.",
+          "enum": [
+            "disable",
+            "allow",
+            "prefer",
+            "require",
+            "verify-ca",
+            "verify-full"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "PostgresTLSOverlay": {
+      "additionalProperties": false,
+      "description": "PostgresTLS configures TLS for the PostgreSQL clients.",
+      "properties": {
+        "ca": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The certificate authority that signed the server certificate."
+        },
+        "certificate": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The client certificate. It needs `key`."
+        },
+        "key": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The private key of the client certificate. It needs `certificate`."
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "disable",
+                "allow",
+                "prefer",
+                "require",
+                "verify-ca",
+                "verify-full"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The PostgreSQL sslmode, which taito passes as PGSSLMODE."
+        }
+      },
+      "type": "object"
+    },
+    "Secret": {
+      "additionalProperties": false,
+      "description": "Secret tells where the value of a secret is stored. Set exactly one provider.",
+      "properties": {
+        "google": {
+          "$ref": "#/$defs/GoogleSecret",
+          "description": "Stores the value in Google Secret Manager."
+        },
+        "kubernetes": {
+          "$ref": "#/$defs/KubernetesSecret",
+          "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section."
+        }
+      },
+      "type": "object"
+    },
+    "SecretOverlay": {
+      "additionalProperties": false,
+      "description": "Secret tells where the value of a secret is stored. Set exactly one provider.",
+      "properties": {
+        "google": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoogleSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stores the value in Google Secret Manager."
+        },
+        "kubernetes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KubernetesSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section."
+        }
+      },
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "description": "Task is a project command that `taito task run` runs.",
+      "properties": {
+        "command": {
+          "description": "The executable and its arguments, as a list. Arguments given to `taito task run` are appended.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "description": {
+          "description": "Shown by `taito task list`.",
+          "type": "string"
+        },
+        "image": {
+          "description": "Runs the task with docker run in a container of this image, with the project mounted at /project, instead of on the host.",
+          "pattern": "^[^\\s-]\\S*$",
+          "type": "string"
+        },
+        "secretEnv": {
+          "description": "Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them.",
+          "items": {
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "secretRefs": {
+          "additionalProperties": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+            "type": "string"
+          },
+          "description": "Maps environment variables of the task to names of secrets, whose values taito reads from their store when the task runs.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+          },
+          "type": "object"
+        },
+        "workingDirectory": {
+          "description": "Where the task runs, relative to the project root.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
+    "TaskOverlay": {
+      "additionalProperties": false,
+      "description": "Task is a project command that `taito task run` runs.",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The executable and its arguments, as a list. Arguments given to `taito task run` are appended."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shown by `taito task list`."
+        },
+        "image": {
+          "anyOf": [
+            {
+              "pattern": "^[^\\s-]\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Runs the task with docker run in a container of this image, with the project mounted at /project, instead of on the host."
+        },
+        "secretEnv": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them."
+        },
+        "secretRefs": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps environment variables of the task to names of secrets, whose values taito reads from their store when the task runs."
+        },
+        "workingDirectory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the task runs, relative to the project root."
+        }
+      },
+      "type": "object"
+    },
+    "TerraformModule": {
+      "additionalProperties": false,
+      "description": "TerraformModule is a Terraform root module that workflows and `taito terraform module plan` and `apply` run.",
+      "properties": {
+        "applyOptions": {
+          "description": "Extra options of terraform apply.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "backendConfigs": {
+          "description": "Backend configuration files, passed to `terraform init` as `-backend-config`. Terraform runs in the module directory, so the paths are relative to `directory`, not to the project root.",
+          "items": {
+            "pattern": "^[^/]",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "destroyOptions": {
+          "description": "Extra options of terraform destroy.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "directory": {
+          "description": "The module, relative to the project root.",
+          "pattern": "^[^/]",
+          "type": "string"
+        },
+        "imageTagVariable": {
+          "description": "The Terraform variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands.",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+          "type": "string"
+        },
+        "importState": {
+          "description": "Runs the `import_state` script of the module directory, if there is one, after `terraform init`, except for plan.",
+          "type": "boolean"
+        },
+        "initOptions": {
+          "description": "Extra options of terraform init.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "planOptions": {
+          "description": "Extra options of terraform plan.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "description": "A local state file, passed to Terraform as `-state`. Terraform runs in the module directory, so the path is relative to `directory`, not to the project root. Remote backends ignore it.",
+          "pattern": "^[^/]",
+          "type": "string"
+        }
+      },
+      "required": [
+        "directory"
+      ],
+      "type": "object"
+    },
+    "TerraformModuleOverlay": {
+      "additionalProperties": false,
+      "description": "TerraformModule is a Terraform root module that workflows and `taito terraform module plan` and `apply` run.",
+      "properties": {
+        "applyOptions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Extra options of terraform apply."
+        },
+        "backendConfigs": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[^/]",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Backend configuration files, passed to `terraform init` as `-backend-config`. Terraform runs in the module directory, so the paths are relative to `directory`, not to the project root."
+        },
+        "destroyOptions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Extra options of terraform destroy."
+        },
+        "directory": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The module, relative to the project root."
+        },
+        "imageTagVariable": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Terraform variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands."
+        },
+        "importState": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Runs the `import_state` script of the module directory, if there is one, after `terraform init`, except for plan."
+        },
+        "initOptions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Extra options of terraform init."
+        },
+        "planOptions": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Extra options of terraform plan."
+        },
+        "state": {
+          "anyOf": [
+            {
+              "pattern": "^[^/]",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A local state file, passed to Terraform as `-state`. Terraform runs in the module directory, so the path is relative to `directory`, not to the project root. Remote backends ignore it."
+        }
+      },
+      "type": "object"
+    },
+    "Zone": {
+      "additionalProperties": false,
+      "description": "Zone configures a directory of shared infrastructure: the cloud project or account, Kubernetes cluster and databases that many projects deploy into. A zone directory runs the Taito CLI 1.x zone commands, such as `taito zone apply`, through the plugins that `legacy.plugins` lists.",
+      "properties": {
+        "location": {
+          "description": "The availability zone of the provider.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Identifies the zone, for example the Google Cloud project ID.",
+          "pattern": "^[a-z][a-z0-9-]{0,62}$",
+          "type": "string"
+        },
+        "provider": {
+          "description": "The cloud provider plugin family, for example `gcp` or `aws`.",
+          "enum": [
+            "aws",
+            "azure",
+            "do",
+            "gcp",
+            "linux",
+            "openshift",
+            "upcloud"
+          ],
+          "type": "string"
+        },
+        "region": {
+          "description": "The region of the provider.",
+          "type": "string"
+        },
+        "stateBucket": {
+          "description": "Holds the Terraform state of the zone.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "provider"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://taitounited.github.io/taito-cli/schema/taito.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The project configuration of Taito CLI.",
+  "properties": {
+    "cloudRun": {
+      "$ref": "#/$defs/CloudRun",
+      "description": "Selects the Google Cloud Run services of the `taito cloud-run` commands."
+    },
+    "compose": {
+      "$ref": "#/$defs/Compose",
+      "description": "Configures the Docker Compose project of the `taito compose` commands."
+    },
+    "databases": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Database"
+      },
+      "description": "Configures the databases of the project by target name, as the `taito database` commands address them.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "type": "object"
+    },
+    "deployments": {
+      "$ref": "#/$defs/Deployments",
+      "description": "Configures Terraform modules, Helm releases and the workflows that run them."
+    },
+    "environments": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Environment"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "description": "Environments override the base configuration by environment name, such as dev or prod. Each entry is deep-merged onto the base settings: mappings merge key by key, null removes a setting, and lists and other values replace the base value. version, environments and zone cannot be overridden.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "images": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Image"
+      },
+      "description": "Configures the container images that `taito image bake` builds and `taito image promote` copies, by target name.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "type": "object"
+    },
+    "kubernetes": {
+      "$ref": "#/$defs/Kubernetes",
+      "description": "Selects the cluster, namespace and workloads of the `taito kubernetes` commands, Helm releases and Kubernetes secrets."
+    },
+    "legacy": {
+      "$ref": "#/$defs/LegacyConfig",
+      "description": "Enables the Taito CLI 1.x compatibility runtime and its Bash plugins for the project."
+    },
+    "links": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Link"
+      },
+      "description": "URLs of the project, such as the application, admin pages and dashboards, that `taito links` lists and `taito open` opens, by name.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "type": "object"
+    },
+    "plugins": {
+      "description": "Lists the plugins of the project: manifest paths relative to the project root, remote plugin sources, or mappings that also give the plugin settings and limit it to environments.",
+      "items": {
+        "$ref": "#/$defs/PluginEntry"
+      },
+      "type": "array"
+    },
+    "secrets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Secret"
+      },
+      "description": "Maps secret names to where their values are stored.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "type": "object"
+    },
+    "tasks": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Task"
+      },
+      "description": "Project commands, such as linting or loading test data, that `taito task run` runs, by name.",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "type": "object"
+    },
+    "version": {
+      "description": "The format version of taito.yaml. It is required, and only version 1 exists.",
+      "enum": [
+        1
+      ],
+      "type": "integer"
+    },
+    "zone": {
+      "$ref": "#/$defs/Zone",
+      "description": "Makes the directory an infrastructure zone instead of a project."
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "title": "taito.yaml",
+  "type": "object"
+}

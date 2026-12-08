@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $# != 2 ]]; then
+  echo "Usage: release/activate-preview EXTRACTED_RELEASE BIN_DIRECTORY" >&2
+  exit 2
+fi
+
+release=$(cd -- "$1" && pwd -P)
+launcher="${release}/bin/taito-go"
+if [[ ! -x ${launcher} || ! -x "${release}/legacy/src/taito" || ! -f "${release}/VERSION" ]]; then
+  echo "Expected an extracted Taito Go preview bundle." >&2
+  exit 1
+fi
+
+"${launcher}" --help > /dev/null
+mkdir -p -- "$2"
+bin=$(cd -- "$2" && pwd -P)
+link="${bin}/taito-go"
+if [[ -L ${link} ]]; then
+  previous=$(readlink "${link}")
+  if [[ ${previous} != */bin/taito-go || ! -f "${previous%/bin/taito-go}/VERSION" ]]; then
+    printf 'Existing symlink points outside a preview bundle: %s\n' "${link}" >&2
+    exit 1
+  fi
+elif [[ -e ${link} ]]; then
+  printf 'Existing path is not a preview symlink: %s\n' "${link}" >&2
+  exit 1
+fi
+
+scratch=$(mktemp -d "${bin}/.taito-activate.XXXXXX")
+trap 'rm -rf -- "${scratch}"' EXIT
+ln -s -- "${launcher}" "${scratch}/taito-go"
+mv -f -- "${scratch}/taito-go" "${link}"
+printf 'Activated Taito Go %s at %s\n' "$(cat "${release}/VERSION")" "${link}"

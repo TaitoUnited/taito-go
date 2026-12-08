@@ -1,0 +1,235 @@
+---
+title: TLS and Cloud SQL or Kubernetes proxies
+description: Reach a remote database through the Cloud SQL Auth Proxy or a Kubernetes port forward, and connect over TLS with postgresTLS and mysqlTLS.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+A database that your machine cannot reach directly needs a `proxy` in
+`taito.yaml`, and a server that requires TLS needs `postgresTLS` or
+`mysqlTLS`. Both are settings of a database under `databases`, usually set
+per environment.
+
+## Before you start
+
+- Read [Connect and proxy](/guides/databases/connect/) for how the database
+  commands and `taito database proxy` work together.
+- For Cloud SQL, install `cloud-sql-proxy` (version 2) and sign in with
+  `gcloud auth application-default login`, or have a service account key.
+- For Kubernetes, configure the `kubernetes` section with a target for the
+  database pod; see [Kubernetes operations](/guides/deploy/kubernetes/).
+
+## Steps
+
+<Steps>
+
+1. Set `host` to `127.0.0.1` and `port` to the local port of the proxy, and add
+   exactly one proxy provider:
+
+   ```yaml title="taito.yaml"
+   databases:
+     app:
+       dialect: postgres
+       host: 127.0.0.1
+       port: 5433
+       name: example
+       user: example_app
+       passwordEnv: APP_DB_PASSWORD
+       proxy:
+         cloudSQL:
+           project: example-project
+           region: europe-north1
+           instance: example-db
+   ```
+
+2. Check the proxy command:
+
+   ```bash
+   taito database proxy --plan app
+   ```
+
+3. Start the proxy, and connect from another terminal:
+
+   ```bash
+   taito database proxy app
+   ```
+
+   ```bash
+   taito database connect app
+   ```
+
+</Steps>
+
+## Expected result
+
+The preview shows the proxy command, which listens on the loopback address
+only:
+
+```text
+cd /home/me/example && cloud-sql-proxy --address 127.0.0.1 --port 5433 example-project:europe-north1:example-db
+```
+
+When the proxy runs, it prints its own log, including
+`ready for new connections`, and `taito database connect app` opens a client.
+
+## Proxy providers
+
+<Tabs>
+  <TabItem label="Cloud SQL">
+    Forwards a Google Cloud SQL instance with the Cloud SQL Auth Proxy. All
+    fields except `credentialsFile` are required. Without `credentialsFile`,
+    the proxy uses your gcloud application default credentials.
+
+    ```yaml title="taito.yaml"
+    databases:
+      app:
+        dialect: postgres
+        host: 127.0.0.1
+        port: 5433
+        name: example
+        proxy:
+          cloudSQL:
+            project: example-project
+            region: europe-north1
+            instance: example-db
+            credentialsFile: secrets/cloudsql-proxy.json
+    ```
+
+    `credentialsFile` is a service account key, relative to the project root.
+    Keep it out of version control.
+
+  </TabItem>
+  <TabItem label="Kubernetes">
+    Forwards a port of a pod with `kubectl port-forward`. `target` names a
+    target of `kubernetes.targets`, and `port` is the database port in the pod.
+
+    ```yaml title="taito.yaml"
+    kubernetes:
+      context: example-cluster
+      namespace: example-dev
+      targets:
+        postgres:
+          selector: app=postgres
+
+    databases:
+      app:
+        dialect: postgres
+        host: 127.0.0.1
+        port: 5433
+        name: example
+        proxy:
+          kubernetes:
+            target: postgres
+            port: 5432
+    ```
+
+    Taito picks the pod when the proxy starts, so `--plan` is not available
+    for Kubernetes proxies.
+
+  </TabItem>
+  <TabItem label="Local">
+    Marks a database that already listens on a local port, such as one that
+    Docker Compose publishes. `taito database proxy` then only prints the
+    connection details, and runs a command after `--` directly.
+
+    ```yaml title="taito.yaml"
+    databases:
+      app:
+        dialect: postgres
+        host: 127.0.0.1
+        name: example
+        proxy:
+          local:
+            port: 5432
+    ```
+
+    `port` defaults to the port of the database.
+
+  </TabItem>
+</Tabs>
+
+## Connect over TLS
+
+`postgresTLS` and `mysqlTLS` configure the clients of the Go commands
+(`psql`, `pg_dump`, `pg_restore`, `mysql`, `mysqldump` and `sqitch`).
+Certificate paths are relative to the project root; `certificate` and `key`
+go together.
+
+<Tabs>
+  <TabItem label="PostgreSQL">
+    `mode` is required and is one of `disable`, `allow`, `prefer`, `require`,
+    `verify-ca` and `verify-full`. Taito passes the settings as `PGSSLMODE`,
+    `PGSSLROOTCERT`, `PGSSLCERT` and `PGSSLKEY`.
+
+    ```yaml title="taito.yaml"
+    databases:
+      app:
+        dialect: postgres
+        host: db.example.com
+        name: example
+        user: example_app
+        postgresTLS:
+          mode: verify-full
+          ca: certs/server-ca.pem
+          certificate: certs/client-cert.pem
+          key: certs/client-key.pem
+    ```
+
+  </TabItem>
+  <TabItem label="MySQL">
+    `ca` is required. Taito passes `--ssl-ca`, and `--ssl-cert` and
+    `--ssl-key` when a client certificate is set.
+
+    ```yaml title="taito.yaml"
+    databases:
+      reports:
+        dialect: mysql
+        host: db.example.com
+        name: reports
+        user: reports_app
+        mysqlTLS:
+          ca: certs/mysql-ca.pem
+          certificate: certs/mysql-client.pem
+          key: certs/mysql-client-key.pem
+    ```
+
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="The ssl settings">
+  `ssl` (`enabled`, `proxy`, `clientCert` and `serverCert`) only switches TLS
+  for the plugins of the compatibility runtime. The Go commands ignore it and
+  use `postgresTLS` and `mysqlTLS`.
+</Aside>
+
+The Cloud SQL Auth Proxy encrypts the connection to the instance itself, so a
+database behind it usually needs no client TLS settings.
+
+## Troubleshooting
+
+- **`databases entry "app" needs exactly one proxy provider`:** a proxy sets
+  none or several of `cloudSQL`, `kubernetes` and `local`. When an environment
+  switches providers, remove the base one with `null`, for example
+  `local: null`.
+- **`databases entry "app" needs a Cloud SQL project, region, and instance`:**
+  fill in all three.
+- **`database proxy "app" requires kubernetes.context and kubernetes.namespace`:**
+  add the `kubernetes` section, with the target that `proxy.kubernetes.target`
+  names.
+- **`preview is unavailable for proxies that resolve a Kubernetes pod at runtime`:**
+  run the proxy without `--plan`.
+- **`databases entry "app" needs valid PostgreSQL TLS paths`:** a path is not
+  relative to the project root, or only one of `certificate` and `key` is set.
+- **`databases entry "app" has an invalid PostgreSQL TLS mode`:** use one of
+  the six modes listed above.
+
+## Related commands and settings
+
+- [Connect and proxy](/guides/databases/connect/)
+- [Google Cloud](/providers/google-cloud/)
+- [Kubernetes](/providers/kubernetes/)
+
+### Reference
+
+- [`taito database` commands](/reference/cli/database/)
+- [`databases` settings](/reference/config/databases/)

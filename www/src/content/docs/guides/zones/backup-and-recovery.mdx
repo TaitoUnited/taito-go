@@ -1,0 +1,136 @@
+---
+title: Backup and recovery
+description: Decide what to back up in a zone, including Terraform state, databases, storage and secrets, and recover a zone and its environments after a failure or attack.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Taito has no backup command. A zone is recoverable when its configuration is
+in Git, its Terraform state is safe, and the provider backs up its databases
+and storage; Taito's commands then rebuild the infrastructure and restore the
+data.
+
+## Before you start
+
+- Keep the zone directory in a Git repository; see
+  [Create a zone](/guides/zones/create/).
+- Know which databases and storage buckets each project uses.
+
+## What to back up
+
+| What                  | Where it lives                                | How to back it up                                                                                     |
+| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Zone and project code | Git repositories                              | Mirror the repositories to a second location.                                                         |
+| Terraform state       | The zone's `stateBucket` and project backends | Turn on object versioning for the state buckets.                                                      |
+| Databases             | Managed database servers                      | The provider's automated backups and point-in-time recovery; occasional `taito database dump` copies. |
+| Storage buckets       | Object storage                                | Versioning, retention policies, and a copy in another region or provider.                             |
+| Secrets               | Secret stores and Kubernetes secrets          | The store's versioning; generated secrets can be generated again.                                     |
+| Container images      | Image registries                              | Keep released tags; images can be rebuilt from Git.                                                   |
+
+## Take a database copy
+
+Take a logical copy, for example before a risky migration or to keep a copy
+outside the provider:
+
+<Steps>
+
+1. Dump the database of an environment to a SQL file:
+
+   ```sh
+   taito database dump --env prod app backups/app-prod.sql
+   ```
+
+2. Store the file encrypted. It contains production data.
+
+3. Load it back when needed. Use `database import` for SQL files and
+   `database restore` for PostgreSQL archives:
+
+   ```sh
+   taito database import --env prod --single-transaction app backups/app-prod.sql
+   ```
+
+   The import stops at the first failed statement and exits with a non-zero
+   status. `--single-transaction` (PostgreSQL) rolls the whole file back on an
+   error.
+
+</Steps>
+
+<Aside type="caution">
+  `database import` and `database restore` change the target database without
+  asking for confirmation. Check `--env` before you run them.
+</Aside>
+
+See [Dump, import and restore](/guides/databases/dump-import-restore/) for the
+formats and options.
+
+## Recover a zone
+
+<Steps>
+
+1. If the Terraform state was damaged, restore it from the bucket's object
+   versions.
+
+2. Recreate the infrastructure from the zone directory (1.x runtime; see
+   [Create a zone](/guides/zones/create/)):
+
+   ```sh
+   taito auth
+   taito zone apply
+   ```
+
+3. Restore the databases from the provider's backups, or import dumps with
+   `taito database import`.
+
+4. In each project directory, recreate the environment and deploy the released
+   image tag:
+
+   ```sh
+   taito environment apply --env prod --image-tag 1.4.2
+   ```
+
+5. If the incident was an attack, rotate the secrets that may have leaked; see
+   [Generated secrets](/guides/secrets/generated-secrets/).
+
+</Steps>
+
+## Expected result
+
+The zone and its environments run again with the data of the latest usable
+backup. Practise the procedure on a development zone and write down how long
+it took.
+
+## Variations
+
+For higher security needs, add measures that templates may not provide:
+
+- Back up all data to another cloud provider.
+- Reach critical resources only through a bastion host or private networking,
+  and keep an audit trail of connections.
+- Limit egress as well as ingress traffic.
+- Use Kubernetes network policies and RBAC.
+- Accept only container images signed by trusted parties.
+- Use personal database accounts, so that access leaves an audit trail.
+- Use a web application firewall, a CDN and DDoS protection.
+- Scan for vulnerabilities, and use intrusion and anomaly detection.
+
+<Aside type="danger">
+  `taito zone destroy` and `taito environment destroy` delete resources and
+  often their data. Check that the backups are current and restorable first.
+</Aside>
+
+## Troubleshooting
+
+- **Terraform wants to recreate everything:** it is using an empty or wrong
+  state. Check the backend configuration and the state bucket before applying.
+- **A restore fails with permission errors:** restore as the owner or manager
+  user of the database, not the application user. The commands connect as the
+  database's `user`, or else `roles.default.user` or `roles.manager.user`; set
+  it for the restore with an environment override.
+
+## Related commands and settings
+
+- [Dump, import and restore](/guides/databases/dump-import-restore/)
+- [Create an environment](/guides/environments/create/)
+- [Maintain and upgrade a zone](/guides/zones/maintain/)
+- [Secrets model](/concepts/secrets/)
+- [`taito database`](/reference/cli/database/)

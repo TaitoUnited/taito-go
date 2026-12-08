@@ -1,0 +1,179 @@
+---
+title: Project templates
+description: Start new projects from Taito project and infrastructure templates, and create templates of your own.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A project template is a git repository with a working project: application
+code, Taito configuration, Docker Compose and Kubernetes or serverless
+configuration, Terraform modules and CI/CD pipelines for several providers.
+You start a project by cloning a template and configuring it as its README
+describes. Infrastructure templates do the same for
+[infrastructure zones](/concepts/zones/).
+
+<Aside type="caution">
+  The published templates are still configured for Taito CLI 1.x: they ship a
+  `taito-config.sh`, not a `taito.yaml`. The Go version runs their 1.x commands
+  through its compatibility runtime. To use the structured commands, convert the
+  configuration with `taito config migrate` as shown below.
+</Aside>
+
+## Before you start
+
+- Install Taito CLI; see [Installation](/start/installation/).
+- Read [Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
+
+## Use a template
+
+<Steps>
+
+1. Clone the template into a new directory and start a new history:
+
+   ```sh
+   git clone git@github.com:TaitoUnited/full-stack-template.git acme-myproject
+   cd acme-myproject
+   rm -rf .git && git init
+   ```
+
+2. Follow the README of the template to choose the stack and configure the
+   project, such as its name, organization and domains.
+
+3. Convert `taito-config.sh` to `taito.yaml`. Review the report on stderr,
+   then write the file:
+
+   ```sh
+   taito config migrate
+   taito config migrate --write
+   ```
+
+   See [Migrate to the Go version](/legacy/migrate/) for what the report means
+   and what to review.
+
+4. Add a `compose` section, which the Go `compose` commands need and the
+   migration does not create. An empty section uses the Compose file that
+   Docker Compose finds, such as `docker-compose.yaml`:
+
+   ```yaml title="taito.yaml"
+   compose: {}
+   ```
+
+5. Validate the configuration and start the project locally:
+
+   ```sh
+   taito config validate
+   taito compose start
+   ```
+
+</Steps>
+
+## Expected result
+
+`taito config validate` prints `Valid configuration: PATH`, and
+`taito compose start` starts the services of the project's Compose file. Open
+the local links with `taito links`.
+
+## Project templates
+
+The official templates. More templates preconfigured for Taito CLI are on
+[GitHub](https://github.com/search?q=topic%3Ataito-template&type=Repositories).
+
+| Template                                                                      | For                                                                                                                                                    |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [full-stack-template](https://github.com/TaitoUnited/full-stack-template)     | Cloud-native applications and microservices on Kubernetes, Docker Compose, serverless (FaaS) or virtual machines. You choose the stack when you start. |
+| [website-template](https://github.com/TaitoUnited/website-template)           | Websites built with a static site generator and served from a CDN, Kubernetes, Docker Compose or a virtual machine, with a CMS publishing flow.        |
+| [strapi-template](https://github.com/TaitoUnited/strapi-template)             | Strapi CMS as a container. Use it with website-template.                                                                                               |
+| [wordpress-template](https://github.com/TaitoUnited/wordpress-template)       | WordPress sites on Kubernetes, Docker Compose or a virtual machine.                                                                                    |
+| [react-native-template](https://github.com/TaitoUnited/react-native-template) | React Native applications, with Visual Studio App Center for CI/CD and monitoring.                                                                     |
+| [minimal-template](https://github.com/TaitoUnited/minimal-template)           | A minimal project: version control, code quality checks, links, npm, and CI/CD templates for several providers.                                        |
+| [npm-template](https://github.com/TaitoUnited/npm-template)                   | npm libraries, with monorepo support.                                                                                                                  |
+
+## Infrastructure templates
+
+Use an infrastructure template as the starting point of a zone; see
+[Create a zone](/guides/zones/create/).
+
+| Template                                                                                         | Platform                    | Status           |
+| ------------------------------------------------------------------------------------------------ | --------------------------- | ---------------- |
+| [gcp](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure/gcp)             | Google Cloud                | Available        |
+| [aws](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure/aws)             | Amazon Web Services         | Work in progress |
+| [azure](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure/azure)         | Microsoft Azure             | Work in progress |
+| [do](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure/do)               | DigitalOcean                | Work in progress |
+| [linux](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure/linux)         | Any Linux servers           | Work in progress |
+| [openshift](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure/openshift) | OpenShift                   | Planned          |
+| [kubespray](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure/kubespray) | Kubespray, cloud or on-prem | Planned          |
+
+For serverless (FaaS) projects, use a managed Kubernetes template without
+installing Kubernetes, and full-stack-template, which supports both containers
+and functions.
+
+### Additional security steps
+
+For critical systems, consider steps that an infrastructure template might
+not provide out of the box:
+
+- Back up all data to another cloud provider.
+- Access critical resources through a bastion host or private network
+  interconnect, with an audit trail of connections.
+- Limit egress as well as ingress traffic, and monitor suspicious outbound
+  connections.
+- Limit Kubernetes network traffic with network policies, and namespace access
+  with RBAC.
+- Require container images signed by trusted authorities.
+- Use personal database accounts to leave an audit trail.
+- Use a web application firewall, autoscaling, a CDN and DDoS protection.
+- Scan for vulnerabilities, and use intrusion and anomaly detection.
+
+## Create a template
+
+Any repository can be a template. A good template is a project that already
+works, so that a new project only renames things.
+
+<Steps>
+
+1. Start from a working project, or from an existing template.
+
+2. Describe the project in `taito.yaml`: the Compose files, databases,
+   secrets, images, deployments, [tasks](/extend/tasks/) and links. Keep
+   organization-specific values, such as the project name, cloud project,
+   domain and registry, in few places and easy to find, and use placeholder
+   values such as `my-project` and `example.com`.
+
+3. Put shared behaviour that several templates need into a
+   [plugin](/extend/plugins/) in its own repository, and list it as a pinned
+   [remote plugin](/extend/remote-plugins/) instead of copying scripts.
+
+4. Add CI/CD pipelines that call `taito` commands; see
+   [How CI pipelines call Taito](/guides/ci-cd/overview/).
+
+5. Write the README: what to replace, the secrets to create, and the commands
+   to run, from `taito config validate` to the first deployment.
+
+6. Check that a fresh clone validates and starts:
+
+   ```sh
+   taito config validate
+   taito doctor
+   taito compose start
+   ```
+
+</Steps>
+
+<Aside type="tip">
+  Add the `taito-template` topic to the GitHub repository of your template so
+  that others can find it.
+</Aside>
+
+## Troubleshooting
+
+| Symptom                                                              | Fix                                                                         |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `no taito.yaml found from DIR`                                       | The project has only `taito-config.sh`. Run `taito config migrate --write`. |
+| `configure compose in …/taito.yaml to use the host Compose commands` | Add a `compose` section to `taito.yaml`; see step 4.                        |
+
+## Related
+
+- [Quick start](/start/quick-start/)
+- [Migrate to the Go version](/legacy/migrate/)
+- [Infrastructure zones](/concepts/zones/)
+- [Write taito.yaml](/guides/configure/write-taito-yaml/)

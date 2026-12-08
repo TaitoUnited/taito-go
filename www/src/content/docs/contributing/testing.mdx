@@ -1,0 +1,150 @@
+---
+title: Testing
+description: 'How to test Taito CLI: Go tests, smoke and preview scripts, the Bats sandboxes, the parity harness, the command catalogue and the documentation checks.'
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every check runs locally with mocked tools: none of them needs cloud
+credentials, a cluster or a database. Run them all with:
+
+```sh
+make verify
+```
+
+`make verify` runs `make lint`, `make test`, `make test-smoke`,
+`make test-parity` and `make catalogue-check`, and then `make test-bats` if
+`bats` is installed (it prints a skip message otherwise). The GitHub Actions
+workflow `.github/workflows/test.yaml` runs the same Make targets on every pull
+request: `make lint`, `make coverage`, `make vuln` and `make test-smoke` in one
+job and `make test-bats` in another.
+
+## Go tests
+
+```sh
+make test               # go test -race -cover ./...
+make coverage           # also fails below 50% total statement coverage
+go test ./internal/project/...
+```
+
+- Table tests of commands that run tools use the recording runner of
+  `internal/process/processtest` instead of real executables, and compare the
+  recorded commands.
+- Configuration fixtures live in `internal/project/testdata`, `examples/`
+  (for example `examples/go-operations/taito.yaml` and
+  `examples/go-tasks/taito.yaml`) and `legacy/examples`.
+- `--plan` and `--output=json` must work for every Go command that runs tools,
+  so a new command's test usually checks its plan.
+
+## Smoke and preview tests
+
+| Script                       | What it checks                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `./test/all smoke`           | Builds the binary and copies `legacy/examples/project-and-extension` into a sandbox. Checks host completion and descriptions, help, project extension dispatch through the container entry point, and Git staging. |
+| `./test/go-preview`          | Compares the launchers with mocked executables (a fake `docker` records its arguments). Covers extension precedence, hook ordering, continuation, overrides, failure propagation and version 2 extensions.         |
+| `./test/go-native-providers` | Run by `go-preview`: native configuration, planning and execution in a project path with spaces.                                                                                                                   |
+| `./test/verify`              | `gofmt`, `go vet`, `go test`, the smoke suite and `go-preview`. `--staticcheck` adds staticcheck; `--providers` adds the Bats suite, `--providers-only` runs only that.                                            |
+
+`make test-smoke` runs `./test/all smoke` and `./test/go-preview`. Each script
+runs in a temporary directory with an isolated `HOME` and `PATH`, so your own
+configuration and credentials stay out of the fixture.
+
+### Opt-in tests
+
+These are not part of `make verify`:
+
+- `./test/compose-preview` runs both launchers against real Docker Compose with
+  two services and networking disabled. Build `bin/taito-go` and
+  `bin/taito-go-linux` first (see
+  [Development setup](/contributing/development-setup/)) and have
+  `ghcr.io/taitounited/taito-cli:cli` cached locally.
+- `./test/package-preview` builds release archives with the pinned compiler,
+  verifies their checksums, and checks installation, upgrade and rollback in an
+  isolated directory. See [Release process](/contributing/release-process/).
+- `./test/all SUITE` runs a legacy integration suite (`basic`, `ci`, `db`,
+  `env`, `git`, `npm`, `operation`, `zone`). `./test/all` with no arguments
+  runs every suite.
+
+<Aside type="caution">
+  The legacy integration suites use the installed `taito`, and some of them can
+  deploy or destroy real resources. Read a suite's `suite` script and
+  `taito-config.sh` before running it.
+</Aside>
+
+## Bats provider suites
+
+The remaining Bash-era regression tests are Bats files next to the plugins
+they test, under `legacy/plugins/*/` (currently `aws-secrets`, `gcp-zone`,
+`helm-zone`, `kubectl-zone` and `terraform-zone`). Install Bats and jq first:
+
+```sh
+brew install bats-core jq
+make test-bats
+```
+
+`make test-bats` runs `./test/verify --providers-only`, which builds the binary
+into a temporary directory and runs:
+
+```sh
+TAITO_GO_CHAIN_PLANNER=/path/to/taito-go taito_cli_path="$PWD/legacy" \
+  bats --recursive legacy/plugins
+```
+
+To run one file, use the same environment with its path, for example
+`bats legacy/plugins/helm-zone`.
+
+## Parity harness
+
+`./test/parity` (`make test-parity`) compares the tool calls of the Bash and Go
+routes for the same command. Each case is a file `test/parity-cases/NAME.bash`
+that defines a `parity_run` function; the harness calls it once with `bash` and
+once with `go` in a clean environment, and the case writes its tool calls to
+`TAITO_PARITY_LOG`. The two call logs must match.
+
+- Add `NAME.bash.calls` and `NAME.go.calls` to record a deliberate difference.
+- Add `NAME.status` when the command is expected to fail with that status.
+- Run selected cases with `./test/parity NAME ...`.
+
+<Aside>
+  Every built-in plugin now runs in Go, and no parity cases are left, so the
+  harness prints `No parity cases.` It stays for comparing behavior when a
+  change needs it.
+</Aside>
+
+## Command catalogue
+
+`./test/catalogue` regenerates
+[docs/migration-status.md](https://github.com/TaitoUnited/taito-cli/blob/taito-go/docs/migration-status.md):
+every legacy dispatch entry (command handlers and hooks), its plugin handler,
+whether it runs in Go, and the Bats tests that cover it. Run it after changing
+built-in steps or legacy handlers, and commit the result.
+`./test/catalogue --check` (`make catalogue-check`) fails when the committed file
+is stale.
+
+## Documentation checks
+
+The reference pages under `www/src/content/docs/reference/cli/` and
+`reference/config/`, and the schemas under `www/public/schema/`, are generated
+from the code. Go tests keep them in step:
+
+| Test                                               | Fails when                                                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `TestReferenceIsCurrent` (`internal/cli`)          | A committed reference page or schema differs from what the command tree and configuration types generate.     |
+| `TestExamplesUseExistingCommands` (`internal/cli`) | A command has no examples, or an example runs a `taito` command that is not native.                           |
+| `internal/docgen/gencomments` test                 | `internal/docgen/comments_gen.go`, the copy of the configuration types' doc comments, is stale.               |
+| `internal/docgen` tests                            | An example is not a valid configuration, the schema disagrees with the loader, or a field has no doc comment. |
+
+Fix any of them with:
+
+```sh
+make docs
+```
+
+and commit the regenerated files. The site build checks links separately; see
+[Writing documentation](/contributing/writing-documentation/).
+
+## Related
+
+- [Development setup](/contributing/development-setup/)
+- [Writing documentation](/contributing/writing-documentation/)
+- [Testing a plugin](/extend/testing-plugins/)

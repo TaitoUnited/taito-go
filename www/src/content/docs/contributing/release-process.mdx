@@ -1,0 +1,132 @@
+---
+title: Release process
+description: How Taito CLI releases are built with the pinned compiler, packaged as archives with checksums, verified, activated and shipped in the tools images.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A Taito CLI release consists of two kinds of artifacts:
+
+- **Release archives** for macOS and Linux, built by `release/package-preview`.
+  Each holds the host binary, both Linux runtimes and the Bash compatibility
+  runtime.
+- **Tools images** (`ghcr.io/taitounited/taito-cli:*`), built by GitHub Actions,
+  which contain the Linux runtime for their architecture.
+
+<Aside type="note">
+  The Go version is still released as a preview: the binary is named `taito-go`,
+  and the archive and activation scripts carry `preview` in their names.
+  Renaming the binary to `taito` and making these archives the normal release is
+  planned work.
+</Aside>
+
+## The pinned compiler
+
+[release/go-version](https://github.com/TaitoUnited/taito-cli/blob/taito-go/release/go-version)
+names the exact Go version of release builds, such as `go1.27.4`.
+`release/build-runtime` sets `GOTOOLCHAIN=local` and refuses to build with any
+other version, so install that version first.
+
+`release/build-runtime OUTPUT_DIRECTORY OS_ARCH...` builds one binary per
+platform (`darwin_arm64`, `darwin_amd64`, `linux_arm64`, `linux_amd64`) with
+`CGO_ENABLED=0`, `-trimpath` and stripped symbols. It stamps the version and
+revision into `internal/cli` from `TAITO_RUNTIME_VERSION` (default
+`development`) and `TAITO_RUNTIME_REVISION` (default: the current commit), which
+`taito --version` prints.
+
+## Build and package
+
+<Steps>
+
+1. Update `CHANGELOG.md` with the changes of the release.
+
+2. Build the archives from a clean commit:
+
+   ```sh
+   release/package-preview 1.0.0 dist/release
+   ```
+
+   The script exports the committed tree of `HEAD` with `git archive`, so
+   uncommitted changes are not included. It writes, for each platform:
+   - `taito-go_VERSION_OS_ARCH.tar.gz`, containing `bin/taito-go` (the host
+     binary), `bin/taito-go-linux-amd64` and `bin/taito-go-linux-arm64` (the
+     container runtimes), `bin/taito`, `legacy/`, the Bash and Zsh completion
+     files under `support/`, `activate-preview`, `LICENSE`, `CHANGELOG.md`,
+     `WORDLIST-LICENSE`, `VERSION` and `SOURCE` (the commit);
+   - `taito-go_VERSION_SHA256SUMS`, the SHA-256 checksums of the archives.
+
+   It refuses to overwrite artifacts that already exist in the output
+   directory.
+
+3. Test packaging, installation, upgrade and rollback:
+
+   ```sh
+   ./test/package-preview
+   ```
+
+   It builds two versions with `release/package-preview` into a temporary
+   directory, checks their checksums, and activates, upgrades and rolls back
+   in a temporary directory. It also checks `taito-go --version`, the bundled
+   completion files and release notes, and that the activated release mounts
+   its own compatibility runtime into the tools container.
+
+</Steps>
+
+## Verify and activate
+
+Users verify an archive against the checksum file before extracting it, and
+activate the extracted directory:
+
+```sh
+shasum -a 256 -c taito-go_1.0.0_SHA256SUMS
+tar -xzf taito-go_1.0.0_darwin_arm64.tar.gz
+taito-go_1.0.0_darwin_arm64/activate-preview taito-go_1.0.0_darwin_arm64 "$HOME/.local/bin"
+```
+
+`activate-preview RELEASE BIN_DIRECTORY` checks that the directory is a release
+bundle and that its binary runs, and then atomically points the symlink
+`BIN_DIRECTORY/taito-go` at it. It refuses to replace a file or a symlink that
+does not point into another release bundle. To roll back, activate the previous
+extracted directory again. Installed releases mount their own compatibility
+runtime into the tools container, so the host binary and the container runtime
+always match.
+
+## Tools images
+
+`.github/workflows/build.yaml` runs on pushes to `dev`, `canary` and `master`
+and on `v*` tags. It first runs the test workflow, then:
+
+1. builds the Linux runtimes with the pinned compiler:
+   `release/build-runtime docker/runtime linux_amd64 linux_arm64`;
+2. builds and pushes the images for `linux/amd64` and `linux/arm64` from
+   `docker/Dockerfile-*`: `cli`, `all`, `ci`, `ci-deploy`, `ci-dockerd`,
+   `ci-all`, `ci-aws`, `ci-azure`, `ci-do`, `ci-gcp`, `ci-upcloud` and
+   `ci-openshift`.
+
+`docker/install-runtime` installs the runtime that matches the image
+architecture as `/usr/local/bin/taito` and `taito-go`. The images set
+`TAITO_GO_CONTAINER_RUNNER=/taito-cli/legacy/src/taito`, so `taito` in an image
+runs Taito CLI 1.x commands with that runtime directly instead of starting
+another tools container. The tag suffix comes from
+the branch or tag: `master` has none (`cli`), other branches add `-BRANCH`
+(`cli-dev`), and a tag `v1.2.3` adds `-1.2.3`.
+
+<Aside type="caution">
+  Creating the version tag and publishing the release archives are not
+  automated: the tag step in `build.yaml` is commented out, and no workflow
+  uploads the output of `release/package-preview`.
+</Aside>
+
+## Documentation site
+
+`.github/workflows/deploy-www.yml` builds the site in `www/` on pull requests
+that touch it (`www/` or `docs/`), and deploys it to GitHub Pages on pushes to
+`master` and on manual runs from `dev` or `master`.
+Run `make docs` before the release so the generated reference matches the
+code; see [Writing documentation](/contributing/writing-documentation/).
+
+## Related
+
+- [Installation](/start/installation/)
+- [Testing](/contributing/testing/)
+- [Containers and tools](/concepts/containers-and-tools/)

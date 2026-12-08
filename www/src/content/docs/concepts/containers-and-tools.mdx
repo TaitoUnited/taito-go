@@ -1,0 +1,158 @@
+---
+title: Containers and tools
+description: Taito commands run provider tools installed on your computer, Taito CLI 1.x commands run in the Taito CLI tools image, and taito doctor checks what a project needs.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito runs other programs to do its work: `docker compose`, `psql`, `kubectl`,
+`helm`, `terraform`, `gcloud` and so on. Where those programs run depends on
+the kind of command.
+
+## What it is
+
+| Command kind                                   | Where the tools run                                               | Configured by                 |
+| ---------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
+| Commands in `taito --help`                     | On your computer, from `PATH`                                     | `taito.yaml`                  |
+| Tasks with an `image`                          | In a container of that image, with `docker run`                   | `tasks.NAME.image`            |
+| Taito CLI 1.x commands (`taito --legacy-help`) | In the Taito CLI tools image, `ghcr.io/taitounited/taito-cli:cli` | `legacy` or `taito-config.sh` |
+
+### Tools on your computer
+
+The commands in `taito --help` start the tools directly, as child processes in
+the current terminal. You install the tools that your projects need, in the
+versions they need, and sign in with the provider's own CLI. Taito passes your
+terminal, environment, credentials and kubeconfig through unchanged.
+
+### Container tasks
+
+A task with `image` runs with `docker run` instead of on the host. The project
+directory is mounted at `/project`, the task runs as your user and group IDs
+with `HOME=/tmp`, and its secrets are passed as environment variables by name:
+
+```yaml title="taito.yaml"
+version: 1
+
+tasks:
+  lint:
+    image: node:22-alpine
+    workingDirectory: client
+    command: [npx, eslint, .]
+```
+
+See [Project tasks](/extend/tasks/).
+
+### The tools image of Taito CLI 1.x commands
+
+Taito CLI 1.x commands run in the `ghcr.io/taitounited/taito-cli:cli` image,
+which contains the tools of every supported cloud provider. The launcher
+mounts the project at `/project`, and mounts `~/.ssh`, `~/.taito`,
+`~/.terraform.d`, `~/.kube` and the configuration directories of the cloud
+CLIs (`~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.config/doctl`), so that
+your sign-ins work inside the container. Commands that must run on your
+computer, such as opening a browser or starting Docker Compose, are passed
+back to the host.
+
+Set `taito_image` in `~/.taito/taito-config.sh` or in the project
+configuration to use another image, such as one with your organization's
+extra tools. The `--amd64` and `--arm64` launcher options choose the image
+platform.
+
+When `taito` itself runs inside a Taito CLI image, as in CI/CD, it runs the
+Taito CLI 1.x commands directly instead of starting another container.
+
+CI/CD pipelines use the smaller `ci` images, such as `ci`, `ci-deploy`,
+`ci-gcp`, `ci-aws`, `ci-azure`, `ci-do`, `ci-openshift` and `ci-all`; see
+[How CI pipelines call Taito](/guides/ci-cd/overview/).
+
+## Why it exists
+
+Running tools on the host keeps the Go commands fast and transparent: what
+`--plan` prints is exactly what runs, in your shell, with your credentials.
+It also lets you use the tool versions that your clusters and state files
+require.
+
+The tools image solved a different problem for Taito CLI 1.x: one image with
+every provider tool, so that nobody had to install them. The compatibility
+runtime keeps that model, so existing projects keep working without
+installing new tools.
+
+## Check the tools with taito doctor
+
+`taito doctor` inspects the project and reports which tools it needs and
+where they are, without running them:
+
+```bash
+taito doctor
+taito doctor --env prod
+```
+
+```text
+Taito Go preview
+Platform               darwin/arm64
+Directory              /home/me/shop
+Config                 no taito-config.sh found
+Go config              /home/me/shop/taito.yaml
+Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
+docker                 /usr/local/bin/docker
+docker compose         /usr/local/bin/docker
+git                    /usr/bin/git
+psql                   not found on PATH
+bats                   not found on PATH (optional)
+```
+
+The list depends on the configuration of the selected environment:
+
+| Configuration                                    | Tools                                          |
+| ------------------------------------------------ | ---------------------------------------------- |
+| Always                                           | `git`                                          |
+| `compose`                                        | `docker`, `docker compose`                     |
+| `kubernetes`                                     | `kubectl`                                      |
+| `cloudRun`, or a secret in Google Secret Manager | `gcloud`                                       |
+| `deployments.helm`                               | `helm`                                         |
+| `deployments.terraform`                          | `terraform`                                    |
+| `images`                                         | `docker`, and `docker buildx` with a Bake file |
+| A task with `image`                              | `docker`                                       |
+| A PostgreSQL database                            | `psql`, `pg_dump`, `pg_restore`                |
+| A MySQL database                                 | `mysql`, `mysqldump`                           |
+| A database with `migrationsDirectory`            | `sqitch`                                       |
+| A database with a Cloud SQL proxy                | `cloud-sql-proxy`                              |
+| A `taito-config.sh`, or no `taito.yaml`          | `bash`, `docker`                               |
+
+It also reports configuration errors, the version 2 extensions and remote
+plugins that the project uses, and whether the compatibility runtime is
+found.
+
+- `--strict` also checks versions (Docker Compose 2 or newer, Helm 3 or
+  newer) and exits with status 1 when something is missing or too old, with
+  `doctor found N problem(s)`. Use it in CI/CD.
+- `--output json` prints the same report as JSON.
+
+<Aside>
+  `taito doctor` checks that the tools exist, not that you are signed in. A
+  command that fails with an authentication error needs the provider's own
+  sign-in, such as `gcloud auth login` or `aws sso login`.
+</Aside>
+
+## How it relates to other concepts
+
+- **[Providers and plugins](/concepts/providers-and-plugins/):** each provider
+  section of `taito.yaml` adds its tools to the list.
+- **[Environments](/concepts/environments/):** `taito doctor --env NAME`
+  checks the tools of one environment, which can differ from the base.
+- **[Command-line basics](/start/command-line-basics/):** commands not in
+  `taito --help` go to the compatibility runtime and its container.
+
+## Where to configure it
+
+- Install the tools with your package manager; see
+  [Installation](/start/installation/).
+- `tasks.NAME.image` for container tasks.
+- `taito_image` in `~/.taito/taito-config.sh` for the Taito CLI 1.x image.
+- [Troubleshooting](/guides/troubleshooting/) for missing tools and
+  runtime errors.
+
+## Reference
+
+- [`taito doctor`](/reference/cli/doctor/)
+- [`tasks`](/reference/config/tasks/)

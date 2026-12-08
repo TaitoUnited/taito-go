@@ -1,0 +1,64 @@
+#!/bin/bash
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+fixture=$(mktemp -d)
+trap 'rm -rf -- "${fixture}"' EXIT
+fixture=$(cd -- "${fixture}" && pwd -P)
+export GOTOOLCHAIN=local
+platform="$(go env GOHOSTOS)_$(go env GOHOSTARCH)"
+mkdir "${fixture}/project" "${fixture}/home" "${fixture}/artifacts"
+touch "${fixture}/project/taito-config.sh"
+cd "${fixture}/artifacts"
+
+for version in test-1 test-2; do
+  "${repo}/release/package-preview" "${version}" "${PWD}"
+  if command -v sha256sum > /dev/null; then
+    sha256sum -c "taito-go_${version}_SHA256SUMS"
+  else
+    shasum -a 256 -c "taito-go_${version}_SHA256SUMS"
+  fi
+  tar -xzf "taito-go_${version}_${platform}.tar.gz" -C "${fixture}"
+done
+
+cd "${fixture}/project"
+installed="${fixture}/bin/taito-go"
+for version in test-1 test-2 test-1; do
+  bundle="${fixture}/taito-go_${version}_${platform}"
+  "${bundle}/activate-preview" "${bundle}" "${fixture}/bin"
+  [[ $(readlink "${installed}") == "${bundle}/bin/taito-go" ]]
+  [[ $("${installed}" --version) == "taito-go ${version} ($(cat "${bundle}/SOURCE"))" ]]
+  [[ -f "${bundle}/support/bash/complete" && -f "${bundle}/support/zsh-completion/_taito" ]]
+  [[ -f "${bundle}/WORDLIST-LICENSE" ]]
+  "${installed}" version --notes > "${fixture}/release-notes"
+  cmp "${bundle}/CHANGELOG.md" "${fixture}/release-notes"
+  "${installed}" doctor --output=json | grep -F "${bundle}/legacy/src/taito" > /dev/null
+  env -i HOME="${fixture}/home" PATH=/usr/bin:/bin "${installed}" autocomplete > "${fixture}/completion"
+  grep -Fxq 'version --notes' "${fixture}/completion"
+done
+
+mkdir "${fixture}/fake-tools"
+cat > "${fixture}/fake-tools/docker" <<'DOCKER'
+#!/bin/bash
+printf '%s\n' "$@" > "${DOCKER_ARGS}"
+DOCKER
+chmod +x "${fixture}/fake-tools/"*
+
+# The activated bundle must bring its matching runtime without requiring -d.
+env -i HOME="${fixture}/home" PATH="${fixture}/fake-tools:/usr/bin:/bin" DOCKER_ARGS="${fixture}/docker-args" \
+  "${installed}" --arm64 --mount "${fixture}/space separated:/fixture:ro" status:dev
+grep -Fxq -- "/opt/taito-preview/legacy/src/taito" "${fixture}/docker-args"
+grep -Fxq -- "${bundle}:/opt/taito-preview:ro" "${fixture}/docker-args"
+grep -Fxq -- "taito_go_host_executable=${bundle}/bin/taito-go" "${fixture}/docker-args"
+grep -Fxq -- "taito_mode=normal" "${fixture}/docker-args"
+grep -Fxq -- "linux/arm64/v8" "${fixture}/docker-args"
+grep -Fxq -- "${fixture}/space separated:/fixture:ro" "${fixture}/docker-args"
+
+for launcher in "${installed}" "${bundle}/bin/taito"; do
+  if env -i HOME="${fixture}/home" PATH=/usr/bin:/bin "${launcher}" upgrade > "${fixture}/upgrade" 2>&1; then
+    echo "Expected the bundled CLI to direct upgrades to activate-preview." >&2
+    exit 1
+  fi
+  grep -Fq 'activate-preview script to switch versions' "${fixture}/upgrade"
+done
+echo "Preview package checksums, installation, upgrade, and rollback passed."

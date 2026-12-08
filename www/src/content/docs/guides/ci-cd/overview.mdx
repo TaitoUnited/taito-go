@@ -1,0 +1,172 @@
+---
+title: How CI pipelines call Taito
+description: Keep CI/CD pipelines short and portable by running the same taito commands in CI that developers run locally, with the values coming from taito.yaml.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A pipeline that uses Taito CLI runs a handful of `taito` commands, the same
+ones that developers run locally. Everything else, such as which registry,
+cluster or database to use, comes from `taito.yaml` and its environment
+overrides, so you can reproduce any failed step by hand.
+
+## A typical pipeline
+
+```sh title="CI pipeline"
+# The environment comes from the branch, for example dev, test or prod
+ENV=dev
+
+# Check that the tools that taito.yaml needs are installed
+taito doctor --env "$ENV" --strict
+
+# Build the image and push it with the commit as its tag (TAG is a Bake variable)
+TAG="$COMMIT_SHA" taito image bake --env "$ENV" web
+
+# Run the tests, defined as project tasks
+taito task run --env "$ENV" unit-test
+
+# Apply database migrations
+taito database migrate deploy --env "$ENV" app
+
+# Deploy the same image tag with Terraform and Helm
+taito deploy --env "$ENV" --image-tag "$COMMIT_SHA" app
+
+# Wait until the workload is ready, then test the deployment
+taito kubernetes wait --env "$ENV" web 5m
+taito task run --env "$ENV" smoke-test
+
+# Promote the tested image for release
+taito image promote --env "$ENV" web
+```
+
+`task run`, `database migrate` and the `exec` commands pass the arguments
+after their target on to the tool, so put Taito options such as `--env` before
+the target; see
+[Command-line basics](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).
+
+Each command exits with a non-zero status on failure, so the CI service stops
+the pipeline at the failed step. A [deployment workflow](/guides/deploy/workflows/)
+also stops at its first failed step.
+
+If you want the pipeline to do more, prefer adding a step to the existing
+commands over adding pipeline steps: a [project task](/extend/tasks/) in a
+deployment workflow, or a [plugin](/extend/plugins/) step. The pipeline then
+stays a list of standard commands that anyone can run by hand.
+
+## Databases behind a proxy
+
+Database commands do not start a proxy by themselves. If the database is
+reachable only through a Kubernetes or Cloud SQL proxy (`proxy` in its
+`databases` entry), run the command inside `taito database proxy`, which
+stops the proxy when the command exits:
+
+```sh
+taito database proxy --env "$ENV" app -- taito database migrate deploy --env "$ENV" app
+```
+
+See [TLS and database proxies](/guides/databases/tls-and-proxies/).
+
+## Provision environments in CI
+
+`taito environment apply` runs the workflow that
+`deployments.lifecycle.apply` names, for example the Terraform module that
+creates the environment's cloud resources. Run it in CI when the
+infrastructure lives in the same repository as the application:
+
+```sh
+taito environment apply --env "$ENV" --image-tag "$COMMIT_SHA"
+```
+
+Terraform asks for approval unless the module has
+`applyOptions: [-auto-approve]`. Teardown workflows need `--yes` when stdin is
+not a terminal; see [Deployment workflows](/guides/deploy/workflows/).
+
+## When a deployment fails
+
+Taito does not roll back automatically. Add explicit recovery steps that run
+only when an earlier step failed:
+
+```sh title="On failure"
+# Roll the Helm release back to the previous revision
+taito helm history --env "$ENV" web
+taito helm rollback --env "$ENV" web "$PREVIOUS_REVISION"
+
+# Revert the migrations that this pipeline deployed
+taito database migrate revert --env "$ENV" app --to "@HEAD^" -y
+```
+
+Arguments after the database target go to Sqitch; see
+[Schema migrations](/guides/databases/migrations/). Reverting migrations
+deletes data that the new schema added, so decide case by case whether to run
+it automatically.
+
+## CI images
+
+The Taito CLI [container registry](https://github.com/TaitoUnited/taito-cli/pkgs/container/taito-cli)
+has images for CI/CD. Their entry point is `taito`, and they set
+`taito_mode=ci`.
+
+| Image          | Contains                                                                |
+| -------------- | ----------------------------------------------------------------------- |
+| `ci`           | Tools for building and testing.                                         |
+| `ci-dockerd`   | `ci` with `dockerd`, for CI services that need their own Docker daemon. |
+| `ci-deploy`    | Deployment tools without cloud provider tools.                          |
+| `ci-aws`       | Deployment tools for Amazon Web Services.                               |
+| `ci-azure`     | Deployment tools for Microsoft Azure.                                   |
+| `ci-gcp`       | Deployment tools for Google Cloud.                                      |
+| `ci-do`        | Deployment tools for DigitalOcean.                                      |
+| `ci-openshift` | Deployment tools for OpenShift.                                         |
+| `ci-upcloud`   | Deployment tools for UpCloud.                                           |
+| `ci-all`       | Tools for every cloud provider.                                         |
+
+Each image also has `-canary`, `-dev` and version-tagged (`-N.N.N`) variants.
+If the pipeline pulls the whole image on every build, cache it in the CI
+service or mirror it in your own registry, or build a smaller image with only
+the tools you need.
+
+CI services that run a shell script inside the image need the `taito` entry
+point overridden; the page of each CI service shows how.
+
+## How Taito behaves in CI
+
+- The CI images set `taito_mode=ci`. In that mode, yes or no questions take
+  their default answer instead of waiting for input. Set `taito_mode=ci`
+  yourself if you run `taito` in CI without these images.
+- Changes that need confirmation, such as teardown workflows, still fail
+  without a terminal: pass `--yes` after checking the plan.
+- `taito ext open URL` (used by plugins) prints the URL in CI instead of
+  opening a browser.
+- Taito prints values whose names look secret, and secret task variables, as
+  masked in plans and verbose traces. CI logs can still show what the tools
+  themselves print.
+
+## CI/CD without Taito CLI
+
+If you cannot run Taito CLI in a pipeline, run each step once with `--plan`.
+It prints the tool commands, with the values from `taito.yaml`, without running
+them. Use them as the steps of your pipeline:
+
+```sh
+taito deploy --env dev --image-tag "$COMMIT_SHA" --plan app
+```
+
+<Aside type="caution">
+  The steps can differ between environments, for example when `prod` promotes an
+  image instead of building one. Check the plan of each environment, and
+  regenerate the steps when `taito.yaml` changes.
+</Aside>
+
+## Related commands and settings
+
+- [GitHub Actions](/guides/ci-cd/github-actions/)
+- [GitLab, Bitbucket and Azure Pipelines](/guides/ci-cd/gitlab-bitbucket-azure/)
+- [Google Cloud Build](/guides/ci-cd/google-cloud-build/)
+- [Jenkins](/guides/ci-cd/jenkins/)
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
+- [Deployment workflows](/guides/deploy/workflows/)
+
+### Reference
+
+- [`taito deploy`](/reference/cli/deploy/)
+- [`taito image`](/reference/cli/image/)
+- [Global options](/reference/cli/global-options/)

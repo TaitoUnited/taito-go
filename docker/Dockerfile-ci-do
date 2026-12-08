@@ -1,0 +1,14 @@
+FROM ghcr.io/taitounited/taito-cli-deps:ci-do
+LABEL fi.taitounited.taito-cli="true"
+
+USER root
+
+COPY . /taito-cli
+WORKDIR /taito-cli
+RUN ./docker/install-runtime
+# RUN npm run verify
+
+# NOTE: Using root user as docker.sock access is often required on CI/CD
+ENV taito_mode ci
+ENV TAITO_GO_CONTAINER_RUNNER=/taito-cli/legacy/src/taito
+ENTRYPOINT ["taito"]

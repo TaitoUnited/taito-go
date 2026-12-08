@@ -1,0 +1,242 @@
+---
+title: Project tasks
+description: Add project-specific commands to taito.yaml as tasks and run them with taito task run, without writing a plugin.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A task is a named command in `taito.yaml`. Use tasks for project chores, such
+as generating code or seeding test data, and as steps of
+[deployment workflows](/guides/deploy/workflows/). A task runs an executable
+with explicit arguments, without a shell unless you ask for one, so it works
+the same on every machine and in CI/CD.
+
+## Before you start
+
+The project has a `taito.yaml`; see
+[Write taito.yaml](/guides/configure/write-taito-yaml/).
+
+## Steps
+
+<Steps>
+
+1. Add a task under `tasks`:
+
+   ```yaml title="taito.yaml"
+   version: 1
+   tasks:
+     greet:
+       description: Print a greeting for the supplied name
+       command: [printf, 'Hello, %s\n']
+   ```
+
+2. List the tasks of the project:
+
+   ```sh
+   taito task list
+   ```
+
+3. Run the task. Arguments after the task name are appended to its command:
+
+   ```sh
+   taito task run greet World
+   ```
+
+4. Show what the task would run, without running it:
+
+   ```sh
+   taito task run --plan greet World
+   ```
+
+</Steps>
+
+<Aside type="caution">
+  Put Taito options such as `--env`, `--plan` and `--output` before the task
+  name. Everything after the name is passed to the task: `taito task run greet
+  World --env dev` prints `Hello, World`, `Hello, --env` and `Hello, dev`, with
+  a warning.
+</Aside>
+
+## Expected result
+
+`taito task list` prints each task and its description, separated by a tab,
+with plugin tasks as `PLUGIN.TASK`:
+
+```text
+check-registry-token	Check the registry token
+greet	Print a greeting for the supplied name
+sample.show-project	Run a project inspection executable from the extension
+```
+
+`taito task run greet World` prints `Hello, World`, and exits with the exit
+status of the task. `--plan` prints the configuration, environment and task,
+then the command line with its directory:
+
+```text
+# Configuration  /home/me/example/taito.yaml
+# Environment    project defaults
+# Task           greet
+cd /home/me/example && printf 'Hello, %s\n' World
+```
+
+## Task fields
+
+| Field              | Meaning                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `command`          | The executable and its arguments, as a list. Required.                                                 |
+| `description`      | Shown by `taito task list`.                                                                            |
+| `workingDirectory` | A project-relative directory to run in. Defaults to the project root.                                  |
+| `image`            | Run with `docker run` in this image instead of on the host, with the project mounted at `/project`.    |
+| `secretEnv`        | Environment variables that must be set when the task runs; their values are passed on to it.           |
+| `secretRefs`       | Environment variables bound to secrets of the `secrets` section, which Taito reads when the task runs. |
+
+The full field reference, with validation rules, is
+[tasks](/reference/config/tasks/).
+
+## Naming tasks
+
+- Names are letters, digits, `.`, `_` and `-`, starting with a letter or
+  digit. Use lowercase words joined with `-`, such as `seed-data` or
+  `generate-client`.
+- Name tasks by what they do, not by how: `lint`, not `run-eslint`. Then the
+  same task name works across projects with different tools.
+- Plugin tasks are named `PLUGIN.TASK`. A project task cannot have the name of
+  a plugin task.
+
+## Variations
+
+### Per-environment tasks
+
+Override a task in an environment block like any other setting:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    tasks:
+      greet:
+        command: [printf, 'Hello from dev, %s\n']
+```
+
+```sh
+taito task run --env dev greet World
+```
+
+### Tasks that need secrets
+
+Bind an environment variable to a configured secret with `secretRefs`. Taito
+reads the value from the store of the secret when the task runs and passes it
+by name, also to tasks that run in a Docker `image`:
+
+```yaml title="taito.yaml"
+secrets:
+  registry-token:
+    google:
+      project: example-project
+      name: example-registry-token
+
+tasks:
+  check-registry-token:
+    description: Check the registry token
+    command: [/bin/sh, -c, 'test -n "$REGISTRY_TOKEN"']
+    secretRefs:
+      REGISTRY_TOKEN: registry-token
+```
+
+`--plan` shows the bindings without reading any values:
+
+```text
+# Configuration  /home/me/example/taito.yaml
+# Environment    project defaults
+# Task           check-registry-token
+# Secret ref     REGISTRY_TOKEN → registry-token
+cd /home/me/example && /bin/sh -c 'test -n "$REGISTRY_TOKEN"'
+```
+
+`secretEnv` instead requires that the caller sets the variable, such as a CI/CD
+pipeline that has the value already. A task fails before it starts when the
+variable is missing:
+
+```text
+taito: task "check-token" requires environment variable API_TOKEN
+```
+
+### Tasks in a container
+
+With `image`, the task runs in a container with the project mounted at
+`/project`, as your user:
+
+```yaml title="taito.yaml"
+tasks:
+  report:
+    description: Build the coverage report in a container
+    image: node:24-alpine
+    command: [npm, run, coverage]
+```
+
+`taito task run --plan report` shows the `docker run` command line.
+
+### Tasks from plugins
+
+A plugin manifest listed under `plugins` can contribute tasks too. They are
+named after the plugin, such as `sample.show-project`:
+
+```yaml title="taito.yaml"
+plugins: [extensions/sample/taito-plugin.yaml]
+```
+
+```yaml title="extensions/sample/taito-plugin.yaml"
+version: 1
+name: sample
+tasks:
+  show-project:
+    description: Run a project inspection executable from the extension
+    command: [./show-project]
+```
+
+A command that starts with `./` in a manifest is relative to the plugin
+directory. Plugin tasks run like project tasks: they do not get the
+`TAITO_CONTEXT` of [plugin steps](/extend/plugins/#the-step-protocol). A
+plugin limited to some `environments` offers its tasks only there; see
+[Plugin settings and environments](/extend/plugin-settings/).
+
+<Aside type="tip">
+  `taito config explain` shows where each task comes from: the project, an
+  environment override or a plugin.
+</Aside>
+
+## Coming from Taito CLI 1.x scripts
+
+Taito CLI 1.x ran `package.json` or `Makefile` scripts as custom commands
+through its `npm` and `make` plugins, and scripts named `taito-COMMAND`
+overrode built-in commands. In the Go version:
+
+- Tasks replace custom scripts: move a script such as
+  `"db-seed": "psql ... < seed.sql"` to a task, and keep calling `npm run`
+  from the task where that is simpler: `command: [npm, run, db-seed]`.
+- The `npm` plugin still runs `package.json` scripts, including `taito-` and
+  `taito-host-` overrides, for the Taito CLI 1.x commands of the compatibility
+  runtime. The `make` plugin has no Go implementation.
+- Tasks have no per-environment script names such as `db-connect:dev`; use an
+  environment override instead.
+
+See [Migrate to the Go version](/legacy/migrate/) for the rest of the
+migration.
+
+## Troubleshooting
+
+| Symptom                                                                         | Fix                                                                                                                                                       |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--plan is passed on to the command, not used by taito; put it before NAME`     | Run the corrected command that the error shows, with `--env` or `--plan` before the task name; or put `--` before NAME to pass the option on to the task. |
+| `… is passed on to the command; put it before NAME to use it as a taito option` | A warning: the task got `--output`, or `--env` with a value that is not an environment. Move it before the task name to use it as a Taito option.         |
+| `task "NAME" requires environment variable VARIABLE`                            | Set the variable of the `secretEnv` entry, or use `secretRefs` to read it from a secret store.                                                            |
+| `task "PLUGIN.TASK" is from plugin PLUGIN, which is not enabled`                | Run it with `--env` set to an environment of the plugin entry.                                                                                            |
+| `task "NAME" references unknown secret "SECRET" for VARIABLE`                   | Add the secret under `secrets`, or fix the name in `secretRefs`.                                                                                          |
+
+## Related
+
+- [taito task](/reference/cli/task/) and [tasks](/reference/config/tasks/)
+  reference
+- [Deployment workflows](/guides/deploy/workflows/): run tasks as workflow
+  steps.
+- [Writing a plugin](/extend/plugins/)
+- Example: [examples/go-tasks](https://github.com/TaitoUnited/taito-cli/tree/taito-go/examples/go-tasks)

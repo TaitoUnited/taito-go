@@ -1,0 +1,127 @@
+---
+title: Promote images between environments
+description: Copy a tested image to a release tag or another registry, without rebuilding it, with taito image promote and images.NAME.promote.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+`taito image promote TARGET` copies a built image from one reference to
+another, such as from a `tested` tag to a `release` tag, or from the
+development registry to the production registry. The image is not rebuilt, so
+production runs exactly the bytes that you tested.
+
+## Before you start
+
+- Install Docker with the Buildx plugin. Taito copies the image with
+  `docker buildx imagetools create`, which works on the registries directly
+  and does not pull the image.
+- Log in to both registries; see
+  [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
+
+## Steps
+
+<Steps>
+
+1. Add a `promote` section to the image target. `from` and `to` are full image
+   references, and they must differ:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   images:
+     web:
+       bakeFile: docker-bake.hcl
+       bakeTarget: runtime
+       promote:
+         from: europe-docker.pkg.dev/acme-dev/app/web:tested
+         to: europe-docker.pkg.dev/acme-prod/app/web:release
+   ```
+
+   An image target needs `bakeFile`, `promote` or both. A target with only
+   `promote` is fine for images that another tool builds.
+
+2. Check the command:
+
+   ```sh
+   taito image promote --plan web
+   ```
+
+3. Promote the image:
+
+   ```sh
+   taito image promote web
+   ```
+
+</Steps>
+
+## Expected result
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    project defaults
+cd /home/me/acme && docker buildx imagetools create --tag europe-docker.pkg.dev/acme-prod/app/web:release europe-docker.pkg.dev/acme-dev/app/web:tested
+```
+
+The destination gets the same manifest, and therefore the same digest, as the
+source. Multi-platform images keep all their platforms.
+
+## Variations
+
+### Promote per environment
+
+`from` and `to` are literal references; Taito does not insert tags or
+environment names into them. Set them per environment with
+[environment overrides](/guides/configure/environment-overrides/):
+
+```yaml title="taito.yaml"
+images:
+  web:
+    promote:
+      from: europe-docker.pkg.dev/acme-dev/app/web:dev
+      to: europe-docker.pkg.dev/acme-dev/app/web:test
+
+environments:
+  prod:
+    images:
+      web:
+        promote:
+          from: europe-docker.pkg.dev/acme-dev/app/web:test
+          to: europe-docker.pkg.dev/acme-prod/app/web:release
+```
+
+```sh
+taito image promote --env prod web
+```
+
+### Promote a commit-specific tag
+
+For tags that change on every build, such as the commit SHA, run
+`docker buildx imagetools create` yourself, or keep a stable tag such as
+`tested` that the pipeline moves after the tests pass, and promote that.
+
+<Aside type="caution">
+  Promotion copies whatever the `from` tag points to when the command runs. If
+  several pipelines can move the tag at the same time, promote by digest
+  instead, outside Taito.
+</Aside>
+
+## Troubleshooting
+
+- **`configure a promotion for image target "web"`:** the target has no
+  `promote` section in the selected environment.
+- **`images entry "web" needs distinct source and destination image references`:**
+  `from` and `to` are missing, equal, contain whitespace or start with `-`.
+- **`ERROR: … unauthorized` or `denied`:** the credentials can read the source
+  but not write the destination, or the other way round. Log in to both
+  registries.
+
+## Related commands and settings
+
+- [Build and bake images](/guides/build-and-release/build-images/)
+- [Versioning and semantic release](/guides/build-and-release/versioning/)
+- [How CI pipelines call Taito](/guides/ci-cd/overview/)
+
+### Reference
+
+- [`taito image`](/reference/cli/image/)
+- [`images` in taito.yaml](/reference/config/images/)

@@ -1,0 +1,224 @@
+---
+title: Using Taito with AI agents
+description: 'Help coding agents work safely in Taito projects: how they discover commands and configuration, which commands change environments, an AGENTS.md snippet, the taito.yaml schema and the Markdown versions of these docs.'
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Coding agents, such as Claude Code, Codex or Copilot, can run Taito commands
+like any developer. Taito suits them well: every project has the same
+commands, `taito.yaml` describes the project in one file, and most commands
+can show what they would do before they do it. This page tells an agent how
+to find its way in a Taito project and what to be careful with, and gives you
+a snippet for the project's agent instructions.
+
+## Before you start
+
+- The project has a `taito.yaml`; see
+  [Write taito.yaml](/guides/configure/write-taito-yaml/).
+- The agent runs in a shell where `taito` is on the `PATH`, with the same
+  tools and credentials that you would use. Taito uses your existing cloud
+  sign-ins and `kubectl` contexts, so the agent can reach whatever you can.
+- With a preview build, `taito` is a link to the `taito-go` binary; see
+  [Installation](/start/installation/). Help texts say `taito-go`, but the
+  commands are the same.
+
+## How an agent discovers a project
+
+<Steps>
+
+1. Find the project root: the nearest directory with `taito.yaml`. Taito
+   finds it from any subdirectory.
+
+2. List the commands, and read the help of the one it needs. The help has
+   the arguments, options and examples:
+
+   ```bash
+   taito --help
+   taito database --help
+   taito database migrate deploy --help
+   ```
+
+3. See what the project and an environment resolve to: the cluster and
+   namespace, databases and proxies, deployment workflows, images, secrets
+   (where they are stored, not their values) and tasks:
+
+   ```bash
+   taito config explain
+   taito config explain --env dev
+   ```
+
+4. Check the configuration after every change to `taito.yaml`, and the tools
+   that an environment needs:
+
+   ```bash
+   taito config validate
+   taito doctor --env dev
+   ```
+
+5. List the project's own commands and links:
+
+   ```bash
+   taito task list
+   taito links --env dev --output json
+   ```
+
+6. Before running a command that changes something, print its tool commands
+   with `--plan`. It runs nothing and reads no secrets:
+
+   ```bash
+   taito deploy --env dev --image-tag 1.4.2 --plan app
+   taito deploy --env dev --image-tag 1.4.2 --plan --output json app
+   ```
+
+</Steps>
+
+`--output json` works for plans, `taito doctor`, `taito links` and a few
+other commands; see [JSON output](/start/command-line-basics/#json-output).
+`config validate`, `config explain` and `task list` print text only.
+Interactive and data commands, such as `database connect` and `secret read`,
+cannot plan and answer `does not support --plan`.
+
+## Command-line rules that trip agents up
+
+- **Options go after the command words:** `taito links --env dev`, not
+  `taito --env dev links`. A command line that starts with an option goes to
+  the Taito CLI 1.x compatibility runtime instead.
+- **For commands that pass arguments on, options go before the target:**
+  `task run`, `compose exec`, `compose run`, `kubernetes exec` and the
+  `database migrate` actions pass everything after the target to the tool, so
+  write `taito task run --env dev smoke-test`, not
+  `taito task run smoke-test --env dev`.
+- **Environments must be declared** under `environments` in `taito.yaml`.
+  There are no automatic pull request or feature environments; an undeclared
+  name fails with `environment "NAME" is not defined`.
+- **Tools run on the host.** A missing tool is reported by `taito doctor`,
+  not installed by Taito.
+- **Some commands are interactive**: `database connect`, `compose shell`,
+  `kubernetes shell` and `cloud-run shell` open a session and need a terminal.
+  Use `compose exec` or `kubernetes exec` with a command instead.
+
+See [Command-line basics](/start/command-line-basics/) for the full rules.
+
+## Safety
+
+### Know which commands change an environment
+
+| Impact                       | Commands                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read only                    | `--help`, `config validate`, `config explain`, `doctor`, `links`, `task list`, `compose status`, `compose logs`, `kubernetes status`, `kubernetes logs`, `kubernetes show`, `cloud-run status`, `cloud-run logs`, `helm history`, `database status`, `database migrate log`, and any command with `--plan`                                                                             |
+| Changes your computer        | `compose` commands without `--env`, and `database` commands against the local database                                                                                                                                                                                                                                                                                                 |
+| Changes a remote environment | `deploy`, `environment apply`, `environment init`, `environment destroy`, `terraform module apply`, `helm upgrade`, `helm rollback`, `kubernetes scale`, `kubernetes restart`, `kubernetes edit`, `cloud-run restart`, `image promote`, `secret write`, and `database` `import`, `restore`, `create`, `drop`, `recreate`, `kill` and `migrate deploy`, `revert`, `rebase` with `--env` |
+| Reveals secrets              | `secret read` without `--file`                                                                                                                                                                                                                                                                                                                                                         |
+
+Tasks and plugin commands can do anything; read their definition in
+`taito.yaml` (or `taito config explain`) and their plan before running them.
+
+### Rules for agents
+
+- **Plan first.** Run a changing command with `--plan`, and for Terraform and
+  Helm with `--dry-run`, and show the result before running it for real.
+- **Ask before changing a remote environment,** and never touch `prod` (or any
+  environment the user did not name) without an explicit request.
+- **Do not confirm on the user's behalf.** Workflows that destroy resources
+  and the `database` `create`, `drop`, `recreate` and `kill` actions ask for
+  confirmation. Without a terminal they fail with
+  `pass --yes to confirm when stdin is not a terminal`; that is the cue to ask
+  the user, not to add `--yes`.
+- **Never print secrets.** Do not run `taito secret read` to stdout, and do
+  not echo variables that hold passwords. Pipe values between commands, write
+  them to a private file with `taito secret read --file`, or let tasks get them
+  through `secretRefs`. `--plan` shows secret bindings without values.
+- **Leave credentials to the user.** Signing in to cloud providers, registries
+  and clusters is the user's job; report an authentication error instead of
+  working around it.
+
+<Aside type="caution">
+  Some commands, such as `taito database import` and `restore`, change data
+  without asking. Treat every command with `--env` as a change to shared
+  infrastructure unless the table above lists it as read only.
+</Aside>
+
+## AGENTS.md snippet
+
+Add this to the agent instructions of a Taito project, such as `AGENTS.md`
+or `CLAUDE.md`, and adjust the environment names:
+
+```md title="AGENTS.md"
+## Taito CLI
+
+This project uses Taito CLI (`taito`); its configuration is `taito.yaml`.
+Docs: https://taitounited.github.io/taito-cli/ (add `.md` to a page path,
+without the trailing slash, for Markdown; full text in `llms-full.txt`).
+
+- Discover: `taito --help`, `taito COMMAND --help`, `taito config explain --env ENV`,
+  `taito task list`, `taito doctor --env ENV`.
+- After editing taito.yaml, run `taito config validate`.
+- Put options after the command words (`taito links --env dev`). For `task run`,
+  `compose exec`, `compose run`, `kubernetes exec` and `database migrate`, put
+  them before the target (`taito task run --env dev NAME ARGS`).
+- Environments: local (no `--env`), dev, prod. Only declared environments exist.
+- Before any command that changes an environment, run it with `--plan` (and
+  `--dry-run` for deploy and environment commands) and ask me before running it.
+  Never act on prod unless I ask. Never pass `--yes` unless I ask.
+- Never print secret values: no `taito secret read` to stdout; use `--file` or pipes.
+- Do not sign in to cloud providers or clusters; tell me when authentication fails.
+```
+
+## Schema for taito.yaml
+
+`taito.yaml` and plugin manifests have JSON Schemas. Editors and agents that
+use the YAML language server check and complete the files when they start
+with a schema comment:
+
+```yaml title="taito.yaml"
+# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito.schema.json
+version: 1
+```
+
+```yaml title="taito-plugin.yaml"
+# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json
+version: 1
+name: example
+```
+
+| Schema                                                                                                | For                                                                            |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [`taito.schema.json`](https://taitounited.github.io/taito-cli/schema/taito.schema.json)               | `taito.yaml`; see [the reference](/reference/config/)                          |
+| [`taito-plugin.schema.json`](https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json) | `taito-plugin.yaml`; see [Plugin manifest](/reference/config/plugin-manifest/) |
+
+The schema checks the structure. `taito config validate` also checks the
+rules across sections, such as Helm releases that need a `kubernetes`
+section, every environment, and the plugin manifests; run it as the final
+check.
+
+## These docs for agents
+
+Every page of this site is also available as Markdown, and the whole site as
+[llms.txt](https://llmstxt.org/) files:
+
+| URL                                                                       | Contents                                                                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `/llms.txt`                                                               | An index of the documentation sets, with notes for agents                  |
+| `/llms-full.txt`                                                          | Every page except Contributing, reference included                         |
+| `/llms-small.txt`                                                         | The same, without notes, tips and other details, for small context windows |
+| `/_llms-txt/guides.txt`, `reference.txt`, `extending.txt`, `tutorial.txt` | One documentation set each                                                 |
+| `/PAGE.md`                                                                | The Markdown of one page, such as `/guides/ai-agents.md`                   |
+
+The paths are relative to the root of the site, such as
+`https://taitounited.github.io/taito-cli/llms.txt`. On each page, **Copy page**
+copies its Markdown to the clipboard, and **View as Markdown** opens it.
+
+For a task in a project, point the agent at the guide for that task and the
+reference of the commands it uses, rather than the whole site.
+
+## Related
+
+- [Command-line basics](/start/command-line-basics/)
+- [Validate and explain configuration](/guides/configure/validate-and-explain/)
+- [Secrets model](/concepts/secrets/)
+- [Troubleshooting](/guides/troubleshooting/)
+- Reference: [CLI commands](/reference/cli/),
+  [Global options](/reference/cli/global-options/),
+  [`taito.yaml`](/reference/config/),
+  [Exit codes and errors](/reference/exit-codes/)

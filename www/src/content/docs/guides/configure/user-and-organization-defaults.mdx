@@ -1,0 +1,132 @@
+---
+title: User and organization defaults
+description: Share settings across projects with a remote plugin or a project template, and know which user and organization configuration files the Taito CLI 1.x commands still read.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`taito.yaml` is self-contained: the commands in `taito --help` read only the
+project's own `taito.yaml`, and no user or organization file adds defaults to
+it. To share settings across projects, put them in a plugin or a template.
+The Taito CLI 1.x commands still read user and organization configuration
+files, as described at the end of this page.
+
+<Aside type="caution" title="Not supported in taito.yaml">
+  There is no `~/.taito/taito.yaml` or organization-level `taito.yaml`. Values
+  that Taito CLI 1.x projects kept in `~/.taito/taito-config.sh`, such as a
+  default cloud project or registry, must be written into each project's
+  `taito.yaml`, or provided by a shared plugin.
+</Aside>
+
+## Before you start
+
+- Read [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) and
+  [Providers and plugins](/concepts/providers-and-plugins/).
+
+## Steps: share settings with a remote plugin
+
+A remote plugin is the way to share tasks, workflow steps, hooks and typed
+settings between projects. Each project pins the version it uses.
+
+<Steps>
+
+1. Create a plugin in a repository of your organization, with a
+   `taito-plugin.yaml` that declares the settings and tasks to share. See
+   [Writing a plugin](/extend/plugins/).
+
+2. List it in the `plugins` section of each project, pinned to a tag or
+   commit, and give the project-specific settings:
+
+   ```yaml title="taito.yaml"
+   plugins:
+     - path: git+ssh://git@github.com/acme/taito-plugins.git#v1.4.0:defaults
+       settings:
+         team: payments
+   ```
+
+3. Fetch and check it:
+
+   ```bash
+   taito extension fetch
+   taito config validate
+   ```
+
+</Steps>
+
+Plugin settings can have defaults in the manifest, so projects only set what
+differs, and `environments.NAME.plugins.PLUGIN.settings` overrides them per
+environment. See [Plugin settings and environments](/extend/plugin-settings/)
+and [Remote plugins](/extend/remote-plugins/).
+
+## Expected result
+
+`taito config validate` prints `Valid configuration:` and the path of the
+file. `taito task list` lists the tasks of the plugin as `PLUGIN.TASK`.
+
+## Variations
+
+<Tabs>
+  <TabItem label="Remote plugin">
+    Shared behavior and settings that change over time: steps, hooks, tasks.
+    Projects upgrade by changing the pin, and `taito extension fetch --update`
+    moves branch and tag pins to their current commits.
+  </TabItem>
+  <TabItem label="Project template">
+    Shared starting points: the sections of `taito.yaml`, CI/CD and
+    infrastructure. Values are copied into the new project once, so later
+    changes to the template do not reach existing projects. See [Project
+    templates](/extend/templates/).
+  </TabItem>
+</Tabs>
+
+## Taito CLI 1.x configuration files
+
+The Taito CLI 1.x commands (those not in `taito --help`) read these files, in
+this order, and later files override earlier ones:
+
+| File                                                | Scope                              |
+| --------------------------------------------------- | ---------------------------------- |
+| `~/.taito/taito-config.sh`                          | Your defaults for every project.   |
+| `~/.taito/taito-config-ORGANIZATION.sh`             | Read only with `-o ORGANIZATION`.  |
+| `taito.yaml` `legacy` section, or `taito-config.sh` | The project.                       |
+| `taito-user-config.sh` in the project root          | Your own settings for one project. |
+
+Select an organization with the launcher option at the start of the command
+line, which works only for Taito CLI 1.x commands:
+
+```bash
+taito -o acme COMMAND
+```
+
+A missing organization file is an error: `ERROR: Taito config file not found`.
+For the commands in `taito --help`, `-o` means `--output` instead.
+
+`~/.taito/taito-config.sh` also sets options of the compatibility runtime
+itself, such as `taito_image` for the tools image, and the global plugins and
+extensions (`taito_global_plugins`, `taito_global_extensions`).
+
+`taito config migrate` reads `~/.taito/taito-config.sh` before the project's
+`taito-config.sh`, as the runtime does, and leaves out settings that only the
+user file sets, because the runtime still reads that file. Use
+`--no-user-config` to ignore it.
+
+## Troubleshooting
+
+- **A Taito CLI 1.x command and a `taito --help` command disagree about a
+  value:** the 1.x command may get it from `~/.taito/taito-config.sh` or
+  `taito-user-config.sh`. Move the value into `taito.yaml`.
+- **`unknown output format "acme" (use text or json)`:** `-o` after a command
+  name is `--output`. Put `-o ORGANIZATION` first, and only for Taito CLI 1.x
+  commands.
+
+## Related commands and settings
+
+- [Remote plugins](/extend/remote-plugins/)
+- [Plugin settings and environments](/extend/plugin-settings/)
+- [Migrate to the Go version](/legacy/migrate/)
+
+## Reference
+
+- [`plugins`](/reference/config/plugins/)
+- [`legacy`](/reference/config/legacy/)
+- [`taito extension`](/reference/cli/extension/)

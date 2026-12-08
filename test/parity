@@ -1,0 +1,62 @@
+#!/bin/bash
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+tmp=$(mktemp -d)
+trap 'rm -rf -- "${tmp}"' EXIT
+tmp=$(cd -- "${tmp}" && pwd -P)
+
+if [[ $# == 0 ]]; then
+  shopt -s nullglob
+  for fixture in "${repo}"/test/parity-cases/*.bash; do
+    name=${fixture##*/}
+    set -- "$@" "${name%.bash}"
+  done
+  shopt -u nullglob
+  if [[ $# == 0 ]]; then
+    echo "No parity cases."
+    exit 0
+  fi
+fi
+
+(cd -- "${repo}" && go build -o "${tmp}/taito-go" ./cmd/taito)
+for name; do
+  if [[ ! ${name} =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ || ! -f "${repo}/test/parity-cases/${name}.bash" ]]; then
+    printf 'Unknown parity case: %s\n' "${name}" >&2
+    exit 2
+  fi
+  fixture="${repo}/test/parity-cases/${name}.bash"
+  for route in bash go; do
+    work="${tmp}/${name}-${route}"
+    mkdir -p "${work}/home"
+    : > "${work}/calls"
+    status=0
+    env -i "PATH=/usr/bin:/bin" "HOME=${work}/home" "TAITO_PARITY_REPO=${repo}" \
+      "TAITO_PARITY_LOG=${work}/calls" "TAITO_PARITY_BINARY=${tmp}/taito-go" \
+      /bin/bash -euo pipefail -c 'cd "$1"; source "$2"; parity_run "$3"' \
+      -- "${work}" "${fixture}" "${route}" > "${work}/output" 2>&1 || status=$?
+    printf '%s\n' "${status}" > "${work}/status"
+  done
+
+  bash_result="${tmp}/${name}-bash"
+  go_result="${tmp}/${name}-go"
+  snapshot="${fixture%.bash}"
+  expected_status=0
+  if [[ -f "${snapshot}.status" ]]; then
+    expected_status=$(cat "${snapshot}.status")
+  fi
+  if [[ $(cat "${bash_result}/status") != "${expected_status}" ||
+        $(cat "${go_result}/status") != "${expected_status}" ]]; then
+    printf 'Unexpected exit status for %s (Bash %s, Go %s, expected %s)\n' \
+      "${name}" "$(cat "${bash_result}/status")" "$(cat "${go_result}/status")" "${expected_status}" >&2
+    cat "${bash_result}/output" "${go_result}/output" >&2
+    exit 1
+  fi
+  if [[ -f "${snapshot}.bash.calls" || -f "${snapshot}.go.calls" ]]; then
+    diff -u "${snapshot}.bash.calls" "${bash_result}/calls"
+    diff -u "${snapshot}.go.calls" "${go_result}/calls"
+  else
+    diff -u "${bash_result}/calls" "${go_result}/calls"
+  fi
+  printf 'Parity passed: %s\n' "${name}"
+done

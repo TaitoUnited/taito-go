@@ -1,0 +1,213 @@
+---
+title: Database users and roles
+description: Choose the user and password that the taito database commands connect with, and configure the application, manager and viewer roles of a database in taito.yaml.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Every `taito database` command connects as one user of the database target.
+This page explains how Taito picks that user and its password, how to use
+another user for administrative work, and what the `roles` settings are for.
+
+## Before you start
+
+- The database is configured under `databases`; see [Connect and proxy](/guides/databases/connect/).
+- The users exist on the database server. The Go version does not create
+  database users or grant privileges; create them with SQL, in Terraform or in
+  your cloud console.
+
+## Steps
+
+<Steps>
+
+1. Set the user that the commands connect as with `user`:
+
+   ```yaml title="taito.yaml"
+   databases:
+     app:
+       dialect: postgres
+       host: 127.0.0.1
+       name: example
+       user: example_app
+   ```
+
+2. Tell Taito where the password is. Use one of:
+
+   - `passwordEnv`: the name of an environment variable that you or the CI
+     pipeline sets.
+   - `passwordSecret`: the name of a secret under `secrets`, which Taito reads
+     from its store when the command runs.
+
+   ```yaml title="taito.yaml"
+   databases:
+     app:
+       dialect: postgres
+       host: 127.0.0.1
+       name: example
+       user: example_app
+       passwordSecret: app-db-password
+
+   secrets:
+     app-db-password:
+       google:
+         project: example-project
+         name: example-app-db-password
+   ```
+
+3. Check which user and host each environment uses:
+
+   ```bash
+   taito config explain --env dev
+   ```
+
+4. Connect:
+
+   ```bash
+   taito database connect --env dev app
+   ```
+
+</Steps>
+
+## Expected result
+
+The client opens as the configured user, for example `example_app`. In
+PostgreSQL, `SELECT current_user;` shows it.
+
+## How Taito picks the user and password
+
+The user is the first one that is set:
+
+1. `user`
+2. `roles.default.user`
+3. `roles.manager.user`
+4. `name`, the database name
+
+The password comes from `passwordEnv` or `passwordSecret`; a database can set
+only one of them. With neither, Taito passes no password: `psql` and `pg_dump`
+use `~/.pgpass` or prompt, and `mysql` prompts.
+
+Taito passes the password to the client in an environment variable
+(`PGPASSWORD`, `MYSQL_PWD` or `SQITCH_PASSWORD`), never on the command line,
+and `--plan` does not read it.
+
+## Variations
+
+<Tabs>
+  <TabItem label="Per environment">
+    Use another user or secret in an environment with an override, and
+    declare the secret that it names:
+
+    ```yaml title="taito.yaml"
+    environments:
+      prod:
+        databases:
+          app:
+            user: example_prod_app
+            passwordSecret: prod-app-db-password
+        secrets:
+          prod-app-db-password:
+            google:
+              project: example-prod
+              name: example-prod-app-db-password
+    ```
+
+    If the base settings use `passwordEnv` instead, also set
+    `passwordEnv: null` in the override: a database can set only one of them.
+
+  </TabItem>
+  <TabItem label="Administrative user">
+    A command always connects as the user of its target. To create or drop
+    databases or run migrations as a more privileged user, add a second target
+    for the same database:
+
+    ```yaml title="taito.yaml"
+    databases:
+      app:
+        dialect: postgres
+        host: 127.0.0.1
+        name: example
+        user: example_app
+        passwordEnv: APP_DB_PASSWORD
+      app-admin:
+        dialect: postgres
+        host: 127.0.0.1
+        name: example
+        user: example_owner
+        passwordEnv: ADMIN_DB_PASSWORD
+        migrationsDirectory: database
+    ```
+
+    ```bash
+    taito database migrate deploy app-admin
+    ```
+
+  </TabItem>
+  <TabItem label="CI/CD">
+    In a pipeline, store the password in the CI secret store and expose it as
+    the variable that `passwordEnv` names. See
+    [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
+  </TabItem>
+</Tabs>
+
+## The roles settings
+
+`roles`, `masterUser`, `masterPasswordHint` and `userSuffix` describe the users
+that the plugins of the compatibility runtime create and use. The Go commands
+read only `roles.default.user` and `roles.manager.user`, as fallbacks for
+`user`.
+
+```yaml title="taito.yaml"
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    masterUser: postgres
+    roles:
+      app:
+        user: example_app
+        secret: example-db-app.password
+      manager:
+        user: example_mgr
+        secret: example-db-mgr.password
+      viewer:
+        user: example_viewer
+      default:
+        user: example_mgr
+```
+
+| Role      | Meaning                                         |
+| --------- | ----------------------------------------------- |
+| `app`     | The user of the application                     |
+| `manager` | Owns the schema and runs migrations             |
+| `viewer`  | Read-only access                                |
+| `default` | The user of connections that name no other user |
+
+Each role has `user`, `secret` (the name of the password secret in the
+compatibility runtime's secret list) and `suffix`. These settings are exported
+to the compatibility runtime as `db_ALIAS_*` variables; see
+[Migrate to the Go version](/legacy/migrate/).
+
+## Troubleshooting
+
+- **`databases entry "app" needs a configured passwordSecret and no passwordEnv`:**
+  the secret is not under `secrets`, or the database sets both
+  `passwordSecret` and `passwordEnv`.
+- **`database target "app" requires environment variable APP_DB_PASSWORD`:**
+  export the variable before running the command.
+- **`password authentication failed for user "example"`:** no `user` is set,
+  so Taito connected as the database name. Set `user`.
+- **`secret target "…" has no value in its configured provider`:** the secret
+  exists in `taito.yaml` but not in its store; write it with
+  `taito secret write`.
+
+## Related commands and settings
+
+- [Connect and proxy](/guides/databases/connect/)
+- [Read and write secrets](/guides/secrets/read-and-write/)
+- [Generate and rotate secrets](/guides/secrets/generated-secrets/)
+
+### Reference
+
+- [`databases` settings](/reference/config/databases/)
+- [`secrets` settings](/reference/config/secrets/)

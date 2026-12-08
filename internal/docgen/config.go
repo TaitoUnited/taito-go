@@ -1,0 +1,808 @@
+package docgen
+
+import (
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/TaitoUnited/taito-cli/internal/extension"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+// configReference returns the taito.yaml and plugin manifest reference
+// pages by file name.
+func configReference() (map[string]string, error) {
+	pages := map[string]string{}
+	sections := configSections()
+
+	var index page
+
+	index.frontMatterLabel("taito.yaml", "Every section and setting of taito.yaml, the project configuration of Taito CLI, with a complete example.", "Overview", 0)
+	index.paragraph("`taito.yaml` configures a project for Taito CLI: its environments, databases, secrets, images, deployments, " +
+		"tasks and links, and the plugins that extend Taito. Taito reads the nearest `taito.yaml` from the working directory up, " +
+		"so commands work from any subdirectory of the project.")
+	index.markdown("The base configuration, at the top level, usually describes local development. The `environments` section " +
+		"overrides it for remote environments such as `dev` and `prod`, which commands select with `--env`. " +
+		"For a walkthrough, see [Write taito.yaml](" + SiteBase + "guides/configure/write-taito-yaml/).")
+	index.heading("Editor support")
+	index.paragraph("Editors that use the YAML language server, such as VS Code with the YAML extension, check and complete " +
+		"`taito.yaml` with its JSON Schema when the file starts with this comment:")
+	index.code("yaml", "# yaml-language-server: $schema="+SchemaBase+"taito.schema.json")
+	index.paragraph("Run `taito config validate` to check the file and every environment from the command line.")
+	index.heading("Sections")
+
+	var rows [][]string
+
+	for order, section := range sections {
+		file := kebab(section.name)
+		description := firstSentence(environmentsDoc)
+
+		if section.name != "environments" {
+			description = firstSentence(describe(section))
+		}
+
+		rows = append(rows, []string{fmt.Sprintf("[`%s`](%sreference/config/%s/)", section.name, SiteBase, file), cell(description)})
+
+		content, err := sectionPage(section, order+10)
+
+		if err != nil {
+			return nil, err
+		}
+
+		pages[file+".mdx"] = content
+	}
+
+	index.table([]string{"Section", "Description"}, rows)
+	index.heading("Validation")
+	index.bullets(rulesOf("project.config"))
+	index.heading("Example")
+	index.paragraph("A project with a local Docker Compose setup, and `dev` and `prod` environments on Google Cloud and Kubernetes:")
+	index.code("yaml", configExample)
+	index.related([]link{
+		{"Write taito.yaml", "guides/configure/write-taito-yaml/"},
+		{"Projects and taito.yaml", "concepts/projects-and-taito-yaml/"},
+		{"Environment overrides", "guides/configure/environment-overrides/"},
+		{"Validate and explain configuration", "guides/configure/validate-and-explain/"},
+		{"taito-plugin.yaml reference", "reference/config/plugin-manifest/"},
+	})
+	pages["index.mdx"] = index.String()
+	pages["plugin-manifest.mdx"] = manifestPage()
+
+	return pages, nil
+}
+
+// configSections lists the top-level sections of taito.yaml, with
+// environments after plugins.
+func configSections() []field {
+	var sections []field
+
+	for _, f := range fieldsOf(project.ConfigType()) {
+		sections = append(sections, f)
+
+		if f.name == "plugins" {
+			sections = append(sections, field{name: "environments"})
+		}
+	}
+
+	return sections
+}
+
+func kebab(name string) string {
+	var out strings.Builder
+
+	for _, r := range name {
+		if unicode.IsUpper(r) {
+			out.WriteString("-")
+		}
+
+		out.WriteRune(unicode.ToLower(r))
+	}
+
+	return out.String()
+}
+
+func sectionPage(section field, order int) (string, error) {
+	var p page
+
+	if section.name == "environments" {
+		return environmentsPage(order), nil
+	}
+
+	description := describe(section)
+	guide := sectionGuides[section.name]
+	p.frontMatter(section.name, "The "+section.name+" section of taito.yaml: "+lowerFirst(firstSentence(description)), order)
+	p.paragraph(codify(description, nil))
+	p.markdown(guide.intro)
+
+	switch {
+	case slices.Contains(project.RootOnly(), section.name):
+		p.paragraph("Only the base configuration sets `" + section.name + "`; environments cannot override it.")
+	case section.name == "plugins":
+		p.paragraph("Environments cannot change the list, but they can override the settings of a plugin; " +
+			"see [environments](" + SiteBase + "reference/config/environments/).")
+	default:
+		p.paragraph("Environments can override the section; see [environments](" + SiteBase + "reference/config/environments/).")
+	}
+
+	writeTables(&p, section.name, section, true)
+	p.bullets(rulesOf("section." + section.name))
+
+	exports, err := exportsOf(section)
+
+	if err != nil {
+		return "", err
+	}
+
+	writeExports(&p, exports)
+
+	example, found := sectionExamples[section.name]
+
+	if !found {
+		return "", fmt.Errorf("section %s has no example in internal/docgen", section.name)
+	}
+
+	p.heading("Example")
+	p.code("yaml", example)
+	p.related(guide.related)
+
+	return p.String(), nil
+}
+
+// lowerFirst lowers the first letter of a sentence, for use after a colon.
+func lowerFirst(text string) string {
+	if text == "" {
+		return text
+	}
+
+	return strings.ToLower(text[:1]) + text[1:]
+}
+
+func environmentsPage(order int) string {
+	var p page
+
+	guide := sectionGuides["environments"]
+
+	p.frontMatter("environments", "The environments section of taito.yaml: "+lowerFirst(firstSentence(environmentsDoc)), order)
+	p.paragraph(codify(environmentsDoc, nil))
+	p.markdown(guide.intro)
+	p.paragraph("Commands select an environment with `--env`. Without it they use the base configuration, " +
+		"which usually describes local development. `taito config explain --env NAME` shows the result of the overrides.")
+	p.heading("environments")
+	p.table(fieldHeader, [][]string{{"`environments`", "map of objects", "-", "-", cell("The settings of each environment, by environment name. Names: " +
+		patternOf(project.ConfigType(), "name").text + ". An empty or null environment has no settings of its own.")}})
+	p.heading("environments.NAME")
+	p.paragraph("An environment takes every section of the base configuration except `" + strings.Join(project.RootOnly(), "`, `") +
+		"`, with the same fields; settings that the base configuration sets need not be repeated. `plugins` differs: it gives plugins settings by plugin name.")
+	p.heading("environments.NAME.plugins.NAME")
+	p.paragraph(environmentPluginsDoc)
+	p.table(fieldHeader, fieldRows(project.EnvironmentPluginType()))
+	p.bullets(rulesOf("section.environments"))
+	writeExports(&p, []export{{"environments", []string{"taito_environments"}}})
+	p.heading("Example")
+	p.code("yaml", sectionExamples["environments"])
+	p.related(guide.related)
+
+	return p.String()
+}
+
+var fieldHeader = []string{"Field", "Type", "Required", "Default", "Description"}
+
+// writeTables writes a table for the struct that f holds, through maps and
+// lists, and then for the structs of its fields. top writes a table for a
+// section that holds no struct.
+func writeTables(p *page, path string, f field, top bool) {
+	t, path := container(f.typ, path)
+
+	if t.Kind() != reflect.Struct || t == manifestTasks {
+		if top {
+			p.heading(path)
+			p.table(fieldHeader, [][]string{fieldRow(f)})
+		}
+
+		return
+	}
+
+	p.heading(path)
+
+	if !top {
+		p.paragraph(codify(describe(f), nil))
+	}
+
+	if note := keysNote(f); note != "" && path != f.name {
+		p.paragraph(note)
+	}
+
+	p.table(fieldHeader, fieldRows(t))
+	p.bullets(rulesOf(typeKey(t)))
+
+	for _, child := range fieldsOf(t) {
+		writeTables(p, path+"."+child.name, child, false)
+	}
+}
+
+// container follows maps and lists to the type of their values, adding
+// NAME and [] to path.
+func container(t reflect.Type, path string) (reflect.Type, string) {
+	for {
+		t = elem(t)
+
+		switch t.Kind() {
+		case reflect.Map:
+			t, path = t.Elem(), path+".NAME"
+		case reflect.Slice:
+			t, path = t.Elem(), path+"[]"
+		default:
+			return t, path
+		}
+	}
+}
+
+func keysNote(f field) string {
+	switch {
+	case f.rules.keys != "":
+		return "Names: " + patternOf(f.owner, f.rules.keys).text + "."
+	case f.rules.keyEnum != nil:
+		return "Names: `" + strings.Join(f.rules.keyEnum, "`, `") + "`."
+	default:
+		return ""
+	}
+}
+
+func fieldRows(t reflect.Type) [][]string {
+	var rows [][]string
+
+	for _, f := range fieldsOf(t) {
+		rows = append(rows, fieldRow(f))
+	}
+
+	return rows
+}
+
+func fieldRow(f field) []string {
+	required := "-"
+
+	if f.rules.required {
+		required = "yes"
+	}
+
+	description := strings.TrimSpace(codify(describe(f), nil) + " " + constraints(f))
+
+	return []string{codeCell(f.name), typeName(f.typ), required, defaultCell(f.rules.def), cell(description)}
+}
+
+// defaultCell describes a default value: a single word as code, such as
+// `postgres`, and a description in words as text.
+func defaultCell(value string) string {
+	if value != "" && !strings.ContainsAny(value, " `") {
+		return codeCell(value)
+	}
+
+	return cell(value)
+}
+
+// typeName describes a type in words.
+func typeName(t reflect.Type) string {
+	if elem(t) == manifestTasks && t != manifestTasks {
+		return "map of objects"
+	}
+
+	t = elem(t)
+
+	switch t.Kind() {
+	case reflect.Struct:
+		if slices.ContainsFunc(fieldsOf(t), func(f field) bool { return f.rules.short }) {
+			return "string or object"
+		}
+
+		return "object"
+	case reflect.String:
+		return "string"
+	case reflect.Int:
+		return "integer"
+	case reflect.Bool:
+		return "boolean"
+	case reflect.Slice:
+		return "list of " + plural(typeName(t.Elem()))
+	case reflect.Map:
+		return "map of " + plural(typeName(t.Elem()))
+	default:
+		return "any"
+	}
+}
+
+func plural(name string) string {
+	if name == "any" {
+		return "values"
+	}
+
+	words := strings.Fields(name)
+
+	for index, word := range words {
+		if word == "string" || word == "object" || word == "integer" || word == "boolean" || word == "list" || word == "map" {
+			words[index] += "s"
+		}
+
+		if word == "list" || word == "map" {
+			break
+		}
+	}
+
+	return strings.Join(words, " ")
+}
+
+// constraints describes the schema tags of a field.
+func constraints(f field) string {
+	var parts []string
+
+	r := f.rules
+	add := func(format string, args ...any) { parts = append(parts, fmt.Sprintf(format, args...)) }
+	list := func(values []string) string { return "`" + strings.Join(values, "`, `") + "`" }
+
+	if r.enum != nil {
+		add("One of %s.", list(r.enum))
+	}
+
+	if r.pattern != "" {
+		add("Format: %s.", patternOf(f.owner, r.pattern).text)
+	}
+
+	if r.items != "" {
+		add("Items: %s.", patternOf(f.owner, r.items).text)
+	}
+
+	if r.keys != "" && elem(f.typ).Kind() == reflect.Map && elem(f.typ).Elem().Kind() != reflect.Struct {
+		add("Names: %s.", patternOf(f.owner, r.keys).text)
+	}
+
+	if r.keyEnum != nil {
+		add("Names: %s.", list(r.keyEnum))
+	}
+
+	if r.values != "" {
+		add("Values: %s.", patternOf(f.owner, r.values).text)
+	}
+
+	switch {
+	case r.min != nil && r.max != nil:
+		add("From %d to %d.", *r.min, *r.max)
+	case r.min != nil:
+		add("At least %d.", *r.min)
+	}
+
+	if r.minItems != nil {
+		items := fmt.Sprintf("at least %d item%s", *r.minItems, map[bool]string{true: "s"}[*r.minItems != 1])
+
+		if elem(f.typ).Kind() == reflect.Map {
+			add("Each list has %s.", items)
+		} else {
+			add("At %s.", strings.TrimPrefix(items, "at "))
+		}
+	}
+
+	if r.maxLength != nil {
+		add("At most %d characters.", *r.maxLength)
+	}
+
+	if r.unique {
+		add("No duplicates.")
+	}
+
+	return strings.Join(parts, " ")
+}
+
+// export is a field and the Bash variables it sets.
+type export struct {
+	path      string
+	variables []string
+}
+
+func writeExports(p *page, exports []export) {
+	if len(exports) == 0 {
+		return
+	}
+
+	p.heading("Exports to plugins")
+	p.paragraph("When `taito.yaml` has a `legacy` section, the Bash runtime and its plugins get these settings as environment variables. " +
+		"NAME stands for the name of an entry.")
+
+	var rows [][]string
+
+	for _, item := range exports {
+		names := make([]string, len(item.variables))
+
+		for index, name := range item.variables {
+			names[index] = "`" + name + "`"
+		}
+
+		rows = append(rows, []string{codeCell(item.path), cell(strings.Join(names, ", "))})
+	}
+
+	p.table([]string{"Setting", "Variables"}, rows)
+}
+
+// exportsOf finds the Bash variables of the fields of a section by setting
+// each field in turn and comparing the variables that BashVariables
+// exports with those of the empty section.
+func exportsOf(section field) ([]export, error) {
+	target, found := reflect.TypeFor[project.Effective]().FieldByName(section.goName)
+
+	if !found || target.Type != section.typ {
+		return nil, nil
+	}
+
+	variables := func(set string) (map[string]string, error) {
+		config := project.Effective{Legacy: &project.LegacyConfig{}}
+		value := reflect.ValueOf(&config).Elem().FieldByIndex(target.Index)
+		value.Set(skeleton(section.typ, section.name, set, section.rules))
+
+		return config.BashVariables(nil)
+	}
+
+	base, err := variables("")
+
+	if err != nil {
+		return nil, err
+	}
+
+	var exports []export
+
+	attributed := map[string]bool{}
+
+	for _, leaf := range leaves(section.typ, section.name) {
+		changed, err := variables(leaf)
+
+		if err != nil {
+			return nil, err
+		}
+
+		var names []string
+
+		for _, name := range slices.Sorted(maps.Keys(changed)) {
+			if value, found := base[name]; (!found || value != changed[name]) && !strings.HasPrefix(name, "TAITO_GO_") {
+				names, attributed[name] = append(names, name), true
+			}
+		}
+
+		if len(names) > 0 {
+			exports = append(exports, export{leaf, names})
+		}
+	}
+
+	empty, err := project.Effective{Legacy: &project.LegacyConfig{}}.BashVariables(nil)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var whole []string
+
+	for _, name := range slices.Sorted(maps.Keys(base)) {
+		if _, found := empty[name]; !found && !attributed[name] && !strings.HasPrefix(name, "TAITO_GO_") {
+			whole = append(whole, name)
+		}
+	}
+
+	if len(whole) > 0 {
+		exports = append([]export{{section.name, whole}}, exports...)
+	}
+
+	return exports, nil
+}
+
+// leaves lists the paths of the values under t, with NAME for map keys.
+func leaves(t reflect.Type, path string) []string {
+	t = elem(t)
+
+	switch {
+	case t.Kind() == reflect.Struct:
+		var list []string
+
+		for _, f := range fieldsOf(t) {
+			list = append(list, leaves(f.typ, path+"."+f.name)...)
+		}
+
+		return list
+	case t.Kind() == reflect.Map && elem(t.Elem()).Kind() == reflect.Struct:
+		return leaves(t.Elem(), path+".NAME")
+	case t.Kind() == reflect.Slice || t.Kind() == reflect.Map:
+		if inner, _ := container(t, ""); inner.Kind() == reflect.Struct {
+			return nil
+		}
+
+		return []string{path}
+	default:
+		return []string{path}
+	}
+}
+
+// skeleton builds a value of t with every struct allocated and a NAME entry
+// in every map of structs, and with the leaf at set given a value.
+func skeleton(t reflect.Type, path, set string, r rules) reflect.Value {
+	value := reflect.New(t).Elem()
+
+	switch t.Kind() {
+	case reflect.Pointer:
+		value.Set(skeleton(t.Elem(), path, set, r).Addr())
+	case reflect.Struct:
+		for _, f := range fieldsOf(t) {
+			// FieldByName also finds the fields of inline structs.
+			value.FieldByName(f.goName).Set(skeleton(f.typ, path+"."+f.name, set, f.rules))
+		}
+	case reflect.Map:
+		if elem(t.Elem()).Kind() == reflect.Struct {
+			value.Set(reflect.MakeMap(t))
+			value.SetMapIndex(reflect.ValueOf("NAME"), skeleton(t.Elem(), path+".NAME", set, rules{}))
+		} else if path == set {
+			value.Set(reflect.MakeMap(t))
+			value.SetMapIndex(reflect.ValueOf("NAME"), marker(t.Elem(), r))
+		}
+	default:
+		if path == set {
+			value.Set(marker(t, r))
+		}
+	}
+
+	return value
+}
+
+// marker is a value that the exports can be told by.
+func marker(t reflect.Type, r rules) reflect.Value {
+	switch t.Kind() {
+	case reflect.Pointer:
+		value := reflect.New(t.Elem())
+		value.Elem().Set(marker(t.Elem(), r))
+
+		return value
+	case reflect.String:
+		if r.enum != nil {
+			return reflect.ValueOf(r.enum[len(r.enum)-1])
+		}
+
+		return reflect.ValueOf("marker")
+	case reflect.Int:
+		return reflect.ValueOf(4242)
+	case reflect.Bool:
+		return reflect.ValueOf(true)
+	case reflect.Slice:
+		if t.Elem().Kind() == reflect.String {
+			return reflect.ValueOf([]string{"marker"}).Convert(t)
+		}
+
+		return reflect.Zero(t)
+	default:
+		return reflect.Zero(t)
+	}
+}
+
+func manifestPage() string {
+	var p page
+
+	t := reflect.TypeFor[extension.Manifest]()
+
+	p.frontMatter("taito-plugin.yaml", "Every field of taito-plugin.yaml, the manifest that declares the tasks, commands, steps, hooks and settings of a Taito CLI plugin.", 100)
+	p.paragraph("`taito-plugin.yaml` declares a plugin: its tasks and, in version 2, its commands, workflow steps, hooks, " +
+		"providers and settings. Projects list plugins in the [`plugins`](" + SiteBase + "reference/config/plugins/) section " +
+		"of `taito.yaml`. Unknown fields are errors.")
+	p.paragraph("Executables that start with `./` are relative to the plugin directory. " +
+		"Editors that use the YAML language server check manifests with the JSON Schema when the file starts with this comment:")
+	p.code("yaml", "# yaml-language-server: $schema="+SchemaBase+"taito-plugin.schema.json")
+	p.heading("Manifest")
+	p.table(fieldHeader, fieldRows(t))
+	p.bullets(rulesOf(typeKey(t)))
+
+	for _, child := range fieldsOf(t) {
+		writeTables(&p, child.name, child, false)
+	}
+
+	p.heading("Example")
+	p.code("yaml", manifestExample)
+	p.related([]link{
+		{"Writing a plugin", "extend/plugins/"},
+		{"Plugin settings and environments", "extend/plugin-settings/"},
+		{"Testing a plugin", "extend/testing-plugins/"},
+		{"Extension SDK and helper commands", "extend/sdk/"},
+	})
+
+	return p.String()
+}
+
+// sectionGuide adds to the page of a section what the doc comments of the
+// configuration types do not say: when to use it, and where to read more.
+type sectionGuide struct {
+	// intro is Markdown.
+	intro   string
+	related []link
+}
+
+var sectionGuides = map[string]sectionGuide{
+	"version": {
+		intro: "Every `taito.yaml` starts with `version: 1`, so that a later format can be told apart.",
+		related: []link{
+			{"Write taito.yaml", "guides/configure/write-taito-yaml/"},
+			{"Projects and taito.yaml", "concepts/projects-and-taito-yaml/"},
+		},
+	},
+	"plugins": {
+		intro: "Use plugins for tasks, commands and workflow steps that several projects share. A plugin is a directory with " +
+			"a `taito-plugin.yaml` manifest, in the project itself or in a git repository or archive that is pinned to a " +
+			"version. `taito extension fetch` downloads remote plugins into the cache.",
+		related: []link{
+			{"Providers and plugins", "concepts/providers-and-plugins/"},
+			{"Remote plugins", "extend/remote-plugins/"},
+			{"Plugin settings and environments", "extend/plugin-settings/"},
+			{"taito-plugin.yaml reference", "reference/config/plugin-manifest/"},
+		},
+	},
+	"environments": {
+		intro: "Use environments for the settings that differ between local development and remote environments, " +
+			"such as database hosts and proxies, Kubernetes contexts, secret projects and link URLs.",
+		related: []link{
+			{"Environments and overrides", "concepts/environments/"},
+			{"Environment overrides", "guides/configure/environment-overrides/"},
+			{"Validate and explain configuration", "guides/configure/validate-and-explain/"},
+		},
+	},
+	"databases": {
+		intro: "Each database is a target of the [`taito database`](" + SiteBase + "reference/cli/database/) commands, " +
+			"which connect to its `host` and `port`. Locally it is usually a Docker Compose service; in a remote environment, " +
+			"override `host`, `port` and `proxy` to reach it through the Cloud SQL Auth Proxy or a Kubernetes pod.",
+		related: []link{
+			{"Connect and proxy", "guides/databases/connect/"},
+			{"TLS and Cloud SQL or Kubernetes proxies", "guides/databases/tls-and-proxies/"},
+			{"Database users and roles", "guides/databases/users-and-roles/"},
+			{"Schema migrations with Sqitch", "guides/databases/migrations/"},
+		},
+	},
+	"secrets": {
+		intro: "Name the secrets that the project needs, such as database passwords and API tokens, and where each one is " +
+			"stored. Databases (`passwordSecret`) and tasks (`secretRefs`) refer to them by name, and " +
+			"[`taito secret`](" + SiteBase + "reference/cli/secret/) reads and writes them.",
+		related: []link{
+			{"Secrets model", "concepts/secrets/"},
+			{"Secret stores", "guides/secrets/secret-stores/"},
+			{"Read and write secrets", "guides/secrets/read-and-write/"},
+		},
+	},
+	"images": {
+		intro: "Describe how to build each container image with Docker Bake, and where to copy it when it is released. " +
+			"[`taito image`](" + SiteBase + "reference/cli/image/) `bake` and `promote` use these settings.",
+		related: []link{
+			{"Build and bake images", "guides/build-and-release/build-images/"},
+			{"Promote images between environments", "guides/build-and-release/promote-images/"},
+		},
+	},
+	"deployments": {
+		intro: "Describe the Terraform modules and Helm releases of the project, and combine them with tasks into workflows. " +
+			"[`taito deploy`](" + SiteBase + "reference/cli/deploy/) runs a workflow by name, and the " +
+			"[`taito environment`](" + SiteBase + "reference/cli/environment/) commands run the workflows that `lifecycle` names.",
+		related: []link{
+			{"Deployment workflows", "guides/deploy/workflows/"},
+			{"Terraform modules", "guides/deploy/terraform/"},
+			{"Helm releases", "guides/deploy/helm/"},
+			{"Create an environment", "guides/environments/create/"},
+		},
+	},
+	"cloudRun": {
+		intro: "Name the Google Cloud Run services of the project, usually for each environment, for the " +
+			"[`taito cloud-run`](" + SiteBase + "reference/cli/cloud-run/) commands.",
+		related: []link{
+			{"Cloud Run services", "guides/deploy/cloud-run/"},
+			{"Google Cloud Run", "providers/google-cloud-run/"},
+		},
+	},
+	"kubernetes": {
+		intro: "Name the cluster and namespace of the project, usually for each environment, and the workloads that the " +
+			"[`taito kubernetes`](" + SiteBase + "reference/cli/kubernetes/) commands address. Helm releases, Kubernetes " +
+			"secrets and Kubernetes database proxies use the same context and namespace.",
+		related: []link{
+			{"Kubernetes operations", "guides/deploy/kubernetes/"},
+			{"Targets", "concepts/targets/"},
+			{"Kubernetes", "providers/kubernetes/"},
+		},
+	},
+	"compose": {
+		intro: "Describe the Docker Compose project that [`taito compose`](" + SiteBase + "reference/cli/compose/) runs " +
+			"for local development; without this section those commands refuse to run. Remote environments usually " +
+			"turn it off with `compose: null`.",
+		related: []link{
+			{"Start, stop and restart", "guides/local-development/start-and-stop/"},
+			{"Logs, shell and exec", "guides/local-development/logs-shell-exec/"},
+			{"Docker Compose", "providers/docker-compose/"},
+		},
+	},
+	"tasks": {
+		intro: "Use tasks for the project commands that developers and CI/CD run, such as linting, loading test data or " +
+			"publishing, so that everyone runs them the same way with [`taito task run`](" + SiteBase + "reference/cli/task/).",
+		related: []link{
+			{"Project tasks", "extend/tasks/"},
+			{"Read and write secrets", "guides/secrets/read-and-write/"},
+		},
+	},
+	"links": {
+		intro: "Name the URLs that developers need, such as the application, admin pages and dashboards, and override them " +
+			"for each environment. [`taito links`](" + SiteBase + "reference/cli/links/) lists them and `taito open` opens one.",
+		related: []link{
+			{"Project links", "guides/links-and-tools/links/"},
+		},
+	},
+	"legacy": {
+		intro: "Only projects that still use Taito CLI 1.x plugins need this section. With it, the commands that are not " +
+			"Go commands run in the Taito CLI 1.x compatibility runtime, which gets the settings of `taito.yaml` as Bash variables.",
+		related: []link{
+			{"Taito CLI 1.x", "legacy/taito-cli-1/"},
+			{"Migrate from Taito CLI 1.x", "legacy/migrate/"},
+			{"Plugin catalogue", "reference/plugin-catalogue/"},
+		},
+	},
+	"zone": {
+		intro: "A zone is the shared infrastructure that projects deploy into, such as a cloud project with a Kubernetes " +
+			"cluster and database servers. A `taito.yaml` with a `zone` section describes a zone, not a project.",
+		related: []link{
+			{"Infrastructure zones", "concepts/zones/"},
+			{"Create a zone", "guides/zones/create/"},
+			{"Maintain and upgrade a zone", "guides/zones/maintain/"},
+		},
+	},
+}
+
+// rulesOf returns the validation rules of a type or section that the
+// schema tags do not express.
+func rulesOf(key string) []string { return validationRules[key] }
+
+var validationRules = map[string][]string{
+	"project.config": {
+		"`version` is required and must be 1.",
+		"Unknown fields are errors, also in environments.",
+		"`deployments.helm`, Kubernetes secrets and Kubernetes database proxies require the `kubernetes` section.",
+		"`taito config validate` checks every environment; other commands check the base configuration and the selected environment.",
+	},
+	"project.Database": {
+		"`passwordSecret` must name a secret of `secrets`, and cannot be combined with `passwordEnv`.",
+		"`maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.",
+		"`mysqlTLS` requires `ca`.",
+		"A Kubernetes proxy must name a target of `kubernetes.targets`.",
+	},
+	"project.DatabaseProxy": {"Set exactly one of `cloudSQL`, `kubernetes` and `local`."},
+	"project.DatabaseTLS":   {"Set `certificate` and `key` together."},
+	"project.PostgresTLS":   {"Set `certificate` and `key` together."},
+	"project.Secret":        {"Set exactly one of `kubernetes` and `google`.", "Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require."},
+	"project.Image":         {"Set `bakeFile`, `promote` or both.", "`bakeFile` requires `bakeTarget`.", "`promote.from` and `promote.to` must differ."},
+	"project.Deployments": {
+		"Each workflow of `lifecycle` must be defined in `workflows`.",
+		"`helm` requires the `kubernetes` section.",
+	},
+	"project.DeploymentStep": {
+		"Set exactly one of `terraform`, `helm` and `task`.",
+		"`terraform` and `helm` must name an entry of `deployments.terraform` or `deployments.helm`; `task` a task of `tasks` or of a plugin that is enabled in the environment.",
+		"Terraform steps take the actions `apply`, `plan`, `destroy` and `output`; Helm steps `upgrade`, `uninstall` and `status`; task steps take no action.",
+		"A `destroy` or `uninstall` step makes the workflow ask for confirmation, unless `--yes` is given.",
+	},
+	"project.TerraformModule": {"The options cannot set `-chdir`, `-state`, `-state-out` or `-backend-config`, which taito manages."},
+	"project.Task": {
+		"`secretEnv` and `secretRefs` cannot name the same variable.",
+		"`secretRefs` must name secrets of `secrets`.",
+		"A project task cannot have the name of a plugin task.",
+	},
+	"project.Link":        {"With a `legacy` section, `url` and `description` cannot contain `*`."},
+	"project.PluginEntry": {"Local manifests are relative to the project root; remote sources must be pinned to a ref or checksum.", "`environments` must name environments of `environments`.", "`settings` must match the settings that the manifest declares, and give every required one.", "Two plugins cannot have the same name."},
+	"section.zone": {
+		"A zone requires `legacy.plugins`, which lists its zone plugins, and cannot configure `cloudRun`.",
+		"`legacy.variables` cannot set the settings of the zone section: `taito_type`, `taito_zone`, `taito_provider`, `taito_provider_region`, `taito_provider_zone` and `taito_state_bucket`.",
+	},
+	"section.environments": {
+		"Environment names: " + projectPatternTexts["name"] + ".",
+		"An environment can give settings only to the plugins of `plugins`.",
+	},
+	"extension.Manifest": {"Version 1 manifests declare only `tasks`."},
+	"extension.Step":     {"Set `after` or `before`, not both."},
+	"extension.Hook": {
+		"Set `run` or `service`, not both.",
+		"A service runs for the whole command: it has no `phase`, `plan`, `secretEnv` or `legacyEnvironment`.",
+		"`ready` requires `service`.",
+	},
+	"extension.Setting":   {"A required setting has no default.", "`default` has the type of the setting."},
+	"extension.Providers": {"Each secret store needs a provider command line."},
+}

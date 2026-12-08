@@ -1,0 +1,104 @@
+package bridge
+
+import (
+	"context"
+	"errors"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
+	"github.com/TaitoUnited/taito-cli/internal/project"
+)
+
+// WriteProjectEnvironment writes the source and NUL-terminated assignments
+// for the Bash runtime. Values remain literal as Bash exports each field.
+func WriteProjectEnvironment(out io.Writer, args []string) error {
+	if len(args) != 2 {
+		return errors.New("specify the project directory and environment")
+	}
+
+	config, environments, err := loadProject(args[0], args[1])
+
+	if errors.Is(err, os.ErrNotExist) {
+		_, err = io.WriteString(out, "bash\x00ok\x00")
+		return err
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if config.Legacy == nil {
+		_, err = io.WriteString(out, "bash\x00ok\x00")
+		return err
+	}
+
+	variables, err := config.BashVariables(environments)
+
+	if err != nil {
+		return err
+	}
+
+	var reply strings.Builder
+
+	reply.WriteString("yaml\x00")
+
+	for _, name := range slices.Sorted(maps.Keys(variables)) {
+		reply.WriteString(name + "=" + variables[name] + "\x00")
+	}
+
+	reply.WriteString("ok\x00")
+	_, err = io.WriteString(out, reply.String())
+
+	return err
+}
+
+// loadProject resolves taito.yaml in directory for environment, or the base
+// configuration for an environment that it does not define, and lists the
+// environments it defines.
+func loadProject(directory, environment string) (project.Effective, []string, error) {
+	// Remote plugins are fetched by the first command that resolves
+	// taito.yaml: on the host in the project stage of the launcher, where
+	// the user's git credentials and ssh agent work. The tools container
+	// finds them in ~/.taito, which the launcher mounts. Every listed plugin
+	// is fetched, also one whose environments leave out this one: resolving
+	// and validating the configuration (the settings overrides of every
+	// environment, the tasks a plugin owns) needs every manifest.
+	cache := remote.NewCache(os.Stderr)
+	file, err := project.LoadFileWith(filepath.Join(directory, project.ConfigName),
+		project.LoadOptions{Plugins: cache.Locator(context.Background(), true)})
+
+	if err != nil {
+		return project.Effective{}, nil, err
+	}
+
+	environments := file.Environments()
+
+	if !slices.Contains(environments, environment) {
+		environment = ""
+	}
+
+	config, err := file.Resolve(environment)
+
+	return config, environments, err
+}
+
+// projectPlugins returns the plugins of taito.yaml in the project directory
+// that apply to environment.
+func projectPlugins(directory, environment string) ([]project.Plugin, error) {
+	if directory == "" {
+		return nil, nil
+	}
+
+	config, _, err := loadProject(directory, environment)
+
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+
+	return config.Plugins, err
+}

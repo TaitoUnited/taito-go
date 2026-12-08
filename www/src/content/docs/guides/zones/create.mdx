@@ -1,0 +1,142 @@
+---
+title: Create a zone
+description: Create the shared infrastructure of a zone, such as a Kubernetes cluster and database servers, from an infrastructure template with the 1.x zone commands.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A [zone](/concepts/zones/) is a directory, usually its own Git repository, that
+describes shared infrastructure: the cloud project or account, the Kubernetes
+cluster, database servers and monitoring that many projects deploy into. This
+guide creates one from an infrastructure template and applies it.
+
+<Aside type="caution" title="Zone commands need the 1.x runtime">
+  `zone create`, `zone init`, `zone apply`, `zone status`, `zone maintenance`,
+  `zone destroy` and `pool drain` are Taito CLI 1.x commands. They run through
+  the compatibility runtime in the tools container, cannot be previewed with
+  `--plan`, and have no `--help` of the Go version. `taito.yaml` describes the
+  zone in its `zone` section and lists the zone plugins in `legacy.plugins`. For
+  details of each plugin, see the [Taito CLI 1.x
+  documentation](https://taitounited.github.io/taito-cli/).
+</Aside>
+
+## Before you start
+
+- Install Taito CLI with its tools container; see
+  [Installation](/start/installation/).
+- Have a cloud account that can create projects or accounts, networks,
+  clusters and databases.
+- Decide which domain the zone serves.
+- Plan two zones: one for development and testing, one for production.
+
+## Steps
+
+<Steps>
+
+1. Create the zone directory from an
+   [infrastructure template](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure),
+   here `gcp`. Taito asks for a globally unique zone name, such as
+   `acme-gcp-dev`, and creates a directory of that name:
+
+   ```sh
+   taito zone create gcp
+   cd acme-gcp-dev
+   ```
+
+2. Edit `taito-config.sh` and the `*.yaml` files of the template. Change at
+   least every setting marked `CHANGE`.
+
+3. Optionally, convert `taito-config.sh` to `taito.yaml`:
+
+   ```sh
+   taito config migrate --write
+   ```
+
+   The zone settings move to the `zone` section and the plugins to
+   `legacy.plugins`:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   zone:
+     name: acme-gcp-dev
+     provider: gcp
+     region: europe-north1
+     stateBucket: acme-gcp-dev-state
+
+   legacy:
+     plugins:
+       [gcp-zone, terraform-zone, helm-zone, kubectl-zone, generate-secrets]
+     variables:
+       kubernetes_name: common-kube
+   ```
+
+   Check it with `taito config validate`. See
+   [Migrate to the Go version](/legacy/migrate/) for the migration report.
+
+4. Authenticate to the cloud provider:
+
+   ```sh
+   taito auth
+   ```
+
+5. Apply the zone, and answer the question of each step:
+
+   ```sh
+   taito zone apply
+   ```
+
+</Steps>
+
+## Expected result
+
+`zone apply` first asks
+`The operation is targeting zone acme-gcp-dev. Do you want to continue?`, then
+runs the steps of the zone plugins in order: Terraform, generated secrets, Helm
+charts, Kubernetes resources and provider-specific setup. On the first run the
+Terraform state is local; `zone apply` offers to move it to `stateBucket`, and
+then shows the Terraform outputs and guides the DNS setup.
+
+Check the result:
+
+```sh
+taito zone status
+```
+
+## Variations
+
+| Template | Provider      | Zone plugins                                                           |
+| -------- | ------------- | ---------------------------------------------------------------------- |
+| `gcp`    | Google Cloud  | `gcp-zone`, `terraform-zone`, `helm-zone`, `kubectl-zone`              |
+| `aws`    | AWS           | `aws-zone`, `terraform-zone`, `kubectl-zone`, `aws-secrets`            |
+| `azure`  | Azure         | `azure-zone`, `terraform-zone`, `kubectl-zone`                         |
+| `do`     | DigitalOcean  | `do-zone`, `terraform-zone`, `kubectl-zone`                            |
+| `linux`  | Linux servers | `ansible-zone`, `terraform-zone` (configures the servers with Ansible) |
+
+To use your own templates, set `template_default_zone_source_git` in your
+personal or organization `taito-config.sh`, for example
+`git@github.com:acme/taito-templates//infrastructure`.
+
+## Troubleshooting
+
+- **`ERROR: You can run zone commands only inside a zone directory.`:** the
+  directory has no `zone` section (or `taito_type=zone`). Run the command in
+  the zone directory.
+- **`a zone requires legacy.plugins to list its zone plugins`:** add the zone
+  plugins to `legacy.plugins`.
+- **`set taito_zone in the zone section instead`:** zone settings belong in
+  the `zone` section, not in `legacy.variables`.
+- **`zone.name "Acme" must start with a letter and contain only lowercase letters, digits and dashes`:**
+  rename the zone.
+- **Terraform fails on the first apply:** cloud APIs can take minutes to
+  enable. Run `taito zone apply` again; Terraform continues where it stopped.
+- **`taito zone doctor`:** the 1.x command is not implemented in this
+  version. Use `taito zone status` instead.
+
+## Related commands and settings
+
+- [Infrastructure zones](/concepts/zones/)
+- [Maintain and upgrade a zone](/guides/zones/maintain/)
+- [Monitor a zone](/guides/zones/monitoring/)
+- [Backup and recovery](/guides/zones/backup-and-recovery/)
+- [`zone` in taito.yaml](/reference/config/zone/)

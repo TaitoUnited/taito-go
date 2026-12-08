@@ -1,0 +1,90 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/prompt"
+	"github.com/TaitoUnited/taito-cli/pkg/ext"
+)
+
+// question is a yes or no question for the person running taito.
+type question struct {
+	text string
+	// yes is the answer for an empty answer, the end of input and CI/CD.
+	yes bool
+	// terminal requires stdin to be a terminal. Without one, cmd fails with
+	// a usage error that asks for --yes.
+	terminal bool
+}
+
+// ask asks q on stderr and reads the answer from stdin.
+func (app *App) ask(cmd *cobra.Command, q question) (bool, error) {
+	if q.terminal && !process.IsTerminal(app.Stdin) {
+		return false, usageErrorf(cmd, "pass --yes to confirm when stdin is not a terminal")
+	}
+
+	if ciMode() {
+		return q.yes, nil
+	}
+
+	options := "[y/N]"
+
+	if q.yes {
+		options = "[Y/n]"
+	}
+
+	if _, err := fmt.Fprintf(app.Stderr, "%s %s ", q.text, options); err != nil {
+		return false, err
+	}
+
+	// Read only the answer, leaving the rest of stdin to later reads.
+	answer, err := prompt.ReadLineContext(cmd.Context(), app.Stdin)
+
+	if err != nil && !errors.Is(err, io.EOF) {
+		return false, err
+	}
+
+	switch strings.ToLower(strings.TrimSpace(answer)) {
+	case "":
+		return q.yes, nil
+	case "y", "yes":
+		return true, nil
+	default:
+		return false, nil
+	}
+}
+
+// errCancelled ends a command whose change the user declined, with the
+// status of the cancelled commands of the runtime.
+var errCancelled = process.ExitStatus(130)
+
+// confirmChange asks whether to make a change that --yes would confirm. A
+// declined change prints Cancelled and returns errCancelled.
+func (app *App) confirmChange(cmd *cobra.Command, change string) error {
+	confirmed, err := app.ask(cmd, question{text: change + "?", terminal: true})
+
+	if err != nil || confirmed {
+		return err
+	}
+
+	_, _ = fmt.Fprintln(app.Stderr, "Cancelled")
+
+	return errCancelled
+}
+
+// ciMode reports whether the step runs in CI/CD, from the step context or
+// the legacy environment.
+func ciMode() bool {
+	if context, err := ext.ReadContext(); err == nil {
+		return context.Options.CI
+	}
+
+	return os.Getenv("taito_mode") == "ci"
+}

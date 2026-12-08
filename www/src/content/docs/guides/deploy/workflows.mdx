@@ -1,0 +1,238 @@
+---
+title: Deployment workflows
+description: Run ordered Terraform, Helm and task steps for an environment with taito deploy, and map the environment commands to workflows with deployments.lifecycle.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A deployment workflow is a named, ordered list of steps in
+`deployments.workflows`. Each step runs a Terraform module, a Helm release or a
+[project task](/extend/tasks/). `taito deploy --env ENV WORKFLOW` runs the
+steps in order and stops at the first failure. The `taito environment`
+commands run workflows too, through `deployments.lifecycle`.
+
+## Before you start
+
+- Configure the [Terraform modules](/guides/deploy/terraform/) and
+  [Helm releases](/guides/deploy/helm/) that the workflow runs. Helm steps
+  also need the `kubernetes` section for the context and namespace.
+- Install the tools that the steps use. `taito doctor --env dev` lists them.
+- Authenticate to the cloud provider and cluster; see the
+  [provider pages](/providers/google-cloud/).
+
+## Steps
+
+<Steps>
+
+1. Add the workflow. Each step sets exactly one of `terraform`, `helm` and
+   `task`, and optionally an `action`:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   kubernetes:
+     context: acme-cluster
+     namespace: acme
+
+   deployments:
+     terraform:
+       app:
+         directory: infra/app
+         backendConfigs: [dev.backend.tfvars]
+         applyOptions: [-auto-approve]
+         imageTagVariable: image_tag
+     helm:
+       web:
+         name: acme-web
+         chart: charts/web
+         values: [charts/dev-values.yaml]
+         install: true
+         wait: true
+         imageTagValue: image.tag
+     workflows:
+       app:
+         - terraform: app
+         - helm: web
+         - task: smoke-test
+
+   tasks:
+     smoke-test:
+       command: [npm, run, smoke-test]
+
+   environments:
+     dev:
+       kubernetes:
+         namespace: acme-dev
+   ```
+
+2. Preview the commands. `--plan` prints them without running anything:
+
+   ```sh
+   taito deploy --env dev --plan app
+   ```
+
+3. Optionally ask the providers what would change. `--dry-run` runs
+   `terraform plan` instead of `apply` and renders Helm releases on the
+   client, but it refuses workflows with task, `destroy` or `uninstall` steps,
+   such as `app` above. Preview its Terraform and Helm steps one at a time
+   instead:
+
+   ```sh
+   taito terraform module plan --env dev app
+   taito helm upgrade --env dev --dry-run web
+   ```
+
+4. Deploy:
+
+   ```sh
+   taito deploy --env dev --image-tag "$(git rev-parse HEAD)" app
+   ```
+
+</Steps>
+
+## Expected result
+
+`--plan` lists every command, with the directory it runs in:
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+cd /home/me/acme/infra/app && terraform init -reconfigure -backend-config=dev.backend.tfvars
+cd /home/me/acme/infra/app && terraform apply -auto-approve
+cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrade --install --wait --values /home/me/acme/charts/dev-values.yaml acme-web /home/me/acme/charts/web
+cd /home/me/acme && npm run smoke-test
+```
+
+A real run streams the output of each tool. If a step fails, Taito exits with
+its status and runs none of the later steps. Earlier steps are not rolled back.
+
+## Step actions
+
+| Step        | `action` values                       | Default   |
+| ----------- | ------------------------------------- | --------- |
+| `terraform` | `apply`, `plan`, `destroy`, `output`  | `apply`   |
+| `helm`      | `upgrade`, `uninstall`, `status`      | `upgrade` |
+| `task`      | none: a task step cannot set `action` |           |
+
+A task step names a task of `tasks`, or a plugin task such as
+`sample.show-project`. Its secrets are resolved just before the step runs.
+
+<Aside type="caution" title="Tasks do not know the environment">
+  A task step gets the host environment and its secrets, but not the name of the
+  selected environment. If the task calls `taito` or needs the environment name,
+  write it into the task's command, or define the task per environment with an
+  [environment override](/guides/configure/environment-overrides/).
+</Aside>
+
+## Options
+
+| Option            | Effect                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `--plan`, `-n`    | Print the commands and do nothing else.                                                                                              |
+| `--dry-run`       | Run `terraform plan` instead of `apply`, and `helm upgrade --dry-run=client --hide-secret`. Not allowed with task or teardown steps. |
+| `--image-tag TAG` | Pass `TAG` to the steps with `imageTagVariable` or `imageTagValue`; see [Versioning](/guides/build-and-release/versioning/).         |
+| `--yes`           | Confirm a workflow that destroys resources without a prompt.                                                                         |
+| `--verbose`, `-v` | Print each command before it runs.                                                                                                   |
+
+## Variations
+
+### Environment commands
+
+Map `environment apply`, `destroy`, `init`, `output` and `info` to workflows
+with `deployments.lifecycle`:
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    app:
+      - terraform: app
+      - helm: web
+    inspect:
+      - terraform: app
+        action: output
+      - helm: web
+        action: status
+    teardown:
+      - helm: web
+        action: uninstall
+      - terraform: app
+        action: destroy
+  lifecycle:
+    apply: app
+    output: inspect
+    info: inspect
+    destroy: teardown
+```
+
+```sh
+taito environment apply --env dev
+taito environment output --env dev
+taito environment destroy --env dev --plan
+```
+
+A lifecycle entry must name an existing workflow. An environment command
+without an entry fails with `configure deployments.lifecycle.init in …`. See
+[Create an environment](/guides/environments/create/) and
+[Destroy an environment](/guides/environments/destroy/).
+
+### Teardown and confirmation
+
+A workflow with a `destroy` or `uninstall` step, and `environment destroy`
+with any workflow, asks before it runs:
+
+```text
+Run teardown workflow "teardown" for dev? [y/N]
+```
+
+Without a terminal, for example in CI, the command fails with
+`pass --yes to confirm when stdin is not a terminal`. Pass `--yes` once you
+have checked the plan.
+
+<Aside type="caution">
+  `--dry-run` cannot preview teardown or task steps, because their effects
+  cannot be simulated. Use `--plan` to see their commands.
+</Aside>
+
+### Different workflows per environment
+
+Workflows and their steps are ordinary settings, so environments can override
+them. Lists replace the base list, so repeat every step:
+
+```yaml title="taito.yaml"
+environments:
+  prod:
+    deployments:
+      workflows:
+        app:
+          - terraform: app
+          - helm: web
+```
+
+## Troubleshooting
+
+- **`configure deployment workflow "app" in …/taito.yaml`:** the workflow name
+  is wrong, or the selected environment does not have it.
+- **`deployments.workflows entry "app" step 2 must select one Terraform module, Helm release or task`:**
+  a step sets none or several of `terraform`, `helm` and `task`.
+- **`… refers to unknown Terraform module "app"`:** the step names a module
+  that `deployments.terraform` does not define.
+- **`use --plan to preview workflow "teardown" with a task or teardown step`:**
+  `--dry-run` was combined with a task, `destroy` or `uninstall` step.
+- **Terraform waits for `Enter a value:`:** `terraform apply` asks for
+  approval. Add `applyOptions: [-auto-approve]` (and `destroyOptions` for
+  destroy) for unattended runs.
+- **`configure kubernetes.context and kubernetes.namespace in …`:** a Helm step
+  needs the `kubernetes` section.
+
+## Related commands and settings
+
+- [Terraform modules](/guides/deploy/terraform/)
+- [Helm releases](/guides/deploy/helm/)
+- [Project tasks](/extend/tasks/)
+- [How CI pipelines call Taito](/guides/ci-cd/overview/)
+
+### Reference
+
+- [`taito deploy`](/reference/cli/deploy/)
+- [`taito environment`](/reference/cli/environment/)
+- [`deployments` in taito.yaml](/reference/config/deployments/)

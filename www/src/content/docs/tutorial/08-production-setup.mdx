@@ -1,0 +1,306 @@
+---
+title: 8. Production setup
+description: 'Add a production environment to the example project: its own cluster and namespace, a domain with a TLS certificate, a managed database, a release version and the first production deployment.'
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Production is one more environment in `taito.yaml`, with stricter habits:
+every change is previewed, every release has a version, and the image that
+runs is the one that you built for that version. In this chapter you add the
+`prod` environment and make the first release.
+
+## Goals
+
+- Add a `prod` environment that overrides the cluster, the Terraform module,
+  the Helm values, the database and the links.
+- Serve the API on a domain with a TLS certificate.
+- Build a versioned image, push it, and deploy it with `--image-tag`.
+- Know which commands change production and how Taito asks for confirmation.
+
+At the end of the chapter notebook `1.0.0` runs in production on its own
+domain, and `taito config explain --env prod` shows every way production
+differs from `dev`.
+
+## Before you start
+
+- Finish [chapter 7](/tutorial/07-cloud-services-and-terraform/).
+- Have a Kubernetes cluster in the cloud with an ingress controller and
+  [cert-manager](https://cert-manager.io/), a container registry, and a
+  managed PostgreSQL server. An [infrastructure zone](/tutorial/11-zones/)
+  usually provides them. The examples use Google Cloud names; replace them
+  with yours.
+- Sign in to the cloud provider, for example with `gcloud auth login` and
+  `gcloud auth application-default login`.
+
+## What makes production different
+
+The configuration is the same as in `dev`, apart from a handful of
+overrides, so production behaves like the environment you tested. The
+differences are in how you work:
+
+- **Preview first.** `--plan` prints the commands without running them, and
+  `--dry-run` asks Terraform and Helm what would change.
+- **Confirm destruction.** Workflows that destroy resources, and commands such
+  as `taito database recreate`, ask before they run. In CI/CD, where there is
+  no terminal, they need `--yes`; never add it to production pipelines by
+  default.
+- **Deploy versions, not branches.** The image tag is a release version, so
+  you know what runs and can deploy the previous one again.
+
+## Describe production
+
+<Steps>
+
+1. Add the root Terraform module of `prod`. It uses the shared module of
+   chapter 7 with the production cluster:
+
+   ```hcl title="terraform/prod/main.tf"
+   terraform {
+     backend "gcs" {
+       bucket = "acme-prod-terraform-state"
+       prefix = "notebook/prod"
+     }
+   }
+
+   provider "kubernetes" {
+     config_path    = "~/.kube/config"
+     config_context = "gke_acme-prod_europe-north1_acme-prod"
+   }
+
+   module "environment" {
+     source    = "../modules/environment"
+     namespace = "notebook-prod"
+   }
+   ```
+
+   The state of production lives in a storage bucket, so that it is shared
+   and not lost with a laptop. If you added the storage bucket in chapter 7,
+   also add the Google provider and pass `bucket`, such as
+   `acme-notebook-prod-files`, to the module.
+
+2. Add the Helm values of production: two replicas, resource limits, and an
+   ingress with a TLS certificate from cert-manager:
+
+   ```yaml title="helm/values-prod.yaml"
+   replicaCount: 2
+   image:
+     repository: europe-north1-docker.pkg.dev/acme-prod/notebook/server
+   service:
+     port: 8080
+   message: Hello from production
+   resources:
+     requests:
+       cpu: 50m
+       memory: 64Mi
+     limits:
+       memory: 128Mi
+   ingress:
+     enabled: true
+     className: nginx
+     annotations:
+       cert-manager.io/cluster-issuer: letsencrypt
+     hosts:
+       - host: api.notebook.example.com
+         paths:
+           - path: /
+             pathType: Prefix
+     tls:
+       - secretName: notebook-api-tls
+         hosts:
+           - api.notebook.example.com
+   ```
+
+3. Add the `prod` entry to `environments` in `taito.yaml`:
+
+   ```yaml title="taito.yaml"
+   environments:
+     prod:
+       compose: null
+       kubernetes:
+         context: gke_acme-prod_europe-north1_acme-prod
+         namespace: notebook-prod
+       images:
+         server:
+           bakeTarget: server-push
+       deployments:
+         terraform:
+           infra:
+             directory: terraform/prod
+         helm:
+           server:
+             values: [helm/values-prod.yaml]
+       databases:
+         database:
+           port: 6002
+           user: notebook_app
+           passwordEnv: null
+           passwordSecret: database-password
+           proxy:
+             cloudSQL:
+               project: acme-prod
+               region: europe-north1
+               instance: acme-prod-postgres
+       links:
+         web: null
+         api:
+           url: https://api.notebook.example.com
+           description: The API in production
+   ```
+
+4. Check the result:
+
+   ```bash
+   taito config validate
+   taito config explain --env prod
+   taito doctor --env prod
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `taito config explain --env prod` shows the production cluster and namespace,
+  the Terraform module `infra (terraform/prod, …)`, the bake target
+  `server-push`, and the database on `127.0.0.1:6002` behind a Cloud SQL proxy.
+  `taito config explain --env dev` is unchanged.
+</Aside>
+
+## Domain and certificate
+
+Taito does not manage DNS or certificates; the cluster does. With an ingress
+controller and cert-manager in the cluster:
+
+1. Point a DNS record for `api.notebook.example.com` to the address of the
+   ingress controller. A zone usually manages the DNS zone of the domain.
+2. Deploy. cert-manager sees the `cert-manager.io/cluster-issuer` annotation,
+   gets a certificate for the host, and stores it in the secret
+   `notebook-api-tls`.
+
+## The first release
+
+<Steps>
+
+1. Provision production. Preview it first:
+
+   ```bash
+   taito environment apply --env prod --plan
+   taito environment apply --env prod
+   ```
+
+2. Create the database user `notebook_app` on the database server with the
+   password from the secret, for example in your zone's Terraform or with
+   the provider's CLI. See [Database users and roles](/guides/databases/users-and-roles/).
+
+3. Decide the version. With Conventional Commits, semantic-release computes it
+   and tags the commit; for this first release, tag it yourself:
+
+   ```bash
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+4. Build the image for the version and push it to the production registry:
+
+   ```bash
+   REGISTRY=europe-north1-docker.pkg.dev/acme-prod/notebook TAG=1.0.0 \
+     taito image bake --env prod server
+   ```
+
+5. Deploy the migrations, then the application, previewing each step:
+
+   ```bash
+   taito database proxy --env prod database -- taito database migrate deploy --env prod database
+   taito deploy --env prod --image-tag 1.0.0 --plan app
+   taito deploy --env prod --image-tag 1.0.0 app
+   ```
+
+6. Check the result:
+
+   ```bash
+   taito kubernetes status --env prod
+   taito open --env prod api
+   ```
+
+</Steps>
+
+<Aside type="note" title="Checkpoint">
+  `https://api.notebook.example.com/` answers
+  `{"message":"Hello from production"}` with a valid certificate, and
+  `taito helm history --env prod server` lists one revision.
+</Aside>
+
+## Release from CI/CD
+
+After the first release, let the pipeline of the release branch do the same.
+semantic-release decides the version from the commits since the last
+release:
+
+```sh title="Release pipeline"
+npx semantic-release
+VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
+REGISTRY=europe-north1-docker.pkg.dev/acme-prod/notebook TAG="$VERSION" \
+  taito image bake --env prod server
+taito database proxy --env prod database -- taito database migrate deploy --env prod database
+taito deploy --env prod --image-tag "$VERSION" app
+taito kubernetes wait --env prod server 5m
+```
+
+<Tabs>
+<TabItem label="Build once, promote">
+
+When `dev` runs in the cloud too, you can build each image once and promote
+the tested image to production instead of building it again.
+`taito image promote` copies an image from one reference to another without
+rebuilding it:
+
+```yaml title="taito.yaml"
+environments:
+  prod:
+    images:
+      server:
+        promote:
+          from: europe-north1-docker.pkg.dev/acme-dev/notebook/server:tested
+          to: europe-north1-docker.pkg.dev/acme-prod/notebook/server:release
+```
+
+```bash
+taito image promote --env prod server
+```
+
+See [Promote images between environments](/guides/build-and-release/promote-images/).
+
+</TabItem>
+<TabItem label="Staging environment">
+
+Add a `stag` environment between `dev` and `prod` that uses the production
+settings with its own namespace and domain. Deploy each release there first,
+and to production only after it passes. See
+[Environment overrides](/guides/configure/environment-overrides/).
+
+</TabItem>
+</Tabs>
+
+## Exercises
+
+1. Run `taito environment destroy --env prod --plan`. Which resources would
+   the teardown remove, and what would Taito ask before running it?
+2. Compare `taito config explain --env dev` and `taito config explain --env prod`,
+   and list every difference.
+3. Write the commit messages for a bug fix and a new feature, and work out
+   the version that semantic-release would release after `1.0.0`.
+4. Store the production database password in Google Secret Manager instead
+   of Kubernetes by overriding `secrets.database-password` in `prod`. What
+   else must change so that the pods get it?
+
+## Learn more
+
+- [Environment overrides](/guides/configure/environment-overrides/)
+- [Versioning and semantic release](/guides/build-and-release/versioning/)
+- [Promote images between environments](/guides/build-and-release/promote-images/)
+- [Create an environment](/guides/environments/create/)
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
+- [Google Cloud](/providers/google-cloud/) and [Kubernetes](/providers/kubernetes/)
+- Reference: [`taito environment`](/reference/cli/environment/),
+  [`taito image`](/reference/cli/image/),
+  [`environments`](/reference/config/environments/),
+  [`images`](/reference/config/images/)

@@ -1,0 +1,174 @@
+---
+title: Kubernetes
+description: Use Taito CLI with any Kubernetes cluster that kubectl reaches, through the kubernetes section of taito.yaml, Helm releases, port-forwarded databases and Kubernetes secrets.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito CLI works with any Kubernetes cluster that kubectl can reach: GKE, EKS,
+AKS, DigitalOcean Kubernetes, OpenShift and self-hosted clusters. The
+`kubernetes` section of `taito.yaml` names the kubectl context, the namespace,
+and the targets that commands address. The cloud provider pages add only the
+login and the context name.
+
+## What works with Kubernetes
+
+| Task                          | Support          | Commands and notes                                                                      |
+| ----------------------------- | ---------------- | --------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools   | The cloud provider's CLI writes the kubeconfig context                                  |
+| Build and push images         | Go command       | `image bake`, to any registry that Docker can push to                                   |
+| Promote images                | Go command       | `image promote`                                                                         |
+| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy`                                                          |
+| Cloud Run services            | Not applicable   | Google Cloud only                                                                       |
+| Terraform                     | Go command       | `terraform module`, `deploy`, `environment`                                             |
+| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments                 |
+| Databases                     | Go command       | Databases in the cluster through a `kubernetes` proxy (`kubectl port-forward`)          |
+| Secret store                  | Go command       | Kubernetes secrets with `secrets.NAME.kubernetes`; `secret read`, `secret write`        |
+| CI/CD image                   | `ci-deploy`      | Or the image of your cloud provider; see [CI images](/guides/ci-cd/overview/#ci-images) |
+| Zones                         | 1.x runtime only | The `kubectl-zone` and `helm-zone` plugins; see [Create a zone](/guides/zones/create/)  |
+
+**Go command** means a `taito` command of the Go version does it. **1.x
+runtime only** means it runs through a Taito CLI 1.x plugin in the
+compatibility runtime. **Provider tools** means you use the provider's own
+tool.
+
+## Before you start
+
+- Install kubectl, and Helm 3 for Helm releases.
+- Get a context for the cluster in your kubeconfig with the provider's
+  command. Taito uses the context by name and never changes the kubeconfig:
+
+  ```sh
+  gcloud container clusters get-credentials acme-cluster --location europe-north1   # GKE
+  aws eks update-kubeconfig --name acme-cluster --alias acme-dev                    # EKS
+  az aks get-credentials --resource-group acme --name acme-cluster                  # AKS
+  doctl kubernetes cluster kubeconfig save acme-cluster                             # DigitalOcean
+  ```
+
+- Check the context names with `kubectl config get-contexts`.
+
+## Configure taito.yaml
+
+```yaml title="taito.yaml"
+version: 1
+
+kubernetes:
+  context: acme-cluster
+  namespace: acme
+  selector: app.kubernetes.io/part-of=acme
+  targets:
+    web:
+      selector: app=web
+      container: app
+      controller: deployment/acme-web
+    db:
+      selector: app=postgres
+      controller: statefulset/acme-postgres
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 6000
+    name: acme
+    proxy:
+      kubernetes:
+        target: db
+        port: 5432
+
+environments:
+  dev:
+    kubernetes:
+      namespace: acme-dev
+```
+
+| Field                     | Use                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------- |
+| `context`                 | The kubectl context. Required.                                                                     |
+| `namespace`               | The namespace: a lowercase DNS label of up to 63 characters. Required.                             |
+| `selector`                | A label selector that `kubernetes status` lists and that is added to every target selector.        |
+| `targets.NAME.selector`   | The label selector of the target's pods. Required.                                                 |
+| `targets.NAME.container`  | The container that commands run in. Default: the pod's default container.                          |
+| `targets.NAME.controller` | `deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`, for `show`, `edit`, `scale` and `wait`. |
+
+Other sections use the same context and namespace: `deployments.helm`
+releases install into them, and `databases.NAME.proxy.kubernetes` forwards a
+port of a target's pod to `host` and `port` of the database.
+
+## Common commands
+
+```sh
+# List the workloads that match kubernetes.selector
+taito kubernetes status --env dev
+
+# Follow the logs of a web pod, then open a shell in it
+taito kubernetes logs --env dev web
+taito kubernetes shell --env dev web
+
+# Wait for a rollout, for example in CI
+taito kubernetes wait --env dev web 5m
+
+# Forward the database, then connect from another terminal
+taito database proxy --env dev app
+taito database connect --env dev app
+```
+
+The database commands do not start the port forward themselves; keep
+`taito database proxy` running, or run one command through it with
+`taito database proxy --env dev app -- COMMAND`. See
+[Kubernetes operations](/guides/deploy/kubernetes/) for every command.
+
+## Secret store
+
+`secrets.NAME.kubernetes` names a secret and a key in the namespace:
+
+```yaml title="taito.yaml"
+secrets:
+  api-key:
+    kubernetes:
+      name: acme-dev-api
+      key: API_KEY
+```
+
+`taito secret read --env dev api-key` prints the decoded value, and
+`taito secret write --env dev api-key` sets the key in the existing secret. It
+does not create the secret: create it first, for example with
+`kubectl create secret generic acme-dev-api --namespace acme-dev`.
+Applications read the same secret as environment variables or files. See
+[Secret stores](/guides/secrets/secret-stores/).
+
+## 1.x compatibility plugins
+
+Taito CLI 1.x projects use the `kubectl` and `helm` plugins, and zones the
+`kubectl-zone` and `helm-zone` plugins, through the compatibility runtime. The
+Kubernetes Dashboard, `top` and secret deletion exist only there. See the
+[plugin catalogue](/reference/plugin-catalogue/#kubectl) and the
+[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
+
+## Limitations and troubleshooting
+
+- **`configure kubernetes.selector to scope workload status`:** set
+  `kubernetes.selector`; `kubernetes status` needs it.
+- **`environment "dev" is not defined`:** declare the environment under
+  `environments`, even if it overrides nothing (`dev: {}`).
+- **`error: context "…" does not exist`:** the `context` does not match your
+  kubeconfig; compare with `kubectl config get-contexts`.
+- One context and namespace per environment: a target cannot point to another
+  namespace.
+- `restart` deletes one pod; there is no rollout restart of a whole
+  controller.
+- Helm charts are directories in the project; chart repositories and OCI
+  charts are not configured in `taito.yaml`.
+
+<Aside>
+  Use `--plan` to see the kubectl command before it runs, for example `taito
+  kubernetes scale --env dev --plan web 3`.
+</Aside>
+
+## Related
+
+- [Kubernetes operations](/guides/deploy/kubernetes/)
+- [Helm releases](/guides/deploy/helm/)
+- [TLS and database proxies](/guides/databases/tls-and-proxies/)
+- [OpenShift](/providers/openshift/)
+- [`kubernetes` in taito.yaml](/reference/config/kubernetes/)

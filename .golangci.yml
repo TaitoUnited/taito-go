@@ -1,0 +1,109 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - depguard
+    - errorlint
+    - forbidigo
+    - gocritic
+    - gosec
+    - misspell
+    - nilerr
+    - revive
+    - unparam
+    - wsl_v5
+  settings:
+    wsl_v5:
+      # Separate control flow, declarations and completed blocks.
+      cuddle-max-statements: 0
+      enable:
+        - after-block
+        - after-decl
+        - after-defer
+        - cuddle-group
+      # Allow a blank line between an assignment and its error check.
+      disable:
+        - err
+        - decl
+    depguard:
+      rules:
+        # The Bash bridge is temporary; only the entry point may route to it.
+        bridge:
+          files:
+            - "$all"
+            - "!**/internal/cli/**"
+            - "!**/internal/bridge/**"
+            # The migration catalogue reports which handlers the bridge implements.
+            - "!**/test/catalogue.go"
+          deny:
+            - pkg: github.com/TaitoUnited/taito-cli/internal/bridge
+              desc: only internal/cli may depend on the Bash bridge
+    errcheck:
+      # Output policy: build a report in a strings.Builder (whose Fprint*
+      # writes cannot fail) and check the single write to the real output.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+    forbidigo:
+      forbid:
+        - pattern: ^exec\.Command(Context)?$
+          msg: run external tools through process.Runner so they are traced, interruptible and testable
+    gosec:
+      excludes:
+        # A CLI that runs tools and manages project files by design:
+        - G204 # subprocess launched with variable arguments
+        - G301 # directory permissions (follows the user's umask)
+        - G304 # file path from variable
+        - G306 # file permissions (follows the user's umask)
+        - G104 # unhandled errors (duplicates errcheck)
+        - G702 # command injection through taint analysis
+        - G703 # path traversal through taint analysis
+    revive:
+      rules:
+        # Default revive rules minus doc comment requirements, which are noise
+        # in internal packages.
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: var-declaration
+        - name: var-naming
+  exclusions:
+    presets:
+      - std-error-handling # unchecked Close/Remove in defers and cleanup paths
+    rules:
+      # Tests use literal secrets and read repository files on purpose.
+      - path: _test\.go
+        linters: [gosec]
+      # The runner itself and the database proxy supervisor own child processes.
+      - path: internal/process/
+        linters: [forbidigo]
+      - path: internal/database/proxy\.go
+        linters: [forbidigo]
+
+formatters:
+  enable:
+    - gofmt
+  settings:
+    gofmt:
+      simplify: true

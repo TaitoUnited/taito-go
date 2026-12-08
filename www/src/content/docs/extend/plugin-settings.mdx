@@ -1,0 +1,177 @@
+---
+title: Plugin settings and environments
+description: List a plugin in taito.yaml, give it settings, limit it to some environments and override its settings per environment.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+A project enables a plugin by listing it under `plugins` in `taito.yaml`. The
+entry gives the plugin the values of the settings that its manifest declares,
+and can limit the plugin to some environments.
+
+## Before you start
+
+- You have a plugin manifest, your own (see
+  [Writing a plugin](/extend/plugins/)) or a remote one (see
+  [Remote plugins](/extend/remote-plugins/)).
+- Read [Environments](/concepts/environments/) for how environment blocks
+  override the base settings.
+
+## Steps
+
+The examples use a `notify` plugin whose manifest declares a required
+`channel` setting and a `dryRun` setting that defaults to `false`.
+
+<Steps>
+
+1. List the manifest, relative to the project root:
+
+   ```yaml title="taito.yaml"
+   plugins:
+     - plugins/notify/taito-plugin.yaml
+   ```
+
+2. Give the required setting. An entry with settings is a mapping with a
+   `path`:
+
+   ```yaml title="taito.yaml"
+   plugins:
+     - path: plugins/notify/taito-plugin.yaml
+       settings:
+         channel: '#dev'
+   ```
+
+3. Override a setting in one environment under
+   `environments.ENV.plugins.NAME.settings`, where `NAME` is the `name` of the
+   manifest:
+
+   ```yaml title="taito.yaml"
+   environments:
+     dev: {}
+     prod:
+       plugins:
+         notify:
+           settings:
+             channel: '#prod'
+   ```
+
+4. Check every environment:
+
+   ```sh
+   taito config validate
+   ```
+
+</Steps>
+
+## Expected result
+
+`taito config validate` prints `Valid configuration: PATH`. Problems point at
+the line and column of `taito.yaml`, such as:
+
+```text
+taito: taito.yaml:13:7: plugin notify: unknown setting "chanel"; did you mean "channel"?
+taito.yaml:11:5: plugin notify: set required setting "channel"; limit the plugin with environments to set it per environment only
+taito: taito.yaml:20:19: environment "prod": plugin notify: setting dryRun: want a boolean, got a string
+```
+
+## How settings are resolved
+
+- An environment's settings are merged onto the settings of the entry like
+  the rest of the environment block: a value replaces the base value, and
+  `null` removes it so that the default of the manifest applies.
+- Taito checks the settings when it loads the configuration, for every
+  environment in which the plugin applies: an unknown setting (with the
+  closest name as a suggestion), a value of the wrong type and a missing
+  required setting are errors. Defaults fill the rest.
+- A required setting of a plugin without `environments` needs a value in the
+  base configuration.
+- The settings are resolved once per command, when Taito plans it. Steps get
+  them in `settings` of the [context](/extend/plugins/#the-step-protocol), also
+  those that a Bash handler runs in a child process.
+
+## Variations
+
+### Limit a plugin to some environments
+
+`environments` limits the commands, steps, hooks, providers and tasks of the
+plugin to the listed environments, which must be defined under
+`environments`:
+
+```yaml title="taito.yaml"
+plugins:
+  - path: plugins/notify/taito-plugin.yaml
+    environments: [prod]
+    settings:
+      channel: '#prod'
+environments:
+  dev: {}
+  prod: {}
+```
+
+Outside those environments `taito task list` leaves out the tasks of the
+plugin, and `taito task run` explains where the plugin is enabled:
+
+```text
+taito: task "notify.hello" is from plugin notify, which is not enabled in project defaults; it is enabled in prod
+```
+
+A command without `--env`, or for an environment that `taito.yaml` does not
+define, uses the base configuration, so only plugins without `environments`
+apply. A deployment workflow of an environment that runs a task of a plugin
+that is not enabled there is a configuration error.
+
+### Several plugins
+
+Plugins of `taito.yaml` apply in the order of the list. Two plugins cannot
+have the same `name`. Environments cannot change the list; they only override
+settings.
+
+```yaml title="taito.yaml"
+plugins:
+  - plugins/audit/taito-plugin.yaml # a path
+  - path: git+https://github.com/acme/taito-plugins.git#v1.4.0:vault
+    settings:
+      address: https://vault.example.com
+      paths: [secret/shared]
+    environments: [dev, prod]
+environments:
+  dev: {}
+  prod:
+    plugins:
+      acme-vault:
+        settings:
+          paths: null # back to the default
+```
+
+### Projects with Taito CLI 1.x plugins
+
+A project can also enable plugins with `legacy.plugins` (or `taito_plugins`
+of `taito-config.sh`) and extensions with `taito_extensions`.
+
+- Plugins of `taito.yaml` come after the plugins of `taito_plugins` and
+  `taito_global_plugins`: their hooks run after the hooks of those plugins,
+  and steps anchored to the same step run after theirs.
+- A manifest that `taito_plugins` already enables is not added twice; it gets
+  its settings from `taito.yaml` in the environments of the entry.
+- Only `taito.yaml` gives settings. An extension that `taito_plugins` enables
+  gets the defaults of its settings, so an extension with required settings
+  must also be listed in `taito.yaml`; otherwise every command fails, and
+  `taito config validate` and `taito doctor` report it.
+
+## Troubleshooting
+
+| Symptom                                                               | Fix                                                                                                      |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `unknown setting "NAME"`                                              | The manifest does not declare the setting. Use the suggested name, or check the manifest.                |
+| `set required setting "NAME"`                                         | Give the setting in the entry, or limit the plugin with `environments` and set it in those environments. |
+| `setting NAME: want a boolean, got a string`                          | Give a value of the setting's type. Quote only strings.                                                  |
+| `task "PLUGIN.TASK" is from plugin PLUGIN, which is not enabled in …` | Run the task with `--env` set to an environment of the plugin entry.                                     |
+| `environment "NAME" is not defined`                                   | Add the environment under `environments`.                                                                |
+
+## Related
+
+- [plugins reference](/reference/config/plugins/)
+- [environments reference](/reference/config/environments/)
+- [Writing a plugin](/extend/plugins/)
+- [Remote plugins](/extend/remote-plugins/)
+- [Environment overrides](/guides/configure/environment-overrides/)

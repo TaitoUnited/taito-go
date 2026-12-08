@@ -1,0 +1,178 @@
+---
+title: Remote plugins
+description: Use plugins from git repositories and tar.gz archives, with pinned sources, the plugin cache, taito extension fetch and the security model.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A plugin can come from a git repository or a tar.gz archive instead of the
+project. Remote sources must be pinned to a ref or a checksum, so that every
+checkout of the project runs the same plugin. Taito fetches them into a local
+cache, and they work offline once cached.
+
+## Before you start
+
+- Read [Writing a plugin](/extend/plugins/) for what a plugin is, and
+  [Plugin settings and environments](/extend/plugin-settings/) for the
+  `plugins` entries of `taito.yaml`.
+- `git` must be installed for git sources.
+
+## Steps
+
+<Steps>
+
+1. Add the source to `plugins` in `taito.yaml`, pinned to a tag:
+
+   ```yaml title="taito.yaml"
+   plugins:
+     - path: git+https://github.com/acme/taito-plugins.git#v1.4.0:vault
+       settings:
+         address: https://vault.example.com
+   ```
+
+   `:vault` is the directory of the repository that has `taito-plugin.yaml`.
+
+2. Fetch the plugin into the cache and validate the configuration:
+
+   ```sh
+   taito extension fetch
+   taito config validate
+   ```
+
+3. Check what is cached:
+
+   ```sh
+   taito doctor
+   ```
+
+4. To upgrade, change the pin in `taito.yaml`, such as `#v1.5.0`, and commit
+   the change. The next command fetches the new version.
+
+</Steps>
+
+## Expected result
+
+A command that needs a plugin that is not cached fetches it first and prints:
+
+```text
+Fetching plugin taito-plugins from https://github.com/acme/taito-plugins.git@v1.4.0
+```
+
+Before the plugin is fetched, `taito config validate` checks the source but
+not the manifest:
+
+```text
+note: plugin git+https://github.com/acme/taito-plugins.git#v1.4.0:vault is not fetched; its manifest was not checked (run 'taito extension fetch' or 'taito config validate --fetch')
+```
+
+`taito doctor` lists each remote plugin with its ref and resolved commit or
+checksum, and whether it is cached.
+
+## Source formats
+
+```yaml title="taito.yaml"
+plugins:
+  # A tag, branch or commit; :SUBDIR is optional
+  - git+https://github.com/acme/taito-plugins.git#v1.4.0:vault
+  # A private repository over ssh, pinned to a commit
+  - path: git+ssh://git@github.com/acme/private-plugins.git#3f2c9a1e:deploy/taito-plugin.yaml
+    settings: { region: eu }
+  # An archive pinned by its sha256 checksum
+  - https://example.com/acme-vault-1.0.tar.gz#sha256=9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08:acme-vault-1.0
+```
+
+| Form                                            | Notes                                                                                                                  |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `git+https://HOST/ORG/REPO.git#REF[:SUBDIR]`    | `REF` is a tag, branch or commit and is required.                                                                      |
+| `git+ssh://USER@HOST/ORG/REPO.git#REF[:SUBDIR]` | As above, over ssh.                                                                                                    |
+| `https://HOST/PATH.tar.gz#sha256=HEX[:SUBDIR]`  | Also `.tgz`. The sha256 checksum is required and checked before anything is extracted. Plain `http://` is not allowed. |
+
+- `SUBDIR` points at the manifest, or at the directory that has
+  `taito-plugin.yaml`. Without it, the manifest of a git source is at the root
+  of the repository, and that of an archive is at its root or in its only
+  top-level directory, as in archives of a repository.
+- A source without its ref or checksum, the `git@HOST:…` form, and credentials
+  in the URL are configuration errors that show the expected form.
+
+## The cache
+
+- Remote plugins are fetched into `~/.taito/plugins`, or
+  `$TAITO_HOME/.taito/plugins` when `TAITO_HOME` is set: one entry for each URL
+  and ref or checksum. Sources that differ only by `SUBDIR` share an entry.
+- Taito fetches on the host, while it reads `taito.yaml` and before it starts
+  the tools container. The container finds the cache through the `~/.taito`
+  mount.
+- A branch or tag stays at the commit it was first fetched at.
+  `taito extension fetch --update` fetches branches, tags and abbreviated
+  commits again, which moves them to their current commits. A full commit (40,
+  or for SHA-256 repositories 64, hex digits) or a checksum cannot change, so
+  `--update` leaves it as cached and reports it as
+  `pinned to commit X, up to date` (or `pinned to sha256 X, up to date`).
+- Taito fetches every remote plugin that `taito.yaml` lists, also those whose
+  `environments` do not include the current environment: validating the
+  configuration, such as the settings overrides of every environment and the
+  tasks that a plugin owns, needs every manifest.
+
+<Aside type="tip">
+  Pin to a full commit or a checksum for reproducible builds. Use a tag for
+  readability, and a branch only while developing the plugin.
+</Aside>
+
+## Variations
+
+### Private repositories
+
+Git runs as you would run it: private repositories work with your git
+credential helper (`git+https://`) or your ssh agent and keys (`git+ssh://`).
+Do not put tokens in `taito.yaml`. Without a terminal, git fails instead of
+asking for credentials, so provide credentials in CI/CD through the credential
+helper or an ssh key.
+
+### CI/CD
+
+Fetch the plugins before the pipeline goes offline, or bake them into the CI
+image, by fetching with the same `TAITO_HOME` that the pipeline uses:
+
+```sh
+TAITO_HOME=/opt/taito taito extension fetch
+```
+
+Later commands with `TAITO_HOME=/opt/taito` find the plugins in
+`/opt/taito/.taito/plugins` and do not fetch them again. To fail early on a
+broken manifest, run `taito config validate --fetch` in the pipeline.
+
+## Security model
+
+Fetching runs nothing from the fetched files:
+
+- Git fetches only the ref (`git fetch --depth 1`) and Taito keeps no `.git`
+  directory.
+- Git runs without hooks (also those of your `core.hooksPath`), git templates
+  and fsmonitor, and without Git LFS smudging (`GIT_LFS_SKIP_SMUDGE=1`; LFS
+  files stay pointer files). Local `file://` repositories are not allowed.
+- Archives are limited to 256 MiB. Entries outside the archive, hard links
+  and device files are rejected.
+- In both, absolute symbolic links are rejected, and relative ones must
+  resolve inside the fetched files.
+
+A plugin runs with your permissions once a command uses it, like any other
+code in the project. Review a plugin before you pin it, and review the diff
+when you move the pin.
+
+## Troubleshooting
+
+| Symptom                                                       | Fix                                                                                               |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `plugin source "…": pin a tag, branch or commit: …`           | Add `#REF` to the git source.                                                                     |
+| `plugin source "…": plain http is not allowed; use …`         | Use `https://` and add `#sha256=HEX`.                                                             |
+| `do not put credentials in taito.yaml`                        | Remove the user and token from the URL; configure a git credential helper or an ssh key instead.  |
+| A branch pin does not pick up new commits                     | Run `taito extension fetch --update`.                                                             |
+| Git fails in CI/CD without asking for a password              | Git cannot prompt without a terminal. Configure the credential helper or ssh key in the pipeline. |
+| `note: plugin … is not fetched; its manifest was not checked` | Run `taito extension fetch` or `taito config validate --fetch`.                                   |
+
+## Related
+
+- [taito extension fetch](/reference/cli/extension/#taito-extension-fetch)
+- [plugins reference](/reference/config/plugins/)
+- [Plugin settings and environments](/extend/plugin-settings/)
+- [Writing a plugin](/extend/plugins/)

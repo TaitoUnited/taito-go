@@ -1,0 +1,599 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+)
+
+const fixtureConfig = `version: 1
+tasks:
+  lint:
+    command: [echo, lint]
+compose:
+  projectName: demo
+  targets:
+    web: app
+kubernetes:
+  context: ctx
+  namespace: ns
+  selector: app=demo
+  targets:
+    web:
+      selector: app=web
+      controller: deployment/web
+environments:
+  dev:
+    kubernetes:
+      context: dev-ctx
+`
+
+type result struct {
+	stdout, stderr string
+	err            error
+	runner         *processtest.Runner
+}
+
+// invoke runs taito-go with args in a project created from config.
+func invoke(t *testing.T, config string, args ...string) result {
+	t.Helper()
+	directory := t.TempDir()
+
+	if config != "" {
+		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var stdout, stderr bytes.Buffer
+
+	runner := &processtest.Runner{}
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	err := run(context.Background(), app, args)
+
+	return result{stdout.String(), stderr.String(), err, runner}
+}
+
+func TestRootHelpListsEveryNativeCommand(t *testing.T) {
+	out := invoke(t, "", "--help")
+
+	if out.err != nil {
+		t.Fatal(out.err)
+	}
+
+	root := newRoot(&App{})
+
+	for _, cmd := range entries(root) {
+		if !strings.Contains(out.stdout, synopsis(cmd)) {
+			t.Errorf("help lacks %q", synopsis(cmd))
+		}
+	}
+
+	for _, want := range []string{"task run NAME [ARG ...]", "kubernetes exec TARGET [INDEX] COMMAND [ARG ...]", "--plan", "--legacy-help"} {
+		if !strings.Contains(out.stdout, want) {
+			t.Errorf("help lacks %q", want)
+		}
+	}
+}
+
+func TestRouting(t *testing.T) {
+	root := newRoot(&App{})
+
+	for _, test := range []struct {
+		args   []string
+		native bool
+	}{
+		{[]string{"task", "run", "x"}, true},
+		{[]string{"task"}, true},
+		{[]string{"kubernetes", "exec", "--env", "dev", "web", "sh"}, true},
+		{[]string{"config", "validate"}, true},
+		{[]string{"terraform", "module", "plan", "app"}, true},
+		{[]string{"secret", "read", "x"}, true},
+		{[]string{"database", "migrate", "deploy", "db"}, true},
+		// Names that also exist in the Bash CLI stay there.
+		{[]string{"config"}, false},
+		{[]string{"terraform"}, false},
+		{[]string{"secret", "show:dev"}, false},
+		{[]string{"env", "merge:dev"}, false},
+		{[]string{"-v", "status:dev"}, false},
+	} {
+		if got := isNative(root, test.args); got != test.native {
+			t.Errorf("isNative(%q) = %v, want %v", test.args, got, test.native)
+		}
+	}
+}
+
+func TestEveryNativeCommandHasHelp(t *testing.T) {
+	root := newRoot(&App{})
+
+	for _, cmd := range entries(root) {
+		args := append(strings.Fields(strings.TrimPrefix(cmd.CommandPath(), rootName)), "--help")
+		out := invoke(t, "", args...)
+
+		if out.err != nil {
+			t.Errorf("%s: %v", strings.Join(args, " "), out.err)
+			continue
+		}
+
+		if !strings.Contains(out.stdout, "Usage: taito-go "+strings.Join(args[:len(args)-1], " ")) {
+			t.Errorf("%s printed:\n%s", strings.Join(args, " "), out.stdout)
+		}
+	}
+}
+
+func TestUsageErrorsExitWithStatusTwo(t *testing.T) {
+	for _, args := range [][]string{
+		{"kubernetes", "nope"},
+		{"kubernetes", "scale", "web"},
+		{"compose", "start", "--unknown"},
+		{"task", "run"},
+		{"task", "list", "--output=yaml"},
+		{"task", "list", "--env=bad name"},
+		{"doctor", "--plan"},
+		{"config", "validate", "--output=json"},
+		{"compose", "stop", "-o", "json"},
+		{"database", "proxy", "db", "--"},
+	} {
+		out := invoke(t, fixtureConfig, args...)
+		code, message := exitStatus(out.err)
+
+		if code != 2 || !strings.Contains(message, "--help' for usage") {
+			t.Errorf("%q: exit %d, %q", args, code, message)
+		}
+	}
+}
+
+func TestPlanPrintsShellCommandsWithoutRunningThem(t *testing.T) {
+	out := invoke(t, fixtureConfig, "compose", "exec", "--plan", "--index=1", "web", "printf", "%s", "two words")
+
+	if out.err != nil {
+		t.Fatal(out.err)
+	}
+
+	if len(out.runner.Calls) != 0 {
+		t.Fatalf("plan ran %s", out.runner.Text())
+	}
+
+	if !strings.Contains(out.stdout, "docker compose --project-name demo exec --index 2 -T -- app printf %s 'two words'") {
+		t.Fatalf("plan output:\n%s", out.stdout)
+	}
+
+	out = invoke(t, fixtureConfig, "compose", "--output=json", "-n", "stop")
+
+	var report struct {
+		Steps []struct{ Arguments []string } `json:"steps"`
+	}
+
+	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil || len(report.Steps) != 1 {
+		t.Fatalf("json plan %q: %v", out.stdout, err)
+	}
+}
+
+func TestLoadImageArchives(t *testing.T) {
+	want := []string{"docker load --input 'web tester.docker'", "docker load --input web.docker"}
+
+	for _, mode := range []string{"run", "plan"} {
+		t.Run(mode, func(t *testing.T) {
+			args := []string{"image", "load", "web tester.docker", "web.docker"}
+
+			if mode == "plan" {
+				args = append(args, "--plan", "--output=json")
+			}
+
+			out := invoke(t, fixtureConfig, args...)
+
+			if out.err != nil {
+				t.Fatal(out.err)
+			}
+
+			if mode == "run" {
+				if got := out.runner.Lines(); !slices.Equal(got, want) {
+					t.Fatalf("ran %v, want %v", got, want)
+				}
+
+				return
+			}
+
+			var report struct {
+				Steps []struct{ Arguments []string } `json:"steps"`
+			}
+
+			if err := json.Unmarshal([]byte(out.stdout), &report); err != nil {
+				t.Fatal(err)
+			}
+
+			if len(out.runner.Calls) != 0 || len(report.Steps) != len(want) ||
+				!slices.Equal(report.Steps[0].Arguments, []string{"docker", "load", "--input", "web tester.docker"}) {
+				t.Fatalf("calls: %v, plan: %s", out.runner.Lines(), out.stdout)
+			}
+		})
+	}
+}
+
+func TestLocalDatabaseProxy(t *testing.T) {
+	config := `version: 1
+databases:
+  app:
+    dialect: postgres
+    host: db
+    name: demo
+    user: app
+    proxy:
+      local:
+        port: 15432
+`
+
+	for _, test := range []struct {
+		name string
+		args []string
+		text string
+		runs []string
+	}{
+		{name: "published", text: "- port: 15432"},
+		{name: "override", args: []string{"15433", "--output=json"}, text: `"host":"127.0.0.1","port":"15433","database":"demo"`},
+		{name: "run", args: []string{"--", "client", "two words"}, runs: []string{"client 'two words'"}},
+		{name: "plan", args: []string{"--plan", "--output=json", "--", "client", "two words"}, text: `"arguments":["client","two words"]`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			out := invoke(t, config, append([]string{"database", "proxy", "app"}, test.args...)...)
+
+			if out.err != nil {
+				t.Fatal(out.err)
+			}
+
+			if !strings.Contains(out.stdout, test.text) || !slices.Equal(out.runner.Lines(), test.runs) {
+				t.Fatalf("output %q, ran %v", out.stdout, out.runner.Lines())
+			}
+
+			// The command runs in the current directory, as with the other proxies.
+			if strings.Contains(out.stdout, `"directory"`) || len(out.runner.Calls) > 0 && out.runner.Calls[0].Directory != "" {
+				t.Fatalf("command does not run in the current directory: %q, %+v", out.stdout, out.runner.Calls)
+			}
+		})
+	}
+}
+
+func TestDatabaseImportStopsAtTheFirstError(t *testing.T) {
+	const config = `version: 1
+databases:
+  app: {dialect: postgres, host: db, name: demo, user: admin, passwordEnv: TAITO_TEST_DB_PASSWORD}
+  shop: {dialect: mysql, host: db, name: shop, user: admin, passwordEnv: TAITO_TEST_DB_PASSWORD}
+`
+
+	t.Setenv("TAITO_TEST_DB_PASSWORD", "import-password")
+
+	out := invoke(t, config, "database", "import", "--single-transaction", "app", "fix.sql")
+
+	if out.err != nil || !strings.Contains(out.runner.Text(), "-v ON_ERROR_STOP=1 -f ") ||
+		!strings.HasSuffix(out.runner.Text(), "fix.sql --single-transaction") {
+		t.Fatalf("ran %q: %v", out.runner.Text(), out.err)
+	}
+
+	var usage UsageError
+
+	if out := invoke(t, config, "database", "import", "--single-transaction", "shop", "fix.sql"); !errors.As(out.err, &usage) || len(out.runner.Calls) > 0 {
+		t.Fatalf("mysql: ran %q: %v", out.runner.Text(), out.err)
+	}
+}
+
+func TestDatabaseLifecyclePlanAndConfirmation(t *testing.T) {
+	const config = `version: 1
+databases:
+  app: {dialect: postgres, host: db, name: demo, user: admin, passwordEnv: TAITO_TEST_DB_PASSWORD}
+`
+
+	t.Setenv("TAITO_TEST_DB_PASSWORD", "lifecycle-password")
+
+	for _, test := range []struct {
+		name           string
+		options        []string
+		expectArgument string
+		wantCalls      bool
+		wantError      bool
+	}{
+		{name: "preview", options: []string{"--plan", "--output=json"}, expectArgument: "DROP DATABASE IF EXISTS"},
+		{name: "confirmed", options: []string{"--yes"}, expectArgument: "DROP DATABASE IF EXISTS", wantCalls: true},
+		{name: "batch without confirmation", wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			out := invoke(t, config, append([]string{"database", "recreate", "app"}, test.options...)...)
+
+			if (out.err != nil) != test.wantError || (len(out.runner.Calls) != 0) != test.wantCalls {
+				t.Fatalf("ran %v and returned %v", out.runner.Lines(), out.err)
+			}
+
+			if !strings.Contains(out.stdout+out.runner.Text(), test.expectArgument) || strings.Contains(out.stdout, "lifecycle-password") {
+				t.Fatalf("output %q, ran %v", out.stdout, out.runner.Lines())
+			}
+
+			if test.wantCalls && !slices.Contains(out.runner.Calls[0].Secrets, "PGPASSWORD=lifecycle-password") {
+				t.Fatal("authenticated execution did not receive the password")
+			}
+		})
+	}
+}
+
+func TestEnvironmentOptionWorksAnywhereBeforeTheTarget(t *testing.T) {
+	for _, args := range [][]string{
+		{"--env", "dev", "kubernetes", "scale", "web", "3"},
+		{"kubernetes", "--env=dev", "scale", "web", "3"},
+		{"kubernetes", "scale", "-e", "dev", "web", "3"},
+		{"kubernetes", "scale", "web", "3", "--env=dev"},
+	} {
+		if args[0] == "--env" {
+			// Options before the command name belong to the Bash CLI.
+			continue
+		}
+
+		out := invoke(t, fixtureConfig, args...)
+
+		if out.err != nil {
+			t.Fatalf("%q: %v", args, out.err)
+		}
+
+		if got := out.runner.Text(); got != "kubectl --context dev-ctx --namespace ns scale --replicas=3 deployment/web" {
+			t.Errorf("%q ran %s", args, got)
+		}
+	}
+}
+
+func TestPassthroughKeepsToolOptions(t *testing.T) {
+	for _, test := range []struct {
+		args []string
+		ran  string
+		warn bool
+	}{
+		{[]string{"compose", "run", "web", "npm", "--output=json", "--env-file", "x"}, "--entrypoint npm -- app --output=json --env-file x", true},
+		{[]string{"compose", "run", "web", "docker", "run", "--env", "A=1", "--env=application"}, "--entrypoint docker -- app run --env A=1 --env=application", true},
+		{[]string{"compose", "run", "web", "npm", "--", "--plan", "--env", "dev"}, "--entrypoint npm -- app -- --plan --env dev", false},
+		{[]string{"compose", "run", "--", "web", "npm", "--plan"}, "--entrypoint npm -- app --plan", false},
+	} {
+		out := invoke(t, fixtureConfig, test.args...)
+
+		if out.err != nil {
+			t.Fatalf("%q: %v", test.args, out.err)
+		}
+
+		if got := out.runner.Text(); !strings.HasSuffix(got, test.ran) {
+			t.Errorf("%q ran %s", test.args, got)
+		}
+
+		if warned := strings.Contains(out.stderr, "is passed on to the command; put it before web"); warned != test.warn {
+			t.Errorf("%q: warning %q", test.args, out.stderr)
+		}
+	}
+}
+
+func TestPassthroughRefusesMisplacedTaitoOptions(t *testing.T) {
+	for _, test := range []struct {
+		args      []string
+		corrected string
+	}{
+		{[]string{"task", "run", "lint", "--plan"}, "taito task run --plan lint"},
+		{[]string{"kubernetes", "exec", "web", "--plan", "ls"}, "taito kubernetes exec --plan web ls"},
+		{[]string{"compose", "exec", "--index", "1", "web", "env", "--env", "dev"}, "taito compose exec --index=1 --env dev web env"},
+		{[]string{"compose", "run", "web", "npm", "test", "--env=dev"}, "taito compose run --env=dev web npm test"},
+	} {
+		out := invoke(t, fixtureConfig, test.args...)
+
+		var usage UsageError
+
+		if !errors.As(out.err, &usage) || !strings.Contains(out.err.Error(), "\n  "+test.corrected+"\n") {
+			t.Errorf("%q: %v", test.args, out.err)
+		}
+
+		if ran := out.runner.Text(); ran != "" {
+			t.Errorf("%q ran %s", test.args, ran)
+		}
+	}
+}
+
+func TestExitStatus(t *testing.T) {
+	step := &process.StepError{Index: 2, Total: 3, Command: process.New("", "helm", "upgrade", "app"), Err: processtest.ExitError(4)}
+
+	for _, test := range []struct {
+		err     error
+		code    int
+		message string
+	}{
+		{processtest.ExitError(4), 4, ""},
+		{step, 4, "step 2 of 3 failed: helm upgrade app"},
+		{process.Interrupted{Signal: syscall.SIGINT}, 130, ""},
+		{errors.New("boom"), 1, "boom"},
+	} {
+		code, message := exitStatus(test.err)
+
+		if code != test.code || message != test.message {
+			t.Errorf("exitStatus(%v) = %d, %q", test.err, code, message)
+		}
+	}
+}
+
+func TestCompletion(t *testing.T) {
+	for _, test := range []struct {
+		prefix string
+		want   []string
+		absent []string
+	}{
+		{"kubernetes", []string{"kubernetes exec", "kubernetes status"}, nil},
+		{"kubernetes sc", []string{"kubernetes scale"}, nil},
+		{"kubernetes scale", []string{"kubernetes scale --env=dev", "kubernetes scale web"}, nil},
+		{"kubernetes scale --env=d", []string{"kubernetes scale --env=dev"}, nil},
+		{"kubernetes scale --env=dev w", []string{"kubernetes scale --env=dev web"}, nil},
+		{"task run", []string{"task run lint"}, nil},
+		{"compose down", []string{"compose down --env=dev"}, nil},
+		{"kubernetes scale -e dev", []string{"kubernetes scale -e dev web"}, []string{"kubernetes scale -e dev --env=dev"}},
+		{"kubernetes scale -e d", []string{"kubernetes scale -e dev"}, nil},
+		{"kubernetes scale -edev w", []string{"kubernetes scale -edev web"}, nil},
+		{"kubernetes scale --env", []string{"kubernetes scale --env dev"}, nil},
+		{"compose logs --index 1 w", []string{"compose logs --index 1 web"}, nil},
+		{"compose logs --index", nil, []string{"compose logs --index web"}},
+	} {
+		out := invoke(t, fixtureConfig, "-q", "autocomplete", test.prefix)
+
+		if out.err != nil {
+			t.Fatalf("%q: %v", test.prefix, out.err)
+		}
+
+		lines := strings.Split(strings.TrimSpace(out.stdout), "\n")
+
+		for _, want := range test.want {
+			found := false
+
+			for _, line := range lines {
+				found = found || line == want
+			}
+
+			if !found {
+				t.Errorf("autocomplete %q lacks %q:\n%s", test.prefix, want, out.stdout)
+			}
+		}
+
+		for _, unwanted := range test.absent {
+			if slices.Contains(lines, unwanted) {
+				t.Errorf("autocomplete %q suggests %q:\n%s", test.prefix, unwanted, out.stdout)
+			}
+		}
+	}
+}
+
+func TestBinaryDetection(t *testing.T) {
+	for value, want := range map[string]bool{"token\n": false, "tab\tand\r\n": false, "äö": false, "\x00\x01": true, "\xff": true, "\x1b[2J": true} {
+		if got := binary([]byte(value)); got != want {
+			t.Errorf("binary(%q) = %v", value, got)
+		}
+	}
+}
+
+func TestDoctorStrictChecksVersions(t *testing.T) {
+	bin := t.TempDir()
+
+	for _, name := range []string{"docker", "git", "helm", "kubectl"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Setenv("PATH", bin)
+	t.Setenv("TAITO_GO_CONTAINER_RUNNER", filepath.Join(bin, "git"))
+
+	config := fixtureConfig + "deployments:\n  helm:\n    app: {name: app, chart: chart}\n"
+
+	for _, test := range []struct {
+		helm string
+		ok   bool
+	}{{"v3.18.6+gabc", true}, {"v2.17.0", false}} {
+		directory := t.TempDir()
+
+		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		var stdout bytes.Buffer
+
+		runner := &processtest.Runner{}
+		runner.On("helm", "version").Returns(test.helm + "\n")
+		runner.On("kubectl", "version").Returns("Client Version: v1.31.0\n")
+		runner.On("docker", "compose", "version").Returns("2.29.1\n")
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		err := run(context.Background(), app, []string{"doctor", "--strict"})
+
+		if (err == nil) != test.ok {
+			t.Errorf("helm %s: err = %v\n%s", test.helm, err, stdout.String())
+		}
+
+		if !strings.Contains(stdout.String(), "("+test.helm+")") {
+			t.Errorf("helm %s: version missing:\n%s", test.helm, stdout.String())
+		}
+	}
+
+	// Without --strict no tool runs and problems do not fail the command.
+	out := invoke(t, fixtureConfig+"deployments:\n  helm:\n    app: {name: app, chart: chart}\n", "doctor")
+
+	if out.err != nil || len(out.runner.Calls) != 0 {
+		t.Fatalf("doctor: %v, ran %s", out.err, out.runner.Text())
+	}
+}
+
+func TestVerboseTracesTheInjectedRunner(t *testing.T) {
+	out := invoke(t, fixtureConfig, "kubernetes", "scale", "-v", "web", "3")
+
+	if out.err != nil {
+		t.Fatal(out.err)
+	}
+
+	if len(out.runner.Calls) != 1 || !strings.Contains(out.stderr, "kubectl --context ctx") {
+		t.Fatalf("ran %v, stderr %q", out.runner.Lines(), out.stderr)
+	}
+}
+
+func TestReportAlignsValues(t *testing.T) {
+	var out bytes.Buffer
+
+	report := newReport(&out)
+	report.text("Heading")
+	report.line("Short", "a\tb")
+	report.line("A longer label", 1)
+
+	if err := report.flush(); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "Heading\nShort           a\tb\nA longer label  1\n"; out.String() != want {
+		t.Fatalf("report:\n%q\nwant\n%q", out.String(), want)
+	}
+}
+
+func TestPluginTasksFollowEnvironments(t *testing.T) {
+	directory := t.TempDir()
+
+	for name, content := range map[string]string{
+		"taito.yaml": "version: 1\nplugins: [{path: acme.yaml, environments: [dev]}]\nenvironments: {dev: {}, prod: {}}\n",
+		"acme.yaml":  "version: 1\nname: acme\ntasks: {seed: {command: [pwd]}}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(directory, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	invokeIn := func(args ...string) result {
+		var stdout, stderr bytes.Buffer
+
+		runner := &processtest.Runner{}
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		err := run(context.Background(), app, args)
+
+		return result{stdout.String(), stderr.String(), err, runner}
+	}
+
+	for environment, listed := range map[string]bool{"dev": true, "prod": false} {
+		for _, args := range [][]string{{"task", "list"}, {"config", "explain"}} {
+			out := invokeIn(append(args, "--env="+environment)...)
+
+			if out.err != nil || strings.Contains(out.stdout, "acme.seed") != listed {
+				t.Errorf("%s %v: %q, %v", environment, args, out.stdout, out.err)
+			}
+		}
+	}
+
+	out := invokeIn("task", "run", "--env=prod", "acme.seed")
+
+	if want := `task "acme.seed" is from plugin acme, which is not enabled in prod; it is enabled in dev`; out.err == nil ||
+		out.err.Error() != want || len(out.runner.Calls) != 0 {
+		t.Fatalf("error %v, ran %v", out.err, out.runner.Lines())
+	}
+
+	if out := invokeIn("config", "validate"); out.err != nil {
+		t.Fatal(out.err)
+	}
+}

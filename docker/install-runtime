@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+
+stage="${TAITO_RUNTIME_DESTDIR:-}"
+checkout="${stage}/taito-cli"
+prefix="${stage}/usr/local"
+install -d "${prefix}/bin"
+if [ ! -d "${checkout}/docker/runtime" ]; then
+  echo 'Missing compiled Taito Go runtimes. Run release/build-runtime docker/runtime linux_amd64 linux_arm64 first.' >&2
+  exit 1
+fi
+
+case $(uname -m) in
+  x86_64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) echo 'Unsupported architecture for the Taito Go runtime.' >&2; exit 1 ;;
+esac
+binary="${checkout}/docker/runtime/linux_${arch}"
+if [ ! -x "${binary}" ]; then
+  printf 'Missing compiled Taito Go runtime: %s\n' "${binary}" >&2
+  exit 1
+fi
+# Install the matching runtime for this tool image.
+install -d "${prefix}/lib/taito"
+install -m 755 "${binary}" "${prefix}/lib/taito/taito-go"
+ln -sfn /usr/local/lib/taito/taito-go "${prefix}/bin/taito-go"
+ln -sfn /usr/local/lib/taito/taito-go "${prefix}/bin/taito"
+rm -rf -- "${checkout}/docker/runtime"

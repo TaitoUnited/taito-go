@@ -1,0 +1,85 @@
+---
+title: Load images
+description: Load Docker image archives, such as images saved by a CI build, into the local Docker engine with taito image load.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+`taito image load FILE [FILE ...]` loads one or more image archives into the
+local Docker engine. Use it to run images that another machine or a CI job
+built and saved with `docker save`, without pulling them from a registry.
+
+## Before you start
+
+- Install Docker. `image load` does not read the `images` section, so it works
+  in any project that has a `taito.yaml`.
+- Get the archives, for example by downloading the artifacts of a CI job.
+
+## Steps
+
+<Steps>
+
+1. Check the commands that Taito runs. Relative paths start at the project
+   root:
+
+   ```sh
+   taito image load --plan dist/web.tar dist/worker.tar
+   ```
+
+2. Load the archives:
+
+   ```sh
+   taito image load dist/web.tar dist/worker.tar
+   ```
+
+3. Check that the images are there:
+
+   ```sh
+   docker image ls
+   ```
+
+</Steps>
+
+## Expected result
+
+Taito runs one `docker load` per archive, in the order you gave them, and stops
+at the first failure:
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    project defaults
+cd /home/me/acme && docker load --input dist/web.tar
+cd /home/me/acme && docker load --input dist/worker.tar
+```
+
+Each `docker load` prints `Loaded image: NAME:TAG` for the images in its
+archive.
+
+## Variations
+
+To produce archives on CI, save the built images and publish them as build
+artifacts:
+
+```sh
+docker save --output dist/web.tar europe-docker.pkg.dev/acme/app/web:dev
+```
+
+With Docker Bake, an `output = ["type=docker,dest=dist/web.tar"]` entry in the
+Bake target writes the archive directly.
+
+## Troubleshooting
+
+- **`open dist/web.tar: no such file or directory`:** the path is relative to
+  the project root, not to the current directory, when you run Taito from a
+  subdirectory.
+- **`archive/tar: invalid tar header`:** the file is not a `docker save`
+  archive, or it is compressed in a format that `docker load` does not read.
+
+## Related commands and settings
+
+- [Build and bake images](/guides/build-and-release/build-images/)
+- [Start and stop the local environment](/guides/local-development/start-and-stop/)
+
+### Reference
+
+- [`taito image`](/reference/cli/image/)

@@ -1,0 +1,225 @@
+---
+title: Command-line basics
+description: 'How Taito CLI commands are shaped: command groups, targets, --env, global options, plans, JSON output, verbose tracing, help and completion.'
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every Taito command has the same shape, takes the same global options, and
+finds its settings in the nearest `taito.yaml`. This page explains the shape
+once, so that the other pages can stay short.
+
+## Command shape
+
+```text
+taito GROUP ACTION [OPTIONS] [TARGET] [ARG ...]
+```
+
+- **`GROUP`** is the area: `compose`, `database`, `kubernetes`, `cloud-run`,
+  `environment`, `secret`, `image`, `helm`, `terraform module`, `task`,
+  `config` or `extension`. A few commands have no group: `deploy`, `links`,
+  `open`, `doctor`, `random`, `readme` and `version`.
+- **`ACTION`** is what to do, such as `connect`, `logs` or `apply`.
+- **`TARGET`** names the thing to act on, as `taito.yaml` names it.
+- **`ARG`** are further arguments, such as a file name or a command to run.
+
+For example:
+
+```bash
+taito database connect --env dev app
+taito compose logs web
+taito kubernetes scale --env prod web 3
+taito deploy --env dev app
+```
+
+Run Taito anywhere inside the project: it uses the nearest `taito.yaml` in the
+current directory or its parents. See
+[Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
+
+## Targets
+
+A target is a name from `taito.yaml`: a database under `databases`, a service
+under `compose.targets`, a workload under `kubernetes.targets`, an image under
+`images`, a workflow under `deployments.workflows`, and so on. Commands that
+take a target tell you when it is not configured:
+
+```text
+taito: configure database target "app" in /home/me/acme/taito.yaml
+```
+
+Some targets are optional. `taito compose start` starts every service, and
+`taito compose start web` only one. See [Targets](/concepts/targets/) for the
+target of each command group.
+
+## Selecting an environment
+
+`--env NAME` (or `-e NAME`) selects an environment defined under
+`environments` in `taito.yaml`. Its settings are merged onto the base
+settings before the command runs:
+
+```bash
+taito database connect --env dev app
+taito links --env prod
+```
+
+Without `--env`, commands use the base settings, which most projects point at
+the local environment. An environment that `taito.yaml` does not define is an
+error:
+
+```text
+taito: environment "pr-123" is not defined
+```
+
+See [Environments and overrides](/concepts/environments/).
+
+## Global options
+
+These options work with every command in `taito --help`:
+
+| Option                | Description                                                 |
+| --------------------- | ----------------------------------------------------------- |
+| `-e`, `--env NAME`    | Select a configured environment.                            |
+| `-o`, `--output TYPE` | Output format: `text` (default) or `json`, where supported. |
+| `-n`, `--plan`        | Show the commands without running them, where supported.    |
+| `-v`, `--verbose`     | Print each external command before it runs.                 |
+| `-h`, `--help`        | Show the help of the command.                               |
+
+Commands also have options of their own, such as `--detach` for
+`taito compose start` or `--dry-run` for `taito deploy`. See the
+[CLI reference](/reference/cli/global-options/).
+
+<Aside type="caution" title="Put options after the command name">
+  Write options after the command words, as in `taito links --env dev`. A
+  command line that starts with an option, such as `taito --env dev links`, is
+  passed to the Taito CLI 1.x compatibility runtime instead.
+</Aside>
+
+### Options of commands that pass arguments on
+
+Some commands pass everything after the target to another program:
+`task run`, `compose exec`, `compose run`, `kubernetes exec`, and the
+`database migrate` actions. For them, put Taito options before the target:
+
+```bash
+taito task run --env dev greet World
+taito compose exec web ls -la
+```
+
+Taito refuses `--plan` after the target, and `--env` with `local` or an
+environment of `taito.yaml`, because the command would otherwise run for real
+or in the wrong environment. The error shows the
+corrected command line:
+
+```text
+taito: --plan is passed on to the command, not used by taito; put it before greet:
+  taito task run --plan greet World
+To pass it on to the command, put -- before greet.
+```
+
+Other `--env` and `--output` options after the target, such as
+`--env NAME=VALUE` of `docker run`, reach the program with a warning, and
+options with other names, such as `--env-file`, pass as they are. A `--` ends the check: everything after
+it reaches the program unchanged. Before the target, as in
+`taito task run -- greet --plan`, Taito removes the `--`; after the target, as
+in `taito task run greet -- --plan`, the program gets the `--` too.
+
+## Plans and verbose output
+
+`--plan` prints the tool commands that a command would run, with their working
+directory, and runs nothing:
+
+```bash
+taito deploy --env dev --plan app
+```
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+cd /home/me/acme/infra/app && terraform init -reconfigure -backend-config=dev/backend.tfvars
+cd /home/me/acme/infra/app && terraform apply -state=dev/terraform.tfstate
+cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev upgrade --install --wait --values /home/me/acme/charts/dev-values.yaml example-web /home/me/acme/charts/app
+```
+
+Not every command can plan. Interactive and data commands, such as
+`database connect`, `database dump` and `secret read`, answer
+`does not support --plan`.
+
+`--verbose` runs the command and prints each tool command to stderr, prefixed
+with `+`, before it starts. Use it to see what failed and to rerun a step by
+hand.
+
+## JSON output
+
+`--output json` prints machine-readable output from the commands that support
+it: plans (`--plan --output json`), `doctor`, `links`, `random`,
+`database proxy`, `extension run` and `ext database env`. Other commands, such
+as `config validate`, `config explain`, `task list` and `version`, answer
+`does not support --output json`.
+
+```bash
+taito links --env dev --output json
+taito compose start --plan --output json
+```
+
+A plan in JSON lists the steps with their directory and arguments:
+
+```json
+{
+  "schemaVersion": 1,
+  "configPath": "/home/me/acme/taito.yaml",
+  "steps": [
+    {
+      "directory": "/home/me/acme",
+      "arguments": [
+        "docker",
+        "compose",
+        "--project-name",
+        "acme",
+        "-f",
+        "/home/me/acme/compose.yaml",
+        "up"
+      ]
+    }
+  ]
+}
+```
+
+## Help and completion
+
+```bash
+taito --help                    # every command, with a one-line description
+taito database --help           # the actions of a group
+taito database connect --help   # the arguments, options and examples of one command
+```
+
+`config`, `secret` and `terraform` are also Taito CLI 1.x command names, so
+their bare group help (`taito config --help`) shows the 1.x help. Ask for the
+help of an action instead, such as `taito config validate --help`.
+
+Shell completion completes command names and the targets of the current
+project. Set it up as [Installation](/start/installation/#shell-completion)
+describes.
+
+## Exit status
+
+Taito exits with the status of the tool that failed, `0` on success, `1` for
+other errors, `2` for invalid arguments or options (with a pointer to
+`--help`), and `130` when you decline a confirmation prompt. See
+[Exit codes and errors](/reference/exit-codes/).
+
+## Tools on the host, and the Taito CLI 1.x commands
+
+The commands in `taito --help` run the tools installed on your computer, such
+as `docker compose`, `psql`, `kubectl` or `terraform`. `taito doctor` shows
+which ones the project needs and whether they are found.
+
+Commands that are not in `taito --help`, such as Taito CLI 1.x commands with
+an environment suffix, go to the compatibility runtime, which runs them in the
+Taito CLI container image. `taito --legacy-help` lists them. See
+[Containers and tools](/concepts/containers-and-tools/) and
+[Migrate to the Go version](/legacy/migrate/).
+
+## Reference
+
+- [Global options](/reference/cli/global-options/)
+- [Exit codes and errors](/reference/exit-codes/)

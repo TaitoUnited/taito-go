@@ -1,0 +1,11 @@
+---
+// Adds a link to the Markdown version of the page to the default head.
+import Default from '@astrojs/starlight/components/Head.astro';
+
+import { markdownUrl } from './markdown-url';
+
+const { entry } = Astro.locals.starlightRoute;
+---
+
+<Default />
+<link rel="alternate" type="text/markdown" href={markdownUrl(entry.id)} />

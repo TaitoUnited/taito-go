@@ -1,0 +1,19 @@
+# Provides GitHub Actions support for running Taito CLI commands on GA.
+name: "Taito CLI"
+description: "Run Taito CLI commands on GitHub Actions"
+inputs:
+  args:
+    description: "Taito CLI arguments to run, split into words like a shell command line"
+    required: true
+runs:
+  using: "docker"
+  image: "docker://ghcr.io/taitounited/taito-cli:ci"
+  # The runner would pass the input as one word. The shell reads it from
+  # INPUT_ARGS, outside the script text, and splits it like a command line:
+  # quotes group words, and $VAR and $(...) expand, so never put untrusted
+  # ${{ }} values in the input; pass them in step env variables instead.
+  entrypoint: "sh"
+  args:
+    - "-c"
+    - 'eval "set -- ${INPUT_ARGS}" && exec taito "$@"'
+    - "taito"

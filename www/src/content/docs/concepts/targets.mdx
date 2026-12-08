@@ -1,0 +1,114 @@
+---
+title: Targets
+description: A target is a name from taito.yaml, such as a database, service, workload, image, release or workflow, that a command acts on.
+---
+
+A target is the name of the thing a command acts on, such as `app` in
+`taito database connect app`. Targets are the keys of the sections of
+`taito.yaml`.
+
+## What it is
+
+Each section that describes several things of one kind is a mapping from
+names to settings. The names are the targets:
+
+```yaml title="taito.yaml"
+version: 1
+
+databases:
+  app: # taito database connect app
+    dialect: postgres
+    host: 127.0.0.1
+    name: shop
+
+kubernetes:
+  context: acme-dev
+  namespace: shop-dev
+  targets:
+    web: # taito kubernetes logs web
+      selector: app=web
+      controller: deployment/shop-web
+
+images:
+  web: # taito image bake web
+    bakeFile: docker-bake.hcl
+    bakeTarget: web
+```
+
+A target name starts with a letter or digit and contains only letters,
+digits, `.`, `_` and `-`. Different sections can use the same name: the
+command group decides which section it looks in.
+
+## Targets by command group
+
+| Command group            | Target                                 | Section                                      | Without a target                                    |
+| ------------------------ | -------------------------------------- | -------------------------------------------- | --------------------------------------------------- |
+| `taito database`         | A database                             | `databases`                                  | Required                                            |
+| `taito database migrate` | A database with migrations             | `databases.*.migrationsDirectory`            | Required                                            |
+| `taito database proxy`   | A database, through its proxy if any   | `databases`, `databases.*.proxy`             | Required                                            |
+| `taito compose`          | A Compose service, or an alias for one | `compose.targets`, or the service name as is | `start`, `stop`, `restart`, `status`: every service |
+| `taito kubernetes`       | A workload, selected by labels         | `kubernetes.targets`                         | `status` takes no target                            |
+| `taito cloud-run`        | A Cloud Run service                    | `cloudRun.targets`                           | `status`, `restart`: all                            |
+| `taito image`            | An image                               | `images`                                     | Required                                            |
+| `taito helm`             | A Helm release                         | `deployments.helm`                           | Required                                            |
+| `taito terraform module` | A Terraform module                     | `deployments.terraform`                      | Required                                            |
+| `taito deploy`           | A workflow                             | `deployments.workflows`                      | Required                                            |
+| `taito environment`      | None: the action picks a workflow      | `deployments.lifecycle`                      | Not applicable                                      |
+| `taito secret`           | A secret                               | `secrets`                                    | Required                                            |
+| `taito task run`         | A task                                 | `tasks`, and `PLUGIN.TASK` for plugin tasks  | Required                                            |
+| `taito open`             | A link                                 | `links`                                      | Required                                            |
+
+A target that is not configured is an error, for example:
+
+```text
+taito: configure database target "main" in /home/me/shop/taito.yaml
+taito: kubernetes target "api" is not configured
+```
+
+### Targets with several instances
+
+Kubernetes targets select pods by label, and a Compose service can have
+replicas. Commands that act on one pod or container take an optional index,
+counted from zero, and use the first one by default:
+
+```bash
+taito kubernetes exec --env dev web 1 ls -la /app    # the second pod
+taito compose exec --index 1 server env               # the second replica
+```
+
+## Why it exists
+
+Names decouple commands from provider details. `taito kubernetes logs web`
+works whatever label selector, container or controller the workload has, and
+`taito database connect app` works whether the database is local, behind a
+Cloud SQL proxy or in a Kubernetes pod. When an environment changes those
+details, the target name stays the same.
+
+## How it relates to other concepts
+
+- **[Environments](/concepts/environments/):** targets are part of the
+  settings that environments override. An environment can change a target or
+  add one that only it has.
+- **[Projects and taito.yaml](/concepts/projects-and-taito-yaml/):** every
+  target lives in a section of the file.
+- **[Secrets](/concepts/secrets/):** other sections refer to secrets by their
+  target name, for example `databases.app.passwordSecret` or
+  `tasks.NAME.secretRefs`.
+- **Workflows:** `deployments.workflows` refer to Terraform modules, Helm
+  releases and tasks by their names.
+
+## Where to configure it
+
+- Add targets in the sections of `taito.yaml`; see
+  [Write taito.yaml](/guides/configure/write-taito-yaml/).
+- `taito config explain --env NAME` lists the effective targets of an
+  environment, and shell completion offers them for each command.
+
+## Reference
+
+- [`databases`](/reference/config/databases/)
+- [`compose`](/reference/config/compose/)
+- [`kubernetes`](/reference/config/kubernetes/)
+- [`cloudRun`](/reference/config/cloud-run/)
+- [`images`](/reference/config/images/)
+- [`deployments`](/reference/config/deployments/)

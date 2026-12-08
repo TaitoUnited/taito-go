@@ -1,0 +1,125 @@
+---
+title: Providers and plugins
+description: Taito commands run provider tools chosen by the sections of taito.yaml, and plugins add tasks, commands, workflow steps, hooks and secret stores.
+---
+
+Taito does not implement databases, clusters or clouds itself. Each command
+runs the tools of a **provider**, such as `kubectl` or `gcloud`, and
+**plugins** add project- or organization-specific behavior on top.
+
+## What it is
+
+### Providers
+
+A provider is the tool or service behind a command. The sections of
+`taito.yaml` choose it, so the same command works with different providers:
+
+| Area           | Configured in            | Providers and the tools Taito runs                                                            |
+| -------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| Local services | `compose`                | Docker Compose (`docker compose`)                                                             |
+| Workloads      | `kubernetes`, `cloudRun` | Kubernetes (`kubectl`), Google Cloud Run (`gcloud`)                                           |
+| Databases      | `databases`              | PostgreSQL (`psql` or `pgcli`, `pg_dump`, `pg_restore`), MySQL (`mysql`, `mysqldump`), Sqitch |
+| Database proxy | `databases.NAME.proxy`   | Cloud SQL Auth Proxy (`cloud-sql-proxy`), Kubernetes port forwarding, a local port            |
+| Secrets        | `secrets.NAME`           | Kubernetes secrets (`kubectl`), Google Secret Manager (`gcloud`)                              |
+| Deployment     | `deployments`            | Terraform (`terraform`), Helm (`helm`)                                                        |
+| Images         | `images`                 | Docker Buildx (`docker buildx bake`, and `docker buildx imagetools create` for promotion)     |
+
+For example, `taito database proxy --env dev app` starts `cloud-sql-proxy`
+when `databases.app.proxy.cloudSQL` is set, and `kubectl port-forward` when
+`databases.app.proxy.kubernetes` is set.
+
+### Plugins
+
+A plugin is a directory with a `taito-plugin.yaml` manifest, and executables
+written in any language. A project lists the plugins it uses under `plugins`
+in `taito.yaml`:
+
+```yaml title="taito.yaml"
+version: 1
+
+plugins:
+  - plugins/acme-checks/taito-plugin.yaml
+  - path: git+https://github.com/acme/taito-plugins.git#v1.2.0:vault
+    settings:
+      address: https://vault.example.com
+    environments: [dev, prod]
+```
+
+What a plugin can contribute depends on its manifest version:
+
+| Contribution   | Manifest version | What it does                                                               |
+| -------------- | ---------------- | -------------------------------------------------------------------------- |
+| Tasks          | 1 and 2          | Commands run with `taito task run PLUGIN.TASK`.                            |
+| Settings       | 2                | Typed values that the project gives in `taito.yaml`, per environment.      |
+| Commands       | 2                | New commands, such as `vault login`, run by the compatibility runtime.     |
+| Workflow steps | 2                | Steps added before or after the built-in steps of a Taito CLI 1.x command. |
+| Hooks          | 2                | Executables or background services around Taito CLI 1.x commands.          |
+| Secret stores  | 2                | A `secretStore` provider for the secrets of Taito CLI 1.x commands.        |
+
+Plugins come from three places:
+
+- **Project plugins:** a manifest path relative to the project root.
+- **Remote plugins:** a pinned Git or archive source, fetched into
+  `~/.taito/plugins`. See [Remote plugins](/extend/remote-plugins/).
+- **Taito CLI 1.x plugins and extensions:** the Bash plugins listed in
+  `legacy.plugins` (or `taito_plugins` of `taito-config.sh`), such as
+  `docker-compose`, `kubectl` or `gcp-db`. They implement the 1.x commands
+  that the compatibility runtime runs.
+
+## Why it exists
+
+Projects differ in their providers but not in what developers do with them:
+start the services, read the logs, connect to the database, deploy. Choosing
+the provider in configuration keeps the commands the same. Plugins cover what
+the built-in commands do not, such as an organization's secret vault or a
+compliance check before every deployment, without forking Taito.
+
+## Commands, workflows and steps
+
+A command does its work as an ordered list of steps.
+
+- **Commands in `taito --help`** build their steps from `taito.yaml`. For
+  `taito deploy` and `taito environment`, you write the workflow yourself under
+  `deployments.workflows`: Terraform modules, Helm releases and tasks, in
+  order.
+- **Taito CLI 1.x commands** run a workflow of built-in steps from the enabled
+  plugins. Version 2 plugins add steps to these workflows, anchored before or
+  after a named built-in step, and hooks that run around them. Plugin steps
+  and hooks do not join the workflows of the commands in `taito --help`.
+
+In both cases, `--plan` shows the steps in order without running them, and a
+failing step stops the rest:
+
+```bash
+taito deploy --env dev --plan app
+```
+
+The [architecture page](/contributing/architecture/) explains how the steps of
+Taito CLI 1.x commands are ordered and chained.
+
+## How it relates to other concepts
+
+- **[Projects and taito.yaml](/concepts/projects-and-taito-yaml/):** the
+  sections of the file choose the providers, and `plugins` lists the plugins.
+- **[Environments](/concepts/environments/):** a plugin entry can be limited to
+  some environments, and `environments.NAME.plugins.PLUGIN.settings`
+  overrides its settings.
+- **[Secrets](/concepts/secrets/):** secrets are read from the store of their
+  provider, and plugin steps receive secrets as environment variables.
+- **[Containers and tools](/concepts/containers-and-tools/):** provider tools
+  run on your computer; Taito CLI 1.x plugins run in the tools container.
+
+## Where to configure it
+
+- Provider sections: [Write taito.yaml](/guides/configure/write-taito-yaml/)
+  and the [provider pages](/providers/google-cloud/).
+- Plugins: [Plugin settings and environments](/extend/plugin-settings/),
+  [Writing a plugin](/extend/plugins/) and [Project tasks](/extend/tasks/).
+- The built-in Taito CLI 1.x plugins:
+  [Plugin catalogue](/reference/plugin-catalogue/).
+
+## Reference
+
+- [`plugins`](/reference/config/plugins/)
+- [Plugin manifest](/reference/config/plugin-manifest/)
+- [`taito extension`](/reference/cli/extension/)

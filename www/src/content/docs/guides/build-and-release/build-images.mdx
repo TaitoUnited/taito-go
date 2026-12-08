@@ -1,0 +1,233 @@
+---
+title: Build and bake images
+description: Build container images with Docker Buildx Bake from the images section of taito.yaml with taito image bake.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`taito image bake TARGET` builds an image target of `taito.yaml` with
+[Docker Buildx Bake](https://docs.docker.com/build/bake/). The Bake file
+describes the build: Dockerfile, tags, outputs and caches. `taito.yaml` only
+names the file and the Bake target to build.
+
+## Before you start
+
+- Install Docker with the Buildx plugin. `taito doctor` lists `docker buildx`
+  as a required tool when an image sets `bakeFile`.
+- Write a Bake file (`docker-bake.hcl`) for the project. Taito does not
+  generate one.
+- To push images, log in to the registry first; see
+  [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
+
+## Steps
+
+<Steps>
+
+1. Write a Bake file. This one builds the `runtime` stage of the Dockerfile and
+   tags the image with the `TAG` variable:
+
+   ```hcl title="docker-bake.hcl"
+   variable "TAG" {
+     default = "local"
+   }
+
+   target "runtime" {
+     context    = "."
+     dockerfile = "Dockerfile"
+     target     = "runtime"
+     tags       = ["europe-docker.pkg.dev/acme/app/web:${TAG}"]
+   }
+   ```
+
+2. Add an image target to `taito.yaml`. `bakeTarget` is required with
+   `bakeFile`:
+
+   ```yaml title="taito.yaml"
+   version: 1
+
+   images:
+     web:
+       bakeFile: docker-bake.hcl
+       bakeTarget: runtime
+   ```
+
+3. Check the command that Taito runs:
+
+   ```sh
+   taito image bake --plan web
+   ```
+
+4. Build the image:
+
+   ```sh
+   taito image bake web
+   ```
+
+</Steps>
+
+## Expected result
+
+`--plan` prints the Docker command without running it. Taito runs it in the
+project root with the Bake file as an absolute path:
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    project defaults
+cd /home/me/acme && docker buildx bake -f /home/me/acme/docker-bake.hcl runtime
+```
+
+Without `--plan`, Buildx prints its progress. Where the image goes depends on
+the Bake target: with the default `docker` driver and no `output`, it is
+loaded into the local Docker engine. To push it to the registry, add
+`output = ["type=registry"]` to the target.
+
+## Variations
+
+### Pass a tag or other values to the build
+
+`taito image bake` has no tag option. Bake reads its variables from environment
+variables of the same name, and Taito passes its environment to Docker:
+
+```sh
+TAG="$GITHUB_SHA" taito image bake web
+```
+
+To deploy that same tag, pass it to `taito deploy --image-tag`; see
+[Versioning and semantic release](/guides/build-and-release/versioning/).
+
+### Use a specific Buildx builder
+
+Set `builder` to build with a named builder instead of the current one. Taito
+adds `--builder NAME` to the command:
+
+```yaml title="taito.yaml"
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+    builder: ci-builder
+```
+
+Create the builder beforehand, for example with
+`docker buildx create --name ci-builder --driver docker-container`.
+
+### Different settings per environment
+
+Override `images` in an environment, for example to build a different Bake
+target for production:
+
+```yaml title="taito.yaml"
+environments:
+  prod:
+    images:
+      web:
+        bakeTarget: runtime-prod
+```
+
+Run `taito image bake --env prod web` to use it.
+
+### Layer caching on CI
+
+Configure the cache in the Bake file with `cache-from` and `cache-to`. Which
+cache fits depends on the CI runner:
+
+<Tabs>
+<TabItem label="Registry cache">
+
+Works on any runner that can push to the registry. The cache tag must be
+mutable: if the registry enforces immutable tags, use a separate repository for
+the cache.
+
+```hcl title="docker-bake.hcl"
+variable "CACHE_REF" {
+  default = "europe-docker.pkg.dev/acme/app/web-cache:dev"
+}
+
+variable "CACHE_WRITE" {
+  default = "false"
+}
+
+target "runtime" {
+  context    = "."
+  dockerfile = "Dockerfile"
+  target     = "runtime"
+  tags       = ["europe-docker.pkg.dev/acme/app/web:${TAG}"]
+  cache-from = ["type=registry,ref=${CACHE_REF}"]
+  cache-to   = CACHE_WRITE == "true" ? ["type=registry,ref=${CACHE_REF},mode=max,image-manifest=true,oci-mediatypes=true"] : []
+}
+```
+
+The registry cache needs a builder with the `docker-container` driver, because
+the default `docker` driver cannot export caches.
+
+</TabItem>
+<TabItem label="GitHub Actions cache">
+
+```hcl title="docker-bake.hcl"
+target "runtime" {
+  context    = "."
+  dockerfile = "Dockerfile"
+  target     = "runtime"
+  tags       = ["europe-docker.pkg.dev/acme/app/web:${TAG}"]
+  cache-from = ["type=gha,scope=web"]
+  cache-to   = ["type=gha,scope=web,mode=max"]
+}
+```
+
+The `gha` cache needs the `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_CACHE_URL` (or
+`ACTIONS_RESULTS_URL`) variables. GitHub sets them only for actions, so expose
+them to `run` steps with an action such as
+`crazy-max/ghaction-github-runtime`, and pass them into the container if Taito
+runs in one.
+
+</TabItem>
+<TabItem label="Persistent builder">
+
+On runners that keep a BuildKit builder between jobs, leave out `cache-from`
+and `cache-to` and set `builder` in `taito.yaml`. Layers stay in the builder's
+own storage, and `RUN --mount=type=cache` contents persist only with this kind
+of cache.
+
+</TabItem>
+</Tabs>
+
+<Aside type="caution" title="Cache trust and freshness">
+
+If production promotes images that branch builds produce, keep untrusted
+builds, such as pull requests from forks, from writing to the shared cache.
+With the examples above, set `CACHE_WRITE=true` only on trusted branches. A
+persistent builder always updates its own cache, so use a separate builder for
+untrusted builds.
+
+Cached `apt-get` and `apk` layers never get security updates. Rebuild them
+periodically, for example with a `CACHE_BUST` build argument that you change
+every month.
+
+</Aside>
+
+## Troubleshooting
+
+- **`configure image target "web" in …/taito.yaml`:** the target is not in
+  `images`, or the selected environment removes it. Check the name with
+  `taito config explain`.
+- **`configure a Bake file for image target "web"`:** the target only has a
+  `promote` section. Add `bakeFile` and `bakeTarget`.
+- **`images entry "web" needs a relative Bake file and valid target`:**
+  `bakeFile` must be a path inside the project, and `bakeTarget` is required
+  whenever `bakeFile` or `builder` is set.
+- **`ERROR: Cache export is not supported for the docker driver`:** create a
+  builder with the `docker-container` driver and set it as `builder`.
+- **Push fails with `unauthorized`:** log in to the registry with the
+  provider's credential helper; Taito does not log in for you.
+
+## Related commands and settings
+
+- [Promote images between environments](/guides/build-and-release/promote-images/)
+- [Load images](/guides/build-and-release/load-images/)
+- [Versioning and semantic release](/guides/build-and-release/versioning/)
+- [GitHub Actions](/guides/ci-cd/github-actions/)
+
+### Reference
+
+- [`taito image`](/reference/cli/image/)
+- [`images` in taito.yaml](/reference/config/images/)

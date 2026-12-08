@@ -1,0 +1,245 @@
+---
+title: Glossary
+description: Short definitions of the terms used in the Taito CLI documentation, each linked to the page that explains it.
+---
+
+Short definitions of the terms used in this documentation. Each links to the
+page that explains it.
+
+### Address
+
+The Taito CLI 1.x way to select the environment and target in the command
+name, as in `taito db connect:server:prod`. Go commands use an argument and
+`--env` instead: `taito database connect server --env prod`. See
+[Taito CLI 1.x](/legacy/taito-cli-1/).
+
+### Anchor
+
+The built-in step that a step of a version 2 plugin runs `before` or `after`,
+given as a step name (`secrets.generate`) or as plugin and name
+(`generate-secrets/secrets.generate`). See [Writing a plugin](/extend/plugins/) and
+the [plugin catalogue](/reference/plugin-catalogue/#steps-and-anchors).
+
+### Base settings
+
+The top-level sections of `taito.yaml`, outside `environments`. Every
+environment starts from them. See [Environments](/concepts/environments/).
+
+### Built-in plugin
+
+A Taito CLI 1.x plugin, such as `kubectl` or `postgres-db`, that the Go
+version implements in Go. A project enables built-in plugins in
+`legacy.plugins`. See the [plugin catalogue](/reference/plugin-catalogue/).
+
+### CI mode
+
+The mode that `taito_mode=ci` selects: questions take their default answers
+and links are printed instead of opened. See
+[Global options](/reference/cli/global-options/#environment-variables).
+
+### Compatibility runtime
+
+The part of Taito that runs Taito CLI 1.x commands: it reads `taito-config.sh`
+or the `legacy` section, and runs the workflow of the command from the enabled
+plugins. See [Taito CLI 1.x](/legacy/taito-cli-1/).
+
+### Context file
+
+The JSON file that describes the running command to a plugin step: the
+command and its arguments, the project, the environment, the target, the
+plugin settings, secrets and databases. Its path is in
+`TAITO_CONTEXT`, and the `taito ext` helpers read it. See
+[Extension SDK](/extend/sdk/).
+
+### Deployment workflow
+
+An ordered list of Terraform modules, Helm releases and tasks under
+`deployments.workflows`, run by `taito deploy` and `taito environment`. See
+[Deployment workflows](/guides/deploy/workflows/).
+
+### Environment
+
+A named deployment of the project, such as `local`, `dev` or `prod`, selected
+with `--env`. Its settings are the base settings with its overrides merged on
+top. See [Environments](/concepts/environments/).
+
+### Environment override
+
+The settings under `environments.NAME` in `taito.yaml` that replace base
+settings in one environment. See
+[Environment overrides](/guides/configure/environment-overrides/).
+
+### Extension
+
+In Taito CLI 1.x, a directory of Bash plugins and commands outside the Taito
+CLI repository. The Go version runs them through the compatibility runtime and
+can draft version 2 manifests for them with `taito extension migrate`. The
+`taito extension` commands also fetch and test version 2 plugins. See
+[Migrate to the Go version](/legacy/migrate/) and
+[`taito extension`](/reference/cli/extension/).
+
+### Extension SDK
+
+The Go package `pkg/ext` and the `taito ext` helper commands, which plugin
+executables use to read their context, print notes, ask for confirmation,
+and read and write secrets. See [Extension SDK](/extend/sdk/).
+
+### Go command
+
+A command listed in `taito --help`, such as `taito database connect` or
+`taito deploy`. Go commands read `taito.yaml`, take their options after the
+command words, and run the tools installed on your computer. Other commands
+are Taito CLI 1.x commands. See
+[Command-line basics](/start/command-line-basics/) and the
+[CLI reference](/reference/cli/).
+
+### Handler file
+
+A Bash script of a Taito CLI 1.x plugin named after its command and order,
+such as `env-apply-50`, that continues the chain with `taito::call_next`.
+Version 2 plugins use steps instead. See
+[Architecture](/contributing/architecture/).
+
+### Hook
+
+An executable of a version 2 plugin that runs before or after commands, or a
+background service, such as a proxy, that runs while they do. See
+[Writing a plugin](/extend/plugins/).
+
+### Legacy block
+
+The `legacy` section of `taito.yaml`. It holds the project name, the Taito CLI
+1.x plugins and the 1.x settings that have no typed section, for the commands
+of the compatibility runtime. See [`legacy`](/reference/config/legacy/) and
+[Migrate to the Go version](/legacy/migrate/).
+
+### Link
+
+A named URL of the project under `links` in `taito.yaml`, listed by
+`taito links` and opened by `taito open`. See
+[`links`](/reference/config/links/).
+
+### Manifest
+
+The `taito-plugin.yaml` file that describes a plugin: its name, version,
+tasks, settings, commands, steps, hooks and providers. See the
+[plugin manifest reference](/reference/config/plugin-manifest/).
+
+### Plan
+
+The list of commands or steps that a command would run, printed with
+`--plan` instead of running them. See
+[Command-line basics](/start/command-line-basics/).
+
+### Plugin
+
+A directory with a manifest and executables that adds tasks, commands,
+workflow steps, hooks or secret stores to the projects that list it under
+`plugins`. See [Providers and plugins](/concepts/providers-and-plugins/).
+
+### Plugin cache
+
+The directory `~/.taito/plugins` (under `TAITO_HOME` when set) where Taito
+keeps fetched remote plugins. See [Remote plugins](/extend/remote-plugins/).
+
+### Plugin settings
+
+Typed values that a version 2 plugin declares in its manifest and a project
+gives under `plugins` in `taito.yaml`, per environment if needed. See
+[Plugin settings](/extend/plugin-settings/).
+
+### Project
+
+A directory with `taito.yaml` (or `taito-config.sh`), usually a Git
+repository. Taito finds the nearest one from the current directory upward.
+See [Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
+
+### Provider
+
+The tool or service behind a command, such as Docker Compose, Kubernetes,
+Cloud Run, Terraform or Google Secret Manager, chosen by the sections of
+`taito.yaml`. See [Providers and plugins](/concepts/providers-and-plugins/).
+
+### Remote plugin
+
+A plugin fetched from a Git repository pinned to a tag, branch or commit, or
+from an archive URL pinned to its SHA-256 checksum, instead of a path in the
+project. See
+[Remote plugins](/extend/remote-plugins/).
+
+### Secret
+
+A sensitive value, such as a database password or an API key, kept in a
+secret store and passed to commands as an environment variable. See
+[Secrets](/concepts/secrets/).
+
+### Secret store
+
+Where secrets are kept: Kubernetes secrets or Google Secret Manager in
+`taito.yaml`, or a store that a version 2 plugin provides with
+`providers.secretStore`. See [Secret stores](/guides/secrets/secret-stores/).
+
+### Step
+
+One unit of work in the workflow of a command, run in order with the others.
+Steps come from built-in plugins, version 2 plugins and the Bash handler files
+of extensions. See [Providers and plugins](/concepts/providers-and-plugins/).
+
+### Taito CLI 1.x command
+
+A command that is not a Go command, such as `taito env apply:dev`. The
+compatibility runtime runs it in the tools container with the plugins of
+`legacy.plugins`. See [Taito CLI 1.x](/legacy/taito-cli-1/) and the
+[plugin catalogue](/reference/plugin-catalogue/).
+
+### taito.yaml
+
+The project configuration file of the Go version. See
+[Write taito.yaml](/guides/configure/write-taito-yaml/) and the
+[taito.yaml reference](/reference/config/).
+
+### taito-config.sh
+
+The project configuration of Taito CLI 1.x, a shell script. Convert it with
+`taito config migrate`; see [Migrate to the Go version](/legacy/migrate/).
+
+### Target
+
+The named thing that a command acts on, such as a database, a container, a
+secret or an image. See [Targets](/concepts/targets/).
+
+### Task
+
+A project command defined under `tasks` in `taito.yaml`, or by a plugin as
+`PLUGIN.TASK`, and run with `taito task run`. See
+[Project tasks](/extend/tasks/).
+
+### Template
+
+A repository that a new project or zone starts from. See
+[Project templates](/extend/templates/).
+
+### Tools container
+
+The Taito CLI Docker image, with the tools of every supported provider, in
+which Taito CLI 1.x commands run. Go commands run the tools installed on your
+computer (the host) instead. See
+[Containers and tools](/concepts/containers-and-tools/).
+
+### Version 1 and version 2 plugins
+
+The two manifest formats. Version 1 declares tasks only; version 2 also
+declares settings, commands, steps, hooks and providers. See
+[Writing a plugin](/extend/plugins/).
+
+### Workflow
+
+The ordered steps that a command runs: the steps before the command, its main
+steps and the steps after it. See
+[Providers and plugins](/concepts/providers-and-plugins/).
+
+### Zone
+
+The shared infrastructure, such as a Kubernetes cluster and database servers,
+that the environments of many projects run on. A zone has its own directory
+and `zone` section. See [Zones](/concepts/zones/).

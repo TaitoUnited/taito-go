@@ -1,0 +1,87 @@
+package compose
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/TaitoUnited/taito-cli/internal/process"
+	"github.com/TaitoUnited/taito-cli/internal/process/processtest"
+)
+
+func TestPlan(t *testing.T) {
+	project := Project{Directory: "/app", Name: "demo", Files: []string{"compose.yaml", "/abs/extra.yaml"}}
+	base := "docker compose --project-name demo -f /app/compose.yaml -f /abs/extra.yaml "
+
+	for _, test := range []struct {
+		request  Request
+		terminal bool
+		want     string
+	}{
+		{Request{Action: "start", Detach: true}, false, base + "up --detach"},
+		{Request{Action: "start", Clean: true}, false, base + "up --force-recreate --build --remove-orphans --renew-anon-volumes"},
+		{Request{Action: "status", Service: "api"}, false, base + "ps -- api"},
+		{Request{Action: "down", RemoveVolumes: true}, false, base + "down --volumes"},
+		{Request{Action: "exec", Service: "api", Index: 1, Command: []string{"sh"}}, false, base + "exec --index 2 -T -- api sh"},
+		{Request{Action: "exec", Service: "api", Command: []string{"sh"}}, true, base + "exec --index 1 -- api sh"},
+		{Request{Action: "run", Service: "api", Command: []string{"npm run", "x"}}, true, base + "run --no-deps --rm --entrypoint ''\\''npm run'\\''' -- api x"},
+		{Request{Action: "logs", Service: "api"}, false, base + "logs --follow --tail 400 --index 1 -- api"},
+		{Request{Action: "restart"}, false, base + "stop\n" + base + "up"},
+		{Request{Action: "clean", Service: "api"}, false,
+			base + "stop api\n" + base + "rm --force api\n" + base + "up --force-recreate --build --no-start api\n" + base + "start api"},
+	} {
+		test.request.Project = project
+		commands, err := test.request.Plan(test.terminal)
+
+		if err != nil {
+			t.Fatalf("%+v: %v", test.request, err)
+		}
+
+		lines := make([]string, len(commands))
+
+		for i, command := range commands {
+			lines[i] = process.QuoteArgs(command.Arguments)
+		}
+
+		if got := strings.Join(lines, "\n"); got != test.want {
+			t.Errorf("%s:\n got  %s\n want %s", test.request.Action, got, test.want)
+		}
+	}
+}
+
+func TestPlanRejectsInvalidRequests(t *testing.T) {
+	for _, request := range []Request{
+		{Action: "exec", Service: "api"},
+		{Action: "logs"},
+		{Action: "logs", Service: "api", Command: []string{"x"}},
+		{Action: "start", Service: "-rm"},
+		{Action: "start", Service: "api", Detach: true},
+		{Action: "unknown"},
+	} {
+		if _, err := request.Plan(false); err == nil {
+			t.Errorf("%+v accepted", request)
+		}
+	}
+}
+
+func TestRunStopsAfterFailedStep(t *testing.T) {
+	runner := &processtest.Runner{}
+	runner.On("docker", "compose", "stop").Fails(1, "")
+	err := Request{Action: "restart", Runner: runner}.Run(context.Background())
+
+	if err == nil || len(runner.Calls) != 1 {
+		t.Fatalf("error = %v after %d commands", err, len(runner.Calls))
+	}
+}
+
+func TestPlanLabelsSteps(t *testing.T) {
+	plan, err := Request{Action: "restart", Project: Project{Name: "app", Files: []string{"a.yaml"}}}.Plan(false)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := process.Summary(plan[1]); got != "docker compose up" {
+		t.Fatalf("summary %q", got)
+	}
+}

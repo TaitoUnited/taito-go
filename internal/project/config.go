@@ -1,0 +1,652 @@
+package project
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/TaitoUnited/taito-cli/internal/extension/remote"
+)
+
+const ConfigName = "taito.yaml"
+const LegacyConfigName = "taito-config.sh"
+
+var ErrConfigNotFound = errors.New("no " + ConfigName + " found")
+
+var namePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+var environmentVariableName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
+
+// config is the shape of taito.yaml without its environments section. Each
+// environment is a partial config that is deep-merged onto the root before
+// decoding, so every section supports the same override rules.
+type config struct {
+	// Version is the format version of taito.yaml. It is required, and only
+	// version 1 exists.
+	Version int `yaml:"version" schema:"required,enum=1"`
+	// Plugins lists the plugins of the project: manifest paths relative to
+	// the project root, remote plugin sources, or mappings that also give
+	// the plugin settings and limit it to environments.
+	Plugins []PluginEntry `yaml:"plugins"`
+	// Databases configures the databases of the project by target name, as
+	// the `taito database` commands address them.
+	Databases map[string]Database `yaml:"databases" schema:"keys=name"`
+	// Secrets maps secret names to where their values are stored.
+	Secrets map[string]Secret `yaml:"secrets" schema:"keys=name"`
+	// Images configures the container images that `taito image bake` builds
+	// and `taito image promote` copies, by target name.
+	Images map[string]Image `yaml:"images" schema:"keys=name"`
+	// Deployments configures Terraform modules, Helm releases and the
+	// workflows that run them.
+	Deployments Deployments `yaml:"deployments"`
+	// CloudRun selects the Google Cloud Run services of the `taito
+	// cloud-run` commands.
+	CloudRun *CloudRun `yaml:"cloudRun"`
+	// Kubernetes selects the cluster, namespace and workloads of the `taito
+	// kubernetes` commands, Helm releases and Kubernetes secrets.
+	Kubernetes *Kubernetes `yaml:"kubernetes"`
+	// Compose configures the Docker Compose project of the `taito compose`
+	// commands.
+	Compose *Compose `yaml:"compose"`
+	// Tasks are project commands, such as linting or loading test data, that
+	// `taito task run` runs, by name.
+	Tasks map[string]Task `yaml:"tasks" schema:"keys=name"`
+	// Links are URLs of the project, such as the application, admin pages
+	// and dashboards, that `taito links` lists and `taito open` opens, by
+	// name.
+	Links map[string]Link `yaml:"links" schema:"keys=name"`
+	// Legacy enables the Taito CLI 1.x compatibility runtime and its Bash
+	// plugins for the project.
+	Legacy *LegacyConfig `yaml:"legacy"`
+	// Zone makes the directory an infrastructure zone instead of a project.
+	Zone *Zone `yaml:"zone"`
+}
+
+// rootOnly lists the keys an environment cannot override. An environment
+// overrides the settings of plugins by plugin name instead (pluginOverride).
+var rootOnly = []string{"version", "environments", "zone"}
+
+// Task is a project command that `taito task run` runs.
+type Task struct {
+	// Image runs the task with docker run in a container of this image,
+	// with the project mounted at /project, instead of on the host.
+	Image string `yaml:"image" schema:"pattern=imageReference"`
+	// Description is shown by `taito task list`.
+	Description string `yaml:"description"`
+	// WorkingDirectory is where the task runs, relative to the project
+	// root.
+	WorkingDirectory string `yaml:"workingDirectory" default:"the project root"`
+	// Command is the executable and its arguments, as a list. Arguments
+	// given to `taito task run` are appended.
+	Command []string `yaml:"command" schema:"required,minItems=1"`
+	// SecretEnv lists environment variables that must be set when the task
+	// runs; their values are passed on to it, and the task fails to start
+	// without them.
+	SecretEnv []string `yaml:"secretEnv" schema:"items=variable,unique"`
+	// SecretRefs maps environment variables of the task to names of
+	// secrets, whose values taito reads from their store when the task runs.
+	SecretRefs map[string]string `yaml:"secretRefs" schema:"keys=variable,values=name"`
+}
+
+// File is a project configuration whose base settings are valid. Environments
+// are validated when they are resolved, or all at once by Validate.
+type File struct {
+	Path         string
+	root         *yaml.Node
+	environments map[string]*yaml.Node
+	// pluginOverlays holds environments.ENV.plugins, which is not merged
+	// like the rest of an environment: plugins is a list.
+	pluginOverlays map[string]*yaml.Node
+	plugins        []projectPlugin
+	tasks          map[string]pluginTask
+	// unfetched are the remote plugins that the cache does not have.
+	unfetched []remote.Source
+	options   LoadOptions
+}
+
+// LoadOptions selects how a configuration loads its remote plugins.
+type LoadOptions struct {
+	// Plugins returns the manifest of a remote plugin source, fetching it
+	// when needed. Nil looks in the cache only: a plugin that is not
+	// fetched is left out and listed by Unfetched.
+	Plugins func(remote.Source) (string, error)
+}
+
+// Effective is the configuration for one environment. Each Resolve call
+// decodes fresh values, so callers may keep or change them freely.
+type Effective struct {
+	Path        string
+	Directory   string
+	Environment string
+	Version     int
+	CloudRun    *CloudRun
+	Databases   map[string]Database
+	Secrets     map[string]Secret
+	Images      map[string]Image
+	Deployments Deployments
+	Compose     *Compose
+	Kubernetes  *Kubernetes
+	Tasks       map[string]ResolvedTask
+	// DisabledTasks are the tasks of plugins that do not apply to the
+	// environment.
+	DisabledTasks map[string]DisabledTask
+	// Plugins are the plugins of taito.yaml that apply to the environment,
+	// in the order of plugins.
+	Plugins []Plugin
+	Links   map[string]Link
+	Legacy  *LegacyConfig
+	Zone    *Zone
+}
+
+type ResolvedTask struct {
+	Task
+	Manifest string
+	Sources  []string
+}
+
+// LoadFrom reads the nearest taito.yaml from directory upwards.
+func LoadFrom(directory string) (File, error) {
+	return LoadFromWith(directory, LoadOptions{})
+}
+
+// LoadFromWith is LoadFrom with options.
+func LoadFromWith(directory string, options LoadOptions) (File, error) {
+	path, err := Find(directory, ConfigName)
+
+	if err != nil {
+		return File{}, err
+	}
+
+	if path == "" {
+		return File{}, fmt.Errorf("%w from %s", ErrConfigNotFound, directory)
+	}
+
+	return LoadFileWith(path, options)
+}
+
+// LoadFile reads a configuration, with the remote plugins that the cache
+// has.
+func LoadFile(path string) (File, error) {
+	return LoadFileWith(path, LoadOptions{})
+}
+
+// LoadFileWith is LoadFile with options.
+func LoadFileWith(path string, options LoadOptions) (File, error) {
+	data, err := os.ReadFile(path)
+
+	if err != nil {
+		return File{}, fmt.Errorf("open configuration: %w", err)
+	}
+
+	return parse(path, data, options)
+}
+
+// parse reads a configuration, loads its plugins and validates the base
+// settings. Environments are only checked for their shape here.
+func parse(path string, data []byte, options LoadOptions) (File, error) {
+	document, err := readDocument(bytes.NewReader(data))
+
+	if err != nil {
+		return File{}, fmt.Errorf("%s: %w", path, err)
+	}
+
+	file := File{Path: path, environments: map[string]*yaml.Node{}, pluginOverlays: map[string]*yaml.Node{}, options: options}
+
+	if document.Kind != yaml.MappingNode {
+		return File{}, file.report("", nil, positioned(document, errors.New("the configuration must be a mapping")))
+	}
+
+	root := *document
+	root.Content = nil
+
+	var problems []error
+
+	for index := 0; index+1 < len(document.Content); index += 2 {
+		key, value := document.Content[index], document.Content[index+1]
+
+		if key.Value != "environments" {
+			root.Content = append(root.Content, key, value)
+			continue
+		}
+
+		problems = append(problems, file.addEnvironments(value)...)
+	}
+
+	file.root = &root
+
+	if err := errors.Join(problems...); err != nil {
+		return File{}, file.report("", nil, err)
+	}
+
+	base, err := file.decode("", file.root)
+
+	if err != nil {
+		return File{}, err
+	}
+
+	if base.Version != 1 {
+		return File{}, file.report("", file.root, entry(errors.New("set version to 1"), "version"))
+	}
+
+	if err := file.loadPlugins(base.Plugins); err != nil {
+		return File{}, err
+	}
+
+	if err := file.validate("", file.root, base); err != nil {
+		return File{}, err
+	}
+
+	if _, err := file.resolvePlugins(""); err != nil {
+		return File{}, file.report("", nil, err)
+	}
+
+	return file, nil
+}
+
+func (file *File) addEnvironments(node *yaml.Node) []error {
+	node = dereference(node)
+
+	if isNull(node) {
+		return nil
+	}
+
+	if node.Kind != yaml.MappingNode {
+		return []error{positioned(node, errors.New("environments must map environment names to settings"))}
+	}
+
+	var problems []error
+
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		key, value := node.Content[index], dereference(node.Content[index+1])
+
+		switch {
+		case !ValidName(key.Value):
+			problems = append(problems, positioned(key, fmt.Errorf("invalid environment name %q", key.Value)))
+			continue
+		case file.environments[key.Value] != nil:
+			problems = append(problems, positioned(key, fmt.Errorf("environment %q is defined more than once", key.Value)))
+			continue
+		case isNull(value):
+			value = &yaml.Node{Kind: yaml.MappingNode, Line: key.Line, Column: key.Column}
+		case value.Kind != yaml.MappingNode:
+			problems = append(problems, positioned(value, fmt.Errorf("environment %q must be a mapping", key.Value)))
+			continue
+		}
+
+		for _, name := range rootOnly {
+			if field, _ := walk(value, []string{name}); field != nil {
+				problems = append(problems, positioned(field, fmt.Errorf("environment %q cannot set %s", key.Value, name)))
+			}
+		}
+
+		if index := keyIndex(value, "plugins"); index >= 0 {
+			plugins := dereference(value.Content[index+1])
+			value = &yaml.Node{Kind: value.Kind, Tag: value.Tag, Line: value.Line, Column: value.Column,
+				Content: slices.Delete(slices.Clone(value.Content), index, index+2)}
+
+			if !isNull(plugins) && plugins.Kind != yaml.MappingNode {
+				problems = append(problems, positioned(plugins, fmt.Errorf("environment %q: plugins must map plugin names to settings", key.Value)))
+				continue
+			}
+
+			problems = append(problems, checkFields(plugins, reflect.TypeFor[map[string]pluginOverride]())...)
+			file.pluginOverlays[key.Value] = plugins
+		}
+
+		file.environments[key.Value] = value
+	}
+
+	return problems
+}
+
+// Resolve merges the named environment onto the base configuration and
+// validates the result. An empty name resolves the base configuration.
+func (file File) Resolve(name string) (Effective, error) {
+	node := file.root
+
+	var overlay *yaml.Node
+
+	if name != "" {
+		var found bool
+
+		overlay, found = file.environments[name]
+
+		if !found {
+			return Effective{}, fmt.Errorf("environment %q is not defined", name)
+		}
+
+		node = merge(file.root, overlay)
+	}
+
+	data, err := file.decode(name, node)
+
+	if err != nil {
+		return Effective{}, err
+	}
+
+	if err := file.validate(name, node, data); err != nil {
+		return Effective{}, err
+	}
+
+	plugins, err := file.resolvePlugins(name)
+
+	if err != nil {
+		return Effective{}, file.report(name, nil, err)
+	}
+
+	tasks := make(map[string]ResolvedTask, len(data.Tasks)+len(file.tasks))
+	disabled := map[string]DisabledTask{}
+
+	for qualified, task := range file.tasks {
+		if !task.applies(name) {
+			disabled[qualified] = DisabledTask{task.plugin, task.environments}
+			continue
+		}
+
+		tasks[qualified] = ResolvedTask{Task: task.Task, Manifest: task.manifest, Sources: []string{task.manifest}}
+	}
+
+	for taskName, task := range data.Tasks {
+		resolved := ResolvedTask{Task: task}
+
+		if key, complete := walk(file.root, []string{"tasks", taskName}); complete && key != nil {
+			resolved.Sources = append(resolved.Sources, "tasks."+taskName)
+		}
+
+		if key, complete := walk(overlay, []string{"tasks", taskName}); complete && key != nil {
+			resolved.Sources = append(resolved.Sources, "environments."+name+".tasks."+taskName)
+		}
+
+		tasks[taskName] = resolved
+	}
+
+	return Effective{
+		Path:          file.Path,
+		Directory:     filepath.Dir(file.Path),
+		Environment:   name,
+		Version:       data.Version,
+		CloudRun:      data.CloudRun,
+		Databases:     data.Databases,
+		Secrets:       data.Secrets,
+		Images:        data.Images,
+		Deployments:   data.Deployments,
+		Compose:       data.Compose,
+		Kubernetes:    data.Kubernetes,
+		Tasks:         tasks,
+		DisabledTasks: disabled,
+		Plugins:       plugins,
+		Links:         data.Links,
+		Legacy:        data.Legacy,
+		Zone:          data.Zone,
+	}, nil
+}
+
+// Validate resolves every environment and reports all problems at once.
+func (file File) Validate() error {
+	var problems []error
+
+	for _, name := range file.Environments() {
+		if _, err := file.Resolve(name); err != nil {
+			problems = append(problems, err)
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
+func (file File) Environments() []string {
+	return slices.Sorted(maps.Keys(file.environments))
+}
+
+func (file File) decode(environment string, node *yaml.Node) (config, error) {
+	if err := errors.Join(checkFields(node, reflect.TypeFor[config]())...); err != nil {
+		return config{}, file.report(environment, node, err)
+	}
+
+	var data config
+
+	if err := node.Decode(&data); err != nil {
+		return config{}, file.report(environment, node, err)
+	}
+
+	return data, nil
+}
+
+func (file File) validate(environment string, node *yaml.Node, data config) error {
+	problems := []error{
+		data.CloudRun.validate(),
+		data.Compose.validate(),
+		data.Legacy.validate(),
+		data.Zone.validate(),
+		data.validateZone(),
+		validateLinks(data.Links, data.Legacy != nil),
+		data.Kubernetes.validate(),
+		validateSecrets(data.Secrets),
+		validateDatabases(data.Databases, data.Secrets),
+		data.Deployments.validate(),
+		validateImages(data.Images),
+		validateTasks(data.Tasks),
+		data.validateReferences(),
+	}
+
+	for _, taskName := range slices.Sorted(maps.Keys(data.Tasks)) {
+		problems = append(problems, data.Tasks[taskName].validateSecretRefs(taskName, data.Secrets))
+	}
+
+	for _, qualified := range slices.Sorted(maps.Keys(file.tasks)) {
+		task := file.tasks[qualified]
+
+		if !task.applies(environment) {
+			continue
+		}
+
+		if _, found := data.Tasks[qualified]; found {
+			problems = append(problems, entry(fmt.Errorf("task %q conflicts with a task from plugin %s", qualified, task.manifest), "tasks", qualified))
+		}
+
+		if err := task.validateSecretRefs(qualified, data.Secrets); err != nil {
+			for _, problem := range flatten(err) {
+				problems = append(problems, fmt.Errorf("plugin %s: %w", task.manifest, problem))
+			}
+		}
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(data.Deployments.Workflows)) {
+		for index, step := range data.Deployments.Workflows[name] {
+			if step.Task == "" {
+				continue
+			}
+
+			_, local := data.Tasks[step.Task]
+			task, plugin := file.tasks[step.Task]
+
+			// The base configuration is no environment to run workflows in,
+			// so plugins limited to environments are checked per environment.
+			switch {
+			case local || plugin && (environment == "" || task.applies(environment)):
+			case !plugin && len(file.unfetched) > 0 && strings.Contains(step.Task, "."):
+				// A plugin that is not fetched may have the task.
+			case plugin:
+				problems = append(problems, entry(fmt.Errorf("step %d refers to task %q of plugin %s, which is not enabled in %s (only in %s)",
+					index+1, step.Task, task.plugin, environment, strings.Join(task.environments, ", ")), "deployments", "workflows", name))
+			default:
+				problems = append(problems, entry(fmt.Errorf("step %d refers to unknown task %q", index+1, step.Task), "deployments", "workflows", name))
+			}
+		}
+	}
+
+	return file.report(environment, node, errors.Join(problems...))
+}
+
+// validateEach checks the name and then the value of every entry, in name
+// order, and locates each problem at the entry under path. kind names an
+// entry in the message for an invalid name.
+func validateEach[V any](entries map[string]V, kind string, path []string, check func(V, string) error) error {
+	var problems []error
+
+	for _, name := range slices.Sorted(maps.Keys(entries)) {
+		err := fmt.Errorf("invalid %s name %q", kind, name)
+
+		if ValidName(name) {
+			err = check(entries[name], name)
+		}
+
+		problems = append(problems, entry(err, append(slices.Clone(path), name)...))
+	}
+
+	return errors.Join(problems...)
+}
+
+// ValidName reports whether name is safe to pass to a tool as one argument:
+// it starts with a letter or digit and holds no whitespace or shell syntax.
+// It does not check a provider's own naming rules.
+func ValidName(name string) bool { return namePattern.MatchString(name) }
+
+var dnsLabel = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
+
+// validDNSLabel reports whether name is an RFC 1123 label of at most limit
+// characters, as Kubernetes namespaces and Helm release names must be.
+func validDNSLabel(name string, limit int) bool {
+	return len(name) <= limit && dnsLabel.MatchString(name)
+}
+
+func (task Task) Directory(projectDir string) string {
+	return filepath.Join(projectDir, task.WorkingDirectory)
+}
+
+func validateTasks(tasks map[string]Task) error {
+	return validateEach(tasks, "task", []string{"tasks"}, Task.validate)
+}
+
+func (task Task) validate(name string) error {
+	if len(task.Command) == 0 || strings.TrimSpace(task.Command[0]) == "" {
+		return fmt.Errorf("task %q needs a command with an executable as its first item", name)
+	}
+
+	if task.Image != "" && !validImageReference(task.Image) {
+		return fmt.Errorf("task %q needs a Docker image reference without whitespace", name)
+	}
+
+	for _, arg := range task.Command {
+		if strings.ContainsRune(arg, 0) {
+			return fmt.Errorf("task %q has a command item containing a null byte", name)
+		}
+	}
+
+	seen := make(map[string]bool, len(task.SecretEnv))
+
+	for _, variable := range task.SecretEnv {
+		if !environmentVariableName.MatchString(variable) {
+			return fmt.Errorf("task %q has an invalid secretEnv name %q", name, variable)
+		}
+
+		if seen[variable] {
+			return fmt.Errorf("task %q lists secretEnv name %q more than once", name, variable)
+		}
+
+		seen[variable] = true
+	}
+
+	for _, variable := range slices.Sorted(maps.Keys(task.SecretRefs)) {
+		if !environmentVariableName.MatchString(variable) || !ValidName(task.SecretRefs[variable]) {
+			return fmt.Errorf("task %q needs a valid environment variable and secret alias in secretRefs entry %q", name, variable)
+		}
+
+		if seen[variable] {
+			return fmt.Errorf("task %q lists %s in both secretEnv and secretRefs", name, variable)
+		}
+	}
+
+	if task.WorkingDirectory != "" && (!filepath.IsLocal(task.WorkingDirectory) || strings.ContainsRune(task.WorkingDirectory, 0)) {
+		return fmt.Errorf("task %q needs a workingDirectory relative to the project root", name)
+	}
+
+	return nil
+}
+
+func (task Task) validateSecretRefs(name string, secrets map[string]Secret) error {
+	var problems []error
+
+	for _, variable := range slices.Sorted(maps.Keys(task.SecretRefs)) {
+		alias := task.SecretRefs[variable]
+
+		if _, ok := secrets[alias]; !ok {
+			problems = append(problems, entry(fmt.Errorf("task %q references unknown secret %q for %s", name, alias, variable), "tasks", name, "secretRefs", variable))
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
+// readDocument parses a single YAML document and returns its top node.
+func readDocument(input io.Reader) (*yaml.Node, error) {
+	decoder := yaml.NewDecoder(input)
+
+	var document yaml.Node
+
+	if err := decoder.Decode(&document); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil, errors.New("the configuration is empty")
+		}
+
+		return nil, fmt.Errorf("read configuration: %w", err)
+	}
+
+	var extra yaml.Node
+
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err != nil {
+			return nil, fmt.Errorf("read configuration: %w", err)
+		}
+
+		return nil, errors.New("expected a single YAML document")
+	}
+
+	return dereference(document.Content[0]), nil
+}
+
+// Directory returns the nearest directory from dir up with a project
+// configuration, or dir without one.
+func Directory(dir string) (string, error) {
+	config, err := Find(dir, ConfigName, LegacyConfigName)
+
+	if err != nil || config == "" {
+		return dir, err
+	}
+
+	return filepath.Dir(config), nil
+}
+
+func Find(dir string, names ...string) (string, error) {
+	for {
+		for _, name := range names {
+			config := filepath.Join(dir, name)
+			info, err := os.Stat(config)
+
+			if err == nil && info.Mode().IsRegular() {
+				return config, nil
+			}
+
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return "", fmt.Errorf("inspect project configuration: %w", err)
+			}
+		}
+
+		parent := filepath.Dir(dir)
+
+		if dir == parent {
+			return "", nil
+		}
+
+		dir = parent
+	}
+}

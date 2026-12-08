@@ -1,0 +1,233 @@
+---
+title: Writing documentation
+description: How this documentation site is organized, how to write and preview a page, and how the CLI and taito.yaml reference pages are generated with make docs.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+This site is built with [Astro Starlight](https://starlight.astro.build/) from
+the `www/` directory. It documents the Go version of Taito CLI; the Taito CLI
+1.x docs live at [taitounited.github.io/taito-cli](https://taitounited.github.io/taito-cli/).
+
+## Where pages live
+
+Every page is an `.mdx` file under `www/src/content/docs/`, and its path is its
+URL: `guides/databases/connect.mdx` is served at
+`/taito-cli/guides/databases/connect/`.
+
+| Directory           | Sidebar group                 | Contents                                                                   |
+| ------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| `start/`            | Start here                    | What Taito is, installation, quick start, command-line basics              |
+| `concepts/`         | Concepts                      | One page per concept                                                       |
+| `guides/`           | Guides                        | Task-oriented guides, one subdirectory per subgroup                        |
+| `providers/`        | Cloud providers and platforms | One page per provider                                                      |
+| `extend/`           | Extend Taito                  | Tasks, plugins, remote plugins, SDK, templates                             |
+| `legacy/`           | Legacy version                | Taito CLI 1.x and the migration guide                                      |
+| `reference/`        | Reference                     | Plugin catalogue, exit codes, glossary                                     |
+| `reference/cli/`    | Reference → CLI commands      | **Generated.** One page per command group, plus global options             |
+| `reference/config/` | Reference → taito.yaml        | **Generated.** One page per `taito.yaml` section, plus the plugin manifest |
+| `tutorial/`         | Tutorial                      | The course, `NN-name.mdx`                                                  |
+| `contributing/`     | Contributing                  | Architecture, development setup, testing, docs, releases                   |
+
+The sidebar is defined in `www/astro.config.mjs`. Add a new hand-written page to
+it explicitly; the generated `reference/cli/` and `reference/config/` groups use
+`autogenerate`. JSON Schemas for editors are served from `www/public/schema/`
+at `/taito-cli/schema/taito.schema.json` and
+`/taito-cli/schema/taito-plugin.schema.json`.
+
+## Front matter
+
+```yaml
+---
+title: Connect and proxy
+description: Open a database shell or a local proxy to a local or remote database with taito database connect and proxy.
+---
+```
+
+- `title` is short and specific. It is the page heading and the search result
+  title.
+- `description` is one sentence written for search. It also feeds link
+  previews and `llms.txt`. Quote it if it contains `: `.
+- Add `sidebar: { order: N }` or `sidebar: { badge: Preview }` only where
+  needed.
+
+## Page templates
+
+### Guide
+
+1. A one-sentence summary.
+2. **Before you start:** prerequisites and links to concepts.
+3. **Steps:** numbered with `<Steps>`, with copy-ready commands.
+4. **Expected result:** what the user should see.
+5. **Variations:** per provider or environment, in `<Tabs>`.
+6. **Troubleshooting:** symptoms and fixes.
+7. **Related commands and settings.**
+
+[Write taito.yaml](/guides/configure/write-taito-yaml/) is an example.
+
+### Concept
+
+**What it is**, **why it exists**, **how it relates to other concepts** (with a
+diagram where useful), and **where to configure it**. Explain a concept once,
+on its concept page, and link to it from everywhere else.
+
+### Reference
+
+Reference pages are generated (see below), with three exceptions written by
+hand: the [plugin catalogue](/reference/plugin-catalogue/),
+[exit codes and errors](/reference/exit-codes/) and the
+[glossary](/reference/glossary/). A generated command page has the synopsis,
+description, options, examples and a link to the global options. A generated
+configuration page has a field table (name, type, required, default,
+description), validation rules and an example.
+
+## Generated pages
+
+`make docs` regenerates everything that comes from the code:
+
+```sh
+make docs
+```
+
+It runs:
+
+| Command                                                                                    | Writes                                                                                |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `go generate ./internal/docgen`                                                            | `internal/docgen/comments_gen.go`: the doc comments of the configuration types.       |
+| `go run ./cmd/taito docs reference --out www/src/content/docs/reference`                   | `cli/*.mdx` and `config/*.mdx`, removing other `.mdx` files in those two directories. |
+| `go run ./cmd/taito docs schema --out www/public/schema/taito.schema.json`                 | The JSON Schema of `taito.yaml`.                                                      |
+| `go run ./cmd/taito docs schema --plugin --out www/public/schema/taito-plugin.schema.json` | The JSON Schema of `taito-plugin.yaml` manifests.                                     |
+
+`taito docs` is a hidden command. Its sources are:
+
+- **CLI pages:** the cobra command tree in `internal/cli`. Each command's
+  `short`, `long` and `example` fields become its description and examples.
+  Every native command must have examples, and each example must run an
+  existing native command.
+- **Configuration pages and schemas:** the configuration types in
+  `internal/project` and `internal/extension`. A field's Go doc comment becomes
+  its description, so every field needs one.
+
+<Aside type="caution">
+  Never edit `reference/cli/` or `reference/config/` by hand: `make docs`
+  overwrites them, and a Go test (`TestReferenceIsCurrent`) fails when the
+  committed pages or schemas differ from what the code generates. Prettier skips
+  them (`www/.prettierignore`). Fix the wording in the Go code instead.
+</Aside>
+
+See [Testing](/contributing/testing/#documentation-checks) for the tests that
+keep the generated pages current.
+
+## Style guide
+
+- Document the Go version: the command is `taito`, configuration is
+  `taito.yaml`, and commands use flags (`taito database connect app --env dev`),
+  not Taito CLI 1.x addresses (`db connect:dev`). Only the
+  [legacy pages](/legacy/migrate/) and clearly labelled compatibility notes,
+  such as the plugin steps that join 1.x workflows, use 1.x addresses.
+- Use the terms of the [glossary](/reference/glossary/) and sentence-case
+  headings. End every page with a **Related** section of links.
+- Write plain, concise technical English. Use descriptive headings: they are
+  anchors and search results.
+- Never document a flag or field that the code does not have. Check the
+  [CLI reference](/reference/cli/) and the
+  [taito.yaml reference](/reference/config/), or `taito COMMAND --help`.
+- Give every code block a language: `sh` for commands, `yaml` for
+  configuration, `text` for output. Add a `title` for file contents, such as
+  `title="taito.yaml"` after the language.
+- Use Starlight components where they help: `Steps`, `Tabs`, `Aside`,
+  `CardGrid` and `LinkCard`, imported from `@astrojs/starlight/components`.
+
+### Links
+
+- Link to other pages with root-relative links with a trailing slash and
+  without the base, such as
+  `[Connect and proxy](/guides/databases/connect/)`. The remark plugin
+  `www/src/plugins/remark-base-links.mjs` adds the base path.
+- Link to a heading with its anchor:
+  `[documentation checks](/contributing/testing/#documentation-checks)`.
+- Avoid page-relative links (`../connect/`): the link validator does not check
+  them. Only the landing page uses them, for its hero and cards.
+- Link to files in the repository with full GitHub URLs on the `taito-go`
+  branch.
+
+## Preview and check the site
+
+Install Node.js 22.12 or newer, then:
+
+<Steps>
+
+1. Install the dependencies:
+
+   ```sh
+   cd www
+   npm install
+   ```
+
+2. Serve the site with live reload at `http://localhost:4321/taito-cli/`:
+
+   ```sh
+   npm run dev
+   ```
+
+3. Build the site before you push. The build fails on a broken link or anchor
+   (starlight-links-validator), and it is the only way to test search:
+
+   ```sh
+   npm run build
+   npm run preview
+   ```
+
+4. Format, lint and type-check:
+
+   ```sh
+   npm run format
+   npm run lint
+   npx astro check
+   ```
+
+</Steps>
+
+## Features for AI agents
+
+The site serves agents as well as people. Check that a new page reads well as
+Markdown, because agents read that version.
+
+- **llms.txt:** the build writes `llms.txt`, `llms-full.txt`, `llms-small.txt`
+  and one file per custom set under `_llms-txt/` (`guides.txt`,
+  `reference.txt`, `extending.txt`, `tutorial.txt`) with
+  [starlight-llms-txt](https://github.com/delucis/starlight-llms-txt). Its
+  `details` in `www/astro.config.mjs` give agents the command-line rules and
+  point them to the schemas and reference. The Contributing section is left
+  out.
+- **Markdown pages:** `www/src/pages/[...slug].md.ts` serves every page as
+  Markdown at its path with `.md` instead of the trailing slash
+  (`/index.md` for the landing page). It removes MDX imports and comments,
+  turns Starlight components into plain Markdown and makes links absolute.
+- **Copy page:** `www/src/components/PageTitle.astro` adds **Copy page** and
+  **View as Markdown** under each page title, and
+  `www/src/components/Head.astro` adds a `<link rel="alternate"
+type="text/markdown">` to each page.
+- **Agents guide:** [Using Taito with AI agents](/guides/ai-agents/) has the
+  discovery steps, safety rules and an `AGENTS.md` snippet. Keep it in step
+  with the command-line rules when they change.
+
+## Hosting
+
+`DOCS_SITE` (default `https://taitounited.github.io`) and `DOCS_BASE` (default
+`/taito-cli`) set the origin and base path at build time, so the site can be
+hosted anywhere:
+
+```sh
+DOCS_SITE=https://docs.example.com DOCS_BASE=/ npm run build
+```
+
+`.github/workflows/deploy-www.yml` lints and builds the site on pull requests
+that touch `www/` or `docs/`, and deploys it to GitHub Pages; see
+[Release process](/contributing/release-process/#documentation-site).
+
+## Related
+
+- [Testing](/contributing/testing/#documentation-checks)
+- [Using Taito with AI agents](/guides/ai-agents/)
+- [CLI reference](/reference/cli/) and [taito.yaml reference](/reference/config/)

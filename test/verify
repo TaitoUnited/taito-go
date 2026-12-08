@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "${repo}"
+
+providers=false
+analysis=false
+checks=true
+for option in "$@"; do
+  case "${option}" in
+    --providers) providers=true ;;
+    --providers-only) providers=true checks=false ;;
+    --staticcheck) analysis=true ;;
+    *) echo "Usage: ./test/verify [--providers | --providers-only] [--staticcheck]" >&2; exit 2 ;;
+  esac
+done
+
+if [[ ${checks} == true ]]; then
+unformatted=$(gofmt -s -l cmd internal)
+if [[ -n ${unformatted} ]]; then
+  printf 'Format these files with gofmt:\n%s\n' "${unformatted}" >&2
+  exit 1
+fi
+
+go vet ./...
+if [[ ${analysis} == true ]]; then
+  staticcheck ./...
+fi
+go test ./...
+./test/all smoke
+./test/go-preview
+fi
+
+if [[ ${providers} == true ]]; then
+  planner_dir=$(mktemp -d)
+  trap 'rm -rf -- "${planner_dir}"' EXIT
+  go build -o "${planner_dir}/taito-go" ./cmd/taito
+  TAITO_GO_CHAIN_PLANNER="${planner_dir}/taito-go" taito_cli_path="${repo}/legacy" \
+    bats --recursive legacy/plugins
+fi

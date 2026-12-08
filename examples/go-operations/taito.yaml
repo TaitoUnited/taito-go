@@ -1,0 +1,101 @@
+version: 1
+
+compose:
+  files: [compose.yaml]
+  projectName: example
+  targets:
+    web: app
+
+cloudRun:
+  project: example-project
+  region: europe-north1
+  targets:
+    web: example-web
+
+kubernetes:
+  context: example-cluster
+  namespace: example
+  selector: project=example
+  targets:
+    web:
+      selector: app=web
+      container: app
+      controller: deployment/example-web
+
+images:
+  app:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+    promote:
+      from: registry.example/app:tested
+      to: registry.example/app:release
+
+deployments:
+  terraform:
+    app:
+      directory: infra/app
+      state: dev/terraform.tfstate
+      imageTagVariable: image_tag
+      backendConfigs: [dev/backend.tfvars]
+  helm:
+    app:
+      name: example-web
+      chart: charts/app
+      values: [charts/dev-values.yaml]
+      install: true
+      imageTagValue: image.tag
+      wait: true
+  workflows:
+    app:
+      - terraform: app
+      - helm: app
+    inspect:
+      - terraform: app
+        action: output
+      - helm: app
+        action: status
+    teardown:
+      - helm: app
+        action: uninstall
+      - terraform: app
+        action: destroy
+  lifecycle:
+    apply: app
+    output: inspect
+    destroy: teardown
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    user: example_app
+    passwordEnv: APP_DB_PASSWORD
+    migrationsDirectory: database
+    proxy:
+      cloudSQL:
+        project: example-project
+        region: europe-north1
+        instance: example-db
+
+secrets:
+  registry-token:
+    google:
+      project: example-project
+      name: example-registry-token
+
+tasks:
+  check-registry-token:
+    command: [/bin/sh, -c, 'test -n "$REGISTRY_TOKEN"']
+    secretRefs:
+      REGISTRY_TOKEN: registry-token
+
+environments:
+  dev:
+    compose:
+      projectName: example-dev
+    kubernetes:
+      namespace: example-dev
+    cloudRun:
+      targets:
+        web: example-dev-web

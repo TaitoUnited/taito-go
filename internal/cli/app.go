@@ -312,13 +312,50 @@ func (app *App) group(use, short string, actions ...*cobra.Command) *cobra.Comma
 	return cmd
 }
 
+// annotationContainerHelp marks a container whose bare name shows its help,
+// because the Bash CLI has no command of that name.
+const annotationContainerHelp = "taito/container-help"
+
 // container groups native commands under a name that also exists in the
-// Bash CLI. The bare name and unknown subcommands go to Bash.
-func container(use string, children ...*cobra.Command) *cobra.Command {
-	cmd := &cobra.Command{Use: use, Hidden: true, DisableFlagsInUseLine: true}
+// Bash CLI. Unknown subcommands go to Bash, and so does the bare name unless
+// bareHelp is set. NAME --help shows the native actions.
+func container(use, short string, bareHelp bool, children ...*cobra.Command) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   use + " ACTION",
+		Short: short,
+		Long: "Other " + use + " commands are Taito CLI 1.x commands that the compatibility runtime runs.\n" +
+			"Run " + rootName + " --legacy-help for their reference.",
+		Hidden:                true,
+		DisableFlagsInUseLine: true,
+		Annotations:           map[string]string{},
+	}
+
+	if bareHelp {
+		cmd.Annotations[annotationContainerHelp] = "true"
+	} else {
+		cmd.Long = "Without an action, " + use + " is a Taito CLI 1.x command.\n" + cmd.Long
+	}
+
 	cmd.AddCommand(children...)
 
 	return cmd
+}
+
+// showsContainerHelp reports whether rest, the words after the name of the
+// container cmd, ask for its help.
+func showsContainerHelp(cmd *cobra.Command, rest []string) bool {
+	if cmd.Annotations[annotationNative] != "" || !cmd.HasSubCommands() {
+		return false
+	}
+
+	switch len(rest) {
+	case 0:
+		return cmd.Annotations[annotationContainerHelp] != ""
+	case 1:
+		return rest[0] == "-h" || rest[0] == "--help"
+	}
+
+	return false
 }
 
 // UsageError reports invalid arguments. It exits with status 2.

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
@@ -51,7 +52,7 @@ func newRoot(app *App) *cobra.Command {
 		app.doctorCommand(),
 		app.extensionCommand(),
 		app.extCommand(),
-		container("config", app.configCommands()...),
+		container("config", "Validate, explain, import and migrate taito.yaml", false, app.configCommands()...),
 		app.taskCommand(),
 		app.linksCommand(),
 		app.openCommand(),
@@ -60,11 +61,11 @@ func newRoot(app *App) *cobra.Command {
 		app.kubernetesCommand(),
 		app.deployCommand(),
 		app.environmentCommand(),
-		container("terraform", app.terraformCommand()),
+		container("terraform", "Plan or apply a configured Terraform module", true, app.terraformCommand()),
 		app.helmCommand(),
 		app.imageCommand(),
 		app.databaseCommand(),
-		container("secret", app.secretCommands()...),
+		container("secret", "Read and write the secrets of taito.yaml", true, app.secretCommands()...),
 		app.randomCommand(),
 		app.readmeCommand(),
 		app.versionCommand(),
@@ -114,21 +115,65 @@ func (app *App) prepare(cmd *cobra.Command) error {
 	return nil
 }
 
-// isNative reports whether args address a native command. Everything else,
-// including bare names such as "config" that also exist in the Bash CLI,
-// goes to the Bash launcher.
+// isNative reports whether args address a native command, after any global
+// options that precede the command words. Everything else, including bare
+// names such as "config" that also exist in the Bash CLI, goes to the Bash
+// launcher.
 func isNative(root *cobra.Command, args []string) bool {
+	args = withoutGlobals(root, args)
+
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		return false
 	}
 
-	cmd, _, err := root.Find(args)
+	cmd, rest, err := root.Find(args)
 
 	if err != nil || cmd == root {
 		return false
 	}
 
-	return cmd.Annotations[annotationNative] != ""
+	if cmd.Annotations[annotationNative] != "" {
+		return true
+	}
+
+	return showsContainerHelp(cmd, rest)
+}
+
+// withoutGlobals removes the global options, with their values, from the
+// start of args. It stops at the first word that is not a global option, so
+// options of the Bash launcher are kept.
+func withoutGlobals(root *cobra.Command, args []string) []string {
+	flags := root.PersistentFlags()
+
+	for len(args) > 0 {
+		name, _, hasValue := strings.Cut(args[0], "=")
+
+		var flag *pflag.Flag
+
+		switch {
+		case strings.HasPrefix(name, "--") && len(name) > 2:
+			flag = flags.Lookup(name[2:])
+		case strings.HasPrefix(name, "-") && len(name) == 2:
+			flag = flags.ShorthandLookup(name[1:])
+		}
+
+		if flag == nil {
+			return args
+		}
+
+		args = args[1:]
+
+		// An option that takes a value has it in the next word.
+		if !hasValue && flag.NoOptDefVal == "" {
+			if len(args) == 0 {
+				return nil
+			}
+
+			args = args[1:]
+		}
+	}
+
+	return args
 }
 
 // entries lists every runnable native command in tree order, without the

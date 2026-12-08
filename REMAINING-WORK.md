@@ -57,31 +57,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Command line
 
-#### Global options before the command words go to the 1.x runtime (gap)
-
-- **Symptom:** `taito --env dev links` does not run the Go `links` command.
-  The arguments start with an option, so they go to the compatibility
-  runtime, which fails or runs the 1.x command instead.
-- **Where:** `isNative` in `internal/cli/root.go` returns false when the
-  first argument starts with `-`; `run` in `internal/cli/main.go` then calls
-  the launcher.
-- **Fix:** strip the known global options (`--env`, `--plan`, `--output`,
-  `--verbose` and their short forms) before the lookup, and pass them on to
-  cobra when the remaining words name a Go command.
-
-#### Three command groups show 1.x help or fail (gap)
-
-- **Symptom:** `taito config --help`, `taito secret --help` and
-  `taito terraform --help` go to the compatibility runtime: it prints the
-  1.x help, or without the runtime fails with `find the compatibility
-  runtime`. The other groups (`database`, `compose`, `environment`,
-  `kubernetes`, `image`, `helm`, `extension`, …) show Go help.
-- **Where:** `isNative` in `internal/cli/root.go`; these three group names
-  are also 1.x commands, so they fall through.
-- **Fix:** give these groups Go help that lists their subcommands, falling
-  through only for 1.x commands of the same name that the group does not
-  cover.
-
 #### No JSON output for several commands (gap)
 
 - **Symptom:** `config validate`, `config explain`, `task list` and `version`

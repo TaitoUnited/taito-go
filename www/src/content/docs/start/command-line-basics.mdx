@@ -89,9 +89,10 @@ Commands also have options of their own, such as `--detach` for
 [CLI reference](/reference/cli/global-options/).
 
 <Aside type="caution" title="Put options after the command name">
-  Write options after the command words, as in `taito links --env dev`. A
-  command line that starts with an option, such as `taito --env dev links`, is
-  passed to the Taito CLI 1.x compatibility runtime instead.
+  Write options after the command words, as in `taito links --env dev`. The
+  global options also work before them, as in `taito --env dev links`. A
+  command's own options do not: `taito --detach compose start` is passed to the
+  Taito CLI 1.x compatibility runtime instead.
 </Aside>
 
 ### Options of commands that pass arguments on
@@ -192,9 +193,10 @@ taito database --help           # the actions of a group
 taito database connect --help   # the arguments, options and examples of one command
 ```
 
-`config`, `secret` and `terraform` are also Taito CLI 1.x command names, so
-their bare group help (`taito config --help`) shows the 1.x help. Ask for the
-help of an action instead, such as `taito config validate --help`.
+`config`, `secret` and `terraform` are also Taito CLI 1.x command names. Their
+group help, such as `taito config --help`, lists the actions of this version.
+`taito config` without an action, and commands that are not in that list, such
+as `taito secret show`, are [Taito CLI 1.x](/legacy/taito-cli-1/) commands.
 
 Shell completion completes command names and the targets of the current
 project. Set it up as [Installation](/start/installation/#shell-completion)

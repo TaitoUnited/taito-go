@@ -81,9 +81,10 @@ cannot plan and answer `does not support --plan`.
 
 ## Command-line rules that trip agents up
 
-- **Options go after the command words:** `taito links --env dev`, not
-  `taito --env dev links`. A command line that starts with an option goes to
-  the Taito CLI 1.x compatibility runtime instead.
+- **Options go after the command words:** `taito links --env dev`. Only the
+  global options (`--env`, `--plan`, `--output`, `--verbose`) also work before
+  them. A command line that starts with any other option goes to the Taito CLI
+  1.x compatibility runtime instead.
 - **For commands that pass arguments on, options go before the target:**
   `task run`, `compose exec`, `compose run`, `kubernetes exec` and the
   `database migrate` actions pass everything after the target to the tool, so

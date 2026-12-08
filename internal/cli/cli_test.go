@@ -102,14 +102,87 @@ func TestRouting(t *testing.T) {
 		{[]string{"database", "migrate", "deploy", "db"}, true},
 		// Names that also exist in the Bash CLI stay there.
 		{[]string{"config"}, false},
-		{[]string{"terraform"}, false},
+		{[]string{"config", "show"}, false},
+		{[]string{"terraform", "apply"}, false},
 		{[]string{"secret", "show:dev"}, false},
+		{[]string{"secret", "show", "--help"}, false},
 		{[]string{"env", "merge:dev"}, false},
 		{[]string{"-v", "status:dev"}, false},
+		// Global options may precede the command words.
+		{[]string{"--env", "dev", "links"}, true},
+		{[]string{"--env=dev", "-n", "-o", "json", "compose", "status"}, true},
+		{[]string{"-e", "dev", "-v", "config", "explain"}, true},
+		{[]string{"-q", "--plan", "task", "run", "lint"}, true},
+		{[]string{"--env", "dev", "status:dev"}, false},
+		{[]string{"--env", "dev", "config"}, false},
+		{[]string{"--env"}, false},
+		{[]string{"--env", "dev"}, false},
+		// Options of the Bash launcher end the global options.
+		{[]string{"-d", "links"}, false},
+		{[]string{"--env", "dev", "-c", "links"}, false},
+		// Groups that share their name with Bash commands show Go help.
+		{[]string{"config", "--help"}, true},
+		{[]string{"secret", "-h"}, true},
+		{[]string{"terraform", "--help"}, true},
+		{[]string{"--env", "dev", "secret", "--help"}, true},
+		// The bare name too, where the Bash CLI has no such command.
+		{[]string{"secret"}, true},
+		{[]string{"terraform"}, true},
 	} {
 		if got := isNative(root, test.args); got != test.native {
 			t.Errorf("isNative(%q) = %v, want %v", test.args, got, test.native)
 		}
+	}
+}
+
+func TestSharedGroupsShowNativeHelp(t *testing.T) {
+	for _, test := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"config", "--help"}, []string{"Usage: taito-go config ACTION", "validate", "explain", "migrate", "Without an action"}},
+		{[]string{"secret", "-h"}, []string{"Usage: taito-go secret ACTION", "read", "write", "--legacy-help"}},
+		{[]string{"secret"}, []string{"Usage: taito-go secret ACTION"}},
+		{[]string{"--env", "dev", "terraform"}, []string{"Usage: taito-go terraform ACTION", "module"}},
+	} {
+		out := invoke(t, "", test.args...)
+
+		if out.err != nil {
+			t.Errorf("%q: %v", test.args, out.err)
+			continue
+		}
+
+		for _, want := range test.want {
+			if !strings.Contains(out.stdout, want) {
+				t.Errorf("%q lacks %q:\n%s", test.args, want, out.stdout)
+			}
+		}
+	}
+}
+
+func TestGlobalOptionsBeforeTheCommand(t *testing.T) {
+	for _, args := range [][]string{
+		{"--env", "dev", "-o", "json", "--plan", "kubernetes", "status"},
+		{"--env=dev", "--output=json", "-n", "kubernetes", "status"},
+		{"kubernetes", "status", "--env", "dev", "-o", "json", "--plan"},
+	} {
+		out := invoke(t, fixtureConfig, args...)
+
+		if out.err != nil {
+			t.Fatalf("%q: %v", args, out.err)
+		}
+
+		for _, want := range []string{`"environment":"dev"`, `"context":"dev-ctx"`, `"action":"status"`} {
+			if !strings.Contains(out.stdout, want) {
+				t.Errorf("%q lacks %s:\n%s", args, want, out.stdout)
+			}
+		}
+	}
+
+	out := invoke(t, fixtureConfig, "--output", "yaml", "task", "list")
+
+	if code, _ := exitStatus(out.err); code != 2 {
+		t.Errorf("--output yaml task list: exit %d, %v", code, out.err)
 	}
 }
 

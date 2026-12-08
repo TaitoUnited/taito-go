@@ -433,4 +433,98 @@ secrets:
 			t.Fatalf("the release is still there: %s", out.stdout)
 		}
 	})
+
+	// Helm 3 patches the release from the client, so it has no field
+	// owners, no conflicts and no --force-conflicts option.
+	t.Run("Helm 3", func(t *testing.T) {
+		const namespace = "helm3"
+
+		p := newProject(t, strings.Replace(config, "__NAMESPACE__", namespace, 1))
+
+		for name, content := range chartFiles {
+			p.write(name, content)
+		}
+
+		// The tool containers mount only the directory of their project.
+		p.write("kubeconfig", access)
+		p.setenv("KUBECONFIG", filepath.Join(p.root, "kubeconfig"))
+		p.tool("kubectl", kubectlImage, network, "KUBECONFIG")
+		p.tool("helm", helm3Image, network, "KUBECONFIG")
+		inCluster("create", "namespace", namespace)
+
+		tag := func() string {
+			t.Helper()
+
+			return strings.TrimSpace(p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"))
+		}
+
+		if out := p.ok("", "helm", "upgrade", "--dry-run", "app"); !strings.Contains(out, "kind: Deployment") {
+			t.Fatalf("dry run: %s", out)
+		}
+
+		if out := p.taito("", "helm", "history", "app"); out.code == 0 {
+			t.Fatalf("a dry run installed the release: %s", out.stdout)
+		}
+
+		p.ok("", "environment", "apply", "--image-tag", "v1")
+
+		if got := tag(); got != "v1" {
+			t.Fatalf("RELEASE_TAG in the pod: %q", got)
+		}
+
+		var results struct {
+			Steps []struct {
+				Result struct {
+					Name string
+					Info struct{ Status string }
+				}
+			}
+		}
+
+		text := p.ok("", "environment", "info", "--output", "json")
+
+		if err := json.Unmarshal([]byte(text), &results); err != nil || len(results.Steps) != 1 ||
+			results.Steps[0].Result.Name != "demo" || results.Steps[0].Result.Info.Status != "deployed" {
+			t.Fatalf("info --output json: %v\n%s", err, text)
+		}
+
+		// The upgrade takes replicas back from kubectl without a conflict.
+		p.ok("", "kubernetes", "scale", "web", "2")
+		p.ok("", "kubernetes", "wait", "web")
+		p.ok("", "helm", "upgrade", "app")
+
+		replicas := inCluster("get", "deployment", "demo", "--namespace", namespace, "--output", "jsonpath={.spec.replicas}")
+
+		if replicas != "1" {
+			t.Fatalf("replicas after an upgrade: %q", replicas)
+		}
+
+		if got := tag(); got != "none" {
+			t.Fatalf("RELEASE_TAG after upgrade: %q", got)
+		}
+
+		p.ok("", "helm", "rollback", "app", "1")
+		p.ok("", "kubernetes", "wait", "web")
+
+		if got := tag(); got != "v1" {
+			t.Fatalf("RELEASE_TAG after rollback: %q", got)
+		}
+
+		if out := p.ok("", "helm", "history", "app"); !strings.Contains(out, "superseded") || !strings.Contains(out, "Rollback to 1") {
+			t.Fatalf("history: %s", out)
+		}
+
+		forced := strings.Replace(config, "install: true", "install: true\n      forceConflicts: true", 1)
+		p.write("taito.yaml", strings.Replace(forced, "__NAMESPACE__", namespace, 1))
+
+		if out := p.taito("", "helm", "upgrade", "app"); out.code == 0 || !strings.Contains(out.stderr, "unknown flag: --force-conflicts") {
+			t.Fatalf("upgrade with forceConflicts: exit status %d\n%s", out.code, out.stderr)
+		}
+
+		p.ok("", "environment", "destroy", "--yes")
+
+		if out := p.taito("", "helm", "history", "app"); out.code == 0 {
+			t.Fatalf("the release is still there: %s", out.stdout)
+		}
+	})
 }

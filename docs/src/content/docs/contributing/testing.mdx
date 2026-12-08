@@ -68,7 +68,8 @@ user would, in a temporary project:
   local state and no provider plugins.
 - **Tools** are the real programs from pinned images (`psql`, `pg_dump`,
   `pg_restore`, `mysql`, `mysqldump`, `sqitch`, `terraform`, `kubectl`,
-  `helm`). Docker Compose is the one of the host, with a Docker
+  `helm`). Helm runs as both Helm 4 and Helm 3, which differ in how they
+  apply a release. Docker Compose is the one of the host, with a Docker
   configuration directory of its own, so that no registry credentials reach
   the tests. The test puts a small script
   for each on the `PATH` of `taito`; the script runs the program in a

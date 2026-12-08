@@ -31,6 +31,7 @@ const (
 	k3sImage       = "rancher/k3s:v1.37.3-k3s1"
 	kubectlImage   = "registry.k8s.io/kubectl:v1.37.3"
 	helmImage      = "alpine/helm:4.3.2"
+	helm3Image     = "alpine/helm:3.22.2"
 )
 
 // ansi matches the escape sequences that colour terminal output.

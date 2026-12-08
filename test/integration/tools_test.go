@@ -213,8 +213,16 @@ func (p *project) setenv(name, value string) {
 // path, in the working directory of the caller and with the named
 // environment variables passed on. The program gets the arguments of taito
 // unchanged.
+//
+// With TAITO_TOOLS_IMAGE set, the tools run from that image instead of
+// their own images, which checks a taito-tools image (docker/tools/build).
+// The Helm 3 cases keep their image: taito-tools has one Helm.
 func (p *project) tool(name, image, network string, variables ...string) {
 	p.t.Helper()
+
+	if tools := os.Getenv("TAITO_TOOLS_IMAGE"); tools != "" && image != helm3Image {
+		image = tools
+	}
 
 	docker, err := exec.LookPath("docker")
 

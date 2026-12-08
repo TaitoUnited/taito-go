@@ -84,7 +84,9 @@ user would, in a temporary project:
   on the loopback address of its `kubectl` container, so the container gets
   a name and the client of the test joins its network.
 
-The images are constants in `test/integration/tools_test.go`. The suite covers
+The images are constants in `test/integration/tools_test.go`. Set
+`TAITO_TOOLS_IMAGE` to run the tools from a `taito-tools` image instead; see
+[Release process](/contributing/release-process/#the-taito-tools-image). The suite covers
 the `taito database` commands, the Terraform and Helm steps of the
 `taito environment` workflows, and the `taito terraform module`,
 `taito kubernetes`, `taito helm`, `taito secret`, `taito compose` and

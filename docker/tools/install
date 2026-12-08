@@ -1,0 +1,108 @@
+#!/bin/sh
+# Installs the tools of the taito-tools image: docker/tools/install GROUP...
+# with the groups base, gcp, aws and azure. The Dockerfile sets the versions
+# and TARGETARCH (amd64 or arm64).
+set -eu
+
+export DEBIAN_FRONTEND=noninteractive
+keyrings=/etc/apt/keyrings
+codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+
+case ${TARGETARCH} in
+  amd64) uname_arch=x86_64 ;;
+  arm64) uname_arch=aarch64 ;;
+  *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;;
+esac
+
+# fetch URL FILE downloads a file, and fails on an HTTP error.
+fetch() {
+  curl --fail --silent --show-error --location --retry 3 --output "$2" "$1"
+}
+
+# repository NAME KEY_URL LINE adds an APT repository with its signing key.
+repository() {
+  fetch "$2" "/tmp/$1.key"
+  gpg --batch --yes --dearmor --output "${keyrings}/$1.gpg" "/tmp/$1.key"
+  echo "deb [arch=${TARGETARCH} signed-by=${keyrings}/$1.gpg] $3" > "/etc/apt/sources.list.d/$1.list"
+  rm "/tmp/$1.key"
+}
+
+packages() {
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends "$@"
+}
+
+install_base() {
+  packages ca-certificates curl gnupg git openssh-client jq gettext-base make unzip zip openssl
+  install -d "${keyrings}"
+
+  repository docker https://download.docker.com/linux/debian/gpg \
+    "https://download.docker.com/linux/debian ${codename} stable"
+  repository pgdg https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    "https://apt.postgresql.org/pub/repos/apt ${codename}-pgdg main"
+  # Sqitch with its PostgreSQL and MySQL drivers. The Dockerfile copies the
+  # mysql and mysqldump programs in; libncurses6 is what they still need.
+  packages docker-ce-cli docker-buildx-plugin docker-compose-plugin \
+    "postgresql-client-${POSTGRESQL_VERSION}" libncurses6 \
+    sqitch libdbd-pg-perl libdbd-mariadb-perl
+
+  cd /tmp
+  fetch "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" kubectl
+  fetch "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl.sha256" kubectl.sha256
+  echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check --quiet
+  install -m 755 kubectl /usr/local/bin/kubectl
+
+  helm="helm-v${HELM_VERSION}-linux-${TARGETARCH}.tar.gz"
+  fetch "https://get.helm.sh/${helm}" "${helm}"
+  fetch "https://get.helm.sh/${helm}.sha256sum" helm.sha256sum
+  sha256sum --check --quiet helm.sha256sum
+  tar -xzf "${helm}" "linux-${TARGETARCH}/helm"
+  install -m 755 "linux-${TARGETARCH}/helm" /usr/local/bin/helm
+
+  terraform="terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip"
+  fetch "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/${terraform}" "${terraform}"
+  fetch "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS" terraform.sums
+  grep " ${terraform}\$" terraform.sums | sha256sum --check --quiet
+  unzip -q "${terraform}" terraform
+  install -m 755 terraform /usr/local/bin/terraform
+}
+
+install_gcp() {
+  repository google-cloud https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+    "https://packages.cloud.google.com/apt cloud-sdk main"
+  packages google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin
+
+  cd /tmp
+  fetch "https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v${CLOUD_SQL_PROXY_VERSION}/cloud-sql-proxy.linux.${TARGETARCH}" cloud-sql-proxy
+  install -m 755 cloud-sql-proxy /usr/local/bin/cloud-sql-proxy
+}
+
+install_aws() {
+  packages groff-base less
+  cd /tmp
+  fetch "https://awscli.amazonaws.com/awscli-exe-linux-${uname_arch}-${AWS_CLI_VERSION}.zip" awscli.zip
+  unzip -q awscli.zip
+  ./aws/install
+}
+
+install_azure() {
+  # Microsoft has no repository for every Debian release; the package
+  # brings its own Python, so the one for Debian 12 works on later ones.
+  repository azure-cli https://packages.microsoft.com/keys/microsoft.asc \
+    "https://packages.microsoft.com/repos/azure-cli bookworm main"
+  packages azure-cli
+
+  cd /tmp
+  fetch "https://github.com/Azure/kubelogin/releases/download/v${KUBELOGIN_VERSION}/kubelogin-linux-${TARGETARCH}.zip" kubelogin.zip
+  fetch "https://github.com/Azure/kubelogin/releases/download/v${KUBELOGIN_VERSION}/kubelogin-linux-${TARGETARCH}.zip.sha256" kubelogin.zip.sha256
+  echo "$(cut -d' ' -f1 kubelogin.zip.sha256)  kubelogin.zip" | sha256sum --check --quiet
+  unzip -q kubelogin.zip
+  install -m 755 "bin/linux_${TARGETARCH}/kubelogin" /usr/local/bin/kubelogin
+}
+
+for group in "$@"; do
+  "install_${group}"
+done
+
+apt-get clean
+rm -rf /var/lib/apt/lists/* /tmp/* /root/.cache

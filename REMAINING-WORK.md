@@ -25,7 +25,7 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 - **More tasks:** `secretEnv`, `secretRefs` and plugin tasks.
 - **Recorded fixtures:** capture real tool output (`helm status --output json`, `terraform output -json`, `kubectl get pods -o json`) from the suite into `testdata/` and feed it to the unit-test mocks in place of hand-written JSON.
 - **Golden files** for plans and JSON output, with an update flag, where tests now match substrings.
-- **Tool versions:** pin the images of the suite to the versions in the tools image (`docker/install-runtime`).
+- **Tool versions:** the suite runs its tools from their own images by default, and from a `taito-tools` image with `TAITO_TOOLS_IMAGE`. Make the `taito-tools` image the default when CI can build or pull it, and keep the separate images only for what it lacks (Helm 3).
 - **CI:** run `make test-integration` in a workflow job; this waits for the decision on the workflows.
 - **Cloud sandbox, last:** only what local backends cannot fake (Cloud SQL proxy, Secret Manager, Cloud Run), in a dedicated project with teardown.
 
@@ -64,7 +64,7 @@ Decided: Taito offers both, as a setting of each developer, and **container mode
 
 Still to build, in order:
 
-1. **The `taito-tools` image:** the provider tools without the Bash runtime, in per-provider variants and with dated tags, published from this repository. CI uses the same image, with `taito` in it running in host mode.
+1. **Publish the `taito-tools` image.** `docker/tools` builds it, for one computer, in the variants `base`, `gcp`, `aws`, `azure` and `all`, and the integration suite passes with its tools. Still open: a workflow that builds both architectures and pushes them with dated tags (it waits for the decision on the workflows), the registry path, a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito` in it running in host mode.
 2. **`tools.image`** in `taito.yaml`, so that a project pins the image as it pins `tools.versions`.
 3. **Container mode in `internal/process`,** first for tools that neither listen nor need a terminal. Then the hard parts: publishing the ports of `kubectl port-forward` and the Cloud SQL proxy, terminals and signals, the sign-in of `gcloud` and `aws` without a browser, and the start-up cost of a container for each call (a session container with `docker exec` avoids it). `--plan` says that the command runs in the image.
 4. **The setting:** a user-level configuration file (see "No user or organization defaults" below), an environment variable to override it, and `taito doctor` reporting the mode and checking the image instead of `PATH`.

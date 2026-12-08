@@ -111,6 +111,39 @@ another tools container. The tag suffix comes from
 the branch or tag: `master` has none (`cli`), other branches add `-BRANCH`
 (`cli-dev`), and a tag `v1.2.3` adds `-1.2.3`.
 
+### The taito-tools image
+
+`docker/tools` builds the image that replaces the images above: `taito` and
+the tools that its commands run, without the Taito CLI 1.x runtime. Nothing
+publishes it yet.
+
+```sh
+make tools-image                       # taito-tools:base
+make tools-image VARIANTS="gcp all"    # taito-tools:gcp and taito-tools:all
+docker run --rm taito-tools:base taito-tools-versions
+```
+
+| Variant | Contents                                                                                                             |
+| ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `base`  | `taito`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` |
+| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                               |
+| `aws`   | `base`, `aws`                                                                                                        |
+| `azure` | `base`, `az`, `kubelogin`                                                                                            |
+| `all`   | Everything above                                                                                                     |
+
+- **Versions** are build arguments at the top of each stage in
+  `docker/tools/Dockerfile`. `docker/tools/install` downloads the tools and
+  checks the checksums that their publishers provide.
+- **MySQL:** `mysql` and `mysqldump` come from the official MySQL image,
+  because Oracle has Debian packages for amd64 only and the MariaDB client
+  lacks the `--ssl-mode` option that Taito uses.
+- **Check an image** with the integration suite, which then runs every tool
+  from it:
+
+  ```sh
+  TAITO_TOOLS_IMAGE=taito-tools:base make test-integration
+  ```
+
 <Aside type="caution">
   Creating the version tag and publishing the release archives are not
   automated: the tag step in `build.yaml` is commented out, and no workflow

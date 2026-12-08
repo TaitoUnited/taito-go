@@ -48,6 +48,9 @@ test-parity: ## Compare mocked Bash and Go tool calls
 test-integration: ## Run taito against real tools and local backends in Docker (needs docker)
 	go test -tags integration -count=1 ./test/integration/...
 
+tools-image: ## Build the taito-tools image for this computer (needs docker); VARIANTS="base gcp aws azure all"
+	docker/tools/build $(VARIANTS)
+
 catalogue-check: ## Check the generated legacy command catalogue
 	./test/catalogue --check
 

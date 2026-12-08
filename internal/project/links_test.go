@@ -131,7 +131,17 @@ func TestDatabaseValidation(t *testing.T) {
 		"roles: {owner: {user: a}}}}":                                            "field owner is not allowed here",
 		"roles: {app: {user: 'a b'}}}}":                                          "without whitespace",
 		"realPort: 70000}}":                                                      "TCP ports",
-		"ssl: {enabled: maybe}}}":                                                "cannot unmarshal",
+		"roles: {manager: {user: m, passwordEnv: M}, app: {user: a, passwordEnv: A}}, masterUser: root, masterPasswordEnv: R}}": "",
+		"roles: {manager: {passwordEnv: M}}}}":                                          "needs roles.manager.user",
+		"roles: {manager: {user: m, passwordEnv: 1M}}}}":                                "invalid roles.manager.passwordEnv variable",
+		"roles: {manager: {user: m, passwordSecret: none}}}}":                           "needs a configured roles.manager.passwordSecret",
+		"roles: {app: {user: a, passwordEnv: A}}}}":                                     "needs a password for roles.manager",
+		"roles: {manager: {user: m, passwordEnv: M}, app: {user: m, passwordEnv: A}}}}": "a user of its own for roles.app",
+		"roles: {manager: {user: m, passwordEnv: M}}, masterUser: m}}":                  "a user of its own for roles.manager",
+		"roles: {default: {user: d, passwordEnv: D}}}}":                                 "cannot set a password for roles.default",
+		"masterPasswordEnv: R}}":                                                        "needs masterUser",
+		"masterUser: root, masterPasswordSecret: none}}":                                "needs a configured masterPasswordSecret",
+		"ssl: {enabled: maybe}}}":                                                       "cannot unmarshal",
 	} {
 		err := check(base + fields)
 

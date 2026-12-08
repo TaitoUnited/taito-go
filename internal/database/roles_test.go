@@ -1,0 +1,176 @@
+package database
+
+import (
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/process"
+)
+
+func testRoles(dialect string) Roles {
+	return Roles{
+		Dialect: dialect,
+		Admin:   Connection{Host: "db", Port: "5432", Name: "shop", Credentials: Credentials{User: "admin", Password: "admin-secret"}},
+		Manager: Credentials{User: "shop", Password: "mgr'secret\\"}, Application: Credentials{User: "shop_app", Password: "app-secret"},
+		Viewer: Credentials{User: "shop_viewer", Password: "viewer-secret"},
+	}
+}
+
+func input(t *testing.T, command process.Command) string {
+	t.Helper()
+
+	data, err := io.ReadAll(command.Stdin)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(data)
+}
+
+func TestRolesCreateThePostgresUsers(t *testing.T) {
+	roles := testRoles("postgres")
+	command, err := roles.Users(true)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := command.String(); !strings.Contains(got, "psql -h db -p 5432 -d postgres -U admin") || strings.Contains(got, "secret") {
+		t.Errorf("command: %s", got)
+	}
+
+	sql := input(t, command)
+
+	for _, want := range []string{
+		`SELECT E'CREATE ROLE "shop"' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = E'shop') \gexec`,
+		`ALTER ROLE "shop" WITH LOGIN PASSWORD E'mgr''secret\\' CREATEDB CONNECTION LIMIT 40;`,
+		`ALTER ROLE "shop" SET statement_timeout = '10min';`,
+		`ALTER ROLE "shop_app" WITH LOGIN PASSWORD E'app-secret' CONNECTION LIMIT 40;`,
+		`ALTER ROLE "shop_viewer" WITH LOGIN PASSWORD E'viewer-secret' CONNECTION LIMIT 20;`,
+		"\\set ON_ERROR_STOP 0\nGRANT pg_signal_backend TO \"shop\";",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("SQL lacks %q:\n%s", want, sql)
+		}
+	}
+
+	// A plan has no passwords and needs none.
+	roles.Manager.Password = ""
+
+	if _, err := roles.Users(true); err == nil {
+		t.Error("created a user without a password")
+	}
+
+	if command, err := roles.Users(false); err != nil || command.Stdin != nil {
+		t.Errorf("plan: %v", err)
+	}
+}
+
+func TestRolesCreateThePostgresDatabase(t *testing.T) {
+	roles := testRoles("postgres")
+	roles.Master = "postgres"
+	command, err := roles.Create()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := command.String()
+
+	if !strings.Contains(got, "psql -h db -p 5432 -d postgres -U shop ") {
+		t.Errorf("the manager does not create the database: %s", got)
+	}
+
+	var statements []string
+
+	for i, argument := range command.Arguments {
+		if argument == "-c" {
+			statements = append(statements, command.Arguments[i+1])
+		}
+	}
+
+	want := []string{
+		`CREATE DATABASE "shop"`,
+		`ALTER DATABASE "shop" SET statement_timeout = '60s'`,
+		`GRANT ALL PRIVILEGES ON DATABASE "shop" TO "postgres", "shop"`,
+		`REVOKE CONNECT ON DATABASE "shop" FROM PUBLIC`,
+		`GRANT CONNECT, TEMPORARY ON DATABASE "shop" TO "shop_app"`,
+		`GRANT CONNECT, TEMPORARY ON DATABASE "shop" TO "shop_viewer"`,
+		`\connect shop`,
+		`REVOKE ALL ON SCHEMA public FROM PUBLIC`,
+		`GRANT USAGE, CREATE ON SCHEMA public TO "postgres", "shop"`,
+		`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON TABLES TO "postgres", "shop"`,
+		`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON SEQUENCES TO "postgres", "shop"`,
+		`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON FUNCTIONS TO "postgres", "shop"`,
+		`GRANT USAGE ON SCHEMA public TO "shop_app"`,
+		`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "shop_app"`,
+		`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "shop_app"`,
+		`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO "shop_app"`,
+		`GRANT USAGE ON SCHEMA public TO "shop_viewer"`,
+		`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO "shop_viewer"`,
+	}
+
+	if strings.Join(statements, "\n") != strings.Join(want, "\n") {
+		t.Errorf("statements:\n%s", strings.Join(statements, "\n"))
+	}
+
+	// Only the manager is required, and the administrator is the master.
+	roles = Roles{Dialect: "postgres", Admin: roles.Admin, Manager: roles.Manager}
+
+	if command, err = roles.Create(); err != nil || !strings.Contains(command.String(), `TO "admin", "shop"`) || strings.Contains(command.String(), "shop_app") {
+		t.Errorf("manager only: %v: %s", err, command.String())
+	}
+}
+
+func TestRolesCreateTheMySQLUsersAndDatabase(t *testing.T) {
+	roles := testRoles("mysql")
+	roles.Admin.Name = "my_shop"
+	users, err := roles.Users(true)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sql := input(t, users)
+
+	for _, want := range []string{
+		"SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES';",
+		`CREATE USER IF NOT EXISTS 'shop'@'%' IDENTIFIED BY 'mgr''secret\' WITH MAX_USER_CONNECTIONS 40;`,
+		`ALTER USER 'shop_viewer'@'%' IDENTIFIED BY 'viewer-secret';`,
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("SQL lacks %q:\n%s", want, sql)
+		}
+	}
+
+	create, err := roles.Create()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := "CREATE DATABASE `my_shop`; GRANT ALL PRIVILEGES ON `my\\_shop`.* TO 'shop'@'%'; " +
+		"GRANT ALL PRIVILEGES ON `my\\_shop`.* TO 'shop_app'@'%'; GRANT SELECT ON `my\\_shop`.* TO 'shop_viewer'@'%'"
+
+	if got := create.Arguments[len(create.Arguments)-1]; got != want || !strings.Contains(create.String(), "-D mysql -u admin") {
+		t.Errorf("create: %s", create.String())
+	}
+}
+
+func TestRolesRejectUnsafeNames(t *testing.T) {
+	for name, change := range map[string]func(*Roles){
+		"database":    func(roles *Roles) { roles.Admin.Name = "shop; DROP" },
+		"maintenance": func(roles *Roles) { roles.MaintenanceDatabase = "shop" },
+		"user":        func(roles *Roles) { roles.Application.User = "app\x00" },
+		"dialect":     func(roles *Roles) { roles.Dialect = "sqlite" },
+	} {
+		roles := testRoles("postgres")
+		change(&roles)
+
+		if _, err := roles.Create(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

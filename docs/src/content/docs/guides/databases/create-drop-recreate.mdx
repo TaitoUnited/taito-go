@@ -73,9 +73,10 @@ PostgreSQL cannot drop the database that it is connected to, so these commands
 connect to a maintenance database: `postgres` by default, or the one that
 `maintenanceDatabase` names. MySQL commands connect to the `mysql` database.
 
-The commands create or drop only the database. They do not create users,
-grant privileges or run migrations; see
-[Database users and roles](/guides/databases/users-and-roles/).
+The commands create or drop only the database and run no migrations. They
+create users and grant privileges only for a database whose `roles.manager`
+has a password setting; see
+[Create the users with the database](/guides/databases/users-and-roles/#create-the-users-with-the-database).
 
 `create`, `drop`, `recreate` and `kill` ask for confirmation. Without a
 terminal, for example in CI/CD, pass `--yes` to confirm.

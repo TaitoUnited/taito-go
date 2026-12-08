@@ -294,12 +294,21 @@
           "description": "The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it.",
           "type": "string"
         },
+        "masterPasswordEnv": {
+          "description": "Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password.",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+          "type": "string"
+        },
         "masterPasswordHint": {
           "description": "Tells where to find the password of masterUser.",
           "type": "string"
         },
+        "masterPasswordSecret": {
+          "description": "Names a secret of `secrets` that holds the password of `masterUser`. It cannot be combined with `masterPasswordEnv`.",
+          "type": "string"
+        },
         "masterUser": {
-          "description": "The administrator of the database server.",
+          "description": "The administrator of the database server. `taito database create` creates the users of `roles` as this user, and otherwise as the user of the database commands.",
           "pattern": "^\\S*$",
           "type": "string"
         },
@@ -352,7 +361,7 @@
         },
         "roles": {
           "$ref": "#/$defs/DatabaseRoles",
-          "description": "The users that the Taito CLI 1.x database plugins create and use."
+          "description": "The users of the database. `taito database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
         },
         "ssl": {
           "$ref": "#/$defs/DatabaseSSL",
@@ -440,6 +449,18 @@
           ],
           "description": "The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it."
         },
+        "masterPasswordEnv": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password."
+        },
         "masterPasswordHint": {
           "anyOf": [
             {
@@ -451,6 +472,17 @@
           ],
           "description": "Tells where to find the password of masterUser."
         },
+        "masterPasswordSecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the password of `masterUser`. It cannot be combined with `masterPasswordEnv`."
+        },
         "masterUser": {
           "anyOf": [
             {
@@ -461,7 +493,7 @@
               "type": "null"
             }
           ],
-          "description": "The administrator of the database server."
+          "description": "The administrator of the database server. `taito database create` creates the users of `roles` as this user, and otherwise as the user of the database commands."
         },
         "migrationsDirectory": {
           "anyOf": [
@@ -589,7 +621,7 @@
               "type": "null"
             }
           ],
-          "description": "The users that the Taito CLI 1.x database plugins create and use."
+          "description": "The users of the database. `taito database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
         },
         "ssl": {
           "anyOf": [
@@ -690,10 +722,19 @@
     },
     "DatabaseRole": {
       "additionalProperties": false,
-      "description": "DatabaseRole is a database user of the legacy plugins.",
+      "description": "DatabaseRole is a database user.",
       "properties": {
+        "passwordEnv": {
+          "description": "Names the environment variable that holds the password that `taito database create` gives the user.",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+          "type": "string"
+        },
+        "passwordSecret": {
+          "description": "Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`.",
+          "type": "string"
+        },
         "secret": {
-          "description": "Names the secret of the password in the legacy secrets.",
+          "description": "Names the secret of the password in the secrets of Taito CLI 1.x.",
           "pattern": "^\\S*$",
           "type": "string"
         },
@@ -712,8 +753,31 @@
     },
     "DatabaseRoleOverlay": {
       "additionalProperties": false,
-      "description": "DatabaseRole is a database user of the legacy plugins.",
+      "description": "DatabaseRole is a database user.",
       "properties": {
+        "passwordEnv": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names the environment variable that holds the password that `taito database create` gives the user."
+        },
+        "passwordSecret": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`."
+        },
         "secret": {
           "anyOf": [
             {
@@ -724,7 +788,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the secret of the password in the legacy secrets."
+          "description": "Names the secret of the password in the secrets of Taito CLI 1.x."
         },
         "suffix": {
           "anyOf": [
@@ -755,11 +819,11 @@
     },
     "DatabaseRoles": {
       "additionalProperties": false,
-      "description": "DatabaseRoles are the users that the legacy plugins create and use.",
+      "description": "DatabaseRoles are the users of a database, by the role each has.",
       "properties": {
         "app": {
           "$ref": "#/$defs/DatabaseRole",
-          "description": "The user of the application."
+          "description": "The user of the application: it reads and writes data."
         },
         "default": {
           "$ref": "#/$defs/DatabaseRole",
@@ -767,7 +831,7 @@
         },
         "manager": {
           "$ref": "#/$defs/DatabaseRole",
-          "description": "Owns the schema and runs migrations."
+          "description": "Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager."
         },
         "viewer": {
           "$ref": "#/$defs/DatabaseRole",
@@ -778,7 +842,7 @@
     },
     "DatabaseRolesOverlay": {
       "additionalProperties": false,
-      "description": "DatabaseRoles are the users that the legacy plugins create and use.",
+      "description": "DatabaseRoles are the users of a database, by the role each has.",
       "properties": {
         "app": {
           "anyOf": [
@@ -789,7 +853,7 @@
               "type": "null"
             }
           ],
-          "description": "The user of the application."
+          "description": "The user of the application: it reads and writes data."
         },
         "default": {
           "anyOf": [
@@ -811,7 +875,7 @@
               "type": "null"
             }
           ],
-          "description": "Owns the schema and runs migrations."
+          "description": "Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager."
         },
         "viewer": {
           "anyOf": [

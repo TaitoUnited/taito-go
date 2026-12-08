@@ -721,6 +721,70 @@ databases:
 	}
 }
 
+func TestDatabaseLifecycleWithManagedUsers(t *testing.T) {
+	const config = `version: 1
+databases:
+  app:
+    dialect: postgres
+    host: db
+    name: demo
+    user: demo_app
+    passwordEnv: TAITO_TEST_APP_PASSWORD
+    masterUser: postgres
+    masterPasswordEnv: TAITO_TEST_MASTER_PASSWORD
+    roles:
+      manager: {user: demo, passwordEnv: TAITO_TEST_MANAGER_PASSWORD}
+      app: {user: demo_app, passwordEnv: TAITO_TEST_APP_PASSWORD}
+`
+
+	// A plan reads no password.
+	out := invoke(t, config, "database", "create", "--plan", "app")
+
+	if out.err != nil || len(out.runner.Calls) != 0 {
+		t.Fatalf("plan: %v", out.err)
+	}
+
+	for _, want := range []string{"psql -h db -p 5432 -d postgres -U postgres ", "-q -f -\n", "psql -h db -p 5432 -d postgres -U demo ",
+		`CREATE DATABASE "demo"`, `ON TABLES TO "demo_app"`} {
+		if !strings.Contains(out.stdout, want) {
+			t.Errorf("plan lacks %q:\n%s", want, out.stdout)
+		}
+	}
+
+	t.Setenv("TAITO_TEST_MASTER_PASSWORD", "master-password")
+	t.Setenv("TAITO_TEST_MANAGER_PASSWORD", "manager-password")
+	t.Setenv("TAITO_TEST_APP_PASSWORD", "app-password")
+
+	// The master user creates the users, and the manager the database.
+	out = invoke(t, config, "database", "create", "--yes", "app")
+
+	if out.err != nil || len(out.runner.Calls) != 2 {
+		t.Fatalf("create: %v: %v", out.err, out.runner.Lines())
+	}
+
+	users, create := out.runner.Calls[0], out.runner.Calls[1]
+
+	if !slices.Contains(users.Secrets, "PGPASSWORD=master-password") || !slices.Contains(create.Secrets, "PGPASSWORD=manager-password") {
+		t.Errorf("passwords: %v, %v", users.Secrets, create.Secrets)
+	}
+
+	if input := out.runner.Inputs[0]; !strings.Contains(input, "PASSWORD E'manager-password' CREATEDB") || !strings.Contains(input, "PASSWORD E'app-password'") {
+		t.Errorf("users: %s", input)
+	}
+
+	if text := out.runner.Text() + out.stdout + out.stderr; strings.Contains(text, "-password") {
+		t.Errorf("a password in the commands or output: %s", text)
+	}
+
+	// The manager drops the database and creates it with its privileges.
+	out = invoke(t, config, "database", "recreate", "--yes", "app")
+
+	if out.err != nil || len(out.runner.Calls) != 2 || !strings.Contains(out.runner.Lines()[0], "-U demo ") ||
+		!strings.Contains(out.runner.Lines()[0], "DROP DATABASE") || !strings.Contains(out.runner.Lines()[1], "CREATE DATABASE") {
+		t.Fatalf("recreate: %v: %v", out.err, out.runner.Lines())
+	}
+}
+
 func TestEnvironmentOptionWorksAnywhereBeforeTheTarget(t *testing.T) {
 	for _, args := range [][]string{
 		{"--env", "dev", "kubernetes", "scale", "web", "3"},

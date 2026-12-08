@@ -208,23 +208,10 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 	}
 
 	if credentials {
-		switch {
-		case db.PasswordEnv != "":
-			password, ok := providers.lookupEnv(db.PasswordEnv)
+		var err error
 
-			if !ok {
-				return database.Connection{}, fmt.Errorf("database target %q requires environment variable %s", alias, db.PasswordEnv)
-			}
-
-			connection.Password = password
-		case db.PasswordSecret != "":
-			value, err := providers.SecretVariable(ctx, config, db.PasswordSecret)
-
-			if err != nil {
-				return database.Connection{}, err
-			}
-
-			connection.Password = value
+		if connection.Password, err = providers.password(ctx, config, alias, db.PasswordEnv, db.PasswordSecret); err != nil {
+			return database.Connection{}, err
 		}
 	}
 
@@ -255,19 +242,141 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 	return connection, nil
 }
 
-func (providers Providers) DatabaseLifecycle(ctx context.Context, config project.Effective, alias, operation string, credentials bool) (process.Command, error) {
-	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials)
+// password reads a password of the database with the given alias from the
+// environment variable or the secret that holds it. Without either it is
+// empty.
+func (providers Providers) password(ctx context.Context, config project.Effective, alias, env, secretName string) (string, error) {
+	switch {
+	case env != "":
+		password, ok := providers.lookupEnv(env)
+
+		if !ok {
+			return "", fmt.Errorf("database target %q requires environment variable %s", alias, env)
+		}
+
+		return password, nil
+	case secretName != "":
+		return providers.SecretVariable(ctx, config, secretName)
+	}
+
+	return "", nil
+}
+
+// databaseRoles returns how to create the users of the database with the
+// given alias, and whether taito creates them: the manager has a password
+// setting.
+func (providers Providers) databaseRoles(ctx context.Context, config project.Effective, alias string, credentials bool) (database.Roles, bool, error) {
+	db, ok := config.Databases[alias]
+
+	if !ok || !db.Roles.Manager.Managed() {
+		return database.Roles{}, false, nil
+	}
+
+	// The master user creates the users in place of the user of the
+	// database, whose password is then not needed.
+	admin, err := providers.DatabaseConnection(ctx, config, alias, credentials && db.MasterUser == "")
 
 	if err != nil {
-		return process.Command{}, err
+		return database.Roles{}, false, err
+	}
+
+	roles := database.Roles{Dialect: db.Dialect, MaintenanceDatabase: db.MaintenanceDatabase, Master: db.MasterUser}
+
+	if db.MasterUser != "" {
+		admin.Credentials = database.Credentials{User: db.MasterUser}
+
+		if credentials {
+			if admin.Password, err = providers.password(ctx, config, alias, db.MasterPasswordEnv, db.MasterPasswordSecret); err != nil {
+				return database.Roles{}, false, err
+			}
+		}
+	}
+
+	roles.Admin = admin
+
+	for _, role := range []struct {
+		settings    project.DatabaseRole
+		credentials *database.Credentials
+	}{{db.Roles.Manager, &roles.Manager}, {db.Roles.App, &roles.Application}, {db.Roles.Viewer, &roles.Viewer}} {
+		if !role.settings.Managed() {
+			continue
+		}
+
+		role.credentials.User = role.settings.User
+
+		if credentials {
+			if role.credentials.Password, err = providers.password(ctx, config, alias, role.settings.PasswordEnv, role.settings.PasswordSecret); err != nil {
+				return database.Roles{}, false, err
+			}
+		}
+	}
+
+	return roles, true, nil
+}
+
+// DatabaseLifecycle returns the commands that create, drop or recreate the
+// database with the given alias, or end its sessions. For a database with
+// managed users, create also creates the users and grants them their
+// privileges, and the other operations run as the manager for PostgreSQL
+// and as the administrator for MySQL. Without credentials the commands are
+// for a plan.
+func (providers Providers) DatabaseLifecycle(ctx context.Context, config project.Effective, alias, operation string, credentials bool) ([]process.Command, error) {
+	roles, managed, err := providers.databaseRoles(ctx, config, alias, credentials)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// With managed users, the manager runs what the user of the database
+	// otherwise does.
+	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && !managed)
+
+	if err != nil {
+		return nil, err
 	}
 
 	db := config.Databases[alias]
-	request := database.Lifecycle{
-		Dialect: db.Dialect, Operation: operation, MaintenanceDatabase: db.MaintenanceDatabase,
+	lifecycle := func(operation string) ([]process.Command, error) {
+		request := database.Lifecycle{Dialect: db.Dialect, Operation: operation, MaintenanceDatabase: db.MaintenanceDatabase}
+		command, err := request.Command(connection)
+
+		return []process.Command{command}, err
 	}
 
-	return request.Command(connection)
+	if !managed {
+		return lifecycle(operation)
+	}
+
+	// The manager owns a PostgreSQL database. In MySQL only an administrator
+	// may create a database, and the privileges on a dropped one stay, so
+	// that recreating it grants nothing anew.
+	connection.Credentials = roles.Manager
+
+	if db.Dialect == "mysql" {
+		connection.Credentials = roles.Admin.Credentials
+	}
+
+	if operation != "create" && (operation != "recreate" || db.Dialect == "mysql") {
+		return lifecycle(operation)
+	}
+
+	var steps []process.Command
+
+	if operation == "create" {
+		users, err := roles.Users(credentials)
+
+		if err != nil {
+			return nil, err
+		}
+
+		steps = append(steps, users)
+	} else if steps, err = lifecycle("drop"); err != nil {
+		return nil, err
+	}
+
+	create, err := roles.Create()
+
+	return append(steps, create), err
 }
 
 // DatabaseProxy returns the command that forwards the database with the

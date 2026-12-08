@@ -66,25 +66,40 @@ type Database struct {
 	RealHost string `yaml:"realHost,omitempty" schema:"pattern=noSpace"`
 	// RealPort is the port of realHost.
 	RealPort int `yaml:"realPort,omitempty" schema:"min=1,max=65535"`
-	// MasterUser is the administrator of the database server.
+	// MasterUser is the administrator of the database server. `taito
+	// database create` creates the users of `roles` as this user, and
+	// otherwise as the user of the database commands.
 	MasterUser string `yaml:"masterUser,omitempty" schema:"pattern=noSpace"`
+	// MasterPasswordEnv names the environment variable that holds the
+	// password of `masterUser`. Without it and `masterPasswordSecret`, the
+	// database client asks for the password.
+	MasterPasswordEnv string `yaml:"masterPasswordEnv,omitempty" schema:"pattern=variable"`
+	// MasterPasswordSecret names a secret of `secrets` that holds the
+	// password of `masterUser`. It cannot be combined with
+	// `masterPasswordEnv`.
+	MasterPasswordSecret string `yaml:"masterPasswordSecret,omitempty"`
 	// MasterPasswordHint tells where to find the password of masterUser.
 	MasterPasswordHint string `yaml:"masterPasswordHint,omitempty"`
 	// UserSuffix is appended to the names of the database users.
 	UserSuffix string `yaml:"userSuffix,omitempty" schema:"pattern=noSpace"`
-	// Roles are the users that the Taito CLI 1.x database plugins create and
-	// use.
+	// Roles are the users of the database. `taito database create` creates
+	// the ones that have a password setting, with the privileges of their
+	// role, when the manager has one. The Taito CLI 1.x database plugins
+	// create and use them too.
 	Roles DatabaseRoles `yaml:"roles,omitempty"`
 	// SSL turns TLS on or off for the Taito CLI 1.x database plugins;
 	// `postgresTLS` and `mysqlTLS` configure the clients of the Go commands.
 	SSL DatabaseSSL `yaml:"ssl,omitempty"`
 }
 
-// DatabaseRoles are the users that the legacy plugins create and use.
+// DatabaseRoles are the users of a database, by the role each has.
 type DatabaseRoles struct {
-	// App is the user of the application.
+	// App is the user of the application: it reads and writes data.
 	App DatabaseRole `yaml:"app,omitempty"`
-	// Manager owns the schema and runs migrations.
+	// Manager owns the database and its schema, and runs migrations. With a
+	// password setting, `taito database create` creates the users, and for
+	// PostgreSQL the manager creates the database, and `drop`, `recreate`
+	// and `kill` connect as the manager.
 	Manager DatabaseRole `yaml:"manager,omitempty"`
 	// Viewer has read-only access.
 	Viewer DatabaseRole `yaml:"viewer,omitempty"`
@@ -92,11 +107,19 @@ type DatabaseRoles struct {
 	Default DatabaseRole `yaml:"default,omitempty"`
 }
 
-// DatabaseRole is a database user of the legacy plugins.
+// DatabaseRole is a database user.
 type DatabaseRole struct {
 	// User is the name of the user.
 	User string `yaml:"user,omitempty" schema:"pattern=noSpace"`
-	// Secret names the secret of the password in the legacy secrets.
+	// PasswordEnv names the environment variable that holds the password
+	// that `taito database create` gives the user.
+	PasswordEnv string `yaml:"passwordEnv,omitempty" schema:"pattern=variable"`
+	// PasswordSecret names a secret of `secrets` that holds the password
+	// that `taito database create` gives the user. It cannot be combined
+	// with `passwordEnv`.
+	PasswordSecret string `yaml:"passwordSecret,omitempty"`
+	// Secret names the secret of the password in the secrets of Taito CLI
+	// 1.x.
 	Secret string `yaml:"secret,omitempty" schema:"pattern=noSpace"`
 	// Suffix is appended to the name of the user.
 	Suffix string `yaml:"suffix,omitempty" schema:"pattern=noSpace"`
@@ -113,6 +136,11 @@ type DatabaseSSL struct {
 	ClientCert *bool `yaml:"clientCert,omitempty"`
 	// ServerCert makes clients verify the server certificate.
 	ServerCert *bool `yaml:"serverCert,omitempty"`
+}
+
+// Managed tells whether taito creates the user: it has a password setting.
+func (role DatabaseRole) Managed() bool {
+	return role.PasswordEnv != "" || role.PasswordSecret != ""
 }
 
 // ConnectionUser is the user of the Go commands: user, or like the legacy
@@ -288,6 +316,10 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		}
 	}
 
+	if err := db.validateRoles(alias, secrets); err != nil {
+		return err
+	}
+
 	if db.MigrationsDirectory != "" && !localPath(db.MigrationsDirectory) {
 		return fmt.Errorf("databases entry %q needs a relative migrations directory", alias)
 	}
@@ -315,6 +347,67 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		default:
 			return fmt.Errorf("databases entry %q has an invalid PostgreSQL TLS mode %q", alias, tls.Mode)
 		}
+	}
+
+	return nil
+}
+
+// validateRoles checks the password settings of the master user and the
+// roles, and that the users taito creates are named and distinct.
+func (db Database) validateRoles(alias string, secrets map[string]Secret) error {
+	// password checks a pair of settings, named by the setting of the
+	// variable; the one of the secret has the same prefix.
+	password := func(setting, env, secret string) error {
+		if env != "" && !environmentVariableName.MatchString(env) {
+			return fmt.Errorf("databases entry %q has an invalid %s variable", alias, setting)
+		}
+
+		if secret == "" {
+			return nil
+		}
+
+		if _, found := secrets[secret]; !found || env != "" {
+			return fmt.Errorf("databases entry %q needs a configured %sSecret and no %s",
+				alias, strings.TrimSuffix(setting, "Env"), setting)
+		}
+
+		return nil
+	}
+
+	if err := password("masterPasswordEnv", db.MasterPasswordEnv, db.MasterPasswordSecret); err != nil {
+		return err
+	}
+
+	if (db.MasterPasswordEnv != "" || db.MasterPasswordSecret != "") && db.MasterUser == "" {
+		return fmt.Errorf("databases entry %q needs masterUser with a master password", alias)
+	}
+
+	users := map[string]bool{}
+
+	for _, role := range []struct {
+		name string
+		DatabaseRole
+	}{{"manager", db.Roles.Manager}, {"app", db.Roles.App}, {"viewer", db.Roles.Viewer}, {"default", db.Roles.Default}} {
+		if err := password("roles."+role.name+".passwordEnv", role.PasswordEnv, role.PasswordSecret); err != nil {
+			return err
+		}
+
+		if !role.Managed() {
+			continue
+		}
+
+		switch {
+		case role.name == "default":
+			return fmt.Errorf("databases entry %q cannot set a password for roles.default; taito creates the manager, app and viewer", alias)
+		case role.User == "":
+			return fmt.Errorf("databases entry %q needs roles.%s.user with its password", alias, role.name)
+		case users[role.User] || role.User == db.MasterUser:
+			return fmt.Errorf("databases entry %q needs a user of its own for roles.%s", alias, role.name)
+		case !db.Roles.Manager.Managed():
+			return fmt.Errorf("databases entry %q needs a password for roles.manager, which creates the database, to create roles.%s", alias, role.name)
+		}
+
+		users[role.User] = true
 	}
 
 	return nil

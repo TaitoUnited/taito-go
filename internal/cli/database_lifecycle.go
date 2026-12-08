@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
@@ -27,14 +26,14 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 			alias := args[0]
 			providers := app.providers()
-			step, err := providers.DatabaseLifecycle(cmd.Context(), config, alias, cmd.Name(), false)
+			steps, err := providers.DatabaseLifecycle(cmd.Context(), config, alias, cmd.Name(), false)
 
 			if err != nil {
 				return err
 			}
 
 			if app.plan {
-				return app.execute(cmd.Context(), config, []process.Command{step})
+				return app.execute(cmd.Context(), config, steps)
 			}
 
 			if !yes {
@@ -46,14 +45,14 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				}
 			}
 
-			step, err = providers.DatabaseLifecycle(cmd.Context(), config, alias, cmd.Name(), true)
+			steps, err = providers.DatabaseLifecycle(cmd.Context(), config, alias, cmd.Name(), true)
 
 			if err != nil {
 				return err
 			}
 
 			return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
-				return app.execute(ctx, config, []process.Command{step})
+				return app.execute(ctx, config, steps)
 			})
 		},
 	})

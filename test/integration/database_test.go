@@ -36,8 +36,32 @@ databases:
     user: postgres
     passwordEnv: DEMO_DATABASE_PASSWORD
     migrationsDirectory: migrations
+  # A database with managed users, as its application, manager and viewer.
+  orders: &orders
+    dialect: postgres
+    host: backend
+    name: orders
+    user: orders_app
+    passwordEnv: ORDERS_APP_PASSWORD
+    masterUser: postgres
+    masterPasswordEnv: DEMO_DATABASE_PASSWORD
+    roles:
+      manager: {user: orders, passwordEnv: ORDERS_MANAGER_PASSWORD}
+      app: {user: orders_app, passwordEnv: ORDERS_APP_PASSWORD}
+      viewer: {user: orders_viewer, passwordEnv: ORDERS_VIEWER_PASSWORD}
+  orders-manager:
+    <<: *orders
+    user: orders
+    passwordEnv: ORDERS_MANAGER_PASSWORD
+  orders-viewer:
+    <<: *orders
+    user: orders_viewer
+    passwordEnv: ORDERS_VIEWER_PASSWORD
 `)
 	p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
+	p.setenv("ORDERS_MANAGER_PASSWORD", "manager's \\ secret")
+	p.setenv("ORDERS_APP_PASSWORD", "app-secret")
+	p.setenv("ORDERS_VIEWER_PASSWORD", "viewer-secret")
 
 	for _, client := range []string{"psql", "pg_dump", "pg_restore"} {
 		p.tool(client, postgresImage, network, "PGPASSWORD")
@@ -115,6 +139,67 @@ databases:
 		}
 	})
 
+	t.Run("managed users", func(t *testing.T) {
+		as := func(target, sql string) result {
+			t.Helper()
+
+			return p.taito(sql, "database", "connect", target)
+		}
+		must := func(target, sql string) string {
+			t.Helper()
+
+			out := as(target, sql)
+
+			if out.code != 0 || strings.Contains(out.stderr, "ERROR") {
+				t.Fatalf("%s: %s: %s", target, sql, out.stderr)
+			}
+
+			return out.stdout
+		}
+		privileges := func() {
+			t.Helper()
+
+			// The manager owns the schema; the application writes to what
+			// the manager creates, and the viewer reads it.
+			must("orders-manager", "CREATE TABLE lines (id serial PRIMARY KEY, body text);")
+			must("orders", "INSERT INTO lines (body) VALUES ('first');")
+
+			if got := must("orders-viewer", "SELECT 'lines=' || count(*) FROM lines;"); !strings.Contains(got, "lines=1") {
+				t.Fatalf("viewer: %q", got)
+			}
+
+			for target, sql := range map[string]string{
+				"orders":        "CREATE TABLE more (id integer);",
+				"orders-viewer": "INSERT INTO lines (body) VALUES ('second');",
+			} {
+				// psql reports a failed statement of its input, and goes on.
+				if out := as(target, sql); !strings.Contains(out.stderr, "permission denied") {
+					t.Fatalf("%s may %s: %s", target, sql, out.stderr)
+				}
+			}
+		}
+
+		// The master user creates the users, and the manager the database.
+		p.ok("", "database", "create", "--yes", "orders")
+		privileges()
+
+		if out := p.taito("", "database", "create", "--yes", "orders"); out.code == 0 {
+			t.Fatal("created a database that exists")
+		}
+
+		// The manager recreates the database, and the privileges are
+		// granted anew.
+		p.ok("", "database", "recreate", "--yes", "orders")
+		privileges()
+
+		p.ok("", "database", "kill", "--yes", "orders")
+		p.ok("", "database", "drop", "--yes", "orders")
+
+		if out := as("orders", "SELECT 1;"); out.code == 0 {
+			t.Fatal("connected to a dropped database")
+		}
+	})
+
 	t.Run("migrations", func(t *testing.T) {
 		sqitchProject(p, "pg")
 		p.ok("", "database", "migrate", "add", "app", "users", "-n", "Add users")
@@ -173,8 +258,29 @@ databases:
     user: root
     passwordEnv: SHOP_DATABASE_PASSWORD
     migrationsDirectory: migrations
+  # A database with managed users, as its application and viewer. The user
+  # of the application is not created yet, so root creates the users.
+  orders: &orders
+    dialect: mysql
+    host: backend
+    name: my_orders
+    user: orders_app
+    passwordEnv: ORDERS_APP_PASSWORD
+    masterUser: root
+    masterPasswordEnv: SHOP_DATABASE_PASSWORD
+    roles:
+      manager: {user: orders, passwordEnv: ORDERS_MANAGER_PASSWORD}
+      app: {user: orders_app, passwordEnv: ORDERS_APP_PASSWORD}
+      viewer: {user: orders_viewer, passwordEnv: ORDERS_VIEWER_PASSWORD}
+  orders-viewer:
+    <<: *orders
+    user: orders_viewer
+    passwordEnv: ORDERS_VIEWER_PASSWORD
 `)
 	p.setenv("SHOP_DATABASE_PASSWORD", databasePassword)
+	p.setenv("ORDERS_MANAGER_PASSWORD", "manager's \\ secret")
+	p.setenv("ORDERS_APP_PASSWORD", "app-secret")
+	p.setenv("ORDERS_VIEWER_PASSWORD", "viewer-secret")
 
 	for _, client := range []string{"mysql", "mysqldump"} {
 		p.tool(client, mysqlImage, network, "MYSQL_PWD")
@@ -198,6 +304,31 @@ databases:
 
 		p.ok("", "database", "create", "--yes", "shop")
 		p.ok("SELECT 1;", "database", "connect", "shop")
+	})
+
+	t.Run("managed users", func(t *testing.T) {
+		privileges := func() {
+			t.Helper()
+
+			p.ok("CREATE TABLE `lines` (id integer PRIMARY KEY, body text); INSERT INTO `lines` VALUES (1, 'first');", "database", "connect", "orders")
+
+			if got := p.ok("SELECT CONCAT('lines=', count(*)) FROM `lines`;", "database", "connect", "orders-viewer"); !strings.Contains(got, "lines=1") {
+				t.Fatalf("viewer: %q", got)
+			}
+
+			if out := p.taito("INSERT INTO `lines` VALUES (2, 'second');", "database", "connect", "orders-viewer"); out.code == 0 {
+				t.Fatal("the viewer may write")
+			}
+		}
+
+		p.ok("", "database", "create", "--yes", "orders")
+		privileges()
+
+		// The manager drops and creates the database, and the privileges
+		// on it stay.
+		p.ok("", "database", "recreate", "--yes", "orders")
+		privileges()
+		p.ok("", "database", "drop", "--yes", "orders")
 	})
 
 	t.Run("recreate and import", func(t *testing.T) {

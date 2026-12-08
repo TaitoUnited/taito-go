@@ -169,7 +169,9 @@ Create a database.
 taito database create TARGET
 ```
 
-Create creates the database of a target on its server: with `psql` for PostgreSQL, connecting to the `maintenanceDatabase` of the target, and with `mysql` for MySQL. It connects as the user of the target, and creates no other users or grants. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
+Create creates the database of a target on its server: with `psql` for PostgreSQL, connecting to the `maintenanceDatabase` of the target, and with `mysql` for MySQL. It connects as the user of the target, and creates no users or grants.
+
+When `roles.manager` of the database has a `passwordEnv` or `passwordSecret`, create also manages the users. It first creates the manager and the app and viewer that have a password setting, or gives existing ones their passwords, as `masterUser`, or as the user of the target without one. For PostgreSQL the manager then creates the database, which only the users may connect to, and what it creates later the app may read and write and the viewer read. For MySQL the same user as before creates the database and grants the privileges. Drop, recreate and kill then connect as the manager for PostgreSQL, and as `masterUser` for MySQL. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

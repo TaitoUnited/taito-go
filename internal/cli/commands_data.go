@@ -96,7 +96,14 @@ func (app *App) databaseCommand() *cobra.Command {
 			), confirmFlag)),
 		described("Create creates the database of a target on its server: with psql for PostgreSQL, connecting to\n"+
 			"the maintenanceDatabase of the target, and with mysql for MySQL. It connects as the user of the\n"+
-			"target, and creates no other users or grants. "+confirmHelp,
+			"target, and creates no users or grants.\n\n"+
+			"When roles.manager of the database has a passwordEnv or passwordSecret, create also manages the\n"+
+			"users. It first creates the manager and the app and viewer that have a password setting, or gives\n"+
+			"existing ones their passwords, as masterUser, or as the user of the target without one. For\n"+
+			"PostgreSQL the manager then creates the database, which only the users may connect to, and what\n"+
+			"it creates later the app may read and write and the viewer read. For MySQL the same user as\n"+
+			"before creates the database and grants the privileges. Drop, recreate and kill then connect as\n"+
+			"the manager for PostgreSQL, and as masterUser for MySQL. "+confirmHelp,
 			app.databaseLifecycleCommand("create TARGET", "Create a database", examples(
 				"taito database create --env dev database",
 				"# Show the command without running it",

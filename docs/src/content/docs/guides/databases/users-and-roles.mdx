@@ -7,14 +7,15 @@ import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Every `taito database` command connects as one user of the database target.
 This page explains how Taito picks that user and its password, how to use
-another user for administrative work, and what the `roles` settings are for.
+another user for administrative work, and how `taito database create` creates
+the users of the `roles` settings.
 
 ## Before you start
 
 - The database is configured under `databases`; see [Connect and proxy](/guides/databases/connect/).
-- The users exist on the database server. The Go version does not create
-  database users or grant privileges; create them with SQL, in Terraform or in
-  your cloud console.
+- The users exist on the database server. Create them with SQL, in Terraform
+  or in your cloud console, or let `taito database create` create them; see
+  [Create the users with the database](#create-the-users-with-the-database).
 
 ## Steps
 
@@ -149,12 +150,11 @@ and `--plan` does not read it.
   </TabItem>
 </Tabs>
 
-## The roles settings
+## Create the users with the database
 
-`roles`, `masterUser`, `masterPasswordHint` and `userSuffix` describe the users
-that the plugins of the compatibility runtime create and use. The Go commands
-read only `roles.default.user` and `roles.manager.user`, as fallbacks for
-`user`.
+`taito database create` can create the users of a database and grant them
+their privileges, by the conventions of Taito CLI 1.x. Give the manager a
+password setting to turn this on:
 
 ```yaml title="taito.yaml"
 databases:
@@ -162,31 +162,86 @@ databases:
     dialect: postgres
     host: 127.0.0.1
     name: example
+    user: example_app
+    passwordSecret: app-db-password
     masterUser: postgres
+    masterPasswordEnv: MASTER_DB_PASSWORD
     roles:
+      manager:
+        user: example
+        passwordSecret: manager-db-password
       app:
         user: example_app
-        secret: example-db-app.password
-      manager:
-        user: example_mgr
-        secret: example-db-mgr.password
+        passwordSecret: app-db-password
       viewer:
         user: example_viewer
-      default:
-        user: example_mgr
+        passwordSecret: viewer-db-password
 ```
 
-| Role      | Meaning                                         |
-| --------- | ----------------------------------------------- |
-| `app`     | The user of the application                     |
-| `manager` | Owns the schema and runs migrations             |
-| `viewer`  | Read-only access                                |
-| `default` | The user of connections that name no other user |
+Store the passwords first, for example with
+`taito secret generate --env dev manager-db-password`; see
+[Generate and rotate secrets](/guides/secrets/generated-secrets/). Then:
 
-Each role has `user`, `secret` (the name of the password secret in the
-compatibility runtime's secret list) and `suffix`. These settings are exported
-to the compatibility runtime as `db_ALIAS_*` variables; see
-[Migrate to the Go version](/legacy/migrate/).
+```bash
+taito database create --env dev app
+```
+
+| Role      | Meaning                                         | Privileges in PostgreSQL                                   | Privileges in MySQL |
+| --------- | ----------------------------------------------- | ---------------------------------------------------------- | ------------------- |
+| `manager` | Owns the database and runs migrations           | Everything in the database; may create databases           | Everything          |
+| `app`     | The user of the application                     | Reads and writes tables, uses sequences and runs functions | Everything          |
+| `viewer`  | Read-only access                                | Reads tables                                               | Reads tables        |
+| `default` | The user of connections that name no other user | None; Taito does not create it                             | None                |
+
+The command runs these steps:
+
+1. As `masterUser`, it creates the manager, and the `app` and `viewer` that
+   have a password setting. A user that exists already gets the password of
+   its setting. Without `masterUser`, the user of the database target does
+   this, so it must exist already and be allowed to create users. The password
+   of `masterUser` comes from `masterPasswordEnv` or `masterPasswordSecret`;
+   without either, the database client asks for it.
+2. For PostgreSQL, the manager creates the database. Only the users of the
+   roles and `masterUser` may connect to it. The `app` and the `viewer` get
+   their privileges on the tables, sequences and functions that the manager
+   creates later in the `public` schema, such as in migrations; they cannot
+   create tables themselves.
+3. For MySQL, the user of step 1 creates the database and grants the
+   privileges.
+
+Only the `manager` is required; leave out `app` or `viewer`, or their password
+settings, to manage them yourself. Each role needs a user of its own.
+
+<Aside type="note" title="What else it sets">
+  In PostgreSQL the database, the `app` and the `viewer` get a statement timeout
+  of 60 seconds and the manager one of 10 minutes; the manager and the `app` may
+  open 40 connections and the `viewer` 20. In MySQL each user may open 40
+  connections. The command also tries to grant the manager `pg_signal_backend`,
+  which `taito database drop`, `recreate` and `kill` need to end the sessions of
+  the other users; a server that does not let `masterUser` grant it prints an
+  error and the command goes on. Unlike Taito CLI 1.x, the command does not set
+  the collation of the database or run `db.sql`.
+</Aside>
+
+With a managed manager, `taito database drop`, `recreate` and `kill` connect
+as the manager for PostgreSQL, and `recreate` grants the privileges again. For
+MySQL they connect as `masterUser`, and the privileges of the users stay when
+the database is dropped. `--plan` shows the commands and the SQL of the
+database, but not the SQL that creates the users, which holds their passwords.
+
+Run migrations as the manager, so that the `app` and the `viewer` get their
+privileges on the tables: add a target for it as in the "Administrative user"
+variation above, with `user` and the password setting of the manager.
+
+## Settings for Taito CLI 1.x
+
+`masterPasswordHint`, `userSuffix`, and `secret` and `suffix` of each role are
+read only by the plugins of the compatibility runtime, which create and use the
+users in the Taito CLI 1.x commands. `secret` is the name of the password
+secret in the secret list of that runtime. The settings are exported to it as
+`db_ALIAS_*` variables; see [Migrate to the Go version](/legacy/migrate/). The
+Go commands also read `roles.default.user` and `roles.manager.user` as
+fallbacks for `user`.
 
 ## Troubleshooting
 
@@ -197,6 +252,15 @@ to the compatibility runtime as `db_ALIAS_*` variables; see
   export the variable before running the command.
 - **`password authentication failed for user "example"`:** no `user` is set,
   so Taito connected as the database name. Set `user`.
+- **`databases entry "app" needs a password for roles.manager, which creates the database, to create roles.app`:**
+  `app` or `viewer` has a password setting but the manager has none. Give
+  `roles.manager` a `passwordEnv` or `passwordSecret`.
+- **`role "example_app" does not exist` or an authentication error from
+  `taito database create`:** the user of the target is one that the command
+  creates. Set `masterUser` to an administrator of the server.
+- **`permission denied` when the application reads a table:** the table was
+  created by another user than the manager, so the `app` got no privileges on
+  it. Run migrations as the manager.
 - **`secret target "…" has no value in its configured provider`:** the secret
   exists in `taito.yaml` but not in its store; write it with
   `taito secret write`.

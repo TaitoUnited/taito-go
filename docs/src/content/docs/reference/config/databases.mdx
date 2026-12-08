@@ -35,10 +35,12 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `create` | boolean | - | - | Tells whether environment creation creates the database. |
 | `realHost` | string | - | - | The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy. Format: no whitespace. |
 | `realPort` | integer | - | - | The port of `realHost`. From 1 to 65535. |
-| `masterUser` | string | - | - | The administrator of the database server. Format: no whitespace. |
+| `masterUser` | string | - | - | The administrator of the database server. `taito database create` creates the users of `roles` as this user, and otherwise as the user of the database commands. Format: no whitespace. |
+| `masterPasswordEnv` | string | - | - | Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `masterPasswordSecret` | string | - | - | Names a secret of `secrets` that holds the password of `masterUser`. It cannot be combined with `masterPasswordEnv`. |
 | `masterPasswordHint` | string | - | - | Tells where to find the password of `masterUser`. |
 | `userSuffix` | string | - | - | Appended to the names of the database users. Format: no whitespace. |
-| `roles` | object | - | - | The users that the Taito CLI 1.x database plugins create and use. |
+| `roles` | object | - | - | The users of the database. `taito database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too. |
 | `ssl` | object | - | - | Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands. |
 
 - `passwordSecret` must name a secret of `secrets`, and cannot be combined with `passwordEnv`.
@@ -113,33 +115,37 @@ Marks a database that already listens on a local port, such as one that Docker C
 
 ## databases.NAME.roles
 
-The users that the Taito CLI 1.x database plugins create and use.
+The users of the database. `taito database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `app` | object | - | - | The user of the application. |
-| `manager` | object | - | - | Owns the schema and runs migrations. |
+| `app` | object | - | - | The user of the application: it reads and writes data. |
+| `manager` | object | - | - | Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager. |
 | `viewer` | object | - | - | Has read-only access. |
 | `default` | object | - | - | The user of connections that name no other user. |
 
 ## databases.NAME.roles.app
 
-The user of the application.
+The user of the application: it reads and writes data.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `user` | string | - | - | The name of the user. Format: no whitespace. |
-| `secret` | string | - | - | Names the secret of the password in the legacy secrets. Format: no whitespace. |
+| `passwordEnv` | string | - | - | Names the environment variable that holds the password that `taito database create` gives the user. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`. |
+| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.roles.manager
 
-Owns the schema and runs migrations.
+Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `user` | string | - | - | The name of the user. Format: no whitespace. |
-| `secret` | string | - | - | Names the secret of the password in the legacy secrets. Format: no whitespace. |
+| `passwordEnv` | string | - | - | Names the environment variable that holds the password that `taito database create` gives the user. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`. |
+| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.roles.viewer
@@ -149,7 +155,9 @@ Has read-only access.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `user` | string | - | - | The name of the user. Format: no whitespace. |
-| `secret` | string | - | - | Names the secret of the password in the legacy secrets. Format: no whitespace. |
+| `passwordEnv` | string | - | - | Names the environment variable that holds the password that `taito database create` gives the user. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`. |
+| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.roles.default
@@ -159,7 +167,9 @@ The user of connections that name no other user.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `user` | string | - | - | The name of the user. Format: no whitespace. |
-| `secret` | string | - | - | Names the secret of the password in the legacy secrets. Format: no whitespace. |
+| `passwordEnv` | string | - | - | Names the environment variable that holds the password that `taito database create` gives the user. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`. |
+| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.ssl

@@ -193,16 +193,23 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 
 ### Databases
 
-#### `database create` makes no users or grants (gap)
+#### Managed database users are created only with the database (gap)
 
-- **Symptom:** `taito database create` creates the database only; the docs
-  create the application user and grants by hand. User provisioning exists
-  only in the 1.x `db-deploy` path.
-- **Where:** `internal/database/lifecycle.go`; provisioning lives in
-  `internal/bridge/database_provision.go` and
-  `internal/database/*_provision.go`.
-- **Fix:** reuse the provisioning code for the Go command, driven by the
-  database's users in `taito.yaml`.
+- **Symptom:** `taito database create` creates the manager, app and viewer
+  of `roles` and grants their privileges, by the 1.x conventions. There is
+  no command that only creates or updates the users of an existing
+  database (such as after rotating a password) or drops them,
+  `environment apply` does not create databases, `config migrate` does not
+  turn the 1.x role secrets into `passwordSecret` settings, and the
+  collation and `db.sql` of 1.x are not applied. Tried against local
+  PostgreSQL and MySQL only: on managed servers (Cloud SQL, RDS, Azure)
+  the administrator may lack what the statements need, such as granting
+  `pg_signal_backend`.
+- **Where:** `Roles` in `internal/database/roles.go`; `DatabaseLifecycle`
+  in `internal/ops/providers.go`.
+- **Fix:** add `taito database users TARGET`, call it and `create` from
+  `environment apply` for databases with `create: true`, and verify on each
+  managed service.
 
 #### `database kill` and `status` are PostgreSQL only (gap)
 

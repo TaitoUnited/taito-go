@@ -18,6 +18,11 @@ var VersionedTools = []string{
 // Tools tells which versions of the programs that taito runs the project
 // needs.
 type Tools struct {
+	// Image is the tools image that taito runs the tools in when the
+	// developer uses container mode (`TAITO_TOOLS=container`), such as an
+	// image of your organization with extra tools. The environment
+	// variable `TAITO_TOOLS_IMAGE` overrides it.
+	Image string `yaml:"image" schema:"pattern=imageReference"`
 	// Versions maps tools to the version that the project needs, as a
 	// version prefix: `"1.15"` accepts 1.15.0 and 1.15.8 but not 1.16.0,
 	// and `"4"` accepts every 4.x version. `taito doctor` lists these
@@ -34,6 +39,10 @@ func (tools *Tools) validate() error {
 	}
 
 	var problems []error
+
+	if tools.Image != "" && !validImageReference(tools.Image) {
+		problems = append(problems, errors.New("tools.image must be an image reference without spaces"))
+	}
 
 	for _, name := range slices.Sorted(maps.Keys(tools.Versions)) {
 		if !slices.Contains(VersionedTools, name) {

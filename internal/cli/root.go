@@ -112,7 +112,7 @@ func (app *App) prepare(cmd *cobra.Command) error {
 		app.Runner = process.Traced(app.Runner, app.Stderr)
 	}
 
-	return nil
+	return app.selectTools()
 }
 
 // isNative reports whether args address a native command, after any global

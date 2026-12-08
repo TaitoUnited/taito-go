@@ -14,6 +14,7 @@ the kind of command.
 | Command kind                                   | Where the tools run                                               | Configured by                 |
 | ---------------------------------------------- | ----------------------------------------------------------------- | ----------------------------- |
 | Commands in `taito --help`                     | On your computer, from `PATH`                                     | `taito.yaml`                  |
+| The same commands in container mode (preview)  | In a container of the tools image, with `docker run`              | `TAITO_TOOLS`, `tools.image`  |
 | Tasks with an `image`                          | In a container of that image, with `docker run`                   | `tasks.NAME.image`            |
 | Taito CLI 1.x commands (`taito --legacy-help`) | In the Taito CLI tools image, `ghcr.io/taitounited/taito-cli:cli` | `legacy` or `taito-config.sh` |
 
@@ -23,6 +24,52 @@ The commands in `taito --help` start the tools directly, as child processes in
 the current terminal. You install the tools that your projects need, in the
 versions they need, and sign in with the provider's own CLI. Taito passes your
 terminal, environment, credentials and kubeconfig through unchanged.
+
+### Container mode (preview)
+
+With `TAITO_TOOLS=container`, `taito` still runs on your computer, but runs
+each tool in a container of a tools image instead of from `PATH`. You need
+only Docker and `taito`:
+
+```sh
+export TAITO_TOOLS=container
+export TAITO_TOOLS_IMAGE=taito-tools:gcp   # or tools.image in taito.yaml
+taito terraform module plan --env dev infra
+```
+
+A tool in the container gets what it has on your computer:
+
+- the project directory at its own path, and the working directory of the
+  command, so that file arguments mean the same;
+- your user and group, so that the files it writes are yours;
+- your home directory path as `HOME`, empty except for `~/.kube`,
+  `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh` and `~/.terraform.d`, so
+  that your sign-ins work;
+- the tool settings in your environment, such as `KUBECONFIG`, `AWS_*`,
+  `GOOGLE_*`, `PG*` and `TF_*`;
+- your terminal.
+
+`kubectl`, `helm`, `terraform`, `psql`, `pg_dump`, `pg_restore`, `mysql`,
+`mysqldump`, `sqitch`, `gcloud`, `cloud-sql-proxy`, `aws`, `az` and
+`kubelogin` run in the image. Docker and Docker Compose, Git, tasks and the
+commands that you pass to `taito` run on your computer as before.
+
+<Aside type="caution" title="What does not work yet">
+  The tools image is not published: build it from a checkout with
+  `make tools-image`. A tool container has a network of its own, so:
+
+- a database at `127.0.0.1`, such as one that Docker Compose publishes, is
+  out of reach;
+- the ports of `taito kubernetes forward` and `taito database proxy` are not
+  reachable from your computer;
+- a file argument outside the project directory is not found;
+- `--plan` prints the tool command, not the `docker run` around it.
+
+`TAITO_TOOLS_RUN_OPTIONS` adds options to `docker run`: on Linux,
+`--network host` lifts the first two limits. Host mode stays the default
+until these are solved.
+
+</Aside>
 
 ### Container tasks
 

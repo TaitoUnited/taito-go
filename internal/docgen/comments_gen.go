@@ -191,6 +191,7 @@ var docComments = map[string]string{
 	"project.TerraformModule.PlanOptions":      "PlanOptions are extra options of terraform plan.",
 	"project.TerraformModule.State":            "State is a local state file, passed to Terraform as `-state`. Terraform runs in the module directory, so the path is relative to `directory`, not to the project root. Remote backends ignore it.",
 	"project.Tools":                            "Tools tells which versions of the programs that taito runs the project needs.",
+	"project.Tools.Image":                      "Image is the tools image that taito runs the tools in when the developer uses container mode (`TAITO_TOOLS=container`), such as an image of your organization with extra tools. The environment variable `TAITO_TOOLS_IMAGE` overrides it.",
 	"project.Tools.Versions":                   "Versions maps tools to the version that the project needs, as a version prefix: `\"1.15\"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `\"4\"` accepts every 4.x version. `taito doctor` lists these tools, and with `--strict` it fails when an installed version differs.",
 	"project.Zone":                             "Zone configures a directory of shared infrastructure: the cloud project or account, Kubernetes cluster and databases that many projects deploy into. A zone directory runs the Taito CLI 1.x zone commands, such as `taito zone apply`, through the plugins that `legacy.plugins` lists.",
 	"project.Zone.Location":                    "Location is the availability zone of the provider.",

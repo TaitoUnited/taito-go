@@ -65,10 +65,17 @@ Decided: Taito offers both, as a setting of each developer, and **container mode
 Still to build, in order:
 
 1. **Publish the `taito-tools` image.** `docker/tools` builds it, for one computer, in the variants `base`, `gcp`, `aws`, `azure` and `all`, and the integration suite passes with its tools. Still open: a workflow that builds both architectures and pushes them with dated tags (it waits for the decision on the workflows), the registry path, a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito` in it running in host mode.
-2. **`tools.image`** in `taito.yaml`, so that a project pins the image as it pins `tools.versions`.
-3. **Container mode in `internal/process`,** first for tools that neither listen nor need a terminal. Then the hard parts: publishing the ports of `kubectl port-forward` and the Cloud SQL proxy, terminals and signals, the sign-in of `gcloud` and `aws` without a browser, and the start-up cost of a container for each call (a session container with `docker exec` avoids it). `--plan` says that the command runs in the image.
-4. **The setting:** a user-level configuration file (see "No user or organization defaults" below), an environment variable to override it, and `taito doctor` reporting the mode and checking the image instead of `PATH`.
-5. **Docs:** installation, "Containers and tools" and the CI/CD guides.
+2. **Finish container mode.** `TAITO_TOOLS=container` runs the tools in `tools.image` or `TAITO_TOOLS_IMAGE` (`process.Container`), and `test/integration` covers the database commands, Sqitch and Terraform that way. Still open, and the reason host mode is the default for now:
+   - **Local network:** a tool container does not reach `127.0.0.1` of the host, so a database that Compose publishes, or one behind a proxy, is out of reach. Options: join the Compose network, rewrite loopback hosts to `host.docker.internal`, or host networking where it works.
+   - **Proxies and port-forwards:** `process.StartWith` starts background commands on the host, so `kubectl port-forward` and `cloud-sql-proxy` do not run in the image; when they do, their ports must be published and the database command must reach them.
+   - **Sign-in:** `gcloud auth login` and `aws sso login` in a container cannot open a browser.
+   - **Files outside the project** that a command names, such as a dump in `/tmp`, are not mounted.
+   - **Piped input in workflows:** only the last command of one `RunAll` sequence gets input that is not a terminal; `environment` workflows run their steps one by one, so the first tool step takes it.
+   - **Start-up cost:** one container for each tool call; a session container with `docker exec` avoids it.
+   - **`--plan`** prints the tool command, not the `docker run` around it, and the user has no name in the container (`ssh` complains).
+   - **Tests:** Kubernetes and Helm in container mode, and a terminal.
+3. **The setting:** a user-level configuration file (see "No user or organization defaults" below), an environment variable to override it, and `taito doctor` reporting the mode and checking the image instead of `PATH`.
+4. **Docs:** installation, "Containers and tools" and the CI/CD guides.
 
 ## 5. Open questions
 

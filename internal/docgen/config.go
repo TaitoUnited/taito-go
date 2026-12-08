@@ -729,7 +729,8 @@ var sectionGuides = map[string]sectionGuide{
 		},
 	},
 	"tools": {
-		intro: "Pin the tool versions that the project needs, so that everyone finds out when theirs differ. " +
+		intro: "Pin the tool versions that the project needs, so that everyone finds out when theirs differ, and name the " +
+			"tools image for developers who run the tools in a container. " +
 			"[`taito doctor`](" + SiteBase + "reference/cli/doctor/) lists the tools, and `taito doctor --strict` fails when an installed version differs.",
 		related: []link{
 			{"Containers and tools", "concepts/containers-and-tools/"},

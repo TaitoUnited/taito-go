@@ -74,6 +74,14 @@ func exitStatus(err error) (int, string) {
 
 	var child *exec.ExitError
 
+	// A step that could not start has no output of its own to explain it;
+	// one that ran and failed has an exit status.
+	var exited interface{ ExitCode() int }
+
+	if step != nil && !errors.As(step.Err, &exited) {
+		message += ": " + step.Err.Error()
+	}
+
 	if errors.As(err, &child) {
 		if status, ok := child.Sys().(syscall.WaitStatus); ok && status.Signaled() {
 			return 128 + int(status.Signal()), ""

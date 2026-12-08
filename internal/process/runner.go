@@ -85,7 +85,16 @@ func RunEach(ctx context.Context, runner Runner, commands []Command, streams IO,
 			}
 		}
 
-		if err := Use(runner).Run(ctx, command, streams); err != nil {
+		input := streams
+
+		// A container reads its input eagerly, so only the last command
+		// of a sequence gets input that is not a terminal: an earlier one
+		// would use up what the last one is to read.
+		if _, eager := Use(runner).(Container); eager && index < len(commands)-1 && !IsTerminal(streams.Stdin) {
+			input.Stdin = nil
+		}
+
+		if err := Use(runner).Run(ctx, command, input); err != nil {
 			if len(commands) > 1 {
 				return &StepError{Index: index + 1, Total: len(commands), Command: command, Err: err}
 			}

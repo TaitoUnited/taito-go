@@ -334,6 +334,7 @@ environments:
 `,
 	"tools": `version: 1
 tools:
+  image: ghcr.io/example/tools:2026.12
   versions:
     terraform: "1.15"
     helm: "4"

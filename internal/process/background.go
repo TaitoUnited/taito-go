@@ -59,6 +59,8 @@ func traceOf(runner Runner) io.Writer {
 		return runner.Trace
 	case tracer:
 		return runner.trace
+	case Container:
+		return traceOf(runner.Runner)
 	}
 
 	return nil

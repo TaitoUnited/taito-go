@@ -1,0 +1,110 @@
+//go:build integration
+
+package integration
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+)
+
+// TestContainerMode runs taito in container mode: the project has no tool
+// on its PATH but docker, and taito runs the tools in the taito-tools image
+// itself. It needs that image; build it with "make tools-image", or name
+// another one in TAITO_TOOLS_IMAGE.
+func TestContainerMode(t *testing.T) {
+	t.Parallel()
+
+	image := os.Getenv("TAITO_TOOLS_IMAGE")
+
+	if image == "" {
+		image = "taito-tools:base"
+	}
+
+	if exec.Command("docker", "image", "inspect", image).Run() != nil {
+		t.Skipf("no %s image; build it with make tools-image", image)
+	}
+
+	network, _ := startBackend(t, postgresImage, []string{"--env", "POSTGRES_PASSWORD=" + databasePassword}, nil,
+		"pg_isready", "--host", "127.0.0.1", "--username", "postgres")
+
+	p := newProject(t, `version: 1
+tools:
+  image: `+image+`
+databases:
+  app:
+    dialect: postgres
+    host: backend
+    name: demo
+    user: postgres
+    passwordEnv: DEMO_DATABASE_PASSWORD
+    migrationsDirectory: migrations
+deployments:
+  terraform:
+    infra:
+      directory: infra
+`)
+	p.dockerClient()
+	p.setenv("TAITO_TOOLS", "container")
+	// The tool containers join the network of the database.
+	p.setenv("TAITO_TOOLS_RUN_OPTIONS", "--network "+network)
+	p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
+
+	t.Run("database commands", func(t *testing.T) {
+		p.ok("", "database", "create", "--yes", "app")
+		p.write("seed.sql", "CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n")
+		p.ok("", "database", "import", "app", "seed.sql")
+
+		// The query reaches psql in the container through stdin.
+		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "app"); !strings.Contains(got, "notes=2") {
+			t.Fatalf("notes after import: %q", got)
+		}
+
+		// The dump is a file of the project, written by the user of taito.
+		p.ok("", "database", "dump", "app", "dump.sql")
+
+		if dump := p.read("dump.sql"); !strings.Contains(dump, "CREATE TABLE public.notes") {
+			t.Fatalf("dump: %s", dump)
+		}
+
+		info, err := os.Stat(p.root + "/dump.sql")
+
+		if err != nil || !ownedByUser(info) {
+			t.Fatalf("dump.sql is not a file of the user: %v", err)
+		}
+	})
+
+	t.Run("migrations", func(t *testing.T) {
+		sqitchProject(p, "pg")
+		// Sqitch writes the migration files into the project.
+		p.ok("", "database", "migrate", "add", "app", "users", "-n", "Add users")
+		p.write("migrations/deploy/users.sql", "BEGIN;\nCREATE TABLE users (id integer PRIMARY KEY);\nCOMMIT;\n")
+		p.write("migrations/revert/users.sql", "BEGIN;\nDROP TABLE users;\nCOMMIT;\n")
+		p.write("migrations/verify/users.sql", "SELECT id FROM users WHERE false;\n")
+		p.ok("", "database", "migrate", "deploy", "app", "--verify")
+
+		if got := p.ok("SELECT 'users=' || count(*) FROM users;", "database", "connect", "app"); !strings.Contains(got, "users=0") {
+			t.Fatalf("users after deploy: %q", got)
+		}
+	})
+
+	t.Run("terraform with piped approval", func(t *testing.T) {
+		p.write("infra/main.tf", "output \"greeting\" {\n  value = \"from the container\"\n}\n")
+
+		// terraform init runs first and must leave the answer for apply.
+		if out := p.ok("yes\n", "terraform", "module", "apply", "infra"); !strings.Contains(out, "from the container") {
+			t.Fatalf("apply: %s", out)
+		}
+	})
+
+	t.Run("a missing image is reported", func(t *testing.T) {
+		p.setenv("TAITO_TOOLS_IMAGE", "taito-tools-missing:none")
+
+		out := p.taito("", "database", "connect", "app")
+
+		if out.code == 0 || !strings.Contains(out.stderr, "taito-tools-missing") {
+			t.Fatalf("missing image: exit status %d\n%s", out.code, out.stderr)
+		}
+	})
+}

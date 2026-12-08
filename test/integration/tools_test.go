@@ -447,3 +447,10 @@ func (r *running) interrupt() result {
 
 	return result{stdout: r.stdout.String(), stderr: r.stderr.String(), code: r.cmd.ProcessState.ExitCode()}
 }
+
+// ownedByUser reports whether a file belongs to the user of the test.
+func ownedByUser(info os.FileInfo) bool {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+
+	return ok && int(stat.Uid) == os.Getuid()
+}

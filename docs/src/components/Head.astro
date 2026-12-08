@@ -1,10 +1,35 @@
 ---
-// Adds a link to the Markdown version of the page to the default head.
+// The default head, with the favicon that matches the theme of the operating
+// system (src/pages/favicon-[theme].svg.ts) in place of the single default
+// one, and a link to the Markdown version of the page.
 import Default from '@astrojs/starlight/components/Head.astro';
 
 import { markdownUrl } from './markdown-url';
 
-const { entry } = Astro.locals.starlightRoute;
+const { entry, head } = Astro.locals.starlightRoute;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const favicon = (theme: string) => ({
+  tag: 'link' as const,
+  attrs: {
+    rel: 'icon',
+    type: 'image/svg+xml',
+    href: `${base}/favicon-${theme}.svg`,
+    media: `(prefers-color-scheme: ${theme})`,
+  },
+  content: '',
+});
+
+const icon = head.findIndex(
+  ({ tag, attrs }) => tag === 'link' && attrs?.rel === 'shortcut icon'
+);
+
+head.splice(
+  icon < 0 ? head.length : icon,
+  icon < 0 ? 0 : 1,
+  favicon('light'),
+  favicon('dark')
+);
 ---
 
 <Default />

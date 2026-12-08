@@ -195,6 +195,9 @@ and plays a key sound.
 - **Sources:** `docs/src/keycap/keycap.js`, `glyphs.js`, `keycap-press.js` and
   `keycap.css` are copied from the Taito keycap kit. Keep them as they are, so
   that a newer kit can replace them; oxlint and oxfmt skip them.
+- **Favicons:** `docs/src/pages/favicon-[theme].svg.ts` serves the "t" key with
+  light caps and with dark caps, and `docs/src/components/Head.astro` links
+  the one that matches the theme of the operating system.
 - **Landing page:** `docs/src/components/Hero.astro` puts the "prompt on green"
   keycap in the hero.
 - **Page header:** `docs/src/components/SiteTitle.astro` draws the word "taito"

@@ -1,11 +1,11 @@
 ---
 title: Testing
-description: 'How to test Taito CLI: Go tests, smoke and preview scripts, the Bats sandboxes, the parity harness, the command catalogue and the documentation checks.'
+description: 'How to test Taito CLI: Go tests, integration tests with real tools, smoke and preview scripts, the Bats sandboxes, the parity harness, the command catalogue and the documentation checks.'
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Every check runs locally with mocked tools: none of them needs cloud
+The default checks run locally with mocked tools: none of them needs cloud
 credentials, a cluster or a database. Run them all with:
 
 ```sh
@@ -48,6 +48,38 @@ go test ./internal/project/...
 `make test-smoke` runs `./test/all smoke` and `./test/go-preview`. Each script
 runs in a temporary directory with an isolated `HOME` and `PATH`, so your own
 configuration and credentials stay out of the fixture.
+
+## Integration tests
+
+Mocked tools prove that Taito calls a tool the way the code intends. Only the
+real tool proves that it accepts the call and that the result works. The
+integration suite in `test/integration` covers that, without any cloud:
+
+```sh
+make test-integration   # go test -tags integration -count=1 ./test/integration/...
+```
+
+It needs only Docker. The suite builds the `taito` binary and runs it as a
+user would, in a temporary project:
+
+- **Backends** run in containers that the test starts and removes:
+  PostgreSQL and MySQL so far.
+- **Tools** are the real programs from pinned images (`psql`, `pg_dump`,
+  `pg_restore`, `mysql`, `mysqldump`, `sqitch`). The test puts a small script
+  for each on the `PATH` of `taito`; the script runs the program in a
+  container with the arguments unchanged, the project mounted at the same
+  path, and only the environment variables that Taito sets for it. The host
+  needs none of the tools.
+- **Assertions** check the result in the backend, such as the rows after an
+  import or the tables after a migration, not the command line.
+
+The images are constants in `test/integration/tools_test.go`. The suite covers
+the `taito database` commands; `REMAINING-WORK.md` lists what to add next.
+When you add or change a command that runs a tool, add a case here as well as
+a unit test with the recording runner.
+
+The files of the suite have the `integration` build tag, so `go test ./...`
+and `make verify` skip them, while `make lint` checks them.
 
 ### Opt-in tests
 

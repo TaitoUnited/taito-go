@@ -1,0 +1,245 @@
+//go:build integration
+
+package integration
+
+import (
+	"strings"
+	"testing"
+)
+
+const databasePassword = "integration-secret"
+
+// sqitchVariables are the variables that the sqitch program gets from
+// taito and from the tests.
+var sqitchVariables = []string{"SQITCH_PASSWORD", "SQITCH_FULLNAME", "SQITCH_EMAIL", "TZ"}
+
+func sqitchProject(p *project, engine string) {
+	p.write("migrations/sqitch.conf", "[core]\n\tengine = "+engine+"\n")
+	p.write("migrations/sqitch.plan", "%syntax-version=1.0.0\n%project=demo\n\n")
+	p.setenv("SQITCH_FULLNAME", "Integration Test")
+	p.setenv("SQITCH_EMAIL", "integration@example.com")
+	p.setenv("TZ", "UTC")
+}
+
+func TestPostgresDatabaseCommands(t *testing.T) {
+	t.Parallel()
+
+	network, server := startBackend(t, postgresImage, []string{"--env", "POSTGRES_PASSWORD=" + databasePassword},
+		"pg_isready", "--host", "127.0.0.1", "--username", "postgres")
+
+	p := newProject(t, `version: 1
+databases:
+  app:
+    dialect: postgres
+    host: backend
+    name: demo
+    user: postgres
+    passwordEnv: DEMO_DATABASE_PASSWORD
+    migrationsDirectory: migrations
+`)
+	p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
+
+	for _, client := range []string{"psql", "pg_dump", "pg_restore"} {
+		p.tool(client, postgresImage, network, "PGPASSWORD")
+	}
+
+	p.tool("sqitch", sqitchImage, network, sqitchVariables...)
+
+	query := func(sql string) string {
+		t.Helper()
+
+		return p.ok(sql, "database", "connect", "app")
+	}
+
+	t.Run("create and import", func(t *testing.T) {
+		p.ok("", "database", "create", "--yes", "app")
+		p.write("seed.sql", "CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n")
+		p.ok("", "database", "import", "app", "seed.sql")
+
+		if got := query("SELECT 'notes=' || count(*) FROM notes;"); !strings.Contains(got, "notes=2") {
+			t.Fatalf("notes after import: %q", got)
+		}
+	})
+
+	t.Run("import stops at the first error", func(t *testing.T) {
+		p.write("broken.sql", "INSERT INTO notes VALUES (3, 'third');\nINSERT INTO missing VALUES (1);\nINSERT INTO notes VALUES (4, 'fourth');\n")
+
+		if out := p.taito("", "database", "import", "--single-transaction", "app", "broken.sql"); out.code == 0 {
+			t.Fatalf("import of a broken file succeeded: %s", out.stderr)
+		}
+
+		if got := query("SELECT 'notes=' || count(*) FROM notes;"); !strings.Contains(got, "notes=2") {
+			t.Fatalf("notes after a rolled back import: %q", got)
+		}
+	})
+
+	t.Run("status", func(t *testing.T) {
+		if out := p.ok("", "database", "status", "app"); !strings.Contains(out, "usename") || !strings.Contains(out, "postgres") {
+			t.Fatalf("status: %q", out)
+		}
+	})
+
+	t.Run("dump, recreate and import", func(t *testing.T) {
+		p.ok("", "database", "dump", "app", "backup.sql")
+
+		if dump := p.read("backup.sql"); !strings.Contains(dump, "CREATE TABLE public.notes") {
+			t.Fatalf("dump lacks the table:\n%s", dump)
+		}
+
+		p.ok("", "database", "recreate", "--yes", "app")
+
+		if got := query("SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'notes';"); !strings.Contains(got, "tables=0") {
+			t.Fatalf("tables after recreate: %q", got)
+		}
+
+		p.ok("", "database", "import", "app", "backup.sql")
+
+		if got := query("SELECT body FROM notes WHERE id = 2;"); !strings.Contains(got, "second") {
+			t.Fatalf("row after import of the dump: %q", got)
+		}
+	})
+
+	t.Run("restore", func(t *testing.T) {
+		// A custom-format archive, written with the same pg_dump.
+		archive := docker(t, "exec", "--env", "PGPASSWORD="+databasePassword, server,
+			"sh", "-c", "pg_dump --host 127.0.0.1 --username postgres --format=custom demo | base64 -w0")
+		p.write("archive.b64", archive)
+		docker(t, "run", "--rm", "--volume", p.root+":"+p.root, "--workdir", p.root, postgresImage,
+			"sh", "-c", "base64 -d archive.b64 > backup.dump && chmod 644 backup.dump")
+
+		p.ok("", "database", "recreate", "--yes", "app")
+		p.ok("", "database", "restore", "app", "backup.dump")
+
+		if got := query("SELECT 'notes=' || count(*) FROM notes;"); !strings.Contains(got, "notes=2") {
+			t.Fatalf("notes after restore: %q", got)
+		}
+	})
+
+	t.Run("migrations", func(t *testing.T) {
+		sqitchProject(p, "pg")
+		p.ok("", "database", "migrate", "add", "app", "users", "-n", "Add users")
+		p.write("migrations/deploy/users.sql", "BEGIN;\nCREATE TABLE users (id integer PRIMARY KEY);\nCOMMIT;\n")
+		p.write("migrations/revert/users.sql", "BEGIN;\nDROP TABLE users;\nCOMMIT;\n")
+		p.write("migrations/verify/users.sql", "SELECT id FROM users WHERE false;\n")
+
+		p.ok("", "database", "migrate", "deploy", "app", "--verify")
+
+		if got := query("SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'users';"); !strings.Contains(got, "tables=1") {
+			t.Fatalf("users table after deploy: %q", got)
+		}
+
+		if out := p.ok("", "database", "migrate", "log", "app"); !strings.Contains(out, "users") {
+			t.Fatalf("log: %q", out)
+		}
+
+		p.ok("", "database", "migrate", "revert", "app", "-y")
+
+		if got := query("SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'users';"); !strings.Contains(got, "tables=0") {
+			t.Fatalf("users table after revert: %q", got)
+		}
+	})
+
+	t.Run("a wrong password fails", func(t *testing.T) {
+		wrong := *p
+		wrong.environment = []string{"DEMO_DATABASE_PASSWORD=wrong"}
+
+		if out := wrong.taito("", "database", "status", "app"); out.code == 0 || strings.Contains(out.stdout+out.stderr, databasePassword) {
+			t.Fatalf("status with a wrong password: exit status %d\n%s", out.code, out.stderr)
+		}
+	})
+
+	t.Run("kill and drop", func(t *testing.T) {
+		p.ok("", "database", "kill", "--yes", "app")
+		p.ok("", "database", "drop", "--yes", "app")
+
+		if out := p.taito("", "database", "status", "app"); out.code == 0 {
+			t.Fatal("status of a dropped database succeeded")
+		}
+	})
+}
+
+func TestMySQLDatabaseCommands(t *testing.T) {
+	t.Parallel()
+
+	network, _ := startBackend(t, mysqlImage, []string{"--env", "MYSQL_ROOT_PASSWORD=" + databasePassword},
+		"mysqladmin", "ping", "--host", "127.0.0.1", "--user", "root", "--password="+databasePassword)
+
+	p := newProject(t, `version: 1
+databases:
+  shop:
+    dialect: mysql
+    host: backend
+    name: shop
+    user: root
+    passwordEnv: SHOP_DATABASE_PASSWORD
+    migrationsDirectory: migrations
+`)
+	p.setenv("SHOP_DATABASE_PASSWORD", databasePassword)
+
+	for _, client := range []string{"mysql", "mysqldump"} {
+		p.tool(client, mysqlImage, network, "MYSQL_PWD")
+	}
+
+	p.tool("sqitch", sqitchImage, network, sqitchVariables...)
+
+	query := func(sql string) string {
+		t.Helper()
+
+		return p.ok(sql, "database", "connect", "shop")
+	}
+
+	t.Run("recreate and import", func(t *testing.T) {
+		p.ok("", "database", "recreate", "--yes", "shop")
+		p.write("seed.sql", "CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n")
+		p.ok("", "database", "import", "shop", "seed.sql")
+
+		if got := query("SELECT CONCAT('notes=', count(*)) FROM notes;"); !strings.Contains(got, "notes=2") {
+			t.Fatalf("notes after import: %q", got)
+		}
+	})
+
+	t.Run("import stops at the first error", func(t *testing.T) {
+		p.write("broken.sql", "INSERT INTO notes VALUES (3, 'third');\nINSERT INTO missing VALUES (1);\nINSERT INTO notes VALUES (4, 'fourth');\n")
+
+		if out := p.taito("", "database", "import", "shop", "broken.sql"); out.code == 0 {
+			t.Fatalf("import of a broken file succeeded: %s", out.stderr)
+		}
+
+		// MySQL has no rollback here: the statement before the error stays.
+		if got := query("SELECT CONCAT('notes=', count(*)) FROM notes;"); !strings.Contains(got, "notes=3") {
+			t.Fatalf("notes after a failed import: %q", got)
+		}
+
+		p.ok("DELETE FROM notes WHERE id = 3;", "database", "connect", "shop")
+	})
+
+	t.Run("dump, recreate and import", func(t *testing.T) {
+		p.ok("", "database", "dump", "shop", "backup.sql")
+
+		if dump := p.read("backup.sql"); !strings.Contains(dump, "CREATE TABLE `notes`") {
+			t.Fatalf("dump lacks the table:\n%s", dump)
+		}
+
+		p.ok("", "database", "recreate", "--yes", "shop")
+		p.ok("", "database", "import", "shop", "backup.sql")
+
+		if got := query("SELECT body FROM notes WHERE id = 2;"); !strings.Contains(got, "second") {
+			t.Fatalf("row after import of the dump: %q", got)
+		}
+	})
+
+	t.Run("migrations", func(t *testing.T) {
+		sqitchProject(p, "mysql")
+		p.ok("", "database", "migrate", "add", "shop", "users", "-n", "Add users")
+		p.write("migrations/deploy/users.sql", "CREATE TABLE users (id integer PRIMARY KEY);\n")
+		p.write("migrations/revert/users.sql", "DROP TABLE users;\n")
+
+		p.ok("", "database", "migrate", "deploy", "shop")
+
+		if got := query("SELECT CONCAT('tables=', count(*)) FROM information_schema.tables WHERE table_schema = 'shop' AND table_name = 'users';"); !strings.Contains(got, "tables=1") {
+			t.Fatalf("users table after deploy: %q", got)
+		}
+
+		p.ok("", "database", "migrate", "revert", "shop", "-y")
+	})
+}

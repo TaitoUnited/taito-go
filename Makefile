@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.1.4
 # Lowest total statement coverage that make coverage accepts.
 COVERAGE_MINIMUM := 50
 
-.PHONY: help build fmt lint test coverage vuln test-smoke test-providers test-bats test-parity catalogue-check docs verify
+.PHONY: help build fmt lint test coverage vuln test-smoke test-providers test-bats test-parity test-integration catalogue-check docs verify
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-15s %s\n", $$1, $$2}'
@@ -44,6 +44,9 @@ test-bats: ## Run only the Bats provider suite (needs bats)
 
 test-parity: ## Compare mocked Bash and Go tool calls
 	./test/parity
+
+test-integration: ## Run taito against real tools and local backends in Docker (needs docker)
+	go test -tags integration -count=1 ./test/integration/...
 
 catalogue-check: ## Check the generated legacy command catalogue
 	./test/catalogue --check

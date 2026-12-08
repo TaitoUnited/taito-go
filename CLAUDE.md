@@ -22,7 +22,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 
 - **Git:** commit locally only. Never push, never open pull requests, never change anything on GitHub.
 - **Commits:** conventional commit messages, no attribution lines.
-- **Testing:** only Go unit tests, mocked tools and Bats sandboxes. Never run commands that could reach real clusters, clouds, registries or databases. The opt-in suites (`./test/all SUITE` other than `smoke`, `./test/compose-preview`) are off limits.
+- **Testing:** Go unit tests, mocked tools, Bats sandboxes, and the integration suite (`make test-integration`), which runs real tools against backends in local Docker containers. Never run commands that could reach real clouds, remote clusters or shared databases; pulling public test images is fine. The legacy suites (`./test/all SUITE` other than `smoke`) are off limits.
 - **Go style:** code must pass `make lint`, including the `wsl_v5` spacing rule. Run `make fmt` before committing.
 - **Docs:** the docs describe the Go version. Links meant for 1.x users deliberately point to taito-cli and taitounited.github.io/taito-cli; leave them.
 - **REMAINING-WORK.md:** keep it current. Remove items you finish and add any you find.
@@ -42,6 +42,7 @@ Run the ones that cover what you changed.
 
   If bats is missing from that path, ask the owner. `verify.log` is ignored by Git.
 
+- **Integration, after changing a command that the suite covers** (the `database` commands so far): `make test-integration`. It needs Docker.
 - **Catalogue and preview:** `./test/catalogue --check` and `bash test/go-preview`
 - **Docs, in `docs/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npx prettier --check .`
 - **After changing commands, flags or the config model:** `make docs`. A test (`TestReferenceIsCurrent`) fails when the generated reference is out of date.

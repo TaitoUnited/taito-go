@@ -4,7 +4,7 @@ What is left before the Go version of Taito CLI replaces 1.x. The Go version now
 
 ## 1. Verify in real projects
 
-Everything except the `database` commands was verified with Go tests, Bats sandboxes and mocked tools only. The `database` commands also run against real PostgreSQL, MySQL and Sqitch in `make test-integration`.
+Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, and the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state.
 
 - **Local commands first:** `doctor`, `config validate/explain/migrate`, `compose`, `task`, `links`, `database` against a local proxy. Follow the [development setup](docs/src/content/docs/contributing/development-setup.mdx) page to run a build against a project.
 - **Remote environments:** `environment apply/destroy`, `deploy`, `image`, `helm`, `terraform`, `kubernetes`, `cloud-run`, `secret`, on one non-production environment per provider that projects actually use.
@@ -19,8 +19,8 @@ Everything except the `database` commands was verified with Go tests, Bats sandb
 
 `test/integration` runs the built binary against real tools in pinned container images and backends in local Docker containers. Mocks prove that Taito calls a tool as intended; only this suite proves that the tool accepts the call. Next, in order:
 
-- **Kubernetes, Helm and secrets:** a local cluster (kind or k3d) for `kubernetes`, `helm`, `secret read/write` with Kubernetes secrets, and `database proxy` with a Kubernetes proxy.
-- **Terraform and the environment workflows:** `terraform` with local state and the `null` or `local` provider, for `environment apply/destroy/output/info`, including `--output json`.
+- **Kubernetes, Helm and secrets:** a local cluster (kind or k3d) for `kubernetes`, `helm`, the Helm steps of the `environment` workflows (including `info --output json`), `secret read/write` with Kubernetes secrets, and `database proxy` with a Kubernetes proxy.
+- **More Terraform:** `backendConfigs`, `initOptions`, `importState` and tasks in workflows.
 - **Compose and tasks:** `compose` commands and container tasks against real Docker Compose; fold in what `./test/compose-preview` checks.
 - **Recorded fixtures:** capture real tool output (`helm status --output json`, `terraform output -json`, `kubectl get pods -o json`) from the suite into `testdata/` and feed it to the unit-test mocks in place of hand-written JSON.
 - **Golden files** for plans and JSON output, with an update flag, where tests now match substrings.
@@ -214,6 +214,17 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   SSH proxy.
 
 ### Build and deploy
+
+#### The `state` setting of a Terraform module uses a deprecated flag (polish)
+
+- **Symptom:** with `state` set, every Terraform command prints
+  `Warning: Deprecated flag: -state` (seen with Terraform 1.17.1 in the
+  integration suite). The commands still work.
+- **Where:** `Commands` in `internal/terraform/deployment.go` and
+  `Terraform` in `internal/ops/deploy.go` add `-state=FILE`.
+- **Fix:** decide what `state` should mean when Terraform removes the flag:
+  drop the setting in favour of `path` of the `local` backend in the module
+  (through `backendConfigs`), or pass `-backend-config=path=FILE` for it.
 
 #### `image bake` has no tag option (gap)
 

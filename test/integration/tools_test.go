@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -20,10 +21,14 @@ import (
 // The images of the backends and of the client tools. Pinning them makes a
 // tool upgrade show up as a change here.
 const (
-	postgresImage = "postgres:17-alpine"
-	mysqlImage    = "mysql:8.4"
-	sqitchImage   = "sqitch/sqitch:v1.5.2"
+	postgresImage  = "postgres:17-alpine"
+	mysqlImage     = "mysql:8.4"
+	sqitchImage    = "sqitch/sqitch:v1.5.2"
+	terraformImage = "hashicorp/terraform:1.17.1"
 )
+
+// ansi matches the escape sequences that colour terminal output.
+var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 // taitoBinary is the taito binary that TestMain builds.
 var taitoBinary string
@@ -253,7 +258,8 @@ func (p *project) taito(stdin string, args ...string) result {
 		p.t.Fatalf("taito %s: %v", strings.Join(args, " "), err)
 	}
 
-	out.stdout, out.stderr = stdout.String(), stderr.String()
+	// Tools such as Terraform colour their output even without a terminal.
+	out.stdout, out.stderr = ansi.ReplaceAllString(stdout.String(), ""), ansi.ReplaceAllString(stderr.String(), "")
 
 	return out
 }

@@ -56,7 +56,8 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 			return command.With("-c", kill), nil
 		}
 	case "mysql":
-		if request.Operation != "recreate" {
+		// MySQL has no statement that ends the sessions of one database.
+		if request.Operation == "kill" {
 			break
 		}
 
@@ -70,7 +71,13 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 
 		connection.Name = "mysql"
 		identifier := mysqlIdentifier(name)
-		query := "DROP DATABASE IF EXISTS " + identifier + "; CREATE DATABASE " + identifier
+		create := "CREATE DATABASE " + identifier
+		drop := "DROP DATABASE IF EXISTS " + identifier
+		query := map[string]string{"create": create, "drop": drop, "recreate": drop + "; " + create}[request.Operation]
+
+		if query == "" {
+			break
+		}
 
 		return clientCommand("mysql", "", "", nil, connection).With("--protocol=TCP", "--execute", query), nil
 	}

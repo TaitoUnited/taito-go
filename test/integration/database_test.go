@@ -188,6 +188,18 @@ databases:
 		return p.ok(sql, "database", "connect", "shop")
 	}
 
+	t.Run("drop and create", func(t *testing.T) {
+		p.ok("", "database", "recreate", "--yes", "shop")
+		p.ok("", "database", "drop", "--yes", "shop")
+
+		if out := p.taito("SELECT 1;", "database", "connect", "shop"); out.code == 0 {
+			t.Fatal("connected to a dropped database")
+		}
+
+		p.ok("", "database", "create", "--yes", "shop")
+		p.ok("SELECT 1;", "database", "connect", "shop")
+	})
+
 	t.Run("recreate and import", func(t *testing.T) {
 		p.ok("", "database", "recreate", "--yes", "shop")
 		p.write("seed.sql", "CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n")

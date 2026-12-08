@@ -14,7 +14,7 @@ against a database in the dev environment through a proxy.
 - Manage the schema with Sqitch migrations through `taito database migrate`.
 - Load, dump and recreate data with `taito database import`, `dump` and
   `recreate`.
-- Reach a remote database through `taito database proxy`.
+- Reach a remote database through its proxy.
 - Copy files to and from containers and pods.
 
 At the end of the chapter the schema of notebook lives in Git as a Sqitch
@@ -159,8 +159,8 @@ the command is the same for your computer and for `dev`. See
 ## Run the migrations in dev
 
 A database in an environment is usually not reachable from your computer.
-`taito database proxy` opens a tunnel to it and points the database commands
-at the local end. For practice, run PostgreSQL in the dev namespace of your
+A proxy opens a tunnel to it, and the database commands connect to the local
+end. For practice, run PostgreSQL in the dev namespace of your
 kind cluster. In a real project the database server usually comes from the
 [zone](/tutorial/11-zones/); see
 [A database server in the cloud](#a-database-server-in-the-cloud).
@@ -229,22 +229,29 @@ kind cluster. In a real project the database server usually comes from the
    port 6001 to port 5432 of the pod, and the password comes from the secret
    instead of an environment variable.
 
-3. Run the migrations through the proxy. Taito starts the proxy, runs the
-   command after `--`, and stops the proxy:
+3. Run the migrations. The command starts the proxy, deploys the changes, and
+   stops the proxy:
 
    ```bash
-   taito database proxy --env dev database -- taito database migrate deploy --env dev database
+   taito database migrate deploy --env dev database
    ```
 
-4. For interactive work, keep the proxy open in one terminal, and connect in
-   another:
+   It prints `Starting the proxy of database "database" on 127.0.0.1:6001.`
+   before it connects.
 
-   ```bash
-   taito database proxy --env dev database
-   ```
+4. Connect to the database the same way:
 
    ```bash
    taito database connect --env dev database
+   ```
+
+5. For a GUI tool or another client, or to run many commands without waiting
+   for the proxy each time, keep the proxy open in one terminal with
+   `taito database proxy`. The database commands in other terminals then use
+   it and start none of their own:
+
+   ```bash
+   taito database proxy --env dev database
    ```
 
 </Steps>

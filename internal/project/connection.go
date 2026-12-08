@@ -47,9 +47,11 @@ type Database struct {
 	// MySQLTLS configures TLS for the MySQL clients of the `taito database`
 	// commands.
 	MySQLTLS *DatabaseTLS `yaml:"mysqlTLS,omitempty"`
-	// Proxy tells how `taito database proxy` reaches a database that clients
-	// cannot reach directly. The other database commands connect to `host`
-	// and `port`, so start the proxy first.
+	// Proxy tells how to reach a database that clients cannot reach
+	// directly. `taito database proxy` forwards it to a local port. The other
+	// database commands connect to `host` and `port`, and start the proxy
+	// for the time they run when `host` is this computer and the port is
+	// closed.
 	Proxy *DatabaseProxy `yaml:"proxy,omitempty"`
 
 	// The settings of the legacy database plugins, which they read as

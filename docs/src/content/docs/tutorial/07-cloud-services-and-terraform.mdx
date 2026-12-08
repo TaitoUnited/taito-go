@@ -82,7 +82,7 @@ which calls a shared module with the environment's values.
      data = {
        DATABASE_PASSWORD = random_password.database.result
      }
-     # Allow taito secret write to change the value later.
+     # Allow taito secret write and generate to change the value later.
      lifecycle {
        ignore_changes = [data]
      }
@@ -211,7 +211,7 @@ the simplest fix is to remove them and let Terraform create everything.
    ```bash
    taito deploy --env dev --image-tag 1.0.1 app
    kubectl --context kind-notebook --namespace notebook-dev apply -f k8s/database-dev.yaml
-   taito database proxy --env dev database -- taito database migrate deploy --env dev database
+   taito database migrate deploy --env dev database
    ```
 
 4. Look at the environment:

@@ -15,6 +15,8 @@ func TestLifecycleCommands(t *testing.T) {
 		{"drop", "postgres", "odd'quote", []string{`datname = E'odd''quote'`, `DROP DATABASE IF EXISTS "odd'quote"`}},
 		{"recreate", "postgres", `db"name`, []string{`datname = E'db"name'`, `DROP DATABASE IF EXISTS "db""name"`, `CREATE DATABASE "db""name"`}},
 		{"kill", "postgres", "other", []string{`datname = E'other'`}},
+		{"create", "mysql", "shop", []string{"CREATE DATABASE `shop`"}},
+		{"drop", "mysql", "shop", []string{"DROP DATABASE IF EXISTS `shop`"}},
 		{"recreate", "mysql", "table`name", []string{"DROP DATABASE IF EXISTS `table``name`; CREATE DATABASE `table``name`"}},
 	} {
 		t.Run(test.dialect+"/"+test.operation, func(t *testing.T) {
@@ -57,6 +59,16 @@ func TestLifecycleRejectsUnsafeMaintenanceTarget(t *testing.T) {
 
 		if _, err := request.Command(Connection{Name: "target"}); err == nil {
 			t.Errorf("accepted maintenance database %q", admin)
+		}
+	}
+}
+
+func TestLifecycleRejectsWhatADialectLacks(t *testing.T) {
+	for _, operation := range []string{"kill", "vacuum"} {
+		request := Lifecycle{Dialect: "mysql", Operation: operation}
+
+		if _, err := request.Command(Connection{Name: "shop"}); err == nil {
+			t.Errorf("accepted %s for MySQL", operation)
 		}
 	}
 }

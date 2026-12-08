@@ -119,6 +119,14 @@ secrets:
     kubernetes:
       name: demo-server
       key: JWT_SECRET
+  session:
+    kubernetes:
+      name: demo-generated
+      key: SESSION_KEY
+  api-key:
+    kubernetes:
+      name: demo-generated
+      key: API_KEY
 `
 
 	p := newProject(t, strings.Replace(config, "__NAMESPACE__", kubernetesNamespace, 1))
@@ -360,12 +368,17 @@ secrets:
 			}
 		}
 
-		// Database commands do not start the proxy themselves.
-		if out := p.taito("SELECT 1;", "database", "connect", "app"); out.code == 0 {
-			t.Fatalf("connected without the proxy: %s", out.stdout)
+		// A database command starts the proxy itself, and stops it.
+		got := p.ok("SELECT 'started=' || current_database();", "database", "connect", "app")
+
+		if !strings.Contains(got, "started=postgres") {
+			t.Fatalf("query through a proxy of its own: %q", got)
 		}
 
-		got := p.ok("SELECT 'through=' || current_database();", "database", "proxy", "app", "--", taitoBinary, "database", "connect", "app")
+		forwardStopped()
+
+		// Under a proxy that runs already, it starts none.
+		got = p.ok("SELECT 'through=' || current_database();", "database", "proxy", "app", "--", taitoBinary, "database", "connect", "app")
 
 		if !strings.Contains(got, "through=postgres") {
 			t.Fatalf("query through the proxy: %q", got)
@@ -538,6 +551,41 @@ secrets:
 
 		if got := p.read("tmp/jwt"); got != "new value\n" {
 			t.Fatalf("secret file: %q", got)
+		}
+
+		// A missing secret is created only when asked.
+		if out := p.taito("value", "secret", "write", "api-key"); out.code == 0 {
+			t.Fatal("wrote a secret that does not exist")
+		}
+
+		p.ok("value", "secret", "write", "--create", "api-key")
+
+		if got := p.ok("", "secret", "read", "api-key"); got != "value" {
+			t.Fatalf("created secret: %q", got)
+		}
+
+		// Generate adds a key to that secret, and keeps a value unless
+		// told to replace it.
+		p.ok("", "secret", "generate", "session")
+
+		first := p.ok("", "secret", "read", "session")
+
+		if len(first) != 40 {
+			t.Fatalf("generated secret: %q", first)
+		}
+
+		if out := p.taito("", "secret", "generate", "session"); out.code == 0 {
+			t.Fatal("replaced a secret without --replace")
+		}
+
+		p.ok("", "secret", "generate", "--replace", "--type", "uuid", "session")
+
+		if got := p.ok("", "secret", "read", "session"); len(got) != 36 || got == first {
+			t.Fatalf("replaced secret: %q", got)
+		}
+
+		if got := p.ok("", "secret", "read", "api-key"); got != "value" {
+			t.Fatalf("other key after generate: %q", got)
 		}
 	})
 

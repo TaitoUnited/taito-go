@@ -13,19 +13,19 @@ database instance or secret to use. For Cloud Run services, see
 
 ## What works with Google Cloud
 
-| Task                          | Support          | Commands and notes                                                       |
-| ----------------------------- | ---------------- | ------------------------------------------------------------------------ |
-| Authenticate                  | Provider tools   | `gcloud auth login`; the `auth` command exists only in 1.x               |
-| Build and push images         | Go command       | `image bake`, to Artifact Registry                                       |
-| Promote images                | Go command       | `image promote`, between Artifact Registry repositories or tags          |
-| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy` on GKE                                    |
-| Cloud Run services            | Go command       | `cloud-run`; see [Google Cloud Run](/providers/google-cloud-run/)        |
-| Terraform                     | Go command       | `terraform module`, `deploy`, `environment` with the `google` provider   |
-| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments  |
-| Databases                     | Go command       | Cloud SQL for PostgreSQL and MySQL through a `cloudSQL` proxy            |
-| Secret store                  | Go command       | Secret Manager with `secrets.NAME.google`; `secret read`, `secret write` |
-| CI/CD image                   | `ci-gcp`         | See [CI images](/guides/ci-cd/overview/#ci-images)                       |
-| Zones                         | 1.x runtime only | `zone.provider: gcp`; see [Create a zone](/guides/zones/create/)         |
+| Task                          | Support          | Commands and notes                                                                          |
+| ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools   | `gcloud auth login`; the `auth` command exists only in 1.x                                  |
+| Build and push images         | Go command       | `image bake`, to Artifact Registry                                                          |
+| Promote images                | Go command       | `image promote`, between Artifact Registry repositories or tags                             |
+| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy` on GKE                                                       |
+| Cloud Run services            | Go command       | `cloud-run`; see [Google Cloud Run](/providers/google-cloud-run/)                           |
+| Terraform                     | Go command       | `terraform module`, `deploy`, `environment` with the `google` provider                      |
+| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments                     |
+| Databases                     | Go command       | Cloud SQL for PostgreSQL and MySQL through a `cloudSQL` proxy                               |
+| Secret store                  | Go command       | Secret Manager with `secrets.NAME.google`; `secret read`, `secret write`, `secret generate` |
+| CI/CD image                   | `ci-gcp`         | See [CI images](/guides/ci-cd/overview/#ci-images)                                          |
+| Zones                         | 1.x runtime only | `zone.provider: gcp`; see [Create a zone](/guides/zones/create/)                            |
 
 **Go command** means a `taito` command of the Go version does it. **1.x
 runtime only** means it runs through a Taito CLI 1.x plugin in the
@@ -113,9 +113,11 @@ environments:
 ## Common commands
 
 ```sh
-# Start the Cloud SQL Auth Proxy, then connect from another terminal
-taito database proxy --env dev app
+# Connect to the database; the Cloud SQL Auth Proxy starts and stops with the client
 taito database connect --env dev app
+
+# Keep the proxy open for GUI tools and other clients
+taito database proxy --env dev app
 
 # Read the database password from Secret Manager
 taito secret read --env dev db-password
@@ -124,9 +126,11 @@ taito secret read --env dev db-password
 taito kubernetes status --env dev
 ```
 
-The database commands do not start the proxy themselves. Keep
-`taito database proxy` running, or run one command through it:
-`taito database proxy --env dev app -- taito database dump --env dev app dump.sql`.
+The database commands start the Cloud SQL Auth Proxy for the time they run,
+unless the port of the database is already open, for example because
+`taito database proxy` runs in another terminal. Run a command that is not a
+`taito database` command through the proxy:
+`taito database proxy --env dev app -- npm run db:seed`.
 
 ## Secret store
 
@@ -141,9 +145,12 @@ secrets:
 ```
 
 `taito secret read` reads the `latest` version, and `taito secret write` adds
-a new version. `secret write` does not create the secret: create it first, for
-example with Terraform or `gcloud secrets create`. Reading needs the Secret
-Manager Secret Accessor role, and writing Secret Manager Secret Version Adder.
+a new version. `secret write` fails when the secret does not exist: add
+`--create` to create it with automatic replication, or create it with Terraform
+or `gcloud secrets create`. `taito secret generate` stores a random value and
+creates the secret when it is missing. Reading needs the Secret Manager Secret
+Accessor role, and writing Secret Manager Secret Version Adder. Creating a
+secret also needs the `secretmanager.secrets.create` permission.
 See [Secret stores](/guides/secrets/secret-stores/).
 
 ## 1.x compatibility plugins
@@ -160,11 +167,13 @@ details.
 
 - **`read Secret Manager secret "…" in project "…": secret not found`:** the
   secret or the project name is wrong, or `secret write` was used before the
-  secret existed. Create the secret first.
+  secret existed. Write the first value with `secret write --create`.
 - **`… permission denied`:** the logged-in account lacks the Secret Manager
   role; check `gcloud auth list`.
-- **`connection refused` from a database command:** the Cloud SQL Auth Proxy
-  is not running. Start `taito database proxy --env dev app`.
+- **`connection refused` from a database command:** the command started no
+  proxy, because the database has no `proxy.cloudSQL` in the selected
+  environment or its `host` is not this computer. Check
+  `taito config explain --env dev`.
 - Node pool operations such as `pool drain` and Cloud Storage buckets have no
   Go commands.
 

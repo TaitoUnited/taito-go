@@ -126,7 +126,7 @@ details.
 
 ## Limitations and troubleshooting
 
-- `taito secret read` and `secret write` cannot reach Key Vault.
+- `taito secret read`, `secret write` and `secret generate` cannot reach Key Vault.
 - There is no Go database proxy for private Azure databases. Reach them
   through a VPN, or a `kubernetes` proxy to a pod that can reach them.
 - `azure-storage` and `azure-monitoring` have no Go commands.

@@ -30,7 +30,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `maintenanceDatabase` | string | - | `postgres` | The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it. |
 | `postgresTLS` | object | - | - | Configures TLS for the PostgreSQL clients of the `taito database` commands. |
 | `mysqlTLS` | object | - | - | Configures TLS for the MySQL clients of the `taito database` commands. |
-| `proxy` | object | - | - | Tells how `taito database proxy` reaches a database that clients cannot reach directly. The other database commands connect to `host` and `port`, so start the proxy first. |
+| `proxy` | object | - | - | Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. |
 | `instance` | string | - | - | The database server of a zone. Format: no whitespace. |
 | `create` | boolean | - | - | Tells whether environment creation creates the database. |
 | `realHost` | string | - | - | The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy. Format: no whitespace. |
@@ -73,7 +73,7 @@ Configures TLS for the MySQL clients of the `taito database` commands.
 
 ## databases.NAME.proxy
 
-Tells how `taito database proxy` reaches a database that clients cannot reach directly. The other database commands connect to `host` and `port`, so start the proxy first.
+Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

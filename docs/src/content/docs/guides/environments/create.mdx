@@ -195,9 +195,9 @@ approval before applying unless the module's `applyOptions` include
 
 <Aside type="note" title="Secrets are not generated">
   In the Go version, `environment apply` only runs its workflow. It does not
-  generate or save secrets. Create the values with `taito random` and store them
-  with `taito secret write`, or create them in Terraform; see [Generate and
-  rotate secrets](/guides/secrets/generated-secrets/).
+  generate or save secrets. Generate each secret with `taito secret generate`,
+  or create them in Terraform; see [Generate and rotate
+  secrets](/guides/secrets/generated-secrets/).
 </Aside>
 
 ## Troubleshooting

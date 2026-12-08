@@ -12,7 +12,7 @@ is to start over with an empty local database.
 ## Before you start
 
 - You can connect to the server; see [Connect and proxy](/guides/databases/connect/).
-  For a remote database, the proxy must be running.
+  For a remote database, the commands start its proxy themselves.
 - The connection user may create and drop databases: in PostgreSQL the
   `CREATEDB` privilege (and ownership of the database to drop it), in MySQL
   the `CREATE` and `DROP` privileges. Taito connects as the same user as the
@@ -64,8 +64,8 @@ Any other answer than `y` or `yes` prints `Cancelled` and exits with status 130.
 
 | Command                          | PostgreSQL                                                                  | MySQL                                      |
 | -------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------ |
-| `taito database create TARGET`   | `CREATE DATABASE`                                                           | Not supported                              |
-| `taito database drop TARGET`     | Disconnects the sessions, then `DROP DATABASE IF EXISTS`                    | Not supported                              |
+| `taito database create TARGET`   | `CREATE DATABASE`                                                           | `CREATE DATABASE`                          |
+| `taito database drop TARGET`     | Disconnects the sessions, then `DROP DATABASE IF EXISTS`                    | `DROP DATABASE IF EXISTS`                  |
 | `taito database recreate TARGET` | Disconnects the sessions, `DROP DATABASE IF EXISTS`, `CREATE DATABASE`      | `DROP DATABASE IF EXISTS; CREATE DATABASE` |
 | `taito database kill TARGET`     | Disconnects every other session of the database with `pg_terminate_backend` | Not supported                              |
 
@@ -93,10 +93,11 @@ terminal, for example in CI/CD, pass `--yes` to confirm.
 
   </TabItem>
   <TabItem label="Remote database">
-    Run the command through the proxy of the environment:
+    Select the environment with `--env`. The command starts the proxy of the
+    database and stops it afterwards:
 
     ```bash
-    taito database proxy --env dev app -- taito database recreate --env dev app
+    taito database recreate --env dev app
     ```
 
   </TabItem>
@@ -124,9 +125,8 @@ terminal, for example in CI/CD, pass `--yes` to confirm.
 
 ## Troubleshooting
 
-- **`database drop is unsupported for mysql`:** only `recreate` supports
-  MySQL. Drop a MySQL database with `taito database connect` and
-  `DROP DATABASE`.
+- **`database kill is unsupported for mysql`:** `kill` supports PostgreSQL
+  only. End MySQL sessions with `taito database connect` and `KILL`.
 - **`permission denied to create database`:** the connection user lacks
   `CREATEDB`. Use a user that has it, for example by overriding `user` in an
   environment, or ask the server's administrator.

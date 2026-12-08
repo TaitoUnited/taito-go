@@ -9,7 +9,7 @@ sidebar:
 
 Connect to, dump, import, create, drop, migrate and proxy the databases of taito.yaml.
 
-`TARGET` is a database of the `databases` section of `taito.yaml`. The commands run the PostgreSQL or MySQL client tools on your computer and connect to the `host` and `port` of the database as its `user`; for a remote database, start `taito database proxy` first. Commands that replace or remove data ask for confirmation unless `--yes` is given.
+`TARGET` is a database of the `databases` section of `taito.yaml`. The commands run the PostgreSQL or MySQL client tools on your computer and connect to the `host` and `port` of the database as its `user`; for a remote database they start its `cloudSQL` or `kubernetes` proxy when it is not running. Commands that replace or remove data ask for confirmation unless `--yes` is given.
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -21,7 +21,9 @@ Open an interactive SQL client on a database.
 taito database connect TARGET
 ```
 
-Connect opens an interactive SQL client on a database: `pgcli` when it is installed, otherwise `psql`, for PostgreSQL, and `mysql` for MySQL. It connects to the host and port of the database as its user, with the password from `passwordEnv` or `passwordSecret`. For a remote database behind a proxy, start `taito database proxy` in another terminal first.
+Connect opens an interactive SQL client on a database: `pgcli` when it is installed, otherwise `psql`, for PostgreSQL, and `mysql` for MySQL. It connects to the host and port of the database as its user, with the password from `passwordEnv` or `passwordSecret`.
+
+Like the other database commands, connect starts the `cloudSQL` or kubernetes proxy of the database when the port of the database is closed, and stops the proxy afterwards. It starts none when the port is open, such as with `taito database proxy` running in another terminal, which saves the start-up time of each command.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -36,7 +38,7 @@ Supports `--plan`, which prints what the command would run without running it; a
 ```sh
 # Connect to the local database
 taito database connect database
-# Connect to the dev database, with its proxy running in another terminal
+# Connect to the dev database; its proxy starts and stops with the client
 taito database connect --env dev database
 ```
 
@@ -161,13 +163,13 @@ taito database restore --env dev database backup.dump
 
 ## taito database create
 
-Create a PostgreSQL database.
+Create a database.
 
 ```sh
 taito database create TARGET
 ```
 
-Create creates the database of a target on its PostgreSQL server with `psql`, connecting to the `maintenanceDatabase` of the target as its user. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
+Create creates the database of a target on its server: with `psql` for PostgreSQL, connecting to the `maintenanceDatabase` of the target, and with `mysql` for MySQL. It connects as the user of the target, and creates no other users or grants. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -193,13 +195,13 @@ taito database create --env dev --plan database
 
 ## taito database drop
 
-Drop a PostgreSQL database.
+Drop a database.
 
 ```sh
 taito database drop TARGET
 ```
 
-Drop ends the sessions of a PostgreSQL database and drops the database with `psql`, connecting to the `maintenanceDatabase` of the target. The data is lost. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
+Drop drops the database of a target: with `psql` for PostgreSQL, connecting to the `maintenanceDatabase` of the target and ending the sessions of the database first, and with `mysql` for MySQL. The data is lost. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -435,7 +437,7 @@ Make a remote database reachable on a local port.
 taito database proxy TARGET [PORT] [-- COMMAND [ARG ...]]
 ```
 
-Proxy forwards a remote database to a port of 127.0.0.1 so that clients, GUI tools and scripts can reach it: with the Cloud SQL Auth Proxy for a `cloudSQL` proxy, and with `kubectl port-forward` for a kubernetes proxy. It runs in the foreground until Ctrl-C.
+Proxy forwards a remote database to a port of 127.0.0.1 so that clients, GUI tools and scripts can reach it: with the Cloud SQL Auth Proxy for a `cloudSQL` proxy, and with `kubectl port-forward` for a kubernetes proxy. It runs in the foreground until Ctrl-C. The taito database commands start the proxy themselves when it is not running, so use this command for other clients, or to keep one proxy open for many commands.
 
 With a command after `--`, the proxy runs until the command exits, and the command runs in the current directory. A database with a local proxy, such as one that Docker Compose publishes, needs no proxy: the command prints its connection details, or runs the command directly.
 

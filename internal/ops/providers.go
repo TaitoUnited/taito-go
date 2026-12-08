@@ -65,39 +65,50 @@ func (providers Providers) google(config project.Effective, project string) secr
 
 // ReadSecret reads the secret with the given alias from its provider.
 func (providers Providers) ReadSecret(ctx context.Context, config project.Effective, alias string) ([]byte, error) {
+	value, found, err := providers.FindSecret(ctx, config, alias)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if !found {
+		return nil, fmt.Errorf("secret target %q has no value in its configured provider", alias)
+	}
+
+	return value, nil
+}
+
+// FindSecret reads the secret with the given alias from its provider, and
+// tells whether it has a value there.
+func (providers Providers) FindSecret(ctx context.Context, config project.Effective, alias string) ([]byte, bool, error) {
 	ref, ok := config.Secrets[alias]
 
 	if !ok {
-		return nil, fmt.Errorf("configure secret target %q in %s", alias, config.Path)
+		return nil, false, fmt.Errorf("configure secret target %q in %s", alias, config.Path)
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
 		scope, err := providers.Kubernetes(config)
 
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 
 		client := secret.Kubernetes{Scope: scope}
 		values, _, err := client.Read(ctx, kube.Name)
 
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 
-		if value, ok := values[kube.Key]; ok {
-			return value, nil
-		}
-	} else if google := ref.Google; google != nil {
-		client := providers.google(config, google.Project)
-		value, found, err := client.Read(ctx, google.Name)
+		value, found := values[kube.Key]
 
-		if err != nil || found {
-			return value, err
-		}
+		return value, found, nil
 	}
 
-	return nil, fmt.Errorf("secret target %q has no value in its configured provider", alias)
+	client := providers.google(config, ref.Google.Project)
+
+	return client.Read(ctx, ref.Google.Name)
 }
 
 // SecretCommand returns the provider command that reads the secret with
@@ -156,8 +167,9 @@ func (providers Providers) SecretVariable(ctx context.Context, config project.Ef
 	return text, nil
 }
 
-// WriteSecret replaces the value of the secret with the given alias.
-func (providers Providers) WriteSecret(ctx context.Context, config project.Effective, alias string, value []byte) error {
+// WriteSecret replaces the value of the secret with the given alias. With
+// create it first creates a secret that its provider does not have.
+func (providers Providers) WriteSecret(ctx context.Context, config project.Effective, alias string, value []byte, create bool) error {
 	ref, ok := config.Secrets[alias]
 
 	if !ok {
@@ -171,14 +183,14 @@ func (providers Providers) WriteSecret(ctx context.Context, config project.Effec
 			return err
 		}
 
-		client := secret.Kubernetes{Scope: scope}
+		client := secret.Kubernetes{Scope: scope, ExistingNamespace: true}
 
-		return client.Write(ctx, kube.Name, map[string][]byte{kube.Key: value}, false)
+		return client.Write(ctx, kube.Name, map[string][]byte{kube.Key: value}, create)
 	}
 
 	client := providers.google(config, ref.Google.Project)
 
-	return client.Write(ctx, ref.Google.Name, value, false)
+	return client.Write(ctx, ref.Google.Name, value, create)
 }
 
 // DatabaseConnection describes how to reach the database with the given

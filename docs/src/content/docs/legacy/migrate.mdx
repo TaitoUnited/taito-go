@@ -574,7 +574,7 @@ See [secret](/reference/cli/secret/), [links](/reference/cli/links/) and
 | ------------------------------------------------- | -------------------------------------------------------------------- |
 | `secrets[:ENV] [NAME]`, `secret show[:ENV] NAME`  | `taito secret read --env ENV TARGET`                                 |
 | `secret update[:ENV] NAME`                        | `taito secret write --env ENV TARGET` (value from stdin or `--file`) |
-| `secret rotate[:ENV] NAME`                        | None; `taito secret write` sets a value that you supply              |
+| `secret rotate[:ENV] NAME`                        | `taito secret generate --env ENV --replace TARGET` (one secret)      |
 | `secret export`, `secret copy between`            | None                                                                 |
 | `open NAME[:ENV]`                                 | `taito open --env ENV NAME`; `taito links` lists them                |
 | `conventions`, `env list`, `env:ENV`, `env merge` | None                                                                 |

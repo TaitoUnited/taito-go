@@ -13,7 +13,8 @@ same migrations deploy to your local database and to every environment.
 
 - Install `sqitch` with the driver of your database (PostgreSQL or MySQL).
 - You can connect to the database; see [Connect and proxy](/guides/databases/connect/).
-  For a remote database, the proxy must be running.
+  For a remote database, `deploy`, `revert`, `rebase` and `log` start its
+  proxy themselves. `add` needs no proxy.
 - The migrations directory is a Sqitch project: it has a `sqitch.conf` and a
   `sqitch.plan`. Create one with `sqitch init`, for example
   `sqitch init example --engine pg` in the directory.
@@ -58,10 +59,11 @@ same migrations deploy to your local database and to every environment.
    taito database migrate log app
    ```
 
-6. Deploy to a remote environment through its proxy:
+6. Deploy to a remote environment. The command starts the proxy of the
+   database and stops it afterwards:
 
    ```bash
-   taito database proxy --env dev app -- taito database migrate deploy --env dev app
+   taito database migrate deploy --env dev app
    ```
 
 </Steps>
@@ -137,8 +139,8 @@ taito database migrate deploy --env dev --plan app
     Run migrations as part of a deployment with a task step. The task runs
     on the machine that runs the workflow. A `taito` command in a task does
     not inherit `--env`, so name the environment in the command, or read it
-    from [`TAITO_ENV`](/extend/tasks/#the-selected-environment) (and run the
-    command through `taito database proxy` if the database needs a proxy):
+    from [`TAITO_ENV`](/extend/tasks/#the-selected-environment). The command
+    starts the proxy of the database if it has one:
 
     ```yaml title="taito.yaml"
     kubernetes:
@@ -178,8 +180,9 @@ taito database migrate deploy --env dev --plan app
   options go to Sqitch. Taito refuses the command with exit status 2 and
   prints the corrected command line. Write
   `taito database migrate deploy --env dev app --to users`.
-- **Sqitch cannot connect:** for a remote database, start the proxy first, and
-  check `host` and `port` with `taito config explain --env dev`.
+- **Sqitch cannot connect:** check `host`, `port` and the proxy of the
+  database with `taito config explain --env dev`. The command starts only a
+  `cloudSQL` or `kubernetes` proxy, and only when `host` is this computer.
 - **The registry is in another schema or database than expected:** Sqitch
   reads its registry and target settings from `sqitch.conf`; Taito overrides
   only the host, port, database and user (and the MySQL registry).

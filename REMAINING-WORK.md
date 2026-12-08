@@ -111,15 +111,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Fix:** support environment patterns or templates with the name as a
   variable, so CI can create and destroy short-lived environments.
 
-#### The 1.x runtime ignores `environments` without a `legacy` block (gap)
-
-- **Symptom:** in a project with `taito.yaml` but no `legacy` section, 1.x
-  commands report `Unknown environment 'dev'`.
-- **Where:** `internal/project/legacy.go` exports `taito_environments` only
-  from the legacy block.
-- **Fix:** export the declared environments whenever the 1.x runtime reads
-  `taito.yaml`.
-
 #### Terraform `state` and `backendConfigs` are relative to the module (gap)
 
 - **Symptom:** Terraform runs in the module directory, and `state` and
@@ -169,14 +160,18 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 
 ### Secrets
 
-#### No secret generation or rotation in Go commands (gap)
+#### No generation or rotation of all the secrets of an environment (gap)
 
-- **Symptom:** there is no Go command to generate, rotate, show or export
-  secrets; the docs pipe `taito random` into `taito secret write`, or use
-  the 1.x `env apply` / `secret rotate`.
-- **Where:** `internal/cli` has only `secret read` and `secret write`.
-- **Fix:** add `secret generate` and `secret rotate` driven by the
-  `secrets` section.
+- **Symptom:** `taito secret generate TARGET` stores a random value for one
+  secret, and `--replace` rotates it. Nothing generates the missing secrets
+  of an environment in one go, as the 1.x `env apply` did, or rotates several
+  (`secret rotate`), and `taito.yaml` cannot say how a secret is generated
+  (its kind and length, or that it is entered by hand). There are no
+  commands to export or delete secrets either.
+- **Where:** `generateSecret` in `internal/cli/commands_data.go`; `Secret`
+  in `internal/project/connection.go` has only the store.
+- **Fix:** add a `generate` setting to `secrets.NAME`, and make
+  `environment apply` (or `secret generate --all`) create what is missing.
 
 #### Secret stores in taito.yaml are only Google and Kubernetes (gap)
 
@@ -186,14 +181,15 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Where:** `Secret` in `internal/project/connection.go`.
 - **Fix:** add AWS Secrets Manager and Azure Key Vault providers.
 
-#### `secret write` never creates a secret (gap)
+#### `environment destroy` leaves the secrets (gap)
 
-- **Symptom:** writing a secret that does not exist yet fails; the docs
-  create it with `kubectl` or `gcloud` first. `environment destroy` does not
-  delete secrets either.
-- **Where:** `WriteSecret` in `internal/ops/providers.go` calls the stores
-  with `create=false`.
-- **Fix:** add `--create`, or create when missing after confirmation.
+- **Symptom:** `secret write --create` and `secret generate` create a
+  secret, but no command deletes one, and `environment destroy` does not
+  delete the secrets of the environment.
+- **Where:** `internal/cli/commands_data.go`; `Delete` exists in
+  `internal/secret` for both stores.
+- **Fix:** add `secret delete`, and decide whether `environment destroy`
+  deletes the declared secrets.
 
 ### Databases
 
@@ -208,12 +204,13 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Fix:** reuse the provisioning code for the Go command, driven by the
   database's users in `taito.yaml`.
 
-#### Database lifecycle commands are PostgreSQL only (gap)
+#### `database kill` and `status` are PostgreSQL only (gap)
 
-- **Symptom:** `database create`, `drop` and `kill` support PostgreSQL only;
-  MySQL has `recreate` only.
-- **Where:** `internal/database/lifecycle.go`.
-- **Fix:** add the MySQL statements.
+- **Symptom:** MySQL has `create`, `drop` and `recreate`, but no `kill` or
+  `status`.
+- **Where:** `internal/database/lifecycle.go`; `Parse` in
+  `internal/database/database.go`.
+- **Fix:** list and kill the sessions from `information_schema.processlist`.
 
 #### `database connect` takes no user or client options (gap)
 
@@ -223,16 +220,15 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Where:** `cobra.ExactArgs(1)` in `internal/cli/commands_data.go`.
 - **Fix:** accept `--user` and passthrough client options.
 
-#### Database commands do not start proxies (gap)
+#### No proxies for SSH tunnels, private RDS or private Azure databases (gap)
 
-- **Symptom:** commands against a database behind a Kubernetes or Cloud SQL
-  proxy fail unless wrapped in `taito database proxy TARGET -- COMMAND`.
-  There are no Go proxies for SSH tunnels, private RDS or private Azure
-  databases (only `local`, `kubernetes` and `cloudSQL`).
-- **Where:** `internal/project/connection.go` (proxy kinds);
-  `internal/cli/commands_data.go`.
-- **Fix:** start the configured proxy around the database commands; add an
-  SSH proxy.
+- **Symptom:** the database commands start the `cloudSQL` or `kubernetes`
+  proxy of a database themselves, but there are no Go proxies for SSH
+  tunnels, private RDS or private Azure databases. `--plan` of a database
+  command shows only the client command, not the proxy it would start.
+- **Where:** `internal/project/connection.go` (proxy kinds); `throughProxy`
+  in `internal/cli/commands_data.go`.
+- **Fix:** add an SSH proxy; show the proxy in the plan.
 
 ### Build and deploy
 

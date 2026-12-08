@@ -48,11 +48,8 @@ per environment.
    taito database proxy --plan app
    ```
 
-3. Start the proxy, and connect from another terminal:
-
-   ```bash
-   taito database proxy app
-   ```
+3. Connect. The command starts the proxy and stops it when you quit the
+   client:
 
    ```bash
    taito database connect app
@@ -69,8 +66,11 @@ only:
 cd /home/me/example && cloud-sql-proxy --address 127.0.0.1 --port 5433 example-project:europe-north1:example-db
 ```
 
-When the proxy runs, it prints its own log, including
-`ready for new connections`, and `taito database connect app` opens a client.
+`taito database connect app` prints
+`Starting the proxy of database "app" on 127.0.0.1:5433.` and opens a client.
+`taito database proxy app` keeps the proxy open instead, for GUI tools and
+other clients, and prints the log of the proxy, including
+`ready for new connections`.
 
 ## Proxy providers
 

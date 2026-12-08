@@ -58,14 +58,16 @@ func (client Kubernetes) create(ctx context.Context, name string, values map[str
 	tool := client.tool()
 	// Compatibility rotation can create secrets in an alternate namespace.
 	// Keep the existing default service account hardening for newly created namespaces.
-	_, err := tool.Output(ctx, "create", "namespace", "--", client.Scope.Namespace)
+	if !client.ExistingNamespace {
+		_, err := tool.Output(ctx, "create", "namespace", "--", client.Scope.Namespace)
 
-	switch {
-	case process.IsInterrupted(ctx, err):
-		return err
-	case err == nil:
-		if err := client.restrictServiceAccount(ctx); err != nil {
+		switch {
+		case process.IsInterrupted(ctx, err):
 			return err
+		case err == nil:
+			if err := client.restrictServiceAccount(ctx); err != nil {
+				return err
+			}
 		}
 	}
 

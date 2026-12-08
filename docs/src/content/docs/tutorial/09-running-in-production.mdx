@@ -59,10 +59,11 @@ command as it runs. Commands that destroy resources ask for confirmation.
    taito kubernetes logs --env prod server 1
    ```
 
-4. Check the database sessions through the proxy:
+4. Check the database sessions. The command starts the proxy of the database
+   and stops it afterwards:
 
    ```bash
-   taito database proxy --env prod database -- taito database status --env prod database
+   taito database status --env prod database
    ```
 
 </Steps>
@@ -160,7 +161,7 @@ environment:
 
 ```bash
 mkdir -p tmp
-taito database proxy --env prod database -- taito database dump --env prod database tmp/prod.sql
+taito database dump --env prod database tmp/prod.sql
 ```
 
 A production dump contains personal and confidential data. Keep it out of Git

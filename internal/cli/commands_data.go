@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/secret"
+	"github.com/TaitoUnited/taito-go/internal/secret/generate"
 	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
@@ -45,12 +48,15 @@ func (app *App) databaseCommand() *cobra.Command {
 	return app.group("database", "Run commands against a configured database",
 		described("Connect opens an interactive SQL client on a database: pgcli when it is installed, otherwise\n"+
 			"psql, for PostgreSQL, and mysql for MySQL. It connects to the host and port of the database as its\n"+
-			"user, with the password from passwordEnv or passwordSecret. For a remote database behind a proxy,\n"+
-			"start 'taito database proxy' in another terminal first.",
+			"user, with the password from passwordEnv or passwordSecret.\n\n"+
+			"Like the other database commands, connect starts the cloudSQL or kubernetes proxy of the database\n"+
+			"when the port of the database is closed, and stops the proxy afterwards. It starts none when the\n"+
+			"port is open, such as with 'taito database proxy' running in another terminal, which saves the\n"+
+			"start-up time of each command.",
 			action("connect TARGET", "Open an interactive SQL client on a database", cobra.ExactArgs(1), examples(
 				"# Connect to the local database",
 				"taito database connect database",
-				"# Connect to the dev database, with its proxy running in another terminal",
+				"# Connect to the dev database; its proxy starts and stops with the client",
 				"taito database connect --env dev database",
 			))),
 		described("Status lists the sessions of a PostgreSQL database: user, process ID, state, start time and\n"+
@@ -88,16 +94,18 @@ func (app *App) databaseCommand() *cobra.Command {
 				"# Restore an archive made with pg_dump --format=custom",
 				"taito database restore --env dev database backup.dump",
 			), confirmFlag)),
-		described("Create creates the database of a target on its PostgreSQL server with psql, connecting to the\n"+
-			"maintenanceDatabase of the target as its user. "+confirmHelp,
-			app.databaseLifecycleCommand("create TARGET", "Create a PostgreSQL database", examples(
+		described("Create creates the database of a target on its server: with psql for PostgreSQL, connecting to\n"+
+			"the maintenanceDatabase of the target, and with mysql for MySQL. It connects as the user of the\n"+
+			"target, and creates no other users or grants. "+confirmHelp,
+			app.databaseLifecycleCommand("create TARGET", "Create a database", examples(
 				"taito database create --env dev database",
 				"# Show the command without running it",
 				"taito database create --env dev --plan database",
 			))),
-		described("Drop ends the sessions of a PostgreSQL database and drops the database with psql, connecting to\n"+
-			"the maintenanceDatabase of the target. The data is lost. "+confirmHelp,
-			app.databaseLifecycleCommand("drop TARGET", "Drop a PostgreSQL database", examples(
+		described("Drop drops the database of a target: with psql for PostgreSQL, connecting to the\n"+
+			"maintenanceDatabase of the target and ending the sessions of the database first, and with mysql\n"+
+			"for MySQL. The data is lost. "+confirmHelp,
+			app.databaseLifecycleCommand("drop TARGET", "Drop a database", examples(
 				"taito database drop --env dev database",
 				"# Skip the confirmation, such as in scripts",
 				"taito database drop --env dev --yes database",
@@ -173,7 +181,74 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 
 	request.Runner, request.Streams = app.Runner, process.Terminal(app.Stdout)
 
-	return request.Run(cmd.Context(), connection)
+	return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
+		return request.Run(ctx, connection)
+	})
+}
+
+// listening reports whether something accepts connections at address.
+var listening = func(address string) bool {
+	connection, err := net.DialTimeout("tcp", address, 500*time.Millisecond)
+
+	if err != nil {
+		return false
+	}
+
+	_ = connection.Close()
+
+	return true
+}
+
+// proxyPortWait bounds the wait for the port of a proxy that has reported
+// that it is ready: a container runtime may open it a moment later.
+var proxyPortWait = 10 * time.Second
+
+// throughProxy runs a database command with the proxy of the database
+// forwarding it, and stops the proxy afterwards. It starts no proxy when
+// the database has none or a local one, when its host is not this
+// computer, or when its port already accepts connections, such as with
+// 'taito database proxy' running.
+func (app *App) throughProxy(ctx context.Context, config project.Effective, alias string, run func(context.Context) error) error {
+	db := config.Databases[alias]
+	port := strconv.Itoa(db.TCPPort())
+	address := net.JoinHostPort(db.Host, port)
+	local := db.Host == "localhost"
+
+	if ip := net.ParseIP(db.Host); ip != nil {
+		local = ip.IsLoopback()
+	}
+
+	if db.Proxy == nil || db.Proxy.Local != nil || !local || os.Getenv(database.ProxyActive) == "true" || listening(address) {
+		return run(ctx)
+	}
+
+	command, ready, err := app.providers().DatabaseProxy(ctx, config, alias, port)
+
+	if err != nil {
+		return err
+	}
+
+	if _, err := fmt.Fprintf(app.Stderr, "Starting the proxy of database %q on %s.\n", alias, address); err != nil {
+		return err
+	}
+
+	proxy := database.Proxy{Command: command, Ready: ready, Runner: app.Runner}
+
+	if app.verbose {
+		proxy.Log = app.Stderr
+	}
+
+	return proxy.Around(ctx, func(ctx context.Context) error {
+		for deadline := time.Now().Add(proxyPortWait); !listening(address) && time.Now().Before(deadline); {
+			select {
+			case <-ctx.Done():
+				return context.Cause(ctx)
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+
+		return run(ctx)
+	})
 }
 
 func (app *App) migrateCommand() *cobra.Command {
@@ -253,7 +328,13 @@ func (app *App) runMigration(cmd *cobra.Command, config project.Effective, alias
 		return app.execute(cmd.Context(), config, []process.Command{step})
 	}
 
-	return migration.Run(cmd.Context(), operation, options)
+	if operation == "add" {
+		return migration.Run(cmd.Context(), operation, options)
+	}
+
+	return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
+		return migration.Run(ctx, operation, options)
+	})
 }
 
 func (app *App) databaseProxyCommand() *cobra.Command {
@@ -262,7 +343,9 @@ func (app *App) databaseProxyCommand() *cobra.Command {
 		short: "Make a remote database reachable on a local port",
 		long: "Proxy forwards a remote database to a port of 127.0.0.1 so that clients, GUI tools and scripts can\n" +
 			"reach it: with the Cloud SQL Auth Proxy for a cloudSQL proxy, and with kubectl port-forward for a\n" +
-			"kubernetes proxy. It runs in the foreground until Ctrl-C.\n\n" +
+			"kubernetes proxy. It runs in the foreground until Ctrl-C. The taito database commands start the\n" +
+			"proxy themselves when it is not running, so use this command for other clients, or to keep one\n" +
+			"proxy open for many commands.\n\n" +
 			"With a command after '--', the proxy runs until the command exits, and the command runs in the\n" +
 			"current directory. A database with a local proxy, such as one that Docker Compose publishes, needs\n" +
 			"no proxy: the command prints its connection details, or runs the command directly.\n\n" +
@@ -386,8 +469,9 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 }
 
 func (app *App) secretCommands() []*cobra.Command {
-	var readFile, writeFile string
-	var force bool
+	var readFile, writeFile, kind string
+	var force, create, replace bool
+	var length int
 
 	return []*cobra.Command{
 		app.command(spec{
@@ -416,19 +500,52 @@ func (app *App) secretCommands() []*cobra.Command {
 			use: "write TARGET", short: "Store a new value of a secret",
 			long: "Write reads a value from stdin, or from a file with --file, and stores it as a secret of taito.yaml:\n" +
 				"as a new version in Google Secret Manager, or in the key of a Kubernetes secret. The secret must\n" +
-				"exist already. The value is stored exactly as read, including a trailing newline, so pipe it with\n" +
-				"printf rather than echo. Write does not ask for confirmation. --plan prints the provider command,\n" +
-				"which gets the value on stdin, without reading the value or changing the secret.",
+				"exist already, unless --create is given: then a missing Secret Manager secret is created with\n" +
+				"automatic replication, and a missing Kubernetes secret in its namespace, which must exist. The\n" +
+				"value is stored exactly as read, including a trailing newline, so pipe it with printf rather than\n" +
+				"echo. Write does not ask for confirmation. --plan prints the provider command that updates the\n" +
+				"secret, which gets the value on stdin, without reading the value or changing the secret. To store\n" +
+				"a random value, use 'taito secret generate'.",
 			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
 				"printf '%s' \"$TOKEN\" | taito secret write --env dev registry-token",
 				"taito secret write --env dev --file service-account.json service-account",
+				"# Create the secret in its store when it is missing",
+				"printf '%s' \"$TOKEN\" | taito secret write --env dev --create registry-token",
 			),
 			flags: func(flags *pflag.FlagSet) {
 				flags.StringVar(&writeFile, "file", "", "read the value from a file instead of stdin")
+				flags.BoolVar(&create, "create", false, "create the secret in its store when it does not exist")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
-				return app.writeSecret(cmd, args[0], writeFile)
+				return app.writeSecret(cmd, args[0], writeFile, create)
+			},
+		}),
+		app.command(spec{
+			use: "generate TARGET", short: "Store a random value as a secret",
+			long: "Generate creates a random value, from a cryptographically secure source, and stores it as a secret\n" +
+				"of taito.yaml without showing it. It creates the secret in its store when it is missing, like\n" +
+				"'taito secret write --create'. A secret that has a value is left alone and the command fails,\n" +
+				"unless --replace is given: use it to rotate a secret, and then restart or redeploy what reads the\n" +
+				"old value. The value is like that of 'taito random': a string of letters and digits with one\n" +
+				"symbol (40 characters), words joined with hyphens (6 words), or a UUID. --plan prints the\n" +
+				"provider command that stores the value, without creating one.",
+			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
+			example: examples(
+				"# Give a new secret a random password of 40 characters",
+				"taito secret generate --env dev database-password",
+				"# A passphrase of 8 words",
+				"taito secret generate --env dev --type words --length 8 backup-passphrase",
+				"# Replace the value of a secret that has one",
+				"taito secret generate --env dev --replace session-key",
+			),
+			flags: func(flags *pflag.FlagSet) {
+				flags.StringVar(&kind, "type", "string", "the kind of value: string, words or uuid")
+				flags.IntVar(&length, "length", 0, "the number of characters of a string, or of words (default 40 characters, 6 words)")
+				flags.BoolVar(&replace, "replace", false, "replace the value of a secret that has one")
+			},
+			run: func(cmd *cobra.Command, args []string) error {
+				return app.generateSecret(cmd, args[0], kind, length, replace)
 			},
 		}),
 	}
@@ -483,7 +600,55 @@ func (app *App) planSecret(cmd *cobra.Command, config project.Effective, alias s
 	return app.execute(cmd.Context(), config, []process.Command{step})
 }
 
-func (app *App) writeSecret(cmd *cobra.Command, alias, source string) error {
+// generateSecret stores a random value as the secret with the given alias.
+// It never prints the value.
+func (app *App) generateSecret(cmd *cobra.Command, alias, kind string, length int, replace bool) error {
+	var size []string
+
+	if cmd.Flags().Changed("length") {
+		size = []string{strconv.Itoa(length)}
+	}
+
+	value, err := generate.Random(kind, size)
+
+	if err != nil {
+		return usageErrorf(cmd, "--type %s: %v", kind, err)
+	}
+
+	config, err := app.resolve()
+
+	if err != nil {
+		return err
+	}
+
+	if app.plan {
+		return app.planSecret(cmd, config, alias, true)
+	}
+
+	providers := app.providers()
+
+	if !replace {
+		_, found, err := providers.FindSecret(cmd.Context(), config, alias)
+
+		if err != nil {
+			return err
+		}
+
+		if found {
+			return fmt.Errorf("secret %q has a value; pass --replace to store a new one", alias)
+		}
+	}
+
+	if err := providers.WriteSecret(cmd.Context(), config, alias, []byte(value), true); err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(app.Stderr, "Stored a new value of secret %q.\n", alias)
+
+	return err
+}
+
+func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create bool) error {
 	input := app.Stdin
 
 	if cmd.Flags().Changed("file") {
@@ -519,7 +684,7 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source string) error {
 		return fmt.Errorf("read secret input: %w", err)
 	}
 
-	return app.providers().WriteSecret(cmd.Context(), config, alias, data)
+	return app.providers().WriteSecret(cmd.Context(), config, alias, data, create)
 }
 
 // binary reports whether value would garble a terminal: it is not UTF-8 or

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"strconv"
@@ -51,7 +52,9 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				return err
 			}
 
-			return app.execute(cmd.Context(), config, []process.Command{step})
+			return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
+				return app.execute(ctx, config, []process.Command{step})
+			})
 		},
 	})
 }

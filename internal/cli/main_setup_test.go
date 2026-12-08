@@ -20,6 +20,10 @@ func TestMain(m *testing.M) {
 	// The tests run no program, so they need none on PATH.
 	lookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
 
+	// The port of every database is open, as with its proxy running, so no
+	// test starts a proxy by accident.
+	listening = func(string) bool { return true }
+
 	code := m.Run()
 
 	_ = os.RemoveAll(home)

@@ -25,10 +25,11 @@ from `dev` to your local database.
 
 <Steps>
 
-1. Dump the `dev` database to a file:
+1. Dump the `dev` database to a file. The command starts the proxy of the
+   database and stops it when the dump is done:
 
    ```bash
-   taito database proxy --env dev app -- taito database dump --env dev app tmp/dev.sql
+   taito database dump --env dev app tmp/dev.sql
    ```
 
 2. Empty the local database, so that the import does not collide with existing
@@ -106,10 +107,11 @@ with `taito database connect app`.
 
   </TabItem>
   <TabItem label="Remote target">
-    To load data into a remote environment, run the import through the proxy:
+    To load data into a remote environment, select it with `--env`. The
+    command starts the proxy of the database itself:
 
     ```bash
-    taito database proxy --env dev app -- taito database import --env dev app tmp/fixtures.sql
+    taito database import --env dev app tmp/fixtures.sql
     ```
 
     Outside the local environment, `import` and `restore` ask for

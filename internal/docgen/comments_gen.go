@@ -76,7 +76,7 @@ var docComments = map[string]string{
 	"project.Database.PasswordSecret":          "PasswordSecret names a secret of `secrets` that holds the password of `user`; the database commands read it from its store. It cannot be combined with `passwordEnv`.",
 	"project.Database.Port":                    "Port is the TCP port of `host`.",
 	"project.Database.PostgresTLS":             "PostgresTLS configures TLS for the PostgreSQL clients of the `taito database` commands.",
-	"project.Database.Proxy":                   "Proxy tells how `taito database proxy` reaches a database that clients cannot reach directly. The other database commands connect to `host` and `port`, so start the proxy first.",
+	"project.Database.Proxy":                   "Proxy tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed.",
 	"project.Database.RealHost":                "RealHost is the address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
 	"project.Database.RealPort":                "RealPort is the port of realHost.",
 	"project.Database.Roles":                   "Roles are the users that the Taito CLI 1.x database plugins create and use.",

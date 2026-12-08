@@ -93,28 +93,13 @@ environments:
 - **Image pull time:** mirror the CI image from `ghcr.io` to Artifact Registry
   and use the mirror as the step `name`.
 - **Cloud SQL migrations:** if the database has a `proxy.cloudSQL` section,
-  run the migration inside `taito database proxy`, and grant the build's
+  the migration starts the Cloud SQL Auth Proxy itself. Grant the build's
   service account the Cloud SQL Client role:
 
   ```yaml title="cloudbuild.yaml"
   - id: migrate
     name: ghcr.io/taitounited/taito-cli:ci-gcp
-    args:
-      [
-        database,
-        proxy,
-        --env,
-        $_ENV,
-        app,
-        --,
-        taito,
-        database,
-        migrate,
-        deploy,
-        --env,
-        $_ENV,
-        app,
-      ]
+    args: [database, migrate, deploy, --env, $_ENV, app]
   ```
 
   See [TLS and database proxies](/guides/databases/tls-and-proxies/).

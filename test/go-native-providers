@@ -314,9 +314,12 @@ if "${taito}" database status app > "${sandbox}/db-error" 2>&1; then
 fi
 [[ ! -s "${PROVIDER_LOG}" ]]
 grep -Fq 'APP_DB_PASSWORD' "${sandbox}/db-error"
-APP_DB_PASSWORD=fixture_password "${taito}" database status app
+# The database commands start the proxy of the database when its port is
+# closed. The mock proxy opens no port, so they run as under a proxy here;
+# the Go tests and the integration suite cover the proxy they start.
+APP_DB_PASSWORD=fixture_password TAITO_GO_DATABASE_PROXY_ACTIVE=true "${taito}" database status app
 grep -Fxq 'demo_user' "${PROVIDER_LOG}"
-APP_DB_PASSWORD=fixture_password "${taito}" database migrate deploy app --set 'env=local dev'
+APP_DB_PASSWORD=fixture_password TAITO_GO_DATABASE_PROXY_ACTIVE=true "${taito}" database migrate deploy app --set 'env=local dev'
 grep -Fxq 'env=local dev' "${PROVIDER_LOG}"
 grep -Fxq "${project}/migrations" "${PROVIDER_LOG}"
 if grep -Fq 'fixture_password' "${PROVIDER_LOG}"; then

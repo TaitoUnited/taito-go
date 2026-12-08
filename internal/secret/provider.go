@@ -16,6 +16,9 @@ import (
 // Kubernetes keeps secrets as Kubernetes Secrets in the namespace of Scope.
 type Kubernetes struct {
 	Scope kube.Scope
+	// ExistingNamespace makes Write create a Secret only in a namespace that
+	// exists, instead of creating the namespace too.
+	ExistingNamespace bool
 }
 
 func (client Kubernetes) tool() process.Tool {

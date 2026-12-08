@@ -109,7 +109,7 @@ var cliPages = []cliPage{
 		description: "Connect to, dump, import, create, drop, migrate and proxy the databases of taito.yaml.",
 		intro: "`TARGET` is a database of the `databases` section of `taito.yaml`. The commands run the PostgreSQL or MySQL " +
 			"client tools on your computer and connect to the `host` and `port` of the database as its `user`; " +
-			"for a remote database, start `taito database proxy` first. Commands that replace or remove data ask for " +
+			"for a remote database they start its `cloudSQL` or `kubernetes` proxy when it is not running. Commands that replace or remove data ask for " +
 			"confirmation unless `--yes` is given.",
 		related: []link{
 			{"Connect and proxy", "guides/databases/connect/"},

@@ -213,7 +213,7 @@ controller and cert-manager in the cluster:
 5. Deploy the migrations, then the application, previewing each step:
 
    ```bash
-   taito database proxy --env prod database -- taito database migrate deploy --env prod database
+   taito database migrate deploy --env prod database
    taito deploy --env prod --image-tag 1.0.0 --plan app
    taito deploy --env prod --image-tag 1.0.0 app
    ```
@@ -244,7 +244,7 @@ npx semantic-release
 VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
 REGISTRY=europe-north1-docker.pkg.dev/acme-prod/notebook TAG="$VERSION" \
   taito image bake --env prod server
-taito database proxy --env prod database -- taito database migrate deploy --env prod database
+taito database migrate deploy --env prod database
 taito deploy --env prod --image-tag "$VERSION" app
 taito kubernetes wait --env prod server 5m
 ```

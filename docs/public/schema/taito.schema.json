@@ -337,7 +337,7 @@
         },
         "proxy": {
           "$ref": "#/$defs/DatabaseProxy",
-          "description": "Tells how `taito database proxy` reaches a database that clients cannot reach directly. The other database commands connect to `host` and `port`, so start the proxy first."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed."
         },
         "realHost": {
           "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
@@ -553,7 +553,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells how `taito database proxy` reaches a database that clients cannot reach directly. The other database commands connect to `host` and `port`, so start the proxy first."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed."
         },
         "realHost": {
           "anyOf": [

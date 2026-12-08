@@ -55,13 +55,19 @@ stays a list of standard commands that anyone can run by hand.
 
 ## Databases behind a proxy
 
-Database commands do not start a proxy by themselves. If the database is
-reachable only through a Kubernetes or Cloud SQL proxy (`proxy` in its
-`databases` entry), run the command inside `taito database proxy`, which
-stops the proxy when the command exits:
+If the database is reachable only through a Kubernetes or Cloud SQL proxy
+(`proxy` in its `databases` entry), the database commands start the proxy for
+the time they run and stop it afterwards:
 
 ```sh
-taito database proxy --env "$ENV" app -- taito database migrate deploy --env "$ENV" app
+taito database migrate deploy --env "$ENV" app
+```
+
+Run a command that is not a `taito database` command, such as a seed script,
+inside `taito database proxy`, which stops the proxy when the command exits:
+
+```sh
+taito database proxy --env "$ENV" app -- npm run db:seed
 ```
 
 See [TLS and database proxies](/guides/databases/tls-and-proxies/).

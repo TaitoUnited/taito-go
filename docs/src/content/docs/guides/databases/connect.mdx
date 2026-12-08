@@ -3,11 +3,12 @@ title: Connect and proxy
 description: Open a database shell, list sessions, or forward a remote database to a local port with taito database connect, status and proxy.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
 `taito database connect` opens an interactive SQL client on a database that
-`taito.yaml` describes, and `taito database proxy` makes a remote database
-reachable on a local port, for the client, a GUI tool or a script.
+`taito.yaml` describes. For a remote database it starts the proxy of the
+database first. `taito database proxy` makes a remote database reachable on a
+local port for other clients, such as a GUI tool or a script.
 
 ## Before you start
 
@@ -73,14 +74,8 @@ reachable on a local port, for the client, a GUI tool or a script.
    taito database connect app
    ```
 
-4. For the remote database, start the proxy in one terminal and leave it
-   running:
-
-   ```bash
-   taito database proxy --env dev app
-   ```
-
-5. Connect from another terminal:
+4. Connect to the remote database. The command starts the proxy, opens the
+   client, and stops the proxy when you quit the client:
 
    ```bash
    taito database connect --env dev app
@@ -91,7 +86,39 @@ reachable on a local port, for the client, a GUI tool or a script.
 ## Expected result
 
 `connect` opens `pgcli`, `psql` or `mysql` connected to the database, as the
-configured user. Quit with `\q` (PostgreSQL) or `exit` (MySQL).
+configured user. Quit with `\q` (PostgreSQL) or `exit` (MySQL). For the remote
+database it first prints this line to stderr:
+
+```text
+Starting the proxy of database "app" on 127.0.0.1:5433.
+```
+
+## When a command starts the proxy
+
+`taito database connect`, `status`, `dump`, `import`, `restore`, `create`,
+`drop`, `recreate` and `kill`, and `taito database migrate deploy`, `revert`,
+`rebase` and `log`, start the `cloudSQL` or `kubernetes` proxy of the database
+for the time the command runs, and stop it afterwards. They start no proxy
+when:
+
+- The port of the database (`host` and `port`) already accepts connections,
+  for example because `taito database proxy` runs in another terminal.
+- The database has no `proxy`, or a `local` proxy.
+- `host` is not this computer: it is neither `localhost` nor a loopback
+  address.
+- The command runs under `taito database proxy TARGET -- COMMAND`.
+
+`--plan` shows only the database command, not the proxy.
+
+## Keep a proxy open
+
+Run `taito database proxy` in its own terminal for a GUI tool or another
+client that is not a `taito database` command, or to run many database
+commands without waiting for the proxy to start each time:
+
+```bash
+taito database proxy --env dev app
+```
 
 `proxy` keeps running in the foreground until Ctrl-C. For a database that is
 already published locally, it prints the connection details and exits:
@@ -121,16 +148,18 @@ To disconnect them, see [Create, drop and recreate](/guides/databases/create-dro
 
 <Tabs>
   <TabItem label="Proxy around a command">
-    Give a command after `--`. Taito starts the proxy in the background, waits
-    until it accepts connections (at most 25 seconds), runs the command in the
-    current directory, and stops the proxy when the command exits:
+    For a command that is not a `taito database` command, give it after `--`.
+    Taito starts the proxy in the background, waits until it accepts
+    connections (at most 25 seconds), runs the command in the current
+    directory, and stops the proxy when the command exits:
 
     ```bash
-    taito database proxy --env dev app -- taito database connect --env dev app
     taito database proxy --env dev app -- npm run db:seed
     ```
 
     Ctrl-C in an interactive client reaches only the client, not the proxy.
+    A `taito database` command after `--` also works, and starts no second
+    proxy.
 
   </TabItem>
   <TabItem label="Another local port">
@@ -154,11 +183,6 @@ To disconnect them, see [Create, drop and recreate](/guides/databases/create-dro
   </TabItem>
 </Tabs>
 
-<Aside type="note">
-  The database commands do not start a proxy themselves. Start `taito database
-  proxy` first, or run the command after `--` as shown above.
-</Aside>
-
 ## Troubleshooting
 
 - **`configure database target "app" in …/taito.yaml`:** the target is not
@@ -171,8 +195,9 @@ To disconnect them, see [Create, drop and recreate](/guides/databases/create-dro
 - **`database proxy did not report readiness within 25s`:** the proxy could
   not reach the instance. Run it alone with `--verbose` to see its output, and
   check your cloud credentials.
-- **`connection refused` on 127.0.0.1:** the proxy is not running, or listens
-  on another port than `port`.
+- **`connection refused` on 127.0.0.1:** no proxy is running. A database
+  command starts one only for a `cloudSQL` or `kubernetes` proxy; for another
+  client, start `taito database proxy` and use its port.
 - **`db status requires PostgreSQL`:** `status` supports PostgreSQL only.
 - **The client asks for a password:** neither `passwordEnv` nor
   `passwordSecret` is set, so the client uses its own password file

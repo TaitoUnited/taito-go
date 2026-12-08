@@ -127,7 +127,7 @@ for details.
 
 ## Limitations and troubleshooting
 
-- `taito secret read` and `secret write` cannot reach Secrets Manager or
+- `taito secret read`, `secret write` and `secret generate` cannot reach Secrets Manager or
   Parameter Store; use `aws secretsmanager` or `aws ssm`.
 - There is no Go database proxy for private RDS instances. Open an AWS Systems
   Manager port forward or an SSH tunnel yourself and mark the database

@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "no-var": "error",
+    "import/no-duplicates": "error",
+    // Starlight components and Astro configs are default exports by design.
+    "import/no-named-as-default-member": "off",
+    "import/no-unassigned-import": "off"
+  },
+  // The keycap kit files are copied as they are; see src/keycap/sounds.ts.
+  "ignorePatterns": ["dist/", ".astro/", "src/keycap/*.js"]
+}

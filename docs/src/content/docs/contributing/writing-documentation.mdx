@@ -111,8 +111,9 @@ It runs:
 <Aside type="caution">
   Never edit `reference/cli/` or `reference/config/` by hand: `make docs`
   overwrites them, and a Go test (`TestReferenceIsCurrent`) fails when the
-  committed pages or schemas differ from what the code generates. Prettier skips
-  them (`docs/.prettierignore`). Fix the wording in the Go code instead.
+  committed pages or schemas differ from what the code generates. oxfmt skips
+  them (`ignorePatterns` in `docs/.oxfmtrc.json`). Fix the wording in the Go
+  code instead.
 </Aside>
 
 See [Testing](/contributing/testing/#documentation-checks) for the tests that
@@ -193,7 +194,7 @@ and plays a key sound.
 
 - **Sources:** `docs/src/keycap/keycap.js`, `glyphs.js`, `keycap-press.js` and
   `keycap.css` are copied from the Taito keycap kit. Keep them as they are, so
-  that a newer kit can replace them; ESLint and Prettier skip them.
+  that a newer kit can replace them; oxlint and oxfmt skip them.
 - **Landing page:** `docs/src/components/Hero.astro` puts the "prompt on green"
   keycap in the hero.
 - **Page header:** `docs/src/components/SiteTitle.astro` draws the word "taito"

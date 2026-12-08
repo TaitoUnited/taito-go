@@ -43,5 +43,5 @@ Run the ones that cover what you changed.
 
 - **Integration, after changing a command that the suite covers** (the `database`, `environment`, `terraform`, `kubernetes`, `helm`, `secret`, `compose` and `task` commands so far): `make test-integration`. It needs Docker.
 - **Catalogue and preview:** `./test/catalogue --check` and `bash test/go-preview`
-- **Docs, in `docs/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npx prettier --check .`
+- **Docs, in `docs/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npm run format:check`
 - **After changing commands, flags or the config model:** `make docs`. A test (`TestReferenceIsCurrent`) fails when the generated reference is out of date.

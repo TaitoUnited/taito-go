@@ -11,14 +11,15 @@ npm run dev
 
 The site is served at <http://localhost:4321/taito-go/>. Search (Pagefind) works only in a build: run `npm run build && npm run preview`.
 
-| Command           | Description                                                                  |
-| ----------------- | ---------------------------------------------------------------------------- |
-| `npm run dev`     | Serve the site with live reload                                              |
-| `npm run build`   | Build the site, search index and `llms.txt` files into `dist/`; checks links |
-| `npm run preview` | Serve the built `dist/` locally                                              |
-| `npx astro check` | Type-check the config and content                                            |
-| `npm run lint`    | Lint with ESLint                                                             |
-| `npm run format`  | Format with Prettier                                                         |
+| Command                | Description                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `npm run dev`          | Serve the site with live reload                                              |
+| `npm run build`        | Build the site, search index and `llms.txt` files into `dist/`; checks links |
+| `npm run preview`      | Serve the built `dist/` locally                                              |
+| `npx astro check`      | Type-check the config and content                                            |
+| `npm run lint`         | Lint with oxlint                                                             |
+| `npm run format`       | Format with oxfmt                                                            |
+| `npm run format:check` | Check the formatting without changing files                                  |
 
 The site can be hosted anywhere. `DOCS_SITE` (default `https://taitounited.github.io`) and `DOCS_BASE` (default `/taito-go`) set the origin and base path at build time:
 
@@ -44,7 +45,7 @@ Every page is an `.mdx` file under [`src/content/docs/`](src/content/docs/). The
 | `tutorial/`         | Tutorial                      | The course, `NN-name.mdx`                                     |
 | `contributing/`     | Contributing                  | Architecture, development setup, testing, docs, releases      |
 
-`reference/cli/`, `reference/config/` and the JSON Schemas in `public/schema/` are generated from the Go command tree and the `taito.yaml` types by the hidden `taito docs reference` and `taito docs schema` commands. Run `make docs` in the repository root to regenerate them, and fix wording in the Go code instead of editing them. They appear in the sidebar through `autogenerate`, and Prettier skips them (see `.prettierignore`). A Go test, `TestReferenceIsCurrent`, fails when the committed files are stale.
+`reference/cli/`, `reference/config/` and the JSON Schemas in `public/schema/` are generated from the Go command tree and the `taito.yaml` types by the hidden `taito docs reference` and `taito docs schema` commands. Run `make docs` in the repository root to regenerate them, and fix wording in the Go code instead of editing them. They appear in the sidebar through `autogenerate`, and oxfmt skips them (see `ignorePatterns` in `.oxfmtrc.json`). A Go test, `TestReferenceIsCurrent`, fails when the committed files are stale.
 
 The full contributor guide, with the style guide, is the [Writing documentation](src/content/docs/contributing/writing-documentation.mdx) page.
 

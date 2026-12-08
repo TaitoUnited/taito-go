@@ -7,14 +7,14 @@ on:
       - master
     paths:
       - "docs/**"
-      - "!docs/.prettierrc.mjs"
+      - "!docs/.oxfmtrc.json"
       - ".github/workflows/deploy-docs.yml"
   pull_request:
     # ready_for_review builds a draft PR once it's marked ready
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "docs/**"
-      - "!docs/.prettierrc.mjs"
+      - "!docs/.oxfmtrc.json"
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 

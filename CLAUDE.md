@@ -20,7 +20,6 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 
 ## Rules
 
-- **Git:** commit locally only. Never push, never open pull requests, never change anything on GitHub.
 - **Commits:** conventional commit messages, no attribution lines.
 - **Testing:** Go unit tests, mocked tools, Bats sandboxes, and the integration suite (`make test-integration`), which runs real tools against backends in local Docker containers. Never run commands that could reach real clouds, remote clusters or shared databases; pulling public test images is fine. The legacy suites (`./test/all SUITE` other than `smoke`) are off limits.
 - **Go style:** code must pass `make lint`, including the `wsl_v5` spacing rule. Run `make fmt` before committing.

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,7 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/TaitoUnited/taito-go/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
@@ -236,6 +240,129 @@ func (app *App) explainConfig(config project.Effective) error {
 	}
 
 	return report.flush()
+}
+
+// validationReport is the JSON form of config validate.
+type validationReport struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Valid         bool   `json:"valid"`
+	ConfigPath    string `json:"configPath,omitempty"`
+	// Error holds the problems of an invalid configuration, one per line.
+	Error string `json:"error,omitempty"`
+	// UnfetchedPlugins are the remote plugins whose manifests were not
+	// checked, because they are not in the cache.
+	UnfetchedPlugins []string `json:"unfetchedPlugins,omitempty"`
+}
+
+// validateConfig checks taito.yaml, every environment and the plugin
+// manifests. With JSON output an invalid configuration is reported on
+// stdout, and the command exits with status 1 without a message.
+func (app *App) validateConfig(fetch bool) error {
+	app.cachedPlugins = !fetch
+	report := validationReport{SchemaVersion: 1}
+	file, err := app.load()
+
+	if err == nil {
+		report.ConfigPath = file.Path
+
+		for _, source := range file.Unfetched() {
+			report.UnfetchedPlugins = append(report.UnfetchedPlugins, source.Raw)
+
+			if _, err := fmt.Fprintf(app.Stderr, "note: plugin %s is not fetched; its manifest was not checked "+
+				"(run 'taito extension fetch' or 'taito config validate --fetch')\n", source.Raw); err != nil {
+				return err
+			}
+		}
+
+		if err = file.Validate(); err == nil {
+			err = app.validateExtensions(file)
+		}
+	}
+
+	if !app.jsonOutput() {
+		if err != nil {
+			return err
+		}
+
+		_, err = fmt.Fprintln(app.Stdout, "Valid configuration:", file.Path)
+
+		return err
+	}
+
+	report.Valid = err == nil
+
+	if err != nil {
+		report.Error = err.Error()
+	}
+
+	if err := json.NewEncoder(app.Stdout).Encode(report); err != nil {
+		return err
+	}
+
+	if !report.Valid {
+		return process.ExitStatus(1)
+	}
+
+	return nil
+}
+
+// explanation is the JSON form of config explain.
+type explanation struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	ConfigPath    string `json:"configPath"`
+	Environment   string `json:"environment,omitempty"`
+	Directory     string `json:"directory"`
+	// Config holds the resolved sections with the field names of taito.yaml.
+	Config map[string]any `json:"config"`
+}
+
+// explainedTask is a task with where it comes from.
+type explainedTask struct {
+	project.Task `yaml:",inline"`
+
+	Manifest string   `yaml:"manifest,omitempty"`
+	Sources  []string `yaml:"sources,omitempty"`
+}
+
+// explainConfigJSON prints the sections that explainConfig describes. The
+// plugins, legacy and zone sections are left out: their settings are free
+// form and may hold values that do not belong in a report.
+func (app *App) explainConfigJSON(config project.Effective) error {
+	tasks := make(map[string]explainedTask, len(config.Tasks))
+
+	for name, task := range config.Tasks {
+		tasks[name] = explainedTask{Task: task.Task, Manifest: task.Manifest, Sources: task.Sources}
+	}
+
+	sections := struct {
+		Compose     *project.Compose            `yaml:"compose,omitempty"`
+		CloudRun    *project.CloudRun           `yaml:"cloudRun,omitempty"`
+		Kubernetes  *project.Kubernetes         `yaml:"kubernetes,omitempty"`
+		Databases   map[string]project.Database `yaml:"databases,omitempty"`
+		Secrets     map[string]project.Secret   `yaml:"secrets,omitempty"`
+		Images      map[string]project.Image    `yaml:"images,omitempty"`
+		Deployments project.Deployments         `yaml:"deployments,omitempty"`
+		Tasks       map[string]explainedTask    `yaml:"tasks,omitempty"`
+		Links       map[string]project.Link     `yaml:"links,omitempty"`
+	}{config.Compose, config.CloudRun, config.Kubernetes, config.Databases, config.Secrets, config.Images,
+		config.Deployments, tasks, config.Links}
+
+	// The configuration types carry the field names of taito.yaml as YAML
+	// tags, so the report goes through YAML to get them.
+	data, err := yaml.Marshal(sections)
+
+	if err != nil {
+		return fmt.Errorf("encode configuration: %w", err)
+	}
+
+	report := explanation{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
+		Directory: config.Directory, Config: map[string]any{}}
+
+	if err := yaml.Unmarshal(data, &report.Config); err != nil {
+		return fmt.Errorf("decode configuration: %w", err)
+	}
+
+	return json.NewEncoder(app.Stdout).Encode(report)
 }
 
 func workflowActionLabel(action string) string {

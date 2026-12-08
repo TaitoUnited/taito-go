@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,17 +51,24 @@ func (app *App) versionCommand() *cobra.Command {
 	var notes bool
 
 	return app.command(spec{
-		use: "version", short: "Print the version of Taito CLI", args: cobra.NoArgs,
-		long: "Version prints the release version of Taito CLI. --notes prints the release notes instead.",
+		use: "version", short: "Print the version of Taito CLI", args: cobra.NoArgs, json: true,
+		long: "Version prints the release version of Taito CLI. --notes prints the release notes instead.\n" +
+			"With --output json it prints an object with 'version' and, when known, the 'revision' that the\n" +
+			"binary was built from.",
 		example: examples(
 			"taito version",
+			"taito version --output json",
 			"taito version --notes",
 		),
 		flags: func(flags *pflag.FlagSet) {
 			flags.BoolVar(&notes, "notes", false, "show the release changelog")
 		},
-		run: func(*cobra.Command, []string) error {
+		run: func(cmd *cobra.Command, _ []string) error {
 			data, err := releaseNotes()
+
+			if notes && app.jsonOutput() {
+				return usageErrorf(cmd, "--notes does not support --output json")
+			}
 
 			if notes {
 				if err != nil {
@@ -85,9 +93,17 @@ func (app *App) versionCommand() *cobra.Command {
 				}
 			}
 
-			_, err = fmt.Fprintln(app.Stdout, version)
+			report := struct {
+				SchemaVersion int    `json:"schemaVersion"`
+				Version       string `json:"version"`
+				Revision      string `json:"revision,omitempty"`
+			}{1, version, revision()}
 
-			return err
+			return app.write(report, func(out io.Writer) error {
+				_, err := fmt.Fprintln(out, version)
+
+				return err
+			})
 		},
 	})
 }

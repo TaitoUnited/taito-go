@@ -214,7 +214,8 @@ func TestUsageErrorsExitWithStatusTwo(t *testing.T) {
 		{"task", "list", "--output=yaml"},
 		{"task", "list", "--env=bad name"},
 		{"doctor", "--plan"},
-		{"config", "validate", "--output=json"},
+		{"environment", "info", "--output=json"},
+		{"version", "--notes", "--output=json"},
 		{"compose", "stop", "-o", "json"},
 		{"database", "proxy", "db", "--"},
 	} {
@@ -408,6 +409,120 @@ func TestTaskEnvironmentHasTheSelectedEnvironment(t *testing.T) {
 	if out.err != nil || !strings.Contains(out.stdout, "TAITO_ENV=dev echo lint") {
 		t.Errorf("plan = %q, %v", out.stdout, out.err)
 	}
+}
+
+func TestJSONOutputOfProjectCommands(t *testing.T) {
+	decode := func(t *testing.T, out result, value any) {
+		t.Helper()
+
+		if err := json.Unmarshal([]byte(out.stdout), value); err != nil {
+			t.Fatalf("output %q: %v (command error: %v)", out.stdout, err, out.err)
+		}
+	}
+
+	t.Run("config validate", func(t *testing.T) {
+		var report validationReport
+
+		out := invoke(t, fixtureConfig, "config", "validate", "--output", "json")
+		decode(t, out, &report)
+
+		if out.err != nil || !report.Valid || report.Error != "" || filepath.Base(report.ConfigPath) != "taito.yaml" {
+			t.Errorf("valid: %+v, %v", report, out.err)
+		}
+
+		// An invalid environment is reported on stdout, with exit status 1
+		// and no message on stderr.
+		out = invoke(t, fixtureConfig+"  prod:\n    kubernetes:\n      nope: true\n", "config", "validate", "--output=json")
+		report = validationReport{}
+		decode(t, out, &report)
+
+		if code, message := exitStatus(out.err); code != 1 || message != "" || report.Valid || !strings.Contains(report.Error, "nope") {
+			t.Errorf("invalid: exit %d, message %q, report %+v", code, message, report)
+		}
+
+		// So is a file that does not load.
+		out = invoke(t, "version: 1\nnope: true\n", "config", "validate", "--output=json")
+		report = validationReport{}
+		decode(t, out, &report)
+
+		if code, _ := exitStatus(out.err); code != 1 || report.Valid || !strings.Contains(report.Error, "nope") {
+			t.Errorf("unloadable: exit %d, report %+v", code, report)
+		}
+
+		// The text form still reports the error as before.
+		out = invoke(t, "version: 1\nnope: true\n", "config", "validate")
+
+		if _, message := exitStatus(out.err); !strings.Contains(message, "nope") || out.stdout != "" {
+			t.Errorf("text: %q, %q", message, out.stdout)
+		}
+	})
+
+	t.Run("config explain", func(t *testing.T) {
+		var report struct {
+			Environment string
+			Directory   string
+			Config      struct {
+				Kubernetes struct {
+					Context string
+					Targets map[string]struct{ Selector, Controller string }
+				}
+				Tasks map[string]struct {
+					Command []string
+					Sources []string
+				}
+			}
+		}
+
+		out := invoke(t, fixtureConfig, "config", "explain", "--env", "dev", "--output", "json")
+		decode(t, out, &report)
+
+		if out.err != nil || report.Environment != "dev" || report.Directory == "" || report.Config.Kubernetes.Context != "dev-ctx" ||
+			report.Config.Kubernetes.Targets["web"].Controller != "deployment/web" {
+			t.Errorf("explain: %+v, %v", report, out.err)
+		}
+
+		if task := report.Config.Tasks["lint"]; !slices.Equal(task.Command, []string{"echo", "lint"}) || len(task.Sources) == 0 {
+			t.Errorf("task: %+v in %s", task, out.stdout)
+		}
+
+		for _, section := range []string{`"plugins"`, `"legacy"`, `"zone"`} {
+			if strings.Contains(out.stdout, section) {
+				t.Errorf("explain prints %s", section)
+			}
+		}
+	})
+
+	t.Run("task list", func(t *testing.T) {
+		var list taskList
+
+		out := invoke(t, fixtureConfig, "task", "list", "--output", "json")
+		decode(t, out, &list)
+
+		if out.err != nil || len(list.Tasks) != 1 || list.Tasks[0].Name != "lint" || list.SchemaVersion != 1 {
+			t.Errorf("list: %+v, %v", list, out.err)
+		}
+
+		// Without tasks the list is empty, not null.
+		out = invoke(t, "version: 1\n", "task", "list", "--output", "json")
+
+		if !strings.Contains(out.stdout, `"tasks":[]`) {
+			t.Errorf("empty list: %s", out.stdout)
+		}
+	})
+
+	t.Run("version", func(t *testing.T) {
+		var report struct {
+			SchemaVersion int
+			Version       string
+		}
+
+		out := invoke(t, "", "version", "--output", "json")
+		decode(t, out, &report)
+
+		if out.err != nil || report.SchemaVersion != 1 || report.Version == "" {
+			t.Errorf("version: %+v, %v", report, out.err)
+		}
+	})
 }
 
 func TestKubernetesStatusWithoutSelector(t *testing.T) {

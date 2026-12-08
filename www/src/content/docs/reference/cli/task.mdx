@@ -23,10 +23,13 @@ taito task list
 
 List prints the tasks of `taito.yaml` and of the enabled plugins, one per line with its description. Plugin tasks are named `PLUGIN.TASK`. With `--env` it lists the tasks of that environment, which can differ because environments override tasks and enable plugins.
 
+Supports `--output json`.
+
 **Examples**
 
 ```sh
 taito task list
+taito task list --output json
 # List the tasks of the dev environment
 taito task list --env dev
 ```

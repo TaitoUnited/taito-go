@@ -9,19 +9,25 @@ import (
 var runtimeVersion = "development"
 var runtimeRevision string
 
-func writeVersion(out io.Writer) error {
-	revision := runtimeRevision
+// revision returns the commit that the binary was built from, or "".
+func revision() string {
+	if runtimeRevision != "" {
+		return runtimeRevision
+	}
 
-	if revision == "" {
-		if build, ok := debug.ReadBuildInfo(); ok {
-			for _, setting := range build.Settings {
-				if setting.Key == "vcs.revision" {
-					revision = setting.Value
-					break
-				}
+	if build, ok := debug.ReadBuildInfo(); ok {
+		for _, setting := range build.Settings {
+			if setting.Key == "vcs.revision" {
+				return setting.Value
 			}
 		}
 	}
+
+	return ""
+}
+
+func writeVersion(out io.Writer) error {
+	revision := revision()
 
 	if revision == "" {
 		_, err := fmt.Fprintf(out, "taito %s\n", runtimeVersion)

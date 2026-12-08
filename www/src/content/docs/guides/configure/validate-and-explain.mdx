@@ -126,9 +126,16 @@ for the full report and the tools that each section needs.
   taito doctor --strict --env prod
   ```
 
-- **For scripts and agents**, `taito doctor --output json` and
-  `--plan --output json` print machine-readable output. `config validate` and
-  `config explain` print text only.
+- **For scripts and agents**, add `--output json`. `config validate` prints
+  `valid`, `configPath` and, for an invalid configuration, `error`, and exits
+  with status 1 when the configuration is invalid. `config explain` prints the
+  resolved sections under `config`, with the field names of `taito.yaml` and
+  without the `plugins`, `legacy` and `zone` sections:
+
+  ```bash
+  taito config validate --output json
+  taito config explain --env dev --output json
+  ```
 
 <Aside>
   Other commands also validate, but only the base settings and the selected
@@ -149,10 +156,6 @@ for the full report and the tools that each section needs.
 - **Remote plugin errors:** run `taito config validate --fetch`, or
   `taito extension fetch`, with network access and Git credentials; see
   [Remote plugins](/extend/remote-plugins/).
-- **`config validate does not support --output json`:** `config validate` and
-  `config explain` print text only; see
-  [JSON output](/start/command-line-basics/#json-output) for the commands
-  that have a JSON form.
 
 ## Related commands and settings
 

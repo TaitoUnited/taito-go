@@ -109,7 +109,9 @@ Print the version of Taito CLI.
 taito version
 ```
 
-Version prints the release version of Taito CLI. `--notes` prints the release notes instead.
+Version prints the release version of Taito CLI. `--notes` prints the release notes instead. With `--output` json it prints an object with `version` and, when known, the `revision` that the binary was built from.
+
+Supports `--output json`.
 
 **Options**
 
@@ -121,6 +123,7 @@ Version prints the release version of Taito CLI. `--notes` prints the release no
 
 ```sh
 taito version
+taito version --output json
 taito version --notes
 ```
 

@@ -141,7 +141,8 @@ project. It does not look for other names, such as `readme.md` or `README`.
 
 `taito version` prints the installed release on one line, such as `1.2.3`,
 so `TAITO_VERSION="$(taito version)"` captures it in a script. A build from
-source prints `development`. The command has no JSON output.
+source prints `development`. `taito version --output json` prints the version
+and, when known, the revision that the binary was built from.
 
 ```bash
 taito version
@@ -169,7 +170,8 @@ For a bug report, include the output of `taito version` and
 - **`find release notes: find the compatibility runtime`:** the binary cannot
   find the changelog that comes with the installation. Set
   `TAITO_LEGACY_ROOT` to the Taito CLI checkout or bundle.
-- **`version does not support --output json`:** use the plain text output.
+- **`--notes does not support --output json`:** the release notes are text
+  only.
 
 ## Related commands and settings
 

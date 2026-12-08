@@ -57,14 +57,15 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Command line
 
-#### No JSON output for several commands (gap)
+#### `environment output` and `info` have JSON only for plans (gap)
 
-- **Symptom:** `config validate`, `config explain`, `task list` and `version`
-  reject `--output json` (`… does not support --output json`).
-  `environment output` and `environment info` accept it only with `--plan`.
-- **Where:** the JSON annotation in `internal/cli` (`root.go` checks it).
-- **Fix:** add JSON forms; `config validate` and `task list` matter most for
-  agents and CI.
+- **Symptom:** `environment output` and `environment info` accept
+  `--output json` only with `--plan`; the outputs themselves are the text
+  that Terraform and Helm print.
+- **Where:** `runWorkflow` in `internal/cli/environment.go` streams the tool
+  output.
+- **Fix:** collect `terraform output -json` and `helm status --output json`
+  of the workflow steps into one JSON document.
 
 #### Many commands reject `--plan` (gap)
 

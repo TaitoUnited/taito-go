@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -53,42 +51,23 @@ func (app *App) configCommands() []*cobra.Command {
 				"they run in, so run validate after editing taito.yaml and in CI/CD.\n\n" +
 				"It also checks that the steps of enabled version 2 plugins name known workflows and anchors.\n" +
 				"Remote plugins that are not in the cache get a note on stderr and only their source is checked;\n" +
-				"--fetch fetches them first so that their manifests are checked too.",
+				"--fetch fetches them first so that their manifests are checked too.\n\n" +
+				"With --output json it prints an object with 'valid', 'configPath' and, for an invalid\n" +
+				"configuration, 'error', and exits with status 1 when the configuration is invalid.",
 			example: examples(
 				"taito config validate",
+				"# Machine-readable result, such as for CI/CD and agents",
+				"taito config validate --output json",
 				"# Also fetch and check remote plugins that are not cached",
 				"taito config validate --fetch",
 			),
 			args: cobra.NoArgs,
+			json: true,
 			flags: func(flags *pflag.FlagSet) {
 				flags.BoolVar(&fetch, "fetch", false, "fetch remote plugins that are not cached")
 			},
 			run: func(*cobra.Command, []string) error {
-				app.cachedPlugins = !fetch
-				file, err := app.load()
-
-				if err != nil {
-					return err
-				}
-
-				for _, source := range file.Unfetched() {
-					if _, err := fmt.Fprintf(app.Stderr, "note: plugin %s is not fetched; its manifest was not checked "+
-						"(run 'taito extension fetch' or 'taito config validate --fetch')\n", source.Raw); err != nil {
-						return err
-					}
-				}
-
-				if err := file.Validate(); err != nil {
-					return err
-				}
-
-				if err := app.validateExtensions(file); err != nil {
-					return err
-				}
-
-				_, err = fmt.Fprintln(app.Stdout, "Valid configuration:", file.Path)
-
-				return err
+				return app.validateConfig(fetch)
 			},
 		}),
 		app.command(spec{
@@ -97,14 +76,22 @@ func (app *App) configCommands() []*cobra.Command {
 			long: "Explain prints the configuration as the selected environment resolves it: the Compose project,\n" +
 				"Cloud Run services, Kubernetes targets, Terraform modules, Helm releases, workflows, lifecycle\n" +
 				"commands, images and databases. Use it to check what an environment override changes, or what a\n" +
-				"target name points to. It changes nothing.",
+				"target name points to. It changes nothing.\n\n" +
+				"With --output json it prints the resolved sections under 'config', with the field names of\n" +
+				"taito.yaml. The plugins, legacy and zone sections are left out.",
 			example: examples(
 				"taito config explain",
+				"taito config explain --env dev --output json",
 				"# Show the configuration as the dev environment overrides it",
 				"taito config explain --env dev",
 			),
 			args: cobra.NoArgs,
+			json: true,
 			runConfig: func(_ *cobra.Command, _ []string, config project.Effective) error {
+				if app.jsonOutput() {
+					return app.explainConfigJSON(config)
+				}
+
 				return app.explainConfig(config)
 			},
 		}),
@@ -167,8 +154,10 @@ func (app *App) taskCommand() *cobra.Command {
 			long: "List prints the tasks of taito.yaml and of the enabled plugins, one per line with its\n" +
 				"description. Plugin tasks are named 'PLUGIN.TASK'. With --env it lists the tasks of that\n" +
 				"environment, which can differ because environments override tasks and enable plugins.",
+			json: true,
 			example: examples(
 				"taito task list",
+				"taito task list --output json",
 				"# List the tasks of the dev environment",
 				"taito task list --env dev",
 			),

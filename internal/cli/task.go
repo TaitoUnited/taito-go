@@ -16,22 +16,48 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
+// taskList is the JSON form of task list.
+type taskList struct {
+	SchemaVersion int         `json:"schemaVersion"`
+	ConfigPath    string      `json:"configPath"`
+	Environment   string      `json:"environment,omitempty"`
+	Tasks         []taskEntry `json:"tasks"`
+}
+
+type taskEntry struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	// Image is the container image of a task that runs in a container.
+	Image string `json:"image,omitempty"`
+	// Sources tell where the task is defined.
+	Sources []string `json:"sources,omitempty"`
+}
+
 func (app *App) listTasks(config project.Effective) error {
-	var text strings.Builder
+	list := taskList{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Tasks: []taskEntry{}}
 
 	for _, name := range sortedKeys(config.Tasks) {
-		text.WriteString(name)
-
-		if description := config.Tasks[name].Description; description != "" {
-			text.WriteString("\t" + description)
-		}
-
-		text.WriteString("\n")
+		task := config.Tasks[name]
+		list.Tasks = append(list.Tasks, taskEntry{Name: name, Description: task.Description, Image: task.Image, Sources: task.Sources})
 	}
 
-	_, err := io.WriteString(app.Stdout, text.String())
+	return app.write(list, func(out io.Writer) error {
+		var text strings.Builder
 
-	return err
+		for _, task := range list.Tasks {
+			text.WriteString(task.Name)
+
+			if task.Description != "" {
+				text.WriteString("\t" + task.Description)
+			}
+
+			text.WriteString("\n")
+		}
+
+		_, err := io.WriteString(out, text.String())
+
+		return err
+	})
 }
 
 func (app *App) writeTaskPlan(plan taskPlan) error {

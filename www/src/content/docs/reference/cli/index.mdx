@@ -35,8 +35,8 @@ Validate and explain taito.yaml, and convert a Taito CLI 1.x taito-config.sh to 
 
 | Command | Description | Supports |
 | --- | --- | --- |
-| [`taito config validate`](/reference/cli/config/#taito-config-validate) | Validate taito.yaml, every environment and the plugin manifests. | - |
-| [`taito config explain`](/reference/cli/config/#taito-config-explain) | Show the configuration that commands use in an environment. | - |
+| [`taito config validate`](/reference/cli/config/#taito-config-validate) | Validate taito.yaml, every environment and the plugin manifests. | JSON |
+| [`taito config explain`](/reference/cli/config/#taito-config-explain) | Show the configuration that commands use in an environment. | JSON |
 | [`taito config migrate`](/reference/cli/config/#taito-config-migrate) | Convert a Taito CLI 1.x taito-config.sh to taito.yaml. | - |
 | [`taito config import`](/reference/cli/config/#taito-config-import) | Draft taito.yaml from a taito-config.sh without running it. | - |
 
@@ -46,7 +46,7 @@ List and run the project tasks of taito.yaml and the tasks that plugins add.
 
 | Command | Description | Supports |
 | --- | --- | --- |
-| [`taito task list`](/reference/cli/task/#taito-task-list) | List project and plugin tasks. | - |
+| [`taito task list`](/reference/cli/task/#taito-task-list) | List project and plugin tasks. | JSON |
 | [`taito task run`](/reference/cli/task/#taito-task-run) | Run a project or plugin task. | plan |
 
 ## [taito compose](/reference/cli/compose/)
@@ -183,7 +183,7 @@ Generate random values, and print the project README and the version of Taito CL
 | [`taito random words`](/reference/cli/utilities/#taito-random-words) | Print a random passphrase. | JSON |
 | [`taito random uuid`](/reference/cli/utilities/#taito-random-uuid) | Print a random UUID. | JSON |
 | [`taito readme`](/reference/cli/utilities/#taito-readme) | Print the project README. | - |
-| [`taito version`](/reference/cli/utilities/#taito-version) | Print the version of Taito CLI. | - |
+| [`taito version`](/reference/cli/utilities/#taito-version) | Print the version of Taito CLI. | JSON |
 
 ## [taito extension](/reference/cli/extension/)
 

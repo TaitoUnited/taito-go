@@ -154,15 +154,20 @@ hand.
 ## JSON output
 
 `--output json` prints machine-readable output from the commands that support
-it: plans (`--plan --output json`), `doctor`, `links`, `random`,
-`database proxy`, `extension run` and `ext database env`. Other commands, such
-as `config validate`, `config explain`, `task list` and `version`, answer
+it: plans (`--plan --output json`), `doctor`, `config validate`,
+`config explain`, `task list`, `links`, `version`, `random`, `database proxy`,
+`extension run` and `ext database env`. Other commands answer
 `does not support --output json`.
 
 ```bash
 taito links --env dev --output json
 taito compose start --plan --output json
+taito config validate --output json
 ```
+
+`config validate --output json` prints `{"valid": true, …}` or
+`{"valid": false, "error": "…"}`, and exits with status 1 for an invalid
+configuration without writing the error to stderr.
 
 A plan in JSON lists the steps with their directory and arguments:
 

@@ -25,6 +25,10 @@ Validate checks `taito.yaml`, every environment in it and the manifests of its p
 
 It also checks that the steps of enabled version 2 plugins name known workflows and anchors. Remote plugins that are not in the cache get a note on stderr and only their source is checked; `--fetch` fetches them first so that their manifests are checked too.
 
+With `--output` json it prints an object with `valid`, `configPath` and, for an invalid configuration, `error`, and exits with status 1 when the configuration is invalid.
+
+Supports `--output json`.
+
 **Options**
 
 | Option | Short | Type | Default | Description |
@@ -35,6 +39,8 @@ It also checks that the steps of enabled version 2 plugins name known workflows 
 
 ```sh
 taito config validate
+# Machine-readable result, such as for CI/CD and agents
+taito config validate --output json
 # Also fetch and check remote plugins that are not cached
 taito config validate --fetch
 ```
@@ -49,10 +55,15 @@ taito config explain
 
 Explain prints the configuration as the selected environment resolves it: the Compose project, Cloud Run services, Kubernetes targets, Terraform modules, Helm releases, workflows, lifecycle commands, images and databases. Use it to check what an environment override changes, or what a target name points to. It changes nothing.
 
+With `--output` json it prints the resolved sections under `config`, with the field names of `taito.yaml`. The plugins, legacy and zone sections are left out.
+
+Supports `--output json`.
+
 **Examples**
 
 ```sh
 taito config explain
+taito config explain --env dev --output json
 # Show the configuration as the dev environment overrides it
 taito config explain --env dev
 ```

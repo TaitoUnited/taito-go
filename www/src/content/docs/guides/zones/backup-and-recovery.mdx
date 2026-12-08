@@ -56,8 +56,9 @@ outside the provider:
 </Steps>
 
 <Aside type="caution">
-  `database import` and `database restore` change the target database without
-  asking for confirmation. Check `--env` before you run them.
+  `database import` and `database restore` change the target database. Outside
+  the local environment they ask for confirmation unless `--yes` is given. Check
+  `--env` before you run them.
 </Aside>
 
 See [Dump, import and restore](/guides/databases/dump-import-restore/) for the

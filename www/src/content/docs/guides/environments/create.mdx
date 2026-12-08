@@ -171,9 +171,9 @@ approval before applying unless the module's `applyOptions` include
           - task: seed
     ```
 
-    `--dry-run` refuses workflows with task steps; use `--plan` to preview
-    them. The task does not receive the name of the selected environment, so
-    a task that calls Taito must give `--env` in its own `command`.
+    `--dry-run` skips task steps; use `--plan` to preview them. The task
+    gets the name of the selected environment in `TAITO_ENV`; see
+    [the selected environment](/extend/tasks/#the-selected-environment).
 
   </TabItem>
   <TabItem label="CI/CD">
@@ -206,9 +206,8 @@ approval before applying unless the module's `applyOptions` include
   `environments` in `taito.yaml`, even as `pr-123: {}`.
 - **`configure deployments.lifecycle.apply in …/taito.yaml`:** the command has
   no workflow. Add the key under `deployments.lifecycle`.
-- **`use --plan to preview workflow "…" with a task or teardown step`:**
-  `--dry-run` cannot simulate tasks, `destroy` or `uninstall` steps. Use
-  `--plan`.
+- **`use --plan to preview workflow "…" with a teardown step`:**
+  `--dry-run` cannot simulate `destroy` or `uninstall` steps. Use `--plan`.
 - **`pass --yes to confirm when stdin is not a terminal`:** the workflow
   contains a `destroy` or `uninstall` step, which needs confirmation. Check
   the workflow, then pass `--yes`.

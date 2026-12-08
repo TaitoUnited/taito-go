@@ -147,8 +147,9 @@ Kubernetes Dashboard, `top` and secret deletion exist only there. See the
 
 ## Limitations and troubleshooting
 
-- **`configure kubernetes.selector to scope workload status`:** set
-  `kubernetes.selector`; `kubernetes status` needs it.
+- **`configure kubernetes.selector to use --all-namespaces`:** set
+  `kubernetes.selector`. Without it, `kubernetes status` lists everything in
+  the namespace of the environment, and `--all-namespaces` is refused.
 - **`environment "dev" is not defined`:** declare the environment under
   `environments`, even if it overrides nothing (`dev: {}`).
 - **`error: context "…" does not exist`:** the `context` does not match your

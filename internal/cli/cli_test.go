@@ -14,6 +14,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 const fixtureConfig = `version: 1
@@ -356,6 +357,93 @@ databases:
 
 	if out := invoke(t, config, "database", "import", "--single-transaction", "shop", "fix.sql"); !errors.As(out.err, &usage) || len(out.runner.Calls) > 0 {
 		t.Fatalf("mysql: ran %q: %v", out.runner.Text(), out.err)
+	}
+}
+
+func TestDatabaseImportAndRestoreConfirmOutsideLocal(t *testing.T) {
+	const config = `version: 1
+databases:
+  app: {dialect: postgres, host: db, name: demo, user: admin, passwordEnv: TAITO_TEST_DB_PASSWORD}
+environments:
+  local: {}
+  dev: {}
+`
+
+	t.Setenv("TAITO_TEST_DB_PASSWORD", "import-password")
+
+	for _, action := range []string{"import", "restore"} {
+		// Without a terminal, a remote environment needs --yes.
+		out := invoke(t, config, "database", action, "--env", "dev", "app", "data.file")
+
+		if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "--yes") || len(out.runner.Calls) != 0 {
+			t.Errorf("%s in dev: ran %q: %v", action, out.runner.Text(), out.err)
+		}
+
+		for _, args := range [][]string{
+			{"database", action, "--env", "dev", "--yes", "app", "data.file"},
+			{"database", action, "--env", "local", "app", "data.file"},
+			{"database", action, "app", "data.file"},
+		} {
+			if out := invoke(t, config, args...); out.err != nil || len(out.runner.Calls) != 1 {
+				t.Errorf("%q: ran %q: %v", args, out.runner.Text(), out.err)
+			}
+		}
+	}
+}
+
+func TestTaskEnvironmentHasTheSelectedEnvironment(t *testing.T) {
+	t.Setenv("TAITO_ENV", "stale")
+
+	for env, want := range map[string]string{"": "TAITO_ENV=", "dev": "TAITO_ENV=dev"} {
+		plan := taskPlan{directory: "/project", config: project.Effective{Environment: env}}
+		environment := plan.environment(nil)
+
+		if !slices.Contains(environment, want) || slices.Contains(environment, "TAITO_ENV=stale") {
+			t.Errorf("%q: environment lacks %s or keeps the inherited value", env, want)
+		}
+	}
+
+	out := invoke(t, fixtureConfig, "task", "run", "--env", "dev", "--plan", "lint")
+
+	if out.err != nil || !strings.Contains(out.stdout, "TAITO_ENV=dev echo lint") {
+		t.Errorf("plan = %q, %v", out.stdout, out.err)
+	}
+}
+
+func TestKubernetesStatusWithoutSelector(t *testing.T) {
+	const config = `version: 1
+kubernetes:
+  context: ctx
+  namespace: ns
+`
+
+	out := invoke(t, config, "kubernetes", "status", "--plan")
+
+	if out.err != nil || !strings.Contains(out.stdout, "ns") {
+		t.Errorf("plan = %q, %v", out.stdout, out.err)
+	}
+
+	out = invoke(t, config, "kubernetes", "status", "--all-namespaces", "--plan")
+
+	if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "kubernetes.selector") {
+		t.Errorf("--all-namespaces: exit %d, %q", code, message)
+	}
+}
+
+func TestConfigExplainNamesTheTerraformState(t *testing.T) {
+	const config = `version: 1
+deployments:
+  terraform:
+    app: {directory: infra}
+    data: {directory: data, state: data.tfstate}
+`
+
+	out := invoke(t, config, "config", "explain")
+
+	for _, want := range []string{"app (infra, backend state)", "data (data, state data.tfstate)"} {
+		if out.err != nil || !strings.Contains(out.stdout, want) {
+			t.Errorf("explain lacks %q: %q, %v", want, out.stdout, out.err)
+		}
 	}
 }
 

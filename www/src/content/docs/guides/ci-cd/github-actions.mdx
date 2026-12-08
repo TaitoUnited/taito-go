@@ -117,8 +117,8 @@ GitHub passes `args` to the container in the `INPUT_ARGS` environment
 variable, and the shell splits it into words like a command line:
 
 - Spaces separate words, and quotes group them:
-  `args: database import --env dev app 'dumps/my file.sql'` runs `taito` with
-  six arguments, the last one `dumps/my file.sql`.
+  `args: database import --env dev --yes app 'dumps/my file.sql'` runs `taito`
+  with seven arguments, the last one `dumps/my file.sql`.
 - `$NAME` and `$(…)` expand, as in a shell. A variable in double quotes,
   `"$NAME"`, stays one word, and its value is not expanded again.
 - Variables come from the step's `env` and the variables that GitHub sets in

@@ -265,7 +265,7 @@ func (client Client) shell(ctx context.Context, service string) error {
 	}
 
 	if enabled != "true" {
-		return fmt.Errorf("%s: enable Cloud Run SSH before connecting (see gcp-run README)", service)
+		return fmt.Errorf("%s: enable Cloud Run SSH on the service before connecting (annotation "+sshAnnotation+"=true, usually set in Terraform)", service)
 	}
 
 	if selected.Metadata.Annotations["run.googleapis.com/execution-environment"] == "gen1" ||

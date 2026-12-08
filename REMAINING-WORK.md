@@ -138,12 +138,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   deprecation period. The doc comments and the reference describe the
   current behaviour.
 
-#### `config explain` prints an empty Terraform state (polish)
-
-- **Symptom:** `Terraform infra (terraform, state )` when `state` is unset.
-- **Where:** `internal/cli/config_command.go`, the `Terraform` line.
-- **Fix:** print `backend` or omit the state part.
-
 ### Plugins and extensions
 
 #### Plugin steps and hooks join only 1.x workflows (gap)
@@ -202,14 +196,6 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   with `create=false`.
 - **Fix:** add `--create`, or create when missing after confirmation.
 
-#### `azure-secrets` is labelled as Azure Key Vault (polish)
-
-- **Symptom:** step titles and labels say "Azure Key Vault", but
-  `azure-secrets` only provides the database access token.
-- **Where:** `internal/bridge/secret_provider.go` (`"azure": "Azure Key
-  Vault"`); `AzureStore` in `internal/secret/store.go`.
-- **Fix:** label it "Azure database access token".
-
 ### Databases
 
 #### `database create` makes no users or grants (gap)
@@ -249,13 +235,6 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Fix:** start the configured proxy around the database commands; add an
   SSH proxy.
 
-#### `database import` and `restore` ask no confirmation (polish)
-
-- **Symptom:** unlike `create`, `drop`, `recreate` and `kill`, they change a remote
-  database without confirmation.
-- **Where:** `internal/cli/commands_data.go`.
-- **Fix:** confirm outside `local`, with `--yes` to skip.
-
 ### Build and deploy
 
 #### `image bake` has no tag option (gap)
@@ -265,36 +244,14 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Where:** the `bake` command in `internal/cli/commands_deploy.go`.
 - **Fix:** add `--image-tag`, passed as a Bake variable or `--set`.
 
-#### `deploy --dry-run` refuses workflows with a task step (gap)
+#### Tasks do not get the project name (polish)
 
-- **Symptom:** `use --plan to preview workflow "app" with a task or teardown
-  step`, so typical deploy workflows (with a smoke test task) cannot be dry
-  run.
-- **Where:** `internal/ops/deploy.go` (the `dryRun && … step.Task != ""`
-  check).
-- **Fix:** skip task steps in a dry run with a note, instead of refusing the
-  workflow.
-
-#### Tasks do not get the selected environment (gap)
-
-- **Symptom:** a task run with `--env dev`, or as a workflow step, gets the
-  host environment and its secrets but not the environment name, so tasks
-  hard-code `--env dev` in their command.
-- **Where:** `taskPlan` in `internal/cli/task.go`; `runWorkflow` in
-  `internal/cli/environment.go`.
-- **Fix:** export `TAITO_ENV` (and the project name) to tasks.
-
-#### `kubernetes status` requires `kubernetes.selector` (polish)
-
-- **Where:** `internal/cli/commands_workload.go`.
-- **Fix:** fall back to the namespace, or say which setting is missing.
-
-#### Cloud Run SSH error points to a 1.x plugin README (polish)
-
-- **Symptom:** `enable Cloud Run SSH before connecting (see gcp-run
-  README)`.
-- **Where:** `internal/cloudrun/operations.go`.
-- **Fix:** link to the Cloud Run guide instead.
+- **Symptom:** tasks get the selected environment in `TAITO_ENV`, but
+  `taito.yaml` has no project name to export with it.
+- **Where:** `taskPlan` in `internal/cli/task.go`; the model in
+  `internal/project/config.go` has no name field.
+- **Fix:** decide whether `taito.yaml` gets a project name; if so, export it
+  as `TAITO_PROJECT`.
 
 ### Infrastructure zones
 

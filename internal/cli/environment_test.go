@@ -106,10 +106,46 @@ func TestTeardownNeedsConfirmationThroughBothEntryPoints(t *testing.T) {
 	}
 }
 
-func TestDryRunDoesNotExecuteWorkflowTasks(t *testing.T) {
+func TestDryRunSkipsWorkflowTasks(t *testing.T) {
 	out := invoke(t, environmentFixture, "environment", "apply", "--dry-run")
+	lines := out.runner.Lines()
+
+	if out.err != nil || len(lines) != 3 || !strings.HasPrefix(lines[1], "terraform plan") || !strings.Contains(lines[2], "--dry-run=client") {
+		t.Fatalf("dry run ran %v and returned %v", lines, out.err)
+	}
+
+	if !strings.Contains(out.stderr, `Skipping task "seed"`) {
+		t.Errorf("stderr = %q", out.stderr)
+	}
+
+	// A teardown has no dry-run form.
+	out = invoke(t, environmentFixture, "deploy", "teardown", "--dry-run")
 
 	if out.err == nil || !strings.Contains(out.err.Error(), "--plan") || len(out.runner.Calls) != 0 {
-		t.Fatalf("dry run ran %v and returned %v", out.runner.Lines(), out.err)
+		t.Fatalf("teardown dry run ran %v and returned %v", out.runner.Lines(), out.err)
+	}
+}
+
+func TestWorkflowTasksGetTheSelectedEnvironment(t *testing.T) {
+	for env, want := range map[string]string{"": "TAITO_ENV=", "dev": "TAITO_ENV=dev"} {
+		args := []string{"environment", "apply"}
+
+		if env != "" {
+			args = append(args, "--env", env)
+		}
+
+		out := invoke(t, environmentFixture, args...)
+
+		if out.err != nil || len(out.runner.Calls) != 4 {
+			t.Fatalf("%q: ran %v and returned %v", env, out.runner.Lines(), out.err)
+		}
+
+		if task := out.runner.Calls[3]; !slices.Equal(task.Environment, []string{want}) || task.Arguments[0] != "printf" {
+			t.Errorf("%q: task ran as %+v", env, task)
+		}
+
+		if other := out.runner.Calls[2]; slices.Contains(other.Environment, want) {
+			t.Errorf("%q: helm got %v", env, other.Environment)
+		}
 	}
 }

@@ -112,13 +112,18 @@ with `taito database connect app`.
     taito database proxy --env dev app -- taito database import --env dev app tmp/fixtures.sql
     ```
 
+    Outside the local environment, `import` and `restore` ask for
+    confirmation first. Pass `--yes` to skip the question; without a terminal,
+    such as in CI/CD, `--yes` is required.
+
   </TabItem>
 </Tabs>
 
-<Aside type="caution" title="No confirmation">
-  `import` and `restore` do not ask for confirmation and have no `--plan`
-  preview, in any environment. Check `--env` and the target before you load data
-  into a shared or production database, and take a dump first.
+<Aside type="caution" title="No preview">
+  `import` and `restore` have no `--plan` preview, and they do not ask for
+  confirmation without `--env` or in `local`. Check `--env` and the target
+  before you load data into a shared or production database, and take a dump
+  first.
 </Aside>
 
 ## Troubleshooting

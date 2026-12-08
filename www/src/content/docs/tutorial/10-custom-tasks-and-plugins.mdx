@@ -113,10 +113,10 @@ several projects need the same task.
   `{"status":"ok"}`, and fails if the smoke test fails.
 </Aside>
 
-<Aside type="caution">
-  `taito deploy --dry-run` refuses a workflow with a task step (`use --plan to
-  preview workflow "app" with a task or teardown step`). Use `--plan` to preview
-  the `app` workflow from now on.
+<Aside>
+  `taito deploy --dry-run` skips the task step with a note (`Skipping task
+  "smoke-test": tasks do not run in a dry run.`), because a task has no dry-run
+  form. Use `--plan` to see its command.
 </Aside>
 
 ## Share a task with a plugin

@@ -92,7 +92,7 @@ Run an SQL file in a database.
 taito database import TARGET FILE
 ```
 
-Import runs the SQL statements of `FILE` in a database with `psql` or `mysql`, and stops at the first statement that fails. The statements before it stay applied, unless `--single-transaction` rolls them all back (PostgreSQL only). Import does not ask for confirmation.
+Import runs the SQL statements of `FILE` in a database with `psql` or `mysql`, and stops at the first statement that fails. The statements before it stay applied, unless `--single-transaction` rolls them all back (PostgreSQL only). Outside the local environment, it asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
 **Arguments**
 
@@ -106,6 +106,7 @@ Import runs the SQL statements of `FILE` in a database with `psql` or `mysql`, a
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `--single-transaction` | - | boolean | - | Run the file in one transaction, so that an error leaves the database unchanged (PostgreSQL). |
+| `--yes` | - | boolean | - | Confirm the change without asking. |
 
 **Examples**
 
@@ -124,7 +125,7 @@ Restore a PostgreSQL archive into a database.
 taito database restore TARGET FILE
 ```
 
-Restore restores an archive that `pg_dump --format=custom` wrote into a PostgreSQL database, with `pg_restore`. It does not ask for confirmation. For SQL dumps, use `taito database import`.
+Restore restores an archive that `pg_dump --format=custom` wrote into a PostgreSQL database, with `pg_restore`. Outside the local environment, it asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required. For SQL dumps, use `taito database import`.
 
 **Arguments**
 
@@ -132,6 +133,12 @@ Restore restores an archive that `pg_dump --format=custom` wrote into a PostgreS
 | --- | --- | --- |
 | `TARGET` | yes | A database of `databases` in taito.yaml. |
 | `FILE` | yes | The archive to restore, from `pg_dump --format=custom`. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | - | boolean | - | Confirm the change without asking. |
 
 **Examples**
 

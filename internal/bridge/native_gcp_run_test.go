@@ -659,10 +659,11 @@ func TestGCPRunShellRejectsUnsupportedServices(t *testing.T) {
 		"revision denied": {func(fake *fakeCloudRun) { fake.fails = [][]string{{"run", "revisions", "describe"}} },
 			"ERROR: Describe Cloud Run revision server-00001: gcloud: exit status 1: Permission denied.\n"},
 		"ssh disabled": {func(fake *fakeCloudRun) { put(fake.service, "metadata.annotations", cloudRunDoc{}) },
-			"ERROR: chat-dev-server: enable Cloud Run SSH before connecting (see gcp-run README).\n"},
+			"ERROR: chat-dev-server: enable Cloud Run SSH on the service before connecting " +
+				"(annotation run.googleapis.com/ssh-enabled=true, usually set in Terraform).\n"},
 		"ssh disabled on the revision": {func(fake *fakeCloudRun) {
 			at(fake.revision, "metadata.annotations").(cloudRunDoc)["run.googleapis.com/ssh-enabled"] = "false"
-		}, "enable Cloud Run SSH before connecting"},
+		}, "enable Cloud Run SSH on the service before connecting"},
 		"split traffic": {func(fake *fakeCloudRun) {
 			add(fake.service, "status.traffic", cloudRunDoc{"revisionName": "other", "percent": 10})
 		}, "shell requires one serving revision"},

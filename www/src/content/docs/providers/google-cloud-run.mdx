@@ -127,7 +127,7 @@ In Taito CLI 1.x projects, the `gcp-run` plugin provides `status`, `restart`,
 - **`restart preflight failed; no services updated`:** `restart` supports only
   ready, single-container services with all traffic on the latest revision and
   no traffic tags. It restarts services one at a time and does not roll back.
-- **`enable Cloud Run SSH before connecting (see gcp-run README)`:** `shell`
+- **`enable Cloud Run SSH on the service before connecting`:** `shell`
   needs a second-generation, single-container service with one serving
   revision and SSH enabled. Taito does not enable SSH; enable it in Terraform.
 - `restart` sets `TAITO_RESTART_NONCE` on the service. A later Terraform apply

@@ -121,6 +121,24 @@ environments:
 taito task run --env dev greet World
 ```
 
+### The selected environment
+
+A task gets the name of the selected environment in the `TAITO_ENV`
+environment variable, also when it runs as a workflow step. Without `--env`
+the variable is empty. A task command is not a shell command line, so start a
+shell to use the variable in arguments:
+
+```yaml title="taito.yaml"
+tasks:
+  migrate:
+    description: Deploy the database migrations of the selected environment
+    command: [sh, -c, 'taito database migrate deploy --env "$TAITO_ENV" app']
+```
+
+```sh
+taito task run --env dev migrate
+```
+
 ### Tasks that need secrets
 
 Bind an environment variable to a configured secret with `secretRefs`. Taito

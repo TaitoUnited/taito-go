@@ -277,8 +277,9 @@ func (app *App) kubernetesCommand() *cobra.Command {
 		app.command(spec{
 			use: "status", short: "Show the pods and jobs of the project", args: cobra.NoArgs, plan: true,
 			long: "Status lists the cron jobs and pods that match kubernetes.selector in the namespace of the\n" +
-				"environment, with pod details and resource usage. --all adds nodes, ingresses and jobs, and\n" +
-				"--all-namespaces searches every namespace. It requires kubernetes.selector and changes nothing.",
+				"environment, with pod details and resource usage. Without kubernetes.selector it lists everything\n" +
+				"in the namespace. --all adds nodes, ingresses and jobs, and --all-namespaces, which requires\n" +
+				"kubernetes.selector, searches every namespace. It changes nothing.",
 			example: examples(
 				"taito kubernetes status --env dev",
 				"# Include nodes, ingresses and jobs",
@@ -370,8 +371,9 @@ func (app *App) kubernetesStatus(cmd *cobra.Command, config project.Effective, o
 
 	selector := strings.TrimSpace(config.Kubernetes.Selector)
 
-	if selector == "" {
-		return errors.New("configure kubernetes.selector to scope workload status")
+	// Without a selector the status covers the namespace of the project.
+	if selector == "" && options.AllNamespaces {
+		return usageErrorf(cmd, "configure kubernetes.selector to use --all-namespaces")
 	}
 
 	options.Selector, options.IncludePodDetails = selector, true

@@ -123,7 +123,7 @@ Tasks and plugin commands can do anything; read their definition in
   environment the user did not name) without an explicit request.
 - **Do not confirm on the user's behalf.** Workflows that destroy resources
   and the `database` `create`, `drop`, `recreate` and `kill` actions ask for
-  confirmation. Without a terminal they fail with
+  confirmation, as do `import` and `restore` outside `local`. Without a terminal they fail with
   `pass --yes to confirm when stdin is not a terminal`; that is the cue to ask
   the user, not to add `--yes`.
 - **Never print secrets.** Do not run `taito secret read` to stdout, and do
@@ -135,8 +135,8 @@ Tasks and plugin commands can do anything; read their definition in
   working around it.
 
 <Aside type="caution">
-  Some commands, such as `taito database import` and `restore`, change data
-  without asking. Treat every command with `--env` as a change to shared
+  Some commands, such as `taito secret write` and `taito image promote`, change
+  data without asking. Treat every command with `--env` as a change to shared
   infrastructure unless the table above lists it as read only.
 </Aside>
 

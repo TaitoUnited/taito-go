@@ -21,7 +21,7 @@ Show the pods and jobs of the project.
 taito kubernetes status
 ```
 
-Status lists the cron jobs and pods that match `kubernetes.selector` in the namespace of the environment, with pod details and resource usage. `--all` adds nodes, ingresses and jobs, and `--all-namespaces` searches every namespace. It requires `kubernetes.selector` and changes nothing.
+Status lists the cron jobs and pods that match `kubernetes.selector` in the namespace of the environment, with pod details and resource usage. Without `kubernetes.selector` it lists everything in the namespace. `--all` adds nodes, ingresses and jobs, and `--all-namespaces`, which requires `kubernetes.selector`, searches every namespace. It changes nothing.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

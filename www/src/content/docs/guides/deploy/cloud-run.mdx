@@ -144,10 +144,10 @@ and may start one.
 - **`expected cloud-run logs TARGET`:** `logs` and `shell` need a target.
 - **`… restart requires a ready single-container service with 100% untagged traffic following latest`:**
   the service splits traffic, uses tags or has sidecars.
-- **`acme-dev-web: enable Cloud Run SSH before connecting (see gcp-run README)`:**
-  enable SSH on the revision template, as described in
-  [Cloud Run SSH](https://cloud.google.com/run/docs/troubleshooting/ssh). The
-  README that the message mentions belongs to a 1.x plugin.
+- **`acme-dev-web: enable Cloud Run SSH on the service before connecting`:**
+  enable SSH on the revision template (the annotation
+  `run.googleapis.com/ssh-enabled=true`), as described in
+  [Cloud Run SSH](https://cloud.google.com/run/docs/troubleshooting/ssh).
 - **`could not describe Cloud Run service 'acme-dev-web'`:** the service name,
   project or region is wrong, or the account lacks the Cloud Run Viewer role.
 

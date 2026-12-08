@@ -36,7 +36,7 @@ func TestContainerTaskArguments(t *testing.T) {
 		t.Fatalf("unexpected mount %q, %v", record, err)
 	}
 
-	if !slices.Contains(args, "--tty") || !slices.Contains(args, "HOME=/tmp") {
+	if !slices.Contains(args, "--tty") || !slices.Contains(args, "HOME=/tmp") || !slices.Contains(args, "TAITO_ENV=") {
 		t.Fatalf("arguments = %q", args)
 	}
 

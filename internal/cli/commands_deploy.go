@@ -16,7 +16,7 @@ const workflowHelp = "A workflow with a destroy or uninstall step asks for confi
 	"applyOptions of the module include -auto-approve. --image-tag passes an image tag to the steps\n" +
 	"whose module or release sets imageTagVariable or imageTagValue.\n\n" +
 	"--dry-run runs terraform plan instead of apply and renders Helm releases without installing them; it\n" +
-	"refuses workflows with task or teardown steps. --plan only prints the commands."
+	"skips task steps and refuses workflows with teardown steps. --plan only prints the commands."
 
 func (app *App) deployCommand() *cobra.Command {
 	var options workflowOptions

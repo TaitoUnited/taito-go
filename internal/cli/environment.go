@@ -103,6 +103,15 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 			continue
 		}
 
+		// A task has no dry-run form, so a dry run leaves it out.
+		if options.dryRun {
+			if _, err := fmt.Fprintf(app.Stderr, "Skipping task %q: tasks do not run in a dry run.\n", step.Task); err != nil {
+				return err
+			}
+
+			continue
+		}
+
 		task, err := planTask(config, []string{step.Task})
 
 		if err != nil {
@@ -122,7 +131,7 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		}
 
 		tasks[len(commands)] = task
-		commands = append(commands, process.New(task.directory, arguments...))
+		commands = append(commands, task.process(arguments))
 	}
 
 	if app.plan {

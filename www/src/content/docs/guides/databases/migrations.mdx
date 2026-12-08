@@ -128,9 +128,10 @@ name, in that position, because they are almost always misplaced.
   </TabItem>
   <TabItem label="In a workflow">
     Run migrations as part of a deployment with a task step. The task runs
-    on the machine that runs the workflow, and it does not inherit `--env`, so
-    name the environment in the command (and run it through
-    `taito database proxy` if the database needs a proxy):
+    on the machine that runs the workflow. A `taito` command in a task does
+    not inherit `--env`, so name the environment in the command, or read it
+    from [`TAITO_ENV`](/extend/tasks/#the-selected-environment) (and run the
+    command through `taito database proxy` if the database needs a proxy):
 
     ```yaml title="taito.yaml"
     kubernetes:

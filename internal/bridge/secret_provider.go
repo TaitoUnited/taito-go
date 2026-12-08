@@ -30,7 +30,7 @@ var secretProviders = map[string]string{ //nolint:gosec // names, not credential
 	"gcp":            "Google Cloud Platform",
 	"aws-secrets":    "AWS Secrets Manager",
 	"aws-ssm":        "AWS SSM Parameter Store",
-	"azure":          "Azure Key Vault",
+	"azure":          "Azure database access token",
 }
 
 // secretProviderLabel names a secret provider in messages.

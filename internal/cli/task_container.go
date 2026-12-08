@@ -49,6 +49,7 @@ func (plan taskPlan) invocation(tty bool) ([]string, error) {
 		"--user", strconv.Itoa(os.Geteuid())+":"+strconv.Itoa(os.Getegid()),
 		// The host user usually has no home directory in the image.
 		"--env", "HOME=/tmp",
+		"--env", plan.selectedEnvironment(),
 		"--mount", strings.TrimSuffix(mount.String(), "\n"),
 		"--workdir", path.Join("/project", filepath.ToSlash(relativeDir)),
 	)

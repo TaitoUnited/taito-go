@@ -126,13 +126,13 @@ A task step names a task of `tasks`, or a plugin task such as
 
 ## Options
 
-| Option            | Effect                                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `--plan`, `-n`    | Print the commands and do nothing else.                                                                                              |
-| `--dry-run`       | Run `terraform plan` instead of `apply`, and `helm upgrade --dry-run=client --hide-secret`. Not allowed with task or teardown steps. |
-| `--image-tag TAG` | Pass `TAG` to the steps with `imageTagVariable` or `imageTagValue`; see [Versioning](/guides/build-and-release/versioning/).         |
-| `--yes`           | Confirm a workflow that destroys resources without a prompt.                                                                         |
-| `--verbose`, `-v` | Print each command before it runs.                                                                                                   |
+| Option            | Effect                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--plan`, `-n`    | Print the commands and do nothing else.                                                                                                        |
+| `--dry-run`       | Run `terraform plan` instead of `apply`, and `helm upgrade --dry-run=client --hide-secret`. Skips task steps; not allowed with teardown steps. |
+| `--image-tag TAG` | Pass `TAG` to the steps with `imageTagVariable` or `imageTagValue`; see [Versioning](/guides/build-and-release/versioning/).                   |
+| `--yes`           | Confirm a workflow that destroys resources without a prompt.                                                                                   |
+| `--verbose`, `-v` | Print each command before it runs.                                                                                                             |
 
 ## Variations
 
@@ -190,7 +190,8 @@ have checked the plan.
 
 <Aside type="caution">
   `--dry-run` cannot preview teardown or task steps, because their effects
-  cannot be simulated. Use `--plan` to see their commands.
+  cannot be simulated. It skips task steps with a note and refuses a workflow
+  with a teardown step. Use `--plan` to see their commands.
 </Aside>
 
 ### Different workflows per environment
@@ -216,8 +217,8 @@ environments:
   a step sets none or several of `terraform`, `helm` and `task`.
 - **`… refers to unknown Terraform module "app"`:** the step names a module
   that `deployments.terraform` does not define.
-- **`use --plan to preview workflow "teardown" with a task or teardown step`:**
-  `--dry-run` was combined with a task, `destroy` or `uninstall` step.
+- **`use --plan to preview workflow "teardown" with a teardown step`:**
+  `--dry-run` was combined with a `destroy` or `uninstall` step.
 - **Terraform waits for `Enter a value:`:** `terraform apply` asks for
   approval. Add `applyOptions: [-auto-approve]` (and `destroyOptions` for
   destroy) for unattended runs.

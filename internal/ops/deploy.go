@@ -186,8 +186,8 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 		destructive := step.Action == "destroy" || step.Action == "uninstall"
 		plan.Destructive = plan.Destructive || destructive
 
-		if dryRun && (destructive || step.Task != "") {
-			return WorkflowPlan{}, fmt.Errorf("use --plan to preview workflow %q with a task or teardown step", name)
+		if dryRun && destructive {
+			return WorkflowPlan{}, fmt.Errorf("use --plan to preview workflow %q with a teardown step", name)
 		}
 
 		var steps []process.Command

@@ -140,7 +140,13 @@ func (app *App) explainConfig(config project.Effective) error {
 
 	for _, alias := range sortedKeys(config.Deployments.Terraform) {
 		module := config.Deployments.Terraform[alias]
-		report.line("Terraform", fmt.Sprintf("%s (%s, state %s)", alias, module.Directory, module.State))
+		state := "backend state"
+
+		if module.State != "" {
+			state = "state " + module.State
+		}
+
+		report.line("Terraform", fmt.Sprintf("%s (%s, %s)", alias, module.Directory, state))
 	}
 
 	for _, alias := range sortedKeys(config.Deployments.Helm) {

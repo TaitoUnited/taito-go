@@ -169,8 +169,9 @@ taito kubernetes scale --env dev --plan --output json web 3
 
 - **`kubernetes target "api" is not configured`:** add the target to
   `kubernetes.targets`.
-- **`configure kubernetes.selector to scope workload status`:** `status` needs
-  a project-wide selector.
+- **`configure kubernetes.selector to use --all-namespaces`:** `status` needs
+  a project-wide selector to search every namespace. Without one it lists
+  everything in the namespace of the environment.
 - **`configure a controller for Kubernetes target "worker"`:** `show`, `edit`,
   `scale` and `wait` need `controller`.
 - **`no Kubernetes pod at index 1 for target "web" in namespace "acme-dev"`:**

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,7 +22,11 @@ import (
 )
 
 func (app *App) databaseCommand() *cobra.Command {
-	var singleTransaction bool
+	var singleTransaction, yes bool
+
+	confirmFlag := func(flags *pflag.FlagSet) {
+		flags.BoolVar(&yes, "yes", false, "confirm the change without asking")
+	}
 
 	action := func(use, short string, args cobra.PositionalArgs, example string, flags ...func(*pflag.FlagSet)) *cobra.Command {
 		return app.command(spec{
@@ -32,7 +37,7 @@ func (app *App) databaseCommand() *cobra.Command {
 				}
 			},
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
-				return app.runDatabase(cmd, config, args[0], args[1:], singleTransaction)
+				return app.runDatabase(cmd, config, args[0], args[1:], singleTransaction, yes)
 			},
 		})
 	}
@@ -63,7 +68,8 @@ func (app *App) databaseCommand() *cobra.Command {
 			))),
 		described("Import runs the SQL statements of FILE in a database with psql or mysql, and stops at the first\n"+
 			"statement that fails. The statements before it stay applied, unless --single-transaction rolls\n"+
-			"them all back (PostgreSQL only). Import does not ask for confirmation.",
+			"them all back (PostgreSQL only). Outside the local environment, it asks for confirmation unless\n"+
+			"--yes is given; without a terminal, --yes is required.",
 			action("import TARGET FILE", "Run an SQL file in a database", cobra.ExactArgs(2), examples(
 				"# Load a dump into the local database",
 				"taito database import database dev.sql",
@@ -72,13 +78,14 @@ func (app *App) databaseCommand() *cobra.Command {
 			), func(flags *pflag.FlagSet) {
 				flags.BoolVar(&singleTransaction, "single-transaction", false,
 					"run the file in one transaction, so that an error leaves the database unchanged (PostgreSQL)")
-			})),
+			}, confirmFlag)),
 		described("Restore restores an archive that 'pg_dump --format=custom' wrote into a PostgreSQL database, with\n"+
-			"pg_restore. It does not ask for confirmation. For SQL dumps, use 'taito database import'.",
+			"pg_restore. Outside the local environment, it asks for confirmation unless --yes is given; without\n"+
+			"a terminal, --yes is required. For SQL dumps, use 'taito database import'.",
 			action("restore TARGET FILE", "Restore a PostgreSQL archive into a database", cobra.ExactArgs(2), examples(
 				"# Restore an archive made with pg_dump --format=custom",
 				"taito database restore --env dev database backup.dump",
-			))),
+			), confirmFlag)),
 		described("Create creates the database of a target on its PostgreSQL server with psql, connecting to the\n"+
 			"maintenanceDatabase of the target as its user. "+confirmHelp,
 			app.databaseLifecycleCommand("create TARGET", "Create a PostgreSQL database", examples(
@@ -111,7 +118,11 @@ func (app *App) databaseCommand() *cobra.Command {
 	)
 }
 
-func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias string, rest []string, singleTransaction bool) error {
+// changesDatabase lists the database actions that load a file, which are
+// confirmed outside the local environment.
+var changesDatabase = map[string]bool{"import": true, "restore": true}
+
+func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias string, rest []string, singleTransaction, yes bool) error {
 	db, ok := config.Databases[alias]
 
 	if !ok {
@@ -135,6 +146,15 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 
 		if err != nil {
 			return fmt.Errorf("resolve database file path: %w", err)
+		}
+	}
+
+	if changesDatabase[cmd.Name()] && !yes && config.Environment != "" && config.Environment != "local" {
+		address := net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort()))
+		change := fmt.Sprintf("%s %s into database %q at %s (%s)", cmd.Name(), filepath.Base(request.File), db.Name, address, config.Environment)
+
+		if err := app.confirmChange(cmd, change); err != nil {
+			return err
 		}
 	}
 

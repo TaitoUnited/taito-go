@@ -25,7 +25,7 @@ Apply runs the workflow that `deployments.lifecycle.apply` names, usually Terraf
 
 A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it refuses workflows with task or teardown steps. `--plan` only prints the commands.
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -57,7 +57,7 @@ Destroy runs the workflow that `deployments.lifecycle.destroy` names, usually st
 
 A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it refuses workflows with task or teardown steps. `--plan` only prints the commands.
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -89,7 +89,7 @@ Init runs the workflow that `deployments.lifecycle.init` names, for one-time set
 
 A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it refuses workflows with task or teardown steps. `--plan` only prints the commands.
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -119,7 +119,7 @@ Output runs the workflow that `deployments.lifecycle.output` names, usually Terr
 
 A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it refuses workflows with task or teardown steps. `--plan` only prints the commands.
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -149,7 +149,7 @@ Info runs the workflow that `deployments.lifecycle.info` names, usually steps th
 
 A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it refuses workflows with task or teardown steps. `--plan` only prints the commands.
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

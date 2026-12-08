@@ -71,7 +71,7 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 			return err
 		}
 
-		_, err := io.WriteString(out, process.New(plan.directory, invocation...).String()+"\n")
+		_, err := io.WriteString(out, plan.process(invocation).String()+"\n")
 
 		return err
 	})
@@ -98,6 +98,27 @@ type taskPlan struct {
 	secretEnv  []string
 	secretRefs map[string]string
 	config     project.Effective
+}
+
+// taskEnvironmentVariable is the variable that tells a task the selected
+// environment. It is empty without --env.
+const taskEnvironmentVariable = "TAITO_ENV"
+
+// selectedEnvironment is the entry of taskEnvironmentVariable for the task.
+func (plan taskPlan) selectedEnvironment() string {
+	return taskEnvironmentVariable + "=" + plan.config.Environment
+}
+
+// process returns the command that runs invocation as a step. A container
+// task gets the selected environment through its docker arguments.
+func (plan taskPlan) process(invocation []string) process.Command {
+	command := process.New(plan.directory, invocation...)
+
+	if plan.image == "" {
+		command.Environment = []string{plan.selectedEnvironment()}
+	}
+
+	return command
 }
 
 func planTask(config project.Effective, args []string) (taskPlan, error) {
@@ -223,18 +244,22 @@ func (app *App) resolveTaskSecrets(ctx context.Context, plan taskPlan) (map[stri
 
 func (plan taskPlan) environment(resolved map[string]string) []string {
 	base := os.Environ()
-	environment := make([]string, 0, len(base)+len(resolved)+1)
+	environment := make([]string, 0, len(base)+len(resolved)+2)
 
 	for _, entry := range base {
 		name, _, _ := strings.Cut(entry, "=")
 
-		if _, replaced := resolved[name]; !replaced && name != "PWD" {
+		if _, replaced := resolved[name]; !replaced && name != "PWD" && name != taskEnvironmentVariable {
 			environment = append(environment, entry)
 		}
 	}
 
 	if _, replaced := resolved["PWD"]; !replaced {
 		environment = append(environment, "PWD="+plan.directory)
+	}
+
+	if _, replaced := resolved[taskEnvironmentVariable]; !replaced {
+		environment = append(environment, plan.selectedEnvironment())
 	}
 
 	for _, name := range sortedKeys(resolved) {

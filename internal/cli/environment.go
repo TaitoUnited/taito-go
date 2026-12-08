@@ -156,8 +156,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		}
 	}
 
+	streams, hint := app.hintedStreams(commands)
+
 	// Task secrets are resolved just before their step runs.
-	return process.RunEach(cmd.Context(), app.Runner, commands, app.streams(), func(index int, command *process.Command) error {
+	return hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, func(index int, command *process.Command) error {
 		task, found := tasks[index]
 
 		if !found {
@@ -179,5 +181,5 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		command.Secrets = append(command.Secrets[:len(command.Secrets):len(command.Secrets)], secrets...)
 
 		return nil
-	})
+	}))
 }

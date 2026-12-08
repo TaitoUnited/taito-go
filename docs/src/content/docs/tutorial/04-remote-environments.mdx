@@ -334,7 +334,9 @@ workflow, including signing in to the cloud provider.
    `Deployment`.
 2. Scale the server to two pods with `taito kubernetes scale --env dev server 2`,
    and run `taito kubernetes logs --env dev server 1` to follow the second
-   pod.
+   pod. With Helm 4, the next deployment then fails on `replicas` unless the
+   release has `forceConflicts: true`; see
+   [Deploy after scaling by hand](/guides/deploy/helm/#deploy-after-scaling-by-hand).
 3. Open a shell in the pod with `taito kubernetes shell --env dev server`, and
    run `wget -qO- localhost:8080/healthz`.
 4. Add a second Helm release for the web app (another `helm create` chart

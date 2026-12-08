@@ -55,6 +55,12 @@ type HelmRelease struct {
 	Wait bool `yaml:"wait"`
 	// SkipCRDs leaves out the custom resource definitions of the chart.
 	SkipCRDs bool `yaml:"skipCRDs"`
+	// ForceConflicts lets the chart take over fields that another tool
+	// owns, such as `replicas` after `taito kubernetes scale`, with `helm
+	// upgrade --force-conflicts`. Without it Helm 4 fails on such a field.
+	// It also overrides what an autoscaler or another controller has set
+	// on those fields. Helm 3 does not have the option.
+	ForceConflicts bool `yaml:"forceConflicts"`
 	// ImageTagValue is the dot-separated chart value, such as `image.tag`,
 	// that gets the `--image-tag` of `taito deploy` and the `taito
 	// environment` commands.

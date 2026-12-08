@@ -216,22 +216,6 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 
 ### Build and deploy
 
-#### `helm upgrade` fails after `kubernetes scale` with Helm 4 (gap)
-
-- **Symptom:** when the chart sets `replicas` and `taito kubernetes scale`
-  has changed them, the next `taito helm upgrade`, `deploy` or
-  `environment apply` fails with `conflict with "kubectl" with subresource
-  "scale" … .spec.replicas` (seen with Helm 4.3.2 in the integration suite).
-  Helm 4 applies on the server and does not take over a field that kubectl
-  owns. The help of `kubernetes scale` says that the next deployment may
-  change the number again.
-- **Where:** `HelmUpgrade` in `internal/ops/deploy.go` builds the options;
-  `Scale` in `internal/kube`.
-- **Fix:** decide between passing `--force-conflicts` to Helm 4 (Helm 3 has
-  no such flag, so detect the version), and documenting that charts used
-  with `kubernetes scale` should leave `replicas` out. Then correct the help
-  of `kubernetes scale`.
-
 #### The `state` setting of a Terraform module uses a deprecated flag (polish)
 
 - **Symptom:** with `state` set, every Terraform command prints

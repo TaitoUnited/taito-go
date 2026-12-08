@@ -14,8 +14,7 @@ const kubernetesNamespace = "demo"
 
 // The chart runs one busybox container that does nothing, labelled as the
 // target of the tests. The image tag of the release shows in RELEASE_TAG.
-// The chart leaves replicas out: Helm 4 refuses to upgrade a release whose
-// replicas "kubectl scale" has changed (see REMAINING-WORK.md).
+// The chart sets replicas, which "kubectl scale" changes too.
 var chartFiles = map[string]string{
 	"charts/app/Chart.yaml":  "apiVersion: v2\nname: app\nversion: 0.1.0\n",
 	"charts/app/values.yaml": "image:\n  tag: none\n",
@@ -25,6 +24,7 @@ metadata:
   name: demo
   labels: {app: demo}
 spec:
+  replicas: {{ .Values.replicas }}
   selector:
     matchLabels: {app: demo}
   template:
@@ -40,7 +40,7 @@ spec:
             - name: RELEASE_TAG
               value: {{ .Values.image.tag | quote }}
 `,
-	"values.yaml": "image:\n  tag: none\n",
+	"values.yaml": "replicas: 1\n",
 }
 
 func TestKubernetesAndHelmCommands(t *testing.T) {
@@ -59,10 +59,10 @@ func TestKubernetesAndHelmCommands(t *testing.T) {
 		return docker(t, append([]string{"exec", cluster, "kubectl"}, args...)...)
 	}
 
-	p := newProject(t, `version: 1
+	const config = `version: 1
 kubernetes:
   context: default
-  namespace: `+kubernetesNamespace+`
+  namespace: __NAMESPACE__
   selector: app=demo
   targets:
     web:
@@ -96,7 +96,9 @@ secrets:
     kubernetes:
       name: demo-server
       key: JWT_SECRET
-`)
+`
+
+	p := newProject(t, strings.Replace(config, "__NAMESPACE__", kubernetesNamespace, 1))
 
 	for name, content := range chartFiles {
 		p.write(name, content)
@@ -104,9 +106,9 @@ secrets:
 
 	// The kubeconfig of k3s, with the cluster at its name in the network.
 	kubeconfig := filepath.Join(p.root, "kubeconfig")
-	config := strings.ReplaceAll(docker(t, "exec", cluster, "cat", "/etc/rancher/k3s/k3s.yaml"), "127.0.0.1", backendHost)
+	access := strings.ReplaceAll(docker(t, "exec", cluster, "cat", "/etc/rancher/k3s/k3s.yaml"), "127.0.0.1", backendHost)
 
-	if err := os.WriteFile(kubeconfig, []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(kubeconfig, []byte(access), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -208,6 +210,25 @@ secrets:
 
 		if pods := inCluster("get", "pods", "--namespace", kubernetesNamespace, "--output", "name"); strings.Contains(pods, second) {
 			t.Fatalf("pod %s is still there after restart:\n%s", second, pods)
+		}
+	})
+
+	t.Run("upgrade after scale", func(t *testing.T) {
+		// Helm 4 does not take replicas back from kubectl by itself.
+		out := p.taito("", "helm", "upgrade", "app")
+
+		if out.code == 0 || !strings.Contains(out.stderr, ".spec.replicas") || !strings.Contains(out.stderr, "forceConflicts: true") {
+			t.Fatalf("upgrade after scale: exit status %d\n%s", out.code, out.stderr)
+		}
+
+		forced := strings.Replace(config, "install: true", "install: true\n      forceConflicts: true", 1)
+		p.write("taito.yaml", strings.Replace(forced, "__NAMESPACE__", kubernetesNamespace, 1))
+		p.ok("", "helm", "upgrade", "app")
+
+		replicas := inCluster("get", "deployment", "demo", "--namespace", kubernetesNamespace, "--output", "jsonpath={.spec.replicas}")
+
+		if replicas != "1" {
+			t.Fatalf("replicas after a forced upgrade: %q", replicas)
 		}
 	})
 

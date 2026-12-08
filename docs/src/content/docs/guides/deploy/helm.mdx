@@ -98,15 +98,16 @@ REVISION  UPDATED                   STATUS      CHART      APP VERSION  DESCRIPT
 
 ## Release settings
 
-| Field           | Use                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `name`          | The Helm release name: a lowercase DNS label of up to 53 characters. Required.         |
-| `chart`         | The chart directory, relative to the project root. Required.                           |
-| `values`        | Values files, relative to the project root, in the order Helm reads them.              |
-| `install`       | Add `--install`, so that `upgrade` creates a missing release.                          |
-| `wait`          | Add `--wait`, so that `upgrade` waits until the resources are ready.                   |
-| `skipCRDs`      | Add `--skip-crds`.                                                                     |
-| `imageTagValue` | The chart value, such as `image.tag`, that gets `--image-tag` in deployment workflows. |
+| Field            | Use                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `name`           | The Helm release name: a lowercase DNS label of up to 53 characters. Required.                |
+| `chart`          | The chart directory, relative to the project root. Required.                                  |
+| `values`         | Values files, relative to the project root, in the order Helm reads them.                     |
+| `install`        | Add `--install`, so that `upgrade` creates a missing release.                                 |
+| `wait`           | Add `--wait`, so that `upgrade` waits until the resources are ready.                          |
+| `skipCRDs`       | Add `--skip-crds`.                                                                            |
+| `forceConflicts` | Add `--force-conflicts`, so that the chart takes over fields that another tool owns (Helm 4). |
+| `imageTagValue`  | The chart value, such as `image.tag`, that gets `--image-tag` in deployment workflows.        |
 
 ## Variations
 
@@ -145,6 +146,37 @@ deployments:
   lookups, so charts that use `lookup` render without the live values.
 </Aside>
 
+### Deploy after scaling by hand
+
+Helm 4 applies changes on the server, where every field has an owner. After
+`taito kubernetes scale`, kubectl owns `replicas`, and the next upgrade of a
+chart that sets `replicas` fails:
+
+```text
+Error: UPGRADE FAILED: conflict occurred while applying object … conflict with "kubectl" with subresource "scale" using apps/v1: .spec.replicas
+```
+
+Choose one:
+
+- Leave `replicas` out of the chart, so that scaling by hand or by an
+  autoscaler lasts over deployments.
+- Let the chart win on every deployment:
+
+  ```yaml title="taito.yaml"
+  deployments:
+    helm:
+      web:
+        name: acme-web
+        chart: charts/web
+        forceConflicts: true
+  ```
+
+<Aside type="caution">
+  `forceConflicts` takes over every conflicting field, also from an autoscaler
+  or another controller that manages it. Helm 3 has no `--force-conflicts`
+  option and fails on it; Helm 3 replaces the scaled `replicas` without it.
+</Aside>
+
 ## Troubleshooting
 
 - **`configure kubernetes.context and kubernetes.namespace in …`:** add the
@@ -155,6 +187,9 @@ deployments:
   `helm history`.
 - **`Error: UPGRADE FAILED: "acme-web" has no deployed releases`:** the release
   does not exist yet. Set `install: true`.
+- **`Error: UPGRADE FAILED: conflict occurred while applying object …`:**
+  another tool owns a field that the chart sets; see
+  [Deploy after scaling by hand](#deploy-after-scaling-by-hand).
 - **`Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress`:**
   an earlier run was interrupted. Roll back to the last deployed revision.
 

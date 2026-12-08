@@ -147,6 +147,11 @@ func HelmUpgrade(config project.Effective, alias string, dryRun bool, imageTag s
 		options = append(options, "--skip-crds")
 	}
 
+	// A dry run on the client applies nothing, so it has no conflicts.
+	if target.ForceConflicts && !dryRun {
+		options = append(options, "--force-conflicts")
+	}
+
 	for _, file := range target.Values {
 		options = append(options, "--values", filepath.Join(config.Directory, file))
 	}

@@ -122,7 +122,9 @@ func (app *App) execute(ctx context.Context, config project.Effective, commands 
 		})
 	}
 
-	return process.RunAll(ctx, app.Runner, commands, app.streams())
+	streams, hint := app.hintedStreams(commands)
+
+	return hint(process.RunAll(ctx, app.Runner, commands, streams))
 }
 
 // spec declares one command. It is the single source of the command's

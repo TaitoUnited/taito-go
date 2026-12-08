@@ -138,7 +138,8 @@ Practise in `dev` first. Suppose a release makes the API fail.
 ## Scale and restart
 
 ```bash
-# Run three pods until the next deployment sets replicaCount again
+# Run three pods. With Helm 4, set forceConflicts on the release so that the
+# next deployment can set replicaCount again; see the Helm guide.
 taito kubernetes scale --env prod server 3
 
 # Replace one pod, for example after a secret changed

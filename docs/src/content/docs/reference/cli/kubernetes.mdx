@@ -287,7 +287,7 @@ Set the number of replicas of a target.
 taito kubernetes scale TARGET REPLICAS
 ```
 
-Scale sets the number of replicas of the controller of a target with `kubectl scale`. It does not ask for confirmation, and the next deployment may change the number again.
+Scale sets the number of replicas of the controller of a target with `kubectl scale`. It does not ask for confirmation. The next deployment of a chart that sets replicas changes the number again with Helm 3, and fails on the conflict with Helm 4 unless the release has `forceConflicts: true`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

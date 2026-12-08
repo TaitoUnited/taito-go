@@ -344,7 +344,8 @@ func (app *App) kubernetesCommand() *cobra.Command {
 				"taito kubernetes edit --env dev web",
 			))),
 		described("Scale sets the number of replicas of the controller of a target with kubectl scale. It does not\n"+
-			"ask for confirmation, and the next deployment may change the number again.",
+			"ask for confirmation. The next deployment of a chart that sets replicas changes the number again\n"+
+			"with Helm 3, and fails on the conflict with Helm 4 unless the release has 'forceConflicts: true'.",
 			workload("scale TARGET REPLICAS", "Set the number of replicas of a target", cobra.ExactArgs(2), false, examples(
 				"taito kubernetes scale --env dev web 3",
 			))),

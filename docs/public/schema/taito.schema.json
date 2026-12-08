@@ -1443,6 +1443,10 @@
           "pattern": "^[^/]",
           "type": "string"
         },
+        "forceConflicts": {
+          "description": "Lets the chart take over fields that another tool owns, such as `replicas` after `taito kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option.",
+          "type": "boolean"
+        },
         "imageTagValue": {
           "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito deploy` and the `taito environment` commands.",
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$",
@@ -1496,6 +1500,17 @@
             }
           ],
           "description": "The chart directory, relative to the project root."
+        },
+        "forceConflicts": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lets the chart take over fields that another tool owns, such as `replicas` after `taito kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option."
         },
         "imageTagValue": {
           "anyOf": [

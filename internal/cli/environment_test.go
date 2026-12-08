@@ -213,3 +213,43 @@ func TestEnvironmentInfoPrintsOneJSONDocument(t *testing.T) {
 		t.Errorf("provision as info: ran %q: %v", out.runner.Text(), out.err)
 	}
 }
+
+func TestHelmForceConflictsAndTheConflictHint(t *testing.T) {
+	config := strings.Replace(environmentFixture, "install: true}", "install: true, forceConflicts: true}", 1)
+
+	if out := invoke(t, config, "helm", "upgrade", "--plan", "app"); out.err != nil || !strings.Contains(out.stdout, " upgrade --install --force-conflicts demo ") {
+		t.Errorf("plan %q: %v", out.stdout, out.err)
+	}
+
+	// A dry run renders on the client and applies nothing.
+	if out := invoke(t, config, "helm", "upgrade", "--plan", "--dry-run", "app"); out.err != nil || strings.Contains(out.stdout, "--force-conflicts") {
+		t.Errorf("dry-run plan %q: %v", out.stdout, out.err)
+	}
+
+	if out := invoke(t, environmentFixture, "helm", "upgrade", "--plan", "app"); strings.Contains(out.stdout, "--force-conflicts") {
+		t.Errorf("plan without the setting: %q", out.stdout)
+	}
+
+	directory := t.TempDir()
+	writeFile(t, filepath.Join(directory, "taito.yaml"), environmentFixture)
+
+	for _, test := range []struct {
+		stderr string
+		hint   bool
+	}{
+		{"Error: UPGRADE FAILED: conflict occurred while applying object demo/demo apps/v1, Kind=Deployment\n", true},
+		{"Error: UPGRADE FAILED: timed out\n", false},
+	} {
+		var stderr bytes.Buffer
+
+		runner := &processtest.Runner{}
+		runner.On("helm").Fails(1, test.stderr)
+
+		app := &App{Stdin: strings.NewReader(""), Stdout: &bytes.Buffer{}, Stderr: &stderr, Runner: runner, Dir: directory}
+		err := run(context.Background(), app, []string{"helm", "upgrade", "app"})
+
+		if err == nil || strings.Contains(stderr.String(), "forceConflicts: true") != test.hint {
+			t.Errorf("stderr %q after %q: %v", stderr.String(), test.stderr, err)
+		}
+	}
+}

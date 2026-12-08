@@ -120,6 +120,7 @@ var docComments = map[string]string{
 	"project.GoogleSecret.Project":             "Project is the Google Cloud project of the secret.",
 	"project.HelmRelease":                      "HelmRelease is a Helm release that workflows and the `taito helm` commands manage, in the namespace of the `kubernetes` section.",
 	"project.HelmRelease.Chart":                "Chart is the chart directory, relative to the project root.",
+	"project.HelmRelease.ForceConflicts":       "ForceConflicts lets the chart take over fields that another tool owns, such as `replicas` after `taito kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option.",
 	"project.HelmRelease.ImageTagValue":        "ImageTagValue is the dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito deploy` and the `taito environment` commands.",
 	"project.HelmRelease.Install":              "Install installs the release when it does not exist yet, with `helm upgrade --install`.",
 	"project.HelmRelease.Name":                 "Name is the release name.",

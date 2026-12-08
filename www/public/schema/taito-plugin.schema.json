@@ -320,7 +320,7 @@
       "type": "object"
     }
   },
-  "$id": "https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json",
+  "$id": "https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "The manifest of a Taito CLI plugin.",

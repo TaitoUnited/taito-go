@@ -11,7 +11,7 @@ import remarkBaseLinks from './src/plugins/remark-base-links.mjs';
 
 // The site can be hosted anywhere: set DOCS_SITE and DOCS_BASE at build time.
 const site = process.env.DOCS_SITE ?? 'https://taitounited.github.io';
-const base = process.env.DOCS_BASE ?? '/taito-cli';
+const base = process.env.DOCS_BASE ?? '/taito-go';
 
 // Absolute URL of the docs root, for the links in llms.txt.
 const docsUrl = `${site.replace(/\/$/, '')}${base.replace(/\/$/, '')}/`;
@@ -42,11 +42,11 @@ export default defineConfig({
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/TaitoUnited/taito-cli',
+          href: 'https://github.com/TaitoUnited/taito-go',
         },
       ],
       editLink: {
-        baseUrl: 'https://github.com/TaitoUnited/taito-cli/edit/taito-go/www/',
+        baseUrl: 'https://github.com/TaitoUnited/taito-go/edit/main/www/',
       },
       lastUpdated: true,
       pagination: true,

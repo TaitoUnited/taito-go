@@ -4,7 +4,7 @@
 
 Taito CLI gives every project the same set of commands for local development, environments, databases, secrets and deployments, whatever the technology or infrastructure underneath. Developers and CI/CD pipelines run the same familiar commands from project to project.
 
-This branch is the **Go version** of Taito CLI: one binary, `taito`, configured by a validated `taito.yaml` file. It runs the Go commands with the tools installed on your computer, and still runs Taito CLI 1.x commands (`taito-config.sh` projects) through a compatibility runtime in the tools container, so existing projects keep working while they migrate. The Bash version, Taito CLI 1.x, is documented at <https://taitounited.github.io/taito-cli/>.
+This repository is the **Go version** of Taito CLI: one binary, `taito`, configured by a validated `taito.yaml` file. It runs the Go commands with the tools installed on your computer, and still runs Taito CLI 1.x commands (`taito-config.sh` projects) through a compatibility runtime in the tools container, so existing projects keep working while they migrate. The Bash version, Taito CLI 1.x, lives in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli) and is documented at <https://taitounited.github.io/taito-cli/>.
 
 ## Documentation
 

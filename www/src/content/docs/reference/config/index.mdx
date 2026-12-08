@@ -17,7 +17,7 @@ The base configuration, at the top level, usually describes local development. T
 Editors that use the YAML language server, such as VS Code with the YAML extension, check and complete `taito.yaml` with its JSON Schema when the file starts with this comment:
 
 ```yaml
-# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito.schema.json
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
 ```
 
 Run `taito config validate` to check the file and every environment from the command line.
@@ -53,7 +53,7 @@ Run `taito config validate` to check the file and every environment from the com
 A project with a local Docker Compose setup, and `dev` and `prod` environments on Google Cloud and Kubernetes:
 
 ```yaml
-# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito.schema.json
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
 version: 1
 
 # Plugins add tasks, commands and workflow steps. Remote plugins are pinned.

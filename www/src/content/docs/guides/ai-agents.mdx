@@ -148,7 +148,7 @@ or `CLAUDE.md`, and adjust the environment names:
 ## Taito CLI
 
 This project uses Taito CLI (`taito`); its configuration is `taito.yaml`.
-Docs: https://taitounited.github.io/taito-cli/ (add `.md` to a page path,
+Docs: https://taitounited.github.io/taito-go/ (add `.md` to a page path,
 without the trailing slash, for Markdown; full text in `llms-full.txt`).
 
 - Discover: `taito --help`, `taito COMMAND --help`, `taito config explain --env ENV`,
@@ -172,20 +172,20 @@ use the YAML language server check and complete the files when they start
 with a schema comment:
 
 ```yaml title="taito.yaml"
-# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito.schema.json
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
 version: 1
 ```
 
 ```yaml title="taito-plugin.yaml"
-# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json
 version: 1
 name: example
 ```
 
-| Schema                                                                                                | For                                                                            |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [`taito.schema.json`](https://taitounited.github.io/taito-cli/schema/taito.schema.json)               | `taito.yaml`; see [the reference](/reference/config/)                          |
-| [`taito-plugin.schema.json`](https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json) | `taito-plugin.yaml`; see [Plugin manifest](/reference/config/plugin-manifest/) |
+| Schema                                                                                               | For                                                                            |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [`taito.schema.json`](https://taitounited.github.io/taito-go/schema/taito.schema.json)               | `taito.yaml`; see [the reference](/reference/config/)                          |
+| [`taito-plugin.schema.json`](https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json) | `taito-plugin.yaml`; see [Plugin manifest](/reference/config/plugin-manifest/) |
 
 The schema checks the structure. `taito config validate` also checks the
 rules across sections, such as Helm releases that need a `kubernetes`
@@ -206,7 +206,7 @@ Every page of this site is also available as Markdown, and the whole site as
 | `/PAGE.md`                                                                | The Markdown of one page, such as `/guides/ai-agents.md`                   |
 
 The paths are relative to the root of the site, such as
-`https://taitounited.github.io/taito-cli/llms.txt`. On each page, **Copy page**
+`https://taitounited.github.io/taito-go/llms.txt`. On each page, **Copy page**
 copies its Markdown to the clipboard, and **View as Markdown** opens it.
 
 For a task in a project, point the agent at the guide for that task and the

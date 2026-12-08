@@ -14,7 +14,7 @@ import (
 )
 
 // SchemaBase is where the docs site publishes the JSON Schemas.
-const SchemaBase = "https://taitounited.github.io/taito-cli/schema/"
+const SchemaBase = "https://taitounited.github.io/taito-go/schema/"
 
 type object = map[string]any
 

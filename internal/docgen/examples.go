@@ -3,7 +3,7 @@ package docgen
 // configExample is the annotated taito.yaml of the configuration overview.
 // Tests load it, and every section example, with the configuration loader
 // and validate them against the schema.
-const configExample = `# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito.schema.json
+const configExample = `# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
 version: 1
 
 # Plugins add tasks, commands and workflow steps. Remote plugins are pinned.
@@ -354,7 +354,7 @@ legacy:
 }
 
 // manifestExample is the example of the plugin manifest reference.
-const manifestExample = `# yaml-language-server: $schema=https://taitounited.github.io/taito-cli/schema/taito-plugin.schema.json
+const manifestExample = `# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json
 version: 2
 name: vault
 

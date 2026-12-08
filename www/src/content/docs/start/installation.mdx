@@ -87,17 +87,17 @@ computer.
 
   </TabItem>
   <TabItem label="Source checkout">
-    Build the binary in a checkout of the Go version of the
-    [taito-cli repository](https://github.com/TaitoUnited/taito-cli). You need
+    Build the binary in a checkout of the
+    [taito-go repository](https://github.com/TaitoUnited/taito-go). You need
     [Go](https://go.dev/dl/) 1.26 or newer, which downloads the toolchain
     version that `go.mod` pins, and `make`.
 
     <Steps>
 
-    1. Build in the checkout, here `~/taito-cli`:
+    1. Build in the checkout, here `~/taito-go`:
 
        ```sh
-       cd ~/taito-cli
+       cd ~/taito-go
        make build
        ```
 
@@ -106,7 +106,7 @@ computer.
     2. Link the checkout's `taito` launcher, which runs `bin/taito-go`:
 
        ```sh
-       ln -sf ~/taito-cli/bin/taito ~/.local/bin/taito
+       ln -sf ~/taito-go/bin/taito ~/.local/bin/taito
        ```
 
     </Steps>

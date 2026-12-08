@@ -28,7 +28,7 @@ cloud tools and credentials.
 
 1. Run build and test commands with the action. Its only input, `args`, is the
    `taito` command line without `taito`. Pin the action to a full commit SHA
-   of the `TaitoUnited/taito-cli` repository; see
+   of the `TaitoUnited/taito-go` repository; see
    [Pin the action version](#pin-the-action-version):
 
    ```yaml title=".github/workflows/test.yaml"
@@ -41,11 +41,11 @@ cloud tools and credentials.
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
-         # Replace FULL_COMMIT_SHA with a 40-character commit SHA of taito-cli
-         - uses: TaitoUnited/taito-cli@FULL_COMMIT_SHA
+         # Replace FULL_COMMIT_SHA with a 40-character commit SHA of taito-go
+         - uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
            with:
              args: config validate
-         - uses: TaitoUnited/taito-cli@FULL_COMMIT_SHA
+         - uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
            with:
              args: task run --env dev unit-test
    ```
@@ -133,7 +133,7 @@ variable, and the shell splits it into words like a command line:
   double quotes:
 
 ```yaml
-- uses: TaitoUnited/taito-cli@FULL_COMMIT_SHA
+- uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
   env:
     PR_TITLE: ${{ github.event.pull_request.title }}
   with:
@@ -146,16 +146,13 @@ The same rule applies to `run` steps in a job container.
 
 ## Pin the action version
 
-`TaitoUnited/taito-cli@master` runs whatever `action.yml` the `master` branch
+`TaitoUnited/taito-go@main` runs whatever `action.yml` the `main` branch
 has when the job starts, so a change to the action can break, or change, your
 pipeline without notice. Pin the action instead:
 
 - **A full commit SHA** (`@` and 40 hexadecimal characters) cannot move. This
   is what GitHub recommends for third-party actions.
 - **A release tag** (`@vN.N.N`) is easier to read, but a tag can be moved.
-  Pick one that contains the Go version of the action, with the `args`
-  splitting described above; older versions pass `args` to `taito` as one
-  word.
 
 The action always pulls the `ci` image, which follows the `master` branch, so
 pinning the action does not pin the Taito CLI version inside it. To pin that
@@ -302,4 +299,4 @@ has no pull request or other temporary environments.
 - [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
 - [Build and bake images](/guides/build-and-release/build-images/)
 - [Deployment workflows](/guides/deploy/workflows/)
-- [The action definition (action.yml)](https://github.com/TaitoUnited/taito-cli/blob/master/action.yml)
+- [The action definition (action.yml)](https://github.com/TaitoUnited/taito-go/blob/main/action.yml)

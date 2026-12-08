@@ -1,16 +1,30 @@
 ---
-// The default hero, with the pressable "prompt on green" keycap as its image.
+// The default hero, with the pressable "prompt on green" keycap as its image:
+// dark caps for the dark theme and light caps for the light theme. custom.css
+// shows the one that matches.
 import Default from '@astrojs/starlight/components/Hero.astro';
 
-import { keycapSVG } from '../keycap/keycap.js';
+import { BRAND, VARIANTS, keycapSVG } from '../keycap/keycap.js';
 
 const { data } = Astro.locals.starlightRoute.entry;
+
+// The kit has no light prompt key, so this one follows its "light on green"
+// key, with the prompt in green and the letter in graphite.
+const lightPrompt = {
+  ...VARIANTS['prompt-on-green'],
+  cap: 'light',
+  ink: '#1C2420',
+  accent: BRAND,
+};
+
+const key = (theme: string, variant: string | object) =>
+  `<button type="button" class="keycap hero-keycap keycap-${theme}" data-keycap aria-label="Press the taito key">${keycapSVG(variant, { label: null })}</button>`;
 
 if (data.hero) {
   // The default component renders hero.image.html as it is.
   data.hero.image = {
     alt: '',
-    html: `<button type="button" class="keycap hero-keycap" data-keycap aria-label="Press the taito key">${keycapSVG('prompt-on-green', { label: null })}</button>`,
+    html: key('dark', 'prompt-on-green') + key('light', lightPrompt),
   };
 }
 ---

@@ -7,19 +7,26 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 
 // The keys are decoration for the mouse and touch: keyboard and screen
 // reader users get the link, not five more buttons on every page.
-const word = wordSVG('green', { interactive: true }).replaceAll(
-  'tabindex="0"',
-  'tabindex="-1"'
-);
+// The dark caps suit the dark theme and the light caps the light theme;
+// custom.css shows the one that matches.
+const words = (['green', 'light'] as const).map((style) => ({
+  theme: style === 'green' ? 'dark' : 'light',
+  svg: wordSVG(style, { interactive: true }).replaceAll(
+    'tabindex="0"',
+    'tabindex="-1"'
+  ),
+}));
 ---
 
 <div class="site-title sl-flex">
-  <div
-    class="keycap-word"
-    data-keycap-word
-    aria-hidden="true"
-    set:html={word}
-  />
+  {words.map(({ theme, svg }) => (
+    <div
+      class:list={['keycap-word', `keycap-${theme}`]}
+      data-keycap-word
+      aria-hidden="true"
+      set:html={svg}
+    />
+  ))}
   <a href={siteTitleHref} aria-label={`${siteTitle} front page`} translate="no">
     CLI
   </a>

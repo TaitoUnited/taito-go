@@ -54,6 +54,12 @@
   font-synthesis: none;
 }
 
+/* Each keycap logo is rendered with dark and with light caps. */
+:root[data-theme='light'] .keycap-dark,
+:root:not([data-theme='light']) .keycap-light {
+  display: none;
+}
+
 /* The keycap in the hero of the landing page fills the image column. */
 .hero-keycap,
 .hero-keycap svg {

@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	taitogo "github.com/TaitoUnited/taito-go"
 	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
@@ -64,32 +65,26 @@ func (app *App) versionCommand() *cobra.Command {
 			flags.BoolVar(&notes, "notes", false, "show the release changelog")
 		},
 		run: func(cmd *cobra.Command, _ []string) error {
-			data, err := releaseNotes()
-
 			if notes && app.jsonOutput() {
 				return usageErrorf(cmd, "--notes does not support --output json")
 			}
 
+			// The release notes are built into the binary, so that they
+			// match it and need no checkout or bundle.
 			if notes {
-				if err != nil {
-					return fmt.Errorf("find release notes: %w", err)
-				}
-
-				_, err = app.Stdout.Write(data)
+				_, err := app.Stdout.Write(taitogo.Changelog)
 
 				return err
 			}
 
 			version := runtimeVersion
 
-			if err == nil {
-				for line := range strings.Lines(string(data)) {
-					title, isHeading := strings.CutPrefix(line, "## ")
+			for line := range strings.Lines(string(taitogo.Changelog)) {
+				title, isHeading := strings.CutPrefix(line, "## ")
 
-					if isHeading && title != "" && title[0] >= '0' && title[0] <= '9' {
-						version = strings.TrimSpace(title)
-						break
-					}
+				if isHeading && title != "" && title[0] >= '0' && title[0] <= '9' {
+					version = strings.TrimSpace(title)
+					break
 				}
 			}
 
@@ -108,26 +103,20 @@ func (app *App) versionCommand() *cobra.Command {
 	})
 }
 
-func releaseNotes() ([]byte, error) {
-	root, err := checkoutRoot()
-
-	if err != nil {
-		return nil, err
-	}
-
-	return os.ReadFile(filepath.Join(root, "CHANGELOG.md"))
-}
-
 // containerRunner returns the launcher that runs Bash commands in the tools
 // container, if TAITO_GO_CONTAINER_RUNNER sets one.
 func containerRunner() string { return os.Getenv("TAITO_GO_CONTAINER_RUNNER") }
 
-// checkoutRoot returns the taito-cli checkout: the one that holds the
-// container launcher at legacy/src/taito, or the one found on the host.
-func checkoutRoot() (string, error) {
-	if runner := containerRunner(); runner != "" {
-		return filepath.Dir(filepath.Dir(filepath.Dir(runner))), nil
+// builtinPlugins returns the directory of the built-in plugins of the
+// compatibility runtime. Without a runtime it names a directory that does
+// not exist: the built-in steps are Go steps, which need no files, so only
+// handler files that a runtime adds are then unknown.
+func builtinPlugins() string {
+	root, err := bridge.FindLegacyRoot()
+
+	if err != nil {
+		root = filepath.Join(os.TempDir(), "taito-cli")
 	}
 
-	return bridge.FindLegacyRoot()
+	return filepath.Join(root, "legacy", "plugins")
 }

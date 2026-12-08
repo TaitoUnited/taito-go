@@ -67,19 +67,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Fix:** collect `terraform output -json` and `helm status --output json`
   of the workflow steps into one JSON document.
 
-#### Some commands need `TAITO_LEGACY_ROOT` (gap)
-
-- **Symptom:** outside a checkout's `bin/`, `taito extension migrate DIR`,
-  `taito version --notes`, the extension checks of `taito doctor`, and every
-  1.x `--help` fail with `find the compatibility runtime` unless
-  `TAITO_LEGACY_ROOT` is set.
-- **Where:** `bridge.FindLegacyRoot` in `internal/bridge/launcher.go`, called
-  from `internal/cli/extension.go`, `doctor_extensions.go` and
-  `project_files.go` (`checkoutRoot`).
-- **Fix:** look up the runtime beside an installed bundle (for example
-  through the activated symlink), and make `extension migrate` and
-  `version --notes` work without it.
-
 ### Configuration
 
 #### No user or organization defaults for taito.yaml (gap)

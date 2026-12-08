@@ -993,3 +993,25 @@ func TestPluginTasksFollowEnvironments(t *testing.T) {
 		t.Fatal(out.err)
 	}
 }
+
+func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
+	// The test binary is not in a checkout's bin/, and this names no runtime.
+	t.Setenv("TAITO_LEGACY_ROOT", filepath.Join(t.TempDir(), "missing"))
+
+	if out := invoke(t, "", "version", "--notes"); out.err != nil || !strings.HasPrefix(out.stdout, "# Release notes") {
+		t.Errorf("notes %q: %v", out.stdout, out.err)
+	}
+
+	if out := invoke(t, "", "version"); out.err != nil || out.stdout == "" || out.stdout[0] < '0' || out.stdout[0] > '9' {
+		t.Errorf("version %q: %v", out.stdout, out.err)
+	}
+
+	plugin := filepath.Join(t.TempDir(), "acme")
+	writeFile(t, filepath.Join(plugin, "env-apply-25"), "#!/bin/bash -e\ntaito::call_next \"$@\"\n")
+
+	out := invoke(t, "", "extension", "migrate", filepath.Dir(plugin))
+
+	if out.err != nil || !strings.Contains(out.stdout, "name: acme") {
+		t.Errorf("migrate %q %q: %v", out.stdout, out.stderr, out.err)
+	}
+}

@@ -587,15 +587,14 @@ links of `link_urls` through the compatibility runtime, as before.
 
 ## Troubleshooting
 
-| Symptom                                                                     | Fix                                                                                                                                             |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Review note `taito-config.sh lists no environments; select them with --env` | The script does not set `taito_environments` for `local`. Run again with `--env dev,prod,local`.                                                |
-| `…/taito.yaml exists; use --force to replace it`                            | `--write` does not overwrite or merge. Compare with the printed draft, then pass `--force`.                                                     |
-| `the converted configuration needs review`                                  | The draft does not load or validate; the error above it says why. Fix `taito-config.sh` or edit the draft printed on stdout.                    |
-| `no taito-config.sh found from …`                                           | Run the command in the project, or pass `--file`.                                                                                               |
-| `find the compatibility runtime: …` from `extension migrate`                | The command reads the built-in plugins of the compatibility runtime. Use a release archive, or set `TAITO_LEGACY_ROOT` to a Taito CLI checkout. |
-| A Go command does not find a target that a 1.x command finds                | The Go commands read the typed sections only. Add the target to `compose`, `kubernetes`, `cloudRun` or `databases`.                             |
-| `environment "pr-123" is not defined` from a Go command                     | The Go commands accept only declared environments. Add it under `environments`, or use the 1.x command.                                         |
+| Symptom                                                                     | Fix                                                                                                                          |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Review note `taito-config.sh lists no environments; select them with --env` | The script does not set `taito_environments` for `local`. Run again with `--env dev,prod,local`.                             |
+| `…/taito.yaml exists; use --force to replace it`                            | `--write` does not overwrite or merge. Compare with the printed draft, then pass `--force`.                                  |
+| `the converted configuration needs review`                                  | The draft does not load or validate; the error above it says why. Fix `taito-config.sh` or edit the draft printed on stdout. |
+| `no taito-config.sh found from …`                                           | Run the command in the project, or pass `--file`.                                                                            |
+| A Go command does not find a target that a 1.x command finds                | The Go commands read the typed sections only. Add the target to `compose`, `kubernetes`, `cloudRun` or `databases`.          |
+| `environment "pr-123" is not defined` from a Go command                     | The Go commands accept only declared environments. Add it under `environments`, or use the 1.x command.                      |
 
 See also [Troubleshooting](/guides/troubleshooting/).
 

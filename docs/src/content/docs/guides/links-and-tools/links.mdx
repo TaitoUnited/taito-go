@@ -149,8 +149,7 @@ taito version
 ```
 
 `taito version --notes` prints the release notes (`CHANGELOG.md`) of the
-installed version and earlier ones. It reads them from the Taito CLI checkout
-or bundle; outside a checkout, set `TAITO_LEGACY_ROOT` to it.
+installed version and earlier ones. They are built into the binary.
 
 For a bug report, include the output of `taito version` and
 `taito doctor --output json`; see [Troubleshooting](/guides/troubleshooting/).
@@ -167,9 +166,6 @@ For a bug report, include the output of `taito version` and
   and open the URL yourself.
 - **`read project README: open …/README.md: no such file or directory`:** the
   project root has no `README.md`.
-- **`find release notes: find the compatibility runtime`:** the binary cannot
-  find the changelog that comes with the installation. Set
-  `TAITO_LEGACY_ROOT` to the Taito CLI checkout or bundle.
 - **`--notes does not support --output json`:** the release notes are text
   only.
 

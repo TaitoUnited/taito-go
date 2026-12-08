@@ -100,14 +100,9 @@ func (app *App) migrateExtension(directory string, write bool) error {
 		return err
 	}
 
-	root, err := bridge.FindLegacyRoot()
-
-	if err != nil {
-		return err
-	}
-
+	builtins := builtinPlugins()
 	builtin := func(command string) []extension.Anchor {
-		anchors, _ := bridge.BuiltinAnchors(filepath.Join(root, "legacy", "plugins"), command)
+		anchors, _ := bridge.BuiltinAnchors(builtins, command)
 		return anchors
 	}
 	migrated := 0

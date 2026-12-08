@@ -114,15 +114,7 @@ func checkAnchors(sources []settingSource, extensions []extensionCheck, manifest
 		return nil, nil
 	}
 
-	root, err := bridge.FindLegacyRoot()
-
-	if err != nil {
-		// Built-in Go steps need no files: without the compatibility
-		// runtime only built-in handler files are missing.
-		root = filepath.Join(os.TempDir(), "taito-cli")
-	}
-
-	return bridge.CheckAnchors(append(plugins, "basic"), append(roots, filepath.Join(root, "legacy", "plugins")), manifests)
+	return bridge.CheckAnchors(append(plugins, "basic"), append(roots, builtinPlugins()), manifests)
 }
 
 // writeAnchorProblems writes the problems of extension steps as lines of a

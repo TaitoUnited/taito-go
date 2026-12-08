@@ -33,6 +33,9 @@ type kubePod struct {
 	Metadata struct {
 		Name      string `json:"name"`
 		Namespace string `json:"namespace"`
+		// DeletionTimestamp is set while the pod is being deleted. Its
+		// phase stays Running until its containers have stopped.
+		DeletionTimestamp string `json:"deletionTimestamp"`
 	} `json:"metadata"`
 	Spec struct {
 		Containers []struct {
@@ -228,6 +231,12 @@ func (scope Scope) selectPod(ctx context.Context, target Target, operation strin
 
 	for _, pod := range items {
 		if target.MatchPod != nil && !target.MatchPod(pod.Metadata.Name) {
+			continue
+		}
+
+		// A pod that is being deleted, such as the old pod of a rollout,
+		// is not a pod of the target any more.
+		if pod.Metadata.DeletionTimestamp != "" {
 			continue
 		}
 

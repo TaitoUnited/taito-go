@@ -11,6 +11,8 @@ import (
 )
 
 const podList = `{"items": [
+  {"metadata": {"name": "app-server-0", "deletionTimestamp": "2026-01-01T00:00:00Z"}, "spec": {"containers": [{"name": "server"}]},
+   "status": {"phase": "Running"}},
   {"metadata": {"name": "app-server-b"}, "spec": {"containers": [{"name": "sidecar"}, {"name": "server"}]},
    "status": {"phase": "Running"}},
   {"metadata": {"name": "app-server-a"}, "spec": {"containers": [{"name": "server"}]},
@@ -41,6 +43,7 @@ func TestSelectPodOrdering(t *testing.T) {
 		indexSet  bool
 		want      string
 	}{
+		// app-server-0 is being deleted, so it is never selected.
 		{"exec", 0, false, "app-server-b"},
 		{"exec", 1, true, "app-server-c"},
 		// Unhealthy pods come first for logs without an index so that the

@@ -67,15 +67,16 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Fix:** collect `terraform output -json` and `helm status --output json`
   of the workflow steps into one JSON document.
 
-#### Many commands reject `--plan` (gap)
+#### `secret read`, `secret write` and the Kubernetes proxy reject `--plan` (gap)
 
-- **Symptom:** `database connect`, `status`, `dump`, `import`, `restore`,
-  every `database migrate` subcommand, `secret read` and `secret write`
-  reject `--plan`. `database proxy --plan` is refused for a Kubernetes proxy.
-- **Where:** `action()` in `internal/cli/commands_data.go` (and
-  `commands_data.go` around line 253 for the proxy).
-- **Fix:** print the planned client, Sqitch and provider commands, as the
-  other database commands do.
+- **Symptom:** `secret read` and `secret write` reject `--plan`.
+  `database proxy --plan` is refused for a Kubernetes proxy.
+- **Where:** `secretCommands` and `runDatabaseProxy` in
+  `internal/cli/commands_data.go`; `PortForwardCommand` in
+  `internal/kube/kube.go` finds the pod with kubectl before it builds the
+  command.
+- **Fix:** print the provider command that reads or writes the secret, and
+  the port-forward command with the selector in place of the pod name.
 
 #### Some commands need `TAITO_LEGACY_ROOT` (gap)
 

@@ -392,6 +392,75 @@ environments:
 	}
 }
 
+func TestDatabaseCommandsPrintPlans(t *testing.T) {
+	// The password variable is not set: a plan needs no credentials.
+	const config = `version: 1
+databases:
+  app: {dialect: postgres, host: db, name: demo, user: admin, passwordEnv: TAITO_TEST_UNSET_PASSWORD, migrationsDirectory: migrations}
+  shop: {dialect: mysql, host: db, name: shop, user: admin, passwordEnv: TAITO_TEST_UNSET_PASSWORD}
+environments:
+  dev: {}
+`
+
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"status", "app"}, "psql -h db -p 5432 -d demo -U admin -X -v ON_ERROR_STOP=1 -c "},
+		{[]string{"dump", "app", "out.sql"}, "pg_dump -h db -p 5432 -d demo -U admin -f "},
+		{[]string{"dump", "shop", "out.sql"}, "mysqldump --single-transaction --quick --lock-tables=false -p -h db -P 3306 -u admin -- shop"},
+		// A plan asks for no confirmation outside the local environment.
+		{[]string{"import", "--env", "dev", "--single-transaction", "app", "fix.sql"}, "fix.sql --single-transaction"},
+		{[]string{"import", "shop", "fix.sql"}, "mysql -p -h db -P 3306 -D shop -u admin"},
+		{[]string{"restore", "--env", "dev", "app", "backup.dump"}, "pg_restore -h db -p 5432 -d demo -U admin -- "},
+	} {
+		out := invoke(t, config, append([]string{"database", "--plan"}, test.args...)...)
+
+		if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, test.want) || strings.Contains(out.stdout, "PASSWORD") {
+			t.Errorf("%q: plan %q, ran %q: %v", test.args, out.stdout, out.runner.Text(), out.err)
+		}
+	}
+
+	out := invoke(t, config, "database", "connect", "--plan", "--output=json", "app")
+
+	var plan struct{ Steps []process.Command }
+
+	if err := json.Unmarshal([]byte(out.stdout), &plan); out.err != nil || err != nil || len(plan.Steps) != 1 || len(out.runner.Calls) != 0 {
+		t.Fatalf("json plan %q: %v, %v", out.stdout, out.err, err)
+	}
+
+	// Migrations need the Sqitch configuration, in a plan too.
+	directory := t.TempDir()
+	writeFile(t, filepath.Join(directory, "taito.yaml"), config)
+
+	migrate := func(args ...string) (string, *processtest.Runner, error) {
+		var stdout bytes.Buffer
+
+		runner := &processtest.Runner{}
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		err := run(context.Background(), app, append([]string{"database", "migrate"}, args...))
+
+		return stdout.String(), runner, err
+	}
+
+	if _, _, err := migrate("deploy", "--plan", "app"); err == nil || !strings.Contains(err.Error(), "Sqitch configuration") {
+		t.Fatalf("plan without sqitch.conf: %v", err)
+	}
+
+	writeFile(t, filepath.Join(directory, "migrations", "sqitch.conf"), "[core]\n")
+
+	stdout, runner, err := migrate("deploy", "--env", "dev", "--plan", "app", "--to", "users")
+
+	if err != nil || len(runner.Calls) != 0 || !strings.Contains(stdout, "sqitch -h db -p 5432 -d demo -u admin deploy --to users") ||
+		strings.Contains(stdout, "PASSWORD") {
+		t.Fatalf("migrate plan %q, ran %q: %v", stdout, runner.Text(), err)
+	}
+
+	if stdout, _, err := migrate("add", "--plan", "app", "users"); err != nil || !strings.Contains(stdout, "sqitch add users") {
+		t.Fatalf("add plan %q: %v", stdout, err)
+	}
+}
+
 func TestTaskEnvironmentHasTheSelectedEnvironment(t *testing.T) {
 	t.Setenv("TAITO_ENV", "stale")
 

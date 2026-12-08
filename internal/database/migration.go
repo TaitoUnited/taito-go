@@ -19,14 +19,25 @@ type Migration struct {
 
 // Run runs a Sqitch operation with options.
 func (migration Migration) Run(ctx context.Context, operation string, options []string) error {
+	step, err := migration.Command(operation, options)
+
+	if err != nil {
+		return err
+	}
+
+	return process.Use(migration.Runner).Run(ctx, step, migration.Streams)
+}
+
+// Command returns the sqitch command of an operation with options.
+func (migration Migration) Command(operation string, options []string) (process.Command, error) {
 	switch operation {
 	case "add", "deploy", "revert", "rebase", "log":
 	default:
-		return fmt.Errorf("unknown Sqitch operation %q", operation)
+		return process.Command{}, fmt.Errorf("unknown Sqitch operation %q", operation)
 	}
 
 	if _, err := os.Stat(filepath.Join(migration.Directory, "sqitch.conf")); err != nil {
-		return fmt.Errorf("inspect Sqitch configuration: %w", err)
+		return process.Command{}, fmt.Errorf("inspect Sqitch configuration: %w", err)
 	}
 
 	db := migration.Connection
@@ -52,5 +63,5 @@ func (migration Migration) Run(ctx context.Context, operation string, options []
 	step.Environment = db.Environment
 	step.Secrets = passwordSecret("SQITCH_PASSWORD", db.Password)
 
-	return process.Use(migration.Runner).Run(ctx, step, migration.Streams)
+	return step, nil
 }

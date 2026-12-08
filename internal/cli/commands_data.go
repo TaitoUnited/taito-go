@@ -30,7 +30,7 @@ func (app *App) databaseCommand() *cobra.Command {
 
 	action := func(use, short string, args cobra.PositionalArgs, example string, flags ...func(*pflag.FlagSet)) *cobra.Command {
 		return app.command(spec{
-			use: use, short: short, args: args, example: example, targets: databaseTargets,
+			use: use, short: short, args: args, example: example, plan: true, targets: databaseTargets,
 			flags: func(set *pflag.FlagSet) {
 				for _, add := range flags {
 					add(set)
@@ -73,6 +73,8 @@ func (app *App) databaseCommand() *cobra.Command {
 			action("import TARGET FILE", "Run an SQL file in a database", cobra.ExactArgs(2), examples(
 				"# Load a dump into the local database",
 				"taito database import database dev.sql",
+				"# Show the client command without running it",
+				"taito database import --env dev --plan database dev.sql",
 				"# Roll back every statement if one fails (PostgreSQL)",
 				"taito database import --env dev --single-transaction database fix.sql",
 			), func(flags *pflag.FlagSet) {
@@ -149,7 +151,7 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 		}
 	}
 
-	if changesDatabase[cmd.Name()] && !yes && config.Environment != "" && config.Environment != "local" {
+	if changesDatabase[cmd.Name()] && !yes && !app.plan && config.Environment != "" && config.Environment != "local" {
 		address := net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort()))
 		change := fmt.Sprintf("%s %s into database %q at %s (%s)", cmd.Name(), filepath.Base(request.File), db.Name, address, config.Environment)
 
@@ -158,10 +160,15 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 		}
 	}
 
-	connection, err := app.providers().DatabaseConnection(cmd.Context(), config, alias, true)
+	// A plan needs no password: it never prints one.
+	connection, err := app.providers().DatabaseConnection(cmd.Context(), config, alias, !app.plan)
 
 	if err != nil {
 		return err
+	}
+
+	if app.plan {
+		return app.execute(cmd.Context(), config, []process.Command{request.Command(connection)})
 	}
 
 	request.Runner, request.Streams = app.Runner, process.Terminal(app.Stdout)
@@ -172,7 +179,7 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 func (app *App) migrateCommand() *cobra.Command {
 	action := func(use, short, example string) *cobra.Command {
 		return app.command(spec{
-			use: use, short: short, example: example, args: cobra.MinimumNArgs(1), passthrough: true,
+			use: use, short: short, example: example, args: cobra.MinimumNArgs(1), passthrough: true, plan: true,
 			targets: targetsWhere(func(config project.Effective) map[string]project.Database { return config.Databases },
 				func(db project.Database) bool { return db.MigrationsDirectory != "" }),
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
@@ -195,6 +202,8 @@ func (app *App) migrateCommand() *cobra.Command {
 				"taito database migrate deploy database",
 				"# Put taito options before TARGET; the rest goes to sqitch",
 				"taito database migrate deploy --env dev database --to users",
+				"# Show the sqitch command without running it",
+				"taito database migrate deploy --env dev --plan database",
 			))),
 		described("Revert reverts deployed changes with sqitch revert: all of them, or those after the change that\n"+
 			"--to names. Sqitch asks for confirmation unless -y is given.",
@@ -223,7 +232,7 @@ func (app *App) runMigration(cmd *cobra.Command, config project.Effective, alias
 		return fmt.Errorf("configure migrationsDirectory for database target %q in %s", alias, config.Path)
 	}
 
-	connection, err := app.providers().DatabaseConnection(cmd.Context(), config, alias, operation != "add")
+	connection, err := app.providers().DatabaseConnection(cmd.Context(), config, alias, operation != "add" && !app.plan)
 
 	if err != nil {
 		return err
@@ -232,6 +241,16 @@ func (app *App) runMigration(cmd *cobra.Command, config project.Effective, alias
 	migration := database.Migration{
 		Directory: filepath.Join(config.Directory, db.MigrationsDirectory),
 		Dialect:   db.Dialect, Connection: connection, Runner: app.Runner, Streams: process.Terminal(app.Stdout),
+	}
+
+	if app.plan {
+		step, err := migration.Command(operation, options)
+
+		if err != nil {
+			return err
+		}
+
+		return app.execute(cmd.Context(), config, []process.Command{step})
 	}
 
 	return migration.Run(cmd.Context(), operation, options)

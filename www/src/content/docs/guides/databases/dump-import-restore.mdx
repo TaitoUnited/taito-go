@@ -119,11 +119,17 @@ with `taito database connect app`.
   </TabItem>
 </Tabs>
 
-<Aside type="caution" title="No preview">
-  `import` and `restore` have no `--plan` preview, and they do not ask for
-  confirmation without `--env` or in `local`. Check `--env` and the target
-  before you load data into a shared or production database, and take a dump
-  first.
+<Aside type="caution" title="Check the target first">
+  `import` and `restore` do not ask for confirmation without `--env` or in
+  `local`. Check `--env` and the target before you load data into a shared or
+  production database, and take a dump first. `--plan` prints the client
+  command, with the host and database, without running it or reading the
+  password:
+
+```sh
+taito database import --env dev --plan app dev.sql
+```
+
 </Aside>
 
 ## Troubleshooting

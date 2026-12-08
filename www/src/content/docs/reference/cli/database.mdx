@@ -23,6 +23,8 @@ taito database connect TARGET
 
 Connect opens an interactive SQL client on a database: `pgcli` when it is installed, otherwise `psql`, for PostgreSQL, and `mysql` for MySQL. It connects to the host and port of the database as its user, with the password from `passwordEnv` or `passwordSecret`. For a remote database behind a proxy, start `taito database proxy` in another terminal first.
 
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -48,6 +50,8 @@ taito database status TARGET
 
 Status lists the sessions of a PostgreSQL database: user, process ID, state, start time and how long the current query has run. It changes nothing; to end the sessions, use `taito database kill`.
 
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -69,6 +73,8 @@ taito database dump TARGET FILE
 ```
 
 Dump writes the contents of a database as SQL to `FILE`, with `pg_dump` for PostgreSQL and `mysqldump` for MySQL. An existing `FILE` is replaced only when the dump succeeds. Load the dump with `taito database import`.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
 
@@ -94,6 +100,8 @@ taito database import TARGET FILE
 
 Import runs the SQL statements of `FILE` in a database with `psql` or `mysql`, and stops at the first statement that fails. The statements before it stay applied, unless `--single-transaction` rolls them all back (PostgreSQL only). Outside the local environment, it asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -113,6 +121,8 @@ Import runs the SQL statements of `FILE` in a database with `psql` or `mysql`, a
 ```sh
 # Load a dump into the local database
 taito database import database dev.sql
+# Show the client command without running it
+taito database import --env dev --plan database dev.sql
 # Roll back every statement if one fails (PostgreSQL)
 taito database import --env dev --single-transaction database fix.sql
 ```
@@ -126,6 +136,8 @@ taito database restore TARGET FILE
 ```
 
 Restore restores an archive that `pg_dump --format=custom` wrote into a PostgreSQL database, with `pg_restore`. Outside the local environment, it asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required. For SQL dumps, use `taito database import`.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
 
@@ -283,6 +295,8 @@ taito database migrate add TARGET [SQITCH OPTION ...]
 
 Add creates the deploy, revert and verify scripts of a new change in the `migrationsDirectory` of a database, and adds the change to the Sqitch plan, with `sqitch add`. It does not connect to the database.
 
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
 Put taito options, such as `--env`, before `TARGET`: taito stops reading options there and passes the arguments after `TARGET` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `TARGET`.
 
 **Arguments**
@@ -309,6 +323,8 @@ taito database migrate deploy TARGET [SQITCH OPTION ...]
 
 Deploy applies the changes of the Sqitch plan that the database does not have yet, with `sqitch deploy`. Use `--to` to stop at a change.
 
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
 Put taito options, such as `--env`, before `TARGET`: taito stops reading options there and passes the arguments after `TARGET` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `TARGET`.
 
 **Arguments**
@@ -324,6 +340,8 @@ Put taito options, such as `--env`, before `TARGET`: taito stops reading options
 taito database migrate deploy database
 # Put taito options before TARGET; the rest goes to sqitch
 taito database migrate deploy --env dev database --to users
+# Show the sqitch command without running it
+taito database migrate deploy --env dev --plan database
 ```
 
 ## taito database migrate revert
@@ -335,6 +353,8 @@ taito database migrate revert TARGET [SQITCH OPTION ...]
 ```
 
 Revert reverts deployed changes with `sqitch revert`: all of them, or those after the change that `--to` names. Sqitch asks for confirmation unless `-y` is given.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Put taito options, such as `--env`, before `TARGET`: taito stops reading options there and passes the arguments after `TARGET` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `TARGET`.
 
@@ -362,6 +382,8 @@ taito database migrate rebase TARGET [SQITCH OPTION ...]
 
 Rebase reverts changes and deploys them again with `sqitch rebase`, such as after editing a change that only your local database has.
 
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
 Put taito options, such as `--env`, before `TARGET`: taito stops reading options there and passes the arguments after `TARGET` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `TARGET`.
 
 **Arguments**
@@ -387,6 +409,8 @@ taito database migrate log TARGET [SQITCH OPTION ...]
 ```
 
 Log prints the deployment history of a database with `sqitch log`. It changes nothing.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Put taito options, such as `--env`, before `TARGET`: taito stops reading options there and passes the arguments after `TARGET` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `TARGET`.
 

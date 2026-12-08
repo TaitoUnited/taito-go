@@ -73,10 +73,7 @@ type Request struct {
 
 // Run runs the database client for the request on connection.
 func (request Request) Run(ctx context.Context, connection Connection) error {
-	if request.File != "" && connection.Directory != "" && !filepath.IsAbs(request.File) {
-		request.File = filepath.Join(connection.Directory, request.File)
-	}
-
+	request.File = request.path(connection)
 	command := request.client(connection)
 	runner := process.Use(request.Runner)
 
@@ -102,6 +99,32 @@ func (request Request) Run(ctx context.Context, connection Connection) error {
 	}
 
 	return runner.Run(ctx, command, request.Streams)
+}
+
+// Command returns the client command that Run runs on connection, for
+// plans. Two things are not part of the command: a PostgreSQL dump is
+// staged next to the file and renamed when it succeeds, and the MySQL
+// clients write a dump to the file from stdout and read an import from it
+// on stdin.
+func (request Request) Command(connection Connection) process.Command {
+	request.File = request.path(connection)
+	command := request.client(connection)
+
+	if request.Operation == "dump" && request.Dialect == "postgres" {
+		command = command.With("-f", request.File)
+	}
+
+	return command
+}
+
+// path returns the file of the request, resolved against the directory of
+// connection.
+func (request Request) path(connection Connection) string {
+	if request.File != "" && connection.Directory != "" && !filepath.IsAbs(request.File) {
+		return filepath.Join(connection.Directory, request.File)
+	}
+
+	return request.File
 }
 
 func Parse(args []string) (Request, error) {

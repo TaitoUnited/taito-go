@@ -99,6 +99,13 @@ Put Taito options, such as `--env`, before the target. Everything after the
 target goes to Sqitch; Taito refuses `--plan`, and `--env` with an environment
 name, in that position, because they are almost always misplaced.
 
+To see the Sqitch command without running it, put `--plan` before the target.
+A plan reads no password:
+
+```sh
+taito database migrate deploy --env dev --plan app
+```
+
 ## Variations
 
 <Tabs>
@@ -171,8 +178,6 @@ name, in that position, because they are almost always misplaced.
   options go to Sqitch. Taito refuses the command with exit status 2 and
   prints the corrected command line. Write
   `taito database migrate deploy --env dev app --to users`.
-- **`does not support --plan`:** the `migrate` commands have no preview. Add
-  `--verbose` to see the Sqitch command as it runs.
 - **Sqitch cannot connect:** for a remote database, start the proxy first, and
   check `host` and `port` with `taito config explain --env dev`.
 - **The registry is in another schema or database than expected:** Sqitch

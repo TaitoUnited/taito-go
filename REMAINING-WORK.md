@@ -4,7 +4,7 @@ What is left before the Go version of Taito CLI replaces 1.x. The Go version now
 
 ## 1. Verify in real projects
 
-Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state, and the `kubernetes`, `helm` and Kubernetes `secret` commands and the Helm steps of the workflows against a k3s cluster.
+Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state, the `kubernetes`, `helm` and Kubernetes `secret` commands and the Helm steps of the workflows against a k3s cluster, and the `compose` and `task` commands against real Docker Compose.
 
 - **Local commands first:** `doctor`, `config validate/explain/migrate`, `compose`, `task`, `links`, `database` against a local proxy. Follow the [development setup](docs/src/content/docs/contributing/development-setup.mdx) page to run a build against a project.
 - **Remote environments:** `environment apply/destroy`, `deploy`, `image`, `helm`, `terraform`, `kubernetes`, `cloud-run`, `secret`, on one non-production environment per provider that projects actually use.
@@ -22,7 +22,8 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 - **More Kubernetes:** `kubernetes logs`, `forward`, `shell` and `edit`, which follow or need a terminal, `status --all`, and `database proxy` with a Kubernetes proxy: the port-forward listens inside the kubectl container of the suite, so the client must share its network.
 - **Helm 3:** the suite runs Helm 4 only; run the Helm cases with the Helm version of the tools image too.
 - **More Terraform:** `backendConfigs`, `initOptions`, `importState` and tasks in workflows.
-- **Compose and tasks:** `compose` commands and container tasks against real Docker Compose; fold in what `./test/compose-preview` checks.
+- **More Compose:** `compose logs` and `shell`, which follow or need a terminal, `--index` with replicas, `start --clean` and `down --volumes`. `./test/compose-preview` still covers the 1.x launcher against Compose; drop it with the 1.x runtime.
+- **More tasks:** `secretEnv`, `secretRefs` and plugin tasks.
 - **Recorded fixtures:** capture real tool output (`helm status --output json`, `terraform output -json`, `kubectl get pods -o json`) from the suite into `testdata/` and feed it to the unit-test mocks in place of hand-written JSON.
 - **Golden files** for plans and JSON output, with an update flag, where tests now match substrings.
 - **Tool versions:** pin the images of the suite to the versions in the tools image (`docker/install-runtime`).

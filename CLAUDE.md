@@ -42,7 +42,7 @@ Run the ones that cover what you changed.
 
   If bats is missing from that path, ask the owner. `verify.log` is ignored by Git.
 
-- **Integration, after changing a command that the suite covers** (the `database`, `environment`, `terraform`, `kubernetes`, `helm` and `secret` commands so far): `make test-integration`. It needs Docker.
+- **Integration, after changing a command that the suite covers** (the `database`, `environment`, `terraform`, `kubernetes`, `helm`, `secret`, `compose` and `task` commands so far): `make test-integration`. It needs Docker.
 - **Catalogue and preview:** `./test/catalogue --check` and `bash test/go-preview`
 - **Docs, in `docs/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npx prettier --check .`
 - **After changing commands, flags or the config model:** `make docs`. A test (`TestReferenceIsCurrent`) fails when the generated reference is out of date.

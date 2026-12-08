@@ -231,6 +231,47 @@ exec %q run --rm --interactive --network %s --user "$(id -u):$(id -g)" \
 	}
 }
 
+// dockerClient puts the real docker on the PATH of taito, with the Compose
+// and Buildx plugins of the host and its Docker endpoint, but with a
+// configuration directory of its own: taito gets no registry credentials.
+func (p *project) dockerClient() {
+	p.t.Helper()
+
+	binary, err := exec.LookPath("docker")
+
+	if err != nil {
+		p.t.Fatal(err)
+	}
+
+	if err := os.Symlink(binary, filepath.Join(p.tools, "docker")); err != nil {
+		p.t.Fatal(err)
+	}
+
+	config := filepath.Join(filepath.Dir(p.root), "docker")
+	plugins := filepath.Join(config, "cli-plugins")
+
+	if err := os.MkdirAll(plugins, 0o755); err != nil {
+		p.t.Fatal(err)
+	}
+
+	listed := docker(p.t, "info", "--format", `{{range .ClientInfo.Plugins}}{{.Name}}={{.Path}}{{"\n"}}{{end}}`)
+
+	for _, line := range strings.Fields(listed) {
+		name, path, _ := strings.Cut(line, "=")
+
+		if name != "compose" && name != "buildx" {
+			continue
+		}
+
+		if err := os.Symlink(path, filepath.Join(plugins, filepath.Base(path))); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+
+	p.setenv("DOCKER_CONFIG", config)
+	p.setenv("DOCKER_HOST", strings.TrimSpace(docker(p.t, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")))
+}
+
 type result struct {
 	stdout, stderr string
 	code           int

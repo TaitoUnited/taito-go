@@ -339,14 +339,16 @@ func TestPrintConfigurationMasksSecrets(t *testing.T) {
 	step, output, _ := testStep(t, nil)
 	step.environment = []string{
 		"taito_project=acme", "secret_value_1=hunter2", "default_secret_value_2=hunter3", "taito_auth_id_token=jwt",
-		"AWS_SECRET_ACCESS_KEY=aws", "DO_API_KEY=do", "secret_name_1=db.password",
+		"AWS_SECRET_ACCESS_KEY=aws-hunter4", "DO_API_KEY=do-hunter5", "secret_name_1=db.password",
 	}
 
 	if err := step.printConfiguration(); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, value := range []string{"hunter2", "hunter3", "jwt", "=aws", "=do"} {
+	// The values are unlike anything in the environment of the test, which
+	// is printed too.
+	for _, value := range []string{"hunter2", "hunter3", "jwt", "aws-hunter4", "do-hunter5"} {
 		if strings.Contains(output.String(), value) {
 			t.Fatalf("printed %q: %s", value, output)
 		}

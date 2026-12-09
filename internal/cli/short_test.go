@@ -8,6 +8,12 @@ import (
 )
 
 const shortConfig = `version: 1
+links:
+  app:
+    url: http://localhost:8080
+secrets:
+  api-key: {google: {project: demo, name: api-key}}
+  session: {google: {project: demo, name: session}}
 tasks:
   test:
     command: [npm, test]
@@ -92,6 +98,13 @@ func TestShortCommands(t *testing.T) {
 		{"db deploy:dev", "database migrate deploy --env dev main"},
 		{"db add users", "database migrate add main users"},
 		{"-v --plan db proxy:dev 5433", "-v --plan database proxy --env dev main 5433"},
+		// Environments and secrets.
+		{"env apply:dev", "environment apply --env dev"},
+		{"env apply:dev --dry-run", "environment apply --env dev --dry-run"},
+		{"--env dev env info", "--env dev environment info"},
+		{"secret show:dev api-key", "secret read --env dev api-key"},
+		{"secret update:dev api-key --file key.txt", "secret write --env dev api-key --file key.txt"},
+		{"secret rotate:dev session", "secret generate --replace --env dev session"},
 		// Tasks of the project; a target is part of the name or an argument.
 		{"test", "task run test"},
 		{"test --watch", "task run test --watch"},
@@ -121,6 +134,9 @@ func TestShortCommandErrors(t *testing.T) {
 		{"status:server:dev", "use taito status:dev"},
 		{"exec:server:prod env", "no exec for Cloud Run"},
 		{"--env dev logs:server:dev", "select the environment once"},
+		{"env apply:server:dev", "env apply takes an environment and no target"},
+		{"secret show:dev", "name the secret, as in taito secret show:dev api-key; the secrets are api-key, session"},
+		{"auth:dev", "sign in with the tool of the provider"},
 		{"init --clean", "has no task init"},
 		{"unit:server", "has no task unit"},
 		{"test:a:b", `"b" is not an environment`},
@@ -145,7 +161,7 @@ func TestShortCommandErrors(t *testing.T) {
 // Other commands, and the projects that the compatibility runtime runs
 // with their plugins, are left alone.
 func TestShortCommandsLeaveTheRest(t *testing.T) {
-	for _, args := range []string{"deploy:server", "db details", "db", "db:dev", "auth:dev", "zone:a:b", "open client", "compose start", "--help", ""} {
+	for _, args := range []string{"deploy:server", "db details", "db", "db:dev", "env", "env merge:dev", "secret export:dev", "zone:a:b", "open client", "compose start", "--help", ""} {
 		app := shortApp(t, shortConfig)
 
 		if got, translated, err := app.shortCommand(newRoot(app), strings.Fields(args)); translated || err != nil {
@@ -182,6 +198,14 @@ func TestShortCommandRuns(t *testing.T) {
 		t.Fatalf("test:server: %v\n%s", out.err, out.stdout)
 	}
 
+	if out = invoke(t, shortConfig, "--plan", "open", "app:dev"); out.err != nil || !strings.Contains(out.stdout, "http://localhost:8080") {
+		t.Fatalf("open app:dev: %v\n%s", out.err, out.stdout)
+	}
+
+	if out = invoke(t, shortConfig, "--plan", "secret", "show:dev", "api-key"); out.err != nil || !strings.Contains(out.stdout, "secrets versions access latest --secret=api-key") {
+		t.Fatalf("secret show:dev: %v\n%s", out.err, out.stdout)
+	}
+
 	// The help of a short command is that of its Go command.
 	if out = invoke(t, shortConfig, "start", "--help"); out.err != nil || !strings.Contains(out.stdout, "Usage: taito compose start [SERVICE]") {
 		t.Fatalf("start --help: %v\n%s", out.err, out.stdout)
@@ -189,5 +213,31 @@ func TestShortCommandRuns(t *testing.T) {
 
 	if out = invoke(t, "", "--help"); !strings.Contains(out.stdout, "Short commands") {
 		t.Fatalf("root help: %s", out.stdout)
+	}
+}
+
+func TestShortOpen(t *testing.T) {
+	for _, test := range []struct{ args, want string }{
+		{"open app:dev", "open --env dev app"},
+		{"open app:local", "open app"},
+		{"-n open app:prod", "-n open --env prod app"},
+		// Left for the open command to report.
+		{"open app", "open app"},
+		{"open app:nope", "open app:nope"},
+		{"--env dev open app:prod", "--env dev open app:prod"},
+		{"links", "links"},
+	} {
+		app := shortApp(t, shortConfig)
+
+		if got := strings.Join(app.shortOpen(newRoot(app), strings.Fields(test.args)), " "); got != test.want {
+			t.Errorf("%q: %q; want %q", test.args, got, test.want)
+		}
+	}
+
+	// The compatibility runtime opens the links of a project that it runs.
+	app := shortApp(t, shortConfig+"legacy:\n  plugins: [links-global]\n")
+
+	if got := strings.Join(app.shortOpen(newRoot(app), []string{"open", "app:dev"}), " "); got != "open app:dev" {
+		t.Errorf("a legacy section: %q", got)
 	}
 }

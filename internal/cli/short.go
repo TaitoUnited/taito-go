@@ -40,6 +40,24 @@ var shortDatabase = map[string][]string{
 	"rebase": {"migrate", "rebase"}, "log": {"migrate", "log"},
 }
 
+// shortEnvironments maps the short environment commands, taito env NAME,
+// to their commands.
+var shortEnvironments = map[string][]string{
+	"apply": {"environment", "apply"}, "destroy": {"environment", "destroy"}, "init": {"environment", "init"},
+	"output": {"environment", "output"}, "info": {"environment", "info"},
+}
+
+// shortSecrets maps the short secret commands, taito secret NAME, to their
+// commands.
+var shortSecrets = map[string][]string{
+	"show":   {"secret", "read"},
+	"update": {"secret", "write"},
+	"rotate": {"secret", "generate", "--replace"},
+}
+
+// shortGroups are the short commands of two words, by the first.
+var shortGroups = map[string]map[string][]string{"db": shortDatabase, "env": shortEnvironments, "secret": shortSecrets}
+
 // shortTasks are the names of Taito CLI 1.x that ran the scripts of a
 // project. As short commands they run the project task of the same name,
 // and fail without one instead of doing nothing in the other route.
@@ -55,6 +73,12 @@ const shortCommandHelp = `Short commands, in a project without a legacy section 
   db NAME[:TARGET][:ENV]
       taito database NAME; add, deploy, revert, rebase and log are those of
       taito database migrate. TARGET may be left out with one database.
+  env apply, destroy, init, output and info, as env NAME:ENV
+      taito environment NAME
+  secret show[:ENV] SECRET, secret update[:ENV] SECRET, secret rotate[:ENV] SECRET
+      taito secret read, taito secret write and taito secret generate --replace
+  open LINK[:ENV]
+      taito open LINK
   TASK[:TARGET][:ENV]
       taito task run TASK, for a task of the project such as test or init.
       With a target, the task TASK-TARGET, or else TASK with TARGET as its
@@ -81,17 +105,20 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	words, used := []string{name}, 1
 	_, workload := shortWorkloads[name]
 
-	if name == "db" && address == "" && len(rest) > 1 {
+	group, grouped := shortGroups[name]
+	kind := name
+
+	if grouped && address == "" && len(rest) > 1 {
 		var sub string
 
 		sub, address, _ = strings.Cut(rest[1], ":")
-		words, used = shortDatabase[sub], 2
-		name = "db " + sub
+		words, used = group[sub], 2
+		name += " " + sub
 	} else if !workload {
 		words = nil
 	}
 
-	task := words == nil && name != "db" && name != "" && !strings.HasPrefix(name, "-")
+	task := words == nil && !grouped && name != "" && !strings.HasPrefix(name, "-")
 
 	if words == nil && !task {
 		return nil, false, nil
@@ -121,7 +148,7 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 
 	// A name that is no task of the project is a command of the other
 	// route, whatever its address looks like.
-	if _, defined := base.Tasks[name]; task && err != nil && !defined && !slices.Contains(shortTasks, name) {
+	if _, defined := base.Tasks[name]; task && err != nil && !defined && name != "auth" && !slices.Contains(shortTasks, name) {
 		return nil, false, nil
 	}
 
@@ -146,16 +173,24 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	switch {
 	case task:
 		if words = shortTask(name, target, config); words == nil {
-			if !slices.Contains(shortTasks, name) {
+			switch {
+			case name == "auth":
+				err = fmt.Errorf("there is no auth in the Go commands, which do not sign in for you: sign in with "+
+					"the tool of the provider, such as gcloud auth login, aws sso login, az login or docker login, "+
+					"and check the tools with %s doctor", rootName)
+			case slices.Contains(shortTasks, name):
+				err = fmt.Errorf("%s has no task %s; define it under tasks, and see %s task list", config.Path, name, rootName)
+			default:
 				return nil, false, nil
 			}
-
-			err = fmt.Errorf("%s has no task %s; define it under tasks, and see %s task list", config.Path, name, rootName)
 		}
 
 		target = ""
 	case workload:
 		words, err = shortWorkload(name, target, env+selected, config)
+	case kind != "db":
+		err = shortGrouped(kind, name, target, env+selected, rest[used:], config)
+		words = slices.Clone(words)
 	default:
 		words = slices.Concat([]string{"database"}, words)
 
@@ -177,6 +212,67 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	}
 
 	return slices.Concat(globals, words, rest[used:]), true, nil
+}
+
+// shortGrouped checks a short environment or secret command, whose address
+// is an environment alone: the secret commands need the name of a secret,
+// which the commands of Taito CLI 1.x did not.
+func shortGrouped(kind, name, target, env string, arguments []string, config project.Effective) error {
+	if target != "" {
+		return fmt.Errorf("%s takes an environment and no target: %s %s:ENV", name, rootName, name)
+	}
+
+	if kind != "secret" || len(arguments) > 0 {
+		return nil
+	}
+
+	address := name
+
+	if env != "" {
+		address += ":" + env
+	}
+
+	names := slices.Sorted(maps.Keys(config.Secrets))
+
+	if len(names) == 0 {
+		return fmt.Errorf("%s has no secrets", config.Path)
+	}
+
+	return fmt.Errorf("name the secret, as in %s %s %s; the secrets are %s", rootName, address, names[0], strings.Join(names, ", "))
+}
+
+// shortOpen translates open LINK:ENV, the address of Taito CLI 1.x, to
+// open --env ENV LINK. ENV is an environment of the project or local;
+// anything else stays a link name, for the open command to report.
+func (app *App) shortOpen(root *cobra.Command, args []string) []string {
+	rest := withoutGlobals(root, args)
+	globals := args[:len(args)-len(rest)]
+
+	if len(rest) != 2 || rest[0] != "open" || app.legacyOpen(args) {
+		return args
+	}
+
+	split := strings.LastIndex(rest[1], ":")
+
+	if split <= 0 {
+		return args
+	}
+
+	link, env := rest[1][:split], rest[1][split+1:]
+	file, err := app.load()
+
+	if err != nil {
+		return args
+	}
+
+	switch _, global := globalEnvironment(root, globals); {
+	case env == "local" && !global:
+		return slices.Concat(globals, []string{"open", link})
+	case slices.Contains(file.Environments(), env) && !global:
+		return slices.Concat(globals, []string{"open", "--env", env, link})
+	default:
+		return args
+	}
 }
 
 // shortTask returns the command of a short task command, or nil when the

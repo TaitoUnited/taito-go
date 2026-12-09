@@ -222,20 +222,25 @@ other errors, `2` for invalid arguments or options (with a pointer to
 The most used commands have a short form, with the target and the environment
 in the command as in Taito CLI 1.x:
 
-| Short command                                          | Runs                                                               |
-| ------------------------------------------------------ | ------------------------------------------------------------------ |
-| `taito start[:TARGET]`, `taito stop[:TARGET]`          | `taito compose start [TARGET]`, `taito compose stop [TARGET]`      |
-| `taito down`                                           | `taito compose down`                                               |
-| `taito restart[:TARGET]`, `taito status`               | `taito compose restart [TARGET]`, `taito compose status`           |
-| `taito logs:TARGET`, `taito shell:TARGET`              | `taito compose logs TARGET`, `taito compose shell TARGET`          |
-| `taito exec:TARGET COMMAND`                            | `taito compose exec TARGET COMMAND`                                |
-| `taito restart:TARGET:ENV`, `taito logs:TARGET:ENV`    | `taito kubernetes …` or `taito cloud-run …` `--env ENV TARGET`     |
-| `taito shell:TARGET:ENV`, `taito exec:TARGET:ENV …`    | the same; Cloud Run has no `exec`                                  |
-| `taito status:ENV`                                     | `taito kubernetes status --env ENV` or `taito cloud-run status`    |
-| `taito db NAME[:TARGET][:ENV]`                         | `taito database NAME --env ENV TARGET`                             |
-| `taito db add`, `deploy`, `revert`, `rebase` and `log` | `taito database migrate NAME --env ENV TARGET`                     |
-| `taito TASK[:ENV]`, such as `taito test`               | `taito task run --env ENV TASK`                                    |
-| `taito TASK:TARGET[:ENV]`, such as `taito test:server` | `taito task run TASK-TARGET`, or else `taito task run TASK TARGET` |
+| Short command                                              | Runs                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ |
+| `taito start[:TARGET]`, `taito stop[:TARGET]`              | `taito compose start [TARGET]`, `taito compose stop [TARGET]`      |
+| `taito down`                                               | `taito compose down`                                               |
+| `taito restart[:TARGET]`, `taito status`                   | `taito compose restart [TARGET]`, `taito compose status`           |
+| `taito logs:TARGET`, `taito shell:TARGET`                  | `taito compose logs TARGET`, `taito compose shell TARGET`          |
+| `taito exec:TARGET COMMAND`                                | `taito compose exec TARGET COMMAND`                                |
+| `taito restart:TARGET:ENV`, `taito logs:TARGET:ENV`        | `taito kubernetes …` or `taito cloud-run …` `--env ENV TARGET`     |
+| `taito shell:TARGET:ENV`, `taito exec:TARGET:ENV …`        | the same; Cloud Run has no `exec`                                  |
+| `taito status:ENV`                                         | `taito kubernetes status --env ENV` or `taito cloud-run status`    |
+| `taito db NAME[:TARGET][:ENV]`                             | `taito database NAME --env ENV TARGET`                             |
+| `taito db add`, `deploy`, `revert`, `rebase` and `log`     | `taito database migrate NAME --env ENV TARGET`                     |
+| `taito env apply:ENV`, `destroy`, `init`, `output`, `info` | `taito environment NAME --env ENV`                                 |
+| `taito secret show:ENV SECRET`                             | `taito secret read --env ENV SECRET`                               |
+| `taito secret update:ENV SECRET`                           | `taito secret write --env ENV SECRET`                              |
+| `taito secret rotate:ENV SECRET`                           | `taito secret generate --replace --env ENV SECRET`                 |
+| `taito open LINK:ENV`                                      | `taito open --env ENV LINK`                                        |
+| `taito TASK[:ENV]`, such as `taito test`                   | `taito task run --env ENV TASK`                                    |
+| `taito TASK:TARGET[:ENV]`, such as `taito test:server`     | `taito task run TASK-TARGET`, or else `taito task run TASK TARGET` |
 
 - **The environment** is the last part, an environment of `taito.yaml` or
   `local`. Without one the command runs the local Compose project. With one it
@@ -249,6 +254,12 @@ in the command as in Taito CLI 1.x:
   the task `TASK` with the target as its first argument. The names `init`,
   `install`, `lint`, `unit` and `test` fail with a pointer to `tasks` when the
   project has no such task. See [Tasks](/extend/tasks/).
+- **The secret commands** need the name of a secret; they do not go through
+  all of them as in Taito CLI 1.x. `taito secret update` reads the new value
+  from stdin or `--file`, and `taito secret rotate` stores a random one.
+- **`taito auth`** has no Go command, since taito does not sign in for you: it
+  fails and names the provider tools to sign in with, unless the project has a
+  task `auth`.
 - **Options and arguments** after the command go to the Go command:
   `taito start --detach --clean`, `taito db dump:dev backup.sql`,
   `taito --plan restart:server:dev`. `taito start --help` shows the help of

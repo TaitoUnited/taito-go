@@ -144,7 +144,7 @@ func run(ctx context.Context, app *App, args []string) error {
 	}
 
 	root := newRoot(app)
-	native := withoutQuiet(args)
+	native := app.shortOpen(root, withoutQuiet(args))
 
 	switch {
 	case len(native) == 1 && native[0] == "--version":

@@ -460,7 +460,10 @@ environment as `--env`, such as `taito database connect --env dev server`.
 <Aside>
   The old command names keep working: a command that is not a Go command runs in
   the compatibility runtime. A command marked "None" has no Go equivalent yet;
-  keep using the old name or write a [task](/extend/tasks/).
+  keep using the old name or write a [task](/extend/tasks/). Without a `legacy`
+  section and a `taito-config.sh`, the most used names (`start`, `stop`, `down`,
+  `restart`, `status`, `logs`, `shell`, `exec` and `db …`) run their Go commands
+  instead; see [Short commands](/start/command-line-basics/#short-commands).
 </Aside>
 
 <Aside type="caution" title="-o means --output">

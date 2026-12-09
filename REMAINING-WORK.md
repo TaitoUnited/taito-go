@@ -128,6 +128,22 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   deprecation period. The doc comments and the reference describe the
   current behaviour.
 
+#### Short commands cover only containers and databases (gap)
+
+- **Symptom:** in a project without a `legacy` section and a
+  `taito-config.sh`, `taito start`, `stop`, `down`, `restart`, `status`,
+  `logs`, `shell`, `exec` and `taito db …` run their Go commands
+  (`internal/cli/short.go`). The other 1.x names that people type daily
+  still go to the compatibility runtime, which has no plugins in such a
+  project and does nothing: `test`, `init`, `unit`, `build` and `install`
+  (project tasks), `auth`, `secret show`, `update` and `rotate`,
+  `env apply` and `open NAME:ENV`. Completion does not list the short
+  commands either.
+- **Fix:** map a 1.x script name to `taito task run NAME` when the project
+  has that task, add the secret and environment names, and list the short
+  commands in completion. `taito start` could then also run a task or hook
+  that the project names, such as fetching local secrets.
+
 ### Plugins and extensions
 
 #### Plugin steps and hooks join only 1.x workflows (gap)

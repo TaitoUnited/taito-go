@@ -157,6 +157,16 @@ func run(ctx context.Context, app *App, args []string) error {
 		return root.ExecuteContext(ctx)
 	}
 
+	if short, translated, err := app.shortCommand(root, native); translated {
+		if err != nil {
+			return err
+		}
+
+		root.SetArgs(short)
+
+		return root.ExecuteContext(ctx)
+	}
+
 	mode, prefix, discover := discovery(args)
 
 	if discover {

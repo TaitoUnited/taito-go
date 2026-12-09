@@ -231,6 +231,7 @@ func writeRootHelp(out io.Writer, root *cobra.Command) error {
 		fmt.Fprintf(&help, "  %s\n      %s\n", synopsis(cmd), cmd.Short)
 	}
 
+	help.WriteString("\n" + shortCommandHelp)
 	help.WriteString("\nOptions for every Go command\n")
 	help.WriteString(root.PersistentFlags().FlagUsages())
 	help.WriteString("\nExisting Taito commands are available through the Bash launcher.\n")

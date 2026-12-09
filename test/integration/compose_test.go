@@ -95,6 +95,26 @@ tasks:
 		}
 	})
 
+	// The short commands of Taito CLI 1.x run the same commands.
+	t.Run("short commands", func(t *testing.T) {
+		if got := p.ok("", "exec:web", "printenv", "GREETING"); strings.TrimSpace(got) != "hello" {
+			t.Fatalf("exec:web: %q", got)
+		}
+
+		p.ok("", "stop:jobs")
+
+		if out := p.taito("", "exec:jobs", "true"); out.code == 0 {
+			t.Fatal("exec in a service that stop:jobs stopped succeeded")
+		}
+
+		p.ok("", "start", "--detach")
+		p.ok("", "exec:jobs", "true")
+
+		if out := p.ok("", "status"); !strings.Contains(out, name+"-worker-1") {
+			t.Fatalf("status: %s", out)
+		}
+	})
+
 	t.Run("exec", func(t *testing.T) {
 		if got := p.ok("", "compose", "exec", "web", "printenv", "GREETING"); strings.TrimSpace(got) != "hello" {
 			t.Fatalf("GREETING: %q", got)

@@ -66,3 +66,17 @@
   width: 100%;
   height: auto;
 }
+
+/* Top-level sidebar headings, a step smaller than Starlight's. */
+.sidebar-content .large {
+  font-size: var(--sl-text-base);
+}
+
+/* Sidebar groups inside a group, such as the ones under "Guides": the size of
+   a link and a medium weight, so that they do not look like top-level
+   headings. */
+.sidebar-content details details > summary .large {
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+  color: var(--sl-color-gray-1);
+}

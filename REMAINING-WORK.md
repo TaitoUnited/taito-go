@@ -20,9 +20,9 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 `test/integration` runs the built binary against real tools in pinned container images and backends in local Docker containers. Mocks prove that Taito calls a tool as intended; only this suite proves that the tool accepts the call. Next, in order:
 
 - **More Kubernetes:** `kubernetes status --all` without `kubernetes.selector` (node details and usage) and `--all-namespaces`, `logs` of a failing pod and of another container, and the commands with a terminal (`shell`, `exec` and `database connect` with `--tty`), which need a pseudo-terminal in the harness.
-- **More Terraform:** `backendConfigs`, `initOptions`, `importState` and tasks in workflows.
-- **More Compose:** `compose logs` and `shell`, which follow or need a terminal, `--index` with replicas, `start --clean` and `down --volumes`. `./test/compose-preview` still covers the 1.x launcher against Compose; drop it with the 1.x runtime.
-- **More tasks:** `secretEnv`, `secretRefs` and plugin tasks.
+- **More Terraform:** a remote backend, such as the `http` backend against a local server, and `workspace`.
+- **More Compose:** `compose shell`, which needs a terminal, and orphan containers with `start --clean`. `./test/compose-preview` still covers the 1.x launcher against Compose; drop it with the 1.x runtime.
+- **More tasks:** plugin tasks.
 - **Recorded fixtures:** capture real tool output (`helm status --output json`, `terraform output -json`, `kubectl get pods -o json`) from the suite into `testdata/` and feed it to the unit-test mocks in place of hand-written JSON.
 - **Golden files** for plans and JSON output, with an update flag, where tests now match substrings.
 - **Tool versions:** the suite runs its tools from their own images by default, and from a `taito-tools` image with `TAITO_TOOLS_IMAGE`. Make the `taito-tools` image the default when CI can build or pull it, and keep the separate images only for what it lacks (Helm 3).

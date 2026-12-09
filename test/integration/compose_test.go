@@ -18,11 +18,17 @@ const composeFile = `services:
       GREETING: hello
     network_mode: none
     stop_signal: SIGKILL
+    volumes:
+      - state:/state
   worker:
     image: busybox:1.37
     command: [sh, -c, "echo worker started; sleep infinity"]
     network_mode: none
     stop_signal: SIGKILL
+    deploy:
+      replicas: 2
+volumes:
+  state:
 `
 
 func TestComposeCommandsAndTasks(t *testing.T) {
@@ -61,6 +67,31 @@ tasks:
 
 		if out := p.ok("", "compose", "status"); !strings.Contains(out, name+"-app-1") || !strings.Contains(out, name+"-worker-1") {
 			t.Fatalf("status: %s", out)
+		}
+	})
+
+	// --index counts the replicas of a service from zero.
+	t.Run("replicas", func(t *testing.T) {
+		first := strings.TrimSpace(p.ok("", "compose", "exec", "--index", "0", "jobs", "hostname"))
+		second := strings.TrimSpace(p.ok("", "compose", "exec", "--index", "1", "jobs", "hostname"))
+
+		if first == "" || second == "" || first == second {
+			t.Fatalf("hostnames of the replicas: %q and %q", first, second)
+		}
+
+		if out := p.taito("", "compose", "exec", "--index", "2", "jobs", "true"); out.code == 0 {
+			t.Fatal("exec in a replica that does not exist succeeded")
+		}
+	})
+
+	// logs prints what the service has written and follows it until an
+	// interrupt.
+	t.Run("logs", func(t *testing.T) {
+		logs := p.start("compose", "logs", "--index", "1", "jobs")
+		logs.waitFor("worker started")
+
+		if out := logs.interrupt(); strings.Count(out.stdout, "worker started") != 1 {
+			t.Fatalf("logs of one replica: %s\n%s", out.stdout, out.stderr)
 		}
 	})
 
@@ -123,11 +154,40 @@ tasks:
 		}
 	})
 
+	// --clean rebuilds the image and recreates the containers, so a file
+	// written into a container is gone, and one in a named volume stays.
+	t.Run("start --clean", func(t *testing.T) {
+		p.write("message.txt", "third build\n")
+		p.ok("", "compose", "exec", "web", "sh", "-c", "echo kept > /state/kept.txt; echo lost > /tmp/lost.txt")
+		p.ok("", "compose", "start", "--detach", "--clean")
+
+		if got := p.ok("", "compose", "exec", "web", "cat", "/message.txt", "/state/kept.txt"); got != "third build\nkept\n" {
+			t.Fatalf("after start --clean: %q", got)
+		}
+
+		if out := p.taito("", "compose", "exec", "web", "cat", "/tmp/lost.txt"); out.code == 0 {
+			t.Fatal("a file of the old container survived start --clean")
+		}
+	})
+
 	t.Run("down", func(t *testing.T) {
 		p.ok("", "compose", "down")
 
 		if out := p.ok("", "compose", "status"); strings.Contains(out, name+"-app-1") {
 			t.Fatalf("status after down: %s", out)
+		}
+
+		// The volume outlives down, and not down --volumes.
+		p.ok("", "compose", "start", "--detach")
+
+		if got := p.ok("", "compose", "exec", "web", "cat", "/state/kept.txt"); got != "kept\n" {
+			t.Fatalf("volume after down: %q", got)
+		}
+
+		p.ok("", "compose", "down", "--volumes")
+
+		if exec.Command("docker", "volume", "inspect", name+"_state").Run() == nil {
+			t.Fatal("the volume survived down --volumes")
 		}
 	})
 

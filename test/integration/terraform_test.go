@@ -156,3 +156,78 @@ deployments:
 		}
 	})
 }
+
+// A module with a backend block gets the settings of backendConfigs and
+// the options of initOptions at terraform init, its import_state script
+// runs before a change, and a workflow runs tasks between its steps.
+func TestTerraformBackendAndWorkflowTasks(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t, `version: 1
+deployments:
+  terraform:
+    shared:
+      directory: shared
+      backendConfigs: [backend.hcl]
+      initOptions: [-input=false, -lockfile=readonly]
+      applyOptions: [-auto-approve, -input=false]
+      destroyOptions: [-auto-approve, -input=false]
+      importState: true
+  workflows:
+    provision:
+      - task: note
+      - terraform: shared
+      - task: note
+    teardown:
+      - terraform: shared
+        action: destroy
+  lifecycle:
+    apply: provision
+    destroy: teardown
+tasks:
+  note:
+    command: [sh, -c, 'echo "$(ls shared | grep -c tfstate)" >> notes.txt']
+`)
+	p.write("shared/main.tf", "terraform {\n  backend \"local\" {}\n}\n\nresource \"terraform_data\" \"shared\" {\n  input = \"shared\"\n}\n")
+	p.write("shared/backend.hcl", "path = \"configured.tfstate\"\n")
+	p.write("shared/import_state", "#!/bin/sh\necho imported >> imports.txt\n")
+	p.tool("terraform", terraformImage, "none", "TF_CLI_ARGS", "TF_CLI_ARGS_init")
+
+	if err := os.Chmod(filepath.Join(p.root, "shared", "import_state"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	state := filepath.Join(p.root, "shared", "configured.tfstate")
+
+	// A dry run plans the module, and runs neither the importer nor a task.
+	if out := p.ok("", "environment", "apply", "--dry-run"); !strings.Contains(out, "Plan: 1 to add") {
+		t.Fatalf("dry run: %s", out)
+	}
+
+	for _, name := range []string{"shared/imports.txt", "notes.txt"} {
+		if _, err := os.Stat(filepath.Join(p.root, name)); err == nil {
+			t.Fatalf("a dry run wrote %s", name)
+		}
+	}
+
+	p.ok("", "environment", "apply")
+
+	if _, err := os.Stat(state); err != nil {
+		t.Fatalf("the state is not where backend.hcl puts it: %v", err)
+	}
+
+	if got := p.read("shared/imports.txt"); got != "imported\n" {
+		t.Fatalf("runs of import_state: %q", got)
+	}
+
+	// The tasks ran before and after the module.
+	if got := p.read("notes.txt"); got != "0\n1\n" {
+		t.Fatalf("state files seen by the tasks: %q", got)
+	}
+
+	p.ok("", "environment", "destroy", "--yes")
+
+	if content := p.read("shared/configured.tfstate"); strings.Contains(content, "terraform_data") {
+		t.Fatalf("state after destroy: %s", content)
+	}
+}

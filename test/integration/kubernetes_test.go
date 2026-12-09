@@ -128,6 +128,17 @@ secrets:
     kubernetes:
       name: demo-generated
       key: API_KEY
+tasks:
+  show-key:
+    command: [sh, -c, 'printf "%s/%s" "$API_KEY" "$CALLER_TOKEN"']
+    secretRefs:
+      API_KEY: api-key
+    secretEnv: [CALLER_TOKEN]
+  boxed-key:
+    image: busybox:1.37
+    command: [sh, -c, 'printf "%s" "$API_KEY"']
+    secretRefs:
+      API_KEY: api-key
 `
 
 	p := newProject(t, strings.Replace(config, "__NAMESPACE__", kubernetesNamespace, 1))
@@ -594,6 +605,31 @@ secrets:
 
 		if got := p.ok("", "secret", "read", "api-key"); got != "value" {
 			t.Fatalf("other key after generate: %q", got)
+		}
+	})
+
+	// A task gets the secrets of secretRefs from their store, also in a
+	// container, and needs the variables of secretEnv from its caller.
+	t.Run("tasks with secrets", func(t *testing.T) {
+		if out := p.taito("", "task", "run", "show-key"); out.code == 0 || !strings.Contains(out.stderr, "requires environment variable CALLER_TOKEN") {
+			t.Fatalf("task without its variable: %d\n%s", out.code, out.stderr)
+		}
+
+		p.setenv("CALLER_TOKEN", "from-the-caller")
+
+		if got := p.ok("", "task", "run", "show-key"); got != "value/from-the-caller" {
+			t.Fatalf("task with secrets: %q", got)
+		}
+
+		p.dockerClient()
+
+		if got := p.ok("", "task", "run", "boxed-key"); got != "value" {
+			t.Fatalf("container task with a secret: %q", got)
+		}
+
+		// A plan names the bindings and reads nothing.
+		if out := p.ok("", "--plan", "--verbose", "task", "run", "show-key"); !strings.Contains(out, "API_KEY") || strings.Contains(out, "value/") {
+			t.Fatalf("plan of a task with secrets: %s", out)
 		}
 	})
 

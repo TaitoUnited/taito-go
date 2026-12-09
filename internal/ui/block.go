@@ -3,6 +3,9 @@ package ui
 import (
 	"io"
 	"strings"
+	"sync"
+
+	"github.com/charmbracelet/colorprofile"
 )
 
 // Block is a piece of output: one or more whole lines.
@@ -16,10 +19,17 @@ type Block interface {
 // Write prints blocks to out one after another, with their styles where
 // out is a terminal that shows them and without them otherwise. Nothing
 // reaches out before every block is rendered.
+//
+// The first output of the program to a terminal starts with an empty
+// line, which sets it apart from the command line above it.
 func Write(out io.Writer, blocks ...Block) error {
 	var text strings.Builder
 
 	terminal := Terminal(out)
+
+	if _, chosen := out.(*colorprofile.Writer); terminal && !chosen {
+		started.Do(func() { text.WriteString("\n") })
+	}
 
 	for _, block := range blocks {
 		text.WriteString(block.Render(terminal))
@@ -29,6 +39,9 @@ func Write(out io.Writer, blocks ...Block) error {
 
 	return err
 }
+
+// started tells that the program has written to a terminal.
+var started sync.Once
 
 // Heading is a line that names what follows.
 type Heading string

@@ -154,8 +154,8 @@ func TestFieldsAsATree(t *testing.T) {
 		"├── Platform  darwin/arm64\n"+
 		"╰── Config    not found\n")
 	check(t, styled(t, fields), "\x1b[1mTaito CLI\x1b[m\n"+
-		"\x1b[2m├──\x1b[m Platform  darwin/arm64\n"+
-		"\x1b[2m╰──\x1b[m Config    \x1b[31mnot found\x1b[m\n")
+		"\x1b[2m├──\x1b[m \x1b[36mPlatform\x1b[m  darwin/arm64\n"+
+		"\x1b[2m╰──\x1b[m \x1b[36mConfig\x1b[m    \x1b[31mnot found\x1b[m\n")
 }
 
 func TestStatusAndNoteGetAMarkInATerminal(t *testing.T) {

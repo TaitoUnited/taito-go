@@ -10,7 +10,7 @@ import (
 // themselves.
 type Fields struct {
 	// Tree draws the fields as the branches of the heading above them,
-	// for reading in a terminal.
+	// with the labels in the accent colour, for reading in a terminal.
 	Tree bool
 
 	rows []field
@@ -95,7 +95,9 @@ func (fields *Fields) Render(terminal bool) string {
 					branch = branchLast
 				}
 
-				text.WriteString(Muted.Render(branch) + " ")
+				text.WriteString(Muted.Render(branch) + " " + Pad(Accent.Render(row.label), width+columnGap) + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n")
+
+				continue
 			}
 
 			if strings.HasPrefix(row.label, commentMark) {

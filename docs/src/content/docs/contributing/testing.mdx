@@ -104,8 +104,7 @@ and `make verify` skip them, while `make lint` checks them.
 These are not part of `make verify`:
 
 - `./test/compose-preview` runs both launchers against real Docker Compose with
-  two services and networking disabled. Build `bin/taito-go` and
-  `bin/taito-go-linux` first (see
+  two services and networking disabled. Run `make build` first (see
   [Development setup](/contributing/development-setup/)) and have
   `ghcr.io/taitounited/taito-cli:cli` cached locally.
 - `./test/package-preview` builds release archives with the pinned compiler,

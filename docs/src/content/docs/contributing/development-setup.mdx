@@ -50,7 +50,8 @@ pinned versions with `go run`.
 
 </Steps>
 
-`make build` writes `bin/taito-go`. The binary is still named `taito-go`; the
+`make build` writes `bin/taito-go`, and `bin/taito-go-linux` for the tools
+container. The binary is still named `taito-go`; the
 rest of this site calls it `taito`. `bin/taito` is a small script that runs
 `bin/taito-go`, kept for installations that link to it.
 
@@ -63,7 +64,7 @@ Run `make help` for the list.
 
 | Target                 | What it does                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------ |
-| `make build`           | Build `bin/taito-go`.                                                                      |
+| `make build`           | Build `bin/taito-go` and `bin/taito-go-linux`.                                             |
 | `make fmt`             | Format Go code with golangci-lint (gofmt and the `wsl_v5` blank-line rules).               |
 | `make lint`            | Run golangci-lint with `.golangci.yml`.                                                    |
 | `make test`            | Run the Go tests with the race detector and coverage.                                      |
@@ -125,15 +126,15 @@ build.
 
 <Steps>
 
-1. Build the host binary and the Linux runtime for the architecture of your
-   Docker (`arm64` on Apple Silicon, otherwise usually `amd64`):
+1. Build the host binary and the Linux runtime:
 
    ```sh
    make build
-   GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o bin/taito-go-linux ./cmd/taito
    ```
 
-   Rebuild both after every `git pull` or local change.
+   `make build` writes both, the runtime for the architecture of this
+   computer. Run it again after every `git pull` or local change. For a
+   Docker of another architecture, name it: `make build RUNTIME_ARCH=amd64`.
 
 2. Put the `bin` directory of the checkout on `PATH`, after the directory of
    the released `taito`:
@@ -168,7 +169,7 @@ block. Run `taito-go config migrate --write --force` again after you change
 | Symptom                                          | Fix                                                                                                                                                            |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ERROR: … implements Taito contract version …`   | The host binary and the Linux runtime are from different commits. Rebuild both.                                                                                |
-| `ERROR: The taito-go runtime was not found.`     | `bin/taito-go-linux` is missing. Build it; see above.                                                                                                          |
+| `ERROR: The taito-go runtime was not found.`     | `bin/taito-go-linux` is missing. Run `make build`.                                                                                                             |
 | `find the compatibility runtime: …`              | The binary is outside the checkout's `bin/`. Set `TAITO_LEGACY_ROOT` to the absolute path of the checkout or its `legacy/` directory.                          |
 | The wrong tools image runs                       | `taito_image` in `~/.taito/taito-config.sh` replaces `ghcr.io/taitounited/taito-cli:cli`. That image must have Docker, Docker Compose and the project's tools. |
 | A 1.x command prints what to use instead         | Some commands, such as `taito feat` and `taito storage ls`, were retired on purpose.                                                                           |

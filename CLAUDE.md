@@ -6,7 +6,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 
 ## Layout
 
-- `cmd/taito`: entry point; calls `cli.Main`. `make build` writes `bin/taito-go`.
+- `cmd/taito`: entry point; calls `cli.Main`. `make build` writes `bin/taito-go` and the Linux runtime `bin/taito-go-linux`.
 - `internal/cli`: cobra command tree, routing, help, plans. The only package that may import `internal/bridge` (depguard).
 - `internal/project`: the `taito.yaml` model, validation, `config migrate`.
 - `internal/ops`: turns the resolved configuration into command plans. Provider packages (`internal/compose`, `kube`, `database`, `terraform`, `helm`, …) build the tool calls.

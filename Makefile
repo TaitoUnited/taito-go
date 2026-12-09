@@ -11,8 +11,13 @@ COVERAGE_MINIMUM := 50
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-15s %s\n", $$1, $$2}'
 
-build: ## Build bin/taito-go
+# The Linux build that the tools container runs for the Taito CLI 1.x
+# commands. Docker runs the architecture of this computer.
+RUNTIME_ARCH ?= $(shell go env GOHOSTARCH)
+
+build: ## Build bin/taito-go, and bin/taito-go-linux for the tools container
 	go build -o bin/taito-go ./cmd/taito
+	GOOS=linux GOARCH=$(RUNTIME_ARCH) CGO_ENABLED=0 go build -o bin/taito-go-linux ./cmd/taito
 
 fmt: ## Format Go code, including spacing between statement groups
 	$(GOLANGCI_LINT) run --enable-only wsl_v5 --fix ./...

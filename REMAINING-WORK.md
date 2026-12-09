@@ -128,20 +128,19 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   deprecation period. The doc comments and the reference describe the
   current behaviour.
 
-#### Short commands are not in completion, and run no hooks (gap)
+#### Short commands run no hooks, and cover some names in part (gap)
 
 - **Symptom:** in a project without a `legacy` section and a
   `taito-config.sh`, the short commands of `internal/cli/short.go` run
   their Go commands: containers, `db …`, `env …`, `secret show`, `update`
-  and `rotate`, `open LINK:ENV` and project tasks. Completion does not list
-  them. The secret commands need the name of a secret, where 1.x went
-  through all of them, and `taito auth` only tells how to sign in. Other
-  1.x names (`secret export`, `secret copy`, `env merge`, `trouble`) still
-  go to the compatibility runtime, which does nothing in such a project.
-- **Fix:** list the short commands in completion, and decide whether
-  `taito start` runs a task or hook that the project names, such as
-  fetching local secrets, and whether `secret show` without a name reads
-  every secret.
+  and `rotate`, `open LINK:ENV` and project tasks. The secret commands need
+  the name of a secret, where 1.x went through all of them, and
+  `taito auth` only tells how to sign in. Other 1.x names (`secret export`,
+  `secret copy`, `env merge`, `trouble`) still go to the compatibility
+  runtime, which does nothing in such a project.
+- **Fix:** decide whether `taito start` runs a task or hook that the
+  project names, such as fetching local secrets, and whether `secret show`
+  without a name reads every secret.
 
 ### Plugins and extensions
 

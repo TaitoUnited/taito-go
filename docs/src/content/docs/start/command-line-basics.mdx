@@ -265,6 +265,9 @@ in the command as in Taito CLI 1.x:
   `taito --plan restart:server:dev`. `taito start --help` shows the help of
   `taito compose start`.
 
+Shell completion offers the short commands of the project, with its targets,
+environments, databases, secrets, links and tasks.
+
 A short command is the Go command and nothing more: it reads no secrets into
 files and runs no plugin steps. In a project that still has a `legacy` section
 or a `taito-config.sh`, these names run in the compatibility runtime instead,

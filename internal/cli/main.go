@@ -170,6 +170,10 @@ func run(ctx context.Context, app *App, args []string) error {
 	mode, prefix, discover := discovery(args)
 
 	if discover {
+		if err := app.writeShortSuggestions(root, mode, prefix); err != nil {
+			return err
+		}
+
 		if handled, err := app.writeProjectSuggestions(root, mode, prefix); handled || err != nil {
 			return err
 		}

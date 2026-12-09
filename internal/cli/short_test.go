@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -239,5 +240,45 @@ func TestShortOpen(t *testing.T) {
 
 	if got := strings.Join(app.shortOpen(newRoot(app), []string{"open", "app:dev"}), " "); got != "open app:dev" {
 		t.Errorf("a legacy section: %q", got)
+	}
+}
+
+func TestShortCompletion(t *testing.T) {
+	for prefix, want := range map[string][]string{
+		"": {
+			"start", "start:server", "down", "restart:server", "restart:server:dev", "restart:server:prod",
+			"status:dev", "status:prod", "restart:prod", "logs:server:dev", "exec:server:dev", "seed", "seed:dev", "test-server",
+		},
+		"db":         {"db connect", "db connect:dev", "db add", "db recreate:prod"},
+		"env":        {"env apply:dev", "env info:prod"},
+		"secret":     {"secret show:dev", "secret show:dev api-key", "secret rotate:prod session"},
+		"secret sho": {"secret show:dev session"},
+		"open":       {"open app:dev", "open app:prod", "open app"},
+	} {
+		out := invoke(t, shortConfig, "-q", "autocomplete", prefix)
+		lines := strings.Split(strings.TrimSpace(out.stdout), "\n")
+
+		for _, line := range want {
+			if out.err != nil || !slices.Contains(lines, line) {
+				t.Errorf("autocomplete %q lacks %q: %v\n%s", prefix, line, out.err, out.stdout)
+			}
+		}
+
+		for _, line := range []string{"start:server:dev", "down:server", "exec:server:prod", "status:server:dev", "logs:prod", "env apply", "secret show"} {
+			if slices.Contains(lines, line) {
+				t.Errorf("autocomplete %q suggests %q", prefix, line)
+			}
+		}
+	}
+
+	out := invoke(t, shortConfig, "-q", "descriptions", "restart")
+
+	if !strings.Contains(out.stdout, "restart:server:dev") || !strings.Contains(out.stdout, "# Short for taito kubernetes restart") {
+		t.Errorf("descriptions: %s", out.stdout)
+	}
+
+	// A project that the compatibility runtime runs gets its own.
+	if out = invoke(t, shortConfig+"legacy:\n  plugins: [docker-compose]\n", "-q", "autocomplete", "restart"); strings.Contains(out.stdout, "restart:server") {
+		t.Errorf("a legacy section: %s", out.stdout)
 	}
 }

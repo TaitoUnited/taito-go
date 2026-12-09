@@ -124,19 +124,9 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 		return nil, false, nil
 	}
 
-	file, err := app.load()
+	file, base, found := app.shortProject()
 
-	if err != nil {
-		return nil, false, nil //nolint:nilerr // the other route reports what is wrong with the project
-	}
-
-	base, err := file.Resolve("")
-
-	if err != nil || base.Legacy != nil {
-		return nil, false, nil //nolint:nilerr // as above
-	}
-
-	if _, err := os.Stat(filepath.Join(base.Directory, project.LegacyConfigName)); err == nil {
+	if !found {
 		return nil, false, nil
 	}
 
@@ -212,6 +202,178 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	}
 
 	return slices.Concat(globals, words, rest[used:]), true, nil
+}
+
+// shortProject loads the project of the short commands: one without a
+// legacy section and a taito-config.sh. found is false for other projects,
+// and for a configuration that does not load, which the other route
+// reports.
+func (app *App) shortProject() (file project.File, base project.Effective, found bool) {
+	file, err := app.load()
+
+	if err != nil {
+		return file, base, false
+	}
+
+	base, err = file.Resolve("")
+
+	if err != nil || base.Legacy != nil {
+		return file, base, false
+	}
+
+	if _, err := os.Stat(filepath.Join(base.Directory, project.LegacyConfigName)); err == nil {
+		return file, base, false
+	}
+
+	return file, base, true
+}
+
+// writeShortSuggestions completes the short commands of the project: each
+// line is a command with its address, such as restart:server:dev, of which
+// the completion scripts offer one part at a time.
+func (app *App) writeShortSuggestions(root *cobra.Command, mode string, prefix []string) error {
+	// Completion does not fetch plugins.
+	app.cachedPlugins = true
+
+	file, base, found := app.shortProject()
+
+	if !found {
+		return nil
+	}
+
+	filter := strings.Join(prefix, " ")
+
+	for _, suggestion := range shortSuggestions(root, file, base) {
+		if !strings.HasPrefix(suggestion[0], filter) {
+			continue
+		}
+
+		if err := writeSuggestion(app.Stdout, mode, suggestion[0], "Short for "+rootName+" "+suggestion[1]); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// shortSuggestions lists the short commands of a project, each with the
+// command that it runs, in a stable order.
+func shortSuggestions(root *cobra.Command, file project.File, base project.Effective) [][2]string {
+	var lines [][2]string
+
+	add := func(line, command string) { lines = append(lines, [2]string{line, command}) }
+
+	// Environments that do not resolve offer nothing.
+	var (
+		environments []string
+		configs      = map[string]project.Effective{}
+	)
+
+	for _, env := range file.Environments() {
+		if config, err := file.Resolve(env); err == nil {
+			environments = append(environments, env)
+			configs[env] = config
+		}
+	}
+
+	for _, name := range []string{"start", "stop", "down", "restart", "status", "logs", "shell", "exec"} {
+		command := shortWorkloads[name]
+		add(name, "compose "+name)
+
+		if command.target {
+			for _, target := range composeTargets(base) {
+				add(name+":"+target, "compose "+name)
+			}
+		}
+
+		if command.local {
+			continue
+		}
+
+		for _, env := range environments {
+			if words, err := shortWorkload(name, "", env, configs[env]); err == nil && (name == "status" || name == "restart" && words[0] == "cloud-run") {
+				add(name+":"+env, strings.Join(words, " "))
+			}
+
+			for _, target := range slices.Concat(kubernetesTargets(configs[env]), cloudRunTargets(configs[env])) {
+				if words, err := shortWorkload(name, target, env, configs[env]); err == nil {
+					add(name+":"+target+":"+env, strings.Join(words, " "))
+				}
+			}
+		}
+	}
+
+	addGroup := func(group string, local bool, addresses func(project.Effective) []string, arguments func(project.Effective) []string) {
+		for _, sub := range slices.Sorted(maps.Keys(shortGroups[group])) {
+			command := strings.Join(shortGroups[group][sub], " ")
+
+			if group == "db" {
+				command = "database " + command
+			}
+
+			for _, env := range slices.Concat([]string{""}, environments) {
+				config := base
+
+				if env != "" {
+					config = configs[env]
+				} else if !local {
+					continue
+				}
+
+				for _, address := range addresses(config) {
+					line := group + " " + sub
+
+					for _, part := range []string{address, env} {
+						if part != "" {
+							line += ":" + part
+						}
+					}
+
+					add(line, command)
+
+					for _, argument := range arguments(config) {
+						add(line+" "+argument, command)
+					}
+				}
+			}
+		}
+	}
+	none := func(project.Effective) []string { return nil }
+	plain := func(project.Effective) []string { return []string{""} }
+
+	addGroup("db", true, func(config project.Effective) []string {
+		if names := databaseTargets(config); len(names) != 1 {
+			return names
+		}
+
+		return []string{""}
+	}, none)
+	addGroup("env", false, plain, none)
+	addGroup("secret", false, plain, secretTargets)
+
+	for _, env := range environments {
+		for _, link := range linkTargets(configs[env]) {
+			add("open "+link+":"+env, "open")
+		}
+	}
+
+	for _, env := range slices.Concat([]string{""}, environments) {
+		config, suffix := base, ""
+
+		if env != "" {
+			config, suffix = configs[env], ":"+env
+		}
+
+		for _, task := range taskTargets(config) {
+			if !isNative(root, []string{task}) && shortGroups[task] == nil && !strings.Contains(task, ":") {
+				if _, workload := shortWorkloads[task]; !workload {
+					add(task+suffix, "task run "+task)
+				}
+			}
+		}
+	}
+
+	return lines
 }
 
 // shortGrouped checks a short environment or secret command, whose address

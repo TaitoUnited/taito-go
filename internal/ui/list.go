@@ -34,6 +34,7 @@ type Tree struct {
 
 func (root Tree) Render() string {
 	rendered := root.node().
+		Enumerator(tree.RoundedEnumerator).
 		EnumeratorStyle(styles[Muted].PaddingRight(1)).
 		IndenterStyle(styles[Muted].PaddingRight(1)).
 		ItemStyle(base)

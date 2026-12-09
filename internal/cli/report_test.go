@@ -178,13 +178,11 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 		"╰──────┴───────────────────┴─────────┴──────────────────────────────────────────────────────╯\n"
 
 	wantProject := "Taito CLI\n" +
-		"╭───────────────────────┬─────────────────────────────╮\n" +
-		"│ Platform              │ darwin/arm64                │\n" +
-		"│ Directory             │ /home/me/shop               │\n" +
-		"│ Config                │ no taito-config.sh found    │\n" +
-		"│ Compatibility runtime │ /opt/taito/legacy/src/taito │\n" +
-		"│ Tools                 │ host                        │\n" +
-		"╰───────────────────────┴─────────────────────────────╯\n"
+		"├── Platform               darwin/arm64\n" +
+		"├── Directory              /home/me/shop\n" +
+		"├── Config                 no taito-config.sh found\n" +
+		"├── Compatibility runtime  /opt/taito/legacy/src/taito\n" +
+		"╰── Tools                  host\n"
 
 	if got, want := stripStyles(terminal.String()), wantProject+"\n"+wantTable; got != want {
 		t.Errorf("terminal report:\n%s\nwant:\n%s", got, want)

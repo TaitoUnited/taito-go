@@ -9,9 +9,9 @@ import (
 // column. A heading ends the column: the fields after it are aligned by
 // themselves.
 type Fields struct {
-	// Border draws each group of fields as a box, for reading in a
-	// terminal.
-	Border bool
+	// Tree draws the fields as the branches of the heading above them,
+	// for reading in a terminal.
+	Tree bool
 
 	rows []field
 }
@@ -25,6 +25,13 @@ type field struct {
 // columnGap is the number of spaces between the columns of Fields and
 // Table.
 const columnGap = 2
+
+// The branch lines of a tree: of an item that others follow, and of the
+// last one.
+const (
+	branchMiddle = "├──"
+	branchLast   = "╰──"
+)
 
 // commentMark starts the labels of fields that are comments, as in the
 // header of a plan that a shell can run. Such a field is muted as a whole.
@@ -66,22 +73,18 @@ func (fields *Fields) Render() string {
 			width = max(width, Width(rows[end].label))
 		}
 
-		if fields.Border {
-			box := &Table{Border: true}
-
-			for _, row := range rows[start:end] {
-				box.Row(row.label, row.tone.Render(row.value))
-			}
-
-			text.WriteString(box.Render())
-
-			start = end
-
-			continue
-		}
-
-		for _, row := range rows[start:end] {
+		for index, row := range rows[start:end] {
 			label := Pad(row.label, width+columnGap)
+
+			if fields.Tree {
+				branch := branchMiddle
+
+				if index == end-start-1 {
+					branch = branchLast
+				}
+
+				text.WriteString(Muted.Render(branch) + " ")
+			}
 
 			if strings.HasPrefix(row.label, commentMark) {
 				text.WriteString(Muted.Render(label+row.value) + "\n")

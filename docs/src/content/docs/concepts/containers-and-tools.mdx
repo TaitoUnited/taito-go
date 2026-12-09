@@ -216,14 +216,12 @@ taito doctor --env prod
 
 ```text
 Taito CLI
-╭───────────────────────┬───────────────────────────────────────────────────────────────────────────╮
-│ Platform              │ darwin/arm64                                                              │
-│ Directory             │ /home/me/shop                                                             │
-│ Config                │ no taito-config.sh found                                                  │
-│ Go config             │ /home/me/shop/taito.yaml                                                  │
-│ Compatibility runtime │ /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito  │
-│ Tools                 │ container (image ghcr.io/taitounited/taito-tools:all-1.0.0, host network) │
-╰───────────────────────┴───────────────────────────────────────────────────────────────────────────╯
+├── Platform               darwin/arm64
+├── Directory              /home/me/shop
+├── Config                 no taito-config.sh found
+├── Go config              /home/me/shop/taito.yaml
+├── Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
+╰── Tools                  container (image ghcr.io/taitounited/taito-tools:all-1.0.0, host network)
 
 ╭────────────────┬───────────────────────┬──────────╮
 │ Tool           │ Location              │ Notes    │
@@ -244,7 +242,7 @@ tool, and the download page of the tool otherwise.
 │ psql           │ not found on PATH     │ install: brew install libpq │
 ```
 
-The tables are for reading in a terminal. In a pipe or a file, the report is
+The tree and the table are for reading in a terminal. In a pipe or a file, the report is
 plain lines of a name and a value, one for each tool, so that scripts can
 match them. `--output json` suits them better.
 

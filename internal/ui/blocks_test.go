@@ -108,8 +108,8 @@ func TestTree(t *testing.T) {
 	check(t, plain(t, tree), "app\n"+
 		"├── web\n"+
 		"│   ├── client\n"+
-		"│   └── server\n"+
-		"└── database\n")
+		"│   ╰── server\n"+
+		"╰── database\n")
 }
 
 func TestTableWithBorderLeavesEmptyColumnsOut(t *testing.T) {
@@ -142,17 +142,18 @@ func TestTerminal(t *testing.T) {
 	}
 }
 
-func TestFieldsWithBorder(t *testing.T) {
+func TestFieldsAsATree(t *testing.T) {
 	t.Parallel()
 
-	fields := &Fields{Border: true}
+	fields := &Fields{Tree: true}
 	fields.Heading("Taito CLI")
 	fields.Add("Platform", "darwin/arm64")
 	fields.Toned(Bad, "Config", "not found")
 
 	check(t, plain(t, fields), "Taito CLI\n"+
-		"╭──────────┬──────────────╮\n"+
-		"│ Platform │ darwin/arm64 │\n"+
-		"│ Config   │ not found    │\n"+
-		"╰──────────┴──────────────╯\n")
+		"├── Platform  darwin/arm64\n"+
+		"╰── Config    not found\n")
+	check(t, styled(t, fields), "\x1b[1mTaito CLI\x1b[m\n"+
+		"\x1b[2m├──\x1b[m Platform  darwin/arm64\n"+
+		"\x1b[2m╰──\x1b[m Config    \x1b[31mnot found\x1b[m\n")
 }

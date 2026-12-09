@@ -14,6 +14,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/bridge/address"
 	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 func Main() {
@@ -33,7 +34,7 @@ func Main() {
 		code, message := exitStatus(err)
 
 		if message != "" {
-			fmt.Fprintln(os.Stderr, "taito:", message)
+			writeNote(os.Stderr, ui.Bad, "%s", message)
 		}
 
 		os.Exit(code)

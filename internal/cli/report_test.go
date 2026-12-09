@@ -1,0 +1,109 @@
+package cli
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/ui"
+)
+
+func writeTestReport(t *testing.T, out *bytes.Buffer, styled bool) {
+	t.Helper()
+
+	text := newReport(out)
+
+	if styled {
+		text = newReport(ui.Colours(out))
+	}
+
+	text.text("Taito CLI")
+	text.line("Platform", "darwin/arm64")
+	text.toned(ui.Good, "docker compose", "/usr/local/bin/docker")
+	text.toned(ui.Bad, "psql", "not found on PATH")
+	text.text("Plan")
+	text.line("# Environment", "dev")
+	text.line("# Tools image", "taito-tools:gcp")
+
+	if err := text.flush(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReportAlignsEachColumn(t *testing.T) {
+	t.Parallel()
+
+	var out bytes.Buffer
+
+	writeTestReport(t, &out, false)
+
+	want := "Taito CLI\n" +
+		"Platform        darwin/arm64\n" +
+		"docker compose  /usr/local/bin/docker\n" +
+		"psql            not found on PATH\n" +
+		"Plan\n" +
+		"# Environment  dev\n" +
+		"# Tools image  taito-tools:gcp\n"
+
+	if got := out.String(); got != want {
+		t.Errorf("report:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestReportStylesATerminal(t *testing.T) {
+	t.Parallel()
+
+	var out bytes.Buffer
+
+	writeTestReport(t, &out, true)
+
+	want := "\x1b[1mTaito CLI\x1b[m\n" +
+		"Platform        darwin/arm64\n" +
+		"docker compose  \x1b[32m/usr/local/bin/docker\x1b[m\n" +
+		"psql            \x1b[31mnot found on PATH\x1b[m\n" +
+		"\x1b[1mPlan\x1b[m\n" +
+		"\x1b[2m# Environment  dev\x1b[m\n" +
+		"\x1b[2m# Tools image  taito-tools:gcp\x1b[m\n"
+
+	if got := out.String(); got != want {
+		t.Errorf("report:\n%q\nwant:\n%q", got, want)
+	}
+}
+
+func TestWriteNote(t *testing.T) {
+	t.Parallel()
+
+	var plain, styled bytes.Buffer
+
+	writeNote(&plain, ui.Bad, "unknown action %q", "nope")
+	writeNote(ui.Colours(&styled), ui.Warn, "Docker is not installed")
+
+	if got, want := plain.String(), "taito: unknown action \"nope\"\n"; got != want {
+		t.Errorf("plain note = %q, want %q", got, want)
+	}
+
+	if got, want := styled.String(), "\x1b[1;33mtaito:\x1b[m Docker is not installed\n"; got != want {
+		t.Errorf("styled note = %q, want %q", got, want)
+	}
+}
+
+func TestDoctorToolTones(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		tool toolCheck
+		want ui.Tone
+	}{
+		"found":            {tool: toolCheck{Path: "/usr/bin/git"}, want: ui.Good},
+		"missing":          {tool: toolCheck{}, want: ui.Bad},
+		"wrong version":    {tool: toolCheck{Path: "/usr/bin/helm", Problem: "too old"}, want: ui.Bad},
+		"missing optional": {tool: toolCheck{Optional: true}, want: ui.Warn},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := test.tool.tone(); got != test.want {
+				t.Errorf("tone = %v, want %v", got, test.want)
+			}
+		})
+	}
+}

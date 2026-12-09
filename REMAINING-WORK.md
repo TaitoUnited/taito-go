@@ -156,6 +156,17 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   project names, such as fetching local secrets, and whether `secret show`
   without a name reads every secret.
 
+#### Styled output covers `doctor`, plans and messages only (polish)
+
+- **Symptom:** in a terminal, `taito doctor`, the header of a `--plan` and
+  the `taito:` prefix of errors and notes are styled (`internal/ui`, Lip
+  Gloss). The rest is plain: the lists of `links`, `task list`, `secret` and
+  `config explain`, the root help, confirmation prompts, `--verbose` traces,
+  and the messages of the compatibility runtime (`internal/bridge`). Plans do
+  not mark destructive steps.
+- **Fix:** style them through `report` and `writeNote` in `internal/cli`,
+  and tables with `lipgloss/table`.
+
 ### Plugins and extensions
 
 #### Plugin steps and hooks join only 1.x workflows (gap)

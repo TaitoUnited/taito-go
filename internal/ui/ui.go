@@ -1,0 +1,96 @@
+// Package ui styles what taito itself prints to a terminal: reports, plans
+// and messages. The output of the tools that taito runs is not styled.
+package ui
+
+import (
+	"io"
+	"os"
+	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
+)
+
+// Tone is the meaning of a piece of text, which decides its style.
+type Tone int
+
+const (
+	// Plain text has no style.
+	Plain Tone = iota
+	// Strong text is a heading or a prefix.
+	Strong
+	// Muted text matters less than the text around it, as a comment does.
+	Muted
+	// Good text reports what is in order.
+	Good
+	// Warn text reports what may need attention.
+	Warn
+	// Bad text reports a problem.
+	Bad
+)
+
+// base leaves the text as it is: lipgloss would turn tabs into spaces.
+var base = lipgloss.NewStyle().TabWidth(lipgloss.NoTabConversion)
+
+// The colours are those of the terminal's own palette, so that they suit
+// its light or dark theme.
+var styles = map[Tone]lipgloss.Style{
+	Strong: base.Bold(true),
+	Muted:  base.Faint(true),
+	Good:   base.Foreground(lipgloss.Green),
+	Warn:   base.Foreground(lipgloss.Yellow),
+	Bad:    base.Foreground(lipgloss.Red),
+}
+
+// Render returns text in the style of the tone. Write the result to a
+// Writer, which removes the style where it would not show.
+func (tone Tone) Render(text string) string {
+	style, ok := styles[tone]
+
+	if !ok {
+		return text
+	}
+
+	return render(style, text)
+}
+
+// Prefix returns text in bold and the colour of the tone, as "taito:" of
+// an error message is.
+func (tone Tone) Prefix(text string) string {
+	return render(styles[tone].Bold(true), text)
+}
+
+// render styles each line of text by itself: lipgloss would pad the lines
+// of a block to the same width.
+func render(style lipgloss.Style, text string) string {
+	lines := strings.Split(text, "\n")
+
+	for index, line := range lines {
+		if line != "" {
+			lines[index] = style.Render(line)
+		}
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// Writer returns a writer to out that keeps the styles of this package
+// when out is a terminal that shows them, and removes them otherwise: in
+// a pipe or a file, with NO_COLOR set, and in a terminal without colours.
+func Writer(out io.Writer) io.Writer {
+	if styled, ok := out.(*colorprofile.Writer); ok {
+		return styled
+	}
+
+	return colorprofile.NewWriter(out, os.Environ())
+}
+
+// Colours returns a writer to out that keeps the styles whatever out is,
+// for tests of styled output.
+func Colours(out io.Writer) io.Writer {
+	return &colorprofile.Writer{Forward: out, Profile: colorprofile.ANSI}
+}
+
+// Width returns the number of terminal cells that text takes, without its
+// styles.
+func Width(text string) int { return lipgloss.Width(text) }

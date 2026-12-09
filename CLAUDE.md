@@ -11,6 +11,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 - `internal/project`: the `taito.yaml` model, validation, `config migrate`.
 - `internal/ops`: turns the resolved configuration into command plans. Provider packages (`internal/compose`, `kube`, `database`, `terraform`, `helm`, …) build the tool calls.
 - `internal/process`: runs every external program; tests use the recording runner in `internal/process/processtest`.
+- `internal/ui`: styles what Taito itself prints to a terminal (Lip Gloss). Format output there or through `report` and `writeNote` in `internal/cli`, never with escape codes in a command.
 - `internal/bridge`: the compatibility runtime that runs 1.x commands. Bump `ContractVersion` in `contract.go` when what Bash and Go exchange changes.
 - `internal/docgen`: generates the reference pages and JSON Schemas.
 - `pkg/ext`: the public extension SDK.
@@ -35,11 +36,11 @@ Run the ones that cover what you changed.
 - **Full suite:**
 
   ```sh
-  PATH=/private/tmp/bats-core-1.13.0/bin:$PATH make verify < /dev/null > verify.log 2>&1
+  make verify < /dev/null > verify.log 2>&1
   grep -E '^not ok|FAIL|Error' verify.log
   ```
 
-  If bats is missing from that path, ask the owner. `verify.log` is ignored by Git.
+  It needs `bats` on `PATH` (`brew install bats-core`) and skips the Bats suites without it: if `verify.log` says `Skipping Bats tests`, ask the owner. `verify.log` is ignored by Git.
 
 - **Integration, after changing a command that the suite covers** (the `database`, `environment`, `terraform`, `kubernetes`, `helm`, `secret`, `compose` and `task` commands so far): `make test-integration`. It needs Docker.
 - **Catalogue and preview:** `./test/catalogue --check` and `bash test/go-preview`

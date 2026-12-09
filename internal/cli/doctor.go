@@ -18,6 +18,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 type toolCheck struct {
@@ -455,6 +456,19 @@ func projectTools(config project.Effective) []string {
 	return tools
 }
 
+// tone tells how the tool stands: found, missing or with a problem. A
+// missing optional tool is only a warning.
+func (tool toolCheck) tone() ui.Tone {
+	switch {
+	case tool.Path != "" && tool.Problem == "":
+		return ui.Good
+	case tool.Optional:
+		return ui.Warn
+	default:
+		return ui.Bad
+	}
+}
+
 func (report doctorReport) writeText(out io.Writer) error {
 	text := newReport(out)
 	text.text("Taito CLI")
@@ -476,18 +490,18 @@ func (report doctorReport) writeText(out io.Writer) error {
 	}
 
 	if report.ConfigError != "" {
-		text.line("Config", report.ConfigError)
+		text.toned(ui.Bad, "Config", report.ConfigError)
 	}
 
 	if report.RuntimeError == "" {
 		text.line("Compatibility runtime", report.Runtime)
 	} else {
-		text.line("Compatibility runtime", report.RuntimeError)
+		text.toned(ui.Bad, "Compatibility runtime", report.RuntimeError)
 	}
 
 	switch {
 	case report.ToolsError != "":
-		text.line("Tools", "container: "+report.ToolsError)
+		text.toned(ui.Bad, "Tools", "container: "+report.ToolsError)
 	case report.ToolsMode == "container":
 		text.line("Tools", fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork))
 	case report.ToolsReason != "":
@@ -525,7 +539,7 @@ func (report doctorReport) writeText(out io.Writer) error {
 			value += " (optional)"
 		}
 
-		text.line(tool.Name, value)
+		text.toned(tool.tone(), tool.Name, value)
 	}
 
 	for _, check := range report.Extensions {
@@ -533,7 +547,7 @@ func (report doctorReport) writeText(out io.Writer) error {
 	}
 
 	if report.ExtensionError != "" {
-		text.line("Extension", "error: "+report.ExtensionError)
+		text.toned(ui.Bad, "Extension", "error: "+report.ExtensionError)
 	}
 
 	writeAnchorProblems(text, report.ExtensionSteps)

@@ -19,6 +19,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // App holds the streams, runner and global options of one invocation.
@@ -443,7 +444,7 @@ func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
 			return usageErrorf(cmd, "%s is passed on to the command, not used by taito; put it before %s:\n  %s\n"+
 				"To pass it on to the command, put -- before %s.", name, args[0], process.QuoteArgs(corrected), args[0])
 		case name == "--env" || name == "--output":
-			_, _ = fmt.Fprintf(app.Stderr, "taito: %s is passed on to the command; put it before %s to use it as a taito option\n", name, args[0])
+			writeNote(app.Stderr, ui.Warn, "%s is passed on to the command; put it before %s to use it as a taito option", name, args[0])
 		}
 	}
 

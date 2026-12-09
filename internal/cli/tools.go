@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // The environment variables that select where the tools run.
@@ -115,8 +116,8 @@ func (app *App) selectTools() error {
 			}
 
 			if _, err := lookPath("docker"); err != nil {
-				fmt.Fprintf(app.Stderr, "taito: Docker is not installed, so the tools run from PATH and not in the tools image %s.\n"+
-					"Set %s=%s to silence this note.\n", image, toolsModeVariable, toolsOnHost)
+				writeNote(app.Stderr, ui.Warn, "Docker is not installed, so the tools run from PATH and not in the tools image %s.\n"+
+					"Set %s=%s to silence this note.", image, toolsModeVariable, toolsOnHost)
 
 				return false
 			}
@@ -161,9 +162,9 @@ func (app *App) toolsNetwork(docker process.Runner) string {
 	if reaches {
 		network = process.HostNetwork
 	} else {
-		fmt.Fprintf(app.Stderr, "taito: tool containers cannot use the network of this computer, so they reach its local ports as %s.\n"+
+		writeNote(app.Stderr, ui.Warn, "tool containers cannot use the network of this computer, so they reach its local ports as %s.\n"+
 			"A cluster or a server that accepts only the name localhost stays out of reach. With Docker Desktop, enable host\n"+
-			"networking in Settings > Resources > Network. Set %s=%s to silence this note.\n", process.HostAlias, toolsNetworkVariable, bridgeNetwork)
+			"networking in Settings > Resources > Network. Set %s=%s to silence this note.", process.HostAlias, toolsNetworkVariable, bridgeNetwork)
 	}
 
 	cache.write(network)

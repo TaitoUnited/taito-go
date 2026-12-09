@@ -15,8 +15,8 @@ import (
 // padded and widens no column. A long description then does not push the
 // columns of other rows apart.
 //
-// With Border it is made for reading in a terminal: a box with a header
-// row. A column without text in any row is left out.
+// With Border it is made for reading in a terminal: a box, with a header
+// row if Header is set. A column without text in any row is left out.
 type Table struct {
 	// Header names the columns of a table with Border.
 	Header []string
@@ -85,7 +85,13 @@ func (table *Table) box() string {
 	// The columns that have text in some row.
 	var columns []int
 
-	for column := range table.Header {
+	count := len(table.Header)
+
+	for _, row := range table.rows {
+		count = max(count, len(row))
+	}
+
+	for column := range count {
 		if slices.ContainsFunc(table.rows, func(row []string) bool { return column < len(row) && row[column] != "" }) {
 			columns = append(columns, column)
 		}
@@ -111,7 +117,6 @@ func (table *Table) box() string {
 	box := lipglosstable.New().
 		Border(lipgloss.RoundedBorder()).
 		BorderStyle(styles[Muted]).
-		Headers(pick(table.Header, false)...).
 		StyleFunc(func(row, _ int) lipgloss.Style {
 			if row == lipglosstable.HeaderRow {
 				return cell.Bold(true)
@@ -119,6 +124,10 @@ func (table *Table) box() string {
 
 			return cell
 		})
+
+	if len(table.Header) > 0 {
+		box.Headers(pick(table.Header, false)...)
+	}
 
 	for _, row := range table.rows {
 		box.Row(pick(row, true)...)

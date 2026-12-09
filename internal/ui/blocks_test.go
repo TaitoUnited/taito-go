@@ -141,3 +141,18 @@ func TestTerminal(t *testing.T) {
 		t.Error("a writer that keeps the styles stands for a terminal")
 	}
 }
+
+func TestFieldsWithBorder(t *testing.T) {
+	t.Parallel()
+
+	fields := &Fields{Border: true}
+	fields.Heading("Taito CLI")
+	fields.Add("Platform", "darwin/arm64")
+	fields.Toned(Bad, "Config", "not found")
+
+	check(t, plain(t, fields), "Taito CLI\n"+
+		"╭──────────┬──────────────╮\n"+
+		"│ Platform │ darwin/arm64 │\n"+
+		"│ Config   │ not found    │\n"+
+		"╰──────────┴──────────────╯\n")
+}

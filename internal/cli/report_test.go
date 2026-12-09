@@ -177,8 +177,17 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 		"│ bats │ not found on PATH │         │ optional                                             │\n" +
 		"╰──────┴───────────────────┴─────────┴──────────────────────────────────────────────────────╯\n"
 
-	if got := stripStyles(terminal.String()); !strings.HasSuffix(got, "Tools                  host\n\n"+wantTable) {
-		t.Errorf("terminal report:\n%s\nwant it to end with:\n%s", got, wantTable)
+	wantProject := "Taito CLI\n" +
+		"╭───────────────────────┬─────────────────────────────╮\n" +
+		"│ Platform              │ darwin/arm64                │\n" +
+		"│ Directory             │ /home/me/shop               │\n" +
+		"│ Config                │ no taito-config.sh found    │\n" +
+		"│ Compatibility runtime │ /opt/taito/legacy/src/taito │\n" +
+		"│ Tools                 │ host                        │\n" +
+		"╰───────────────────────┴─────────────────────────────╯\n"
+
+	if got, want := stripStyles(terminal.String()), wantProject+"\n"+wantTable; got != want {
+		t.Errorf("terminal report:\n%s\nwant:\n%s", got, want)
 	}
 
 	if !strings.Contains(terminal.String(), "\x1b[31mnot found on PATH\x1b[m") {

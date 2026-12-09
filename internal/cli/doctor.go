@@ -469,8 +469,8 @@ func (tool toolCheck) tone() ui.Tone {
 	}
 }
 
-// writeText prints the report. In a terminal the tools are a table;
-// elsewhere every finding is a line of a label and a value, as scripts
+// writeText prints the report. In a terminal the project and the tools
+// are tables; elsewhere every finding is a line of a label and a value, as scripts
 // expect it.
 func (report doctorReport) writeText(out io.Writer) error {
 	general, extensions := &ui.Fields{}, &ui.Fields{}
@@ -486,6 +486,7 @@ func (report doctorReport) writeText(out io.Writer) error {
 		return ui.Write(out, general)
 	}
 
+	general.Border = true
 	blocks := []ui.Block{general}
 
 	if len(report.Tools) > 0 {

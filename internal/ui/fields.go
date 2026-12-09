@@ -8,7 +8,13 @@ import (
 // Fields is a list of labels and values, with the values aligned in a
 // column. A heading ends the column: the fields after it are aligned by
 // themselves.
-type Fields struct{ rows []field }
+type Fields struct {
+	// Border draws each group of fields as a box, for reading in a
+	// terminal.
+	Border bool
+
+	rows []field
+}
 
 type field struct {
 	label, value string
@@ -58,6 +64,20 @@ func (fields *Fields) Render() string {
 
 		for ; end < len(rows) && !rows[end].heading; end++ {
 			width = max(width, Width(rows[end].label))
+		}
+
+		if fields.Border {
+			box := &Table{Border: true}
+
+			for _, row := range rows[start:end] {
+				box.Row(row.label, row.tone.Render(row.value))
+			}
+
+			text.WriteString(box.Render())
+
+			start = end
+
+			continue
 		}
 
 		for _, row := range rows[start:end] {

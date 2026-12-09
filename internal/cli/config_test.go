@@ -92,6 +92,11 @@ environments:
 		t.Fatalf("open ran %v", args)
 	}
 
+	// The address of Taito CLI 1.x gets the Go form as a hint.
+	if out = invoke(t, config, "open", "--plan", "app:dev"); out.err == nil || !strings.Contains(out.err.Error(), "taito open --env dev app") {
+		t.Fatalf("open app:dev: %v", out.err)
+	}
+
 	out = invoke(t, config, "open", "--env=dev", "--plan", "--output=json", "app")
 
 	if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, expected) {

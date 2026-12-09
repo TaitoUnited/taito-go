@@ -98,6 +98,14 @@ func (app *App) openCommand() *cobra.Command {
 		steps: func(_ *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
 			link, found := config.Links[args[0]]
 
+			if name, env, address := strings.Cut(args[0], ":"); !found && address {
+				// The address of Taito CLI 1.x, open NAME:ENV.
+				if _, known := config.Links[name]; known {
+					return nil, fmt.Errorf("link %q is not configured in %s; select the environment with --env: taito open --env %s %s",
+						args[0], config.Path, env, name)
+				}
+			}
+
 			if !found {
 				return nil, fmt.Errorf("link %q is not configured in %s", args[0], config.Path)
 			}

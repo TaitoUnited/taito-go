@@ -152,6 +152,13 @@ func (launch *host) linkDatabases(params []string) {
 func (launch *host) selectEntrypoint(hostOS string, versioned bool) {
 	launch.entrypoint = "taito"
 
+	// The binary of a checkout that has its Linux runtime runs that
+	// runtime without -d: the image has no runtime of this version.
+	if launch.mode == "normal" && !versioned && checkoutRuntime(launch.root) &&
+		filepath.Dir(launch.executable) == filepath.Join(launch.root, "bin") {
+		launch.mode = "dev"
+	}
+
 	switch {
 	case launch.mode == "dev":
 		launch.containerRoot = "/taito-cli"
@@ -166,6 +173,19 @@ func (launch *host) selectEntrypoint(hostOS string, versioned bool) {
 	}
 
 	launch.entrypoint = launch.containerRoot + "/legacy/src/taito"
+}
+
+// checkoutRuntime reports whether the checkout at root has the Linux build
+// that legacy/src/taito starts in the container: bin/taito-go-linux, or
+// that of one architecture.
+func checkoutRuntime(root string) bool {
+	for _, name := range []string{"taito-go-linux", "taito-go-linux-arm64", "taito-go-linux-amd64"} {
+		if executableFile(filepath.Join(root, "bin", name)) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // imageRuntimeOptions are the runtime options that Taito CLI 1.x and early

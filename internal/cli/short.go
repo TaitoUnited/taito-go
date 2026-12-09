@@ -221,8 +221,26 @@ func (app *App) shortProject() (file project.File, base project.Effective, found
 		return file, base, false
 	}
 
-	if _, err := os.Stat(filepath.Join(base.Directory, project.LegacyConfigName)); err == nil {
+	// A taito-config.sh next to taito.yaml, or nearer than it, is the
+	// configuration of a project that the compatibility runtime runs.
+	directory, err := filepath.Abs(app.Dir)
+
+	if err != nil {
 		return file, base, false
+	}
+
+	for {
+		if _, err := os.Stat(filepath.Join(directory, project.LegacyConfigName)); err == nil {
+			return file, base, false
+		}
+
+		parent := filepath.Dir(directory)
+
+		if directory == base.Directory || parent == directory {
+			break
+		}
+
+		directory = parent
 	}
 
 	return file, base, true

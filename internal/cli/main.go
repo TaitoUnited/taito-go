@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 
 	"github.com/TaitoUnited/taito-go/internal/bridge"
@@ -15,6 +18,8 @@ import (
 
 func Main() {
 	app := &App{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
+
+	preferOwnLauncher(os.Executable, os.Getenv, os.Setenv)
 
 	// The first Ctrl-C or termination signal cancels ctx, so that taito
 	// starts no more commands and runs its deferred cleanup. A Ctrl-C that
@@ -33,6 +38,38 @@ func Main() {
 
 		os.Exit(code)
 	}
+}
+
+// preferOwnLauncher puts the directory of this binary first on PATH when
+// it has a taito launcher, as bin/ of a checkout and of a release do. The
+// commands that taito starts, such as the scripts of a project, then reach
+// this version when they call taito, and not another one that comes first
+// on PATH, such as Taito CLI 1.x next to a taito-go that is being tried.
+func preferOwnLauncher(executable func() (string, error), getenv func(string) string, setenv func(string, string) error) {
+	path, err := executable()
+
+	if err != nil {
+		return
+	}
+
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+
+	directory := filepath.Dir(path)
+	info, err := os.Stat(filepath.Join(directory, rootName))
+
+	if err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
+		return
+	}
+
+	entries := filepath.SplitList(getenv("PATH"))
+
+	if len(entries) > 0 && entries[0] == directory {
+		return
+	}
+
+	_ = setenv("PATH", strings.Join(slices.Concat([]string{directory}, entries), string(os.PathListSeparator)))
 }
 
 // interruption adds the signal that cancelled ctx to err, so that a

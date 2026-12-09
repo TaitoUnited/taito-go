@@ -113,11 +113,15 @@ a command against a remote environment.
 ### Taito CLI 1.x commands
 
 Taito CLI 1.x commands, such as `taito env apply` or `taito status:dev`, run
-in the tools container. In dev mode (`-d`), `bin/taito-go` mounts the checkout
-into the container at `/taito-cli`, and the container runs
-`legacy/src/taito`, which starts the Linux build `bin/taito-go-linux`. Both
-builds must come from the same commit: the launcher checks that their contract
-versions match.
+in the tools container. A checkout that has the Linux build
+`bin/taito-go-linux` runs them in dev mode, also without `-d`: `bin/taito-go`
+mounts the checkout into the container at `/taito-cli`, and the container
+runs `legacy/src/taito`, which starts that build. Both builds must come from
+the same commit: the launcher checks that their contract versions match.
+
+You can try a build next to an installed Taito CLI 1.x, since the binary is
+named `taito-go`: `taito` stays the released version, and `taito-go` is your
+build.
 
 <Steps>
 
@@ -131,41 +135,40 @@ versions match.
 
    Rebuild both after every `git pull` or local change.
 
-2. Project scripts and Taito itself call `taito` again on the host, for
-   example a `taito-host-init` script in `package.json`. Put a `taito` shim
-   first on `PATH` so that those calls reach your build too, only in the
-   terminal that you test in:
+2. Put the `bin` directory of the checkout on `PATH`, after the directory of
+   the released `taito`:
 
    ```sh
-   mkdir -p ~/.taito-go-shim
-   printf '#!/bin/sh\nexec "$HOME/Projects/taito/taito-go/bin/taito-go" -d "$@"\n' > ~/.taito-go-shim/taito
-   chmod +x ~/.taito-go-shim/taito
-   export PATH="$HOME/.taito-go-shim:$PATH"
+   export PATH="$PATH:$HOME/Projects/taito/taito-go/bin"
+   command -v taito-go
+   taito-go version
    ```
 
-3. Check that the shim is used. `command -v taito` prints the shim path:
-
-   ```sh
-   command -v taito
-   taito version
-   ```
-
-4. Run the project's local commands, such as `taito env apply --clean`,
-   `taito start`, `taito status`, `taito db connect` and `taito test`. Keep
-   remote environments and `zone` commands for later: their cloud, secret and
-   CI/CD code has been tested only with mocked tools.
+3. Run the project's local commands with `taito-go`, such as
+   `taito-go env apply --clean`, `taito-go start`, `taito-go status`,
+   `taito-go db connect` and `taito-go test`. Keep remote environments and
+   `zone` commands for later: their cloud, secret and CI/CD code has been
+   tested only with mocked tools.
 
 </Steps>
 
-To go back to the released Taito CLI, close the terminal or remove
-`~/.taito-go-shim` from `PATH`. Nothing else changes.
+Project scripts and Taito itself call `taito` again on the host, for example
+a `taito-host-init` script in `package.json`. Those calls reach your build
+too: `taito-go` puts its own directory, which has a `taito` launcher, first
+on `PATH` for the commands that it starts. A script that you start yourself,
+such as `npm run test:server`, still calls the released `taito`.
+
+A project can have both configurations: Taito CLI 1.x reads only
+`taito-config.sh`, and `taito-go` reads `taito.yaml` once it has a `legacy`
+block. Run `taito-go config migrate --write --force` again after you change
+`taito-config.sh`.
 
 ## Troubleshooting
 
 | Symptom                                          | Fix                                                                                                                                                            |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ERROR: … implements Taito contract version …`   | The host binary and the Linux runtime are from different commits. Rebuild both.                                                                                |
-| `ERROR: The taito-go runtime was not found.`     | `bin/taito-go-linux` is missing, or you ran `bin/taito-go` without `-d`.                                                                                       |
+| `ERROR: The taito-go runtime was not found.`     | `bin/taito-go-linux` is missing. Build it; see above.                                                                                                          |
 | `find the compatibility runtime: …`              | The binary is outside the checkout's `bin/`. Set `TAITO_LEGACY_ROOT` to the absolute path of the checkout or its `legacy/` directory.                          |
 | The wrong tools image runs                       | `taito_image` in `~/.taito/taito-config.sh` replaces `ghcr.io/taitounited/taito-cli:cli`. That image must have Docker, Docker Compose and the project's tools. |
 | A 1.x command prints what to use instead         | Some commands, such as `taito feat` and `taito storage ls`, were retired on purpose.                                                                           |

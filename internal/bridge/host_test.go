@@ -219,3 +219,53 @@ func TestRunHostActionRejectsARequestWithoutAKind(t *testing.T) {
 		t.Fatalf("ran a request without a kind: %v, %q", err, runner.Lines())
 	}
 }
+
+// A checkout with its Linux runtime runs that runtime without -d; a
+// release and a checkout without the runtime keep the mode.
+func TestHostRunsTheRuntimeOfACheckout(t *testing.T) {
+	checkout := func(files ...string) string {
+		root := t.TempDir()
+
+		for _, name := range files {
+			path := filepath.Join(root, name)
+
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := os.WriteFile(path, nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
+				t.Fatal(err)
+			}
+		}
+
+		return root
+	}
+
+	for name, test := range map[string]struct {
+		root, mode, entrypoint string
+		versioned              bool
+	}{
+		"a checkout with the runtime": {checkout("bin/taito-go-linux"), "dev", "/taito-cli/legacy/src/taito", false},
+		"the runtime of one platform": {checkout("bin/taito-go-linux-arm64"), "dev", "/taito-cli/legacy/src/taito", false},
+		"a checkout without it":       {checkout("bin/taito-go"), "normal", "taito", false},
+		"a release":                   {checkout("bin/taito-go-linux-arm64", "bin/taito-go-linux-amd64"), "normal", "/opt/taito-preview/legacy/src/taito", true},
+	} {
+		launch := &host{root: test.root, executable: filepath.Join(test.root, "bin", "taito-go")}
+		launch.mode = "normal"
+		launch.selectEntrypoint("macos", test.versioned)
+
+		if launch.mode != test.mode || launch.entrypoint != test.entrypoint {
+			t.Errorf("%s: mode %s, entrypoint %s", name, launch.mode, launch.entrypoint)
+		}
+	}
+
+	// A binary outside the checkout, which finds it with TAITO_LEGACY_ROOT,
+	// keeps the mode.
+	launch := &host{root: checkout("bin/taito-go-linux"), executable: filepath.Join(t.TempDir(), "taito-go")}
+	launch.mode = "normal"
+	launch.selectEntrypoint("macos", false)
+
+	if launch.mode != "normal" || launch.entrypoint != "taito" {
+		t.Errorf("a binary elsewhere: mode %s, entrypoint %s", launch.mode, launch.entrypoint)
+	}
+}

@@ -180,6 +180,24 @@ func TestShortCommandsLeaveTheRest(t *testing.T) {
 			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
+
+	// A taito-config.sh in a directory below taito.yaml is nearer.
+	app := shortApp(t, shortConfig)
+	nested := filepath.Join(app.Dir, "nested")
+
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(nested, "taito-config.sh"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	app.Dir = nested
+
+	if got, translated, err := app.shortCommand(newRoot(app), []string{"start"}); translated || err != nil {
+		t.Errorf("a nearer taito-config.sh: %q, %v", got, err)
+	}
 }
 
 func TestShortCommandRuns(t *testing.T) {
@@ -280,5 +298,48 @@ func TestShortCompletion(t *testing.T) {
 	// A project that the compatibility runtime runs gets its own.
 	if out = invoke(t, shortConfig+"legacy:\n  plugins: [docker-compose]\n", "-q", "autocomplete", "restart"); strings.Contains(out.stdout, "restart:server") {
 		t.Errorf("a legacy section: %s", out.stdout)
+	}
+}
+
+// The directory of the binary comes first on PATH when it has a taito
+// launcher, so that the commands that taito starts call this version.
+func TestPreferOwnLauncher(t *testing.T) {
+	directory := t.TempDir()
+	binary := filepath.Join(directory, "taito-go")
+	path := "/usr/bin" + string(os.PathListSeparator) + "/bin"
+
+	run := func(initial string) string {
+		preferOwnLauncher(func() (string, error) { return binary, nil },
+			func(string) string { return initial }, func(_, value string) error { initial = value; return nil })
+
+		return initial
+	}
+
+	if err := os.WriteFile(binary, nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
+		t.Fatal(err)
+	}
+
+	if got := run(path); got != path {
+		t.Errorf("without a launcher: %s", got)
+	}
+
+	if err := os.WriteFile(filepath.Join(directory, "taito"), nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
+		t.Fatal(err)
+	}
+
+	resolved, err := filepath.EvalSymlinks(directory)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := resolved + string(os.PathListSeparator) + path
+
+	if got := run(path); got != want {
+		t.Errorf("with a launcher: %s", got)
+	}
+
+	if got := run(want); got != want {
+		t.Errorf("already first: %s", got)
 	}
 }

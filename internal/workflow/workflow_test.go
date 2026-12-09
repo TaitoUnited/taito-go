@@ -166,8 +166,8 @@ func TestWritePlanStylesATerminal(t *testing.T) {
 	}
 
 	want := "\x1b[1mWorkflow env-apply:\x1b[m\n" +
-		"\x1b[2m  1.\x1b[m  \x1b[2mmain\x1b[m  p  \x1b[36msave\x1b[m                 Step save\n" +
-		"\x1b[2m  2.\x1b[m  \x1b[2mmain\x1b[m  x  \x1b[36m/ext/x/env-apply-30\x1b[m  external handler\n"
+		"  \x1b[2m1.\x1b[m  \x1b[2mmain\x1b[m  p  \x1b[36msave\x1b[m                 Step save\n" +
+		"  \x1b[2m2.\x1b[m  \x1b[2mmain\x1b[m  x  \x1b[36m/ext/x/env-apply-30\x1b[m  external handler\n"
 
 	if out.String() != want {
 		t.Fatalf("plan\n%q\nwant\n%q", out.String(), want)

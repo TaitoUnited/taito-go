@@ -77,7 +77,5 @@ func writePlanStep(out io.Writer, step process.Command) error {
 		line = ui.Muted.Render(prefix) + command
 	}
 
-	_, err := io.WriteString(ui.Writer(out), line+"\n")
-
-	return err
+	return ui.Write(out, ui.Text(line))
 }

@@ -164,8 +164,8 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   `config explain`, the root help, confirmation prompts, `--verbose` traces,
   and the messages of the compatibility runtime (`internal/bridge`). Plans do
   not mark destructive steps.
-- **Fix:** style them through `report` and `writeNote` in `internal/cli`,
-  and tables with `lipgloss/table`.
+- **Fix:** print them with the blocks of `internal/ui`. `Bullets`,
+  `Numbered` and `Tree` exist for this and have no caller yet.
 
 ### Plugins and extensions
 

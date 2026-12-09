@@ -1,0 +1,74 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Fields is a list of labels and values, with the values aligned in a
+// column. A heading ends the column: the fields after it are aligned by
+// themselves.
+type Fields struct{ rows []field }
+
+type field struct {
+	label, value string
+	tone         Tone
+	heading      bool
+}
+
+// columnGap is the number of spaces between the columns of Fields and
+// Table.
+const columnGap = 2
+
+// commentMark starts the labels of fields that are comments, as in the
+// header of a plan that a shell can run. Such a field is muted as a whole.
+const commentMark = "# "
+
+// Add adds a label and its value.
+func (fields *Fields) Add(label string, value any) { fields.Toned(Plain, label, value) }
+
+// Toned adds a label and its value, with the value in the style of tone.
+func (fields *Fields) Toned(tone Tone, label string, value any) {
+	fields.rows = append(fields.rows, field{label: label, value: fmt.Sprint(value), tone: tone})
+}
+
+// Heading adds a heading line.
+func (fields *Fields) Heading(text string) {
+	fields.rows = append(fields.rows, field{label: text, heading: true})
+}
+
+func (fields *Fields) Render() string {
+	var text strings.Builder
+
+	rows := fields.rows
+
+	for start := 0; start < len(rows); {
+		if rows[start].heading {
+			text.WriteString(Heading(rows[start].label).Render())
+
+			start++
+
+			continue
+		}
+
+		end, width := start, 0
+
+		for ; end < len(rows) && !rows[end].heading; end++ {
+			width = max(width, Width(rows[end].label))
+		}
+
+		for _, row := range rows[start:end] {
+			label := Pad(row.label, width+columnGap)
+
+			if strings.HasPrefix(row.label, commentMark) {
+				text.WriteString(Muted.Render(label+row.value) + "\n")
+			} else {
+				text.WriteString(label + row.tone.Render(row.value) + "\n")
+			}
+		}
+
+		start = end
+	}
+
+	return text.String()
+}

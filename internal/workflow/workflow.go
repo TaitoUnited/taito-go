@@ -341,24 +341,12 @@ func (executor *Executor[R]) Run(ctx context.Context, entries []Entry[R], args [
 	return nil
 }
 
-// planPadding is the number of spaces between the columns of a plan.
-const planPadding = 2
-
 // WritePlan lists entries without running them, one step per line, with
-// the columns aligned. The lines are styled where out is a terminal.
+// the columns aligned.
 func WritePlan[R any](out io.Writer, command string, entries []Entry[R]) error {
-	var text strings.Builder
-
-	text.WriteString(ui.Strong.Render("Workflow "+command+":") + "\n")
-
-	if len(entries) == 0 {
-		text.WriteString(ui.Muted.Render("  (no steps)") + "\n")
-	}
-
-	rows := make([][]string, 0, len(entries))
-
-	// The last cell of a row ends its line, so it widens no column.
-	widths := make([]int, len(planTones))
+	// The number and the phase of a step, its plugin, its name and its
+	// description.
+	steps := &ui.Table{Indent: "  ", Tones: []ui.Tone{ui.Muted, ui.Muted, ui.Plain, ui.Accent}}
 
 	for index, entry := range entries {
 		name, description := entry.Path, entry.Label
@@ -371,41 +359,21 @@ func WritePlan[R any](out io.Writer, command string, entries []Entry[R]) error {
 			name, description = entry.Step.Name, firstLine(entry.Step.Description)
 		}
 
-		row := []string{fmt.Sprintf("  %d.", index+1), fmt.Sprint(entry.Phase), entry.Plugin, name}
+		row := []string{fmt.Sprintf("%d.", index+1), fmt.Sprint(entry.Phase), entry.Plugin, name}
 
 		if description != "" {
 			row = append(row, description)
 		}
 
-		for column, cell := range row[:len(row)-1] {
-			widths[column] = max(widths[column], ui.Width(cell)+planPadding)
-		}
-
-		rows = append(rows, row)
+		steps.Row(row...)
 	}
 
-	for _, row := range rows {
-		for column, cell := range row {
-			cell = planTones[column].Render(cell)
-
-			if column < len(row)-1 {
-				cell = ui.Pad(cell, widths[column])
-			}
-
-			text.WriteString(cell)
-		}
-
-		text.WriteString("\n")
+	if len(entries) == 0 {
+		steps.Row("(no steps)")
 	}
 
-	_, err := io.WriteString(ui.Writer(out), text.String())
-
-	return err
+	return ui.Write(out, ui.Heading("Workflow "+command+":"), steps)
 }
-
-// planTones are the styles of the columns of a plan: the number and the
-// phase of a step, its plugin, its name and its description.
-var planTones = [...]ui.Tone{ui.Muted, ui.Muted, ui.Plain, ui.Accent, ui.Plain}
 
 func firstLine(text string) string {
 	line, _, _ := strings.Cut(text, "\n")

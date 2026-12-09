@@ -1,5 +1,12 @@
-// Package ui styles what taito itself prints to a terminal: reports, plans
-// and messages. The output of the tools that taito runs is not styled.
+// Package ui formats what taito itself prints: reports, plans and
+// messages. The output of the tools that taito runs is not its business.
+//
+// A command describes its output as blocks (Heading, Text, Note, Fields,
+// Table, Bullets, Numbered and Tree) and prints them with Write. The
+// blocks lay the text out, and style it where the output is a terminal
+// that shows styles; everywhere else the same text comes out plain. A
+// Tone says what a piece of text means, and this package decides how that
+// looks, so that commands hold no colours or escape codes.
 package ui
 
 import (

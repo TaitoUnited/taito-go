@@ -11,7 +11,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 - `internal/project`: the `taito.yaml` model, validation, `config migrate`.
 - `internal/ops`: turns the resolved configuration into command plans. Provider packages (`internal/compose`, `kube`, `database`, `terraform`, `helm`, …) build the tool calls.
 - `internal/process`: runs every external program; tests use the recording runner in `internal/process/processtest`.
-- `internal/ui`: styles what Taito itself prints to a terminal (Lip Gloss). Format output there or through `report` and `writeNote` in `internal/cli`, never with escape codes in a command.
+- `internal/ui`: formats what Taito itself prints, on Lip Gloss. Commands describe their output as its blocks (`Heading`, `Text`, `Note`, `Fields`, `Table`, `Bullets`, `Numbered`, `Tree`) with a `Tone` for meaning, and print them with `ui.Write`; they hold no colours, escape codes or column maths. Add a block there when none fits.
 - `internal/bridge`: the compatibility runtime that runs 1.x commands. Bump `ContractVersion` in `contract.go` when what Bash and Go exchange changes.
 - `internal/docgen`: generates the reference pages and JSON Schemas.
 - `pkg/ext`: the public extension SDK.

@@ -1,6 +1,10 @@
 ---
 title: AWS
 description: 'Use Taito CLI with Amazon Web Services: EKS through kubectl and Helm, ECR images, Terraform with an S3 backend, RDS databases, and where AWS secrets need other tools.'
+sidebar:
+  badge:
+    text: Experimental
+    variant: caution
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -9,6 +13,12 @@ Taito CLI works with AWS through AWS's own tools and the generic sections of
 `taito.yaml`: kubectl and Helm for EKS, Docker for ECR, and Terraform for the
 rest. You log in with the AWS CLI. AWS Secrets Manager and SSM Parameter Store
 are not secret stores of the Go commands.
+
+<Aside type="caution" title="Experimental">
+  Taito CLI is tested for AWS with mocked tools and local containers, and has
+  not been verified against the real service. See [Provider
+  status](/concepts/providers-and-plugins/#provider-status).
+</Aside>
 
 ## What works with AWS
 

@@ -24,8 +24,8 @@ database in `dev`.
 ## Before you start
 
 - Finish [chapter 5](/tutorial/05-configuration-and-secrets/).
-- Install [Sqitch](https://sqitch.org/download/) with its PostgreSQL driver,
-  and the PostgreSQL client tools (`psql`, `pg_dump`).
+- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install [Sqitch](https://sqitch.org/download/) with its
+  PostgreSQL driver, and the PostgreSQL client tools (`psql`, `pg_dump`).
 - Start the project locally with `taito compose start --detach`, and export
   `NOTEBOOK_DB_PASSWORD` as in [chapter 2](/tutorial/02-local-development/).
 
@@ -265,7 +265,7 @@ kind cluster. In a real project the database server usually comes from the
 
 With a Cloud SQL instance, the
 [Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/postgres/sql-proxy)
-is the tunnel. Install `cloud-sql-proxy`, sign in with
+is the tunnel. Sign in with
 `gcloud auth application-default login`, and replace the `databases` block of
 the `dev` entry. A database has exactly one proxy, so remove the `kubernetes`
 proxy:

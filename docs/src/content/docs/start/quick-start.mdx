@@ -13,10 +13,10 @@ Docker Compose, open the site, connect to the database and run a project task.
 
 - [Install Taito CLI](/start/installation/), and Docker with Docker Compose 2
   or newer. Start Docker.
-- For the database step, install the PostgreSQL client `psql` (or `pgcli`) on
-  your computer, for example with `brew install libpq` or
-  `apt install postgresql-client`. Taito runs the client on your computer, not
-  in a container.
+- Nothing else: Taito runs the PostgreSQL client of the database step in its
+  tools image. In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install
+  `psql` (or `pgcli`) yourself, for example with `brew install libpq` or
+  `apt install postgresql-client`.
 - Ports 8080 and 5433 must be free. To use others, change them in both files
   below.
 

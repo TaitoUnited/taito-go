@@ -15,9 +15,9 @@ from `dev` to your local database.
 - You can connect to the database; see [Connect and proxy](/guides/databases/connect/).
   The examples use its configuration, where the `dev` database is reached
   through a Cloud SQL proxy on local port 5433.
-- Install the clients: `pg_dump`, `psql` and `pg_restore` for PostgreSQL;
-  `mysqldump` and `mysql` for MySQL. Use client versions at least as new as
-  the server.
+- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install the clients: `pg_dump`, `psql` and `pg_restore` for
+  PostgreSQL; `mysqldump` and `mysql` for MySQL. Use client versions at least
+  as new as the server.
 - Dumps contain your data. Keep them out of version control, for example in a
   `tmp/` directory that `.gitignore` lists.
 

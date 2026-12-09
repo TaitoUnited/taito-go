@@ -1,6 +1,10 @@
 ---
 title: DigitalOcean
 description: 'Use Taito CLI with DigitalOcean: DigitalOcean Kubernetes, the DigitalOcean Container Registry, managed databases over TLS and Terraform, with doctl for login.'
+sidebar:
+  badge:
+    text: Experimental
+    variant: caution
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -8,6 +12,12 @@ import { Aside } from '@astrojs/starlight/components';
 Taito CLI works with DigitalOcean through `doctl`, kubectl, Helm, Terraform
 and Docker, and the generic sections of `taito.yaml`. You log in with
 `doctl`. DigitalOcean has no secret store of its own in Taito.
+
+<Aside type="caution" title="Experimental">
+  Taito CLI is tested for DigitalOcean with mocked tools and local containers,
+  and has not been verified against the real service. See [Provider
+  status](/concepts/providers-and-plugins/#provider-status).
+</Aside>
 
 ## What works with DigitalOcean
 

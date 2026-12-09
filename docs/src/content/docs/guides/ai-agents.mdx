@@ -93,8 +93,9 @@ and answer `does not support --plan`.
 - **Environments must be declared** under `environments` in `taito.yaml`.
   There are no automatic pull request or feature environments; an undeclared
   name fails with `environment "NAME" is not defined`.
-- **Tools run on the host.** A missing tool is reported by `taito doctor`,
-  not installed by Taito.
+- **Tools run in the tools image**, which needs Docker, or on the host in
+  host mode. There, a missing tool is reported by `taito doctor`, not
+  installed by Taito.
 - **Some commands are interactive**: `database connect`, `compose shell`,
   `kubernetes shell` and `cloud-run shell` open a session and need a terminal.
   Use `compose exec` or `kubernetes exec` with a command instead.

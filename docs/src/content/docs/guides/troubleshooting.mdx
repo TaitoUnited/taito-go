@@ -91,7 +91,7 @@ failed, `2` for invalid arguments and `130` when you decline a prompt.
 
 | Symptom or message                                                     | Cause and fix                                                                                                                                                    |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `exec: "kubectl": executable file not found in $PATH`                  | The tool is not installed or not on `PATH`. `taito doctor` lists every tool that the project needs.                                                              |
+| `exec: "kubectl": executable file not found in $PATH`                  | In host mode, the tool is not installed or not on `PATH`. `taito doctor` lists every tool that the project needs.                                                |
 | `version 2 or later is required` in `taito doctor --strict`            | The tool is too old: Docker Compose and Helm need major version 2 and 3 or newer.                                                                                |
 | Authentication or permission errors from `kubectl`, `gcloud`, `aws`, … | Sign in with the provider's CLI, such as `gcloud auth login`, and check the context (`kubectl config current-context`). Taito uses your credentials as they are. |
 | `step N of M failed: TOOL …`                                           | A step of a workflow failed and the rest were skipped. The tool's own error is printed above it. Rerun with `--verbose`.                                         |

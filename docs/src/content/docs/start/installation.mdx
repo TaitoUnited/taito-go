@@ -6,8 +6,8 @@ description: Install the taito command on macOS or Linux from a preview archive 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Taito CLI is a single binary for macOS and Linux. It runs the tools that a
-project uses, such as `docker compose`, `psql`, `kubectl` or `helm`, from your
-computer.
+project uses, such as `psql`, `kubectl` or `helm`, in a container of its tools
+image, so that you need to install only Docker and `taito`.
 
 <Aside type="caution" title="Preview builds are named taito-go">
   Until the Go version is released, its binary is named `taito-go`, so that it
@@ -23,12 +23,12 @@ computer.
   the Linux disk.
 - [Git](https://git-scm.com/).
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose 2 or
-  newer, for local development. On Linux, also follow the
+  newer, for local development and for the tools container. On Linux, also follow the
   [post-installation steps](https://docs.docker.com/engine/install/linux-postinstall/)
   so that you can run Docker without `sudo`.
-- The tools of the providers that your projects use, such as `psql`,
-  `kubectl`, `helm`, `terraform`, `gcloud` or `sqitch`. You can install them
-  later: `taito doctor` lists the ones a project needs. See
+- Nothing else for the provider tools, such as `psql`, `kubectl`, `helm`,
+  `terraform`, `gcloud` or `sqitch`: Taito runs them in a container. To run
+  the ones installed on your computer instead, choose host mode; see
   [Containers and tools](/concepts/containers-and-tools/).
 - A directory for your own commands on `PATH`. These steps use `~/.local/bin`;
   check with `echo $PATH`, and add
@@ -39,14 +39,12 @@ computer.
 
 <Tabs syncKey="install">
   <TabItem label="Preview archive">
-    Preview archives are not published as GitHub releases yet. Get one from
-    the Taito CLI maintainers, or build one yourself with
-    `release/package-preview` (see [Release process](/contributing/release-process/)).
-
     <Steps>
 
-    1. Get the archive for your platform and the `taito-go_VERSION_SHA256SUMS`
-       file. Archives exist for `darwin_arm64`, `darwin_amd64`, `linux_arm64`
+    1. Download the archive for your platform and the
+       `taito-go_VERSION_SHA256SUMS` file from the
+       [releases page](https://github.com/TaitoUnited/taito-go/releases).
+       Archives exist for `darwin_arm64`, `darwin_amd64`, `linux_arm64`
        and `linux_amd64`. Replace `VERSION` and the platform in the commands
        below with yours.
 
@@ -132,8 +130,9 @@ taito doctor
   `PATH`: reorder `PATH` or use `taito-go`.
 - `taito version` prints the release version (`development` for a source
   build).
-- `taito doctor` lists the tools that Taito found and the ones that are
-  missing, and shows the `Compatibility runtime` it found. Run it again inside
+- `taito doctor` shows where the tools run (`Tools`), lists the ones that
+  Taito found and the ones that are missing, and shows the
+  `Compatibility runtime` it found. Run it again inside
   a project to check the tools that the project needs.
 
 ## Shell completion
@@ -166,8 +165,8 @@ Both complete `taito` and `taito-go`.
 
 ## Taito CLI 1.x commands and the Docker image
 
-The commands listed by `taito --help` run the tools on your computer. Commands
-of Taito CLI 1.x, which projects with a `taito-config.sh` still use, run
+The commands listed by `taito --help` run their tools in the `taito-tools`
+image. Commands of Taito CLI 1.x, which projects with a `taito-config.sh` still use, run
 through the compatibility runtime in the `ghcr.io/taitounited/taito-cli:cli`
 image instead; Docker pulls it the first time such a command runs. See
 [Taito CLI 1.x](/legacy/taito-cli-1/). CI/CD pipelines use the smaller `ci`

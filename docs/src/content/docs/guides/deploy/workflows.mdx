@@ -16,7 +16,8 @@ commands run workflows too, through `deployments.lifecycle`.
 - Configure the [Terraform modules](/guides/deploy/terraform/) and
   [Helm releases](/guides/deploy/helm/) that the workflow runs. Helm steps
   also need the `kubernetes` section for the context and namespace.
-- Install the tools that the steps use. `taito doctor --env dev` lists them.
+- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install the tools that the steps use. `taito doctor --env dev`
+  lists them.
 - Authenticate to the cloud provider and cluster; see the
   [provider pages](/providers/google-cloud/).
 

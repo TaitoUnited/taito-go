@@ -15,6 +15,20 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
   - the GitHub Action (`action.yml`) argument splitting in a workflow run, and that step `env` values reach the container;
   - the tools-image contract check for `--plan` against the published images.
 
+### Docs ahead of the code
+
+The docs describe the Go version as it will be released, so that they need no rewrite then. Each item below is something the docs already say that is not true yet. Publish the docs only when this list is empty, and remove an item when the code catches up.
+
+- **Container mode by default:** installation, "Containers and tools", the quick start, the tutorial and the guide prerequisites say that the tools run in the `taito-tools` image of the release (`ghcr.io/taitounited/taito-tools`) without any setting, and that only Docker and `taito` are needed. Today `defaultToolsImage` is empty and the image is not published; see "Tools in a container or on the host".
+- **Release archives:** the installation page sends readers to the GitHub releases page, which has no release yet.
+- **Verified providers:** the "Provider status" table in `concepts/providers-and-plugins.mdx` lists Docker Compose, Kubernetes, Google Cloud and Google Cloud Run as verified. Verify each in a real project first (Docker Compose and Kubernetes also run in the integration suite).
+
+Not written ahead, because the design is open: the released command name (the installation page still explains `taito-go`), the CI/CD guides (still on the `taito-cli:ci-*` images), and everything under "Product gaps", which the docs describe as it works today.
+
+### Experimental providers
+
+AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experimental** badge: `sidebar.badge` in the front matter of the provider page (shown in the sidebar and under the page title), a note at the top of the page, and a row in the "Provider status" table. When a provider has been verified against the real service, remove all three.
+
 ### Extend the integration suite
 
 `test/integration` runs the built binary against real tools in pinned container images and backends in local Docker containers. Mocks prove that Taito calls a tool as intended; only this suite proves that the tool accepts the call. Next, in order:
@@ -74,7 +88,7 @@ Still to build, in order:
    - **A proxy container** is removed when Taito has to kill its `docker` client, but not when Taito itself is killed.
    - **Tests:** Helm, the Cloud SQL proxy and a terminal in container mode, and Docker Desktop.
 3. **The default image.** The mode is settled: `TAITO_TOOLS`, then `tools.mode` of `~/.taito/settings.yaml`, and otherwise the tools image when one is set (`TAITO_TOOLS_IMAGE`, `tools.image` of the project or of the settings file) and `PATH` when none is or Docker is missing. `defaultToolsImage` in `internal/cli/tools.go` is empty, so a project without an image still runs its tools from `PATH`: set it to the published image, with a tag that matches the release, to make container mode the default everywhere. A command that writes the settings file (`taito config tools`) is still missing.
-4. **Docs:** installation, "Containers and tools" and the CI/CD guides.
+4. **Docs:** installation and "Containers and tools" already describe container mode as the default (see "Docs ahead of the code"). The CI/CD guides still use the `taito-cli:ci-*` images.
 
 ## 5. Open questions
 

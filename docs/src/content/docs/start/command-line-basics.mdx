@@ -273,11 +273,13 @@ files and runs no plugin steps. In a project that still has a `legacy` section
 or a `taito-config.sh`, these names run in the compatibility runtime instead,
 with the plugins of the project, as before.
 
-## Tools on the host, and the Taito CLI 1.x commands
+## Tools, and the Taito CLI 1.x commands
 
-The commands in `taito --help` run the tools installed on your computer, such
-as `docker compose`, `psql`, `kubectl` or `terraform`. `taito doctor` shows
-which ones the project needs and whether they are found.
+The commands in `taito --help` run tools such as `psql`, `kubectl` or
+`terraform` in a container of the tools image, or the ones installed on your
+computer if you choose host mode. Docker and Docker Compose always run on your
+computer. `taito doctor` shows which tools the project needs and where they
+run.
 
 Commands that are not in `taito --help`, such as Taito CLI 1.x commands with
 an environment suffix, go to the compatibility runtime, which runs them in the

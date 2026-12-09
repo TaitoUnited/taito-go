@@ -14,8 +14,9 @@ per environment.
 
 - Read [Connect and proxy](/guides/databases/connect/) for how the database
   commands and `taito database proxy` work together.
-- For Cloud SQL, install `cloud-sql-proxy` (version 2) and sign in with
-  `gcloud auth application-default login`, or have a service account key.
+- For Cloud SQL, sign in with `gcloud auth application-default login`, or
+  have a service account key. In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install `cloud-sql-proxy`
+  (version 2).
 - For Kubernetes, configure the `kubernetes` section with a target for the
   database pod; see [Kubernetes operations](/guides/deploy/kubernetes/).
 

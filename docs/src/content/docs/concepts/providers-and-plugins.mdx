@@ -30,6 +30,30 @@ For example, `taito database proxy --env dev app` starts `cloud-sql-proxy`
 when `databases.app.proxy.cloudSQL` is set, and `kubectl port-forward` when
 `databases.app.proxy.kubernetes` is set.
 
+### Provider status
+
+Taito is verified against the real service of some providers. The rest are
+tested with mocked tools and with backends in local containers, which proves
+that Taito calls the tools as intended, but not that every call works against
+the real service. Their pages carry an **Experimental** badge until someone
+has verified them.
+
+| Provider                                         | Status       |
+| ------------------------------------------------ | ------------ |
+| [Docker Compose](/providers/docker-compose/)     | Verified     |
+| [Kubernetes](/providers/kubernetes/)             | Verified     |
+| [Google Cloud](/providers/google-cloud/)         | Verified     |
+| [Google Cloud Run](/providers/google-cloud-run/) | Verified     |
+| [AWS](/providers/aws/)                           | Experimental |
+| [Azure](/providers/azure/)                       | Experimental |
+| [DigitalOcean](/providers/digitalocean/)         | Experimental |
+| [OpenShift](/providers/openshift/)               | Experimental |
+| [Linux hosts over SSH](/providers/linux-ssh/)    | Experimental |
+
+An experimental provider is expected to work: preview commands with `--plan`,
+try them on a non-production environment first, and
+[report](https://github.com/TaitoUnited/taito-go/issues) what fails.
+
 ### Plugins
 
 A plugin is a directory with a `taito-plugin.yaml` manifest, and executables
@@ -113,7 +137,8 @@ Taito CLI 1.x commands are ordered and chained.
 - **[Secrets](/concepts/secrets/):** secrets are read from the store of their
   provider, and plugin steps receive secrets as environment variables.
 - **[Containers and tools](/concepts/containers-and-tools/):** provider tools
-  run on your computer; Taito CLI 1.x plugins run in the tools container.
+  run in the tools image or on your computer; Taito CLI 1.x plugins run in
+  the Taito CLI 1.x container.
 
 ## Where to configure it
 

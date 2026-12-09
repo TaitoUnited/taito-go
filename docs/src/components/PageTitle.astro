@@ -1,14 +1,24 @@
 ---
-// The default page title, followed by "Copy page" and "View as Markdown".
+// The default page title, followed by the badge that the page sets for the
+// sidebar (`sidebar.badge`, such as "Experimental"), and by "Copy page" and
+// "View as Markdown".
+import { Badge } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 
 import { markdownUrl } from './markdown-url';
 
 const { entry } = Astro.locals.starlightRoute;
 const url = markdownUrl(entry.id);
+
+const badge = entry.data.sidebar.badge;
 ---
 
 <Default />
+{badge && (
+  <p class="page-badge">
+    <Badge text={badge.text} variant={badge.variant} />
+  </p>
+)}
 <page-actions class="page-actions" data-url={url}>
   <button type="button" class="page-action" hidden>
     <span class="label">Copy page</span>
@@ -77,6 +87,10 @@ const url = markdownUrl(entry.id);
 </script>
 
 <style>
+  .page-badge {
+    margin-top: 0.5rem;
+  }
+
   .page-actions {
     display: flex;
     flex-wrap: wrap;

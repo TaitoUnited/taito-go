@@ -12,10 +12,11 @@ local port for other clients, such as a GUI tool or a script.
 
 ## Before you start
 
-- Install the client of the database on your machine: `psql` (or `pgcli`,
-  which Taito prefers when it is on the `PATH`) for PostgreSQL, `mysql` for
-  MySQL. A Cloud SQL proxy needs `cloud-sql-proxy`, and a Kubernetes proxy
-  `kubectl`. `taito doctor --env dev` reports what is missing.
+- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install the client of the database on your machine: `psql` (or
+  `pgcli`, which Taito prefers when it is on the `PATH`) for PostgreSQL,
+  `mysql` for MySQL. A Cloud SQL proxy needs `cloud-sql-proxy`, and a
+  Kubernetes proxy `kubectl`. `taito doctor --env dev` reports what is
+  missing.
 - Read [Targets](/concepts/targets/): the database commands address a
   database by its name under `databases`, such as `app`.
 

@@ -48,8 +48,21 @@ description: Open a database shell or a local proxy to a local or remote databas
   title.
 - `description` is one sentence written for search. It also feeds link
   previews and `llms.txt`. Quote it if it contains `: `.
-- Add `sidebar: { order: N }` or `sidebar: { badge: Preview }` only where
-  needed.
+- Add `sidebar: { order: N }` only where needed.
+- A `sidebar.badge` shows in the sidebar and under the page title. The page of
+  a provider that has not been verified against the real service gets the
+  **Experimental** badge (`text: Experimental`, `variant: caution`), a note at
+  its top, and a row in
+  [Provider status](/concepts/providers-and-plugins/#provider-status). Remove
+  all three when it has been verified.
+
+## What the docs describe
+
+The docs describe the version that will be released. Where the behavior is
+decided but not built yet, write it as it will be, and add the difference to
+"Docs ahead of the code" in `REMAINING-WORK.md`, so that the docs are not
+published before the code catches up. Where the design is still open, describe
+what the code does today.
 
 ## Page templates
 

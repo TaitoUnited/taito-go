@@ -46,9 +46,9 @@ application, a Compose file and a `taito.yaml` that Taito accepts.
 
 ## Before you start
 
-- [Install Taito CLI](/start/installation/), Docker with Docker Compose 2,
-  and the PostgreSQL client `psql`. Taito runs the tools installed on your
-  computer; it does not bring its own.
+- [Install Taito CLI](/start/installation/) and Docker with Docker Compose 2.
+  Taito runs the other tools, such as the PostgreSQL client `psql`, in its
+  tools image. In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you install them yourself.
 - Know the basics of the command line, Git and Docker. If Docker is new to
   you, the [Docker getting started guide](https://docs.docker.com/get-started/)
   is a good companion to this tutorial.
@@ -223,7 +223,7 @@ The example project of this tutorial is called **notebook**:
    taito config explain
    ```
 
-4. Check that the tools the project needs are installed:
+4. Check the tools that the project needs:
 
    ```bash
    taito doctor
@@ -234,10 +234,10 @@ The example project of this tutorial is called **notebook**:
 <Aside type="note" title="Checkpoint">
   `taito config validate` prints `Valid configuration:` and the path of your
   `taito.yaml`. `taito config explain` lists the database (`database (postgres,
-  127.0.0.1:5433/notebook)`), and `taito doctor` shows a path for `docker`,
-  `docker compose` and `psql`. A tool marked `not found on PATH` needs to be
-  installed before the chapter that uses it. You can ignore the `Compatibility
-  runtime` line: this tutorial does not use it.
+  127.0.0.1:5433/notebook)`), and `taito doctor` shows a path for `docker` and
+  `docker compose`, and `in the tools image` for `psql`. A tool marked `not
+  found on PATH` needs to be installed before the chapter that uses it. You can
+  ignore the `Compatibility runtime` line: this tutorial does not use it.
 </Aside>
 
 ## Starting from a template instead

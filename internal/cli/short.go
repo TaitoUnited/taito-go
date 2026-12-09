@@ -40,6 +40,11 @@ var shortDatabase = map[string][]string{
 	"rebase": {"migrate", "rebase"}, "log": {"migrate", "log"},
 }
 
+// shortTasks are the names of Taito CLI 1.x that ran the scripts of a
+// project. As short commands they run the project task of the same name,
+// and fail without one instead of doing nothing in the other route.
+var shortTasks = []string{"init", "install", "lint", "unit", "test"}
+
 // shortCommandHelp describes the short commands in the root help.
 const shortCommandHelp = `Short commands, in a project without a legacy section or a taito-config.sh
   start[:TARGET], stop[:TARGET], down
@@ -50,12 +55,17 @@ const shortCommandHelp = `Short commands, in a project without a legacy section 
   db NAME[:TARGET][:ENV]
       taito database NAME; add, deploy, revert, rebase and log are those of
       taito database migrate. TARGET may be left out with one database.
+  TASK[:TARGET][:ENV]
+      taito task run TASK, for a task of the project such as test or init.
+      With a target, the task TASK-TARGET, or else TASK with TARGET as its
+      first argument.
 `
 
 // shortCommand translates a short command, in the address form of Taito
 // CLI 1.x, to the arguments of the Go command that does the same:
-// restart:server:dev becomes kubernetes restart --env dev server, and db
-// recreate becomes database recreate with the only database. translated
+// restart:server:dev becomes kubernetes restart --env dev server, db
+// recreate becomes database recreate with the only database, and test
+// becomes task run test in a project with that task. translated
 // is false for other arguments, and in a project that still has a legacy
 // section or a taito-config.sh, where the compatibility runtime runs the
 // command with the plugins of the project.
@@ -81,7 +91,9 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 		words = nil
 	}
 
-	if words == nil {
+	task := words == nil && name != "db" && name != "" && !strings.HasPrefix(name, "-")
+
+	if words == nil && !task {
 		return nil, false, nil
 	}
 
@@ -107,6 +119,12 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 
 	target, env, err := shortAddress(address, file.Environments())
 
+	// A name that is no task of the project is a command of the other
+	// route, whatever its address looks like.
+	if _, defined := base.Tasks[name]; task && err != nil && !defined && !slices.Contains(shortTasks, name) {
+		return nil, false, nil
+	}
+
 	if err != nil {
 		return fail("%w", err)
 	}
@@ -125,9 +143,20 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 		return nil, true, err
 	}
 
-	if workload {
+	switch {
+	case task:
+		if words = shortTask(name, target, config); words == nil {
+			if !slices.Contains(shortTasks, name) {
+				return nil, false, nil
+			}
+
+			err = fmt.Errorf("%s has no task %s; define it under tasks, and see %s task list", config.Path, name, rootName)
+		}
+
+		target = ""
+	case workload:
 		words, err = shortWorkload(name, target, env+selected, config)
-	} else {
+	default:
 		words = slices.Concat([]string{"database"}, words)
 
 		if target == "" {
@@ -140,7 +169,7 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	}
 
 	if env != "" {
-		words = append(words, "--env", env)
+		words = shortEnvironment(words, env, task)
 	}
 
 	if target != "" {
@@ -148,6 +177,41 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	}
 
 	return slices.Concat(globals, words, rest[used:]), true, nil
+}
+
+// shortTask returns the command of a short task command, or nil when the
+// project has no task for it: the task NAME-TARGET, or the task NAME, which
+// gets the target as its first argument. A task that a plugin disables in
+// the environment counts, so that task run says why it does not run.
+func shortTask(name, target string, config project.Effective) []string {
+	defined := func(task string) bool {
+		_, enabled := config.Tasks[task]
+		_, disabled := config.DisabledTasks[task]
+
+		return enabled || disabled
+	}
+
+	switch {
+	case target != "" && defined(name+"-"+target):
+		return []string{"task", "run", name + "-" + target}
+	case !defined(name):
+		return nil
+	case target != "":
+		return []string{"task", "run", name, target}
+	default:
+		return []string{"task", "run", name}
+	}
+}
+
+// shortEnvironment adds --env to the words of a command. In task run it
+// goes before the name of the task, since what follows the name is passed
+// on to the task.
+func shortEnvironment(words []string, env string, task bool) []string {
+	if task {
+		return slices.Insert(words, 2, "--env", env)
+	}
+
+	return append(words, "--env", env)
 }
 
 // shortAddress splits the address of a short command, [TARGET][:ENV], by

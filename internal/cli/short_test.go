@@ -8,6 +8,13 @@ import (
 )
 
 const shortConfig = `version: 1
+tasks:
+  test:
+    command: [npm, test]
+  test-server:
+    command: [npm, run, test:server]
+  seed:
+    command: [./seed.sh]
 compose:
   targets:
     server: api
@@ -85,6 +92,14 @@ func TestShortCommands(t *testing.T) {
 		{"db deploy:dev", "database migrate deploy --env dev main"},
 		{"db add users", "database migrate add main users"},
 		{"-v --plan db proxy:dev 5433", "-v --plan database proxy --env dev main 5433"},
+		// Tasks of the project; a target is part of the name or an argument.
+		{"test", "task run test"},
+		{"test --watch", "task run test --watch"},
+		{"test:server", "task run test-server"},
+		{"test:client", "task run test client"},
+		{"test:server:dev suite", "task run --env dev test-server suite"},
+		{"seed:dev", "task run --env dev seed"},
+		{"--env dev seed", "--env dev task run seed"},
 	} {
 		app := shortApp(t, shortConfig)
 		got, translated, err := app.shortCommand(newRoot(app), strings.Fields(test.args))
@@ -106,6 +121,9 @@ func TestShortCommandErrors(t *testing.T) {
 		{"status:server:dev", "use taito status:dev"},
 		{"exec:server:prod env", "no exec for Cloud Run"},
 		{"--env dev logs:server:dev", "select the environment once"},
+		{"init --clean", "has no task init"},
+		{"unit:server", "has no task unit"},
+		{"test:a:b", `"b" is not an environment`},
 	} {
 		app := shortApp(t, shortConfig)
 		_, translated, err := app.shortCommand(newRoot(app), strings.Fields(test.args))
@@ -127,7 +145,7 @@ func TestShortCommandErrors(t *testing.T) {
 // Other commands, and the projects that the compatibility runtime runs
 // with their plugins, are left alone.
 func TestShortCommandsLeaveTheRest(t *testing.T) {
-	for _, args := range []string{"test:server", "db details", "db", "init --clean", "open client", "compose start", "--help", ""} {
+	for _, args := range []string{"deploy:server", "db details", "db", "db:dev", "auth:dev", "zone:a:b", "open client", "compose start", "--help", ""} {
 		app := shortApp(t, shortConfig)
 
 		if got, translated, err := app.shortCommand(newRoot(app), strings.Fields(args)); translated || err != nil {
@@ -158,6 +176,10 @@ func TestShortCommandRuns(t *testing.T) {
 
 	if out.err != nil || !strings.Contains(out.stdout, "# Environment    dev") || !strings.Contains(out.stdout, "psql -h 127.0.0.1") {
 		t.Fatalf("db connect:dev: %v\n%s", out.err, out.stdout)
+	}
+
+	if out = invoke(t, shortConfig, "--plan", "test:server", "--", "--bail"); out.err != nil || !strings.Contains(out.stdout, "npm run test:server -- --bail") {
+		t.Fatalf("test:server: %v\n%s", out.err, out.stdout)
 	}
 
 	// The help of a short command is that of its Go command.

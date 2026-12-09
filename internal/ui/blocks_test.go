@@ -111,3 +111,33 @@ func TestTree(t *testing.T) {
 		"│   └── server\n"+
 		"└── database\n")
 }
+
+func TestTableWithBorderLeavesEmptyColumnsOut(t *testing.T) {
+	t.Parallel()
+
+	table := &Table{Border: true, Header: []string{"Tool", "Location", "Version", "Notes"}}
+	table.Row("git", Good.Render("/usr/bin/git"), "", "")
+	table.Row("psql", Bad.Render("not found"), "", "optional")
+
+	check(t, plain(t, table), ""+
+		"╭──────┬──────────────┬──────────╮\n"+
+		"│ Tool │ Location     │ Notes    │\n"+
+		"├──────┼──────────────┼──────────┤\n"+
+		"│ git  │ /usr/bin/git │          │\n"+
+		"│ psql │ not found    │ optional │\n"+
+		"╰──────┴──────────────┴──────────╯\n")
+}
+
+func TestTerminal(t *testing.T) {
+	t.Parallel()
+
+	var out bytes.Buffer
+
+	if Terminal(&out) {
+		t.Error("a buffer is not a terminal")
+	}
+
+	if !Terminal(Colours(&out)) {
+		t.Error("a writer that keeps the styles stands for a terminal")
+	}
+}

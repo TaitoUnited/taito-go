@@ -469,92 +469,170 @@ func (tool toolCheck) tone() ui.Tone {
 	}
 }
 
+// writeText prints the report. In a terminal the tools are a table;
+// elsewhere every finding is a line of a label and a value, as scripts
+// expect it.
 func (report doctorReport) writeText(out io.Writer) error {
-	text := newReport(out)
-	text.text("Taito CLI")
-	text.line("Platform", report.Platform)
-	text.line("Directory", report.Directory)
+	general, extensions := &ui.Fields{}, &ui.Fields{}
+	report.general(general)
+
+	if !ui.Terminal(out) {
+		for _, tool := range report.Tools {
+			general.Toned(tool.tone(), tool.Name, tool.summary())
+		}
+
+		report.extensions(general)
+
+		return ui.Write(out, general)
+	}
+
+	blocks := []ui.Block{general}
+
+	if len(report.Tools) > 0 {
+		tools := &ui.Table{Border: true, Header: []string{"Tool", "Location", "Version", "Notes"}}
+
+		for _, tool := range report.Tools {
+			tools.Row(tool.Name, tool.tone().Render(tool.location()), tool.Version, tool.tone().Render(tool.notes()))
+		}
+
+		blocks = append(blocks, ui.Text(""), tools)
+	}
+
+	if report.extensions(extensions); !extensions.Empty() {
+		blocks = append(blocks, ui.Text(""), extensions)
+	}
+
+	return ui.Write(out, blocks...)
+}
+
+// general adds what the report says about the project and the runtime.
+func (report doctorReport) general(text *ui.Fields) {
+	text.Heading("Taito CLI")
+	text.Add("Platform", report.Platform)
+	text.Add("Directory", report.Directory)
 
 	if report.ProjectConfig != "" {
-		text.line("Config", report.ProjectConfig)
+		text.Add("Config", report.ProjectConfig)
 	} else {
-		text.line("Config", "no taito-config.sh found")
+		text.Add("Config", "no taito-config.sh found")
 	}
 
 	if report.NativeConfig != "" {
-		text.line("Go config", report.NativeConfig)
+		text.Add("Go config", report.NativeConfig)
 	}
 
 	if report.Environment != "" {
-		text.line("Environment", report.Environment)
+		text.Add("Environment", report.Environment)
 	}
 
 	if report.ConfigError != "" {
-		text.toned(ui.Bad, "Config", report.ConfigError)
+		text.Toned(ui.Bad, "Config", report.ConfigError)
 	}
 
 	if report.RuntimeError == "" {
-		text.line("Compatibility runtime", report.Runtime)
+		text.Add("Compatibility runtime", report.Runtime)
 	} else {
-		text.toned(ui.Bad, "Compatibility runtime", report.RuntimeError)
+		text.Toned(ui.Bad, "Compatibility runtime", report.RuntimeError)
 	}
 
 	switch {
 	case report.ToolsError != "":
-		text.toned(ui.Bad, "Tools", "container: "+report.ToolsError)
+		text.Toned(ui.Bad, "Tools", "container: "+report.ToolsError)
 	case report.ToolsMode == "container":
-		text.line("Tools", fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork))
+		text.Add("Tools", fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork))
 	case report.ToolsReason != "":
-		text.line("Tools", fmt.Sprintf("%s (%s)", report.ToolsMode, report.ToolsReason))
+		text.Add("Tools", fmt.Sprintf("%s (%s)", report.ToolsMode, report.ToolsReason))
 	default:
-		text.line("Tools", report.ToolsMode)
+		text.Add("Tools", report.ToolsMode)
 	}
+}
 
-	for _, tool := range report.Tools {
-		value := tool.Path
-
-		if value == "" {
-			value = "not found on PATH"
-		}
-
-		if tool.Install != "" {
-			value += "; install: " + tool.Install
-		}
-
-		switch {
-		case tool.Version != "":
-			value += " (" + tool.Version + ")"
-		// A version check that ran under --strict and failed needs no hint.
-		case tool.Required != "" && (tool.Path == "" || tool.Problem != ""):
-			value += " (the project requires " + tool.Required + ")"
-		case tool.Required != "":
-			value += " (the project requires " + tool.Required + "; --strict checks it)"
-		}
-
-		if tool.Problem != "" {
-			value += ": " + tool.Problem
-		}
-
-		if tool.Optional {
-			value += " (optional)"
-		}
-
-		text.toned(tool.tone(), tool.Name, value)
-	}
-
+// extensions adds the extensions and remote plugins of the project.
+func (report doctorReport) extensions(text *ui.Fields) {
 	for _, check := range report.Extensions {
-		text.line("Extension", check.summary())
+		text.Add("Extension", check.summary())
 	}
 
 	if report.ExtensionError != "" {
-		text.toned(ui.Bad, "Extension", "error: "+report.ExtensionError)
+		text.Toned(ui.Bad, "Extension", "error: "+report.ExtensionError)
 	}
 
 	writeAnchorProblems(text, report.ExtensionSteps)
 
 	for _, plugin := range report.RemotePlugins {
-		text.line("Remote plugin", plugin.summary())
+		text.Add("Remote plugin", plugin.summary())
+	}
+}
+
+// location tells where the tool is.
+func (tool toolCheck) location() string {
+	if tool.Path == "" {
+		return "not found on PATH"
 	}
 
-	return text.flush()
+	return tool.Path
+}
+
+// requirement tells which version the project requires, when the version
+// of the tool is not shown: a version check that ran under --strict and
+// failed needs no hint.
+func (tool toolCheck) requirement() string {
+	switch {
+	case tool.Version != "" || tool.Required == "":
+		return ""
+	case tool.Path == "" || tool.Problem != "":
+		return "the project requires " + tool.Required
+	default:
+		return "the project requires " + tool.Required + "; --strict checks it"
+	}
+}
+
+// notes tells the rest about the tool: how to install it, the version
+// that the project requires, what is wrong with it, and that it is
+// optional.
+func (tool toolCheck) notes() string {
+	var notes []string
+
+	if tool.Install != "" {
+		notes = append(notes, "install: "+tool.Install)
+	}
+
+	if requirement := tool.requirement(); requirement != "" {
+		notes = append(notes, requirement)
+	}
+
+	if tool.Problem != "" {
+		notes = append(notes, tool.Problem)
+	}
+
+	if tool.Optional {
+		notes = append(notes, "optional")
+	}
+
+	return strings.Join(notes, "; ")
+}
+
+// summary tells everything about the tool on one line.
+func (tool toolCheck) summary() string {
+	value := tool.location()
+
+	if tool.Install != "" {
+		value += "; install: " + tool.Install
+	}
+
+	if tool.Version != "" {
+		value += " (" + tool.Version + ")"
+	} else if requirement := tool.requirement(); requirement != "" {
+		value += " (" + requirement + ")"
+	}
+
+	if tool.Problem != "" {
+		value += ": " + tool.Problem
+	}
+
+	if tool.Optional {
+		value += " (optional)"
+	}
+
+	return value
 }

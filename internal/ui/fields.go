@@ -37,6 +37,9 @@ func (fields *Fields) Heading(text string) {
 	fields.rows = append(fields.rows, field{label: text, heading: true})
 }
 
+// Empty reports whether nothing was added.
+func (fields *Fields) Empty() bool { return len(fields.rows) == 0 }
+
 func (fields *Fields) Render() string {
 	var text strings.Builder
 

@@ -11,6 +11,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // extensionCheck describes an enabled extension.
@@ -119,9 +120,9 @@ func checkAnchors(sources []settingSource, extensions []extensionCheck, manifest
 
 // writeAnchorProblems writes the problems of extension steps as lines of a
 // report.
-func writeAnchorProblems(text report, problems []bridge.AnchorProblem) {
+func writeAnchorProblems(text *ui.Fields, problems []bridge.AnchorProblem) {
 	for _, problem := range problems {
-		text.line("Extension", severity(problem)+problem.String())
+		text.Add("Extension", severity(problem)+problem.String())
 	}
 }
 

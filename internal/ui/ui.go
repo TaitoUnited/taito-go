@@ -95,6 +95,15 @@ func Writer(out io.Writer) io.Writer {
 	return colorprofile.NewWriter(out, os.Environ())
 }
 
+// Terminal reports whether out is a terminal, where a layout made for
+// reading, such as a table with borders, suits better than one made for
+// other programs. NO_COLOR does not change the answer.
+func Terminal(out io.Writer) bool {
+	styled, ok := Writer(out).(*colorprofile.Writer)
+
+	return ok && styled.Profile != colorprofile.NoTTY
+}
+
 // Colours returns a writer to out that keeps the styles whatever out is,
 // for tests of styled output.
 func Colours(out io.Writer) io.Writer {

@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -129,3 +131,61 @@ func TestPlanStepDimsTheDirectory(t *testing.T) {
 		t.Errorf("styled step = %q, want %q", got, want)
 	}
 }
+
+func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
+	t.Parallel()
+
+	report := doctorReport{
+		Platform: "darwin/arm64", Directory: "/home/me/shop", Runtime: "/opt/taito/legacy/src/taito", ToolsMode: "host",
+		Tools: []toolCheck{
+			{Name: "git", Path: "/usr/bin/git"},
+			{Name: "helm", Path: "/usr/bin/helm", Version: "v3.1.0", Problem: "the project requires version 4"},
+			{Name: "psql", Install: "brew install libpq", Required: "18"},
+			{Name: "bats", Optional: true},
+		},
+		Extensions: []extensionCheck{},
+	}
+
+	var plain, terminal bytes.Buffer
+
+	if err := errors.Join(report.writeText(&plain), report.writeText(ui.Colours(&terminal))); err != nil {
+		t.Fatal(err)
+	}
+
+	wantPlain := "Taito CLI\n" +
+		"Platform               darwin/arm64\n" +
+		"Directory              /home/me/shop\n" +
+		"Config                 no taito-config.sh found\n" +
+		"Compatibility runtime  /opt/taito/legacy/src/taito\n" +
+		"Tools                  host\n" +
+		"git                    /usr/bin/git\n" +
+		"helm                   /usr/bin/helm (v3.1.0): the project requires version 4\n" +
+		"psql                   not found on PATH; install: brew install libpq (the project requires 18)\n" +
+		"bats                   not found on PATH (optional)\n"
+
+	if got := plain.String(); got != wantPlain {
+		t.Errorf("plain report:\n%s\nwant:\n%s", got, wantPlain)
+	}
+
+	wantTable := "" +
+		"╭──────┬───────────────────┬─────────┬──────────────────────────────────────────────────────╮\n" +
+		"│ Tool │ Location          │ Version │ Notes                                                │\n" +
+		"├──────┼───────────────────┼─────────┼──────────────────────────────────────────────────────┤\n" +
+		"│ git  │ /usr/bin/git      │         │                                                      │\n" +
+		"│ helm │ /usr/bin/helm     │ v3.1.0  │ the project requires version 4                       │\n" +
+		"│ psql │ not found on PATH │         │ install: brew install libpq; the project requires 18 │\n" +
+		"│ bats │ not found on PATH │         │ optional                                             │\n" +
+		"╰──────┴───────────────────┴─────────┴──────────────────────────────────────────────────────╯\n"
+
+	if got := stripStyles(terminal.String()); !strings.HasSuffix(got, "Tools                  host\n\n"+wantTable) {
+		t.Errorf("terminal report:\n%s\nwant it to end with:\n%s", got, wantTable)
+	}
+
+	if !strings.Contains(terminal.String(), "\x1b[31mnot found on PATH\x1b[m") {
+		t.Errorf("a missing tool is not red:\n%q", terminal.String())
+	}
+}
+
+var stylePattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func stripStyles(text string) string { return stylePattern.ReplaceAllString(text, "") }

@@ -223,15 +223,17 @@ Taito CLI
 ├── Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
 ╰── Tools                  container (image ghcr.io/taitounited/taito-tools:all-1.0.0, host network)
 
-╭────────────────┬───────────────────────┬──────────╮
-│ Tool           │ Location              │ Notes    │
-├────────────────┼───────────────────────┼──────────┤
-│ docker         │ /usr/local/bin/docker │          │
-│ docker compose │ /usr/local/bin/docker │          │
-│ git            │ /usr/bin/git          │          │
-│ psql           │ in the tools image    │          │
-│ bats           │ not found on PATH     │ optional │
-╰────────────────┴───────────────────────┴──────────╯
+╭───┬────────────────┬───────────────────────┬──────────╮
+│   │ Tool           │ Location              │ Notes    │
+├───┼────────────────┼───────────────────────┼──────────┤
+│ ✓ │ docker         │ /usr/local/bin/docker │          │
+│ ✓ │ docker compose │ /usr/local/bin/docker │          │
+│ ✓ │ git            │ /usr/bin/git          │          │
+│ ✓ │ psql           │ in the tools image    │          │
+│ ▲ │ bats           │ not found on PATH     │ optional │
+╰───┴────────────────┴───────────────────────┴──────────╯
+
+✓ Every tool that the project needs was found
 ```
 
 In host mode, the tools are looked up on `PATH`, and for a missing one doctor
@@ -239,7 +241,7 @@ tells how to install it: a Homebrew command on macOS where a formula has the
 tool, and the download page of the tool otherwise.
 
 ```text
-│ psql           │ not found on PATH     │ install: brew install libpq │
+│ ✗ │ psql           │ not found on PATH     │ install: brew install libpq │
 ```
 
 The tree and the table are for reading in a terminal. In a pipe or a file, the report is
@@ -297,7 +299,7 @@ version, and `taito doctor --strict` runs each tool and fails when its version
 differs:
 
 ```text
-│ terraform │ /opt/homebrew/bin/terraform │ Terraform v1.16.0 │ the project requires version 1.15 │
+│ ✗ │ terraform │ /opt/homebrew/bin/terraform │ Terraform v1.16.0 │ the project requires version 1.15 │
 ```
 
 An environment can override the versions, as it overrides any other section.

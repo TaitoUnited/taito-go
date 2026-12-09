@@ -50,17 +50,29 @@ func (fields *Fields) Heading(text string) {
 	fields.rows = append(fields.rows, field{label: text, heading: true})
 }
 
+// plainArrow is how commands write that a name stands for something.
+const plainArrow = " → "
+
+// arrows mutes the arrows of a value without a tone in a terminal.
+func arrows(terminal bool, tone Tone, value string) string {
+	if !terminal || tone != Plain {
+		return value
+	}
+
+	return strings.ReplaceAll(value, plainArrow, " "+Muted.Render(Arrow())+" ")
+}
+
 // Empty reports whether nothing was added.
 func (fields *Fields) Empty() bool { return len(fields.rows) == 0 }
 
-func (fields *Fields) Render() string {
+func (fields *Fields) Render(terminal bool) string {
 	var text strings.Builder
 
 	rows := fields.rows
 
 	for start := 0; start < len(rows); {
 		if rows[start].heading {
-			text.WriteString(Heading(rows[start].label).Render())
+			text.WriteString(Heading(rows[start].label).Render(terminal))
 
 			start++
 
@@ -89,7 +101,7 @@ func (fields *Fields) Render() string {
 			if strings.HasPrefix(row.label, commentMark) {
 				text.WriteString(Muted.Render(label+row.value) + "\n")
 			} else {
-				text.WriteString(label + row.tone.Render(row.value) + "\n")
+				text.WriteString(label + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n")
 			}
 		}
 

@@ -151,14 +151,16 @@ cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev 
 with `+`, before it starts. Use it to see what failed and to rerun a step by
 hand.
 
-## Colors
+## Colors and symbols
 
-In a terminal, Taito colors its own output: the lines of `taito doctor` by
-what was found, the plans of `--plan`, and the `taito:` prefix of its errors
-and notes. The output of the tools that it runs is left as they print it.
+In a terminal, Taito colors its own output and adds a few symbols: `✓`, `✗`
+and `▲` for what is in order, wrong or worth a look, as in `taito doctor` and
+before the `taito:` prefix of its errors and notes; `›` before each step of a
+command that runs several; and tables and trees in place of plain lines. The
+output of the tools that it runs is left as they print it.
 
 The colors are those of your terminal theme. Output that goes to a pipe or a
-file has none, so scripts read the same text as before. Set
+file has neither colors nor symbols, so scripts read the same text as before. Set
 [`NO_COLOR`](https://no-color.org/) to any value to turn the colors off in a
 terminal, and `CLICOLOR_FORCE=1` to keep them in a pipe.
 

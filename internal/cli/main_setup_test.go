@@ -17,6 +17,9 @@ func TestMain(m *testing.M) {
 	_ = os.Unsetenv("TAITO_TOOLS")
 	_ = os.Unsetenv("TAITO_TOOLS_IMAGE")
 
+	// The symbols of styled output depend on the locale.
+	_ = os.Setenv("LC_ALL", "C.UTF-8")
+
 	// The tests run no program, so they need none on PATH.
 	lookPath = func(name string) (string, error) { return "/usr/bin/" + name, nil }
 

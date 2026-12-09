@@ -14,6 +14,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // legacyOpen preserves the space-separated legacy alias, open NAME[:ENV],
@@ -61,6 +62,16 @@ func (app *App) linksCommand() *cobra.Command {
 			}
 
 			return app.write(links, func(out io.Writer) error {
+				if ui.Terminal(out) {
+					table := &ui.Table{Tones: []ui.Tone{ui.Accent, ui.Muted}}
+
+					for _, name := range sortedKeys(links) {
+						table.Row(name, ui.Arrow(), describe(links[name].URL, links[name].Description))
+					}
+
+					return ui.Write(out, table)
+				}
+
 				var report strings.Builder
 
 				for _, name := range sortedKeys(links) {
@@ -80,6 +91,15 @@ func (app *App) linksCommand() *cobra.Command {
 			})
 		},
 	})
+}
+
+// describe returns text followed by its muted description, if it has one.
+func describe(text, description string) string {
+	if description == "" {
+		return text
+	}
+
+	return text + "  " + ui.Muted.Render(description)
 }
 
 func (app *App) openCommand() *cobra.Command {

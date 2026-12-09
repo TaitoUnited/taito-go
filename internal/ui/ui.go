@@ -99,6 +99,10 @@ func Writer(out io.Writer) io.Writer {
 // reading, such as a table with borders, suits better than one made for
 // other programs. NO_COLOR does not change the answer.
 func Terminal(out io.Writer) bool {
+	if out == nil {
+		return false
+	}
+
 	styled, ok := Writer(out).(*colorprofile.Writer)
 
 	return ok && styled.Profile != colorprofile.NoTTY

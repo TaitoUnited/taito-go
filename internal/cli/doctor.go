@@ -490,20 +490,43 @@ func (report doctorReport) writeText(out io.Writer) error {
 	blocks := []ui.Block{general}
 
 	if len(report.Tools) > 0 {
-		tools := &ui.Table{Border: true, Header: []string{"Tool", "Location", "Version", "Notes"}}
+		tools := &ui.Table{Border: true, Header: []string{"", "Tool", "Location", "Version", "Notes"}}
+		wrong := 0
 
 		for _, tool := range report.Tools {
-			tools.Row(tool.Name, tool.tone().Render(tool.location()), tool.Version, tool.tone().Render(tool.notes()))
+			tone := tool.tone()
+			tools.Row(tone.Mark(), tool.Name, tone.Render(tool.location()), tool.Version, tone.Render(tool.notes()))
+
+			if tone == ui.Bad {
+				wrong++
+			}
 		}
 
 		blocks = append(blocks, ui.Text(""), tools)
-	}
 
-	if report.extensions(extensions); !extensions.Empty() {
+		if report.extensions(extensions); !extensions.Empty() {
+			blocks = append(blocks, ui.Text(""), extensions)
+		}
+
+		blocks = append(blocks, ui.Text(""), toolsStatus(wrong))
+	} else if report.extensions(extensions); !extensions.Empty() {
 		blocks = append(blocks, ui.Text(""), extensions)
 	}
 
 	return ui.Write(out, blocks...)
+}
+
+// toolsStatus sums the tools up: wrong of them are missing or not the
+// version that the project requires.
+func toolsStatus(wrong int) ui.Status {
+	switch wrong {
+	case 0:
+		return ui.Status{Tone: ui.Good, Text: "Every tool that the project needs was found"}
+	case 1:
+		return ui.Status{Tone: ui.Bad, Text: "1 tool that the project needs is missing or wrong"}
+	default:
+		return ui.Status{Tone: ui.Bad, Text: fmt.Sprintf("%d tools that the project needs are missing or wrong", wrong)}
+	}
 }
 
 // general adds what the report says about the project and the runtime.

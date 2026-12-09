@@ -14,6 +14,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // taskList is the JSON form of task list.
@@ -42,6 +43,22 @@ func (app *App) listTasks(config project.Effective) error {
 	}
 
 	return app.write(list, func(out io.Writer) error {
+		if ui.Terminal(out) {
+			table := &ui.Table{}
+
+			for _, task := range list.Tasks {
+				name := ui.Muted.Render(ui.Bullet()) + " " + ui.Accent.Render(task.Name)
+
+				if task.Description == "" {
+					table.Row(name)
+				} else {
+					table.Row(name, task.Description)
+				}
+			}
+
+			return ui.Write(out, table)
+		}
+
 		var text strings.Builder
 
 		for _, task := range list.Tasks {

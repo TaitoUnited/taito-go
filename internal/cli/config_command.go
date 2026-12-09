@@ -17,6 +17,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/fsutil"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // migrateOptions are the options of config migrate.
@@ -290,9 +291,7 @@ func (app *App) validateConfig(fetch bool) error {
 			return err
 		}
 
-		_, err = fmt.Fprintln(app.Stdout, "Valid configuration:", file.Path)
-
-		return err
+		return ui.Write(app.Stdout, ui.Status{Tone: ui.Good, Text: "Valid configuration: " + file.Path})
 	}
 
 	report.Valid = err == nil

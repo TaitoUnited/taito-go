@@ -85,7 +85,7 @@ func TestWriteNote(t *testing.T) {
 		t.Errorf("plain note = %q, want %q", got, want)
 	}
 
-	if got, want := styled.String(), "\x1b[1;33mtaito:\x1b[m Docker is not installed\n"; got != want {
+	if got, want := styled.String(), "\x1b[33m▲\x1b[m \x1b[1;33mtaito:\x1b[m Docker is not installed\n"; got != want {
 		t.Errorf("styled note = %q, want %q", got, want)
 	}
 }
@@ -168,14 +168,16 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 	}
 
 	wantTable := "" +
-		"╭──────┬───────────────────┬─────────┬──────────────────────────────────────────────────────╮\n" +
-		"│ Tool │ Location          │ Version │ Notes                                                │\n" +
-		"├──────┼───────────────────┼─────────┼──────────────────────────────────────────────────────┤\n" +
-		"│ git  │ /usr/bin/git      │         │                                                      │\n" +
-		"│ helm │ /usr/bin/helm     │ v3.1.0  │ the project requires version 4                       │\n" +
-		"│ psql │ not found on PATH │         │ install: brew install libpq; the project requires 18 │\n" +
-		"│ bats │ not found on PATH │         │ optional                                             │\n" +
-		"╰──────┴───────────────────┴─────────┴──────────────────────────────────────────────────────╯\n"
+		"╭───┬──────┬───────────────────┬─────────┬──────────────────────────────────────────────────────╮\n" +
+		"│   │ Tool │ Location          │ Version │ Notes                                                │\n" +
+		"├───┼──────┼───────────────────┼─────────┼──────────────────────────────────────────────────────┤\n" +
+		"│ ✓ │ git  │ /usr/bin/git      │         │                                                      │\n" +
+		"│ ✗ │ helm │ /usr/bin/helm     │ v3.1.0  │ the project requires version 4                       │\n" +
+		"│ ✗ │ psql │ not found on PATH │         │ install: brew install libpq; the project requires 18 │\n" +
+		"│ ▲ │ bats │ not found on PATH │         │ optional                                             │\n" +
+		"╰───┴──────┴───────────────────┴─────────┴──────────────────────────────────────────────────────╯\n" +
+		"\n" +
+		"✗ 2 tools that the project needs are missing or wrong\n"
 
 	wantProject := "Taito CLI\n" +
 		"├── Platform               darwin/arm64\n" +

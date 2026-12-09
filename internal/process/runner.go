@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // IO holds the streams connected to a streaming command.
@@ -83,6 +85,13 @@ func RunEach(ctx context.Context, runner Runner, commands []Command, streams IO,
 			if err := prepare(index, &command); err != nil {
 				return err
 			}
+		}
+
+		// In a terminal, tell which of several steps the output that
+		// follows belongs to.
+		if len(commands) > 1 && ui.Terminal(streams.Stderr) {
+			_ = ui.Write(streams.Stderr, ui.Text(fmt.Sprintf("%s %s",
+				ui.Accent.Render(ui.Pointer()), ui.Strong.Render(fmt.Sprintf("Step %d of %d: %s", index+1, len(commands), Summary(command))))))
 		}
 
 		input := streams

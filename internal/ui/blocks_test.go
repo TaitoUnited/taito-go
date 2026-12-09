@@ -44,7 +44,7 @@ func TestHeadingTextAndNote(t *testing.T) {
 	blocks := []Block{Heading("Plan"), Text("a\tb"), Note(Bad, "taito:", "no such target")}
 
 	check(t, plain(t, blocks...), "Plan\na\tb\ntaito: no such target\n")
-	check(t, styled(t, blocks...), "\x1b[1mPlan\x1b[m\na\tb\n\x1b[1;31mtaito:\x1b[m no such target\n")
+	check(t, styled(t, blocks...), "\x1b[1mPlan\x1b[m\na\tb\n\x1b[31m✗\x1b[m \x1b[1;31mtaito:\x1b[m no such target\n")
 }
 
 func TestFieldsAlignEachGroup(t *testing.T) {
@@ -156,4 +156,53 @@ func TestFieldsAsATree(t *testing.T) {
 	check(t, styled(t, fields), "\x1b[1mTaito CLI\x1b[m\n"+
 		"\x1b[2m├──\x1b[m Platform  darwin/arm64\n"+
 		"\x1b[2m╰──\x1b[m Config    \x1b[31mnot found\x1b[m\n")
+}
+
+func TestStatusAndNoteGetAMarkInATerminal(t *testing.T) {
+	t.Parallel()
+
+	blocks := []Block{
+		Status{Tone: Good, Text: "Valid configuration"},
+		Status{Tone: Plain, Text: "No mark"},
+		Note(Warn, "taito:", "Docker is not installed"),
+	}
+
+	check(t, plain(t, blocks...), "Valid configuration\nNo mark\ntaito: Docker is not installed\n")
+	check(t, styled(t, blocks...), "\x1b[32m✓\x1b[m Valid configuration\nNo mark\n"+
+		"\x1b[33m▲\x1b[m \x1b[1;33mtaito:\x1b[m Docker is not installed\n")
+}
+
+func TestFieldsMuteArrowsInATerminal(t *testing.T) {
+	t.Parallel()
+
+	fields := &Fields{}
+	fields.Add("Target", "web → server")
+	fields.Toned(Bad, "Broken", "a → b")
+
+	check(t, plain(t, fields), "Target  web → server\nBroken  a → b\n")
+	check(t, styled(t, fields), "Target  web \x1b[2m→\x1b[m server\nBroken  \x1b[31ma → b\x1b[m\n")
+}
+
+func TestUTF8Locale(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		environment map[string]string
+		want        bool
+	}{
+		"not set":          {want: true},
+		"utf-8":            {environment: map[string]string{"LANG": "en_US.UTF-8"}, want: true},
+		"utf8":             {environment: map[string]string{"LC_CTYPE": "fi_FI.utf8", "LANG": "C"}, want: true},
+		"C":                {environment: map[string]string{"LANG": "C"}},
+		"another charset":  {environment: map[string]string{"LANG": "en_US.ISO-8859-1"}},
+		"LC_ALL overrides": {environment: map[string]string{"LC_ALL": "POSIX", "LANG": "en_US.UTF-8"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := utf8Locale(func(name string) string { return test.environment[name] }); got != test.want {
+				t.Errorf("utf8Locale = %t, want %t", got, test.want)
+			}
+		})
+	}
 }

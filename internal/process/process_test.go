@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 func TestQuote(t *testing.T) {
@@ -800,3 +803,38 @@ func TestStartWithTracesLikeTheRunner(t *testing.T) {
 
 // tracerProbe is a runner that is not an Exec.
 type tracerProbe struct{ Exec }
+
+// A terminal is told which step the output that follows belongs to.
+func TestRunEachNamesTheStepsInATerminal(t *testing.T) {
+	t.Setenv("LC_ALL", "C.UTF-8")
+
+	var terminal, pipe bytes.Buffer
+
+	commands := []Command{New("", "terraform", "init"), New("", "helm", "upgrade", "web")}
+	runner := idleRunner{}
+
+	if err := RunAll(context.Background(), runner, commands, IO{Stderr: ui.Colours(&terminal)}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := RunAll(context.Background(), runner, commands, IO{Stderr: &pipe}); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "\x1b[36m›\x1b[m \x1b[1mStep 1 of 2: terraform init\x1b[m\n\x1b[36m›\x1b[m \x1b[1mStep 2 of 2: helm upgrade web\x1b[m\n"
+
+	if terminal.String() != want {
+		t.Errorf("terminal:\n%q\nwant:\n%q", terminal.String(), want)
+	}
+
+	if pipe.Len() != 0 {
+		t.Errorf("a pipe got %q", pipe.String())
+	}
+}
+
+// idleRunner runs nothing.
+type idleRunner struct{}
+
+func (idleRunner) Run(context.Context, Command, IO) error { return nil }
+
+func (idleRunner) Output(context.Context, Command, io.Writer) ([]byte, error) { return nil, nil }

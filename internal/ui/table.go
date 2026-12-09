@@ -34,7 +34,7 @@ type Table struct {
 // Row adds a row of cells.
 func (table *Table) Row(cells ...string) { table.rows = append(table.rows, cells) }
 
-func (table *Table) Render() string {
+func (table *Table) Render(bool) string {
 	if table.Border {
 		return table.box()
 	}

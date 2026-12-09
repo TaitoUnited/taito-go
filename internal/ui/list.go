@@ -32,7 +32,7 @@ type Tree struct {
 	Children []Tree
 }
 
-func (root Tree) Render() string {
+func (root Tree) Render(bool) string {
 	rendered := root.node().
 		Enumerator(tree.RoundedEnumerator).
 		EnumeratorStyle(styles[Muted].PaddingRight(1)).

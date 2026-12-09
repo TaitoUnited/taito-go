@@ -156,16 +156,17 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   project names, such as fetching local secrets, and whether `secret show`
   without a name reads every secret.
 
-#### Styled output covers `doctor`, plans and messages only (polish)
+#### Styled output does not cover every command (polish)
 
-- **Symptom:** in a terminal, `taito doctor`, plans (`--plan`, also of the
-  1.x workflows) and the `taito:` prefix of errors and notes are styled
-  (`internal/ui`, Lip Gloss). The rest is plain: the lists of `links`, `task list`, `secret` and
-  `config explain`, the root help, confirmation prompts, `--verbose` traces,
-  and the messages of the compatibility runtime (`internal/bridge`). Plans do
-  not mark destructive steps.
-- **Fix:** print them with the blocks of `internal/ui`. `Bullets`,
-  `Numbered` and `Tree` exist for this and have no caller yet.
+- **Symptom:** in a terminal, `internal/ui` styles `taito doctor` (a tree
+  and a table), plans, `config validate`, `links`, `task list`, the
+  `taito:` errors and notes, and names each step of a command that runs
+  several. Still plain: the secret lists, the root help, confirmation
+  prompts, `--verbose` traces, and the notes of the compatibility runtime
+  (`internal/bridge`). Plans do not mark destructive steps, and a finished
+  step gets no `✓`. Symbols fall back to ASCII in a locale that is not
+  UTF-8, but the lines of tables and trees do not.
+- **Fix:** print them with the blocks of `internal/ui`.
 
 ### Plugins and extensions
 

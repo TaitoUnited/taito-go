@@ -28,6 +28,8 @@ const (
 	Strong
 	// Muted text matters less than the text around it, as a comment does.
 	Muted
+	// Brand text is the name of the program where it introduces itself.
+	Brand
 	// Accent text is the name that a line is about.
 	Accent
 	// Good text reports what is in order.
@@ -46,6 +48,7 @@ var base = lipgloss.NewStyle().TabWidth(lipgloss.NoTabConversion)
 var styles = map[Tone]lipgloss.Style{
 	Strong: base.Bold(true),
 	Muted:  base.Faint(true),
+	Brand:  base.Foreground(lipgloss.Green).Bold(true),
 	Accent: base.Foreground(lipgloss.Cyan),
 	Good:   base.Foreground(lipgloss.Green),
 	Warn:   base.Foreground(lipgloss.Yellow),

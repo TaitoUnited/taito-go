@@ -161,7 +161,8 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Symptom:** in a terminal, `internal/ui` styles `taito doctor` (a tree
   and a table), plans, `config validate`, `links`, `task list`, the
   `taito:` errors and notes, and names each step of a command that runs
-  several. Still plain: the secret lists, the root help, confirmation
+  several. Still plain: the secret lists, the help of the 1.x commands
+  (`--legacy-help`), confirmation
   prompts, `--verbose` traces, and the notes of the compatibility runtime
   (`internal/bridge`). Plans do not mark destructive steps, and a finished
   step gets no `✓`. Symbols fall back to ASCII in a locale that is not

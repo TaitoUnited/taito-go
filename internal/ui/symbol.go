@@ -35,12 +35,15 @@ func (tone Tone) Mark() string {
 // symbol returns unicode, or ascii where the locale of the terminal is
 // not UTF-8.
 func symbol(unicode, ascii string) string {
-	if utf8Locale(os.Getenv) {
+	if utf8Locale(getenv) {
 		return unicode
 	}
 
 	return ascii
 }
+
+// getenv reads the environment of the program.
+var getenv = os.Getenv
 
 // utf8Locale reports whether the terminal shows UTF-8. A locale that is
 // not set says nothing, and terminals without UTF-8 are rare, so only a

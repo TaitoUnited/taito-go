@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 const rootName = "taito"
@@ -77,8 +79,20 @@ func newRoot(app *App) *cobra.Command {
 			return
 		}
 
+		// The usage is written as it always was, and styled on its way
+		// to a terminal.
+		var usage bytes.Buffer
+
 		cmd.InitDefaultHelpFlag()
+		cmd.SetOut(&usage)
+		cmd.SetErr(&usage)
+
 		_ = cmd.UsageFunc()(cmd)
+
+		cmd.SetOut(nil)
+		cmd.SetErr(nil)
+
+		_ = ui.Write(app.Stdout, ui.Help(usage.String()))
 	})
 	root.SetUsageTemplate(usageTemplate)
 
@@ -225,7 +239,7 @@ func entries(root *cobra.Command) []*cobra.Command {
 func writeRootHelp(out io.Writer, root *cobra.Command) error {
 	var help strings.Builder
 
-	help.WriteString("Taito CLI\n\nUsage: " + rootName + " COMMAND [OPTIONS] [ARG ...]\n\nGo commands\n")
+	help.WriteString("Usage: " + rootName + " COMMAND [OPTIONS] [ARG ...]\n\nGo commands\n")
 
 	for _, cmd := range entries(root) {
 		fmt.Fprintf(&help, "  %s\n      %s\n", synopsis(cmd), cmd.Short)
@@ -236,10 +250,16 @@ func writeRootHelp(out io.Writer, root *cobra.Command) error {
 	help.WriteString(root.PersistentFlags().FlagUsages())
 	help.WriteString("\nExisting Taito commands are available through the Bash launcher.\n")
 	help.WriteString("Run " + rootName + " --legacy-help for the existing command reference.\n")
-	_, err := io.WriteString(out, help.String())
 
-	return err
+	return ui.Write(out, ui.Banner{Word: brandWord, Plain: brandName}, ui.Text(""), ui.Help(help.String()))
 }
+
+// brandName is the name of the program, and brandWord what its banner
+// spells in a terminal.
+const (
+	brandName = "Taito CLI"
+	brandWord = "taito cli"
+)
 
 const usageTemplate = `Usage: {{.UseLine}}{{if .HasAvailableSubCommands}}
 

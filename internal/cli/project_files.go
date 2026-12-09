@@ -12,6 +12,7 @@ import (
 	taitogo "github.com/TaitoUnited/taito-go"
 	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 func (app *App) readmeCommand() *cobra.Command {
@@ -52,7 +53,8 @@ func (app *App) versionCommand() *cobra.Command {
 
 	return app.command(spec{
 		use: "version", short: "Print the version of Taito CLI", args: cobra.NoArgs, json: true,
-		long: "Version prints the release version of Taito CLI. --notes prints the release notes instead.\n" +
+		long: "Version prints the release version of Taito CLI: in a terminal with the name of Taito CLI in\n" +
+			"large letters, and elsewhere as the version alone. --notes prints the release notes instead.\n" +
 			"With --output json it prints an object with 'version' and, when known, the 'revision' that the\n" +
 			"binary was built from.",
 		example: examples(
@@ -85,9 +87,20 @@ func (app *App) versionCommand() *cobra.Command {
 			}{1, runtimeVersion, revision()}
 
 			return app.write(report, func(out io.Writer) error {
-				_, err := fmt.Fprintln(out, runtimeVersion)
+				if !ui.Terminal(out) {
+					_, err := fmt.Fprintln(out, runtimeVersion)
 
-				return err
+					return err
+				}
+
+				details := &ui.Fields{}
+				details.Add("Version", runtimeVersion)
+
+				if revision := revision(); revision != "" {
+					details.Add("Revision", revision)
+				}
+
+				return ui.Write(out, ui.Banner{Word: brandWord}, ui.Text(""), details)
 			})
 		},
 	})

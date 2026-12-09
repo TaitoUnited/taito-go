@@ -206,3 +206,53 @@ func TestUTF8Locale(t *testing.T) {
 		})
 	}
 }
+
+func TestHelpIsStyledByTheShapeOfItsLines(t *testing.T) {
+	t.Parallel()
+
+	help := Help("Usage: taito database ACTION\n" +
+		"\n" +
+		"Database commands use the clients\nof the database.\n" +
+		"\n" +
+		"Actions\n" +
+		"  connect     Open a client\n" +
+		"  dump\n" +
+		"      Write a file\n" +
+		"\n" +
+		"Examples\n" +
+		"  # Connect to dev\n" +
+		"  taito database connect --env dev app\n" +
+		"\n" +
+		"Options\n" +
+		"  -e, --env string   select an environment\n")
+
+	check(t, plain(t, help), string(help))
+	check(t, styled(t, help), "\x1b[1mUsage:\x1b[m taito database ACTION\n"+
+		"\n"+
+		"Database commands use the clients\nof the database.\n"+
+		"\n"+
+		"\x1b[1mActions\x1b[m\n"+
+		"\x1b[36m  connect\x1b[m     Open a client\n"+
+		"\x1b[36m  dump\x1b[m\n"+
+		"      Write a file\n"+
+		"\n"+
+		"\x1b[1mExamples\x1b[m\n"+
+		"\x1b[2m  # Connect to dev\x1b[m\n"+
+		"  taito database connect --env dev app\n"+
+		"\n"+
+		"\x1b[1mOptions\x1b[m\n"+
+		"\x1b[36m  -e, --env string\x1b[m   select an environment\n")
+}
+
+func TestBanner(t *testing.T) {
+	t.Parallel()
+
+	check(t, plain(t, Banner{Word: "taito", Plain: "Taito CLI"}), "Taito CLI\n")
+	check(t, plain(t, Banner{Word: "taito"}), "")
+	check(t, styled(t, Banner{Word: "it!"}), ""+
+		"\x1b[1;32m██  ██████\x1b[m\n"+
+		"\x1b[1;32m██    ██\x1b[m\n"+
+		"\x1b[1;32m██    ██\x1b[m\n"+
+		"\x1b[1;32m██    ██\x1b[m\n"+
+		"\x1b[1;32m██    ██\x1b[m\n")
+}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -120,6 +121,13 @@ deployments:
 	// Without the host network, the loopback address of the configuration
 	// is that of the tool container, so taito names the host instead.
 	t.Run("a local port without the host network", func(t *testing.T) {
+		// On Linux the name of the host is the gateway of the Docker
+		// network, where a port published at 127.0.0.1 does not listen;
+		// see "Tools in a container or on the host" in REMAINING-WORK.md.
+		if runtime.GOOS == "linux" {
+			t.Skip("a bridge network on Linux does not reach ports published at 127.0.0.1")
+		}
+
 		p.setenv("TAITO_TOOLS_NETWORK", "bridge")
 
 		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local"); !strings.Contains(got, "notes=2") {

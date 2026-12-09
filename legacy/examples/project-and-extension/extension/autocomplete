@@ -1,4 +1,5 @@
-#!/usr/bin/env bash -e
+#!/usr/bin/env bash
+set -e
 
 envs="local ${taito_environments:-}"
 for env in ${envs}; do

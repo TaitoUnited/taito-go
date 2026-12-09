@@ -3,9 +3,11 @@ package cli
 import (
 	"io"
 	"slices"
+	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 type processPlan struct {
@@ -56,10 +58,26 @@ func writeProcessPlan(out io.Writer, config project.Effective, image string, ste
 	}
 
 	for _, step := range steps {
-		if _, err := io.WriteString(out, step.String()+"\n"); err != nil {
+		if err := writePlanStep(out, step); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// writePlanStep prints step as a shell-quoted line. In a terminal the
+// change of directory before the command is dimmed, so that the command
+// stands out.
+func writePlanStep(out io.Writer, step process.Command) error {
+	line := step.String()
+	prefix := "cd " + process.Quote(step.Directory) + " && "
+
+	if command, found := strings.CutPrefix(line, prefix); found && step.Directory != "" {
+		line = ui.Muted.Render(prefix) + command
+	}
+
+	_, err := io.WriteString(ui.Writer(out), line+"\n")
+
+	return err
 }

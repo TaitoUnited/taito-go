@@ -21,6 +21,8 @@ const (
 	Strong
 	// Muted text matters less than the text around it, as a comment does.
 	Muted
+	// Accent text is the name that a line is about.
+	Accent
 	// Good text reports what is in order.
 	Good
 	// Warn text reports what may need attention.
@@ -37,6 +39,7 @@ var base = lipgloss.NewStyle().TabWidth(lipgloss.NoTabConversion)
 var styles = map[Tone]lipgloss.Style{
 	Strong: base.Bold(true),
 	Muted:  base.Faint(true),
+	Accent: base.Foreground(lipgloss.Cyan),
 	Good:   base.Foreground(lipgloss.Green),
 	Warn:   base.Foreground(lipgloss.Yellow),
 	Bad:    base.Foreground(lipgloss.Red),
@@ -89,6 +92,12 @@ func Writer(out io.Writer) io.Writer {
 // for tests of styled output.
 func Colours(out io.Writer) io.Writer {
 	return &colorprofile.Writer{Forward: out, Profile: colorprofile.ANSI}
+}
+
+// Pad returns text followed by the spaces that make it width cells wide.
+// The width of text is that of what shows, without its styles.
+func Pad(text string, width int) string {
+	return text + strings.Repeat(" ", max(0, width-Width(text)))
 }
 
 // Width returns the number of terminal cells that text takes, without its

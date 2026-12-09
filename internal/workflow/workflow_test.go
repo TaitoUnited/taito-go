@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // run records the steps of a test workflow.
@@ -148,6 +150,24 @@ func TestWritePlan(t *testing.T) {
 	}
 
 	want := "Workflow env-apply:\n  1.  main  p  save                 Step save\n  2.  main  x  /ext/x/env-apply-30  external handler\n"
+
+	if out.String() != want {
+		t.Fatalf("plan\n%q\nwant\n%q", out.String(), want)
+	}
+}
+
+func TestWritePlanStylesATerminal(t *testing.T) {
+	var out bytes.Buffer
+
+	entries := []Entry[run]{Go(step("save", Main, 28, nil), ""), External[run]("/ext/x/env-apply-30", "x", Main, 30)}
+
+	if err := WritePlan(ui.Colours(&out), "env-apply", entries); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "\x1b[1mWorkflow env-apply:\x1b[m\n" +
+		"\x1b[2m  1.\x1b[m  \x1b[2mmain\x1b[m  p  \x1b[36msave\x1b[m                 Step save\n" +
+		"\x1b[2m  2.\x1b[m  \x1b[2mmain\x1b[m  x  \x1b[36m/ext/x/env-apply-30\x1b[m  external handler\n"
 
 	if out.String() != want {
 		t.Fatalf("plan\n%q\nwant\n%q", out.String(), want)

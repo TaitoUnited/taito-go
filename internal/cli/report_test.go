@@ -2,8 +2,10 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
+	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
@@ -105,5 +107,25 @@ func TestDoctorToolTones(t *testing.T) {
 				t.Errorf("tone = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestPlanStepDimsTheDirectory(t *testing.T) {
+	t.Parallel()
+
+	var plain, styled bytes.Buffer
+
+	step := process.New("/home/me/acme", "docker", "compose", "up")
+
+	if err := errors.Join(writePlanStep(&plain, step), writePlanStep(ui.Colours(&styled), step)); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := plain.String(), "cd /home/me/acme && docker compose up\n"; got != want {
+		t.Errorf("plain step = %q, want %q", got, want)
+	}
+
+	if got, want := styled.String(), "\x1b[2mcd /home/me/acme && \x1b[mdocker compose up\n"; got != want {
+		t.Errorf("styled step = %q, want %q", got, want)
 	}
 }

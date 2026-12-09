@@ -24,7 +24,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"text/tabwriter"
+
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // Phase groups the steps of a workflow.
@@ -340,17 +341,24 @@ func (executor *Executor[R]) Run(ctx context.Context, entries []Entry[R], args [
 	return nil
 }
 
-// WritePlan lists entries without running them, one step per line.
-func WritePlan[R any](out io.Writer, command string, entries []Entry[R]) error {
-	writer := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+// planPadding is the number of spaces between the columns of a plan.
+const planPadding = 2
 
-	if _, err := fmt.Fprintf(writer, "Workflow %s:\n", command); err != nil {
-		return err
-	}
+// WritePlan lists entries without running them, one step per line, with
+// the columns aligned. The lines are styled where out is a terminal.
+func WritePlan[R any](out io.Writer, command string, entries []Entry[R]) error {
+	var text strings.Builder
+
+	text.WriteString(ui.Strong.Render("Workflow "+command+":") + "\n")
 
 	if len(entries) == 0 {
-		_, _ = fmt.Fprintln(writer, "  (no steps)")
+		text.WriteString(ui.Muted.Render("  (no steps)") + "\n")
 	}
+
+	rows := make([][]string, 0, len(entries))
+
+	// The last cell of a row ends its line, so it widens no column.
+	widths := make([]int, len(planTones))
 
 	for index, entry := range entries {
 		name, description := entry.Path, entry.Label
@@ -363,19 +371,41 @@ func WritePlan[R any](out io.Writer, command string, entries []Entry[R]) error {
 			name, description = entry.Step.Name, firstLine(entry.Step.Description)
 		}
 
-		line := fmt.Sprintf("  %d.\t%s\t%s\t%s", index+1, entry.Phase, entry.Plugin, name)
+		row := []string{fmt.Sprintf("  %d.", index+1), fmt.Sprint(entry.Phase), entry.Plugin, name}
 
 		if description != "" {
-			line += "\t" + description
+			row = append(row, description)
 		}
 
-		if _, err := fmt.Fprintln(writer, line); err != nil {
-			return err
+		for column, cell := range row[:len(row)-1] {
+			widths[column] = max(widths[column], ui.Width(cell)+planPadding)
 		}
+
+		rows = append(rows, row)
 	}
 
-	return writer.Flush()
+	for _, row := range rows {
+		for column, cell := range row {
+			cell = planTones[column].Render(cell)
+
+			if column < len(row)-1 {
+				cell = ui.Pad(cell, widths[column])
+			}
+
+			text.WriteString(cell)
+		}
+
+		text.WriteString("\n")
+	}
+
+	_, err := io.WriteString(ui.Writer(out), text.String())
+
+	return err
 }
+
+// planTones are the styles of the columns of a plan: the number and the
+// phase of a step, its plugin, its name and its description.
+var planTones = [...]ui.Tone{ui.Muted, ui.Muted, ui.Plain, ui.Accent, ui.Plain}
 
 func firstLine(text string) string {
 	line, _, _ := strings.Cut(text, "\n")

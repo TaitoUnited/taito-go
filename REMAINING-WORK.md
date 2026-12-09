@@ -158,9 +158,9 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 #### Styled output covers `doctor`, plans and messages only (polish)
 
-- **Symptom:** in a terminal, `taito doctor`, the header of a `--plan` and
-  the `taito:` prefix of errors and notes are styled (`internal/ui`, Lip
-  Gloss). The rest is plain: the lists of `links`, `task list`, `secret` and
+- **Symptom:** in a terminal, `taito doctor`, plans (`--plan`, also of the
+  1.x workflows) and the `taito:` prefix of errors and notes are styled
+  (`internal/ui`, Lip Gloss). The rest is plain: the lists of `links`, `task list`, `secret` and
   `config explain`, the root help, confirmation prompts, `--verbose` traces,
   and the messages of the compatibility runtime (`internal/bridge`). Plans do
   not mark destructive steps.

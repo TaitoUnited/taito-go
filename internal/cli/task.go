@@ -97,7 +97,7 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 			return err
 		}
 
-		_, err := io.WriteString(out, plan.process(invocation).String()+"\n")
+		err := writePlanStep(out, plan.process(invocation))
 
 		return err
 	})

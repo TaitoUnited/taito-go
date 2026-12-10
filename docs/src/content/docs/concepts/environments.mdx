@@ -60,10 +60,10 @@ taito database connect --env prod app
 ```
 
 Taito merges `environments.prod` onto the base settings, validates the result
-and runs the command with it. Without `--env`, a command uses the base
-settings as they are.
+and runs the command with it. Without `--env`, a command runs in `local`: the
+base settings with the overrides of `environments.local`, if you define it.
 
-<Figure caption="Taito merges the overrides of the selected environment onto the base settings, validates the result, and runs the command with it.">
+<Figure caption="Taito merges the overrides of the selected environment, local without --env, onto the base settings, validates the result, and runs the command with it.">
   <EnvironmentMerge />
 </Figure>
 
@@ -89,19 +89,25 @@ To see the result of the merge before a command uses it, run
 
 ### Your local environment
 
-Commands without `--env` use the base settings, so the base settings usually
-describe local development: the Compose project, databases on `127.0.0.1` and
-local links. You can also add a `local` entry under `environments` and select
-it with `--env local`.
+Commands without `--env` run in `local`, and `--env local` is the same. Without
+a `local` entry under `environments`, `local` is the base settings, so the
+base settings usually describe local development: the Compose project,
+databases on `127.0.0.1` and local links.
+
+When the base settings describe a remote environment instead, as in a project
+[migrated from Taito CLI 1.x](/legacy/migrate/), add a `local` entry that
+overrides them. `local` inherits every base setting that its entry does not
+override, so override or remove with `null` the settings that must not reach
+your computer, such as `kubernetes` or `deployments`.
 
 ### Named remote environments
 
 You can name an environment `dev`, `test`, `stag`, `prod` or anything else
 made of letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 
-`--env` accepts only environments that are defined. An environment that uses
-the base settings as they are still needs an entry, such as `dev: {}`.
-Otherwise the command stops:
+`--env` accepts only environments that are defined, and `local`. An
+environment that uses the base settings as they are still needs an entry, such
+as `dev: {}`. Otherwise the command stops:
 
 ```text
 taito: environment "pr-123" is not defined

@@ -1,0 +1,12 @@
+version: 1
+links:
+  app:
+    url: https://example.com
+legacy:
+  project: orders
+environments:
+  dev:
+    legacy:
+      variables:
+        taito_cdn_domain: ""
+        db_database_username_suffix: ""

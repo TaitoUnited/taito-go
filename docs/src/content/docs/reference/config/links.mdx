@@ -20,7 +20,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `url` | string | yes | - | An absolute HTTP or HTTPS URL without user information. |
 | `description` | string | - | - | Shown next to the URL by `taito links`. |
 | `label` | string | - | - | Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it. Format: no whitespace, `*`, `=` or `#`. |
-| `envSuffix` | string | - | - | How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. One of `optional`, `required`. |
+| `envSuffix` | string | - | - | How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito open` needs `--env` with an environment other than local, which has no URL for the link. One of `optional`, `required`. |
 
 - With a `legacy` section, `url` and `description` cannot contain `*`; without one, the Taito CLI 1.x commands do not get a link that contains it.
 

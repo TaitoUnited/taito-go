@@ -54,3 +54,35 @@ func TestProjectEnvironmentRefusesUndefinedEnvironments(t *testing.T) {
 		t.Errorf("bash source: %q, %v", out.String(), err)
 	}
 }
+
+// A 1.x command without an environment gets the settings of local, as the
+// Go commands do; zone, which taito.yaml does not define, gets the base.
+func TestProjectEnvironmentWithoutEnvironmentIsLocal(t *testing.T) {
+	directory := t.TempDir()
+	config := "version: 1\nlegacy: {project: orders, variables: {db_database_name: orders_dev}}\n" +
+		"environments: {dev: {}, local: {legacy: {variables: {db_database_name: orders_local}}}}\n"
+
+	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	exported := map[string]string{}
+
+	for _, environment := range []string{"", "local", "zone"} {
+		var out strings.Builder
+
+		if err := WriteProjectEnvironment(&out, []string{directory, environment}); err != nil {
+			t.Fatalf("%q: %v", environment, err)
+		}
+
+		exported[environment] = out.String()
+	}
+
+	if exported[""] != exported["local"] || !strings.Contains(exported[""], "\x00db_database_name=orders_local\x00") {
+		t.Errorf("without an environment %q, local %q", exported[""], exported["local"])
+	}
+
+	if !strings.Contains(exported["zone"], "\x00db_database_name=orders_dev\x00") {
+		t.Errorf("zone %q", exported["zone"])
+	}
+}

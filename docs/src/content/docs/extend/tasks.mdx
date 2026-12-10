@@ -80,7 +80,7 @@ taito task run --plan greet World
 
 ```text
 # Configuration  /home/me/example/taito.yaml
-# Environment    project defaults
+# Environment    local
 # Task           greet
 cd /home/me/example && printf 'Hello, %s\n' World
 ```
@@ -132,7 +132,7 @@ taito task run --env dev greet World
 
 A task gets the name of the selected environment in the `TAITO_ENV`
 environment variable, also when it runs as a workflow step. Without `--env`
-the variable is empty.
+the variable is `local`.
 
 A task command is not a shell command line, so start a shell to use the
 variable in arguments:
@@ -173,7 +173,7 @@ tasks:
 
 ```text
 # Configuration  /home/me/example/taito.yaml
-# Environment    project defaults
+# Environment    local
 # Task           check-registry-token
 # Secret ref     REGISTRY_TOKEN → registry-token
 cd /home/me/example && /bin/sh -c 'test -n "$REGISTRY_TOKEN"'

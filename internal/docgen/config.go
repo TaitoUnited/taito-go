@@ -25,7 +25,8 @@ func configReference() (map[string]string, error) {
 		"tasks and links, and the plugins that extend Taito. Taito reads the nearest `taito.yaml` from the working directory up, " +
 		"so commands work from any subdirectory of the project.")
 	index.markdown("The base configuration, at the top level, usually describes local development. The `environments` section " +
-		"overrides it for remote environments such as `dev` and `prod`, which commands select with `--env`. " +
+		"overrides it for remote environments such as `dev` and `prod`, which commands select with `--env`. Without `--env`, " +
+		"commands run in `local`: the base configuration with the overrides of `environments.local`, if it is defined. " +
 		"For a walkthrough, see [Write taito.yaml](" + SiteBase + "guides/configure/write-taito-yaml/).")
 	index.heading("Editor support")
 	index.paragraph("Editors that use the YAML language server, such as VS Code with the YAML extension, check and complete " +
@@ -167,8 +168,9 @@ func environmentsPage(order int) string {
 	p.frontMatter("environments", lede, order)
 	p.paragraph(codify(strings.TrimSpace(strings.TrimPrefix(joinLines(environmentsDoc), lede)), nil))
 	p.markdown(guide.intro)
-	p.paragraph("Commands select an environment with `--env`. Without it they use the base configuration, " +
-		"which usually describes local development. `taito config explain --env NAME` shows the result of the overrides.")
+	p.paragraph("Commands select an environment with `--env`. Without it they run in `local`, which needs no entry: " +
+		"without one, `local` is the base configuration, which usually describes local development. " +
+		"`taito config explain --env NAME` shows the result of the overrides.")
 	p.heading("environments")
 	p.table(fieldHeader, [][]string{{"`environments`", "map of objects", "-", "-", cell("The settings of each environment, by environment name. Names: " +
 		patternOf(project.ConfigType(), "name").text + ". An empty or null environment has no settings of its own.")}})

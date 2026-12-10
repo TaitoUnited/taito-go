@@ -19,8 +19,8 @@ repeating the rest of the configuration. The top-level sections of
 ## Put the shared values in the base settings
 
 Write the values that most environments share in the top-level sections.
-Commands without `--env` use these, so they usually describe local
-development:
+Commands without `--env` run in `local`, which is these settings unless you
+add a `local` entry, so they usually describe local development:
 
 ```yaml title="taito.yaml"
 version: 1
@@ -105,8 +105,9 @@ details.
 
 ### A separate local environment
 
-The base settings are the local environment. If you prefer to keep local-only
-values out of the base, add a `local` entry and select it with `--env local`:
+Without a `local` entry, the base settings are the local environment. To keep
+local-only values out of the base, add a `local` entry. Commands without
+`--env` use it, as does `--env local`:
 
 ```yaml title="taito.yaml"
 environments:
@@ -114,6 +115,18 @@ environments:
     databases:
       main:
         port: 6000
+```
+
+`local` inherits every base setting that it does not override. When the base
+settings describe a remote environment, as in a project migrated from Taito
+CLI 1.x, set the remote sections to `null` under `local`, so that a command
+without `--env` never reaches them:
+
+```yaml title="taito.yaml"
+environments:
+  local:
+    kubernetes: null
+    deployments: null
 ```
 
 ### An environment without overrides

@@ -202,7 +202,8 @@ without the trailing slash, for Markdown; full text in `llms-full.txt`).
 - Put options after the command words (`taito links --env dev`). For `task run`,
   `compose exec`, `compose run`, `kubernetes exec` and `database migrate`, put
   them before the target (`taito task run --env dev NAME ARGS`).
-- Environments: local (no `--env`), dev, prod. Only declared environments exist.
+- Environments: local (no `--env`, or `--env local`), dev, prod. Only declared
+  environments and local exist.
 - Before any command that changes an environment, run it with `--plan` (and
   `--dry-run` for deploy and environment commands) and ask me before running it.
   Never act on prod unless I ask. Never pass `--yes` unless I ask.

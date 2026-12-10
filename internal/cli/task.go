@@ -104,7 +104,7 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 	return app.write(report, func(out io.Writer) error {
 		text := newReport(out)
 		text.line("# Configuration", report.ConfigPath)
-		text.line("# Environment", environmentLabel(report.Environment))
+		text.line("# Environment", report.Environment)
 		text.line("# Task", report.Name)
 
 		if len(report.SecretEnv) > 0 {
@@ -149,7 +149,7 @@ type taskPlan struct {
 }
 
 // taskEnvironmentVariable is the variable that tells a task the selected
-// environment. It is empty without --env.
+// environment: local without --env.
 const taskEnvironmentVariable = "TAITO_ENV"
 
 // selectedEnvironment is the entry of taskEnvironmentVariable for the task.
@@ -175,11 +175,11 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 
 	if disabled, ok := config.DisabledTasks[name]; ok && !found {
 		return taskPlan{}, fmt.Errorf("task %q is from plugin %s, which is not enabled in %s; it is enabled in %s",
-			name, disabled.Plugin, environmentLabel(config.Environment), strings.Join(disabled.Environments, ", "))
+			name, disabled.Plugin, config.Environment, strings.Join(disabled.Environments, ", "))
 	}
 
 	if !found {
-		return taskPlan{}, fmt.Errorf("task %q is not defined in %s for %s", name, config.Path, environmentLabel(config.Environment))
+		return taskPlan{}, fmt.Errorf("task %q is not defined in %s for %s", name, config.Path, config.Environment)
 	}
 
 	command := append(slices.Clone(task.Command), args[1:]...)
@@ -207,14 +207,6 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 		secretRefs: task.SecretRefs,
 		config:     config,
 	}, nil
-}
-
-func environmentLabel(env string) string {
-	if env != "" {
-		return env
-	}
-
-	return "project defaults"
 }
 
 // execTask replaces taito with the task's process.

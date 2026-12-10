@@ -21,6 +21,7 @@ taito deploy --env dev app             # run the deployment workflow
 ```
 
 `app`, `web` and `unit-test` are names from the `taito.yaml` of the project.
+A command without `--env` runs in `local`, your own computer.
 [Command-line basics](/start/command-line-basics/) explains targets, `--env`
 and the other options that every command takes.
 
@@ -32,7 +33,7 @@ that the project needs.
 - `taito config validate`: validate `taito.yaml`, every environment and the
   plugin manifests.
 - `taito config explain`: show the configuration that commands use in an
-  environment.
+  environment, `local` without `--env`.
 - `taito doctor`: check the configuration and the tools that the project
   needs.
 

@@ -11,7 +11,7 @@ Each entry is deep-merged onto the base settings: mappings merge key by key, nul
 
 Use environments for the settings that differ between local development and remote environments, such as database hosts and proxies, Kubernetes contexts, secret projects and link URLs.
 
-Commands select an environment with `--env`. Without it they use the base configuration, which usually describes local development. `taito config explain --env NAME` shows the result of the overrides.
+Commands select an environment with `--env`. Without it they run in `local`, which needs no entry: without one, `local` is the base configuration, which usually describes local development. `taito config explain --env NAME` shows the result of the overrides.
 
 ## environments
 

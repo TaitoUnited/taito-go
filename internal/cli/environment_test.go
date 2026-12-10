@@ -131,7 +131,7 @@ func TestDryRunSkipsWorkflowTasks(t *testing.T) {
 }
 
 func TestWorkflowTasksGetTheSelectedEnvironment(t *testing.T) {
-	for env, want := range map[string]string{"": "TAITO_ENV=", "dev": "TAITO_ENV=dev"} {
+	for env, want := range map[string]string{"": "TAITO_ENV=local", "dev": "TAITO_ENV=dev"} {
 		args := []string{"environment", "apply"}
 
 		if env != "" {

@@ -48,7 +48,7 @@ its server, and `taito database kill` disconnects its sessions.
 
    ```text
    # Configuration  /home/me/example/taito.yaml
-   # Environment    project defaults
+   # Environment    local
    cd /home/me/example && psql -h 127.0.0.1 -p 5432 -d postgres -U example_app -X -v ON_ERROR_STOP=1 -c 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = E'\''example'\''' -c 'DROP DATABASE IF EXISTS "example"' -c 'CREATE DATABASE "example"'
    ```
 

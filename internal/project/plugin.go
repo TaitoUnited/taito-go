@@ -38,7 +38,9 @@ type PluginEntry struct {
 	Path string `yaml:"path" schema:"required,short"`
 	// Settings gives values to the settings that the manifest declares.
 	Settings map[string]any `yaml:"settings" schema:"keys=settingName"`
-	// Environments limits the plugin to these environments.
+	// Environments limits the plugin to these environments, which
+	// environments defines; local, the environment of a command without
+	// `--env`, needs no entry there.
 	Environments []string `yaml:"environments" schema:"items=name"`
 
 	// node locates the entry and settings its settings in taito.yaml.
@@ -133,8 +135,9 @@ func (file *File) loadPlugins(entries []PluginEntry) error {
 			return src.report(positioned(entry.node, fmt.Errorf("plugin path %q must be relative to the project root", entry.Path)))
 		}
 
+		// local needs no entry under environments.
 		for _, name := range entry.Environments {
-			if !slices.Contains(environments, name) {
+			if name != LocalEnvironment && !slices.Contains(environments, name) {
 				return src.report(positioned(entry.node, fmt.Errorf("plugin %s: environment %q is not defined%s", entry.Path, name, suggestion(name, environments))))
 			}
 		}

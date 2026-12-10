@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -16,12 +17,36 @@ type processPlan struct {
 	Environment   string `json:"environment,omitempty"`
 	// ToolsImage is the image that the tools among the steps run in; it
 	// is empty when they run from PATH.
-	ToolsImage string            `json:"toolsImage,omitempty"`
-	Steps      []process.Command `json:"steps"`
+	ToolsImage string `json:"toolsImage,omitempty"`
+	// InheritedVariables names the variables that the steps get without
+	// the plan printing their values, such as the settings of taito.yaml
+	// that Docker Compose gets for a project with a legacy section.
+	InheritedVariables []string          `json:"inheritedVariables,omitempty"`
+	Steps              []process.Command `json:"steps"`
 }
 
 func newProcessPlan(config project.Effective, image string, steps []process.Command) processPlan {
-	return processPlan{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, ToolsImage: image, Steps: steps}
+	return processPlan{
+		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, ToolsImage: image,
+		InheritedVariables: inheritedVariables(steps), Steps: steps,
+	}
+}
+
+// inheritedVariables returns the sorted names of the Inherited entries of
+// steps.
+func inheritedVariables(steps []process.Command) []string {
+	var names []string
+
+	for _, step := range steps {
+		for _, entry := range step.Inherited {
+			name, _, _ := strings.Cut(entry, "=")
+			names = append(names, name)
+		}
+	}
+
+	slices.Sort(names)
+
+	return slices.Compact(names)
 }
 
 // planToolsImage returns the tools image that steps run in: "" when none
@@ -47,10 +72,16 @@ func (app *App) planToolsImage(steps []process.Command) string {
 func writeProcessPlan(out io.Writer, config project.Effective, image string, steps []process.Command) error {
 	header := newReport(out)
 	header.line("# Configuration", config.Path)
-	header.line("# Environment", environmentLabel(config.Environment))
+	header.line("# Environment", config.Environment)
 
 	if image != "" {
 		header.line("# Tools image", image)
+	}
+
+	// The values may hold a password: the plan counts them, and the JSON
+	// plan names them.
+	if names := inheritedVariables(steps); len(names) > 0 {
+		header.line("# Variables", fmt.Sprintf("%d more from %s, values not shown (names with --output json)", len(names), project.ConfigName))
 	}
 
 	if err := header.flush(); err != nil {

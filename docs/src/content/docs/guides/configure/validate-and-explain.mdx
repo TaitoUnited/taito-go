@@ -43,7 +43,8 @@ taito: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace
 
 ### What validate checks
 
-- The base settings, and the result of merging each environment onto them.
+- The base settings, and the result of merging each environment onto them,
+  also `local` when `taito.yaml` does not define it.
 - Field names and types, required fields, names and paths.
 - References between sections, such as workflow steps that name Terraform
   modules, Helm releases and tasks, `passwordSecret` and `secretRefs` that
@@ -55,8 +56,9 @@ taito: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace
 
 <Aside>
   Other commands also validate, but only the base settings and the selected
-  environment. A mistake in `prod` does not stop `taito compose start`; it stops
-  `taito config validate` and any command run with `--env prod`.
+  environment, `local` without `--env`. A mistake in `prod` does not stop `taito
+  compose start`; it stops `taito config validate` and any command run with
+  `--env prod`.
 </Aside>
 
 ## See what an environment resolves to
@@ -93,8 +95,18 @@ Task                 greet (/home/me/example, host) [tasks.greet + environments.
 The part in brackets after a task lists the sources that define it: the base
 `tasks`, an environment override, or a plugin manifest.
 
-Without `--env`, the command shows the base settings, with `Environment` set
-to `project defaults`.
+A database line shows its host and port inside the network of the database.
+When the commands reach it another way, a `Proxy` line follows. For a
+database that Docker Compose publishes on this computer, it shows the address
+that the database commands connect to:
+
+```text
+Database             app (postgres, example-database:5432/example)
+  Proxy              local 127.0.0.1:7680
+```
+
+Without `--env`, the command explains `local`, as does `--env local`: the
+base settings with the overrides of `environments.local`, if it is defined.
 
 ## Check the tools
 
@@ -140,7 +152,8 @@ taito config explain --env dev --output json
   invalid.
 - `config explain` prints the resolved sections under `config`, with the
   field names of `taito.yaml` and without the `plugins`, `legacy` and `zone`
-  sections.
+  sections. `localProxies` maps each database with a local proxy to the
+  address that the database commands connect to, such as `127.0.0.1:7680`.
 
 ## Troubleshooting
 

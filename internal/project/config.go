@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -252,7 +253,7 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, err
 	}
 
-	if err := file.validate("", file.root, base); err != nil {
+	if err := file.validate("", "", file.root, base); err != nil {
 		return File{}, err
 	}
 
@@ -320,32 +321,48 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 	return problems
 }
 
+// LocalEnvironment is the environment of a command that names none.
+const LocalEnvironment = "local"
+
 // Resolve merges the named environment onto the base configuration and
-// validates the result. An empty name resolves the base configuration.
+// validates the result. An empty name is LocalEnvironment, which needs no
+// entry under environments: without one it is the base configuration.
 func (file File) Resolve(name string) (Effective, error) {
-	node := file.root
+	name = cmp.Or(name, LocalEnvironment)
+	overlay, found := file.environments[name]
 
-	var overlay *yaml.Node
-
-	if name != "" {
-		var found bool
-
-		overlay, found = file.environments[name]
-
-		if !found {
-			return Effective{}, file.undefinedEnvironment(name)
-		}
-
-		node = merge(file.root, overlay)
+	if !found && name != LocalEnvironment {
+		return Effective{}, file.undefinedEnvironment(name)
 	}
 
-	data, err := file.decode(name, node)
+	return file.resolve(name, overlay)
+}
+
+// ResolveBase resolves the base configuration, without the overrides of
+// any environment, for the compatibility runtime, which runs a command
+// for an environment that taito.yaml does not define, such as zone, with
+// it. Its Environment is empty.
+func (file File) ResolveBase() (Effective, error) {
+	return file.resolve("", nil)
+}
+
+// resolve merges overlay, the overrides of environment name, onto the base
+// configuration. The problems of a configuration without overrides were
+// found where the base configuration is, so they name no environment.
+func (file File) resolve(name string, overlay *yaml.Node) (Effective, error) {
+	node, label := file.root, ""
+
+	if overlay != nil {
+		node, label = merge(file.root, overlay), name
+	}
+
+	data, err := file.decode(label, node)
 
 	if err != nil {
 		return Effective{}, err
 	}
 
-	if err := file.validate(name, node, data); err != nil {
+	if err := file.validate(name, label, node, data); err != nil {
 		return Effective{}, err
 	}
 
@@ -403,11 +420,18 @@ func (file File) Resolve(name string) (Effective, error) {
 	}, nil
 }
 
-// Validate resolves every environment and reports all problems at once.
+// Validate resolves every environment, and local when it is not defined,
+// and reports all problems at once.
 func (file File) Validate() error {
 	var problems []error
 
-	for _, name := range file.Environments() {
+	names := file.Environments()
+
+	if !slices.Contains(names, LocalEnvironment) {
+		names = append(names, LocalEnvironment)
+	}
+
+	for _, name := range names {
 		if _, err := file.Resolve(name); err != nil {
 			problems = append(problems, err)
 		}
@@ -452,7 +476,10 @@ func (file File) decode(environment string, node *yaml.Node) (config, error) {
 	return data, nil
 }
 
-func (file File) validate(environment string, node *yaml.Node, data config) error {
+// validate checks data, the configuration of environment, whose problems
+// name the environment label: empty for the base configuration and for
+// an environment without overrides.
+func (file File) validate(environment, label string, node *yaml.Node, data config) error {
 	problems := []error{
 		data.CloudRun.validate(),
 		data.Compose.validate(),
@@ -503,9 +530,10 @@ func (file File) validate(environment string, node *yaml.Node, data config) erro
 			task, plugin := file.tasks[step.Task]
 
 			// The base configuration is no environment to run workflows in,
-			// so plugins limited to environments are checked per environment.
+			// so plugins limited to environments are checked per environment
+			// that sets its own.
 			switch {
-			case local || plugin && (environment == "" || task.applies(environment)):
+			case local || plugin && (label == "" || task.applies(environment)):
 			case !plugin && len(file.unfetched) > 0 && strings.Contains(step.Task, "."):
 				// A plugin that is not fetched may have the task.
 			case plugin:
@@ -517,7 +545,7 @@ func (file File) validate(environment string, node *yaml.Node, data config) erro
 		}
 	}
 
-	return file.report(environment, node, errors.Join(problems...))
+	return file.report(label, node, errors.Join(problems...))
 }
 
 // validateEach checks the name and then the value of every entry, in name

@@ -175,7 +175,7 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	}
 
 	if (plan.Destructive || destructive) && !options.yes {
-		prompt := fmt.Sprintf("Run teardown workflow %q for %s", name, environmentLabel(config.Environment))
+		prompt := fmt.Sprintf("Run teardown workflow %q for %s", name, config.Environment)
 
 		if err := app.confirmChange(cmd, prompt); err != nil {
 			return err

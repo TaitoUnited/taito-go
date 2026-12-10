@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -89,7 +91,7 @@ func (app *App) explainConfig(config project.Effective) error {
 	report := newReport(app.Stdout)
 	report.line("Configuration", config.Path)
 	report.line("Version", config.Version)
-	report.line("Environment", environmentLabel(config.Environment))
+	report.line("Environment", config.Environment)
 
 	if compose := config.Compose; compose != nil {
 		files := strings.Join(compose.Files, ", ")
@@ -207,6 +209,10 @@ func (app *App) explainConfig(config project.Effective) error {
 		case db.Proxy.Kubernetes != nil:
 			kube := db.Proxy.Kubernetes
 			report.line("  Proxy", fmt.Sprintf("Kubernetes %s:%d", kube.Target, kube.Port))
+		case db.Proxy.Local != nil:
+			// The commands connect to the published port, not to the host
+			// inside the network of the database.
+			report.line("  Proxy", "local "+localProxyAddress(db))
 		}
 	}
 
@@ -319,6 +325,16 @@ type explanation struct {
 	Directory     string `json:"directory"`
 	// Config holds the resolved sections with the field names of taito.yaml.
 	Config map[string]any `json:"config"`
+	// LocalProxies are the addresses that the database commands connect to,
+	// by the alias of a database with a local proxy.
+	LocalProxies map[string]string `json:"localProxies,omitempty"`
+}
+
+// localProxyAddress is the address on this computer of db, which has a
+// local proxy.
+func localProxyAddress(db project.Database) string {
+	host, port := db.ClientEndpoint()
+	return net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 // explainedTask is a task with where it comes from.
@@ -366,6 +382,16 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 
 	if err := yaml.Unmarshal(data, &report.Config); err != nil {
 		return fmt.Errorf("decode configuration: %w", err)
+	}
+
+	for alias, db := range config.Databases {
+		if db.Proxy != nil && db.Proxy.Local != nil {
+			if report.LocalProxies == nil {
+				report.LocalProxies = map[string]string{}
+			}
+
+			report.LocalProxies[alias] = localProxyAddress(db)
+		}
 	}
 
 	return json.NewEncoder(app.Stdout).Encode(report)

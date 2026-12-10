@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,5 +94,57 @@ func TestUntraced(t *testing.T) {
 		if debugOutput() != want {
 			t.Errorf("TAITO_DEBUG=%q: debug %v", value, !want)
 		}
+	}
+}
+
+// Explain shows where the database commands connect to a database with a
+// local proxy: the published port, not the host in the Compose network.
+func TestExplainShowsLocalProxy(t *testing.T) {
+	config := `version: 1
+databases:
+  main:
+    dialect: postgres
+    host: demo-database
+    port: 5432
+    name: demo
+environments:
+  dev: {}
+  local:
+    databases:
+      main:
+        proxy:
+          local:
+            port: 7680
+`
+
+	out := invoke(t, config, "config", "explain", "--env", "local")
+
+	if out.err != nil || !strings.Contains(out.stdout, "demo-database:5432/demo") || !strings.Contains(out.stdout, "Proxy") ||
+		!strings.Contains(out.stdout, "local 127.0.0.1:7680") {
+		t.Fatalf("explain: %v\n%s", out.err, out.stdout)
+	}
+
+	out = invoke(t, config, "config", "explain", "--env", "local", "--output", "json")
+
+	var report struct {
+		LocalProxies map[string]string `json:"localProxies"`
+	}
+
+	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil || report.LocalProxies["main"] != "127.0.0.1:7680" {
+		t.Fatalf("explain json %q: %v", out.stdout, err)
+	}
+
+	// Without --env, explain shows local.
+	plain := invoke(t, config, "config", "explain", "--output", "json")
+
+	if plain.err != nil || !strings.Contains(plain.stdout, `"environment":"local"`) || !strings.Contains(plain.stdout, `"localProxies":{"main":"127.0.0.1:7680"}`) {
+		t.Fatalf("explain without --env %q: %v", plain.stdout, plain.err)
+	}
+
+	// Without a local proxy, the report has none.
+	out = invoke(t, config, "config", "explain", "--env", "dev", "--output", "json")
+
+	if out.err != nil || strings.Contains(out.stdout, "localProxies") {
+		t.Fatalf("explain json %q: %v", out.stdout, out.err)
 	}
 }

@@ -115,8 +115,18 @@ runtime, which opens the links in its own way. Add an option, such as
 taito open --env dev app
 ```
 
-The `label` and `envSuffix` fields only affect how the compatibility runtime
-names and lists a link. `taito links` and `taito open` ignore them.
+`taito config migrate` sets `envSuffix: required` on a link that 1.x listed as
+`NAME:ENV`, such as `logs:ENV`, because `local` has no URL for it.
+`taito open` refuses such a link in `local`, that is without `--env` or with
+`--env local`:
+
+```text
+taito: link logs has no local URL; select another environment with --env, as in taito open --env dev logs
+```
+
+`taito links` lists it like any other link. The `label` field and
+`envSuffix: optional` only affect how the compatibility runtime names and
+lists a link.
 
 ## Print the project README
 

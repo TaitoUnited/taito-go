@@ -25,8 +25,9 @@ project tasks, which anyone on the team can run.
 
 The `taito compose` commands run `docker compose` with the project name and
 files of the `compose` section, so they work from any directory of the
-project. Commands without `--env` use the base settings of `taito.yaml`,
-which in this project describe your computer.
+project. Commands without `--env` run in `local`, which is the base settings
+of `taito.yaml` here, because the project has no `local` entry. They describe
+your computer.
 
 Add `--plan` to any of them to see the Docker command without running it. See
 [Containers and tools](/concepts/containers-and-tools/).

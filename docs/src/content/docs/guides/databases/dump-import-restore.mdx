@@ -12,9 +12,9 @@ database. `taito database dump` writes a database to a file,
 
 <Aside type="caution">
   `import` and `restore` change the data of the target database, and they do not
-  ask for confirmation without `--env` or in `local`. Check `--env` and the
-  target before you load data into a shared or production database, and take a
-  dump first.
+  ask for confirmation in `local`, which commands without `--env` run in. Check
+  `--env` and the target before you load data into a shared or production
+  database, and take a dump first.
 </Aside>
 
 ## Before you start

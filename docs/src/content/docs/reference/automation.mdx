@@ -34,8 +34,9 @@ taito config explain --env dev --output json
 
 Every JSON document is one object with `schemaVersion: 1`, except the JSON
 lines of the step outputs that `taito extension run` prints. The commands that
-read `taito.yaml` add `configPath` and, with `--env`, `environment`, and put
-their result in a field of its own:
+read `taito.yaml` for an environment add `configPath` and `environment`, the
+selected environment or `local` without `--env`, and put their result in a
+field of its own:
 
 ```json
 {
@@ -61,7 +62,7 @@ Other commands reject the option with exit status 2 and the message
 
 `taito database proxy --output json` prints where clients connect to a
 database with a `local` proxy: `host`, `port` as a number, and `database`,
-next to `schemaVersion`, `configPath` and, with `--env`, `environment`. For
+next to `schemaVersion`, `configPath` and `environment`. For
 a remote database, add `--plan` to get the plan of the proxy instead.
 
 `taito config validate --output json` prints `{"valid": true, …}` or

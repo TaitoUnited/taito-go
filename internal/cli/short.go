@@ -148,6 +148,11 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 
 	selected, global := globalEnvironment(root, globals)
 
+	// --env local is the same as no environment: the local Compose project.
+	if selected == project.LocalEnvironment {
+		selected = ""
+	}
+
 	if env != "" && global {
 		return fail("select the environment once: with --env or as :%s", env)
 	}

@@ -23,6 +23,8 @@ type Link struct {
 	// EnvSuffix is how the help and completion of the Taito CLI 1.x
 	// compatibility runtime list the link: `optional` as `NAME[:ENV]`,
 	// `required` as `NAME:ENV` (not for local), and without it as `NAME`.
+	// With `required`, `taito open` needs `--env` with an environment
+	// other than local, which has no URL for the link.
 	EnvSuffix string `yaml:"envSuffix,omitempty" json:"envSuffix,omitempty" schema:"enum=optional|required"`
 }
 

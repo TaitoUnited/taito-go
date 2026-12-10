@@ -10,6 +10,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/compose"
 	"github.com/TaitoUnited/taito-go/internal/kube"
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
@@ -185,6 +186,22 @@ func (app *App) composeSteps(config project.Effective, request compose.Request) 
 	if service, found := config.Compose.Targets[request.Service]; found {
 		request.Service = service
 	}
+
+	// Compose files of 1.x projects read the settings of the project, such
+	// as ${taito_env} and ${db_database_name}, on every command.
+	file, err := app.load()
+
+	if err != nil {
+		return nil, err
+	}
+
+	variables, err := ops.LegacyComposeVariables(config, file.Environments())
+
+	if err != nil {
+		return nil, err
+	}
+
+	request.Variables, request.Inherited = variables.Shown, variables.Inherited
 
 	return request.Plan(process.Interactive(app.Stdout))
 }

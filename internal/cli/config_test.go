@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -231,9 +232,10 @@ func TestMigrateLegacyConfig(t *testing.T) {
 		return result{stdout.String(), stderr.String(), err, runner}
 	}
 
+	// local is migrated too: a command without --env runs in it.
 	out := migrate("--env", "dev,prod", "--write", "--no-user-config")
 
-	if out.err != nil || !strings.Contains(out.stderr, "for dev, prod:") || out.stdout != "" {
+	if out.err != nil || !strings.Contains(out.stderr, "for dev, local, prod:") || out.stdout != "" {
 		t.Fatalf("migrate: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}
 
@@ -247,6 +249,10 @@ func TestMigrateLegacyConfig(t *testing.T) {
 
 	if err != nil || config.Legacy.Variables["taito_zone"] != "acme-prod" || config.Legacy.Project != "orders" {
 		t.Fatalf("prod: %+v, %v", config.Legacy, err)
+	}
+
+	if config, err = file.Resolve(""); err != nil || config.Legacy.Variables["taito_zone"] != "acme-local" {
+		t.Fatalf("without --env: %+v, %v", config.Legacy, err)
 	}
 
 	if out := migrate("--write"); out.err == nil || !strings.Contains(out.err.Error(), "--force") {
@@ -270,5 +276,59 @@ func TestMigrateLegacyConfig(t *testing.T) {
 
 	if out := migrate("--write", "--force", "--no-user-config"); out.err == nil || strings.Contains(out.stderr, "Wrote") {
 		t.Fatalf("failed write: %v\n%s", out.err, out.stderr)
+	}
+}
+
+// A link that Taito CLI 1.x listed as NAME:ENV needs an environment other
+// than local, which has no URL for it.
+func TestOpenNeedsEnvironmentOfRequiredLink(t *testing.T) {
+	config := "version: 1\nlinks:\n  logs: {url: 'https://logs.example.com', envSuffix: required}\n  app: {url: 'https://example.com'}\n" +
+		"environments:\n  dev: {}\n"
+
+	for _, args := range [][]string{{"open", "--plan", "logs"}, {"open", "--plan", "--env", "local", "logs"}} {
+		if out := invoke(t, config, args...); out.err == nil || !strings.Contains(out.err.Error(), "link logs has no local URL; select another environment with --env") {
+			t.Fatalf("%q: error %v, stdout %q", args, out.err, out.stdout)
+		}
+	}
+
+	var out result
+
+	for _, args := range [][]string{{"open", "--plan", "--env", "dev", "logs"}, {"open", "--plan", "app"}} {
+		if out = invoke(t, config, args...); out.err != nil || !strings.Contains(out.stdout, "example.com") {
+			t.Errorf("%q: error %v, stdout %q", args, out.err, out.stdout)
+		}
+	}
+
+	// links lists it without an environment.
+	if out = invoke(t, config, "links"); out.err != nil || !strings.Contains(out.stdout, "logs") {
+		t.Errorf("links: error %v, stdout %q", out.err, out.stdout)
+	}
+}
+
+// A command without --env runs in local, also when the base settings are
+// those of another environment, as in a project migrated from 1.x.
+func TestCommandWithoutEnvironmentRunsInLocal(t *testing.T) {
+	config := "version: 1\ndatabases:\n  app: {dialect: postgres, host: 127.0.0.1, port: 5001, name: shop_dev, user: shop_dev}\n" +
+		"environments:\n  dev: {}\n  local:\n    databases:\n      app: {port: 5432, name: shop_local, user: shop_local}\n"
+
+	plain := invoke(t, config, "database", "connect", "--plan", "app")
+	local := invoke(t, config, "database", "connect", "--plan", "--env", "local", "app")
+
+	// Each invocation has its own project directory.
+	withoutPaths := func(out result) string { return regexp.MustCompile(`/\S*/0\d\d\b`).ReplaceAllString(out.stdout, "DIR") }
+
+	if plain.err != nil || withoutPaths(plain) != withoutPaths(local) || !strings.Contains(plain.stdout, "# Environment    local\n") ||
+		!strings.Contains(plain.stdout, "-p 5432 -d shop_local -U shop_local") || strings.Contains(plain.stdout, "shop_dev") {
+		t.Fatalf("without --env: %v\n%s\nwith --env local:\n%s", plain.err, plain.stdout, local.stdout)
+	}
+
+	out := invoke(t, config, "database", "connect", "--plan", "--output=json", "app")
+
+	if out.err != nil || !strings.Contains(out.stdout, `"environment":"local"`) {
+		t.Fatalf("json: %v\n%s", out.err, out.stdout)
+	}
+
+	if dev := invoke(t, config, "database", "connect", "--plan", "--env", "dev", "app"); dev.err != nil || !strings.Contains(dev.stdout, "-d shop_dev") {
+		t.Fatalf("dev: %v\n%s", dev.err, dev.stdout)
 	}
 }

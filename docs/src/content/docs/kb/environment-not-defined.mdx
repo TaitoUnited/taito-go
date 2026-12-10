@@ -60,13 +60,16 @@ environments:
 
 ## You want to select the local settings by name
 
-Commands without `--env` use the base settings, which usually describe local
-development. If you prefer to select them with `--env local`, add a `local`
-entry:
+`--env local` works without an entry. Commands without `--env` run in
+`local` too, which is the base settings unless you add a `local` entry with
+the values that differ on your computer:
 
 ```yaml title="taito.yaml"
 environments:
-  local: {}
+  local:
+    databases:
+      main:
+        port: 6000
 ```
 
 ## Next steps

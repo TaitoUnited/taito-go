@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,8 +32,15 @@ type Request struct {
 	RemoveVolumes bool
 	KeepContainer bool
 	Dockerfile    string
-	Runner        process.Runner
-	Streams       process.IO
+	// Variables are NAME=value entries that Compose gets in its
+	// environment, which plans print, such as taito_env.
+	Variables []string
+	// Inherited are NAME=value entries that Compose gets in its
+	// environment without plans printing them, such as the settings of
+	// taito.yaml.
+	Inherited []string
+	Runner    process.Runner
+	Streams   process.IO
 }
 
 func (request Request) validate() error {
@@ -74,7 +82,10 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		return nil, err
 	}
 
-	compose := process.Tool{Name: "docker", Args: []string{"compose"}, Directory: request.Project.Directory}
+	compose := process.Tool{
+		Name: "docker", Args: []string{"compose"}, Directory: request.Project.Directory,
+		Environment: slices.Clone(request.Variables), Inherited: request.Inherited,
+	}
 
 	if request.Project.Name != "" {
 		compose.Args = append(compose.Args, "--project-name", request.Project.Name)

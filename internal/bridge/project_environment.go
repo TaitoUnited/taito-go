@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -69,8 +70,8 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 }
 
 // undefinedEnvironments are the environments that need no entry under
-// environments: local and zone are those of the runtime when a command
-// names none, and the empty name is no environment at all.
+// environments: local is that of a command that names none, as is the
+// empty name, and zone that of the zone commands.
 var undefinedEnvironments = []string{"", "local", "zone"}
 
 // definedEnvironment refuses an environment that taito.yaml does not
@@ -85,9 +86,10 @@ func definedEnvironment(environment string, environments []string) error {
 	return project.UndefinedEnvironment(environment, environments)
 }
 
-// loadProject resolves taito.yaml in directory for environment, or the base
-// configuration for an environment that it does not define, and lists the
-// environments it defines.
+// loadProject resolves taito.yaml in directory for environment, and lists
+// the environments it defines. An empty environment is local, as in the Go
+// commands, and an environment that taito.yaml does not define, other than
+// local, gets the base configuration.
 func loadProject(directory, environment string) (project.Effective, []string, error) {
 	// Remote plugins are fetched by the first command that resolves
 	// taito.yaml: on the host in the project stage of the launcher, where
@@ -105,9 +107,12 @@ func loadProject(directory, environment string) (project.Effective, []string, er
 	}
 
 	environments := file.Environments()
+	environment = cmp.Or(environment, project.LocalEnvironment)
 
-	if !slices.Contains(environments, environment) {
-		environment = ""
+	if environment != project.LocalEnvironment && !slices.Contains(environments, environment) {
+		config, err := file.ResolveBase()
+
+		return config, environments, err
 	}
 
 	config, err := file.Resolve(environment)

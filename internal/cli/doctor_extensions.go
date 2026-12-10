@@ -141,8 +141,24 @@ func (app *App) validateExtensions(file project.File) error {
 	var legacy []*project.LegacyConfig
 	var manifests []string
 
-	for _, name := range append([]string{""}, file.Environments()...) {
-		config, err := file.Resolve(name)
+	// The base configuration is that of the environments the compatibility
+	// runtime runs without their own entry, such as zone; local is that of
+	// a command without --env.
+	names := append([]string{""}, file.Environments()...)
+
+	if !slices.Contains(names, project.LocalEnvironment) {
+		names = append(names, project.LocalEnvironment)
+	}
+
+	for _, name := range names {
+		var config project.Effective
+		var err error
+
+		if name == "" {
+			config, err = file.ResolveBase()
+		} else {
+			config, err = file.Resolve(name)
+		}
 
 		if err != nil {
 			return err

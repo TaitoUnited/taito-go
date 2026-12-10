@@ -99,3 +99,26 @@ func TestPlanEnvironment(t *testing.T) {
 		t.Errorf("environment = %q; want only the dockerfile", got)
 	}
 }
+
+// Every command of a plan gets the variables; plans print Variables and
+// leave Inherited out.
+func TestPlanVariables(t *testing.T) {
+	variables := []string{"taito_env=local"}
+	request := Request{Action: "clean", Service: "api", Dockerfile: "Dockerfile", Variables: variables, Inherited: []string{"taito_default_password=x"}}
+	plan, err := request.Plan(false)
+
+	if err != nil || len(plan) != 4 {
+		t.Fatalf("plan %v, error %v", plan, err)
+	}
+
+	for _, command := range plan {
+		if got := strings.Join(command.Environment, " "); got != "taito_env=local dockerfile=Dockerfile" ||
+			len(command.Inherited) != 1 || strings.Contains(command.String(), "taito_default_password") {
+			t.Errorf("command %s, inherited %q", command, command.Inherited)
+		}
+	}
+
+	if len(variables) != 1 || cap(variables) != 1 {
+		t.Errorf("plan changed the variables of the request: %q", variables)
+	}
+}

@@ -67,7 +67,7 @@ cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-proj
   "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force 2> "${sandbox}/migrate-report"
   "${sandbox}/taito-go" config validate > /dev/null
   "${sandbox}/taito-go" config migrate --write 2> /dev/null && exit 1
-  grep -Fq '  taito_default_password: kept as a local default' "${sandbox}/migrate-report"
+  grep -Fq '  taito_default_password: kept in legacy.variables, so it applies to every environment' "${sandbox}/migrate-report"
   grep -Fq 'only the sourced configuration reads them (default_ 2)' "${sandbox}/migrate-report"
   grep -Fxq '  - scripts/extension/audit/taito-plugin.yaml' taito.yaml
   grep -Fq 'taito_default_password: secret1234' taito.yaml

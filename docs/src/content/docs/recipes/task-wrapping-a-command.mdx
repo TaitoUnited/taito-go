@@ -29,7 +29,7 @@ taito task run seed
 A task runs an executable with explicit arguments, without a shell. The
 `migrate` task starts `sh` itself, because it uses `TAITO_ENV`, the name of
 the selected environment, in an argument. Without `--env` the variable is
-empty.
+`local`.
 
 Arguments after the task name are appended to the command, so
 `taito task run seed --reset` runs `npm run db:seed --reset`. Put Taito

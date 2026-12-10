@@ -220,6 +220,7 @@ func TestConvertLegacy(t *testing.T) {
 		"dev":   {Project: "acme-dev", Region: "europe-west1", Targets: map[string]string{"server": "orders-dev-server"}},
 		"prod":  {Project: "acme-prod", Region: "europe-west1", Targets: map[string]string{"server": "orders-prod-server"}},
 		"local": nil,
+		"":      nil,
 	} {
 		config, err := file.Resolve(environment)
 
@@ -269,6 +270,8 @@ func TestMigrateLegacyProject(t *testing.T) {
 	// configuration, taito_cdn_domain and db_database_username_suffix are
 	// empty, and helm.yaml refers to default_alert_email and
 	// kubernetes_replicas; plugins tell an empty taito_functions from unset.
+	// docs/notes.md, old-draft.yaml (an earlier migration) and
+	// taito.yaml.previous name some of them, but read none.
 	dropped := map[string]bool{}
 	reviews := map[string]string{}
 
@@ -295,10 +298,12 @@ func TestMigrateLegacyProject(t *testing.T) {
 	// The configuration sets up pr-* environments, which taito.yaml cannot
 	// express; pr-1 is evaluated as a sample.
 	for subject, want := range map[string]string{
-		"kubernetes": "kubernetes.context", "environments": "refuses an environment", "taito_state_path": "relative",
+		"kubernetes": "kubernetes.context", "environments": "a command without --env runs in local", "taito_state_path": "relative",
 		"scripts/taito/config/main.sh": "against pr-*", "pr-1": "differs from dev in link_urls, taito_app_url, taito_domain",
-		"taito_default_password": "must not be a real password",
-		"sections":               "compose (docker-compose plugin), images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), secrets",
+		"taito_default_password": "applies to every environment, as in 1.x",
+		"sections": "compose (docker-compose plugin; the Go compose commands give Docker Compose the legacy.variables of the selected environment, " +
+			"as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or " +
+			"docker-bake.hcl), deployments (terraform or helm plugin), secrets",
 	} {
 		if !strings.Contains(reviews[subject], want) {
 			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
@@ -341,6 +346,26 @@ func TestMigrateLegacyProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A command without --env exports what 1.x exported for local, which
+	// the loop below compares with the shell.
+	exports := map[string]map[string]string{}
+
+	for _, environment := range []string{"", LocalEnvironment} {
+		config, err := file.Resolve(environment)
+
+		if err == nil {
+			exports[environment], err = config.BashVariables(file.Environments())
+		}
+
+		if err != nil || config.Environment != LocalEnvironment || config.Databases["database"].Name != "orders_local" {
+			t.Fatalf("%q: environment %q, databases %+v, error %v", environment, config.Environment, config.Databases, err)
+		}
+	}
+
+	if !maps.Equal(exports[""], exports[LocalEnvironment]) {
+		t.Errorf("without --env %v, local %v", exports[""], exports[LocalEnvironment])
+	}
+
 	for _, environment := range migration.Environments {
 		config, err := file.Resolve(environment)
 
@@ -370,7 +395,7 @@ func TestMigrateLegacyProject(t *testing.T) {
 					t.Errorf("%s: %s = %q, shell %q", environment, name, exported[name], value)
 				}
 			case name == "link_urls":
-				if !SameLinkURLs(exported[name], value) {
+				if !sameLinkURLs(exported[name], value) {
 					t.Errorf("%s: %s = %q, shell %q", environment, name, exported[name], value)
 				}
 			case name == "taito_state_path":
@@ -395,8 +420,11 @@ func TestMigrateLegacyProject(t *testing.T) {
 			t.Errorf("%s: databases %+v, plugins %+v", environment, config.Databases, config.Plugins)
 		}
 
+		// The descriptions lose the (:ENV) placeholder; envSuffix keeps the
+		// marker of the name.
 		if len(config.Links) != 4+boolInt(environment == "prod") || config.Links["admin"].Label != "administration" ||
-			config.Links["logs"].EnvSuffix != "required" || config.Links["git"].EnvSuffix != "" {
+			config.Links["logs"].EnvSuffix != "required" || config.Links["git"].EnvSuffix != "" ||
+			config.Links["app"].Description != "Application" || config.Links["app"].EnvSuffix != "optional" {
 			t.Errorf("%s: links %+v", environment, config.Links)
 		}
 
@@ -449,6 +477,78 @@ func TestDefaultPassword(t *testing.T) {
 		if _, found := kept["taito_default_password"]; found != test.kept {
 			t.Errorf("%s: kept %v, notes %v", test.name, kept, m.notes)
 		}
+
+		// The note does not call it a local setting: legacy.variables
+		// applies it to every environment, as 1.x does.
+		for key := range m.notes {
+			if test.kept && (key[1] != "taito_default_password" || !strings.Contains(key[2], "applies to every environment") ||
+				!strings.Contains(key[2], "must never be a real password")) {
+				t.Errorf("%s: note %q", test.name, key)
+			}
+		}
+	}
+}
+
+// TestLinkPlaceholders converts link_urls without the (:ENV) placeholders
+// of the descriptions, keeps envSuffix from the names, and the self-check
+// accepts the result.
+func TestLinkPlaceholders(t *testing.T) {
+	text := "* app[:ENV]=https://app.example Application (:ENV)\n* logs:ENV=https://logs.example Logs ([:ENV])\n* git=https://git.example Git"
+	links, problem := convertLinks(text)
+
+	if problem != "" || !reflect.DeepEqual(links, map[string]Link{
+		"app":  {URL: "https://app.example", Description: "Application", EnvSuffix: "optional"},
+		"logs": {URL: "https://logs.example", Description: "Logs", EnvSuffix: "required"},
+		"git":  {URL: "https://git.example", Description: "Git"},
+	}) {
+		t.Fatalf("links %+v, %q", links, problem)
+	}
+
+	if !sameLinkURLs(linkURLs(links), text) || sameLinkURLs(linkURLs(links), strings.ReplaceAll(text, "Git", "Code")) {
+		t.Error("sameLinkURLs does not ignore only the placeholders")
+	}
+
+	runs := map[string]LegacyRun{}
+
+	for _, environment := range []string{"dev", "local"} {
+		runs[environment] = LegacyRun{Variables: map[string]string{"taito_project": "orders", "link_urls": text}}
+	}
+
+	migration, err := convertLegacy(migrator{directory: t.TempDir(), listed: []string{"dev"}}, runs)
+
+	if err != nil || migration.Problem != nil || !strings.Contains(string(migration.YAML), "description: Application\n") {
+		t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
+	}
+
+	for _, note := range migration.Notes {
+		if note.Kind == NoteReview && note.Subject != "environments" {
+			t.Errorf("unexpected note %+v", note)
+		}
+	}
+}
+
+// TestNotesNameUntrackedFiles tells when only a file that Git does not
+// track keeps a setting or the links.
+func TestNotesNameUntrackedFiles(t *testing.T) {
+	references := projectReferences{words: map[string]string{"link_urls": "notes.sh", "default_x": "new.sh", "default_y": "new.sh"},
+		patterns: map[string]string{}, untracked: map[string]bool{"notes.sh": true, "new.sh": true}}
+	m := migrator{references: &references, notes: map[[3]string]map[string]bool{}, referenced: map[string][]string{"new.sh": {"default_x", "default_y"}}}
+
+	if links := m.links("dev", map[string]string{"link_urls": "* app=https://app.example App"}); links != nil {
+		t.Fatalf("links %v", links)
+	}
+
+	messages := map[string]string{}
+
+	for _, note := range m.collect([]string{"dev"}) {
+		messages[note.Subject] = note.Message
+	}
+
+	if !reflect.DeepEqual(messages, map[string]string{
+		"2 settings": "only project files refer to them, such as new.sh, which Git does not track",
+		"link_urls":  "not converted to links: notes.sh, which Git does not track, reads it",
+	}) {
+		t.Errorf("notes %q", messages)
 	}
 }
 
@@ -480,6 +580,12 @@ func TestCloudSQLProxy(t *testing.T) {
 		if note.Kind == NoteReview && note.Subject != "environments" {
 			t.Errorf("unexpected note %+v", note)
 		}
+	}
+
+	// local overrides the Cloud SQL proxy of dev with null, which the
+	// comment explains.
+	if comment := "cloudSQL: null # turns off the Cloud SQL proxy of the base configuration; connections use proxy.local"; !strings.Contains(string(migration.YAML), comment) {
+		t.Errorf("taito.yaml lacks %q:\n%s", comment, migration.YAML)
 	}
 
 	if err := os.WriteFile(filepath.Join(root, ConfigName), migration.YAML, 0o600); err != nil {

@@ -2180,7 +2180,7 @@
           "type": "string"
         },
         "envSuffix": {
-          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`.",
+          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito open` needs `--env` with an environment other than local, which has no URL for the link.",
           "enum": [
             "optional",
             "required"
@@ -2231,7 +2231,7 @@
               "type": "null"
             }
           ],
-          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`."
+          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito open` needs `--env` with an environment other than local, which has no URL for the link."
         },
         "label": {
           "anyOf": [
@@ -2302,7 +2302,7 @@
           "additionalProperties": false,
           "properties": {
             "environments": {
-              "description": "Limits the plugin to these environments.",
+              "description": "Limits the plugin to these environments, which environments defines; local, the environment of a command without `--env`, needs no entry there.",
               "items": {
                 "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
                 "type": "string"

@@ -13,14 +13,14 @@ Every command takes these options in addition to its own.
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--env` | `-e` | string | - | Select a configured environment. |
+| `--env` | `-e` | string | - | Select a configured environment; without it, local. |
 | `--output` | `-o` | string | `text` | Output format: text or json. |
 | `--plan` | `-n` | boolean | - | Show the commands without running them. |
 | `--verbose` | `-v` | boolean | - | Print each external command before it runs. |
 
 Put global options after the command words, as in `taito links --env dev` or `taito database connect --env dev database`. They also work before the command words, as in `taito --env dev links`; any other option there sends the command to the Taito CLI 1.x compatibility runtime.
 
-`--env` selects an environment of the `environments` section of taito.yaml. Without it, commands use the base configuration, which usually describes local development.
+`--env` selects an environment of the `environments` section of taito.yaml. Without it, commands run in `local`: the base configuration with the overrides of `environments.local`, if taito.yaml defines it. `--env local` is the same, and works whether or not taito.yaml defines `local`.
 
 ## Commands that pass arguments on
 

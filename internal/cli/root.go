@@ -43,7 +43,7 @@ func newRoot(app *App) *cobra.Command {
 	root.SetFlagErrorFunc(asUsageError)
 
 	flags := root.PersistentFlags()
-	flags.StringVarP(&app.env, "env", "e", "", "select a configured environment")
+	flags.StringVarP(&app.env, "env", "e", "", "select a configured environment; without it, local")
 	flags.StringVarP(&app.output, "output", "o", "text", "output format: text or json")
 	flags.BoolVarP(&app.plan, "plan", "n", false, "show the commands without running them")
 	flags.BoolVarP(&app.verbose, "verbose", "v", false, "print each external command before it runs")

@@ -1,0 +1,8 @@
+# An earlier migration output, saved under another name.
+version: 1
+legacy:
+  variables:
+    default_organization: acme
+    default_domain_suffix: example.com
+environments:
+  dev: {}

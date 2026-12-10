@@ -169,7 +169,7 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 		}
 	}
 
-	if changesDatabase[cmd.Name()] && !yes && !app.plan && config.Environment != "" && config.Environment != "local" {
+	if changesDatabase[cmd.Name()] && !yes && !app.plan && config.Environment != project.LocalEnvironment {
 		host, port := db.ClientEndpoint()
 		address := net.JoinHostPort(host, strconv.Itoa(port))
 		change := fmt.Sprintf("%s %s into database %q at %s (%s)", cmd.Name(), filepath.Base(request.File), db.Name, address, config.Environment)

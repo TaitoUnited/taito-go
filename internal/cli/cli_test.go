@@ -585,7 +585,7 @@ func TestVerboseTaskIsTraced(t *testing.T) {
 	out := invoke(t, fixtureConfig, "--verbose", "task", "run", "lint")
 
 	if out.err != nil || !slices.Equal(executed, []string{"echo", "lint"}) || !strings.Contains(out.stderr, "+ cd ") ||
-		!strings.Contains(out.stderr, " && TAITO_ENV='' echo lint\n") {
+		!strings.Contains(out.stderr, " && TAITO_ENV=local echo lint\n") {
 		t.Errorf("ran %q: %v\n%s", executed, out.err, out.stderr)
 	}
 
@@ -1327,5 +1327,106 @@ func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
 
 	if out.err != nil || !strings.Contains(out.stdout, "name: acme") {
 		t.Errorf("migrate %q %q: %v", out.stdout, out.stderr, out.err)
+	}
+}
+
+const legacyComposeConfig = `version: 1
+compose:
+  files: [docker-compose.yaml]
+legacy:
+  project: demo
+  variables:
+    taito_default_password: local-default-pw
+    db_database_name: demo_dev
+environments:
+  dev: {}
+  local:
+    legacy:
+      variables:
+        db_database_name: demo_local
+`
+
+func TestComposeGetsLegacyVariables(t *testing.T) {
+	out := invoke(t, legacyComposeConfig, "compose", "start", "--detach", "--env", "local")
+
+	if out.err != nil || len(out.runner.Calls) != 1 {
+		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
+	}
+
+	call := out.runner.Calls[0]
+
+	for _, want := range []string{"taito_project=demo", "db_database_name=demo_local", "taito_default_password=local-default-pw"} {
+		if !slices.Contains(call.Inherited, want) {
+			t.Errorf("compose lacks %q: %q", want, call.Inherited)
+		}
+	}
+
+	for _, want := range []string{"taito_env=local", "taito_target_env=local", "dockerfile=Dockerfile"} {
+		if !slices.Contains(call.Environment, want) {
+			t.Errorf("compose lacks %q: %q", want, call.Environment)
+		}
+	}
+
+	// Every action gets the same variables: Compose interpolates the file
+	// on each.
+	out = invoke(t, legacyComposeConfig, "compose", "logs", "--env", "dev", "web")
+
+	if out.err != nil || len(out.runner.Calls) != 1 || !slices.Contains(out.runner.Calls[0].Inherited, "db_database_name=demo_dev") ||
+		!slices.Contains(out.runner.Calls[0].Environment, "taito_env=dev") {
+		t.Fatalf("error %v, calls %+v", out.err, out.runner.Calls)
+	}
+}
+
+func TestComposePlanHidesLegacyVariables(t *testing.T) {
+	out := invoke(t, legacyComposeConfig, "compose", "start", "--plan", "--env", "local")
+
+	if out.err != nil || len(out.runner.Calls) != 0 {
+		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
+	}
+
+	for _, want := range []string{"# Variables", "more from taito.yaml, values not shown", "taito_env=local taito_target_env=local dockerfile=Dockerfile"} {
+		if !strings.Contains(out.stdout, want) {
+			t.Errorf("plan lacks %q:\n%s", want, out.stdout)
+		}
+	}
+
+	out = invoke(t, legacyComposeConfig, "compose", "start", "--plan", "--env", "local", "--output", "json")
+
+	var plan struct {
+		InheritedVariables []string `json:"inheritedVariables"`
+		Steps              []struct {
+			Environment []string `json:"environment"`
+		} `json:"steps"`
+	}
+
+	if err := json.Unmarshal([]byte(out.stdout), &plan); err != nil || len(plan.Steps) != 1 {
+		t.Fatalf("json plan %q: %v", out.stdout, err)
+	}
+
+	if !slices.Contains(plan.InheritedVariables, "taito_default_password") || !slices.Contains(plan.InheritedVariables, "db_database_name") ||
+		!slices.Contains(plan.Steps[0].Environment, "taito_env=local") {
+		t.Errorf("json plan %+v", plan)
+	}
+
+	if strings.Contains(out.stdout, "local-default-pw") || strings.Contains(out.stdout, "demo_local") {
+		t.Errorf("json plan prints values of taito.yaml:\n%s", out.stdout)
+	}
+}
+
+func TestComposeWithoutLegacySectionGetsNoVariables(t *testing.T) {
+	out := invoke(t, fixtureConfig, "compose", "start", "--detach")
+
+	if out.err != nil || len(out.runner.Calls) != 1 {
+		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
+	}
+
+	if call := out.runner.Calls[0]; call.Environment != nil || call.Inherited != nil {
+		t.Errorf("compose environment %q, inherited %q", call.Environment, call.Inherited)
+	}
+
+	out = invoke(t, fixtureConfig, "compose", "start", "--plan")
+
+	if strings.Contains(out.stdout, "# Variables") || strings.Contains(out.stdout, "taito_env") {
+		t.Errorf("plan:\n%s", out.stdout)
 	}
 }

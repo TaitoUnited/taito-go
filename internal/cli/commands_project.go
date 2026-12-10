@@ -53,7 +53,7 @@ func (app *App) configCommands() []*cobra.Command {
 			short: "Validate taito.yaml, every environment and the plugin manifests",
 			long: "Validate checks taito.yaml, every environment in it and the manifests of its plugins, and prints\n" +
 				"the path of the valid file. Other commands check only the base configuration and the environment\n" +
-				"they run in, so run validate after editing taito.yaml and in CI/CD.\n\n" +
+				"they run in, local without --env, so run validate after editing taito.yaml and in CI/CD.\n\n" +
 				"It also checks that the steps of enabled version 2 plugins name known workflows and anchors.\n" +
 				"Remote plugins that are not in the cache get a note on stderr and only their source is checked;\n" +
 				"--fetch fetches them first so that their manifests are checked too.\n\n" +

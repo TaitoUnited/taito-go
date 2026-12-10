@@ -26,7 +26,7 @@ Validate taito.yaml, every environment and the plugin manifests.
 taito config validate
 ```
 
-Validate checks `taito.yaml`, every environment in it and the manifests of its plugins, and prints the path of the valid file. Other commands check only the base configuration and the environment they run in, so run validate after editing `taito.yaml` and in CI/CD.
+Validate checks `taito.yaml`, every environment in it and the manifests of its plugins, and prints the path of the valid file. Other commands check only the base configuration and the environment they run in, local without `--env`, so run validate after editing `taito.yaml` and in CI/CD.
 
 It also checks that the steps of enabled version 2 plugins name known workflows and anchors. Remote plugins that are not in the cache get a note on stderr and only their source is checked; `--fetch` fetches them first so that their manifests are checked too.
 

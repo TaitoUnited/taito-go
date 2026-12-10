@@ -139,6 +139,7 @@ func (app *App) openCommand() *cobra.Command {
 		use: "open LINK", short: "Open a link of the project in the browser", args: cobra.ExactArgs(1),
 		long: "Open opens the URL of a link of taito.yaml in the default browser, as the selected environment\n" +
 			"overrides it.\n\n" +
+			"A link with envSuffix: required has no local URL, so it needs --env with another environment.\n\n" +
 			"In a project with a legacy section, or with a taito-config.sh and no links, 'taito open' without\n" +
 			"options goes to the Taito CLI 1.x compatibility runtime instead, as in 'taito open app:dev'.",
 		example: examples(
@@ -160,6 +161,12 @@ func (app *App) openCommand() *cobra.Command {
 
 			if !found {
 				return nil, fmt.Errorf("link %q is not configured in %s", args[0], config.Path)
+			}
+
+			// Taito CLI 1.x required the environment of such a link, as in
+			// open logs:dev, and local has no URL for it.
+			if link.EnvSuffix == "required" && config.Environment == project.LocalEnvironment {
+				return nil, fmt.Errorf("link %s has no local URL; select another environment with --env, as in taito open --env dev %s", args[0], args[0])
 			}
 
 			return []process.Command{browserCommand(link.URL)}, nil

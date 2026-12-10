@@ -58,8 +58,9 @@ type Migration struct {
 // MigrateLegacy evaluates taito-config.sh for local, the environment of
 // the runtime when a command names none, to read taito_environments, and
 // then for every other environment, and converts the results. environments
-// limits the environments; local is always one of them unless environments
-// names others.
+// limits the environments; local is always one of them, as a command
+// without --env runs in local and must not get the base configuration,
+// that of another environment.
 func MigrateLegacy(ctx context.Context, evaluator LegacyEvaluator, environments []string) (Migration, error) {
 	base, err := evaluator.Evaluate(ctx, "local")
 
@@ -72,10 +73,10 @@ func MigrateLegacy(ctx context.Context, evaluator LegacyEvaluator, environments 
 
 	if len(selected) == 0 {
 		selected = listed
+	}
 
-		if !slices.Contains(selected, "local") {
-			selected = append(slices.Clone(selected), "local")
-		}
+	if !slices.Contains(selected, LocalEnvironment) {
+		selected = append(slices.Clone(selected), LocalEnvironment)
 	}
 
 	runs := make(map[string]LegacyRun, len(selected))
@@ -262,6 +263,8 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, error) {
 		return Migration{}, err
 	}
 
+	commentProxies(root)
+
 	var data bytes.Buffer
 
 	encoder := yaml.NewEncoder(&data)
@@ -276,7 +279,8 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, error) {
 	}
 
 	m.note(NoteReview, "environments", "the base configuration is that of "+environments[reference]+
-		"; taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone", "")
+		", and a command without --env runs in local, the base configuration with the overrides of environments.local; "+
+		"taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone", "")
 	m.noteEnvironmentLogic()
 	m.noteSections(kept)
 
@@ -325,8 +329,9 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 		case !LegacyVariable(name) && !slices.Contains([]string{"taito_project", "taito_organization", "taito_plugins", "taito_version"}, name):
 			m.note(NoteDropped, name, "not plugin settings (local variables or invocation state)", environment)
 		case name == defaultPassword && !secretValue(value) && literalSetting(run.Sources, name, value):
-			m.note(NoteReview, name, "kept as a local default, which the runtime and Compose files read; "+
-				"taito-config.sh sets it to a literal. It must not be a real password", environment)
+			m.note(NoteReview, name, "kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default "+
+				"password of local services and generated local secrets, which the runtime and Compose files read. "+
+				"taito-config.sh sets it to a literal, and taito.yaml is committed, so it must never be a real password", environment)
 
 			if value, ok := m.portable(name, value, environment); ok {
 				kept[name] = value
@@ -829,11 +834,15 @@ func (m *migrator) links(environment string, variables map[string]string) map[st
 		return nil
 	}
 
-	links, problem := linksFromURLs(text)
+	links, problem := convertLinks(text)
 
 	if problem == "" && m.references != nil {
 		if file := m.references.file("link_urls"); file != "" {
 			problem = file + " reads it"
+
+			if m.references.untracked[file] {
+				problem = m.references.describe(file) + ", reads it"
+			}
 		}
 	}
 
@@ -861,6 +870,83 @@ func (m *migrator) links(environment string, variables map[string]string) map[st
 	}
 
 	return document
+}
+
+// linkPlaceholder is the (:ENV) or ([:ENV]) of a link_urls description,
+// which 1.x prints as is. The envSuffix of the link, from the NAME[:ENV]
+// or NAME:ENV of the entry, still tells that the link takes an environment.
+var linkPlaceholder = regexp.MustCompile(`\s*\(\[?:ENV\]?\)`)
+
+// convertLinks converts link_urls to links without the placeholders of
+// their descriptions.
+func convertLinks(text string) (map[string]Link, string) {
+	links, problem := linksFromURLs(text)
+
+	for name, link := range links {
+		link.Description = strings.TrimSpace(linkPlaceholder.ReplaceAllString(link.Description, ""))
+		links[name] = link
+	}
+
+	return links, problem
+}
+
+// sameLinkURLs tells whether the link_urls that the links export match
+// those of taito-config.sh, but for the placeholders of the descriptions.
+func sameLinkURLs(exported, original string) bool {
+	if SameLinkURLs(exported, original) {
+		return true
+	}
+
+	links, problem := convertLinks(original)
+
+	return problem == "" && SameLinkURLs(exported, linkURLs(links))
+}
+
+// commentProxies explains the proxy.cloudSQL: null of an environment, such
+// as local, that does not start the Cloud SQL proxy of the base
+// configuration: without it, the environment would inherit the proxy.
+func commentProxies(root *yaml.Node) {
+	for _, environment := range mappingValues(mappingValue(root, "environments")) {
+		for _, database := range mappingValues(mappingValue(environment, "databases")) {
+			proxy := mappingValue(database, "proxy")
+
+			if cloudSQL := mappingValue(proxy, "cloudSQL"); cloudSQL != nil && cloudSQL.Tag == "!!null" {
+				cloudSQL.LineComment = "# turns off the Cloud SQL proxy of the base configuration"
+
+				if mappingValue(proxy, "local") != nil {
+					cloudSQL.LineComment += "; connections use proxy.local"
+				}
+			}
+		}
+	}
+}
+
+// mappingValue returns the value of key in a mapping node, or nil.
+func mappingValue(node *yaml.Node, key string) *yaml.Node {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		if node.Content[index].Value == key {
+			return node.Content[index+1]
+		}
+	}
+
+	return nil
+}
+
+// mappingValues returns the values of a mapping node.
+func mappingValues(node *yaml.Node) []*yaml.Node {
+	var values []*yaml.Node
+
+	if node != nil && node.Kind == yaml.MappingNode {
+		for index := 1; index < len(node.Content); index += 2 {
+			values = append(values, node.Content[index])
+		}
+	}
+
+	return values
 }
 
 // pluginEntries lists the converted plugins in plugins:, limited to the
@@ -1014,7 +1100,7 @@ func (m *migrator) verify(data []byte, kept map[string]map[string]string, conver
 			case !found && want[name] == "":
 			case !found:
 				m.note(NoteReview, name, "taito.yaml does not export this setting", environment)
-			case name == "link_urls" && SameLinkURLs(value, want[name]):
+			case name == "link_urls" && sameLinkURLs(value, want[name]):
 			case value != want[name]:
 				m.note(NoteReview, name, "taito.yaml exports a different value than taito-config.sh", environment)
 			}
@@ -1033,6 +1119,10 @@ func (m *migrator) verify(data []byte, kept map[string]map[string]string, conver
 // guidePhase is the phase of the migration guide that adds the sections
 // that the Go commands read.
 const guidePhase = "https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands"
+
+// guideComposeVariables is the guide to the variables that the compose
+// commands give Docker Compose in a project with a legacy section.
+const guideComposeVariables = "https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables"
 
 // noteSections lists the sections that the Go commands read and that the
 // migration does not write, from the plugins that some environment enables
@@ -1057,7 +1147,8 @@ func (m *migrator) noteSections(kept map[string]map[string]string) {
 	var sections []string
 
 	if plugins["docker-compose"] {
-		sections = append(sections, "compose (docker-compose plugin)")
+		sections = append(sections, "compose (docker-compose plugin; the Go compose commands give Docker Compose the "+
+			"legacy.variables of the selected environment, as 1.x did: "+guideComposeVariables+")")
 	}
 
 	if plugins["docker"] || bake {
@@ -1078,7 +1169,8 @@ func (m *migrator) noteSections(kept map[string]map[string]string) {
 
 	if len(sections) > 0 {
 		m.note(NoteReview, "sections", "the Go commands read typed sections that the migration does not write; add "+
-			strings.Join(sections, ", ")+" by hand. See "+guidePhase, "")
+			strings.Join(sections, ", ")+" by hand. local inherits what you add to the base configuration, that of "+
+			"another environment: override it under environments.local, or set it to null there. See "+guidePhase, "")
 	}
 }
 
@@ -1117,6 +1209,7 @@ func (m *migrator) collect(environments []string) []MigrationNote {
 	}
 
 	for file, names := range m.referenced {
+		file = m.references.describe(file)
 		note := MigrationNote{Kind: NoteKept, Subject: names[0], Message: "only project files refer to it, such as " + file}
 
 		if len(names) > 1 {

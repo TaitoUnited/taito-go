@@ -200,6 +200,70 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   trees do not.
 - **Fix:** print them with the blocks of `internal/ui`.
 
+#### `local` inherits the remote sections of a migrated base (gap)
+
+- **Symptom:** a command without `--env` runs in `local`, the base settings
+  with the overrides of `environments.local`. In a project migrated from
+  1.x the base settings are those of `dev`, so a `kubernetes`, `cloudRun`,
+  `deployments`, `images` or remote `secrets` section that someone later
+  adds to the base reaches `local` too: `taito kubernetes status` without
+  `--env` would then use the dev cluster, labelled `local`. The migration
+  writes none of these sections, and nulls `cloudRun` and the Cloud SQL
+  proxy for `local` when it converts them; the `sections` review note and
+  the migration guide tell users to override or null what they add.
+- **Where:** `File.Resolve` in `internal/project/config.go`; the remote
+  commands in `internal/cli`.
+- **Fix:** decide whether remote-only commands refuse `local` when its
+  section comes unchanged from a base that other environments share, or
+  whether the migration writes `null` for the remote sections under
+  `environments.local`.
+
+#### config migrate cannot tell prose with a code extension from a reader (polish)
+
+- **Symptom:** the reader scan of `config migrate` treats every file with
+  a code extension as one that may read a setting, so a prose-like file
+  such as `notes.yaml` or a commented `docs/example.sh` that names a
+  setting keeps it in `legacy.variables`. Only Markdown and other prose
+  extensions, and names such as `README`, are skipped.
+- **Where:** `readerName` and `readerContent` in
+  `internal/project/legacy_readers.go`.
+- **Fix:** low priority; the cost is a kept setting, not a lost one.
+
+### Local development
+
+#### Compose commands do not read the user configuration of 1.x (gap)
+
+- **Symptom:** before running Docker Compose, the 1.x runtime sourced
+  `~/.taito/taito-config.sh` and the `taito-user-config.sh` of the project
+  after the project settings, so a user could override a variable that the
+  Compose file reads. The Go `compose` commands give Compose only the
+  settings of `taito.yaml` (`ops.LegacyComposeVariables`).
+- **Where:** `internal/ops/compose.go`; the 1.x behaviour is
+  `taito::core::export_project_config` in `legacy/src/core.bash`.
+- **Fix:** decide whether the user files still apply, and read their
+  literal assignments if so.
+
+#### No `--prod` for `compose start` (gap)
+
+- **Symptom:** the docker-compose plugin of 1.x set `dockerfile` to
+  `Dockerfile.build` with `start --prod`, to run the production images
+  locally. The Go `compose start` always sets `dockerfile=Dockerfile`.
+- **Where:** `ops.LegacyComposeVariables` in `internal/ops/compose.go`;
+  the flags of `compose start` in `internal/cli/commands_workload.go`.
+- **Fix:** add `--prod`, or a setting of the `compose` section, if projects
+  still use it.
+
+#### No pre-flight check for unset Compose variables (polish)
+
+- **Symptom:** a Compose file that reads a variable that neither
+  `taito.yaml` nor the shell sets gets a blank value, and Compose only
+  warns `The "NAME" variable is not set`, also when it recreates
+  containers with the blank value.
+- **Where:** `internal/ops/compose.go`, `internal/compose`.
+- **Fix:** run `docker compose config --variables` first, or parse the
+  files, and refuse or warn before `up` when a variable without a default
+  is unset.
+
 ### Plugins and extensions
 
 #### Plugin steps and hooks join only 1.x workflows (gap)

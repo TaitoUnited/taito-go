@@ -1,4 +1,4 @@
 $ taito compose start --plan --detach
 [2m# Configuration  /home/me/shop/taito.yaml[m
-[2m# Environment    project defaults[m
+[2m# Environment    local[m
 [2mcd /home/me/shop && [mdocker compose --project-name shop -f /home/me/shop/compose.yaml up --detach

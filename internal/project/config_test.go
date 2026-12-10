@@ -177,7 +177,7 @@ environments:
 		t.Errorf("compose = %+v", dev.Compose)
 	}
 
-	base, err := file.Resolve("")
+	base, err := file.ResolveBase()
 
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +190,64 @@ environments:
 
 	if _, err := file.Resolve("unknown"); err == nil {
 		t.Fatal("expected an error for an unknown environment")
+	}
+}
+
+// A command without --env runs in local: the base configuration with the
+// overrides of environments.local, when it is defined.
+func TestResolveWithoutEnvironmentIsLocal(t *testing.T) {
+	base := "version: 1\ndatabases:\n  main: {dialect: postgres, host: 127.0.0.1, port: 5001, name: app_dev}\n"
+
+	for name, test := range map[string]struct {
+		environments string
+		database     string
+	}{
+		"local defined":     {"environments:\n  dev: {}\n  local:\n    databases:\n      main: {name: app_local}\n", "app_local"},
+		"local not defined": {"environments:\n  dev: {}\n", "app_dev"},
+		"no environments":   {"", "app_dev"},
+	} {
+		file, err := parseConfig([]byte(base + test.environments))
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, environment := range []string{"", LocalEnvironment} {
+			config, err := file.Resolve(environment)
+
+			if err != nil || config.Environment != LocalEnvironment || config.Databases["main"].Name != test.database {
+				t.Errorf("%s, %q: environment %q, database %q, error %v", name, environment, config.Environment, config.Databases["main"].Name, err)
+			}
+		}
+
+		if config, err := file.ResolveBase(); err != nil || config.Environment != "" || config.Databases["main"].Name != "app_dev" {
+			t.Errorf("%s: base environment %q, database %q, error %v", name, config.Environment, config.Databases["main"].Name, err)
+		}
+	}
+}
+
+// Plugins and their tasks limited to local apply without --env, also when
+// environments does not define local.
+func TestLocalPluginsApplyWithoutEnvironment(t *testing.T) {
+	root := writeProject(t, map[string]string{
+		"plugin.yaml": "version: 1\nname: dev-tools\ntasks:\n  seed: {command: [echo, seed]}\n",
+		ConfigName:    "version: 1\nplugins:\n  - {path: ./plugin.yaml, environments: [local]}\nenvironments: {dev: {}}\n",
+	})
+
+	file, err := LoadFrom(root)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	local, err := file.Resolve("")
+
+	if err != nil || len(local.Plugins) != 1 || local.Tasks["dev-tools.seed"].Command == nil {
+		t.Fatalf("local plugins %+v, tasks %+v, error %v", local.Plugins, local.Tasks, err)
+	}
+
+	if dev, err := file.Resolve("dev"); err != nil || len(dev.Plugins) != 0 {
+		t.Fatalf("dev plugins %+v, error %v", dev.Plugins, err)
 	}
 }
 

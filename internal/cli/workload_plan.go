@@ -74,7 +74,7 @@ func (app *App) writeCloudRunPlan(config project.Effective, action, target strin
 func (plan workloadPlan) writeText(out io.Writer) error {
 	text := newReport(out)
 	text.line("Configuration", plan.ConfigPath)
-	text.line("Environment", environmentLabel(plan.Environment))
+	text.line("Environment", plan.Environment)
 	text.line("Directory", plan.Directory)
 	text.line("Action", plan.Provider+" "+plan.Action)
 

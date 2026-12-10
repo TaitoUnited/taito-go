@@ -65,9 +65,10 @@ taito database connect --env dev app
 taito links --env prod
 ```
 
-Without `--env`, a command uses the base settings, which most projects point
-at the local environment. An environment that `taito.yaml` does not define is
-an error:
+Without `--env`, a command runs in `local`: the base settings with the
+overrides of `environments.local`, if `taito.yaml` defines it. `--env local`
+is the same. Any other environment that `taito.yaml` does not define is an
+error:
 
 ```text
 taito: environment "pr-123" is not defined

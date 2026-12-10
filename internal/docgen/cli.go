@@ -630,8 +630,9 @@ func globalOptions(root *cobra.Command) string {
 	p.paragraph("Put global options after the command words, as in `taito links --env dev` or " +
 		"`taito database connect --env dev database`. They also work before the command words, as in " +
 		"`taito --env dev links`; any other option there sends the command to the Taito CLI 1.x compatibility runtime.")
-	p.paragraph("`--env` selects an environment of the `environments` section of taito.yaml. Without it, commands use the " +
-		"base configuration, which usually describes local development.")
+	p.paragraph("`--env` selects an environment of the `environments` section of taito.yaml. Without it, commands run in " +
+		"`local`: the base configuration with the overrides of `environments.local`, if taito.yaml defines it. " +
+		"`--env local` is the same, and works whether or not taito.yaml defines `local`.")
 	p.heading("Commands that pass arguments on")
 
 	var passing []string

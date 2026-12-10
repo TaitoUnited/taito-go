@@ -400,8 +400,16 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		return err
 	}
 
+	// --verbose would print the whole evaluation script for each
+	// environment; TAITO_DEBUG shows it.
+	runner := app.Runner
+
+	if !debugOutput() {
+		runner = untraced(runner)
+	}
+
 	evaluator := project.LegacyEvaluator{File: path, Home: home, UserConfig: !options.alone,
-		Path: os.Getenv("PATH"), Runner: app.Runner, Timeout: time.Minute}
+		Path: os.Getenv("PATH"), Runner: runner, Timeout: time.Minute}
 	migration, err := project.MigrateLegacy(ctx, evaluator, options.environments)
 
 	if err != nil {
@@ -414,14 +422,24 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		report += fmt.Sprintf("error: the converted configuration does not load:\n%v\n", migration.Problem)
 	}
 
-	if options.write && migration.Problem == nil {
+	// Environments set up by name, such as pr-123, would stop working.
+	patterns := len(migration.Patterns) > 0 && !options.force
+
+	if len(migration.Patterns) > 0 {
+		report += fmt.Sprintf("Warning: %s set up environments by name, such as pr-123, which taito.yaml cannot express; see the review notes.\n",
+			strings.Join(migration.Patterns, ", "))
+	}
+
+	if options.write && migration.Problem == nil && !patterns {
 		err = fsutil.WriteAtomic(target, 0644, func(out io.Writer) error {
 			_, err := out.Write(migration.YAML)
 			return err
 		})
 
 		if err == nil {
-			report += fmt.Sprintf("Wrote %s. It replaces %s for taito; review it and the notes above.\n", target, project.LegacyConfigName)
+			report += fmt.Sprintf("Wrote %s. The Go version of taito and its compatibility runtime now read it instead of %s, "+
+				"while Taito CLI 1.x and the taito-cli CI images still read %s. Review it and the notes above.\n",
+				target, project.LegacyConfigName, project.LegacyConfigName)
 		}
 	} else {
 		_, err = app.Stdout.Write(migration.YAML)
@@ -431,11 +449,42 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		err = writeErr
 	}
 
-	if err == nil && migration.Problem != nil {
+	switch {
+	case err != nil:
+	case migration.Problem != nil:
 		err = errors.New("the converted configuration needs review")
+	case options.write && patterns:
+		err = fmt.Errorf("%s not written: the environments that %s set up by name would stop working; "+
+			"pass --force to write it anyway", target, strings.Join(migration.Patterns, ", "))
 	}
 
 	return err
+}
+
+// debugOutput tells whether TAITO_DEBUG or taito_debug asks for debug output.
+func debugOutput() bool {
+	for _, name := range []string{"TAITO_DEBUG", "taito_debug"} {
+		switch strings.ToLower(os.Getenv(name)) {
+		case "1", "true", "yes":
+			return true
+		}
+	}
+
+	return false
+}
+
+// untraced returns runner without the trace of --verbose, where it can.
+func untraced(runner process.Runner) process.Runner {
+	switch runner := runner.(type) {
+	case process.Exec:
+		runner.Trace = nil
+		return runner
+	case process.Container:
+		runner.Runner = untraced(runner.Runner)
+		return runner
+	}
+
+	return runner
 }
 
 // migrationReport summarizes the notes of a migration by kind, counts first

@@ -138,7 +138,7 @@ func TestDatabasesExportTheSame(t *testing.T) {
 		settings := maps.Clone(variables)
 		test.change(settings)
 
-		databases := m.databases("dev", settings)
+		databases := m.databases("dev", settings, settings, nil)
 		_, left := settings["db_main_name"]
 		_, suffix := settings["db_main_username_suffix"]
 
@@ -267,17 +267,23 @@ func TestMigrateLegacyProject(t *testing.T) {
 
 	// default_organization and default_domain_suffix only feed the
 	// configuration, taito_cdn_domain and db_database_username_suffix are
-	// empty, and helm.yaml refers to
-	// default_alert_email; plugins tell an empty taito_functions from unset.
+	// empty, and helm.yaml refers to default_alert_email and
+	// kubernetes_replicas; plugins tell an empty taito_functions from unset.
 	dropped := map[string]bool{}
+	reviews := map[string]string{}
 
 	for _, note := range migration.Notes {
-		for _, name := range note.Names {
-			dropped[name] = true
-		}
-
-		if note.Kind == NoteReview && !slices.Contains([]string{"kubernetes", "environments", "taito_state_path"}, note.Subject) {
-			t.Errorf("unexpected note %+v", note)
+		switch note.Kind {
+		case NoteDropped:
+			for _, name := range note.Names {
+				dropped[name] = true
+			}
+		case NoteKept:
+			if !slices.Equal(note.Names, []string{"default_alert_email", "kubernetes_replicas"}) || !strings.HasSuffix(note.Message, "scripts/helm.yaml") {
+				t.Errorf("unexpected note %+v", note)
+			}
+		case NoteReview:
+			reviews[note.Subject] = note.Message
 		}
 	}
 
@@ -286,10 +292,39 @@ func TestMigrateLegacyProject(t *testing.T) {
 		t.Errorf("dropped %v", dropped)
 	}
 
-	for _, leak := range []string{"secret1234", "taito_host_uname", "Darwin", "Linux", root} {
+	// The configuration sets up pr-* environments, which taito.yaml cannot
+	// express; pr-1 is evaluated as a sample.
+	for subject, want := range map[string]string{
+		"kubernetes": "kubernetes.context", "environments": "refuses an environment", "taito_state_path": "relative",
+		"scripts/taito/config/main.sh": "against pr-*", "pr-1": "differs from dev in link_urls, taito_app_url, taito_domain",
+		"taito_default_password": "must not be a real password",
+		"sections":               "compose (docker-compose plugin), images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), secrets",
+	} {
+		if !strings.Contains(reviews[subject], want) {
+			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
+		}
+
+		delete(reviews, subject)
+	}
+
+	if len(reviews) > 0 {
+		t.Errorf("unexpected review notes %v", reviews)
+	}
+
+	if !slices.Equal(migration.Patterns, []string{"scripts/taito/config/main.sh"}) {
+		t.Errorf("patterns %v", migration.Patterns)
+	}
+
+	// taito_default_password is a literal local default of the project
+	// files, so it stays; other credentials do not.
+	for _, leak := range []string{"taito_host_uname", "Darwin", "Linux", root} {
 		if strings.Contains(string(migration.YAML), leak) {
 			t.Errorf("taito.yaml contains %q:\n%s", leak, migration.YAML)
 		}
+	}
+
+	if !strings.Contains(string(migration.YAML), "taito_default_password: secret1234") {
+		t.Errorf("taito.yaml lacks taito_default_password:\n%s", migration.YAML)
 	}
 
 	if err := os.WriteFile(filepath.Join(root, ConfigName), migration.YAML, 0o600); err != nil {
@@ -389,4 +424,109 @@ func boolInt(value bool) int {
 	}
 
 	return 0
+}
+
+// TestDefaultPassword keeps taito_default_password, a local default that
+// Compose files read, only when a sourced file sets it to a literal.
+func TestDefaultPassword(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "main.sh")
+
+	if err := os.WriteFile(source, []byte("taito_default_password=secret1234\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name, value string
+		kept        bool
+	}{
+		{"literal", "secret1234", true},
+		{"computed", "secret5678", false},
+		{"secret looking", "Zx8kQ2mN4pR7sT1vW3yA5bC6dE9fG0hJ2kL4", false},
+	} {
+		m := migrator{directory: "/work/orders", notes: map[[3]string]map[string]bool{}}
+		kept := m.clean("dev", LegacyRun{Variables: map[string]string{"taito_default_password": test.value}, Sources: []string{source}})
+
+		if _, found := kept["taito_default_password"]; found != test.kept {
+			t.Errorf("%s: kept %v, notes %v", test.name, kept, m.notes)
+		}
+	}
+}
+
+// TestCloudSQLProxy maps the Cloud SQL proxy that the gcp plugin of 1.x
+// starts, and leaves the local proxy of local.
+func TestCloudSQLProxy(t *testing.T) {
+	root := t.TempDir()
+	runs := map[string]LegacyRun{}
+
+	for _, environment := range []string{"dev", "prod", "local"} {
+		runs[environment] = LegacyRun{Variables: map[string]string{
+			"taito_project": "orders", "taito_plugins": "gcp:-local postgres-db", "taito_provider": "gcp",
+			"taito_zone": "acme-" + environment, "taito_provider_region": "europe-west1", "taito_databases": "database",
+			"db_database_type": "pg", "db_database_host": "127.0.0.1", "db_database_port": "5001", "db_database_name": "orders_" + environment,
+			"db_database_instance": "common-postgres", "db_database_default_username": "orders",
+		}}
+	}
+
+	runs["local"].Variables["db_database_external_port"] = "6000"
+	runs["prod"].Variables["db_database_external_port"] = "6001"
+
+	migration, err := convertLegacy(migrator{directory: root, listed: []string{"dev", "prod"}}, runs)
+
+	if err != nil || migration.Problem != nil {
+		t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
+	}
+
+	for _, note := range migration.Notes {
+		if note.Kind == NoteReview && note.Subject != "environments" {
+			t.Errorf("unexpected note %+v", note)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(root, ConfigName), migration.YAML, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := LoadFile(filepath.Join(root, ConfigName))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for environment, want := range map[string]*DatabaseProxy{
+		"dev":   {CloudSQL: &CloudSQLProxy{Project: "acme-dev", Region: "europe-west1", Instance: "common-postgres"}},
+		"prod":  {CloudSQL: &CloudSQLProxy{Project: "acme-prod", Region: "europe-west1", Instance: "common-postgres"}},
+		"local": {Local: &LocalProxy{Port: 6000}},
+	} {
+		config, err := file.Resolve(environment)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := config.Databases["database"].Proxy; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: proxy %+v, want %+v", environment, got, want)
+		}
+	}
+
+	// The proxy is off when a setting turns it off, or the plugin is off.
+	settings := runs["dev"].Variables
+
+	for name, change := range map[string]func(map[string]string){
+		"gcp_db_proxy_enabled":        func(s map[string]string) { s["gcp_db_proxy_enabled"] = "false" },
+		"kubernetes_db_proxy_enabled": func(s map[string]string) { s["kubernetes_db_proxy_enabled"] = "true" },
+		"container":                   func(s map[string]string) { s["taito_containers"] = "server database" },
+		"provider":                    func(s map[string]string) { s["taito_provider"] = "aws" },
+		"instance":                    func(s map[string]string) { delete(s, "db_database_instance") },
+	} {
+		changed := maps.Clone(settings)
+		change(changed)
+
+		if proxy := (&migrator{notes: map[[3]string]map[string]bool{}}).cloudSQL("dev", "database", changed, []any{"gcp"}); proxy != nil {
+			t.Errorf("%s: proxy %+v", name, proxy)
+		}
+	}
+
+	if proxy := (&migrator{notes: map[[3]string]map[string]bool{}}).cloudSQL("dev", "database", settings, []any{"gcp:-dev"}); proxy != nil {
+		t.Errorf("disabled plugin: proxy %+v", proxy)
+	}
 }

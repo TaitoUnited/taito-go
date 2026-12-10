@@ -107,12 +107,15 @@ func (app *App) configCommands() []*cobra.Command {
 				"turns the results into one taito.yaml: the first environment becomes the base configuration and\n" +
 				"the others keep only their differences. ~/.taito/taito-config.sh is read first, unless\n" +
 				"--no-user-config is given.\n\n" +
-				"Databases, Cloud Run services, zone settings and version 2 plugins get their own sections. Credentials,\n" +
-				"values that look like secrets, host settings and settings that are empty in every environment are\n" +
-				"left out; --verbose lists them.\n\n" +
+				"Databases, with the Cloud SQL proxies that the gcp plugin starts, Cloud Run services, zone settings\n" +
+				"and version 2 plugins get their own sections. Credentials, values that look like secrets, host\n" +
+				"settings and settings that are empty in every environment are left out; --verbose lists them.\n" +
+				"With --verbose and TAITO_DEBUG=1 it also prints the commands that evaluate taito-config.sh.\n\n" +
 				"Migrate prints taito.yaml to stdout and a report to stderr. --write writes taito.yaml next to\n" +
-				"taito-config.sh instead, and --force lets it replace an existing file. To draft taito.yaml without\n" +
-				"running the script, use 'taito config import'.",
+				"taito-config.sh instead. It refuses to replace an existing file, or to write one when\n" +
+				"taito-config.sh sets up environments by name, such as pr-123, which taito.yaml cannot express;\n" +
+				"--force writes it in both cases. To draft taito.yaml without running the script, use\n" +
+				"'taito config import'.",
 			example: examples(
 				"# Print taito.yaml and review the report on stderr",
 				"taito config migrate",
@@ -125,7 +128,7 @@ func (app *App) configCommands() []*cobra.Command {
 				flags.StringVar(&migrate.file, "file", "", "the taito-config.sh to migrate (default: the nearest one)")
 				flags.StringSliceVarP(&migrate.environments, "env", "e", nil, "migrate only these environments (comma-separated)")
 				flags.BoolVar(&migrate.write, "write", false, "write taito.yaml instead of printing it")
-				flags.BoolVar(&migrate.force, "force", false, "with --write, replace an existing taito.yaml")
+				flags.BoolVar(&migrate.force, "force", false, "with --write, replace an existing taito.yaml and write despite environments set up by name")
 				flags.BoolVar(&migrate.alone, "no-user-config", false, "do not source ~/.taito/taito-config.sh first")
 			},
 			run: func(cmd *cobra.Command, _ []string) error {

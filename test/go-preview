@@ -60,13 +60,18 @@ grep -Fq 'task run' "${sandbox}/preview-help"
 cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-project"
 (
   cd -- "${sandbox}/legacy-project"
-  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write 2> "${sandbox}/migrate-report"
+  # The project sets up pr-* environments by name, so --write needs --force.
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write > /dev/null 2> "${sandbox}/migrate-refused" && exit 1
+  [[ ! -e taito.yaml ]]
+  grep -Fq 'set up by name would stop working; pass --force' "${sandbox}/migrate-refused"
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force 2> "${sandbox}/migrate-report"
   "${sandbox}/taito-go" config validate > /dev/null
   "${sandbox}/taito-go" config migrate --write 2> /dev/null && exit 1
-  grep -Fxq '  taito_default_password: credential setting; keep the value in a secret store' "${sandbox}/migrate-report"
+  grep -Fq '  taito_default_password: kept as a local default' "${sandbox}/migrate-report"
   grep -Fq 'only the sourced configuration reads them (default_ 2)' "${sandbox}/migrate-report"
   grep -Fxq '  - scripts/extension/audit/taito-plugin.yaml' taito.yaml
-  ! grep -Eq 'secret1234|taito_host_uname|'"${sandbox}" taito.yaml
+  grep -Fq 'taito_default_password: secret1234' taito.yaml
+  ! grep -Eq 'taito_host_uname|'"${sandbox}" taito.yaml
 )
 "${isolated[@]}" "${sandbox}/taito-go" autocomplete > "${sandbox}/preview-completion"
 grep -Fq 'task run' "${sandbox}/preview-completion"

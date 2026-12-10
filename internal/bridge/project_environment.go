@@ -44,6 +44,10 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 		config.Legacy = &project.LegacyConfig{}
 	}
 
+	if err := definedEnvironment(args[1], environments); err != nil {
+		return err
+	}
+
 	variables, err := config.BashVariables(environments)
 
 	if err != nil {
@@ -62,6 +66,23 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 	_, err = io.WriteString(out, reply.String())
 
 	return err
+}
+
+// undefinedEnvironments are the environments that need no entry under
+// environments: local and zone are those of the runtime when a command
+// names none, and the empty name is no environment at all.
+var undefinedEnvironments = []string{"", "local", "zone"}
+
+// definedEnvironment refuses an environment that taito.yaml does not
+// define, such as pr-123, when it defines some: the base configuration is
+// that of another environment, so its database, state and domain would be
+// wrong. A taito.yaml without environments has one configuration for all.
+func definedEnvironment(environment string, environments []string) error {
+	if len(environments) == 0 || slices.Contains(environments, environment) || slices.Contains(undefinedEnvironments, environment) {
+		return nil
+	}
+
+	return project.UndefinedEnvironment(environment, environments)
 }
 
 // loadProject resolves taito.yaml in directory for environment, or the base

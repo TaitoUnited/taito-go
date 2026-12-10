@@ -8,12 +8,16 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 var updateReaders = flag.Bool("update", false, "regenerate legacy_readers.txt")
@@ -72,7 +76,7 @@ func TestLegacyReaders(t *testing.T) {
 // migrationFile tells the files of the migration itself, which are not
 // readers.
 func migrationFile(file string) bool {
-	return slices.Contains([]string{"legacy_eval.go", "legacy_import.go", "legacy_migrate.go", "legacy_readers.go"}, filepath.Base(file)) &&
+	return slices.Contains([]string{"legacy_environments.go", "legacy_eval.go", "legacy_import.go", "legacy_migrate.go", "legacy_readers.go"}, filepath.Base(file)) &&
 		filepath.Base(filepath.Dir(file)) == "project"
 }
 
@@ -214,4 +218,84 @@ func stringLiteral(expression ast.Expr) (string, bool) {
 	value, err := strconv.Unquote(literal.Value)
 
 	return value, err == nil
+}
+
+// TestScanProjectSkipsCopies leaves out nested repositories and worktrees,
+// such as those of a coding agent, and the files that Git ignores, and
+// names the file that refers to a setting.
+func TestScanProjectSkipsCopies(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"docker-compose.yaml":                     "PASSWORD: ${taito_default_password}\n",
+		"scripts/deploy.sh":                       "echo ${st_${bucket}_name}\n",
+		".claude/worktrees/feature/.git":          "gitdir: ../../../.git/worktrees/feature\n",
+		".claude/worktrees/feature/helm.yaml":     "email: ${default_alert_email}\n",
+		"nested/.git/HEAD":                        "ref: refs/heads/main\n",
+		"nested/values.yaml":                      "name: ${default_nested_name}\n",
+		"ignored/values.yaml":                     "name: ${default_ignored_name}\n",
+		"node_modules/package/values.yaml":        "name: ${default_module_name}\n",
+		"scripts/taito/config/main.sh":            "default_sourced_name=x\n",
+		".gitignore":                              "/ignored/\n/.claude/worktrees/\n",
+		".claude/worktrees/feature/scripts/x.yml": "zone: ${default_worktree_zone}\n",
+	}
+
+	for name, content := range files {
+		file := filepath.Join(root, filepath.FromSlash(name))
+
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	skip := map[string]bool{filepath.Join(root, "scripts", "taito", "config", "main.sh"): true}
+	check := func(t *testing.T, references projectReferences, ignored bool) {
+		t.Helper()
+
+		if file := references.file("taito_default_password"); file != "docker-compose.yaml" {
+			t.Errorf("taito_default_password: %q", file)
+		}
+
+		if file := references.file("st_bucket_name"); file != "scripts/deploy.sh" {
+			t.Errorf("st_bucket_name: %q", file)
+		}
+
+		for _, name := range []string{"default_alert_email", "default_worktree_zone", "default_nested_name", "default_module_name", "default_sourced_name"} {
+			if references.has(name) {
+				t.Errorf("%s is referenced by %s", name, references.file(name))
+			}
+		}
+
+		if references.has("default_ignored_name") == ignored {
+			t.Errorf("default_ignored_name: %q", references.file("default_ignored_name"))
+		}
+	}
+
+	// Without Git, the walk skips the directories with a .git of their own.
+	t.Run("walk", func(t *testing.T) {
+		runner := &processtest.Runner{}
+		runner.On("git").Fails(128, "fatal: not a git repository")
+		check(t, scanProject(t.Context(), runner, root, skip), false)
+	})
+
+	// In a Git repository, the files that Git ignores are left out too.
+	t.Run("git", func(t *testing.T) {
+		if _, err := exec.LookPath("git"); err != nil {
+			t.Skip("git is not installed")
+		}
+
+		for _, directory := range []string{root, filepath.Join(root, "nested")} {
+			command := process.New("", "git", "init", "--quiet", directory)
+			command.Environment = []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1"}
+
+			if _, err := process.Default().Output(t.Context(), command, nil); err != nil {
+				t.Fatalf("git init: %v", err)
+			}
+		}
+
+		check(t, scanProject(t.Context(), nil, root, skip), true)
+	})
 }

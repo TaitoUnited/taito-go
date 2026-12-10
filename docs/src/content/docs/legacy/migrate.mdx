@@ -59,6 +59,11 @@ It prints the file to stdout and a report to stderr.
    taito config migrate --write
    ```
 
+   From then on, the Go version and its compatibility runtime read
+   `taito.yaml` instead of `taito-config.sh`. Taito CLI 1.x and the CI images
+   of taito-cli still read `taito-config.sh`, so keep it until
+   [phase 6](#phase-6-delete-taito-configsh).
+
 3. Validate the result and check the tools:
 
    ```sh
@@ -80,13 +85,21 @@ It prints the file to stdout and a report to stderr.
   the [`legacy`](/reference/config/legacy/) block.
 - **Dropped settings.** Credentials and settings that nothing reads are
   dropped.
+- **Notes to review.** The report lists what the migration could not carry
+  over, such as [environments set up by name](#environments-set-up-by-name)
+  and the [sections to add by hand](#add-the-other-sections-by-hand).
 
 ### Options of config migrate
 
 - `--env dev,prod` migrates only the named environments.
 - `--file PATH` names another `taito-config.sh`.
 - `--no-user-config` skips `~/.taito/taito-config.sh`.
+- `--force` replaces an existing `taito.yaml`, and writes one even when
+  `taito-config.sh` sets up
+  [environments by name](#environments-set-up-by-name).
 - `--verbose` lists every name that a summary note of the report stands for.
+  With `TAITO_DEBUG=1`, it also prints the commands that evaluate
+  `taito-config.sh`.
 
 See [taito config migrate](/reference/cli/config/#taito-config-migrate).
 
@@ -200,22 +213,28 @@ otherwise export `dev local prod` instead of the declared `dev prod`.
 <details>
 <summary>Where each setting goes</summary>
 
-| taito-config.sh                                                                                                         | taito.yaml                                    | Condition                                                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `taito_project`, `taito_organization`, `taito_plugins`                                                                  | `legacy.project`, `.organization`, `.plugins` | Always. The plugin order and qualifiers such as `docker-compose:local` are kept.                                                                                                          |
-| `taito_databases`, `db_ALIAS_*`                                                                                         | `databases.ALIAS`                             | Every database has a `pg` or `mysql` type, a host and a name, and the section exports exactly the `db_ALIAS_*` settings of the shell. Otherwise all databases stay in `legacy.variables`. |
-| `link_urls`                                                                                                             | `links`                                       | Every entry has the form `* NAME[:ENV][#LABEL]=URL Description` with an HTTP or HTTPS URL and a unique name, and no project file reads `link_urls`.                                       |
-| `taito_zone`, `taito_provider_region`, `taito_resource_namespace_id`, `gcp_run_service_*`                               | `cloudRun`                                    | The project uses the `gcp-run` plugin and the values are valid names.                                                                                                                     |
-| `taito_type=zone`, `taito_zone`, `taito_provider`, `taito_provider_region`, `taito_provider_zone`, `taito_state_bucket` | `zone`                                        | Every environment has the same zone settings.                                                                                                                                             |
-| A plugin of `taito_plugins` that is a version 2 plugin of an extension inside the project                               | `plugins`                                     | The plugin has no qualifier, no legacy handler files and no required settings. It is limited to the environments that enable it.                                                          |
-| Other settings that something reads                                                                                     | `legacy.variables`                            | See below.                                                                                                                                                                                |
+| taito-config.sh                                                                                                         | taito.yaml                                    | Condition                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taito_project`, `taito_organization`, `taito_plugins`                                                                  | `legacy.project`, `.organization`, `.plugins` | Always. The plugin order and qualifiers such as `docker-compose:local` are kept.                                                                                                                                                                                                         |
+| `taito_databases`, `db_ALIAS_*`                                                                                         | `databases.ALIAS`                             | Every database has a `pg` or `mysql` type, a host and a name, and the section exports exactly the `db_ALIAS_*` settings of the shell. Otherwise all databases stay in `legacy.variables`.                                                                                                |
+| `taito_zone`, `taito_provider_region`, `db_ALIAS_instance`                                                              | `databases.ALIAS.proxy.cloudSQL`              | Taito CLI 1.x would start the Cloud SQL proxy: the `gcp` plugin is enabled in the environment, `taito_provider` is `gcp`, `gcp_db_proxy_enabled` is not `false`, `kubernetes_db_proxy_enabled` is not `true`, the database is not a container and it has an instance. Never for `local`. |
+| `link_urls`                                                                                                             | `links`                                       | Every entry has the form `* NAME[:ENV][#LABEL]=URL Description` with an HTTP or HTTPS URL and a unique name, and no project file reads `link_urls`.                                                                                                                                      |
+| `taito_zone`, `taito_provider_region`, `taito_resource_namespace_id`, `gcp_run_service_*`                               | `cloudRun`                                    | The project uses the `gcp-run` plugin and the values are valid names.                                                                                                                                                                                                                    |
+| `taito_type=zone`, `taito_zone`, `taito_provider`, `taito_provider_region`, `taito_provider_zone`, `taito_state_bucket` | `zone`                                        | Every environment has the same zone settings.                                                                                                                                                                                                                                            |
+| A plugin of `taito_plugins` that is a version 2 plugin of an extension inside the project                               | `plugins`                                     | The plugin has no qualifier, no legacy handler files and no required settings. It is limited to the environments that enable it.                                                                                                                                                         |
+| Other settings that something reads                                                                                     | `legacy.variables`                            | See below.                                                                                                                                                                                                                                                                               |
 
 A setting without a typed section stays in `legacy.variables` only if
 something outside the configuration reads it: the compatibility runtime, a
 Bash plugin or a Go handler, or a project file that the configuration does not
 source, such as Helm values, Terraform files, Compose files, Dockerfiles,
-`package.json` or CI files. Dependency and version control directories,
-binary files and files over 1 MiB are not searched. A `taito_environments`
+`package.json` or CI files. The report names a file that refers to each
+setting that stays this way. Dependency and version control directories,
+binary files and files over 1 MiB are not searched, and neither are other
+checkouts of the project: in a Git repository only the files that Git does
+not ignore are searched, and without Git the directories that have a `.git`
+of their own, such as nested repositories and worktrees, are skipped. A
+`taito_environments`
 whose order differs from the sorted environments of `taito.yaml` also stays,
 because commands such as `env merge` follow its order.
 
@@ -227,7 +246,12 @@ The migration drops:
   from unset or a project file refers to them;
 - credentials: settings named like `*_password*`, `*_token` or
   `*_private_key`, and values that look like secrets, such as private keys and
-  long random tokens. Keep them in a [secret store](/concepts/secrets/);
+  long random tokens. Keep them in a [secret store](/concepts/secrets/).
+  `taito_default_password` is an exception: 1.x projects use it as the
+  password of local databases and services, and Compose files and the
+  runtime read it. It stays in `legacy.variables` when a sourced file sets it
+  to a literal value that does not look like a secret, with a note to check
+  that it is not a real password;
 - host settings such as `taito_host_uname`, and values that contain your home
   directory or the project path. A path under the project becomes relative to
   it, with a note to review.
@@ -248,23 +272,30 @@ to typed sections**, **Kept in legacy.variables**, **Dropped** and
 parentheses.
 
 ```text
-Migrated /work/example/taito-config.sh for dev, local, prod: 19 settings in legacy.variables; 3 mapped, 0 kept, 7 dropped, 3 to review.
+Migrated /work/example/taito-config.sh for dev, local, prod: 20 settings in legacy.variables; 3 mapped, 2 kept, 6 dropped, 7 to review.
 Mapped to typed sections:
   databases.database: from taito_databases and the db_database_ settings that are set
   links: from link_urls (the help lists them in name order)
   plugins: scripts/extension/audit/taito-plugin.yaml (version 2 extension plugin)
+Kept in legacy.variables:
+  2 settings: only project files refer to them, such as scripts/helm.yaml
+    (--verbose lists them)
 Dropped:
   2 settings: empty in every environment, which plugins read as unset (db_ 1, taito_ 1)
     (--verbose lists them)
   2 settings: only the sourced configuration reads them (default_ 2)
     (--verbose lists them)
   bucket: not plugin settings (local variables or invocation state)
-  taito_default_password: credential setting; keep the value in a secret store
   taito_host_uname: describes the host, not the project
 Review:
-  environments: the base configuration is that of dev, which an environment that taito.yaml does not define (such as pr-123 or a feature branch) gets
+  environments: the base configuration is that of dev; taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone
   kubernetes: taito_namespace stays in legacy.variables, so taito keeps creating the kube context named after it. To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace
+  pr-1: this sample of pr-* differs from dev in link_urls, taito_app_url, taito_domain
+  scripts/taito/config/main.sh: tests taito_env or taito_target_env against pr-*. taito.yaml cannot express environments by pattern, so these environments do not work through the Go version or its compatibility runtime until it can; --write needs --force
+  sections: the Go commands read typed sections that the migration does not write; add compose (docker-compose plugin), images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), secrets (taito_secrets or a secrets plugin; database roles need passwordSecret), kubernetes (see the kubernetes note) by hand. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
+  taito_default_password: kept as a local default, which the runtime and Compose files read; taito-config.sh sets it to a literal. It must not be a real password
   taito_state_path: made relative to the project directory; check that the plugins that read it run there
+Warning: scripts/taito/config/main.sh set up environments by name, such as pr-123, which taito.yaml cannot express; see the review notes.
 ```
 
 Other review notes cover settings that the script unsets, output that the
@@ -274,21 +305,64 @@ settings.
 Before it prints anything, `config migrate` loads and validates the result,
 resolves every environment and compares the variables that `taito.yaml`
 exports with those that `taito-config.sh` set. Each difference becomes a
-review note. The command fails only when the script cannot be evaluated or
-the result does not load; then it prints the draft, does not write it even
-with `--write`, and ends with `the converted configuration needs review`.
+review note. The command fails when the script cannot be evaluated or the
+result does not load; then it prints the draft, does not write it even with
+`--write`, and ends with `the converted configuration needs review`. It also
+refuses `--write` without `--force` when `taito-config.sh` sets up
+[environments by name](#environments-set-up-by-name).
 
 </details>
 
-### Add the kubernetes section by hand
+### Environments set up by name
+
+Many 1.x projects configure environments by their name, such as `pr-123` for
+a pull request or `f-login` for a feature branch: an `env-pr.sh` file, or a
+test such as `[[ ${taito_target_env} == "pr-"* ]]` that gives them their own
+database name, state path and domain. The migration evaluates only the
+environments of `taito_environments` and `local`, and `taito.yaml` cannot
+express environments by pattern, so this logic does not carry over.
+
+The migration looks for it and reports what it finds under **Review**:
+
+- `env-NAME.sh` files next to the sourced files that no migrated environment
+  sourced, unless NAME is an environment of `taito_environments`;
+- tests of `taito_env` or `taito_target_env` against a pattern with a literal
+  prefix, such as `pr-*` or `f-*`, in the sourced files, including `case`
+  labels such as `f-*)`.
+
+For each pattern it evaluates a sample, such as `pr-1`, and lists the
+settings in which it differs from the base environment. Logic written in
+other ways, such as a regular expression match, is not found.
+
+The Go version and its compatibility runtime refuse an environment that
+`taito.yaml` does not define, so these environments stop working once
+`taito.yaml` exists. That is why `--write` refuses to write it unless you
+pass `--force`. Until `taito.yaml` supports environment patterns, keep
+running such environments with Taito CLI 1.x, or define a fixed pool of them
+under `environments`; see
+[Environment overrides](/guides/configure/environment-overrides/).
+
+### Add the other sections by hand
+
+The Go commands read typed sections that the migration does not write. A
+review note named `sections` lists the ones that your project needs, from
+the plugins and settings of `taito-config.sh`:
+
+| 1.x plugin or setting                                      | Section to add                                            |
+| ---------------------------------------------------------- | --------------------------------------------------------- |
+| `docker-compose`                                           | `compose`                                                 |
+| `docker`, or a `docker-bake.hcl` file                      | `images`                                                  |
+| `terraform`, `helm`                                        | `deployments`                                             |
+| `taito_secrets`, or a secrets plugin such as `gcp-secrets` | `secrets`; give each database role a `passwordSecret` too |
+| `taito_namespace` with Kubernetes                          | `kubernetes`                                              |
 
 The migration does not generate the `kubernetes` section. `taito_namespace`
 stays in `legacy.variables`, because naming a context in the `kubernetes`
 section stops Taito from creating the kube context named after the namespace.
-
 To use an existing context with the Go `kubernetes` commands, add
-`kubernetes.context` and `kubernetes.namespace` by hand. The report reminds
-you to.
+`kubernetes.context` and `kubernetes.namespace` by hand.
+
+See [phase 3](#phase-3-switch-to-the-go-commands).
 
 ### If you cannot run the script: config import
 
@@ -314,8 +388,10 @@ file by hand. Move conditional settings into `environments` and logic into
 
 ## Phase 2: Check the Taito CLI 1.x commands
 
-Once `taito.yaml` has a `legacy` block, the 1.x commands read it instead of
-`taito-config.sh`. `~/.taito/taito-config.sh` is still loaded after it.
+Once `taito.yaml` has a `legacy` block, the 1.x commands that the Go version
+runs read it instead of `taito-config.sh`. `~/.taito/taito-config.sh` is still
+loaded after it. Taito CLI 1.x itself, and CI pipelines that run in the CI
+images of taito-cli, keep reading `taito-config.sh`.
 
 Run the usual 1.x commands of your project locally and in a development
 environment, and check that they behave as before:
@@ -333,9 +409,14 @@ the command:
 taito --plan env apply:dev
 ```
 
-In the 1.x commands, an environment that `taito.yaml` does not define, such
-as `pr-123`, gets the base configuration. The Go commands accept only the
-environments declared under `environments`.
+The 1.x commands, like the Go commands, accept only the environments
+declared under `environments`, and `local` and `zone`. An environment such as
+`pr-123` fails instead of running with the settings of another environment:
+
+```text
+taito: environment "pr-123" is not defined
+defined environments: dev, local, prod; add a new one under environments in taito.yaml
+```
 
 ## Phase 3: Switch to the Go commands
 
@@ -653,6 +734,10 @@ links of `link_urls` through the compatibility runtime, as before.
   `--env dev,prod,local`.
 - **`…/taito.yaml exists; use --force to replace it`** `--write` does not
   overwrite or merge. Compare with the printed draft, then pass `--force`.
+- **`…/taito.yaml not written: the environments that … set up by name would stop working`**
+  `taito-config.sh` configures environments such as `pr-123` by name. Read
+  [Environments set up by name](#environments-set-up-by-name), then pass
+  `--force` if you accept that they stop working.
 - **`the converted configuration needs review`** The draft does not load or
   validate; the error above it says why. Fix `taito-config.sh` or edit the
   draft printed on stdout.
@@ -661,9 +746,9 @@ links of `link_urls` through the compatibility runtime, as before.
 - **A Go command does not find a target that a 1.x command finds.** The Go
   commands read the typed sections only. Add the target to `compose`,
   `kubernetes`, `cloudRun` or `databases`.
-- **`environment "pr-123" is not defined` from a Go command.** The Go
-  commands accept only declared environments. Add it under `environments`, or
-  use the 1.x command.
+- **`environment "pr-123" is not defined`.** The Go commands and the 1.x
+  commands of the Go version accept only declared environments. Add it under
+  `environments`, or run the environment with Taito CLI 1.x.
 
 See also [Troubleshooting](/guides/troubleshooting/).
 

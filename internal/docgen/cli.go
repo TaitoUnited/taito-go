@@ -694,6 +694,7 @@ func pageOf(cmd *cobra.Command) string {
 var environmentVariables = [][2]string{
 	{"TAITO_VERBOSE", "`1`, `true` or `yes` prints each external command before it runs, like `--verbose`. `taito_verbose` works too."},
 	{"taito_mode", "`ci` runs in CI/CD mode: questions take their default answers, `taito ext open` prints URLs instead of opening them, and changes that need confirmation need `--yes`."},
+	{"TAITO_DEBUG", "`1`, `true` or `yes` makes `--verbose` of `taito config migrate` also print the commands that evaluate `taito-config.sh`. `taito_debug` works too."},
 	{"TAITO_HOME", "The directory whose `.taito` directory holds the user settings (`taito-config.sh`) and the plugin cache (`plugins`). Defaults to `HOME`."},
 	{"TAITO_LEGACY_ROOT", "The Taito CLI checkout or bundle whose `legacy` directory runs the commands that are not Go commands. Defaults to the parent of the directory of the taito binary."},
 	{"TAITO_GO_CONTAINER_RUNNER", "The Taito CLI 1.x runtime that runs the commands that are not Go commands in the current environment, instead of in a new tools container. " +

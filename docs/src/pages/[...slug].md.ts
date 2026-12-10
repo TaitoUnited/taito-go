@@ -108,6 +108,22 @@ function convertProse(text: string, context: LinkContext): string {
       .replace(/^import\s.+?from\s+['"][^'"]+['"];?[ \t]*$/gm, '')
       .replace(/^export\s.+$/gm, '')
       .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+      // A figure becomes its caption, which says what the diagram shows.
+      .replace(
+        /^([ \t]*)<Figure\b([^>]*)>[\s\S]*?^[ \t]*<\/Figure>[ \t]*$/gm,
+        (_, indent: string, attributes: string) =>
+          `${indent}_Diagram: ${attribute(attributes, 'caption') ?? ''}_`
+      )
+      // A terminal sample becomes a text block with the plain output.
+      .replace(
+        /^([ \t]*)<Terminal\b([^>]*)\/>[ \t]*$/gm,
+        (_, indent: string, attributes: string) => {
+          const output = sample(attribute(attributes, 'sample') ?? '');
+          return ['```text', ...output.split('\n'), '```']
+            .map((line) => indent + line)
+            .join('\n');
+        }
+      )
       // Link cards become list items; cards and asides keep their title.
       .replace(/<LinkCard\b([\s\S]*?)\/>/g, (_, attributes: string) => {
         const title = attribute(attributes, 'title') ?? '';
@@ -124,10 +140,13 @@ function convertProse(text: string, context: LinkContext): string {
       )
       // Wrapper components without content of their own
       .replace(
-        /^[ \t]*<\/?(Steps|Tabs|TabItem|CardGrid|Card|Aside)\b[^>]*>[ \t]*$/gm,
+        /^[ \t]*<\/?(Steps|Tabs|TabItem|CardGrid|Card|Aside|FileTree)\b[^>]*>[ \t]*$/gm,
         ''
       )
-      .replace(/<\/?(Steps|Tabs|TabItem|CardGrid|Card|Aside)\b[^>]*>/g, '')
+      .replace(
+        /<\/?(Steps|Tabs|TabItem|CardGrid|Card|Aside|FileTree)\b[^>]*>/g,
+        ''
+      )
       // Root-relative and page-relative links become absolute.
       .replace(
         /\]\(([^)\s]+)\)/g,
@@ -135,6 +154,19 @@ function convertProse(text: string, context: LinkContext): string {
       )
       .replace(/[ \t]+$/gm, '')
   );
+}
+
+const samples = import.meta.glob<string>('../samples/*.ansi', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+/** Returns a terminal sample without its escape codes. */
+function sample(name: string): string {
+  const source = samples[`../samples/${name}.ansi`] ?? '';
+  const codes = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+  return source.replace(codes, '').replace(/\n$/, '');
 }
 
 function heading(name: string, attributes: string): string {

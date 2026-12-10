@@ -1,0 +1,24 @@
+$ taito database --help
+[1mUsage:[m taito database ACTION
+
+[1mActions[m
+[36m  connect[m     Open an interactive SQL client on a database
+[36m  status[m      List the sessions of a PostgreSQL database
+[36m  dump[m        Write a database to an SQL file
+[36m  import[m      Run an SQL file in a database
+[36m  restore[m     Restore a PostgreSQL archive into a database
+[36m  create[m      Create a database
+[36m  drop[m        Drop a database
+[36m  recreate[m    Replace a database with an empty one
+[36m  kill[m        End the sessions of a PostgreSQL database
+[36m  migrate[m     Manage Sqitch migrations for a configured database
+[36m  proxy[m       Make a remote database reachable on a local port
+
+[1mOptions[m
+[36m  -h, --help[m   help for database
+
+[1mGlobal options[m
+[36m  -e, --env string[m      select a configured environment
+[36m  -o, --output string[m   output format: text or json (default "text")
+[36m  -n, --plan[m            show the commands without running them
+[36m  -v, --verbose[m         print each external command before it runs

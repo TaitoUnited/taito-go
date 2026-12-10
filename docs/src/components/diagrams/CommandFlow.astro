@@ -1,0 +1,78 @@
+---
+// Diagram: A command becomes tool calls: you run a command, Taito reads taito.yaml and the environment, plans the tool commands, and the tools run.
+---
+
+<svg
+  viewBox="0 0 720 170"
+  role="img"
+  aria-label="A command becomes tool calls: you run a command, Taito reads taito.yaml and the environment, plans the tool commands, and the tools run."
+>
+  <defs>
+    <marker
+      id="commandflow-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
+    >
+      <path class="dg-head" d="M0 0 10 5 0 10z"></path>
+    </marker>
+  </defs>
+  <rect class="dg-accent" x="10" y="30" width="160" height="110" rx="8"></rect>
+  <text class="dg-strong" x="90" y="58" text-anchor="middle">
+    You run
+  </text>
+  <text class="dg-code" x="90" y="90" text-anchor="middle">
+    taito deploy
+  </text>
+  <text class="dg-code" x="90" y="112" text-anchor="middle">
+    --env dev app
+  </text>
+  <path
+    class="dg-line"
+    d="M172 85H197"
+    marker-end="url(#commandflow-arrow)"
+  ></path>
+  <rect class="dg-box" x="190" y="30" width="160" height="110" rx="8"></rect>
+  <text class="dg-strong" x="270" y="58" text-anchor="middle">
+    Taito reads
+  </text>
+  <text class="dg-text" x="270" y="90" text-anchor="middle">
+    taito.yaml and
+  </text>
+  <text class="dg-text" x="270" y="112" text-anchor="middle">
+    environments.dev
+  </text>
+  <path
+    class="dg-line"
+    d="M352 85H377"
+    marker-end="url(#commandflow-arrow)"
+  ></path>
+  <rect class="dg-box" x="370" y="30" width="160" height="110" rx="8"></rect>
+  <text class="dg-strong" x="450" y="58" text-anchor="middle">
+    Taito plans
+  </text>
+  <text class="dg-text" x="450" y="90" text-anchor="middle">
+    the tool commands
+  </text>
+  <text class="dg-muted" x="450" y="112" text-anchor="middle">
+    (--plan stops here)
+  </text>
+  <path
+    class="dg-line"
+    d="M532 85H557"
+    marker-end="url(#commandflow-arrow)"
+  ></path>
+  <rect class="dg-box" x="550" y="30" width="160" height="110" rx="8"></rect>
+  <text class="dg-strong" x="630" y="58" text-anchor="middle">
+    The tools run
+  </text>
+  <text class="dg-text" x="630" y="90" text-anchor="middle">
+    helm, terraform,
+  </text>
+  <text class="dg-text" x="630" y="112" text-anchor="middle">
+    kubectl, docker
+  </text>
+</svg>

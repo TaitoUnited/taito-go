@@ -1,0 +1,4 @@
+services:
+  server:
+    image: nginx:alpine
+    ports: ['8080:80']

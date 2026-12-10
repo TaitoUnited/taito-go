@@ -1,0 +1,76 @@
+---
+// Diagram: The command group decides which section of taito.yaml a target name is looked up in.
+---
+
+<svg
+  viewBox="0 0 720 240"
+  role="img"
+  aria-label="The command group decides which section of taito.yaml a target name is looked up in."
+>
+  <defs>
+    <marker
+      id="targets-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
+    >
+      <path class="dg-head" d="M0 0 10 5 0 10z"></path>
+    </marker>
+  </defs>
+  <text class="dg-muted" x="140" y="24" text-anchor="middle">
+    The command
+  </text>
+  <text class="dg-muted" x="470" y="24" text-anchor="middle">
+    The section of taito.yaml
+  </text>
+  <text class="dg-muted" x="660" y="24" text-anchor="middle">
+    The target is
+  </text>
+  <rect class="dg-accent" x="10" y="40" width="260" height="46" rx="8"></rect>
+  <text class="dg-code" x="140" y="68" text-anchor="middle">
+    taito database connect app
+  </text>
+  <rect class="dg-box" x="350" y="40" width="240" height="46" rx="8"></rect>
+  <text class="dg-code" x="470" y="68" text-anchor="middle">
+    databases.app
+  </text>
+  <text class="dg-text" x="660" y="68" text-anchor="middle">
+    a database
+  </text>
+  <path class="dg-line" d="M272 63H347" marker-end="url(#targets-arrow)"></path>
+  <rect class="dg-accent" x="10" y="104" width="260" height="46" rx="8"></rect>
+  <text class="dg-code" x="140" y="132" text-anchor="middle">
+    taito kubernetes logs web
+  </text>
+  <rect class="dg-box" x="350" y="104" width="240" height="46" rx="8"></rect>
+  <text class="dg-code" x="470" y="132" text-anchor="middle">
+    kubernetes.targets.web
+  </text>
+  <text class="dg-text" x="660" y="132" text-anchor="middle">
+    a workload
+  </text>
+  <path
+    class="dg-line"
+    d="M272 127H347"
+    marker-end="url(#targets-arrow)"
+  ></path>
+  <rect class="dg-accent" x="10" y="168" width="260" height="46" rx="8"></rect>
+  <text class="dg-code" x="140" y="196" text-anchor="middle">
+    taito image bake web
+  </text>
+  <rect class="dg-box" x="350" y="168" width="240" height="46" rx="8"></rect>
+  <text class="dg-code" x="470" y="196" text-anchor="middle">
+    images.web
+  </text>
+  <text class="dg-text" x="660" y="196" text-anchor="middle">
+    an image
+  </text>
+  <path
+    class="dg-line"
+    d="M272 191H347"
+    marker-end="url(#targets-arrow)"
+  ></path>
+</svg>

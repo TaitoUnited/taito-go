@@ -1,0 +1,3 @@
+$ taito task list
+[2m•[m [36mlint[m  Lint the code
+[2m•[m [36mtest[m  Run the unit tests

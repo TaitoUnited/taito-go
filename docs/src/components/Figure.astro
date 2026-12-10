@@ -1,0 +1,95 @@
+---
+// A diagram with a caption. The diagrams in ./diagrams/ draw with the classes
+// below, which take their colours from the theme. The caption is also what
+// the Markdown version of the page shows in place of the diagram.
+interface Props {
+  caption: string;
+}
+
+const { caption } = Astro.props;
+---
+
+<figure class="figure not-content">
+  <div class="figure-art">
+    <slot />
+  </div>
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<style is:global>
+  .figure {
+    margin-block: 2rem;
+  }
+
+  .figure-art {
+    overflow-x: auto;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    background: var(--sl-color-bg-nav);
+  }
+
+  .figure-art svg {
+    display: block;
+    width: 100%;
+    min-width: 34rem;
+    height: auto;
+    font-family: var(--__sl-font);
+  }
+
+  .figure figcaption {
+    margin-top: 0.625rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .dg-box {
+    fill: var(--sl-color-gray-6);
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .dg-group {
+    fill: none;
+    stroke: var(--sl-color-gray-5);
+    stroke-dasharray: 4 4;
+  }
+
+  .dg-accent {
+    fill: var(--sl-color-accent-low);
+    stroke: var(--sl-color-accent);
+  }
+
+  .dg-text {
+    fill: var(--sl-color-white);
+    font-size: 14px;
+  }
+
+  .dg-strong {
+    fill: var(--sl-color-white);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .dg-muted {
+    fill: var(--sl-color-gray-3);
+    font-size: 12px;
+  }
+
+  .dg-code {
+    fill: var(--sl-color-white);
+    font-family: var(--__sl-font-mono);
+    font-size: 12.5px;
+  }
+
+  .dg-line {
+    fill: none;
+    stroke: var(--sl-color-gray-3);
+    stroke-width: 1.5;
+  }
+
+  .dg-head {
+    fill: var(--sl-color-gray-3);
+  }
+</style>

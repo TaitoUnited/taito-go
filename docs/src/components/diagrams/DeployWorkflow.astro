@@ -1,0 +1,70 @@
+---
+// Diagram: A deployment workflow runs its steps in order and stops at the first step that fails.
+---
+
+<svg
+  viewBox="0 0 720 160"
+  role="img"
+  aria-label="A deployment workflow runs its steps in order and stops at the first step that fails."
+>
+  <defs>
+    <marker
+      id="deployworkflow-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
+    >
+      <path class="dg-head" d="M0 0 10 5 0 10z"></path>
+    </marker>
+  </defs>
+  <rect class="dg-accent" x="10" y="50" width="150" height="60" rx="8"></rect>
+  <text class="dg-code" x="85" y="76" text-anchor="middle">
+    taito deploy
+  </text>
+  <text class="dg-code" x="85" y="96" text-anchor="middle">
+    --env dev app
+  </text>
+  <rect class="dg-box" x="215" y="50" width="140" height="60" rx="8"></rect>
+  <text class="dg-strong" x="285" y="76" text-anchor="middle">
+    1. Terraform
+  </text>
+  <text class="dg-muted" x="285" y="96" text-anchor="middle">
+    module app
+  </text>
+  <path
+    class="dg-line"
+    d="M162 80H212"
+    marker-end="url(#deployworkflow-arrow)"
+  ></path>
+  <rect class="dg-box" x="385" y="50" width="140" height="60" rx="8"></rect>
+  <text class="dg-strong" x="455" y="76" text-anchor="middle">
+    2. Helm
+  </text>
+  <text class="dg-muted" x="455" y="96" text-anchor="middle">
+    release web
+  </text>
+  <path
+    class="dg-line"
+    d="M332 80H382"
+    marker-end="url(#deployworkflow-arrow)"
+  ></path>
+  <rect class="dg-box" x="555" y="50" width="140" height="60" rx="8"></rect>
+  <text class="dg-strong" x="625" y="76" text-anchor="middle">
+    3. Task
+  </text>
+  <text class="dg-muted" x="625" y="96" text-anchor="middle">
+    smoke-test
+  </text>
+  <path
+    class="dg-line"
+    d="M502 80H552"
+    marker-end="url(#deployworkflow-arrow)"
+  ></path>
+  <text class="dg-muted" x="455" y="140" text-anchor="middle">
+    Each step starts when the one before it has succeeded. A failed step stops
+    the workflow.
+  </text>
+</svg>

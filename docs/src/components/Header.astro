@@ -1,0 +1,101 @@
+---
+// The default header, with the topics of the site (Docs, Tutorial, …) as a
+// row of tabs below it on wide screens. On narrow screens the topics are the
+// list at the top of the sidebar menu, which starlight-sidebar-topics draws.
+import Default from '@astrojs/starlight/components/Header.astro';
+
+const { topics } = Astro.locals.starlightSidebarTopics;
+---
+
+<div class="header-rows">
+  <div class="header-main">
+    <Default />
+  </div>
+  <nav class="topic-tabs print:hidden" aria-label="Sections">
+    <ul>
+      {topics.map((topic) => (
+        <li>
+          <a
+            href={topic.link}
+            aria-current={topic.isCurrent ? 'true' : undefined}
+          >
+            {topic.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</div>
+
+<style>
+  .header-rows {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  /* The first row keeps the height that the header has without tabs, so
+     that the keycap title sits as it does there. */
+  .header-main {
+    flex: none;
+    height: calc(var(--taito-nav-row) - 2 * var(--sl-nav-pad-y));
+    min-height: 0;
+  }
+
+  .topic-tabs {
+    display: none;
+  }
+
+  @media (min-width: 50rem) {
+    /* The tabs are a bar of their own, in the tone of the sidebar: it bleeds
+       over the padding of the header to its edges, so that the two rows
+       read as separate bars. */
+    .topic-tabs {
+      display: block;
+      flex: 1;
+      margin-top: var(--sl-nav-pad-y);
+      margin-inline: calc(-1 * var(--sl-nav-pad-x));
+      margin-bottom: calc(-1 * var(--sl-nav-pad-y));
+      padding-inline: var(--sl-nav-pad-x);
+      border-top: 1px solid var(--sl-color-hairline-shade);
+      background-color: var(--taito-bar-bg);
+    }
+
+    .topic-tabs li {
+      display: flex;
+      margin: 0;
+    }
+
+    .topic-tabs ul {
+      display: flex;
+      gap: 1.5rem;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    /* Each tab fills the height of the bar, so that the underline of the
+       current one sits on the bottom edge whatever the font size. */
+    .topic-tabs a {
+      display: flex;
+      align-items: center;
+      padding-top: 2px;
+      line-height: 1.5;
+      border-bottom: 2px solid transparent;
+      color: var(--sl-color-gray-3);
+      font-size: var(--sl-text-sm);
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .topic-tabs a:hover {
+      color: var(--sl-color-white);
+    }
+
+    .topic-tabs a[aria-current='true'] {
+      border-bottom-color: var(--sl-color-accent);
+      color: var(--sl-color-white);
+    }
+  }
+</style>

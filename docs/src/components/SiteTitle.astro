@@ -40,8 +40,10 @@ const words = (['green', 'light'] as const).map((style) => ({
   }
 
   .keycap-word {
-    /* The word is 712 by 182 units. */
-    height: calc(var(--sl-nav-height) - 2 * var(--sl-nav-pad-y));
+    /* The word is 712 by 182 units. Sized from the first header row, not
+       the whole header, which also holds the tabs on wide screens; the
+       rest of the row is air around the caps and room for a press. */
+    height: calc(0.6 * var(--taito-nav-row));
     aspect-ratio: 712 / 182;
     flex-shrink: 0;
   }

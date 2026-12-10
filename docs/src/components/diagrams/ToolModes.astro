@@ -1,0 +1,77 @@
+---
+// Diagram: In container mode Taito runs each tool in a container of the tools image. In host mode it runs the tools installed on your computer.
+---
+
+<svg
+  viewBox="0 0 720 256"
+  role="img"
+  aria-label="In container mode Taito runs each tool in a container of the tools image. In host mode it runs the tools installed on your computer."
+>
+  <defs>
+    <marker
+      id="toolmodes-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
+    >
+      <path class="dg-head" d="M0 0 10 5 0 10z"></path>
+    </marker>
+  </defs>
+  <rect class="dg-accent" x="10" y="80" width="150" height="70" rx="8"></rect>
+  <text class="dg-code" x="85" y="110" text-anchor="middle">
+    taito
+  </text>
+  <text class="dg-muted" x="85" y="132" text-anchor="middle">
+    on your computer
+  </text>
+  <text class="dg-strong" x="205" y="38" text-anchor="start">
+    Container mode
+  </text>
+  <text class="dg-strong" x="205" y="168" text-anchor="start">
+    Host mode
+  </text>
+  <rect class="dg-box" x="205" y="50" width="200" height="60" rx="8"></rect>
+  <text class="dg-text" x="305" y="76" text-anchor="middle">
+    docker run
+  </text>
+  <text class="dg-muted" x="305" y="96" text-anchor="middle">
+    the tools image
+  </text>
+  <rect class="dg-box" x="205" y="180" width="200" height="60" rx="8"></rect>
+  <text class="dg-text" x="305" y="206" text-anchor="middle">
+    Programs on PATH
+  </text>
+  <text class="dg-muted" x="305" y="226" text-anchor="middle">
+    installed by you
+  </text>
+  <rect class="dg-box" x="470" y="105" width="240" height="80" rx="8"></rect>
+  <text class="dg-text" x="590" y="135" text-anchor="middle">
+    kubectl, helm, terraform,
+  </text>
+  <text class="dg-text" x="590" y="157" text-anchor="middle">
+    psql, gcloud, …
+  </text>
+  <path
+    class="dg-line"
+    d="M162 100C185 100 180 80 202 80"
+    marker-end="url(#toolmodes-arrow)"
+  ></path>
+  <path
+    class="dg-line"
+    d="M162 130C185 130 180 210 202 210"
+    marker-end="url(#toolmodes-arrow)"
+  ></path>
+  <path
+    class="dg-line"
+    d="M407 80C440 80 435 130 467 132"
+    marker-end="url(#toolmodes-arrow)"
+  ></path>
+  <path
+    class="dg-line"
+    d="M407 210C440 210 435 160 467 158"
+    marker-end="url(#toolmodes-arrow)"
+  ></path>
+</svg>

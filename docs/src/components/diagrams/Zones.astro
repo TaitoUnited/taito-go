@@ -1,0 +1,73 @@
+---
+// Diagram: Two zones, acme-dev and acme-prod. Each has a Kubernetes cluster and a PostgreSQL server, and the environments of several projects run in it.
+---
+
+<svg
+  viewBox="0 0 720 264"
+  role="img"
+  aria-label="Two zones, acme-dev and acme-prod. Each has a Kubernetes cluster and a PostgreSQL server, and the environments of several projects run in it."
+>
+  <defs>
+    <marker
+      id="zones-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
+    >
+      <path class="dg-head" d="M0 0 10 5 0 10z"></path>
+    </marker>
+  </defs>
+  <rect class="dg-group" x="10" y="14" width="340" height="236" rx="12"></rect>
+  <text class="dg-strong" x="28" y="40" text-anchor="start">
+    Zone: acme-dev
+  </text>
+  <rect class="dg-box" x="28" y="56" width="145" height="44" rx="8"></rect>
+  <text class="dg-text" x="100" y="83" text-anchor="middle">
+    Kubernetes cluster
+  </text>
+  <rect class="dg-box" x="187" y="56" width="145" height="44" rx="8"></rect>
+  <text class="dg-text" x="259" y="83" text-anchor="middle">
+    PostgreSQL server
+  </text>
+  <text class="dg-muted" x="28" y="130" text-anchor="start">
+    Project environments
+  </text>
+  <rect class="dg-accent" x="28" y="142" width="145" height="40" rx="8"></rect>
+  <text class="dg-code" x="100" y="167" text-anchor="middle">
+    shop-dev
+  </text>
+  <rect class="dg-accent" x="187" y="142" width="145" height="40" rx="8"></rect>
+  <text class="dg-code" x="259" y="167" text-anchor="middle">
+    shop-test
+  </text>
+  <rect class="dg-accent" x="28" y="192" width="145" height="40" rx="8"></rect>
+  <text class="dg-code" x="100" y="217" text-anchor="middle">
+    blog-dev
+  </text>
+  <rect class="dg-group" x="370" y="14" width="340" height="236" rx="12"></rect>
+  <text class="dg-strong" x="388" y="40" text-anchor="start">
+    Zone: acme-prod
+  </text>
+  <rect class="dg-box" x="388" y="56" width="145" height="44" rx="8"></rect>
+  <text class="dg-text" x="460" y="83" text-anchor="middle">
+    Kubernetes cluster
+  </text>
+  <rect class="dg-box" x="547" y="56" width="145" height="44" rx="8"></rect>
+  <text class="dg-text" x="619" y="83" text-anchor="middle">
+    PostgreSQL server
+  </text>
+  <text class="dg-muted" x="388" y="130" text-anchor="start">
+    Project environments
+  </text>
+  <rect class="dg-accent" x="388" y="142" width="145" height="40" rx="8"></rect>
+  <text class="dg-code" x="460" y="167" text-anchor="middle">
+    shop-prod
+  </text>
+  <rect class="dg-accent" x="547" y="142" width="145" height="40" rx="8"></rect>
+  <text class="dg-code" x="619" y="167" text-anchor="middle">
+    blog-prod
+  </text>
+</svg>

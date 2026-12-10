@@ -6,6 +6,7 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
+import starlightSidebarTopics from 'starlight-sidebar-topics';
 
 import remarkBaseLinks from './src/plugins/remark-base-links.mjs';
 
@@ -18,6 +19,55 @@ const docsUrl = `${site.replace(/\/$/, '')}${base.replace(/\/$/, '')}/`;
 
 const description =
   'Taito CLI is an extensible toolkit for DevOps and NoOps: one set of commands for local development, environments, databases, secrets and deployments across cloud providers.';
+
+// The sidebar of the knowledge base topic.
+const KB_SIDEBAR = [
+  'kb',
+  {
+    label: 'Troubleshooting',
+    items: [
+      'guides/troubleshooting',
+      'kb/environment-not-defined',
+      'kb/configure-compose',
+      'kb/target-not-configured',
+      'kb/missing-tool',
+      'kb/unexpected-1x-command',
+      'kb/option-passed-on',
+      'kb/plan-or-json-not-supported',
+      'kb/database-connection-fails',
+      'kb/secret-cannot-be-read',
+      'kb/port-already-allocated',
+    ],
+  },
+  {
+    label: 'How-to',
+    items: [
+      'kb/preview-a-command',
+      'kb/check-project-tools',
+      'kb/use-taito-without-installing-tools',
+      'kb/turn-off-colors',
+    ],
+  },
+  {
+    label: 'Recipes',
+    items: [
+      { slug: 'recipes', label: 'All recipes' },
+      'recipes/production-only-database',
+      'recipes/canary-release',
+      'recipes/secret-store-per-environment',
+      'recipes/remote-database-proxy',
+      'recipes/task-wrapping-a-command',
+      'recipes/one-off-command-in-a-container',
+      'recipes/compose-target-names',
+      'recipes/links-per-environment',
+      'recipes/organization-defaults',
+    ],
+  },
+  {
+    label: 'Migration',
+    items: ['legacy/taito-cli-1', 'legacy/migrate'],
+  },
+];
 
 export default defineConfig({
   site,
@@ -45,14 +95,10 @@ export default defineConfig({
       },
       lastUpdated: true,
       pagination: true,
-      // Geist for body text and Geist Pixel for headings; custom.css applies
-      // them and sets the brand colours.
-      customCss: [
-        '@fontsource-variable/geist',
-        '@fontsource/geist-pixel',
-        './src/keycap/keycap.css',
-        './src/styles/custom.css',
-      ],
+      // custom.css sets the brand colours and applies the fonts, Geist for
+      // body text and Geist Pixel for the page title, which
+      // src/components/Fonts.astro loads and preloads.
+      customCss: ['./src/keycap/keycap.css', './src/styles/custom.css'],
       // Markdown version of each page: a head link and the "Copy page" and
       // "View as Markdown" controls under the title (src/pages/[...slug].md.ts).
       // The keycap logos (src/keycap/): the "taito" word as the site title, a
@@ -60,6 +106,7 @@ export default defineConfig({
       // picker.
       components: {
         Head: './src/components/Head.astro',
+        Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
         PageTitle: './src/components/PageTitle.astro',
         SiteTitle: './src/components/SiteTitle.astro',
@@ -106,9 +153,11 @@ export default defineConfig({
                 'concepts/**',
                 'guides/**',
                 'providers/**',
+                'kb/**',
+                'recipes/**',
               ],
               description:
-                'getting started, concepts, task-oriented guides (including using Taito with AI agents) and cloud provider pages',
+                'getting started, concepts, task-oriented guides (including using Taito with AI agents), cloud provider pages, the knowledge base and recipes',
             },
             {
               label: 'Reference',
@@ -133,210 +182,228 @@ export default defineConfig({
           demote: ['tutorial/**', 'legacy/**'],
           exclude: ['contributing/**'],
         }),
-      ],
-      sidebar: [
-        {
-          label: 'Start here',
-          items: [
-            'start/what-is-taito',
-            'start/installation',
-            'start/quick-start',
-            'start/first-remote-environment',
-            'start/command-line-basics',
+        // The site has five topics, each with its own sidebar. Header.astro
+        // shows them as tabs.
+        starlightSidebarTopics(
+          [
+            {
+              label: 'Docs',
+              link: '/start/what-is-taito/',
+              icon: 'open-book',
+              items: [
+                {
+                  label: 'Get started',
+                  items: [
+                    'start/what-is-taito',
+                    'start/why-taito',
+                    'start/installation',
+                    'start/quick-start',
+                    'start/first-remote-environment',
+                    'start/core-commands',
+                    'start/command-line-basics',
+                    'start/comparisons',
+                  ],
+                },
+                {
+                  label: 'Concepts',
+                  items: [
+                    'concepts/projects-and-taito-yaml',
+                    'concepts/environments',
+                    'concepts/targets',
+                    'concepts/zones',
+                    'concepts/providers-and-plugins',
+                    'concepts/secrets',
+                    'concepts/containers-and-tools',
+                  ],
+                },
+                {
+                  label: 'Set up a project',
+                  items: [
+                    'guides/configure/write-taito-yaml',
+                    'guides/configure/environment-overrides',
+                    'guides/configure/user-and-organization-defaults',
+                    'guides/configure/validate-and-explain',
+                    'guides/links-and-tools/links',
+                    'guides/ai-agents',
+                  ],
+                },
+                {
+                  label: 'Develop locally',
+                  items: [
+                    'guides/local-development/start-and-stop',
+                    'guides/local-development/logs-shell-exec',
+                    'guides/local-development/copy-files',
+                    'guides/local-development/recreate-and-clean-up',
+                  ],
+                },
+                {
+                  label: 'Environments',
+                  items: [
+                    'guides/environments/create',
+                    'guides/environments/inspect',
+                    'guides/environments/destroy',
+                  ],
+                },
+                {
+                  label: 'Databases',
+                  items: [
+                    'guides/databases/connect',
+                    'guides/databases/dump-import-restore',
+                    'guides/databases/create-drop-recreate',
+                    'guides/databases/migrations',
+                    'guides/databases/users-and-roles',
+                    'guides/databases/tls-and-proxies',
+                  ],
+                },
+                {
+                  label: 'Secrets',
+                  items: [
+                    'guides/secrets/read-and-write',
+                    'guides/secrets/generated-secrets',
+                    'guides/secrets/secret-stores',
+                  ],
+                },
+                {
+                  label: 'Build and release',
+                  items: [
+                    'guides/build-and-release/build-images',
+                    'guides/build-and-release/promote-images',
+                    'guides/build-and-release/load-images',
+                    'guides/build-and-release/versioning',
+                  ],
+                },
+                {
+                  label: 'Deploy',
+                  items: [
+                    'guides/deploy/workflows',
+                    'guides/deploy/helm',
+                    'guides/deploy/terraform',
+                    'guides/deploy/cloud-run',
+                    'guides/deploy/kubernetes',
+                  ],
+                },
+                {
+                  label: 'CI/CD',
+                  items: [
+                    'guides/ci-cd/overview',
+                    'guides/ci-cd/github-actions',
+                    'guides/ci-cd/gitlab-bitbucket-azure',
+                    'guides/ci-cd/google-cloud-build',
+                    'guides/ci-cd/jenkins',
+                    'guides/ci-cd/secrets-and-registries',
+                  ],
+                },
+                {
+                  label: 'Operate zones',
+                  items: [
+                    'guides/zones/create',
+                    'guides/zones/maintain',
+                    'guides/zones/monitoring',
+                    'guides/zones/backup-and-recovery',
+                  ],
+                },
+                {
+                  label: 'Providers',
+                  items: [
+                    'providers/google-cloud',
+                    'providers/google-cloud-run',
+                    'providers/kubernetes',
+                    'providers/docker-compose',
+                    'providers/aws',
+                    'providers/azure',
+                    'providers/digitalocean',
+                    'providers/openshift',
+                    'providers/linux-ssh',
+                  ],
+                },
+              ],
+            },
+            {
+              label: 'Tutorial',
+              link: '/tutorial/01-start-a-new-project/',
+              icon: 'rocket',
+              items: [
+                {
+                  label: 'From laptop to production',
+                  items: [
+                    'tutorial/01-start-a-new-project',
+                    'tutorial/02-local-development',
+                    'tutorial/03-version-control',
+                    'tutorial/04-remote-environments',
+                    'tutorial/05-configuration-and-secrets',
+                    'tutorial/06-databases-and-files',
+                    'tutorial/07-cloud-services-and-terraform',
+                    'tutorial/08-production-setup',
+                    'tutorial/09-running-in-production',
+                    'tutorial/10-custom-tasks-and-plugins',
+                    'tutorial/11-zones',
+                  ],
+                },
+              ],
+            },
+            {
+              label: 'Knowledge base',
+              link: '/kb/',
+              icon: 'information',
+              items: KB_SIDEBAR,
+            },
+            {
+              label: 'Reference',
+              link: '/reference/cli/',
+              icon: 'list-format',
+              items: [
+                {
+                  label: 'CLI commands',
+                  items: [{ autogenerate: { directory: 'reference/cli' } }],
+                },
+                {
+                  label: 'taito.yaml',
+                  items: [{ autogenerate: { directory: 'reference/config' } }],
+                },
+                {
+                  label: 'More',
+                  items: [
+                    'reference/automation',
+                    'reference/exit-codes',
+                    'reference/plugin-catalogue',
+                    'reference/glossary',
+                  ],
+                },
+              ],
+            },
+            {
+              label: 'Extend',
+              link: '/extend/tasks/',
+              icon: 'puzzle',
+              items: [
+                {
+                  label: 'Extend Taito',
+                  items: [
+                    'extend/tasks',
+                    'extend/plugins',
+                    'extend/plugin-settings',
+                    'extend/remote-plugins',
+                    'extend/sdk',
+                    'extend/testing-plugins',
+                    'extend/templates',
+                  ],
+                },
+                {
+                  label: 'Contribute',
+                  items: [
+                    'contributing/architecture',
+                    'contributing/development-setup',
+                    'contributing/testing',
+                    'contributing/writing-documentation',
+                    'contributing/release-process',
+                  ],
+                },
+              ],
+            },
           ],
-        },
-        {
-          label: 'Concepts',
-          items: [
-            'concepts/projects-and-taito-yaml',
-            'concepts/environments',
-            'concepts/targets',
-            'concepts/zones',
-            'concepts/providers-and-plugins',
-            'concepts/secrets',
-            'concepts/containers-and-tools',
-          ],
-        },
-        {
-          label: 'Guides',
-          items: [
-            {
-              label: 'Configure a project',
-              items: [
-                'guides/configure/write-taito-yaml',
-                'guides/configure/environment-overrides',
-                'guides/configure/user-and-organization-defaults',
-                'guides/configure/validate-and-explain',
-              ],
-            },
-            {
-              label: 'Local development',
-              collapsed: true,
-              items: [
-                'guides/local-development/start-and-stop',
-                'guides/local-development/logs-shell-exec',
-                'guides/local-development/copy-files',
-                'guides/local-development/recreate-and-clean-up',
-              ],
-            },
-            {
-              label: 'Environments',
-              collapsed: true,
-              items: [
-                'guides/environments/create',
-                'guides/environments/inspect',
-                'guides/environments/destroy',
-              ],
-            },
-            {
-              label: 'Databases',
-              collapsed: true,
-              items: [
-                'guides/databases/connect',
-                'guides/databases/dump-import-restore',
-                'guides/databases/create-drop-recreate',
-                'guides/databases/migrations',
-                'guides/databases/users-and-roles',
-                'guides/databases/tls-and-proxies',
-              ],
-            },
-            {
-              label: 'Secrets',
-              collapsed: true,
-              items: [
-                'guides/secrets/read-and-write',
-                'guides/secrets/generated-secrets',
-                'guides/secrets/secret-stores',
-              ],
-            },
-            {
-              label: 'Build and release',
-              collapsed: true,
-              items: [
-                'guides/build-and-release/build-images',
-                'guides/build-and-release/promote-images',
-                'guides/build-and-release/load-images',
-                'guides/build-and-release/versioning',
-              ],
-            },
-            {
-              label: 'Deploy',
-              collapsed: true,
-              items: [
-                'guides/deploy/workflows',
-                'guides/deploy/helm',
-                'guides/deploy/terraform',
-                'guides/deploy/cloud-run',
-                'guides/deploy/kubernetes',
-              ],
-            },
-            {
-              label: 'CI/CD',
-              collapsed: true,
-              items: [
-                'guides/ci-cd/overview',
-                'guides/ci-cd/github-actions',
-                'guides/ci-cd/gitlab-bitbucket-azure',
-                'guides/ci-cd/google-cloud-build',
-                'guides/ci-cd/jenkins',
-                'guides/ci-cd/secrets-and-registries',
-              ],
-            },
-            {
-              label: 'Infrastructure zones',
-              collapsed: true,
-              items: [
-                'guides/zones/create',
-                'guides/zones/maintain',
-                'guides/zones/monitoring',
-                'guides/zones/backup-and-recovery',
-              ],
-            },
-            'guides/links-and-tools/links',
-            'guides/troubleshooting',
-            'guides/ai-agents',
-          ],
-        },
-        {
-          label: 'Cloud providers and platforms',
-          collapsed: true,
-          items: [
-            'providers/google-cloud',
-            'providers/google-cloud-run',
-            'providers/aws',
-            'providers/azure',
-            'providers/digitalocean',
-            'providers/kubernetes',
-            'providers/openshift',
-            'providers/docker-compose',
-            'providers/linux-ssh',
-          ],
-        },
-        {
-          label: 'Extend Taito',
-          collapsed: true,
-          items: [
-            'extend/tasks',
-            'extend/plugins',
-            'extend/plugin-settings',
-            'extend/remote-plugins',
-            'extend/sdk',
-            'extend/testing-plugins',
-            'extend/templates',
-          ],
-        },
-        {
-          label: 'Legacy version',
-          collapsed: true,
-          items: ['legacy/taito-cli-1', 'legacy/migrate'],
-        },
-        {
-          label: 'Reference',
-          collapsed: true,
-          items: [
-            {
-              label: 'CLI commands',
-              collapsed: true,
-              items: [{ autogenerate: { directory: 'reference/cli' } }],
-            },
-            {
-              label: 'taito.yaml',
-              collapsed: true,
-              items: [{ autogenerate: { directory: 'reference/config' } }],
-            },
-            'reference/plugin-catalogue',
-            'reference/exit-codes',
-            'reference/glossary',
-          ],
-        },
-        {
-          label: 'Tutorial',
-          collapsed: true,
-          items: [
-            'tutorial/01-start-a-new-project',
-            'tutorial/02-local-development',
-            'tutorial/03-version-control',
-            'tutorial/04-remote-environments',
-            'tutorial/05-configuration-and-secrets',
-            'tutorial/06-databases-and-files',
-            'tutorial/07-cloud-services-and-terraform',
-            'tutorial/08-production-setup',
-            'tutorial/09-running-in-production',
-            'tutorial/10-custom-tasks-and-plugins',
-            'tutorial/11-zones',
-          ],
-        },
-        {
-          label: 'Contributing',
-          collapsed: true,
-          items: [
-            'contributing/architecture',
-            'contributing/development-setup',
-            'contributing/testing',
-            'contributing/writing-documentation',
-            'contributing/release-process',
-          ],
-        },
+          // The landing page has no sidebar and belongs to no topic.
+          { exclude: ['/', '/index'] }
+        ),
       ],
     }),
   ],

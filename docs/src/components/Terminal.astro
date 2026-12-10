@@ -1,0 +1,155 @@
+---
+// What Taito prints in a terminal, with its colours. `sample` names a file
+// in src/samples/ (NAME.ansi), which docs/scripts/samples.py writes from the
+// real output of the command. The first line of a sample is the command.
+interface Props {
+  sample: string;
+  title?: string;
+}
+
+const samples = import.meta.glob<string>('../samples/*.ansi', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+const { sample, title = 'Terminal' } = Astro.props;
+const source = samples[`../samples/${sample}.ansi`];
+if (source === undefined) {
+  throw new Error(`Terminal: no sample "${sample}" in src/samples/`);
+}
+
+const CLASSES: Record<string, string> = {
+  '1': 'bold',
+  '2': 'dim',
+  '31': 'red',
+  '32': 'green',
+  '33': 'yellow',
+  '36': 'cyan',
+};
+
+const escape = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// An SGR escape code, such as ESC[1;32m.
+const ESC = String.fromCharCode(27);
+const SPLIT = new RegExp(`(${ESC}\\[[0-9;]*m)`);
+const CODE = new RegExp(`^${ESC}\\[([0-9;]*)m$`);
+
+/** Turns SGR escape codes into spans. */
+function toHtml(text: string): string {
+  let html = '';
+  let classes: string[] = [];
+  for (const part of text.split(SPLIT)) {
+    const code = CODE.exec(part);
+    if (!code) {
+      if (part === '') continue;
+      html += classes.length
+        ? `<span class="${classes.map((name) => `t-${name}`).join(' ')}">${escape(part)}</span>`
+        : escape(part);
+      continue;
+    }
+    const codes = code[1] === '' ? ['0'] : code[1].split(';');
+    for (const value of codes) {
+      if (value === '0') classes = [];
+      else if (CLASSES[value]) classes = [...classes, CLASSES[value]];
+    }
+  }
+  return html;
+}
+
+const [command, ...output] = source.replace(/\n$/, '').split('\n');
+const html =
+  `<span class="t-prompt">${escape(command)}</span>\n` +
+  toHtml(output.join('\n'));
+---
+
+<figure class="terminal not-content">
+  <figcaption>
+    <span class="dots" aria-hidden="true">
+      <i></i>
+      <i></i>
+      <i></i>
+    </span>
+    <span class="name">{title}</span>
+  </figcaption>
+  <pre tabindex="0"><code set:html={html} /></pre>
+</figure>
+
+<style is:global>
+  .terminal {
+    margin-block: 1.5rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.625rem;
+    overflow: hidden;
+    background: var(--taito-terminal-bg);
+    color: var(--taito-terminal-fg);
+  }
+
+  .terminal figcaption {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border-bottom: 1px solid var(--taito-terminal-line);
+    color: var(--taito-terminal-dim);
+    font-size: var(--sl-text-xs);
+  }
+
+  .terminal .dots {
+    display: inline-flex;
+    gap: 0.375rem;
+  }
+
+  .terminal .dots i {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--taito-terminal-line);
+  }
+
+  .terminal pre {
+    margin: 0;
+    padding: 1rem 1.125rem;
+    overflow-x: auto;
+    border: 0;
+    background: transparent;
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-code-sm, 0.8125rem);
+    line-height: 1.45;
+  }
+
+  .terminal code {
+    background: transparent;
+    padding: 0;
+    color: inherit;
+  }
+
+  .terminal .t-prompt {
+    color: var(--taito-terminal-dim);
+  }
+
+  .terminal .t-bold {
+    font-weight: 700;
+  }
+
+  .terminal .t-dim {
+    color: var(--taito-terminal-dim);
+  }
+
+  .terminal .t-red {
+    color: #f47067;
+  }
+
+  .terminal .t-green {
+    color: #3fcf7f;
+  }
+
+  .terminal .t-yellow {
+    color: #e3b341;
+  }
+
+  .terminal .t-cyan {
+    color: #56c8d8;
+  }
+</style>

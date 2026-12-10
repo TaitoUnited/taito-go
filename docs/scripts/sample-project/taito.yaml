@@ -1,0 +1,21 @@
+version: 1
+
+compose:
+  files: [compose.yaml]
+  projectName: shop
+
+links:
+  app:
+    url: http://localhost:8080
+    description: Application
+  admin:
+    url: http://localhost:8080/admin
+    description: Admin panel
+
+tasks:
+  lint:
+    command: [npm, run, lint]
+    description: Lint the code
+  test:
+    command: [npm, test]
+    description: Run the unit tests

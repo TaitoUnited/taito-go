@@ -1,26 +1,50 @@
 ---
-// The default page title, followed by the badge that the page sets for the
-// sidebar (`sidebar.badge`, such as "Experimental"), and by "Copy page" and
-// "View as Markdown".
+// The sidebar group of the page above the default page title, followed by the
+// description of the page, the badge that the page sets for the sidebar
+// (`sidebar.badge`, such as "Experimental"), and "Copy page" and "View as
+// Markdown".
 import { Badge } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 
 import { markdownUrl } from './markdown-url';
 
-const { entry } = Astro.locals.starlightRoute;
+const { entry, sidebar } = Astro.locals.starlightRoute;
+
+type Entry = (typeof sidebar)[number];
+
+/** Returns the label of the sidebar group that holds the current page. */
+function groupOf(entries: Entry[], group?: string): string | undefined {
+  for (const item of entries) {
+    if (item.type === 'link' && item.isCurrent) return group;
+    if (item.type === 'group') {
+      const found = groupOf(item.entries, item.label);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+const eyebrow = groupOf(sidebar);
+const lede =
+  entry.data.template === 'splash' ? undefined : entry.data.description;
 const url = markdownUrl(entry.id);
 
 const badge = entry.data.sidebar.badge;
 ---
 
+{eyebrow && <p class="page-eyebrow">{eyebrow}</p>}
 <Default />
+{lede && <p class="page-lede">{lede}</p>}
 {badge && (
   <p class="page-badge">
     <Badge text={badge.text} variant={badge.variant} />
   </p>
 )}
+<!-- The copy button is rendered visible, so that it does not push "View as
+     Markdown" aside when the script runs; the script hides it where the
+     clipboard cannot be written. -->
 <page-actions class="page-actions" data-url={url}>
-  <button type="button" class="page-action" hidden>
+  <button type="button" class="page-action">
     <span class="label">Copy page</span>
   </button>
   <a class="page-action" href={url} type="text/markdown">
@@ -36,9 +60,12 @@ const badge = entry.data.sidebar.badge;
       const button = this.querySelector('button');
       const label = this.querySelector('.label');
       const status = this.querySelector('[role="status"]');
-      if (!url || !button || !label || !status || !navigator.clipboard) return;
+      if (!button) return;
+      if (!url || !label || !status || !navigator.clipboard) {
+        button.hidden = true;
+        return;
+      }
 
-      button.hidden = false;
       button.addEventListener('click', async () => {
         try {
           await copy(url);

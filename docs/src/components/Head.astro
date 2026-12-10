@@ -1,9 +1,11 @@
 ---
-// The default head, with the favicon that matches the theme of the operating
+// The default head, with the web fonts and their preload links
+// (Fonts.astro), the favicon that matches the theme of the operating
 // system (src/pages/favicon-[theme].svg.ts) in place of the single default
 // one, and a link to the Markdown version of the page.
 import Default from '@astrojs/starlight/components/Head.astro';
 
+import Fonts from './Fonts.astro';
 import { markdownUrl } from './markdown-url';
 
 const { entry, head } = Astro.locals.starlightRoute;
@@ -33,4 +35,5 @@ head.splice(
 ---
 
 <Default />
+<Fonts />
 <link rel="alternate" type="text/markdown" href={markdownUrl(entry.id)} />

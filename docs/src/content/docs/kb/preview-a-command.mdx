@@ -1,0 +1,111 @@
+---
+title: See what a command will run before it runs
+description: Print the tool commands of a Taito command with --plan, and trace them as they run with --verbose.
+---
+
+Every Taito command ends up running tools such as `docker compose`,
+`kubectl`, `helm` or `terraform`. You can print those tool commands without
+running them, or watch them as they start. Do this before you change a remote
+environment, and when a command does something you did not expect.
+
+## Print the plan with --plan
+
+Add `--plan` (or `-n`) to a command. Taito prints each tool command with its
+working directory and runs nothing:
+
+```sh
+taito deploy --env dev --plan app
+```
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+cd /home/me/acme/infra/app && terraform init -reconfigure -backend-config=dev/backend.tfvars
+cd /home/me/acme/infra/app && terraform apply -state=dev/terraform.tfstate
+cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev upgrade --install --wait --values /home/me/acme/charts/dev-values.yaml example-web /home/me/acme/charts/app
+```
+
+Check the lines at the top first: the `taito.yaml` that Taito read and the
+environment it selected. In container mode the plan also names the tools
+image that the commands run in.
+
+A plan reads no secret values. For a task with `secretRefs` it shows the
+bindings only:
+
+```text
+# Secret ref     REGISTRY_TOKEN → registry-token
+```
+
+## Put --plan before the target of pass-through commands
+
+`task run`, `compose exec`, `compose run`, `kubernetes exec` and the
+`database migrate` actions pass everything after the target on to another
+program. Put `--plan` before the target:
+
+```sh
+taito task run --plan greet World
+```
+
+After the target, Taito refuses the command instead of running it for real;
+see [Fix '--plan is passed on to the command'](/kb/option-passed-on/).
+
+## Get the plan as JSON
+
+For a script or an agent, add `--output json`. The plan lists the steps with
+their directory and arguments:
+
+```sh
+taito compose start --plan --output json
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "configPath": "/home/me/acme/taito.yaml",
+  "steps": [
+    {
+      "directory": "/home/me/acme",
+      "arguments": [
+        "docker",
+        "compose",
+        "--project-name",
+        "acme",
+        "-f",
+        "/home/me/acme/compose.yaml",
+        "up"
+      ]
+    }
+  ]
+}
+```
+
+## Trace the commands as they run with --verbose
+
+`--verbose` (or `-v`) runs the command and prints each tool command to
+stderr, prefixed with `+`, before it starts:
+
+```sh
+taito deploy --env dev --verbose app
+```
+
+When a step fails, copy its `+` line and run it by hand to see the tool's own
+error in full.
+
+## Know what a plan leaves out
+
+- **Some commands cannot plan.** A few that run no tools, such as `links` and
+  `doctor`, answer `does not support --plan`.
+- **Database commands show no proxy.** The plan of a database command shows
+  only the database command. Run `taito database proxy --plan app` to see the
+  proxy command.
+- **A Kubernetes proxy names no pod.** Taito picks the pod when the proxy
+  starts, so the plan prints the pod lookup and calls the pod `POD`.
+
+## Next steps
+
+- [Troubleshoot a command](/guides/troubleshooting/): the method for a
+  command that fails.
+- [Fix 'does not support --plan' or '--output json'](/kb/plan-or-json-not-supported/):
+  when a command has no plan.
+- [Command-line basics](/start/command-line-basics/) and
+  [global options](/reference/cli/global-options/): the reference.

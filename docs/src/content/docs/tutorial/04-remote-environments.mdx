@@ -1,15 +1,15 @@
 ---
 title: 4. Remote environments
-description: Add a dev environment on Kubernetes to the example project, build its image with taito image bake, deploy it with Helm through taito deploy, and roll back.
+description: Add a dev environment on Kubernetes, build the API image, deploy it with Helm, and roll it back.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { FileTree, Steps } from '@astrojs/starlight/components';
 
-So far the project runs only on your computer. In this chapter you add a `dev`
-environment on Kubernetes, build the API image, deploy it with Helm, and learn
-the commands that inspect and roll back a deployment.
+So far the project runs only on your computer. In this chapter you add a
+`dev` environment on Kubernetes, build the API image, and deploy it with one
+command: `taito deploy --env dev app`.
 
-## Goals
+## What you learn
 
 - Add a `dev` environment to `taito.yaml` with environment overrides.
 - Build the server image with `taito image bake`.
@@ -18,24 +18,21 @@ the commands that inspect and roll back a deployment.
 - Inspect the deployment with `taito kubernetes` and roll it back with
   `taito helm rollback`.
 
-At the end of the chapter the API server runs in the `dev` namespace of a
-Kubernetes cluster, and one command, `taito deploy --env dev app`, deploys
-any version of it.
-
 ## Before you start
 
 - Finish [chapter 3](/tutorial/03-version-control/).
 - Install `kubectl` and `helm`, and Docker with the Buildx plugin.
-- Have a Kubernetes cluster to practise on. This chapter uses a local
-  [kind](https://kind.sigs.k8s.io/) cluster, so you need no cloud account. The
-  [Use a cloud cluster](#use-a-cloud-cluster) section shows what changes for
-  a cluster in the cloud.
+- Have a Kubernetes cluster to practice on. This chapter uses a local
+  [kind](https://kind.sigs.k8s.io/) cluster, so you need no cloud account.
+  [Use a cloud cluster](#use-a-cloud-cluster) shows what changes for a
+  cluster in the cloud.
 
-## Environments in taito.yaml
+## How environments and deployments work
 
 The top-level sections of `taito.yaml` are the base settings, and in this
 project they describe your computer. An entry under `environments` overrides
 only what differs in that environment, and `--env NAME` selects it.
+
 Environments must be declared: `--env dev` fails until `taito.yaml` has a
 `dev` entry. See [Environments and overrides](/concepts/environments/).
 
@@ -104,6 +101,22 @@ with the settings of the environment. See
 
 </Steps>
 
+The project has three new entries:
+
+<FileTree>
+
+- notebook/
+  - helm/
+    - notebook/ the chart from helm create
+    - **values-dev.yaml**
+  - server/
+  - web/
+  - compose.yaml
+  - **docker-bake.hcl**
+  - taito.yaml
+
+</FileTree>
+
 ## Describe the dev environment
 
 <Steps>
@@ -149,18 +162,6 @@ with the settings of the environment. See
            description: The API in dev, through taito kubernetes forward
    ```
 
-   - `kubernetes` selects the cluster and namespace, and names the server's
-     pods as the target `server`. The labels are the ones that `helm create`
-     charts set.
-   - `deployments.helm.server` is the release, and `imageTagValue` tells Taito
-     to pass `--image-tag` to the chart as `image.tag`.
-   - The workflow `app` is what `taito deploy app` runs.
-   - In `dev`, `compose: null` turns the local Compose project off, and the
-     links point to the dev API. `null` removes a setting.
-   - `images`, `kubernetes` and `deployments` are base settings, so every
-     environment shares them. Later chapters override only what differs, such
-     as the cluster of `prod`.
-
 2. Check the result of the merge, and the tools:
 
    ```bash
@@ -169,14 +170,28 @@ with the settings of the environment. See
    taito doctor --env dev
    ```
 
+   `taito config explain --env dev` shows
+   `Kubernetes kind-notebook (notebook-dev)`, the Helm release
+   `server → notebook-server (helm/notebook)` and the deployment `app`, but
+   no Compose project. Without `--env`, the same command also shows the
+   Compose project `notebook`.
+
 </Steps>
 
-<Aside type="note" title="Checkpoint">
-  `taito config explain --env dev` shows `Kubernetes kind-notebook
-  (notebook-dev)`, the Helm release `server → notebook-server (helm/notebook)`
-  and the deployment `app`, but no Compose project. Without `--env`, the same
-  command also shows the Compose project `notebook`.
-</Aside>
+Here is what each part does:
+
+- **`kubernetes`** selects the cluster and namespace, and names the server's
+  pods as the target `server`. The labels are the ones that `helm create`
+  charts set.
+- **`deployments.helm.server`** is the release, and `imageTagValue` tells
+  Taito to pass `--image-tag` to the chart as `image.tag`.
+- **The workflow `app`** is what `taito deploy app` runs.
+- **In `dev`**, `compose: null` turns the local Compose project off, and the
+  links point to the dev API. `null` removes a setting.
+
+`images`, `kubernetes` and `deployments` are base settings, so every
+environment shares them. Later chapters override only what differs, such as
+the cluster of `prod`.
 
 ## Build and deploy
 
@@ -205,9 +220,8 @@ with the settings of the environment. See
    taito deploy --env dev --image-tag 1.0.0 app
    ```
 
-   The plan shows the Helm command with
-   `--set-string image.tag=1.0.0`. With `wait: true`, the command returns
-   when the pod is ready.
+   The plan shows the Helm command with `--set-string image.tag=1.0.0`. With
+   `wait: true`, the command returns when the pod is ready.
 
 4. Look at the result:
 
@@ -216,36 +230,40 @@ with the settings of the environment. See
    taito kubernetes logs --env dev server
    ```
 
-5. Forward a local port to the server, and call it from another terminal:
+   The status lists the `notebook-server` deployment and its pod as ready.
+
+5. Forward a local port to the server:
 
    ```bash
    taito kubernetes forward --env dev server 9081:8080
    ```
+
+6. Call the server from another terminal:
 
    ```bash
    curl http://localhost:9081/
    taito links --env dev
    ```
 
-</Steps>
+   ```text
+   {"message":"Hello"}
+   ```
 
-<Aside type="note" title="Checkpoint">
-  `taito kubernetes status --env dev` lists the `notebook-server` deployment
-  and its pod as ready, and `curl http://localhost:9081/` answers
-  `{"message":"Hello"}`: `dev` does not set `API_MESSAGE` yet, so the server
-  uses its default.
-</Aside>
+   `dev` does not set `API_MESSAGE` yet, so the server uses its default.
+
+</Steps>
 
 ## Use a cloud cluster
 
-To use a cluster of your organization instead of kind, usually one that an
-[infrastructure zone](/tutorial/11-zones/) provides:
+You can use a cluster of your organization instead of kind, usually one that
+an [infrastructure zone](/tutorial/11-zones/) provides.
 
 <Steps>
 
 1. Sign in with the provider's CLI, find the context with
    `kubectl config get-contexts`, and create the namespace with
    `kubectl --context YOUR-CONTEXT create namespace notebook-dev`.
+
 2. Override the context and the image target in `dev`, so that the image is
    pushed to a registry:
 
@@ -260,9 +278,11 @@ To use a cluster of your organization instead of kind, usually one that an
    ```
 
 3. Set `image.repository` in `helm/values-dev.yaml` to your registry path,
-   such as `europe-north1-docker.pkg.dev/acme-dev/notebook/server`, log in to
-   the registry, and build with the registry as a variable instead of loading
-   the image into kind:
+   such as `europe-north1-docker.pkg.dev/acme-dev/notebook/server`, and log
+   in to the registry.
+
+4. Build with the registry as a variable instead of loading the image into
+   kind:
 
    ```bash
    REGISTRY=europe-north1-docker.pkg.dev/acme-dev/notebook TAG=1.0.0 \
@@ -276,8 +296,9 @@ To use a cluster of your organization instead of kind, usually one that an
 <Steps>
 
 1. Change the default message in `server/index.mjs` from `'Hello'` to
-   `'Hello from 1.0.1'`. Build the image as `1.0.1`, load or push it as above,
-   and deploy it:
+   `'Hello from 1.0.1'`.
+
+2. Build the image as `1.0.1`, load or push it as above, and deploy it:
 
    ```bash
    TAG=1.0.1 taito image bake server
@@ -285,26 +306,30 @@ To use a cluster of your organization instead of kind, usually one that an
    taito deploy --env dev --image-tag 1.0.1 app
    ```
 
-2. List the revisions of the release:
+   `curl http://localhost:9081/` now answers:
+
+   ```text
+   {"message":"Hello from 1.0.1"}
+   ```
+
+   Restart the port forward if it stopped when the pod was replaced.
+
+3. List the revisions of the release:
 
    ```bash
    taito helm history --env dev server
    ```
 
-3. Roll back to the first revision:
+4. Roll back to the first revision:
 
    ```bash
    taito helm rollback --env dev server 1
    ```
 
-</Steps>
+   The server answers `{"message":"Hello"}` again, and
+   `taito helm history --env dev server` now lists three revisions.
 
-<Aside type="note" title="Checkpoint">
-  Before the rollback, `curl http://localhost:9081/` answers `{"message":"Hello
-  from 1.0.1"}`; after it, `{"message":"Hello"}` again. Restart the port forward
-  if it stopped when the pod was replaced. `taito helm history --env dev server`
-  now lists three revisions.
-</Aside>
+</Steps>
 
 Rolling back with Helm returns to the previous release, image tag included.
 You could also deploy the old tag again with
@@ -327,6 +352,9 @@ workflow, including signing in to the cloud provider.
 
 ## Exercises
 
+The API server now runs in the `dev` namespace of a Kubernetes cluster, and
+one command deploys any version of it. Try these before you move on.
+
 1. Run `taito deploy --env dev --image-tag 1.0.1 --plan app` and then the
    same command with `--dry-run` instead of `--plan`. `--plan` only prints the
    Helm command; `--dry-run` runs Helm in dry-run mode, which renders the
@@ -342,18 +370,16 @@ workflow, including signing in to the cloud provider.
 4. Add a second Helm release for the web app (another `helm create` chart
    with the `nginx` image) and add it to the `app` workflow.
 
-## Learn more
+## Next steps
 
-- [Environments and overrides](/concepts/environments/)
-- [Your first remote environment](/start/first-remote-environment/)
-- [Build and bake images](/guides/build-and-release/build-images/)
+- [5. Configuration and secrets](/tutorial/05-configuration-and-secrets/):
+  give the server a setting per environment and a password from a secret.
+- [Environments and overrides](/concepts/environments/): how the base
+  settings and an environment merge.
 - [Helm releases](/guides/deploy/helm/) and
-  [Deployment workflows](/guides/deploy/workflows/)
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-- [How CI pipelines call Taito](/guides/ci-cd/overview/)
-- Reference: [`taito deploy`](/reference/cli/deploy/),
+  [Kubernetes operations](/guides/deploy/kubernetes/): more on deploying and
+  inspecting.
+- [`taito deploy`](/reference/cli/deploy/),
   [`taito kubernetes`](/reference/cli/kubernetes/),
-  [`taito image`](/reference/cli/image/),
-  [`environments`](/reference/config/environments/),
-  [`deployments`](/reference/config/deployments/),
-  [`kubernetes`](/reference/config/kubernetes/)
+  [`taito image`](/reference/cli/image/) and
+  [`deployments`](/reference/config/deployments/): the reference.

@@ -1,39 +1,46 @@
 ---
 title: Installation
-description: Install the taito command on macOS or Linux from a preview archive or a source checkout, set up shell completion, and upgrade or uninstall Taito CLI.
+description: Install the taito command on macOS or Linux, set up shell completion, and upgrade or uninstall it.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Taito CLI is a single binary for macOS and Linux. It runs the tools that a
-project uses, such as `psql`, `kubectl` or `helm`, in a container of its tools
-image, so that you need to install only Docker and `taito`.
+Install Taito CLI before you run your first project. It is a single binary for
+macOS and Linux, and you install it from a preview archive or build it from a
+source checkout.
+
+Taito runs the tools that a project uses, such as `psql`, `kubectl` or `helm`,
+in a container of its tools image. You need to install only Docker and
+`taito`.
 
 <Aside type="caution" title="Preview builds are named taito-go">
   Until the Go version is released, its binary is named `taito-go`, so that it
-  can sit next to a Taito CLI 1.x `taito`. Help texts also say `taito-go`. The
-  steps below add a `taito` link to it, and the rest of these docs use `taito`.
-  If you keep Taito CLI 1.x as `taito`, type `taito-go` instead.
+  can sit next to a Taito CLI 1.x `taito`. Help texts also say `taito-go`.
 </Aside>
+
+The steps below add a `taito` link to the binary, and the rest of these docs
+use `taito`. If you keep Taito CLI 1.x as `taito`, type `taito-go` instead.
 
 ## Before you start
 
-- macOS or Linux with Bash or Zsh. On Windows, use
+- **macOS or Linux with Bash or Zsh.** On Windows, use
   [WSL 2](https://learn.microsoft.com/windows/wsl/) and keep the source code on
   the Linux disk.
-- [Git](https://git-scm.com/).
-- [Docker](https://docs.docker.com/get-docker/) with Docker Compose 2 or
-  newer, for local development and for the tools container. On Linux, also follow the
+- **[Git](https://git-scm.com/).**
+- **[Docker](https://docs.docker.com/get-docker/) with Docker Compose 2 or
+  newer**, for local development and for the tools container. On Linux, also
+  follow the
   [post-installation steps](https://docs.docker.com/engine/install/linux-postinstall/)
   so that you can run Docker without `sudo`.
-- Nothing else for the provider tools, such as `psql`, `kubectl`, `helm`,
-  `terraform`, `gcloud` or `sqitch`: Taito runs them in a container. To run
-  the ones installed on your computer instead, choose host mode; see
-  [Containers and tools](/concepts/containers-and-tools/).
-- A directory for your own commands on `PATH`. These steps use `~/.local/bin`;
-  check with `echo $PATH`, and add
+- **A directory for your own commands on `PATH`.** These steps use
+  `~/.local/bin`. Check with `echo $PATH`, and add
   `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc` if it is
   missing.
+
+You need nothing else for the provider tools, such as `psql`, `kubectl`,
+`helm`, `terraform`, `gcloud` or `sqitch`: Taito runs them in a container. To
+run the ones installed on your computer instead, choose host mode. See
+[Containers and tools](/concepts/containers-and-tools/).
 
 ## Install
 
@@ -119,21 +126,23 @@ image, so that you need to install only Docker and `taito`.
 
 ## Check the installation
 
+Run these three commands:
+
 ```sh
 command -v taito
 taito version
 taito doctor
 ```
 
-- `command -v taito` prints `~/.local/bin/taito` (expanded). If it prints
+- **`command -v taito`** prints `~/.local/bin/taito` (expanded). If it prints
   another path, such as a Taito CLI 1.x checkout, that `taito` comes first on
   `PATH`: reorder `PATH` or use `taito-go`.
-- `taito version` prints the release version (`development` for a source
+- **`taito version`** prints the release version (`development` for a source
   build).
-- `taito doctor` shows where the tools run (`Tools`), lists the ones that
+- **`taito doctor`** shows where the tools run (`Tools`), lists the ones that
   Taito found and the ones that are missing, and shows the
-  `Compatibility runtime` it found. Run it again inside
-  a project to check the tools that the project needs.
+  `Compatibility runtime` it found. Run it again inside a project to check the
+  tools that the project needs.
 
 ## Shell completion
 
@@ -166,16 +175,20 @@ Both complete `taito` and `taito-go`.
 ## Taito CLI 1.x commands and the Docker image
 
 The commands listed by `taito --help` run their tools in the `taito-tools`
-image. Commands of Taito CLI 1.x, which projects with a `taito-config.sh` still use, run
-through the compatibility runtime in the `ghcr.io/taitounited/taito-cli:cli`
-image instead; Docker pulls it the first time such a command runs. See
-[Taito CLI 1.x](/legacy/taito-cli-1/). CI/CD pipelines use the smaller `ci`
-images; see [How CI pipelines call Taito](/guides/ci-cd/overview/).
+image.
+
+Commands of Taito CLI 1.x, which projects with a `taito-config.sh` still use,
+run through the compatibility runtime in the
+`ghcr.io/taitounited/taito-cli:cli` image instead. Docker pulls it the first
+time you run such a command. See [Taito CLI 1.x](/legacy/taito-cli-1/).
+
+CI/CD pipelines use the smaller `ci` images. See
+[How CI pipelines call Taito](/guides/ci-cd/overview/).
 
 ## Upgrade
 
 Extract the new archive next to the old one and activate it. The `taito-go`
-link moves to the new release; point the `taito` link at it too:
+link moves to the new release. Point the `taito` link at it too:
 
 ```sh
 release=~/.local/share/taito/taito-go_NEW_VERSION_darwin_arm64
@@ -201,19 +214,23 @@ so remove it only if you no longer use either version.
 
 ## Troubleshooting
 
-- **`Expected an extracted Taito Go preview bundle.`:** `activate-preview` got
+- **`Expected an extracted Taito Go preview bundle.`** `activate-preview` got
   a directory that is not an extracted archive. Pass the directory that `tar`
   created, which contains `bin/` and `VERSION`.
-- **`Existing path is not a preview symlink`:** `~/.local/bin/taito-go` is a
+- **`Existing path is not a preview symlink`** `~/.local/bin/taito-go` is a
   regular file. Remove it, or activate into another directory.
-- **`find the compatibility runtime`:** the binary runs outside its bundle or
-  checkout, for example after copying it elsewhere. Run it through the links
+- **`find the compatibility runtime`** The binary runs outside its bundle or
+  checkout, for example after you copy it elsewhere. Run it through the links
   above, or set `TAITO_LEGACY_ROOT` to the extracted directory.
-- **`taito: command not found`:** `~/.local/bin` is not on `PATH`. Add it, and
+- **`taito: command not found`** `~/.local/bin` is not on `PATH`. Add it, and
   open a new terminal.
 
 ## Next steps
 
 - [Quick start](/start/quick-start/): run a project locally.
-- [Command-line basics](/start/command-line-basics/): how commands, targets and
-  environments work.
+- [Command-line basics](/start/command-line-basics/): how commands, targets
+  and environments work.
+- [Containers and tools](/concepts/containers-and-tools/): where the tools
+  run, and how to choose host mode.
+- [`taito doctor`](/reference/cli/doctor/) and
+  [`taito version`](/reference/cli/utilities/#taito-version): the reference.

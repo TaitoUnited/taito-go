@@ -1,39 +1,45 @@
 ---
 title: Migrate to the Go version
-description: Move a Taito CLI 1.x project to the Go version step by step, converting taito-config.sh to taito.yaml, switching to the new command names and converting Bash extensions to version 2 plugins.
+description: Move a Taito CLI 1.x project to the Go version in six phases, from taito-config.sh to taito.yaml.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 
-Move a Taito CLI 1.x project to the Go version one step at a time. The Go
+Move a Taito CLI 1.x project to the Go version one phase at a time. The Go
 version still runs the 1.x commands, such as `taito status:dev`, through its
-compatibility runtime, so the project keeps working while you convert
-`taito-config.sh` to `taito.yaml`, switch to the new commands and convert
-Bash extensions.
+compatibility runtime, so your project keeps working between the phases.
+
+You convert `taito-config.sh` to `taito.yaml`, switch to the new commands and
+convert Bash extensions. You can stop after any phase and continue later.
 
 ## Before you start
 
-- [Install the Go version](/start/installation/). The release archives include
-  the compatibility runtime that runs the 1.x commands. A binary built from
-  source finds it in its checkout, or in `TAITO_LEGACY_ROOT`; see
+- You have [installed the Go version](/start/installation/). The release
+  archives include the compatibility runtime that runs the 1.x commands. A
+  binary built from source finds it in its checkout, or in
+  `TAITO_LEGACY_ROOT`; see
   [Environment variables](/reference/cli/global-options/#environment-variables).
-- Read [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) and
+- You know how `taito.yaml` and its environments work. See
+  [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) and
   [Environments](/concepts/environments/).
-- Commit or stash your changes, so that you can review what the migration
-  writes.
+- You have committed or stashed your changes, so that you can review what the
+  migration writes.
 
-## Checklist
+## The six phases
 
-1. [Convert `taito-config.sh` to `taito.yaml`](#1-convert-the-configuration)
+1. [Convert `taito-config.sh` to `taito.yaml`](#phase-1-convert-the-configuration)
    with `taito config migrate`.
-2. [Check that the 1.x commands still work](#2-check-the-taito-cli-1x-commands)
+2. [Check that the 1.x commands still work](#phase-2-check-the-taito-cli-1x-commands)
    with the new file.
-3. [Add the typed sections and switch to the Go commands](#3-switch-to-the-go-commands).
-4. [Replace `package.json` and `Makefile` commands with tasks](#4-replace-scripts-with-tasks).
-5. [Convert Bash extensions to version 2 plugins](#5-convert-bash-extensions).
-6. [Delete `taito-config.sh`](#6-delete-taito-configsh).
+3. [Add the typed sections and switch to the Go commands](#phase-3-switch-to-the-go-commands).
+4. [Replace `package.json` and `Makefile` commands with tasks](#phase-4-replace-scripts-with-tasks).
+5. [Convert Bash extensions to version 2 plugins](#phase-5-convert-bash-extensions).
+6. [Delete `taito-config.sh`](#phase-6-delete-taito-configsh).
 
-## 1. Convert the configuration
+The [command name mapping](#command-name-mapping) at the end of the page
+lists the Go command for each 1.x command.
+
+## Phase 1: Convert the configuration
 
 `taito config migrate` runs `taito-config.sh` with Bash once for every
 environment, as Taito CLI 1.x does, and converts the result to `taito.yaml`.
@@ -41,7 +47,7 @@ It prints the file to stdout and a report to stderr.
 
 <Steps>
 
-1. Print the draft and read the report:
+1. Print the draft and read the report on your terminal:
 
    ```sh
    taito config migrate > taito.yaml.draft
@@ -62,21 +68,111 @@ It prints the file to stdout and a report to stderr.
 
 </Steps>
 
-The settings of the first environment in `taito_environments` (other than
-`local`) become the base configuration. The other environments get only their
-differences under `environments`; see
-[Environment overrides](/guides/configure/environment-overrides/).
+### What the migration writes
 
-Settings move to typed sections, such as `databases` and `links`, only when
-the conversion is lossless. Everything else that the 1.x plugins read stays in
-the [`legacy`](/reference/config/legacy/) block. Credentials and settings that
-nothing reads are dropped.
+- **Base configuration.** The settings of the first environment in
+  `taito_environments` (other than `local`) become the base configuration.
+  The other environments get only their differences under `environments`; see
+  [Environment overrides](/guides/configure/environment-overrides/).
+- **Typed sections.** Settings move to typed sections, such as `databases`
+  and `links`, only when the conversion is lossless.
+- **The `legacy` block.** Everything else that the 1.x plugins read stays in
+  the [`legacy`](/reference/config/legacy/) block.
+- **Dropped settings.** Credentials and settings that nothing reads are
+  dropped.
 
-Useful options: `--env dev,prod` migrates only the named environments,
-`--file PATH` names another `taito-config.sh`, `--no-user-config` skips
-`~/.taito/taito-config.sh`, and `--verbose` lists every name that a summary
-note of the report stands for. See
-[taito config migrate](/reference/cli/config/#taito-config-migrate).
+### Options of config migrate
+
+- `--env dev,prod` migrates only the named environments.
+- `--file PATH` names another `taito-config.sh`.
+- `--no-user-config` skips `~/.taito/taito-config.sh`.
+- `--verbose` lists every name that a summary note of the report stands for.
+
+See [taito config migrate](/reference/cli/config/#taito-config-migrate).
+
+### The details of the conversion
+
+<details>
+<summary>Example: two PostgreSQL databases</summary>
+
+```sh title="taito-config.sh"
+#!/bin/bash -e
+: "${taito_target_env:?}"
+taito_env=$taito_target_env
+
+taito_extensions="./extension"
+taito_plugins="npm db-proxy db1 db2 example"
+taito_project="example-project"
+taito_environments="dev prod"
+taito_containers="client server storage"
+taito_databases="database reportdb"
+taito_buckets="bucket"
+
+db_database_instance="common-postgres"
+db_database_type="pg"
+db_database_name="example_${taito_env}"
+db_database_host="localhost"
+db_database_port="5001"
+
+db_reportdb_instance="common-postgres"
+db_reportdb_type="pg"
+db_reportdb_name="reportdb_${taito_env}"
+db_reportdb_host="localhost"
+db_reportdb_proxy_port="5432"
+db_reportdb_port="5002"
+```
+
+`taito config migrate --no-user-config` prints:
+
+```yaml title="taito.yaml"
+version: 1
+databases:
+  database:
+    dialect: postgres
+    host: localhost
+    instance: common-postgres
+    name: example_dev
+    port: 5001
+  reportdb:
+    dialect: postgres
+    host: localhost
+    instance: common-postgres
+    name: reportdb_dev
+    port: 5002
+legacy:
+  plugins:
+    - npm
+    - db-proxy
+    - db1
+    - db2
+    - example
+  project: example-project
+  variables:
+    db_reportdb_proxy_port: '5432'
+    taito_buckets: bucket
+    taito_containers: client server storage
+    taito_environments: dev prod
+    taito_extensions: ./extension
+environments:
+  dev: {}
+  local:
+    databases:
+      database:
+        name: example_local
+      reportdb:
+        name: reportdb_local
+  prod:
+    databases:
+      database:
+        name: example_prod
+      reportdb:
+        name: reportdb_prod
+```
+
+`taito_environments` stays in `legacy.variables` because `taito.yaml` would
+otherwise export `dev local prod` instead of the declared `dev prod`.
+
+</details>
 
 <details>
 <summary>How the script is evaluated</summary>
@@ -184,95 +280,15 @@ with `--write`, and ends with `the converted configuration needs review`.
 
 </details>
 
-<details>
-<summary>Example: two PostgreSQL databases</summary>
+### Add the kubernetes section by hand
 
-```sh title="taito-config.sh"
-#!/bin/bash -e
-: "${taito_target_env:?}"
-taito_env=$taito_target_env
+The migration does not generate the `kubernetes` section. `taito_namespace`
+stays in `legacy.variables`, because naming a context in the `kubernetes`
+section stops Taito from creating the kube context named after the namespace.
 
-taito_extensions="./extension"
-taito_plugins="npm db-proxy db1 db2 example"
-taito_project="example-project"
-taito_environments="dev prod"
-taito_containers="client server storage"
-taito_databases="database reportdb"
-taito_buckets="bucket"
-
-db_database_instance="common-postgres"
-db_database_type="pg"
-db_database_name="example_${taito_env}"
-db_database_host="localhost"
-db_database_port="5001"
-
-db_reportdb_instance="common-postgres"
-db_reportdb_type="pg"
-db_reportdb_name="reportdb_${taito_env}"
-db_reportdb_host="localhost"
-db_reportdb_proxy_port="5432"
-db_reportdb_port="5002"
-```
-
-`taito config migrate --no-user-config` prints:
-
-```yaml title="taito.yaml"
-version: 1
-databases:
-  database:
-    dialect: postgres
-    host: localhost
-    instance: common-postgres
-    name: example_dev
-    port: 5001
-  reportdb:
-    dialect: postgres
-    host: localhost
-    instance: common-postgres
-    name: reportdb_dev
-    port: 5002
-legacy:
-  plugins:
-    - npm
-    - db-proxy
-    - db1
-    - db2
-    - example
-  project: example-project
-  variables:
-    db_reportdb_proxy_port: '5432'
-    taito_buckets: bucket
-    taito_containers: client server storage
-    taito_environments: dev prod
-    taito_extensions: ./extension
-environments:
-  dev: {}
-  local:
-    databases:
-      database:
-        name: example_local
-      reportdb:
-        name: reportdb_local
-  prod:
-    databases:
-      database:
-        name: example_prod
-      reportdb:
-        name: reportdb_prod
-```
-
-`taito_environments` stays in `legacy.variables` because `taito.yaml` would
-otherwise export `dev local prod` instead of the declared `dev prod`.
-
-</details>
-
-<Aside type="caution" title="The kubernetes section is not generated">
-  `taito_namespace` stays in `legacy.variables`, because naming a context in the
-  `kubernetes` section stops Taito from creating the kube context named after
-  the namespace. To use an existing context with the Go `kubernetes` commands,
-  add `kubernetes.context` and `kubernetes.namespace` by hand; the report
-  reminds you to.
-</Aside>
+To use an existing context with the Go `kubernetes` commands, add
+`kubernetes.context` and `kubernetes.namespace` by hand. The report reminds
+you to.
 
 ### If you cannot run the script: config import
 
@@ -284,19 +300,24 @@ It reads literal assignments, including quoted multiline values, and writes a
 taito config import > taito.draft.yaml
 ```
 
-Diagnostics on stderr name each assignment that it could not resolve, such as
-`taito-config.sh:18: db_database_name: translate the variable expansion to an environment override or task`.
+Diagnostics on stderr name each assignment that it could not resolve, such
+as:
+
+```text
+taito-config.sh:18: db_database_name: translate the variable expansion to an environment override or task
+```
+
 At the first construct that could change which later assignments run, such as
 a `case` block or a `source`, it stops and asks you to review the rest of the
 file by hand. Move conditional settings into `environments` and logic into
 [tasks](/extend/tasks/), then copy the reviewed draft into `taito.yaml`.
 
-## 2. Check the Taito CLI 1.x commands
+## Phase 2: Check the Taito CLI 1.x commands
 
 Once `taito.yaml` has a `legacy` block, the 1.x commands read it instead of
 `taito-config.sh`. `~/.taito/taito-config.sh` is still loaded after it.
 
-Run the project's usual 1.x commands locally and in a development
+Run the usual 1.x commands of your project locally and in a development
 environment, and check that they behave as before:
 
 ```sh
@@ -306,38 +327,52 @@ taito status:dev
 ```
 
 To see the steps of a 1.x command without running them, put `--plan` before
-the command: `taito --plan env apply:dev`.
-
-<Aside>
-  In the 1.x commands, an environment that `taito.yaml` does not define, such as
-  `pr-123`, gets the base configuration. The Go commands accept only the
-  environments declared under `environments`.
-</Aside>
-
-## 3. Switch to the Go commands
-
-The Go commands read the typed sections of `taito.yaml`, not
-`legacy.variables`. Add the sections that the project needs and that the
-migration does not create, such as `compose`, `kubernetes`, `images`,
-`secrets` and `deployments`; see
-[Write taito.yaml](/guides/configure/write-taito-yaml/). Then use the
-[new command names](#command-name-mapping).
-
-Check what each environment resolves to, and preview commands with `--plan`
-before you run them against a remote environment:
+the command:
 
 ```sh
-taito config validate
-taito config explain --env dev
-taito compose status --plan
+taito --plan env apply:dev
 ```
 
-## 4. Replace scripts with tasks
+In the 1.x commands, an environment that `taito.yaml` does not define, such
+as `pr-123`, gets the base configuration. The Go commands accept only the
+environments declared under `environments`.
+
+## Phase 3: Switch to the Go commands
+
+The Go commands read the typed sections of `taito.yaml`, not
+`legacy.variables`.
+
+<Steps>
+
+1. Add the sections that your project needs and that the migration does not
+   create, such as `compose`, `kubernetes`, `images`, `secrets` and
+   `deployments`. See
+   [Write taito.yaml](/guides/configure/write-taito-yaml/).
+
+2. Check what each environment resolves to:
+
+   ```sh
+   taito config validate
+   taito config explain --env dev
+   ```
+
+3. Use the [new command names](#command-name-mapping). Preview a command with
+   `--plan` before you run it against a remote environment:
+
+   ```sh
+   taito compose status --plan
+   ```
+
+</Steps>
+
+## Phase 4: Replace scripts with tasks
 
 Taito CLI 1.x ran `package.json` and `Makefile` scripts as commands, such as
-`taito lint`, `taito unit` or `taito info`. In the Go version, define them as
-[project tasks](/extend/tasks/) and run them with `taito task run NAME`. A
-task can still call `npm run`:
+`taito lint`, `taito unit` or `taito info`. In the Go version, you define
+them as [project tasks](/extend/tasks/) and run them with
+`taito task run NAME`.
+
+A task can still call `npm run`:
 
 ```yaml title="taito.yaml"
 version: 1
@@ -347,12 +382,25 @@ tasks:
     command: [npm, run, lint]
 ```
 
-## 5. Convert Bash extensions
+## Phase 5: Convert Bash extensions
 
 A 1.x extension is a directory of plugins whose handler files are named after
-commands and hooks (`db-connect-50`, `hooks/pre-50`). They still run, but the
-runtime prints `NOTE: extension DIR uses legacy handler files`, and
-`taito doctor` lists the enabled extensions.
+commands and hooks (`db-connect-50`, `hooks/pre-50`):
+
+<FileTree>
+
+- scripts
+  - extension
+    - db1
+      - db-connect-50 a handler of the db connect command
+      - hooks
+        - pre-50 a hook that runs before commands
+
+</FileTree>
+
+Handler files still run, but the runtime prints
+`NOTE: extension DIR uses legacy handler files`, and `taito doctor` lists the
+enabled extensions.
 
 <Aside type="caution" title="Plugin steps run only in 1.x commands">
   Version 2 plugin steps and hooks join the workflows of the 1.x commands, such
@@ -390,6 +438,8 @@ runtime prints `NOTE: extension DIR uses legacy handler files`, and
 
 </Steps>
 
+### What the draft looks like
+
 For a plugin with the handler file `db1/db-connect-50`, the draft is:
 
 ```yaml title="scripts/extension/db1/taito-plugin.yaml"
@@ -426,6 +476,8 @@ steps:
 
 </details>
 
+### Work through the TODO notes
+
 The TODO notes point out what the adapter cannot carry over:
 
 | Note                                                      | What to do                                                                                                                                                     |
@@ -437,16 +489,20 @@ The TODO notes point out what the adapter cannot carry over:
 | Uses a Bash helper with a `taito ext` equivalent          | Use the helper, such as `taito ext title`, `taito ext confirm`, `taito ext open`, `taito ext secret get`, `taito ext database env` or `taito ext run-on-host`. |
 | Uses a helper that only `legacyEnvironment` provides      | Keep `legacyEnvironment: true`, or rewrite the logic.                                                                                                          |
 
+### List the plugins in taito.yaml
+
 Version 2 plugins inside `taito_extensions` that `taito_plugins` enables keep
 working through the `legacy` block. To load them without it, list them under
-`plugins` in `taito.yaml`; `config migrate` does this for plugins without
-handler files or required settings. Extensions outside the project, such as a
-git or tarball source in `taito_extensions`, become
-[remote plugins](/extend/remote-plugins/) with a pinned source.
+`plugins` in `taito.yaml`. `config migrate` does this for plugins without
+handler files or required settings.
 
-## 6. Delete taito-config.sh
+Extensions outside the project, such as a git or tarball source in
+`taito_extensions`, become [remote plugins](/extend/remote-plugins/) with a
+pinned source.
 
-When the project works with `taito.yaml` alone, delete `taito-config.sh` and
+## Phase 6: Delete taito-config.sh
+
+When your project works with `taito.yaml` alone, delete `taito-config.sh` and
 any files that only it sourced. Move logic that remains, such as values
 computed at run time, into [tasks](/extend/tasks/) or
 [plugins](/extend/plugins/).
@@ -457,16 +513,16 @@ Taito CLI 1.x commands put the target and environment in an address, such as
 `db connect:server:dev`. The Go commands are grouped by tool and take the
 environment as `--env`, such as `taito database connect --env dev server`.
 
-<Aside>
-  The old command names keep working: a command that is not a Go command runs in
-  the compatibility runtime. A command marked "None" has no Go equivalent yet;
-  keep using the old name or write a [task](/extend/tasks/). Without a `legacy`
-  section and a `taito-config.sh`, the most used names (`start`, `stop`, `down`,
-  `restart`, `status`, `logs`, `shell`, `exec`, `db …`, `env …`, `secret show`,
-  `update` and `rotate`, `open LINK:ENV`) and the names of the project's tasks
-  (`taito test`) run their Go commands instead; see [Short
-  commands](/start/command-line-basics/#short-commands).
-</Aside>
+The old command names keep working: a command that is not a Go command runs
+in the compatibility runtime. A command marked "None" has no Go equivalent
+yet. Keep using the old name or write a [task](/extend/tasks/).
+
+Without a `legacy` section and a `taito-config.sh`, the most used names run
+their Go commands instead: `start`, `stop`, `down`, `restart`, `status`,
+`logs`, `shell`, `exec`, `db …`, `env …`, `secret show`, `update` and
+`rotate`, `open LINK:ENV`, and the names of the project's tasks
+(`taito test`). See
+[Short commands](/start/command-line-basics/#short-commands).
 
 <Aside type="caution" title="-o means --output">
   In the Go commands, `-o` is `--output` (`text` or `json`). In Taito CLI 1.x it
@@ -592,21 +648,31 @@ links of `link_urls` through the compatibility runtime, as before.
 
 ## Troubleshooting
 
-| Symptom                                                                     | Fix                                                                                                                          |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Review note `taito-config.sh lists no environments; select them with --env` | The script does not set `taito_environments` for `local`. Run again with `--env dev,prod,local`.                             |
-| `…/taito.yaml exists; use --force to replace it`                            | `--write` does not overwrite or merge. Compare with the printed draft, then pass `--force`.                                  |
-| `the converted configuration needs review`                                  | The draft does not load or validate; the error above it says why. Fix `taito-config.sh` or edit the draft printed on stdout. |
-| `no taito-config.sh found from …`                                           | Run the command in the project, or pass `--file`.                                                                            |
-| A Go command does not find a target that a 1.x command finds                | The Go commands read the typed sections only. Add the target to `compose`, `kubernetes`, `cloudRun` or `databases`.          |
-| `environment "pr-123" is not defined` from a Go command                     | The Go commands accept only declared environments. Add it under `environments`, or use the 1.x command.                      |
+- **Review note `taito-config.sh lists no environments; select them with --env`**
+  The script does not set `taito_environments` for `local`. Run again with
+  `--env dev,prod,local`.
+- **`…/taito.yaml exists; use --force to replace it`** `--write` does not
+  overwrite or merge. Compare with the printed draft, then pass `--force`.
+- **`the converted configuration needs review`** The draft does not load or
+  validate; the error above it says why. Fix `taito-config.sh` or edit the
+  draft printed on stdout.
+- **`no taito-config.sh found from …`** Run the command in the project, or
+  pass `--file`.
+- **A Go command does not find a target that a 1.x command finds.** The Go
+  commands read the typed sections only. Add the target to `compose`,
+  `kubernetes`, `cloudRun` or `databases`.
+- **`environment "pr-123" is not defined` from a Go command.** The Go
+  commands accept only declared environments. Add it under `environments`, or
+  use the 1.x command.
 
 See also [Troubleshooting](/guides/troubleshooting/).
 
-## Related
+## Next steps
 
-- [Taito CLI 1.x (Bash)](/legacy/taito-cli-1/)
-- [taito config migrate and import](/reference/cli/config/)
-- [taito extension migrate](/reference/cli/extension/#taito-extension-migrate)
-- [legacy section](/reference/config/legacy/)
-- [Write taito.yaml](/guides/configure/write-taito-yaml/)
+- [Write taito.yaml](/guides/configure/write-taito-yaml/): add the typed
+  sections that the Go commands read.
+- [Project tasks](/extend/tasks/): replace the scripts of the project.
+- [Taito CLI 1.x (Bash)](/legacy/taito-cli-1/): how the two versions differ.
+- [`taito config migrate` and `import`](/reference/cli/config/),
+  [`taito extension migrate`](/reference/cli/extension/#taito-extension-migrate)
+  and the [`legacy` section](/reference/config/legacy/): the reference.

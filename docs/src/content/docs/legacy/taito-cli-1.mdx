@@ -1,19 +1,21 @@
 ---
 title: Taito CLI 1.x (Bash)
-description: The Bash version of Taito CLI, how it differs from the Go version, and where to find its documentation.
+description: See how Taito CLI 1.x, the Bash version, differs from the Go version and where its docs are.
 sidebar:
   badge:
     text: Bash
     variant: note
 ---
 
-import { Aside, LinkCard } from '@astrojs/starlight/components';
+import { LinkCard } from '@astrojs/starlight/components';
 
-Taito CLI 1.x is the original, Bash-based version of Taito CLI. It reads
-project settings from `taito-config.sh`, a shell script, and implements its
-commands as chains of Bash handler files in plugins. Its commands use
-addresses such as `taito status:dev` or `taito db connect:server:prod`.
-Its documentation is at
+Taito CLI 1.x is the original, Bash-based version of Taito CLI. If your
+project has a `taito-config.sh`, it was made for 1.x.
+
+Taito CLI 1.x reads project settings from `taito-config.sh`, a shell script,
+and implements its commands as chains of Bash handler files in plugins. Its
+commands use addresses such as `taito status:dev` or
+`taito db connect:server:prod`. Its documentation is at
 [taitounited.github.io/taito-cli](https://taitounited.github.io/taito-cli/).
 
 <LinkCard
@@ -33,14 +35,22 @@ Its documentation is at
 | `package.json` and `Makefile` scripts as custom commands | [Project tasks](/extend/tasks/) in `taito.yaml`                            |
 | No preview of what a command runs                        | `--plan` and `--output json` on the commands that support them             |
 
-<Aside>
-  The Go version still runs most Taito CLI 1.x commands through its
-  compatibility runtime, in the tools container, so existing projects keep
-  working while you migrate. `taito --legacy-help` lists those commands. This
-  site documents the Go commands; for a 1.x command, see the 1.x documentation.
-</Aside>
+## Run 1.x commands with the Go version
 
-## Related
+The Go version still runs most Taito CLI 1.x commands through its
+compatibility runtime, in the tools container. Your existing projects keep
+working while you migrate.
+
+To list those commands, run:
+
+```sh
+taito --legacy-help
+```
+
+This site documents the Go commands. For a 1.x command, see the 1.x
+documentation.
+
+## Next steps
 
 - [Migrate to the Go version](/legacy/migrate/): convert `taito-config.sh` and
   learn the new command names.
@@ -48,3 +58,4 @@ Its documentation is at
   1.x commands run.
 - [Command-line basics](/start/command-line-basics/): the shape of the Go
   commands.
+- [CLI reference](/reference/cli/): every Go command.

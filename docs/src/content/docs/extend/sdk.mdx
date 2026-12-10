@@ -1,21 +1,22 @@
 ---
 title: Extension SDK and helper commands
-description: Write plugin steps in Go with the pkg/ext SDK, or in any language with the taito ext helper commands for prompts, secrets and databases.
+description: Write plugin steps in Go with the pkg/ext SDK, or in any language with the taito ext helper commands.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Plugin steps are executables that speak the
-[step protocol](/extend/plugins/#the-step-protocol). Go steps can use the
-`pkg/ext` package, which implements the protocol. Steps in other languages
-read the context file themselves and use the `taito ext` helper commands for
-prompts, secrets and database settings.
+Write the steps of your plugin without implementing the
+[step protocol](/extend/plugins/#the-step-protocol) by hand. In Go, you use
+the `pkg/ext` package, which implements the protocol.
+
+In other languages, you read the context file yourself and call the
+`taito ext` helper commands for prompts, secrets and database settings.
 
 ## Before you start
 
-- Read [Writing a plugin](/extend/plugins/) for the manifest and the step
-  protocol.
-- For Go, install the Go version that the
+- You know the manifest and the step protocol. See
+  [Writing a plugin](/extend/plugins/).
+- For Go, you have the Go version that the
   [go.mod of Taito CLI](https://github.com/TaitoUnited/taito-go/blob/main/go.mod)
   requires.
 
@@ -118,8 +119,9 @@ prompts, secrets and database settings.
 </Steps>
 
 The step needs `notify.webhook` among the secrets of the project, and the
-command must fetch it, as `env apply` does. Test the step with
-`exttest.Run` and `taito extension run`; see
+command must fetch it, as `env apply` does.
+
+To test the step, use `exttest.Run` and `taito extension run`. See
 [Testing a plugin](/extend/testing-plugins/).
 
 ## The Go SDK
@@ -145,13 +147,16 @@ package implements the step and secret store protocols.
 
 `ext.ServeSecretStore` takes care of the base64 encoding of values that are
 not text, and of the methods that the store keeps. `Read` returns
-`ext.ErrNotFound` for a missing secret. Context and output readers ignore
-fields that they do not know, so newer versions of Taito and the SDK can add
-fields; `protocol` changes only for breaking changes.
+`ext.ErrNotFound` for a missing secret.
+
+Context and output readers ignore fields that they do not know, so newer
+versions of Taito and the SDK can add fields. `protocol` changes only for
+breaking changes.
 
 ## Helper commands
 
-Steps in any language get the same prompts and output style from `taito ext`:
+Call `taito ext` from a step in any language to get the same prompts and
+output style as the built-in steps:
 
 | Command                                                              | Does                                                                                                                                                                   |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -164,29 +169,47 @@ Steps in any language get the same prompts and output style from `taito ext`:
 | `taito ext database env [--role app\|manager] [--password] [TARGET]` | Prints the connection settings of a database as `export database_SETTING=VALUE` lines for `type`, `name`, `host`, `port` and `username`, or JSON with `--output json`. |
 | `taito ext run-on-host [--background] COMMAND [ARG ...]`             | Runs a command on the host from the tools container.                                                                                                                   |
 
-- **Secrets** never pass through arguments. `secret get` reads the variable
-  that `secretEnv` gives the step, and `secret set` reads stdin and appends a
-  `secret` line to `TAITO_OUTPUT`. Both fail outside a step and for secrets
-  that the project does not declare. `secret get` prints an empty secret as
-  an empty line, and fails for a secret that the command did not fetch.
-  `secret set` stores the value as given: the method of the secret, such as
-  `random`, does not apply, so the step generates the value itself.
-- **`database env`** picks the database like `LookupDatabase`. It prints the
-  application user, or with `--role manager` the manager user, which owns the
-  schema, such as for migrations. `--password` adds `database_password`:
-  declare the secret of the password (`passwordSecret` or
-  `managerPasswordSecret` in the context) in `secretEnv`.
-- **`run-on-host`** in the tools container queues the command for the host: it
-  runs in the terminal after the command has finished successfully. With
-  `--background` it runs at once in a background shell on the host. On the
-  host and in CI/CD the command runs at once. In a remote environment with
-  `taito_host`, docker commands run at once on that host over ssh, in
-  `taito_host_dir`. The arguments are quoted, so pass a shell script as
-  `run-on-host bash -c 'SCRIPT'`.
-
 The reference of every helper command is [taito ext](/reference/cli/ext/).
 
+### Read and set secrets
+
+Secrets never pass through arguments. `secret get` reads the variable that
+`secretEnv` gives the step, and `secret set` reads stdin and appends a
+`secret` line to `TAITO_OUTPUT`.
+
+- Both fail outside a step and for secrets that the project does not declare.
+- `secret get` prints an empty secret as an empty line, and fails for a
+  secret that the command did not fetch.
+- `secret set` stores the value as given: the method of the secret, such as
+  `random`, does not apply, so the step generates the value itself.
+
+### Read database settings
+
+`database env` picks the database like `LookupDatabase`. It prints the
+application user, or with `--role manager` the manager user, which owns the
+schema, such as for migrations.
+
+`--password` adds `database_password`: declare the secret of the password
+(`passwordSecret` or `managerPasswordSecret` in the context) in `secretEnv`.
+
+### Run a command on the host
+
+`run-on-host` in the tools container queues the command for the host: it runs
+in the terminal after the command has finished successfully. With
+`--background` it runs at once in a background shell on the host.
+
+- On the host and in CI/CD the command runs at once.
+- In a remote environment with `taito_host`, docker commands run at once on
+  that host over ssh, in `taito_host_dir`.
+- The arguments are quoted, so pass a shell script as
+  `run-on-host bash -c 'SCRIPT'`.
+
 ## Steps in other languages
+
+Each example reads the context from `TAITO_CONTEXT` or calls the helper
+commands. The Bash example needs the secret of the manager password in
+`secretEnv` and `migrate.timestamp` among the secrets of the project.
+Otherwise `--password` and `secret set` fail.
 
 <Tabs>
   <TabItem label="Bash">
@@ -251,15 +274,10 @@ appendFileSync(
   </TabItem>
 </Tabs>
 
-<Aside>
-  The Bash example declares the secret of the manager password in `secretEnv`
-  and `migrate.timestamp` among the secrets of the project; otherwise
-  `--password` and `secret set` fail.
-</Aside>
+## Next steps
 
-## Related
-
-- [Writing a plugin](/extend/plugins/)
-- [Testing a plugin](/extend/testing-plugins/)
-- [taito ext reference](/reference/cli/ext/)
-- [Plugin manifest reference](/reference/config/plugin-manifest/)
+- [Testing a plugin](/extend/testing-plugins/): run a step against a context
+  file and in unit tests.
+- [Writing a plugin](/extend/plugins/): the manifest and the step protocol.
+- [`taito ext` commands](/reference/cli/ext/) and the
+  [plugin manifest](/reference/config/plugin-manifest/): the reference.

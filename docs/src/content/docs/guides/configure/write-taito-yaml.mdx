@@ -1,133 +1,74 @@
 ---
 title: Write taito.yaml
-description: Describe the databases, secrets, images, deployments, runtimes and tasks of a project in taito.yaml.
+description: Describe the containers, databases, deployments and links of your project in taito.yaml.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
-
-`taito.yaml` at the project root tells Taito CLI what the project consists of.
-Each top-level section configures one area, and you only add the sections that
-the project uses.
+Write a `taito.yaml` at the root of your project to tell Taito what the
+project consists of. Each top-level section configures one area, and you add
+only the sections that your project uses.
 
 ## Before you start
 
 - Read [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) for the
   model.
-- If the project has a `taito-config.sh`, generate a first version with
-  `taito config migrate` instead; see [Migrate to the Go version](/legacy/migrate/).
+- If your project has a `taito-config.sh`, generate a first version with
+  `taito config migrate` instead. See
+  [Migrate to the Go version](/legacy/migrate/).
 
-## Steps
+## Create the file
 
-<Steps>
+Create `taito.yaml` at the project root with the file format version:
 
-1. Create `taito.yaml` at the project root with the file format version:
-
-   ```yaml title="taito.yaml"
-   version: 1
-   ```
-
-   Taito finds the nearest `taito.yaml` in the current directory or its
-   parents, so you can run commands from any subdirectory. Relative paths in
-   the file start at the project root, except the Terraform `state` and
-   `backendConfigs`, which start at the module directory.
-
-2. Add the sections that the project needs. For example, a project that runs
-   locally with Docker Compose, and on Kubernetes in remote environments:
-
-   ```yaml title="taito.yaml"
-   version: 1
-
-   compose:
-     files: [compose.yaml]
-     projectName: example
-     targets:
-       web: app
-
-   kubernetes:
-     context: example-cluster
-     namespace: example
-     selector: project=example
-     targets:
-       web:
-         selector: app=web
-         container: app
-         controller: deployment/example-web
-
-   databases:
-     app:
-       dialect: postgres
-       host: 127.0.0.1
-       name: example
-       user: example_app
-       passwordEnv: APP_DB_PASSWORD
-       migrationsDirectory: database
-
-   links:
-     app:
-       url: https://example.com
-       description: The application
-   ```
-
-3. Add environments and override only what differs in each; see
-   [Environment overrides](/guides/configure/environment-overrides/):
-
-   ```yaml title="taito.yaml"
-   environments:
-     dev:
-       compose:
-         projectName: example-dev
-       kubernetes:
-         namespace: example-dev
-   ```
-
-4. Validate the file:
-
-   ```sh
-   taito config validate
-   ```
-
-</Steps>
-
-## Expected result
-
-`taito config validate` prints the path of the file when everything is valid:
-
-```text
-Valid configuration: /home/me/example/taito.yaml
+```yaml title="taito.yaml"
+version: 1
 ```
 
-It checks the base settings and every environment, and the manifests of the
-plugins that the project lists. Errors point at the line and column, and
-name the environment where the merged settings are invalid:
+Taito finds the nearest `taito.yaml` in the current directory or its parents,
+so you can run commands from any subdirectory.
 
-```text
-taito: /home/me/example/taito.yaml:14:7: environment "dev": kubernetes.namespace "Example_Dev" must be a lowercase DNS label of up to 63 characters
+Relative paths in the file start at the project root. The exceptions are the
+Terraform `state` and `backendConfigs`, which start at the module directory.
+
+## Add the sections that your project needs
+
+For example, this project runs locally with Docker Compose, and on Kubernetes
+in remote environments:
+
+```yaml title="taito.yaml"
+version: 1
+
+compose:
+  files: [compose.yaml]
+  projectName: example
+  targets:
+    web: app
+
+kubernetes:
+  context: example-cluster
+  namespace: example
+  selector: project=example
+  targets:
+    web:
+      selector: app=web
+      container: app
+      controller: deployment/example-web
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    user: example_app
+    passwordEnv: APP_DB_PASSWORD
+    migrationsDirectory: database
+
+links:
+  app:
+    url: https://example.com
+    description: The application
 ```
 
-Other commands check the base settings and the selected environment only.
-`taito config explain` shows what the file resolves to:
-
-```bash
-taito config explain --env dev
-```
-
-```text
-Configuration        /home/me/example/taito.yaml
-Version              1
-Environment          dev
-Compose              /home/me/example (compose.yaml)
-Compose name         example-dev
-Compose target       web → app
-Kubernetes           example-cluster (example-dev)
-Kubernetes selector  project=example
-Kubernetes target    web → project=example,app=web
-  Controller         deployment/example-web
-  Container          app
-Database             app (postgres, 127.0.0.1:5432/example)
-  Migrations         database
-```
-
-## The sections
+These are the sections that you can add:
 
 | Section        | Configures                                                                     |
 | -------------- | ------------------------------------------------------------------------------ |
@@ -149,44 +90,91 @@ Database             app (postgres, 127.0.0.1:5432/example)
 A complete example with every operational section is in
 [examples/go-operations/taito.yaml](https://github.com/TaitoUnited/taito-go/blob/main/examples/go-operations/taito.yaml).
 
-<Aside type="tip">
-  `taito config explain --env dev` shows the effective targets and task sources
-  of an environment, and `--plan` on any command shows the tool commands that
-  the configuration produces.
-</Aside>
+## Add environments
+
+Add an entry for each environment, and override only what differs in it:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    compose:
+      projectName: example-dev
+    kubernetes:
+      namespace: example-dev
+```
+
+Here `dev` uses its own Compose project name and Kubernetes namespace, and
+everything else comes from the base settings. See
+[Environment overrides](/guides/configure/environment-overrides/).
+
+## Validate the file
+
+Check the file after every change:
+
+```bash
+taito config validate
+```
+
+```text
+Valid configuration: /home/me/example/taito.yaml
+```
+
+The command checks the base settings, every environment, and the manifests of
+the plugins that the project lists. An error points at the line and column,
+and names the environment where the merged settings are invalid:
+
+```text
+taito: /home/me/example/taito.yaml:14:7: environment "dev": kubernetes.namespace "Example_Dev" must be a lowercase DNS label of up to 63 characters
+```
+
+Other commands check the base settings and the selected environment only.
+
+## See what the file resolves to
+
+Run `taito config explain` to see the settings of one environment after its
+overrides, including the effective targets and task sources:
+
+```bash
+taito config explain --env dev
+```
+
+```text
+Configuration        /home/me/example/taito.yaml
+Version              1
+Environment          dev
+Compose              /home/me/example (compose.yaml)
+Compose name         example-dev
+Compose target       web → app
+Kubernetes           example-cluster (example-dev)
+Kubernetes selector  project=example
+Kubernetes target    web → project=example,app=web
+  Controller         deployment/example-web
+  Container          app
+Database             app (postgres, 127.0.0.1:5432/example)
+  Migrations         database
+```
+
+To see the tool commands that the configuration produces, add `--plan` to any
+command.
 
 ## Troubleshooting
 
-- **`field NAME is not allowed here`:** sections are checked strictly, so a
+- **`field NAME is not allowed here`** Sections are checked strictly, so a
   misspelled field is an error, not ignored. Check the spelling and the
   indentation against the reference of the section.
-- **`set version to 1`:** the file has no `version: 1` at the top level.
-- **`… must be a path relative to the project root`:** paths in `taito.yaml`
+- **`set version to 1`** The file has no `version: 1` at the top level.
+- **`… must be a path relative to the project root`** Paths in `taito.yaml`
   cannot be absolute or leave the project directory.
-- **A command uses the wrong value:** run `taito config explain --env ENV` to
+- **A command uses the wrong value.** Run `taito config explain --env ENV` to
   see the settings after the environment overrides.
 
-## Related commands and settings
+## Next steps
 
-- [Validate and explain configuration](/guides/configure/validate-and-explain/)
-- [Environment overrides](/guides/configure/environment-overrides/)
-- [User and organization defaults](/guides/configure/user-and-organization-defaults/)
-- [Projects and taito.yaml](/concepts/projects-and-taito-yaml/)
-
-## Reference
-
-- [`version`](/reference/config/version/),
-  [`compose`](/reference/config/compose/),
-  [`kubernetes`](/reference/config/kubernetes/),
-  [`cloudRun`](/reference/config/cloud-run/),
-  [`databases`](/reference/config/databases/),
-  [`secrets`](/reference/config/secrets/),
-  [`images`](/reference/config/images/),
-  [`deployments`](/reference/config/deployments/),
-  [`tasks`](/reference/config/tasks/),
-  [`plugins`](/reference/config/plugins/),
-  [`links`](/reference/config/links/),
-  [`zone`](/reference/config/zone/),
-  [`environments`](/reference/config/environments/),
-  [`legacy`](/reference/config/legacy/)
-- [`taito config`](/reference/cli/config/)
+- [Environment overrides](/guides/configure/environment-overrides/): give
+  `dev` and `prod` their own values.
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  what the checks cover, and how to read the output.
+- [User and organization defaults](/guides/configure/user-and-organization-defaults/):
+  share settings between projects.
+- [`taito.yaml` reference](/reference/config/) and
+  [`taito config`](/reference/cli/config/): every section and field.

@@ -1,6 +1,6 @@
 ---
 title: DigitalOcean
-description: 'Use Taito CLI with DigitalOcean: DigitalOcean Kubernetes, the DigitalOcean Container Registry, managed databases over TLS and Terraform, with doctl for login.'
+description: Use Taito with DigitalOcean Kubernetes, the container registry, managed databases and Terraform.
 sidebar:
   badge:
     text: Experimental
@@ -9,9 +9,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Taito CLI works with DigitalOcean through `doctl`, kubectl, Helm, Terraform
-and Docker, and the generic sections of `taito.yaml`. You log in with
-`doctl`. DigitalOcean has no secret store of its own in Taito.
+On DigitalOcean you can operate DigitalOcean Kubernetes workloads, push images
+to the DigitalOcean Container Registry, connect to managed databases over TLS
+and apply Terraform. Taito runs `doctl`, kubectl, Helm, Terraform and Docker
+with the generic sections of `taito.yaml`, and you log in with `doctl`.
+DigitalOcean has no secret store of its own in Taito.
 
 <Aside type="caution" title="Experimental">
   Taito CLI is tested for DigitalOcean with mocked tools and local containers,
@@ -19,7 +21,7 @@ and Docker, and the generic sections of `taito.yaml`. You log in with
   status](/concepts/providers-and-plugins/#provider-status).
 </Aside>
 
-## What works with DigitalOcean
+## What works
 
 | Task                          | Support          | Commands and notes                                                           |
 | ----------------------------- | ---------------- | ---------------------------------------------------------------------------- |
@@ -45,7 +47,7 @@ tool.
 Install [doctl](https://docs.digitalocean.com/reference/doctl/how-to/install/),
 kubectl, and the tools that `taito doctor --env dev` lists. Create a personal
 access token in the [control panel](https://cloud.digitalocean.com/account/api/tokens),
-then:
+then authenticate:
 
 ```sh
 # doctl
@@ -64,9 +66,10 @@ Terraform's `digitalocean` provider reads the token from
 ## Configure taito.yaml
 
 This example uses a DigitalOcean Kubernetes context and a managed PostgreSQL
-database, which listens on a non-default port and requires TLS:
+database. Managed databases listen on a non-default port, such as `25060`, and
+require TLS, so set `port` and `postgresTLS.mode: require` (or `mysqlTLS`):
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {12,16-17}
 version: 1
 
 kubernetes:
@@ -98,7 +101,7 @@ environments:
 | `images`                | Images in `registry.digitalocean.com/REGISTRY/…`.                                          |
 | `databases`             | Managed PostgreSQL or MySQL, with `postgresTLS` or `mysqlTLS`.                             |
 
-## Common commands
+## Everyday commands
 
 ```sh
 # Open a client to the managed database
@@ -108,12 +111,12 @@ APP_DB_PASSWORD=… taito database connect --env dev app
 taito kubernetes status --env dev
 ```
 
-## Secret store
+## Store secrets
 
 Use Kubernetes secrets on the cluster (`secrets.NAME.kubernetes`); see
-[Kubernetes](/providers/kubernetes/#secret-store).
+[Kubernetes](/providers/kubernetes/#store-secrets).
 
-## 1.x compatibility plugins
+## Use the 1.x plugins
 
 Taito CLI 1.x projects and zones list `do` and `do-zone` in `legacy.plugins`.
 They run only through the compatibility runtime. See the
@@ -121,21 +124,19 @@ They run only through the compatibility runtime. See the
 [Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/) for
 details.
 
-## Limitations and troubleshooting
+## Limits and troubleshooting
 
 - Spaces and App Platform have no Go commands, and `do-storage` adds nothing.
-- **A database command times out:** managed databases accept connections only
+- **A database command times out.** Managed databases accept connections only
   from trusted sources. Add your IP address to the database's trusted sources,
   or run the command from inside the VPC.
 
-<Aside>
-  Managed databases use a non-default port, such as `25060`, and require TLS.
-  Set `port` and `postgresTLS.mode: require` (or `mysqlTLS`).
-</Aside>
+## Next steps
 
-## Related
-
-- [Kubernetes](/providers/kubernetes/)
-- [TLS and database proxies](/guides/databases/tls-and-proxies/)
-- [Create a zone](/guides/zones/create/)
-- [`databases` in taito.yaml](/reference/config/databases/)
+- [Kubernetes](/providers/kubernetes/): targets, port forwards and secrets on
+  the cluster.
+- [TLS and database proxies](/guides/databases/tls-and-proxies/): the TLS
+  options of the database commands.
+- [Create a zone](/guides/zones/create/): create the cluster and databases
+  from a template.
+- [`databases` in taito.yaml](/reference/config/databases/): the reference.

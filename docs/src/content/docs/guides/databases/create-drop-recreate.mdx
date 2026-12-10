@@ -1,24 +1,32 @@
 ---
 title: Create, drop and recreate
-description: Create, drop or recreate a configured database and disconnect its open sessions with taito database create, drop, recreate and kill.
+description: Create, drop or recreate a database on its server, and disconnect its open sessions.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
+Start over with an empty database, or create one that does not exist yet.
 `taito database create`, `drop` and `recreate` manage the database itself on
-its server, and `taito database kill` disconnects its sessions. A common use
-is to start over with an empty local database.
+its server, and `taito database kill` disconnects its sessions.
+
+<Aside type="danger">
+  `drop` and `recreate` delete all data in the database, and it cannot be
+  undone. Take a dump first with `taito database dump`; see [Dump, import and
+  restore](/guides/databases/dump-import-restore/).
+</Aside>
 
 ## Before you start
 
-- You can connect to the server; see [Connect and proxy](/guides/databases/connect/).
-  For a remote database, the commands start its proxy themselves.
-- The connection user may create and drop databases: in PostgreSQL the
-  `CREATEDB` privilege (and ownership of the database to drop it), in MySQL
-  the `CREATE` and `DROP` privileges. Taito connects as the same user as the
-  other database commands; see [Database users and roles](/guides/databases/users-and-roles/).
+- You can connect to the server; see
+  [Connect and proxy](/guides/databases/connect/). For a remote database, the
+  commands start its proxy themselves.
+- The connection user may create and drop databases. In PostgreSQL it needs
+  the `CREATEDB` privilege, and ownership of the database to drop it. In MySQL
+  it needs the `CREATE` and `DROP` privileges.
+- Taito connects as the same user as the other database commands; see
+  [Database users and roles](/guides/databases/users-and-roles/).
 
-## Steps
+## Start over with an empty local database
 
 <Steps>
 
@@ -28,11 +36,26 @@ is to start over with an empty local database.
    taito database recreate --plan app
    ```
 
-2. Recreate the local database and answer `y`:
+   ```text
+   # Configuration  /home/me/example/taito.yaml
+   # Environment    project defaults
+   cd /home/me/example && psql -h 127.0.0.1 -p 5432 -d postgres -U example_app -X -v ON_ERROR_STOP=1 -c 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = E'\''example'\''' -c 'DROP DATABASE IF EXISTS "example"' -c 'CREATE DATABASE "example"'
+   ```
+
+2. Recreate the local database. This deletes all of its data:
 
    ```bash
    taito database recreate app
    ```
+
+   Taito asks before it changes anything. Answer `y`:
+
+   ```text
+   recreate database "example" at 127.0.0.1:5432? [y/N]
+   ```
+
+   Any other answer than `y` or `yes` prints `Cancelled` and exits with
+   status 130.
 
 3. Bring the schema up to date again:
 
@@ -41,24 +64,6 @@ is to start over with an empty local database.
    ```
 
 </Steps>
-
-## Expected result
-
-The preview shows the client command:
-
-```text
-# Configuration  /home/me/example/taito.yaml
-# Environment    project defaults
-cd /home/me/example && psql -h 127.0.0.1 -p 5432 -d postgres -U example_app -X -v ON_ERROR_STOP=1 -c 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = E'\''example'\''' -c 'DROP DATABASE IF EXISTS "example"' -c 'CREATE DATABASE "example"'
-```
-
-Without `--plan`, Taito asks before changing anything:
-
-```text
-recreate database "example" at 127.0.0.1:5432? [y/N]
-```
-
-Any other answer than `y` or `yes` prints `Cancelled` and exits with status 130.
 
 ## What each command does
 
@@ -69,84 +74,79 @@ Any other answer than `y` or `yes` prints `Cancelled` and exits with status 130.
 | `taito database recreate TARGET` | Disconnects the sessions, `DROP DATABASE IF EXISTS`, `CREATE DATABASE`      | `DROP DATABASE IF EXISTS; CREATE DATABASE` |
 | `taito database kill TARGET`     | Disconnects every other session of the database with `pg_terminate_backend` | Not supported                              |
 
-PostgreSQL cannot drop the database that it is connected to, so these commands
-connect to a maintenance database: `postgres` by default, or the one that
-`maintenanceDatabase` names. MySQL commands connect to the `mysql` database.
-
 The commands create or drop only the database and run no migrations. They
 create users and grant privileges only for a database whose `roles.manager`
 has a password setting; see
 [Create the users with the database](/guides/databases/users-and-roles/#create-the-users-with-the-database).
 
+## Confirm in scripts and CI/CD
+
 `create`, `drop`, `recreate` and `kill` ask for confirmation. Without a
-terminal, for example in CI/CD, pass `--yes` to confirm.
+terminal, for example in CI/CD, they fail with
+`pass --yes to confirm when stdin is not a terminal`. Confirm explicitly:
 
-## Variations
+```bash
+taito database recreate --yes app
+```
 
-<Tabs>
-  <TabItem label="Scripts and CI/CD">
-    Without a terminal, the commands fail with
-    `pass --yes to confirm when stdin is not a terminal`. Confirm explicitly:
+`--yes` drops the database without a question, so check the target and
+`--env` of the command first.
 
-    ```bash
-    taito database recreate --yes app
-    ```
+## Recreate a remote database
 
-  </TabItem>
-  <TabItem label="Remote database">
-    Select the environment with `--env`. The command starts the proxy of the
-    database and stops it afterwards:
+Select the environment with `--env`. The command starts the proxy of the
+database and stops it afterwards:
 
-    ```bash
-    taito database recreate --env dev app
-    ```
+```bash
+taito database recreate --env dev app
+```
 
-  </TabItem>
-  <TabItem label="Maintenance database">
-    A managed server may not have a `postgres` database that you can use. Name
-    another database for create, drop and recreate:
+This deletes all data of the `dev` database. The confirmation question names
+the database and its address, so read it before you answer.
 
-    ```yaml title="taito.yaml"
-    databases:
-      app:
-        dialect: postgres
-        host: 127.0.0.1
-        name: example
-        maintenanceDatabase: template1
-    ```
+## Choose the maintenance database
 
-  </TabItem>
-</Tabs>
+PostgreSQL cannot drop the database that it is connected to, so these commands
+connect to a maintenance database: `postgres` by default. MySQL commands
+connect to the `mysql` database.
 
-<Aside type="caution">
-  `drop` and `recreate` delete all data in the database. Take a dump first with
-  `taito database dump`; see [Dump, import and
-  restore](/guides/databases/dump-import-restore/).
-</Aside>
+A managed PostgreSQL server may not have a `postgres` database that you can
+use. Name another database for create, drop and recreate with
+`maintenanceDatabase`:
+
+```yaml title="taito.yaml" {6}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    maintenanceDatabase: template1
+```
 
 ## Troubleshooting
 
-- **`database kill is unsupported for mysql`:** `kill` supports PostgreSQL
-  only. End MySQL sessions with `taito database connect` and `KILL`.
-- **`permission denied to create database`:** the connection user lacks
-  `CREATEDB`. Use a user that has it, for example by overriding `user` in an
-  environment, or ask the server's administrator.
-- **`database "…" is being accessed by other users`:** a session reconnected
-  between the disconnect and the drop, for example a running application.
-  Stop the application (`taito compose stop web`), then run the command again.
-- **`choose a maintenance database other than "…"`:** `maintenanceDatabase`
-  is the database itself; name another one.
-- **`maintenanceDatabase` is rejected for MySQL:** the setting is
+- **`database kill is unsupported for mysql`**
+  `kill` supports PostgreSQL only. End MySQL sessions with
+  `taito database connect` and `KILL`.
+- **`permission denied to create database`**
+  The connection user lacks `CREATEDB`. Use a user that has it, for example by
+  overriding `user` in an environment, or ask the server's administrator.
+- **`database "…" is being accessed by other users`**
+  A session reconnected between the disconnect and the drop, for example a
+  running application. Stop the application (`taito compose stop web`), then
+  run the command again.
+- **`choose a maintenance database other than "…"`**
+  `maintenanceDatabase` is the database itself. Name another one.
+- **`maintenanceDatabase` is rejected for MySQL.** The setting is
   PostgreSQL-only.
 
-## Related commands and settings
+## Next steps
 
-- [Connect and proxy](/guides/databases/connect/)
-- [Dump, import and restore](/guides/databases/dump-import-restore/)
-- [Schema migrations with Sqitch](/guides/databases/migrations/)
-- [Database users and roles](/guides/databases/users-and-roles/)
-
-### Reference
-
-- [`taito database` commands](/reference/cli/database/)
-- [`databases` settings](/reference/config/databases/)
+- [Dump, import and restore](/guides/databases/dump-import-restore/): save
+  the data before you drop a database, and load it back.
+- [Schema migrations with Sqitch](/guides/databases/migrations/): deploy the
+  schema to the new database.
+- [Database users and roles](/guides/databases/users-and-roles/): let
+  `create` make the users of the database too.
+- [`taito database` commands](/reference/cli/database/) and
+  [`databases` settings](/reference/config/databases/): the reference.

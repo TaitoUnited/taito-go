@@ -15,23 +15,32 @@ Every page is an `.mdx` file under `docs/src/content/docs/`, and its path is its
 URL: `guides/databases/connect.mdx` is served at
 `/taito-go/guides/databases/connect/`.
 
-| Directory           | Sidebar group                 | Contents                                                                   |
-| ------------------- | ----------------------------- | -------------------------------------------------------------------------- |
-| `start/`            | Start here                    | What Taito is, installation, quick start, command-line basics              |
-| `concepts/`         | Concepts                      | One page per concept                                                       |
-| `guides/`           | Guides                        | Task-oriented guides, one subdirectory per subgroup                        |
-| `providers/`        | Cloud providers and platforms | One page per provider                                                      |
-| `extend/`           | Extend Taito                  | Tasks, plugins, remote plugins, SDK, templates                             |
-| `legacy/`           | Legacy version                | Taito CLI 1.x and the migration guide                                      |
-| `reference/`        | Reference                     | Plugin catalogue, exit codes, glossary                                     |
-| `reference/cli/`    | Reference → CLI commands      | **Generated.** One page per command group, plus global options             |
-| `reference/config/` | Reference → taito.yaml        | **Generated.** One page per `taito.yaml` section, plus the plugin manifest |
-| `tutorial/`         | Tutorial                      | The course, `NN-name.mdx`                                                  |
-| `contributing/`     | Contributing                  | Architecture, development setup, testing, docs, releases                   |
+| Directory           | Topic and sidebar group          | Contents                                                            |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------- |
+| `start/`            | Docs → Get started               | What Taito is and why, installation, quick start, core commands     |
+| `concepts/`         | Docs → Concepts                  | One page per concept                                                |
+| `guides/`           | Docs → one group per stage       | Task-oriented guides, one subdirectory per group                    |
+| `providers/`        | Docs → Providers                 | One page per provider                                               |
+| `tutorial/`         | Tutorial                         | The course, `NN-name.mdx`                                           |
+| `kb/`               | Knowledge base → Troubleshooting | One article per problem or question                                 |
+| `recipes/`          | Knowledge base → Recipes         | Short, copyable answers                                             |
+| `legacy/`           | Knowledge base → Migration       | Taito CLI 1.x and the migration guide                               |
+| `reference/`        | Reference → More                 | Automation, exit codes, plugin catalogue, glossary                  |
+| `reference/cli/`    | Reference → CLI commands         | **Generated.** One page per command group, plus global options      |
+| `reference/config/` | Reference → taito.yaml           | **Generated.** One page per `taito.yaml` section, plus the manifest |
+| `extend/`           | Extend → Extend Taito            | Tasks, plugins, remote plugins, SDK, templates                      |
+| `contributing/`     | Extend → Contribute              | Architecture, development setup, testing, docs, releases            |
 
-The sidebar is defined in `docs/astro.config.mjs`. Add a new hand-written page to
-it explicitly; the generated `reference/cli/` and `reference/config/` groups use
-`autogenerate`. JSON Schemas for editors are served from `docs/public/schema/`
+The site has five topics, shown as tabs in the header: **Docs**, **Tutorial**,
+**Knowledge base**, **Reference** and **Extend**. Each topic has its own
+sidebar, with flat groups that follow the life of a project: set it up,
+develop locally, create environments, deploy, operate.
+
+The topics and their sidebars are defined in `docs/astro.config.mjs`, with the
+[starlight-sidebar-topics](https://github.com/HiDeoo/starlight-sidebar-topics)
+plugin. Add a new hand-written page to its topic explicitly; a page that is in
+no topic fails the build. The generated `reference/cli/` and
+`reference/config/` groups use `autogenerate`. JSON Schemas for editors are served from `docs/public/schema/`
 at `/taito-go/schema/taito.schema.json` and
 `/taito-go/schema/taito-plugin.schema.json`.
 
@@ -64,35 +73,114 @@ decided but not built yet, write it as it will be, and add the difference to
 published before the code catches up. Where the design is still open, describe
 what the code does today.
 
+## Voice
+
+The docs speak to one reader who has a task to finish. Write to that reader
+directly.
+
+- **Say "you".** "You start the containers with `taito compose start`", not
+  "the containers are started" or "the user starts". Taito is "Taito", never
+  "we".
+- **Use the present tense and the active voice.** "Taito runs
+  `docker compose up`", not "Taito will run" or "is run by".
+- **Open with what the page is for.** The first one or two sentences say what
+  you can do with the page and when you need it. No heading comes before them.
+- **Keep paragraphs short.** Two or three sentences. Start a new paragraph for
+  a new thought.
+- **Follow a claim with an example.** After "each environment overrides only
+  what differs", show the override: "For example, `prod` might only set a
+  larger `replicas`."
+- **State limits and defaults plainly.** "A proxy closes after 60 minutes",
+  not "proxies may eventually time out".
+- **Give the reason when it is not obvious.** "Pipe the value in, so that it
+  stays out of your shell history."
+- **Use "you can" for an option and the imperative for a step.** "You can
+  leave `files` out." "Add a `compose` section."
+- **Leave out filler.** No "simply", "just", "easily", "please note", "in
+  order to", and no promises of how easy something is.
+
+Before and after:
+
+```text
+Before: The compose commands run Docker Compose with the files that the
+        compose section gives, so every developer starts the project the
+        same way.
+
+After:  Start the whole project with one command. Taito reads the Compose
+        files from taito.yaml, so everyone on your team starts it the same
+        way.
+```
+
 ## Page templates
+
+Every page has a `description` that starts with a verb and fits on two lines:
+"Start, stop and restart the local containers of a project." It shows under
+the title and in search results.
 
 ### Guide
 
-1. A one-sentence summary.
-2. **Before you start:** prerequisites and links to concepts.
-3. **Steps:** numbered with `<Steps>`, with copy-ready commands.
-4. **Expected result:** what the user should see.
-5. **Variations:** per provider or environment, in `<Tabs>`.
-6. **Troubleshooting:** symptoms and fixes.
-7. **Related commands and settings.**
+A guide helps you finish one task.
 
-[Write taito.yaml](/guides/configure/write-taito-yaml/) is an example.
+1. **Opening:** one or two sentences on what you get done and when you need
+   it.
+2. **Before you start** (only when there is something to prepare): a short
+   list of what you need, with links to the concepts.
+3. **Task sections:** each heading names what you do, such as "Start the
+   project" or "Check the containers". Use `<Steps>` when a section has more
+   than one action. Show what you should see after a command, in a `text`
+   block, where it confirms that the step worked.
+4. **Variants** per provider, environment or operating system go in `<Tabs>`.
+5. **Troubleshooting** (only for problems that readers of this page hit): the
+   message in bold, then the fix. Longer cases belong in the
+   [knowledge base](/kb/).
+6. **Next steps:** two to four links, each with a few words on why you would
+   follow it. The last one is the reference page of the commands or settings.
+
+Do not use the headings "Steps", "Expected result", "Common errors", "Related
+commands and settings" or "Reference". They say nothing about the page, and
+they make every table of contents look the same.
+
+[Start, stop and restart](/guides/local-development/start-and-stop/) is the
+example to follow.
 
 ### Concept
 
-**What it is**, **why it exists**, **how it relates to other concepts** (with a
-diagram where useful), and **where to configure it**. Explain a concept once,
-on its concept page, and link to it from everywhere else.
+A concept page explains one idea of Taito.
+
+1. **Opening:** a definition in one sentence, then why it exists.
+2. **An example** early on: the smallest `taito.yaml` or command that shows
+   the idea.
+3. **How it works** and **how it relates to other concepts**, with a diagram
+   where the relation is easier to see than to read.
+4. **Where you configure it.**
+5. **Next steps.**
+
+Explain a concept once, on its concept page, and link to it from everywhere
+else. [Environments](/concepts/environments/) is the example to follow.
+
+### Knowledge base article
+
+An article answers one question or fixes one problem. Its title is the
+question or the problem as you would search for it: "Fix 'configure compose in
+taito.yaml'", not "Compose configuration errors". It opens with what the
+symptom means, gives each cause its own heading with the fix under it, and
+ends with next steps.
+
+### Recipe
+
+A recipe is a short, copyable answer: one paragraph on when you need it, the
+configuration or commands, and a sentence on how it works. No prerequisites
+section and no troubleshooting.
 
 ### Reference
 
-Reference pages are generated (see below), with three exceptions written by
+Reference pages are generated (see below), with these exceptions written by
 hand: the [plugin catalogue](/reference/plugin-catalogue/),
-[exit codes and errors](/reference/exit-codes/) and the
-[glossary](/reference/glossary/). A generated command page has the synopsis,
-description, options, examples and a link to the global options. A generated
-configuration page has a field table (name, type, required, default,
-description), validation rules and an example.
+[exit codes and errors](/reference/exit-codes/),
+[automation](/reference/automation/) and the [glossary](/reference/glossary/).
+A generated command page has the synopsis, description, options, examples and
+a link to the global options. A generated configuration page has a field table
+(name, type, required, default, description), validation rules and an example.
 
 ## Generated pages
 
@@ -140,36 +228,58 @@ keep the generated pages current.
   [legacy pages](/legacy/migrate/) and clearly labelled compatibility notes,
   such as the plugin steps that join 1.x workflows, use 1.x addresses.
 - Use the terms of the [glossary](/reference/glossary/) and sentence-case
-  headings. End every page with a **Related** section of links.
-- Write plain, concise technical English. Use descriptive headings: they are
-  anchors and search results.
+  headings. Headings are anchors and search results, so they name the task or
+  the thing.
 - Never document a flag or field that the code does not have. Check the
   [CLI reference](/reference/cli/) and the
   [taito.yaml reference](/reference/config/), or `taito COMMAND --help`.
 - Give every code block a language: `sh` for commands, `yaml` for
   configuration, `text` for output. Add a `title` for file contents, such as
   `title="taito.yaml"` after the language.
-- Use the Starlight components, imported from
-  `@astrojs/starlight/components`, where they help; see
-  [Components](#components).
+- In a longer `taito.yaml` example, mark the lines that the text is about:
+  `{4-6}` after the language highlights lines, and `ins={3}` and `del={2}`
+  mark what you add and remove.
+- Write a list of features or options as a bold lead-in and a sentence:
+  "**One command set.** Commands are grouped by what they act on."
 
 ### Components
 
-| Component              | Use it for                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| `Steps`                | A procedure that the reader follows in order. Not for exercises or ordered lists of facts.  |
-| `Tabs` and `TabItem`   | The same thing in several variants: per provider, environment, operating system or dialect. |
-| `Aside`                | One thing the reader must not miss: a note, a `tip`, a `caution` or a `danger`.             |
-| `CardGrid`, `LinkCard` | Navigation on landing pages. Other pages end with a plain **Related** list.                 |
+The Starlight components come from `@astrojs/starlight/components`, and the
+site's own from `@components/…`.
 
-- Keep asides rare and short: at most a few on a page, with a `title` when the
-  default (Note, Tip, Caution) says too little. Use `caution` for data loss,
-  security and surprising behaviour, and `tip` for a shortcut.
+| Component                      | Use it for                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| `Steps`                        | A procedure that you follow in order. Not for exercises or ordered lists of facts.          |
+| `Tabs` and `TabItem`           | The same thing in several variants: per provider, environment, operating system or dialect. |
+| `Aside`                        | One thing you must not miss.                                                                |
+| `FileTree`                     | The layout of a project or a plugin.                                                        |
+| `CardGrid`, `LinkCard`, `Card` | Navigation on landing and overview pages. Other pages end with a **Next steps** list.       |
+| `Terminal`                     | What Taito prints in a terminal, with its colours: `doctor`, a plan, a help text.           |
+| `Figure`                       | A diagram from `src/components/diagrams/`, with a caption.                                  |
+
+- **Asides are rare.** At most two on a page, each one or two sentences. Use
+  them for three things only: scope ("This applies to PostgreSQL."), a limit,
+  or danger. Leave the title out unless the type's own (Note, Tip, Caution,
+  Danger) says too little. Everything else is a normal sentence in the text.
+- Use `caution` for data loss, security and surprising behaviour, and `danger`
+  for what cannot be undone.
 - Do not put a whole section in an aside or in tabs, and do not nest
   components more than one level (code blocks and lists inside them are fine).
 - Every page is also served as Markdown. `docs/src/pages/[...slug].md.ts`
-  converts `Steps`, `Tabs`, `Aside`, `Card` and `LinkCard`; add a conversion
-  there before you use another component.
+  converts the components above; add a conversion there before you use
+  another one.
+
+### Diagrams and terminal samples
+
+- A diagram is an Astro component in `docs/src/components/diagrams/` that
+  draws an inline SVG with the colours of the theme (`currentColor` and the
+  `--sl-color-*` variables), so that it works in the dark and the light theme.
+  Wrap it in `<Figure caption="…">`; the caption is what the Markdown version
+  of the page shows, so it must say what the diagram says.
+- A terminal sample is the real output of the command, saved with its colours
+  in `docs/src/samples/NAME.ansi` and shown with
+  `<Terminal sample="NAME" title="taito doctor" />`. Regenerate the samples
+  with `docs/scripts/samples.sh` when the output changes.
 
 ### Links
 
@@ -192,10 +302,13 @@ keep the generated pages current.
   low and a high tone for each theme, and greys with a little of the same hue.
   The light theme uses a slightly darker green (`#007a39`) for link text, to
   reach a contrast of 4.5:1 on white.
-- **Fonts:** body text uses Geist and headings use Geist Pixel. Both are
-  installed from `@fontsource` packages and listed in `customCss` in
-  `docs/astro.config.mjs`, so the site loads no fonts from other hosts. Geist
-  Pixel has one weight, so headings are not bold.
+- **Fonts:** text and section headings use Geist. The page title and the site
+  name use Geist Pixel, the brand face, which has one weight, so they are not
+  bold. Both are installed from `@fontsource` packages and listed in
+  `customCss` in `docs/astro.config.mjs`, so the site loads no fonts from
+  other hosts.
+- **Measure:** body text is larger than Starlight's default and the column is
+  narrower, for reading long pages.
 
 Check a change to the theme in both themes, with the theme switch in the page
 header.
@@ -213,6 +326,8 @@ and plays a key sound.
   the one that matches the theme of the operating system.
 - **Landing page:** `docs/src/components/Hero.astro` puts the "prompt on green"
   keycap in the hero.
+- **Topic tabs:** `docs/src/components/Header.astro` adds the row of topics
+  under the page header.
 - **Page header:** `docs/src/components/SiteTitle.astro` draws the word "taito"
   as five keys. The keys only play; the "CLI" text after them is the link to
   the landing page.
@@ -277,8 +392,9 @@ Markdown, because agents read that version.
   Markdown at its path with `.md` instead of the trailing slash
   (`/index.md` for the landing page). It removes MDX imports and comments,
   turns Starlight components into plain Markdown and makes links absolute.
-- **Copy page:** `docs/src/components/PageTitle.astro` adds **Copy page** and
-  **View as Markdown** under each page title, and
+- **Page title:** `docs/src/components/PageTitle.astro` shows the sidebar group
+  of the page above its title and its `description` below it, and adds **Copy
+  page** and **View as Markdown**, and
   `docs/src/components/Head.astro` adds a `<link rel="alternate"
 type="text/markdown">` to each page.
 - **Agents guide:** [Using Taito with AI agents](/guides/ai-agents/) has the

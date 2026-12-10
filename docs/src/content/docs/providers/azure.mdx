@@ -1,6 +1,6 @@
 ---
 title: Azure
-description: 'Use Taito CLI with Microsoft Azure: AKS through kubectl and Helm, Azure Container Registry, Terraform, and Azure databases with TLS or Microsoft Entra ID tokens.'
+description: Use Taito with AKS, Azure Container Registry, Terraform and Azure databases on Microsoft Azure.
 sidebar:
   badge:
     text: Experimental
@@ -9,10 +9,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Taito CLI works with Azure through Azure's own tools and the generic sections
-of `taito.yaml`: kubectl (with `kubelogin`) and Helm for AKS, Docker for Azure
-Container Registry, and Terraform for the rest. You log in with the Azure CLI.
-Azure Key Vault is not a secret store of Taito.
+On Azure you can operate AKS workloads with kubectl (with `kubelogin`) and
+Helm, push images to Azure Container Registry, apply Terraform and connect to
+Azure databases over TLS. Taito runs Azure's own tools with the generic
+sections of `taito.yaml`, and you log in with the Azure CLI. Azure Key Vault
+is not a secret store of Taito.
 
 <Aside type="caution" title="Experimental">
   Taito CLI is tested for Azure with mocked tools and local containers, and has
@@ -20,7 +21,7 @@ Azure Key Vault is not a secret store of Taito.
   status](/concepts/providers-and-plugins/#provider-status).
 </Aside>
 
-## What works with Azure
+## What works
 
 | Task                          | Support          | Commands and notes                                                          |
 | ----------------------------- | ---------------- | --------------------------------------------------------------------------- |
@@ -103,7 +104,7 @@ environments:
 | `images`                | Images in Azure Container Registry (`NAME.azurecr.io/…`).                 |
 | `databases`             | Azure Database for PostgreSQL or MySQL, with `postgresTLS` or `mysqlTLS`. |
 
-## Common commands
+## Everyday commands
 
 With Microsoft Entra ID authentication, an access token is the database
 password. Put it in the variable that `passwordEnv` names:
@@ -113,43 +114,54 @@ export APP_DB_PASSWORD="$(az account get-access-token --resource-type oss-rdbms 
 taito database connect --env dev app
 ```
 
+Check the AKS workloads that match `kubernetes.selector`:
+
 ```sh
-# Check the AKS workloads that match kubernetes.selector
 taito kubernetes status --env dev
 ```
 
-## Secret store
+## Store secrets
 
 The `secrets` section of `taito.yaml` supports Kubernetes and Google Secret
-Manager only. On Azure, use Kubernetes secrets on AKS
-(`secrets.NAME.kubernetes`; see [Kubernetes](/providers/kubernetes/#secret-store)),
-or Key Vault outside Taito, for example through the Azure Key Vault provider
-for the Secrets Store CSI Driver.
+Manager only. On Azure, choose one of these:
 
-## 1.x compatibility plugins
+- **Kubernetes secrets** on AKS, with `secrets.NAME.kubernetes`; see
+  [Kubernetes](/providers/kubernetes/#store-secrets).
+- **Key Vault** outside Taito, for example through the Azure Key Vault
+  provider for the Secrets Store CSI Driver.
+
+## Use the 1.x plugins
 
 Taito CLI 1.x projects and zones list Azure plugins in `legacy.plugins`:
 `azure`, `azure-ci`, `azure-secrets` and `azure-zone`. They run only through
-the compatibility runtime. `azure-secrets` provides only an access token for
-Azure databases; it does not read or write Key Vault. See the
-[plugin catalogue](/reference/plugin-catalogue/#azure) and the
+the compatibility runtime.
+
+`azure-secrets` provides only an access token for Azure databases. It does
+not read or write Key Vault.
+
+See the [plugin catalogue](/reference/plugin-catalogue/#azure) and the
 [Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/) for
 details.
 
-## Limitations and troubleshooting
+## Limits and troubleshooting
 
-- `taito secret read`, `secret write` and `secret generate` cannot reach Key Vault.
+- `taito secret read`, `secret write` and `secret generate` cannot reach Key
+  Vault.
 - There is no Go database proxy for private Azure databases. Reach them
   through a VPN, or a `kubernetes` proxy to a pod that can reach them.
 - `azure-storage` and `azure-monitoring` have no Go commands.
-- **`kubectl` asks for a device login or fails with `exec plugin` errors:** run
-  `kubelogin convert-kubeconfig -l azurecli` after `az aks get-credentials`.
-- **The database rejects the password:** Entra ID tokens are short-lived; fetch a
-  new one.
+- **`kubectl` asks for a device login or fails with `exec plugin` errors.**
+  Run `kubelogin convert-kubeconfig -l azurecli` after
+  `az aks get-credentials`.
+- **The database rejects the password.** Entra ID tokens are short-lived.
+  Fetch a new one.
 
-## Related
+## Next steps
 
-- [Kubernetes](/providers/kubernetes/)
-- [GitLab, Bitbucket and Azure Pipelines](/guides/ci-cd/gitlab-bitbucket-azure/)
-- [TLS and database proxies](/guides/databases/tls-and-proxies/)
-- [`databases` in taito.yaml](/reference/config/databases/)
+- [Kubernetes](/providers/kubernetes/): targets, port forwards and secrets on
+  AKS.
+- [TLS and database proxies](/guides/databases/tls-and-proxies/): the TLS
+  options of the database commands.
+- [GitLab, Bitbucket and Azure Pipelines](/guides/ci-cd/gitlab-bitbucket-azure/):
+  build and deploy in CI.
+- [`databases` in taito.yaml](/reference/config/databases/): the reference.

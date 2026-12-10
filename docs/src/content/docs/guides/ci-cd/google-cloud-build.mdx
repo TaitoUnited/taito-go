@@ -1,25 +1,27 @@
 ---
 title: Google Cloud Build
-description: Run taito commands as Google Cloud Build steps with the ci-gcp image, authenticated as the build's service account.
+description: Run taito commands as Google Cloud Build steps with the ci-gcp image, without stored keys.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-Run each `taito` command as a Cloud Build step with the `ci-gcp` image. The
-image's entry point is `taito`, so a step with `args: [deploy, …]` runs
-`taito deploy …`. Steps authenticate as the build's service account through
-the metadata server, so there are no keys to store.
+Deploy from Google Cloud Build by running each `taito` command as a build
+step with the `ci-gcp` image. The image's entry point is `taito`, so a step
+with `args: [deploy, …]` runs `taito deploy …`.
+
+Steps authenticate as the build's service account through the metadata
+server, so there are no keys to store.
 
 ## Before you start
 
 - The repository has a `taito.yaml` that passes `taito config validate`.
-- Connect the repository to Cloud Build and create a trigger, in the console
-  or with Terraform. Taito does not create triggers.
-- Grant the build's service account the roles that the commands need, for
+- The repository is connected to Cloud Build and has a trigger, created in
+  the console or with Terraform. Taito does not create triggers.
+- The build's service account has the roles that the commands need, for
   example Artifact Registry Writer, Kubernetes Engine Developer, Cloud Run
   Developer, and the roles of the resources that Terraform manages.
 
-## Steps
+## Add the build configuration
 
 <Steps>
 
@@ -69,15 +71,15 @@ the metadata server, so there are no keys to store.
 
 </Steps>
 
-## Expected result
-
 Each step's log shows the output of the tools that Taito runs. Cloud Build
 stops at the first failed step.
+
+## Match the kubeconfig context
 
 The kubeconfig context that `get-credentials` writes is
 `gke_PROJECT_LOCATION_CLUSTER`, so set `kubernetes.context` to it:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {4}
 environments:
   dev:
     kubernetes:
@@ -85,37 +87,47 @@ environments:
       namespace: acme-dev
 ```
 
-## Variations
+## Build images
 
-- **Docker:** Cloud Build mounts the Docker socket into every step, so
-  `image bake` works without extra setup. For Buildx caches, create a
-  `docker-container` builder in an earlier step and set `images.NAME.builder`.
-- **Image pull time:** mirror the CI image from `ghcr.io` to Artifact Registry
-  and use the mirror as the step `name`.
-- **Cloud SQL migrations:** if the database has a `proxy.cloudSQL` section,
-  the migration starts the Cloud SQL Auth Proxy itself. Grant the build's
-  service account the Cloud SQL Client role:
+Cloud Build mounts the Docker socket into every step, so `image bake` works
+without extra setup. For Buildx caches, create a `docker-container` builder in
+an earlier step and set `images.NAME.builder`.
 
-  ```yaml title="cloudbuild.yaml"
-  - id: migrate
-    name: ghcr.io/taitounited/taito-cli:ci-gcp
-    args: [database, migrate, deploy, --env, $_ENV, app]
-  ```
+## Migrate a Cloud SQL database
 
-  See [TLS and database proxies](/guides/databases/tls-and-proxies/).
+If the database has a `proxy.cloudSQL` section, the migration starts the
+Cloud SQL Auth Proxy itself. Grant the build's service account the Cloud SQL
+Client role:
+
+```yaml title="cloudbuild.yaml"
+- id: migrate
+  name: ghcr.io/taitounited/taito-cli:ci-gcp
+  args: [database, migrate, deploy, --env, $_ENV, app]
+```
+
+See [TLS and database proxies](/guides/databases/tls-and-proxies/).
+
+## Shorten the image pull
+
+Mirror the CI image from `ghcr.io` to Artifact Registry and use the mirror as
+the step `name`.
 
 ## Troubleshooting
 
-- **`PERMISSION_DENIED` from gcloud or Terraform:** the build's service
+- **`PERMISSION_DENIED` from gcloud or Terraform.** The build's service
   account lacks a role. The error names the missing permission.
-- **`error: context "…" does not exist`:** the kubeconfig was written outside
+- **`error: context "…" does not exist`** The kubeconfig was written outside
   `/workspace`, or `kubernetes.context` differs from the context name.
-- **A substitution is empty:** user-defined substitutions start with `_`, and
+- **A substitution is empty.** User-defined substitutions start with `_`, and
   `$COMMIT_SHA` is empty in builds that you start by hand with
   `gcloud builds submit`.
 
-## Related commands and settings
+## Next steps
 
-- [How CI pipelines call Taito](/guides/ci-cd/overview/)
-- [Google Cloud](/providers/google-cloud/)
-- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
+  give the build its secret values.
+- [Google Cloud](/providers/google-cloud/): everything Taito does with Google
+  Cloud.
+- [How CI pipelines call Taito](/guides/ci-cd/overview/): the commands of a
+  pipeline, the CI images and how Taito behaves in CI.
+- [CLI reference](/reference/cli/): the reference.

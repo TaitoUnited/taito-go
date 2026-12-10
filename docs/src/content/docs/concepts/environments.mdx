@@ -1,21 +1,28 @@
 ---
 title: Environments and overrides
-description: Environments such as dev and prod share the base settings of taito.yaml and override only what differs; --env selects one.
+description: Describe your project once, and let each environment override only what differs.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-An environment is one place where the project runs, such as your computer,
-a dev server or production. In `taito.yaml`, environments share the base
-settings and override only the values that differ.
+import Figure from '@components/Figure.astro';
+import EnvironmentMerge from '@components/diagrams/EnvironmentMerge.astro';
 
-## What it is
+An environment is one place where your project runs: your computer, a dev
+server, production. In `taito.yaml`, all environments share the same base
+settings, and each one overrides only the values that differ.
+
+Environments of one project are mostly alike. They have the same services,
+databases and deployment steps, with different hosts, namespaces, credentials
+and sizes. Writing only the differences keeps them alike by default, and makes
+the differences easy to review.
+
+## An example
 
 The top-level sections of `taito.yaml` are the **base settings**. Each entry
-under `environments` is a partial copy of those sections with the values that
-differ in that environment:
+under `environments` holds the values that differ in that environment:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {15-23}
 version: 1
 
 kubernetes:
@@ -41,49 +48,60 @@ environments:
         port: 6000
 ```
 
-`--env NAME` selects an environment. Taito merges `environments.NAME` onto the
-base settings, validates the result, and runs the command with it. Without
-`--env`, commands use the base settings as they are.
+Here `prod` uses another cluster and another database port. Everything else,
+such as the database name and user, is the same as in `dev`.
 
-The merge rules:
+## Select an environment
 
-- **Mappings merge key by key, at any depth.** `environments.prod.databases.app.port`
-  changes only the port; the other fields of `app` keep their base values.
-- **Lists and plain values replace** the base value. A list is not appended
+You select an environment with `--env`:
+
+```bash
+taito database connect --env prod app
+```
+
+Taito merges `environments.prod` onto the base settings, validates the result
+and runs the command with it. Without `--env`, a command uses the base
+settings as they are.
+
+<Figure caption="Taito merges the overrides of the selected environment onto the base settings, validates the result, and runs the command with it.">
+  <EnvironmentMerge />
+</Figure>
+
+To see the result of the merge before a command uses it, run
+`taito config explain --env prod`.
+
+## How overrides merge
+
+- **Mappings merge key by key, at any depth.** For example,
+  `environments.prod.databases.app.port` changes only the port. The other
+  fields of `app` keep their base values.
+- **Lists and plain values replace the base value.** A list is not appended
   to.
-- **`null` removes** a key, so that the field is unset or its default
-  applies.
+- **`null` removes a key**, so that the field is unset or its default applies.
 - **Plugins merge by name.** An environment changes the settings of a plugin
   through `environments.NAME.plugins.PLUGIN.settings`.
-- **Some keys cannot be overridden:** `version`, `environments` and `zone`.
 
-<Aside type="tip">
-  `taito config explain --env NAME` prints the result of the merge, so you can
-  check an override before a command uses it.
+<Aside>
+  Three keys cannot be overridden: `version`, `environments` and `zone`.
 </Aside>
-
-## Why it exists
-
-Environments of one project are mostly alike: the same services, databases and
-deployment steps, with different hosts, namespaces, credentials and sizes.
-Writing only the differences keeps them alike by default, and makes the
-differences easy to review.
 
 ## Kinds of environments
 
-### The local environment
+### Your local environment
 
 Commands without `--env` use the base settings, so the base settings usually
 describe local development: the Compose project, databases on `127.0.0.1` and
-local links. You can also add an explicit `local` entry under `environments`
-and select it with `--env local`.
+local links. You can also add a `local` entry under `environments` and select
+it with `--env local`.
 
 ### Named remote environments
 
-`dev`, `test`, `stag`, `prod` or any other name made of letters, digits, `.`,
-`_` and `-`, starting with a letter or digit. An environment that only uses
-the base settings still needs an entry, such as `dev: {}`, because `--env`
-accepts only defined environments:
+You can name an environment `dev`, `test`, `stag`, `prod` or anything else
+made of letters, digits, `.`, `_` and `-`, starting with a letter or digit.
+
+`--env` accepts only environments that are defined. An environment that uses
+the base settings as they are still needs an entry, such as `dev: {}`.
+Otherwise the command stops:
 
 ```text
 taito: environment "pr-123" is not defined
@@ -91,48 +109,34 @@ taito: environment "pr-123" is not defined
 
 ### Pull request and feature environments
 
-<Aside title="Not built in">
-  Short-lived environments, such as one per pull request, are not built in, and
-  names are literal: there are no patterns such as `pr-*`.
-</Aside>
-
-Define a fixed set of names, such as `feat1` and `feat2`, and point their
-overrides at the resources they use.
+Short-lived environments, such as one per pull request, are not built in, and
+names are literal: there are no patterns such as `pr-*`. Define a fixed set
+of names instead, such as `feat1` and `feat2`, and point their overrides at
+the resources they use.
 
 ### Environments that share resources
 
-An environment can point at the same resources as another, for example a
-canary that deploys a second Helm release into the production namespace. It
-overrides only what makes it different, such as the release name. See the
-examples in
-[Environment overrides](/guides/configure/environment-overrides/#variations).
+An environment can point at the same resources as another. For example, a
+canary can deploy a second Helm release into the production namespace, and
+override only the release name. See the examples in
+[Environment overrides](/guides/configure/environment-overrides/).
 
-## How it relates to other concepts
-
-```text
-base settings ──┐
-                ├─ merge ─► validate ─► effective configuration ─► command
-environments.dev┘
-```
+## How environments relate to other concepts
 
 - **[Projects and taito.yaml](/concepts/projects-and-taito-yaml/):** the base
   settings are the top-level sections of the file.
 - **[Targets](/concepts/targets/):** an environment can add, change or remove
   targets, such as a database that exists only in production.
-- **[Secrets](/concepts/secrets/):** the `secrets` section is overridden like
+- **[Secrets](/concepts/secrets/):** you override the `secrets` section like
   any other, so each environment can read its secrets from its own store.
-- **[Zones](/concepts/zones/):** environments usually run in a zone; their
+- **[Zones](/concepts/zones/):** environments usually run in a zone. Their
   overrides name its cluster, project or database server.
 
-## Where to configure it
+## Next steps
 
-- `environments` in `taito.yaml`. See
-  [Environment overrides](/guides/configure/environment-overrides/).
-- `taito config explain --env NAME` shows the result of the merge, and
-  `taito config validate` checks every environment. See
-  [Validate and explain configuration](/guides/configure/validate-and-explain/).
-
-## Reference
-
-- [`environments`](/reference/config/environments/)
-- [Global options](/reference/cli/global-options/): `--env`
+- [Environment overrides](/guides/configure/environment-overrides/): write
+  the `environments` section of your project.
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  check every environment before you use it.
+- [`environments`](/reference/config/environments/) and
+  [`--env`](/reference/cli/global-options/): the reference.

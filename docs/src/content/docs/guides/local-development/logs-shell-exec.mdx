@@ -1,65 +1,90 @@
 ---
 title: Logs, shell and exec
-description: Follow container logs, open a shell, or run a command in a running or new local container with taito compose logs, shell, exec and run.
+description: Follow the logs, open a shell or run a command in a local container with taito compose.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
-Use `taito compose logs`, `shell`, `exec` and `run` to look inside the
-containers of the local Docker Compose environment without typing the Compose
-project name and files.
+Look inside the containers of your local project without typing the Compose
+project name and files. You follow logs, open a shell, run a command in a
+running container, or run one in a new container.
 
 ## Before you start
 
-- The project has a `compose` section in `taito.yaml`; see
+- Your project has a `compose` section in `taito.yaml`. See
   [Start, stop and restart](/guides/local-development/start-and-stop/).
 - For `logs`, `shell` and `exec`, the containers are running
   (`taito compose start`). `run` starts a new container and does not need one.
 
-## Steps
+## Follow the logs
 
-<Steps>
+Follow the logs of a service:
 
-1. Follow the logs of a service:
+```bash
+taito compose logs web
+```
 
-   ```bash
-   taito compose logs web
-   ```
+You see the last 400 lines, and new lines as they arrive, until you press
+Ctrl-C.
 
-   This shows the last 400 lines and keeps following new ones until Ctrl-C.
+## Open a shell
 
-2. Open a shell in the running container of the service:
+Open a shell in the running container of a service:
 
-   ```bash
-   taito compose shell web
-   ```
+```bash
+taito compose shell web
+```
 
-   The shell is `/bin/sh`. Type `exit` to leave it.
+The shell is always `/bin/sh`. Type `exit` to leave it. For another shell, use
+`exec`:
 
-3. Run a single command in the running container:
+```bash
+taito compose exec web bash
+```
 
-   ```bash
-   taito compose exec web npm test
-   ```
+## Run a command in a running container
 
-   Everything after the service name is the command and its arguments.
+Everything after the service name is the command and its arguments:
 
-4. Run a command in a new, temporary container instead, for example a
-   migration or a one-off script when the service is not running:
+```bash
+taito compose exec web npm test
+```
 
-   ```bash
-   taito compose run web npm run migrate
-   ```
+## Run a command in a new container
 
-</Steps>
+When the service is not running, run a migration or a one-off script in a
+new, temporary container instead:
 
-## Expected result
+```bash
+taito compose run web npm run migrate
+```
+
+`run` starts only the service itself, without the services it depends on, and
+removes the container when the command ends. The first word of the command
+replaces the entrypoint of the image.
 
 `logs`, `exec` and `run` print the output of the container and exit with the
-status of the command, so they work in scripts. `shell` gives you an
-interactive prompt inside the container.
+status of the command, so they work in scripts.
 
-## How the commands differ
+## Choose a replica
+
+When a service runs several replicas, choose one with `--index`. Indexes
+start at zero, so `--index 1` is the second replica:
+
+```bash
+taito compose exec --index 1 web env
+taito compose logs --index 1 web
+```
+
+<Aside>
+  Put options before the service name. Everything after the service name goes to
+  the command in the container.
+</Aside>
+
+## See what a command runs
+
+Add `--plan` to see the Docker Compose command without running it. Each
+command maps to one Docker Compose command:
 
 | Command                          | Container                          | Docker Compose command                             |
 | -------------------------------- | ---------------------------------- | -------------------------------------------------- |
@@ -70,82 +95,52 @@ interactive prompt inside the container.
 
 - `exec`, `shell` and `run` add `-T` (no pseudo-terminal) when the output is
   not a terminal, for example when you pipe the output to another command.
-- `--index` counts from zero; Docker Compose counts replicas from one, so
-  `--index 1` becomes `--index 2` in the Compose command.
-- `run` starts only the service itself (`--no-deps`), and the first word of
-  the command replaces the entrypoint of the image.
+- Docker Compose counts replicas from one, so `--index 1` becomes `--index 2`
+  in the Compose command.
 
-## Variations
+## Do the same in a remote environment
 
-<Tabs>
-  <TabItem label="Replicas">
-    When a service runs several replicas, choose one with `--index`. Indexes
-    start at zero, so `--index 1` is the second replica. Put options before
-    the service name: everything after the service name goes to the command.
+For containers in remote environments, use the commands of the runtime:
 
-    ```bash
-    taito compose exec --index 1 web env
-    taito compose logs --index 1 web
-    ```
+```bash
+taito kubernetes logs --env dev web
+taito kubernetes shell --env dev web
+taito cloud-run logs --env dev web
+```
 
-  </TabItem>
-  <TabItem label="Another shell">
-    `shell` always starts `/bin/sh`. For another shell, use `exec`:
-
-    ```bash
-    taito compose exec web bash
-    ```
-
-  </TabItem>
-  <TabItem label="Remote environments">
-    For containers in remote environments, use the commands of the runtime:
-
-    ```bash
-    taito kubernetes logs --env dev web
-    taito kubernetes shell --env dev web
-    taito cloud-run logs --env dev web
-    ```
-
-    See [Kubernetes operations](/guides/deploy/kubernetes/) and
-    [Cloud Run](/guides/deploy/cloud-run/).
-
-  </TabItem>
-</Tabs>
+See [Kubernetes operations](/guides/deploy/kubernetes/) and
+[Cloud Run](/guides/deploy/cloud-run/).
 
 ## Troubleshooting
 
-- **Docker Compose reports that the service is not running:** start the
+- **Docker Compose reports that the service is not running.** Start the
   project with `taito compose start`, or use `taito compose run` instead of
   `exec`.
-- **`/bin/sh` is not found:** the image has no shell, for example a
+- **`/bin/sh` is not found.** The image has no shell, for example a
   distroless image. Run a command that the image has with `taito compose exec`
   or `taito compose run`.
-- **Options go to the wrong command:** options after the service name belong
+- **Options go to the wrong command.** Options after the service name belong
   to the command in the container. Write `taito compose exec --index 1 web ls`,
   not `taito compose exec web --index 1 ls`.
-- **The output has no colours or the prompt is missing:** the output is not a
+- **The output has no colors or the prompt is missing.** The output is not a
   terminal, so Taito passed `-T`. Run the command directly in a terminal.
-- **`--plan is passed on to the command, not used by taito`:** `--plan`, or
+- **`--plan is passed on to the command, not used by taito`** `--plan`, or
   `--env` with an environment of `taito.yaml`, came after the service name of
   `exec` or `run`. Taito refuses the command with exit status 2 and prints the
   corrected command line; nothing runs. Put the option before the service
   name, as in `taito compose exec --plan web env`, or put `--` before the
   service name to pass it on to the command unchanged.
-- **`taito: --env is passed on to the command`:** a warning, not an error.
-  `--env NAME=VALUE` (or `--output`) after the service name goes to the
+- **`taito: --env is passed on to the command`** This is a warning, not an
+  error. `--env NAME=VALUE` (or `--output`) after the service name goes to the
   command in the container, which is usually what you want.
 
-<Aside type="tip">
-  Add `--plan` to see the Docker Compose command without running it.
-</Aside>
+## Next steps
 
-## Related commands and settings
-
-- [Start, stop and restart](/guides/local-development/start-and-stop/)
-- [Copy files to and from containers](/guides/local-development/copy-files/)
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-
-### Reference
-
-- [`taito compose` commands](/reference/cli/compose/)
-- [`compose` settings](/reference/config/compose/)
+- [Copy files to and from containers](/guides/local-development/copy-files/):
+  move files between your computer and a container.
+- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):
+  rebuild a container that is out of date.
+- [Kubernetes operations](/guides/deploy/kubernetes/): logs and shells in
+  remote environments.
+- [`taito compose` commands](/reference/cli/compose/) and
+  [`compose` settings](/reference/config/compose/): the reference.

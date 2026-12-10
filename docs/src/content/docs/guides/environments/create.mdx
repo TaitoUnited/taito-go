@@ -1,118 +1,139 @@
 ---
 title: Create an environment
-description: Initialize and provision a remote environment, such as dev or prod, with taito environment init and taito environment apply and the workflows of deployments.lifecycle.
+description: Initialize and provision a remote environment, such as dev or prod, with taito environment.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
-`taito environment init` and `taito environment apply` create the resources of
-a remote environment by running the deployment workflows that
-`deployments.lifecycle` names in `taito.yaml`. A workflow is an ordered list
-of Terraform modules, Helm releases and tasks.
+Create the resources of a remote environment, such as `dev` or `prod`, with
+two commands. `taito environment init` and `taito environment apply` run the
+deployment workflows that `deployments.lifecycle` names in `taito.yaml`. A
+workflow is an ordered list of Terraform modules, Helm releases and tasks.
 
 ## Before you start
 
-- Read [Environments and overrides](/concepts/environments/). An environment
-  must be declared under `environments` in `taito.yaml`; Taito does not create
-  environments such as `pr-123` on the fly.
+- The environment is declared under `environments` in `taito.yaml`. Taito does
+  not create environments such as `pr-123` on the fly. See
+  [Environments and overrides](/concepts/environments/).
 - The infrastructure that the environment runs on exists, such as a
   Kubernetes cluster or a Google Cloud project. See
   [Create a zone](/guides/zones/create/).
 - You are signed in to the providers that the workflow uses, for example with
-  `gcloud auth login`, and the Kubernetes context of `kubernetes.context` exists
-  in your kubeconfig. Taito runs `terraform`, `helm` and the task commands on
-  your machine with your credentials.
-- `taito doctor --env dev` reports the tools that the environment needs.
+  `gcloud auth login`, and the Kubernetes context of `kubernetes.context`
+  exists in your kubeconfig. Taito runs `terraform`, `helm` and the task
+  commands on your machine with your credentials.
+- You have the tools that the environment needs. `taito doctor --env dev`
+  reports them.
 
-## Steps
+## Describe the workflows
+
+Describe the Terraform modules and Helm releases of the project, and the
+workflows that run them, under `deployments`. Then map the environment
+commands to workflows under `deployments.lifecycle`:
+
+```yaml title="taito.yaml" {23-31}
+version: 1
+
+kubernetes:
+  context: example-cluster
+  namespace: example-dev
+
+deployments:
+  terraform:
+    bootstrap:
+      directory: infra/bootstrap
+      backendConfigs: [dev.backend.tfvars]
+    infra:
+      directory: infra/app
+      backendConfigs: [dev.backend.tfvars]
+  helm:
+    app:
+      name: example
+      chart: charts/app
+      values: [charts/dev-values.yaml]
+      install: true
+      wait: true
+      imageTagValue: image.tag
+  workflows:
+    bootstrap:
+      - terraform: bootstrap
+    provision:
+      - terraform: infra
+      - helm: app
+  lifecycle:
+    init: bootstrap
+    apply: provision
+
+environments:
+  dev: {}
+  prod:
+    kubernetes:
+      context: example-prod-cluster
+      namespace: example-prod
+    deployments:
+      terraform:
+        bootstrap:
+          backendConfigs: [prod.backend.tfvars]
+        infra:
+          backendConfigs: [prod.backend.tfvars]
+      helm:
+        app:
+          values: [charts/prod-values.yaml]
+```
+
+A step without `action` applies a Terraform module (`terraform apply`) or
+installs or upgrades a Helm release (`helm upgrade`). `lifecycle` accepts the
+keys `init`, `apply`, `output`, `info` and `destroy`.
+
+Validate the configuration, including every environment:
+
+```bash
+taito config validate
+```
+
+## Preview what the environment runs
 
 <Steps>
 
-1. Describe the Terraform modules and Helm releases of the project, and the
-   workflows that run them, under `deployments`. Then map the environment
-   commands to workflows under `deployments.lifecycle`:
-
-   ```yaml title="taito.yaml"
-   version: 1
-
-   kubernetes:
-     context: example-cluster
-     namespace: example-dev
-
-   deployments:
-     terraform:
-       bootstrap:
-         directory: infra/bootstrap
-         backendConfigs: [dev.backend.tfvars]
-       infra:
-         directory: infra/app
-         backendConfigs: [dev.backend.tfvars]
-     helm:
-       app:
-         name: example
-         chart: charts/app
-         values: [charts/dev-values.yaml]
-         install: true
-         wait: true
-         imageTagValue: image.tag
-     workflows:
-       bootstrap:
-         - terraform: bootstrap
-       provision:
-         - terraform: infra
-         - helm: app
-     lifecycle:
-       init: bootstrap
-       apply: provision
-
-   environments:
-     dev: {}
-     prod:
-       kubernetes:
-         context: example-prod-cluster
-         namespace: example-prod
-       deployments:
-         terraform:
-           bootstrap:
-             backendConfigs: [prod.backend.tfvars]
-           infra:
-             backendConfigs: [prod.backend.tfvars]
-         helm:
-           app:
-             values: [charts/prod-values.yaml]
-   ```
-
-   A step without `action` applies a Terraform module (`terraform apply`) or
-   installs or upgrades a Helm release (`helm upgrade`). `lifecycle` accepts the
-   keys `init`, `apply`, `output`, `info` and `destroy`.
-
-2. Validate the configuration, including every environment:
-
-   ```bash
-   taito config validate
-   ```
-
-3. Preview the commands that the environment would run:
+1. Print the commands that the environment would run:
 
    ```bash
    taito environment apply --env dev --plan
    ```
 
-4. Ask the providers what would change, without changing anything. This runs
-   `terraform plan` for Terraform steps and a client-side
-   `helm upgrade --dry-run=client --hide-secret` for Helm steps:
+   You see the commands in order, one per line, after a header that names the
+   configuration and environment:
+
+   ```text
+   # Configuration  /home/me/example/taito.yaml
+   # Environment    dev
+   cd /home/me/example/infra/app && terraform init -reconfigure -backend-config=dev.backend.tfvars
+   cd /home/me/example/infra/app && terraform apply
+   cd /home/me/example && helm --kube-context example-cluster --namespace example-dev upgrade --install --wait --values /home/me/example/charts/dev-values.yaml example /home/me/example/charts/app
+   ```
+
+2. Ask the providers what would change, without changing anything:
 
    ```bash
    taito environment apply --env dev --dry-run
    ```
 
-5. Run the one-time initialization, if the project has one:
+   This runs `terraform plan` for Terraform steps and a client-side
+   `helm upgrade --dry-run=client --hide-secret` for Helm steps.
+
+</Steps>
+
+## Initialize and provision
+
+<Steps>
+
+1. Run the one-time initialization, if the project has one:
 
    ```bash
    taito environment init --env dev
    ```
 
-6. Provision the environment:
+2. Provision the environment:
 
    ```bash
    taito environment apply --env dev
@@ -120,114 +141,94 @@ of Terraform modules, Helm releases and tasks.
 
 </Steps>
 
-## Expected result
+Taito runs the steps in order and stops at the first one that fails, with
+that command's exit status. Terraform asks for its own approval before
+applying unless the module's `applyOptions` include `-auto-approve`.
 
-`--plan` prints the commands in order, one per line, after a header that names
-the configuration and environment:
-
-```text
-# Configuration  /home/me/example/taito.yaml
-# Environment    dev
-cd /home/me/example/infra/app && terraform init -reconfigure -backend-config=dev.backend.tfvars
-cd /home/me/example/infra/app && terraform apply
-cd /home/me/example && helm --kube-context example-cluster --namespace example-dev upgrade --install --wait --values /home/me/example/charts/dev-values.yaml example /home/me/example/charts/app
-```
-
-Without `--plan`, Taito runs the steps in order and stops at the first one
-that fails, with that command's exit status. Terraform asks for its own
-approval before applying unless the module's `applyOptions` include
-`-auto-approve`.
-
-## Variations
-
-<Tabs>
-  <TabItem label="Pin an image tag">
-    Pass `--image-tag` to give every step the same image revision. Terraform
-    modules receive it in the variable that `imageTagVariable` names, and Helm
-    releases in the value that `imageTagValue` names (here
-    `--set-string image.tag=1.2.3`):
-
-    ```bash
-    taito environment apply --env dev --image-tag 1.2.3
-    ```
-
-  </TabItem>
-  <TabItem label="Run a task">
-    A workflow step can run a task of `tasks` or of a plugin, for example to
-    seed data after the release is up. Tasks take no `action`. Add the task
-    and the step to the configuration above:
-
-    ```yaml title="taito.yaml"
-    tasks:
-      seed:
-        description: Load the demo data
-        command: [npm, run, seed]
-
-    deployments:
-      workflows:
-        provision:
-          - terraform: infra
-          - helm: app
-          - task: seed
-    ```
-
-    `--dry-run` skips task steps; use `--plan` to preview them. The task
-    gets the name of the selected environment in `TAITO_ENV`; see
-    [the selected environment](/extend/tasks/#the-selected-environment).
-
-  </TabItem>
-  <TabItem label="CI/CD">
-    In a pipeline, select the environment from the branch and let Terraform
-    apply without a prompt through the module's options:
-
-    ```yaml title="taito.yaml"
-    deployments:
-      terraform:
-        infra:
-          directory: infra/app
-          applyOptions: [-auto-approve]
-    ```
-
-    See [How CI pipelines call Taito](/guides/ci-cd/overview/).
-
-  </TabItem>
-</Tabs>
-
-<Aside type="note" title="Secrets are not generated">
-  In the Go version, `environment apply` only runs its workflow. It does not
-  generate or save secrets. Generate each secret with `taito secret generate`,
-  or create them in Terraform; see [Generate and rotate
+<Aside>
+  `environment apply` only runs its workflow. It does not generate or save
+  secrets. Generate each secret with `taito secret generate`, or create them in
+  Terraform; see [Generate and rotate
   secrets](/guides/secrets/generated-secrets/).
 </Aside>
 
+## Pin an image tag
+
+Pass `--image-tag` to give every step the same image revision:
+
+```bash
+taito environment apply --env dev --image-tag 1.2.3
+```
+
+Terraform modules receive the tag in the variable that `imageTagVariable`
+names, and Helm releases in the value that `imageTagValue` names. Here, Helm
+gets `--set-string image.tag=1.2.3`.
+
+## Run a task in the workflow
+
+A workflow step can run a task of `tasks` or of a plugin, for example to seed
+data after the release is up. Tasks take no `action`. Add the task and the
+step to the configuration above:
+
+```yaml title="taito.yaml" {11}
+tasks:
+  seed:
+    description: Load the demo data
+    command: [npm, run, seed]
+
+deployments:
+  workflows:
+    provision:
+      - terraform: infra
+      - helm: app
+      - task: seed
+```
+
+`--dry-run` skips task steps; use `--plan` to preview them. The task gets the
+name of the selected environment in `TAITO_ENV`. See
+[the selected environment](/extend/tasks/#the-selected-environment).
+
+## Provision from CI/CD
+
+In a pipeline, select the environment from the branch, and let Terraform
+apply without a prompt through the module's options:
+
+```yaml title="taito.yaml" {5}
+deployments:
+  terraform:
+    infra:
+      directory: infra/app
+      applyOptions: [-auto-approve]
+```
+
+See [How CI pipelines call Taito](/guides/ci-cd/overview/).
+
 ## Troubleshooting
 
-- **`environment "pr-123" is not defined`:** add the environment under
+- **`environment "pr-123" is not defined`** Add the environment under
   `environments` in `taito.yaml`, even as `pr-123: {}`.
-- **`configure deployments.lifecycle.apply in …/taito.yaml`:** the command has
+- **`configure deployments.lifecycle.apply in …/taito.yaml`** The command has
   no workflow. Add the key under `deployments.lifecycle`.
-- **`use --plan to preview workflow "…" with a teardown step`:**
-  `--dry-run` cannot simulate `destroy` or `uninstall` steps. Use `--plan`.
-- **`pass --yes to confirm when stdin is not a terminal`:** the workflow
+- **`use --plan to preview workflow "…" with a teardown step`** `--dry-run`
+  cannot simulate `destroy` or `uninstall` steps. Use `--plan`.
+- **`pass --yes to confirm when stdin is not a terminal`** The workflow
   contains a `destroy` or `uninstall` step, which needs confirmation. Check
   the workflow, then pass `--yes`.
-- **Terraform cannot find a backend file:** `state` and `backendConfigs` are
+- **Terraform cannot find a backend file.** `state` and `backendConfigs` are
   passed to Terraform as written, and Terraform runs in the module
   `directory`, so give them relative to that directory.
-- **Helm fails with a context error:** `kubernetes.context` must name a
-  context in your kubeconfig; check it with `kubectl config get-contexts`.
+- **Helm fails with a context error.** `kubernetes.context` must name a
+  context in your kubeconfig. Check it with `kubectl config get-contexts`.
 
-## Related commands and settings
+## Next steps
 
-- [Inspect outputs and info](/guides/environments/inspect/)
-- [Destroy an environment](/guides/environments/destroy/)
-- [Deployment workflows](/guides/deploy/workflows/)
-- [Terraform modules](/guides/deploy/terraform/)
-- [Helm](/guides/deploy/helm/)
-- [Environment overrides](/guides/configure/environment-overrides/)
-
-### Reference
-
-- [`taito environment` commands](/reference/cli/environment/)
-- [`deployments` settings](/reference/config/deployments/)
-- [`environments` settings](/reference/config/environments/)
+- [Inspect outputs and info](/guides/environments/inspect/): see what the
+  environment created.
+- [Deployment workflows](/guides/deploy/workflows/): the steps and actions of
+  a workflow, with [Terraform modules](/guides/deploy/terraform/) and
+  [Helm](/guides/deploy/helm/).
+- [Destroy an environment](/guides/environments/destroy/): tear the
+  environment down again.
+- [`taito environment` commands](/reference/cli/environment/),
+  [`deployments` settings](/reference/config/deployments/) and
+  [`environments` settings](/reference/config/environments/): the reference.

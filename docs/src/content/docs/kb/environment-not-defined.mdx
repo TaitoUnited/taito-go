@@ -1,0 +1,73 @@
+---
+title: Fix 'environment "NAME" is not defined'
+description: You see this error when --env names an environment that taito.yaml does not list.
+---
+
+Taito prints this error when the name after `--env` is not a key under
+`environments` in `taito.yaml`. Nothing ran.
+
+```text
+taito: environment "pr-123" is not defined
+```
+
+`--env` accepts only the environments that the file defines. There are no
+implicit or wildcard environments.
+
+## The environment has no entry yet
+
+An environment needs an entry even when it overrides nothing. Add it under
+`environments`, with `{}` when it uses the base settings as they are:
+
+```yaml title="taito.yaml" {3}
+environments:
+  dev: {}
+  test: {}
+```
+
+Then run the command again:
+
+```sh
+taito links --env test
+```
+
+## The name is misspelled
+
+Compare the name with the keys under `environments`. Names consist of
+letters, digits, `.`, `_` and `-`, and start with a letter or digit.
+
+Shell completion offers the environments of the project after `--env`, so
+you can press Tab instead of typing the name.
+
+## You want one environment per branch or pull request
+
+A name such as `pr-123` fails, because no pattern matches several
+environments. Define a fixed pool instead, and give each its own namespace:
+
+```yaml title="taito.yaml"
+environments:
+  feat1:
+    kubernetes:
+      namespace: example-feat1
+  feat2:
+    kubernetes:
+      namespace: example-feat2
+```
+
+## You want to select the local settings by name
+
+Commands without `--env` use the base settings, which usually describe local
+development. If you prefer to select them with `--env local`, add a `local`
+entry:
+
+```yaml title="taito.yaml"
+environments:
+  local: {}
+```
+
+## Next steps
+
+- [Environments and overrides](/concepts/environments/): how an environment
+  is merged onto the base settings.
+- [Environment overrides](/guides/configure/environment-overrides/): give an
+  environment its own values.
+- [`environments` settings](/reference/config/environments/): the reference.

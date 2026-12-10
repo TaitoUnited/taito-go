@@ -1,6 +1,6 @@
 ---
 title: OpenShift
-description: Use Taito CLI with OpenShift clusters through oc login, a stable kubeconfig context in the kubernetes section of taito.yaml, and Helm releases.
+description: Use Taito with OpenShift clusters through oc login, a stable kubeconfig context and Helm releases.
 sidebar:
   badge:
     text: Experimental
@@ -9,10 +9,12 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-OpenShift is Kubernetes, so the Go commands work with it through the
-`kubernetes` section of `taito.yaml`, kubectl and Helm. You log in with the
-OpenShift CLI, `oc`, which writes the kubeconfig context. Everything on the
-[Kubernetes](/providers/kubernetes/) page applies.
+On OpenShift you can operate workloads and deploy Helm releases like on any
+other Kubernetes cluster. OpenShift is Kubernetes, so the Go commands work
+with it through the `kubernetes` section of `taito.yaml`, kubectl and Helm.
+You log in with the OpenShift CLI, `oc`, which writes the kubeconfig context.
+
+Everything on the [Kubernetes](/providers/kubernetes/) page applies.
 
 <Aside type="caution" title="Experimental">
   Taito CLI is tested for OpenShift with mocked tools and local containers, and
@@ -20,7 +22,7 @@ OpenShift CLI, `oc`, which writes the kubeconfig context. Everything on the
   status](/concepts/providers-and-plugins/#provider-status).
 </Aside>
 
-## What works with OpenShift
+## What works
 
 | Task                          | Support          | Commands and notes                                                       |
 | ----------------------------- | ---------------- | ------------------------------------------------------------------------ |
@@ -55,20 +57,28 @@ kubectl config current-context
 
 The context name has the form `PROJECT/API-SERVER:PORT/USER`, for example
 `acme-dev/api-openshift-example-com:6443/alice`. It contains your user name,
-so rename it to a name that everyone in the team can put in `taito.yaml`:
+so rename it to a name that everyone on your team can put in `taito.yaml`:
 
 ```sh
 kubectl config rename-context "$(kubectl config current-context)" acme-openshift-dev
 ```
 
 In CI, log in with a service account token:
-`oc login --token "$OPENSHIFT_TOKEN" --server https://api.openshift.example.com:6443`.
+
+```sh
+oc login --token "$OPENSHIFT_TOKEN" --server https://api.openshift.example.com:6443
+```
+
+<Aside type="caution">
+  `oc login` takes tokens and passwords as command-line arguments, so other
+  local users can see them in the process list while it runs.
+</Aside>
 
 ## Configure taito.yaml
 
-The `namespace` is the OpenShift project:
+Use the renamed context. The `namespace` is the OpenShift project:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {4-5}
 version: 1
 
 kubernetes:
@@ -93,7 +103,7 @@ environments:
   dev: {}
 ```
 
-## Common commands
+## Everyday commands
 
 ```sh
 # Install or upgrade the Helm release, then wait for the rollout
@@ -104,38 +114,34 @@ taito kubernetes wait --env dev web
 taito kubernetes status --env dev
 ```
 
-## Secret store
+## Store secrets
 
 Use OpenShift (Kubernetes) secrets with `secrets.NAME.kubernetes`; see
-[Kubernetes](/providers/kubernetes/#secret-store).
+[Kubernetes](/providers/kubernetes/#store-secrets).
 
-## 1.x compatibility plugins
+## Use the 1.x plugins
 
 In Taito CLI 1.x projects, the `openshift` plugin provides `auth` and logs
 `oc` in before other commands, through the compatibility runtime. See the
 [plugin catalogue](/reference/plugin-catalogue/#openshift) and the
 [Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
 
-<Aside type="caution">
-  `oc login` takes tokens and passwords as command-line arguments, so other
-  local users can see them in the process list while it runs.
-</Aside>
-
-## Limitations and troubleshooting
+## Limits and troubleshooting
 
 - `controller` supports `deployment`, `statefulset` and `daemonset`, so
   `DeploymentConfig` objects cannot be targets of `show`, `edit`, `scale` and
   `wait`. Pod commands such as `exec` and `logs` work with any pods that match
   the selector.
-- Routes, BuildConfigs and ImageStreams have no Go commands; use `oc`.
-- **Pods fail with permission errors:** charts must respect OpenShift's
+- Routes, BuildConfigs and ImageStreams have no Go commands. Use `oc`.
+- **Pods fail with permission errors.** Charts must respect OpenShift's
   security context constraints, for example arbitrary user IDs.
-- **`error: context "acme-openshift-dev" does not exist`:** rename the context
+- **`error: context "acme-openshift-dev" does not exist`** Rename the context
   again after each `oc login`, which may create a new one.
 
-## Related
+## Next steps
 
-- [Kubernetes](/providers/kubernetes/)
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-- [Helm releases](/guides/deploy/helm/)
-- [`kubernetes` in taito.yaml](/reference/config/kubernetes/)
+- [Kubernetes](/providers/kubernetes/): targets, port forwards and secrets.
+- [Kubernetes operations](/guides/deploy/kubernetes/): every command, with
+  its output.
+- [Helm releases](/guides/deploy/helm/): deploy charts into the project.
+- [`kubernetes` in taito.yaml](/reference/config/kubernetes/): the reference.

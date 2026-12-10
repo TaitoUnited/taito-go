@@ -1,0 +1,73 @@
+---
+title: Fix '--plan is passed on to the command, not used by taito'
+description: You see this usage error, with exit status 2, when --plan or --env comes after the target of a command that passes its arguments on.
+---
+
+Some commands pass everything after the target to another program:
+`task run`, `compose exec`, `compose run`, `kubernetes exec` and the
+`database migrate` actions. Taito stops reading its own options at the
+target, so a `--plan` or `--env` after it would reach the program instead.
+
+Taito refuses such a command line with exit status 2, because the command
+would otherwise run for real or in the wrong environment. Nothing ran.
+
+```text
+taito: --plan is passed on to the command, not used by taito; put it before greet:
+  taito task run --plan greet World
+To pass it on to the command, put -- before greet.
+```
+
+## You meant the option for Taito
+
+Run the corrected command line that the error shows. It has the option before
+the target:
+
+```sh
+taito task run --plan greet World
+taito kubernetes exec --env dev web ls -la /app
+```
+
+Taito refuses `--plan`, and `--env` with `local` or an environment of
+`taito.yaml`.
+
+## You meant the option for the program
+
+Put `--` before the target. Everything after it reaches the program
+unchanged:
+
+```sh
+taito task run -- greet --plan
+```
+
+## You see a warning instead of an error
+
+Other `--env` and `--output` options after the target, such as
+`--env NAME=VALUE` of `docker run`, reach the program, and Taito prints a
+warning:
+
+```text
+taito: --env is passed on to the command; put it before greet to use it as a taito option
+```
+
+The command ran. If the program was meant to get the option, you can ignore
+the warning, or put `--` before the target to silence it. Otherwise move the
+option before the target and run the command again.
+
+## The command is a Taito CLI 1.x command
+
+A `--plan` after a Taito CLI 1.x command, such as
+`taito env apply:dev --plan`, is refused with
+`--plan must come before the command, or it would run for real`. Use the
+corrected command that the error shows:
+
+```sh
+taito --plan env apply:dev
+```
+
+## Next steps
+
+- [Command-line basics](/start/command-line-basics/): where options go in a
+  command line.
+- [Project tasks](/extend/tasks/): how arguments reach a task.
+- [Global options](/reference/cli/global-options/) and
+  [exit codes](/reference/exit-codes/): the reference.

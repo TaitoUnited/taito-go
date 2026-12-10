@@ -1,30 +1,30 @@
 ---
 title: What is Taito CLI
-description: Taito CLI gives every project the same commands for local development, environments, databases, secrets and deployments, whatever the cloud provider.
+description: Learn what Taito CLI is, how it works with the tools you already use, and when it fits.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
-Taito CLI is a command-line tool that gives every project the same set of
-commands for running it locally, connecting to its databases, reading its
-secrets and deploying it, whatever tools and cloud provider the project uses.
+Taito CLI is a command-line tool that gives every project the same commands
+for running it locally, connecting to its databases, reading its secrets and
+deploying it. The commands stay the same whatever tools and cloud provider the
+project uses.
 
 > Taito is a Finnish word meaning "ability" or "skill".
 
-## The problem
+## The problem it solves
 
 Every project tends to grow its own scripts for everyday tasks: start the
 containers, open a database shell on the dev server, read a secret, run the
-deployment. The scripts differ between projects, and the knowledge of how to
-run them lives in READMEs and in people's heads. Moving between projects, or
-helping a colleague with theirs, means learning a new set of commands first.
+deployment. The scripts differ between projects, so you learn a new set of
+commands each time you move to another project or help a colleague with
+theirs.
 
-Many of these tasks also take several steps. Connecting to a remote database
-means finding the right host, starting a proxy, fetching the password and
-starting a client with the right options. Each step is simple, but together
-they are easy to get wrong.
+Many of these tasks also take several steps. To connect to a remote database,
+you find the right host, start a proxy, fetch the password and start a client
+with the right options.
 
-## How it works
+[Why Taito](/start/why-taito/) makes the longer argument.
+
+## One command set, described in taito.yaml
 
 Taito defines one command set, and each project describes in a `taito.yaml`
 file what the commands act on:
@@ -45,7 +45,7 @@ databases:
     passwordEnv: APP_DB_PASSWORD
 ```
 
-With that file in place, the commands are the same in every project:
+With that file in place, you use the same commands in every project:
 
 ```bash
 taito compose start --detach     # start the local containers
@@ -67,11 +67,9 @@ taito deploy --env dev app       # run the app deployment workflow in dev
   [plugins](/extend/plugins/) add project-specific commands and steps without
   changing Taito itself.
 
-<Aside type="tip" title="No lock-in">
-  Taito does not hide the tools: everything it runs is an ordinary command that
-  you could run yourself. You can stop using Taito at any time and keep the
-  configuration files of the underlying tools.
-</Aside>
+Taito does not lock you in. Everything it runs is an ordinary command that you
+could run yourself, so you can stop using Taito at any time and keep the
+configuration files of the underlying tools.
 
 ## Two generations
 
@@ -93,15 +91,16 @@ projects keep working while they move to `taito.yaml`. See
 - **You need a tool's full feature set.** Taito covers common operations, not
   every option of every tool. Run the tool directly, or add a
   [task](/extend/tasks/) for it.
-- **Windows without WSL.** Taito runs on macOS and Linux; on Windows use
+- **Windows without WSL.** Taito runs on macOS and Linux. On Windows, use
   WSL 2.
 
 ## Next steps
 
+- [Why Taito](/start/why-taito/): the case for one command set across
+  projects.
 - [Installation](/start/installation/): install the `taito` binary.
 - [Quick start](/start/quick-start/): run a project locally with Docker
   Compose.
-- [Command-line basics](/start/command-line-basics/): how commands, targets and
-  options work.
-- [Projects and taito.yaml](/concepts/projects-and-taito-yaml/): the
-  configuration model.
+- [Command-line basics](/start/command-line-basics/) and
+  [Projects and taito.yaml](/concepts/projects-and-taito-yaml/): how commands
+  and the configuration model work.

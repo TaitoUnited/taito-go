@@ -1,0 +1,129 @@
+---
+title: Comparisons
+description: Compare Taito with Makefiles, task runners, Tilt, Skaffold, the tools it runs and Taito CLI 1.x.
+---
+
+Taito overlaps with several tools that you may already use. This page says
+what each of them is good at, where Taito differs, and how they work together.
+
+Taito runs other tools and does not replace them, so in most cases you combine
+it with the tool rather than choose between the two.
+
+## Makefiles and shell scripts
+
+Make and shell scripts are available almost everywhere and can express
+anything. For a single project with a few commands
+they are often all you need.
+
+Each project writes its own targets and scripts, so their names and arguments
+differ between projects. Taito defines the command set once, and a project
+describes only what the commands act on, in a validated `taito.yaml`. Each
+environment overrides the values that differ, where a script would branch on
+the environment name.
+
+You can use them together. A Makefile target can call `taito`, and a
+[task](/extend/tasks/) can run an existing script. A task runs in the project
+root unless it sets `workingDirectory`:
+
+```yaml title="taito.yaml"
+tasks:
+  seed:
+    description: Seed the local database with test data
+    command: [sh, scripts/seed.sh]
+```
+
+```sh
+taito task run seed
+```
+
+## Package scripts and task runners
+
+`package.json` scripts, [Task](https://taskfile.dev/) and
+[just](https://just.systems/) give the commands of a project short names and
+one place to live. They suit build, lint and test commands well, and they stay
+close to the code.
+
+A task runner runs what you write. It has no model of the project, so a
+command that connects to the dev database is yours to write and keep up to
+date in every project. Taito has that model: it knows the databases,
+environments, secrets and deployment steps of `taito.yaml`, and its built-in
+commands act on them.
+
+Keep your package scripts and call them from Taito tasks where you want the
+same entry point in every project. `taito task run` runs a task, and
+`taito task list` lists them:
+
+```yaml title="taito.yaml"
+tasks:
+  unit-test:
+    description: Run the unit tests
+    command: [npm, run, test]
+```
+
+## Tilt and Skaffold
+
+[Tilt](https://tilt.dev/) and [Skaffold](https://skaffold.dev/) automate the
+development loop on Kubernetes: they watch your source code, rebuild images
+and update the workloads in a cluster as you edit.
+
+Taito does not provide that loop. Its local development commands run Docker
+Compose, and its `kubernetes` commands inspect and troubleshoot the workloads
+of an environment: status, logs, shells, port forwarding and scaling. Taito
+also covers what lies outside the scope of those tools, such as databases,
+secrets and the links of a project.
+
+If your team develops against a cluster, keep Tilt or Skaffold for the loop,
+and use Taito for the rest of the project.
+
+## Terraform, Helm and kubectl run directly
+
+Running a tool directly gives you its full feature set, its own documentation
+and nothing in between. Taito does not change that: it runs the same
+`terraform`, `helm` and `kubectl` commands.
+
+What Taito adds is the arguments. `taito.yaml` holds the cluster context,
+namespace, values files and state settings of each environment, so that you
+do not retype them, and a [deployment workflow](/guides/deploy/workflows/)
+runs several of the tools in order. `--plan` shows the result:
+
+```sh
+taito deploy --env dev --plan app
+```
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+cd /home/me/acme/infra/app && terraform init -reconfigure -backend-config=dev/backend.tfvars
+cd /home/me/acme/infra/app && terraform apply -state=dev/terraform.tfstate
+cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev upgrade --install --wait --values /home/me/acme/charts/dev-values.yaml example-web /home/me/acme/charts/app
+```
+
+Taito covers common operations, not every option of every tool. When you need
+something else, run the tool yourself. The Helm charts and Terraform modules
+are ordinary ones, and a printed plan gives you the command line to start
+from.
+
+## Taito CLI 1.x
+
+Taito CLI 1.x is the original, Bash-based version. This site documents the Go
+version, which replaces it.
+
+| Taito CLI 1.x (Bash)                                    | Taito CLI (Go)                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `taito-config.sh`, evaluated as a shell script          | `taito.yaml`, validated with line and column errors                       |
+| Environment and target in the address: `db connect:dev` | Structured commands with flags: `taito database connect TARGET --env dev` |
+| `case $taito_env` blocks for environment differences    | `environments` blocks merged onto the base settings                       |
+| No preview of what a command runs                       | `--plan` and `--output json` on the commands that support them            |
+
+The Go version still runs most 1.x commands through a compatibility runtime,
+so existing projects keep working while you move them to `taito.yaml`. See
+[Taito CLI 1.x](/legacy/taito-cli-1/) for the full list of differences.
+
+## Next steps
+
+- [Why Taito](/start/why-taito/): the problem that Taito solves, and when it
+  is not the right tool.
+- [Project tasks](/extend/tasks/): run your existing scripts through Taito.
+- [Migrate to the Go version](/legacy/migrate/): move a 1.x project to
+  `taito.yaml`.
+- [CLI commands](/reference/cli/): the reference of every command.

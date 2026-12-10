@@ -1,19 +1,21 @@
 ---
 title: Testing a plugin
-description: Run a plugin step against a context file with taito extension run, unit-test Go steps with exttest, and check placement and settings with taito config validate and taito doctor.
+description: Test a plugin step against a context file, in Go unit tests and in the plan of a command.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-Test a plugin at three levels: run a single step against a context fixture
-with `taito extension run`, unit-test Go steps with `exttest.Run`, and check
-the manifest and its place in the workflows with `taito config validate` and
-`taito doctor`. None of them needs a real environment.
+Test a plugin without a real environment. You can test at three levels:
+
+- **One step:** run it against a context fixture with `taito extension run`.
+- **Go code:** unit-test a step function with `exttest.Run`.
+- **The whole plugin:** check the manifest and its place in the workflows
+  with `taito config validate` and `taito doctor`.
 
 ## Before you start
 
-- You have a plugin with a version 2 manifest; see
-  [Writing a plugin](/extend/plugins/).
+You have a plugin with a version 2 manifest. See
+[Writing a plugin](/extend/plugins/).
 
 ## Run a step against a context file
 
@@ -40,23 +42,28 @@ the manifest and its place in the workflows with `taito config validate` and
      plugins/notify/taito-plugin.yaml notify.post
    ```
 
+   The step prints its own output, and `taito extension run` then prints the
+   outputs of the step as JSON lines:
+
+   ```text
+   Notify #dev
+   Would post to #dev about dev
+   {"type":"value","name":"posted","value":"#dev"}
+   ```
+
 </Steps>
 
-The step prints its own output, and `taito extension run` then prints the
-outputs of the step as JSON lines:
+The command exits with the status of the step, so it also works in CI/CD
+scripts.
 
-```text
-Notify #dev
-Would post to #dev about dev
-{"type":"value","name":"posted","value":"#dev"}
-```
+### What the step gets
 
 - **STEP** is a step `name`, a command such as `"vault login"`, or `steps/N`
   or `hooks/N` for the Nth step or hook of the manifest, counting from zero.
 - **Arguments** after STEP replace the `args` of the context.
 - **Settings** come from `settings` of the context file only: defaults of the
   manifest are not filled in, so give every setting that the step reads.
-- **Secrets:** the `secretEnv` secrets of the step are added to the `secrets`
+- **Secrets.** The `secretEnv` secrets of the step are added to the `secrets`
   of the context unless it lists them. Pass their values in the environment;
   a variable that is not set is a secret that the command did not fetch:
 
@@ -67,10 +74,7 @@ Would post to #dev about dev
   ```
 
 - **Without `--context`** the step gets an empty context.
-- The outputs are printed as JSON lines, with or without `--output json`.
-
-The command exits with the status of the step, so it also works in CI/CD
-scripts.
+- **Outputs** are printed as JSON lines, with or without `--output json`.
 
 ## Unit-test a Go step
 
@@ -122,32 +126,48 @@ taito doctor --strict
 ```
 
 `taito config validate` rejects unknown manifest fields and invalid values,
-checks the settings of every environment, and places the steps of the enabled
-plugins like a command would: an unknown `workflow`, or an anchor that no step
-matches, is an error with the closest name as a suggestion. An anchor to a
-step of a plugin that the project does not enable is a warning when the step
-has an `order` to fall back to, and an error otherwise.
+and checks the settings of every environment. It also places the steps of the
+enabled plugins like a command would:
+
+- An unknown `workflow`, or an anchor that no step matches, is an error with
+  the closest name as a suggestion.
+- An anchor to a step of a plugin that the project does not enable is a
+  warning when the step has an `order` to fall back to, and an error
+  otherwise.
 
 `taito doctor` lists the same problems, the enabled extensions and the
-plugins that lack required settings; `taito doctor --strict` exits with status
-1 on them.
+plugins that lack required settings. `taito doctor --strict` exits with
+status 1 on them.
 
-To see where the steps run in a real command, without running it, use
-`taito --plan COMMAND` with the Taito CLI 1.x command that the step joins,
-such as `taito --plan env apply:dev`. `--plan` must come before the command
-there: after it, taito refuses the command and runs nothing.
+## See where a step runs in a command
+
+Use `taito --plan COMMAND` with the Taito CLI 1.x command that the step
+joins. It shows where the steps run, without running the command:
+
+```sh
+taito --plan env apply:dev
+```
+
+`--plan` must come before the command there: after it, taito refuses the
+command and runs nothing.
 
 ## Troubleshooting
 
-| Symptom                                                | Fix                                                                                                                                    |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| A setting is `null` or empty in the step               | Add it to `settings` of the context file; `extension run` does not apply defaults.                                                     |
-| `the command did not fetch secret "NAME"`              | Set the variable of the secret's `secretEnv` entry in the environment of `taito extension run`.                                        |
-| `no step "NAME" in the env-apply workflow`             | The anchor is not in the workflow of the plugins that the project enables; see [Writing a plugin](/extend/plugins/#steps-and-anchors). |
-| The step works in `extension run` but not in a command | Check `taito --plan COMMAND` for whether the step is in the workflow and `when.environments` matches.                                  |
+- **A setting is `null` or empty in the step.** Add it to `settings` of the
+  context file; `extension run` does not apply defaults.
+- **`the command did not fetch secret "NAME"`** Set the variable of the
+  secret's `secretEnv` entry in the environment of `taito extension run`.
+- **`no step "NAME" in the env-apply workflow`** The anchor is not in the
+  workflow of the plugins that the project enables; see
+  [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
+- **The step works in `extension run` but not in a command.** Check
+  `taito --plan COMMAND` for whether the step is in the workflow and
+  `when.environments` matches.
 
-## Related
+## Next steps
 
-- [taito extension run](/reference/cli/extension/#taito-extension-run)
-- [Writing a plugin](/extend/plugins/)
-- [Extension SDK and helper commands](/extend/sdk/)
+- [Extension SDK and helper commands](/extend/sdk/): the Go API that
+  `exttest` tests.
+- [Writing a plugin](/extend/plugins/): the manifest and the step protocol.
+- [`taito extension run`](/reference/cli/extension/#taito-extension-run): the
+  reference.

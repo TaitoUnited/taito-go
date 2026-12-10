@@ -1,0 +1,29 @@
+---
+title: Recipes
+description: Copy short taito.yaml snippets and commands for common setups, such as a canary release or a production-only database.
+---
+
+A recipe is a short, copyable answer to "how do I set this up?". Each one
+says when you need it, shows the `taito.yaml` or the commands, and explains in
+a sentence or two how it works. For the full story behind a recipe, follow
+the links at its end.
+
+- [Add a database that exists only in production](/recipes/production-only-database/):
+  give one environment a target that the others do not have.
+- [Run a canary release next to production](/recipes/canary-release/): deploy
+  a second Helm release into the production namespace.
+- [Use a different secret store per environment](/recipes/secret-store-per-environment/):
+  keep a secret in Kubernetes in one environment and in Google Secret Manager
+  in another.
+- [Connect to a remote database through a proxy](/recipes/remote-database-proxy/):
+  use the local database by default and a Cloud SQL proxy in `dev`.
+- [Wrap a common command in a project task](/recipes/task-wrapping-a-command/):
+  give a long command a short name that works in every environment.
+- [Run a one-off command in a container](/recipes/one-off-command-in-a-container/):
+  run a command in a new container of a service, or in any image.
+- [Map target names to Compose services](/recipes/compose-target-names/): use
+  the same short names locally as in the remote environments.
+- [Set links per environment](/recipes/links-per-environment/): open the
+  right URL of the application with `taito open --env`.
+- [Share defaults between the projects of an organization](/recipes/organization-defaults/):
+  put shared tasks and settings in a remote plugin.

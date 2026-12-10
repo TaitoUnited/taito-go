@@ -1,15 +1,17 @@
 ---
 title: Command-line basics
-description: 'How Taito CLI commands are shaped: command groups, targets, --env, global options, plans, JSON output, verbose tracing, help and completion.'
+description: Learn the shape of Taito commands, their targets, environments, global options and output.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Every Taito command has the same shape, takes the same global options, and
-finds its settings in the nearest `taito.yaml`. This page explains the shape
-once, so that the other pages can stay short.
+Learn how to read and write any Taito command. Every command has the same
+shape, takes the same global options, and finds its settings in the nearest
+`taito.yaml`, so what you learn here applies to every other page.
 
 ## Command shape
+
+A command names a group, an action, and usually a target:
 
 ```text
 taito GROUP ACTION [OPTIONS] [TARGET] [ARG ...]
@@ -32,16 +34,17 @@ taito kubernetes scale --env prod web 3
 taito deploy --env dev app
 ```
 
-Run Taito anywhere inside the project: it uses the nearest `taito.yaml` in the
-current directory or its parents. See
+You can run Taito anywhere inside the project. It uses the nearest
+`taito.yaml` in the current directory or its parents. See
 [Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
 
 ## Targets
 
 A target is a name from `taito.yaml`: a database under `databases`, a service
 under `compose.targets`, a workload under `kubernetes.targets`, an image under
-`images`, a workflow under `deployments.workflows`, and so on. Commands that
-take a target tell you when it is not configured:
+`images`, a workflow under `deployments.workflows`, and so on.
+
+A command that takes a target tells you when the target is not configured:
 
 ```text
 taito: configure database target "app" in /home/me/acme/taito.yaml
@@ -53,18 +56,18 @@ target of each command group.
 
 ## Selecting an environment
 
-`--env NAME` (or `-e NAME`) selects an environment defined under
-`environments` in `taito.yaml`. Its settings are merged onto the base
-settings before the command runs:
+You select an environment with `--env NAME` (or `-e NAME`). The name is an
+environment defined under `environments` in `taito.yaml`, and Taito merges its
+settings onto the base settings before the command runs:
 
 ```bash
 taito database connect --env dev app
 taito links --env prod
 ```
 
-Without `--env`, commands use the base settings, which most projects point at
-the local environment. An environment that `taito.yaml` does not define is an
-error:
+Without `--env`, a command uses the base settings, which most projects point
+at the local environment. An environment that `taito.yaml` does not define is
+an error:
 
 ```text
 taito: environment "pr-123" is not defined
@@ -88,18 +91,20 @@ Commands also have options of their own, such as `--detach` for
 `taito compose start` or `--dry-run` for `taito deploy`. See the
 [CLI reference](/reference/cli/global-options/).
 
-<Aside type="caution" title="Put options after the command name">
-  Write options after the command words, as in `taito links --env dev`. The
-  global options also work before them, as in `taito --env dev links`. A
-  command's own options do not: `taito --detach compose start` is passed to the
-  Taito CLI 1.x compatibility runtime instead.
+Write options after the command words, as in `taito links --env dev`. The
+global options also work before them, as in `taito --env dev links`.
+
+<Aside type="caution">
+  A command's own options do not work before the command words: `taito --detach
+  compose start` is passed to the Taito CLI 1.x compatibility runtime instead.
 </Aside>
 
 ### Options of commands that pass arguments on
 
 Some commands pass everything after the target to another program:
 `task run`, `compose exec`, `compose run`, `kubernetes exec`, and the
-`database migrate` actions. For them, put Taito options before the target:
+`database migrate` actions. With these commands, put Taito options before the
+target:
 
 ```bash
 taito task run --env dev greet World
@@ -108,8 +113,7 @@ taito compose exec web ls -la
 
 Taito refuses `--plan` after the target, and `--env` with `local` or an
 environment of `taito.yaml`, because the command would otherwise run for real
-or in the wrong environment. The error shows the
-corrected command line:
+or in the wrong environment. The error shows the corrected command line:
 
 ```text
 taito: --plan is passed on to the command, not used by taito; put it before greet:
@@ -118,11 +122,13 @@ To pass it on to the command, put -- before greet.
 ```
 
 Other `--env` and `--output` options after the target, such as
-`--env NAME=VALUE` of `docker run`, reach the program with a warning, and
-options with other names, such as `--env-file`, pass as they are. A `--` ends the check: everything after
-it reaches the program unchanged. Before the target, as in
-`taito task run -- greet --plan`, Taito removes the `--`; after the target, as
-in `taito task run greet -- --plan`, the program gets the `--` too.
+`--env NAME=VALUE` of `docker run`, reach the program with a warning. Options
+with other names, such as `--env-file`, pass as they are.
+
+A `--` ends the check: everything after it reaches the program unchanged.
+Before the target, as in `taito task run -- greet --plan`, Taito removes the
+`--`. After the target, as in `taito task run greet -- --plan`, the program
+gets the `--` too.
 
 ## Plans and verbose output
 
@@ -141,11 +147,9 @@ cd /home/me/acme/infra/app && terraform apply -state=dev/terraform.tfstate
 cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev upgrade --install --wait --values /home/me/acme/charts/dev-values.yaml example-web /home/me/acme/charts/app
 ```
 
-<Aside type="tip" title="Plan before you change a remote environment">
-  Run a command with `--plan` first whenever it has `--env`. Not every command
-  can plan: some, such as `links` and `doctor`, answer `does not support
-  --plan`.
-</Aside>
+Plan before you change a remote environment: run a command with `--plan`
+first whenever it has `--env`. Not every command can plan. Some, such as
+`links` and `doctor`, answer `does not support --plan`.
 
 `--verbose` runs the command and prints each tool command to stderr, prefixed
 with `+`, before it starts. Use it to see what failed and to rerun a step by
@@ -153,18 +157,23 @@ hand.
 
 ## Colors and symbols
 
-In a terminal, Taito colors its own output and adds a few symbols: `✓`, `✗`
-and `▲` for what is in order, wrong or worth a look, as in `taito doctor` and
-before the `taito:` prefix of its errors and notes; `›` before each step of a
-command that runs several and `✓` after it; and tables and trees in place of plain lines. Help
-texts are styled the same way, and `taito version` and `taito --help` show the
-name of Taito CLI in large letters. The
-output of the tools that it runs is left as they print it.
+In a terminal, Taito colors its own output and adds a few symbols:
+
+- **`✓`, `✗` and `▲`** mark what is in order, wrong or worth a look, as in
+  `taito doctor` and before the `taito:` prefix of its errors and notes.
+- **`›`** comes before each step of a command that runs several, and `✓`
+  after it.
+- **Tables and trees** take the place of plain lines.
+
+Help texts are styled the same way, and `taito version` and `taito --help`
+show the name of Taito CLI in large letters. The output of the tools that
+Taito runs is left as they print it.
 
 The colors are those of your terminal theme. Output that goes to a pipe or a
-file has neither colors nor symbols, so scripts read the same text as before. Set
-[`NO_COLOR`](https://no-color.org/) to any value to turn the colors off in a
-terminal, and `CLICOLOR_FORCE=1` to keep them in a pipe.
+file has neither colors nor symbols, so scripts read the same text as before.
+
+Set [`NO_COLOR`](https://no-color.org/) to any value to turn the colors off in
+a terminal, and `CLICOLOR_FORCE=1` to keep them in a pipe.
 
 ## JSON output
 
@@ -174,6 +183,8 @@ it: plans (`--plan --output json`), `doctor`, `config validate`,
 `environment output`, `environment info`, `extension run` and
 `ext database env`. Other commands answer
 `does not support --output json`.
+
+For example:
 
 ```bash
 taito links --env dev --output json
@@ -210,6 +221,8 @@ A plan in JSON lists the steps with their directory and arguments:
 
 ## Help and completion
 
+Add `--help` at any level of a command:
+
 ```bash
 taito --help                    # every command, with a one-line description
 taito database --help           # the actions of a group
@@ -221,16 +234,21 @@ group help, such as `taito config --help`, lists the actions of this version.
 `taito config` without an action, and commands that are not in that list, such
 as `taito secret show`, are [Taito CLI 1.x](/legacy/taito-cli-1/) commands.
 
-Shell completion completes command names and the targets of the current
+Shell completion suggests command names and the targets of the current
 project. Set it up as [Installation](/start/installation/#shell-completion)
 describes.
 
 ## Exit status
 
-Taito exits with the status of the tool that failed, `0` on success, `1` for
-other errors, `2` for invalid arguments or options (with a pointer to
-`--help`), and `130` when you decline a confirmation prompt. See
-[Exit codes and errors](/reference/exit-codes/).
+Taito exits with one of these statuses:
+
+- **`0`** on success.
+- **The status of the tool** that failed.
+- **`1`** for other errors.
+- **`2`** for invalid arguments or options, with a pointer to `--help`.
+- **`130`** when you decline a confirmation prompt.
+
+See [Exit codes and errors](/reference/exit-codes/).
 
 ## Short commands
 
@@ -302,7 +320,11 @@ Taito CLI container image. `taito --legacy-help` lists them. See
 [Containers and tools](/concepts/containers-and-tools/) and
 [Migrate to the Go version](/legacy/migrate/).
 
-## Reference
+## Next steps
 
-- [Global options](/reference/cli/global-options/)
-- [Exit codes and errors](/reference/exit-codes/)
+- [Targets](/concepts/targets/): the target of each command group.
+- [Environments and overrides](/concepts/environments/): how `--env` changes
+  the settings of a command.
+- [Core commands](/start/core-commands/): the commands you use most.
+- [Global options](/reference/cli/global-options/) and
+  [Exit codes and errors](/reference/exit-codes/): the reference.

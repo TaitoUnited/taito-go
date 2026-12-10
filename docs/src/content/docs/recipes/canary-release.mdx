@@ -1,0 +1,63 @@
+---
+title: Run a canary release next to production
+description: Deploy a second Helm release into the production namespace with a canary environment.
+---
+
+Use this when you want to try a new version with real production resources
+before every user gets it. The canary shares the cluster, the namespace, the
+database and the secrets of production, and differs only in its Helm
+release.
+
+Add an environment that points at the production cluster and overrides the
+name and the values of the release:
+
+```yaml title="taito.yaml" {20-28}
+version: 1
+
+kubernetes:
+  context: example-dev
+  namespace: example-dev
+
+deployments:
+  helm:
+    web:
+      name: example-web
+      chart: helm/web
+      values: [helm/values.yaml]
+      install: true
+
+environments:
+  prod:
+    kubernetes:
+      context: example-prod
+      namespace: example-prod
+  canary:
+    kubernetes:
+      context: example-prod
+      namespace: example-prod
+    deployments:
+      helm:
+        web:
+          name: example-web-canary
+          values: [helm/values-canary.yaml]
+```
+
+```sh
+taito helm upgrade --env canary --plan web
+taito helm upgrade --env canary web
+```
+
+`canary` inherits everything from the base settings and overrides only what
+makes it different. Because the release name differs, Helm installs it next
+to the production release instead of replacing it. `install: true` lets the
+first `upgrade` create the release.
+
+`values` is a list, and a list replaces the base list. Name every values file
+that the canary needs, not only the extra one.
+
+## Next steps
+
+- [Environment overrides](/guides/configure/environment-overrides/): more
+  override patterns.
+- [Helm releases](/guides/deploy/helm/) and
+  [`deployments` settings](/reference/config/deployments/): the reference.

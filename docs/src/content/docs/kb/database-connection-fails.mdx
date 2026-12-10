@@ -1,0 +1,124 @@
+---
+title: Fix a database connection that fails
+description: You see these errors when taito database connect cannot reach a database because of its password, proxy or TLS settings.
+---
+
+`taito database connect` and the other database commands connect to the
+`host` and `port` of the database in `taito.yaml`, as its `user`. For a remote
+database they start its proxy first. A connection fails when one of those
+parts is missing: the password, the proxy or the TLS settings.
+
+Start by looking at what the command would run, and at the settings it uses:
+
+```sh
+taito database connect --env dev --plan app
+taito config explain --env dev
+```
+
+## The password variable is not set
+
+```text
+taito: database target "app" requires environment variable APP_DB_PASSWORD
+```
+
+The database has `passwordEnv: APP_DB_PASSWORD`, and the variable is not set
+in your shell. Export it and run the command again:
+
+```sh
+export APP_DB_PASSWORD='…'
+taito database connect --env dev app
+```
+
+To read the password from a secret store instead, use `passwordSecret`; see
+[Database users and roles](/guides/databases/users-and-roles/).
+
+## The client asks for a password
+
+Neither `passwordEnv` nor `passwordSecret` is set, so the client uses its own
+password file, such as `~/.pgpass`, or prompts. Add one of the two settings
+to the database.
+
+## Nothing listens on the local port
+
+A `connection refused` on `127.0.0.1` means that no proxy is running. A
+database command starts a proxy only when the database has a `cloudSQL` or
+`kubernetes` proxy and `host` is this computer.
+
+For another client, such as a GUI tool or a script, start the proxy yourself
+and use its port:
+
+```sh
+taito database proxy --env dev app
+```
+
+## The database has no proxy
+
+```text
+taito: configure a proxy for database target "app" in /home/me/example/taito.yaml
+```
+
+`taito database proxy` needs a `proxy` on the database. Add one, with `host`
+and `port` set to the local end of the proxy:
+
+```yaml title="taito.yaml" {7-11}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5433
+    name: example
+    proxy:
+      cloudSQL:
+        project: example-project
+        region: europe-north1
+        instance: example-db
+```
+
+A proxy has exactly one provider. When an environment switches providers,
+remove the base one with `null`, such as `local: null`. Otherwise Taito
+reports `databases entry "app" needs exactly one proxy provider`.
+
+## The proxy does not become ready
+
+```text
+database proxy did not report readiness within 25s
+```
+
+The proxy started but could not reach the instance. Run it alone with
+`--verbose` to see its output, and check your cloud credentials:
+
+```sh
+taito database proxy --env dev --verbose app
+```
+
+For Cloud SQL, sign in with `gcloud auth application-default login`, or set
+`credentialsFile` to a service account key.
+
+## The server requires TLS
+
+When the server rejects a connection without TLS, or the client cannot verify
+the server certificate, set `postgresTLS` or `mysqlTLS` on the database:
+
+```yaml title="taito.yaml" {6-8}
+databases:
+  app:
+    dialect: postgres
+    host: db.example.com
+    name: example
+    postgresTLS:
+      mode: verify-full
+      ca: certs/server-ca.pem
+```
+
+Certificate paths are relative to the project root, and `certificate` and
+`key` go together. The `ssl` settings do not affect these commands: they only
+switch TLS for the plugins of the compatibility runtime.
+
+## Next steps
+
+- [Connect and proxy](/guides/databases/connect/): how the database commands
+  and the proxy work together.
+- [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/):
+  every proxy provider and TLS setting.
+- [`taito database` commands](/reference/cli/database/) and
+  [`databases` settings](/reference/config/databases/): the reference.

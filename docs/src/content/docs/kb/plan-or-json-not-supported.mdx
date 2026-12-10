@@ -1,0 +1,65 @@
+---
+title: Fix 'does not support --plan' or '--output json'
+description: You see this usage error, with exit status 2, when a command has no plan or no JSON form.
+---
+
+`--plan` and `--output json` are global options, but not every command
+supports them. A command that does not answers with a usage error and exit
+status 2. Nothing ran.
+
+```text
+taito: links does not support --plan
+Run 'taito links --help' for usage.
+```
+
+## The command runs no tools, so it has no plan
+
+`--plan` prints the tool commands that a command would run. A few commands
+that run no tools, such as `links` and `doctor`, have nothing to show.
+
+These commands change nothing, so run them without `--plan`:
+
+```sh
+taito links --env dev
+```
+
+The help of a command says whether it supports `--plan`:
+
+```sh
+taito compose start --help
+```
+
+## The command has no JSON form
+
+`--output json` works with plans (`--plan --output json`) and with these
+commands: `doctor`, `config validate`, `config explain`, `task list`,
+`links`, `version`, `random`, `database proxy`, `environment output`,
+`environment info`, `extension run` and `ext database env`.
+
+Other commands answer `does not support --output json`. If you need the
+command line of such a command in a script, ask for its plan in JSON:
+
+```sh
+taito compose start --plan --output json
+```
+
+`taito version --notes` is a special case: the release notes are text only,
+so it answers `--notes does not support --output json`.
+
+## The value of --output is not a format
+
+```text
+taito: unknown output format "acme" (use text or json)
+```
+
+`--output` takes `text` or `json`. You also get this message when you use
+`-o` for a Taito CLI 1.x organization: after a command name, `-o` means
+`--output`. Put `-o ORGANIZATION` first, and only for Taito CLI 1.x commands.
+
+## Next steps
+
+- [See what a command will run before it runs](/kb/preview-a-command/): use
+  `--plan` and `--verbose`.
+- [Command-line basics](/start/command-line-basics/): plans and JSON output.
+- [Global options](/reference/cli/global-options/) and the
+  [CLI reference](/reference/cli/): which commands support what.

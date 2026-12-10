@@ -1,29 +1,32 @@
 ---
-title: Troubleshooting
-description: Diagnose failing Taito commands with taito doctor, --plan and --verbose, look up common errors by symptom, and clean up after interrupted commands.
+title: Troubleshoot a command
+description: Diagnose a failing Taito command with taito doctor, --plan and --verbose, then look up its message in the knowledge base.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
+When a command fails, find out which part failed before you change anything.
 Most problems are a configuration mistake, a missing or signed-out tool, or a
-command that went to the wrong place. This page shows how to find out which,
-and lists common errors by their message.
+command that went to the wrong place. The four checks below tell you which.
 
-## Before you start
+Run the failing command inside the project directory, and know which
+environment it uses: the `--env` value, or the base settings without it.
 
-- Run the failing command inside the project directory, the one with
-  `taito.yaml` or a subdirectory of it.
-- Know which environment the command uses: the `--env` value, or the base
-  settings without it.
-
-## Steps
+## Find out what failed
 
 <Steps>
 
-1. Check the configuration and the tools:
+1. Check the configuration:
 
-   ```bash
+   ```sh
    taito config validate
+   ```
+
+   A mistake in `taito.yaml` is reported with its line and column.
+
+2. Check the tools:
+
+   ```sh
    taito doctor --env dev
    ```
 
@@ -31,9 +34,9 @@ and lists common errors by their message.
    Taito CLI 1.x compatibility runtime is found. `--strict` also checks tool
    versions and exits with status 1 on any problem.
 
-2. See what the command would run, without running it:
+3. See what the command would run, without running it:
 
-   ```bash
+   ```sh
    taito deploy --env dev --plan app
    ```
 
@@ -41,9 +44,9 @@ and lists common errors by their message.
    plan. If they are wrong, look at the settings with
    `taito config explain --env dev`.
 
-3. Run the command with `--verbose` to see each tool command as it starts:
+4. Run the command with `--verbose` to see each tool command as it starts:
 
-   ```bash
+   ```sh
    taito deploy --env dev --verbose app
    ```
 
@@ -52,55 +55,57 @@ and lists common errors by their message.
 
 </Steps>
 
-## Expected result
+You now know which of these failed: the configuration (`config validate`), a
+tool that is missing (`doctor`), a wrong value (`--plan`, `config explain`),
+or the tool itself (`--verbose`).
 
-You know which of these failed: the configuration (`config validate`), a tool
-that is missing (`doctor`), a wrong value (`--plan`, `config explain`), or the
-tool itself (`--verbose`). Taito exits with the status of the tool that
-failed, `2` for invalid arguments and `130` when you decline a prompt.
+## Read the exit status
 
-## Common errors
+Taito exits with the status of the tool that failed, `1` for its own errors,
+`2` for invalid arguments or options, and `130` when you decline a prompt or
+press Ctrl-C. A usage error (status 2) is followed by a pointer to the help:
 
-### Configuration
+```text
+taito: links does not support --plan
+Run 'taito links --help' for usage.
+```
 
-| Message                                                              | Cause and fix                                                                              |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `no taito.yaml found from DIR`                                       | No `taito.yaml` in the directory or its parents. Run the command inside the project.       |
-| `taito.yaml:LINE:COL: field NAME is not allowed here`                | A misspelled or misplaced field. Fix it at that line.                                      |
-| `taito.yaml:LINE:COL: environment "dev": …`                          | The merged settings of `dev` are invalid. Fix the override under `environments.dev`.       |
-| `environment "NAME" is not defined`                                  | `--env` names an environment that `taito.yaml` does not list. Add it, even as `NAME: {}`.  |
-| `configure database target "NAME" in …/taito.yaml`                   | The target is not in the section that the command uses. See [Targets](/concepts/targets/). |
-| `configure compose in …/taito.yaml to use the host Compose commands` | `taito.yaml` has no `compose` section.                                                     |
-| `configure deployments.lifecycle.apply in …/taito.yaml`              | The `taito environment` action has no workflow under `deployments.lifecycle`.              |
-| `database target "NAME" requires environment variable VAR`           | The database uses `passwordEnv: VAR`. Export `VAR` first.                                  |
+See [Exit codes and errors](/reference/exit-codes/) for every status.
 
-### Command line
+## Look up the message
 
-| Symptom or message                                                           | Cause and fix                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Taito CLI 1.x help or an unexpected 1.x command runs                     | The command line starts with an option that is not a global option, or the command is not in `taito --help`. Put options after the command name: `taito compose start --detach`.                                          |
-| `… is passed on to the command, not used by taito` (exit status 2)           | `--plan` or `--env` came after the target of a command that passes arguments on, such as `task run`, so nothing ran. Run the corrected command that the error shows, or put `--` before the target to pass the option on. |
-| `… is passed on to the command; put it before … to use it as a taito option` | A warning: the program got `--output`, or `--env` with a value that is not an environment. Move it before the target to use it as a Taito option.                                                                         |
-| `--plan must come before the command, or it would run for real`              | `--plan` came after a Taito CLI 1.x command, such as `taito env apply:dev --plan`, so nothing ran. Use the corrected command that the error shows: `taito --plan env apply:dev`.                                          |
-| `… does not support --plan`                                                  | A few commands that run no tools, such as `links` and `doctor`, cannot plan.                                                                                                                                              |
-| `… does not support --output json`                                           | The command has no JSON form; see [JSON output](/start/command-line-basics/#json-output).                                                                                                                                 |
-| `expected …` and `Run 'taito … --help' for usage.` (exit status 2)           | Wrong number of arguments. Check the synopsis in the help.                                                                                                                                                                |
-| `pass --yes to confirm when stdin is not a terminal`, or `… in CI/CD`        | A destroying workflow needs confirmation. Pass `--yes` in scripts and CI/CD.                                                                                                                                              |
+The [knowledge base](/kb/) has an article for each of the common messages,
+with every cause and its fix:
 
-### Tools and providers
+- [Fix 'environment "NAME" is not defined'](/kb/environment-not-defined/)
+- [Fix 'configure compose in taito.yaml'](/kb/configure-compose/)
+- [Fix 'configure database target "NAME" in taito.yaml'](/kb/target-not-configured/)
+- [Fix a missing tool or a wrong tool version](/kb/missing-tool/)
+- [A command runs in the Taito CLI 1.x runtime unexpectedly](/kb/unexpected-1x-command/)
+- [Fix '--plan is passed on to the command, not used by taito'](/kb/option-passed-on/)
+- [Fix 'does not support --plan' or '--output json'](/kb/plan-or-json-not-supported/)
+- [Fix a database connection that fails](/kb/database-connection-fails/)
+- [Fix a secret that cannot be read](/kb/secret-cannot-be-read/)
+- [Fix 'port is already allocated'](/kb/port-already-allocated/)
+
+## Other messages
 
 | Symptom or message                                                     | Cause and fix                                                                                                                                                    |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `exec: "kubectl": executable file not found in $PATH`                  | In host mode, the tool is not installed or not on `PATH`. `taito doctor` lists every tool that the project needs.                                                |
-| `version 2 or later is required` in `taito doctor --strict`            | The tool is too old: Docker Compose and Helm need major version 2 and 3 or newer.                                                                                |
+| `no taito.yaml found from DIR`                                         | No `taito.yaml` in the directory or its parents. Run the command inside the project.                                                                             |
+| `taito.yaml:LINE:COL: field NAME is not allowed here`                  | A misspelled or misplaced field. Fix it at that line.                                                                                                            |
+| `taito.yaml:LINE:COL: environment "dev": …`                            | The merged settings of `dev` are invalid. Fix the override under `environments.dev`.                                                                             |
+| `configure deployments.lifecycle.apply in …/taito.yaml`                | The `taito environment` action has no workflow under `deployments.lifecycle`.                                                                                    |
+| `expected …` and `Run 'taito … --help' for usage.` (exit status 2)     | Wrong number of arguments. Check the synopsis in the help.                                                                                                       |
+| `pass --yes to confirm when stdin is not a terminal`, or `… in CI/CD`  | A destroying workflow needs confirmation. Pass `--yes` in scripts and CI/CD.                                                                                     |
 | Authentication or permission errors from `kubectl`, `gcloud`, `aws`, … | Sign in with the provider's CLI, such as `gcloud auth login`, and check the context (`kubectl config current-context`). Taito uses your credentials as they are. |
 | `step N of M failed: TOOL …`                                           | A step of a workflow failed and the rest were skipped. The tool's own error is printed above it. Rerun with `--verbose`.                                         |
 | `Cancelled`                                                            | You answered no to a confirmation. Nothing was changed by that step.                                                                                             |
 
-### Installation and the compatibility runtime
+## Installation and the compatibility runtime
 
-These concern the Taito CLI 1.x commands, which run through the compatibility
-runtime in the tools container.
+These messages concern the Taito CLI 1.x commands, which run through the
+compatibility runtime in the tools container.
 
 | Message                                                                                       | Cause and fix                                                                                                                                                                                                                                                             |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -113,39 +118,42 @@ runtime in the tools container.
 
 ## Interrupted commands and cleanup
 
-Taito handles signals like a shell does. Press Ctrl-C to stop a command:
+Taito handles signals like a shell does. Press Ctrl-C to stop a command.
 
 - **Ctrl-C reaches the running tool directly.** An interactive tool, such as
-  `psql` or a shell, handles it and keeps running, as it does outside Taito;
-  leave it the usual way, such as `\q` or `exit`. Other tools stop, and may
+  `psql` or a shell, handles it and keeps running, as it does outside Taito.
+  Leave it the usual way, such as `\q` or `exit`. Other tools stop, and may
   take the time they need to stop cleanly: Terraform, for example, finishes
   writing its state.
-- **When the tool ends because of the signal,** Taito starts no further steps,
-  runs its own cleanup, and exits with status `128 + signal`, such as 130 for
-  Ctrl-C.
+- **When the tool ends because of the signal,** Taito starts no further
+  steps, runs its own cleanup, and exits with status `128 + signal`, such as
+  130 for Ctrl-C.
 - **A signal sent to Taito itself,** such as `SIGTERM` when a CI/CD job is
   cancelled, is passed on to the running tool. A second one sends the tool
-  `SIGTERM`, and `SIGKILL` after ten seconds; a third one kills it at once.
+  `SIGTERM`, and `SIGKILL` after ten seconds. A third one kills it at once.
 
-Taito's own cleanup stops the database proxies and background services that it
-started for the command, and removes temporary files, such as generated secret
-files, also when the command fails.
+Taito's own cleanup stops the database proxies and background services that
+it started for the command, and removes temporary files, such as generated
+secret files. It runs also when the command fails.
 
 <Aside type="caution">
   A tool that is killed can leave its own state behind, such as a Terraform
   state lock or a Helm release in a pending state. The tool's next error message
-  tells how to recover; Taito does not undo partial changes.
+  tells how to recover. Taito does not undo partial changes.
 </Aside>
 
-## Related commands and settings
+## Report a bug
 
-- [Command-line basics](/start/command-line-basics/)
-- [Validate and explain configuration](/guides/configure/validate-and-explain/)
-- [Containers and tools](/concepts/containers-and-tools/)
-- [Taito CLI 1.x](/legacy/taito-cli-1/)
+If the checks above point at Taito itself, include the output of
+`taito version` and `taito doctor --output json` in the bug report.
 
-## Reference
+## Next steps
 
-- [Exit codes and errors](/reference/exit-codes/)
-- [`taito doctor`](/reference/cli/doctor/)
-- [Global options](/reference/cli/global-options/)
+- [Knowledge base](/kb/): articles by error message, and how-to answers.
+- [See what a command will run before it runs](/kb/preview-a-command/): more
+  on `--plan` and `--verbose`.
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  read the effective settings of an environment.
+- [Exit codes and errors](/reference/exit-codes/),
+  [`taito doctor`](/reference/cli/doctor/) and
+  [global options](/reference/cli/global-options/): the reference.

@@ -1,13 +1,20 @@
 ---
 title: Targets
-description: A target is a name from taito.yaml, such as a database, service, workload, image, release or workflow, that a command acts on.
+description: Name the databases, services, workloads and releases of a project, and pass those names to commands.
 ---
+
+import Figure from '@components/Figure.astro';
+import Targets from '@components/diagrams/Targets.astro';
 
 A target is the name of the thing a command acts on, such as `app` in
 `taito database connect app`. Targets are the keys of the sections of
 `taito.yaml`.
 
-## What it is
+Names decouple commands from provider details. `taito kubernetes logs web`
+works whatever label selector, container or controller the workload has. When
+an environment changes those details, the target name stays the same.
+
+## An example
 
 Each section that describes several things of one kind is a mapping from
 names to settings. The names are the targets:
@@ -35,9 +42,21 @@ images:
     bakeTarget: web
 ```
 
+`taito database connect app` works the same way whether the database is
+local, behind a Cloud SQL proxy or in a Kubernetes pod.
+
+<Figure caption="The command group decides which section of taito.yaml Taito looks in, and the target name picks the entry.">
+  <Targets />
+</Figure>
+
+## Name a target
+
 A target name starts with a letter or digit and contains only letters,
-digits, `.`, `_` and `-`. Different sections can use the same name: the
-command group decides which section it looks in.
+digits, `.`, `_` and `-`.
+
+Different sections can use the same name, because the command group decides
+which section it looks in. In the example above, `web` is both a Kubernetes
+workload and an image.
 
 ## Targets by command group
 
@@ -65,7 +84,7 @@ taito: configure database target "main" in /home/me/shop/taito.yaml
 taito: kubernetes target "api" is not configured
 ```
 
-### Targets with several instances
+## Targets with several instances
 
 Kubernetes targets select pods by label, and a Compose service can have
 replicas. Commands that act on one pod or container take an optional index,
@@ -76,15 +95,18 @@ taito kubernetes exec --env dev web 1 ls -la /app    # the second pod
 taito compose exec --index 1 server env               # the second replica
 ```
 
-## Why it exists
+## List the targets of an environment
 
-Names decouple commands from provider details. `taito kubernetes logs web`
-works whatever label selector, container or controller the workload has, and
-`taito database connect app` works whether the database is local, behind a
-Cloud SQL proxy or in a Kubernetes pod. When an environment changes those
-details, the target name stays the same.
+You add targets in the sections of `taito.yaml`. To see the effective targets
+of an environment, run:
 
-## How it relates to other concepts
+```bash
+taito config explain --env NAME
+```
+
+Shell completion also offers the targets of each command.
+
+## How targets relate to other concepts
 
 - **[Environments](/concepts/environments/):** targets are part of the
   settings that environments override. An environment can change a target or
@@ -97,18 +119,15 @@ details, the target name stays the same.
 - **Workflows:** `deployments.workflows` refer to Terraform modules, Helm
   releases and tasks by their names.
 
-## Where to configure it
+## Next steps
 
-- Add targets in the sections of `taito.yaml`; see
-  [Write taito.yaml](/guides/configure/write-taito-yaml/).
-- `taito config explain --env NAME` lists the effective targets of an
-  environment, and shell completion offers them for each command.
-
-## Reference
-
-- [`databases`](/reference/config/databases/)
-- [`compose`](/reference/config/compose/)
-- [`kubernetes`](/reference/config/kubernetes/)
-- [`cloudRun`](/reference/config/cloud-run/)
-- [`images`](/reference/config/images/)
-- [`deployments`](/reference/config/deployments/)
+- [Write taito.yaml](/guides/configure/write-taito-yaml/): add the targets of
+  your project, section by section.
+- [Environment overrides](/guides/configure/environment-overrides/): change
+  or add a target in one environment.
+- [`databases`](/reference/config/databases/),
+  [`compose`](/reference/config/compose/),
+  [`kubernetes`](/reference/config/kubernetes/),
+  [`cloudRun`](/reference/config/cloud-run/),
+  [`images`](/reference/config/images/) and
+  [`deployments`](/reference/config/deployments/): the reference.

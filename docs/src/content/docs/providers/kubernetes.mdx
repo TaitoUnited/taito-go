@@ -1,17 +1,18 @@
 ---
 title: Kubernetes
-description: Use Taito CLI with any Kubernetes cluster that kubectl reaches, through the kubernetes section of taito.yaml, Helm releases, port-forwarded databases and Kubernetes secrets.
+description: Use Taito with any Kubernetes cluster that kubectl reaches, with Helm releases, port forwards and secrets.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+On Kubernetes you can check, debug and scale workloads, deploy Helm releases,
+reach databases through a port forward and manage Kubernetes secrets. Taito
+works with any cluster that kubectl can reach: GKE, EKS, AKS, DigitalOcean
+Kubernetes, OpenShift and self-hosted clusters.
 
-Taito CLI works with any Kubernetes cluster that kubectl can reach: GKE, EKS,
-AKS, DigitalOcean Kubernetes, OpenShift and self-hosted clusters. The
-`kubernetes` section of `taito.yaml` names the kubectl context, the namespace,
-and the targets that commands address. The cloud provider pages add only the
-login and the context name.
+The `kubernetes` section of `taito.yaml` names the kubectl context, the
+namespace, and the targets that commands address. The cloud provider pages add
+only the login and the context name.
 
-## What works with Kubernetes
+## What works
 
 | Task                          | Support          | Commands and notes                                                                      |
 | ----------------------------- | ---------------- | --------------------------------------------------------------------------------------- |
@@ -34,7 +35,8 @@ tool.
 
 ## Before you start
 
-- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install kubectl, and Helm 3 for Helm releases.
+- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer),
+  install kubectl, and Helm 3 for Helm releases.
 - Get a context for the cluster in your kubeconfig with the provider's
   command. Taito uses the context by name and never changes the kubeconfig:
 
@@ -48,6 +50,9 @@ tool.
 - Check the context names with `kubectl config get-contexts`.
 
 ## Configure taito.yaml
+
+This example names a cluster, a namespace and two targets, forwards a port of
+the `db` target for the database, and overrides the namespace in `dev`:
 
 ```yaml title="taito.yaml"
 version: 1
@@ -91,11 +96,11 @@ environments:
 | `targets.NAME.container`  | The container that commands run in. Default: the pod's default container.                          |
 | `targets.NAME.controller` | `deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`, for `show`, `edit`, `scale` and `wait`. |
 
-Other sections use the same context and namespace: `deployments.helm`
+Other sections use the same context and namespace. `deployments.helm`
 releases install into them, and `databases.NAME.proxy.kubernetes` forwards a
 port of a target's pod to `host` and `port` of the database.
 
-## Common commands
+## Everyday commands
 
 ```sh
 # List the workloads that match kubernetes.selector
@@ -117,12 +122,19 @@ taito database proxy --env dev app
 
 The database commands start the port forward for the time they run, unless
 the port of the database is already open, for example because
-`taito database proxy` runs in another terminal. Run a command that is not a
-`taito database` command through it with
-`taito database proxy --env dev app -- COMMAND`. See
-[Kubernetes operations](/guides/deploy/kubernetes/) for every command.
+`taito database proxy` runs in another terminal. To run a command that is not
+a `taito database` command through it, use
+`taito database proxy --env dev app -- COMMAND`.
 
-## Secret store
+Add `--plan` to see the kubectl command before it runs:
+
+```sh
+taito kubernetes scale --env dev --plan web 3
+```
+
+See [Kubernetes operations](/guides/deploy/kubernetes/) for every command.
+
+## Store secrets
 
 `secrets.NAME.kubernetes` names a secret and a key in the namespace:
 
@@ -134,47 +146,48 @@ secrets:
       key: API_KEY
 ```
 
-`taito secret read --env dev api-key` prints the decoded value, and
-`taito secret write --env dev api-key` sets the key in the secret, and adds
-the key when the secret does not have it. It fails when the secret does not
-exist: add `--create` to create the secret in the namespace, which must exist.
-`taito secret generate --env dev api-key` stores a random value and creates
-the secret when it is missing. Applications read the same secret as environment variables or files. See
+- **`taito secret read --env dev api-key`** prints the decoded value.
+- **`taito secret write --env dev api-key`** sets the key in the secret, and
+  adds the key when the secret does not have it. It fails when the secret does
+  not exist: add `--create` to create the secret in the namespace, which must
+  exist.
+- **`taito secret generate --env dev api-key`** stores a random value and
+  creates the secret when it is missing.
+
+Applications read the same secret as environment variables or files. See
 [Secret stores](/guides/secrets/secret-stores/).
 
-## 1.x compatibility plugins
+## Use the 1.x plugins
 
 Taito CLI 1.x projects use the `kubectl` and `helm` plugins, and zones the
 `kubectl-zone` and `helm-zone` plugins, through the compatibility runtime. The
-Kubernetes Dashboard, `top` and secret deletion exist only there. See the
-[plugin catalogue](/reference/plugin-catalogue/#kubectl) and the
+Kubernetes Dashboard, `top` and secret deletion exist only there.
+
+See the [plugin catalogue](/reference/plugin-catalogue/#kubectl) and the
 [Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
 
-## Limitations and troubleshooting
+## Limits and troubleshooting
 
-- **`configure kubernetes.selector to use --all-namespaces`:** set
+- An environment has one context and one namespace: a target cannot point to
+  another namespace.
+- `restart` deletes one pod. There is no rollout restart of a whole
+  controller.
+- Helm charts are directories in the project. Chart repositories and OCI
+  charts are not configured in `taito.yaml`.
+- **`configure kubernetes.selector to use --all-namespaces`** Set
   `kubernetes.selector`. Without it, `kubernetes status` lists everything in
   the namespace of the environment, and `--all-namespaces` is refused.
-- **`environment "dev" is not defined`:** declare the environment under
+- **`environment "dev" is not defined`** Declare the environment under
   `environments`, even if it overrides nothing (`dev: {}`).
-- **`error: context "…" does not exist`:** the `context` does not match your
-  kubeconfig; compare with `kubectl config get-contexts`.
-- One context and namespace per environment: a target cannot point to another
-  namespace.
-- `restart` deletes one pod; there is no rollout restart of a whole
-  controller.
-- Helm charts are directories in the project; chart repositories and OCI
-  charts are not configured in `taito.yaml`.
+- **`error: context "…" does not exist`** The `context` does not match your
+  kubeconfig. Compare with `kubectl config get-contexts`.
 
-<Aside>
-  Use `--plan` to see the kubectl command before it runs, for example `taito
-  kubernetes scale --env dev --plan web 3`.
-</Aside>
+## Next steps
 
-## Related
-
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-- [Helm releases](/guides/deploy/helm/)
-- [TLS and database proxies](/guides/databases/tls-and-proxies/)
-- [OpenShift](/providers/openshift/)
-- [`kubernetes` in taito.yaml](/reference/config/kubernetes/)
+- [Kubernetes operations](/guides/deploy/kubernetes/): every command, with
+  its output.
+- [Helm releases](/guides/deploy/helm/): deploy charts into the namespace.
+- [TLS and database proxies](/guides/databases/tls-and-proxies/): the options
+  of the port forward.
+- [`taito kubernetes`](/reference/cli/kubernetes/) and
+  [`kubernetes` in taito.yaml](/reference/config/kubernetes/): the reference.

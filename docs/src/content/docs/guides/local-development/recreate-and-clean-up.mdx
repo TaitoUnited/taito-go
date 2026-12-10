@@ -1,61 +1,92 @@
 ---
 title: Recreate and clean up
-description: Rebuild a single local service with taito compose recreate, or remove the local containers, and optionally their volumes, with taito compose down.
+description: Rebuild one local service, start everything from fresh images, or remove the containers and volumes.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
-When a container is out of date or broken, rebuild one service with
-`taito compose recreate`, start everything from fresh images with
-`taito compose start --clean`, or remove the containers with
-`taito compose down`.
+Fix a local container that is out of date or broken. You rebuild one service,
+start everything from fresh images, or remove the containers and start from
+scratch.
 
 ## Before you start
 
-- The project has a `compose` section in `taito.yaml`; see
+- Your project has a `compose` section in `taito.yaml`. See
   [Start, stop and restart](/guides/local-development/start-and-stop/).
-- Know which data lives in volumes. `taito compose down --volumes` deletes
+- You know which data lives in volumes. `taito compose down --volumes` deletes
   them, including local database data.
 
-## Steps
+## Rebuild one service
 
-<Steps>
+After you change the Dockerfile or the dependencies of a service, rebuild its
+image and replace its container:
 
-1. Rebuild the image of one service and replace its container, for example
-   after changing its Dockerfile or dependencies:
+```bash
+taito compose recreate web
+```
 
-   ```bash
-   taito compose recreate web
-   ```
+`recreate` takes exactly one service and starts the new container in the
+background, so it returns once the container has started. Afterwards,
+`taito compose status` shows a new container for the service. The other
+containers are untouched.
 
-2. Rebuild every service and replace all containers and their anonymous
-   volumes:
+## Rebuild every service
 
-   ```bash
-   taito compose start --clean
-   ```
+Rebuild all images and replace all containers and their anonymous volumes:
 
-3. Stop and remove the containers and networks of the project. Volumes are
-   kept, so local database data survives:
+```bash
+taito compose start --clean
+```
 
-   ```bash
-   taito compose down
-   ```
+Named volumes, such as database data, are kept.
 
-4. To start from scratch, also remove the volumes:
+## Remove the containers
 
-   ```bash
-   taito compose down --volumes
-   ```
+Stop and remove the containers and networks of the project:
 
-</Steps>
+```bash
+taito compose down
+```
 
-## Expected result
+Volumes are kept, so local database data survives. Afterwards,
+`taito compose status` lists no containers.
 
-After `recreate`, `taito compose status` shows a new container for the service
-and the other containers are untouched. After `down`, `taito compose status`
-lists no containers; after `down --volumes`, `docker volume ls` no longer lists
-the volumes of the project.
+## Remove the volumes too
+
+To start from scratch, also remove the volumes:
+
+```bash
+taito compose down --volumes
+```
+
+This removes both the named and the anonymous volumes of the project.
+Afterwards, `docker volume ls` no longer lists them.
+
+<Aside type="caution">
+  `taito compose down --volumes` asks no confirmation. Make a dump first if you
+  need the data: `taito database dump app local.sql`. See [Dump, import and
+  restore](/guides/databases/dump-import-restore/).
+</Aside>
+
+To check what would run before you remove anything, add `--plan`:
+
+```bash
+taito compose down --plan --volumes
+```
+
+## Reset the local database
+
+Remove the volumes and start again, so that the database container
+initializes a new, empty database:
+
+```bash
+taito compose down --volumes
+taito compose start --detach
+```
+
+To keep the volume and only empty the database, use `taito database recreate`
+instead. See
+[Create, drop and recreate](/guides/databases/create-drop-recreate/).
 
 ## What each command runs
 
@@ -66,62 +97,28 @@ the volumes of the project.
 | `taito compose down`             | `down`                                                                                                  |
 | `taito compose down --volumes`   | `down --volumes`                                                                                        |
 
-`recreate` starts the new container in the background, so it returns once the
-container has started. Images are not removed by any of these commands; use
-`docker image prune` to reclaim disk space.
-
-## Variations
-
-<Tabs>
-  <TabItem label="Reset the local database">
-    Remove the volumes and start again, so that the database container
-    initializes a new, empty database:
-
-    ```bash
-    taito compose down --volumes
-    taito compose start --detach
-    ```
-
-    To keep the volume and only empty the database, use
-    `taito database recreate` instead; see
-    [Create, drop and recreate](/guides/databases/create-drop-recreate/).
-
-  </TabItem>
-  <TabItem label="Preview">
-    Check what would run before removing anything:
-
-    ```bash
-    taito compose down --plan --volumes
-    ```
-
-  </TabItem>
-</Tabs>
+None of these commands removes images. Use `docker image prune` to reclaim
+disk space.
 
 ## Troubleshooting
 
-- **The new container still runs old code:** `recreate` rebuilds the image
+- **The new container still runs old code.** `recreate` rebuilds the image
   with `--build`, but a cached layer can hide a change. Rebuild without the
   cache with `docker compose build --no-cache SERVICE`, then run
   `taito compose recreate SERVICE`.
-- **Database data disappeared:** `down --volumes` removes both the named and
+- **Database data disappeared.** `down --volumes` removes both the named and
   the anonymous volumes of the project, and `start --clean` replaces the
   anonymous ones. Keep data in a named volume and use plain
   `taito compose down`.
-- **`recreate` needs a service:** it takes exactly one service. To recreate
+- **`recreate` needs a service.** It takes exactly one service. To recreate
   every service, use `taito compose start --clean`.
 
-<Aside type="caution">
-  `taito compose down --volumes` asks no confirmation. Make a dump first if you
-  need the data: `taito database dump app local.sql`; see [Dump, import and
-  restore](/guides/databases/dump-import-restore/).
-</Aside>
+## Next steps
 
-## Related commands and settings
-
-- [Start, stop and restart](/guides/local-development/start-and-stop/)
-- [Logs, shell and exec](/guides/local-development/logs-shell-exec/)
-- [Docker Compose provider](/providers/docker-compose/)
-
-### Reference
-
-- [`taito compose` commands](/reference/cli/compose/)
+- [Start, stop and restart](/guides/local-development/start-and-stop/): start
+  the project again.
+- [Logs, shell and exec](/guides/local-development/logs-shell-exec/): check
+  that the new container works.
+- [Docker Compose](/providers/docker-compose/): everything Taito does with
+  Compose.
+- [`taito compose` commands](/reference/cli/compose/): the reference.

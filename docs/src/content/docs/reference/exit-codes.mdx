@@ -1,14 +1,15 @@
 ---
 title: Exit codes and errors
-description: The exit statuses of taito commands, how errors are printed, and what the common error messages mean.
+description: Look up the exit statuses of taito commands and what the common error messages mean.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+Use this page when a script has to react to how a `taito` command ended, or
+when you want to know what an error message means.
 
 Taito exits with status 0 when a command succeeds. When it fails, it prints
 the error on stderr with the prefix `taito:` and exits with one of the
 statuses below. [Global options](/reference/cli/global-options/#exit-status)
-summarizes them; this page explains each one and lists the common errors.
+summarizes them.
 
 ## Exit statuses
 
@@ -75,7 +76,7 @@ Commands that change or delete something ask for confirmation, such as
   `--yes` where the command supports it.
 - With `taito_mode=ci`, questions take their default answers.
 
-## Common errors
+## Common error messages
 
 | Message                                                    | Cause and fix                                                                                                                                                                                                                           |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,14 +110,14 @@ few additions:
   `taito auth` in the `local` environment or `taito zone apply` outside a zone
   directory, print a note and exit with status `130`.
 
-<Aside>
-  Add `--verbose` to print each external command before it runs, which shows the
-  command whose status taito returned. See
-  [Troubleshooting](/guides/troubleshooting/).
-</Aside>
+To see the command whose status taito returned, add `--verbose`. It prints
+each external command before it runs.
 
-## Related
+## Next steps
 
-- [Global options](/reference/cli/global-options/)
-- [Command-line basics](/start/command-line-basics/)
-- [Troubleshooting](/guides/troubleshooting/)
+- [Troubleshooting](/guides/troubleshooting/): find the cause of a failed
+  command.
+- [Command-line basics](/start/command-line-basics/): the shape of commands,
+  options and confirmations.
+- [Global options](/reference/cli/global-options/): the reference of the
+  options and environment variables of every command.

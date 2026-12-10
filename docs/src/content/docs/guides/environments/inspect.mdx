@@ -1,161 +1,197 @@
 ---
 title: Inspect outputs and info
-description: Show the outputs and status of a remote environment with taito environment output and taito environment info, which run the workflows of deployments.lifecycle.
+description: Show the outputs and status of a remote environment with taito environment output and info.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
+See what a remote environment consists of and whether it is healthy.
 `taito environment output` and `taito environment info` run read-only
-workflows that you choose, for example Terraform outputs and Helm release
-status, so that everyone inspects an environment the same way.
+workflows that you choose, such as Terraform outputs and Helm release status,
+so everyone on your team inspects an environment the same way.
 
 ## Before you start
 
-- The environment exists; see [Create an environment](/guides/environments/create/).
+- The environment exists. See
+  [Create an environment](/guides/environments/create/).
 - You are signed in to the providers that the workflows use.
 - Read [Deployment workflows](/guides/deploy/workflows/) for the workflow
   format.
 
-## Steps
+## Add the read-only workflows
 
-<Steps>
+Add the workflows and map them to `output` and `info` under
+`deployments.lifecycle`:
 
-1. Add read-only workflows and map them to `output` and `info` under
-   `deployments.lifecycle`. A Terraform step with `action: output` runs
-   `terraform output`; a Helm step with `action: status` runs `helm status`:
+```yaml title="taito.yaml" {15-24}
+version: 1
 
-   ```yaml title="taito.yaml"
-   version: 1
+kubernetes:
+  context: example-cluster
+  namespace: example-dev
 
-   kubernetes:
-     context: example-cluster
-     namespace: example-dev
+deployments:
+  terraform:
+    infra:
+      directory: infra/app
+  helm:
+    app:
+      name: example
+      chart: charts/app
+  workflows:
+    outputs:
+      - terraform: infra
+        action: output
+    status:
+      - helm: app
+        action: status
+  lifecycle:
+    output: outputs
+    info: status
 
-   deployments:
-     terraform:
-       infra:
-         directory: infra/app
-     helm:
-       app:
-         name: example
-         chart: charts/app
-     workflows:
-       outputs:
-         - terraform: infra
-           action: output
-       status:
-         - helm: app
-           action: status
-     lifecycle:
-       output: outputs
-       info: status
+environments:
+  dev: {}
+```
 
-   environments:
-     dev: {}
-   ```
+A Terraform step with `action: output` runs `terraform output`. A Helm step
+with `action: status` runs `helm status`.
 
-2. Print the outputs of the environment:
+<Aside>
+  These workflows may run any read-only step, including tasks. Keep `destroy`
+  and `uninstall` steps out of them: a workflow that has them always asks for
+  confirmation.
+</Aside>
 
-   ```bash
-   taito environment output --env dev
-   ```
+## Print the outputs
 
-3. Show the status of the environment:
+```bash
+taito environment output --env dev
+```
 
-   ```bash
-   taito environment info --env dev
-   ```
-
-</Steps>
-
-## Expected result
-
-`environment output` prints what `terraform output` prints for each module,
-such as:
+You see what `terraform output` prints for each module, such as:
 
 ```text
 database_instance = "example-dev"
 ingress_ip = "203.0.113.10"
 ```
 
-`environment info` prints what `helm status` prints: the release name,
-namespace, revision, status (`deployed`) and the chart notes.
+## Show the status
 
-## Variations
+```bash
+taito environment info --env dev
+```
 
-<Tabs>
-  <TabItem label="JSON outputs">
-    `--output json` runs the steps with the JSON output of their tools and
-    prints one document, for scripts and agents:
+You see what `helm status` prints: the release name, namespace, revision,
+status (`deployed`) and the chart notes.
 
-    ```bash
-    taito environment info --env dev --output json
-    ```
+## Get the results as JSON
 
-    ```json
-    {"schemaVersion":1,"configPath":"/home/me/example/taito.yaml","environment":"dev","workflow":"inspect","steps":[{"terraform":"app","action":"output","result":{"url":{"sensitive":false,"type":"string","value":"https://dev.example.com"}}},{"helm":"app","action":"status","result":{"info":{"status":"deployed"},"name":"example","namespace":"example-dev","version":3}}]}
-    ```
+For scripts and agents, `--output json` runs the steps with the JSON output of
+their tools and prints one document:
 
-    - The workflow may have only Terraform `output` and Helm `status` steps;
-      with any other step the command fails before it runs anything.
-    - The values of sensitive Terraform outputs are left out, as in the text
-      output. Read them with `terraform output -json` yourself.
-    - Of a Helm release, only the name, namespace, version and `info` are
-      kept: its values and manifest can hold secrets.
+```bash
+taito environment info --env dev --output json
+```
 
-  </TabItem>
-  <TabItem label="Preview as JSON">
-    `--plan --output json` prints the commands that a workflow would run, for
-    scripts and agents:
+```json
+{
+  "schemaVersion": 1,
+  "configPath": "/home/me/example/taito.yaml",
+  "environment": "dev",
+  "workflow": "inspect",
+  "steps": [
+    {
+      "terraform": "app",
+      "action": "output",
+      "result": {
+        "url": {
+          "sensitive": false,
+          "type": "string",
+          "value": "https://dev.example.com"
+        }
+      }
+    },
+    {
+      "helm": "app",
+      "action": "status",
+      "result": {
+        "info": { "status": "deployed" },
+        "name": "example",
+        "namespace": "example-dev",
+        "version": 3
+      }
+    }
+  ]
+}
+```
 
-    ```bash
-    taito environment info --env dev --plan --output json
-    ```
+- The workflow may have only Terraform `output` and Helm `status` steps. With
+  any other step, the command fails before it runs anything.
+- The values of sensitive Terraform outputs are left out, as in the text
+  output. Read them with `terraform output -json` yourself.
+- Of a Helm release, only the name, namespace, version and `info` are kept,
+  because its values and manifest can hold secrets.
 
-    ```json
-    {"schemaVersion":1,"configPath":"/home/me/example/taito.yaml","environment":"dev","steps":[{"directory":"/home/me/example","arguments":["helm","--kube-context","example-cluster","--namespace","example-dev","status","example"]}]}
-    ```
+## Preview the commands as JSON
 
-  </TabItem>
-  <TabItem label="Other views">
-    Other commands show other parts of an environment:
+`--plan --output json` prints the commands that a workflow would run:
 
-    ```bash
-    taito config explain --env dev      # the resolved settings and targets
-    taito kubernetes status --env dev   # the workloads of kubernetes.selector
-    taito cloud-run status --env dev    # Cloud Run readiness and revisions
-    taito links --env dev               # the links of the environment
-    ```
+```bash
+taito environment info --env dev --plan --output json
+```
 
-  </TabItem>
-</Tabs>
+```json
+{
+  "schemaVersion": 1,
+  "configPath": "/home/me/example/taito.yaml",
+  "environment": "dev",
+  "steps": [
+    {
+      "directory": "/home/me/example",
+      "arguments": [
+        "helm",
+        "--kube-context",
+        "example-cluster",
+        "--namespace",
+        "example-dev",
+        "status",
+        "example"
+      ]
+    }
+  ]
+}
+```
+
+## Look at other parts of an environment
+
+Other commands show other parts of an environment:
+
+```bash
+taito config explain --env dev      # the resolved settings and targets
+taito kubernetes status --env dev   # the workloads of kubernetes.selector
+taito cloud-run status --env dev    # Cloud Run readiness and revisions
+taito links --env dev               # the links of the environment
+```
 
 ## Troubleshooting
 
-- **`configure deployments.lifecycle.info in …/taito.yaml`:** the command has
-  no workflow; add `info` (or `output`) under `deployments.lifecycle`.
-- **`environment output` prints nothing:** the Terraform state has no outputs,
+- **`configure deployments.lifecycle.info in …/taito.yaml`** The command has
+  no workflow. Add `info` (or `output`) under `deployments.lifecycle`.
+- **`environment output` prints nothing.** The Terraform state has no outputs,
   or `state` points to another file. Check the module settings with
   `taito config explain --env dev`.
-- **`workflow "…" step 1 has no JSON output`:** with `--output json`, the
+- **`workflow "…" step 1 has no JSON output`** With `--output json`, the
   workflow may have only Terraform `output` and Helm `status` steps. Move
   tasks and other steps to another workflow, or run the command without
   `--output json`.
 
-<Aside type="tip">
-  The output workflow may run any read-only step, including tasks. Keep
-  `destroy` and `uninstall` steps out of it: a workflow that has them always
-  asks for confirmation.
-</Aside>
+## Next steps
 
-## Related commands and settings
-
-- [Create an environment](/guides/environments/create/)
-- [Validate and explain configuration](/guides/configure/validate-and-explain/)
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-- [Project links](/guides/links-and-tools/links/)
-
-### Reference
-
-- [`taito environment` commands](/reference/cli/environment/)
-- [`deployments` settings](/reference/config/deployments/)
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  read the resolved settings of an environment.
+- [Kubernetes operations](/guides/deploy/kubernetes/): look at the workloads
+  themselves.
+- [Links, README and version](/guides/links-and-tools/links/): open the
+  dashboards and logs of an environment.
+- [`taito environment` commands](/reference/cli/environment/) and
+  [`deployments` settings](/reference/config/deployments/): the reference.

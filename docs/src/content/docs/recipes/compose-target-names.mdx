@@ -1,0 +1,42 @@
+---
+title: Map target names to Compose services
+description: Use the same short target names locally as in the remote environments, whatever the Compose services are called.
+---
+
+Use this when the services of your Compose file have other names than the
+targets you use elsewhere. For example, the Compose service is
+`example-server`, but the Kubernetes target is `server`, and you want
+`taito compose logs server` and `taito kubernetes logs --env dev server` to
+name the same thing.
+
+Map the target names to the service names under `compose.targets`:
+
+```yaml title="taito.yaml" {5-7}
+version: 1
+
+compose:
+  files: [compose.yaml]
+  targets:
+    server: example-server
+    database: example-database
+```
+
+```sh
+taito compose logs server
+taito compose restart database
+```
+
+A name under `compose.targets` is replaced by its service name. A name that
+is not listed is used as the service name as it is, so you only list the
+services whose names differ.
+
+Check the Docker Compose command with `--plan`:
+
+```sh
+taito compose restart --plan server
+```
+
+## Next steps
+
+- [Targets](/concepts/targets/): the target of each command group.
+- [`compose` settings](/reference/config/compose/): the reference.

@@ -1,19 +1,18 @@
 ---
 title: Google Cloud Run
-description: Map Google Cloud Run services to targets in the cloudRun section of taito.yaml, operate them with taito cloud-run, and deploy them with Terraform workflows.
+description: Map Cloud Run services to targets, operate them with taito cloud-run and deploy them with Terraform.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
-Cloud Run runs the containers of a project without a cluster. The `cloudRun`
-section of `taito.yaml` maps target names to Cloud Run services, and
-`taito cloud-run` checks, restarts, tails and opens a shell in them. Deploy
-the services with Terraform: Taito has no `gcloud run deploy` wrapper.
+On Cloud Run you can check, restart, tail and open a shell in the services of
+a project with `taito cloud-run`. Cloud Run runs the containers without a
+cluster, and the `cloudRun` section of `taito.yaml` maps target names to the
+services. You deploy the services with Terraform: Taito has no
+`gcloud run deploy` wrapper.
 
 For the rest of Google Cloud (Cloud SQL, Secret Manager, Artifact Registry),
 see [Google Cloud](/providers/google-cloud/).
 
-## What works with Cloud Run
+## What works
 
 | Task                          | Support          | Commands and notes                                                                 |
 | ----------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
@@ -35,16 +34,15 @@ compatibility runtime. **Provider tools** means you use Google's own tool.
 
 ## Before you start
 
-- Install the Google Cloud CLI with the `beta` and `log-streaming` components,
-  which `logs` and `shell` use:
+Install the Google Cloud CLI with the `beta` and `log-streaming` components,
+which `logs` and `shell` use:
 
-  ```sh
-  gcloud components install beta log-streaming
-  ```
+```sh
+gcloud components install beta log-streaming
+```
 
-- Log in with `gcloud auth login`, or with a service account in CI.
-
-The account needs these roles:
+Log in with `gcloud auth login`, or with a service account in CI. The account
+needs these roles:
 
 | Command   | Role or permission                                                                                            |
 | --------- | ------------------------------------------------------------------------------------------------------------- |
@@ -56,10 +54,10 @@ The account needs these roles:
 ## Configure taito.yaml
 
 `cloudRun` needs a project and a region, and maps targets to service names.
-Environments override them. A Terraform module deploys the services, and a
-workflow passes the image tag to it:
+Environments override them. In this example a Terraform module deploys the
+services, and a workflow passes the image tag to it:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {3-8}
 version: 1
 
 cloudRun:
@@ -87,7 +85,7 @@ environments:
         api: acme-dev-api
 ```
 
-## Common commands
+## Everyday commands
 
 ```sh
 # Deploy the services with the image of a commit
@@ -107,42 +105,41 @@ taito cloud-run shell --env dev web
 See [Cloud Run services](/guides/deploy/cloud-run/) for the output and
 options.
 
-## Secret store
+## Store secrets
 
-Cloud Run has no secret store of its own: services read secrets from Secret
+Cloud Run has no secret store of its own. Services read secrets from Secret
 Manager, which `secrets.NAME.google` configures; see
-[Google Cloud](/providers/google-cloud/#secret-store). A service that refers to
-the `latest` version reads it again when a revision starts, so
-`taito cloud-run restart` picks up a new value. Numbered versions stay
-pinned.
+[Google Cloud](/providers/google-cloud/#store-secrets).
 
-## 1.x compatibility plugins
+A service that refers to the `latest` version reads it again when a revision
+starts, so `taito cloud-run restart` picks up a new value. Numbered versions
+stay pinned.
+
+## Use the 1.x plugins
 
 In Taito CLI 1.x projects, the `gcp-run` plugin provides `status`, `restart`,
 `logs` and `shell` for Cloud Run through the compatibility runtime; see the
 [plugin catalogue](/reference/plugin-catalogue/#gcp-run).
 
-## Limitations and troubleshooting
+## Limits and troubleshooting
 
-- **`restart preflight failed; no services updated`:** `restart` supports only
-  ready, single-container services with all traffic on the latest revision and
-  no traffic tags. It restarts services one at a time and does not roll back.
-- **`enable Cloud Run SSH on the service before connecting`:** `shell`
-  needs a second-generation, single-container service with one serving
-  revision and SSH enabled. Taito does not enable SSH; enable it in Terraform.
+- Instance indexes, Cloud Run jobs and Cloud Run functions are not supported.
 - `restart` sets `TAITO_RESTART_NONCE` on the service. A later Terraform apply
   may remove it, which creates another revision.
-- Instance indexes, Cloud Run jobs and Cloud Run functions are not supported.
-
-<Aside>
-  Keep SSH and other revision settings in Terraform. The next apply undoes
+- Keep SSH and other revision settings in Terraform. The next apply undoes
   settings that you change by hand.
-</Aside>
+- **`restart preflight failed; no services updated`** `restart` supports only
+  ready, single-container services with all traffic on the latest revision and
+  no traffic tags. It restarts services one at a time and does not roll back.
+- **`enable Cloud Run SSH on the service before connecting`** `shell` needs a
+  second-generation, single-container service with one serving revision and
+  SSH enabled. Taito does not enable SSH; enable it in Terraform.
 
-## Related
+## Next steps
 
-- [Cloud Run services](/guides/deploy/cloud-run/)
-- [Google Cloud](/providers/google-cloud/)
-- [Terraform modules](/guides/deploy/terraform/)
-- [`taito cloud-run`](/reference/cli/cloud-run/)
-- [`cloudRun` in taito.yaml](/reference/config/cloud-run/)
+- [Cloud Run services](/guides/deploy/cloud-run/): the output and options of
+  each command.
+- [Terraform modules](/guides/deploy/terraform/): deploy the services.
+- [Google Cloud](/providers/google-cloud/): databases, secrets and images.
+- [`taito cloud-run`](/reference/cli/cloud-run/) and
+  [`cloudRun` in taito.yaml](/reference/config/cloud-run/): the reference.

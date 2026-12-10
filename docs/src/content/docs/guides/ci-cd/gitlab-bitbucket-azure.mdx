@@ -1,34 +1,29 @@
 ---
 title: GitLab, Bitbucket and Azure Pipelines
-description: Run taito commands in GitLab CI/CD, Bitbucket Pipelines and Azure Pipelines with the Taito CLI ci container images.
+description: Run taito commands in GitLab CI/CD, Bitbucket Pipelines and Azure Pipelines with the Taito CLI CI images.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Run GitLab CI/CD, Bitbucket Pipelines and Azure Pipelines jobs inside a Taito
-CLI CI image, such as `ci-gcp`, and call `taito` from the job's script.
+Deploy from GitLab CI/CD, Bitbucket Pipelines or Azure Pipelines. You run the
+job inside a Taito CLI CI image, such as `ci-gcp`, and call `taito` from the
+job's script.
 
 ## Before you start
 
 - The repository has a `taito.yaml` that passes `taito config validate`.
-- Store the cloud credentials as protected CI variables; see
+- The cloud credentials are stored as protected CI variables; see
   [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
-- Choose the [CI image](/guides/ci-cd/overview/#ci-images) for your cloud
-  provider.
+- You have chosen the [CI image](/guides/ci-cd/overview/#ci-images) for your
+  cloud provider.
 
-## Steps
+## Add the pipeline file
 
-<Steps>
+Add the pipeline file of your CI service to the repository, then commit it
+and push to the `dev` branch.
 
-1. Add the pipeline file of your CI service, from the tabs below, to the
-   repository. The CI images use `taito` as their entry point; the examples
-   override it where the CI service needs a shell.
-
-2. Commit the file and push to the `dev` branch.
-
-</Steps>
-
-### Pipeline files
+The CI images use `taito` as their entry point. The examples override it
+where the CI service needs a shell.
 
 <Tabs syncKey="ci">
 <TabItem label="GitLab">
@@ -120,23 +115,21 @@ Azure Pipelines passes secret variables to scripts only through `env`.
 </TabItem>
 </Tabs>
 
-## Expected result
-
 The pipeline runs the steps in order and shows the output of each tool. A
 failing `taito` command exits with a non-zero status and stops the pipeline.
 
-## Variations
+## Deploy to another cloud
 
-- **Other clouds:** use the matching image (`ci-aws`, `ci-azure`, `ci-do`,
-  `ci-openshift`) and its login commands; the
-  [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
-  page lists the login commands and the kubeconfig context that each one
-  writes.
-- **Docker daemon:** `image bake` needs a Docker daemon. GitLab provides it with
-  the `docker:dind` service, and Bitbucket with the `docker` service. On
-  runners without one, use the `ci-dockerd` image, which can start its own.
-- **Several environments:** run the same job for each environment branch and
-  set `ENV` from the branch name, mapping your production branch to `prod`.
+Use the matching image (`ci-aws`, `ci-azure`, `ci-do`, `ci-openshift`) and its
+login commands.
+[CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
+lists the login commands and the kubeconfig context that each one writes.
+
+## Give the build a Docker daemon
+
+`image bake` needs a Docker daemon. GitLab provides it with the `docker:dind`
+service, and Bitbucket with the `docker` service. On runners without one, use
+the `ci-dockerd` image, which can start its own.
 
 <Aside type="caution">
   Bitbucket's `docker` service restricts some Docker features, such as
@@ -144,19 +137,28 @@ failing `taito` command exits with a non-zero status and stops the pipeline.
   Bitbucket before relying on BuildKit caches there.
 </Aside>
 
+## Deploy several environments
+
+Run the same job for each environment branch and set `ENV` from the branch
+name, mapping your production branch to `prod`.
+
 ## Troubleshooting
 
-- **The job fails at once with a Taito error or help text:** the CI service
+- **The job fails at once with a Taito error or help text.** The CI service
   passed its shell script to the image's `taito` entry point. Override the
   entry point as in the examples.
-- **`Cannot connect to the Docker daemon`:** add the Docker service, or set
+- **`Cannot connect to the Docker daemon`** Add the Docker service, or set
   `DOCKER_HOST` to it.
-- **`pass --yes to confirm when stdin is not a terminal`:** a teardown needs
+- **`pass --yes to confirm when stdin is not a terminal`** A teardown needs
   `--yes` in CI; see
   [How Taito behaves in CI](/guides/ci-cd/overview/#how-taito-behaves-in-ci).
 
-## Related commands and settings
+## Next steps
 
-- [How CI pipelines call Taito](/guides/ci-cd/overview/)
-- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
-- [Deployment workflows](/guides/deploy/workflows/)
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
+  give the pipeline its credentials and secret values.
+- [Deployment workflows](/guides/deploy/workflows/): define what
+  `taito deploy` runs.
+- [How CI pipelines call Taito](/guides/ci-cd/overview/): the commands of a
+  pipeline, the CI images and how Taito behaves in CI.
+- [CLI reference](/reference/cli/): the reference.

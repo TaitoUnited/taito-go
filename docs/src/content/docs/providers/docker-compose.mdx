@@ -1,16 +1,17 @@
 ---
 title: Docker Compose
-description: Run project environments with Docker Compose through the compose section of taito.yaml and the taito compose commands, on your machine or on a remote Docker engine.
+description: Run the environments of a project with Docker Compose, on your computer or on a remote Docker engine.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+With Docker Compose you can start, stop, inspect and clean up the containers
+of a project with the `taito compose` commands. Compose runs the containers on
+one Docker engine, usually your own computer.
 
-Docker Compose runs the containers of a project on one Docker engine, usually
-your own machine. The `compose` section of `taito.yaml` names the Compose
-files, the Compose project name and the service targets, and the
-`taito compose` commands run `docker compose` with them.
+The `compose` section of `taito.yaml` names the Compose files, the Compose
+project name and the service targets, and the `taito compose` commands run
+`docker compose` with them.
 
-## What works with Docker Compose
+## What works
 
 | Task                          | Support        | Commands and notes                                                                  |
 | ----------------------------- | -------------- | ----------------------------------------------------------------------------------- |
@@ -37,6 +38,9 @@ tools** means you use Docker's own tool.
   cloud provider's credential helper.
 
 ## Configure taito.yaml
+
+This example names the Compose project and two targets, connects to the
+database that Compose publishes, and uses another project name in `dev`:
 
 ```yaml title="taito.yaml"
 version: 1
@@ -75,7 +79,11 @@ environments:
 local port, so the database commands connect to it directly. Set `local.port`
 if the published port differs from `port`.
 
-## Common commands
+Compose and Kubernetes can describe the same targets. Use Compose for `local`
+and Kubernetes or Cloud Run for remote environments with
+[environment overrides](/guides/configure/environment-overrides/).
+
+## Everyday commands
 
 ```sh
 # Start everything in the background, then follow one service's logs
@@ -97,39 +105,35 @@ taito compose down --volumes
 [Logs, shell and exec](/guides/local-development/logs-shell-exec/) and
 [Copy files](/guides/local-development/copy-files/) for every command.
 
-## Secret store
+## Store secrets
 
 The Go commands have no Compose secret store. The Compose file reads secrets
 from environment variables or files, as Compose itself supports. Keep them out
 of Git, for example in an `.env` file that `.gitignore` lists.
 
-## 1.x compatibility plugins
+## Use the 1.x plugins
 
 In Taito CLI 1.x projects, the `docker-compose` plugin implements the local
 environment commands and keeps local secrets in `./secrets/ENV`, through the
 compatibility runtime. See the
 [plugin catalogue](/reference/plugin-catalogue/#docker-compose).
 
-## Limitations and troubleshooting
+## Limits and troubleshooting
 
 - The Go commands run Compose on the Docker engine that your shell points to.
   For a remote host, set `DOCKER_HOST` or select a Docker context; see
   [Linux hosts over SSH](/providers/linux-ssh/).
 - `compose down` keeps volumes unless you add `--volumes`.
 - **An option such as `--env` reaches the container command instead of
-  Taito:** `exec` and `run` pass everything after the service on, so put
-  Taito options before the service.
+  Taito.** `exec` and `run` pass everything after the service on, so put Taito
+  options before the service.
 
-<Aside>
-  Compose and Kubernetes can describe the same targets. Use Compose for `local`
-  and Kubernetes or Cloud Run for remote environments with [environment
-  overrides](/guides/configure/environment-overrides/).
-</Aside>
+## Next steps
 
-## Related
-
-- [Start and stop](/guides/local-development/start-and-stop/)
-- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/)
-- [Connect and proxy](/guides/databases/connect/)
-- [`taito compose`](/reference/cli/compose/)
-- [`compose` in taito.yaml](/reference/config/compose/)
+- [Start and stop](/guides/local-development/start-and-stop/): start the
+  project and check its containers.
+- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):
+  rebuild services and remove volumes.
+- [Connect and proxy](/guides/databases/connect/): open the local database.
+- [`taito compose`](/reference/cli/compose/) and
+  [`compose` in taito.yaml](/reference/config/compose/): the reference.

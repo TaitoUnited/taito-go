@@ -1,15 +1,15 @@
 ---
 title: 9. Running in production
-description: 'Operate the example project in production with taito: check status, follow logs, investigate pods, scale, roll back, take database backups and handle an incident.'
+description: Check, scale, roll back and back up the notebook project in production, and rehearse an incident.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Once the project runs in production, most of your Taito commands are about
-looking: what runs, what it logs, and how the database is doing. This chapter
-walks through the daily checks and a practice incident.
+looking: what runs, what it logs, and how the database is doing. In this
+chapter you build a routine of daily checks and rehearse an incident.
 
-## Goals
+## What you learn
 
 - Check the state of production with `taito kubernetes status` and
   `taito helm history`.
@@ -18,24 +18,21 @@ walks through the daily checks and a practice incident.
 - Take a database backup and inspect database sessions.
 - Collect the project's dashboards as links.
 
-At the end of the chapter you have a routine for daily checks, the
-production dashboards one `taito open` away, and practice in recovering from
-a bad release.
-
 ## Before you start
 
 - Finish [chapter 8](/tutorial/08-production-setup/). The commands work the
-  same in `dev`, so practise them there first if you prefer: replace
+  same in `dev`, so practice them there first if you prefer: replace
   `--env prod` with `--env dev`.
 
 ## Look before you change
 
 Most commands in this chapter only read. The ones that change production are
-`kubernetes scale`, `kubernetes restart`, `helm rollback` and `deploy`. Add
-`--plan` to see what they would do first, and `--verbose` to see each tool
+`kubernetes scale`, `kubernetes restart`, `helm rollback` and `deploy`.
+
+Add `--plan` to see what they would do first, and `--verbose` to see each tool
 command as it runs. Commands that destroy resources ask for confirmation.
 
-## Daily checks
+## Run the daily checks
 
 <Steps>
 
@@ -45,12 +42,16 @@ command as it runs. Commands that destroy resources ask for confirmation.
    taito kubernetes status --env prod
    ```
 
+   The command lists two ready server pods.
+
 2. See which release revision and image run:
 
    ```bash
    taito helm history --env prod server
    taito kubernetes show --env prod server
    ```
+
+   The history lists your releases with their revisions.
 
 3. Follow the logs of the first pod, and of the second:
 
@@ -68,18 +69,13 @@ command as it runs. Commands that destroy resources ask for confirmation.
 
 </Steps>
 
-<Aside type="note" title="Checkpoint">
-  `taito kubernetes status --env prod` lists two ready server pods, and `taito
-  helm history --env prod server` lists your releases with their revisions.
-</Aside>
-
 ## Collect your dashboards as links
 
 Logs, metrics, error tracking and uptime checks usually live in the cloud
 console or a monitoring service. Add them as links, so that everyone finds
 them with `taito links --env prod`:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {4-9}
 environments:
   prod:
     links:
@@ -96,9 +92,9 @@ taito links --env prod
 taito open --env prod logs
 ```
 
-## A practice incident
+## Rehearse an incident
 
-Practise in `dev` first. Suppose a release makes the API fail.
+Practice in `dev` first. Suppose a release makes the API fail.
 
 <Steps>
 
@@ -129,29 +125,34 @@ Practise in `dev` first. Suppose a release makes the API fail.
 
 </Steps>
 
-<Aside type="tip">
-  Taito does not roll back automatically. A rollback returns the Helm release to
-  an earlier revision; it does not revert database migrations. Write migrations
-  that the previous version of the application can live with, so that a rollback
-  is always safe.
+<Aside type="caution">
+  Taito does not roll back automatically, and a rollback does not revert
+  database migrations: it only returns the Helm release to an earlier revision.
+  Write migrations that the previous version of the application can live with,
+  so that a rollback is always safe.
 </Aside>
 
 ## Scale and restart
 
+Run three pods:
+
 ```bash
-# Run three pods. With Helm 4, set forceConflicts on the release so that the
-# next deployment can set replicaCount again; see the Helm guide.
 taito kubernetes scale --env prod server 3
-
-# Replace one pod, for example after a secret changed
-taito kubernetes restart --env prod server
-
-# Wait until the rollout is complete
-taito kubernetes wait --env prod server 5m
 ```
 
+With Helm 4, set `forceConflicts` on the release so that the next deployment
+can set `replicaCount` again; see
+[Deploy after scaling by hand](/guides/deploy/helm/#deploy-after-scaling-by-hand).
 To change the number of pods for good, change `replicaCount` in
 `helm/values-prod.yaml` and deploy.
+
+Replace one pod, for example after a secret changed, and wait until the
+rollout is complete:
+
+```bash
+taito kubernetes restart --env prod server
+taito kubernetes wait --env prod server 5m
+```
 
 ## Back up the database
 
@@ -168,7 +169,7 @@ A production dump contains personal and confidential data. Keep it out of Git
 (`tmp/` is ignored), store it encrypted, and delete it when you no longer need
 it.
 
-## Keep it up to date
+## Keep production up to date
 
 - Rebuild and release regularly, so that base images such as
   `node:24-alpine` get their security updates.
@@ -177,7 +178,14 @@ it.
 - Review the project's `taito.yaml` with `taito config validate` after every
   upgrade of Taito CLI.
 
+For more on running services in production,
+[Google's SRE books](https://sre.google/books/) are free to read.
+
 ## Exercises
+
+You now have a routine for daily checks, the production dashboards one
+`taito open` away, and practice in recovering from a bad release. Try these
+before you move on.
 
 1. Open a shell in a production pod with `taito kubernetes shell --env prod server`,
    check the process list with `ps`, and leave without changing anything.
@@ -188,16 +196,15 @@ it.
 4. Write a short runbook for the practice incident in the project's
    `README.md`, and print it with `taito readme`.
 
-## Learn more
+## Next steps
 
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-- [Helm releases](/guides/deploy/helm/)
-- [Inspect outputs and info](/guides/environments/inspect/)
-- [Dump, import and restore](/guides/databases/dump-import-restore/)
-- [Project links](/guides/links-and-tools/links/)
-- [Troubleshooting](/guides/troubleshooting/)
-- [Google's SRE books](https://sre.google/books/), free books on running
-  services in production
-- Reference: [`taito kubernetes`](/reference/cli/kubernetes/),
-  [`taito deploy`](/reference/cli/deploy/) (also `helm`),
-  [`taito links`](/reference/cli/links/)
+- [10. Custom tasks and plugins](/tutorial/10-custom-tasks-and-plugins/):
+  add a smoke test to every deployment and share a task as a plugin.
+- [Kubernetes operations](/guides/deploy/kubernetes/) and
+  [Helm releases](/guides/deploy/helm/): every command for inspecting and
+  changing a deployment.
+- [Troubleshooting](/guides/troubleshooting/): what to check when a command
+  or a deployment fails.
+- [`taito kubernetes`](/reference/cli/kubernetes/),
+  [`taito deploy`](/reference/cli/deploy/) (also `helm`) and
+  [`taito links`](/reference/cli/links/): the reference.

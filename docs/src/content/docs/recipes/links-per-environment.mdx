@@ -1,0 +1,57 @@
+---
+title: Set links per environment
+description: Open the right URL of the application, admin page or logs for each environment with taito open --env.
+---
+
+Use this when the same page has a different address in each environment.
+You want `taito open --env dev app` and `taito open --env prod app` to open
+the right one, and links that are the same everywhere to be written once.
+
+Put the links in the base settings, and override only the URLs that differ:
+
+```yaml title="taito.yaml" {15-20}
+version: 1
+
+links:
+  app:
+    url: http://localhost:9999
+    description: The application
+  admin:
+    url: http://localhost:9999/admin
+    description: Administration
+  docs:
+    url: https://github.com/example/my-project/wiki
+    description: Project documentation
+
+environments:
+  dev:
+    links:
+      app:
+        url: https://dev.example.com
+      admin:
+        url: https://dev.example.com/admin
+  prod:
+    links:
+      app:
+        url: https://example.com
+      admin:
+        url: https://example.com/admin
+```
+
+```sh
+taito links --env dev
+taito open --env dev app
+```
+
+An environment override merges key by key, so `dev` changes the `url` of
+`app` and keeps its `description`, and `docs` stays as the base settings
+have it.
+
+A `url` is an absolute HTTP or HTTPS URL without user information. Do not
+put credentials in links: `taito.yaml` is usually in version control.
+
+## Next steps
+
+- [Links, README and version](/guides/links-and-tools/links/): list and open
+  links, also as JSON.
+- [`links` settings](/reference/config/links/): the reference.

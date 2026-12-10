@@ -1,13 +1,33 @@
 ---
 title: 1. Start a new project
-description: Create the example project of the tutorial, a web app, an API and a PostgreSQL database, and describe it to Taito CLI in taito.yaml.
+description: Create the notebook example project and describe it to Taito in a first taito.yaml.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { FileTree, Steps } from '@astrojs/starlight/components';
 
 This tutorial takes one small project, **notebook**, from your laptop to
 production. In this first chapter you create the project, describe it in
 `taito.yaml`, and check that Taito understands it.
+
+## What you learn
+
+- Create the example project: a static web app, a small API server and a
+  PostgreSQL database, run with Docker Compose.
+- Write a first `taito.yaml` with the Compose project, the database and the
+  project links.
+- Check the configuration with `taito config validate`,
+  `taito config explain` and `taito doctor`.
+
+## Before you start
+
+- [Install Taito CLI](/start/installation/) and Docker with Docker Compose 2.
+  Taito runs the other tools, such as the PostgreSQL client `psql`, in its
+  tools image. In
+  [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
+  install them yourself.
+- Know the basics of the command line, Git and Docker. If Docker is new to
+  you, the [Docker getting started guide](https://docs.docker.com/get-started/)
+  is a good companion to this tutorial.
 
 ## The course
 
@@ -32,38 +52,19 @@ Chapters 1 to 3 need only Docker. Chapters 4 to 7 use a local
 [kind](https://kind.sigs.k8s.io/) cluster, so you need no cloud account until
 chapter 8.
 
-## Goals
-
-- Create the example project: a static web app, a small API server and a
-  PostgreSQL database, run with Docker Compose.
-- Write a first `taito.yaml` with the Compose project, the database and the
-  project links.
-- Check the configuration with `taito config validate`,
-  `taito config explain` and `taito doctor`.
-
-At the end of the chapter you have a `notebook` directory with the
-application, a Compose file and a `taito.yaml` that Taito accepts.
-
-## Before you start
-
-- [Install Taito CLI](/start/installation/) and Docker with Docker Compose 2.
-  Taito runs the other tools, such as the PostgreSQL client `psql`, in its
-  tools image. In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you install them yourself.
-- Know the basics of the command line, Git and Docker. If Docker is new to
-  you, the [Docker getting started guide](https://docs.docker.com/get-started/)
-  is a good companion to this tutorial.
-
 ## How Taito sees a project
 
 A Taito project is a directory with a `taito.yaml` at its root. The file does
 not replace your Compose file, Helm chart or Terraform modules. It tells Taito
-where they are and how the parts are named, so that the same commands work in
-every project: `taito compose start`, `taito database connect database`,
+where they are and how the parts are named.
+
+That is why the same commands work in every project:
+`taito compose start`, `taito database connect database`,
 `taito deploy --env dev app`. Read
 [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) for the full
 picture.
 
-The example project of this tutorial is called **notebook**:
+The notebook project has three parts:
 
 | Part       | What it is                                     | Local address           |
 | ---------- | ---------------------------------------------- | ----------------------- |
@@ -172,86 +173,111 @@ The example project of this tutorial is called **notebook**:
 
 ## Describe the project to Taito
 
+Add `taito.yaml` to the project root:
+
+```yaml title="taito.yaml"
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
+version: 1
+
+compose:
+  projectName: notebook
+  files: [compose.yaml]
+
+databases:
+  database:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5433
+    name: notebook
+    user: notebook
+    passwordEnv: NOTEBOOK_DB_PASSWORD
+
+links:
+  web:
+    url: http://localhost:8080
+    description: The web app
+  api:
+    url: http://localhost:8081
+    description: The API
+```
+
+- **`compose`** names the Compose project and its files.
+- **`databases`** describes how to reach the database. The password is not in
+  the file: `passwordEnv` names the environment variable that holds it.
+- **`links`** lists the addresses of the project.
+
+The first line connects the file to its JSON Schema. Editors with the YAML
+language server, such as VS Code with the Red Hat YAML extension, then
+complete and check the settings as you type.
+
+Your project now has these files:
+
+<FileTree>
+
+- notebook/
+  - web/
+    - index.html
+  - server/
+    - Dockerfile
+    - index.mjs
+  - compose.yaml
+  - **taito.yaml**
+
+</FileTree>
+
+## Check the configuration
+
 <Steps>
 
-1. Add `taito.yaml` to the project root:
-
-   ```yaml title="taito.yaml"
-   # yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
-   version: 1
-
-   compose:
-     projectName: notebook
-     files: [compose.yaml]
-
-   databases:
-     database:
-       dialect: postgres
-       host: 127.0.0.1
-       port: 5433
-       name: notebook
-       user: notebook
-       passwordEnv: NOTEBOOK_DB_PASSWORD
-
-   links:
-     web:
-       url: http://localhost:8080
-       description: The web app
-     api:
-       url: http://localhost:8081
-       description: The API
-   ```
-
-   - `compose` names the Compose project and its files.
-   - `databases` describes how to reach the database. The password is not in
-     the file: `passwordEnv` names the environment variable that holds it.
-   - `links` lists the addresses of the project.
-
-   The first line connects the file to its JSON Schema, so editors with the
-   YAML language server (such as VS Code with the Red Hat YAML extension)
-   complete and check the settings as you type.
-
-2. Validate the file:
+1. Validate the file:
 
    ```bash
    taito config validate
    ```
 
-3. See how Taito reads it:
+   The command prints `Valid configuration:` and the path of your
+   `taito.yaml`.
+
+2. See how Taito reads it:
 
    ```bash
    taito config explain
    ```
 
-4. Check the tools that the project needs:
+   The output lists the database as
+   `database (postgres, 127.0.0.1:5433/notebook)`.
+
+3. Check the tools that the project needs:
 
    ```bash
    taito doctor
    ```
 
+   You see a path for `docker` and `docker compose`, and `in the tools image`
+   for `psql`.
+
 </Steps>
 
-<Aside type="note" title="Checkpoint">
-  `taito config validate` prints `Valid configuration:` and the path of your
-  `taito.yaml`. `taito config explain` lists the database (`database (postgres,
-  127.0.0.1:5433/notebook)`), and `taito doctor` shows a path for `docker` and
-  `docker compose`, and `in the tools image` for `psql`. A tool marked `not
-  found on PATH` needs to be installed before the chapter that uses it. You can
-  ignore the `Compatibility runtime` line: this tutorial does not use it.
-</Aside>
+A tool that `taito doctor` marks `not found on PATH` needs to be installed
+before the chapter that uses it. You can ignore the `Compatibility runtime`
+line: this tutorial does not use it.
 
-## Starting from a template instead
+## Start from a template instead
 
 For a real project you would usually start from a
 [project template](/extend/templates/), such as
 [full-stack-template](https://github.com/TaitoUnited/full-stack-template),
-which comes with application code, CI/CD and infrastructure. The templates
-still ship a Taito CLI 1.x `taito-config.sh`; `taito config migrate --write`
-converts it to a `taito.yaml`, and
-[Migrate to the Go version](/legacy/migrate/) explains what to review. This
-tutorial builds the project by hand, so that you see every part.
+which comes with application code, CI/CD and infrastructure. This tutorial
+builds the project by hand, so that you see every part.
+
+The templates still ship a Taito CLI 1.x `taito-config.sh`.
+`taito config migrate --write` converts it to a `taito.yaml`, and
+[Migrate to the Go version](/legacy/migrate/) explains what to review.
 
 ## Exercises
+
+You now have a `notebook` directory with the application, a Compose file and
+a `taito.yaml` that Taito accepts. Try these before you move on.
 
 1. Break the file on purpose: change `dialect: postgres` to
    `dialect: oracle`, run `taito config validate`, and read the error. Then
@@ -262,13 +288,13 @@ tutorial builds the project by hand, so that you see every part.
 3. Add a link named `docs` that points to this tutorial, and check it with
    `taito links`.
 
-## Learn more
+## Next steps
 
-- [Projects and taito.yaml](/concepts/projects-and-taito-yaml/)
-- [Write taito.yaml](/guides/configure/write-taito-yaml/)
-- [Validate and explain configuration](/guides/configure/validate-and-explain/)
-- [Command-line basics](/start/command-line-basics/)
-- Reference: [`taito.yaml`](/reference/config/),
-  [`compose`](/reference/config/compose/),
-  [`databases`](/reference/config/databases/),
-  [`taito config`](/reference/cli/config/), [`taito doctor`](/reference/cli/doctor/)
+- [2. Local development](/tutorial/02-local-development/): run the project
+  on your computer and add your first tasks.
+- [Projects and taito.yaml](/concepts/projects-and-taito-yaml/): what a Taito
+  project is and how the file is organized.
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  more ways to check what Taito reads.
+- [`taito.yaml`](/reference/config/), [`taito config`](/reference/cli/config/)
+  and [`taito doctor`](/reference/cli/doctor/): the reference.

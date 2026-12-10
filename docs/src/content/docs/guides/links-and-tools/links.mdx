@@ -1,72 +1,64 @@
 ---
 title: Links, README and version
-description: List and open the configured links of a project with taito links and taito open, print the project README with taito readme, and check the installed release with taito version.
+description: List and open the links of a project, print its README, and check the installed Taito version.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
-The `links` section of `taito.yaml` collects the URLs of a project, such as
-the application, its admin page, logs and dashboards, per environment.
-`taito links` lists them and `taito open` opens one in the browser. The same
-page covers `taito readme` and `taito version`, which tell you about the
-project and the installed Taito CLI.
+Keep the URLs of your project, such as the application, its admin page, logs
+and dashboards, in `taito.yaml`, and open them by name in any environment.
+This page also covers `taito readme` and `taito version`, which tell you about
+the project and the installed Taito CLI.
 
-## List and open project links
+## Add the links
 
-### Before you start
+Add the links under `links`. Each link has a name, an absolute HTTP or HTTPS
+`url` and an optional `description`:
 
-- Read [Environments and overrides](/concepts/environments/): links usually
-  differ per environment.
+```yaml title="taito.yaml" {3-12}
+version: 1
 
-### Steps
+links:
+  app:
+    url: https://example.com
+    description: The application
+  admin:
+    url: https://example.com/admin
+    description: Administration
+  logs:
+    url: https://console.cloud.google.com/logs/query?project=example-project
+    description: Logs
 
-<Steps>
+environments:
+  dev:
+    links:
+      app:
+        url: https://dev.example.com
+      admin:
+        url: https://dev.example.com/admin
+  prod: {}
+```
 
-1. Add the links under `links`. Each link has a name, an absolute HTTP or
-   HTTPS `url` and an optional `description`:
+Links usually differ per environment, so override them like any other
+section. Here `dev` has its own `app` and `admin` URLs and shares `logs` with
+the base settings. See [Environments and overrides](/concepts/environments/).
 
-   ```yaml title="taito.yaml"
-   version: 1
+<Aside type="caution">
+  `taito.yaml` is usually in version control, so do not put credentials in a
+  link. A URL with user information, such as `https://user:password@…`, is
+  rejected.
+</Aside>
 
-   links:
-     app:
-       url: https://example.com
-       description: The application
-     admin:
-       url: https://example.com/admin
-       description: Administration
-     logs:
-       url: https://console.cloud.google.com/logs/query?project=example-project
-       description: Logs
+## List the links
 
-   environments:
-     dev:
-       links:
-         app:
-           url: https://dev.example.com
-         admin:
-           url: https://dev.example.com/admin
-     prod: {}
-   ```
+List the links of an environment:
 
-2. List the links of an environment:
+```bash
+taito links --env dev
+```
 
-   ```bash
-   taito links --env dev
-   ```
-
-3. Open one in the default browser:
-
-   ```bash
-   taito open --env dev app
-   ```
-
-</Steps>
-
-### Expected result
-
-`taito links` prints one line per link in name order: the name, the URL and
-the description, separated by tabs.
+You see one line per link in name order: the name, the URL and the
+description, separated by tabs.
 
 ```text
 admin	https://dev.example.com/admin	Administration
@@ -74,64 +66,69 @@ app	https://dev.example.com	The application
 logs	https://console.cloud.google.com/logs/query?project=example-project	Logs
 ```
 
-`taito open` starts `open` on macOS, `xdg-open` on Linux, or the URL handler
-on Windows, with the URL of the link.
+For scripts and agents, print the links as a JSON object keyed by name:
 
-### Variations
+```bash
+taito links --env dev --output json
+```
 
-<Tabs>
-  <TabItem label="JSON">
-    For scripts and agents, print the links as a JSON object keyed by name:
+```json
+{
+  "admin": {
+    "url": "https://dev.example.com/admin",
+    "description": "Administration"
+  },
+  "app": { "url": "https://dev.example.com", "description": "The application" },
+  "logs": {
+    "url": "https://console.cloud.google.com/logs/query?project=example-project",
+    "description": "Logs"
+  }
+}
+```
 
-    ```bash
-    taito links --env dev --output json
-    ```
+## Open a link
 
-    ```json
-    {"admin":{"url":"https://dev.example.com/admin","description":"Administration"},"app":{"url":"https://dev.example.com","description":"The application"},"logs":{"url":"https://console.cloud.google.com/logs/query?project=example-project","description":"Logs"}}
-    ```
+Open a link in your default browser:
 
-  </TabItem>
-  <TabItem label="Print the URL only">
-    `--plan` prints the browser command instead of running it, which helps on a
-    remote machine without a browser:
+```bash
+taito open --env dev app
+```
 
-    ```bash
-    taito open --env prod --plan admin
-    ```
+Taito starts `open` on macOS, `xdg-open` on Linux, or the URL handler on
+Windows, with the URL of the link.
 
-  </TabItem>
-  <TabItem label="Compatibility runtime">
-    In a project with a `legacy` block, or with a `taito-config.sh` and no
-    `links` section, `taito open NAME` without any option runs in the
-    compatibility runtime, which opens the links in its own way.
-    Add an option, such as `--env`, to use the `links` section directly:
+On a remote machine without a browser, add `--plan` to print the browser
+command instead of running it:
 
-    ```bash
-    taito open --env dev app
-    ```
+```bash
+taito open --env prod --plan admin
+```
 
-    The `label` and `envSuffix` fields only affect how the compatibility
-    runtime names and lists a link; `taito links` and `taito open` ignore them.
+## Open links in a project with Taito CLI 1.x settings
 
-  </TabItem>
-</Tabs>
+In a project with a `legacy` block, or with a `taito-config.sh` and no `links`
+section, `taito open NAME` without any option runs in the compatibility
+runtime, which opens the links in its own way. Add an option, such as
+`--env`, to use the `links` section directly:
 
-<Aside type="caution">
-  Links are stored in `taito.yaml`, which is usually in version control. Do not
-  put credentials in them: a URL with user information, such as
-  `https://user:password@…`, is rejected.
-</Aside>
+```bash
+taito open --env dev app
+```
+
+The `label` and `envSuffix` fields only affect how the compatibility runtime
+names and lists a link. `taito links` and `taito open` ignore them.
 
 ## Print the project README
 
-`taito readme` prints `README.md` of the project that you are in, from any of
-its subdirectories. Many project templates describe their development
-workflow there, so it is a quick way to find the project-specific commands:
+Print `README.md` of the project that you are in, from any of its
+subdirectories:
 
 ```bash
 taito readme | less
 ```
+
+Many project templates describe their development workflow there, so it is a
+quick way to find the project-specific commands.
 
 Taito reads `README.md` from the nearest directory upwards that has
 `taito.yaml` or `taito-config.sh`, or from the current directory outside a
@@ -139,45 +136,46 @@ project. It does not look for other names, such as `readme.md` or `README`.
 
 ## Check the installed version
 
-`taito version` prints the installed release on one line, such as `1.2.3`,
-so `TAITO_VERSION="$(taito version)"` captures it in a script. A build from
-source prints `development`. `taito version --output json` prints the version
-and, when known, the revision that the binary was built from.
+Print the installed release:
 
 ```bash
 taito version
 ```
 
-`taito version --notes` prints the release notes (`CHANGELOG.md`) of the
-installed version and earlier ones. They are built into the binary.
+The output is one line, such as `1.2.3`, so
+`TAITO_VERSION="$(taito version)"` captures it in a script. A build from
+source prints `development`.
+
+- `taito version --output json` prints the version and, when known, the
+  revision that the binary was built from.
+- `taito version --notes` prints the release notes (`CHANGELOG.md`) of the
+  installed version and earlier ones. They are built into the binary.
 
 For a bug report, include the output of `taito version` and
-`taito doctor --output json`; see [Troubleshooting](/guides/troubleshooting/).
+`taito doctor --output json`. See [Troubleshooting](/guides/troubleshooting/).
 
 ## Troubleshooting
 
-- **`link "app" is not configured in …/taito.yaml`:** the name is not under
+- **`link "app" is not configured in …/taito.yaml`** The name is not under
   `links` in the selected environment. Run `taito links --env ENV` to see the
   names.
-- **`use an absolute HTTP or HTTPS URL without user information`:** the URL is
+- **`use an absolute HTTP or HTTPS URL without user information`** The URL is
   relative, uses another scheme, contains whitespace, or has a user name.
-- **`taito links` prints nothing:** the project has no `links` section.
-- **The browser does not open on Linux:** install `xdg-utils`, or use `--plan`
+- **`taito links` prints nothing.** The project has no `links` section.
+- **The browser does not open on Linux.** Install `xdg-utils`, or use `--plan`
   and open the URL yourself.
-- **`read project README: open …/README.md: no such file or directory`:** the
+- **`read project README: open …/README.md: no such file or directory`** The
   project root has no `README.md`.
-- **`--notes does not support --output json`:** the release notes are text
+- **`--notes does not support --output json`** The release notes are text
   only.
 
-## Related commands and settings
+## Next steps
 
-- [Environment overrides](/guides/configure/environment-overrides/)
-- [Inspect outputs and info](/guides/environments/inspect/)
-- [Installation](/start/installation/)
-- [Troubleshooting](/guides/troubleshooting/)
-
-### Reference
-
-- [`taito links` and `taito open`](/reference/cli/links/)
-- [`taito readme` and `taito version`](/reference/cli/utilities/)
-- [`links` settings](/reference/config/links/)
+- [Environment overrides](/guides/configure/environment-overrides/): give
+  each environment its own links.
+- [Inspect outputs and info](/guides/environments/inspect/): see the outputs
+  and status of an environment.
+- [Installation](/start/installation/): install or upgrade Taito.
+- [`taito links` and `taito open`](/reference/cli/links/),
+  [`taito readme` and `taito version`](/reference/cli/utilities/) and
+  [`links` settings](/reference/config/links/): the reference.

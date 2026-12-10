@@ -1,92 +1,93 @@
 ---
 title: Build and bake images
-description: Build container images with Docker Buildx Bake from the images section of taito.yaml with taito image bake.
+description: Build the container images of a project with Docker Buildx Bake and taito image bake.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-`taito image bake TARGET` builds an image target of `taito.yaml` with
-[Docker Buildx Bake](https://docs.docker.com/build/bake/). The Bake file
-describes the build: Dockerfile, tags, outputs and caches. `taito.yaml` only
-names the file and the Bake target to build.
+Build an image of your project with `taito image bake TARGET`. Taito runs
+[Docker Buildx Bake](https://docs.docker.com/build/bake/) for you: the Bake
+file describes the build (Dockerfile, tags, outputs and caches), and
+`taito.yaml` only names the file and the Bake target to build.
 
 ## Before you start
 
-- Install Docker with the Buildx plugin. `taito doctor` lists `docker buildx`
+- You have Docker with the Buildx plugin. `taito doctor` lists `docker buildx`
   as a required tool when an image sets `bakeFile`.
-- Write a Bake file (`docker-bake.hcl`) for the project. Taito does not
-  generate one.
-- To push images, log in to the registry first; see
+- To push images, you are logged in to the registry. Taito does not log in
+  for you; see
   [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
 
-## Steps
+## Write a Bake file
+
+Taito does not generate a Bake file, so write one for the project. This one
+builds the `runtime` stage of the Dockerfile and tags the image with the `TAG`
+variable:
+
+```hcl title="docker-bake.hcl"
+variable "TAG" {
+  default = "local"
+}
+
+target "runtime" {
+  context    = "."
+  dockerfile = "Dockerfile"
+  target     = "runtime"
+  tags       = ["europe-docker.pkg.dev/acme/app/web:${TAG}"]
+}
+```
+
+## Add the image to taito.yaml
+
+Add an image target under `images`. `bakeTarget` is required with `bakeFile`:
+
+```yaml title="taito.yaml" {3-6}
+version: 1
+
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+```
+
+## Build the image
 
 <Steps>
 
-1. Write a Bake file. This one builds the `runtime` stage of the Dockerfile and
-   tags the image with the `TAG` variable:
-
-   ```hcl title="docker-bake.hcl"
-   variable "TAG" {
-     default = "local"
-   }
-
-   target "runtime" {
-     context    = "."
-     dockerfile = "Dockerfile"
-     target     = "runtime"
-     tags       = ["europe-docker.pkg.dev/acme/app/web:${TAG}"]
-   }
-   ```
-
-2. Add an image target to `taito.yaml`. `bakeTarget` is required with
-   `bakeFile`:
-
-   ```yaml title="taito.yaml"
-   version: 1
-
-   images:
-     web:
-       bakeFile: docker-bake.hcl
-       bakeTarget: runtime
-   ```
-
-3. Check the command that Taito runs:
+1. Check the command that Taito runs:
 
    ```sh
    taito image bake --plan web
    ```
 
-4. Build the image:
+   `--plan` prints the Docker command without running it. Taito runs it in
+   the project root, with the Bake file as an absolute path:
+
+   ```text
+   # Configuration  /home/me/acme/taito.yaml
+   # Environment    project defaults
+   cd /home/me/acme && docker buildx bake -f /home/me/acme/docker-bake.hcl runtime
+   ```
+
+2. Build the image:
 
    ```sh
    taito image bake web
    ```
 
+   Buildx prints its progress.
+
 </Steps>
 
-## Expected result
+Where the image goes depends on the Bake target. With the default `docker`
+driver and no `output`, it is loaded into the local Docker engine. To push it
+to the registry, add `output = ["type=registry"]` to the target.
 
-`--plan` prints the Docker command without running it. Taito runs it in the
-project root with the Bake file as an absolute path:
+## Pass a tag or other values to the build
 
-```text
-# Configuration  /home/me/acme/taito.yaml
-# Environment    project defaults
-cd /home/me/acme && docker buildx bake -f /home/me/acme/docker-bake.hcl runtime
-```
-
-Without `--plan`, Buildx prints its progress. Where the image goes depends on
-the Bake target: with the default `docker` driver and no `output`, it is
-loaded into the local Docker engine. To push it to the registry, add
-`output = ["type=registry"]` to the target.
-
-## Variations
-
-### Pass a tag or other values to the build
-
-`taito image bake` has no tag option. Bake reads its variables from environment
-variables of the same name, and Taito passes its environment to Docker:
+`taito image bake` has no tag option. Bake reads its variables from
+environment variables of the same name, and Taito passes its environment to
+Docker:
 
 ```sh
 TAG="$GITHUB_SHA" taito image bake web
@@ -95,12 +96,12 @@ TAG="$GITHUB_SHA" taito image bake web
 To deploy that same tag, pass it to `taito deploy --image-tag`; see
 [Versioning and semantic release](/guides/build-and-release/versioning/).
 
-### Use a specific Buildx builder
+## Use a specific Buildx builder
 
 Set `builder` to build with a named builder instead of the current one. Taito
 adds `--builder NAME` to the command:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {5}
 images:
   web:
     bakeFile: docker-bake.hcl
@@ -111,10 +112,10 @@ images:
 Create the builder beforehand, for example with
 `docker buildx create --name ci-builder --driver docker-container`.
 
-### Different settings per environment
+## Build with other settings per environment
 
-Override `images` in an environment, for example to build a different Bake
-target for production:
+You can override `images` in an environment, for example to build a different
+Bake target for production:
 
 ```yaml title="taito.yaml"
 environments:
@@ -126,10 +127,10 @@ environments:
 
 Run `taito image bake --env prod web` to use it.
 
-### Layer caching on CI
+## Layer caching on CI
 
-Configure the cache in the Bake file with `cache-from` and `cache-to`. Which
-cache fits depends on the CI runner:
+You configure the cache in the Bake file, with `cache-from` and `cache-to`.
+Which cache fits depends on the CI runner:
 
 <Tabs>
 <TabItem label="Registry cache">
@@ -191,10 +192,11 @@ of cache.
 </TabItem>
 </Tabs>
 
-<Aside type="caution" title="Cache trust and freshness">
+<Aside type="caution">
+  If production promotes images that branch builds produce, keep untrusted
+  builds, such as pull requests from forks, from writing to the shared cache.
+</Aside>
 
-If production promotes images that branch builds produce, keep untrusted
-builds, such as pull requests from forks, from writing to the shared cache.
 With the examples above, set `CACHE_WRITE=true` only on trusted branches. A
 persistent builder always updates its own cache, so use a separate builder for
 untrusted builds.
@@ -203,31 +205,28 @@ Cached `apt-get` and `apk` layers never get security updates. Rebuild them
 periodically, for example with a `CACHE_BUST` build argument that you change
 every month.
 
-</Aside>
-
 ## Troubleshooting
 
-- **`configure image target "web" in …/taito.yaml`:** the target is not in
+- **`configure image target "web" in …/taito.yaml`** The target is not in
   `images`, or the selected environment removes it. Check the name with
   `taito config explain`.
-- **`configure a Bake file for image target "web"`:** the target only has a
+- **`configure a Bake file for image target "web"`** The target only has a
   `promote` section. Add `bakeFile` and `bakeTarget`.
-- **`images entry "web" needs a relative Bake file and valid target`:**
+- **`images entry "web" needs a relative Bake file and valid target`**
   `bakeFile` must be a path inside the project, and `bakeTarget` is required
   whenever `bakeFile` or `builder` is set.
-- **`ERROR: Cache export is not supported for the docker driver`:** create a
+- **`ERROR: Cache export is not supported for the docker driver`** Create a
   builder with the `docker-container` driver and set it as `builder`.
-- **Push fails with `unauthorized`:** log in to the registry with the
-  provider's credential helper; Taito does not log in for you.
+- **Push fails with `unauthorized`.** Log in to the registry with the
+  provider's credential helper. Taito does not log in for you.
 
-## Related commands and settings
+## Next steps
 
-- [Promote images between environments](/guides/build-and-release/promote-images/)
-- [Load images](/guides/build-and-release/load-images/)
-- [Versioning and semantic release](/guides/build-and-release/versioning/)
-- [GitHub Actions](/guides/ci-cd/github-actions/)
-
-### Reference
-
-- [`taito image`](/reference/cli/image/)
-- [`images` in taito.yaml](/reference/config/images/)
+- [Promote images between environments](/guides/build-and-release/promote-images/):
+  release the image that you tested, without a rebuild.
+- [Versioning and semantic release](/guides/build-and-release/versioning/):
+  deploy the tag that you built.
+- [GitHub Actions](/guides/ci-cd/github-actions/): run the build in a
+  pipeline.
+- [`taito image` commands](/reference/cli/image/) and
+  [`images` settings](/reference/config/images/): the reference.

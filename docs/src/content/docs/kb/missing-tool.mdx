@@ -1,0 +1,90 @@
+---
+title: Fix a missing tool or a wrong tool version
+description: You see these errors when a tool such as kubectl or psql is not installed, is too old or is not the version the project requires.
+---
+
+Taito runs other programs to do its work, such as `kubectl`, `helm`,
+`terraform` and `psql`. When one of them is missing in host mode, the command
+fails as soon as it tries to start the tool:
+
+```text
+exec: "kubectl": executable file not found in $PATH
+```
+
+`taito doctor` shows the same problem before you run into it. It lists every
+tool that the project needs and where it found each one:
+
+```sh
+taito doctor --env dev
+```
+
+```text
+│ ✗ │ psql           │ not found on PATH     │ install: brew install libpq │
+```
+
+## The tool is not installed
+
+In host mode, Taito looks the tools up on `PATH`. Install the missing tool
+with the command that doctor suggests: a Homebrew command on macOS where a
+formula has the tool, and the download page of the tool otherwise.
+
+Or let Taito run the tools in the tools image, so that you need only Docker:
+
+```sh
+TAITO_TOOLS=container taito doctor --env dev
+```
+
+See [Use Taito without installing the tools](/kb/use-taito-without-installing-tools/).
+
+## The tool is too old
+
+`taito doctor --strict` also runs each tool for its version. Docker Compose
+needs major version 2 or newer, and Helm 3 or newer:
+
+```text
+version 2 or later is required
+```
+
+Upgrade the tool with your package manager, and run
+`taito doctor --strict` again.
+
+## The project requires another version
+
+A project can declare the versions it needs in `tools.versions`. A version is
+a prefix, so `'1.15'` accepts 1.15.0 and 1.15.8 but not 1.16.0:
+
+```yaml title="taito.yaml"
+tools:
+  versions:
+    terraform: '1.15'
+```
+
+With `--strict`, doctor fails when your version differs:
+
+```text
+│ ✗ │ terraform │ /opt/homebrew/bin/terraform │ Terraform v1.16.0 │ the project requires version 1.15 │
+```
+
+Install the required version, or switch to container mode, where the tools
+image has one version for everyone.
+
+## doctor found N problem(s)
+
+`taito doctor` exits with status 0 even when tools are missing. With
+`--strict` it exits with status 1 and ends with `doctor found N problem(s)`.
+The lines above the message list the problems; fix each as described above.
+
+## The tool is installed, but the command still fails
+
+Doctor checks that the tools exist, not that you are signed in. An
+authentication or permission error needs the sign-in of the provider's own
+CLI, such as `gcloud auth login` or `aws sso login`.
+
+## Next steps
+
+- [Check which tools a project needs](/kb/check-project-tools/): read the
+  report of `taito doctor`.
+- [Containers and tools](/concepts/containers-and-tools/): where the tools
+  run, and how to choose.
+- [`taito doctor`](/reference/cli/doctor/) and
+  [`tools` settings](/reference/config/tools/): the reference.

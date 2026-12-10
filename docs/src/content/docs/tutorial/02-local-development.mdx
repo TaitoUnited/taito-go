@@ -1,23 +1,20 @@
 ---
 title: 2. Local development
-description: 'Run the example project locally with taito compose: start, status, logs, shells, the database client and project tasks.'
+description: Run the notebook project on your computer, look inside its containers, and add project tasks.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Steps } from '@astrojs/starlight/components';
 
-In this chapter you run the notebook project on your computer, look inside the
-running containers, connect to the database, and add your first project
-tasks.
+In this chapter you run the notebook project on your computer, look inside
+the running containers and connect to the database. You also add your first
+project tasks, which anyone on the team can run.
 
-## Goals
+## What you learn
 
 - Start, inspect and stop the project with `taito compose`.
 - Follow logs, open a shell and run commands in a container.
 - Connect to the local database with `taito database connect`.
 - Add project tasks to `taito.yaml` and run them with `taito task run`.
-
-At the end of the chapter the project runs on your computer, and
-`taito.yaml` has two tasks that anyone on the team can run.
 
 ## Before you start
 
@@ -29,8 +26,9 @@ At the end of the chapter the project runs on your computer, and
 The `taito compose` commands run `docker compose` with the project name and
 files of the `compose` section, so they work from any directory of the
 project. Commands without `--env` use the base settings of `taito.yaml`,
-which in this project describe your computer. Add `--plan` to any of them to
-see the Docker command without running it. See
+which in this project describe your computer.
+
+Add `--plan` to any of them to see the Docker command without running it. See
 [Containers and tools](/concepts/containers-and-tools/).
 
 ## Run the project
@@ -50,6 +48,9 @@ see the Docker command without running it. See
    taito compose status
    ```
 
+   The command lists three running containers: `web`, `server` and
+   `database`.
+
 3. Open the web app and the API:
 
    ```bash
@@ -57,29 +58,38 @@ see the Docker command without running it. See
    taito open web
    ```
 
-   The page shows `Hello from your laptop`, which comes from the API.
+   The page shows `Hello from your laptop`, which comes from the API. The API
+   itself, at `http://localhost:8081/`, answers:
 
-4. Follow the logs of the API server. Press Ctrl-C to stop following:
+   ```text
+   {"message":"Hello from your laptop"}
+   ```
+
+</Steps>
+
+## Look inside a container
+
+<Steps>
+
+1. Follow the logs of the API server. Press Ctrl-C to stop following:
 
    ```bash
    taito compose logs server
    ```
 
-5. Run a command in the running server container, and open a shell in it.
-   Type `exit` to leave the shell:
+2. Run a command in the running server container:
 
    ```bash
    taito compose exec server node --version
+   ```
+
+3. Open a shell in it. Type `exit` to leave the shell:
+
+   ```bash
    taito compose shell server
    ```
 
 </Steps>
-
-<Aside type="note" title="Checkpoint">
-  `taito compose status` lists three running containers, `web`, `server` and
-  `database`, and `http://localhost:8081/` answers
-  `{"message":"Hello from your laptop"}`.
-</Aside>
 
 ## Change the configuration
 
@@ -94,13 +104,13 @@ see the Docker command without running it. See
    taito compose recreate server
    ```
 
-   `taito compose restart` would restart the existing container with its old
-   configuration. Use `recreate` after a change in `compose.yaml`, and after
-   a change in the server code, because the server image is built from it.
-
 3. Reload the web page and check the new message.
 
 </Steps>
+
+`taito compose restart` would restart the existing container with its old
+configuration. Use `recreate` after a change in `compose.yaml`, and after a
+change in the server code, because the server image is built from it.
 
 ## Connect to the database
 
@@ -133,9 +143,9 @@ see the Docker command without running it. See
 
 ## Add project tasks
 
-Tasks are the project's own commands. They run an executable with fixed
-arguments, on your computer or in a container image, so they work the same
-for everyone and in CI/CD.
+Tasks are the project's own commands. A task runs an executable with fixed
+arguments, on your computer or in a container image, so it works the same for
+everyone and in CI/CD.
 
 <Steps>
 
@@ -155,27 +165,32 @@ for everyone and in CI/CD.
    `lint-server` runs in the `node:24-alpine` image with the project mounted
    at `/project`, so it needs no Node.js on your computer.
 
-2. List and run the tasks:
+2. List the tasks, and run the first one:
 
    ```bash
    taito task list
    taito task run check-api
+   ```
+
+   ```text
+   {"status":"ok"}
+   ```
+
+3. Run the second one. It prints nothing and exits with status 0:
+
+   ```bash
    taito task run lint-server
    ```
 
-3. See what a task would run:
+4. See what a task would run:
 
    ```bash
    taito task run --plan lint-server
    ```
 
-</Steps>
+   The plan shows a `docker run` command with `--workdir /project`.
 
-<Aside type="note" title="Checkpoint">
-  `taito task run check-api` prints `{"status":"ok"}`, and
-  `taito task run lint-server` prints nothing and exits with status 0. The plan
-  of `lint-server` shows a `docker run` command with `--workdir /project`.
-</Aside>
+</Steps>
 
 ## Stop the project
 
@@ -187,6 +202,9 @@ taito compose stop
 `taito compose down --volumes` removes the database data as well.
 
 ## Exercises
+
+The project now runs on your computer, and `taito.yaml` has two tasks that
+anyone on the team can run. Try these before you move on.
 
 1. Arguments after the task name are appended to the task's command. Run
    `taito task run check-api --include` and look at the response headers.
@@ -200,12 +218,13 @@ taito compose stop
    command in the output.
 4. Add a task named `psql-version` that runs `psql --version`, and run it.
 
-## Learn more
+## Next steps
 
-- [Start, stop and restart](/guides/local-development/start-and-stop/)
-- [Logs, shell and exec](/guides/local-development/logs-shell-exec/)
-- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/)
-- [Connect and proxy](/guides/databases/connect/)
-- [Project tasks](/extend/tasks/)
-- Reference: [`taito compose`](/reference/cli/compose/),
-  [`taito task`](/reference/cli/task/), [`tasks`](/reference/config/tasks/)
+- [3. Version control and checks](/tutorial/03-version-control/): put the
+  project in Git and add one command that checks it.
+- [Start, stop and restart](/guides/local-development/start-and-stop/): every
+  way to run the local containers.
+- [Project tasks](/extend/tasks/): everything a task can do.
+- [`taito compose`](/reference/cli/compose/),
+  [`taito task`](/reference/cli/task/) and
+  [`tasks`](/reference/config/tasks/): the reference.

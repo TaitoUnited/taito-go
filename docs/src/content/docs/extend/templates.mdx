@@ -1,30 +1,31 @@
 ---
 title: Project templates
-description: Start new projects from Taito project and infrastructure templates, and create templates of your own.
+description: Start a project from a Taito project or infrastructure template, or create a template of your own.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-A project template is a git repository with a working project: application
-code, Taito configuration, Docker Compose and Kubernetes or serverless
-configuration, Terraform modules and CI/CD pipelines for several providers.
-You start a project by cloning a template and configuring it as its README
-describes. Infrastructure templates do the same for
-[infrastructure zones](/concepts/zones/).
+Start a new project from a template instead of an empty directory. A project
+template is a git repository with a working project: application code, Taito
+configuration, Docker Compose and Kubernetes or serverless configuration,
+Terraform modules and CI/CD pipelines for several providers.
+
+You clone a template and configure it as its README describes. Infrastructure
+templates do the same for [infrastructure zones](/concepts/zones/).
 
 <Aside type="caution">
   The published templates are still configured for Taito CLI 1.x: they ship a
   `taito-config.sh`, not a `taito.yaml`. The Go version runs their 1.x commands
-  through its compatibility runtime. To use the structured commands, convert the
-  configuration with `taito config migrate` as shown below.
+  through its compatibility runtime.
 </Aside>
 
 ## Before you start
 
-- Install Taito CLI; see [Installation](/start/installation/).
-- Read [Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
+- You have Taito CLI installed. See [Installation](/start/installation/).
+- You know what `taito.yaml` is. See
+  [Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
 
-## Use a template
+## Start a project from a template
 
 <Steps>
 
@@ -39,7 +40,16 @@ describes. Infrastructure templates do the same for
 2. Follow the README of the template to choose the stack and configure the
    project, such as its name, organization and domains.
 
-3. Convert `taito-config.sh` to `taito.yaml`. Review the report on stderr,
+</Steps>
+
+## Convert the template to taito.yaml
+
+To use the structured Go commands, convert the configuration of the
+template.
+
+<Steps>
+
+1. Convert `taito-config.sh` to `taito.yaml`. Review the report on stderr,
    then write the file:
 
    ```sh
@@ -50,7 +60,7 @@ describes. Infrastructure templates do the same for
    See [Migrate to the Go version](/legacy/migrate/) for what the report means
    and what to review.
 
-4. Add a `compose` section, which the Go `compose` commands need and the
+2. Add a `compose` section, which the Go `compose` commands need and the
    migration does not create. An empty section uses the Compose file that
    Docker Compose finds, such as `docker-compose.yaml`:
 
@@ -58,24 +68,24 @@ describes. Infrastructure templates do the same for
    compose: {}
    ```
 
-5. Validate the configuration and start the project locally:
+3. Validate the configuration and start the project locally:
 
    ```sh
    taito config validate
    taito compose start
    ```
 
+   `taito config validate` prints `Valid configuration: PATH`, and
+   `taito compose start` starts the services of the project's Compose file.
+
 </Steps>
 
-## Expected result
-
-`taito config validate` prints `Valid configuration: PATH`, and
-`taito compose start` starts the services of the project's Compose file. Open
-the local links with `taito links`.
+Open the local links with `taito links`.
 
 ## Project templates
 
-The official templates. More templates preconfigured for Taito CLI are on
+These are the official templates. You find more templates preconfigured for
+Taito CLI on
 [GitHub](https://github.com/search?q=topic%3Ataito-template&type=Repositories).
 
 | Template                                                                      | For                                                                                                                                                    |
@@ -90,7 +100,7 @@ The official templates. More templates preconfigured for Taito CLI are on
 
 ## Infrastructure templates
 
-Use an infrastructure template as the starting point of a zone; see
+Use an infrastructure template as the starting point of a zone. See
 [Create a zone](/guides/zones/create/).
 
 | Template                                                                                         | Platform                    | Status           |
@@ -107,7 +117,7 @@ For serverless (FaaS) projects, use a managed Kubernetes template without
 installing Kubernetes, and full-stack-template, which supports both containers
 and functions.
 
-### Additional security steps
+### Secure a critical system
 
 For critical systems, consider steps that an infrastructure template might
 not provide out of the box:
@@ -134,16 +144,17 @@ works, so that a new project only renames things.
 1. Start from a working project, or from an existing template.
 
 2. Describe the project in `taito.yaml`: the Compose files, databases,
-   secrets, images, deployments, [tasks](/extend/tasks/) and links. Keep
-   organization-specific values, such as the project name, cloud project,
-   domain and registry, in few places and easy to find, and use placeholder
-   values such as `my-project` and `example.com`.
+   secrets, images, deployments, [tasks](/extend/tasks/) and links.
+
+   Keep organization-specific values, such as the project name, cloud
+   project, domain and registry, in few places and easy to find. Use
+   placeholder values such as `my-project` and `example.com`.
 
 3. Put shared behaviour that several templates need into a
    [plugin](/extend/plugins/) in its own repository, and list it as a pinned
    [remote plugin](/extend/remote-plugins/) instead of copying scripts.
 
-4. Add CI/CD pipelines that call `taito` commands; see
+4. Add CI/CD pipelines that call `taito` commands. See
    [How CI pipelines call Taito](/guides/ci-cd/overview/).
 
 5. Write the README: what to replace, the secrets to create, and the commands
@@ -159,21 +170,23 @@ works, so that a new project only renames things.
 
 </Steps>
 
-<Aside type="tip">
-  Add the `taito-template` topic to the GitHub repository of your template so
-  that others can find it.
-</Aside>
+To help others find your template, add the `taito-template` topic to its
+GitHub repository.
 
 ## Troubleshooting
 
-| Symptom                                                              | Fix                                                                         |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `no taito.yaml found from DIR`                                       | The project has only `taito-config.sh`. Run `taito config migrate --write`. |
-| `configure compose in …/taito.yaml to use the host Compose commands` | Add a `compose` section to `taito.yaml`; see step 4.                        |
+- **`no taito.yaml found from DIR`** The project has only `taito-config.sh`.
+  Run `taito config migrate --write`.
+- **`configure compose in …/taito.yaml to use the host Compose commands`**
+  Add a `compose` section to `taito.yaml`; see
+  [Convert the template to taito.yaml](#convert-the-template-to-taitoyaml).
 
-## Related
+## Next steps
 
-- [Quick start](/start/quick-start/)
-- [Migrate to the Go version](/legacy/migrate/)
-- [Infrastructure zones](/concepts/zones/)
-- [Write taito.yaml](/guides/configure/write-taito-yaml/)
+- [Quick start](/start/quick-start/): the first commands in a new project.
+- [Migrate to the Go version](/legacy/migrate/): what `taito config migrate`
+  converts and what to review.
+- [Create a zone](/guides/zones/create/): set up the infrastructure that the
+  project runs on.
+- [Write taito.yaml](/guides/configure/write-taito-yaml/) and the
+  [taito.yaml reference](/reference/config/): the settings of a project.

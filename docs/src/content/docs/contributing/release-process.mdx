@@ -1,11 +1,12 @@
 ---
 title: Release process
-description: How Taito CLI releases are built with the pinned compiler, packaged as archives with checksums by the release workflow, verified and activated, and how the tools image is built.
+description: Build, package, verify and publish a Taito CLI release and the tools image.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-A Taito CLI release consists of two kinds of artifacts:
+Follow this page to cut a release, or to try a change to the packaging. A
+Taito CLI release consists of two kinds of artifacts:
 
 - **Release archives** for macOS and Linux, built by `release/package-preview`.
   Each holds the host binary, both Linux runtimes and the Bash compatibility
@@ -13,7 +14,7 @@ A Taito CLI release consists of two kinds of artifacts:
 - **The tools image** (`taito-tools`), built from `docker/tools`, which holds
   `taito` and the tools that its commands run.
 
-<Aside type="note">
+<Aside>
   The Go version is still released as a preview: the binary is named `taito-go`,
   and the archive and activation scripts carry `preview` in their names.
   Renaming the binary to `taito` and making these archives the normal release is
@@ -29,14 +30,15 @@ other version, so install that version first.
 
 `release/build-runtime OUTPUT_DIRECTORY OS_ARCH...` builds one binary per
 platform (`darwin_arm64`, `darwin_amd64`, `linux_arm64`, `linux_amd64`) with
-`CGO_ENABLED=0`, `-trimpath` and stripped symbols. It stamps the version and
-revision into `internal/cli` from `TAITO_RUNTIME_VERSION` (default
-`development`) and `TAITO_RUNTIME_REVISION` (default: the current commit), which
-`taito --version` prints.
+`CGO_ENABLED=0`, `-trimpath` and stripped symbols.
+
+It stamps the version and revision into `internal/cli` from
+`TAITO_RUNTIME_VERSION` (default `development`) and `TAITO_RUNTIME_REVISION`
+(default: the current commit), which `taito --version` prints.
 
 ## Build and package
 
-The release workflow runs these steps; run them yourself to try a change to
+The release workflow runs these steps. Run them yourself to try a change to
 the packaging.
 
 <Steps>
@@ -77,8 +79,8 @@ the packaging.
 
 ## Verify and activate
 
-Users verify an archive against the checksum file before extracting it, and
-activate the extracted directory:
+You verify an archive against the checksum file before extracting it, and
+activate the extracted directory, as users do:
 
 ```sh
 shasum -a 256 -c taito-go_1.0.0_SHA256SUMS
@@ -88,22 +90,29 @@ taito-go_1.0.0_darwin_arm64/activate-preview taito-go_1.0.0_darwin_arm64 "$HOME/
 
 `activate-preview RELEASE BIN_DIRECTORY` checks that the directory is a release
 bundle and that its binary runs, and then atomically points the symlink
-`BIN_DIRECTORY/taito-go` at it. It refuses to replace a file or a symlink that
-does not point into another release bundle; a symlink left dangling by a
-deleted bundle (its target ends in `/bin/taito-go`) is replaced. To roll back, activate the previous
-extracted directory again. Installed releases mount their own compatibility
-runtime into the tools container, so the host binary and the container runtime
-always match.
+`BIN_DIRECTORY/taito-go` at it.
 
-## Release workflow
+It refuses to replace a file or a symlink that does not point into another
+release bundle. A symlink left dangling by a deleted bundle (its target ends
+in `/bin/taito-go`) is replaced.
 
-`.github/workflows/release.yaml` runs on `v*` tags. It first runs the checks
-of `ci.yaml`, then runs `./test/package-preview` and builds the archives with
-`release/package-preview`, both with the Go version of `release/go-version`,
-and attaches them with their checksums
-to a **draft** GitHub release. A maintainer reviews the draft and publishes it
-by hand. A tag with a pre-release part, such as `v2.0.0-preview.1`, is marked
-as a pre-release.
+To roll back, activate the previous extracted directory again. Installed
+releases mount their own compatibility runtime into the tools container, so
+the host binary and the container runtime always match.
+
+## Publish a release
+
+`.github/workflows/release.yaml` runs on `v*` tags:
+
+- It first runs the checks of `ci.yaml`.
+- It then runs `./test/package-preview` and builds the archives with
+  `release/package-preview`, both with the Go version of
+  `release/go-version`.
+- It attaches the archives with their checksums to a **draft** GitHub
+  release. A maintainer reviews the draft and publishes it by hand.
+
+A tag with a pre-release part, such as `v2.0.0-preview.1`, is marked as a
+pre-release.
 
 <Steps>
 
@@ -124,15 +133,14 @@ as a pre-release.
 To try the packaging without a tag, run the workflow by hand from the Actions
 tab: it uploads the archives as a workflow artifact and creates no release.
 
-## Tools image
-
-### The taito-tools image
+## The taito-tools image
 
 `docker/tools` builds the image: `taito` and the tools that its commands run,
-without the Taito CLI 1.x runtime. It replaces the `taito-cli` images of Taito
-CLI 1.x, which are still published from the taito-cli repository; the
-`docker/Dockerfile-*` files here build those images with the Go runtime, and
-no workflow publishes them.
+without the Taito CLI 1.x runtime.
+
+It replaces the `taito-cli` images of Taito CLI 1.x, which are still published
+from the taito-cli repository. The `docker/Dockerfile-*` files here build
+those images with the Go runtime, and no workflow publishes them.
 
 ```sh
 make tools-image                       # taito-tools:base
@@ -151,12 +159,13 @@ docker run --rm taito-tools:base taito-tools-versions
 - **Versions** are build arguments at the top of each stage in
   `docker/tools/Dockerfile`, except the Go version of the build stage, which
   `docker/tools/build` and the workflow pass from `release/go-version`; a
-  build without it fails. `docker/tools/install` downloads the tools and
-  checks the SHA-256 checksums that their publishers provide for `kubectl`,
-  `helm`, `terraform` and `kubelogin`. The APT packages are checked by the
-  signing keys of their repositories. `cloud-sql-proxy` and the AWS CLI are
-  downloaded over HTTPS without a checksum check.
-- **MySQL:** `mysql` and `mysqldump` come from the official MySQL image,
+  build without it fails.
+- **Checksums.** `docker/tools/install` downloads the tools and checks the
+  SHA-256 checksums that their publishers provide for `kubectl`, `helm`,
+  `terraform` and `kubelogin`. The APT packages are checked by the signing
+  keys of their repositories. `cloud-sql-proxy` and the AWS CLI are downloaded
+  over HTTPS without a checksum check.
+- **MySQL.** `mysql` and `mysqldump` come from the official MySQL image,
   because Oracle has Debian packages for amd64 only and the MariaDB client
   lacks the `--ssl-mode` option that Taito uses.
 - **Check an image** with the integration suite, which then runs every tool
@@ -166,37 +175,48 @@ docker run --rm taito-tools:base taito-tools-versions
   TAITO_TOOLS_IMAGE=taito-tools:base make test-integration
   ```
 
+### Build and publish the image in CI
+
 `.github/workflows/tools-image.yaml` builds every variant for `linux/amd64`
 and prints the versions of its tools, on pull requests that change
 `docker/tools`, on manual runs and on `v*` tags. This build pushes nothing;
 `taito-tools-versions` fails it when a tool of the image does not run.
 
-When a `v*` tag is pushed, the workflow also runs the checks of `ci.yaml`,
-and when they and the build have passed it publishes the variants for
+When a `v*` tag is pushed, the workflow also runs the checks of `ci.yaml`.
+When they and the build have passed, it publishes the variants for
 `linux/amd64` and `linux/arm64` to `ghcr.io/taitounited/taito-tools`, tagged
 `VARIANT-VERSION` (such as `base-2.0.0`), and for a version without a
-pre-release part also as the moving tag `VARIANT`. Only that publish job can
-write packages. A manual run on a tag never publishes.
+pre-release part also as the moving tag `VARIANT`.
+
+Only that publish job can write packages. A manual run on a tag never
+publishes.
 
 <Aside type="caution" title="Publishing is switched off">
   The workflow publishes only when the repository variable `PUBLISH_TOOLS_IMAGE`
   is `true` (Settings, Secrets and variables, Actions, Variables). Without it a
-  tag only builds the images for `linux/amd64`. After the first image is
-  published, set `defaultToolsImage` in `internal/cli/tools.go` to it.
+  tag only builds the images for `linux/amd64`.
 </Aside>
+
+After the first image is published, set `defaultToolsImage` in
+`internal/cli/tools.go` to it.
 
 ## Documentation site
 
 `ci.yaml` lints, checks and builds the site in `docs/` on every pull request
-and push to `main`. `.github/workflows/deploy-docs.yml` deploys it to GitHub
-Pages, and is switched off: its deploy job and upload step have `false &&` in
-their conditions. With those removed, it deploys only when it is run by hand
-from `main`.
+and push to `main`.
+
+`.github/workflows/deploy-docs.yml` deploys it to GitHub Pages, and is
+switched off: its deploy job and upload step have `false &&` in their
+conditions. With those removed, it deploys only when it is run by hand from
+`main`.
+
 Run `make docs` before the release so the generated reference matches the
 code; see [Writing documentation](/contributing/writing-documentation/).
 
-## Related
+## Next steps
 
-- [Installation](/start/installation/)
-- [Testing](/contributing/testing/)
-- [Containers and tools](/concepts/containers-and-tools/)
+- [Testing](/contributing/testing/): the checks that the release workflow
+  runs.
+- [Installation](/start/installation/): how users install a release.
+- [Containers and tools](/concepts/containers-and-tools/): how commands use
+  the tools image.

@@ -1,0 +1,95 @@
+---
+title: Use Taito without installing the tools
+description: Run kubectl, helm, terraform, psql and the other tools in the tools image, so that you need only Docker and taito.
+---
+
+In container mode, `taito` runs on your computer and runs each tool in a
+container of the tools image. You do not install `kubectl`, `helm`,
+`terraform`, `psql` or the cloud CLIs, and everyone in the project uses the
+same versions.
+
+## Check which mode you use
+
+Container mode is the default when Docker is installed. `taito doctor` shows
+the mode, the image and the network on its `Tools` line:
+
+```sh
+taito doctor
+```
+
+```text
+Tools                  container (image ghcr.io/taitounited/taito-tools:gcp, host network)
+```
+
+Docker pulls the image the first time a command needs it.
+
+## Choose container mode yourself
+
+Where the tools run is your choice, not the project's. Taito takes the first
+of these that is set: `TAITO_TOOLS`, then `tools.mode` in your settings file,
+then `container`, or `host` when Docker is not installed.
+
+Set it for one command:
+
+```sh
+TAITO_TOOLS=container taito terraform module plan --env dev infra
+```
+
+Or for every project:
+
+```yaml title="~/.taito/settings.yaml"
+tools:
+  mode: container
+```
+
+## Choose the image
+
+Without other settings, Taito uses the `taito-tools` image of your Taito
+version, from `ghcr.io/taitounited/taito-tools`. A project can name another
+image, such as a smaller variant or one with its own tools:
+
+```yaml title="taito.yaml"
+tools:
+  image: ghcr.io/taitounited/taito-tools:gcp
+```
+
+The image is the first of `TAITO_TOOLS_IMAGE`, `tools.image` of the project,
+`tools.image` of your settings file, and the image of your Taito version.
+
+## Know what still runs on your computer
+
+Docker and Docker Compose, Git, tasks and the commands that you pass to
+`taito` run on your computer as before. A tool in the container gets the
+project directory at its own path, your user, your terminal, and your
+sign-ins from `~/.kube`, `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh`
+and `~/.terraform.d`.
+
+`--plan` shows the tool commands as they are, and names the image that they
+run in.
+
+## Sign in outside the container
+
+`gcloud auth login` and `aws sso login` in a container cannot open your
+browser. Sign in with the tools on your computer, or with their options for a
+sign-in without a browser.
+
+## Reach local ports from the tools
+
+On Linux, with OrbStack, and with Docker Desktop once you enable host
+networking in **Settings > Resources > Network**, a tool container uses the
+network of your computer. Elsewhere Taito bridges the two networks and says
+so once.
+
+One limit remains: a kubeconfig of a local cluster at `127.0.0.1` works only
+with the host network. `TAITO_TOOLS_NETWORK` sets the network yourself:
+`host`, `bridge`, or the name of a Docker network.
+
+## Next steps
+
+- [Containers and tools](/concepts/containers-and-tools/): how container
+  mode mounts files and bridges networks.
+- [Check which tools a project needs](/kb/check-project-tools/): read the
+  report of `taito doctor`.
+- [Installation](/start/installation/): install `taito` itself.
+- [Global options](/reference/cli/global-options/) and
+  [`tools` settings](/reference/config/tools/): the reference.

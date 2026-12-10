@@ -1,0 +1,57 @@
+---
+title: Add a database that exists only in production
+description: Give one environment a database target that the other environments do not have.
+---
+
+Use this when production has something that the other environments lack,
+such as a reporting database or a read replica. You want
+`taito database connect --env prod reports` to work, and the target to be
+absent everywhere else.
+
+Define the database under the environment instead of in the base settings:
+
+```yaml title="taito.yaml" {12-18}
+version: 1
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+
+environments:
+  dev: {}
+  prod:
+    databases:
+      reports:
+        dialect: postgres
+        host: reports-db.internal
+        name: example_reports
+        user: example_viewer
+        passwordEnv: REPORTS_DB_PASSWORD
+```
+
+```sh
+taito database connect --env prod reports
+```
+
+An environment is merged onto the base settings key by key, so `prod` has
+both `app` and `reports`, and the other environments have only `app`. There
+the command fails with `configure database target "reports" in …/taito.yaml`.
+
+For the opposite case, a base target that one environment must not have,
+remove it there with `null`:
+
+```yaml title="taito.yaml"
+environments:
+  prod:
+    databases:
+      app: null
+```
+
+Check the result with `taito config explain --env prod`.
+
+## Next steps
+
+- [Environments and overrides](/concepts/environments/): how values merge.
+- [`databases` settings](/reference/config/databases/): the reference.

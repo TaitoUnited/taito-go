@@ -1,0 +1,127 @@
+---
+title: Why Taito
+description: Decide whether Taito fits your projects, by the problem it solves and the cases where another tool serves you better.
+---
+
+Taito gives every project the same commands for local development, databases,
+secrets, environments and deployments. This page explains the problem behind
+it, how Taito answers it, and when you are better off without it.
+
+## Every project grows its own scripts
+
+A project needs a way to start its containers, open a database shell on the
+dev server, read a secret and run a deployment. Most projects answer with
+their own scripts, and the scripts differ from one project to the next.
+
+The knowledge of how to run them lives in READMEs and in people's heads. When
+you move to another project, or help a colleague with theirs, you learn a new
+set of commands first.
+
+Many of these tasks also take several steps. To connect to a remote database
+you find the right host, start a proxy, fetch the password and start a client
+with the right options. Each step is small, but together they are easy to get
+wrong.
+
+## What Taito does about it
+
+### One command set for every project
+
+Commands are grouped by what they act on, such as `compose`, `database`,
+`secret` and `deploy`, and they are the same in every project:
+
+```sh
+taito compose start --detach     # start the local containers
+taito database connect app       # open psql on the app database
+taito deploy --env dev app       # run the app deployment workflow in dev
+```
+
+A multi-step task is one command. For example, the `database` commands start
+the proxy of a remote database when it is not running. See
+[Core commands](/start/core-commands/) for the whole set.
+
+### One file that describes the project
+
+Each project has a `taito.yaml` that names what the commands act on: its
+containers, databases, workloads, secrets, images and deployment steps.
+
+```yaml title="taito.yaml"
+version: 1
+
+compose:
+  files: [compose.yaml]
+
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5432
+    name: example
+    user: example_app
+    passwordEnv: APP_DB_PASSWORD
+```
+
+Environments share these settings, and each one overrides only what differs,
+such as the host or the namespace. Taito validates the file and reports errors
+with their line and column.
+
+### The tools you already use
+
+Taito does not implement databases, clusters or clouds. It runs
+`docker compose`, `psql`, `kubectl`, `helm`, `terraform` or `gcloud` with the
+right arguments, and leaves their output as they print it.
+
+### A plan before anything runs
+
+Add `--plan` to a command that supports it, and Taito prints the tool commands
+that it would run, and runs nothing:
+
+```sh
+taito compose start --plan
+```
+
+### No lock-in
+
+Everything that Taito runs is an ordinary command that you could run yourself.
+You can stop using Taito at any time and keep the configuration files of the
+underlying tools: the Compose files, Helm charts and Terraform modules stay as
+they are.
+
+## Who Taito is for
+
+- **Developers who move between projects.** The command that opens a database
+  or follows the logs is the same in each of them, whatever tools and cloud
+  provider the project uses.
+- **DevOps teams and agencies.** You maintain many projects with one command
+  set, and add what is specific to a project or to your organization with
+  [tasks](/extend/tasks/) and [plugins](/extend/plugins/). CI/CD pipelines run
+  the same commands that developers run locally.
+- **AI coding agents.** An agent finds the commands with `--help`, reads the
+  project from one file, and prints a plan before it changes anything. See
+  [Using Taito with AI agents](/guides/ai-agents/).
+
+## When Taito is not the right tool
+
+- **A single small project with a couple of scripts.** If a short `Makefile`
+  or a few `package.json` scripts already cover everything, Taito adds a layer
+  without much benefit.
+- **A team that one platform's own CLI serves fully.** If everything you do
+  runs on one platform, and its CLI covers your development and deployments,
+  you gain little from a second command set on top of it.
+- **You need the full feature set of a tool.** Taito covers common operations,
+  not every option of every tool. Run the tool directly, or add a
+  [task](/extend/tasks/) for it.
+- **Windows without WSL.** Taito runs on macOS and Linux. On Windows, use
+  WSL 2.
+
+[Comparisons](/start/comparisons/) sets Taito next to Makefiles, task runners,
+Tilt, Skaffold and the tools that it runs.
+
+## Next steps
+
+- [Quick start](/start/quick-start/): run a project locally with Docker
+  Compose.
+- [Core commands](/start/core-commands/): see the command groups at a glance.
+- [Projects and taito.yaml](/concepts/projects-and-taito-yaml/): learn the
+  configuration model.
+- [Environments and overrides](/concepts/environments/): describe a project
+  once for every environment.

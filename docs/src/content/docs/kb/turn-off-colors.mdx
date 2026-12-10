@@ -1,0 +1,67 @@
+---
+title: Turn off colors and symbols in output
+description: Remove the colors, symbols and tables of Taito's output with NO_COLOR or a pipe, or keep the colors in a pipe with CLICOLOR_FORCE.
+---
+
+In a terminal, Taito colors its own output and adds a few symbols, such as
+`✓`, `✗` and `▲`, and draws tables and trees. You can turn that off for a log
+file, a screen reader or a terminal that shows the symbols badly.
+
+This applies to what Taito itself prints. The output of the tools that it
+runs is left as they print it.
+
+## Turn off the colors in a terminal
+
+Set [`NO_COLOR`](https://no-color.org/) to any value:
+
+```sh
+NO_COLOR=1 taito doctor
+```
+
+To turn the colors off for every command, export the variable in your shell
+profile:
+
+```sh
+export NO_COLOR=1
+```
+
+`NO_COLOR` removes the colors only. The symbols, tables and trees stay,
+because they depend on whether the output is a terminal.
+
+## Remove the symbols and tables too
+
+Output that goes to a pipe or a file has neither colors nor symbols, and the
+tables and trees become plain lines. Send the output through a pipe:
+
+```sh
+taito doctor | cat
+taito doctor > doctor.txt
+```
+
+You need no setting for scripts and CI/CD logs: they read plain text
+already.
+
+## Keep the colors in a pipe
+
+Set `CLICOLOR_FORCE=1` to keep the colors when the output is not a terminal,
+for example when you page through a long report:
+
+```sh
+CLICOLOR_FORCE=1 taito doctor | less -R
+```
+
+## Use JSON instead of parsing text
+
+For a script, prefer `--output json` where the command supports it. It has
+no colors or symbols, whatever the terminal:
+
+```sh
+taito doctor --output json
+```
+
+## Next steps
+
+- [Command-line basics](/start/command-line-basics/): what Taito colors and
+  which symbols it uses.
+- [Automation](/reference/automation/): use Taito from scripts and agents.
+- [Global options](/reference/cli/global-options/): the reference.

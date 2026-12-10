@@ -1,15 +1,23 @@
 ---
 title: Projects and taito.yaml
-description: A Taito project is a directory with a taito.yaml file that describes its environments, targets, deployments, secrets, plugins and tasks.
+description: Describe a project once in taito.yaml, so that the same commands work in every project.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
+
+import Figure from '@components/Figure.astro';
+import CommandFlow from '@components/diagrams/CommandFlow.astro';
 
 A Taito project is a directory tree with a `taito.yaml` file at its root. The
 file describes what the project consists of, so that the same commands work in
 every project.
 
-## What it is
+Commands need to know which database is "the database", which Compose services
+and Kubernetes workloads exist, and how one environment differs from another.
+You write that down once, as data in a checked format, instead of in scripts
+that differ from project to project.
+
+## An example
 
 `taito.yaml` is a YAML file with a format version and one section per area.
 Each section names the things that commands act on, such as databases,
@@ -38,6 +46,17 @@ environments:
         host: dev-db.internal
 ```
 
+Here `taito database connect app` uses the database at `127.0.0.1`, and
+`taito database connect --env dev app` uses the one at `dev-db.internal`.
+
+For an example with every operational section, see
+[examples/go-operations/taito.yaml](https://github.com/TaitoUnited/taito-go/blob/main/examples/go-operations/taito.yaml).
+
+## The sections of the file
+
+Every section except `version` is optional. Add only the ones that your
+project uses.
+
 | Section        | Describes                                                       | Used by                                   |
 | -------------- | --------------------------------------------------------------- | ----------------------------------------- |
 | `version`      | The file format. Always `1`.                                    | Every command                             |
@@ -55,89 +74,80 @@ environments:
 | `zone`         | Makes the directory an infrastructure zone.                     | Zone commands                             |
 | `legacy`       | Settings of the Taito CLI 1.x compatibility runtime.            | Taito CLI 1.x commands                    |
 
-<Aside type="tip">
-  Every section except `version` is optional: add only those the project uses.
-</Aside>
+## What a checked format gives you
 
-## Why it exists
-
-Commands need to know which database is "the database", which Compose
-services and Kubernetes workloads exist, and how an environment differs from
-another. Writing that down once, in a checked format, means:
-
-- the same command works in every project, because the project-specific parts
-  are data, not scripts;
-- mistakes are caught early: unknown fields, invalid names and broken
-  references are errors that point at the line and column;
-- you can see the effect of the configuration before anything runs, with
-  `taito config explain` and `--plan`.
+- **The same command works in every project.** The project-specific parts are
+  data, not scripts.
+- **Mistakes are caught early.** Unknown fields, invalid names and broken
+  references are errors that point at the line and column.
+- **You see the effect before anything runs.** `taito config explain` shows
+  the configuration that a command uses, and `--plan` shows what the command
+  would run.
 
 ## How Taito finds the project
 
 Commands look for `taito.yaml` in the current directory, then in each parent
 directory, and use the first one they find. You can run commands from any
-subdirectory of the project. Without a `taito.yaml`, commands fail with:
+subdirectory of the project.
+
+Without a `taito.yaml`, commands fail with:
 
 ```text
 taito: no taito.yaml found from /home/me/somewhere
 ```
 
-Relative paths in the file, such as `compose.files`, `deployments.helm.*.chart`
-or `databases.*.migrationsDirectory`, start at the project root, the
-directory of `taito.yaml`. Tasks run in the project root unless they set a
-`workingDirectory`.
+## Where relative paths start
 
-<Aside type="caution" title="Terraform paths are the exception">
+Relative paths in the file start at the project root, the directory of
+`taito.yaml`. This applies to paths such as `compose.files`,
+`deployments.helm.*.chart` and `databases.*.migrationsDirectory`.
+
+Tasks run in the project root unless they set a `workingDirectory`.
+
+<Aside type="caution">
   The `state` and `backendConfigs` of a Terraform module are relative to the
-  module directory, not the project root; see [Terraform
+  module directory, not the project root. See [Terraform
   modules](/guides/deploy/terraform/).
 </Aside>
 
-## How it relates to other concepts
+## How taito.yaml relates to other concepts
 
-```text
-taito.yaml
-├── base sections ─────────────┐
-│   compose, databases, ...    │  merged for --env NAME
-└── environments.NAME ─────────┘──► effective configuration
-                                         │
-                       targets (databases.app, kubernetes.targets.web, ...)
-                                         │
-                                 commands and plugins
-```
+<Figure caption="When you run a command, Taito reads taito.yaml and the selected environment, plans the tool commands, and runs the tools. With --plan it stops after planning and prints the commands.">
+  <CommandFlow />
+</Figure>
 
 - **[Environments](/concepts/environments/):** the top-level sections are the
-  base settings; `environments.NAME` overrides them for `--env NAME`.
+  base settings, and `environments.NAME` overrides them for `--env NAME`.
 - **[Targets](/concepts/targets/):** the names inside the sections, such as
   `app` in `databases.app`, are what commands take as their target argument.
 - **[Providers and plugins](/concepts/providers-and-plugins/):** sections such
-  as `kubernetes` and `cloudRun` choose the tools that commands run;
+  as `kubernetes` and `cloudRun` choose the tools that commands run, and
   `plugins` adds manifests with tasks and workflow steps.
 - **[Secrets](/concepts/secrets/):** `secrets` names where values are stored,
   and other sections refer to those names.
 - **[Zones](/concepts/zones/):** a directory with a `zone` section describes
   shared infrastructure instead of an application.
 
-### taito.yaml and taito-config.sh
+## taito.yaml and taito-config.sh
 
 Taito CLI 1.x projects are configured with `taito-config.sh`, a Bash script.
-The Go version reads `taito.yaml`. `taito config migrate` converts a
-`taito-config.sh` into a `taito.yaml`; settings without a typed section yet go
-to the `legacy` section, which the Taito CLI 1.x commands read in place of
-`taito-config.sh`. A project can have both files while it moves. See
+The Go version reads `taito.yaml`.
+
+`taito config migrate` converts a `taito-config.sh` into a `taito.yaml`.
+Settings without a typed section yet go to the `legacy` section, which the
+Taito CLI 1.x commands read in place of `taito-config.sh`.
+
+A project can have both files while it moves. See
 [Migrate to the Go version](/legacy/migrate/).
 
-## Where to configure it
+## Next steps
 
-- [Write taito.yaml](/guides/configure/write-taito-yaml/): a walkthrough of
-  the sections.
-- [Environment overrides](/guides/configure/environment-overrides/)
-- [Validate and explain configuration](/guides/configure/validate-and-explain/)
-- An example with every operational section:
-  [examples/go-operations/taito.yaml](https://github.com/TaitoUnited/taito-go/blob/main/examples/go-operations/taito.yaml).
-
-## Reference
-
-- [taito.yaml reference](/reference/config/version/)
-- [`environments`](/reference/config/environments/)
-- [`legacy`](/reference/config/legacy/)
+- [Write taito.yaml](/guides/configure/write-taito-yaml/): walk through the
+  sections and write the file of your project.
+- [Environment overrides](/guides/configure/environment-overrides/): change
+  what differs in each environment.
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  check the file and see what a command would use.
+- [taito.yaml reference](/reference/config/version/),
+  [`environments`](/reference/config/environments/) and
+  [`legacy`](/reference/config/legacy/): the reference.

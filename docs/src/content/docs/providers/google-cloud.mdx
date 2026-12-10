@@ -1,17 +1,17 @@
 ---
 title: Google Cloud
-description: 'Use Taito CLI with Google Cloud: GKE, Cloud SQL through the Cloud SQL Auth Proxy, Secret Manager, Artifact Registry and Terraform, and what each needs in taito.yaml.'
+description: Use Taito with GKE, Cloud SQL, Secret Manager, Artifact Registry and Terraform on Google Cloud.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+On Google Cloud you can operate GKE workloads, reach Cloud SQL databases
+through the Cloud SQL Auth Proxy, read and write Secret Manager secrets, push
+images to Artifact Registry and apply Terraform. Taito runs Google's own
+tools, and `taito.yaml` tells each command which cluster, database instance or
+secret to use.
 
-Taito CLI works with Google Cloud through Google's own tools: `gcloud`,
-`kubectl` for GKE, `cloud-sql-proxy` for Cloud SQL, Terraform and Docker. You
-log in with `gcloud`, and `taito.yaml` tells each command which cluster,
-database instance or secret to use. For Cloud Run services, see
-[Google Cloud Run](/providers/google-cloud-run/).
+For Cloud Run services, see [Google Cloud Run](/providers/google-cloud-run/).
 
-## What works with Google Cloud
+## What works
 
 | Task                          | Support          | Commands and notes                                                                          |
 | ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------- |
@@ -110,7 +110,11 @@ environments:
 | `deployments.terraform`         | Terraform modules that use the `google` provider.                                 |
 | `cloudRun`                      | Cloud Run services; see [Google Cloud Run](/providers/google-cloud-run/).         |
 
-## Common commands
+A project can mix providers. Put the Google Cloud settings in the environments
+that run there with
+[environment overrides](/guides/configure/environment-overrides/).
+
+## Everyday commands
 
 ```sh
 # Connect to the database; the Cloud SQL Auth Proxy starts and stops with the client
@@ -128,11 +132,16 @@ taito kubernetes status --env dev
 
 The database commands start the Cloud SQL Auth Proxy for the time they run,
 unless the port of the database is already open, for example because
-`taito database proxy` runs in another terminal. Run a command that is not a
-`taito database` command through the proxy:
-`taito database proxy --env dev app -- npm run db:seed`.
+`taito database proxy` runs in another terminal.
 
-## Secret store
+To run a command that is not a `taito database` command through the proxy,
+put it after `--`:
+
+```sh
+taito database proxy --env dev app -- npm run db:seed
+```
+
+## Store secrets
 
 `secrets.NAME.google` stores one value in Secret Manager:
 
@@ -144,49 +153,53 @@ secrets:
       name: acme-dev-api-key
 ```
 
-`taito secret read` reads the `latest` version, and `taito secret write` adds
-a new version. `secret write` fails when the secret does not exist: add
-`--create` to create it with automatic replication, or create it with Terraform
-or `gcloud secrets create`. `taito secret generate` stores a random value and
-creates the secret when it is missing. Reading needs the Secret Manager Secret
-Accessor role, and writing Secret Manager Secret Version Adder. Creating a
-secret also needs the `secretmanager.secrets.create` permission.
-See [Secret stores](/guides/secrets/secret-stores/).
+- **`taito secret read`** reads the `latest` version.
+- **`taito secret write`** adds a new version. It fails when the secret does
+  not exist: add `--create` to create it with automatic replication, or create
+  it with Terraform or `gcloud secrets create`.
+- **`taito secret generate`** stores a random value and creates the secret
+  when it is missing.
 
-## 1.x compatibility plugins
+Reading needs the Secret Manager Secret Accessor role, and writing Secret
+Manager Secret Version Adder. Creating a secret also needs the
+`secretmanager.secrets.create` permission. See
+[Secret stores](/guides/secrets/secret-stores/).
+
+## Use the 1.x plugins
 
 Taito CLI 1.x projects and zones list Google Cloud plugins in
 `legacy.plugins`: `gcp`, `gcp-ci`, `gcp-secrets`, `gcp-storage`,
 `gcp-monitoring`, `gcp-run` and `gcp-zone`. They run only through the
-compatibility runtime. See the [plugin catalogue](/reference/plugin-catalogue/#gcp)
-for what each adds, and the
+compatibility runtime.
+
+See the [plugin catalogue](/reference/plugin-catalogue/#gcp) for what each
+adds, and the
 [Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/) for
 details.
 
-## Limitations and troubleshooting
+## Limits and troubleshooting
 
-- **`read Secret Manager secret "…" in project "…": secret not found`:** the
-  secret or the project name is wrong, or `secret write` was used before the
+Node pool operations such as `pool drain` and Cloud Storage buckets have no
+Go commands.
+
+- **`read Secret Manager secret "…" in project "…": secret not found`** The
+  secret or the project name is wrong, or you used `secret write` before the
   secret existed. Write the first value with `secret write --create`.
-- **`… permission denied`:** the logged-in account lacks the Secret Manager
-  role; check `gcloud auth list`.
-- **`connection refused` from a database command:** the command started no
+- **`… permission denied`** The logged-in account lacks the Secret Manager
+  role. Check `gcloud auth list`.
+- **`connection refused` from a database command.** The command started no
   proxy, because the database has no `proxy.cloudSQL` in the selected
   environment or its `host` is not this computer. Check
   `taito config explain --env dev`.
-- Node pool operations such as `pool drain` and Cloud Storage buckets have no
-  Go commands.
 
-<Aside>
-  A project can mix providers: put the Google Cloud settings in the environments
-  that run there with [environment
-  overrides](/guides/configure/environment-overrides/).
-</Aside>
+## Next steps
 
-## Related
-
-- [Google Cloud Run](/providers/google-cloud-run/)
-- [Kubernetes](/providers/kubernetes/)
-- [TLS and database proxies](/guides/databases/tls-and-proxies/)
-- [Google Cloud Build](/guides/ci-cd/google-cloud-build/)
-- [`databases` in taito.yaml](/reference/config/databases/)
+- [Google Cloud Run](/providers/google-cloud-run/): run services without a
+  cluster.
+- [TLS and database proxies](/guides/databases/tls-and-proxies/): every
+  option of the Cloud SQL proxy.
+- [Google Cloud Build](/guides/ci-cd/google-cloud-build/): build and deploy
+  in CI.
+- [Kubernetes](/providers/kubernetes/) and
+  [`databases` in taito.yaml](/reference/config/databases/): the cluster
+  settings and the reference.

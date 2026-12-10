@@ -1,26 +1,22 @@
 ---
 title: 8. Production setup
-description: 'Add a production environment to the example project: its own cluster and namespace, a domain with a TLS certificate, a managed database, a release version and the first production deployment.'
+description: Add a prod environment with its own cluster, domain and database, and make the first release.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Production is one more environment in `taito.yaml`, with stricter habits:
-every change is previewed, every release has a version, and the image that
+you preview every change, every release has a version, and the image that
 runs is the one that you built for that version. In this chapter you add the
 `prod` environment and make the first release.
 
-## Goals
+## What you learn
 
 - Add a `prod` environment that overrides the cluster, the Terraform module,
   the Helm values, the database and the links.
 - Serve the API on a domain with a TLS certificate.
 - Build a versioned image, push it, and deploy it with `--image-tag`.
 - Know which commands change production and how Taito asks for confirmation.
-
-At the end of the chapter notebook `1.0.0` runs in production on its own
-domain, and `taito config explain --env prod` shows every way production
-differs from `dev`.
 
 ## Before you start
 
@@ -158,29 +154,24 @@ differences are in how you work:
 
 </Steps>
 
-<Aside type="note" title="Checkpoint">
-  `taito config explain --env prod` shows the production cluster and namespace,
-  the Terraform module `infra (terraform/prod, …)`, the bake target
-  `server-push`, and the database on `127.0.0.1:6002` behind a Cloud SQL proxy.
-  `taito config explain --env dev` is unchanged.
-</Aside>
+`taito config explain --env prod` shows the production cluster and namespace,
+the Terraform module `infra (terraform/prod, …)`, the bake target
+`server-push`, and the database on `127.0.0.1:6002` behind a Cloud SQL proxy.
+`taito config explain --env dev` is unchanged.
 
-## Domain and certificate
+## Set up the domain and the certificate
 
 Taito does not manage DNS or certificates; the cluster does. With an ingress
-controller and cert-manager in the cluster:
+controller and cert-manager in the cluster, you only need a DNS record.
 
-<Steps>
+Point a DNS record for `api.notebook.example.com` to the address of the
+ingress controller. A zone usually manages the DNS zone of the domain.
 
-1. Point a DNS record for `api.notebook.example.com` to the address of the
-   ingress controller. A zone usually manages the DNS zone of the domain.
-2. Deploy. cert-manager sees the `cert-manager.io/cluster-issuer` annotation,
-   gets a certificate for the host, and stores it in the secret
-   `notebook-api-tls`.
+When you deploy, cert-manager sees the `cert-manager.io/cluster-issuer`
+annotation, gets a certificate for the host, and stores it in the secret
+`notebook-api-tls`.
 
-</Steps>
-
-## The first release
+## Make the first release
 
 <Steps>
 
@@ -193,7 +184,8 @@ controller and cert-manager in the cluster:
 
 2. Create the database user `notebook_app` on the database server with the
    password from the secret, for example in your zone's Terraform or with
-   the provider's CLI. See [Database users and roles](/guides/databases/users-and-roles/).
+   the provider's CLI. See
+   [Database users and roles](/guides/databases/users-and-roles/).
 
 3. Decide the version. With Conventional Commits, semantic-release computes it
    and tags the commit; for this first release, tag it yourself:
@@ -225,13 +217,15 @@ controller and cert-manager in the cluster:
    taito open --env prod api
    ```
 
+   `https://api.notebook.example.com/` answers with a valid certificate:
+
+   ```text
+   {"message":"Hello from production"}
+   ```
+
 </Steps>
 
-<Aside type="note" title="Checkpoint">
-  `https://api.notebook.example.com/` answers
-  `{"message":"Hello from production"}` with a valid certificate, and
-  `taito helm history --env prod server` lists one revision.
-</Aside>
+`taito helm history --env prod server` lists one revision.
 
 ## Release from CI/CD
 
@@ -248,6 +242,8 @@ taito database migrate deploy --env prod database
 taito deploy --env prod --image-tag "$VERSION" app
 taito kubernetes wait --env prod server 5m
 ```
+
+There are two common ways to test a release before it reaches production:
 
 <Tabs>
 <TabItem label="Build once, promote">
@@ -286,6 +282,10 @@ and to production only after it passes. See
 
 ## Exercises
 
+Notebook `1.0.0` now runs in production on its own domain, and
+`taito config explain --env prod` shows every way production differs from
+`dev`. Try these before you move on.
+
 1. Run `taito environment destroy --env prod --plan`. Which resources would
    the teardown remove, and what would Taito ask before running it?
 2. Compare `taito config explain --env dev` and `taito config explain --env prod`,
@@ -296,15 +296,17 @@ and to production only after it passes. See
    of Kubernetes by overriding `secrets.database-password` in `prod`. What
    else must change so that the pods get it?
 
-## Learn more
+## Next steps
 
-- [Environment overrides](/guides/configure/environment-overrides/)
+- [9. Running in production](/tutorial/09-running-in-production/): check,
+  scale and roll back what you released.
 - [Versioning and semantic release](/guides/build-and-release/versioning/)
-- [Promote images between environments](/guides/build-and-release/promote-images/)
-- [Create an environment](/guides/environments/create/)
-- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
-- [Google Cloud](/providers/google-cloud/) and [Kubernetes](/providers/kubernetes/)
-- Reference: [`taito environment`](/reference/cli/environment/),
+  and
+  [Promote images between environments](/guides/build-and-release/promote-images/):
+  release the way your team works.
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
+  give a pipeline access to production.
+- [`taito environment`](/reference/cli/environment/),
   [`taito image`](/reference/cli/image/),
-  [`environments`](/reference/config/environments/),
-  [`images`](/reference/config/images/)
+  [`environments`](/reference/config/environments/) and
+  [`images`](/reference/config/images/): the reference.

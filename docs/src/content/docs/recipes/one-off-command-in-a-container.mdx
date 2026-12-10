@@ -1,0 +1,56 @@
+---
+title: Run a one-off command in a container
+description: Run a single command in a new container of a Compose service, or in any image with a task.
+---
+
+Use this for a command that needs the environment of a container but not a
+running service: a database migration script, a code generator, or a tool
+that you do not want to install.
+
+## In a new container of a Compose service
+
+```sh
+taito compose run server npm run migrate
+```
+
+`taito compose run` starts a new container of the service with the command
+as its entrypoint, without starting the services it depends on, and removes
+the container when the command exits. The service does not have to be
+running. To run a command in the container that is already running, use
+`taito compose exec` instead.
+
+Put Taito options before the service name. Everything after it goes to the
+command:
+
+```sh
+taito compose run --plan server npm run migrate
+```
+
+## In any image, as a task
+
+When the command needs an image that is not a service of the project, add a
+task with `image`:
+
+```yaml title="taito.yaml"
+tasks:
+  lint:
+    description: Lint the client
+    image: node:22-alpine
+    workingDirectory: client
+    command: [npx, eslint, .]
+```
+
+```sh
+taito task run lint
+```
+
+Taito runs the task with `docker run`, with the project directory mounted at
+`/project`, as your user and group. `taito task run --plan lint` shows the
+`docker run` command line.
+
+## Next steps
+
+- [Logs, shell and exec](/guides/local-development/logs-shell-exec/): work
+  inside a running container.
+- [Project tasks](/extend/tasks/): everything a task can do.
+- [`taito compose` commands](/reference/cli/compose/): the reference.

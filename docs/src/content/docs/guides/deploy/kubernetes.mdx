@@ -1,76 +1,139 @@
 ---
 title: Kubernetes operations
-description: 'Inspect and operate Kubernetes workloads from the kubernetes section of taito.yaml: status, exec, shell, logs, copy, port forwarding, restart, show, edit, scale and wait.'
+description: Inspect and operate the Kubernetes workloads of a project by target name with taito kubernetes.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
-The `taito kubernetes` commands run kubectl against the context and namespace
-of the `kubernetes` section. You address workloads by target name, such as
-`web`, instead of pod names: Taito finds the pods with the target's label
-selector.
+Look inside a running workload without looking up pod names. The
+`taito kubernetes` commands run kubectl against the context and namespace of
+the `kubernetes` section, and you address workloads by target name, such as
+`web`. Taito finds the pods with the target's label selector.
 
 ## Before you start
 
-- Have a context for the cluster in your kubeconfig, and in [host mode](/concepts/containers-and-tools/#tools-on-your-computer) install
-  kubectl; see
-  the [Kubernetes provider page](/providers/kubernetes/).
-- Know the labels of the project's pods, for example from
+- You have a context for the cluster in your kubeconfig, and in
+  [host mode](/concepts/containers-and-tools/#tools-on-your-computer) you have
+  kubectl; see the [Kubernetes provider page](/providers/kubernetes/).
+- You know the labels of the project's pods, for example from
   `kubectl get pods --show-labels`.
 
-## Steps
+## Configure the cluster and the targets
 
-<Steps>
+```yaml title="taito.yaml" {3-13}
+version: 1
 
-1. Configure the cluster and the targets:
+kubernetes:
+  context: acme-cluster
+  namespace: acme
+  selector: project=acme
+  targets:
+    web:
+      selector: app=web
+      container: app
+      controller: deployment/acme-web
+    worker:
+      selector: app=worker
 
-   ```yaml title="taito.yaml"
-   version: 1
+environments:
+  dev:
+    kubernetes:
+      namespace: acme-dev
+```
 
-   kubernetes:
-     context: acme-cluster
-     namespace: acme
-     selector: project=acme
-     targets:
-       web:
-         selector: app=web
-         container: app
-         controller: deployment/acme-web
-       worker:
-         selector: app=worker
+- **`selector`** under `kubernetes` matches every pod of the project.
+- **`targets`** gives each target its own `selector`, which is combined with
+  `kubernetes.selector`. For example, `web` matches `project=acme,app=web`.
+- **`controller`** is `deployment/NAME`, `statefulset/NAME` or
+  `daemonset/NAME`. The `show`, `edit`, `scale` and `wait` commands need it.
 
-   environments:
-     dev:
-       kubernetes:
-         namespace: acme-dev
-   ```
+## Check the workloads
 
-2. List the workloads of the project:
+List the pods and workloads of the project:
 
-   ```sh
-   taito kubernetes status --env dev
-   ```
+```sh
+taito kubernetes status --env dev
+```
 
-3. Open a shell in the first pod of `web`, or run a command in it:
+`status` lists what matches `kubernetes.selector` in the namespace, with pod
+details. `--all` adds ingresses and jobs, and nodes without a selector.
 
-   ```sh
-   taito kubernetes shell --env dev web
-   taito kubernetes exec --env dev web printenv
-   ```
+## Open a shell, run a command or follow the logs
 
-4. Follow the logs of a pod:
+Open a shell in the first pod of `web`, or run a command in it:
 
-   ```sh
-   taito kubernetes logs --env dev web
-   ```
+```sh
+taito kubernetes shell --env dev web
+taito kubernetes exec --env dev web printenv
+```
 
-</Steps>
+Follow the logs of a pod:
 
-## Expected result
+```sh
+taito kubernetes logs --env dev web
+```
 
-`status` lists the pods and workloads that match `kubernetes.selector` in the
-namespace, with pod details. `--plan` shows what a command would address,
-without contacting the cluster:
+`logs` describes the pod, then follows its last 100 log lines.
+
+## Choose a pod
+
+`INDEX` selects a pod, starting at zero. Pods are sorted by name, with
+running pods first. `logs` without an index prefers a pod that is not
+running, so that you see why it fails.
+
+```sh
+taito kubernetes exec --env dev web 1 ls -la /app
+taito kubernetes logs --env dev web 0 sidecar
+```
+
+## Put options before the target
+
+`exec` passes everything after `COMMAND` to the command in the pod, so put
+Taito options such as `--env` and `--plan` before the target. The examples on
+this page do that for every command.
+
+If `--plan`, or `--env` with an environment of `taito.yaml`, comes after the
+target, Taito runs nothing and shows the corrected command. For
+`taito kubernetes exec --env dev web --plan ls`:
+
+```text
+taito: --plan is passed on to the command, not used by taito; put it before web:
+  taito kubernetes exec --env=dev --plan web ls
+To pass it on to the command, put -- before web.
+```
+
+See
+[Options of commands that pass arguments on](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).
+
+## Forward a port
+
+Forward a local port to a pod:
+
+```sh
+taito kubernetes forward --env dev web 9000:8080
+```
+
+The application is then at `http://localhost:9000` until you press Ctrl-C. For
+databases, use [`taito database proxy`](/guides/databases/connect/) with a
+`kubernetes` proxy instead.
+
+## Wait for a rollout in CI
+
+```sh
+taito kubernetes wait --env dev web 5m
+```
+
+`TIMEOUT` is a Go duration such as `90s`, `5m` or `1h`, and the default is
+`2m`. The command fails when the rollout does not finish in time.
+
+## See what a command addresses
+
+Add `--plan` to see what a command would address, without contacting the
+cluster:
+
+```sh
+taito kubernetes exec --env dev --plan web printenv
+```
 
 ```text
 Configuration  /home/me/acme/taito.yaml
@@ -86,10 +149,17 @@ Container      app
 Arguments      ["printenv"]
 ```
 
-The target selector is combined with `kubernetes.selector`, as the `Selector`
-line shows.
+The `Selector` line shows the target selector combined with
+`kubernetes.selector`.
 
-## Commands
+`--plan --output json` prints the plan as JSON, including the kubectl command
+for controller operations:
+
+```sh
+taito kubernetes scale --env dev --plan --output json web 3
+```
+
+## All commands
 
 | Command                                       | What it does                                                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -109,90 +179,32 @@ line shows.
 `show`, `edit`, `scale` and `wait` need the target's `controller`
 (`deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`).
 
-## Variations
-
-### Put options before the target
-
-`exec` passes everything after `COMMAND` to the command in the pod, so put
-Taito options such as `--env` and `--plan` before the target; see
-[Options of commands that pass arguments on](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).
-The examples on this page do that for every command. If `--plan`, or
-`--env` with an environment of `taito.yaml`, comes after the target, Taito
-runs nothing and shows the corrected command. For
-`taito kubernetes exec --env dev web --plan ls`:
-
-```text
-taito: --plan is passed on to the command, not used by taito; put it before web:
-  taito kubernetes exec --env=dev --plan web ls
-To pass it on to the command, put -- before web.
-```
-
-### Choose a pod
-
-`INDEX` selects a pod, starting at zero. Pods are sorted by name, with
-running pods first; `logs` without an index prefers a pod that is not
-running, so that you see why it fails.
-
-```sh
-taito kubernetes exec --env dev web 1 ls -la /app
-taito kubernetes logs --env dev web 0 sidecar
-```
-
-### Port forwarding
-
-```sh
-taito kubernetes forward --env dev web 9000:8080
-```
-
-The application is then at `http://localhost:9000` until you press Ctrl-C. For
-databases, use [`taito database proxy`](/guides/databases/connect/) with a
-`kubernetes` proxy instead.
-
-### Wait for a rollout in CI
-
-```sh
-taito kubernetes wait --env dev web 5m
-```
-
-`TIMEOUT` is a Go duration such as `90s`, `5m` or `1h`. The command fails when
-the rollout does not finish in time.
-
-### Machine-readable plans
-
-`--plan --output json` prints the plan as JSON, including the kubectl command
-for controller operations:
-
-```sh
-taito kubernetes scale --env dev --plan --output json web 3
-```
-
-## Troubleshooting
-
-- **`kubernetes target "api" is not configured`:** add the target to
-  `kubernetes.targets`.
-- **`configure kubernetes.selector to use --all-namespaces`:** `status` needs
-  a project-wide selector to search every namespace. Without one it lists
-  everything in the namespace of the environment.
-- **`configure a controller for Kubernetes target "worker"`:** `show`, `edit`,
-  `scale` and `wait` need `controller`.
-- **`no Kubernetes pod at index 1 for target "web" in namespace "acme-dev"`:**
-  there are fewer pods than the index; check the labels in `selector`.
-- **`invalid Kubernetes rollout timeout "5"`:** add a unit, such as `5m`.
-- **`error: context "acme-cluster" does not exist`:** the kubeconfig has no
-  context of that name. List them with `kubectl config get-contexts`.
-
 <Aside>
   `restart` deletes one pod. To restart every pod of a controller, run `kubectl
   rollout restart` yourself, or redeploy.
 </Aside>
 
-## Related commands and settings
+## Troubleshooting
 
-- [Helm releases](/guides/deploy/helm/)
-- [Connect and proxy](/guides/databases/connect/)
-- [Kubernetes](/providers/kubernetes/)
+- **`kubernetes target "api" is not configured`** Add the target to
+  `kubernetes.targets`.
+- **`configure kubernetes.selector to use --all-namespaces`** `status` needs
+  a project-wide selector to search every namespace. Without one it lists
+  everything in the namespace of the environment.
+- **`configure a controller for Kubernetes target "worker"`** `show`, `edit`,
+  `scale` and `wait` need `controller`.
+- **`no Kubernetes pod at index 1 for target "web" in namespace "acme-dev"`**
+  There are fewer pods than the index. Check the labels in `selector`.
+- **`invalid Kubernetes rollout timeout "5"`** Add a unit, such as `5m`.
+- **`error: context "acme-cluster" does not exist`** The kubeconfig has no
+  context of that name. List them with `kubectl config get-contexts`.
 
-### Reference
+## Next steps
 
-- [`taito kubernetes`](/reference/cli/kubernetes/)
-- [`kubernetes` in taito.yaml](/reference/config/kubernetes/)
+- [Helm releases](/guides/deploy/helm/): deploy the workloads.
+- [Connect and proxy](/guides/databases/connect/): reach a database in the
+  cluster.
+- [Kubernetes](/providers/kubernetes/): everything Taito does with
+  Kubernetes.
+- [`taito kubernetes` commands](/reference/cli/kubernetes/) and
+  [`kubernetes` settings](/reference/config/kubernetes/): the reference.

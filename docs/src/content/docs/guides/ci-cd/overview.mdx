@@ -1,14 +1,14 @@
 ---
 title: How CI pipelines call Taito
-description: Keep CI/CD pipelines short and portable by running the same taito commands in CI that developers run locally, with the values coming from taito.yaml.
+description: Run the same taito commands in CI that you run on your computer, with the values coming from taito.yaml.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-A pipeline that uses Taito CLI runs a handful of `taito` commands, the same
-ones that developers run locally. Everything else, such as which registry,
-cluster or database to use, comes from `taito.yaml` and its environment
-overrides, so you can reproduce any failed step by hand.
+Keep your pipeline short and portable: it runs a handful of `taito` commands,
+the same ones that you run on your computer. Everything else, such as which
+registry, cluster or database to use, comes from `taito.yaml` and its
+environment overrides, so you can reproduce any failed step by hand.
 
 ## A typical pipeline
 
@@ -39,19 +39,25 @@ taito task run --env "$ENV" smoke-test
 taito image promote --env "$ENV" web
 ```
 
-`task run`, `database migrate` and the `exec` commands pass the arguments
-after their target on to the tool, so put Taito options such as `--env` before
-the target; see
+Each command exits with a non-zero status on failure, so the CI service stops
+the pipeline at the failed step. A
+[deployment workflow](/guides/deploy/workflows/) also stops at its first
+failed step.
+
+Put Taito options such as `--env` before the target. `task run`,
+`database migrate` and the `exec` commands pass the arguments after their
+target on to the tool; see
 [Command-line basics](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).
 
-Each command exits with a non-zero status on failure, so the CI service stops
-the pipeline at the failed step. A [deployment workflow](/guides/deploy/workflows/)
-also stops at its first failed step.
+## Add steps to commands, not to the pipeline
 
-If you want the pipeline to do more, prefer adding a step to the existing
-commands over adding pipeline steps: a [project task](/extend/tasks/) in a
-deployment workflow, or a [plugin](/extend/plugins/) step. The pipeline then
-stays a list of standard commands that anyone can run by hand.
+When you want the pipeline to do more, add a step to the existing commands
+instead of a new pipeline step. For example, add a
+[project task](/extend/tasks/) to a deployment workflow, or a
+[plugin](/extend/plugins/) step.
+
+The pipeline then stays a list of standard commands that anyone can run by
+hand.
 
 ## Databases behind a proxy
 
@@ -102,13 +108,17 @@ taito database migrate revert --env "$ENV" app --to "@HEAD^" -y
 ```
 
 Arguments after the database target go to Sqitch; see
-[Schema migrations](/guides/databases/migrations/). Reverting migrations
-deletes data that the new schema added, so decide case by case whether to run
-it automatically.
+[Schema migrations](/guides/databases/migrations/).
+
+<Aside type="caution">
+  Reverting migrations deletes data that the new schema added, so decide case by
+  case whether to run it automatically.
+</Aside>
 
 ## CI images
 
-The Taito CLI [container registry](https://github.com/TaitoUnited/taito-cli/pkgs/container/taito-cli)
+The Taito CLI
+[container registry](https://github.com/TaitoUnited/taito-cli/pkgs/container/taito-cli)
 has images for CI/CD. Their entry point is `taito`, and they set
 `taito_mode=ci`.
 
@@ -126,25 +136,27 @@ has images for CI/CD. Their entry point is `taito`, and they set
 | `ci-all`       | Tools for every cloud provider.                                         |
 
 Each image also has `-canary`, `-dev` and version-tagged (`-N.N.N`) variants.
+
 If the pipeline pulls the whole image on every build, cache it in the CI
-service or mirror it in your own registry, or build a smaller image with only
-the tools you need.
+service or mirror it in your own registry. You can also build a smaller image
+with only the tools you need.
 
 CI services that run a shell script inside the image need the `taito` entry
-point overridden; the page of each CI service shows how.
+point overridden. The page of each CI service shows how.
 
 ## How Taito behaves in CI
 
-- The CI images set `taito_mode=ci`. In that mode, yes or no questions take
-  their default answer instead of waiting for input. Set `taito_mode=ci`
-  yourself if you run `taito` in CI without these images.
-- Changes that need confirmation, such as teardown workflows, still fail
-  without a terminal: pass `--yes` after checking the plan.
-- `taito ext open URL` (used by plugins) prints the URL in CI instead of
-  opening a browser.
-- Taito prints values whose names look secret, and secret task variables, as
-  masked in plans and verbose traces. CI logs can still show what the tools
-  themselves print.
+- **Questions take their default answer.** The CI images set `taito_mode=ci`.
+  In that mode, yes or no questions take their default answer instead of
+  waiting for input. Set `taito_mode=ci` yourself if you run `taito` in CI
+  without these images.
+- **Changes that need confirmation still fail without a terminal.** For a
+  teardown workflow, for example, pass `--yes` after checking the plan.
+- **No browser opens.** `taito ext open URL` (used by plugins) prints the URL
+  in CI instead of opening a browser.
+- **Secrets are masked in what Taito prints.** Taito prints values whose
+  names look secret, and secret task variables, as masked in plans and
+  verbose traces. CI logs can still show what the tools themselves print.
 
 ## CI/CD without Taito CLI
 
@@ -162,17 +174,16 @@ taito deploy --env dev --image-tag "$COMMIT_SHA" --plan app
   regenerate the steps when `taito.yaml` changes.
 </Aside>
 
-## Related commands and settings
+## Next steps
 
-- [GitHub Actions](/guides/ci-cd/github-actions/)
-- [GitLab, Bitbucket and Azure Pipelines](/guides/ci-cd/gitlab-bitbucket-azure/)
-- [Google Cloud Build](/guides/ci-cd/google-cloud-build/)
-- [Jenkins](/guides/ci-cd/jenkins/)
-- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
-- [Deployment workflows](/guides/deploy/workflows/)
-
-### Reference
-
-- [`taito deploy`](/reference/cli/deploy/)
-- [`taito image`](/reference/cli/image/)
-- [Global options](/reference/cli/global-options/)
+- [GitHub Actions](/guides/ci-cd/github-actions/),
+  [GitLab, Bitbucket and Azure Pipelines](/guides/ci-cd/gitlab-bitbucket-azure/),
+  [Google Cloud Build](/guides/ci-cd/google-cloud-build/) or
+  [Jenkins](/guides/ci-cd/jenkins/): set up the pipeline of your CI service.
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
+  give the pipeline its credentials.
+- [Deployment workflows](/guides/deploy/workflows/): define what
+  `taito deploy` runs.
+- [`taito deploy`](/reference/cli/deploy/),
+  [`taito image`](/reference/cli/image/) and
+  [global options](/reference/cli/global-options/): the reference.

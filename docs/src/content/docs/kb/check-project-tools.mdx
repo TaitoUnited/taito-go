@@ -1,0 +1,97 @@
+---
+title: Check which tools a project needs
+description: List the tools that a project and its environments need with taito doctor, and fail early in CI/CD with --strict.
+---
+
+`taito doctor` reads `taito.yaml` and reports which tools the project needs
+and where each one is, without running them. Run it after you clone a
+project, when a command fails because a tool is missing, and in CI/CD.
+
+## Run doctor in the project
+
+```sh
+taito doctor
+```
+
+```text
+Taito CLI
+├── Platform               darwin/arm64
+├── Directory              /home/me/shop
+├── Config                 no taito-config.sh found
+├── Go config              /home/me/shop/taito.yaml
+├── Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
+╰── Tools                  container (image ghcr.io/taitounited/taito-tools:all-1.0.0, host network)
+
+╭───┬────────────────┬───────────────────────┬──────────╮
+│   │ Tool           │ Location              │ Notes    │
+├───┼────────────────┼───────────────────────┼──────────┤
+│ ✓ │ docker         │ /usr/local/bin/docker │          │
+│ ✓ │ docker compose │ /usr/local/bin/docker │          │
+│ ✓ │ git            │ /usr/bin/git          │          │
+│ ✓ │ psql           │ in the tools image    │          │
+│ ▲ │ bats           │ not found on PATH     │ optional │
+╰───┴────────────────┴───────────────────────┴──────────╯
+
+✓ Every tool that the project needs was found
+```
+
+The tree at the top tells where the tools run: in a container of the tools
+image, or on your computer. The table has one row per tool. Doctor also
+reports configuration errors and whether the compatibility runtime is found.
+
+## Check one environment
+
+The list depends on the configuration, and an environment can need other
+tools than the base settings. For example, a `kubernetes` section adds
+`kubectl`, and a PostgreSQL database adds `psql`, `pg_dump` and `pg_restore`.
+
+```sh
+taito doctor --env prod
+```
+
+[Containers and tools](/concepts/containers-and-tools/) lists the tools that
+each section adds.
+
+## Fail on a problem in CI/CD
+
+Doctor exits with status 0 even when tools are missing. Add `--strict` to
+also check tool versions and to exit with status 1 when a tool is missing,
+too old or not the version that the project requires:
+
+```sh
+taito doctor --strict
+```
+
+## Read the report in a script
+
+In a pipe or a file, the report is plain lines of a name and a value. JSON
+suits scripts better:
+
+```sh
+taito doctor --output json
+```
+
+## Require the same versions for everyone
+
+Declare the versions that the project needs in `tools.versions`. Doctor lists
+these tools with the required version, and `--strict` fails when yours
+differs:
+
+```yaml title="taito.yaml"
+tools:
+  versions:
+    terraform: '1.15'
+    helm: '4'
+```
+
+A version is a prefix: `'4'` accepts every 4.x version. Quote the versions,
+so that YAML does not read them as numbers.
+
+## Next steps
+
+- [Fix a missing tool or a wrong tool version](/kb/missing-tool/): what to do
+  with a row that has a `✗`.
+- [Use Taito without installing the tools](/kb/use-taito-without-installing-tools/):
+  run the tools in the tools image.
+- [`taito doctor`](/reference/cli/doctor/) and
+  [`tools` settings](/reference/config/tools/): the reference.

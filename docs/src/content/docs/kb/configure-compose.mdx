@@ -1,0 +1,64 @@
+---
+title: Fix 'configure compose in taito.yaml'
+description: You see this error when a taito compose command runs without a compose section in the selected settings.
+---
+
+Taito prints this error when you run a `taito compose` command, or a short
+command such as `taito start`, and the settings that the command uses have no
+`compose` section. Nothing ran.
+
+```text
+taito: configure compose in /home/me/example/taito.yaml to use the host Compose commands
+```
+
+The `compose` commands refuse to run without the section.
+
+## taito.yaml has no compose section
+
+Add the section. Every field in it is optional, so `compose: {}` is enough
+when Docker Compose finds the files itself:
+
+```yaml title="taito.yaml" {3}
+version: 1
+
+compose: {}
+```
+
+Name the files and the project when they differ from what Docker Compose
+finds on its own:
+
+```yaml title="taito.yaml"
+compose:
+  files: [compose.yaml]
+  projectName: example
+```
+
+## The selected environment turns Compose off
+
+Remote environments often remove the section with `compose: null`. A
+`compose` command with `--env` of such an environment then fails with the
+same message:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    compose: null
+```
+
+Run the command without `--env` to use the local Compose project. For the
+containers of the remote environment, use the commands of its platform, such
+as `taito kubernetes logs --env dev web`.
+
+## Taito reads another taito.yaml
+
+Taito uses the nearest `taito.yaml` in the current directory or its parents.
+The path in the message tells which file it read. If that is not the file you
+expected, change to the right project directory.
+
+## Next steps
+
+- [Start, stop and restart](/guides/local-development/start-and-stop/): set
+  up the `compose` section and start the project.
+- [Docker Compose](/providers/docker-compose/): everything Taito does with
+  Compose.
+- [`compose` settings](/reference/config/compose/): the reference.

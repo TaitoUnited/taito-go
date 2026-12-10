@@ -16,7 +16,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 - `internal/docgen`: generates the reference pages and JSON Schemas.
 - `pkg/ext`: the public extension SDK.
 - `legacy/`: the 1.x Bash runtime and plugins, still run by the Go binary through `internal/bridge`.
-- `docs/`: the Astro Starlight docs site. `reference/cli/`, `reference/config/` and `public/schema/` are generated; never edit them by hand.
+- `docs/`: the Astro Starlight docs site. `reference/cli/`, `reference/config/` and `public/schema/` are generated; never edit them by hand. The terminal samples in `src/samples/` come from `python3 docs/scripts/samples.py` (after `make build`). The voice and page templates are in `contributing/writing-documentation.mdx`; follow them.
 - `test/`: smoke, preview and catalogue scripts. `release/`, `docker/`: archives and tools images.
 
 ## Rules

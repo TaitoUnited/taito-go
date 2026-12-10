@@ -1,9 +1,9 @@
 ---
 title: Taito CLI
-description: Taito CLI is a command-line tool that gives every project the same commands for local development, environments, databases, secrets and deployments, whatever tools and cloud it uses.
+description: Run, inspect and deploy every project with the same commands, whatever tools and cloud it uses.
 template: splash
 hero:
-  tagline: One set of commands to run, inspect and deploy every project, locally and in the cloud. Describe the project once in taito.yaml; Taito runs Docker Compose, psql, kubectl, Helm, Terraform and gcloud for you.
+  tagline: One set of commands to run, inspect and deploy every project, on your computer and in the cloud. Describe the project once in taito.yaml, and Taito runs Docker Compose, psql, kubectl, Helm, Terraform and gcloud for you.
   actions:
     - text: Quick start
       link: start/quick-start/
@@ -11,12 +11,67 @@ hero:
     - text: Install
       link: start/installation/
       variant: minimal
-    - text: What is Taito CLI?
-      link: start/what-is-taito/
+    - text: Why Taito
+      link: start/why-taito/
       variant: minimal
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+import Figure from '@components/Figure.astro';
+import Terminal from '@components/Terminal.astro';
+import CommandFlow from '@components/diagrams/CommandFlow.astro';
+
+## The same commands in every project
+
+You start the containers, open a database shell and deploy with the same
+commands in every project. `taito.yaml` tells Taito what they act on.
+
+```sh title="A day in a Taito project"
+taito compose start --detach                  # run the project locally
+taito database connect --env dev app          # open psql on the dev database
+taito deploy --env dev --image-tag 1.4.2 app  # deploy the app to dev
+taito kubernetes status --env dev             # check the workloads
+taito open --env dev app                      # open the app in the browser
+```
+
+<Figure caption="You run a command, Taito reads taito.yaml and the selected environment, plans the tool commands, and runs the tools. With --plan it stops after planning.">
+  <CommandFlow />
+</Figure>
+
+## See before you run
+
+Add `--plan` to a command, and Taito prints the tool commands without running
+them. Nothing is hidden: these are the commands you would type yourself.
+
+<Terminal sample="plan" title="taito compose start --plan --detach" />
+
+`taito doctor` checks the configuration of a project and the tools that it
+needs, so a new team member knows what is missing before the first command
+fails.
+
+<Terminal sample="doctor" title="taito doctor" />
+
+## How it works
+
+<CardGrid>
+  <Card title="Describe the project once" icon="document">
+    A `taito.yaml` file at the project root names the databases, containers,
+    workloads, secrets, images and deployment steps of the project.
+  </Card>
+  <Card title="Run the same commands everywhere" icon="seti:shell">
+    The same commands work with Docker Compose, Kubernetes, Cloud Run, Terraform
+    and Helm. `taito.yaml` says which ones each environment uses.
+  </Card>
+  <Card title="Choose the environment with a flag" icon="setting">
+    `--env dev` or `--env prod` selects the settings of that environment. Each
+    environment overrides only what differs.
+  </Card>
+  <Card title="Extend it your way" icon="puzzle">
+    Add project tasks for your own commands, and share tasks and settings across
+    projects as plugins written in any language.
+  </Card>
+</CardGrid>
 
 ## Who it is for
 
@@ -42,18 +97,18 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
     href="tutorial/01-start-a-new-project/"
   />
   <LinkCard
-    title="Guides"
-    description="Step-by-step tasks: configuration, local development, databases, secrets, deployments and CI/CD."
-    href="guides/configure/write-taito-yaml/"
+    title="Core commands"
+    description="The commands you use every day, grouped by what you are doing."
+    href="start/core-commands/"
   />
   <LinkCard
-    title="Reference"
-    description="Every command, global option and taito.yaml setting, generated from the code."
-    href="reference/cli/"
+    title="Knowledge base"
+    description="Fixes for common errors, short how-tos and recipes to copy."
+    href="kb/"
   />
   <LinkCard
     title="Use Taito with AI agents"
-    description="Discovery commands, safety rules, an AGENTS.md snippet, the JSON Schema and llms.txt."
+    description="A prompt for your agent, safety rules, the JSON Schema and llms.txt."
     href="guides/ai-agents/"
   />
   <LinkCard
@@ -62,49 +117,3 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
     href="legacy/migrate/"
   />
 </CardGrid>
-
-## How it works
-
-<CardGrid>
-  <Card title="Describe the project once" icon="document">
-    A `taito.yaml` file at the project root names the databases, containers,
-    workloads, secrets, images and deployment steps of the project.
-  </Card>
-  <Card title="Run the same commands everywhere" icon="seti:shell">
-    The same commands work with Docker Compose, Kubernetes, Cloud Run, Terraform
-    and Helm. `taito.yaml` says which ones each environment uses.
-  </Card>
-  <Card title="Choose the environment with a flag" icon="setting">
-    `--env dev` or `--env prod` selects the settings of that environment.
-    `--plan` prints the tool commands without running them.
-  </Card>
-  <Card title="Extend it your way" icon="puzzle">
-    Add project tasks for your own commands, and share tasks and settings across
-    projects as plugins written in any language.
-  </Card>
-</CardGrid>
-
-A typical day in a Taito project:
-
-```sh title="Terminal"
-# Run the project locally
-taito compose start --detach
-taito compose logs server
-
-# Connect to the dev database and apply migrations
-taito database connect --env dev app
-taito database migrate deploy --env dev app
-
-# Preview the deployment to dev, run it, then check the workloads
-taito deploy --env dev --image-tag 1.4.2 --plan app
-taito deploy --env dev --image-tag 1.4.2 app
-taito kubernetes status --env dev
-
-# List and open the project links
-taito links --env dev
-taito open --env dev app
-```
-
-Options such as `--env` go after the command words. See
-[Command-line basics](/start/command-line-basics/) for the rules, and
-[Extend Taito](/extend/tasks/) to add your own commands.

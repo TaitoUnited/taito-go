@@ -1,0 +1,54 @@
+---
+title: Share defaults between the projects of an organization
+description: Put the tasks and settings that your projects share in a remote plugin, and pin its version in each project.
+---
+
+Use this when several projects need the same tasks, workflow steps or
+settings. The commands of `taito --help` read only the project's own
+`taito.yaml`: there is no user or organization file that adds defaults to it.
+A remote plugin is the way to share them.
+
+Keep the plugin in a repository of your organization, and list it in each
+project, pinned to a tag or a commit:
+
+```yaml title="taito.yaml" {3-6}
+version: 1
+
+plugins:
+  - path: git+ssh://git@github.com/acme/taito-plugins.git#v1.4.0:defaults
+    settings:
+      team: payments
+```
+
+```sh
+taito extension fetch
+taito config validate
+taito task list
+```
+
+`taito extension fetch` downloads the plugin, and `taito task list` shows its
+tasks as `PLUGIN.TASK`. The manifest of the plugin can give its settings
+defaults, so a project sets only what differs.
+
+To override a setting in one environment, add the plugin under the
+environment by the name that its manifest gives it, here `defaults`:
+
+```yaml title="taito.yaml"
+environments:
+  prod:
+    plugins:
+      defaults:
+        settings:
+          team: payments-prod
+```
+
+A project upgrades by changing the pin. For a shared starting point that is
+copied once, such as the sections of `taito.yaml` and the CI/CD setup, use a
+project template instead.
+
+## Next steps
+
+- [User and organization defaults](/guides/configure/user-and-organization-defaults/):
+  plugins, templates and the Taito CLI 1.x configuration files.
+- [Remote plugins](/extend/remote-plugins/): pins, fetching and updates.
+- [`plugins` settings](/reference/config/plugins/): the reference.

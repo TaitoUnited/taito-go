@@ -1,66 +1,98 @@
 ---
 title: Schema migrations with Sqitch
-description: Add, deploy, revert, rebase and inspect Sqitch schema migrations of a configured database with taito database migrate.
+description: Add, deploy, revert, rebase and inspect the Sqitch schema migrations of a database.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 
-`taito database migrate` runs [Sqitch](https://sqitch.org/) in the migrations
-directory of a database, with the connection settings of `taito.yaml`, so the
-same migrations deploy to your local database and to every environment.
+Deploy the same schema migrations to your local database and to every
+environment. `taito database migrate` runs [Sqitch](https://sqitch.org/) in
+the migrations directory of a database, with the connection settings of
+`taito.yaml`.
 
 ## Before you start
 
-- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install `sqitch` with the driver of your database (PostgreSQL or
-  MySQL).
-- You can connect to the database; see [Connect and proxy](/guides/databases/connect/).
-  For a remote database, `deploy`, `revert`, `rebase` and `log` start its
-  proxy themselves. `add` needs no proxy.
+- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
+  have `sqitch` with the driver of your database (PostgreSQL or MySQL).
+- You can connect to the database; see
+  [Connect and proxy](/guides/databases/connect/). For a remote database,
+  `deploy`, `revert`, `rebase` and `log` start its proxy themselves. `add`
+  needs no proxy.
 - The migrations directory is a Sqitch project: it has a `sqitch.conf` and a
   `sqitch.plan`. Create one with `sqitch init`, for example
   `sqitch init example --engine pg` in the directory.
 
-## Steps
+## Point the database at its migrations
+
+Set `migrationsDirectory` of the database to its Sqitch project, relative to
+the project root:
+
+```yaml title="taito.yaml" {8}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    user: example_app
+    passwordEnv: APP_DB_PASSWORD
+    migrationsDirectory: database
+```
+
+## Add a change
+
+Add a change to the plan:
+
+```bash
+taito database migrate add app users -n 'Add users table'
+```
+
+Sqitch creates the deploy, revert and verify scripts of the change and adds it
+to the plan:
+
+<FileTree>
+
+- database/
+  - sqitch.conf
+  - sqitch.plan
+  - deploy/
+    - users.sql
+  - revert/
+    - users.sql
+  - verify/
+    - users.sql
+
+</FileTree>
+
+Then write the SQL in `database/deploy/users.sql`, `database/revert/users.sql`
+and `database/verify/users.sql`.
+
+## Deploy the changes
 
 <Steps>
 
-1. Point the database at its Sqitch project with `migrationsDirectory`,
-   relative to the project root:
-
-   ```yaml title="taito.yaml"
-   databases:
-     app:
-       dialect: postgres
-       host: 127.0.0.1
-       name: example
-       user: example_app
-       passwordEnv: APP_DB_PASSWORD
-       migrationsDirectory: database
-   ```
-
-2. Add a change. Sqitch creates its deploy, revert and verify scripts and adds
-   it to the plan:
-
-   ```bash
-   taito database migrate add app users -n 'Add users table'
-   ```
-
-3. Write the SQL in `database/deploy/users.sql`, `database/revert/users.sql`
-   and `database/verify/users.sql`.
-
-4. Deploy the pending changes to the local database:
+1. Deploy the pending changes to the local database:
 
    ```bash
    taito database migrate deploy app
    ```
 
-5. Check what has been deployed:
+   You see the output of Sqitch:
+
+   ```text
+   Deploying changes to db:pg://example_app@127.0.0.1:5432/example
+     + users .. ok
+   ```
+
+   When nothing is pending, `deploy` prints `Nothing to deploy (up-to-date)`.
+
+2. Check what has been deployed. `log` lists the deployed changes with their
+   authors and dates:
 
    ```bash
    taito database migrate log app
    ```
 
-6. Deploy to a remote environment. The command starts the proxy of the
+3. Deploy to a remote environment. The command starts the proxy of the
    database and stops it afterwards:
 
    ```bash
@@ -69,17 +101,52 @@ same migrations deploy to your local database and to every environment.
 
 </Steps>
 
-## Expected result
+To deploy only up to a change, name it with the `--to` option of Sqitch:
 
-`deploy` prints the output of Sqitch, for example:
-
-```text
-Deploying changes to db:pg://example_app@127.0.0.1:5432/example
-  + users .. ok
+```bash
+taito database migrate deploy --env dev app --to users
 ```
 
-`log` lists the deployed changes with their authors and dates. When nothing is
-pending, `deploy` prints `Nothing to deploy (up-to-date)`.
+## Revert or rebase
+
+Revert the latest change. Sqitch asks for confirmation unless you pass `-y`:
+
+```bash
+taito database migrate revert app --to @HEAD^
+taito database migrate revert --env dev app --to @HEAD^ -y
+```
+
+Rebase to revert to a change and deploy again, for example while you edit the
+latest change locally:
+
+```bash
+taito database migrate rebase app --onto @HEAD^ -y
+```
+
+<Aside type="caution">
+  A revert runs the revert scripts of the changes, which usually drop tables and
+  their data. Check `--env` and the change that `--to` names before you pass
+  `-y`.
+</Aside>
+
+## Put options in the right place
+
+Put Taito options, such as `--env`, before the target. Everything after the
+target goes to Sqitch:
+
+```bash
+taito database migrate deploy --env dev app --to users
+```
+
+Taito refuses `--plan`, and `--env` with an environment name, after the
+target, because they are almost always misplaced.
+
+To see the Sqitch command without running it, put `--plan` before the target.
+A plan reads no password:
+
+```sh
+taito database migrate deploy --env dev --plan app
+```
 
 ## How Taito runs Sqitch
 
@@ -89,112 +156,73 @@ Taito runs `sqitch` in the migrations directory as:
 sqitch -h HOST -p PORT -d NAME -u USER ACTION [SQITCH OPTION ...]
 ```
 
-- `HOST`, `PORT`, `NAME` and `USER` come from the database settings of the
-  selected environment; the password is passed in `SQITCH_PASSWORD`.
-- `add` does not connect, so it gets no connection options and needs no
+- **Connection.** `HOST`, `PORT`, `NAME` and `USER` come from the database
+  settings of the selected environment. The password is passed in
+  `SQITCH_PASSWORD`.
+- **`add`** does not connect, so it gets no connection options and needs no
   password.
-- For MySQL, Taito also passes `--registry NAME`, so the Sqitch registry lives
+- **MySQL.** Taito also passes `--registry NAME`, so the Sqitch registry lives
   in the database itself, and the `mysqlTLS` certificates.
-- For PostgreSQL, the `postgresTLS` settings reach Sqitch as `PGSSLMODE` and
+- **PostgreSQL.** The `postgresTLS` settings reach Sqitch as `PGSSLMODE` and
   the related variables.
 
-Put Taito options, such as `--env`, before the target. Everything after the
-target goes to Sqitch; Taito refuses `--plan`, and `--env` with an environment
-name, in that position, because they are almost always misplaced.
+## Run migrations in a deployment workflow
 
-To see the Sqitch command without running it, put `--plan` before the target.
-A plan reads no password:
+Run migrations as part of a deployment with a task step:
 
-```sh
-taito database migrate deploy --env dev --plan app
+```yaml title="taito.yaml" {5-8,17}
+kubernetes:
+  context: example-cluster
+  namespace: example-dev
+
+tasks:
+  migrate-dev:
+    description: Deploy the database migrations of dev
+    command: [taito, database, migrate, deploy, --env, dev, app]
+
+deployments:
+  helm:
+    app:
+      name: example
+      chart: charts/app
+  workflows:
+    release:
+      - helm: app
+      - task: migrate-dev
 ```
 
-## Variations
+Run it with `taito deploy --env dev release`; see
+[Deployment workflows](/guides/deploy/workflows/).
 
-<Tabs>
-  <TabItem label="Revert">
-    Revert the latest change. Sqitch asks for confirmation unless you pass
-    `-y`:
-
-    ```bash
-    taito database migrate revert app --to @HEAD^
-    taito database migrate revert --env dev app --to @HEAD^ -y
-    ```
-
-  </TabItem>
-  <TabItem label="Rebase">
-    Revert to a change and deploy again, for example while you edit the latest
-    change locally:
-
-    ```bash
-    taito database migrate rebase app --onto @HEAD^ -y
-    ```
-
-  </TabItem>
-  <TabItem label="Deploy up to a change">
-    ```bash
-    taito database migrate deploy --env dev app --to users
-    ```
-  </TabItem>
-  <TabItem label="In a workflow">
-    Run migrations as part of a deployment with a task step. The task runs
-    on the machine that runs the workflow. A `taito` command in a task does
-    not inherit `--env`, so name the environment in the command, or read it
-    from [`TAITO_ENV`](/extend/tasks/#the-selected-environment). The command
-    starts the proxy of the database if it has one:
-
-    ```yaml title="taito.yaml"
-    kubernetes:
-      context: example-cluster
-      namespace: example-dev
-
-    tasks:
-      migrate-dev:
-        description: Deploy the database migrations of dev
-        command: [taito, database, migrate, deploy, --env, dev, app]
-
-    deployments:
-      helm:
-        app:
-          name: example
-          chart: charts/app
-      workflows:
-        release:
-          - helm: app
-          - task: migrate-dev
-    ```
-
-    Run it with `taito deploy --env dev release`; see
-    [Deployment workflows](/guides/deploy/workflows/).
-
-  </TabItem>
-</Tabs>
+The task runs on the machine that runs the workflow, and the command starts
+the proxy of the database if it has one. A `taito` command in a task does not
+inherit `--env`, so name the environment in the command, or read it from
+[`TAITO_ENV`](/extend/tasks/#the-selected-environment).
 
 ## Troubleshooting
 
-- **`configure migrationsDirectory for database target "app" in …/taito.yaml`:**
-  add `migrationsDirectory` to the database.
-- **`inspect Sqitch configuration: … no such file or directory`:** the
-  directory has no `sqitch.conf`. Run `sqitch init` there.
-- **`--env is passed on to the command, not used by taito`:** `--env` (with
-  an environment of `taito.yaml`) or `--plan` came after the target, where
-  options go to Sqitch. Taito refuses the command with exit status 2 and
-  prints the corrected command line. Write
+- **`configure migrationsDirectory for database target "app" in …/taito.yaml`**
+  Add `migrationsDirectory` to the database.
+- **`inspect Sqitch configuration: … no such file or directory`**
+  The directory has no `sqitch.conf`. Run `sqitch init` there.
+- **`--env is passed on to the command, not used by taito`**
+  `--env` (with an environment of `taito.yaml`) or `--plan` came after the
+  target, where options go to Sqitch. Taito refuses the command with exit
+  status 2 and prints the corrected command line. Write
   `taito database migrate deploy --env dev app --to users`.
-- **Sqitch cannot connect:** check `host`, `port` and the proxy of the
+- **Sqitch cannot connect.** Check `host`, `port` and the proxy of the
   database with `taito config explain --env dev`. The command starts only a
   `cloudSQL` or `kubernetes` proxy, and only when `host` is this computer.
-- **The registry is in another schema or database than expected:** Sqitch
-  reads its registry and target settings from `sqitch.conf`; Taito overrides
+- **The registry is in another schema or database than expected.** Sqitch
+  reads its registry and target settings from `sqitch.conf`. Taito overrides
   only the host, port, database and user (and the MySQL registry).
 
-## Related commands and settings
+## Next steps
 
-- [Connect and proxy](/guides/databases/connect/)
-- [Create, drop and recreate](/guides/databases/create-drop-recreate/)
-- [Project tasks](/extend/tasks/)
-
-### Reference
-
-- [`taito database` commands](/reference/cli/database/)
-- [`databases` settings](/reference/config/databases/)
+- [Create, drop and recreate](/guides/databases/create-drop-recreate/): start
+  from an empty database and deploy every change again.
+- [Database users and roles](/guides/databases/users-and-roles/): run
+  migrations as a more privileged user than the application.
+- [Project tasks](/extend/tasks/): run migrations from a task.
+- [`taito database` commands](/reference/cli/database/) and
+  [`databases` settings](/reference/config/databases/): the reference.

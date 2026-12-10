@@ -1,49 +1,48 @@
 ---
 title: Infrastructure zones
-description: A zone is the shared infrastructure, such as a cloud project, Kubernetes cluster and database servers, that the environments of many projects run on.
+description: Share a cloud project, a cluster and database servers between the environments of many projects.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-A zone is a set of shared infrastructure, such as a cloud project or account,
-a Kubernetes cluster, database servers and monitoring, that the environments
-of many projects run on. A zone has its own directory, with its own
+import Figure from '@components/Figure.astro';
+import Zones from '@components/diagrams/Zones.astro';
+
+A zone is a set of shared infrastructure that the environments of many
+projects run on: a cloud project or account, a Kubernetes cluster, database
+servers and monitoring. A zone has its own directory, with its own
 `taito.yaml`.
-
-## What it is
-
-Most organizations have at least two zones: one for development and testing,
-and one for production. Each project environment runs in one zone:
-
-```text
-zone: acme-dev                         zone: acme-prod
-├── Kubernetes cluster                 ├── Kubernetes cluster
-├── PostgreSQL server                  ├── PostgreSQL server
-└── project environments               └── project environments
-    shop-dev, shop-test,                   shop-prod,
-    blog-dev                               blog-prod
-```
-
-<Aside title="Not a cloud region">
-  A Taito zone is not a cloud provider region or availability zone. A zone can
-  span several regions; zones are separated mainly for maintenance and security
-  reasons, so that a change to the development zone cannot break production.
-</Aside>
-
-## Why it exists
 
 Projects should not each create a cluster and a database server. Shared
 infrastructure is cheaper and easier to keep up to date, and it lets a
 project environment be small: a namespace, a database on an existing server,
-and a few secrets. Keeping the zone in its own directory gives it its own
-version history, reviews and access rights.
+and a few secrets.
+
+## An example
+
+Most organizations have at least two zones: one for development and testing,
+and one for production. Each project environment runs in one zone:
+
+<Figure caption="Two zones, acme-dev and acme-prod. Each has its own Kubernetes cluster and PostgreSQL server, and the environments of several projects run in it.">
+  <Zones />
+</Figure>
+
+Zones are separated mainly for maintenance and security reasons, so that a
+change to the development zone cannot break production. Keeping a zone in its
+own directory also gives it its own version history, reviews and access
+rights.
+
+<Aside>
+  A Taito zone is not a cloud provider region or availability zone. A zone can
+  span several regions.
+</Aside>
 
 ## Zone directories and project directories
 
 A directory whose `taito.yaml` has a `zone` section is a zone directory, not a
 project:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {3-7}
 version: 1
 
 zone:
@@ -64,27 +63,28 @@ legacy:
 | `location`    | The provider availability zone.                                                                                   |
 | `stateBucket` | The bucket for the Terraform state of the zone.                                                                   |
 
-<Aside title="Zone commands are Taito CLI 1.x commands">
-  A zone also needs `legacy.plugins`, because the zone commands (creating,
-  applying, checking and maintaining a zone) still run through the compatibility
-  runtime, with zone plugins such as `terraform-zone`, `kubectl-zone` and
-  `helm-zone`.
-</Aside>
-
 A zone cannot set `cloudRun`, and an environment cannot override `zone`.
 
-## How it relates to other concepts
+<Aside>
+  A zone also needs `legacy.plugins`. The zone commands (creating, applying,
+  checking and maintaining a zone) are Taito CLI 1.x commands that run through
+  the compatibility runtime, with zone plugins such as `terraform-zone`,
+  `kubectl-zone` and `helm-zone`.
+</Aside>
+
+## How a project uses a zone
 
 Application projects do not refer to a zone by name in `taito.yaml`. Their
 environments point at the resources of the zone directly:
 
-- `kubernetes.context` names the cluster of the zone;
-- `cloudRun.project` names its Google Cloud project;
-- `databases.NAME.host`, `instance` and `proxy` name its database servers;
+- `kubernetes.context` names the cluster of the zone.
+- `cloudRun.project` names its Google Cloud project.
+- `databases.NAME.host`, `instance` and `proxy` name its database servers.
 - `secrets` name the secret stores in it.
 
-Different environments of a project usually point at different zones, which is
-why those values are typical [environment overrides](/concepts/environments/).
+Different environments of a project usually point at different zones, which
+is why those values are typical
+[environment overrides](/concepts/environments/):
 
 ```yaml title="taito.yaml"
 environments:
@@ -98,14 +98,22 @@ environments:
       namespace: shop-prod
 ```
 
-## Where to configure it
+## How zones relate to other concepts
 
-- Create a zone from an infrastructure template; see
-  [Create a zone](/guides/zones/create/).
-- Keep it up to date; see [Maintain and upgrade](/guides/zones/maintain/).
-- [Project templates](/extend/templates/) lists the infrastructure templates.
+- **[Projects and taito.yaml](/concepts/projects-and-taito-yaml/):** the
+  `zone` section makes a directory a zone directory instead of a project.
+- **[Environments](/concepts/environments/):** each project environment runs
+  in one zone, and its overrides name the resources of that zone.
+- **[Providers and plugins](/concepts/providers-and-plugins/):** the zone
+  commands run with the Taito CLI 1.x zone plugins listed in
+  `legacy.plugins`.
 
-## Reference
+## Next steps
 
-- [`zone`](/reference/config/zone/)
-- [`legacy`](/reference/config/legacy/)
+- [Create a zone](/guides/zones/create/): start a zone from an infrastructure
+  template.
+- [Maintain and upgrade](/guides/zones/maintain/): keep a zone up to date.
+- [Project templates](/extend/templates/): see the list of infrastructure
+  templates.
+- [`zone`](/reference/config/zone/) and
+  [`legacy`](/reference/config/legacy/): the reference.

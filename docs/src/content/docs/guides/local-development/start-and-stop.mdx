@@ -1,85 +1,110 @@
 ---
 title: Start, stop and restart
-description: Start, stop, restart and check the local Docker Compose environment of a project with taito compose start, stop, restart and status.
+description: Start, stop, restart and check the local containers of a project with taito compose.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-The `taito compose` commands run Docker Compose with the files, project name
-and service names that the `compose` section of `taito.yaml` gives, so every
-developer starts the project the same way.
+Start the whole project on your computer with one command. Taito reads the
+Compose files, the project name and the service names from `taito.yaml`, so
+everyone on your team starts the project the same way.
 
 ## Before you start
 
-- Install Docker with the Compose plugin (`docker compose version` works).
-  `taito doctor` lists the tools that the project needs.
-- The project has a Compose file, such as `compose.yaml`, at the project root.
-- Read [Targets](/concepts/targets/) for how target names map to services.
+- You have Docker with the Compose plugin. `taito doctor` tells you if a tool
+  is missing.
+- Your project has a Compose file, such as `compose.yaml`, at its root.
 
-## Steps
+## Tell Taito about the Compose project
+
+Add a `compose` section to `taito.yaml`:
+
+```yaml title="taito.yaml" {3-7}
+version: 1
+
+compose:
+  files: [compose.yaml]
+  projectName: example
+  targets:
+    web: server
+```
+
+Every field is optional, but the section must exist. `compose: {}` is enough
+when Docker Compose finds the files itself.
+
+- **`files`** are the Compose files, relative to the project root. Without
+  them, Docker Compose looks for `compose.yaml` or `docker-compose.yml`.
+- **`projectName`** is the Compose project name: lowercase letters, digits,
+  `_` and `-`. Without it, Docker Compose uses `COMPOSE_PROJECT_NAME` or the
+  directory name.
+- **`targets`** maps [target](/concepts/targets/) names to Compose service
+  names. You only need it when the names differ: a name that is not listed is
+  used as the service name.
+
+## Start the project
 
 <Steps>
 
-1. Add a `compose` section to `taito.yaml`. Every field is optional, but the
-   section must exist: without it the compose commands fail with
-   `configure compose in …/taito.yaml to use the host Compose commands`.
-
-   ```yaml title="taito.yaml"
-   version: 1
-
-   compose:
-     files: [compose.yaml]
-     projectName: example
-     targets:
-       web: server
-   ```
-
-   - `files` are the Compose files, relative to the project root. Without
-     them Docker Compose finds `compose.yaml` or `docker-compose.yml` itself.
-   - `projectName` is the Compose project name: lowercase letters, digits,
-     `_` and `-`. Without it Docker Compose uses `COMPOSE_PROJECT_NAME` or
-     the directory name.
-   - `targets` maps target names to Compose service names. A name that is not
-     listed is used as a service name as is, so `targets` is only needed when
-     the names differ.
-
-2. Start the whole project in the foreground:
+1. Start every container in the foreground:
 
    ```bash
    taito compose start
    ```
 
-   This runs `docker compose up`. The logs of every container stream to the
-   terminal, and Ctrl-C stops the containers.
+   The logs of all containers stream to your terminal, and Ctrl-C stops them.
 
-3. In another terminal, check the containers:
+2. In another terminal, check that the containers are running:
 
    ```bash
    taito compose status
    ```
 
-4. Restart one service after changing its configuration, or stop it:
-
-   ```bash
-   taito compose restart web
-   taito compose stop web
-   ```
-
-5. Stop the whole project:
-
-   ```bash
-   taito compose stop
-   ```
+   You see one row per container, with its service, state and published
+   ports.
 
 </Steps>
 
-## Expected result
+To keep your terminal free, start the containers in the background and follow
+the logs of one service:
 
-`taito compose status` prints the `docker compose ps` table of the project:
-one row per container with its service, state and published ports. A stopped
-project lists no running containers.
+```bash
+taito compose start --detach
+taito compose logs web
+```
 
-To see the exact Docker Compose commands without running them, add `--plan`:
+## Restart or stop
+
+Restart one service after you change its configuration:
+
+```bash
+taito compose restart web
+```
+
+Stop one service, or the whole project:
+
+```bash
+taito compose stop web
+taito compose stop
+```
+
+Stopping keeps the containers and their data. To remove them, see
+[Recreate and clean up](/guides/local-development/recreate-and-clean-up/).
+
+## Start clean after a change to the image
+
+After you change a Dockerfile or the dependencies of a service, rebuild the
+images and replace the containers:
+
+```bash
+taito compose start --clean
+```
+
+This also replaces anonymous volumes. Named volumes, such as database data,
+are kept.
+
+## See what a command runs
+
+Add `--plan` to print the Docker Compose command without running it:
 
 ```bash
 taito compose start --plan --detach
@@ -91,90 +116,60 @@ taito compose start --plan --detach
 cd /home/me/example && docker compose --project-name example -f /home/me/example/compose.yaml up --detach
 ```
 
-## What each command runs
+Each `taito compose` command maps to one Docker Compose command:
 
-| Command                          | Docker Compose command                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------ |
-| `taito compose start`            | `up`                                                                           |
-| `taito compose start --detach`   | `up --detach`                                                                  |
-| `taito compose start --clean`    | `up --force-recreate --build --remove-orphans --renew-anon-volumes`            |
-| `taito compose start SERVICE`    | `start SERVICE`: starts an existing, stopped container; it does not create one |
-| `taito compose restart`          | `stop`, then `up` (with `--detach` and `--clean` as given)                     |
-| `taito compose restart SERVICE`  | `restart SERVICE`                                                              |
-| `taito compose stop [SERVICE]`   | `stop [SERVICE]`                                                               |
-| `taito compose status [SERVICE]` | `ps [SERVICE]`                                                                 |
+| Command                          | Docker Compose command                                              |
+| -------------------------------- | ------------------------------------------------------------------- |
+| `taito compose start`            | `up`                                                                |
+| `taito compose start --detach`   | `up --detach`                                                       |
+| `taito compose start --clean`    | `up --force-recreate --build --remove-orphans --renew-anon-volumes` |
+| `taito compose start SERVICE`    | `start SERVICE`                                                     |
+| `taito compose restart`          | `stop`, then `up` (with `--detach` and `--clean` as given)          |
+| `taito compose restart SERVICE`  | `restart SERVICE`                                                   |
+| `taito compose stop [SERVICE]`   | `stop [SERVICE]`                                                    |
+| `taito compose status [SERVICE]` | `ps [SERVICE]`                                                      |
 
-`--detach` and `--clean` apply to the whole project. With a service they fail
-with `clean and detach apply to a Compose project, not a single service`.
+<Aside>
+  `--detach` and `--clean` apply to the whole project. With a service they fail
+  with `clean and detach apply to a Compose project, not a single service`.
+</Aside>
 
-## Variations
+## Use another Compose project per environment
 
-<Tabs>
-  <TabItem label="Background">
-    Run the containers in the background and follow one service's logs
-    separately:
+You can override the `compose` section per environment like any other
+section. With this override, `taito compose start --env dev` uses the project
+name `example-dev`:
 
-    ```bash
-    taito compose start --detach
-    taito compose logs web
-    ```
-
-  </TabItem>
-  <TabItem label="Clean start">
-    Rebuild the images and replace the containers and their anonymous volumes,
-    for example after changing a Dockerfile or dependencies:
-
-    ```bash
-    taito compose start --clean
-    ```
-
-    Named volumes, such as database data, are kept. See
-    [Recreate and clean up](/guides/local-development/recreate-and-clean-up/).
-
-  </TabItem>
-  <TabItem label="Per environment">
-    The `compose` section can be overridden per environment like any other
-    section. With this override, `taito compose start --env dev` uses the
-    project name `example-dev`:
-
-    ```yaml title="taito.yaml"
-    environments:
-      dev:
-        compose:
-          projectName: example-dev
-    ```
-
-  </TabItem>
-</Tabs>
+```yaml title="taito.yaml"
+environments:
+  dev:
+    compose:
+      projectName: example-dev
+```
 
 ## Troubleshooting
 
-- **`configure compose in …/taito.yaml to use the host Compose commands`:**
-  add a `compose` section; `compose: {}` is enough when Docker Compose finds the
-  files itself.
-- **`taito compose start web` does nothing:** `start SERVICE` only starts a
+- **`configure compose in …/taito.yaml to use the host Compose commands`**
+  Add a `compose` section to `taito.yaml`.
+- **`taito compose start web` does nothing.** `start SERVICE` only starts a
   container that already exists. Run `taito compose start` once to create the
   containers, or `taito compose recreate web` to build and create one service.
-- **A port is already allocated:** another project or an old container
-  publishes the same port. Run `taito compose status` and `docker ps` to find
-  it, and stop it.
-- **The wrong containers start:** check the resolved Compose project with
-  `taito config explain` (add `--env ENV` for an environment).
+- **A port is already allocated.** Another project or an old container
+  publishes the same port. Find it with `taito compose status` and
+  `docker ps`, and stop it.
+- **The wrong containers start.** Check the resolved Compose project with
+  `taito config explain`, and add `--env ENV` for an environment.
 
-<Aside type="tip">
-  Add `--verbose` to any command to print each Docker Compose command before it
-  runs.
-</Aside>
+Add `--verbose` to any command to print each Docker Compose command before it
+runs.
 
-## Related commands and settings
+## Next steps
 
-- [Logs, shell and exec](/guides/local-development/logs-shell-exec/)
-- [Copy files to and from containers](/guides/local-development/copy-files/)
-- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/)
-- [Docker Compose provider](/providers/docker-compose/)
-- [Environment overrides](/guides/configure/environment-overrides/)
-
-### Reference
-
-- [`taito compose` commands](/reference/cli/compose/)
-- [`compose` settings](/reference/config/compose/)
+- [Logs, shell and exec](/guides/local-development/logs-shell-exec/): look
+  inside a running container.
+- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):
+  remove containers and volumes.
+- [Docker Compose](/providers/docker-compose/): everything Taito does with
+  Compose.
+- [`taito compose` commands](/reference/cli/compose/) and
+  [`compose` settings](/reference/config/compose/): the reference.

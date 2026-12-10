@@ -1,9 +1,10 @@
 ---
 title: Architecture
-description: How Taito CLI is built, covering native commands, compatibility workflows of named steps, the Bash bridge, process supervision and the package map.
+description: Learn how Taito CLI routes and runs a command, and which package holds what.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+Read this page before you change how a command is routed, planned or run. It
+tells you which package to open.
 
 Taito CLI is one Go binary, built from `cmd/taito`. It runs a command in one of
 two ways:
@@ -37,11 +38,7 @@ other command.
 
 ## Native commands
 
-<Aside>
-  The binary is still built as `bin/taito-go`, but the cobra root is named
-  `taito`, so help, usage errors and `--version` say `taito`, as the
-  documentation does.
-</Aside>
+A native command runs in four stages:
 
 1. `internal/cli` parses flags and the global options (`--env`, `--output`,
    `--plan`, `--verbose`; see [Global options](/reference/cli/global-options/)).
@@ -54,6 +51,10 @@ other command.
    `--output=json`, as a JSON document with `schemaVersion`, `configPath`,
    `environment` and `steps`) and stops. Otherwise a `process.Runner` runs the
    commands.
+
+The binary is still built as `bin/taito-go`, but the cobra root is named
+`taito`, so help, usage errors and `--version` say `taito`, as the
+documentation does.
 
 Provider packages (`internal/compose`, `internal/kube`, `internal/database`,
 `internal/terraform`, `internal/helm` and so on) build the tool invocations.
@@ -112,8 +113,13 @@ are placed after the built-in steps are sorted, by their `after` or `before`
 anchor, or by `order` as a fallback.
 
 `taito --plan COMMAND` lists the steps of a compatibility command in order,
-with the plugin of each, without running them; for example
-`taito --plan env apply:dev`.
+with the plugin of each, without running them:
+
+```sh
+taito --plan env apply:dev
+```
+
+The rules of a workflow:
 
 | Rule                 | Behavior                                                                                                                                                                                                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -194,10 +200,13 @@ signal, so `taito` starts no more commands and runs its deferred cleanup.
   project file) reads, so that the binary does not need the legacy tree;
   `TestLegacyReaders` fails when the list is stale.
 
-## Related
+## Next steps
 
-- [Development setup](/contributing/development-setup/)
-- [Testing](/contributing/testing/)
-- [Containers and tools](/concepts/containers-and-tools/)
-- [Providers and plugins](/concepts/providers-and-plugins/)
-- [Global options and environment variables](/reference/cli/global-options/)
+- [Development setup](/contributing/development-setup/): build the binary
+  and try it in a project.
+- [Testing](/contributing/testing/): the suites that cover each package.
+- [Containers and tools](/concepts/containers-and-tools/) and
+  [Providers and plugins](/concepts/providers-and-plugins/): the same
+  design from the user's side.
+- [Global options and environment variables](/reference/cli/global-options/):
+  the reference.

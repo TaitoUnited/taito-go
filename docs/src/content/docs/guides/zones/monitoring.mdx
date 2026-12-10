@@ -1,17 +1,19 @@
 ---
 title: Monitor a zone
-description: Set up logging, metrics, uptime checks and alerts for a zone with its infrastructure template, and inspect it with taito zone status and taito kubernetes status.
+description: Set up logging, metrics, uptime checks and alerts for a zone, and check its status from the command line.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Taito has no monitoring system of its own. The zone's infrastructure template
-sets up the cloud provider's logging, metrics and uptime checks with
-Terraform; Taito guides the manual parts and gives quick status checks.
+Set up alerts for a zone and check its state from your terminal. Taito has no
+monitoring system of its own: the zone's infrastructure template sets up the
+cloud provider's logging, metrics and uptime checks with Terraform. Taito
+guides you through the manual parts and gives you quick status checks.
 
-<Aside type="caution" title="Zone commands need the 1.x runtime">
-  `zone status` and `zone apply` run through the compatibility runtime; see
-  [Create a zone](/guides/zones/create/). `kubernetes status` is a Go command.
+<Aside type="caution">
+  `zone status` and `zone apply` are Taito CLI 1.x commands that run through the
+  compatibility runtime; see [Create a zone](/guides/zones/create/). `kubernetes
+  status` is a Go command.
 </Aside>
 
 ## Before you start
@@ -19,75 +21,86 @@ Terraform; Taito guides the manual parts and gives quick status checks.
 - Create the zone; see [Create a zone](/guides/zones/create/).
 - Decide where alerts go, such as a Slack channel or an on-call service.
 
-## Steps
+## Check the zone
+
+In the zone directory, check the zone at a glance:
+
+```sh
+taito zone status
+```
+
+You see the nodes, workloads, ingresses and jobs of the cluster.
+
+## Set up alerts and uptime checks
+
+What you do depends on the provider:
+
+- **Google Cloud:** Cloud Logging and Cloud Monitoring are on by default.
+  Uptime checks and alert policies come from the zone's Terraform, and
+  `zone apply` guides you through the notification channels, as described
+  below.
+- **AWS, Azure and DigitalOcean:** the zone plugins have no monitoring steps.
+  Configure CloudWatch, Azure Monitor or DigitalOcean Monitoring in the zone's
+  Terraform.
+- **Kubernetes add-ons:** Prometheus or an OpenTelemetry collector are Helm
+  charts. List them in the zone's Helm configuration, so that `zone apply`
+  installs them.
+
+On Google Cloud:
 
 <Steps>
 
-1. Check the zone at a glance:
+1. Set `taito_uptime_provider: gcp` in `legacy.variables` of the zone's
+   `taito.yaml`.
 
-   ```sh
-   taito zone status
-   ```
-
-2. On Google Cloud, set `taito_uptime_provider: gcp` in `legacy.variables` of
-   the zone's `taito.yaml`, and run `zone apply`. It asks to configure the
-   notification channels and opens the console pages for each part:
+2. Apply the zone. It asks to configure the notification channels and opens
+   the console pages for each part:
 
    ```sh
    taito zone apply
    ```
 
-   Create the channels that `taito_messaging_builds_channel`,
+3. Create the channels that `taito_messaging_builds_channel`,
    `taito_messaging_critical_channel` and `taito_messaging_monitoring_channel`
-   name. They are created by hand, not with Terraform, because of how Slack
+   name. You create them by hand, not with Terraform, because of how Slack
    tokens are handled.
-
-3. From a project directory, check its workloads in an environment:
-
-   ```sh
-   taito kubernetes status --env prod --all
-   ```
-
-   Without `kubernetes.selector` in the project's `taito.yaml`, this lists
-   everything in the namespace.
 
 </Steps>
 
-## Expected result
+The provider's monitoring service now has notification channels, alert
+policies and uptime checks for the public endpoints.
 
-The provider's monitoring service has notification channels, alert policies
-and uptime checks for the public endpoints. `zone status` and
-`kubernetes status --all` show nodes, workloads, ingresses and jobs.
+Monitor what your users see first: uptime of the public URLs, error rates and
+latency. Then add infrastructure alerts for node pressure, disk usage,
+database storage and certificate expiry.
 
-## Variations
+## Check the workloads of a project
 
-- **Google Cloud:** Cloud Logging and Cloud Monitoring are on by default;
-  uptime checks and alert policies come from the zone's Terraform.
-- **AWS, Azure and DigitalOcean:** the zone plugins have no monitoring steps.
-  Configure CloudWatch, Azure Monitor or DigitalOcean Monitoring in the zone's
-  Terraform.
-- **Kubernetes add-ons:** Prometheus or an OpenTelemetry collector are Helm
-  charts; list them in the zone's Helm configuration so that `zone apply`
-  installs them.
+From a project directory, check its workloads in an environment:
 
-<Aside type="tip">
-  Monitor what users see: uptime of the public URLs, error rates and latency.
-  Add infrastructure alerts for node pressure, disk usage, database storage and
-  certificate expiry.
-</Aside>
+```sh
+taito kubernetes status --env prod --all
+```
+
+You see the nodes, workloads, ingresses and jobs. Without
+`kubernetes.selector` in the project's `taito.yaml`, this lists everything in
+the namespace.
 
 ## Troubleshooting
 
-- **`Not using GCP for uptime monitoring`:** set `taito_uptime_provider` to
+- **`Not using GCP for uptime monitoring`** Set `taito_uptime_provider` to
   `gcp` in `legacy.variables`.
-- **`Uptime channels already configured`:** `taito_uptime_channels` is set, so
+- **`Uptime channels already configured`** `taito_uptime_channels` is set, so
   the guide is skipped.
-- **No alerts arrive:** check that the alert policies use the notification
+- **No alerts arrive.** Check that the alert policies use the notification
   channels, and send a test notification from the console.
 
-## Related commands and settings
+## Next steps
 
-- [Maintain and upgrade a zone](/guides/zones/maintain/)
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-- [Infrastructure zones](/concepts/zones/)
-- [`taito kubernetes`](/reference/cli/kubernetes/)
+- [Maintain and upgrade a zone](/guides/zones/maintain/): act on what the
+  monitoring shows.
+- [Kubernetes operations](/guides/deploy/kubernetes/): look closer at the
+  workloads of a project.
+- [Infrastructure zones](/concepts/zones/) and
+  [`taito kubernetes`](/reference/cli/kubernetes/): the concept and the
+  reference.

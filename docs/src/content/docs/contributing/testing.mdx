@@ -1,12 +1,12 @@
 ---
 title: Testing
-description: 'How to test Taito CLI: Go tests, integration tests with real tools, smoke and preview scripts, the Bats sandboxes, the command catalogue and the documentation checks.'
+description: Run the test suites of Taito CLI, and learn what each one checks and when to add a case.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-The default checks run locally with mocked tools: none of them needs cloud
-credentials, a cluster or a database. Run them all with:
+Run every default check before you push. The default checks run locally with
+mocked tools: none of them needs cloud credentials, a cluster or a database.
 
 ```sh
 make verify
@@ -14,12 +14,18 @@ make verify
 
 `make verify` runs `make lint`, `make test`, `make test-smoke` and
 `make catalogue-check`, and then `make test-bats` if `bats` is installed (it
-prints a skip message otherwise). The GitHub Actions workflow
-`.github/workflows/ci.yaml` runs the same Make targets on every pull request
-and push to `main`, in four jobs: `make lint`, `make coverage`, `make vuln`,
-`make test-smoke` and `make catalogue-check`; `make test-bats`;
-`make tools-image` and `make test-integration`; and the
-[documentation checks](#documentation-checks).
+prints a skip message otherwise).
+
+## What CI runs
+
+The GitHub Actions workflow `.github/workflows/ci.yaml` runs the same Make
+targets on every pull request and push to `main`, in four jobs:
+
+1. `make lint`, `make coverage`, `make vuln`, `make test-smoke` and
+   `make catalogue-check`
+2. `make test-bats`
+3. `make tools-image` and `make test-integration`
+4. the [documentation checks](#documentation-checks)
 
 ## Go tests
 
@@ -61,8 +67,8 @@ make test-integration   # go test -tags integration -count=1 ./test/integration/
 ```
 
 It needs only Docker, and takes under a minute. The k3s container runs
-privileged. The suite builds the `taito` binary and runs it as a
-user would, in a temporary project:
+privileged. The suite builds the `taito` binary and runs it as a user would,
+in a temporary project:
 
 - **Backends** run in containers that the test starts and removes:
   PostgreSQL, MySQL and a k3s cluster. Terraform needs none: its module uses
@@ -72,11 +78,11 @@ user would, in a temporary project:
   `helm`). Helm runs as both Helm 4 and Helm 3, which differ in how they
   apply a release. Docker Compose is the one of the host, with a Docker
   configuration directory of its own, so that no registry credentials reach
-  the tests. The test puts a small script
-  for each on the `PATH` of `taito`; the script runs the program in a
-  container with the arguments unchanged, the project mounted at the same
-  path, and only the environment variables that Taito sets for it. The host
-  needs none of the tools.
+  the tests.
+- **Tool scripts.** The test puts a small script for each tool on the `PATH`
+  of `taito`. The script runs the program in a container with the arguments
+  unchanged, the project mounted at the same path, and only the environment
+  variables that Taito sets for it. The host needs none of the tools.
 - **Assertions** check the result in the backend, such as the rows after an
   import or the tables after a migration, not the command line.
 - **Commands that run until Ctrl-C**, such as `taito kubernetes logs` and
@@ -87,12 +93,13 @@ user would, in a temporary project:
 
 The images are constants in `test/integration/tools_test.go`. Set
 `TAITO_TOOLS_IMAGE` to run the tools from a `taito-tools` image instead; see
-[Release process](/contributing/release-process/#the-taito-tools-image). The suite covers
-the `taito database` commands, the Terraform and Helm steps of the
-`taito environment` workflows, and the `taito terraform module`,
+[Release process](/contributing/release-process/#the-taito-tools-image).
+
+The suite covers the `taito database` commands, the Terraform and Helm steps
+of the `taito environment` workflows, and the `taito terraform module`,
 `taito kubernetes`, `taito helm`, `taito secret`, `taito compose` and
-`taito task` commands;
-`REMAINING-WORK.md` lists what to add next.
+`taito task` commands. `REMAINING-WORK.md` lists what to add next.
+
 When you add or change a command that runs a tool, add a case here as well as
 a unit test with the recording runner.
 
@@ -131,8 +138,8 @@ brew install bats-core jq
 make test-bats
 ```
 
-`make test-bats` runs `./test/verify`, which builds the binary
-into a temporary directory and runs:
+`make test-bats` runs `./test/verify`, which builds the binary into a
+temporary directory and runs:
 
 ```sh
 TAITO_GO_CHAIN_PLANNER=/path/to/taito-go taito_cli_path="$PWD/legacy" \
@@ -147,10 +154,11 @@ To run one file, use the same environment with its path, for example
 `./test/catalogue` regenerates
 [docs/migration-status.md](https://github.com/TaitoUnited/taito-go/blob/main/docs/migration-status.md):
 every legacy dispatch entry (command handlers and hooks), its plugin handler,
-whether it runs in Go, and the Bats tests that cover it. Run it after changing
-built-in steps or legacy handlers, and commit the result.
-`./test/catalogue --check` (`make catalogue-check`) fails when the committed file
-is stale.
+whether it runs in Go, and the Bats tests that cover it.
+
+Run it after changing built-in steps or legacy handlers, and commit the
+result. `./test/catalogue --check` (`make catalogue-check`) fails when the
+committed file is stale.
 
 ## Documentation checks
 
@@ -165,17 +173,20 @@ from the code. Go tests keep them in step:
 | `internal/docgen/gencomments` test                 | `internal/docgen/comments_gen.go`, the copy of the configuration types' doc comments, is stale.               |
 | `internal/docgen` tests                            | An example is not a valid configuration, the schema disagrees with the loader, or a field has no doc comment. |
 
-Fix any of them with:
+To fix any of them, regenerate the files and commit them:
 
 ```sh
 make docs
 ```
 
-and commit the regenerated files. The site build checks links separately; see
+The site build checks links separately; see
 [Writing documentation](/contributing/writing-documentation/).
 
-## Related
+## Next steps
 
-- [Development setup](/contributing/development-setup/)
-- [Writing documentation](/contributing/writing-documentation/)
-- [Testing a plugin](/extend/testing-plugins/)
+- [Development setup](/contributing/development-setup/): install the tools
+  that the suites need.
+- [Writing documentation](/contributing/writing-documentation/): the checks
+  of the docs site.
+- [Testing a plugin](/extend/testing-plugins/): test an extension, not Taito
+  itself.

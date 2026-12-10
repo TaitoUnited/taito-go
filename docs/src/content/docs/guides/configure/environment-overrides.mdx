@@ -1,76 +1,74 @@
 ---
 title: Environment overrides
-description: Give each environment, such as dev or prod, its own values in taito.yaml by overriding only the settings that differ, and check the result with taito config explain.
+description: Give each environment, such as dev or prod, its own values by overriding only what differs.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
-The top-level sections of `taito.yaml` are the base settings. Each block under
-`environments` is merged onto them when you select that environment with
-`--env NAME`.
+Give each environment its own hosts, namespaces and credentials without
+repeating the rest of the configuration. The top-level sections of
+`taito.yaml` are the base settings, and Taito merges an entry under
+`environments` onto them when you select it with `--env NAME`.
 
 ## Before you start
 
 - Read [Environments and overrides](/concepts/environments/) for the model.
-- Have a `taito.yaml` with the base settings; see
+- You have a `taito.yaml` with the base settings. See
   [Write taito.yaml](/guides/configure/write-taito-yaml/).
 
-## Steps
+## Put the shared values in the base settings
 
-<Steps>
+Write the values that most environments share in the top-level sections.
+Commands without `--env` use these, so they usually describe local
+development:
 
-1. Put the values that most environments share in the base sections. Commands
-   without `--env` use these, so they usually describe local development:
+```yaml title="taito.yaml"
+version: 1
+databases:
+  main:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    user: example_app
+    passwordEnv: EXAMPLE_DB_PASSWORD
+```
 
-   ```yaml title="taito.yaml"
-   version: 1
-   databases:
-     main:
-       dialect: postgres
-       host: 127.0.0.1
-       name: example
-       user: example_app
-       passwordEnv: EXAMPLE_DB_PASSWORD
-   ```
+## Override what differs
 
-2. Add an entry for each environment, with only the values that differ:
+Add an entry for each environment, with only the values that differ:
 
-   ```yaml title="taito.yaml"
-   environments:
-     dev:
-       databases:
-         main:
-           host: dev-db.internal
-     prod:
-       databases:
-         main:
-           host: prod-db.internal
-           user: null
-           passwordEnv: null
-           passwordSecret: prod-db-password
-       secrets:
-         prod-db-password:
-           google:
-             project: example-prod
-             name: example-db-password
-   ```
+```yaml title="taito.yaml" {5,9-12}
+environments:
+  dev:
+    databases:
+      main:
+        host: dev-db.internal
+  prod:
+    databases:
+      main:
+        host: prod-db.internal
+        user: null
+        passwordEnv: null
+        passwordSecret: prod-db-password
+    secrets:
+      prod-db-password:
+        google:
+          project: example-prod
+          name: example-db-password
+```
 
-   In `prod`, `user: null` removes the base user, so the commands connect as
-   the default user; `passwordEnv: null` removes the base password variable,
-   because a database can have `passwordEnv` or `passwordSecret`, not both.
+Here `dev` changes only the host. In `prod`, `user: null` removes the base
+user, so the commands connect as the default user. `passwordEnv: null` removes
+the base password variable, because a database can have `passwordEnv` or
+`passwordSecret`, not both.
 
-3. Check the result for one environment, and validate all of them:
+## Check the result
 
-   ```bash
-   taito config explain --env prod
-   taito config validate
-   ```
+See the merged settings of one environment:
 
-</Steps>
-
-## Expected result
-
-`taito config explain --env prod` shows the merged settings:
+```bash
+taito config explain --env prod
+```
 
 ```text
 Configuration  /home/me/example/taito.yaml
@@ -80,106 +78,108 @@ Database       main (postgres, prod-db.internal:5432/example)
 Secret         prod-db-password (Google Secret Manager example-prod/example-db-password)
 ```
 
+Then validate the base settings and every environment:
+
+```bash
+taito config validate
+```
+
+Other commands check the base settings and the selected environment only, so
+a mistake in `prod` does not stop you from working in `dev`.
+
 ## How values merge
 
-Mappings merge key by key, lists and plain values replace the base value,
-`null` removes a key, and plugin settings are overridden by plugin name
-(`environments.dev.plugins.acme.settings`; see
-[Plugin settings](/extend/plugin-settings/)). An environment cannot set
-`version`, `environments` or `zone`. See
-[Environments and overrides](/concepts/environments/#what-it-is) for the
+- Mappings merge key by key.
+- Lists and plain values replace the base value.
+- `null` removes a key.
+- Plugin settings are overridden by plugin name, as in
+  `environments.dev.plugins.acme.settings`. See
+  [Plugin settings](/extend/plugin-settings/).
+
+<Aside>An environment cannot set `version`, `environments` or `zone`.</Aside>
+
+See [How overrides merge](/concepts/environments/#how-overrides-merge) for the
 details.
 
-<Aside>
-  `taito config validate` checks the base settings and every environment. Other
-  commands check the base settings and the selected environment only, so a
-  mistake in `prod` does not stop you from working in `dev`.
-</Aside>
+## Common setups
 
-## Variations
+### A separate local environment
 
-<Tabs>
-  <TabItem label="Local">
-    The base settings are the local environment. If you prefer to keep
-    local-only values out of the base, add a `local` entry and select it with
-    `--env local`:
+The base settings are the local environment. If you prefer to keep local-only
+values out of the base, add a `local` entry and select it with `--env local`:
 
-    ```yaml title="taito.yaml"
-    environments:
-      local:
-        databases:
-          main:
-            port: 6000
-    ```
+```yaml title="taito.yaml"
+environments:
+  local:
+    databases:
+      main:
+        port: 6000
+```
 
-  </TabItem>
-  <TabItem label="Same as base">
-    An environment that needs no overrides still needs an entry, because
-    `--env` accepts only defined environments:
+### An environment without overrides
 
-    ```yaml title="taito.yaml"
-    environments:
-      test: {}
-    ```
+An environment that needs no overrides still needs an entry, because `--env`
+accepts only defined environments:
 
-  </TabItem>
-  <TabItem label="Feature and PR environments">
-    There are no wildcard environments: `--env pr-123` fails with
-    `environment "pr-123" is not defined`. Define a fixed pool of environments,
-    such as `feat1` and `feat2`, and give each its own namespace and links:
+```yaml title="taito.yaml"
+environments:
+  test: {}
+```
 
-    ```yaml title="taito.yaml"
-    environments:
-      feat1:
-        kubernetes:
-          namespace: example-feat1
-      feat2:
-        kubernetes:
-          namespace: example-feat2
-    ```
+### Feature and pull request environments
 
-  </TabItem>
-  <TabItem label="Canary">
-    A canary or alternative environment can reuse the resources of
-    production and override only what makes it different, such as the name and
-    values of a Helm release that the base settings define:
+There are no wildcard environments: `--env pr-123` fails with
+`environment "pr-123" is not defined`. Define a fixed pool of environments,
+such as `feat1` and `feat2`, and give each its own namespace and links:
 
-    ```yaml title="taito.yaml"
-    environments:
-      canary:
-        kubernetes:
-          context: example-prod
-          namespace: example-prod
-        deployments:
-          helm:
-            web:
-              name: example-web-canary
-              values: [helm/values-canary.yaml]
-    ```
+```yaml title="taito.yaml"
+environments:
+  feat1:
+    kubernetes:
+      namespace: example-feat1
+  feat2:
+    kubernetes:
+      namespace: example-feat2
+```
 
-  </TabItem>
-</Tabs>
+### A canary next to production
+
+A canary or alternative environment can reuse the resources of production and
+override only what makes it different. For example, it can change the name
+and values of a Helm release that the base settings define:
+
+```yaml title="taito.yaml" {9-10}
+environments:
+  canary:
+    kubernetes:
+      context: example-prod
+      namespace: example-prod
+    deployments:
+      helm:
+        web:
+          name: example-web-canary
+          values: [helm/values-canary.yaml]
+```
 
 ## Troubleshooting
 
-- **`environment "NAME" is not defined`:** add the environment under
+- **`environment "NAME" is not defined`** Add the environment under
   `environments`, even as `NAME: {}`.
-- **`environment "NAME" cannot set version`:** remove `version` from the
-  environment; only the top level sets it.
-- **An error names an environment that you did not select:** you ran
+- **`environment "NAME" cannot set version`** Remove `version` from the
+  environment. Only the top level sets it.
+- **An error names an environment that you did not select.** You ran
   `taito config validate`, which checks every environment. Fix the override it
   points at.
-- **A value is not what you expect:** run `taito config explain --env NAME`.
-  Remember that lists replace the base list instead of extending it.
+- **A value is not what you expect.** Run `taito config explain --env NAME`.
+  Lists replace the base list instead of extending it.
 
-## Related commands and settings
+## Next steps
 
-- [Write taito.yaml](/guides/configure/write-taito-yaml/)
-- [Validate and explain configuration](/guides/configure/validate-and-explain/)
-- [Command-line basics](/start/command-line-basics/): selecting an environment
-  with `--env`
-
-## Reference
-
-- [`environments`](/reference/config/environments/)
-- [`taito config`](/reference/cli/config/)
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  check every environment before you use it.
+- [Command-line basics](/start/command-line-basics/): select an environment
+  with `--env`.
+- [Create an environment](/guides/environments/create/): provision the
+  resources of a remote environment.
+- [`environments`](/reference/config/environments/) and
+  [`taito config`](/reference/cli/config/): the reference.

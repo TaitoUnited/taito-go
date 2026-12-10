@@ -1,17 +1,17 @@
 ---
 title: Maintain and upgrade a zone
-description: 'Keep zone infrastructure up to date with the 1.x zone commands: Terraform upgrades, Kubernetes node pool drains, zone secret rotation and certificates.'
+description: Upgrade the Terraform modules of a zone, replace node pools, rotate zone secrets and watch certificates.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-A zone is code: Terraform modules, Helm charts and Kubernetes resources in a
-Git repository. You maintain it by changing that code, reviewing the plan and
-applying it with `taito zone apply`.
+Keep a zone up to date by changing its code, reviewing the plan and applying
+it with `taito zone apply`. A zone is code: Terraform modules, Helm charts and
+Kubernetes resources in a Git repository.
 
-<Aside type="caution" title="Zone commands need the 1.x runtime">
-  The zone commands on this page run through the compatibility runtime; see
-  [Create a zone](/guides/zones/create/).
+<Aside type="caution">
+  The zone commands on this page are Taito CLI 1.x commands that run through the
+  compatibility runtime; see [Create a zone](/guides/zones/create/).
 </Aside>
 
 ## Before you start
@@ -20,7 +20,7 @@ applying it with `taito zone apply`.
 - Run `taito auth` in the zone directory.
 - Pause deployments to the zone during maintenance.
 
-## Steps
+## Upgrade the Terraform providers and modules
 
 <Steps>
 
@@ -48,16 +48,17 @@ applying it with `taito zone apply`.
 
 </Steps>
 
-## Expected result
+Each zone command except `zone status` first asks you to confirm the zone,
+and then asks before each change:
 
-Each zone command except `zone status` first asks
-`The operation is targeting zone acme-gcp-dev. Do you want to continue?`, and
-then asks before each change. `zone status` prints the cluster status, the
-installed Helm charts and the Terraform outputs.
+```text
+The operation is targeting zone acme-gcp-dev. Do you want to continue?
+```
 
-## Variations
+`zone status` prints the cluster status, the installed Helm charts and the
+Terraform outputs.
 
-### Move workloads to a new node pool
+## Move workloads to a new node pool
 
 Managed Kubernetes services upgrade the control plane and nodes on their
 release channels, or when you change the version in the Terraform variables.
@@ -78,24 +79,25 @@ To replace a node pool by hand:
 
 </Steps>
 
-`pool drain` supports Google Cloud (GKE) only; on other providers it prints
-`Provider aws not supported`. Use `kubectl cordon` and `kubectl drain` there.
+`pool drain` supports Google Cloud (GKE) only. On other providers it prints
+`Provider aws not supported`; use `kubectl cordon` and `kubectl drain` there.
 
-### Rotate zone secrets
+## Rotate zone secrets
 
-`taito zone maintenance` asks which zone secrets to regenerate and saves them
-to Kubernetes. Restart the workloads that read them afterwards. Database
-master passwords are set on the first apply; change them in the cloud console
-as `zone apply` suggests.
+Run `taito zone maintenance`. It asks which zone secrets to regenerate and
+saves them to Kubernetes. Restart the workloads that read them afterwards.
 
-### Certificates
+Database master passwords are set on the first apply. Change them in the
+cloud console as `zone apply` suggests.
 
-`zone apply` stores a self-signed default certificate so that HTTPS listeners
+## Watch the certificates
+
+`zone apply` stores a self-signed default certificate, so that HTTPS listeners
 start before real certificates exist. Real certificates come from what the
 template installs, such as cert-manager or managed certificates, and renew
 without Taito. Monitor their expiry dates.
 
-### Periodic checklist
+## Go through the periodic checklist
 
 - Upgrade Terraform providers and modules, and the zone's Helm charts.
 - Review access: cloud IAM, Kubernetes RBAC and database users.
@@ -104,16 +106,21 @@ without Taito. Monitor their expiry dates.
 
 ## Troubleshooting
 
-- **`ERROR: You can run zone commands only inside a zone directory.`:** run the
+- **`ERROR: You can run zone commands only inside a zone directory.`** Run the
   command in the zone directory.
-- **`Error: Inconsistent dependency lock file`:** run `taito zone init` after
-  changing provider versions.
-- **A drain never finishes:** a PodDisruptionBudget blocks eviction. Scale the
+- **`Error: Inconsistent dependency lock file`** Run `taito zone init` after
+  you change provider versions.
+- **A drain never finishes.** A PodDisruptionBudget blocks eviction. Scale the
   workload up, or relax the budget during maintenance.
 
-## Related commands and settings
+## Next steps
 
-- [Create a zone](/guides/zones/create/)
-- [Infrastructure zones](/concepts/zones/)
-- [Kubernetes operations](/guides/deploy/kubernetes/)
-- [`zone` in taito.yaml](/reference/config/zone/)
+- [Monitor a zone](/guides/zones/monitoring/): find problems before
+  maintenance does.
+- [Backup and recovery](/guides/zones/backup-and-recovery/): recover when an
+  upgrade goes wrong.
+- [Kubernetes operations](/guides/deploy/kubernetes/): check the workloads of
+  a project after an upgrade.
+- [Infrastructure zones](/concepts/zones/) and
+  [`zone` in taito.yaml](/reference/config/zone/): the concept and the
+  reference.

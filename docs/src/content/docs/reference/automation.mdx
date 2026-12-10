@@ -1,0 +1,202 @@
+---
+title: Automation and scripting
+description: Use Taito from scripts, CI/CD pipelines and AI agents with JSON output, plans, plain piped output and exit statuses.
+---
+
+Taito is built to be called by other programs as well as by you. This page
+collects what a script, a CI/CD pipeline or an AI agent relies on: output
+formats, behavior without a terminal, exit statuses and the machine-readable
+forms of the configuration and of these docs.
+
+## Get JSON with `--output json`
+
+`--output json` (or `-o json`) prints machine-readable output on stdout from
+the commands that have a JSON form:
+
+| Command                                              | JSON output                                 |
+| ---------------------------------------------------- | ------------------------------------------- |
+| Any command with `--plan`                            | The plan: the steps that the command runs   |
+| `taito doctor`                                       | The configuration and tool checks           |
+| `taito config validate`                              | Whether the configuration is valid          |
+| `taito config explain`                               | The configuration of an environment         |
+| `taito task list`                                    | The project and plugin tasks                |
+| `taito links`                                        | The links of the project                    |
+| `taito database proxy`                               | The proxy of a remote database              |
+| `taito environment output`, `taito environment info` | The outputs and the state of an environment |
+| `taito random string`, `words`, `uuid`               | The random value                            |
+| `taito version`                                      | `version` and, when known, `revision`       |
+| `taito extension run`, `taito ext database env`      | For plugin authors                          |
+
+```sh
+taito links --env dev --output json
+taito config explain --env dev --output json
+```
+
+Other commands reject the option with exit status 2 and the message
+`does not support --output json`. The [CLI reference](/reference/cli/) marks
+the commands that support it.
+
+`taito config validate --output json` prints `{"valid": true, …}` or
+`{"valid": false, "error": "…"}`. For an invalid configuration it exits with
+status 1 and writes nothing to stderr, so that you read the error from the
+JSON.
+
+## Preview a command with `--plan`
+
+`--plan` (or `-n`) prints the tool commands that a command would run, with
+their working directory, and runs nothing. It reads no secrets: a plan shows
+secret bindings without their values.
+
+```sh
+taito compose start --plan --output json
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "configPath": "/home/me/acme/taito.yaml",
+  "steps": [
+    {
+      "directory": "/home/me/acme",
+      "arguments": [
+        "docker",
+        "compose",
+        "--project-name",
+        "acme",
+        "-f",
+        "/home/me/acme/compose.yaml",
+        "up"
+      ]
+    }
+  ]
+}
+```
+
+Commands that run no tools, such as `links` and `doctor`, cannot plan. They
+exit with status 2 and `does not support --plan`.
+
+`taito deploy`, `taito environment apply` and `taito helm upgrade` also take
+`--dry-run`. It goes further than a plan: it runs `terraform plan` and
+renders Helm releases without applying them.
+
+## Run without a terminal
+
+Taito styles its output only in a terminal. When stdout is a pipe or a file,
+the output has no colors, no symbols such as `✓` and `✗`, no tables with
+borders and no banner. It is plain text that stays the same for scripts.
+
+```sh
+taito task list | cut -f1
+```
+
+Errors go to stderr with the prefix `taito:`, so they stay out of what you
+capture from stdout. The output of the tools that Taito runs is left as they
+print it.
+
+Two environment variables change the styling:
+
+| Variable           | Effect                                                         |
+| ------------------ | -------------------------------------------------------------- |
+| `NO_COLOR`         | Any value turns the colors off in a terminal.                  |
+| `CLICOLOR_FORCE=1` | Keeps the styled output in a pipe or a file, such as a CI log. |
+
+### Confirmations
+
+Commands that change or delete something ask for confirmation. When stdin is
+not a terminal, they fail with a usage error instead of waiting for an answer:
+
+```text
+taito: pass --yes to confirm when stdin is not a terminal
+```
+
+Pass `--yes` where the command supports it, once you mean it:
+
+```sh
+taito database recreate --env dev --yes app
+```
+
+In a CI/CD pipeline, set `taito_mode=ci`. Questions then take their default
+answers, and changes that need confirmation need `--yes`.
+
+### Interactive commands
+
+`database connect`, `compose shell`, `kubernetes shell` and `cloud-run shell`
+open a session and need a terminal. In a script, use `compose exec` or
+`kubernetes exec` with a command instead.
+
+## Read the version
+
+`taito --version` prints one plain line, the same in a terminal and in a pipe:
+
+```text
+taito VERSION
+```
+
+A build that knows its revision adds it in parentheses: `taito VERSION (REVISION)`.
+
+`taito version` is for reading. In a terminal it shows the name of Taito CLI
+in large letters above the version; elsewhere it prints the version alone. In
+a script, use `taito version --output json`, which prints an object with
+`version` and, when known, `revision`.
+
+## Check the exit status
+
+| Status       | Meaning                                                                |
+| ------------ | ---------------------------------------------------------------------- |
+| `0`          | The command succeeded.                                                 |
+| `1`          | The command failed, or a check such as `taito doctor --strict` failed. |
+| `2`          | Invalid arguments or options.                                          |
+| `130`        | You declined a confirmation, or pressed Ctrl-C.                        |
+| `128 + N`    | A signal ended Taito or the command it ran, such as `143` for SIGTERM. |
+| Other values | An external command failed, and Taito exits with its status.           |
+
+`taito doctor` exits with status 0 even when tools are missing. Add `--strict`
+in CI/CD so that a missing or outdated tool fails the pipeline.
+
+To see which external command returned a status, add `--verbose` or set
+`TAITO_VERBOSE=1`. Taito then prints each tool command to stderr, prefixed
+with `+`, before it runs. See
+[Exit codes and errors](/reference/exit-codes/) for each status and the common
+error messages.
+
+## Validate `taito.yaml` with the JSON Schemas
+
+`taito.yaml` and plugin manifests have JSON Schemas, for editors, agents and
+any tool that validates YAML:
+
+| Schema                                                                                               | For                 |
+| ---------------------------------------------------------------------------------------------------- | ------------------- |
+| [`taito.schema.json`](https://taitounited.github.io/taito-go/schema/taito.schema.json)               | `taito.yaml`        |
+| [`taito-plugin.schema.json`](https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json) | `taito-plugin.yaml` |
+
+```yaml title="taito.yaml"
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
+version: 1
+```
+
+The schema checks the structure. `taito config validate` also checks the
+rules across sections, every environment and the plugin manifests, so run it
+as the final check.
+
+## Read these docs as Markdown
+
+Every page of this site is also available as Markdown, and the whole site as
+[llms.txt](https://llmstxt.org/) files. The paths are relative to the root of
+the site, such as `https://taitounited.github.io/taito-go/llms.txt`.
+
+| URL               | Contents                                                     |
+| ----------------- | ------------------------------------------------------------ |
+| `/llms.txt`       | An index of the documentation sets, with notes for agents    |
+| `/llms-full.txt`  | Every page except Contributing, reference included           |
+| `/llms-small.txt` | The same, without notes, tips and other details              |
+| `/PAGE.md`        | The Markdown of one page, such as `/reference/automation.md` |
+
+## Next steps
+
+- [Using Taito with AI agents](/guides/ai-agents/): safety rules and an
+  `AGENTS.md` snippet for agents.
+- [How CI pipelines call Taito](/guides/ci-cd/overview/): a typical pipeline,
+  step by step.
+- [Global options](/reference/cli/global-options/) and
+  [Exit codes and errors](/reference/exit-codes/): the reference of the
+  options, environment variables and statuses.

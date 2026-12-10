@@ -1,0 +1,171 @@
+---
+title: Core commands
+description: Find the command you need in an overview of the Taito command groups, ordered by the lifecycle of a project.
+---
+
+Taito commands are grouped by what they act on. This page lists the groups in
+the order in which you meet them in a project, with links to the reference and
+the main guide of each.
+
+These are the commands that you run on most days:
+
+```sh
+taito compose start --detach           # start the local containers
+taito compose logs web                 # follow the logs of a service
+taito database connect app             # open a SQL client on the local database
+taito database connect --env dev app   # the same in the dev environment
+taito task run unit-test               # run a task of the project
+taito open --env dev app               # open a link of the project in the browser
+taito deploy --env dev --plan app      # show what a deployment would run
+taito deploy --env dev app             # run the deployment workflow
+```
+
+`app`, `web` and `unit-test` are names from the `taito.yaml` of the project.
+[Command-line basics](/start/command-line-basics/) explains targets, `--env`
+and the other options that every command takes.
+
+## Set up
+
+Check that the configuration is valid and that your computer has the tools
+that the project needs.
+
+- `taito config validate`: validate `taito.yaml`, every environment and the
+  plugin manifests.
+- `taito config explain`: show the configuration that commands use in an
+  environment.
+- `taito doctor`: check the configuration and the tools that the project
+  needs.
+
+Reference: [`taito config`](/reference/cli/config/) and
+[`taito doctor`](/reference/cli/doctor/). Guide:
+[Validate and explain configuration](/guides/configure/validate-and-explain/).
+
+## Develop locally
+
+The `compose` commands run the Docker Compose services of the project, and
+`task` runs the project's own commands.
+
+- `taito compose start`, `stop`, `restart`: start, stop or restart the project
+  or one service.
+- `taito compose status`: list the containers of the project.
+- `taito compose logs`: follow the logs of a service.
+- `taito compose shell`, `exec`: open a shell or run a command in a running
+  container.
+- `taito compose run`: run a command in a new container.
+- `taito compose copy-to`, `copy-from`: copy files into or from a container.
+- `taito compose recreate`: rebuild the image of a service and replace its
+  container.
+- `taito compose down`: stop and remove the containers of the project.
+- `taito task list`, `taito task run`: list and run project and plugin tasks.
+- `taito links`, `taito open`: list the links of the project, and open one in
+  the browser.
+
+Reference: [`taito compose`](/reference/cli/compose/),
+[`taito task`](/reference/cli/task/) and
+[`taito links` and `open`](/reference/cli/links/). Guides:
+[Start, stop and restart](/guides/local-development/start-and-stop/),
+[Project tasks](/extend/tasks/) and [Links, README and version](/guides/links-and-tools/links/).
+
+## Databases
+
+The `database` commands act on a database of `taito.yaml`, locally or in the
+environment that `--env` selects.
+
+- `taito database connect`: open an interactive SQL client.
+- `taito database proxy`: make a remote database reachable on a local port.
+- `taito database dump`, `import`: write a database to an SQL file, or run an
+  SQL file in it.
+- `taito database restore`: restore a PostgreSQL archive.
+- `taito database create`, `drop`, `recreate`: create, drop or replace a
+  database.
+- `taito database status`, `kill`: list or end the sessions of a PostgreSQL
+  database.
+- `taito database migrate add`, `deploy`, `revert`, `rebase`, `log`: add,
+  apply and revert migrations, and show their history.
+
+Reference: [`taito database`](/reference/cli/database/). Guides:
+[Connect and proxy](/guides/databases/connect/) and
+[Schema migrations with Sqitch](/guides/databases/migrations/).
+
+## Secrets
+
+The `secret` commands read and write the secrets of `taito.yaml` in their
+store, Google Secret Manager or Kubernetes.
+
+- `taito secret read`: print the value of a secret from its store.
+- `taito secret write`: store a new value.
+- `taito secret generate`: store a random value.
+
+Reference: [`taito secret`](/reference/cli/secret/). Guide:
+[Read and write secrets](/guides/secrets/read-and-write/).
+
+## Build and deploy
+
+You build images, run the deployment workflow of an environment, and then
+inspect what runs there.
+
+- `taito image bake`: build an image with Docker Bake.
+- `taito image promote`: copy a built image to its release reference.
+- `taito image load`: load image archives into the local Docker engine.
+- `taito deploy`: run a deployment workflow.
+- `taito terraform module plan`, `apply`: show or apply the changes of a
+  Terraform module.
+- `taito helm upgrade`, `rollback`, `history`: install, upgrade or roll back a
+  Helm release, and list its revisions.
+- `taito kubernetes status`, `logs`, `show`: inspect the pods and the
+  controller of a target.
+- `taito kubernetes shell`, `exec`, `copy-to`, `copy-from`, `forward`: work
+  inside a pod, or forward a local port to it.
+- `taito kubernetes restart`, `scale`, `edit`, `wait`: change a workload, or
+  wait for its rollout to finish.
+- `taito cloud-run status`, `logs`, `shell`, `restart`: inspect and restart
+  Google Cloud Run services.
+
+Reference: [`taito image`](/reference/cli/image/),
+[`taito deploy`, `terraform` and `helm`](/reference/cli/deploy/),
+[`taito kubernetes`](/reference/cli/kubernetes/) and
+[`taito cloud-run`](/reference/cli/cloud-run/). Guides:
+[Build and bake images](/guides/build-and-release/build-images/) and
+[Deployment workflows](/guides/deploy/workflows/).
+
+## Environments and zones
+
+The `environment` commands run the workflows that `deployments.lifecycle`
+names, to create, inspect and remove a whole environment.
+
+- `taito environment init`: prepare an environment.
+- `taito environment apply`: create or update an environment.
+- `taito environment output`, `info`: print the outputs of an environment, or
+  show its state.
+- `taito environment destroy`: remove an environment.
+
+Reference: [`taito environment`](/reference/cli/environment/). Guide:
+[Create an environment](/guides/environments/create/).
+
+The zone commands, which create and maintain the shared infrastructure of a
+[zone](/concepts/zones/), are Taito CLI 1.x commands that run through the
+compatibility runtime. See [Create a zone](/guides/zones/create/).
+
+## Utilities
+
+- `taito random string`, `words`, `uuid`: print a random string, passphrase
+  or UUID.
+- `taito readme`: print the project README.
+- `taito version`: print the version of Taito CLI.
+- `taito extension fetch`, `migrate`, `run`: fetch remote plugins, convert
+  Taito CLI 1.x plugins and test plugin steps.
+
+Reference: [`taito random`, `readme` and `version`](/reference/cli/utilities/)
+and [`taito extension`](/reference/cli/extension/). The
+[`taito ext`](/reference/cli/ext/) commands are helpers that plugin steps
+call.
+
+## Next steps
+
+- [Command-line basics](/start/command-line-basics/): learn the shape of a
+  command, targets and the global options.
+- [Quick start](/start/quick-start/): run the first commands in a project.
+- [Automation and scripting](/reference/automation/): use the commands in
+  scripts, CI and agents.
+- [CLI commands](/reference/cli/): the reference of every command, with the
+  ones that support `--plan` and `--output json`.

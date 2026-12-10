@@ -1,16 +1,22 @@
 ---
 title: 7. Cloud services and Terraform
-description: Describe the infrastructure of the dev environment as a Terraform module, run it with taito environment apply and the deployments lifecycle, and add a cloud service such as a storage bucket.
+description: Describe the dev infrastructure as a Terraform module and create it with taito environment apply.
 ---
 
-import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import {
+  Aside,
+  FileTree,
+  Steps,
+  Tabs,
+  TabItem,
+} from '@astrojs/starlight/components';
 
 In chapters 4 to 6 you created the namespace, the secret and the database of
 `dev` by hand. In this chapter you describe them as a Terraform module, so
-that `taito environment apply` creates the whole environment, and
+that `taito environment apply` creates the whole environment and
 `taito environment destroy` removes it.
 
-## Goals
+## What you learn
 
 - Write a Terraform module for the infrastructure of an environment.
 - Connect it to Taito with `deployments.terraform`, workflows and
@@ -19,31 +25,40 @@ that `taito environment apply` creates the whole environment, and
   `taito environment apply`.
 - Add a cloud service, such as a storage bucket, to the module.
 
-At the end of the chapter `taito environment apply --env dev` creates the
-`dev` environment from code, and `taito environment destroy --env dev`
-removes it.
-
 ## Before you start
 
 - Finish [chapter 6](/tutorial/06-databases-and-files/).
-- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), install
-  [Terraform](https://developer.hashicorp.com/terraform/install). If
+- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer),
+  install [Terraform](https://developer.hashicorp.com/terraform/install). If
   Terraform is new to you, its
   [get started tutorials](https://developer.hashicorp.com/terraform/tutorials)
   cover the basics in an hour.
 
-## Environments as code
+## How environments become code
 
 `taito environment apply`, `output`, `info`, `init` and `destroy` run the
 workflows that `deployments.lifecycle` names. A workflow is an ordered list of
 Terraform modules, Helm releases and tasks, so you decide what "create the
-environment" means for your project. Taito passes the settings of the
-environment, such as the module directory, and stops at the first step that
-fails. See [Create an environment](/guides/environments/create/) and
+environment" means for your project.
+
+Taito passes the settings of the environment, such as the module directory,
+and stops at the first step that fails. See
+[Create an environment](/guides/environments/create/) and
 [Terraform modules](/guides/deploy/terraform/).
 
 This project uses one small root module per environment, `terraform/dev`,
-which calls a shared module with the environment's values.
+which calls a shared module with the environment's values:
+
+<FileTree>
+
+- terraform/
+  - dev/
+    - main.tf the root module of dev
+  - modules/
+    - environment/
+      - main.tf the shared module
+
+</FileTree>
 
 ## Write the module
 
@@ -112,21 +127,21 @@ which calls a shared module with the environment's values.
    }
    ```
 
-   Terraform keeps its state in `terraform/dev/terraform.tfstate`, which
-   `.gitignore` leaves out of Git. On a team, store the state in a
-   [remote backend](https://developer.hashicorp.com/terraform/language/backend),
-   such as a cloud storage bucket, so that everyone and CI/CD share it.
-
 </Steps>
 
-## Connect it to Taito
+Terraform keeps its state in `terraform/dev/terraform.tfstate`, which
+`.gitignore` leaves out of Git. On a team, store the state in a
+[remote backend](https://developer.hashicorp.com/terraform/language/backend),
+such as a cloud storage bucket, so that everyone and CI/CD share it.
+
+## Connect the module to Taito
 
 <Steps>
 
 1. Add the module, the workflows and the lifecycle to `deployments` in
    `taito.yaml`. Keep the Helm release from chapter 4:
 
-   ```yaml title="taito.yaml"
+   ```yaml title="taito.yaml" {2-4,14-15,18-31}
    deployments:
      terraform:
        infra:
@@ -221,14 +236,20 @@ the simplest fix is to remove them and let Terraform create everything.
    taito environment output --env dev
    ```
 
-</Steps>
+   The command prints the Terraform output `namespace = "notebook-dev"` and
+   the status of the Helm release.
 
-<Aside type="note" title="Checkpoint">
-  `taito environment output --env dev` prints the Terraform output `namespace =
-  "notebook-dev"` and the status of the Helm release, and `taito task run --env
-  dev check-database-password` prints `Password OK` with the password that
-  Terraform generated.
-</Aside>
+5. Check the password that Terraform generated:
+
+   ```bash
+   taito task run --env dev check-database-password
+   ```
+
+   ```text
+   Password OK
+   ```
+
+</Steps>
 
 ## Add a cloud service
 
@@ -283,6 +304,10 @@ in a Terraform variable (`imageTagVariable`), and the `cloudRun` section lets
 
 ## Exercises
 
+`taito environment apply --env dev` now creates the `dev` environment from
+code, and `taito environment destroy --env dev` removes it. Try these before
+you move on.
+
 1. Add a link named `bucket` to the `dev` entry that opens the bucket in the
    cloud console, and open it with `taito open --env dev bucket`.
 2. Map `info` in `deployments.lifecycle` to the `inspect` workflow and run
@@ -294,14 +319,15 @@ in a Terraform variable (`imageTagVariable`), and the `cloudRun` section lets
 4. Remove the `test` environment with `taito environment destroy --env test`.
    What does Taito ask before it runs the teardown workflow?
 
-## Learn more
+## Next steps
 
-- [Create an environment](/guides/environments/create/)
-- [Inspect outputs and info](/guides/environments/inspect/)
-- [Destroy an environment](/guides/environments/destroy/)
-- [Terraform modules](/guides/deploy/terraform/) and
-  [Deployment workflows](/guides/deploy/workflows/)
-- [Cloud Run services](/guides/deploy/cloud-run/)
-- Reference: [`taito environment`](/reference/cli/environment/),
-  [`taito deploy`](/reference/cli/deploy/) (also `terraform module`),
-  [`deployments`](/reference/config/deployments/)
+- [8. Production setup](/tutorial/08-production-setup/): add a `prod`
+  environment and make the first release.
+- [Create an environment](/guides/environments/create/) and
+  [Destroy an environment](/guides/environments/destroy/): the lifecycle
+  commands in detail.
+- [Terraform modules](/guides/deploy/terraform/): how Taito runs a module and
+  what it passes to it.
+- [`taito environment`](/reference/cli/environment/),
+  [`taito deploy`](/reference/cli/deploy/) (also `terraform module`) and
+  [`deployments`](/reference/config/deployments/): the reference.

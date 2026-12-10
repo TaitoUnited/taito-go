@@ -821,7 +821,8 @@ func TestRunEachNamesTheStepsInATerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := "\x1b[36m›\x1b[m \x1b[1mStep 1 of 2: terraform init\x1b[m\n\x1b[36m›\x1b[m \x1b[1mStep 2 of 2: helm upgrade web\x1b[m\n"
+	want := "\x1b[36m›\x1b[m \x1b[1mStep 1 of 2: terraform init\x1b[m\n\x1b[32m✓\x1b[m Step 1 of 2 finished\n" +
+		"\x1b[36m›\x1b[m \x1b[1mStep 2 of 2: helm upgrade web\x1b[m\n\x1b[32m✓\x1b[m Step 2 of 2 finished\n"
 
 	if terminal.String() != want {
 		t.Errorf("terminal:\n%q\nwant:\n%q", terminal.String(), want)
@@ -832,9 +833,32 @@ func TestRunEachNamesTheStepsInATerminal(t *testing.T) {
 	}
 }
 
-// idleRunner runs nothing.
-type idleRunner struct{}
+func TestRunEachDoesNotMarkAFailedStepFinished(t *testing.T) {
+	t.Setenv("LC_ALL", "C.UTF-8")
 
-func (idleRunner) Run(context.Context, Command, IO) error { return nil }
+	var terminal bytes.Buffer
+
+	commands := []Command{New("", "terraform", "init"), New("", "helm", "upgrade", "web")}
+	err := RunAll(context.Background(), idleRunner{fails: "helm"}, commands, IO{Stderr: ui.Colours(&terminal)})
+
+	if err == nil {
+		t.Fatal("no error")
+	}
+
+	if output := terminal.String(); !strings.Contains(output, "Step 1 of 2 finished") || strings.Contains(output, "Step 2 of 2 finished") {
+		t.Errorf("terminal:\n%q", output)
+	}
+}
+
+// idleRunner runs nothing, and fails the program named by fails.
+type idleRunner struct{ fails string }
+
+func (runner idleRunner) Run(_ context.Context, command Command, _ IO) error {
+	if runner.fails != "" && command.Arguments[0] == runner.fails {
+		return errors.New("failed")
+	}
+
+	return nil
+}
 
 func (idleRunner) Output(context.Context, Command, io.Writer) ([]byte, error) { return nil, nil }

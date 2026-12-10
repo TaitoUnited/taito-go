@@ -164,9 +164,10 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   several. Still plain: the secret lists, the help of the 1.x commands
   (`--legacy-help`), confirmation
   prompts, `--verbose` traces, and the notes of the compatibility runtime
-  (`internal/bridge`). Plans do not mark destructive steps, and a finished
-  step gets no `✓`. Symbols fall back to ASCII in a locale that is not
-  UTF-8, but the lines of tables and trees do not.
+  (`internal/bridge`). Plans do not mark destructive steps, and the
+  steps of a 1.x workflow get no `✓` when they finish. Symbols fall back
+  to ASCII in a locale that is not UTF-8, but the lines of tables and
+  trees do not.
 - **Fix:** print them with the blocks of `internal/ui`.
 
 ### Plugins and extensions

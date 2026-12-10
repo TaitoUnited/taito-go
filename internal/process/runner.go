@@ -88,10 +88,13 @@ func RunEach(ctx context.Context, runner Runner, commands []Command, streams IO,
 		}
 
 		// In a terminal, tell which of several steps the output that
-		// follows belongs to.
-		if len(commands) > 1 && ui.Terminal(streams.Stderr) {
+		// follows belongs to, and that the step finished.
+		named := len(commands) > 1 && ui.Terminal(streams.Stderr)
+		name := fmt.Sprintf("Step %d of %d", index+1, len(commands))
+
+		if named {
 			_ = ui.Write(streams.Stderr, ui.Text(fmt.Sprintf("%s %s",
-				ui.Accent.Render(ui.Pointer()), ui.Strong.Render(fmt.Sprintf("Step %d of %d: %s", index+1, len(commands), Summary(command))))))
+				ui.Accent.Render(ui.Pointer()), ui.Strong.Render(name+": "+Summary(command)))))
 		}
 
 		input := streams
@@ -109,6 +112,10 @@ func RunEach(ctx context.Context, runner Runner, commands []Command, streams IO,
 			}
 
 			return err
+		}
+
+		if named {
+			_ = ui.Write(streams.Stderr, ui.Status{Tone: ui.Good, Text: name + " finished"})
 		}
 	}
 

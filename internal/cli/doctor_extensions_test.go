@@ -82,6 +82,56 @@ func TestEnabledExtensions(t *testing.T) {
 	}
 }
 
+func TestDownloadedExtensions(t *testing.T) {
+	home := t.TempDir()
+	installed := filepath.Join(home, ".taito", "extensions", "taito-cli-private", "taito-global", "acme", "taito-plugin.yaml")
+
+	if err := os.MkdirAll(filepath.Dir(installed), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(installed, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	found := inspectExtension("git@github.com:TaitoUnited/taito-cli-private.git/taito-global", "taito_global_extensions", "user", home, "")
+
+	if found.Problem != "" || len(found.Plugins) != 1 || found.Plugins[0].Name != "acme" {
+		t.Fatalf("found %+v", found)
+	}
+
+	readme := filepath.Join(home, ".taito", "extensions", "empty", "folder", "README.md")
+
+	if err := os.MkdirAll(filepath.Dir(readme), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(readme, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	empty := inspectExtension("git@github.com:acme/empty.git/folder", "taito_extensions", "user", home, "")
+
+	if empty.Problem != "" || !strings.HasSuffix(empty.summary(), "): no plugins with handler files or a taito-plugin.yaml") {
+		t.Fatalf("empty %q", empty.summary())
+	}
+
+	extensions := filepath.Join(home, ".taito", "extensions")
+
+	for _, test := range []struct{ spec, variable, want string }{
+		{"git@github.com:acme/missing.git/folder", "taito_global_extensions", "not found in " + filepath.Join(extensions, "missing", "folder") +
+			"; run 'taito upgrade' to download it, or clone git@github.com:acme/missing.git into " + filepath.Join(extensions, "missing")},
+		{"git@github.com:acme/missing.git", "taito_extensions", "not found in " + filepath.Join(extensions, "missing") +
+			"; clone git@github.com:acme/missing.git into " + filepath.Join(extensions, "missing")},
+		{"ext-1.0=https://example.invalid/ext.tar.gz", "taito_extensions", "not found in " + filepath.Join(extensions, "ext-1.0") +
+			"; extract https://example.invalid/ext.tar.gz into " + extensions},
+	} {
+		if got := inspectExtension(test.spec, test.variable, "user", home, "").Problem; got != test.want {
+			t.Errorf("%s: problem = %q, want %q", test.spec, got, test.want)
+		}
+	}
+}
+
 // anchorProject writes a project whose taito.yaml enables a version 2
 // extension with a misspelled anchor and an anchor to a plugin that the
 // project does not enable.

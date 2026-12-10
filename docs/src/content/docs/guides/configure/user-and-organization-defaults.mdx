@@ -113,6 +113,14 @@ For the commands in `taito --help`, `-o` means `--output` instead.
 itself, such as `taito_image` for the tools image, and the global plugins and
 extensions (`taito_global_plugins`, `taito_global_extensions`).
 
+`taito upgrade` downloads the git and archive extensions of
+`taito_global_extensions` into `~/.taito/extensions`. Nothing downloads them
+when a command runs. A git extension such as
+`git@github.com:acme/taito-extensions.git/global` is cloned to
+`~/.taito/extensions/taito-extensions`, and the runtime loads the extension
+from its folder, `~/.taito/extensions/taito-extensions/global`.
+`taito doctor` shows which extensions it finds there.
+
 ### User files and config migrate
 
 `taito config migrate` reads `~/.taito/taito-config.sh` before the project's

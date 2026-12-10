@@ -135,13 +135,35 @@ func inspectPlugin(name, directory string) (Plugin, error) {
 }
 
 // Directory returns the local directory of an extension spec as the
-// launcher resolves it: git repositories and archives are cached under
-// ~/.taito/extensions, local paths may start with ~ or ./ (relative to the
-// project).
+// launcher resolves it: git repositories and archives are under
+// ~/.taito/extensions (see Downloaded), local paths may start with ~ or ./
+// (relative to the project).
 func Directory(spec, home, project string) string {
+	if relative, ok := Downloaded(spec); ok {
+		return filepath.Join(home, ".taito", "extensions", relative)
+	}
+
+	local := strings.Replace(spec, "~", home, 1)
+
+	if rest, ok := strings.CutPrefix(local, "./"); ok {
+		local = filepath.Join(project, rest)
+	}
+
+	return local
+}
+
+// Downloaded returns the directory of a git or archive extension spec
+// relative to ~/.taito/extensions, where taito::core::download of the 1.x
+// launcher puts it, and whether the spec is one of these. A git spec, such
+// as git@github.com:org/repo.git/folder, is cloned to REPO and its
+// extension is in REPO/FOLDER; an archive spec, such as
+// name=https://example.com/name.tar.gz, is extracted to NAME.
+func Downloaded(spec string) (string, bool) {
 	switch {
 	case strings.HasPrefix(spec, "git@"):
-		return filepath.Join(home, ".taito", "extensions", RepositoryURL(spec))
+		repository := ParseGitSpec(spec)
+
+		return filepath.Join(repository.Name, repository.Folder), true
 	case strings.HasSuffix(spec, "gz"):
 		folder := spec
 
@@ -149,25 +171,46 @@ func Directory(spec, home, project string) string {
 			folder = spec[:i]
 		}
 
-		return filepath.Join(home, ".taito", "extensions", folder)
+		return filepath.Clean(folder), true
 	default:
-		local := strings.Replace(spec, "~", home, 1)
-
-		if rest, ok := strings.CutPrefix(local, "./"); ok {
-			local = filepath.Join(project, rest)
-		}
-
-		return local
+		return "", false
 	}
 }
 
-// RepositoryURL removes a folder after the repository URL of a git spec.
-func RepositoryURL(url string) string {
-	if i := strings.LastIndex(url, ".git"); i >= 0 {
-		url = url[:i]
+// GitSpec is a git extension spec of the 1.x launcher split into its parts.
+type GitSpec struct {
+	// URL is the repository to clone, such as git@github.com:org/repo.git.
+	URL string
+	// Name is the directory under ~/.taito/extensions that the repository
+	// is cloned to: the path after the first slash up to .git, such as
+	// repo.
+	Name string
+	// Folder is the extension directory within the repository, empty for
+	// its root.
+	Folder string
+}
+
+// ParseGitSpec splits a git spec, such as
+// git@github.com:org/repo.git/folder, like taito::core::parse_git_repo_url
+// and parse_git_repo_name of the 1.x launcher. The folder is what follows
+// the .git that ends the name. The launcher has no syntax for a branch or
+// tag: it clones the default branch.
+func ParseGitSpec(spec string) GitSpec {
+	end := strings.LastIndex(spec, ".git")
+
+	if end < 0 {
+		return GitSpec{URL: spec + ".git", Name: spec[strings.Index(spec, "/")+1:]}
 	}
 
-	return url + ".git"
+	// ${1#*/} keeps the whole spec when it has no slash, and the name
+	// ends at the last .git after it.
+	name := spec[strings.Index(spec, "/")+1:]
+
+	if i := strings.LastIndex(name, ".git"); i >= 0 {
+		name = name[:i]
+	}
+
+	return GitSpec{URL: spec[:end] + ".git", Name: name, Folder: strings.Trim(spec[end+len(".git"):], "/")}
 }
 
 func fileExists(path string) bool {

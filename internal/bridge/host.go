@@ -378,8 +378,11 @@ func (launch *host) readExtensions() {
 		local := extension.Directory(spec, home, projectPath)
 		launch.extensionDirs = append(launch.extensionDirs, local)
 
-		if strings.HasPrefix(spec, "git@") || strings.HasSuffix(spec, "gz") {
-			paths = append(paths, launch.containerHome+"/.taito/"+extension.RepositoryURL(spec))
+		// Git and archive extensions are in ~/.taito/extensions, which the
+		// container mounts with ~/.taito. A directory that is not there
+		// yet only adds a root without plugins.
+		if relative, ok := extension.Downloaded(spec); ok {
+			paths = append(paths, launch.containerHome+"/.taito/extensions/"+filepath.ToSlash(relative))
 			continue
 		}
 

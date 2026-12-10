@@ -86,7 +86,7 @@ func enabledExtensions(sources []settingSource, home, projectDir string) []exten
 				}
 
 				seen[spec] = true
-				checks = append(checks, inspectExtension(spec, from.name, home, projectDir))
+				checks = append(checks, inspectExtension(spec, variable, from.name, home, projectDir))
 			}
 		}
 	}
@@ -199,17 +199,12 @@ func appendManifests(manifests []string, plugins []project.Plugin) []string {
 	return manifests
 }
 
-func inspectExtension(spec, source, home, projectDir string) extensionCheck {
+func inspectExtension(spec, variable, source, home, projectDir string) extensionCheck {
 	check := extensionCheck{Spec: spec, Source: source, Directory: extension.Directory(spec, home, projectDir)}
 	plugins, err := extension.Inspect(check.Directory)
 
 	if err != nil {
-		check.Problem = "not found locally; the launcher fetches remote extensions when a command runs"
-
-		if !strings.HasPrefix(spec, "git@") && !strings.HasSuffix(spec, "gz") {
-			check.Problem = err.Error()
-		}
-
+		check.Problem = missingExtension(spec, variable, home, err)
 		return check
 	}
 
@@ -224,6 +219,32 @@ func inspectExtension(spec, source, home, projectDir string) extensionCheck {
 	}
 
 	return check
+}
+
+// missingExtension describes how to get an extension that is not in its
+// directory. Nothing fetches git and archive extensions when a command
+// runs: 'taito upgrade' downloads those of taito_global_extensions.
+func missingExtension(spec, variable, home string, err error) string {
+	extensions := filepath.Join(home, ".taito", "extensions")
+	directory := extension.Directory(spec, home, "")
+
+	var source string
+
+	switch {
+	case strings.HasPrefix(spec, "git@"):
+		repository := extension.ParseGitSpec(spec)
+		source = "clone " + repository.URL + " into " + filepath.Join(extensions, repository.Name)
+	case strings.HasSuffix(spec, "gz"):
+		source = "extract " + spec[strings.LastIndex(spec, "=")+1:] + " into " + extensions
+	default:
+		return err.Error()
+	}
+
+	if variable == "taito_global_extensions" {
+		return fmt.Sprintf("not found in %s; run 'taito upgrade' to download it, or %s", directory, source)
+	}
+
+	return fmt.Sprintf("not found in %s; %s", directory, source)
 }
 
 // legacyHandlers counts the handler files of the extension.
@@ -249,6 +270,10 @@ func (check extensionCheck) summary() string {
 	}
 
 	text := fmt.Sprintf("%s (%s): plugins %s", check.Spec, check.Directory, strings.Join(names, ", "))
+
+	if len(names) == 0 {
+		text = fmt.Sprintf("%s (%s): no plugins with handler files or a %s", check.Spec, check.Directory, extension.ManifestName)
+	}
 
 	if count := check.legacyHandlers(); count > 0 {
 		text += fmt.Sprintf("; %d legacy handler files, convert with 'taito extension migrate %s'", count, check.Directory)

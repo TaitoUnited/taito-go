@@ -65,15 +65,58 @@ func TestInspect(t *testing.T) {
 
 func TestDirectory(t *testing.T) {
 	for _, test := range []struct{ spec, want string }{
-		{"git@github.com:acme/ext.git", "/home/.taito/extensions/git@github.com:acme/ext.git"},
-		{"git@github.com:acme/ext.git/sub", "/home/.taito/extensions/git@github.com:acme/ext.git"},
+		{"git@github.com:acme/ext.git", "/home/.taito/extensions/ext"},
+		{"git@github.com:acme/ext.git/sub", "/home/.taito/extensions/ext/sub"},
+		{"git@github.com:acme/ext.git/sub/", "/home/.taito/extensions/ext/sub"},
+		{"git@github.com:TaitoUnited/taito-cli-private.git/taito-global", "/home/.taito/extensions/taito-cli-private/taito-global"},
 		{"acme=https://example.com/ext.tar.gz", "/home/.taito/extensions/acme"},
 		{"~/ext", "/home/ext"},
 		{"./ext", "/project/ext"},
 		{"/opt/ext", "/opt/ext"},
+		// The 1.x launcher downloads only git@ specs; others are paths.
+		{"https://github.com/acme/ext.git/sub", "https://github.com/acme/ext.git/sub"},
 	} {
 		if got := Directory(test.spec, "/home", "/project"); got != test.want {
 			t.Errorf("Directory(%q) = %q, want %q", test.spec, got, test.want)
+		}
+	}
+}
+
+// TestParseGitSpec follows taito::core::parse_git_repo_url and
+// parse_git_repo_name of legacy/src/core.bash: the URL ends at the last
+// .git, and the name runs from after the first slash to the last .git.
+func TestParseGitSpec(t *testing.T) {
+	for _, test := range []struct {
+		spec string
+		want GitSpec
+	}{
+		{"git@github.com:acme/ext.git", GitSpec{URL: "git@github.com:acme/ext.git", Name: "ext"}},
+		{"git@github.com:acme/ext.git/", GitSpec{URL: "git@github.com:acme/ext.git", Name: "ext"}},
+		{"git@github.com:acme/ext.git/folder", GitSpec{URL: "git@github.com:acme/ext.git", Name: "ext", Folder: "folder"}},
+		{"git@github.com:acme/ext.git/a/b/", GitSpec{URL: "git@github.com:acme/ext.git", Name: "ext", Folder: "a/b"}},
+		{"git@gitlab.com:acme/group/ext.git/folder", GitSpec{URL: "git@gitlab.com:acme/group/ext.git", Name: "group/ext", Folder: "folder"}},
+		{"git@github.com:acme/my.github.io.git/x", GitSpec{URL: "git@github.com:acme/my.github.io.git", Name: "my.github.io", Folder: "x"}},
+		{"git@github.com:acme/ext", GitSpec{URL: "git@github.com:acme/ext.git", Name: "ext"}},
+	} {
+		if got := ParseGitSpec(test.spec); got != test.want {
+			t.Errorf("ParseGitSpec(%q) = %+v, want %+v", test.spec, got, test.want)
+		}
+	}
+}
+
+func TestDownloaded(t *testing.T) {
+	for _, test := range []struct {
+		spec, want string
+		ok         bool
+	}{
+		{"git@github.com:acme/ext.git/folder", filepath.Join("ext", "folder"), true},
+		{"git@github.com:acme/ext.git", "ext", true},
+		{"ext-0.5.0=https://github.com/acme/ext/archive/v0.5.0.tar.gz", "ext-0.5.0", true},
+		{"./ext", "", false},
+		{"https://github.com/acme/ext.git", "", false},
+	} {
+		if got, ok := Downloaded(test.spec); got != test.want || ok != test.ok {
+			t.Errorf("Downloaded(%q) = %q, %v", test.spec, got, ok)
 		}
 	}
 }

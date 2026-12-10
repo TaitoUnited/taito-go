@@ -85,8 +85,8 @@ func TestExtensionsMountLocalDirectories(t *testing.T) {
 	launch := &host{container: container{containerHome: "/home/taito"}}
 	launch.readExtensions()
 
-	if want := "/work/project/ext;/home/taito/shared;/home/taito/.taito/git@github.com:org/repo.git;" +
-		"/home/taito/.taito/ext=https://example.invalid/ext.tar.gz.git"; launch.extensionPaths != want {
+	if want := "/work/project/ext;/home/taito/shared;/home/taito/.taito/extensions/repo/folder;" +
+		"/home/taito/.taito/extensions/ext"; launch.extensionPaths != want {
 		t.Fatalf("paths = %q", launch.extensionPaths)
 	}
 
@@ -94,9 +94,30 @@ func TestExtensionsMountLocalDirectories(t *testing.T) {
 		t.Fatalf("mounts = %q", launch.extensionMounts)
 	}
 
-	if want := []string{"/work/project/ext", "/home/user/shared", "/home/user/.taito/extensions/git@github.com:org/repo.git",
+	if want := []string{"/work/project/ext", "/home/user/shared", "/home/user/.taito/extensions/repo/folder",
 		"/home/user/.taito/extensions/ext"}; !slices.Equal(launch.extensionDirs, want) {
 		t.Fatalf("directories = %q", launch.extensionDirs)
+	}
+}
+
+// TestMissingDownloadedExtensionIsHarmless checks that a git extension
+// that is not downloaded only adds a root without plugins.
+func TestMissingDownloadedExtensionIsHarmless(t *testing.T) {
+	builtin := t.TempDir()
+
+	if err := os.MkdirAll(filepath.Join(builtin, "basic"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	missing := filepath.Join(t.TempDir(), ".taito", "extensions", "repo", "folder")
+	enabled, err := enabledPlugins("dev", []string{"acme", "basic"}, []string{missing, builtin})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(enabled) != 2 || enabled[0].directory != "" || enabled[1].directory != filepath.Join(builtin, "basic") {
+		t.Fatalf("enabled = %+v", enabled)
 	}
 }
 

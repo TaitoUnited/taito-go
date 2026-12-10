@@ -83,9 +83,9 @@ taito config migrate
 
 Migrate runs `taito-config.sh` with Bash, as Taito CLI 1.x does, once for each environment, and turns the results into one `taito.yaml`: the first environment becomes the base configuration and the others keep only their differences. `~/.taito/taito-config.sh` is read first, unless `--no-user-config` is given.
 
-Databases, Cloud Run services, zone settings and version 2 plugins get their own sections. Credentials, values that look like secrets, host settings and settings that are empty in every environment are left out; `--verbose` lists them.
+Databases, with the Cloud SQL proxies that the gcp plugin starts, Cloud Run services, zone settings and version 2 plugins get their own sections. Credentials, values that look like secrets, host settings and settings that are empty in every environment are left out; `--verbose` lists them. With `--verbose` and `TAITO_DEBUG=1` it also prints the commands that evaluate `taito-config.sh`.
 
-Migrate prints `taito.yaml` to stdout and a report to stderr. `--write` writes `taito.yaml` next to `taito-config.sh` instead, and `--force` lets it replace an existing file. To draft `taito.yaml` without running the script, use `taito config import`.
+Migrate prints `taito.yaml` to stdout and a report to stderr. `--write` writes `taito.yaml` next to `taito-config.sh` instead. It refuses to replace an existing file, or to write one when `taito-config.sh` sets up environments by name, such as pr-123, which `taito.yaml` cannot express; `--force` writes it in both cases. To draft `taito.yaml` without running the script, use `taito config import`.
 
 **Options**
 
@@ -93,7 +93,7 @@ Migrate prints `taito.yaml` to stdout and a report to stderr. `--write` writes `
 | --- | --- | --- | --- | --- |
 | `--env` | `-e` | list of strings, comma-separated | - | Migrate only these environments (comma-separated). |
 | `--file` | - | string | - | The `taito-config.sh` to migrate (default: the nearest one). |
-| `--force` | - | boolean | - | With `--write`, replace an existing `taito.yaml`. |
+| `--force` | - | boolean | - | With `--write`, replace an existing `taito.yaml` and write despite environments set up by name. |
 | `--no-user-config` | - | boolean | - | Do not source `~/.taito/taito-config.sh` first. |
 | `--write` | - | boolean | - | Write `taito.yaml` instead of printing it. |
 

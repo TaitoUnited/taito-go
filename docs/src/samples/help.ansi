@@ -18,7 +18,5 @@ $ taito database --help
 [36m  -h, --help[m   help for database
 
 [1mGlobal options[m
-[36m  -e, --env string[m      select a configured environment
-[36m  -o, --output string[m   output format: text or json (default "text")
-[36m  -n, --plan[m            show the commands without running them
-[36m  -v, --verbose[m         print each external command before it runs
+[36m  -e, --env string[m   select a configured environment
+[36m  -v, --verbose[m      print each external command before it runs

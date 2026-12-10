@@ -18,17 +18,17 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `dialect` | string | yes | - | The database engine. One of `postgres`, `mysql`. |
-| `host` | string | yes | - | The address that clients connect to. With a proxy it is the local end of the proxy, such as `127.0.0.1`. |
-| `port` | integer | - | 5432 for postgres, 3306 for mysql | The TCP port of `host`. 0 is the same as leaving it out. From 0 to 65535. |
+| `host` | string | yes | - | The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. |
+| `port` | integer | - | 5432 for postgres, 3306 for mysql | The TCP port of `host`. 0 is the same as leaving it out. With a `local` proxy the Go database commands connect to its port. From 0 to 65535. |
 | `name` | string | yes | - | The name of the database on the server. |
-| `user` | string | - | roles.default.user, then roles.manager.user, then name | The user of database connections. Without it the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager. Format: no whitespace. |
-| `passwordEnv` | string | - | - | Names the environment variable that holds the password of `user`. The database commands fail when it is not set. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `user` | string | - | roles.default.user, then roles.manager.user, then name | The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager. Format: no whitespace. |
+| `passwordEnv` | string | - | - | Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito database create` as the manager, leaves it out, and the client asks for the password. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password of `user`; the database commands read it from its store. It cannot be combined with `passwordEnv`. |
 | `migrationsDirectory` | string | - | - | The Sqitch project of the `taito database migrate` commands, relative to the project root. Format: a path relative to the project root, without `..`. |
 | `maintenanceDatabase` | string | - | `postgres` | The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it. |
 | `postgresTLS` | object | - | - | Configures TLS for the PostgreSQL clients of the `taito database` commands. |
 | `mysqlTLS` | object | - | - | Configures TLS for the MySQL clients of the `taito database` commands. |
-| `proxy` | object | - | - | Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. |
+| `proxy` | object | - | - | Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port. |
 | `instance` | string | - | - | The database server of a zone. Format: no whitespace. |
 | `create` | boolean | - | - | Tells whether environment creation creates the database. |
 | `realHost` | string | - | - | The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy. Format: no whitespace. |
@@ -74,13 +74,13 @@ Configures TLS for the MySQL clients of the `taito database` commands.
 
 ## databases.NAME.proxy
 
-Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed.
+Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `cloudSQL` | object | - | - | Forwards a Google Cloud SQL instance with the Cloud SQL Auth Proxy. |
 | `kubernetes` | object | - | - | Forwards a port of a pod with `kubectl port-forward`. |
-| `local` | object | - | - | Marks a database that already listens on a local port, such as one that Docker Compose publishes. |
+| `local` | object | - | - | Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address. |
 
 - Set exactly one of `cloudSQL`, `kubernetes` and `local`.
 
@@ -106,11 +106,11 @@ Forwards a port of a pod with `kubectl port-forward`.
 
 ## databases.NAME.proxy.local
 
-Marks a database that already listens on a local port, such as one that Docker Compose publishes.
+Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `port` | integer | - | the port of the database | The published local port. From 0 to 65535. |
+| `port` | integer | - | the port of the database | The published port on `127.0.0.1`. From 0 to 65535. |
 
 ## databases.NAME.roles
 
@@ -119,7 +119,7 @@ The users of the database. `taito database create` creates the ones that have a 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `app` | object | - | - | The user of the application: it reads and writes data. |
-| `manager` | object | - | - | Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager. |
+| `manager` | object | - | - | Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`; without either, `user` takes precedence, and the client asks for the password of the manager. |
 | `viewer` | object | - | - | Has read-only access. |
 | `default` | object | - | - | The user of connections that name no other user. |
 
@@ -137,7 +137,7 @@ The user of the application: it reads and writes data.
 
 ## databases.NAME.roles.manager
 
-Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager.
+Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`; without either, `user` takes precedence, and the client asks for the password of the manager.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

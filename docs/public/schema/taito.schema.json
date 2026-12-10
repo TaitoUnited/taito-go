@@ -282,7 +282,7 @@
           "type": "string"
         },
         "host": {
-          "description": "The address that clients connect to. With a proxy it is the local end of the proxy, such as `127.0.0.1`.",
+          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead.",
           "type": "string"
         },
         "instance": {
@@ -326,7 +326,7 @@
           "type": "string"
         },
         "passwordEnv": {
-          "description": "Names the environment variable that holds the password of `user`. The database commands fail when it is not set.",
+          "description": "Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito database create` as the manager, leaves it out, and the client asks for the password.",
           "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
           "type": "string"
         },
@@ -335,7 +335,7 @@
           "type": "string"
         },
         "port": {
-          "description": "The TCP port of `host`. 0 is the same as leaving it out.",
+          "description": "The TCP port of `host`. 0 is the same as leaving it out. With a `local` proxy the Go database commands connect to its port.",
           "maximum": 65535,
           "minimum": 0,
           "type": "integer"
@@ -346,7 +346,7 @@
         },
         "proxy": {
           "$ref": "#/$defs/DatabaseProxy",
-          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port."
         },
         "realHost": {
           "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
@@ -368,7 +368,7 @@
           "description": "Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands."
         },
         "user": {
-          "description": "The user of database connections. Without it the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager.",
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager.",
           "pattern": "^\\S*$",
           "type": "string"
         },
@@ -424,7 +424,7 @@
               "type": "null"
             }
           ],
-          "description": "The address that clients connect to. With a proxy it is the local end of the proxy, such as `127.0.0.1`."
+          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead."
         },
         "instance": {
           "anyOf": [
@@ -539,7 +539,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the environment variable that holds the password of `user`. The database commands fail when it is not set."
+          "description": "Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito database create` as the manager, leaves it out, and the client asks for the password."
         },
         "passwordSecret": {
           "anyOf": [
@@ -563,7 +563,7 @@
               "type": "null"
             }
           ],
-          "description": "The TCP port of `host`. 0 is the same as leaving it out."
+          "description": "The TCP port of `host`. 0 is the same as leaving it out. With a `local` proxy the Go database commands connect to its port."
         },
         "postgresTLS": {
           "anyOf": [
@@ -585,7 +585,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port."
         },
         "realHost": {
           "anyOf": [
@@ -644,7 +644,7 @@
               "type": "null"
             }
           ],
-          "description": "The user of database connections. Without it the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager."
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager."
         },
         "userSuffix": {
           "anyOf": [
@@ -675,7 +675,7 @@
         },
         "local": {
           "$ref": "#/$defs/LocalProxy",
-          "description": "Marks a database that already listens on a local port, such as one that Docker Compose publishes."
+          "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address."
         }
       },
       "type": "object"
@@ -715,7 +715,7 @@
               "type": "null"
             }
           ],
-          "description": "Marks a database that already listens on a local port, such as one that Docker Compose publishes."
+          "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address."
         }
       },
       "type": "object"
@@ -831,7 +831,7 @@
         },
         "manager": {
           "$ref": "#/$defs/DatabaseRole",
-          "description": "Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager."
+          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`; without either, `user` takes precedence, and the client asks for the password of the manager."
         },
         "viewer": {
           "$ref": "#/$defs/DatabaseRole",
@@ -875,7 +875,7 @@
               "type": "null"
             }
           ],
-          "description": "Owns the database and its schema, and runs migrations. With a password setting, `taito database create` creates the users, and for PostgreSQL the manager creates the database, and `drop`, `recreate` and `kill` connect as the manager."
+          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`; without either, `user` takes precedence, and the client asks for the password of the manager."
         },
         "viewer": {
           "anyOf": [
@@ -2262,10 +2262,10 @@
     },
     "LocalProxy": {
       "additionalProperties": false,
-      "description": "LocalProxy is a database that already listens on a local port.",
+      "description": "LocalProxy is a database that this computer publishes on a local port.",
       "properties": {
         "port": {
-          "description": "The published local port.",
+          "description": "The published port on `127.0.0.1`.",
           "maximum": 65535,
           "minimum": 0,
           "type": "integer"
@@ -2275,7 +2275,7 @@
     },
     "LocalProxyOverlay": {
       "additionalProperties": false,
-      "description": "LocalProxy is a database that already listens on a local port.",
+      "description": "LocalProxy is a database that this computer publishes on a local port.",
       "properties": {
         "port": {
           "anyOf": [
@@ -2288,7 +2288,7 @@
               "type": "null"
             }
           ],
-          "description": "The published local port."
+          "description": "The published port on `127.0.0.1`."
         }
       },
       "type": "object"

@@ -1,2 +1,2 @@
 $ taito links --env pr-123
-[31m✗[m [1;31mtaito:[m environment "pr-123" is not defined
+[31m✗[m [1;31mtaito:[m environment "pr-123" is not defined: taito.yaml defines no environments; add it under environments

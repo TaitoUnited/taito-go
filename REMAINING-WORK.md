@@ -55,7 +55,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 - Rename the binary from `taito-go` to `taito`, and make `release/package-preview` the normal release.
 - Publish preview builds: `release.yaml` packages the archives on a `v*` tag and attaches them to a draft GitHub release, but no tag has been pushed and the workflow has not run yet. Until a release is published, the installation page tells people to get an archive from the maintainers or build from source; update it then.
 - Shrink the tools image to the provider tools; it no longer needs Bash plugins. Retire old image variants and the Linux companion binary if the container launcher no longer needs it.
-- Rebuild and publish the 1.x `taito-cli` images so they carry the current runtime (contract 23). The workflow that published them from this repository is removed, so that publishing from here does not change the images 1.x projects pull; decide where they are built.
+- Rebuild and publish the 1.x `taito-cli` images so they carry the current runtime (contract 23). The workflow that published them from this repository is removed, so that publishing from here does not change the images 1.x projects pull; decide where they are built. Once rebuilt, the runtime in them reads `taito.yaml` when a project has one, and refuses environments that it does not define, so the PR and feature environments of a migrated project would then fail in CI; see "No PR, feature or wildcard environments". Today the migration guide says that CI pipelines in these images keep reading `taito-config.sh`.
 - Releases: sign the archives, and create the tag from the changelog.
 
 ## 4. New repository
@@ -117,13 +117,43 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 #### No PR, feature or wildcard environments (gap)
 
 - **Symptom:** every environment must be declared by name under
-  `environments`; `--env pr-123` fails with `environment pr-123 is not
+  `environments`; `--env pr-123` fails with `environment "pr-123" is not
   defined`. Names are literal (`namePattern` in `config.go`), so there are
-  no patterns such as `pr-*`.
+  no patterns such as `pr-*`. The compatibility runtime refuses the same
+  environments once `taito.yaml` exists (`definedEnvironment` in
+  `internal/bridge/project_environment.go`), so the PR and feature
+  environments of a 1.x project, which `taito-config.sh` sets up by name, do
+  not work through the Go version at all yet. `config migrate` detects such
+  logic and refuses `--write` without `--force`.
 - **Where:** environment lookup and validation in
-  `internal/project/config.go`.
+  `internal/project/config.go`; `internal/bridge/project_environment.go`.
 - **Fix:** support environment patterns or templates with the name as a
-  variable, so CI can create and destroy short-lived environments.
+  variable, so CI can create and destroy short-lived environments, and let
+  the compatibility runtime use them. Then drop the `--force` requirement of
+  `config migrate`.
+
+#### config migrate finds only common forms of environments set up by name (gap)
+
+- **Symptom:** the migration reports `env-NAME.sh` files that no migrated
+  environment sources, and tests of `taito_env` or `taito_target_env`
+  against a glob with a literal prefix, including `case` labels. It misses
+  regular expression matches (`=~`), tests through other variables and
+  other forms, and then writes `taito.yaml` without a warning, although
+  those environments stop working.
+- **Where:** `internal/project/legacy_environments.go`.
+- **Fix:** evaluate the configuration with a few sample names, such as
+  `pr-1` and `f-x`, even without a detected pattern, and report the
+  settings that differ from the base environment.
+
+#### `--force` of config migrate has two meanings (polish)
+
+- **Symptom:** `config migrate --write --force` both replaces an existing
+  `taito.yaml` and writes one despite environments set up by name, so a
+  user who only wants to overwrite also accepts the second.
+- **Where:** `migrateConfig` in `internal/cli/config_command.go`.
+- **Fix:** a separate option for the environment patterns, such as
+  `--accept-environment-patterns`, or drop the check when patterns are
+  supported.
 
 #### Terraform `state` and `backendConfigs` are relative to the module (gap)
 
@@ -195,6 +225,40 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   `native_*.go`); `legacy/plugins/*` of these are empty or README only.
 - **Fix:** warn in `config validate` and `doctor` for enabled plugins
   without steps, or remove them from the accepted names.
+
+#### Project extensions from git or archives are never downloaded (gap)
+
+- **Symptom:** `taito upgrade` downloads the git and archive specs of
+  `taito_global_extensions` into `~/.taito/extensions`, but nothing
+  downloads those of a project's `taito_extensions`. The runtime adds their
+  directory under `~/.taito/extensions` and finds no plugins there unless the
+  user cloned or extracted them by hand; `taito doctor` tells how.
+- **Where:** `readExtensions` in `internal/bridge/host.go`;
+  `missingExtension` in `internal/cli/doctor_extensions.go`.
+- **Fix:** download them in `taito upgrade` too, or on first use, or
+  require local paths for project extensions.
+
+#### Plans of 1.x commands assume that any legacy extension hook implements the command (polish)
+
+- **Symptom:** `--plan` of a 1.x command that no plugin implements fails
+  with `Unknown command`, as the run would, unless a legacy extension Bash
+  handler is in the chain: the plan cannot tell whether the hook implements
+  the command, so an unknown command with such a hook still prints a plan.
+- **Where:** `writePlan` in `internal/bridge/runtime_chain.go`.
+- **Fix:** tell the legacy handlers that implement a command from those
+  that only run before or after it, and count only the first.
+
+#### `ext database env` gives steps the address inside the Compose network (polish)
+
+- **Symptom:** for a database with a `local` proxy, the Go database
+  commands connect to `127.0.0.1` and the published port, but the step
+  context and `taito ext database env` give `host` and `port`, the address
+  inside the Compose network that the 1.x plugins use. That is right for
+  steps in the runtime container of a local database command, which joins
+  the Compose network, and wrong for a step that runs on the host.
+- **Where:** `extensionContext` in `internal/bridge/extension_steps.go`.
+- **Fix:** when plugin steps run around the Go commands on the host, give
+  them `ClientEndpoint()` of `internal/project/connection.go`.
 
 #### `extension migrate` needs the compatibility runtime (gap)
 
@@ -330,6 +394,14 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   matching runtime are not published from here.
 - **Where:** `release/`; `.github/workflows/release.yaml`.
 - **Fix:** rename the binary to `taito`, and sign the bundles.
+
+#### `version --notes` prints the 1.x changelog (gap)
+
+- **Symptom:** `taito version --notes` prints the release notes of Taito
+  CLI 1.x, which say nothing about the Go version.
+- **Where:** `internal/cli/project_files.go`; the changelog that it embeds.
+- **Fix:** start a "Go release notes" section, or a changelog of its own,
+  and print that.
 
 ## 7. Final review and polish
 

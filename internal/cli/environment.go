@@ -18,8 +18,14 @@ type workflowOptions struct {
 
 func (options *workflowOptions) bind(flags *pflag.FlagSet) {
 	flags.BoolVar(&options.dryRun, "dry-run", false, "plan Terraform changes and render Helm releases without applying them")
-	flags.BoolVar(&options.yes, "yes", false, "confirm a workflow that destroys resources")
+	options.bindRead(flags)
 	flags.StringVar(&options.imageTag, "image-tag", "", "pass an image tag to steps with imageTagVariable or imageTagValue")
+}
+
+// bindRead binds the options of the workflows that only read, which have
+// nothing to preview or deploy.
+func (options *workflowOptions) bindRead(flags *pflag.FlagSet) {
+	flags.BoolVar(&options.yes, "yes", false, "confirm a workflow that destroys resources")
 }
 
 func (app *App) environmentCommand() *cobra.Command {
@@ -27,12 +33,21 @@ func (app *App) environmentCommand() *cobra.Command {
 	action := func(name, short, long string, destructive bool, example string) *cobra.Command {
 		var options workflowOptions
 
-		// The workflows that only read have a JSON form.
+		// The workflows that only read have a JSON form, and nothing to
+		// preview or deploy.
 		reads := name == "output" || name == "info"
+		flags, help := options.bind, workflowHelp
+
+		switch {
+		case reads:
+			flags, help = options.bindRead, readWorkflowHelp
+		case destructive:
+			help = destroyWorkflowHelp
+		}
 
 		return app.command(spec{
-			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: options.bind,
-			long:    long + "\n\n" + workflowHelp,
+			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags,
+			long:    long + "\n\n" + help,
 			example: example,
 			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {
 				workflow := config.Deployments.Lifecycle[name]
@@ -56,8 +71,7 @@ func (app *App) environmentCommand() *cobra.Command {
 			)),
 		action("destroy", "Remove an environment",
 			"Destroy runs the workflow that deployments.lifecycle.destroy names, usually steps that uninstall\n"+
-				"Helm releases and destroy Terraform resources. It always asks for confirmation unless --yes is\n"+
-				"given, whatever steps the workflow has.", true, examples(
+				"Helm releases and destroy Terraform resources.", true, examples(
 				"taito environment destroy --env dev",
 				"# Confirm without a prompt, such as in CI/CD",
 				"taito environment destroy --env dev --yes",
@@ -84,6 +98,18 @@ func (app *App) environmentCommand() *cobra.Command {
 			)),
 	)
 }
+
+// destroyWorkflowHelp describes the options of environment destroy.
+const destroyWorkflowHelp = "It always asks for confirmation first, whatever steps the workflow has, unless --yes is given;\n" +
+	"without a terminal, --yes is required. Terraform itself asks before it destroys resources unless the\n" +
+	"destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
+	"Terraform steps whose module sets imageTagVariable.\n\n" +
+	"--dry-run cannot preview a destroy or uninstall step and refuses a workflow that has one; --plan\n" +
+	"prints the commands instead."
+
+// readWorkflowHelp describes the options of the workflows that only read.
+const readWorkflowHelp = "A workflow with a destroy or uninstall step asks for confirmation first, unless --yes is\n" +
+	"given. --plan only prints the commands."
 
 // runWorkflow runs the named deployment workflow. A destructive workflow,
 // or one whose steps destroy resources, needs confirmation.

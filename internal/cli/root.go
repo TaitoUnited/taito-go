@@ -31,8 +31,8 @@ func newRoot(app *App) *cobra.Command {
 		SilenceUsage:  true,
 		// Bash owns every command that is not native; see isNative.
 		Args: cobra.NoArgs,
-		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			return app.prepare(cmd)
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			return app.prepare(cmd, args)
 		},
 		CompletionOptions:     cobra.CompletionOptions{DisableDefaultCmd: true},
 		DisableFlagsInUseLine: true,
@@ -87,8 +87,10 @@ func newRoot(app *App) *cobra.Command {
 		cmd.SetOut(&usage)
 		cmd.SetErr(&usage)
 
+		restore := hideUnsupported(root, cmd)
 		_ = cmd.UsageFunc()(cmd)
 
+		restore()
 		cmd.SetOut(nil)
 		cmd.SetErr(nil)
 
@@ -100,7 +102,13 @@ func newRoot(app *App) *cobra.Command {
 }
 
 // prepare validates the global options for cmd and configures the runner.
-func (app *App) prepare(cmd *cobra.Command) error {
+// An unknown action of a group is reported first, as the options are not
+// what is wrong then.
+func (app *App) prepare(cmd *cobra.Command, args []string) error {
+	if isGroup(cmd) && len(args) > 0 {
+		return unknownAction(cmd, args[0])
+	}
+
 	if app.env != "" && !project.ValidName(app.env) {
 		return usageErrorf(cmd, "invalid environment name %q", app.env)
 	}
@@ -127,6 +135,19 @@ func (app *App) prepare(cmd *cobra.Command) error {
 	}
 
 	return app.selectTools()
+}
+
+// hideUnsupported hides --plan and --output from the help of cmd when it
+// does not support them, and returns the function that shows them again.
+func hideUnsupported(root, cmd *cobra.Command) func() {
+	flags := root.PersistentFlags()
+	plan, output := flags.Lookup("plan"), flags.Lookup("output")
+	hidden := []bool{plan.Hidden, output.Hidden}
+
+	plan.Hidden = plan.Hidden || cmd.Annotations[annotationPlan] == ""
+	output.Hidden = output.Hidden || cmd.Annotations[annotationPlan] == "" && cmd.Annotations[annotationJSON] == ""
+
+	return func() { plan.Hidden, output.Hidden = hidden[0], hidden[1] }
 }
 
 // isNative reports whether args address a native command, after any global

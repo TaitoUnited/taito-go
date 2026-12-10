@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // linkHelp lists the configured links as open and link commands.
@@ -62,29 +63,27 @@ func (step nativeStep) help(filter string) string {
 
 	prefix := strings.ReplaceAll(filter, "-", " ")
 
-	out.WriteString("QUICK EXAMPLES\n\n")
+	var examples strings.Builder
 
 	if data, err := os.ReadFile(filepath.Join(step.getenv("taito_cli_path"), "help.txt")); err == nil {
-		examples := false
+		inExamples := false
 
 		for line := range strings.Lines(string(data)) {
 			text := strings.TrimSuffix(line, "\n")
 
 			if strings.HasPrefix(text, "QUICK EXAMPLES") {
-				examples = true
+				inExamples = true
 			}
 
 			if strings.HasPrefix(text, "OPTIONS") {
-				examples = false
+				inExamples = false
 			}
 
-			if examples && strings.HasPrefix(text, "    "+prefix) {
-				out.WriteString(text[2:] + "\n")
+			if inExamples && strings.HasPrefix(text, "    "+prefix) {
+				examples.WriteString(text[2:] + "\n")
 			}
 		}
 	}
-
-	out.WriteString("\nCOMMANDS\n\n")
 
 	command := false
 
@@ -106,7 +105,14 @@ func (step nativeStep) help(filter string) string {
 		}
 	}
 
-	out.WriteString(separatorLine.ReplaceAllString(commands.String(), ""))
+	// A heading without lines under it would only look like a result.
+	if examples.Len() > 0 {
+		out.WriteString("QUICK EXAMPLES\n\n" + examples.String() + "\n")
+	}
+
+	if commands.Len() > 0 {
+		out.WriteString("COMMANDS\n\n" + separatorLine.ReplaceAllString(commands.String(), ""))
+	}
 
 	return out.String()
 }
@@ -221,17 +227,7 @@ func (step nativeStep) finishCommand() error {
 		return nil
 	}
 
-	defaults := map[string]string{
-		"env-apply-continue":  "Nothing to execute",
-		"zone-apply-continue": "Nothing to execute",
-		"build-prepare":       "Nothing to prepare",
-		"build-release":       "DONE!",
-		"init":                "Nothing to initialize",
-		"secrets":             "No secrets available",
-		"db-deploy":           "No database deployment plugin enabled",
-	}
-
-	if message, ok := defaults[command]; ok {
+	if message, ok := finishMessages[command]; ok {
 		step.title()
 		step.println(message)
 
@@ -241,15 +237,54 @@ func (step nativeStep) finishCommand() error {
 	return step.unknownCommand()
 }
 
+// finishMessages are what command.finish prints for the commands that need
+// no plugin to implement them.
+var finishMessages = map[string]string{
+	"env-apply-continue":  "Nothing to execute",
+	"zone-apply-continue": "Nothing to execute",
+	"build-prepare":       "Nothing to prepare",
+	"build-release":       "DONE!",
+	"init":                "Nothing to initialize",
+	"secrets":             "No secrets available",
+	"db-deploy":           "No database deployment plugin enabled",
+}
+
+// finishesWithoutHandler reports whether command.finish completes command
+// when no plugin implements it: an alias that runs other commands, or a
+// command with a message of its own.
+func finishesWithoutHandler(command string, hasArg func(string) bool) bool {
+	switch {
+	case command == "develop", command == "db-copy-between":
+		return true
+	case command == "env-apply" && (hasArg("--start") || hasArg("--init")):
+		return true
+	}
+
+	_, ok := finishMessages[command]
+
+	return ok
+}
+
 func (step nativeStep) unknownCommand() error {
+	// The escape codes of the styles stay out of pipes and files.
+	step.streams.Stdout = ui.Writer(step.streams.Stdout)
+
+	if step.getenv("taito_orig_command") != " " {
+		step.title()
+	}
+
+	return step.reportUnknown()
+}
+
+// reportUnknown tells that no plugin implements the command, with the
+// commands of the reference that come closest.
+func (step nativeStep) reportUnknown() error {
 	original := step.getenv("taito_orig_command")
 
 	if original == " " {
 		step.println("", "Unknown command")
 		return ExitStatus(1)
 	}
-
-	step.title()
 
 	if strings.HasPrefix(original, "-") {
 		// An option in place of the command; never mangle it into words.
@@ -259,20 +294,9 @@ func (step nativeStep) unknownCommand() error {
 		return ExitStatus(1)
 	}
 
-	name := strings.ReplaceAll(original, "-", " ")
-
-	if step.getenv("taito_target_env") == "local" && step.getenv("taito_target") == "" {
-		step.println("Unknown command: '"+name+"'. If the command includes arguments,",
-			"try to add colon before the arguments e.g. 'taito db add: article'.")
-	} else {
-		step.println("Unknown command: '" + name + "'.")
-	}
-
-	step.println("",
-		"Perhaps one of the following commands is the one you meant to run. You",
-		"may get this error also if you execute the command in a wrong directory,",
-		"and therefore there are no plugins enabled that implement the command in",
-		"question. Run 'taito -h' to get more help.")
+	step.println("Unknown command: '"+strings.ReplaceAll(original, "-", " ")+"'.",
+		"No enabled plugin implements it. Check that you are in the right project",
+		"directory, and run 'taito -h' to list the commands.")
 
 	// Command substitution strips trailing newlines.
 	suggestions := func(filter string) string {
@@ -280,7 +304,7 @@ func (step nativeStep) unknownCommand() error {
 	}
 	help := suggestions(original)
 
-	if len(help) <= 5 {
+	if help == "" {
 		// No help found. Try with only the first letter of the last word.
 		last := afterLast(original, "-")
 		search := last
@@ -296,13 +320,18 @@ func (step nativeStep) unknownCommand() error {
 		help = suggestions(search)
 	}
 
-	if len(help) <= 5 {
+	if help == "" {
 		// No help found for the command. Try without the last word.
-		before, _ := beforeLast(original, "-")
-		help = suggestions(before)
+		before, found := beforeLast(original, "-")
+
+		if found {
+			help = suggestions(before)
+		}
 	}
 
-	step.println(help)
+	if help != "" {
+		step.println("", "Perhaps you meant one of these:", help)
+	}
 
 	return ExitStatus(1)
 }

@@ -5,9 +5,12 @@ package ops
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/helm"
 	"github.com/TaitoUnited/taito-go/internal/image"
@@ -79,14 +82,22 @@ func Terraform(config project.Effective, alias, operation, imageTag string) ([]p
 }
 
 func helmRelease(config project.Effective, alias string) (helm.Release, project.HelmRelease, error) {
-	if config.Kubernetes == nil {
-		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure kubernetes.context and kubernetes.namespace in %s", config.Path)
-	}
-
+	// The release comes first: without it, the cluster settings do not
+	// matter.
 	target, ok := config.Deployments.Helm[alias]
 
 	if !ok {
-		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure Helm release %q in %s", alias, config.Path)
+		configured := ""
+
+		if names := slices.Sorted(maps.Keys(config.Deployments.Helm)); len(names) > 0 {
+			configured = " (configured: " + strings.Join(names, ", ") + ")"
+		}
+
+		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure Helm release %q in %s%s", alias, config.Path, configured)
+	}
+
+	if config.Kubernetes == nil {
+		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure kubernetes.context and kubernetes.namespace in %s", config.Path)
 	}
 
 	release := helm.Release{Context: config.Kubernetes.Context, Namespace: config.Kubernetes.Namespace, Directory: config.Directory}

@@ -333,7 +333,7 @@ func (file File) Resolve(name string) (Effective, error) {
 		overlay, found = file.environments[name]
 
 		if !found {
-			return Effective{}, fmt.Errorf("environment %q is not defined", name)
+			return Effective{}, file.undefinedEnvironment(name)
 		}
 
 		node = merge(file.root, overlay)
@@ -418,6 +418,24 @@ func (file File) Validate() error {
 
 func (file File) Environments() []string {
 	return slices.Sorted(maps.Keys(file.environments))
+}
+
+// undefinedEnvironment reports that name is not an environment of the
+// file, with the closest one and the ones it defines.
+func (file File) undefinedEnvironment(name string) error {
+	return UndefinedEnvironment(name, file.Environments())
+}
+
+// UndefinedEnvironment reports that name is not one of the environments
+// that taito.yaml defines, with the closest one and the defined ones. The
+// Go commands and the compatibility runtime report it the same way.
+func UndefinedEnvironment(name string, environments []string) error {
+	if len(environments) == 0 {
+		return fmt.Errorf("environment %q is not defined: %s defines no environments; add it under environments", name, ConfigName)
+	}
+
+	return fmt.Errorf("environment %q is not defined%s\ndefined environments: %s; add a new one under environments in %s",
+		name, suggestion(name, environments), strings.Join(environments, ", "), ConfigName)
 }
 
 func (file File) decode(environment string, node *yaml.Node) (config, error) {

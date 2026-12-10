@@ -21,8 +21,9 @@ func (app *App) randomCommand() *cobra.Command {
 				}
 
 				return app.write(struct {
-					Value string `json:"value"`
-				}{Value: value}, func(out io.Writer) error {
+					SchemaVersion int    `json:"schemaVersion"`
+					Value         string `json:"value"`
+				}{SchemaVersion: 1, Value: value}, func(out io.Writer) error {
 					_, err := fmt.Fprintln(out, value)
 					return err
 				})

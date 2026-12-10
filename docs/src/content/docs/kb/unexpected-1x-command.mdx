@@ -22,6 +22,17 @@ taito compose start --detach   # runs taito compose start
 
 Write options after the command words.
 
+## The command words are quoted together
+
+Each command word is a word of its own. `taito 'database connect app'`, with
+the words in one pair of quotes, is no command; Taito refuses it and shows the
+command line with the words apart:
+
+```text
+taito: the command "database connect app" is one word; pass its words separately:
+  taito database connect app
+```
+
 ## The command is not in taito --help
 
 `config`, `secret` and `terraform` are also Taito CLI 1.x command names. An
@@ -52,6 +63,14 @@ project. Add an option, such as `--env`, to use the `links` section directly:
 ```sh
 taito open --env dev app
 ```
+
+## No plugin implements the command
+
+`Unknown command: 'NAME'.` means that the runtime found the command in no
+enabled plugin, with or without `--plan`. When the 1.x reference has commands
+that start like `NAME`, the message lists them. Check the spelling, and that
+you run the command in the project directory, whose `legacy.plugins` enable
+the plugins.
 
 ## The runtime itself fails
 

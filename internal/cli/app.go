@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/TaitoUnited/taito-go/internal/docgen"
+	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/extension/remote"
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -309,7 +310,7 @@ func (app *App) group(use, short string, actions ...*cobra.Command) *cobra.Comma
 		Annotations:           map[string]string{annotationNative: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return usageErrorf(cmd, "unknown %s action %q", strings.TrimPrefix(cmd.CommandPath(), rootName+" "), args[0])
+				return unknownAction(cmd, args[0])
 			}
 
 			return cmd.Help()
@@ -318,6 +319,33 @@ func (app *App) group(use, short string, actions ...*cobra.Command) *cobra.Comma
 	cmd.AddCommand(actions...)
 
 	return cmd
+}
+
+// unknownAction reports action, which the group cmd does not have, with
+// its actions and the closest one.
+func unknownAction(cmd *cobra.Command, action string) error {
+	var names []string
+
+	for _, child := range cmd.Commands() {
+		if child.IsAvailableCommand() {
+			names = append(names, child.Name())
+		}
+	}
+
+	hint := ""
+
+	if best := extension.Suggest(action, names); best != "" {
+		hint = fmt.Sprintf("; did you mean %q?", best)
+	}
+
+	return usageErrorf(cmd, "unknown %s action %q%s\nActions: %s",
+		strings.TrimPrefix(cmd.CommandPath(), rootName+" "), action, hint, strings.Join(names, ", "))
+}
+
+// isGroup reports whether cmd is a native command whose actions are
+// subcommands.
+func isGroup(cmd *cobra.Command) bool {
+	return cmd.Annotations[annotationNative] != "" && cmd.HasSubCommands()
 }
 
 // annotationContainerHelp marks a container whose bare name shows its help,

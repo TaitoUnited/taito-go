@@ -7,8 +7,12 @@ Taito prints this error when the name after `--env` is not a key under
 `environments` in `taito.yaml`. Nothing ran.
 
 ```text
-taito: environment "pr-123" is not defined
+taito: environment "prd" is not defined; did you mean "prod"?
+defined environments: dev, prod; add a new one under environments in taito.yaml
 ```
+
+The second line lists the environments that the file defines. The
+suggestion appears when one of them is close to the name you gave.
 
 `--env` accepts only the environments that the file defines. There are no
 implicit or wildcard environments.
@@ -32,8 +36,9 @@ taito links --env test
 
 ## The name is misspelled
 
-Compare the name with the keys under `environments`. Names consist of
-letters, digits, `.`, `_` and `-`, and start with a letter or digit.
+Use the suggested name, or compare the name with the defined environments
+that the message lists. Names consist of letters, digits, `.`, `_` and `-`,
+and start with a letter or digit.
 
 Shell completion offers the environments of the project after `--env`, so
 you can press Tab instead of typing the name.

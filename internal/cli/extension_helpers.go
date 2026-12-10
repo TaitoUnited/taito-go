@@ -97,6 +97,7 @@ func stepSecret(name string) (ext.Secret, error) {
 // databaseEnv is the output of 'taito ext database env': the settings and
 // the user of a role, with its password for --password.
 type databaseEnv struct {
+	SchemaVersion int `json:"schemaVersion"`
 	ext.Database
 
 	Username string `json:"username"`
@@ -144,7 +145,7 @@ func (app *App) extDatabaseCommand() *cobra.Command {
 					return err
 				}
 
-				settings, passwordSecret := databaseEnv{Database: database, Username: database.User}, database.PasswordSecret
+				settings, passwordSecret := databaseEnv{SchemaVersion: 1, Database: database, Username: database.User}, database.PasswordSecret
 
 				if role == "manager" {
 					settings.Username, passwordSecret = database.ManagerUser, database.ManagerPasswordSecret

@@ -10,6 +10,9 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"unicode"
+
+	"github.com/spf13/cobra"
 
 	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/bridge/address"
@@ -182,6 +185,11 @@ func run(ctx context.Context, app *App, args []string) error {
 	}
 
 	root := newRoot(app)
+
+	if err := quotedCommand(root, withoutQuiet(args)); err != nil {
+		return err
+	}
+
 	native := app.shortOpen(root, withoutQuiet(args))
 
 	switch {
@@ -244,4 +252,19 @@ func run(ctx context.Context, app *App, args []string) error {
 	}
 
 	return bridge.RunHost(ctx, app.Runner, app.streams(), checkout, args)
+}
+
+// quotedCommand refuses a command word that holds whitespace, such as
+// 'database connect app' quoted as one word, which no command matches.
+func quotedCommand(root *cobra.Command, args []string) error {
+	words := withoutGlobals(root, args)
+
+	if len(words) == 0 || strings.HasPrefix(words[0], "-") || !strings.ContainsFunc(words[0], unicode.IsSpace) {
+		return nil
+	}
+
+	split := slices.Concat(args[:len(args)-len(words)], strings.Fields(words[0]), words[1:])
+
+	return UsageError{Command: rootName, Err: fmt.Errorf("the command %q is one word; pass its words separately:\n  %s",
+		words[0], process.QuoteArgs(slices.Concat([]string{rootName}, split)))}
 }

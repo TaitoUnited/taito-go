@@ -13,28 +13,56 @@ forms of the configuration and of these docs.
 `--output json` (or `-o json`) prints machine-readable output on stdout from
 the commands that have a JSON form:
 
-| Command                                              | JSON output                                 |
-| ---------------------------------------------------- | ------------------------------------------- |
-| Any command with `--plan`                            | The plan: the steps that the command runs   |
-| `taito doctor`                                       | The configuration and tool checks           |
-| `taito config validate`                              | Whether the configuration is valid          |
-| `taito config explain`                               | The configuration of an environment         |
-| `taito task list`                                    | The project and plugin tasks                |
-| `taito links`                                        | The links of the project                    |
-| `taito database proxy`                               | The proxy of a remote database              |
-| `taito environment output`, `taito environment info` | The outputs and the state of an environment |
-| `taito random string`, `words`, `uuid`               | The random value                            |
-| `taito version`                                      | `version` and, when known, `revision`       |
-| `taito extension run`, `taito ext database env`      | For plugin authors                          |
+| Command                                              | JSON output                                      |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| Any command with `--plan`                            | The plan: the steps that the command runs        |
+| `taito doctor`                                       | The configuration and tool checks                |
+| `taito config validate`                              | Whether the configuration is valid               |
+| `taito config explain`                               | The configuration of an environment              |
+| `taito task list`                                    | The project and plugin tasks                     |
+| `taito links`                                        | The links of the project                         |
+| `taito database proxy`                               | Where to connect to a locally published database |
+| `taito environment output`, `taito environment info` | The outputs and the state of an environment      |
+| `taito random string`, `words`, `uuid`               | The random value                                 |
+| `taito version`                                      | `version` and, when known, `revision`            |
+| `taito extension run`, `taito ext database env`      | For plugin authors                               |
 
 ```sh
 taito links --env dev --output json
 taito config explain --env dev --output json
 ```
 
+Every JSON document is one object with `schemaVersion: 1`, except the JSON
+lines of the step outputs that `taito extension run` prints. The commands that
+read `taito.yaml` add `configPath` and, with `--env`, `environment`, and put
+their result in a field of its own:
+
+```json
+{
+  "schemaVersion": 1,
+  "configPath": "/home/me/acme/taito.yaml",
+  "environment": "dev",
+  "links": {
+    "app": {
+      "url": "https://dev.acme.example.com",
+      "description": "The application"
+    }
+  }
+}
+```
+
+`taito random` prints `{"schemaVersion":1,"value":"…"}`, and
+`taito ext database env` the settings of the database next to
+`schemaVersion`.
+
 Other commands reject the option with exit status 2 and the message
-`does not support --output json`. The [CLI reference](/reference/cli/) marks
-the commands that support it.
+`does not support --output json`. Their `--help` does not list it, and the
+[CLI reference](/reference/cli/) marks the commands that support it.
+
+`taito database proxy --output json` prints where clients connect to a
+database with a `local` proxy: `host`, `port` as a number, and `database`,
+next to `schemaVersion`, `configPath` and, with `--env`, `environment`. For
+a remote database, add `--plan` to get the plan of the proxy instead.
 
 `taito config validate --output json` prints `{"valid": true, …}` or
 `{"valid": false, "error": "…"}`. For an invalid configuration it exits with
@@ -73,7 +101,13 @@ taito compose start --plan --output json
 ```
 
 Commands that run no tools, such as `links` and `doctor`, cannot plan. They
-exit with status 2 and `does not support --plan`.
+exit with status 2 and `does not support --plan`, and their `--help` does not
+list the option. A mistyped action, such as `taito database conect --plan`,
+is reported first, with the actions of the command.
+
+A Taito CLI 1.x command that no enabled plugin implements fails with
+`--plan` too: it exits with status 1 and `Unknown command`, as it would
+without `--plan`.
 
 `taito deploy`, `taito environment apply` and `taito helm upgrade` also take
 `--dry-run`. It goes further than a plan: it runs `terraform plan` and
@@ -88,6 +122,10 @@ borders and no banner. It is plain text that stays the same for scripts.
 ```sh
 taito task list | cut -f1
 ```
+
+A list with nothing in it prints nothing in a pipe. In a terminal,
+`taito links` and `taito task list` then print a note on stderr, such as
+`no links in taito.yaml`.
 
 Errors go to stderr with the prefix `taito:`, so they stay out of what you
 capture from stdout. The output of the tools that Taito runs is left as they

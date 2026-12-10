@@ -23,11 +23,16 @@ These commands change nothing, so run them without `--plan`:
 taito links --env dev
 ```
 
-The help of a command says whether it supports `--plan`:
+The help of a command lists `--plan` and `--output` under "Global options"
+only when the command supports them:
 
 ```sh
 taito compose start --help
 ```
+
+A mistyped action, as in `taito database conect --plan`, is not this error:
+Taito reports `unknown database action "conect"` with the actions of the
+command first.
 
 ## The command has no JSON form
 

@@ -66,9 +66,11 @@ environments:
 
 	out := invoke(t, config, "links", "--env=dev", "--output=json")
 
-	var links map[string]project.Link
+	var list struct {
+		Links map[string]project.Link `json:"links"`
+	}
 
-	if out.err != nil || json.Unmarshal([]byte(out.stdout), &links) != nil || links["app"].URL != url || len(out.runner.Calls) != 0 {
+	if out.err != nil || json.Unmarshal([]byte(out.stdout), &list) != nil || list.Links["app"].URL != url || len(out.runner.Calls) != 0 {
 		t.Fatalf("links = %q, ran %v, error %v", out.stdout, out.runner.Lines(), out.err)
 	}
 

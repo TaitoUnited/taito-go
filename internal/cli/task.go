@@ -42,6 +42,11 @@ func (app *App) listTasks(config project.Effective) error {
 		list.Tasks = append(list.Tasks, taskEntry{Name: name, Description: task.Description, Image: task.Image, Sources: task.Sources})
 	}
 
+	// A terminal tells why the list is empty; a pipe gets nothing.
+	if len(list.Tasks) == 0 && !app.jsonOutput() && ui.Terminal(app.Stdout) {
+		writeNote(app.Stderr, ui.Muted, "no tasks in %s", filepath.Base(config.Path))
+	}
+
 	return app.write(list, func(out io.Writer) error {
 		if ui.Terminal(out) {
 			table := &ui.Table{}

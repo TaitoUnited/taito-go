@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/ui"
 	"github.com/TaitoUnited/taito-go/internal/workflow"
 )
 
@@ -187,6 +188,12 @@ func (run *runtime) noteLegacyExtensions(chain []string) {
 func (run *runtime) writePlan() error {
 	var entries []planEntry
 
+	planned := run.step()
+	hasArg := func(arg string) bool { return slices.Contains(run.params, arg) }
+	// A command is implemented by a handler, by a step that runs a project
+	// script for it, or by command.finish itself.
+	implemented := os.Getenv("taito_commands_only_chain") != "" || finishesWithoutHandler(run.command, hasArg)
+
 	if chain := os.Getenv("TAITO_GO_CALL_CHAIN"); chain != "" {
 		resolved, err := resolveChain(run.command, strings.Split(chain, "\n"))
 
@@ -194,17 +201,19 @@ func (run *runtime) writePlan() error {
 			return err
 		}
 
-		planned := run.step()
-
 		for _, entry := range resolved {
 			switch {
 			case entry.Step != nil && !entry.Step.Applies(planned):
 				continue
 			case entry.Step != nil:
+				implemented = implemented || slices.Contains(implementingSteps, entry.Step.Plugin+"/"+entry.Step.Name)
 				step := *entry.Step
 				step.Description = step.Describe(planned)
 				entry.Step = &step
 			case legacyExtensionHandler(entry.Path):
+				// A Bash hook may implement the command; the plan cannot
+				// tell.
+				implemented = true
 				entry.Label = "legacy extension handler"
 			}
 
@@ -212,8 +221,20 @@ func (run *runtime) writePlan() error {
 		}
 	}
 
+	if !implemented {
+		// The run would end in command.finish with the same report.
+		planned.streams.Stdout = ui.Writer(planned.streams.Stdout)
+
+		return planned.reportUnknown()
+	}
+
 	return workflow.WritePlan(run.streams.Stdout, run.command, entries)
 }
+
+// implementingSteps are the middleware steps, as PLUGIN/NAME, that can
+// implement a command that no handler implements, by running a project
+// script or command, or by opening a link.
+var implementingSteps = []string{"npm/script", "run/commands.before", "run/commands.after", "links-global/links.open"}
 
 // exportRequirements tells the handlers which shared resources the chain
 // needs.

@@ -110,7 +110,7 @@ func TestExtDatabaseEnv(t *testing.T) {
 
 	got = invoke(t, "", "ext", "database", "env", "database", "-o", "json")
 
-	if got.err != nil || got.stdout != `{"target":"database","type":"pg","name":"main","host":"127.0.0.1","port":"5001","user":"main_app","passwordSecret":"main-db-app.password","username":"main_app"}`+"\n" {
+	if got.err != nil || got.stdout != `{"schemaVersion":1,"target":"database","type":"pg","name":"main","host":"127.0.0.1","port":"5001","user":"main_app","passwordSecret":"main-db-app.password","username":"main_app"}`+"\n" {
 		t.Fatalf("json %q, %v", got.stdout, got.err)
 	}
 

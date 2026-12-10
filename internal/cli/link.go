@@ -61,7 +61,11 @@ func (app *App) linksCommand() *cobra.Command {
 				links = map[string]project.Link{}
 			}
 
-			return app.write(links, func(out io.Writer) error {
+			app.noteMissingLinks(config, len(links))
+
+			list := linkList{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Links: links}
+
+			return app.write(list, func(out io.Writer) error {
 				if ui.Terminal(out) {
 					table := &ui.Table{Tones: []ui.Tone{ui.Accent, ui.Muted}}
 
@@ -91,6 +95,34 @@ func (app *App) linksCommand() *cobra.Command {
 			})
 		},
 	})
+}
+
+// linkList is the JSON form of links.
+type linkList struct {
+	SchemaVersion int                     `json:"schemaVersion"`
+	ConfigPath    string                  `json:"configPath"`
+	Environment   string                  `json:"environment,omitempty"`
+	Links         map[string]project.Link `json:"links"`
+}
+
+// noteMissingLinks tells on stderr why links lists nothing: the links of a
+// migrated project may still be in legacy.variables.link_urls. Without
+// them, a terminal gets a short note and a pipe gets nothing, for scripts.
+func (app *App) noteMissingLinks(config project.Effective, count int) {
+	if count > 0 {
+		return
+	}
+
+	if config.Legacy != nil && strings.TrimSpace(config.Legacy.Variables["link_urls"]) != "" {
+		writeNote(app.Stderr, ui.Warn, "the links of this project are in legacy.variables.link_urls of %s, which only Taito CLI 1.x "+
+			"commands read.\nOpen one with 'taito open NAME:ENV', or move them under links to list them here.", filepath.Base(config.Path))
+
+		return
+	}
+
+	if !app.jsonOutput() && ui.Terminal(app.Stdout) {
+		writeNote(app.Stderr, ui.Muted, "no links in %s", filepath.Base(config.Path))
+	}
 }
 
 // describe returns text followed by its muted description, if it has one.

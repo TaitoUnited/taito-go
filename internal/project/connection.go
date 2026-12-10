@@ -16,19 +16,31 @@ import (
 type Database struct {
 	// Dialect is the database engine.
 	Dialect string `yaml:"dialect" schema:"required,enum=postgres|mysql"`
-	// Host is the address that clients connect to. With a proxy it is the
-	// local end of the proxy, such as `127.0.0.1`.
+	// Host is the address that clients connect to. With a `cloudSQL` or
+	// `kubernetes` proxy it is the local end of the proxy, such as
+	// `127.0.0.1`. With a `local` proxy it is the address inside the network
+	// of the database, such as a Docker Compose service name, which the
+	// Taito CLI 1.x plugins use; the Go database commands connect to
+	// `127.0.0.1` and the published port instead.
 	Host string `yaml:"host" schema:"required"`
 	// Port is the TCP port of `host`. 0 is the same as leaving it out.
+	// With a `local` proxy the Go database commands connect to its port.
 	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"5432 for postgres, 3306 for mysql"`
 	// Name is the name of the database on the server.
 	Name string `yaml:"name" schema:"required"`
-	// User is the user of database connections. Without it the Taito CLI 1.x
+	// User is the user of database connections. When `roles.manager` has
+	// `passwordEnv` or `passwordSecret`, `taito database create`, `drop`,
+	// `recreate` and `kill` connect as the manager for PostgreSQL, and as
+	// `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x
 	// plugins pick a user for each operation, and the Go commands connect as
-	// the default user, then the manager.
+	// the default user, then the manager, except that `create`, `drop`,
+	// `recreate` and `kill` connect to PostgreSQL as the manager.
 	User string `yaml:"user,omitempty" schema:"pattern=noSpace" default:"roles.default.user, then roles.manager.user, then name"`
 	// PasswordEnv names the environment variable that holds the password of
-	// `user`. The database commands fail when it is not set.
+	// `user`, or without `user` of the user that the commands connect as by
+	// default. The database commands fail when it is not set. A command that
+	// connects as another user, such as `taito database create` as the
+	// manager, leaves it out, and the client asks for the password.
 	PasswordEnv string `yaml:"passwordEnv,omitempty" schema:"pattern=variable"`
 	// PasswordSecret names a secret of `secrets` that holds the password of
 	// `user`; the database commands read it from its store. It cannot be
@@ -51,7 +63,7 @@ type Database struct {
 	// directly. `taito database proxy` forwards it to a local port. The other
 	// database commands connect to `host` and `port`, and start the proxy
 	// for the time they run when `host` is this computer and the port is
-	// closed.
+	// closed. With a `local` proxy they connect to `127.0.0.1` and its port.
 	Proxy *DatabaseProxy `yaml:"proxy,omitempty"`
 
 	// The settings of the legacy database plugins, which they read as
@@ -96,10 +108,13 @@ type Database struct {
 type DatabaseRoles struct {
 	// App is the user of the application: it reads and writes data.
 	App DatabaseRole `yaml:"app,omitempty"`
-	// Manager owns the database and its schema, and runs migrations. With a
-	// password setting, `taito database create` creates the users, and for
-	// PostgreSQL the manager creates the database, and `drop`, `recreate`
-	// and `kill` connect as the manager.
+	// Manager owns the database and its schema, and runs migrations.
+	// `taito database create`, `drop`, `recreate` and `kill` connect to a
+	// PostgreSQL database as the manager. When `passwordEnv` or
+	// `passwordSecret` is set, `create` also creates the manager and the
+	// other users with a password setting, and the manager takes precedence
+	// over `user`; without either, `user` takes precedence, and the client
+	// asks for the password of the manager.
 	Manager DatabaseRole `yaml:"manager,omitempty"`
 	// Viewer has read-only access.
 	Viewer DatabaseRole `yaml:"viewer,omitempty"`
@@ -150,6 +165,35 @@ func (db Database) ConnectionUser() string {
 	return cmp.Or(db.User, db.Roles.Default.User, db.Roles.Manager.User, db.Name)
 }
 
+// LifecycleUser is the user that `taito database create`, `drop`,
+// `recreate` and `kill` connect to a PostgreSQL database as when the
+// manager has no password setting: user, then the manager, then the user of
+// the other commands. Like Taito CLI 1.x they run as the manager, the owner
+// of the database, rather than as the default user, who is often the
+// application. An explicit user still comes first: it is the user of every
+// connection, whose password `passwordEnv` and `passwordSecret` hold. A
+// manager with a password setting is the one taito creates, and replaces
+// user for these commands; see DatabaseRoles.Manager.
+func (db Database) LifecycleUser() string {
+	return cmp.Or(db.User, db.Roles.Manager.User, db.ConnectionUser())
+}
+
+// LocalAddress is the loopback address of a database with a local proxy.
+const LocalAddress = "127.0.0.1"
+
+// ClientEndpoint is the address that the Go database commands connect to:
+// host and the TCP port, or for a database with a local proxy, which the
+// commands reach on this computer, the loopback address and the published
+// port. Host stays the address inside the network of the database, for the
+// Taito CLI 1.x plugins.
+func (db Database) ClientEndpoint() (string, int) {
+	if db.Proxy != nil && db.Proxy.Local != nil {
+		return LocalAddress, cmp.Or(db.Proxy.Local.Port, db.TCPPort())
+	}
+
+	return db.Host, db.TCPPort()
+}
+
 // DatabaseTLS holds the certificate files of a TLS connection, relative to
 // the project root.
 type DatabaseTLS struct {
@@ -177,14 +221,16 @@ type DatabaseProxy struct {
 	CloudSQL *CloudSQLProxy `yaml:"cloudSQL,omitempty"`
 	// Kubernetes forwards a port of a pod with kubectl port-forward.
 	Kubernetes *KubernetesProxy `yaml:"kubernetes,omitempty"`
-	// Local marks a database that already listens on a local port, such as
-	// one that Docker Compose publishes.
+	// Local marks a database that this computer already publishes on a
+	// local port, such as one that Docker Compose publishes. The Go database
+	// commands connect to `127.0.0.1` and its port, and `taito database
+	// proxy` prints that address.
 	Local *LocalProxy `yaml:"local,omitempty"`
 }
 
-// LocalProxy is a database that already listens on a local port.
+// LocalProxy is a database that this computer publishes on a local port.
 type LocalProxy struct {
-	// Port is the published local port.
+	// Port is the published port on `127.0.0.1`.
 	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"the port of the database"`
 }
 

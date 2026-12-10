@@ -6,11 +6,13 @@ import (
 	"strings"
 )
 
-// LocalEndpoint describes an already published Compose database port.
+// LocalEndpoint describes an already published Compose database port, for
+// the text that tells how to connect to it. The JSON form of 'taito
+// database proxy' is its own type in the cli package.
 type LocalEndpoint struct {
-	Host string `json:"host"`
-	Port string `json:"port"`
-	Name string `json:"database"`
+	Host string
+	Port string
+	Name string
 }
 
 const LoopbackAddress = "127.0.0.1"

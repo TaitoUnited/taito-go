@@ -37,8 +37,11 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 			}
 
 			if !yes {
+				// The address that the command connects to, which for a
+				// local proxy is not host.
 				db := config.Databases[alias]
-				address := net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort()))
+				host, port := db.ClientEndpoint()
+				address := net.JoinHostPort(host, strconv.Itoa(port))
 
 				if err := app.confirmChange(cmd, fmt.Sprintf("%s database %q at %s", cmd.Name(), db.Name, address)); err != nil {
 					return err

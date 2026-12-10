@@ -325,7 +325,7 @@ databases:
 		runs []string
 	}{
 		{name: "published", text: "- port: 15432"},
-		{name: "json", args: []string{"--output=json"}, text: `"host":"127.0.0.1","port":"15432","database":"demo"`},
+		{name: "json", args: []string{"--output=json"}, text: `"host":"127.0.0.1","port":15432,"database":"demo"}`},
 		{name: "run", args: []string{"--", "client", "two words"}, runs: []string{"client 'two words'"}},
 		{name: "plan", args: []string{"--plan", "--output=json", "--", "client", "two words"}, text: `"arguments":["client","two words"]`},
 	} {
@@ -345,6 +345,28 @@ databases:
 				t.Fatalf("command does not run in the current directory: %q, %+v", out.stdout, out.runner.Calls)
 			}
 		})
+	}
+
+	out := invoke(t, config, "database", "proxy", "app", "--output=json")
+
+	if !strings.HasPrefix(out.stdout, `{"schemaVersion":1,"configPath":`) {
+		t.Errorf("JSON without a schema version and configuration: %q", out.stdout)
+	}
+
+	// The other database commands connect where the proxy says, not to the
+	// host inside the Compose network.
+	for _, command := range []string{"connect", "status", "dump", "create", "drop", "kill"} {
+		args := []string{"database", command, "--plan", "app"}
+
+		if command == "dump" {
+			args = append(args, "dump.sql")
+		}
+
+		out := invoke(t, config, args...)
+
+		if out.err != nil || !strings.Contains(out.stdout, "-h 127.0.0.1 -p 15432") || strings.Contains(out.stdout, "-h db") {
+			t.Errorf("%s: %q, %v", command, out.stdout, out.err)
+		}
 	}
 
 	// Nothing forwards another port to a local proxy.
@@ -783,6 +805,30 @@ databases:
 				t.Fatal("authenticated execution did not receive the password")
 			}
 		})
+	}
+}
+
+// TestDatabaseLifecycleConfirmationNamesTheClientEndpoint asks about the
+// address that the command connects to: for a local proxy, the published
+// port on 127.0.0.1 rather than the host inside the Compose network.
+func TestDatabaseLifecycleConfirmationNamesTheClientEndpoint(t *testing.T) {
+	const config = `version: 1
+databases:
+  app: {dialect: postgres, host: db, name: demo, user: admin, proxy: {local: {port: 15432}}}
+`
+
+	t.Setenv("TAITO_CONTEXT", "")
+	t.Setenv("taito_mode", "")
+
+	previous := stdinIsTerminal
+	stdinIsTerminal = func(io.Reader) bool { return true }
+
+	t.Cleanup(func() { stdinIsTerminal = previous })
+
+	out := invoke(t, config, "database", "drop", "app")
+
+	if !errors.Is(out.err, errCancelled) || len(out.runner.Calls) != 0 || !strings.Contains(out.stderr, `drop database "demo" at 127.0.0.1:15432?`) {
+		t.Errorf("drop: %q, ran %q: %v", out.stderr, out.runner.Text(), out.err)
 	}
 }
 

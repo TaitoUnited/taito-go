@@ -189,6 +189,12 @@ Secrets never pass through arguments. `secret get` reads the variable that
 application user, or with `--role manager` the manager user, which owns the
 schema, such as for migrations.
 
+`database_host` and `database_port` are the `host` and `port` of the
+database, which the Taito CLI 1.x plugins use too. For a database with a
+`local` proxy they are the address inside the Compose network, where a step of
+a local database command runs, not the `127.0.0.1` and published port that
+the Go database commands connect to.
+
 `--password` adds `database_password`: declare the secret of the password
 (`passwordSecret` or `managerPasswordSecret` in the context) in `secretEnv`.
 

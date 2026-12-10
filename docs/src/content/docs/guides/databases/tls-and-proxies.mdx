@@ -131,22 +131,29 @@ A proxy has exactly one of `cloudSQL`, `kubernetes` and `local`.
 
   </TabItem>
   <TabItem label="Local">
-    `local` marks a database that already listens on a local port, such as
-    one that Docker Compose publishes. `taito database proxy` then only prints
+    `local` marks a database that your computer already publishes on a local
+    port, such as one that Docker Compose publishes. The database commands
+    connect to `127.0.0.1` and that port. `taito database proxy` only prints
     the connection details, and runs a command after `--` directly.
 
     ```yaml title="taito.yaml"
     databases:
       app:
         dialect: postgres
-        host: 127.0.0.1
+        host: example-database
+        port: 5432
         name: example
         proxy:
           local:
-            port: 5432
+            port: 6000
     ```
 
-    `port` defaults to the port of the database.
+    Here `host` and `port` are the address of the Compose service inside the
+    Compose network, which the Taito CLI 1.x plugins use. The Go database
+    commands run on your computer, or in a tools container on its network,
+    where the service name does not resolve, so they connect to
+    `127.0.0.1:6000`. TLS settings apply unchanged. `proxy.local.port`
+    defaults to the port of the database.
 
   </TabItem>
 </Tabs>

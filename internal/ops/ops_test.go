@@ -185,6 +185,70 @@ func TestDatabaseConnectionUser(t *testing.T) {
 	}
 }
 
+// TestDatabaseLifecycleUser runs create, drop, recreate and kill on
+// PostgreSQL as the manager, like Taito CLI 1.x, even when the manager has
+// no password setting; an explicit user comes first. The password settings
+// of the database belong to its user, so the manager gets none and psql
+// asks for it. MySQL keeps the user of the other commands.
+func TestDatabaseLifecycleUser(t *testing.T) {
+	providers := Providers{LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" }}
+
+	for _, test := range []struct {
+		dialect, user string
+		roles         project.DatabaseRoles
+		want          string
+		password      string
+	}{
+		{"postgres", "", project.DatabaseRoles{Default: project.DatabaseRole{User: "app"}, Manager: project.DatabaseRole{User: "mgr"}}, "mgr", ""},
+		{"postgres", "u", project.DatabaseRoles{Default: project.DatabaseRole{User: "app"}, Manager: project.DatabaseRole{User: "mgr"}}, "u", "secret"},
+		{"postgres", "", project.DatabaseRoles{Manager: project.DatabaseRole{User: "mgr"}}, "mgr", "secret"},
+		{"postgres", "", project.DatabaseRoles{Default: project.DatabaseRole{User: "app"}}, "app", "secret"},
+		{"mysql", "", project.DatabaseRoles{Default: project.DatabaseRole{User: "app"}, Manager: project.DatabaseRole{User: "mgr"}}, "app", "secret"},
+	} {
+		for _, operation := range []string{"create", "drop", "recreate", "kill"} {
+			if operation == "kill" && test.dialect == "mysql" {
+				continue
+			}
+
+			config := fixture()
+			db := config.Databases["main"]
+			db.Dialect, db.User, db.Roles, db.Proxy = test.dialect, test.user, test.roles, nil
+			config.Databases["main"] = db
+
+			steps, err := providers.DatabaseLifecycle(context.Background(), config, "main", operation, true)
+
+			if err != nil || len(steps) == 0 {
+				t.Fatalf("%s %+v: %v", operation, test, err)
+			}
+
+			for _, step := range steps {
+				line := process.QuoteArgs(step.Arguments)
+				password := ""
+
+				for _, variable := range step.Secrets {
+					if value, ok := strings.CutPrefix(variable, "PGPASSWORD="); ok {
+						password = value
+					}
+
+					if value, ok := strings.CutPrefix(variable, "MYSQL_PWD="); ok {
+						password = value
+					}
+				}
+
+				user := "-U " + test.want
+
+				if test.dialect == "mysql" {
+					user = "-u " + test.want
+				}
+
+				if !strings.Contains(line, user) || password != test.password {
+					t.Errorf("%s %+v: %s, password %q", operation, test, line, password)
+				}
+			}
+		}
+	}
+}
+
 func TestSecretVariableRejectsNullBytes(t *testing.T) {
 	runner := &processtest.Runner{}
 	encoded := base64.StdEncoding.EncodeToString([]byte("a\x00b"))

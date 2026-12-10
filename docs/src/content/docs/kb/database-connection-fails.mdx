@@ -4,8 +4,9 @@ description: You see these errors when taito database connect cannot reach a dat
 ---
 
 `taito database connect` and the other database commands connect to the
-`host` and `port` of the database in `taito.yaml`, as its `user`. For a remote
-database they start its proxy first. A connection fails when one of those
+`host` and `port` of the database in `taito.yaml`, as its `user`, or to
+`127.0.0.1` and the port of a `local` proxy. For a remote database they start
+its proxy first. A connection fails when one of those
 parts is missing: the password, the proxy or the TLS settings.
 
 Start by looking at what the command would run, and at the settings it uses:
@@ -38,11 +39,21 @@ Neither `passwordEnv` nor `passwordSecret` is set, so the client uses its own
 password file, such as `~/.pgpass`, or prompts. Add one of the two settings
 to the database.
 
+`taito database create`, `drop`, `recreate` and `kill` connect to PostgreSQL
+as `roles.manager.user` when the database has no `user`. The password
+settings of the database belong to its other user, so the client asks for the
+password of the manager unless `roles.manager` has `passwordEnv` or
+`passwordSecret`. `--plan` shows the user after `-U`.
+
 ## Nothing listens on the local port
 
 A `connection refused` on `127.0.0.1` means that no proxy is running. A
 database command starts a proxy only when the database has a `cloudSQL` or
 `kubernetes` proxy and `host` is this computer.
+
+For a database with a `local` proxy, nothing publishes the port: start the
+Compose services with `taito compose start`, and check that `proxy.local.port`
+is the port that Compose publishes for the database.
 
 For another client, such as a GUI tool or a script, start the proxy yourself
 and use its port:

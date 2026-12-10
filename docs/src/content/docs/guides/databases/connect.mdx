@@ -30,7 +30,7 @@ version: 1
 databases:
   app:
     dialect: postgres
-    host: 127.0.0.1
+    host: example-database
     port: 5432
     name: example
     user: example_app
@@ -43,6 +43,7 @@ environments:
   dev:
     databases:
       app:
+        host: 127.0.0.1
         port: 5433
         name: example_dev
         proxy:
@@ -54,11 +55,16 @@ environments:
 ```
 
 `host` and `port` are where the client connects. For a remote database behind
-a proxy, that is the local end of the proxy.
+a `cloudSQL` or `kubernetes` proxy, that is the local end of the proxy.
 
-Here the local database is a Docker Compose service that publishes port 5432.
-In `dev` it is a Cloud SQL instance that `cloud-sql-proxy` forwards to local
-port 5433, so that both can run at the same time.
+Here the local database is the Docker Compose service `example-database`, which
+publishes port 5432 on your computer. A `local` proxy says so: the database
+commands connect to `127.0.0.1` and the port of `proxy.local`, because the
+service name resolves only inside the Compose network. `host` and `port` stay
+the address inside that network, which the Taito CLI 1.x plugins use.
+
+In `dev` the database is a Cloud SQL instance that `cloud-sql-proxy` forwards
+to local port 5433, so that both can run at the same time.
 
 ## Connect to a database
 
@@ -142,8 +148,20 @@ No database proxy required. Just connect with the following details:
 - database: example
 ```
 
-With `--output json`, the same details are printed as
-`{"host":"127.0.0.1","port":"5432","database":"example"}`.
+With `--output json`, the same details are printed as JSON. `port` is a
+number:
+
+```json
+{
+  "schemaVersion": 1,
+  "configPath": "/home/me/example/taito.yaml",
+  "host": "127.0.0.1",
+  "port": 5432,
+  "database": "example"
+}
+```
+
+With `--env`, the JSON also has `environment`.
 
 ### Connect a GUI tool
 

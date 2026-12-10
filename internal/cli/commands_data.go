@@ -96,8 +96,10 @@ func (app *App) databaseCommand() *cobra.Command {
 				"taito database restore --env dev database backup.dump",
 			), confirmFlag)),
 		described("Create creates the database of a target on its server: with psql for PostgreSQL, connecting to\n"+
-			"the maintenanceDatabase of the target, and with mysql for MySQL. It connects as the user of the\n"+
-			"target, and creates no users or grants.\n\n"+
+			"the maintenanceDatabase of the target, and with mysql for MySQL. For PostgreSQL it connects as the\n"+
+			"user setting of the target, and without one as roles.manager.user, the owner of the database, like\n"+
+			"drop, recreate and kill; the client asks for the password of a manager without a password setting.\n"+
+			"For MySQL it connects as the user of the target. It creates no users or grants.\n\n"+
 			"When roles.manager of the database has a passwordEnv or passwordSecret, create also manages the\n"+
 			"users. It first creates the manager and the app and viewer that have a password setting, or gives\n"+
 			"existing ones their passwords, as masterUser, or as the user of the target without one. For\n"+
@@ -168,7 +170,8 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 	}
 
 	if changesDatabase[cmd.Name()] && !yes && !app.plan && config.Environment != "" && config.Environment != "local" {
-		address := net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort()))
+		host, port := db.ClientEndpoint()
+		address := net.JoinHostPort(host, strconv.Itoa(port))
 		change := fmt.Sprintf("%s %s into database %q at %s (%s)", cmd.Name(), filepath.Base(request.File), db.Name, address, config.Environment)
 
 		if err := app.confirmChange(cmd, change); err != nil {
@@ -410,6 +413,17 @@ func splitAtDash(cmd *cobra.Command, args []string) (before, after []string, das
 	return args[:dash], args[dash:], true
 }
 
+// databaseEndpoint is the JSON form of 'taito database proxy' for a
+// database with a local proxy: where clients connect to it.
+type databaseEndpoint struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	ConfigPath    string `json:"configPath"`
+	Environment   string `json:"environment,omitempty"`
+	Host          string `json:"host"`
+	Port          int    `json:"port"`
+	Database      string `json:"database"`
+}
+
 // runDatabaseProxy publishes the database on a local port. With command,
 // the proxy runs until command exits; command runs in the current
 // directory for every kind of proxy.
@@ -420,11 +434,10 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 		return fmt.Errorf("configure a proxy for database target %q in %s", args[0], config.Path)
 	}
 
-	port := strconv.Itoa(db.TCPPort())
-
-	if local := db.Proxy.Local; local != nil && local.Port != 0 {
-		port = strconv.Itoa(local.Port)
-	}
+	// A local proxy publishes the database at its client endpoint; the
+	// other proxies forward it to the port of the database by default.
+	_, published := db.ClientEndpoint()
+	port := strconv.Itoa(published)
 
 	if len(args) == 2 {
 		var err error
@@ -450,9 +463,12 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 			return app.execute(cmd.Context(), config, steps)
 		}
 
-		endpoint := database.PublishedEndpoint(port, db.Name)
+		endpoint := databaseEndpoint{
+			SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
+			Host: project.LocalAddress, Port: published, Database: db.Name,
+		}
 
-		return app.write(endpoint, endpoint.Write)
+		return app.write(endpoint, database.PublishedEndpoint(port, db.Name).Write)
 	}
 
 	// A running proxy prints the proxy's own output, not JSON.

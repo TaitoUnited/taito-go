@@ -207,7 +207,9 @@ func (providers Providers) WriteSecret(ctx context.Context, config project.Effec
 }
 
 // DatabaseConnection describes how to reach the database with the given
-// alias. Without credentials the password is left empty.
+// alias: at its client endpoint, which for a database with a local proxy is
+// the published port on this computer, as the user of the database
+// commands. Without credentials the password is left empty.
 func (providers Providers) DatabaseConnection(ctx context.Context, config project.Effective, alias string, credentials bool) (database.Connection, error) {
 	db, ok := config.Databases[alias]
 
@@ -215,8 +217,9 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 		return database.Connection{}, fmt.Errorf("configure database target %q in %s", alias, config.Path)
 	}
 
+	host, port := db.ClientEndpoint()
 	connection := database.Connection{
-		Directory: config.Directory, Name: db.Name, Host: db.Host, Port: strconv.Itoa(db.TCPPort()),
+		Directory: config.Directory, Name: db.Name, Host: host, Port: strconv.Itoa(port),
 		Credentials:        database.Credentials{User: db.ConnectionUser()},
 		PasswordConfigured: db.PasswordEnv != "" || db.PasswordSecret != "",
 	}
@@ -333,8 +336,10 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 // database with the given alias, or end its sessions. For a database with
 // managed users, create also creates the users and grants them their
 // privileges, and the other operations run as the manager for PostgreSQL
-// and as the administrator for MySQL. Without credentials the commands are
-// for a plan.
+// and as the administrator for MySQL. Otherwise they run as the
+// LifecycleUser for PostgreSQL, and as the user of the other commands for
+// MySQL, where only an administrator may create a database. Without
+// credentials the commands are for a plan.
 func (providers Providers) DatabaseLifecycle(ctx context.Context, config project.Effective, alias, operation string, credentials bool) ([]process.Command, error) {
 	roles, managed, err := providers.databaseRoles(ctx, config, alias, credentials)
 
@@ -342,15 +347,29 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 		return nil, err
 	}
 
+	db := config.Databases[alias]
+	user := db.ConnectionUser()
+
+	if db.Dialect == "postgres" {
+		user = db.LifecycleUser()
+	}
+
 	// With managed users, the manager runs what the user of the database
-	// otherwise does.
-	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && !managed)
+	// otherwise does. The password settings of the database are those of
+	// its user, so another user, such as an unmanaged manager, has none:
+	// the client asks for the password, or psql reads PGPASSWORD.
+	own := user == db.ConnectionUser()
+	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && !managed && own)
 
 	if err != nil {
 		return nil, err
 	}
 
-	db := config.Databases[alias]
+	if !own {
+		connection.Credentials = database.Credentials{User: user}
+		connection.PasswordConfigured = false
+	}
+
 	lifecycle := func(operation string) ([]process.Command, error) {
 		request := database.Lifecycle{Dialect: db.Dialect, Operation: operation, MaintenanceDatabase: db.MaintenanceDatabase}
 		command, err := request.Command(connection)

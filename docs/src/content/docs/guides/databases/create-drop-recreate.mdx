@@ -23,8 +23,18 @@ its server, and `taito database kill` disconnects its sessions.
 - The connection user may create and drop databases. In PostgreSQL it needs
   the `CREATEDB` privilege, and ownership of the database to drop it. In MySQL
   it needs the `CREATE` and `DROP` privileges.
-- Taito connects as the same user as the other database commands; see
+- You know which user Taito connects as. For PostgreSQL it is `user` when the
+  database sets it, otherwise `roles.manager.user`, the owner of the
+  database, as in Taito CLI 1.x, and without a manager the user of the other
+  database commands. When `roles.manager` has `passwordEnv` or
+  `passwordSecret`, the manager comes before `user`. For MySQL it is the user
+  of the other database commands, or `masterUser` when `roles.manager` has a
+  password setting. See
   [Database users and roles](/guides/databases/users-and-roles/).
+- You can give the password. The password settings of the database
+  (`passwordEnv`, `passwordSecret`) belong to its `user`. When Taito connects
+  as a manager without `passwordEnv` or `passwordSecret`, the client asks for
+  the password, or reads it from `PGPASSWORD`.
 
 ## Start over with an empty local database
 
@@ -76,7 +86,7 @@ its server, and `taito database kill` disconnects its sessions.
 
 The commands create or drop only the database and run no migrations. They
 create users and grant privileges only for a database whose `roles.manager`
-has a password setting; see
+has `passwordEnv` or `passwordSecret`; see
 [Create the users with the database](/guides/databases/users-and-roles/#create-the-users-with-the-database).
 
 ## Confirm in scripts and CI/CD

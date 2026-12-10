@@ -147,8 +147,8 @@ taito database migrate deploy app-admin
 ## Create the users with the database
 
 `taito database create` can create the users of a database and grant them
-their privileges, by the conventions of Taito CLI 1.x. Give the manager a
-password setting to turn this on:
+their privileges, by the conventions of Taito CLI 1.x. Give the manager
+`passwordEnv` or `passwordSecret` to turn this on:
 
 ```yaml title="taito.yaml" {8-19}
 databases:
@@ -247,13 +247,18 @@ as the manager for PostgreSQL, and `recreate` grants the privileges again. For
 MySQL they connect as `masterUser`, and the privileges of the users stay when
 the database is dropped.
 
+On PostgreSQL, an unmanaged manager, one with `roles.manager.user` but neither
+`passwordEnv` nor `passwordSecret`, still runs `taito database create`, `drop`,
+`recreate` and `kill` when the database has no `user`. Taito then creates no
+users, and the client asks for the password of the manager.
+
 `--plan` shows the commands and the SQL of the database. It does not show the
 SQL that creates the users, which holds their passwords.
 
 Run migrations as the manager, so that the `app` and the `viewer` get their
 privileges on the tables. Add a target for it as in
 [Use another user for administrative work](#use-another-user-for-administrative-work),
-with `user` and the password setting of the manager.
+with `user` and the `passwordEnv` or `passwordSecret` of the manager.
 
 ## Settings for Taito CLI 1.x
 

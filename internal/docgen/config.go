@@ -113,8 +113,15 @@ func sectionPage(section field, order int) (string, error) {
 
 	description := describe(section)
 	guide := sectionGuides[section.name]
-	p.frontMatter(section.name, "The "+section.name+" section of taito.yaml: "+lowerFirst(firstSentence(description)), order)
-	p.paragraph(codify(description, nil))
+	// The first sentence is the lede of the page, under its title; the
+	// text continues from there.
+	lede := firstSentence(description)
+	p.frontMatter(section.name, strings.ReplaceAll(lede, "`", ""), order)
+
+	if rest := strings.TrimSpace(strings.TrimPrefix(joinLines(description), lede)); rest != "" {
+		p.paragraph(codify(rest, nil))
+	}
+
 	p.markdown(guide.intro)
 
 	switch {
@@ -151,22 +158,14 @@ func sectionPage(section field, order int) (string, error) {
 	return p.String(), nil
 }
 
-// lowerFirst lowers the first letter of a sentence, for use after a colon.
-func lowerFirst(text string) string {
-	if text == "" {
-		return text
-	}
-
-	return strings.ToLower(text[:1]) + text[1:]
-}
-
 func environmentsPage(order int) string {
 	var p page
 
 	guide := sectionGuides["environments"]
 
-	p.frontMatter("environments", "The environments section of taito.yaml: "+lowerFirst(firstSentence(environmentsDoc)), order)
-	p.paragraph(codify(environmentsDoc, nil))
+	lede := firstSentence(environmentsDoc)
+	p.frontMatter("environments", lede, order)
+	p.paragraph(codify(strings.TrimSpace(strings.TrimPrefix(joinLines(environmentsDoc), lede)), nil))
 	p.markdown(guide.intro)
 	p.paragraph("Commands select an environment with `--env`. Without it they use the base configuration, " +
 		"which usually describes local development. `taito config explain --env NAME` shows the result of the overrides.")

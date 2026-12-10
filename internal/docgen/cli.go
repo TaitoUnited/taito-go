@@ -298,24 +298,40 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 	for order, entry := range cliPages {
 		var p page
 
+		// The description is the lede of the page, under its title, so
+		// the text starts with the introduction.
 		p.frontMatter(entry.title, entry.description, order+10)
-		p.paragraph(entry.description)
 		p.markdown(entry.intro)
-		p.markdown("Every command also takes the [global options](" + SiteBase + "reference/cli/global-options/).")
 
-		var rows [][]string
+		var (
+			rows  [][]string
+			local [][]string
+			found []*cobra.Command
+		)
 
 		for _, cmd := range commands(root) {
 			if !slices.Contains(entry.commands, group(cmd)) {
 				continue
 			}
 
+			found = append(found, cmd)
+			anchor := slug(commandPath(cmd))
+			link := fmt.Sprintf("[`%s`](%sreference/cli/%s/#%s)", commandPath(cmd), SiteBase, entry.file, anchor)
+			rows = append(rows, []string{link, cell(cmd.Short + "."), features(cmd)})
+			local = append(local, []string{fmt.Sprintf("[`%s`](#%s)", commandPath(cmd), anchor), cell(cmd.Short + "."), features(cmd)})
+		}
+
+		// A page of several commands starts with a table of them.
+		if len(found) > 1 {
+			p.table([]string{"Command", "What it does", "Supports"}, local)
+		}
+
+		p.markdown("Every command also takes the [global options](" + SiteBase + "reference/cli/global-options/).")
+
+		for _, cmd := range found {
 			if err := writeCommand(&p, cmd); err != nil {
 				return nil, err
 			}
-
-			link := fmt.Sprintf("[`%s`](%sreference/cli/%s/#%s)", commandPath(cmd), SiteBase, entry.file, slug(commandPath(cmd)))
-			rows = append(rows, []string{link, cell(cmd.Short + "."), features(cmd)})
 		}
 
 		p.related(entry.related)

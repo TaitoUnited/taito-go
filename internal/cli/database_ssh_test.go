@@ -33,7 +33,7 @@ environments:
 `
 
 // sshTunnelArguments are the arguments of the SSH tunnel of sshProxyConfig.
-const sshTunnelArguments = "-N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 " +
+const sshTunnelArguments = "-N -o BatchMode=yes -o ConnectTimeout=15 -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 " +
 	"-o ServerAliveCountMax=3 -o ControlPath=none -L 127.0.0.1:6432:127.0.0.1:5432 deploy@app1.example.com"
 
 // fakeSSH puts an ssh on PATH that records its arguments in started, and

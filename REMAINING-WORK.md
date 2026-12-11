@@ -4,11 +4,15 @@ What is left before the Go version of Taito CLI replaces 1.x. The Go version now
 
 ## 1. Verify in real projects
 
-Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state, the `kubernetes`, `helm` and Kubernetes `secret` commands and the Helm steps of the workflows against a k3s cluster, the `compose` and `task` commands against real Docker Compose, and the `compose` steps of `deploy`, the `compose` commands with `--env` and `compose copy-secrets` against a Docker engine in a local container reached over SSH.
+Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state, the `kubernetes`, `helm` and Kubernetes `secret` commands and the Helm steps of the workflows against a k3s cluster, the `compose` and `task` commands against real Docker Compose, the `compose` steps of `deploy`, the `compose` commands with `--env` and `compose copy-secrets` against a Docker engine in a local container reached over SSH, and the `database` commands through an SSH tunnel to OpenSSH in a container and to that Docker server.
 
 - **Local commands first:** `doctor`, `config validate/explain/migrate`, `compose`, `task`, `links`, `database` against a local proxy. Follow the [development setup](docs/src/content/docs/contributing/development-setup.mdx) page to run a build against a project.
 - **Remote environments:** `environment apply/destroy`, `deploy`, `image`, `helm`, `terraform`, `kubernetes`, `cloud-run`, `secret`, on one non-production environment per provider that projects actually use.
-- **Compose on a real server:** `deploy` with a `compose: up` step, `compose copy-secrets` and the `compose` commands with `--env` against a real Linux server over SSH, with secrets from Google Secret Manager, a private registry and a non-root container user. Only a local `docker:dind` container with sshd has run them (`test/integration/compose_ssh_test.go`); the server, a real `~/.ssh/config` with an SSH agent, `ProxyJump` and the host key prompt of a first connection are untried.
+- **A real Linux server over SSH** (both marked Experimental in the docs):
+  - Compose: `deploy` with a `compose: up` step, `compose copy-secrets` and the `compose` commands with `--env`, with secrets from Google Secret Manager, a private registry and a non-root container user. Only a local `docker:dind` container with sshd has run them (`test/integration/compose_ssh_test.go`).
+  - The database tunnel (`databases.NAME.proxy.ssh`): only OpenSSH in an `alpine` container (`test/integration/ssh_test.go`, in host mode and in container mode on the host and bridge networks, OrbStack on macOS) and the PostgreSQL of a Compose deployment on the `docker:dind` server (`compose_ssh_test.go`) have run it. MySQL through the tunnel, Docker Desktop and Linux are untried. On Linux with a forced `bridge` network the tool containers cannot reach the tunnel, which listens on `127.0.0.1`, as with other local ports (see "Tools in a container or on the host").
+  - For both: a real `~/.ssh/config` with keys in `ssh-agent` or the macOS keychain, a jump host (`ProxyJump`), and the failure on the unknown host key of a first connection (Taito's own ssh calls run with `BatchMode=yes`; the ssh that `docker --host ssh://` runs does not, and may ask).
+  - Then remove the Experimental badges: the provider page `providers/linux-ssh.mdx` and its row in "Provider status", the SSH tab of `guides/databases/tls-and-proxies.mdx` and the recipe `remote-database-proxy.mdx`.
 - **Zones:** the 1.x `zone` commands through the compatibility runtime.
 - **Secret handling:** compare against commit `53c1e752`, the last commit before the secret steps moved to Go.
 - **One project with only `taito.yaml`:** convert it with `taito config migrate --write` and remove `taito-config.sh`.
@@ -306,16 +310,20 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   as a `compose.registry` setting that pipes a token from a secret to
   `docker login --password-stdin` over SSH.
 
-#### No database tunnel to a Compose server (gap)
+#### The SSH tunnel of a database does not default to `compose.host` (polish)
 
-- **Symptom:** to reach the database of an environment on a Compose
-  server, you open `ssh -L` yourself and mark the database `proxy.local`,
-  as the [Linux hosts over SSH](docs/src/content/docs/providers/linux-ssh.mdx)
-  page describes. 1.x opened the tunnel with the `ssh` plugin.
-- **Where:** `internal/database` and `internal/project/connection.go`.
-  An SSH tunnel proxy (`databases.NAME.proxy.ssh`) is being built
-  separately; when it lands, derive its default destination from
-  `compose.host` and update the provider page.
+- **Symptom:** for the database of an environment on a Compose server,
+  `proxy.ssh.server` repeats the server of `compose.host`, without its port.
+- **Where:** `SSHProxy` in `internal/project/connection.go`, `DatabaseProxy`
+  in `internal/ops/providers.go`.
+- **Fix:** considered and left out for now. A default would need
+  `proxy.ssh.server` to become optional only where `compose.host` is set,
+  the port of `compose.host` passed to the tunnel as `-p` (the tunnel takes
+  no port today), and a rule for which wins in `config explain`. The
+  explicit setting also keeps a database on another host, such as a managed
+  database behind the same bastion, from silently going through the Compose
+  server. Revisit when real projects repeat it; until then the docs use an
+  SSH config `Host` in both settings.
 
 #### Secrets on a Compose server are readable by the SSH user only (known limit)
 
@@ -325,6 +333,46 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Where:** `compose.Host.WriteSecret` in `internal/compose/host.go`.
 - **Fix:** if projects need it, add `compose.secrets.group` or a mode,
   applied with `chgrp`/`chmod` in the same script.
+
+#### Completion does not offer the short commands of a Compose server (polish)
+
+- **Symptom:** `taito start:prod`, `stop:prod`, `down:prod` and
+  `logs:web:prod` run Compose on the server of an environment with
+  `compose.host`, but shell completion offers only `status:prod`: the
+  suggestions skip the local-only commands for environments and list the
+  targets of Kubernetes and Cloud Run only.
+- **Where:** `shortSuggestions` in `internal/cli/short.go`.
+- **Fix:** for an environment with `compose.host`, offer every workload
+  short command with `:ENV`, and the Compose targets with `:TARGET:ENV`.
+
+#### Stopping the containers on a Compose server asks nothing (open question)
+
+- **Symptom:** `taito compose stop --env prod` (and `stop:prod`) stops the
+  production containers without confirmation; only `down`, `recreate` and
+  `--clean` ask. `restart` replaces them without asking too.
+- **Where:** `confirmCompose` in `internal/cli/commands_workload.go`.
+- **Fix:** decide whether `stop` on a server should ask like `down`.
+
+#### The ssh of Docker may still ask (known limit)
+
+- **Symptom:** Taito runs its own ssh calls (secret copy, database tunnel)
+  with `BatchMode=yes` and `ConnectTimeout=15`, but `docker --host ssh://`
+  starts ssh itself, with only `ConnectTimeout=30`. With a key that has a
+  passphrase and no agent, the secret copy of a deployment fails, while
+  the Docker calls of `taito compose` may prompt on a terminal.
+  Without a terminal ssh fails rather than waits.
+- **Where:** the Docker CLI connection helper; `compose.Request.Plan`.
+- **Fix:** none in Taito short of a wrapper ssh; document `BatchMode yes`
+  for the server in `~/.ssh/config` if it matters.
+
+#### `compose.host` refuses SSH config aliases with an underscore (polish)
+
+- **Symptom:** `ParseHost` accepts host names of letters, digits, dots and
+  hyphens, so `ssh://deploy@my_server`, a valid `Host` alias of
+  `~/.ssh/config`, is refused. `proxy.ssh.server` accepts it.
+- **Where:** `sshHostname` in `internal/compose/host.go`.
+- **Fix:** allow underscores (Docker passes the name to ssh unchanged)
+  after checking that `docker --host` accepts them.
 
 #### Each Docker call opens its own SSH connection (polish)
 
@@ -523,25 +571,6 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   in `internal/cli/commands_data.go`.
 - **Fix:** add the proxies that projects need; show the proxy command as a
   step of the plan.
-
-#### The SSH tunnel is not verified against a real server (verification)
-
-- **Symptom:** the `ssh` proxy (`databases.NAME.proxy.ssh`, marked
-  Experimental in the docs) is tested with unit tests and in
-  `test/integration/ssh_test.go` against OpenSSH in an `alpine` container,
-  with a key of the test and an SSH config that a wrapper passes with `-F`,
-  in host mode and in container mode on the host and bridge networks
-  (OrbStack on macOS). Not tried: a real server, a jump host (`ProxyJump`),
-  keys in `ssh-agent` or the macOS keychain, MySQL through the tunnel,
-  Docker Desktop and Linux. On Linux with a forced `bridge` network the
-  tool containers cannot reach the tunnel, which listens on `127.0.0.1`,
-  as with other local ports (see "Tools in a container or on the host").
-- **Where:** `internal/database/ssh.go`, `DatabaseProxy` in
-  `internal/ops/providers.go`.
-- **Fix:** connect to a database of a real server through the tunnel, also
-  through a jump host, then remove "Experimental" from the SSH tab of
-  `guides/databases/tls-and-proxies.mdx` and the recipe
-  `remote-database-proxy.mdx`.
 
 ### Build and deploy
 

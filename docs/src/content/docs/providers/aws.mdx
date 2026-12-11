@@ -142,9 +142,12 @@ details.
 
 - `taito secret read`, `secret write` and `secret generate` cannot reach
   Secrets Manager or Parameter Store. Use `aws secretsmanager` or `aws ssm`.
-- There is no Go database proxy for private RDS instances. Open an AWS Systems
-  Manager port forward or an SSH tunnel yourself and mark the database
-  `proxy.local`, or use a `kubernetes` proxy to a pod that can reach it.
+- There is no Go database proxy for private RDS instances through AWS Systems
+  Manager. Use an
+  [`ssh` proxy](/guides/databases/tls-and-proxies/#choose-a-proxy-provider)
+  through a bastion host, a `kubernetes` proxy to a pod that can reach the
+  instance, or open a Systems Manager port forward yourself and mark the
+  database `proxy.local`.
 - Lambda functions, S3 assets and CloudFront have no Go commands.
 - **`error: context "acme-dev" does not exist`** Run
   `aws eks update-kubeconfig` with the same `--alias`, or check the names with

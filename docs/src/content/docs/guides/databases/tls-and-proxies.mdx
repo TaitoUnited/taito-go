@@ -167,7 +167,7 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
     connection to `127.0.0.1:5432` on `app1.example.com`:
 
     ```text
-    ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ControlPath=none -L 127.0.0.1:6432:127.0.0.1:5432 deploy@app1.example.com
+    ssh -N -o BatchMode=yes -o ConnectTimeout=15 -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ControlPath=none -L 127.0.0.1:6432:127.0.0.1:5432 deploy@app1.example.com
     ```
 
     - **`server`** is `[USER@]HOST`: a host name, an address or a `Host` of
@@ -187,6 +187,13 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
     [container mode](/concepts/containers-and-tools/), with your own keys,
     agent and SSH config. The database clients in the tools image reach the
     tunnel through the host network, or as `host.docker.internal`.
+
+    For the database of an environment that runs on a server with
+    [Docker Compose](/guides/deploy/compose-server/), use the server of
+    `compose.host`, and publish the database port on `127.0.0.1` of the
+    server: ssh connects from the server itself, outside the Compose network,
+    where service names do not resolve. See
+    [Reach the database](/providers/linux-ssh/#reach-the-database).
 
   </TabItem>
   <TabItem label="Local">

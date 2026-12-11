@@ -26,7 +26,8 @@ or [Cloud Run](/guides/deploy/cloud-run/).
   `docker` without `sudo`, usually a member of the `docker` group. Provision
   it with Terraform, a [zone](/guides/zones/create/) or by hand: Taito does not
   install anything there.
-- You reach the server with your own `ssh`, keys and SSH agent. Connect once
+- You reach the server with your own `ssh`, keys and SSH agent, without a
+  question: your key is in `ssh-agent` or has no passphrase. Connect once
   with `ssh deploy@app1.example.com docker version`, so that `ssh` knows the
   host key and the user may run Docker.
 - The images are in a registry that the server can pull from, built and
@@ -86,7 +87,10 @@ The `prod` environment inherits `files` and the other settings of the base
 `compose` section, but not a host.
 
 The configured host wins over `DOCKER_HOST` and the Docker context of your
-shell, so a leftover `DOCKER_HOST` cannot send a deployment elsewhere.
+shell, so a leftover `DOCKER_HOST` cannot send a deployment elsewhere. The
+Docker calls to the server get none of `DOCKER_HOST`, `DOCKER_CONTEXT`,
+`DOCKER_TLS`, `DOCKER_TLS_VERIFY` and `DOCKER_CERT_PATH`: TLS settings meant
+for another engine would make `docker` fail before it connects.
 
 ## Know where the paths are
 
@@ -147,8 +151,8 @@ prefer the directory mount.
    # Environment    prod
    # Docker host    ssh://deploy@app1.example.com
    # Secret         db-password → /srv/acme/secrets/db-password (step 1, value not shown)
-   ssh -T -- deploy@app1.example.com 'sh -c …'
-   ssh -T -- deploy@app1.example.com 'sh -c …'
+   ssh -T -o BatchMode=yes -o ConnectTimeout=15 -- deploy@app1.example.com 'sh -c …'
+   ssh -T -o BatchMode=yes -o ConnectTimeout=15 -- deploy@app1.example.com 'sh -c …'
    cd /home/me/acme && IMAGE_TAG=1.4.2 docker --host ssh://deploy@app1.example.com compose --project-name acme-prod -f /home/me/acme/compose.yaml -f /home/me/acme/compose.prod.yaml pull
    cd /home/me/acme && IMAGE_TAG=1.4.2 docker --host ssh://deploy@app1.example.com compose --project-name acme-prod -f /home/me/acme/compose.yaml -f /home/me/acme/compose.prod.yaml up --detach --remove-orphans --no-build
    ```
@@ -191,7 +195,12 @@ that leaves the server untouched.
 
 - **Values stay out of sight.** Each value goes to `ssh` on its stdin, which
   writes it with `cat` on the server. It never appears in arguments, plans,
-  `--verbose` output or logs.
+  `--verbose` output or logs. The directory and the names reach the shell of
+  the server as quoted parameters, never as code.
+- **ssh never asks.** Taito runs it with `BatchMode=yes` and
+  `ConnectTimeout=15`, so a key with a passphrase that is not in `ssh-agent`,
+  or an unknown host key, fails the copy instead of waiting. Host keys are
+  checked as always.
 - **Files are replaced at once.** Taito writes a temporary file and renames
   it, so a container never reads half a value.
 - **Old secrets are removed.** Taito records the names that it wrote in
@@ -230,6 +239,40 @@ taito compose restart --env prod
 Without `--env`, every `taito compose` command runs the local project as
 before.
 
+## Reach the database
+
+A database of the Compose project is reached through an SSH tunnel to the
+same server. Publish its port on `127.0.0.1` of the server, and give the
+database an `ssh` proxy:
+
+```yaml title="compose.prod.yaml"
+services:
+  database:
+    ports:
+      - 127.0.0.1:5432:5432
+```
+
+```yaml title="taito.yaml"
+environments:
+  prod:
+    databases:
+      app:
+        host: 127.0.0.1
+        port: 5432
+        proxy:
+          local: null
+          ssh:
+            server: deploy@app1.example.com
+            port: 6432
+```
+
+The tunnel starts on the server, outside the Compose network, so it reaches
+only published ports, by `127.0.0.1`, not by service name.
+`taito database connect --env prod app` opens the tunnel and a client. See
+[Reach the database](/providers/linux-ssh/#reach-the-database) on the
+provider page, and the
+[SSH tunnel](/guides/databases/tls-and-proxies/#choose-a-proxy-provider).
+
 ## Remove the deployment
 
 A `compose: down` step stops and removes the containers and networks. It
@@ -265,6 +308,9 @@ prod --volumes --yes` also removes the volumes.
   directory for the SSH user, or pick a path in its home directory.
 - **`pull access denied`** The Docker engine of the server is not logged in
   to the registry. Run `docker login` on the server.
+- **`Permission denied (publickey)` when Taito copies the secrets.** ssh
+  found no key that it may use without a question. Load the key with
+  `ssh-add`.
 
 ## Next steps
 

@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -127,6 +128,9 @@ func TestComposeRunsOnTheHostOfTheEnvironment(t *testing.T) {
 	// An inherited DOCKER_HOST and Docker context do not redirect it.
 	t.Setenv("DOCKER_HOST", "tcp://elsewhere:2375")
 	t.Setenv("DOCKER_CONTEXT", "other")
+	// Nor do TLS settings, with which docker would fail before it connects.
+	t.Setenv("DOCKER_TLS_VERIFY", "1")
+	t.Setenv("DOCKER_CERT_PATH", "/missing")
 
 	for _, test := range []struct {
 		args []string
@@ -160,6 +164,12 @@ func TestComposeRunsOnTheHostOfTheEnvironment(t *testing.T) {
 			t.Errorf("%q: %s", args, call.String())
 		}
 
+		for _, name := range []string{"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"} {
+			if !slices.Contains(call.Unset, name) {
+				t.Errorf("%q: %s reaches docker", args, name)
+			}
+		}
+
 		// The legacy variables are those of the environment, without a
 		// legacy section none.
 		if slices.Contains(call.Environment, "taito_env=local") {
@@ -174,11 +184,12 @@ func TestComposeRunsOnTheHostOfTheEnvironment(t *testing.T) {
 		t.Errorf("restart: %s", out.runner.Text())
 	}
 
-	// Local stays on the Docker engine of this computer, in the foreground.
+	// Local stays on the Docker engine of this computer, in the foreground,
+	// with the settings of the shell.
 	out = invokeRemoteCompose(t, false, "", "compose", "start")
 
 	if out.err != nil || len(out.runner.Calls) != 1 || slices.Contains(out.runner.Calls[0].Arguments, "--host") ||
-		slices.Contains(out.runner.Calls[0].Arguments, "--detach") {
+		slices.Contains(out.runner.Calls[0].Arguments, "--detach") || len(out.runner.Calls[0].Unset) != 0 {
 		t.Errorf("local start: %v, %s", out.err, out.runner.Text())
 	}
 }
@@ -289,9 +300,12 @@ func TestComposeDeployStep(t *testing.T) {
 	for index, name := range []string{"api-key", "db-password"} {
 		call := out.runner.Calls[index]
 
-		if call.Arguments[0] != "ssh" || !slices.Equal(call.Arguments[1:6], []string{"-T", "-p", "2222", "--", "deploy@app1.example.com"}) ||
-			!strings.Contains(call.Arguments[6], "/srv/acme/secrets") || !strings.Contains(call.Arguments[6], name) ||
-			!strings.Contains(call.Arguments[6], "umask 077") || !strings.Contains(call.Arguments[6], "chmod 600") {
+		// ssh never asks: a deployment without a terminal fails instead of
+		// waiting for a passphrase or a host key.
+		if call.Arguments[0] != "ssh" || len(call.Arguments) != 11 ||
+			!slices.Equal(call.Arguments[1:10], []string{"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222", "--", "deploy@app1.example.com"}) ||
+			!strings.HasSuffix(call.Arguments[10], " sh '/srv/acme/secrets' '"+name+"'") ||
+			!strings.Contains(call.Arguments[10], "umask 077") || !strings.Contains(call.Arguments[10], "chmod 600") {
 			t.Errorf("secret %s: %q", name, call.Arguments)
 		}
 	}
@@ -300,7 +314,7 @@ func TestComposeDeployStep(t *testing.T) {
 		t.Errorf("secret values on stdin: %v", len(out.runner.Inputs))
 	}
 
-	if prune := out.runner.Calls[2].Arguments[6]; !strings.Contains(prune, ".taito-secrets") || !strings.Contains(prune, `keep=" api-key db-password "`) {
+	if prune := out.runner.Calls[2].Arguments[10]; !strings.Contains(prune, ".taito-secrets") || !strings.HasSuffix(prune, ` sh '/srv/acme/secrets' 'api-key' 'db-password'`) {
 		t.Errorf("prune: %q", prune)
 	}
 
@@ -477,6 +491,19 @@ func TestShortCommandsUseComposeOnAServer(t *testing.T) {
 			t.Errorf("%q: %v\n%s", test.args, out.err, out.runner.Text())
 		}
 	}
+
+	// dev has no compose.host, kubernetes or cloudRun: nothing runs, on a
+	// server or here.
+	for _, args := range [][]string{{"status:dev"}, {"start:dev"}, {"down:dev"}, {"logs:web:dev"}, {"--env", "dev", "status"}} {
+		if out := invokeRemoteCompose(t, false, "", args...); out.err == nil || len(out.runner.Calls) != 0 {
+			t.Errorf("%q: %v\n%s", args, out.err, out.runner.Text())
+		}
+	}
+
+	// down:prod removes containers on the server, so it asks.
+	if out := invokeRemoteCompose(t, false, "", "down:prod"); !strings.Contains(fmt.Sprint(out.err), "pass --yes") || len(out.runner.Calls) != 0 {
+		t.Errorf("down:prod: %v\n%s", out.err, out.runner.Text())
+	}
 }
 
 func TestComposeSecretValuesStayOutOfErrors(t *testing.T) {
@@ -491,6 +518,40 @@ func TestComposeSecretValuesStayOutOfErrors(t *testing.T) {
 
 	if !errors.As(out.err, &failure) || len(runner.Calls) != 1 || leaksSecret(out) {
 		t.Errorf("failing ssh: %v, calls %s", out.err, runner.Text())
+	}
+
+	// The same with --verbose, whose trace prints every command, for the
+	// deployment and for copy-secrets, and for a failure after the first
+	// value went out. Each value reaches only the stdin of its own ssh.
+	for _, args := range [][]string{
+		{"--verbose", "deploy", "--env", "prod", "app"},
+		{"--verbose", "compose", "copy-secrets", "--env", "prod"},
+		{"--verbose", "--plan", "deploy", "--env", "prod", "app"},
+	} {
+		for _, fails := range []int{0, 1, 2} {
+			runner := &processtest.Runner{}
+
+			// fails is the ssh call that fails, from 1; 0 fails none.
+			if fails == 2 {
+				runner.On("ssh").Once()
+			}
+
+			if fails > 0 {
+				runner.On("ssh").Fails(255, "deploy@app1.example.com: Permission denied (publickey).")
+			}
+
+			out := invokeRemoteComposeWith(t, runner, false, "", args...)
+
+			if leaksSecret(out) || fails > 0 && args[1] != "--plan" && out.err == nil {
+				t.Errorf("%q, failing ssh %d: %v\n%s", args, fails, out.err, out.stderr)
+			}
+
+			for index, input := range runner.Inputs {
+				if want := []string{apiKeyValue, dbPasswordValue, ""}; index < len(want) && input != want[index] {
+					t.Errorf("%q: stdin %d is not the value of its secret", args, index)
+				}
+			}
+		}
 	}
 }
 

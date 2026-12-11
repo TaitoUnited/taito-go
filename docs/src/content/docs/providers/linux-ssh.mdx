@@ -7,7 +7,7 @@ sidebar:
     variant: caution
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 Run a simple project on one Linux server with Docker Compose, as a third
 runtime beside Kubernetes and Cloud Run. Set `compose.host` for the
@@ -37,7 +37,7 @@ Docker and an SSH user, nothing else.
 | Cloud Run services            | Not applicable   | Google Cloud only                                                                      |
 | Terraform                     | Go command       | `terraform module`, `deploy`, `environment`, if you manage the servers with it         |
 | Docker Compose                | Go command       | `deploy` with a `compose` step; `compose` commands with `--env`                        |
-| Databases                     | Go command       | Through an SSH tunnel that you open, with a `local` proxy                              |
+| Databases                     | Go command       | `database` commands through an SSH tunnel that Taito opens, with an `ssh` proxy        |
 | Secret store                  | Go command       | `compose.secrets` copies secrets of any store to files on the server                   |
 | CI/CD image                   | `ci-deploy`      | See [CI images](/guides/ci-cd/overview/#ci-images)                                     |
 | Zones                         | 1.x runtime only | `zone.provider: linux` with `ansible-zone`; see [Create a zone](/guides/zones/create/) |
@@ -67,6 +67,10 @@ For more than one server, use [Kubernetes](/providers/kubernetes/) or
 
 - You have SSH access to the server with a key. Taito runs plain `ssh`, which
   reads your `~/.ssh/config`, and has no key management of its own.
+- `ssh` connects without a question: your key is in `ssh-agent` or has no
+  passphrase, and the host key of the server is in your `known_hosts`. Taito
+  copies the secrets and opens database tunnels with `ssh -o BatchMode=yes`,
+  so that a deployment without a terminal fails instead of waiting.
 - The server has Docker with the Compose plugin, and the SSH user can run
   `docker` without `sudo`.
 
@@ -152,26 +156,80 @@ See [Mount the secrets](/guides/deploy/compose-server/#mount-the-secrets).
 
 ## Reach the database
 
-Open an SSH tunnel to the database port of the server yourself, and mark the
-database as local:
+A database that runs in the Compose project of the server is reached through
+an SSH tunnel to the same server. Publish its port on the loopback address of
+the server, and give the database an `ssh` proxy. The database commands open
+the tunnel themselves and close it when they finish.
 
-```yaml title="taito.yaml"
-environments:
-  prod:
-    databases:
-      app:
-        host: 127.0.0.1
-        port: 5001
-        proxy:
-          local: {}
-```
+<Steps>
 
-```sh
-# In one terminal
-ssh -N -L 5001:localhost:5432 deploy@app1.example.com
-# In another
-taito database connect --env prod app
-```
+1. Publish the port of the database on `127.0.0.1` of the server, in the
+   Compose file of the environment:
+
+   ```yaml title="compose.prod.yaml"
+   services:
+     database:
+       ports:
+         - 127.0.0.1:5432:5432
+   ```
+
+   The tunnel starts on the server, outside the Compose network. It cannot
+   resolve the service name `database` there, and it cannot reach a port
+   that the Compose file does not publish. `127.0.0.1` keeps the port off
+   the network of the server.
+
+2. Point the database of the environment at that port, through an `ssh`
+   proxy to the server of `compose.host`:
+
+   ```yaml title="taito.yaml" {14-20}
+   databases:
+     app:
+       dialect: postgres
+       host: 127.0.0.1
+       port: 5432
+       name: acme
+       proxy:
+         local: {}
+
+   environments:
+     prod:
+       compose:
+         host: ssh://deploy@app1.example.com
+       databases:
+         app:
+           proxy:
+             local: null
+             ssh:
+               server: deploy@app1.example.com
+               port: 6432
+   ```
+
+   `host` and `port` are the address of the database as the server sees it.
+   `proxy.ssh.port` is the local end of the tunnel on your computer, here
+   `127.0.0.1:6432`; pick a port that no local database uses.
+
+3. Run a database command with `--env`:
+
+   ```sh
+   taito database connect --env prod app
+   ```
+
+   It opens the tunnel, then a client, and closes the tunnel when you quit:
+
+   ```text
+   Opening an SSH tunnel to database "app" through deploy@app1.example.com on 127.0.0.1:6432.
+   ```
+
+   To keep the tunnel open for a GUI tool, run
+   `taito database proxy --env prod app`.
+
+</Steps>
+
+`proxy.ssh.server` takes `[USER@]HOST`, without a port. When `compose.host`
+has a port, such as `ssh://deploy@app1.example.com:2222`, give the server a
+`Host` with that `Port` in `~/.ssh/config` and use its name in both settings.
+See the [SSH tunnel](/guides/databases/tls-and-proxies/#choose-a-proxy-provider)
+for everything the tunnel does.
 
 ## Use the 1.x plugins
 
@@ -182,22 +240,29 @@ runs the Docker commands of remote environments on the host in
 
 The plugin runs only through the compatibility runtime and reads `taito_host`,
 `taito_host_dir` and `ssh_db_proxy` from `legacy.variables`. When you
-switch to the Go commands, set `compose.host` from `taito_host`. See the
+switch to the Go commands, set `compose.host` from `taito_host`, and replace
+`ssh_db_proxy` with an `ssh` proxy of the database. See the
 [plugin catalogue](/reference/plugin-catalogue/#ssh) and the
 [Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
 
 ## Limits and troubleshooting
 
-- There is no Go command for a shell on the server or an SSH tunnel. Use
-  `ssh` directly.
+- There is no Go command for a shell on the server. Use `ssh` directly.
 - **`Host key verification failed.`** `ssh` does not know the server. Connect
   once with `ssh` and check the fingerprint.
 - **`permission denied while trying to connect to the Docker daemon socket`**
   Add the SSH user to the `docker` group on the server.
 - **`pull access denied`** Log the Docker engine of the server in to the
   registry with `docker login` on the server.
-- **`connection refused` from a database command.** The SSH tunnel is not
-  running, or `port` does not match its local port.
+- **`connect failed: Connection refused` from ssh, or `server closed the
+connection unexpectedly` from the client.** The server cannot reach `host`
+  and `port` of the database: the Compose file does not publish the port on
+  `127.0.0.1`, or the database container is not running. Check with
+  `taito compose status --env prod`.
+- **`Permission denied (publickey)` or `Host key verification failed` from a
+  deployment or a database command.** Taito runs `ssh` without questions, so
+  it fails where `ssh` in your terminal would ask. Load your key with
+  `ssh-add`, and connect once with `ssh` to accept the host key.
 
 ## Next steps
 

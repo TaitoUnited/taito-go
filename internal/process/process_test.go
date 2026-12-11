@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -459,6 +460,29 @@ func TestCommandStringHidesInheritedAndSecretLookingValues(t *testing.T) {
 
 	if err := (Exec{}).Run(context.Background(), shell, IO{Stdout: &out}); err != nil || out.String() != "inherited own" {
 		t.Fatalf("environment = %q, %v", out.String(), err)
+	}
+}
+
+// TestUnset checks that Unset removes variables of the environment of
+// taito, also an empty one, and that entries of the command still apply.
+func TestUnset(t *testing.T) {
+	t.Setenv("TAITO_TEST_GONE", "1")
+	t.Setenv("TAITO_TEST_EMPTY", "")
+	t.Setenv("TAITO_TEST_KEPT", "kept")
+
+	var out bytes.Buffer
+
+	shell := Command{
+		Arguments: []string{"sh", "-c", `printf '%s %s %s %s' "${TAITO_TEST_GONE-unset}" "${TAITO_TEST_EMPTY-unset}" "$TAITO_TEST_KEPT" "$TAITO_TEST_OWN"`},
+		Unset:     []string{"TAITO_TEST_GONE", "TAITO_TEST_EMPTY", "TAITO_TEST_OWN"}, Environment: []string{"TAITO_TEST_OWN=own"},
+	}
+
+	if err := (Exec{}).Run(context.Background(), shell, IO{Stdout: &out}); err != nil || out.String() != "unset unset kept own" {
+		t.Fatalf("environment = %q, %v", out.String(), err)
+	}
+
+	if tool := (Tool{Name: "docker", Unset: []string{"DOCKER_HOST"}}); !slices.Equal(tool.Command("ps").Unset, []string{"DOCKER_HOST"}) {
+		t.Error("a tool command lost Unset")
 	}
 }
 

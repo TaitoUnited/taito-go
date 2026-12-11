@@ -22,7 +22,7 @@ func TestSSHTunnelCommand(t *testing.T) {
 	}{
 		{
 			SSHTunnel{Server: "deploy@app1.example.com", Address: LoopbackAddress, Port: "6432", Host: "127.0.0.1", HostPort: 5432},
-			"ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 " +
+			"ssh -N -o BatchMode=yes -o ConnectTimeout=15 -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 " +
 				"-o ServerAliveCountMax=3 -o ControlPath=none -L 127.0.0.1:6432:127.0.0.1:5432 deploy@app1.example.com",
 		},
 		{

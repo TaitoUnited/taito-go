@@ -25,7 +25,7 @@ project name and the service targets, and the `taito compose` commands run
 | Cloud Run services            | Not applicable | Google Cloud only                                                                   |
 | Terraform                     | Not applicable | Compose environments need no provisioning                                           |
 | Docker Compose                | Go command     | `compose start`, `stop`, `status`, `exec`, `logs`, `down` and more; `deploy`        |
-| Databases                     | Go command     | Databases that Compose publishes on a local port, with a `local` proxy              |
+| Databases                     | Go command     | A `local` proxy to a published port; on a server, an `ssh` proxy                    |
 | Secret store                  | Go command     | A `file` store for local secrets; `compose.secrets` copies them to a server         |
 | CI/CD image                   | `ci-dockerd`   | `ci` with its own Docker daemon; see [CI images](/guides/ci-cd/overview/#ci-images) |
 | Zones                         | Not applicable | Compose runs on an existing Docker engine                                           |

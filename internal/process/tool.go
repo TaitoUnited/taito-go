@@ -25,7 +25,10 @@ type Tool struct {
 	// Inherited is added to every command as Command.Inherited: variables
 	// taken over from the caller, which traces leave out.
 	Inherited []string
-	Runner    Runner
+	// Unset is added to every command as Command.Unset: variables of the
+	// environment of taito that the tool must not see.
+	Unset  []string
+	Runner Runner
 	// Streams connect the commands that Run starts.
 	Streams IO
 }
@@ -45,6 +48,7 @@ func (tool Tool) Command(args ...string) Command {
 		Arguments:   slices.Concat([]string{tool.Name}, tool.Args, args),
 		Environment: slices.Clone(tool.Environment),
 		Inherited:   slices.Clone(tool.Inherited),
+		Unset:       slices.Clone(tool.Unset),
 		Label:       label(tool.Name, args),
 	}
 }

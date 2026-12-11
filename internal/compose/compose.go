@@ -23,6 +23,14 @@ type Project struct {
 	Host *Host
 }
 
+// DockerEndpointVariables are the variables of the Docker CLI that select
+// its engine or configure TLS to it. A docker call with the --host of a
+// server gets none of them: --host already wins over DOCKER_HOST and
+// DOCKER_CONTEXT, but DOCKER_TLS_VERIFY, with any value but an empty one,
+// and DOCKER_TLS make docker read the certificates of DOCKER_CERT_PATH or
+// ~/.docker, and fail without them, also for an ssh:// host.
+var DockerEndpointVariables = []string{"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"}
+
 // Remote reports whether the project runs on the Docker engine of a
 // server.
 func (project Project) Remote() bool { return project.Host != nil }
@@ -104,9 +112,16 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 	}
 
 	// The host of the environment wins over DOCKER_HOST and the Docker
-	// context of the shell: --host comes before them all.
+	// context of the shell: --host comes before them all. The TLS settings
+	// of the shell would still apply to it, and make docker fail before it
+	// connects, so the call gets none of DockerEndpointVariables.
 	if request.Project.Remote() {
 		compose.Args = []string{"--host", request.Project.Host.URL, "compose"}
+		compose.Unset = DockerEndpointVariables
+		compose.Inherited = slices.DeleteFunc(slices.Clone(compose.Inherited), func(entry string) bool {
+			name, _, _ := strings.Cut(entry, "=")
+			return slices.Contains(DockerEndpointVariables, name)
+		})
 	}
 
 	if request.Project.Name != "" {

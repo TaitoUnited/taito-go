@@ -37,7 +37,7 @@ printf '%s\n' "$AUTHORIZED_KEY" > /home/deploy/.ssh/authorized_keys
 chown -R deploy:docker /home/deploy/.ssh
 chmod 700 /home/deploy/.ssh
 chmod 600 /home/deploy/.ssh/authorized_keys
-/usr/sbin/sshd -e
+/usr/sbin/sshd -e -o AllowTcpForwarding=yes
 exec dockerd-entrypoint.sh dockerd --host unix:///var/run/docker.sock --group docker
 `
 
@@ -45,12 +45,12 @@ exec dockerd-entrypoint.sh dockerd --host unix:///var/run/docker.sock --group do
 // the test.
 const sshServerAlias = "taito-test-server"
 
-// startSSHServer builds the server image, starts a container of it with
+// startComposeServer builds the server image, starts a container of it with
 // a key pair of its own, and puts an ssh on the PATH of taito that reads
 // an SSH configuration of the test: the server as sshServerAlias, with
 // its key and host key. Taito needs none of this: it runs ssh, which
 // reads ~/.ssh/config. It returns the container.
-func startSSHServer(t *testing.T, p *project) string {
+func startComposeServer(t *testing.T, p *project) string {
 	t.Helper()
 
 	realSSH, err := exec.LookPath("ssh")
@@ -144,6 +144,8 @@ func TestComposeOnAServerOverSSH(t *testing.T) {
 	t.Parallel()
 
 	name := fmt.Sprintf("taito-integration-ssh-%d", os.Getpid())
+	// The local end of the SSH tunnel to the database on the server.
+	port := freePort(t)
 	p := newProject(t, `version: 1
 compose:
   projectName: `+name+`
@@ -155,6 +157,14 @@ secrets:
     file: {path: secrets/prod/api-key.secret}
   old-key:
     file: {path: secrets/prod/old-key.secret}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5432
+    name: postgres
+    user: postgres
+    passwordEnv: DEMO_DATABASE_PASSWORD
 deployments:
   workflows:
     app:
@@ -172,12 +182,21 @@ environments:
       imageTagVariable: IMAGE_TAG
       secrets:
         directory: /home/deploy/app/secrets
+    databases:
+      app:
+        proxy: {ssh: {server: deploy@`+sshServerAlias+`, port: `+port+`}}
 `)
 	p.write("compose.yaml", `services:
   app:
     image: busybox:${IMAGE_TAG:-latest}
     command: [sh, -c, "echo app started; sleep infinity"]
     stop_signal: SIGKILL
+  # Published on the loopback address of the server only, where the SSH
+  # tunnel of the database reaches it.
+  database:
+    image: `+postgresImage+`
+    environment: {POSTGRES_PASSWORD: `+databasePassword+`}
+    ports: ["127.0.0.1:5432:5432"]
 `)
 	// The secrets directory of the server, mounted read-only: the
 	// containers see a new value as soon as Taito copies it.
@@ -192,7 +211,14 @@ environments:
 	// engine: compose.host must win over it.
 	p.dockerClient()
 
-	server := startSSHServer(t, p)
+	server := startComposeServer(t, p)
+	// psql runs in a container on the host network, and connects to the
+	// local end of the tunnel.
+	reachesHost := hostNetworkReachesHost(t)
+
+	p.tool("psql", postgresImage, "host", "PGPASSWORD")
+	p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
+
 	onServer := func(script string) string { return docker(t, "exec", server, "sh", "-c", script) }
 
 	t.Run("refused without compose.host", func(t *testing.T) {
@@ -264,6 +290,46 @@ environments:
 
 		if out := p.taito("", "compose", "exec", "--env", "prod", "web", "sh", "-c", "exit 7"); out.code != 7 {
 			t.Fatalf("exit status of exec: %d\n%s", out.code, out.stderr)
+		}
+
+		// TLS settings of the shell, meant for another engine, would make
+		// docker fail before it connects: the calls to the server get none.
+		saved := p.environment
+		p.setenv("DOCKER_TLS_VERIFY", "1")
+		p.setenv("DOCKER_CERT_PATH", filepath.Join(p.root, "missing-certificates"))
+		out := p.taito("", "compose", "status", "--env", "prod")
+		p.environment = saved
+
+		if out.code != 0 || !strings.Contains(out.stdout, name+"-app-1") {
+			t.Fatalf("status with DOCKER_TLS_VERIFY: %d\n%s\n%s", out.code, out.stdout, out.stderr)
+		}
+	})
+
+	t.Run("database through an SSH tunnel to the server", func(t *testing.T) {
+		if !reachesHost {
+			t.Skip("containers on the host network do not reach this computer, where the tunnel listens; psql runs in one")
+		}
+
+		// PostgreSQL takes a moment to accept connections after its
+		// container starts.
+		var out result
+
+		for deadline := time.Now().Add(time.Minute); ; time.Sleep(time.Second) {
+			if out = p.taito("", "database", "status", "--env", "prod", "app"); out.code == 0 || time.Now().After(deadline) {
+				break
+			}
+		}
+
+		if out.code != 0 || !strings.Contains(out.stdout, "usename") {
+			t.Fatalf("status: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
+		}
+
+		if want := `Opening an SSH tunnel to database "app" through deploy@` + sshServerAlias + ` on 127.0.0.1:` + port; !strings.Contains(out.stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, out.stderr)
+		}
+
+		if !closed(port) {
+			t.Error("the tunnel is still open")
 		}
 	})
 

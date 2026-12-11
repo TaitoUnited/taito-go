@@ -149,6 +149,12 @@ func ComposeSecrets(config project.Effective) ([]process.Command, map[int]Secret
 	inputs := map[int]SecretInput{}
 
 	for _, name := range names {
+		// Validation allows no other names; the file name on the server
+		// must stay in directory.
+		if !project.ValidName(name) {
+			return nil, nil, fmt.Errorf("invalid secret name %q for compose.secrets", name)
+		}
+
 		if err := CheckSecret(config, name); err != nil {
 			return nil, nil, err
 		}

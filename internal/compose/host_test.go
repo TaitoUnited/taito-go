@@ -19,7 +19,8 @@ func TestParseHost(t *testing.T) {
 		{value: "ssh://deploy@app1.example.com", destination: "deploy@app1.example.com"},
 		{value: "ssh://deploy@app1.example.com:2222", destination: "deploy@app1.example.com", port: "2222"},
 		{value: "ssh://deploy@10.0.0.5/", destination: "deploy@10.0.0.5"},
-		{value: "ssh://[2001:db8::1]:22", destination: "[2001:db8::1]", port: "22"},
+		{value: "ssh://[2001:db8::1]:22", destination: "2001:db8::1", port: "22"},
+		{value: "ssh://deploy@[2001:db8::1]", destination: "deploy@2001:db8::1"},
 		{value: "tcp://app1:2375", fails: "not over tcp:// or unix://"},
 		{value: "unix:///var/run/docker.sock", fails: "not over tcp:// or unix://"},
 		{value: "app1.example.com", fails: "must be an SSH URL"},
@@ -79,6 +80,11 @@ func TestRemoteProjectPlans(t *testing.T) {
 			if !slices.Equal(command.Arguments[:len(prefix)], prefix) || strings.Join(command.Arguments[len(prefix):], " ") != test.want[index] {
 				t.Errorf("%s: %q", test.request.Action, command.Arguments)
 			}
+
+			// The engine and TLS settings of the shell do not reach it.
+			if !slices.Equal(command.Unset, DockerEndpointVariables) {
+				t.Errorf("%s: unset %q", test.request.Action, command.Unset)
+			}
 		}
 	}
 
@@ -86,12 +92,20 @@ func TestRemoteProjectPlans(t *testing.T) {
 		t.Error("an option as a service was accepted")
 	}
 
-	// Without a host nothing changes.
+	// Inherited settings, such as legacy.variables, cannot set them either.
+	plan, err := Request{Project: project, Action: "status", Inherited: []string{"DOCKER_TLS_VERIFY=1", "taito_env=prod"}}.Plan(false)
+
+	if err != nil || !slices.Equal(plan[0].Inherited, []string{"taito_env=prod"}) {
+		t.Errorf("inherited on a server: %q %v", plan[0].Inherited, err)
+	}
+
+	// Without a host nothing changes: local uses the engine of the shell.
 	project.Host = nil
 
-	plan, err := Request{Project: project, Action: "start"}.Plan(false)
+	plan, err = Request{Project: project, Action: "start", Inherited: []string{"DOCKER_HOST=unix:///x"}}.Plan(false)
 
-	if err != nil || slices.Contains(plan[0].Arguments, "--host") || slices.Contains(plan[0].Arguments, "--detach") {
+	if err != nil || slices.Contains(plan[0].Arguments, "--host") || slices.Contains(plan[0].Arguments, "--detach") ||
+		len(plan[0].Unset) != 0 || len(plan[0].Inherited) != 1 {
 		t.Errorf("local start: %q %v", plan, err)
 	}
 }
@@ -109,18 +123,7 @@ func TestSecretScripts(t *testing.T) {
 
 	run := func(arguments []string, stdin string) {
 		t.Helper()
-
-		// ssh -T -p PORT -- DESTINATION 'sh -c SCRIPT'
-		if !slices.Equal(arguments[:5], []string{"ssh", "-T", "-p", "2222", "--"}) || arguments[5] != "deploy@app1" {
-			t.Fatalf("ssh arguments %q", arguments)
-		}
-
-		cmd := exec.Command("sh", "-c", arguments[6]) //nolint:forbidigo // runs the remote command of a plan
-		cmd.Stdin = strings.NewReader(stdin)
-
-		if output, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%v: %s", err, output)
-		}
+		runRemote(t, arguments, stdin)
 	}
 
 	write := host.WriteSecret(directory, "api-key")
@@ -171,6 +174,101 @@ func TestSecretScripts(t *testing.T) {
 	for _, entry := range entries {
 		if strings.Contains(entry.Name(), "taito-new") {
 			t.Errorf("leftover %s", entry.Name())
+		}
+	}
+}
+
+// runRemote runs the remote command of ssh arguments with a local sh, as
+// the login shell of the server would: ssh -T OPTIONS -p 2222 --
+// deploy@app1 COMMAND.
+func runRemote(t *testing.T, arguments []string, stdin string) {
+	t.Helper()
+
+	want := []string{"ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222", "--", "deploy@app1"}
+
+	if len(arguments) != len(want)+1 || !slices.Equal(arguments[:len(want)], want) {
+		t.Fatalf("ssh arguments %q", arguments)
+	}
+
+	cmd := exec.Command("sh", "-c", arguments[len(want)]) //nolint:forbidigo // runs the remote command of a plan
+	cmd.Stdin = strings.NewReader(stdin)
+
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+}
+
+// TestSecretScriptsQuoteEverything runs the scripts with a directory and
+// names that validation refuses, with quotes, spaces, $ and ;: each
+// reaches the server as data, and runs nothing.
+func TestSecretScriptsQuoteEverything(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+
+	base := t.TempDir()
+	directory := filepath.Join(base, `it's a "dir" $HOME;x`)
+	host := Host{Destination: "deploy@app1", Port: "2222"}
+	names := []string{"it's", "a b", "$HOME", "x;touch pwned", "`touch pwned`", `back\slash`}
+
+	for _, name := range names {
+		runRemote(t, host.WriteSecret(directory, name).Arguments, "value of "+name)
+	}
+
+	runRemote(t, host.PruneSecrets(directory, names).Arguments, "")
+
+	for _, name := range names {
+		if data, err := os.ReadFile(filepath.Join(directory, name)); err != nil || string(data) != "value of "+name {
+			t.Errorf("%q: %q %v", name, data, err)
+		}
+	}
+
+	if manifest, err := os.ReadFile(filepath.Join(directory, SecretManifest)); err != nil || string(manifest) != strings.Join(names, "\n")+"\n" {
+		t.Errorf("manifest: %q %v", manifest, err)
+	}
+
+	// Pruning keeps the names that stay, and removes the one that goes,
+	// whatever its characters.
+	runRemote(t, host.PruneSecrets(directory, names[1:]).Arguments, "")
+
+	if _, err := os.Stat(filepath.Join(directory, "it's")); !os.IsNotExist(err) {
+		t.Errorf("pruned secret: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(directory, "a b")); err != nil {
+		t.Errorf("kept secret: %v", err)
+	}
+
+	// No name ran as a command, here or in the working directory of sh.
+	for _, place := range []string{base, directory, "."} {
+		if _, err := os.Stat(filepath.Join(place, "pwned")); !os.IsNotExist(err) {
+			t.Errorf("a name ran as a command in %s", place)
+		}
+	}
+
+	// The prune of no secrets empties the manifest.
+	runRemote(t, host.PruneSecrets(directory, nil).Arguments, "")
+
+	if manifest, err := os.ReadFile(filepath.Join(directory, SecretManifest)); err != nil || len(manifest) != 0 {
+		t.Errorf("empty manifest: %q %v", manifest, err)
+	}
+}
+
+func TestSingleQuoted(t *testing.T) {
+	for word, want := range map[string]string{
+		"":           "''",
+		"plain":      "'plain'",
+		"it's":       `'it'\''s'`,
+		"$HOME; ls":  "'$HOME; ls'",
+		`"double" \`: `'"double" \'`,
+	} {
+		if got := singleQuoted(word); got != want {
+			t.Errorf("singleQuoted(%q) = %s, want %s", word, got, want)
+		}
+
+		// sh reads it back as the word.
+		if output, err := exec.Command("sh", "-c", "printf %s "+singleQuoted(word)).Output(); err != nil || string(output) != word { //nolint:forbidigo // checks the quoting with sh
+			t.Errorf("sh read %q as %q: %v", word, output, err)
 		}
 	}
 }

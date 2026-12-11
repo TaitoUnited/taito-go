@@ -719,7 +719,7 @@ func longRunning(arguments []string) bool {
 // gets it: a later entry wins. Secrets are left out unless secrets is set.
 func (container Container) values(command Command, secrets bool) map[string]string {
 	values := map[string]string{}
-	entries := slices.Concat(container.Environ, command.Inherited, command.Environment)
+	entries := slices.Concat(command.environ(container.Environ), command.Inherited, command.Environment)
 
 	if secrets {
 		entries = append(entries, command.Secrets...)
@@ -738,7 +738,7 @@ func (container Container) values(command Command, secrets bool) map[string]stri
 func (container Container) variables(command Command) []string {
 	var names []string
 
-	for _, entry := range container.Environ {
+	for _, entry := range command.environ(container.Environ) {
 		name, _, _ := strings.Cut(entry, "=")
 
 		if slices.ContainsFunc(toolVariables, func(prefix string) bool { return strings.HasPrefix(name, prefix) }) {

@@ -75,6 +75,11 @@ type Command struct {
 	// the arguments. Prefer Secrets or Stdin, which keep values out of the
 	// process list too.
 	Redact []string `json:"-"`
+	// Unset names variables of the environment of taito that the program
+	// must not see, such as DOCKER_TLS_VERIFY for a docker call that
+	// selects its engine with --host. Entries of Inherited, Environment and
+	// Secrets still apply.
+	Unset []string `json:"-"`
 	// Stdin overrides the input stream given to the runner.
 	Stdin io.Reader `json:"-"`
 	// Label names the command in step summaries, such as "kubectl get
@@ -114,8 +119,8 @@ func (command Command) cmd() *exec.Cmd {
 	cmd := exec.Command(command.Arguments[0], command.Arguments[1:]...)
 	cmd.Dir = command.Directory
 
-	if len(command.Inherited) != 0 || len(command.Environment) != 0 || len(command.Secrets) != 0 {
-		cmd.Env = slices.Concat(cmd.Environ(), command.Inherited, command.Environment, command.Secrets)
+	if len(command.Inherited) != 0 || len(command.Environment) != 0 || len(command.Secrets) != 0 || len(command.Unset) != 0 {
+		cmd.Env = slices.Concat(command.environ(cmd.Environ()), command.Inherited, command.Environment, command.Secrets)
 	}
 
 	if command.Stdin != nil {
@@ -123,6 +128,19 @@ func (command Command) cmd() *exec.Cmd {
 	}
 
 	return cmd
+}
+
+// environ returns the entries of environ, the environment of taito, that
+// command passes on: those whose names Unset does not list.
+func (command Command) environ(environ []string) []string {
+	if len(command.Unset) == 0 {
+		return environ
+	}
+
+	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return slices.Contains(command.Unset, name)
+	})
 }
 
 // String renders command as a shell-quoted line. It leaves Inherited out

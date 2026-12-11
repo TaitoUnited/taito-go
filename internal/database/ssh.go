@@ -12,22 +12,19 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
-// SSHTunnelOptions are the ssh options of an SSH tunnel. The tunnel runs
-// without a terminal, so ssh must not ask anything: BatchMode makes it fail
-// instead of waiting for a passphrase, a password or the confirmation of an
-// unknown host key, while keys, the agent and the SSH config still work.
-// Host keys are checked as always. ExitOnForwardFailure makes ssh exit when
-// it cannot listen on the local port, the keepalives make it exit when the
-// server goes away, and ControlPath=none keeps it off a shared connection,
-// whose forwards would outlive the tunnel.
-var SSHTunnelOptions = []string{
-	"-o", "BatchMode=yes",
+// SSHTunnelOptions are the ssh options of an SSH tunnel: process.SSHOptions,
+// with BatchMode and ConnectTimeout, so that ssh never asks anything and
+// host keys are checked as always, and those of a long-running forward.
+// ExitOnForwardFailure makes ssh exit when it cannot listen on the local
+// port, the keepalives make it exit when the server goes away, and
+// ControlPath=none keeps it off a shared connection, whose forwards would
+// outlive the tunnel.
+var SSHTunnelOptions = slices.Concat(process.SSHOptions, []string{
 	"-o", "ExitOnForwardFailure=yes",
-	"-o", "ConnectTimeout=15",
 	"-o", "ServerAliveInterval=15",
 	"-o", "ServerAliveCountMax=3",
 	"-o", "ControlPath=none",
-}
+})
 
 // SSHTunnel forwards a database through an SSH server: ssh listens on
 // Address and Port of this computer and connects to Host and HostPort of

@@ -24,7 +24,7 @@ Run 'taito database connect --help' for usage.
 ```
 
 A command without `--env` runs in `local` and never reaches a remote
-database. A database with a `cloudSQL` or `kubernetes` proxy, or with a
+database. A database with a `cloudSQL`, `kubernetes` or `ssh` proxy, or with a
 password in a remote secret store, needs `--env`. Nothing ran. See
 [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 
@@ -61,7 +61,7 @@ password of the manager unless `roles.manager` has `passwordEnv` or
 
 A `connection refused` on `127.0.0.1` means that no proxy is running. A
 database command starts a proxy only when the database has a `cloudSQL` or
-`kubernetes` proxy and `host` is this computer.
+`kubernetes` proxy and `host` is this computer, or an `ssh` proxy.
 
 For a database with a `local` proxy, nothing publishes the port: start the
 Compose services with `taito compose start`, and check that `proxy.local.port`
@@ -117,6 +117,28 @@ taito database proxy --env dev --verbose app
 For Cloud SQL, sign in with `gcloud auth application-default login`, or set
 `credentialsFile` to a service account key.
 
+## The SSH tunnel does not open
+
+```text
+database proxy exited before it was ready: exit status 255
+deploy@app1.example.com: Permission denied (publickey).
+```
+
+ssh of an `ssh` proxy never asks for anything, so it fails where `ssh` in
+your terminal would ask. The lines after the first are its own message:
+
+- **`Permission denied (publickey)`:** load your key with `ssh-add`, or set
+  `IdentityFile` for the server in `~/.ssh/config`.
+- **`Host key verification failed`:** the server is not in your
+  `known_hosts`. Connect once with `ssh deploy@app1.example.com` and check the
+  key that it shows.
+- **`Address already in use`:** another program listens on the local port.
+  Change `proxy.ssh.port`.
+
+When ssh waits instead, the command fails after 25 seconds with
+`database proxy did not open 127.0.0.1:6432 within 25s`. Run
+`ssh -v deploy@app1.example.com` to see where it waits.
+
 ## The server requires TLS
 
 When the server rejects a connection without TLS, or the client cannot verify
@@ -141,7 +163,7 @@ switch TLS for the plugins of the compatibility runtime.
 
 - [Connect and proxy](/guides/databases/connect/): how the database commands
   and the proxy work together.
-- [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/):
+- [TLS and database proxies](/guides/databases/tls-and-proxies/):
   every proxy provider and TLS setting.
 - [`taito database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

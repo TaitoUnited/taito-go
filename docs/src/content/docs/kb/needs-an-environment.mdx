@@ -33,8 +33,9 @@ Run 'taito task run --help' for usage.
 
 The example uses `dev` when the project defines it, and otherwise its first
 environment other than `local`. A secret in a Kubernetes secret says
-`is stored in a Kubernetes secret`, and a database with a Kubernetes proxy
-says `is reached through a Kubernetes proxy`. `secret write` and
+`is stored in a Kubernetes secret`, a database with a Kubernetes proxy says
+`is reached through a Kubernetes proxy`, and one with an SSH proxy
+`is reached through an SSH tunnel`. `secret write` and
 `secret generate` say `pass --env to write it`.
 
 ## Why Taito asks for --env
@@ -58,8 +59,8 @@ remote:
 - **`secret read`, `write` and `generate`** need it for a secret in Google
   Secret Manager or in a Kubernetes secret, and so does a database
   `passwordSecret` or a task `secretRefs` entry that names one.
-- **The `database` commands** need it for a database with a `proxy.cloudSQL`
-  or `proxy.kubernetes`, or a password in a remote secret store.
+- **The `database` commands** need it for a database with a `proxy.cloudSQL`,
+  `proxy.kubernetes` or `proxy.ssh`, or a password in a remote secret store.
   `database migrate add` never connects, so it needs none.
 - **`task run`** needs it only for a secret in a remote store.
 

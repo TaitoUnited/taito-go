@@ -1,6 +1,6 @@
 ---
 title: Connect to a remote database through a proxy
-description: Use the local database by default and reach the dev database through the Cloud SQL Auth Proxy with the same command.
+description: Use the local database by default and reach a remote one through the Cloud SQL Auth Proxy or an SSH tunnel with the same command.
 ---
 
 Use this when the database of a remote environment is not reachable from
@@ -62,10 +62,30 @@ The two environments use different local ports, so the local database and
 the proxy can run at the same time. For a GUI tool, keep the proxy open with
 `taito database proxy --env dev app`.
 
+For a database on a server that only SSH reaches, such as PostgreSQL of a
+Docker Compose project on a Linux host, replace `cloudSQL` with an SSH tunnel
+(experimental). `host` and `port` are then the address of the database on the
+server, and `proxy.ssh.port` the local end of the tunnel:
+
+```yaml title="taito.yaml"
+environments:
+  prod:
+    databases:
+      app:
+        host: 127.0.0.1
+        port: 5432
+        name: example_prod
+        proxy:
+          local: null
+          ssh:
+            server: deploy@app1.example.com
+            port: 5434
+```
+
 ## Next steps
 
-- [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/):
-  the Kubernetes proxy and the TLS settings.
+- [TLS and database proxies](/guides/databases/tls-and-proxies/):
+  the Kubernetes proxy, the SSH tunnel and the TLS settings.
 - [Connect and proxy](/guides/databases/connect/): when a command starts the
   proxy.
 - [`databases` settings](/reference/config/databases/): the reference.

@@ -15,7 +15,8 @@ a script, `taito database proxy` makes it reachable on a local port.
 - In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
   have the client of the database: `psql` for PostgreSQL (or `pgcli`, which
   Taito prefers when it is on the `PATH`), `mysql` for MySQL. A Cloud SQL
-  proxy needs `cloud-sql-proxy`, and a Kubernetes proxy `kubectl`.
+  proxy needs `cloud-sql-proxy`, and a Kubernetes proxy `kubectl`. An SSH
+  tunnel needs `ssh` on your computer in every mode.
   `taito doctor --env dev` reports what is missing.
 - You know [targets](/concepts/targets/): the database commands address a
   database by its name under `databases`, such as `app`.
@@ -55,7 +56,10 @@ environments:
 ```
 
 `host` and `port` are where the client connects. For a remote database behind
-a `cloudSQL` or `kubernetes` proxy, that is the local end of the proxy.
+a `cloudSQL` or `kubernetes` proxy, that is the local end of the proxy. With an
+`ssh` proxy they are the address of the database on the SSH server, and the
+commands connect to the local end of the tunnel; see
+[SSH tunnel](/guides/databases/tls-and-proxies/#choose-a-proxy-provider).
 
 Here the local database is the Docker Compose service `example-database`, which
 publishes port 5432 on your computer. A `local` proxy says so: the database
@@ -110,8 +114,8 @@ needs no `proxy`. Set `host` and `port` to its address.
 ## Pass --env for a remote database
 
 A database command without `--env` runs in `local`, and it never reaches a
-remote database through a proxy. For a database with a `cloudSQL` or
-`kubernetes` proxy, or with a password in Google Secret Manager or a
+remote database through a proxy. For a database with a `cloudSQL`,
+`kubernetes` or `ssh` proxy, or with a password in Google Secret Manager or a
 Kubernetes secret, it fails before it connects and asks for `--env`:
 
 ```text
@@ -127,8 +131,9 @@ keep the `host` of `local` on your own computer, and override it under
 
 ## When a command starts the proxy
 
-These commands start the `cloudSQL` or `kubernetes` proxy of the database for
-the time the command runs, and stop it afterwards:
+These commands start the `cloudSQL`, `kubernetes` or `ssh` proxy of the
+database for the time the command runs, and stop it afterwards, also on an
+error and on Ctrl-C:
 
 - `taito database connect`, `status`, `dump`, `import`, `restore`, `create`,
   `drop`, `recreate` and `kill`
@@ -136,8 +141,9 @@ the time the command runs, and stop it afterwards:
 
 They start no proxy when:
 
-- The port of the database (`host` and `port`) already accepts connections,
-  for example because `taito database proxy` runs in another terminal.
+- The port of the database (`host` and `port`, or `127.0.0.1` and
+  `proxy.ssh.port` for an SSH tunnel) already accepts connections, for example
+  because `taito database proxy` runs in another terminal.
 - The database has no `proxy`, or a `local` proxy.
 - `host` is not this computer: it is neither `localhost` nor a loopback
   address.
@@ -151,6 +157,13 @@ the command starts the proxy and where it listens:
 # Environment    dev
 # Proxy          Cloud SQL proxy of acme-dev:europe-north1:acme-dev on 127.0.0.1:5001, started unless the port is open
 psql -h 127.0.0.1 -p 5001 -d acme_dev -U acme_dev
+```
+
+For an SSH tunnel, the line names the server and the address of the database
+on it:
+
+```text
+# Proxy          SSH tunnel through deploy@app1.example.com to 127.0.0.1:5432 on 127.0.0.1:6432, started unless the port is open
 ```
 
 When `host` is not this computer, the line says that the proxy does not
@@ -173,8 +186,21 @@ time:
 taito database proxy --env dev app
 ```
 
-The proxy runs in the foreground until Ctrl-C. For a database that is already
-published locally, the command prints the connection details and exits:
+The proxy runs in the foreground until Ctrl-C. An SSH tunnel prints nothing of
+its own, so Taito prints the connection details once the tunnel accepts
+connections:
+
+```text
+Opening an SSH tunnel through deploy@app1.example.com to 127.0.0.1:5432.
+The SSH tunnel is open. Connect with these details; press Ctrl-C to close it.
+Host      127.0.0.1
+Port      6432
+Database  example
+User      example_app
+```
+
+For a database that is already published locally, the command prints the
+connection details and exits:
 
 ```text
 No database proxy required. Just connect with the following details:
@@ -249,15 +275,23 @@ To disconnect them, see
   Export the variable that `passwordEnv` names.
 - **`configure a proxy for database target "app" in …/taito.yaml`**
   Add a `proxy` to the database; see
-  [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/).
+  [TLS and database proxies](/guides/databases/tls-and-proxies/).
 - **`database "app" is reached through a Cloud SQL proxy; pass --env to reach it, …`**
   Pass `--env`; see [Pass --env for a remote database](#pass-env-for-a-remote-database).
 - **`database proxy did not report readiness within 25s`**
   The proxy could not reach the instance. Run it alone with `--verbose` to see
   its output, and check your cloud credentials.
+- **`database proxy exited before it was ready`** with an ssh message, or
+  **`database proxy did not open 127.0.0.1:6432 within 25s`**
+  The SSH tunnel did not open; see the
+  [troubleshooting of proxies](/guides/databases/tls-and-proxies/#troubleshooting).
 - **`connection refused` on 127.0.0.1.** No proxy is running. A database
-  command starts one only for a `cloudSQL` or `kubernetes` proxy. For another
-  client, start `taito database proxy` and use its port.
+  command starts one only for a `cloudSQL`, `kubernetes` or `ssh` proxy. For
+  another client, start `taito database proxy` and use its port.
+- **The client fails with `server closed the connection unexpectedly`
+  through an SSH tunnel.** The server cannot reach `host` and `port` of the
+  database. Run the command with `--verbose` to see the message of ssh, such
+  as `connect failed: Connection refused`.
 - **`db status requires PostgreSQL`**
   `status` supports PostgreSQL only.
 - **The client asks for a password.** Neither `passwordEnv` nor
@@ -268,8 +302,8 @@ To disconnect them, see
 
 - [Database users and roles](/guides/databases/users-and-roles/): choose the
   user and the password that the commands connect with.
-- [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/):
-  configure the proxy and TLS of a remote database.
+- [TLS and database proxies](/guides/databases/tls-and-proxies/):
+  configure the proxy, such as an SSH tunnel, and TLS of a remote database.
 - [Dump, import and restore](/guides/databases/dump-import-restore/): copy
   data between environments.
 - [`taito database` commands](/reference/cli/database/) and

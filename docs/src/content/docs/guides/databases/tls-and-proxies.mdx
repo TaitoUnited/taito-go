@@ -1,6 +1,6 @@
 ---
-title: TLS and Cloud SQL or Kubernetes proxies
-description: Reach a remote database through a Cloud SQL or Kubernetes proxy, and connect to it over TLS.
+title: TLS and database proxies
+description: Reach a remote database through a Cloud SQL or Kubernetes proxy or an SSH tunnel, and connect to it over TLS.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
@@ -9,8 +9,8 @@ Give a database a `proxy` when your computer cannot reach it directly, and
 `postgresTLS` or `mysqlTLS` when its server requires TLS. Both are settings of
 a database under `databases`, and you usually set them per environment.
 
-A database with a `cloudSQL` or `kubernetes` proxy is remote, so the database
-commands need `--env` for it. Without `--env`, they run in `local` and fail
+A database with a `cloudSQL`, `kubernetes` or `ssh` proxy is remote, so the
+database commands need `--env` for it. Without `--env`, they run in `local` and fail
 with `database "app" is reached through a Cloud SQL proxy; pass --env to reach
 it`. The examples on this page use `dev`.
 
@@ -24,6 +24,9 @@ it`. The examples on this page use `dev`.
   have `cloud-sql-proxy` (version 2).
 - For Kubernetes, the `kubernetes` section has a target for the database pod;
   see [Kubernetes operations](/guides/deploy/kubernetes/).
+- For an SSH tunnel, `ssh SERVER` works from your terminal without a question:
+  your key is loaded into `ssh-agent` or has no passphrase, and the host key of
+  the server is in your `known_hosts`.
 
 ## Add a proxy to a database
 
@@ -78,7 +81,7 @@ To keep the proxy open for GUI tools and other clients, run
 
 ## Choose a proxy provider
 
-A proxy has exactly one of `cloudSQL`, `kubernetes` and `local`.
+A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
 
 <Tabs>
   <TabItem label="Cloud SQL">
@@ -133,6 +136,57 @@ A proxy has exactly one of `cloudSQL`, `kubernetes` and `local`.
 
     Taito picks the pod when the proxy starts, so `--plan` prints the pod
     lookup and names the pod `POD` in the `kubectl port-forward` command.
+
+  </TabItem>
+  <TabItem label="SSH tunnel">
+    **Experimental.** The SSH tunnel is tested against an OpenSSH server in a
+    container, not yet against a real server.
+
+    `ssh` forwards a database that only a server reaches, such as PostgreSQL
+    of a Docker Compose project that the server publishes on its own loopback
+    address, or a managed database behind a bastion host. Taito runs
+    `ssh -N -L` on your computer, so the tunnel is set up like `ssh` from your
+    terminal.
+
+    ```yaml title="taito.yaml"
+    databases:
+      app:
+        dialect: postgres
+        host: 127.0.0.1
+        port: 5432
+        name: example
+        proxy:
+          ssh:
+            server: deploy@app1.example.com
+            port: 6432
+    ```
+
+    Here `host` and `port` are the address of the database as the server sees
+    it, and `proxy.ssh.port` is the local end of the tunnel. The database
+    commands connect to `127.0.0.1:6432`, and the tunnel forwards the
+    connection to `127.0.0.1:5432` on `app1.example.com`:
+
+    ```text
+    ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ControlPath=none -L 127.0.0.1:6432:127.0.0.1:5432 deploy@app1.example.com
+    ```
+
+    - **`server`** is `[USER@]HOST`: a host name, an address or a `Host` of
+      your `~/.ssh/config`. Set the SSH port, the key and jump hosts
+      (`ProxyJump`) there, not in `taito.yaml`.
+    - **`port`** defaults to the port of the database. Pick a port that no
+      local database uses: the database commands reuse whatever listens on
+      it.
+    - **ssh never asks.** With `BatchMode`, a key with a passphrase that is
+      not in `ssh-agent`, a password or an unknown host key fails the command
+      instead. Host keys are checked as always.
+    - **The tunnel closes with the command.** ssh exits when the local port is
+      taken, and when the server stops answering for 45 seconds. It does not
+      share a connection of `ControlMaster`, whose forwards would outlive it.
+
+    ssh runs on your computer also in
+    [container mode](/concepts/containers-and-tools/), with your own keys,
+    agent and SSH config. The database clients in the tools image reach the
+    tunnel through the host network, or as `host.docker.internal`.
 
   </TabItem>
   <TabItem label="Local">
@@ -222,7 +276,7 @@ database behind it usually needs no client TLS settings.
 ## Troubleshooting
 
 - **`databases entry "app" needs exactly one proxy provider`**
-  A proxy sets none or several of `cloudSQL`, `kubernetes` and `local`. When
+  A proxy sets none or several of `cloudSQL`, `kubernetes`, `ssh` and `local`. When
   an environment switches providers, remove the base one with `null`, for
   example `local: null`.
 - **`databases entry "app" needs a Cloud SQL project, region, and instance`**
@@ -230,6 +284,18 @@ database behind it usually needs no client TLS settings.
 - **`database proxy "app" requires kubernetes.context and kubernetes.namespace`**
   Add the `kubernetes` section, with the target that `proxy.kubernetes.target`
   names.
+- **`databases entry "app" needs an SSH server as [USER@]HOST, …`**
+  `proxy.ssh.server` is empty, starts with `-`, or has a port, as in
+  `app1:2222`. Put the port in a `Host` of your `~/.ssh/config`.
+- **`database proxy exited before it was ready: exit status 255`**
+  ssh failed; the next lines are its message. `Permission denied (publickey)`
+  means that ssh found no usable key: add it with `ssh-add`.
+  `Host key verification failed` means that the server is not in your
+  `known_hosts`: connect once with `ssh SERVER` and check the key.
+  `Address already in use` means that the local port is taken.
+- **`database proxy did not open 127.0.0.1:6432 within 25s`**
+  ssh did not open the tunnel in time. Run `ssh -v SERVER` to see where it
+  waits.
 - **`databases entry "app" needs valid PostgreSQL TLS paths`**
   A path is not relative to the project root, or only one of `certificate` and
   `key` is set.
@@ -244,5 +310,7 @@ database behind it usually needs no client TLS settings.
   SQL and gcloud.
 - [Kubernetes](/providers/kubernetes/): configure the cluster and the targets
   that a Kubernetes proxy uses.
+- [Linux hosts over SSH](/providers/linux-ssh/): run the project on a server
+  whose database an SSH tunnel reaches.
 - [`taito database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

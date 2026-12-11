@@ -121,8 +121,11 @@ tool does not get stays out of its container: `psql` gets no kubeconfig.
 `mysqldump`, `sqitch`, `gcloud`, `cloud-sql-proxy`, `aws`, `az` and
 `kubelogin` run in the image.
 
-Docker and Docker Compose, Git, tasks and the commands that you pass to
-`taito` run on your computer as before.
+Docker and Docker Compose, Git, `ssh`, tasks and the commands that you pass
+to `taito` run on your computer as before. `ssh` of an
+[SSH tunnel](/guides/databases/tls-and-proxies/#choose-a-proxy-provider) uses
+your own keys, agent and SSH config, and a database client in the image
+reaches the tunnel like any other local port.
 
 ### The network of the tool containers
 

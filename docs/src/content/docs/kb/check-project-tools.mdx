@@ -43,7 +43,9 @@ reports configuration errors and whether the compatibility runtime is found.
 
 The list depends on the configuration, and an environment can need other
 tools than the base settings. For example, a `kubernetes` section adds
-`kubectl`, and a PostgreSQL database adds `psql`, `pg_dump` and `pg_restore`.
+`kubectl`, a PostgreSQL database adds `psql`, `pg_dump` and `pg_restore`, and
+a database with an `ssh` proxy adds `ssh`, which runs on your computer also in
+container mode.
 
 ```sh
 taito doctor --env prod

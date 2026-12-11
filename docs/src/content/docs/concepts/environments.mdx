@@ -113,8 +113,8 @@ remote environment, so they always need `--env`: `deploy`, `environment`,
 `terraform module`, `helm`, `cloud-run`, `kubernetes` and `image promote`.
 Others need it when the configuration makes them remote: `secret` for a
 secret in Google Secret Manager or a Kubernetes secret, the `database`
-commands for a database with a Cloud SQL or Kubernetes proxy or a password in
-such a store, and `task run` for a task that needs such a secret. An explicit
+commands for a database with a Cloud SQL or Kubernetes proxy, an SSH tunnel or
+a password in such a store, and `task run` for a task that needs such a secret. An explicit
 `--env local` is allowed everywhere, such as to deploy to a local cluster.
 
 When the base settings describe a remote environment, as in a project

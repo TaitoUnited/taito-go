@@ -224,8 +224,8 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   a remote provider: the always-remote commands (`deploy`, `environment`,
   `terraform`, `helm`, `cloud-run`, `kubernetes`, `image promote`) refuse
   to start, and the secret, database and task commands refuse a secret in
-  Google Secret Manager or Kubernetes and a database with a `cloudSQL` or
-  `kubernetes` proxy. A database that the base reaches directly, at a
+  Google Secret Manager or Kubernetes and a database with a `cloudSQL`,
+  `kubernetes` or `ssh` proxy. A database that the base reaches directly, at a
   remote `host` without a proxy, cannot be told from a local one, so
   `local` still inherits it from a migrated base, whose settings are those
   of `dev`, and connects to it. The rule also does not cover `extension
@@ -511,16 +511,37 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Where:** `cobra.ExactArgs(1)` in `internal/cli/commands_data.go`.
 - **Fix:** accept `--user` and passthrough client options.
 
-#### No proxies for SSH tunnels, private RDS or private Azure databases (gap)
+#### No proxies for private RDS or private Azure databases (gap)
 
-- **Symptom:** the database commands start the `cloudSQL` or `kubernetes`
-  proxy of a database themselves, but there are no Go proxies for SSH
-  tunnels, private RDS or private Azure databases. `--plan` of a database
-  command names the proxy it would start in a `# Proxy` line (`proxy` in
-  the JSON plan), but not as a step with its command.
+- **Symptom:** the database commands start the `cloudSQL`, `kubernetes` or
+  `ssh` proxy of a database themselves, but there are no Go proxies for
+  private RDS or private Azure databases; an `ssh` proxy through a bastion
+  covers some of them. `--plan` of a database command names the proxy it
+  would start in a `# Proxy` line (`proxy` in the JSON plan), but not as a
+  step with its command; `taito database proxy --plan` shows that command.
 - **Where:** `internal/project/connection.go` (proxy kinds); `throughProxy`
   in `internal/cli/commands_data.go`.
-- **Fix:** add an SSH proxy; show the proxy command as a step of the plan.
+- **Fix:** add the proxies that projects need; show the proxy command as a
+  step of the plan.
+
+#### The SSH tunnel is not verified against a real server (verification)
+
+- **Symptom:** the `ssh` proxy (`databases.NAME.proxy.ssh`, marked
+  Experimental in the docs) is tested with unit tests and in
+  `test/integration/ssh_test.go` against OpenSSH in an `alpine` container,
+  with a key of the test and an SSH config that a wrapper passes with `-F`,
+  in host mode and in container mode on the host and bridge networks
+  (OrbStack on macOS). Not tried: a real server, a jump host (`ProxyJump`),
+  keys in `ssh-agent` or the macOS keychain, MySQL through the tunnel,
+  Docker Desktop and Linux. On Linux with a forced `bridge` network the
+  tool containers cannot reach the tunnel, which listens on `127.0.0.1`,
+  as with other local ports (see "Tools in a container or on the host").
+- **Where:** `internal/database/ssh.go`, `DatabaseProxy` in
+  `internal/ops/providers.go`.
+- **Fix:** connect to a database of a real server through the tunnel, also
+  through a jump host, then remove "Experimental" from the SSH tab of
+  `guides/databases/tls-and-proxies.mdx` and the recipe
+  `remote-database-proxy.mdx`.
 
 ### Build and deploy
 

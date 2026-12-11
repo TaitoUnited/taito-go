@@ -240,6 +240,70 @@ func TestConvertLegacy(t *testing.T) {
 	}
 }
 
+func TestLocalTurnsOffRemoteSections(t *testing.T) {
+	convert := func(runs map[string]LegacyRun, listed ...string) Migration {
+		t.Helper()
+
+		migration, err := convertLegacy(migrator{directory: t.TempDir(), listed: listed}, runs)
+
+		if err != nil || migration.Problem != nil {
+			t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
+		}
+
+		return migration
+	}
+	run := func(plugins string) LegacyRun {
+		return LegacyRun{Variables: map[string]string{"taito_project": "orders", "taito_plugins": plugins}}
+	}
+	nulls := func(data []byte) []string {
+		var found []string
+
+		for _, name := range remoteSections {
+			if strings.Contains(string(data), "    "+name+": null # local does not use the base "+name) {
+				found = append(found, name)
+			}
+		}
+
+		return found
+	}
+
+	// The base is dev's: local turns off all three.
+	migration := convert(map[string]LegacyRun{"dev": run("terraform:-local"), "local": run("docker-compose")}, "dev")
+
+	if found := nulls(migration.YAML); !slices.Equal(found, remoteSections) {
+		t.Errorf("nulls %v:\n%s", found, migration.YAML)
+	}
+
+	// 1.x uses Kubernetes in local, so local keeps the base kubernetes and
+	// the review says so.
+	migration = convert(map[string]LegacyRun{"dev": run("kubectl helm"), "local": run("kubectl helm:local")}, "dev")
+
+	if found := nulls(migration.YAML); !slices.Equal(found, []string{"cloudRun", "deployments"}) {
+		t.Errorf("nulls %v:\n%s", found, migration.YAML)
+	}
+
+	if !slices.ContainsFunc(migration.Notes, func(note MigrationNote) bool {
+		return note.Subject == "kubernetes" && slices.Equal(note.Environments, []string{LocalEnvironment}) &&
+			strings.Contains(note.Message, "does not set kubernetes to null") && strings.Contains(note.Message, "the cluster of dev")
+	}) {
+		t.Errorf("no kubernetes note for local: %+v", migration.Notes)
+	}
+
+	// A qualifier that excludes local does not count.
+	migration = convert(map[string]LegacyRun{"dev": run("kubectl"), "local": run("kubectl:-local")}, "dev")
+
+	if found := nulls(migration.YAML); !slices.Equal(found, remoteSections) {
+		t.Errorf("nulls %v:\n%s", found, migration.YAML)
+	}
+
+	// A project whose only environment is local has its own base.
+	migration = convert(map[string]LegacyRun{"local": run("docker-compose")})
+
+	if strings.Contains(string(migration.YAML), "null") {
+		t.Errorf("local-only project:\n%s", migration.YAML)
+	}
+}
+
 // TestMigrateLegacyProject evaluates the fixture project, which is modelled
 // on full-stack-template, and checks that taito.yaml exports what the
 // shell produced for each environment.
@@ -308,8 +372,35 @@ func TestMigrateLegacyProject(t *testing.T) {
 		if !strings.Contains(reviews[subject], want) {
 			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
 		}
+	}
 
+	for subject, want := range map[string]string{
+		"environments": "environments.local sets cloudRun, deployments and kubernetes to null",
+		"sections":     "Kubernetes secret is read from that store even with --env local: give it a file entry under environments.local",
+	} {
+		if !strings.Contains(reviews[subject], want) {
+			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
+		}
+	}
+
+	for _, subject := range []string{"kubernetes", "environments", "taito_state_path", "scripts/taito/config/main.sh", "pr-1",
+		"taito_default_password", "sections"} {
 		delete(reviews, subject)
+	}
+
+	// local turns off the remote sections of the base configuration, which
+	// is that of dev; images and secrets stay.
+	for _, name := range []string{"cloudRun", "deployments", "kubernetes"} {
+		if line := "    " + name + ": null # local does not use the base " + name +
+			"; replace null with local settings to run it locally\n"; !strings.Contains(string(migration.YAML), line) {
+			t.Errorf("taito.yaml lacks %q:\n%s", line, migration.YAML)
+		}
+	}
+
+	for _, line := range []string{"images: null", "secrets: null"} {
+		if strings.Contains(string(migration.YAML), line) {
+			t.Errorf("taito.yaml has %q:\n%s", line, migration.YAML)
+		}
 	}
 
 	if len(reviews) > 0 {
@@ -449,6 +540,49 @@ func TestMigrateLegacyProject(t *testing.T) {
 
 		if master, found := exported["db_database_master_username"]; !found || master != map[bool]string{true: "", false: "postgres"}[environment == "prod"] {
 			t.Errorf("%s: master user %q, %v", environment, master, found)
+		}
+	}
+
+	checkRemoteSectionsAddedLater(t, root, migration.YAML)
+}
+
+// checkRemoteSectionsAddedLater adds the remote sections to the base
+// configuration of a migrated taito.yaml, as phase 3 of the migration guide
+// does, and checks that they reach the other environments but not local,
+// whose nulls validate although the base did not define the sections.
+func checkRemoteSectionsAddedLater(t *testing.T, root string, data []byte) {
+	t.Helper()
+
+	added := "cloudRun:\n  project: acme-dev\n  region: europe-west1\n" +
+		"kubernetes:\n  context: made-up-context\n  namespace: orders-dev\n" +
+		"deployments:\n  helm:\n    app: {name: orders, chart: charts/app}\n  workflows:\n    app:\n      - helm: app\n"
+	text := strings.Replace(string(data), "\nenvironments:\n", "\n"+added+"environments:\n", 1)
+
+	if err := os.WriteFile(filepath.Join(root, ConfigName), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := LoadFile(filepath.Join(root, ConfigName))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := file.Validate(); err != nil {
+		t.Fatalf("validate: %v\n%s", err, text)
+	}
+
+	for _, environment := range []string{"", LocalEnvironment, "dev", "prod"} {
+		config, err := file.Resolve(environment)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		present := boolInt(config.Kubernetes != nil) + boolInt(config.CloudRun != nil) + boolInt(len(config.Deployments.Workflows) > 0)
+
+		if want := map[bool]int{true: 0, false: 3}[environment == "" || environment == LocalEnvironment]; present != want {
+			t.Errorf("%q: kubernetes %+v, cloudRun %+v, deployments %+v", environment, config.Kubernetes, config.CloudRun, config.Deployments)
 		}
 	}
 }

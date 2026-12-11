@@ -359,6 +359,26 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Fix:** add a `generate` setting to `secrets.NAME`, and make
   `environment apply` (or `secret generate --all`) create what is missing.
 
+#### `--env local` reads a remote secret that a migrated base adds later (known limit)
+
+- **Symptom:** `config migrate` sets `kubernetes`, `cloudRun` and
+  `deployments` to `null` under `environments.local`, so that what the user
+  adds to the base, whose settings are those of `dev`, never reaches
+  `local`. It does not null `secrets`, because `local` has its own `file`
+  entries. A Google Secret Manager or Kubernetes secret added to the base
+  later is inherited by `local`: without `--env` the command refuses it, but
+  `secret read --env local NAME`, a `passwordSecret` or a task `secretRefs`
+  entry reads the remote store. The `sections` review note and the
+  migration guide tell the user to give such a secret a `file` entry under
+  `environments.local`. The same holds for `kubernetes` when the `kubectl`
+  or `helm` plugin of 1.x applies to `local`: the migration leaves it out,
+  with a review note.
+- **Where:** `offLocal` and `noteSections` in
+  `internal/project/legacy_migrate.go`.
+- **Fix:** decide whether `--env local` should refuse a remote secret store
+  that `local` inherits from a base that another environment shares, or
+  whether `config validate` should warn about it.
+
 #### Secret stores in taito.yaml are only Google, Kubernetes and files (gap)
 
 - **Symptom:** `secrets.NAME` supports `kubernetes`, `google` and `file`; AWS,

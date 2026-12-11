@@ -74,6 +74,8 @@ cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-proj
   # local reads the secret files of 1.x without --env.
   grep -Fq 'path: secrets/local/orders-local-session.secret' taito.yaml
   "${sandbox}/taito-go" secret read --plan session.secret | grep -Fq "secrets/local/orders-local-session.secret"
+  # local turns off the remote sections that phase 3 adds to the base.
+  grep -Fxq '    kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally' taito.yaml
   ! grep -Eq 'taito_host_uname|'"${sandbox}" taito.yaml
 )
 "${isolated[@]}" "${sandbox}/taito-go" autocomplete > "${sandbox}/preview-completion"

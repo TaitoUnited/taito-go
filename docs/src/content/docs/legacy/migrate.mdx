@@ -91,6 +91,11 @@ It prints the file to stdout and a report to stderr.
   It never reaches a remote provider: what `local` inherits from the base
   configuration, such as a Helm release or a Cloud SQL proxy, makes the
   command fail and ask for `--env`, instead of acting on `dev`.
+- **Remote sections off in local.** `environments.local` sets `kubernetes`,
+  `cloudRun` and `deployments` to `null`, with a comment, so that what you
+  add to the base configuration later does not reach `local`, not even with
+  `--env local`. See
+  [Add the other sections by hand](#add-the-other-sections-by-hand).
 - **Typed sections.** Settings move to typed sections, such as `databases`
   and `links`, only when the conversion is lossless.
 - **The `legacy` block.** Everything else that the 1.x plugins read stays in
@@ -233,6 +238,7 @@ otherwise export `dev local prod` instead of the declared `dev prod`.
 | `db_ALIAS_ROLE_secret`                                                                                                  | `databases.ALIAS.passwordSecret`                                                                                                                                  | 1.x reads the password of the connection user of the database from a mapped secret, by default `NAME-db-app.password` or `NAME-db-mgr.password`. The roles get no password, because a role password makes Taito create the users.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `link_urls`                                                                                                             | `links`                                                                                                                                                           | Every entry has the form `* NAME[:ENV][#LABEL]=URL Description` with an HTTP or HTTPS URL and a unique name, and no project file reads `link_urls`. The descriptions lose the `(:ENV)` placeholder; `envSuffix` keeps the `[:ENV]` or `:ENV` of the name.                                                                                                                                                                                                                                                                                                                                                                                       |
 | `taito_zone`, `taito_provider_region`, `taito_resource_namespace_id`, `gcp_run_service_*`                               | `cloudRun`                                                                                                                                                        | The project uses the `gcp-run` plugin and the values are valid names.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `taito_environments`, `taito_plugins`                                                                                   | `environments.local.cloudRun`, `.deployments`, `.kubernetes`: `null`                                                                                              | The base configuration is that of an environment other than `local`, and `local` does not override the section. Not `kubernetes` when the `kubectl` or `helm` plugin applies to `local`. Each `null` gets a comment.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `taito_type=zone`, `taito_zone`, `taito_provider`, `taito_provider_region`, `taito_provider_zone`, `taito_state_bucket` | `zone`                                                                                                                                                            | Every environment has the same zone settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A plugin of `taito_plugins` that is a version 2 plugin of an extension inside the project                               | `plugins`                                                                                                                                                         | The plugin has no qualifier, no legacy handler files and no required settings. It is limited to the environments that enable it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Other settings that something reads                                                                                     | `legacy.variables`                                                                                                                                                | See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -319,11 +325,11 @@ Dropped:
   bucket: not plugin settings (local variables or invocation state)
   taito_host_uname: describes the host, not the project
 Review:
-  environments: the base configuration is that of dev, and a command without --env runs in local, the base configuration with the overrides of environments.local; taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone
+  environments: the base configuration is that of dev, and a command without --env runs in local, the base configuration with the overrides of environments.local; taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone; environments.local sets cloudRun, deployments and kubernetes to null, so that what you add to the base configuration later does not reach a remote provider even with --env local: replace a null with local settings if the project runs that locally
   kubernetes: taito_namespace stays in legacy.variables, so taito keeps creating the kube context named after it. To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace
   pr-1: this sample of pr-* differs from dev in link_urls, taito_app_url, taito_domain
   scripts/taito/config/main.sh: tests taito_env or taito_target_env against pr-*. taito.yaml cannot express environments by pattern, so these environments do not work through the Go version or its compatibility runtime until it can; --write needs --force
-  sections: the Go commands read typed sections that the migration does not write; add compose (docker-compose plugin; the Go compose commands give Docker Compose the legacy.variables of the selected environment, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand. local inherits what you add to the base configuration, that of another environment, but a command without --env never reaches a remote provider: it asks for --env instead. Override under environments.local what local has of its own, such as a local database. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
+  sections: the Go commands read typed sections that the migration does not write; add compose (docker-compose plugin; the Go compose commands give Docker Compose the legacy.variables of the selected environment, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand. local inherits what you add to the base configuration, that of dev, other than the sections that environments.local sets to null. A secret that you add to the base in Google Secret Manager or a Kubernetes secret is read from that store even with --env local: give it a file entry under environments.local. A command without --env never reaches a remote provider: it asks for --env instead. Override under environments.local what local has of its own, such as a local database. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
   taito_default_password: kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default password of local services and generated local secrets, which the runtime and Compose files read. taito-config.sh sets it to a literal, and taito.yaml is committed, so it must never be a real password
   taito_state_path: made relative to the project directory; check that the plugins that read it run there
 Warning: scripts/taito/config/main.sh set up environments by name, such as pr-123, which taito.yaml cannot express; see the review notes.
@@ -393,12 +399,33 @@ Compose file of the project keeps working with the `compose` section alone.
 See
 [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables).
 
-The base configuration is that of a remote environment, such as `dev`, and
-`local` inherits every section that you add to it. A command without `--env`
-never reaches a remote provider, so a remote section that `local` inherits,
-such as `kubernetes`, `deployments` or a secret in Google Secret Manager,
-makes the command fail and ask for `--env`, instead of acting on `dev`. You
-need not set such sections to `null` under `environments.local`.
+The base configuration is that of a remote environment, such as `dev`. So
+that what you add to it never reaches `local`, the migration sets the remote
+sections to `null` under `environments.local`:
+
+```yaml title="taito.yaml"
+environments:
+  local:
+    cloudRun: null # local does not use the base cloudRun; replace null with local settings to run it locally
+    deployments: null # local does not use the base deployments; replace null with local settings to run it locally
+    kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally
+```
+
+With them, `taito deploy --env local app` fails with
+`configure deployment workflow "app"` instead of deploying to the cluster of
+`dev`. Keep the `null` lines when you add these sections to the base, and
+replace one with local settings only if the project runs it locally. When
+the `kubectl` or `helm` plugin of 1.x applies to `local`, the migration does
+not set `kubernetes` to `null`, and a `kubernetes` review note asks you to
+give `local` a context of its own before you add `kubernetes` to the base.
+
+`local` inherits the other sections that you add to the base, such as
+`images`, which `taito image bake` builds locally, and `secrets`. A command
+without `--env` never reaches a remote provider: a secret that `local`
+inherits from Google Secret Manager or a Kubernetes secret makes the command
+fail and ask for `--env`. With `--env local`, though, Taito reads that remote
+store. Give every secret that you add to the base a `file` entry under
+`environments.local`.
 
 Override under `environments.local` what `local` has of its own:
 
@@ -408,11 +435,12 @@ Override under `environments.local` what `local` has of its own:
   remote host, without a proxy, is remote, so make sure that `local` does not
   inherit the host of a remote database.
 - **A local cluster.** If `local` runs in a cluster of its own, such as k3d
-  or kind, override `kubernetes.context` and `kubernetes.namespace`, and run
-  the commands with `--env local`.
+  or kind, replace `kubernetes: null` with its `kubernetes.context` and
+  `kubernetes.namespace`, and run the commands with `--env local`.
 - **Local secrets.** The migration maps the local secrets of the
   `docker-compose` plugin to `file` stores. Give `local` a `file` store for
-  any secret that you add by hand to the base configuration.
+  any secret that you add by hand to the base configuration; otherwise
+  `--env local` reads the remote store of the base.
 
 The migration does not generate the `kubernetes` section. `taito_namespace`
 stays in `legacy.variables`, because naming a context in the `kubernetes`
@@ -492,6 +520,9 @@ The Go commands read the typed sections of `taito.yaml`, not
    `compose` commands give Docker Compose the `legacy.variables` of the
    selected environment, as Taito CLI 1.x did; see
    [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables).
+   Add the remote sections to the base configuration and keep their `null`
+   lines under `environments.local`; give each secret that you add a `file`
+   entry for `local`.
 
 2. Check what each environment resolves to:
 

@@ -41,8 +41,11 @@ says `is reached through a Kubernetes proxy`. `secret write` and
 
 `local` is the base settings with the overrides of `environments.local`. In a
 project [migrated from Taito CLI 1.x](/legacy/migrate/), the base settings are
-the configuration of `dev`, so `local` inherits the cluster, the Helm releases
-and the Cloud SQL proxy of `dev` unless `environments.local` overrides them.
+the configuration of `dev`, so `local` inherits what `environments.local` does
+not override, such as a secret in Google Secret Manager. The migration
+overrides the Cloud SQL proxy and sets `kubernetes`, `cloudRun` and
+`deployments` to `null` there, but a section that you write yourself may
+not.
 Without this rule, `taito deploy app` would deploy to `dev` while it says
 "Environment local". Taito asks instead of guessing which environment you
 meant.
@@ -76,7 +79,8 @@ In CI/CD, pass `--env` in every command of the pipeline.
 
 `--env local` is allowed everywhere. If your cluster, Helm releases or
 Terraform state are local, such as a k3d or kind cluster, select `local`
-explicitly:
+explicitly. In a migrated project, first replace the `kubernetes: null` and
+`deployments: null` of `environments.local` with the local settings:
 
 ```sh
 taito deploy --env local app

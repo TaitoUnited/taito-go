@@ -163,6 +163,11 @@ type migrator struct {
 	// unmappedSecrets tells that an environment lists secrets in
 	// taito_secrets whose store the migration cannot tell.
 	unmappedSecrets bool
+	// localOff are the remote sections that environments.local sets to
+	// null, and localKubernetes tells that 1.x uses Kubernetes in local, so
+	// that kubernetes is not one of them.
+	localOff        []string
+	localKubernetes bool
 }
 
 // section is a part of a document that is kept or overridden as a whole,
@@ -250,6 +255,13 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, error) {
 		overrides[name] = difference(documents[index], base)
 	}
 
+	// The base configuration is that of a remote environment, so local
+	// turns off its remote sections: what the user adds to the base later
+	// must not reach a remote provider with --env local.
+	if local, found := overrides[LocalEnvironment].(map[string]any); found && environments[reference] != LocalEnvironment {
+		m.offLocal(local, kept[LocalEnvironment])
+	}
+
 	problems := []error{add("version", 1)}
 
 	if entries := m.pluginEntries(converted, environments); len(entries) > 0 {
@@ -267,6 +279,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, error) {
 	}
 
 	commentProxies(root)
+	commentRemoteSections(root)
 
 	var data bytes.Buffer
 
@@ -281,11 +294,24 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, error) {
 		m.note(NoteReview, "taito_environments", "taito-config.sh lists no environments; select them with --env", "")
 	}
 
+	localOff := ""
+
+	if len(m.localOff) > 0 {
+		localOff = "; environments.local sets " + joinAnd(m.localOff) + " to null, so that what you add to the base configuration " +
+			"later does not reach a remote provider even with --env local: replace a null with local settings if the project runs that locally"
+	}
+
+	if m.localKubernetes {
+		m.note(NoteReview, "kubernetes", "the kubectl or helm plugin applies to local, so environments.local does not set kubernetes to null: "+
+			"give it its own kubernetes.context and kubernetes.namespace before you add kubernetes to the base configuration, "+
+			"or --env local reaches the cluster of "+environments[reference], LocalEnvironment)
+	}
+
 	m.note(NoteReview, "environments", "the base configuration is that of "+environments[reference]+
 		", and a command without --env runs in local, the base configuration with the overrides of environments.local; "+
-		"taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone", "")
+		"taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone"+localOff, "")
 	m.noteEnvironmentLogic()
-	m.noteSections(kept)
+	m.noteSections(kept, environments[reference])
 
 	migration := Migration{Environments: environments, YAML: data.Bytes(), Problem: m.verify(data.Bytes(), kept, converted),
 		Patterns: m.logic.sources()}
@@ -932,6 +958,50 @@ func commentProxies(root *yaml.Node) {
 	}
 }
 
+// remoteSections are the sections that reach a remote provider and that
+// environments.local turns off when the base configuration is that of a
+// remote environment. images and secrets are not among them: image bake is
+// local, and local has its own file entries for the secrets of 1.x.
+var remoteSections = []string{"cloudRun", "deployments", "kubernetes"}
+
+// offLocal sets the remote sections that local does not override to null,
+// other than kubernetes when the kubectl or helm plugin of 1.x applies to
+// local: then local uses Kubernetes, which the user configures for it.
+// variables are the settings of local.
+func (m *migrator) offLocal(local map[string]any, variables map[string]string) {
+	var plugins []any
+
+	for _, plugin := range strings.Fields(variables["taito_plugins"]) {
+		plugins = append(plugins, plugin)
+	}
+
+	m.localKubernetes = pluginEnabled(plugins, "kubectl", LocalEnvironment) || pluginEnabled(plugins, "helm", LocalEnvironment)
+
+	for _, name := range remoteSections {
+		value, found := local[name]
+
+		switch {
+		case found && value != nil:
+		case name == "kubernetes" && m.localKubernetes:
+		default:
+			local[name] = nil
+			m.localOff = append(m.localOff, name)
+		}
+	}
+}
+
+// commentRemoteSections explains the nulls of the remote sections under
+// environments.local.
+func commentRemoteSections(root *yaml.Node) {
+	local := mappingValue(mappingValue(root, "environments"), LocalEnvironment)
+
+	for _, name := range remoteSections {
+		if value := mappingValue(local, name); value != nil && value.Tag == "!!null" {
+			value.LineComment = "# local does not use the base " + name + "; replace null with local settings to run it locally"
+		}
+	}
+}
+
 // mappingValue returns the value of key in a mapping node, or nil.
 func mappingValue(node *yaml.Node, key string) *yaml.Node {
 	if node == nil || node.Kind != yaml.MappingNode {
@@ -1137,8 +1207,8 @@ const guideComposeVariables = "https://taitounited.github.io/taito-go/providers/
 
 // noteSections lists the sections that the Go commands read and that the
 // migration does not write, from the plugins that some environment enables
-// and the settings.
-func (m *migrator) noteSections(kept map[string]map[string]string) {
+// and the settings. base is the environment of the base configuration.
+func (m *migrator) noteSections(kept map[string]map[string]string, base string) {
 	plugins := map[string]bool{}
 	secrets := false
 
@@ -1180,12 +1250,31 @@ func (m *migrator) noteSections(kept map[string]map[string]string) {
 		sections = append(sections, "kubernetes (see the kubernetes note)")
 	}
 
-	if len(sections) > 0 {
-		m.note(NoteReview, "sections", "the Go commands read typed sections that the migration does not write; add "+
-			strings.Join(sections, ", ")+" by hand. local inherits what you add to the base configuration, that of "+
-			"another environment, but a command without --env never reaches a remote provider: it asks for --env instead. "+
-			"Override under environments.local what local has of its own, such as a local database. See "+guidePhase, "")
+	if len(sections) == 0 {
+		return
 	}
+
+	inherits := ""
+
+	if base != LocalEnvironment {
+		inherits = "local inherits what you add to the base configuration, that of " + base + ", other than the sections that " +
+			"environments.local sets to null. A secret that you add to the base in Google Secret Manager or a Kubernetes secret " +
+			"is read from that store even with --env local: give it a file entry under environments.local. " +
+			"A command without --env never reaches a remote provider: it asks for --env instead. "
+	}
+
+	m.note(NoteReview, "sections", "the Go commands read typed sections that the migration does not write; add "+
+		strings.Join(sections, ", ")+" by hand. "+inherits+
+		"Override under environments.local what local has of its own, such as a local database. See "+guidePhase, "")
+}
+
+// joinAnd lists names as in "a, b and c".
+func joinAnd(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
 // prefixes counts names by their first part, such as default_ 12.

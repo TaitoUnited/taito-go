@@ -194,6 +194,51 @@ func invokeRemote(t *testing.T, args ...string) result {
 	return result{stdout.String(), stderr.String(), err, runner}
 }
 
+// TestMigratedLocalNeverReachesTheBaseCluster adds Kubernetes and a
+// deployment workflow to the base of a migrated taito.yaml, whose local
+// sets them to null: --env local fails to plan, --env dev plans.
+func TestMigratedLocalNeverReachesTheBaseCluster(t *testing.T) {
+	const config = `version: 1
+kubernetes:
+  context: made-up-context
+  namespace: demo-dev
+deployments:
+  helm:
+    app: {name: demo, chart: charts/app, install: true}
+  workflows:
+    app:
+      - helm: app
+environments:
+  dev: {}
+  local:
+    cloudRun: null # local does not use the base cloudRun; replace null with local settings to run it locally
+    deployments: null # local does not use the base deployments; replace null with local settings to run it locally
+    kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally
+`
+
+	if out := invoke(t, config, "config", "validate"); out.err != nil {
+		t.Fatalf("validate: %v", out.err)
+	}
+
+	out := invoke(t, config, "deploy", "--env", "local", "--plan", "app")
+
+	if _, message := exitStatus(out.err); !strings.HasPrefix(message, `configure deployment workflow "app" in `) || len(out.runner.Calls) != 0 {
+		t.Errorf("--env local: %q, ran %q", message, out.runner.Text())
+	}
+
+	out = invoke(t, config, "kubernetes", "status", "--env", "local", "--plan")
+
+	if _, message := exitStatus(out.err); !strings.HasPrefix(message, "configure kubernetes.context and kubernetes.namespace in ") {
+		t.Errorf("kubernetes --env local: %q", message)
+	}
+
+	out = invoke(t, config, "deploy", "--env", "dev", "--plan", "app")
+
+	if out.err != nil || !strings.Contains(out.stdout, "--kube-context made-up-context") {
+		t.Errorf("--env dev: %v\n%s", out.err, out.stdout)
+	}
+}
+
 func TestEnvironmentErrorsComeAfterUnknownActions(t *testing.T) {
 	out := invoke(t, remoteFixture, "kubernetes", "nope")
 

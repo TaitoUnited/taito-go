@@ -309,7 +309,8 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, error) {
 
 	m.note(NoteReview, "environments", "the base configuration is that of "+environments[reference]+
 		", and a command without --env runs in local, the base configuration with the overrides of environments.local; "+
-		"taito refuses an environment that taito.yaml does not define (such as pr-123), other than local and zone"+localOff, "")
+		"taito refuses an environment that taito.yaml does not define (such as pr-123), other than local; the 1.x commands also "+
+		"accept zone, which a zone project (taito_type zone) runs them in"+localOff, "")
 	m.noteEnvironmentLogic()
 	m.noteSections(kept, environments[reference])
 
@@ -1228,8 +1229,8 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	var sections []string
 
 	if plugins["docker-compose"] {
-		sections = append(sections, "compose (docker-compose plugin; the Go compose commands give Docker Compose the "+
-			"legacy.variables of the selected environment, as 1.x did: "+guideComposeVariables+")")
+		sections = append(sections, "compose (docker-compose plugin; the Go compose commands run in local only, and give "+
+			"Docker Compose the legacy.variables of local, as 1.x did: "+guideComposeVariables+")")
 	}
 
 	if plugins["docker"] || bake {

@@ -368,7 +368,7 @@
           "description": "Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands."
         },
         "user": {
-          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager.",
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`.",
           "pattern": "^\\S*$",
           "type": "string"
         },
@@ -644,7 +644,7 @@
               "type": "null"
             }
           ],
-          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager."
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`."
         },
         "userSuffix": {
           "anyOf": [
@@ -831,7 +831,7 @@
         },
         "manager": {
           "$ref": "#/$defs/DatabaseRole",
-          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`; without either, `user` takes precedence, and the client asks for the password of the manager."
+          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`. Without either, `user` takes precedence, and the client asks for the password of the manager; in `local` the commands connect as the user of the other commands instead, with its password, as a local database usually has only the user it was created with."
         },
         "viewer": {
           "$ref": "#/$defs/DatabaseRole",
@@ -875,7 +875,7 @@
               "type": "null"
             }
           ],
-          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`; without either, `user` takes precedence, and the client asks for the password of the manager."
+          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`. Without either, `user` takes precedence, and the client asks for the password of the manager; in `local` the commands connect as the user of the other commands instead, with its password, as a local database usually has only the user it was created with."
         },
         "viewer": {
           "anyOf": [

@@ -92,8 +92,6 @@ tasks:
 
 environments:
   dev:
-    compose:
-      projectName: example-dev
     kubernetes:
       namespace: example-dev
     cloudRun:

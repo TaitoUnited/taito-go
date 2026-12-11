@@ -255,7 +255,11 @@ the database is dropped.
 On PostgreSQL, an unmanaged manager, one with `roles.manager.user` but neither
 `passwordEnv` nor `passwordSecret`, still runs `taito database create`, `drop`,
 `recreate` and `kill` when the database has no `user`. Taito then creates no
-users, and the client asks for the password of the manager.
+users, and the client asks for the password of the manager. In `local` the
+commands connect as the user of the other database commands instead, with its
+password: a local database, such as the one that Docker Compose creates with
+`POSTGRES_USER`, usually has only that user, and Taito CLI 1.x, which
+connected as the manager there too, found no password for it.
 
 `--plan` shows the commands and the SQL of the database. It does not show the
 SQL that creates the users, which holds their passwords.

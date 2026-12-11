@@ -126,7 +126,10 @@ taito: link logs has no local URL; select another environment with --env, as in 
 
 `taito links` lists it like any other link. The `label` field and
 `envSuffix: optional` only affect how the compatibility runtime names and
-lists a link.
+lists a link. So `taito open` opens a link with `envSuffix: optional`, which
+1.x listed as `NAME[:ENV]`, also in `local`, with the URL that `local`
+resolves to, as 1.x did. In a migrated project that is often a URL of `dev`,
+such as a cloud console.
 
 ## Print the project README
 

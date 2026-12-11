@@ -192,7 +192,7 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 	}
 
 	if app.plan {
-		return app.execute(cmd.Context(), config, []process.Command{request.Command(connection)})
+		return app.planDatabase(config, alias, []process.Command{request.Command(connection)})
 	}
 
 	request.Runner, request.Streams = app.Runner, process.Terminal(app.Stdout)
@@ -223,18 +223,13 @@ var proxyPortWait = 10 * time.Second
 // forwarding it, and stops the proxy afterwards. It starts no proxy when
 // the database has none or a local one, when its host is not this
 // computer, or when its port already accepts connections, such as with
-// 'taito database proxy' running.
+// 'taito database proxy' running. planDatabase tells the same in a plan.
 func (app *App) throughProxy(ctx context.Context, config project.Effective, alias string, run func(context.Context) error) error {
 	db := config.Databases[alias]
 	port := strconv.Itoa(db.TCPPort())
 	address := net.JoinHostPort(db.Host, port)
-	local := db.Host == "localhost"
 
-	if ip := net.ParseIP(db.Host); ip != nil {
-		local = ip.IsLoopback()
-	}
-
-	if db.Proxy == nil || db.Proxy.Local != nil || !local || os.Getenv(database.ProxyActive) == "true" || listening(address) {
+	if db.RemoteProxy() == "" || !onThisComputer(db.Host) || os.Getenv(database.ProxyActive) == "true" || listening(address) {
 		return run(ctx)
 	}
 
@@ -261,6 +256,51 @@ func (app *App) throughProxy(ctx context.Context, config project.Effective, alia
 
 		return run(ctx)
 	})
+}
+
+// onThisComputer reports whether host is this computer, where the proxy
+// of a database listens.
+func onThisComputer(host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+
+	return host == "localhost"
+}
+
+// planDatabase prints the plan of a database command that connects to the
+// database with the given alias through throughProxy. Its steps do not
+// show the proxy, so the plan tells whether the command starts it.
+func (app *App) planDatabase(config project.Effective, alias string, steps []process.Command) error {
+	plan := newProcessPlan(config, app.planToolsImage(steps), steps)
+	plan.Proxy = proxyPlan(config.Databases[alias])
+
+	return app.writePlan(plan)
+}
+
+// proxyPlan tells whether the database commands start the cloudSQL or
+// kubernetes proxy of db, and where it listens, as throughProxy decides.
+// It is empty for a database without one.
+func proxyPlan(db project.Database) string {
+	kind := db.RemoteProxy()
+
+	switch {
+	case kind == "":
+		return ""
+	case !onThisComputer(db.Host):
+		return fmt.Sprintf("none: host %s is not this computer, so %s does not start", db.Host, kind)
+	case os.Getenv(database.ProxyActive) == "true":
+		return "none: a proxy of taito forwards the database already"
+	}
+
+	address := net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort()))
+
+	if cloud := db.Proxy.CloudSQL; cloud != nil {
+		return fmt.Sprintf("Cloud SQL proxy of %s:%s:%s on %s, started unless the port is open", cloud.Project, cloud.Region, cloud.Instance, address)
+	}
+
+	return fmt.Sprintf("Kubernetes proxy of target %s port %d on %s, started unless the port is open",
+		db.Proxy.Kubernetes.Target, db.Proxy.Kubernetes.Port, address)
 }
 
 // waitForPort waits up to proxyPortWait for address to accept connections,
@@ -357,7 +397,11 @@ func (app *App) runMigration(cmd *cobra.Command, config project.Effective, alias
 			return err
 		}
 
-		return app.execute(cmd.Context(), config, []process.Command{step})
+		if operation == "add" {
+			return app.execute(cmd.Context(), config, []process.Command{step})
+		}
+
+		return app.planDatabase(config, alias, []process.Command{step})
 	}
 
 	if operation == "add" {

@@ -21,8 +21,11 @@ type processPlan struct {
 	// InheritedVariables names the variables that the steps get without
 	// the plan printing their values, such as the settings of taito.yaml
 	// that Docker Compose gets for a project with a legacy section.
-	InheritedVariables []string          `json:"inheritedVariables,omitempty"`
-	Steps              []process.Command `json:"steps"`
+	InheritedVariables []string `json:"inheritedVariables,omitempty"`
+	// Proxy tells whether a database command starts the proxy of its
+	// database around the steps, which do not show it.
+	Proxy string            `json:"proxy,omitempty"`
+	Steps []process.Command `json:"steps"`
 }
 
 func newProcessPlan(config project.Effective, image string, steps []process.Command) processPlan {
@@ -66,29 +69,33 @@ func (app *App) planToolsImage(steps []process.Command) string {
 	return image
 }
 
-// writeProcessPlan prints the configuration, the environment and the tools
-// image, if the tools of the steps run in one, as comments
-// followed by one shell-quoted line per step.
-func writeProcessPlan(out io.Writer, config project.Effective, image string, steps []process.Command) error {
+// writeProcessPlan prints the configuration, the environment, the tools
+// image, if the tools of the steps run in one, and the proxy of a database
+// command as comments, followed by one shell-quoted line per step.
+func writeProcessPlan(out io.Writer, plan processPlan) error {
 	header := newReport(out)
-	header.line("# Configuration", config.Path)
-	header.line("# Environment", config.Environment)
+	header.line("# Configuration", plan.ConfigPath)
+	header.line("# Environment", plan.Environment)
 
-	if image != "" {
-		header.line("# Tools image", image)
+	if plan.ToolsImage != "" {
+		header.line("# Tools image", plan.ToolsImage)
 	}
 
 	// The values may hold a password: the plan counts them, and the JSON
 	// plan names them.
-	if names := inheritedVariables(steps); len(names) > 0 {
+	if names := plan.InheritedVariables; len(names) > 0 {
 		header.line("# Variables", fmt.Sprintf("%d more from %s, values not shown (names with --output json)", len(names), project.ConfigName))
+	}
+
+	if plan.Proxy != "" {
+		header.line("# Proxy", plan.Proxy)
 	}
 
 	if err := header.flush(); err != nil {
 		return err
 	}
 
-	for _, step := range steps {
+	for _, step := range plan.Steps {
 		if err := writePlanStep(out, step); err != nil {
 			return err
 		}

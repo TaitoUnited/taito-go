@@ -36,6 +36,8 @@ taito compose start [SERVICE]
 
 Start runs `docker compose up` for every service, or for one, in the foreground until Ctrl-C. `--detach` runs the containers in the background instead. `--clean` first rebuilds the images and recreates the containers and their anonymous volumes, and removes containers of services that the Compose files no longer define.
 
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -70,6 +72,8 @@ taito compose restart [SERVICE]
 
 Restart stops every service, or one, and starts it again with `docker compose up`. It takes the options of `taito compose start`.
 
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -102,6 +106,8 @@ taito compose stop [SERVICE]
 
 Stop stops the containers of every service, or of one, without removing them. To remove the containers too, use `taito compose down`.
 
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -126,6 +132,8 @@ taito compose status [SERVICE]
 ```
 
 Status lists the containers of every service, or of one, with their state and ports, as `docker compose ps` prints them.
+
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -152,6 +160,8 @@ taito compose recreate SERVICE
 
 Recreate stops and removes the container of one service, rebuilds its image, and starts a new container. Use it after changing the Dockerfile or the dependencies of a service.
 
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -176,6 +186,8 @@ taito compose exec SERVICE COMMAND [ARG ...]
 ```
 
 Exec runs a command in the running container of a service with `docker compose exec`. The service must be running; to run a command in a new container, use `taito compose run`.
+
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -213,6 +225,8 @@ taito compose run SERVICE COMMAND [ARG ...]
 
 Run starts a new container of a service with `COMMAND` as its entrypoint, without starting the services it depends on, and removes the container when the command exits. Use it for one-off commands when the service is not running.
 
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Put taito options, such as `--env`, before `SERVICE`: taito stops reading options there and passes the arguments after `SERVICE` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `SERVICE`.
@@ -240,6 +254,8 @@ taito compose shell SERVICE
 ```
 
 Shell runs `/bin/sh` in the running container of a service. Exit the shell to return.
+
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -271,6 +287,8 @@ taito compose logs SERVICE
 
 Logs prints the last 400 log lines of a service and follows new ones until Ctrl-C.
 
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -301,6 +319,8 @@ taito compose copy-to SERVICE SOURCE DESTINATION
 ```
 
 Copy-to copies a local file or directory into the container of a service with `docker compose cp`.
+
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -334,6 +354,8 @@ taito compose copy-from SERVICE SOURCE DESTINATION
 
 Copy-from copies a file or directory of the container of a service to a local path with `docker compose cp`.
 
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -365,6 +387,8 @@ taito compose down
 ```
 
 Down stops and removes the containers and networks of the project with `docker compose down`. Volumes, such as local database data, are kept unless `--volumes` is given.
+
+It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

@@ -1,11 +1,12 @@
 ---
 title: Docker Compose
-description: Run the environments of a project with Docker Compose, on your computer or on a remote Docker engine.
+description: Run the local environment of a project with Docker Compose on your computer.
 ---
 
 With Docker Compose you can start, stop, inspect and clean up the containers
 of a project with the `taito compose` commands. Compose runs the containers on
-one Docker engine, usually your own computer.
+one Docker engine, usually your own computer, so the commands run in `local`
+only: with `--env` of another environment they fail, also with `--plan`.
 
 The `compose` section of `taito.yaml` names the Compose files, the Compose
 project name and the service targets, and the `taito compose` commands run
@@ -39,8 +40,8 @@ tools** means you use Docker's own tool.
 
 ## Configure taito.yaml
 
-This example names the Compose project and two targets, connects to the
-database that Compose publishes, and uses another project name in `dev`:
+This example names the Compose project and two targets, and connects to the
+database that Compose publishes:
 
 ```yaml title="taito.yaml"
 version: 1
@@ -62,11 +63,6 @@ databases:
     passwordEnv: APP_DB_PASSWORD
     proxy:
       local: {}
-
-environments:
-  dev:
-    compose:
-      projectName: acme-dev
 ```
 
 | Field         | Use                                                                                                                   |
@@ -79,8 +75,10 @@ environments:
 local port, so the database commands connect to it directly. Set `local.port`
 if the published port differs from `port`.
 
-Compose and Kubernetes can describe the same targets. Use Compose for `local`
-and Kubernetes or Cloud Run for remote environments with
+The commands read the base settings with the overrides of
+`environments.local`; a `compose` section under another environment has no
+effect. Compose and Kubernetes can describe the same targets: use Compose for
+`local`, and Kubernetes or Cloud Run for the remote environments, with
 [environment overrides](/guides/configure/environment-overrides/).
 
 ## Everyday commands
@@ -91,7 +89,7 @@ taito compose start --detach
 taito compose logs web
 
 # Run a command in a running container; Taito options go before the service
-taito compose exec --env dev web npm test
+taito compose exec --index 1 web npm test
 
 # Connect to the database that Compose runs
 taito database connect app
@@ -118,11 +116,10 @@ the variables that 1.x gave Compose. Its Compose files read them, as in
 `./secrets/${taito_env}/${db_database_app_secret}`. Every `taito compose`
 command gives Docker Compose:
 
-- **The settings of the environment:** `legacy.variables`, `taito_project`,
+- **The settings of `local`:** `legacy.variables`, `taito_project`,
   and the typed sections under their 1.x names, such as `db_database_name`
   and `db_database_port`, as the compatibility runtime exports them.
-- **`taito_env` and `taito_target_env`:** the selected environment, `local`
-  without `--env`.
+- **`taito_env` and `taito_target_env`:** `local`.
 - **`dockerfile`:** `Dockerfile`.
 - **`taito_host_user`, `taito_host_user_uid` and `taito_host_user_gid`:**
   your user and group IDs, which the 1.x templates pass to builds as
@@ -162,9 +159,13 @@ compatibility runtime. These are the files that a `file` store names, so
 
 ## Limits and troubleshooting
 
-- The Go commands run Compose on the Docker engine that your shell points to.
-  For a remote host, set `DOCKER_HOST` or select a Docker context; see
+- The commands run in `local` only, and fail with
+  [compose commands run in local only](/kb/compose-local-only/) for another
+  environment. For the containers of a remote environment, use the
+  `kubernetes` or `cloud-run` commands. To run Compose on a server, see
   [Linux hosts over SSH](/providers/linux-ssh/).
+- The Go commands run Compose on the Docker engine that your shell points to,
+  as set by `DOCKER_HOST` or the Docker context.
 - `compose down` keeps volumes unless you add `--volumes`.
 - **Compose warns `The "NAME" variable is not set`.** The Compose file reads
   a variable that neither your shell, `.env` nor `taito.yaml` sets, and

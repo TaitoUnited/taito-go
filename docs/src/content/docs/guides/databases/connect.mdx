@@ -143,7 +143,24 @@ They start no proxy when:
   address.
 - The command runs under `taito database proxy TARGET -- COMMAND`.
 
-`--plan` shows only the database command, not the proxy.
+`--plan` shows the database command, and a `# Proxy` line that tells whether
+the command starts the proxy and where it listens:
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+# Proxy          Cloud SQL proxy of acme-dev:europe-north1:acme-dev on 127.0.0.1:5001, started unless the port is open
+psql -h 127.0.0.1 -p 5001 -d acme_dev -U acme_dev
+```
+
+When `host` is not this computer, the line says that the proxy does not
+start, and the command connects to `host` directly:
+
+```text
+# Proxy          none: host acme-database is not this computer, so a Cloud SQL proxy does not start
+```
+
+Run `taito database proxy --plan app` to see the proxy command itself.
 
 ## Keep a proxy open
 

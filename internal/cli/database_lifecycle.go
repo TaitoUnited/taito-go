@@ -33,7 +33,7 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 			}
 
 			if app.plan {
-				return app.execute(cmd.Context(), config, steps)
+				return app.planDatabase(config, alias, steps)
 			}
 
 			if !yes {

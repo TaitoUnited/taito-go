@@ -1368,12 +1368,46 @@ func TestComposeGetsLegacyVariables(t *testing.T) {
 	}
 
 	// Every action gets the same variables: Compose interpolates the file
-	// on each.
-	out = invoke(t, legacyComposeConfig, "compose", "logs", "--env", "dev", "web")
+	// on each. Without --env they are those of local.
+	out = invoke(t, legacyComposeConfig, "compose", "logs", "web")
 
-	if out.err != nil || len(out.runner.Calls) != 1 || !slices.Contains(out.runner.Calls[0].Inherited, "db_database_name=demo_dev") ||
-		!slices.Contains(out.runner.Calls[0].Environment, "taito_env=dev") {
+	if out.err != nil || len(out.runner.Calls) != 1 || !slices.Contains(out.runner.Calls[0].Inherited, "db_database_name=demo_local") ||
+		!slices.Contains(out.runner.Calls[0].Environment, "taito_env=local") {
 		t.Fatalf("error %v, calls %+v", out.err, out.runner.Calls)
+	}
+}
+
+func TestComposeRunsInLocalOnly(t *testing.T) {
+	actions := [][]string{
+		{"start", "--detach"}, {"restart"}, {"stop"}, {"status"}, {"recreate", "web"}, {"exec", "web", "env"},
+		{"run", "web", "env"}, {"shell", "web"}, {"logs", "web"}, {"copy-to", "web", "a", "b"},
+		{"copy-from", "web", "a", "b"}, {"down"},
+	}
+
+	for _, action := range actions {
+		for _, plan := range []bool{false, true} {
+			args := []string{"compose", action[0], "--env", "dev"}
+
+			if plan {
+				args = append(args, "--plan")
+			}
+
+			out := invoke(t, legacyComposeConfig, append(args, action[1:]...)...)
+
+			var usage UsageError
+
+			if !errors.As(out.err, &usage) || usage.ExitCode() != 2 || len(out.runner.Calls) != 0 || out.stdout != "" ||
+				out.err.Error() != "compose commands run in local only; leave out --env dev, or use the kubernetes or cloud-run commands for dev" {
+				t.Errorf("%q: error %v, stdout %q, calls %s", args, out.err, out.stdout, out.runner.Text())
+			}
+		}
+	}
+
+	// Without --env and with --env local nothing changes.
+	for _, args := range [][]string{{"compose", "status"}, {"compose", "status", "--env", "local"}} {
+		if out := invoke(t, legacyComposeConfig, args...); out.err != nil || len(out.runner.Calls) != 1 {
+			t.Errorf("%q: error %v, calls %s", args, out.err, out.runner.Text())
+		}
 	}
 }
 

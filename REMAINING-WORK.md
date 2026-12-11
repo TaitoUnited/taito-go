@@ -280,6 +280,30 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   files, and refuse or warn before `up` when a variable without a default
   is unset.
 
+#### A `compose` section under a remote environment has no effect (polish)
+
+- **Symptom:** the `compose` commands run in `local` only and refuse
+  `--env` of another environment, so `environments.dev.compose` is never
+  used. `config validate` accepts it silently, and `config explain --env
+  dev` still prints the Compose project that `dev` inherits or sets.
+- **Where:** `composeLocalOnly` in `internal/cli/commands_workload.go`;
+  `Compose` in `internal/project/config.go`; `explainConfig` in
+  `internal/cli/config_command.go`.
+- **Fix:** warn in `config validate` about `compose` under an environment
+  other than `local`, and leave the Compose lines out of `config explain`
+  for those environments.
+
+#### No Go command runs Compose on a remote host (gap)
+
+- **Symptom:** with the `compose` commands local only, the
+  [Linux hosts over SSH](docs/src/content/docs/providers/linux-ssh.mdx)
+  page tells users to run `docker compose` with `DOCKER_HOST=ssh://…`
+  themselves, or wrap it in a task. 1.x ran the Docker commands of remote
+  environments on the host with the `ssh` plugin, through the
+  compatibility runtime.
+- **Fix:** decide whether servers get a deployment step (`deployments`
+  with a Compose step and `--env`), or stay with tasks.
+
 ### Plugins and extensions
 
 #### Plugin steps and hooks join only 1.x workflows (gap)
@@ -419,6 +443,27 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   `environment apply` for databases with `create: true`, and verify on each
   managed service.
 
+#### An unmanaged PostgreSQL manager needs its password typed outside local (gap)
+
+- **Symptom:** outside `local`, `database create`, `drop`, `recreate` and
+  `kill` connect to PostgreSQL as `roles.manager.user` when the database
+  has no `user`, also when the manager has neither `passwordEnv` nor
+  `passwordSecret`; psql then asks for the password. 1.x read it from the
+  `db_ALIAS_mgr_secret` secret. In a migrated project whose default user is
+  the app user, `passwordSecret` holds the password of the app, so nothing
+  holds that of the manager. A password setting on `roles.manager` would
+  also make `create` create the users. In `local` the commands connect as
+  the user of the other commands instead (`LifecycleUser`), as the local
+  container usually has no manager. The 1.x `db create` and `db drop` that
+  the compatibility runtime runs still connect as the manager in `local`,
+  with the empty password of the missing secret, as 1.x did.
+- **Where:** `LifecycleUser` in `internal/project/connection.go`;
+  `DatabaseLifecycle` in `internal/ops/providers.go`; the `passwordSecret`
+  mapping in `internal/project/legacy_migrate.go`.
+- **Fix:** a manager password setting that does not create users, such as
+  `roles.manager.connectPasswordSecret`, written by `config migrate` from
+  the mgr secret.
+
 #### `database kill` and `status` are PostgreSQL only (gap)
 
 - **Symptom:** MySQL has `create`, `drop` and `recreate`, but no `kill` or
@@ -440,10 +485,11 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Symptom:** the database commands start the `cloudSQL` or `kubernetes`
   proxy of a database themselves, but there are no Go proxies for SSH
   tunnels, private RDS or private Azure databases. `--plan` of a database
-  command shows only the client command, not the proxy it would start.
+  command names the proxy it would start in a `# Proxy` line (`proxy` in
+  the JSON plan), but not as a step with its command.
 - **Where:** `internal/project/connection.go` (proxy kinds); `throughProxy`
   in `internal/cli/commands_data.go`.
-- **Fix:** add an SSH proxy; show the proxy in the plan.
+- **Fix:** add an SSH proxy; show the proxy command as a step of the plan.
 
 ### Build and deploy
 
@@ -475,6 +521,16 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   as `TAITO_PROJECT`.
 
 ### Infrastructure zones
+
+#### The 1.x commands accept zone in any project (polish)
+
+- **Symptom:** the compatibility runtime accepts the environment `zone`
+  without an entry under `environments` in every project, and runs the
+  command with the base configuration. Only a zone project
+  (`taito_type: zone`) uses it; the Go commands refuse it.
+- **Where:** `undefinedEnvironments` in
+  `internal/bridge/project_environment.go`.
+- **Fix:** accept `zone` only when `taito.yaml` has a `zone` section.
 
 #### Zone commands only through the 1.x runtime (gap)
 

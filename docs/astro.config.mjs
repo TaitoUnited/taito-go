@@ -30,6 +30,7 @@ const KB_SIDEBAR = [
       'kb/environment-not-defined',
       'kb/needs-an-environment',
       'kb/configure-compose',
+      'kb/compose-local-only',
       'kb/target-not-configured',
       'kb/missing-tool',
       'kb/unexpected-1x-command',

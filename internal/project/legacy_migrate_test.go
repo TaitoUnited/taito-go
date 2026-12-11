@@ -365,13 +365,19 @@ func TestMigrateLegacyProject(t *testing.T) {
 		"kubernetes": "kubernetes.context", "environments": "a command without --env runs in local", "taito_state_path": "relative",
 		"scripts/taito/config/main.sh": "against pr-*", "pr-1": "differs from dev in link_urls, taito_app_url, taito_domain",
 		"taito_default_password": "applies to every environment, as in 1.x",
-		"sections": "compose (docker-compose plugin; the Go compose commands give Docker Compose the legacy.variables of the selected environment, " +
-			"as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or " +
+		"sections": "compose (docker-compose plugin; the Go compose commands run in local only, and give Docker Compose the legacy.variables " +
+			"of local, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or " +
 			"docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand",
 	} {
 		if !strings.Contains(reviews[subject], want) {
 			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
 		}
+	}
+
+	// The Go commands accept local only; the compatibility runtime also
+	// accepts zone (definedEnvironment in internal/bridge).
+	if want := "(such as pr-123), other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in"; !strings.Contains(reviews["environments"], want) {
+		t.Errorf("review note environments = %q, want %q", reviews["environments"], want)
 	}
 
 	for subject, want := range map[string]string{

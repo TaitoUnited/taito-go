@@ -33,21 +33,21 @@ compose:
   projectName: example
 ```
 
-## The selected environment turns Compose off
+## local turns Compose off
 
-Remote environments often remove the section with `compose: null`. A
-`compose` command with `--env` of such an environment then fails with the
-same message:
+The `compose` commands run in `local` only, so only the base settings and the
+overrides of `environments.local` count. An `environments.local.compose: null`
+removes the section, and the commands fail with this message:
 
 ```yaml title="taito.yaml"
 environments:
-  dev:
+  local:
     compose: null
 ```
 
-Run the command without `--env` to use the local Compose project. For the
-containers of the remote environment, use the commands of its platform, such
-as `taito kubernetes logs --env dev web`.
+Remove the `null` line, or give `local` a `compose` section of its own. With
+`--env` of another environment, the commands fail with
+[compose commands run in local only](/kb/compose-local-only/) instead.
 
 ## Taito reads another taito.yaml
 

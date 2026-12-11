@@ -409,7 +409,7 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 	user := db.ConnectionUser()
 
 	if db.Dialect == "postgres" {
-		user = db.LifecycleUser()
+		user = db.LifecycleUser(config.Environment)
 	}
 
 	// With managed users, the manager runs what the user of the database

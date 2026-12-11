@@ -295,12 +295,16 @@ printf '%s\n' compose --project-name preview-project -f "${compose_root}/compose
   exec --index 3 -T -- worker printf '%s' 'literal "quotes" and *' > "${sandbox}/native-compose-expected"
 diff -u "${sandbox}/native-compose-expected" "${sandbox}/native-compose-args"
 (cd .. && pwd -P) | diff -u - "${sandbox}/native-compose-cwd"
-run_native_compose exec --env=dev jobs printenv --env=application
-printf '%s\n' compose --project-name preview-dev -f "${compose_root}/compose.yaml" \
-  -f "${compose_root}/config/work override.yaml" exec --index 1 -T -- worker-dev printenv --env=application |
-  diff -u - "${sandbox}/native-compose-args"
-run_native_compose status --env=ci jobs
-printf '%s\n' compose ps -- jobs | diff -u - "${sandbox}/native-compose-args"
+rm -f -- "${sandbox}/native-compose-args"
+for env in dev ci; do
+  code=0
+  run_native_compose exec --env="${env}" jobs printenv --env=application > "${sandbox}/preview-output" 2>&1 || code=$?
+  [[ ${code} == 2 && ! -e "${sandbox}/native-compose-args" ]]
+  grep -Fq "compose commands run in local only; leave out --env ${env}" "${sandbox}/preview-output"
+done
+run_native_compose status --env=local jobs
+printf '%s\n' compose --project-name preview-project -f "${compose_root}/compose.yaml" \
+  -f "${compose_root}/config/work override.yaml" ps -- worker | diff -u - "${sandbox}/native-compose-args"
 "${sandbox}/taito-go" config explain --env=dev > "${sandbox}/preview-output"
 grep -Fq 'preview-dev' "${sandbox}/preview-output"
 grep -Fq 'worker-dev' "${sandbox}/preview-output"

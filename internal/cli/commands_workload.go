@@ -149,14 +149,19 @@ func (app *App) composeCommand() *cobra.Command {
 		}
 
 		commands = append(commands, app.command(spec{
-			use: action.use, short: action.short, long: action.long, example: action.example, args: action.args, passthrough: action.passthrough,
-			targets: targets,
+			use: action.use, short: action.short, long: action.long + "\n\n" + composeLocalHelp, example: action.example, args: action.args,
+			passthrough: action.passthrough,
+			targets:     targets,
 			flags: func(flags *pflag.FlagSet) {
 				if action.flags != nil {
 					action.flags(flags, request)
 				}
 			},
-			steps: func(_ *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
+			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
+				if err := composeLocalOnly(cmd, config); err != nil {
+					return nil, err
+				}
+
 				request.Action = name
 
 				if action.build != nil {
@@ -172,6 +177,25 @@ func (app *App) composeCommand() *cobra.Command {
 	cmd.Long = "Service indexes start at zero."
 
 	return cmd
+}
+
+// composeLocalHelp ends the help of the compose commands.
+const composeLocalHelp = "It runs in local only, the base settings with the overrides of environments.local: with --env\n" +
+	"of another environment it fails, also with --plan. For the containers of a remote environment, use\n" +
+	"the kubernetes or cloud-run commands."
+
+// composeLocalOnly refuses an environment other than local: Compose runs
+// the containers of the local project on this computer, as in Taito CLI
+// 1.x, where only local had the docker-compose plugin. With the settings of
+// another environment the commands would recreate the local containers
+// with them.
+func composeLocalOnly(cmd *cobra.Command, config project.Effective) error {
+	if config.Environment == project.LocalEnvironment {
+		return nil
+	}
+
+	return usageErrorf(cmd, "compose commands run in local only; leave out --env %s, or use the kubernetes or cloud-run commands for %s",
+		config.Environment, config.Environment)
 }
 
 func (app *App) composeSteps(config project.Effective, request compose.Request) ([]process.Command, error) {

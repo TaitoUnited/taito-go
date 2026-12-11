@@ -34,7 +34,8 @@ type Database struct {
 	// `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x
 	// plugins pick a user for each operation, and the Go commands connect as
 	// the default user, then the manager, except that `create`, `drop`,
-	// `recreate` and `kill` connect to PostgreSQL as the manager.
+	// `recreate` and `kill` connect to PostgreSQL as the manager outside
+	// `local`.
 	User string `yaml:"user,omitempty" schema:"pattern=noSpace" default:"roles.default.user, then roles.manager.user, then name"`
 	// PasswordEnv names the environment variable that holds the password of
 	// `user`, or without `user` of the user that the commands connect as by
@@ -113,8 +114,10 @@ type DatabaseRoles struct {
 	// PostgreSQL database as the manager. When `passwordEnv` or
 	// `passwordSecret` is set, `create` also creates the manager and the
 	// other users with a password setting, and the manager takes precedence
-	// over `user`; without either, `user` takes precedence, and the client
-	// asks for the password of the manager.
+	// over `user`. Without either, `user` takes precedence, and the client
+	// asks for the password of the manager; in `local` the commands connect
+	// as the user of the other commands instead, with its password, as a
+	// local database usually has only the user it was created with.
 	Manager DatabaseRole `yaml:"manager,omitempty"`
 	// Viewer has read-only access.
 	Viewer DatabaseRole `yaml:"viewer,omitempty"`
@@ -166,15 +169,25 @@ func (db Database) ConnectionUser() string {
 }
 
 // LifecycleUser is the user that `taito database create`, `drop`,
-// `recreate` and `kill` connect to a PostgreSQL database as when the
-// manager has no password setting: user, then the manager, then the user of
-// the other commands. Like Taito CLI 1.x they run as the manager, the owner
-// of the database, rather than as the default user, who is often the
-// application. An explicit user still comes first: it is the user of every
-// connection, whose password `passwordEnv` and `passwordSecret` hold. A
-// manager with a password setting is the one taito creates, and replaces
-// user for these commands; see DatabaseRoles.Manager.
-func (db Database) LifecycleUser() string {
+// `recreate` and `kill` connect to a PostgreSQL database as in environment
+// when the manager has no password setting: user, then the manager, then
+// the user of the other commands. Like Taito CLI 1.x they run as the
+// manager, the owner of the database, rather than as the default user, who
+// is often the application. An explicit user still comes first: it is the
+// user of every connection, whose password `passwordEnv` and
+// `passwordSecret` hold. A manager with a password setting is the one taito
+// creates, and replaces user for these commands; see DatabaseRoles.Manager.
+//
+// In local, a manager without a password setting gives way to the user of
+// the other commands, with its password: a local database, such as the one
+// that Docker Compose creates with POSTGRES_USER, usually has only that
+// user, and local has no password of the manager. Taito CLI 1.x connected
+// as the manager there too, with an empty password.
+func (db Database) LifecycleUser(environment string) string {
+	if environment == LocalEnvironment && !db.Roles.Manager.Managed() {
+		return db.ConnectionUser()
+	}
+
 	return cmp.Or(db.User, db.Roles.Manager.User, db.ConnectionUser())
 }
 

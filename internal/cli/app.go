@@ -128,16 +128,19 @@ func (app *App) resolve() (project.Effective, error) {
 // execute runs commands in order, or prints them in plan mode.
 func (app *App) execute(ctx context.Context, config project.Effective, commands []process.Command) error {
 	if app.plan {
-		image := app.planToolsImage(commands)
-
-		return app.write(newProcessPlan(config, image, commands), func(out io.Writer) error {
-			return writeProcessPlan(out, config, image, commands)
-		})
+		return app.writePlan(newProcessPlan(config, app.planToolsImage(commands), commands))
 	}
 
 	streams, hint := app.hintedStreams(commands)
 
 	return hint(process.RunAll(ctx, app.Runner, commands, streams))
+}
+
+// writePlan prints plan, as text or JSON.
+func (app *App) writePlan(plan processPlan) error {
+	return app.write(plan, func(out io.Writer) error {
+		return writeProcessPlan(out, plan)
+	})
 }
 
 // spec declares one command. It is the single source of the command's

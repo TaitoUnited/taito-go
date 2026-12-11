@@ -27,14 +27,17 @@ its server, and `taito database kill` disconnects its sessions.
   database sets it, otherwise `roles.manager.user`, the owner of the
   database, as in Taito CLI 1.x, and without a manager the user of the other
   database commands. When `roles.manager` has `passwordEnv` or
-  `passwordSecret`, the manager comes before `user`. For MySQL it is the user
-  of the other database commands, or `masterUser` when `roles.manager` has a
-  password setting. See
+  `passwordSecret`, the manager comes before `user`. In `local`, a manager
+  without either gives way to the user of the other database commands: a
+  local database, such as the one that Docker Compose creates with
+  `POSTGRES_USER`, usually has only that user. For MySQL it is the user of the
+  other database commands, or `masterUser` when `roles.manager` has a password
+  setting. See
   [Database users and roles](/guides/databases/users-and-roles/).
 - You can give the password. The password settings of the database
   (`passwordEnv`, `passwordSecret`) belong to its `user`. When Taito connects
-  as a manager without `passwordEnv` or `passwordSecret`, the client asks for
-  the password, or reads it from `PGPASSWORD`.
+  as a manager without `passwordEnv` or `passwordSecret`, outside `local`, the
+  client asks for the password, or reads it from `PGPASSWORD`.
 
 ## Start over with an empty local database
 

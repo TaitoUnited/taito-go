@@ -100,7 +100,9 @@ command maps to one Docker Compose command:
 
 ## Do the same in a remote environment
 
-For containers in remote environments, use the commands of the runtime:
+The `compose` commands run in `local` only, and refuse `--env` of another
+environment. For containers in remote environments, use the commands of the
+runtime:
 
 ```bash
 taito kubernetes logs --env dev web

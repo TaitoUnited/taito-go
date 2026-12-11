@@ -139,16 +139,21 @@ Each `taito compose` command maps to one Docker Compose command:
 A project with a `legacy` section in `taito.yaml` keeps its settings in
 `legacy.variables`, and its Compose file reads them, such as
 `${db_database_name}` and `${taito_env}`. The `taito compose` commands give
-Docker Compose those settings for the selected environment, with
-`taito_env`, `dockerfile` and your user ID, as Taito CLI 1.x did. See
+Docker Compose the settings of `local`, with `taito_env`, `dockerfile` and
+your user ID, as Taito CLI 1.x did. See
 [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables)
 for the full list.
 
-Without `--env`, the commands run in `local`, as Taito CLI 1.x did:
+The commands run in `local` only, as the `docker-compose` plugin of Taito CLI
+1.x did. Without `--env` and with `--env local` they are the same:
 
 ```bash
 taito compose start --detach
 ```
+
+With `--env dev` they fail instead of recreating your local containers with
+the settings of `dev`; see
+[compose commands run in local only](/kb/compose-local-only/).
 
 A command without `--env` never reaches a remote provider, so a remote
 section that `local` inherits from the base configuration, such as a Helm
@@ -166,18 +171,22 @@ A project without a `legacy` section gets no variables from Taito. Docker
 Compose reads them from your shell and from the `.env` file next to the
 Compose file.
 
-## Use another Compose project per environment
+## Give local its own Compose settings
 
-You can override the `compose` section per environment like any other
-section. With this override, `taito compose start --env dev` uses the project
-name `example-dev`:
+The commands read the base settings with the overrides of
+`environments.local`. Override `compose` there when the local Compose project
+differs from what the base configuration says, such as in a project whose base
+settings are those of `dev`. With this override, `taito compose start` uses
+the project name `example-local`:
 
 ```yaml title="taito.yaml"
 environments:
-  dev:
+  local:
     compose:
-      projectName: example-dev
+      projectName: example-local
 ```
+
+A `compose` section under another environment has no effect.
 
 ## Troubleshooting
 
@@ -194,7 +203,10 @@ environments:
   recreates containers. Set the variable in `.env` or your shell, or give it
   a default in the Compose file, such as `${NAME:-value}`.
 - **The wrong containers start.** Check the resolved Compose project with
-  `taito config explain`, and add `--env ENV` for an environment.
+  `taito config explain`.
+- **`compose commands run in local only`** You passed `--env` of another
+  environment. Leave it out; see
+  [the knowledge base](/kb/compose-local-only/).
 
 Add `--verbose` to any command to print each Docker Compose command before it
 runs.

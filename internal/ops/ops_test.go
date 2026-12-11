@@ -187,7 +187,7 @@ func TestDatabaseConnectionUser(t *testing.T) {
 
 // TestDatabaseLifecycleUser runs create, drop, recreate and kill on
 // PostgreSQL as the manager, like Taito CLI 1.x, even when the manager has
-// no password setting; an explicit user comes first. The password settings
+// no password setting, outside local; an explicit user comes first. The password settings
 // of the database belong to its user, so the manager gets none and psql
 // asks for it. MySQL keeps the user of the other commands.
 func TestDatabaseLifecycleUser(t *testing.T) {
@@ -244,6 +244,49 @@ func TestDatabaseLifecycleUser(t *testing.T) {
 				if !strings.Contains(line, user) || password != test.password {
 					t.Errorf("%s %+v: %s, password %q", operation, test, line, password)
 				}
+			}
+		}
+	}
+}
+
+// TestDatabaseLifecycleUserInLocal runs create, drop, recreate and kill
+// in local as the user of the other commands, with its password, when the
+// manager has no password setting: a local database container has only the
+// user it was created with. A managed manager still runs them.
+func TestDatabaseLifecycleUserInLocal(t *testing.T) {
+	providers := Providers{LookupEnv: func(name string) (string, bool) {
+		return map[string]string{"DB_PASSWORD": "app-secret", "MGR_PASSWORD": "mgr-secret"}[name], strings.HasSuffix(name, "_PASSWORD")
+	}}
+
+	for _, test := range []struct {
+		manager        project.DatabaseRole
+		user, password string
+	}{
+		{project.DatabaseRole{User: "mgr"}, "app", "app-secret"},
+		{project.DatabaseRole{User: "mgr", PasswordEnv: "MGR_PASSWORD"}, "mgr", "mgr-secret"},
+	} {
+		for _, operation := range []string{"create", "drop", "recreate", "kill"} {
+			config := fixture()
+			config.Environment = project.LocalEnvironment
+			db := config.Databases["main"]
+			db.User, db.Proxy = "", &project.DatabaseProxy{Local: &project.LocalProxy{Port: 7680}}
+			db.Roles = project.DatabaseRoles{Default: project.DatabaseRole{User: "app"}, Manager: test.manager}
+			config.Databases["main"] = db
+
+			steps, err := providers.DatabaseLifecycle(context.Background(), config, "main", operation, true)
+
+			if err != nil || len(steps) == 0 {
+				t.Fatalf("%s %+v: %v", operation, test.manager, err)
+			}
+
+			// The last step creates, drops or kills; with a managed
+			// manager, create first creates the users as the user of the
+			// database.
+			step := steps[len(steps)-1]
+
+			if line := process.QuoteArgs(step.Arguments); !strings.Contains(line, "-U "+test.user+" ") ||
+				!slices.Contains(step.Secrets, "PGPASSWORD="+test.password) {
+				t.Errorf("%s %+v: %s, secrets %d", operation, test.manager, line, len(step.Secrets))
 			}
 		}
 	}

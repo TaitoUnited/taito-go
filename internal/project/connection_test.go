@@ -24,19 +24,30 @@ func TestClientEndpoint(t *testing.T) {
 }
 
 // The lifecycle commands run as user, then the manager, then the user of
-// the other commands.
+// the other commands. In local, a manager without a password setting gives
+// way to the user of the other commands.
 func TestLifecycleUser(t *testing.T) {
+	managed := DatabaseRole{User: "mgr", PasswordSecret: "db-mgr.password"}
+
 	for _, test := range []struct {
-		db   Database
-		want string
+		db          Database
+		remote      string
+		local       string
+		description string
 	}{
-		{Database{Name: "n", User: "u", Roles: DatabaseRoles{Manager: DatabaseRole{User: "mgr"}}}, "u"},
-		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}, Manager: DatabaseRole{User: "mgr"}}}, "mgr"},
-		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}}}, "app"},
-		{Database{Name: "n"}, "n"},
+		{Database{Name: "n", User: "u", Roles: DatabaseRoles{Manager: DatabaseRole{User: "mgr"}}}, "u", "u", "explicit user"},
+		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}, Manager: DatabaseRole{User: "mgr"}}}, "mgr", "app", "unmanaged manager"},
+		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}, Manager: managed}}, "mgr", "mgr", "managed manager"},
+		{Database{Name: "n", Roles: DatabaseRoles{Manager: DatabaseRole{User: "mgr"}}}, "mgr", "mgr", "manager only"},
+		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}}}, "app", "app", "default only"},
+		{Database{Name: "n"}, "n", "n", "no users"},
 	} {
-		if user := test.db.LifecycleUser(); user != test.want {
-			t.Errorf("%+v: %s", test.db, user)
+		if user := test.db.LifecycleUser("dev"); user != test.remote {
+			t.Errorf("%s in dev: %s, want %s", test.description, user, test.remote)
+		}
+
+		if user := test.db.LifecycleUser(LocalEnvironment); user != test.local {
+			t.Errorf("%s in local: %s, want %s", test.description, user, test.local)
 		}
 	}
 }

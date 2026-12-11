@@ -95,9 +95,11 @@ error in full.
 
 - **Some commands cannot plan.** A few that run no tools, such as `links` and
   `doctor`, answer `does not support --plan`.
-- **Database commands show no proxy.** The plan of a database command shows
-  only the database command. Run `taito database proxy --plan app` to see the
-  proxy command.
+- **Database commands show no proxy command.** The plan of a database
+  command shows the database command, and a `# Proxy` line that tells whether
+  the command starts the `cloudSQL` or `kubernetes` proxy of the database, and
+  where it listens. Run `taito database proxy --plan app` to see the proxy
+  command.
 - **A Kubernetes proxy names no pod.** Taito picks the pod when the proxy
   starts, so the plan prints the pod lookup and calls the pod `POD`.
 

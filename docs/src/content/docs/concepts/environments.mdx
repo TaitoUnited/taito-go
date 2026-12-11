@@ -94,7 +94,9 @@ To see the result of the merge before a command uses it, run
 Commands without `--env` run in `local`, and `--env local` is the same. Without
 a `local` entry under `environments`, `local` is the base settings, so the
 base settings usually describe local development: the Compose project,
-databases on `127.0.0.1` and local links.
+databases on `127.0.0.1` and local links. The `compose` commands run in
+`local` only: Docker Compose runs the containers on your computer, so they
+refuse `--env` of another environment.
 
 A command without `--env` runs in `local`, and it never reaches a remote
 provider. If it would, it fails and asks for `--env`, before it runs

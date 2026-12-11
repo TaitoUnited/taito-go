@@ -147,7 +147,8 @@ version: 1
 compose:
   files: [docker-compose.yaml]
 environments:
-  pilot:
+  pilot: {}
+  local:
     compose:
       files: [docker-compose.yaml, "overrides/worker override.yaml"]
       targets:
@@ -161,10 +162,15 @@ services:
       PREVIEW_MODE: override
 YAML
 runs=$(grep -cFx run "${fixture}/calls")
-run_preview compose start --env=pilot --detach
+run_preview compose start --detach
 run_preview compose status previewfixture-server > "${fixture}/status"
 grep -Fq 'previewfixture-server' "${fixture}/status"
-[[ $(run_preview compose exec --env=pilot worker printenv PREVIEW_MODE) == override ]]
+[[ $(run_preview compose exec worker printenv PREVIEW_MODE) == override ]]
+if run_preview compose status --env=pilot > "${fixture}/refused" 2>&1; then
+  echo "Expected Compose to refuse an environment other than local." >&2
+  exit 1
+fi
+grep -Fq 'compose commands run in local only' "${fixture}/refused"
 [[ $(printf 'native stdin\n' | run_preview compose exec previewfixture-worker cat) == 'native stdin' ]]
 code=0
 run_preview compose exec previewfixture-worker /bin/sh -c 'exit 43' || code=$?

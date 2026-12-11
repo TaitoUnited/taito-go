@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -188,5 +189,63 @@ databases:
 
 	if !errors.As(out.err, &usage) || len(out.runner.Calls) != 0 {
 		t.Errorf("--output json: ran %q: %v", out.runner.Text(), out.err)
+	}
+}
+
+// TestDatabasePlansTellWhetherTheProxyStarts names the proxy that the
+// commands start around their steps, and says when they start none: an
+// inherited Cloud SQL proxy whose host is not this computer, as in a local
+// environment that sets host to a Compose service, is not started, and
+// the steps connect to that host.
+func TestDatabasePlansTellWhetherTheProxyStarts(t *testing.T) {
+	const config = `version: 1
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5001
+    name: demo_dev
+    user: demo
+    proxy: {cloudSQL: {project: acme-dev, region: europe-north1, instance: acme-dev}}
+environments:
+  dev: {}
+  local:
+    databases:
+      app: {host: demo-database, port: 5432, name: demo_local}
+  compose:
+    databases:
+      app: {host: demo-database, port: 5432, name: demo_local, proxy: {cloudSQL: null, local: {port: 7680}}}
+`
+
+	for _, test := range []struct {
+		args       []string
+		proxy      string
+		connection string
+	}{
+		{[]string{"database", "connect", "--env", "dev", "app"},
+			"Cloud SQL proxy of acme-dev:europe-north1:acme-dev on 127.0.0.1:5001, started unless the port is open", "-h 127.0.0.1 -p 5001"},
+		{[]string{"database", "drop", "--env", "dev", "app"},
+			"Cloud SQL proxy of acme-dev:europe-north1:acme-dev on 127.0.0.1:5001, started unless the port is open", "-h 127.0.0.1 -p 5001"},
+		{[]string{"database", "connect", "--env", "local", "app"},
+			"none: host demo-database is not this computer, so a Cloud SQL proxy does not start", "-h demo-database -p 5432"},
+		{[]string{"database", "connect", "--env", "compose", "app"}, "", "-h 127.0.0.1 -p 7680"},
+	} {
+		out := invoke(t, config, append(test.args, "--plan")...)
+
+		if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, test.connection) {
+			t.Fatalf("%q: %v\n%s", test.args, out.err, out.stdout)
+		}
+
+		if line := "# Proxy"; test.proxy == "" && strings.Contains(out.stdout, line) || test.proxy != "" && !strings.Contains(out.stdout, test.proxy) {
+			t.Errorf("%q: want proxy %q:\n%s", test.args, test.proxy, out.stdout)
+		}
+
+		var plan processPlan
+
+		out = invoke(t, config, append(test.args, "--plan", "--output", "json")...)
+
+		if err := json.Unmarshal([]byte(out.stdout), &plan); err != nil || plan.Proxy != test.proxy {
+			t.Errorf("%q: json proxy %q, %v", test.args, plan.Proxy, err)
+		}
 	}
 }

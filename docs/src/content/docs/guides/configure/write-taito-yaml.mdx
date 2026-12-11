@@ -97,14 +97,13 @@ Add an entry for each environment, and override only what differs in it:
 ```yaml title="taito.yaml"
 environments:
   dev:
-    compose:
-      projectName: example-dev
     kubernetes:
       namespace: example-dev
 ```
 
-Here `dev` uses its own Compose project name and Kubernetes namespace, and
-everything else comes from the base settings. See
+Here `dev` uses its own Kubernetes namespace, and everything else comes from
+the base settings. The `compose` commands run in `local` only, so a `compose`
+override has an effect only under `environments.local`. See
 [Environment overrides](/guides/configure/environment-overrides/).
 
 ## Validate the file

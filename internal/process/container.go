@@ -23,8 +23,73 @@ var containerTools = []string{
 }
 
 // credentialDirectories are the directories of the home directory, by
-// their paths in it, that the tools read sign-ins and settings from.
+// their paths in it, that the tools read sign-ins and settings from. A
+// tool that toolCredentials does not list gets all of them, writable.
 var credentialDirectories = []string{".aws", ".azure", ".config/gcloud", ".kube", ".ssh", ".terraform.d"}
+
+// credential is a credential directory that a tool gets, by its path in
+// the home directory, and whether the tool may write to it.
+type credential struct {
+	path     string
+	readOnly bool
+}
+
+// cluster are the directories of kubectl and helm: the kubeconfig, and
+// the cloud CLIs that its exec plugins run, which refresh their tokens.
+var cluster = []credential{{".aws", false}, {".azure", false}, {".config/gcloud", false}, {".kube", false}}
+
+// toolCredentials are the credential directories of each tool of the
+// image. The database clients and Sqitch get none: their passwords come
+// in the environment. The cloud CLIs write their own directory, where
+// they refresh tokens, and the kubeconfig, which "get-credentials" and
+// "update-kubeconfig" write. The Cloud SQL proxy only reads the
+// application default credentials, unless --gcloud-auth makes it run
+// gcloud (see credentialsOf). Terraform gets the cloud directories
+// of its providers, the kubeconfig of the Kubernetes and Helm providers,
+// ~/.terraform.d for its credentials and plugin cache, and ~/.ssh, read
+// only, for modules from Git over SSH.
+var toolCredentials = map[string][]credential{
+	"aws":             {{".aws", false}, {".kube", false}},
+	"az":              {{".azure", false}, {".kube", false}},
+	"cloud-sql-proxy": {{".config/gcloud", true}},
+	"gcloud":          {{".config/gcloud", false}, {".kube", false}},
+	"helm":            cluster,
+	"kubectl":         cluster,
+	"kubelogin":       {{".azure", false}, {".kube", false}},
+	"mysql":           nil,
+	"mysqldump":       nil,
+	"pg_dump":         nil,
+	"pg_restore":      nil,
+	"psql":            nil,
+	"sqitch":          nil,
+	"terraform":       append(slices.Clone(cluster), credential{".ssh", true}, credential{".terraform.d", false}),
+}
+
+// credentialsOf returns the credential directories of the tool that
+// arguments run.
+func credentialsOf(arguments []string) []credential {
+	program := arguments[0]
+
+	// With --gcloud-auth the proxy signs in with gcloud, which refreshes
+	// its tokens.
+	if program == "cloud-sql-proxy" && slices.ContainsFunc(arguments, func(argument string) bool {
+		return argument == "--gcloud-auth" || strings.HasPrefix(argument, "--gcloud-auth=")
+	}) {
+		return toolCredentials["gcloud"][:1]
+	}
+
+	if credentials, known := toolCredentials[program]; known {
+		return credentials
+	}
+
+	credentials := make([]credential, len(credentialDirectories))
+
+	for index, path := range credentialDirectories {
+		credentials[index] = credential{path: path}
+	}
+
+	return credentials
+}
 
 // toolVariables are the prefixes of the environment variables of taito
 // that the tools in a container get as well.
@@ -39,8 +104,9 @@ var toolVariables = []string{
 //   - the project directory at its own path, and the working directory of
 //     the command, so that file arguments mean the same;
 //   - the user and group of taito, so that the files it writes are theirs;
-//   - the home directory path as HOME, empty and writable, with the
-//     directories of the cloud sign-ins, kubeconfig and SSH keys in it;
+//   - the home directory path as HOME, empty and writable, with those
+//     directories of the cloud sign-ins, kubeconfig and SSH keys in it
+//     that the tool needs (see toolCredentials);
 //   - the environment of the command, and the tool settings in the
 //     environment of taito (see toolVariables), by name: values do not
 //     show in the docker command;
@@ -67,6 +133,10 @@ type Container struct {
 	// Network returns the Docker network of the tool containers, such as
 	// HostNetwork, or "" for the default one of Docker.
 	Network func() string
+	// Prepare makes the image ready before a tool container runs, such as
+	// by pulling it when Docker does not have it: the containers run with
+	// --pull never. The caller makes it do its work once. Nil skips it.
+	Prepare func(ctx context.Context, image string) error
 	// Enabled tells whether the tools run in the image at all; when it
 	// returns false, every command runs on the host. It is asked when the
 	// first tool runs. Nil means that they do.
@@ -276,7 +346,26 @@ func (container Container) Active() bool {
 	return container.Enabled == nil || container.Enabled()
 }
 
+// prepare runs Prepare before command when command runs in the image.
+func (container Container) prepare(ctx context.Context, command Command) error {
+	if container.Prepare == nil || len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) || !container.Active() {
+		return nil
+	}
+
+	image, err := container.Image()
+
+	if err != nil {
+		return err
+	}
+
+	return container.Prepare(ctx, image)
+}
+
 func (container Container) Run(ctx context.Context, command Command, streams IO) error {
+	if err := container.prepare(ctx, command); err != nil {
+		return err
+	}
+
 	stdin := command.Stdin
 
 	if stdin == nil {
@@ -293,6 +382,10 @@ func (container Container) Run(ctx context.Context, command Command, streams IO)
 }
 
 func (container Container) Output(ctx context.Context, command Command, stderr io.Writer) ([]byte, error) {
+	if err := container.prepare(ctx, command); err != nil {
+		return nil, err
+	}
+
 	wrapped, err := container.Wrap(command, command.Stdin != nil, false)
 
 	if err != nil {
@@ -326,8 +419,18 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 	}
 
 	// With --init the tool is not process 1, which ignores the signals
-	// that it does not handle.
-	args := []string{"docker", "run", "--rm", "--init"}
+	// that it does not handle. Docker never pulls the image on its own:
+	// Prepare does, as a step of its own.
+	args := []string{"docker", "run", "--rm", "--init", "--pull", "never"}
+
+	// A proxy runs until it is stopped, and gets a name, as in Background,
+	// so that it is easy to recognise.
+	name := ""
+
+	if longRunning(command.Arguments) {
+		name = containerName(command.Arguments[0])
+		args = append(args, "--name", name)
+	}
 
 	if input {
 		args = append(args, "--interactive")
@@ -364,11 +467,17 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 			args = append(args, "--tmpfs", home+":exec,mode=1777")
 		}
 
-		for _, name := range credentialDirectories {
-			path := filepath.Join(home, filepath.FromSlash(name))
+		for _, credential := range credentialsOf(command.Arguments) {
+			path := filepath.Join(home, filepath.FromSlash(credential.path))
 
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
-				args = append(args, "--volume", path+":"+path)
+				volume := path + ":" + path
+
+				if credential.readOnly {
+					volume += ":ro"
+				}
+
+				args = append(args, "--volume", volume)
 				mounted = append(mounted, path)
 			}
 		}
@@ -382,7 +491,7 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		mounted = append(mounted, directory)
 	}
 
-	files, err := container.files(command, directory, mounted, tmpfs)
+	files, err := container.files(command, directory, mounted, container.withheld(command.Arguments), tmpfs)
 
 	if err != nil {
 		return Command{}, err
@@ -431,6 +540,7 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 
 	wrapped := command
 	wrapped.Arguments = slices.Concat(args, arguments[1:])
+	wrapped.containerName = name
 
 	if bridged {
 		wrapped.Secrets = slices.Concat(command.Secrets, container.bridgedValues(command, variables))
@@ -459,15 +569,31 @@ func within(path string, directories []string) bool {
 	})
 }
 
+// withheld returns the credential directories that the tool that arguments
+// run does not get, by their paths.
+func (container Container) withheld(arguments []string) []string {
+	var paths []string
+
+	for _, name := range credentialDirectories {
+		if !slices.ContainsFunc(credentialsOf(arguments), func(credential credential) bool { return credential.path == name }) {
+			paths = append(paths, filepath.Join(container.Home, filepath.FromSlash(name)))
+		}
+	}
+
+	return paths
+}
+
 // files returns the paths outside the mounted directories that command
 // names and the container needs: the files and directories in its
-// arguments and in its tool settings, such as KUBECONFIG. For a file that
+// arguments and in its tool settings, such as KUBECONFIG. A setting that
+// names a path in withheld, a credential directory that the tool does not
+// get, is left out: psql gets no kubeconfig. For a file that
 // an argument names and that does not exist yet, such as the target of a
 // dump, it is the directory of the file. It fails when an argument would
 // need home, the home directory that is a tmpfs in the container, such as
 // a new file directly in it: mounting it would give the tool every file
 // of the home directory, and Docker refuses two mounts on one path.
-func (container Container) files(command Command, directory string, mounted []string, home string) ([]string, error) {
+func (container Container) files(command Command, directory string, mounted, withheld []string, home string) ([]string, error) {
 	var (
 		paths []string
 		err   error
@@ -532,7 +658,7 @@ func (container Container) files(command Command, directory string, mounted []st
 
 	for _, name := range container.variables(command) {
 		for _, value := range filepath.SplitList(values[name]) {
-			if filepath.IsAbs(value) {
+			if filepath.IsAbs(value) && (container.Home == "" || !within(filepath.Clean(value), withheld)) {
 				add(value, false)
 			}
 		}
@@ -556,6 +682,10 @@ func (container Container) Background(command Command) (Command, error) {
 		return command, nil
 	}
 
+	if err := container.prepare(context.Background(), command); err != nil {
+		return Command{}, err
+	}
+
 	wrapped, err := container.Wrap(command, false, false)
 
 	if err != nil {
@@ -564,11 +694,25 @@ func (container Container) Background(command Command) (Command, error) {
 
 	// The container gets a name, so that Stop can remove it when it has to
 	// kill the docker client, which then leaves the container running.
-	name := "taito-" + command.Arguments[0] + "-" + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano()%1_000_000, 36)
-	wrapped.Arguments = slices.Concat(wrapped.Arguments[:4], []string{"--name", name}, wrapped.Arguments[4:])
-	wrapped.containerName = name
+	if wrapped.containerName == "" {
+		name := containerName(command.Arguments[0])
+		wrapped.Arguments = slices.Concat(wrapped.Arguments[:6], []string{"--name", name}, wrapped.Arguments[6:])
+		wrapped.containerName = name
+	}
 
 	return wrapped, nil
+}
+
+// containerName returns a new name for a container of the tool program:
+// taito-PROGRAM-PID-SUFFIX.
+func containerName(program string) string {
+	return "taito-" + program + "-" + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano()%1_000_000, 36)
+}
+
+// longRunning reports whether arguments run a proxy, which runs until it
+// is stopped: the Cloud SQL proxy, or kubectl port-forward.
+func longRunning(arguments []string) bool {
+	return arguments[0] == "cloud-sql-proxy" || arguments[0] == "kubectl" && slices.Contains(arguments, "port-forward")
 }
 
 // values returns the environment of command, by name, as the program

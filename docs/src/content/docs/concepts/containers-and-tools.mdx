@@ -56,8 +56,23 @@ run in the container, `--plan` prints the tool commands as they are, and they
 use your terminal and your sign-ins.
 
 The image is the `taito-tools` image of your Taito version, from
-`ghcr.io/taitounited/taito-tools`. Docker pulls it the first time a command
-needs it.
+`ghcr.io/taitounited/taito-tools`. The first command that runs a tool pulls
+it when Docker does not have it yet. Taito says so and shows the output of
+`docker pull`:
+
+```text
+taito: Pulling the tools image ghcr.io/taitounited/taito-tools:gcp, which is not on this computer.
+```
+
+When the pull fails, the command stops before its first tool, with an error
+that names the image:
+
+```text
+taito: tools image "example/tools:1" is not available: <reason>; set TAITO_TOOLS_IMAGE or tools.image to another image, or TAITO_TOOLS=host to use the tools on PATH
+```
+
+The tool containers themselves run with `docker run --pull never`, so
+nothing else pulls an image. `--plan` neither checks nor pulls the image.
 
 A project can name another image in `taito.yaml`, such as a smaller variant or
 an image with its own tools. Its commands then use that image:
@@ -74,12 +89,31 @@ A tool in the container gets what it has on your computer:
 - **The project directory** at its own path, and the working directory of the
   command, so that file arguments mean the same.
 - **Your user and group**, so that the files it writes are yours.
-- **Your home directory path as `HOME`**, empty except for `~/.kube`,
-  `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh` and `~/.terraform.d`, so
-  that your sign-ins work.
+- **Your home directory path as `HOME`**, empty except for the sign-in
+  directories that the tool needs, so that your sign-ins work. See
+  [Which sign-ins a tool gets](#which-sign-ins-a-tool-gets).
 - **The tool settings in your environment**, such as `KUBECONFIG`, `AWS_*`,
   `GOOGLE_*`, `PG*` and `TF_*`.
 - **Your terminal.**
+
+### Which sign-ins a tool gets
+
+Each tool gets only the directories of your home directory that it needs.
+They are writable where the tool writes, such as when a cloud CLI refreshes
+its tokens, and read-only otherwise:
+
+| Tool                                                            | Directories                                                                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `psql`, `pg_dump`, `pg_restore`, `mysql`, `mysqldump`, `sqitch` | None: the password comes in the environment                                                                   |
+| `gcloud`                                                        | `~/.config/gcloud`, and `~/.kube`, which `get-credentials` writes                                             |
+| `cloud-sql-proxy`                                               | `~/.config/gcloud`, read-only, or writable with `--gcloud-auth`                                               |
+| `aws`                                                           | `~/.aws`, and `~/.kube`, which `update-kubeconfig` writes                                                     |
+| `az`, `kubelogin`                                               | `~/.azure` and `~/.kube`                                                                                      |
+| `kubectl`, `helm`                                               | `~/.kube`, and `~/.config/gcloud`, `~/.aws` and `~/.azure` for the cloud CLIs that kubeconfig sign-ins run    |
+| `terraform`                                                     | `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.kube`, `~/.terraform.d`, and `~/.ssh` read-only for Git modules |
+
+A kubeconfig or other file that a tool setting names in a directory that the
+tool does not get stays out of its container: `psql` gets no kubeconfig.
 
 ### Which tools run in the image
 
@@ -237,7 +271,9 @@ CI/CD pipelines use the smaller `ci` images, such as `ci`, `ci-deploy`,
 ## Check the tools with taito doctor
 
 `taito doctor` inspects the project and reports which tools it needs and
-where they are, without running them:
+where they are, without running them. In container mode it checks that
+Docker has the tools image, and which of the tools the image has, with one
+container:
 
 ```bash
 taito doctor
@@ -277,6 +313,18 @@ tool, and the download page of the tool otherwise.
 ```text
 │ ✗ │ psql           │ not found on PATH     │ install: brew install libpq │
 ```
+
+Doctor never pulls the tools image. When Docker does not have it, the `Tools`
+line says so, with what to do, and the tools of the image are not checked:
+
+```text
+╰── Tools                  container: tools image "ghcr.io/taitounited/taito-tools:gcp" is not on this computer: the first command that runs a tool pulls it, or run "docker pull ghcr.io/taitounited/taito-tools:gcp" now; to use another image, set TAITO_TOOLS_IMAGE or tools.image, or TAITO_TOOLS=host to use the tools on PATH
+...
+│ ✗ │ psql           │ in the tools image, not checked │ the tools image is not on this computer │
+```
+
+A tool that the image lacks shows `not in the tools image`. In
+`--output json`, each tool of the image has the image in `image`.
 
 <Aside>
   `taito doctor` checks that the tools exist, not that you are signed in. A

@@ -21,7 +21,9 @@ taito doctor
 Tools                  container (image ghcr.io/taitounited/taito-tools:gcp, host network)
 ```
 
-Docker pulls the image the first time a command needs it.
+The first command that runs a tool pulls the image when Docker does not have
+it, and says so. `taito doctor` never pulls it: it tells you when the image is
+missing, and otherwise which tools the image has.
 
 ## Choose container mode yourself
 
@@ -60,9 +62,11 @@ The image is the first of `TAITO_TOOLS_IMAGE`, `tools.image` of the project,
 
 Docker and Docker Compose, Git, tasks and the commands that you pass to
 `taito` run on your computer as before. A tool in the container gets the
-project directory at its own path, your user, your terminal, and your
-sign-ins from `~/.kube`, `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh`
-and `~/.terraform.d`.
+project directory at its own path, your user, your terminal, and those of
+`~/.kube`, `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh` and
+`~/.terraform.d` that it needs: `psql` gets none of them, `gcloud` gets
+`~/.config/gcloud` and `~/.kube`, and `terraform` gets them all. See
+[Which sign-ins a tool gets](/concepts/containers-and-tools/#which-sign-ins-a-tool-gets).
 
 `--plan` shows the tool commands as they are, and names the image that they
 run in.

@@ -2,6 +2,7 @@ package process
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -46,7 +47,7 @@ func testContainer(t *testing.T, runner Runner) (Container, string, string) {
 		Image:      func() (string, error) { return "tools:1", nil },
 		Project:    func() string { return project },
 		Network:    func() string { return HostNetwork },
-		RunOptions: []string{"--pull", "never"},
+		RunOptions: []string{"--memory", "1g"},
 		Home:       home,
 		Environ:    []string{"KUBECONFIG=/k", "PGPASSWORD=p", "PATH=/bin", "EDITOR=vi", "TF_VAR_a=1"},
 		UID:        501, GID: 20,
@@ -67,13 +68,13 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 	}
 
 	want := []string{
-		"docker", "run", "--rm", "--init", "--interactive", "--tty", "--user", "501:20",
+		"docker", "run", "--rm", "--init", "--pull", "never", "--interactive", "--tty", "--user", "501:20",
 		"--env", "HOME=" + home, "--tmpfs", home + ":exec,mode=1777",
 		"--volume", filepath.Join(home, ".config/gcloud") + ":" + filepath.Join(home, ".config/gcloud"),
 		"--volume", filepath.Join(home, ".kube") + ":" + filepath.Join(home, ".kube"),
 		"--volume", project + ":" + project,
 		"--env", "KUBECONFIG", "--env", "PGPASSWORD", "--env", "TF_DATA_DIR", "--env", "TF_VAR_a", "--env", "TOKEN",
-		"--network", "host", "--pull", "never",
+		"--network", "host", "--memory", "1g",
 		"--workdir", filepath.Join(project, "infra"), "--entrypoint", "terraform", "tools:1", "plan", "-input=false",
 	}
 
@@ -177,9 +178,10 @@ func TestContainerMountsTheFilesOfACommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// psql gets no credential directory, nor the kubeconfig in one.
 	got := volumes(wrapped)
 	want := []string{
-		filepath.Join(home, ".config/gcloud"), filepath.Join(home, ".kube"), project,
+		project,
 		// The file that exists, then the directory of the one that does not.
 		dump, filepath.Join(outside, "dumps"), kubeconfig,
 	}
@@ -294,15 +296,15 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 	}{
 		"port-forward": {
 			New(project, "kubectl", "--context", "c", "port-forward", "web-1", "8080:80", "--address", "127.0.0.1"),
-			"--publish 127.0.0.1:8080:8080 --pull never --workdir " + project + " --entrypoint kubectl tools:1 --context c port-forward web-1 8080:80 --address 0.0.0.0",
+			"--publish 127.0.0.1:8080:8080 --memory 1g --workdir " + project + " --entrypoint kubectl tools:1 --context c port-forward web-1 8080:80 --address 0.0.0.0",
 		},
 		"port-forward on every address": {
 			New(project, "kubectl", "port-forward", "web-1", "8080", "--address=0.0.0.0"),
-			"--publish 0.0.0.0:8080:8080 --pull never --workdir " + project + " --entrypoint kubectl tools:1 port-forward web-1 8080 --address=0.0.0.0",
+			"--publish 0.0.0.0:8080:8080 --memory 1g --workdir " + project + " --entrypoint kubectl tools:1 port-forward web-1 8080 --address=0.0.0.0",
 		},
 		"Cloud SQL proxy": {
 			New(project, "cloud-sql-proxy", "--address", "127.0.0.1", "--port", "5001", "p:r:i"),
-			"--publish 127.0.0.1:5001:5001 --pull never --workdir " + project + " --entrypoint cloud-sql-proxy tools:1 --address 0.0.0.0 --port 5001 p:r:i",
+			"--publish 127.0.0.1:5001:5001 --memory 1g --workdir " + project + " --entrypoint cloud-sql-proxy tools:1 --address 0.0.0.0 --port 5001 p:r:i",
 		},
 	} {
 		wrapped, err := container.Background(test.command)
@@ -465,5 +467,136 @@ func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
 	if err != nil || count(wrapped, home) != 1 || !slices.Contains(wrapped.Arguments, existing+":"+existing) ||
 		!slices.Contains(wrapped.Arguments, filepath.Join(home, "dumps")+":"+filepath.Join(home, "dumps")) {
 		t.Errorf("files in the home directory: %v, %q", err, wrapped.Arguments)
+	}
+}
+
+// Each tool gets only the credential directories that it needs, read only
+// where it only reads them.
+func TestContainerMountsTheCredentialsOfEachTool(t *testing.T) {
+	container, home, project := testContainer(t, nil)
+
+	for _, directory := range credentialDirectories {
+		if err := os.MkdirAll(filepath.Join(home, directory), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	path := func(name string) string { return filepath.Join(home, name) + ":" + filepath.Join(home, name) }
+
+	// With --gcloud-auth the proxy runs gcloud, which writes its directory.
+	if got := credentialsOf([]string{"cloud-sql-proxy", "--gcloud-auth", "p:r:i"}); len(got) != 1 || got[0] != (credential{".config/gcloud", false}) {
+		t.Errorf("proxy with --gcloud-auth: %v", got)
+	}
+
+	for program, want := range map[string][]string{
+		"psql":            nil,
+		"pg_dump":         nil,
+		"mysql":           nil,
+		"sqitch":          nil,
+		"cloud-sql-proxy": {path(".config/gcloud") + ":ro"},
+		"gcloud":          {path(".config/gcloud"), path(".kube")},
+		"aws":             {path(".aws"), path(".kube")},
+		"az":              {path(".azure"), path(".kube")},
+		"kubelogin":       {path(".azure"), path(".kube")},
+		"kubectl":         {path(".aws"), path(".azure"), path(".config/gcloud"), path(".kube")},
+		"helm":            {path(".aws"), path(".azure"), path(".config/gcloud"), path(".kube")},
+		"terraform": {
+			path(".aws"), path(".azure"), path(".config/gcloud"), path(".kube"), path(".ssh") + ":ro", path(".terraform.d"),
+		},
+	} {
+		wrapped, err := container.Wrap(New(project, program, "--version"), false, false)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := slices.DeleteFunc(volumes(wrapped), func(volume string) bool { return !strings.HasPrefix(volume, home+"/") }); !slices.Equal(got, want) {
+			t.Errorf("%s:\n got %q\nwant %q", program, got, want)
+		}
+
+		if !slices.Contains(volumes(wrapped), project+":"+project) {
+			t.Errorf("%s: no project in %q", program, volumes(wrapped))
+		}
+	}
+
+	// Every tool of the image has its own list; another program would get
+	// every directory.
+	for _, program := range containerTools {
+		if _, known := toolCredentials[program]; !known {
+			t.Errorf("no credentials of %s", program)
+		}
+	}
+
+	if got := credentialsOf([]string{"other"}); len(got) != len(credentialDirectories) || slices.ContainsFunc(got, func(c credential) bool { return c.readOnly }) {
+		t.Errorf("credentials of another program: %v", got)
+	}
+}
+
+// A proxy in the foreground gets a name too, the same as in the
+// background.
+func TestContainerNamesAProxy(t *testing.T) {
+	container, _, project := testContainer(t, nil)
+
+	for _, argv := range [][]string{{"cloud-sql-proxy", "--port", "5001", "p:r:i"}, {"kubectl", "port-forward", "web", "8080"}} {
+		wrapped, err := container.Wrap(New(project, argv...), false, false)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		index := slices.Index(wrapped.Arguments, "--name")
+
+		if index < 0 || !strings.HasPrefix(wrapped.Arguments[index+1], "taito-"+argv[0]+"-") || wrapped.containerName != wrapped.Arguments[index+1] {
+			t.Errorf("%q: %q", argv, wrapped.Arguments)
+		}
+
+		// In the background it keeps that one name.
+		background, err := container.Background(New(project, argv...))
+
+		if err != nil || strings.Count(strings.Join(background.Arguments, " "), "--name") != 1 {
+			t.Errorf("background %q: %v, %q", argv, err, background.Arguments)
+		}
+	}
+
+	if wrapped, err := container.Wrap(New(project, "psql", "-c", "select 1"), false, false); err != nil || slices.Contains(wrapped.Arguments, "--name") {
+		t.Errorf("psql: %v, %q", err, wrapped.Arguments)
+	}
+}
+
+// Prepare runs before the tools of the image, and stops them when it
+// fails; the commands of the host do not need it.
+func TestContainerPreparesTheImage(t *testing.T) {
+	record := &recorder{}
+	container, _, project := testContainer(t, record)
+
+	var prepared []string
+
+	failure := errors.New("no image")
+	container.Prepare = func(_ context.Context, image string) error {
+		prepared = append(prepared, image)
+
+		return nil
+	}
+
+	if err := container.Run(t.Context(), New(project, "git", "status"), IO{}); err != nil || len(prepared) != 0 {
+		t.Fatalf("host command: %v, prepared %q", err, prepared)
+	}
+
+	if _, err := container.Output(t.Context(), New(project, "psql", "-c", "select 1"), nil); err != nil || !slices.Equal(prepared, []string{"tools:1"}) {
+		t.Fatalf("psql: %v, prepared %q", err, prepared)
+	}
+
+	container.Prepare = func(context.Context, string) error { return failure }
+
+	if err := container.Run(t.Context(), New(project, "psql"), IO{}); !errors.Is(err, failure) {
+		t.Errorf("run: %v", err)
+	}
+
+	if _, err := container.Background(New(project, "cloud-sql-proxy", "--port", "5001", "p:r:i")); !errors.Is(err, failure) {
+		t.Errorf("background: %v", err)
+	}
+
+	if len(record.commands) != 2 {
+		t.Errorf("commands: %q", record.commands)
 	}
 }

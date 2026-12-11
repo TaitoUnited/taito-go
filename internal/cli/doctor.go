@@ -28,6 +28,10 @@ type toolCheck struct {
 	// Required is the version that tools.versions of taito.yaml asks for.
 	Required string `json:"required,omitempty"`
 	Problem  string `json:"problem,omitempty"`
+	// Image is the tools image that the tool runs in, in container mode.
+	Image string `json:"image,omitempty"`
+	// unchecked tells that the tools image could not be looked into.
+	unchecked bool
 	// Install tells how to install a tool that is missing.
 	Install  string `json:"install,omitempty"`
 	Optional bool   `json:"optional,omitempty"`
@@ -183,18 +187,29 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 
 	report.ToolsMode = toolsOnHost
 
+	slices.Sort(tools)
+	tools = slices.Compact(tools)
+
 	// Without a Container runner the developer chose the host.
 	container, ok := app.Runner.(process.Container)
+	var inImage *imageTools
 
 	switch {
 	case !ok:
 	case container.Active():
 		report.ToolsMode = toolsInContainer
+		inImage = &imageTools{}
 
 		if report.ToolsImage, err = container.Image(); err != nil {
 			report.ToolsError = err.Error()
+			inImage.problem = "no tools image is set"
 		} else {
-			report.ToolsNetwork = container.Network()
+			inImage.image = report.ToolsImage
+			report.ToolsError = inImage.inspect(ctx, container.Runner, tools)
+
+			if report.ToolsError == "" {
+				report.ToolsNetwork = container.Network()
+			}
 		}
 	default:
 		report.ToolsReason = "Docker is not installed"
@@ -204,13 +219,11 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		}
 	}
 
-	slices.Sort(tools)
-
-	for _, name := range slices.Compact(tools) {
-		report.Tools = append(report.Tools, app.checkTool(ctx, name, required[name], strict))
+	for _, name := range tools {
+		report.Tools = append(report.Tools, app.checkTool(ctx, name, required[name], strict, inImage))
 	}
 
-	bats := app.checkTool(ctx, "bats", "", strict)
+	bats := app.checkTool(ctx, "bats", "", strict, inImage)
 	bats.Optional = true
 	report.Tools = append(report.Tools, bats)
 
@@ -298,9 +311,80 @@ func (report *doctorReport) inspectExtensions(legacy []*project.LegacyConfig, ma
 // image.
 const toolsImagePath = "in the tools image"
 
-// checkTool looks a tool up on PATH. With version it also runs the tool to
-// read its version, and compares it with the required one, if any.
-func (app *App) checkTool(ctx context.Context, name, required string, version bool) toolCheck {
+// imageTools is what doctor found in the tools image in container mode.
+type imageTools struct {
+	image string
+	// found holds the tools that the image has, by their programs.
+	found map[string]bool
+	// problem tells why the tools were not checked.
+	problem string
+}
+
+// executable returns the program of the tool name.
+func executable(name string) string {
+	if check, known := versionChecks[name]; known {
+		return check.executable
+	}
+
+	return name
+}
+
+// inspect checks that Docker has the image, without pulling it, and which
+// of tools the image has, with one container. It returns the problem of
+// the image, or "".
+func (images *imageTools) inspect(ctx context.Context, docker process.Runner, tools []string) string {
+	present, err := toolsImagePresent(ctx, docker, images.image)
+
+	switch {
+	case err != nil:
+		images.problem = "the tools image could not be checked"
+
+		return err.Error()
+	case !present:
+		images.problem = "the tools image is not on this computer"
+
+		return fmt.Sprintf("tools image %q is not on this computer: the first command that runs a tool pulls it, or run "+
+			"\"docker pull %s\" now; to use another image, set %s or tools.image, or %s=%s to use the tools on PATH",
+			images.image, images.image, toolsImageVariable, toolsModeVariable, toolsOnHost)
+	}
+
+	var programs []string
+
+	for _, name := range tools {
+		if program := executable(name); process.ContainerTool(program) && !slices.Contains(programs, program) {
+			programs = append(programs, program)
+		}
+	}
+
+	images.found = map[string]bool{}
+
+	if len(programs) == 0 {
+		return ""
+	}
+
+	check := process.New("", slices.Concat([]string{"docker", "run", "--rm", "--pull", "never", "--entrypoint", "sh", images.image, "-c",
+		`for tool; do command -v "$tool" > /dev/null && echo "$tool"; done; true`, "sh"}, programs)...)
+	check.Label = "tools image contents check"
+	output, err := docker.Output(ctx, check, nil)
+
+	if err != nil {
+		images.found = nil
+		images.problem = "the tools in the image could not be listed"
+
+		return fmt.Sprintf("list the tools in the tools image %q: %v", images.image, err)
+	}
+
+	for line := range strings.Lines(string(output)) {
+		images.found[strings.TrimSpace(line)] = true
+	}
+
+	return ""
+}
+
+// checkTool looks a tool up on PATH, or in the tools image of inImage
+// when the tool runs there. With version it also runs the tool to read its
+// version, and compares it with the required one, if any.
+func (app *App) checkTool(ctx context.Context, name, required string, version bool, inImage *imageTools) toolCheck {
 	check, known := versionChecks[name]
 	executable := name
 
@@ -312,8 +396,19 @@ func (app *App) checkTool(ctx context.Context, name, required string, version bo
 	tool.Path, _ = exec.LookPath(executable)
 
 	// In container mode the tool is that of the tools image, which the
-	// version check then runs.
-	if container, ok := app.Runner.(process.Container); ok && container.Active() && process.ContainerTool(executable) {
+	// version check then runs. Installing it on the host would not help.
+	if inImage != nil && process.ContainerTool(executable) {
+		tool.Path, tool.Image = "", inImage.image
+
+		switch {
+		case inImage.found == nil:
+			tool.Problem, tool.unchecked = inImage.problem, true
+
+			return tool
+		case !inImage.found[executable]:
+			return tool
+		}
+
 		tool.Path = toolsImagePath
 	}
 
@@ -590,7 +685,12 @@ func (report doctorReport) extensions(text *ui.Fields) {
 
 // location tells where the tool is.
 func (tool toolCheck) location() string {
-	if tool.Path == "" {
+	switch {
+	case tool.unchecked:
+		return "in the tools image, not checked"
+	case tool.Path == "" && tool.Image != "":
+		return "not in the tools image"
+	case tool.Path == "":
 		return "not found on PATH"
 	}
 

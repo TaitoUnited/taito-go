@@ -105,6 +105,19 @@ func (app *App) selectTools() error {
 
 	container := process.NewContainer(app.Runner, app.toolsImage, project, network, strings.Fields(os.Getenv(toolsOptionsVariable)))
 
+	// The image is checked, and pulled when missing, once for a command,
+	// before its first tool.
+	var (
+		prepared  sync.Once
+		imageFail error
+	)
+
+	container.Prepare = func(ctx context.Context, image string) error {
+		prepared.Do(func() { imageFail = app.ensureToolsImage(ctx, docker, image) })
+
+		return imageFail
+	}
+
 	// Whether an image is set is found when the first tool runs, as the
 	// configuration is read only then.
 	if mode == "" {
@@ -129,6 +142,61 @@ func (app *App) selectTools() error {
 	app.Runner = container
 
 	return nil
+}
+
+// ensureToolsImage makes sure that Docker has image: when it does not, it
+// says so and pulls it, with the output of docker pull on stderr.
+func (app *App) ensureToolsImage(ctx context.Context, docker process.Runner, image string) error {
+	present, err := toolsImagePresent(ctx, docker, image)
+
+	if err != nil || present {
+		return err
+	}
+
+	writeNote(app.Stderr, ui.Muted, "Pulling the tools image %s, which is not on this computer.", image)
+
+	// The output shows, and its last line is the reason of a failure.
+	var output strings.Builder
+
+	pull := process.New("", "docker", "pull", image)
+	pull.Label = "tools image pull"
+	err = docker.Run(ctx, pull, process.IO{Stdout: app.Stderr, Stderr: io.MultiWriter(app.Stderr, &output)})
+
+	if err == nil || process.IsInterrupted(ctx, err) {
+		return err
+	}
+
+	reason := err.Error()
+
+	if lines := strings.Split(strings.TrimSpace(output.String()), "\n"); lines[len(lines)-1] != "" {
+		reason = strings.TrimSpace(lines[len(lines)-1])
+	}
+
+	return missingImageError(image, reason)
+}
+
+// missingImageError tells that the tools image cannot be used, and what to
+// do instead.
+func missingImageError(image, reason string) error {
+	return fmt.Errorf("tools image %q is not available: %s; set %s or tools.image to another image, or %s=%s to use the tools on PATH",
+		image, reason, toolsImageVariable, toolsModeVariable, toolsOnHost)
+}
+
+// toolsImagePresent reports whether Docker has image, without pulling it.
+func toolsImagePresent(ctx context.Context, docker process.Runner, image string) (bool, error) {
+	inspect := process.New("", "docker", "image", "inspect", "--format", "{{.Id}}", image)
+	inspect.Label = "tools image check"
+
+	_, err := docker.Output(ctx, inspect, nil)
+
+	switch {
+	case err == nil:
+		return true, nil
+	case process.StderrContains(err, "No such image", "No such object"):
+		return false, nil
+	default:
+		return false, fmt.Errorf("check the tools image %q: %w", image, err)
+	}
 }
 
 // toolsNetwork returns the Docker network of the tool containers:

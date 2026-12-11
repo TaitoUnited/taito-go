@@ -171,8 +171,18 @@ deployments:
 
 		out := p.taito("", "database", "connect", "app")
 
-		if out.code == 0 || !strings.Contains(out.stderr, "taito-tools-missing") {
+		// Taito says that it pulls the image, and the pull fails before
+		// any tool runs.
+		if out.code != 1 || !strings.Contains(out.stderr, "taito: Pulling the tools image taito-tools-missing:none") ||
+			!strings.Contains(out.stderr, `taito: tools image "taito-tools-missing:none" is not available: `) {
 			t.Fatalf("missing image: exit status %d\n%s", out.code, out.stderr)
+		}
+
+		// doctor never pulls it, and says what to do.
+		out = p.taito("", "doctor")
+
+		if !strings.Contains(out.stdout, `tools image "taito-tools-missing:none" is not on this computer`) || strings.Contains(out.stderr, "Pulling") {
+			t.Fatalf("doctor without the image: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
 		}
 	})
 }

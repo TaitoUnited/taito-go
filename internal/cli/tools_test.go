@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -20,15 +22,21 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 
 	out := invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3")
 
-	if out.err != nil || len(out.runner.Calls) == 0 {
+	if out.err != nil || len(out.runner.Calls) < 2 {
 		t.Fatalf("scale: %v", out.err)
 	}
 
-	for _, call := range out.runner.Calls {
+	// The image is checked once, before the first tool.
+	if got := strings.Join(out.runner.Calls[0].Arguments, " "); got != "docker image inspect --format {{.Id}} example.com/tools:1" ||
+		strings.Count(out.runner.Text(), "docker image inspect") != 1 {
+		t.Errorf("image check: %s", out.runner.Text())
+	}
+
+	for _, call := range out.runner.Calls[1:] {
 		args := call.Arguments
 		image := slices.Index(args, "example.com/tools:1")
 
-		if image < 0 || !slices.Equal(args[:4], []string{"docker", "run", "--rm", "--init"}) || args[image+1] != "--context" ||
+		if image < 0 || !slices.Equal(args[:6], []string{"docker", "run", "--rm", "--init", "--pull", "never"}) || args[image+1] != "--context" ||
 			!slices.Equal(args[image-2:image], []string{"--entrypoint", "kubectl"}) || !slices.Contains(args, "host") {
 			t.Errorf("not kubectl in the tools image: %q", args)
 		}
@@ -192,7 +200,10 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 			t.Fatalf("scale: %v", out.err)
 		}
 
-		return strings.Join(out.runner.Calls[0].Arguments, " ")
+		// The check of the image comes before the first tool.
+		calls := slices.DeleteFunc(out.runner.Lines(), func(line string) bool { return strings.HasPrefix(line, "docker image inspect ") })
+
+		return calls[0]
 	}
 
 	withImage := fixtureConfig + "tools:\n  image: example.com/tools:1\n"
@@ -261,5 +272,167 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 		if out := invoke(t, fixtureConfig, "version"); out.err == nil || !strings.Contains(out.err.Error(), message) {
 			t.Errorf("settings %q: %v", content, out.err)
 		}
+	}
+}
+
+// A tools image that Docker does not have is pulled, as a step of its own,
+// before the first tool; one that cannot be pulled stops the command.
+func TestContainerModePullsAMissingImage(t *testing.T) {
+	config := fixtureConfig + "tools:\n  image: example.com/tools:1\n"
+
+	t.Setenv(toolsModeVariable, "container")
+	t.Setenv(toolsNetworkVariable, "host")
+
+	scale := func(runner *processtest.Runner) result {
+		t.Helper()
+
+		directory := t.TempDir()
+		writeFile(t, filepath.Join(directory, "taito.yaml"), config)
+
+		var stdout, stderr strings.Builder
+
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		err := run(t.Context(), app, []string{"kubernetes", "scale", "--env", "local", "web", "3"})
+
+		return result{stdout.String(), stderr.String(), err, runner}
+	}
+
+	missing := &processtest.Runner{}
+	missing.On("docker", "image", "inspect").Fails(1, "Error response from daemon: No such image: example.com/tools:1")
+	missing.On("docker", "pull").Returns("1: Pulling from tools\n")
+
+	out := scale(missing)
+	lines := out.runner.Lines()
+
+	if out.err != nil || len(lines) < 3 || lines[1] != "docker pull example.com/tools:1" || !strings.HasPrefix(lines[2], "docker run ") ||
+		strings.Count(out.runner.Text(), "docker pull") != 1 {
+		t.Fatalf("pull: %v\n%s", out.err, out.runner.Text())
+	}
+
+	if !strings.Contains(out.stderr, "taito: Pulling the tools image example.com/tools:1, which is not on this computer.\n1: Pulling from tools\n") {
+		t.Errorf("stderr: %q", out.stderr)
+	}
+
+	// A failed pull names the image and the way out, and no tool runs.
+	unknown := &processtest.Runner{}
+	unknown.On("docker", "image", "inspect").Fails(1, "Error: No such image: example.com/tools:1")
+	unknown.On("docker", "pull").Fails(1, "Error response from daemon: pull access denied for example.com/tools\n")
+
+	out = scale(unknown)
+	want := `tools image "example.com/tools:1" is not available: Error response from daemon: pull access denied for example.com/tools; ` +
+		"set TAITO_TOOLS_IMAGE or tools.image to another image, or TAITO_TOOLS=host to use the tools on PATH"
+
+	if out.err == nil || out.err.Error() != want || len(out.runner.Calls) != 2 {
+		t.Errorf("failed pull: %v\n%s", out.err, out.runner.Text())
+	}
+
+	// Another failure of the check is not taken for a missing image.
+	down := &processtest.Runner{}
+	down.On("docker", "image", "inspect").Fails(1, "Cannot connect to the Docker daemon")
+
+	if out := scale(down); out.err == nil || !strings.Contains(out.err.Error(), `check the tools image "example.com/tools:1"`) || len(out.runner.Calls) != 1 {
+		t.Errorf("Docker not running: %v\n%s", out.err, out.runner.Text())
+	}
+
+	// A plan neither checks nor pulls the image.
+	if out := scale(&processtest.Runner{}); out.err != nil {
+		t.Fatal(out.err)
+	}
+
+	if out := invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3", "--plan"); out.err != nil || len(out.runner.Calls) != 0 {
+		t.Errorf("plan: %v, %s", out.err, out.runner.Text())
+	}
+}
+
+// In container mode doctor checks that Docker has the image, without
+// pulling it, and which of the tools the image has.
+func TestDoctorChecksTheToolsImage(t *testing.T) {
+	config := "version: 1\ntools:\n  image: example.com/tools:1\ndatabases:\n  db:\n    dialect: postgres\n    host: 127.0.0.1\n    name: app\n"
+
+	t.Setenv(toolsModeVariable, "container")
+	t.Setenv(toolsNetworkVariable, "host")
+
+	doctor := func(runner *processtest.Runner, args ...string) (doctorReport, string, error) {
+		t.Helper()
+
+		directory := t.TempDir()
+		writeFile(t, filepath.Join(directory, "taito.yaml"), config)
+
+		var stdout strings.Builder
+
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &strings.Builder{}, Runner: runner, Dir: directory}
+		err := run(t.Context(), app, append([]string{"doctor"}, args...))
+
+		var report doctorReport
+
+		if slices.Contains(args, "json") {
+			if err := json.Unmarshal([]byte(stdout.String()), &report); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		return report, stdout.String(), err
+	}
+
+	tools := func(report doctorReport) map[string]toolCheck {
+		found := map[string]toolCheck{}
+
+		for _, tool := range report.Tools {
+			found[tool.Name] = tool
+		}
+
+		return found
+	}
+
+	// The image is there, with psql and pg_dump in it, and no pg_restore.
+	present := &processtest.Runner{}
+	present.On("docker", "run", "--rm", "--pull", "never", "--entrypoint", "sh", "example.com/tools:1").Returns("pg_dump\npsql\n")
+
+	report, _, err := doctor(present, "--output", "json")
+	found := tools(report)
+
+	if err != nil || report.ToolsError != "" || report.ToolsImage != "example.com/tools:1" || report.ToolsNetwork != "host" {
+		t.Fatalf("doctor: %v, %+v", err, report)
+	}
+
+	for name, path := range map[string]string{"psql": toolsImagePath, "pg_dump": toolsImagePath, "pg_restore": ""} {
+		if tool := found[name]; tool.Path != path || tool.Image != "example.com/tools:1" || tool.Install != "" {
+			t.Errorf("%s: %+v", name, tool)
+		}
+	}
+
+	want := []string{
+		"docker image inspect --format '{{.Id}}' example.com/tools:1",
+		`docker run --rm --pull never --entrypoint sh example.com/tools:1 -c 'for tool; do command -v "$tool" > /dev/null && echo "$tool"; done; true' sh pg_dump pg_restore psql`,
+	}
+
+	if got := present.Lines(); !slices.Equal(got, want) {
+		t.Errorf("commands:\n%s", strings.Join(got, "\n"))
+	}
+
+	if _, text, _ := doctor(present); !regexp.MustCompile(`pg_restore +not in the tools image\n`).MatchString(text) ||
+		!regexp.MustCompile(`psql +in the tools image\n`).MatchString(text) {
+		t.Errorf("text:\n%s", text)
+	}
+
+	// Without the image nothing is pulled, and doctor tells what to do.
+	missing := &processtest.Runner{}
+	missing.On("docker", "image", "inspect").Fails(1, "Error response from daemon: No such image: example.com/tools:1")
+
+	report, _, err = doctor(missing, "--strict", "--output", "json")
+
+	if err == nil || !strings.Contains(report.ToolsError, `tools image "example.com/tools:1" is not on this computer`) ||
+		!strings.Contains(report.ToolsError, `run "docker pull example.com/tools:1" now`) || strings.Contains(missing.Text(), "docker pull") ||
+		strings.Contains(missing.Text(), "docker run") {
+		t.Errorf("missing image: %v, %+v\n%s", err, report, missing.Text())
+	}
+
+	if tool := tools(report)["psql"]; tool.Path != "" || tool.Problem != "the tools image is not on this computer" {
+		t.Errorf("psql without the image: %+v", tool)
+	}
+
+	if _, text, _ := doctor(missing); !regexp.MustCompile(`psql +in the tools image, not checked: the tools image is not on this computer\n`).MatchString(text) ||
+		!regexp.MustCompile(`Tools +container: tools image "example.com/tools:1" is not on this computer`).MatchString(text) {
+		t.Errorf("text:\n%s", text)
 	}
 }

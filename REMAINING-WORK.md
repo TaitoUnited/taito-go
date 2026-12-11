@@ -74,7 +74,7 @@ The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`
 Decided: Taito offers both, as a setting of each developer, and **container mode is the default** wherever a tools image is set, so that 1.x users need to install only Docker and `taito`. The image is named `taito-tools`.
 
 - **`host` mode** is what the Go commands do today: tools run from `PATH`. `tools.versions` in `taito.yaml` and `taito doctor --strict` keep the versions in line, and doctor tells how to install a missing tool.
-- **`container` mode:** `taito` itself still runs on the host and wraps each tool call in `docker run` of the tools image, with the project mounted at its own path and the credential directories mounted (`~/.kube`, `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh`). Docker and Compose, browsers, editors and tasks without an `image` stay on the host. `test/integration` already runs tools this way.
+- **`container` mode:** `taito` itself still runs on the host and wraps each tool call in `docker run --pull never` of the tools image, with the project mounted at its own path and only the credential directories that the tool needs (`toolCredentials` in `internal/process/container.go`: none for the database clients, `~/.config/gcloud` read-only for the Cloud SQL proxy, the cloud directories and `~/.kube` for `kubectl` and `helm`, all of them for `terraform` with `~/.ssh` read-only). Before the first tool of a command, Taito checks that Docker has the image and pulls it, visibly, when it does not; `doctor` checks the image and the tools in it without pulling. Docker and Compose, browsers, editors and tasks without an `image` stay on the host. `test/integration` already runs tools this way.
 
 Still to build, in order:
 
@@ -84,8 +84,9 @@ Still to build, in order:
    - **Sign-in:** `gcloud auth login` and `aws sso login` in a container cannot open a browser.
    - **Piped input in workflows:** only the last command of one `RunAll` sequence gets input that is not a terminal; `environment` workflows run their steps one by one, so the first tool step takes it.
    - **Start-up cost:** one container for each tool call; a session container with `docker exec` avoids it.
-   - **`--plan`** names the tools image in process and workload plans, not yet in the plans of the `database` and `environment` commands.
-   - **A proxy container** is removed when Taito has to kill its `docker` client, but not when Taito itself is killed.
+   - **A proxy container** is removed when Taito has to kill its `docker` client, but not when Taito itself is killed. Proxies are named `taito-cloud-sql-proxy-PID-SUFFIX` (or `taito-kubectl-…`) in the foreground and in the background.
+   - **Credential mounts:** when the project or the working directory is the home directory itself, the whole home directory is mounted and the per-tool narrowing does not apply. The read-only choices (`~/.ssh` for Terraform, `~/.config/gcloud` for the Cloud SQL proxy) are not yet tried against real Git modules over SSH or a real Cloud SQL proxy (one with `--gcloud-auth` gets the directory writable).
+   - **`--plan`** does not say whether Docker has the tools image; `doctor` does.
    - **Tests:** Helm, the Cloud SQL proxy and a terminal in container mode, and Docker Desktop.
 3. **The default image.** The mode is settled: `TAITO_TOOLS`, then `tools.mode` of `~/.taito/settings.yaml`, and otherwise the tools image when one is set (`TAITO_TOOLS_IMAGE`, `tools.image` of the project or of the settings file) and `PATH` when none is or Docker is missing. `defaultToolsImage` in `internal/cli/tools.go` is empty, so a project without an image still runs its tools from `PATH`: set it to the published image, with a tag that matches the release, to make container mode the default everywhere. A command that writes the settings file (`taito config tools`) is still missing.
 4. **Docs:** installation and "Containers and tools" already describe container mode as the default (see "Docs ahead of the code"). The CI/CD guides still use the `taito-cli:ci-*` images.

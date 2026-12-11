@@ -390,7 +390,7 @@
           "type": "string"
         },
         "host": {
-          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead.",
+          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel.",
           "type": "string"
         },
         "instance": {
@@ -443,7 +443,7 @@
           "type": "string"
         },
         "port": {
-          "description": "The TCP port of `host`. 0 is the same as leaving it out. With a `local` proxy the Go database commands connect to its port.",
+          "description": "The TCP port of `host`. 0 is the same as leaving it out. With a `local` or `ssh` proxy the Go database commands connect to the port of the proxy.",
           "maximum": 65535,
           "minimum": 0,
           "type": "integer"
@@ -454,7 +454,7 @@
         },
         "proxy": {
           "$ref": "#/$defs/DatabaseProxy",
-          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
         },
         "realHost": {
           "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
@@ -532,7 +532,7 @@
               "type": "null"
             }
           ],
-          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead."
+          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel."
         },
         "instance": {
           "anyOf": [
@@ -671,7 +671,7 @@
               "type": "null"
             }
           ],
-          "description": "The TCP port of `host`. 0 is the same as leaving it out. With a `local` proxy the Go database commands connect to its port."
+          "description": "The TCP port of `host`. 0 is the same as leaving it out. With a `local` or `ssh` proxy the Go database commands connect to the port of the proxy."
         },
         "postgresTLS": {
           "anyOf": [
@@ -693,7 +693,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
         },
         "realHost": {
           "anyOf": [
@@ -784,6 +784,10 @@
         "local": {
           "$ref": "#/$defs/LocalProxy",
           "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address."
+        },
+        "ssh": {
+          "$ref": "#/$defs/SSHProxy",
+          "description": "Forwards the database through an SSH server with an SSH tunnel, `ssh -L`, from `127.0.0.1` and its port to `host` and `port` of the database as the server sees them. ssh runs on this computer, with your keys, agent and SSH config, also in container mode."
         }
       },
       "type": "object"
@@ -824,6 +828,17 @@
             }
           ],
           "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address."
+        },
+        "ssh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SSHProxyOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Forwards the database through an SSH server with an SSH tunnel, `ssh -L`, from `127.0.0.1` and its port to `host` and `port` of the database as the server sees them. ssh runs on this computer, with your keys, agent and SSH config, also in container mode."
         }
       },
       "type": "object"
@@ -2585,6 +2600,59 @@
             }
           ],
           "description": "The PostgreSQL sslmode, which taito passes as PGSSLMODE."
+        }
+      },
+      "type": "object"
+    },
+    "SSHProxy": {
+      "additionalProperties": false,
+      "description": "SSHProxy forwards a database through an SSH server.",
+      "properties": {
+        "port": {
+          "description": "The local end of the tunnel on `127.0.0.1`, which the Go database commands connect to. Pick a port that no local database uses: the commands reuse whatever listens on it.",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "server": {
+          "description": "The SSH server, as `[USER@]HOST`: a host name, an address or a `Host` of your SSH config, which also sets the SSH port, key and jump hosts.",
+          "pattern": "^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "server"
+      ],
+      "type": "object"
+    },
+    "SSHProxyOverlay": {
+      "additionalProperties": false,
+      "description": "SSHProxy forwards a database through an SSH server.",
+      "properties": {
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The local end of the tunnel on `127.0.0.1`, which the Go database commands connect to. Pick a port that no local database uses: the commands reuse whatever listens on it."
+        },
+        "server": {
+          "anyOf": [
+            {
+              "pattern": "^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The SSH server, as `[USER@]HOST`: a host name, an address or a `Host` of your SSH config, which also sets the SSH port, key and jump hosts."
         }
       },
       "type": "object"

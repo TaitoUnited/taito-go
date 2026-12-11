@@ -48,7 +48,7 @@ func CheckSecret(config project.Effective, alias string) error {
 }
 
 // localDatabase fails without --env for a database that the commands reach
-// through a Cloud SQL or Kubernetes proxy. A database that Taito reaches
+// through a Cloud SQL or Kubernetes proxy or an SSH tunnel. A database that Taito reaches
 // directly, at a remote host without a proxy, it cannot tell from a local
 // one.
 func localDatabase(config project.Effective, alias string, db project.Database) error {

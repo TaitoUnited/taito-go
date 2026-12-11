@@ -236,6 +236,9 @@ func (app *App) explainConfig(config project.Effective) error {
 			// The commands connect to the published port, not to the host
 			// inside the network of the database.
 			report.line("  Proxy", "local "+localProxyAddress(db))
+		case db.Proxy.SSH != nil:
+			// The database address above is the one on the SSH server.
+			report.line("  Proxy", fmt.Sprintf("SSH tunnel through %s on %s", db.Proxy.SSH.Server, localProxyAddress(db)))
 		}
 	}
 
@@ -367,7 +370,7 @@ type explanation struct {
 }
 
 // localProxyAddress is the address on this computer of db, which has a
-// local proxy.
+// local or SSH proxy.
 func localProxyAddress(db project.Database) string {
 	host, port := db.ClientEndpoint()
 	return net.JoinHostPort(host, strconv.Itoa(port))

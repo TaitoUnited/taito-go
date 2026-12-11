@@ -18,8 +18,8 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `dialect` | string | yes | - | The database engine. One of `postgres`, `mysql`. |
-| `host` | string | yes | - | The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. |
-| `port` | integer | - | 5432 for postgres, 3306 for mysql | The TCP port of `host`. 0 is the same as leaving it out. With a `local` proxy the Go database commands connect to its port. From 0 to 65535. |
+| `host` | string | yes | - | The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel. |
+| `port` | integer | - | 5432 for postgres, 3306 for mysql | The TCP port of `host`. 0 is the same as leaving it out. With a `local` or `ssh` proxy the Go database commands connect to the port of the proxy. From 0 to 65535. |
 | `name` | string | yes | - | The name of the database on the server. |
 | `user` | string | - | roles.default.user, then roles.manager.user, then name | The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`. Format: no whitespace. |
 | `passwordEnv` | string | - | - | Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito database create` as the manager, leaves it out, and the client asks for the password. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
@@ -28,7 +28,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `maintenanceDatabase` | string | - | `postgres` | The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it. |
 | `postgresTLS` | object | - | - | Configures TLS for the PostgreSQL clients of the `taito database` commands. |
 | `mysqlTLS` | object | - | - | Configures TLS for the MySQL clients of the `taito database` commands. |
-| `proxy` | object | - | - | Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port. |
+| `proxy` | object | - | - | Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed. |
 | `instance` | string | - | - | The database server of a zone. Format: no whitespace. |
 | `create` | boolean | - | - | Tells whether environment creation creates the database. |
 | `realHost` | string | - | - | The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy. Format: no whitespace. |
@@ -74,15 +74,17 @@ Configures TLS for the MySQL clients of the `taito database` commands.
 
 ## databases.NAME.proxy
 
-Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` proxy they connect to `127.0.0.1` and its port.
+Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `cloudSQL` | object | - | - | Forwards a Google Cloud SQL instance with the Cloud SQL Auth Proxy. |
 | `kubernetes` | object | - | - | Forwards a port of a pod with `kubectl port-forward`. |
 | `local` | object | - | - | Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address. |
+| `ssh` | object | - | - | Forwards the database through an SSH server with an SSH tunnel, `ssh -L`, from `127.0.0.1` and its port to `host` and `port` of the database as the server sees them. ssh runs on this computer, with your keys, agent and SSH config, also in container mode. |
 
-- Set exactly one of `cloudSQL`, `kubernetes` and `local`.
+- Set exactly one of `cloudSQL`, `kubernetes`, `local` and `ssh`.
+- `ssh.server` is `[USER@]HOST`; a host with `:` must be an IPv6 address.
 
 ## databases.NAME.proxy.cloudSQL
 
@@ -111,6 +113,15 @@ Marks a database that this computer already publishes on a local port, such as o
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `port` | integer | - | the port of the database | The published port on `127.0.0.1`. From 0 to 65535. |
+
+## databases.NAME.proxy.ssh
+
+Forwards the database through an SSH server with an SSH tunnel, `ssh -L`, from `127.0.0.1` and its port to `host` and `port` of the database as the server sees them. ssh runs on this computer, with your keys, agent and SSH config, also in container mode.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `server` | string | yes | - | The SSH server, as `[USER@]HOST`: a host name, an address or a `Host` of your SSH config, which also sets the SSH port, key and jump hosts. Format: `[USER@]HOST`: letters, digits, `.`, `_` and `-`, and `:` in an IPv6 address; not starting with `-`. |
+| `port` | integer | - | the port of the database | The local end of the tunnel on `127.0.0.1`, which the Go database commands connect to. Pick a port that no local database uses: the commands reuse whatever listens on it. From 0 to 65535. |
 
 ## databases.NAME.roles
 
@@ -258,7 +269,7 @@ secrets:
 ## Related
 
 - [Connect and proxy](/guides/databases/connect/)
-- [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/)
+- [TLS and database proxies](/guides/databases/tls-and-proxies/)
 - [Database users and roles](/guides/databases/users-and-roles/)
 - [Schema migrations with Sqitch](/guides/databases/migrations/)
 

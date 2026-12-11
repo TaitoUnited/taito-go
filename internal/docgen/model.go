@@ -183,6 +183,7 @@ var projectPatternTexts = map[string]string{
 	"hostPath":       "an absolute path on the server, without whitespace",
 	"zone":           "lowercase letters, digits and `-`, starting with a letter, at most 63 characters",
 	"legacyPlugin":   "letters, digits and `_ . / ~ # @ : -`, starting with a letter or digit",
+	"sshDestination": "`[USER@]HOST`: letters, digits, `.`, `_` and `-`, and `:` in an IPv6 address; not starting with `-`",
 	"legacyVariable": "a lowercase Bash setting such as `taito_vc_repository`; not one that the runtime sets, such as `taito_env`, `taito_project`, `taito_plugins` or `taito_go_*`",
 }
 

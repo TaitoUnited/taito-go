@@ -652,7 +652,7 @@ var sectionGuides = map[string]sectionGuide{
 			"override `host`, `port` and `proxy` to reach it through the Cloud SQL Auth Proxy or a Kubernetes pod.",
 		related: []link{
 			{"Connect and proxy", "guides/databases/connect/"},
-			{"TLS and Cloud SQL or Kubernetes proxies", "guides/databases/tls-and-proxies/"},
+			{"TLS and database proxies", "guides/databases/tls-and-proxies/"},
 			{"Database users and roles", "guides/databases/users-and-roles/"},
 			{"Schema migrations with Sqitch", "guides/databases/migrations/"},
 		},
@@ -776,7 +776,7 @@ var validationRules = map[string][]string{
 		"A Kubernetes proxy must name a target of `kubernetes.targets`.",
 		"With a `legacy` section, the name of a `databases` entry cannot contain `-` or `.`; without one, the Taito CLI 1.x commands do not get such a database.",
 	},
-	"project.DatabaseProxy": {"Set exactly one of `cloudSQL`, `kubernetes` and `local`."},
+	"project.DatabaseProxy": {"Set exactly one of `cloudSQL`, `kubernetes`, `local` and `ssh`.", "`ssh.server` is `[USER@]HOST`; a host with `:` must be an IPv6 address."},
 	"project.DatabaseTLS":   {"Set `certificate` and `key` together."},
 	"project.PostgresTLS":   {"Set `certificate` and `key` together."},
 	"project.Secret":        {"Set exactly one of `kubernetes`, `google` and `file`.", "Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require."},

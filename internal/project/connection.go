@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -21,10 +23,14 @@ type Database struct {
 	// `127.0.0.1`. With a `local` proxy it is the address inside the network
 	// of the database, such as a Docker Compose service name, which the
 	// Taito CLI 1.x plugins use; the Go database commands connect to
-	// `127.0.0.1` and the published port instead.
+	// `127.0.0.1` and the published port instead. With an `ssh` proxy it is
+	// the address of the database as the SSH server sees it, such as
+	// `127.0.0.1` for a database on the server itself; the Go database
+	// commands connect to the local end of the tunnel.
 	Host string `yaml:"host" schema:"required"`
 	// Port is the TCP port of `host`. 0 is the same as leaving it out.
-	// With a `local` proxy the Go database commands connect to its port.
+	// With a `local` or `ssh` proxy the Go database commands connect to the
+	// port of the proxy.
 	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"5432 for postgres, 3306 for mysql"`
 	// Name is the name of the database on the server.
 	Name string `yaml:"name" schema:"required"`
@@ -64,7 +70,9 @@ type Database struct {
 	// directly. `taito database proxy` forwards it to a local port. The other
 	// database commands connect to `host` and `port`, and start the proxy
 	// for the time they run when `host` is this computer and the port is
-	// closed. With a `local` proxy they connect to `127.0.0.1` and its port.
+	// closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and
+	// the port of the proxy, and start an `ssh` proxy when that port is
+	// closed.
 	Proxy *DatabaseProxy `yaml:"proxy,omitempty"`
 
 	// The settings of the legacy database plugins, which they read as
@@ -195,13 +203,18 @@ func (db Database) LifecycleUser(environment string) string {
 const LocalAddress = "127.0.0.1"
 
 // ClientEndpoint is the address that the Go database commands connect to:
-// host and the TCP port, or for a database with a local proxy, which the
-// commands reach on this computer, the loopback address and the published
-// port. Host stays the address inside the network of the database, for the
-// Taito CLI 1.x plugins.
+// host and the TCP port, or for a database with a local or SSH proxy, which
+// the commands reach on this computer, the loopback address and the port of
+// the proxy. Host stays the address of the database as its own network
+// sees it: inside the network of a local database, for the Taito CLI 1.x
+// plugins, and on the SSH server for an SSH proxy.
 func (db Database) ClientEndpoint() (string, int) {
-	if db.Proxy != nil && db.Proxy.Local != nil {
+	switch {
+	case db.Proxy == nil:
+	case db.Proxy.Local != nil:
 		return LocalAddress, cmp.Or(db.Proxy.Local.Port, db.TCPPort())
+	case db.Proxy.SSH != nil:
+		return LocalAddress, cmp.Or(db.Proxy.SSH.Port, db.TCPPort())
 	}
 
 	return db.Host, db.TCPPort()
@@ -239,6 +252,23 @@ type DatabaseProxy struct {
 	// commands connect to `127.0.0.1` and its port, and `taito database
 	// proxy` prints that address.
 	Local *LocalProxy `yaml:"local,omitempty"`
+	// SSH forwards the database through an SSH server with an SSH tunnel,
+	// `ssh -L`, from `127.0.0.1` and its port to `host` and `port` of the
+	// database as the server sees them. ssh runs on this computer, with your
+	// keys, agent and SSH config, also in container mode.
+	SSH *SSHProxy `yaml:"ssh,omitempty"`
+}
+
+// SSHProxy forwards a database through an SSH server.
+type SSHProxy struct {
+	// Server is the SSH server, as `[USER@]HOST`: a host name, an address or
+	// a `Host` of your SSH config, which also sets the SSH port, key and
+	// jump hosts.
+	Server string `yaml:"server,omitempty" schema:"required,pattern=sshDestination"`
+	// Port is the local end of the tunnel on `127.0.0.1`, which the Go
+	// database commands connect to. Pick a port that no local database
+	// uses: the commands reuse whatever listens on it.
+	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"the port of the database"`
 }
 
 // LocalProxy is a database that this computer publishes on a local port.
@@ -257,6 +287,8 @@ func (db Database) RemoteProxy() string {
 		return "a Cloud SQL proxy"
 	case db.Proxy.Kubernetes != nil:
 		return "a Kubernetes proxy"
+	case db.Proxy.SSH != nil:
+		return "an SSH tunnel"
 	}
 
 	return ""
@@ -291,7 +323,7 @@ func (proxy *DatabaseProxy) validate(alias string) error {
 
 	providers := 0
 
-	for _, present := range []bool{proxy.CloudSQL != nil, proxy.Kubernetes != nil, proxy.Local != nil} {
+	for _, present := range []bool{proxy.CloudSQL != nil, proxy.Kubernetes != nil, proxy.Local != nil, proxy.SSH != nil} {
 		if present {
 			providers++
 		}
@@ -319,7 +351,36 @@ func (proxy *DatabaseProxy) validate(alias string) error {
 		return fmt.Errorf("databases entry %q needs a Kubernetes target and port for its proxy", alias)
 	}
 
+	if tunnel := proxy.SSH; tunnel != nil {
+		if !ValidSSHDestination(tunnel.Server) {
+			return fmt.Errorf("databases entry %q needs an SSH server as [USER@]HOST, such as deploy@app1.example.com, for its proxy; "+
+				"set the SSH port and other options in your SSH config", alias)
+		}
+
+		if tunnel.Port < 0 || tunnel.Port > workload.MaxTCPPort {
+			return fmt.Errorf("databases entry %q has an invalid local port for its SSH proxy", alias)
+		}
+	}
+
 	return nil
+}
+
+// sshDestination matches an SSH server as [USER@]HOST, where HOST is a host
+// name, an address or a Host of the SSH config. It never starts with "-",
+// which ssh would read as an option.
+var sshDestination = regexp.MustCompile(`^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$`)
+
+// ValidSSHDestination reports whether server is an SSH server as
+// [USER@]HOST. A host with a colon must be an IPv6 address: ssh does not
+// read HOST:PORT.
+func ValidSSHDestination(server string) bool {
+	if !sshDestination.MatchString(server) {
+		return false
+	}
+
+	host := server[strings.LastIndex(server, "@")+1:]
+
+	return !strings.Contains(host, ":") || net.ParseIP(host) != nil
 }
 
 // Secret tells where the value of a secret is stored. Set exactly one

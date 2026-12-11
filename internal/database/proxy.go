@@ -28,12 +28,19 @@ type Proxy struct {
 	Command process.Command
 	// Ready is the text the proxy prints once it accepts connections.
 	Ready string
+	// Listening reports whether the port of the proxy accepts connections.
+	// A proxy without Ready, such as ssh, which prints nothing when it
+	// works, is ready once it does.
+	Listening func() bool
+	// Address is where the proxy listens, for messages.
+	Address string
 	// Log receives the proxy's own output while it runs in the background
 	// of a database command; nil discards it.
 	Log     io.Writer
 	Runner  process.Runner
 	Streams process.IO
-	// Timeout bounds the wait for Ready; zero means 25 seconds.
+	// Timeout bounds the wait for Ready or Listening; zero means 25
+	// seconds.
 	Timeout time.Duration
 }
 
@@ -92,12 +99,23 @@ func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) 
 
 	defer timer.Stop()
 
+	ready, notReady := output.Seen(), fmt.Errorf("database proxy did not report readiness within %s", timeout)
+
+	if proxy.Ready == "" && proxy.Listening != nil {
+		var stop func()
+
+		ready, stop = proxy.listening()
+		notReady = fmt.Errorf("database proxy did not open %s within %s", proxy.Address, timeout)
+
+		defer stop()
+	}
+
 	select {
-	case <-output.Seen():
+	case <-ready:
 	case <-background.Done():
 		return proxyStopped(background, output, "before it was ready")
 	case <-timer.C:
-		return withTail(fmt.Errorf("database proxy did not report readiness within %s", timeout), output)
+		return withTail(notReady, output)
 	case received := <-signals:
 		return process.Interrupted{Signal: received}
 	case <-ctx.Done():
@@ -128,6 +146,33 @@ func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) 
 	}
 
 	return err
+}
+
+// listening returns a channel that is closed once the port of the proxy
+// accepts connections, and stop, which ends the checks and returns once
+// they have ended.
+func (proxy Proxy) listening() (open <-chan struct{}, stop func()) {
+	opened, quit, ended := make(chan struct{}), make(chan struct{}), make(chan struct{})
+
+	go func() {
+		defer close(ended)
+
+		for !proxy.Listening() {
+			select {
+			case <-quit:
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+
+		close(opened)
+	}()
+
+	return opened, func() {
+		close(quit)
+
+		<-ended
+	}
 }
 
 // proxyStopped reports a proxy that exited too early, with its exit status

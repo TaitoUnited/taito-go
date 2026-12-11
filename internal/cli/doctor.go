@@ -122,6 +122,7 @@ var installHints = map[string]struct{ brew, page string }{
 	"pg_restore":      {"brew install libpq", "https://www.postgresql.org/download/"},
 	"psql":            {"brew install libpq", "https://www.postgresql.org/download/"},
 	"sqitch":          {"", "https://sqitch.org/download/"},
+	"ssh":             {"", "https://www.openssh.com/portable.html"},
 	"terraform":       {"brew install hashicorp/tap/terraform", "https://developer.hashicorp.com/terraform/install"},
 }
 
@@ -539,6 +540,12 @@ func projectTools(config project.Effective) []string {
 
 		if db.Proxy != nil && db.Proxy.CloudSQL != nil {
 			tools = append(tools, "cloud-sql-proxy")
+		}
+
+		// ssh runs on this computer, with the keys and SSH config of the
+		// user, also in container mode.
+		if db.Proxy != nil && db.Proxy.SSH != nil {
+			tools = append(tools, "ssh")
 		}
 	}
 

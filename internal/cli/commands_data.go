@@ -23,12 +23,13 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/secret"
 	"github.com/TaitoUnited/taito-go/internal/secret/generate"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 	"github.com/TaitoUnited/taito-go/internal/workload"
 )
 
 // databaseEnvHelp tells when the database commands need --env.
-const databaseEnvHelp = "Without --env, the database commands run in local and refuse a database with a cloudSQL or\n" +
-	"kubernetes proxy, or a password in a remote secret store: pass --env to reach it."
+const databaseEnvHelp = "Without --env, the database commands run in local and refuse a database with a cloudSQL,\n" +
+	"kubernetes or ssh proxy, or a password in a remote secret store: pass --env to reach it."
 
 func (app *App) databaseCommand() *cobra.Command {
 	var singleTransaction, yes bool
@@ -55,8 +56,8 @@ func (app *App) databaseCommand() *cobra.Command {
 		described("Connect opens an interactive SQL client on a database: pgcli when it is installed, otherwise\n"+
 			"psql, for PostgreSQL, and mysql for MySQL. It connects to the host and port of the database as its\n"+
 			"user, with the password from passwordEnv or passwordSecret.\n\n"+
-			"Like the other database commands, connect starts the cloudSQL or kubernetes proxy of the database\n"+
-			"when the port of the database is closed, and stops the proxy afterwards. It starts none when the\n"+
+			"Like the other database commands, connect starts the cloudSQL, kubernetes or ssh proxy of the\n"+
+			"database when its local port is closed, and stops the proxy afterwards. It starts none when the\n"+
 			"port is open, such as with 'taito database proxy' running in another terminal, which saves the\n"+
 			"start-up time of each command.\n\n"+databaseEnvHelp,
 			action("connect TARGET", "Open an interactive SQL client on a database", cobra.ExactArgs(1), examples(
@@ -221,15 +222,17 @@ var proxyPortWait = 10 * time.Second
 
 // throughProxy runs a database command with the proxy of the database
 // forwarding it, and stops the proxy afterwards. It starts no proxy when
-// the database has none or a local one, when its host is not this
-// computer, or when its port already accepts connections, such as with
-// 'taito database proxy' running. planDatabase tells the same in a plan.
+// the database has none or a local one, when the host that the commands
+// connect to is not this computer, or when its port already accepts
+// connections, such as with 'taito database proxy' running. planDatabase
+// tells the same in a plan.
 func (app *App) throughProxy(ctx context.Context, config project.Effective, alias string, run func(context.Context) error) error {
 	db := config.Databases[alias]
-	port := strconv.Itoa(db.TCPPort())
-	address := net.JoinHostPort(db.Host, port)
+	host, published := db.ClientEndpoint()
+	port := strconv.Itoa(published)
+	address := net.JoinHostPort(host, port)
 
-	if db.RemoteProxy() == "" || !onThisComputer(db.Host) || os.Getenv(database.ProxyActive) == "true" || listening(address) {
+	if db.RemoteProxy() == "" || !onThisComputer(host) || os.Getenv(database.ProxyActive) == "true" || listening(address) {
 		return run(ctx)
 	}
 
@@ -239,11 +242,18 @@ func (app *App) throughProxy(ctx context.Context, config project.Effective, alia
 		return err
 	}
 
-	if _, err := fmt.Fprintf(app.Stderr, "Starting the proxy of database %q on %s.\n", alias, address); err != nil {
+	starting := fmt.Sprintf("Starting the proxy of database %q on %s.\n", alias, address)
+
+	if tunnel := db.Proxy.SSH; tunnel != nil {
+		starting = fmt.Sprintf("Opening an SSH tunnel to database %q through %s on %s.\n", alias, tunnel.Server, address)
+	}
+
+	if _, err := io.WriteString(app.Stderr, starting); err != nil {
 		return err
 	}
 
-	proxy := database.Proxy{Command: command, Ready: ready, Runner: app.Runner}
+	proxy := database.Proxy{Command: command, Ready: ready, Runner: app.Runner, Address: address,
+		Listening: func() bool { return listening(address) }}
 
 	if app.verbose {
 		proxy.Log = app.Stderr
@@ -278,25 +288,31 @@ func (app *App) planDatabase(config project.Effective, alias string, steps []pro
 	return app.writePlan(plan)
 }
 
-// proxyPlan tells whether the database commands start the cloudSQL or
-// kubernetes proxy of db, and where it listens, as throughProxy decides.
-// It is empty for a database without one.
+// proxyPlan tells whether the database commands start the cloudSQL,
+// kubernetes or ssh proxy of db, and where it listens, as throughProxy
+// decides. It is empty for a database without one.
 func proxyPlan(db project.Database) string {
 	kind := db.RemoteProxy()
+	host, port := db.ClientEndpoint()
 
 	switch {
 	case kind == "":
 		return ""
-	case !onThisComputer(db.Host):
-		return fmt.Sprintf("none: host %s is not this computer, so %s does not start", db.Host, kind)
+	case !onThisComputer(host):
+		return fmt.Sprintf("none: host %s is not this computer, so %s does not start", host, kind)
 	case os.Getenv(database.ProxyActive) == "true":
 		return "none: a proxy of taito forwards the database already"
 	}
 
-	address := net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort()))
+	address := net.JoinHostPort(host, strconv.Itoa(port))
 
 	if cloud := db.Proxy.CloudSQL; cloud != nil {
 		return fmt.Sprintf("Cloud SQL proxy of %s:%s:%s on %s, started unless the port is open", cloud.Project, cloud.Region, cloud.Instance, address)
+	}
+
+	if tunnel := db.Proxy.SSH; tunnel != nil {
+		return fmt.Sprintf("SSH tunnel through %s to %s on %s, started unless the port is open",
+			tunnel.Server, net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort())), address)
 	}
 
 	return fmt.Sprintf("Kubernetes proxy of target %s port %d on %s, started unless the port is open",
@@ -418,10 +434,14 @@ func (app *App) databaseProxyCommand() *cobra.Command {
 		use:   "proxy TARGET [PORT] [-- COMMAND [ARG ...]]",
 		short: "Make a remote database reachable on a local port",
 		long: "Proxy forwards a remote database to a port of 127.0.0.1 so that clients, GUI tools and scripts can\n" +
-			"reach it: with the Cloud SQL Auth Proxy for a cloudSQL proxy, and with kubectl port-forward for a\n" +
-			"kubernetes proxy. It runs in the foreground until Ctrl-C. The taito database commands start the\n" +
-			"proxy themselves when it is not running, so use this command for other clients, or to keep one\n" +
-			"proxy open for many commands.\n\n" +
+			"reach it: with the Cloud SQL Auth Proxy for a cloudSQL proxy, with kubectl port-forward for a\n" +
+			"kubernetes proxy, and with an SSH tunnel (ssh -L) for an ssh proxy. It runs in the foreground until\n" +
+			"Ctrl-C. The taito database commands start the proxy themselves when it is not running, so use this\n" +
+			"command for other clients, or to keep one proxy open for many commands.\n\n" +
+			"An SSH tunnel prints the connection details once its port accepts connections. ssh runs on this\n" +
+			"computer with your keys, agent and SSH config, also in container mode, and never asks for a\n" +
+			"passphrase or to accept a host key: load the key into ssh-agent, and connect once with ssh to\n" +
+			"accept the key of a new server.\n\n" +
 			"With a command after '--', the proxy runs until the command exits, and the command runs in the\n" +
 			"current directory. A database with a local proxy, such as one that Docker Compose publishes, needs\n" +
 			"no proxy: the command prints its connection details, or runs the command directly.\n\n" +
@@ -550,10 +570,16 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 		return app.execute(cmd.Context(), config, append([]process.Command{proxy}, steps...))
 	}
 
-	run := database.Proxy{Command: proxy, Ready: ready, Runner: app.Runner, Streams: app.streams()}
+	address := net.JoinHostPort(database.LoopbackAddress, port)
+	run := database.Proxy{Command: proxy, Ready: ready, Runner: app.Runner, Streams: app.streams(), Address: address,
+		Listening: func() bool { return listening(address) }}
 
 	if app.verbose {
 		run.Log = app.Stderr
+	}
+
+	if len(command) == 0 && db.Proxy.SSH != nil {
+		return app.holdTunnel(cmd.Context(), run, db, port)
 	}
 
 	if len(command) == 0 {
@@ -567,11 +593,38 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 	step.Environment = []string{database.ProxyActive + "=true"}
 
 	return run.Around(cmd.Context(), func(ctx context.Context) error {
-		if err := waitForPort(ctx, net.JoinHostPort(database.LoopbackAddress, port)); err != nil {
+		if err := waitForPort(ctx, address); err != nil {
 			return err
 		}
 
 		return process.Use(app.Runner).Run(ctx, step, run.Streams)
+	})
+}
+
+// holdTunnel opens the SSH tunnel of db in the background, which prints
+// nothing when it works, prints the connection details once its port
+// accepts connections, and holds it open until Ctrl-C.
+func (app *App) holdTunnel(ctx context.Context, tunnel database.Proxy, db project.Database, port string) error {
+	opening := fmt.Sprintf("Opening an SSH tunnel through %s to %s.", db.Proxy.SSH.Server, net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort())))
+
+	if err := ui.Write(app.Stderr, ui.Text(opening)); err != nil {
+		return err
+	}
+
+	return tunnel.Around(ctx, func(ctx context.Context) error {
+		details := &ui.Fields{}
+		details.Add("Host", database.LoopbackAddress)
+		details.Add("Port", port)
+		details.Add("Database", db.Name)
+		details.Add("User", db.ConnectionUser())
+
+		if err := ui.Write(app.Stdout, ui.Status{Tone: ui.Good, Text: "The SSH tunnel is open. Connect with these details; press Ctrl-C to close it."}, details); err != nil {
+			return err
+		}
+
+		<-ctx.Done()
+
+		return context.Cause(ctx)
 	})
 }
 

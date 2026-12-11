@@ -58,6 +58,12 @@ databases:
     port: 5002
     name: demo
     proxy: {kubernetes: {target: postgres, port: 5432}}
+  tunnel:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5432
+    name: demo
+    proxy: {ssh: {server: deploy@app1.example.com, port: 6432}}
   local:
     dialect: postgres
     host: database
@@ -125,6 +131,8 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 		{[]string{"database", "create", "cloud"}, `database "cloud" is reached through a Cloud SQL proxy`},
 		{[]string{"database", "proxy", "cloud"}, `database "cloud" is reached through a Cloud SQL proxy`},
 		{[]string{"database", "proxy", "kube"}, `database "kube" is reached through a Kubernetes proxy`},
+		{[]string{"database", "connect", "tunnel"}, `database "tunnel" is reached through an SSH tunnel; pass --env to reach it, as in taito database connect --env dev tunnel`},
+		{[]string{"database", "proxy", "tunnel"}, `database "tunnel" is reached through an SSH tunnel`},
 		{[]string{"database", "connect", "remote-password"}, `secret "google-token" is stored in Google Secret Manager; pass --env to read it`},
 		{[]string{"database", "connect", "local"}, ""},
 		{[]string{"database", "proxy", "local"}, ""},

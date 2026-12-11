@@ -473,7 +473,8 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 
 // DatabaseProxy returns the command that forwards the database with the
 // given alias to port on the loopback address, and the output line that
-// marks it as ready.
+// marks it as ready, or "" for a proxy that is ready once its port accepts
+// connections.
 func (providers Providers) DatabaseProxy(ctx context.Context, config project.Effective, alias, port string) (process.Command, string, error) {
 	db, ok := config.Databases[alias]
 
@@ -498,6 +499,16 @@ func (providers Providers) DatabaseProxy(ctx context.Context, config project.Eff
 		cmd, err := proxy.Command()
 
 		return cmd, database.CloudSQLReadyMessage, err
+	}
+
+	// ssh prints nothing once the tunnel works: the port tells.
+	if tunnel := db.Proxy.SSH; tunnel != nil {
+		cmd, err := database.SSHTunnel{
+			Server: tunnel.Server, Address: database.LoopbackAddress, Port: port,
+			Host: db.Host, HostPort: db.TCPPort(), Directory: config.Directory,
+		}.Command()
+
+		return cmd, "", err
 	}
 
 	scope, workload, mapping, err := providers.kubernetesProxy(config, db, port)

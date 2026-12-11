@@ -11,12 +11,14 @@ import (
 )
 
 // workflowHelp describes the options of the commands that run workflows.
-const workflowHelp = "A workflow with a destroy or uninstall step asks for confirmation first, unless --yes is\n" +
-	"given; without a terminal, --yes is required. Terraform itself asks before it applies changes unless the\n" +
-	"applyOptions of the module include -auto-approve. --image-tag passes an image tag to the steps\n" +
-	"whose module or release sets imageTagVariable or imageTagValue.\n\n" +
+const workflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +
+	"--yes is given; without a terminal, --yes is required. Terraform itself asks before it applies\n" +
+	"changes unless the applyOptions of the module include -auto-approve. --image-tag passes an image\n" +
+	"tag to the steps whose module or release sets imageTagVariable or imageTagValue, and to compose\n" +
+	"up steps when compose.imageTagVariable is set.\n\n" +
 	"--dry-run runs terraform plan instead of apply and renders Helm releases without installing them; it\n" +
-	"skips task steps and refuses workflows with teardown steps. --plan only prints the commands."
+	"skips task and compose up steps and refuses workflows with teardown steps. --plan only prints the\n" +
+	"commands, and the names and server paths of the secrets that compose up steps copy."
 
 func (app *App) deployCommand() *cobra.Command {
 	var options workflowOptions
@@ -25,7 +27,10 @@ func (app *App) deployCommand() *cobra.Command {
 		use:   "deploy WORKFLOW",
 		short: "Run a deployment workflow",
 		long: "Deploy runs the steps of a workflow of deployments.workflows in order, such as Terraform modules,\n" +
-			"Helm releases and tasks, and stops at the first step that fails.\n\n" + workflowHelp,
+			"Helm releases, Docker Compose on a server and tasks, and stops at the first step that fails.\n\n" +
+			"A compose up step copies the secrets of compose.secrets to the server of compose.host, then runs\n" +
+			"docker compose pull and docker compose up --detach --remove-orphans --no-build there: the images\n" +
+			"come from their registry, and the containers that changed are replaced in place.\n\n" + workflowHelp,
 		example: examples(
 			"# Run the app workflow of deployments.workflows in dev",
 			"taito deploy --env dev app",
@@ -33,6 +38,8 @@ func (app *App) deployCommand() *cobra.Command {
 			"taito deploy --env prod --image-tag 1.4.2 app",
 			"# Print the Terraform and Helm commands without running them",
 			"taito deploy --env dev --plan app",
+			"# Deploy with Docker Compose to the server of compose.host of prod",
+			"taito deploy --env prod --yes app",
 		),
 		args:    cobra.ExactArgs(1),
 		plan:    true,

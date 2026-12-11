@@ -179,21 +179,49 @@ func HelmUpgrade(config project.Effective, alias string, dryRun bool, imageTag s
 type WorkflowPlan struct {
 	Steps       []WorkflowStep
 	Destructive bool
+	// Skipped are the numbers of the compose up steps that a dry run
+	// leaves out, from 1.
+	Skipped []int
 }
 
 type WorkflowStep struct {
 	Commands []process.Command
-	Task     string
+	// Secrets are the secrets that commands of the step read on stdin, by
+	// the index of the command: the caller reads each value just before
+	// its command runs.
+	Secrets map[int]SecretInput
+	Task    string
 	// Terraform or Helm is the alias of the module or release of a provider
 	// step, and Action what the step does with it, such as "apply",
 	// "plan", "output", "upgrade" or "status".
 	Terraform string
 	Helm      string
-	Action    string
+	// Compose is set for a compose step, whose Action is up, down or
+	// status.
+	Compose bool
+	Action  string
+}
+
+// WorkflowOptions are the options of a workflow run.
+type WorkflowOptions struct {
+	// DryRun plans Terraform and renders Helm releases instead of applying
+	// them.
+	DryRun   bool
+	ImageTag string
+	// Compose are the variables of Docker Compose for compose steps; see
+	// LegacyComposeVariables.
+	Compose ComposeVariables
 }
 
 // Workflow resolves every provider step before execution begins.
 func Workflow(config project.Effective, name string, dryRun bool, imageTag string) (WorkflowPlan, error) {
+	return WorkflowWith(config, name, WorkflowOptions{DryRun: dryRun, ImageTag: imageTag})
+}
+
+// WorkflowWith is Workflow with options. A dry run leaves out the compose
+// up steps, which have no preview.
+func WorkflowWith(config project.Effective, name string, options WorkflowOptions) (WorkflowPlan, error) {
+	dryRun, imageTag := options.DryRun, options.ImageTag
 	workflow, ok := config.Deployments.Workflows[name]
 
 	if !ok {
@@ -205,7 +233,7 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 	bound := false
 
 	for i, step := range workflow {
-		destructive := step.Action == "destroy" || step.Action == "uninstall"
+		destructive := step.Action == "destroy" || step.Action == "uninstall" || step.Compose == "down"
 		plan.Destructive = plan.Destructive || destructive
 
 		if dryRun && destructive {
@@ -214,6 +242,8 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 
 		var steps []process.Command
 		var err error
+
+		var inputs map[int]SecretInput
 
 		action := step.Action
 
@@ -235,6 +265,18 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag)
 		case step.Helm != "":
 			steps, err = helmWorkflowStep(config, step.Helm, step.Action)
+		case step.Compose != "":
+			action = step.Compose
+			bound = bound || action == "up" && config.Compose != nil && config.Compose.ImageTagVariable != ""
+
+			// Compose has no preview of up that changes nothing on the
+			// server, such as the secrets.
+			if dryRun && action == "up" {
+				plan.Skipped = append(plan.Skipped, i+1)
+				continue
+			}
+
+			steps, inputs, err = ComposeStep(config, action, step.Services, imageTag, options.Compose)
 		}
 
 		if err != nil {
@@ -242,7 +284,8 @@ func Workflow(config project.Effective, name string, dryRun bool, imageTag strin
 		}
 
 		plan.Steps = append(plan.Steps, WorkflowStep{
-			Commands: steps, Task: step.Task, Terraform: step.Terraform, Helm: step.Helm, Action: action,
+			Commands: steps, Secrets: inputs, Task: step.Task, Terraform: step.Terraform, Helm: step.Helm,
+			Compose: step.Compose != "", Action: action,
 		})
 	}
 

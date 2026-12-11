@@ -29,9 +29,9 @@ taito environment apply
 
 Apply runs the workflow that `deployments.lifecycle.apply` names, usually Terraform modules and Helm releases that create or update the infrastructure and deployments of the environment.
 
-A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -97,9 +97,9 @@ taito environment init
 
 Init runs the workflow that `deployments.lifecycle.init` names, for one-time setup that apply needs, such as a Terraform module that creates a state bucket.
 
-A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -131,7 +131,7 @@ Output runs the workflow that `deployments.lifecycle.output` names, usually Terr
 
 With `--output` json it prints one object with a `steps` list: each step names its `terraform` module or `helm` release and holds the `result` of `terraform output -json` or `helm status --output json`. The values of sensitive Terraform outputs are left out, and of a Helm release only the name, namespace, version and info are kept. The workflow may then have only Terraform output and Helm status steps.
 
-A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given. `--plan` only prints the commands.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given. `--plan` only prints the commands.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -163,7 +163,7 @@ Info runs the workflow that `deployments.lifecycle.info` names, usually steps th
 
 With `--output` json it prints one object with a `steps` list: each step names its `terraform` module or `helm` release and holds the `result` of `terraform output -json` or `helm status --output json`. The values of sensitive Terraform outputs are left out, and of a Helm release only the name, namespace, version and info are kept. The workflow may then have only Terraform output and Helm status steps.
 
-A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given. `--plan` only prints the commands.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given. `--plan` only prints the commands.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 

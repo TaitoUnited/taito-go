@@ -102,8 +102,9 @@ environments:
 ```
 
 Here `dev` uses its own Kubernetes namespace, and everything else comes from
-the base settings. The `compose` commands run in `local` only, so a `compose`
-override has an effect only under `environments.local`. See
+the base settings. The `compose` commands run in `local`, and in an
+environment that sets `compose.host`, on that server; elsewhere a `compose`
+override has no effect. See
 [Environment overrides](/guides/configure/environment-overrides/).
 
 ## Validate the file
@@ -142,9 +143,7 @@ taito config explain --env dev
 Configuration        /home/me/example/taito.yaml
 Version              1
 Environment          dev
-Compose              /home/me/example (compose.yaml)
-Compose name         example-dev
-Compose target       web → app
+Compose              not used in dev: set compose.host to run Compose on a server
 Kubernetes           example-cluster (example-dev)
 Kubernetes selector  project=example
 Kubernetes target    web → project=example,app=web

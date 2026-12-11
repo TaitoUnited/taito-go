@@ -51,8 +51,8 @@ Without this rule, `taito deploy app` would deploy to `dev` while it says
 meant.
 
 Some commands always act on a remote environment and always need `--env`:
-`deploy`, `environment`, `terraform module`, `helm`, `cloud-run`, `kubernetes`
-and `image promote`. Others need it only when the configuration makes them
+`deploy`, `environment`, `terraform module`, `helm`, `cloud-run`, `kubernetes`,
+`compose copy-secrets` and `image promote`. Others need it only when the configuration makes them
 remote:
 
 - **`secret read`, `write` and `generate`** need it for a secret in Google
@@ -62,6 +62,10 @@ remote:
   or `proxy.kubernetes`, or a password in a remote secret store.
   `database migrate add` never connects, so it needs none.
 - **`task run`** needs it only for a secret in a remote store.
+
+The `compose` commands never ask: without `--env` they run the local
+project, and they reach a server only with `--env` of an environment that
+sets `compose.host`. `compose copy-secrets` always needs `--env`.
 
 ## You meant a remote environment
 

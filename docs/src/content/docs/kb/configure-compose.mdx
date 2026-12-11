@@ -46,8 +46,9 @@ environments:
 ```
 
 Remove the `null` line, or give `local` a `compose` section of its own. With
-`--env` of another environment, the commands fail with
-[compose commands run in local only](/kb/compose-local-only/) instead.
+`--env` of an environment without `compose.host`, the commands fail with
+[compose commands run in local, or in an environment with compose.host](/kb/compose-needs-a-host/)
+instead.
 
 ## Taito reads another taito.yaml
 

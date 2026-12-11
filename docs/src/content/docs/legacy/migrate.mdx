@@ -329,7 +329,7 @@ Review:
   kubernetes: taito_namespace stays in legacy.variables, so taito keeps creating the kube context named after it. To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace
   pr-1: this sample of pr-* differs from dev in link_urls, taito_app_url, taito_domain
   scripts/taito/config/main.sh: tests taito_env or taito_target_env against pr-*. taito.yaml cannot express environments by pattern, so these environments do not work through the Go version or its compatibility runtime until it can; --write needs --force
-  sections: the Go commands read typed sections that the migration does not write; add compose (docker-compose plugin; the Go compose commands run in local only, and give Docker Compose the legacy.variables of local, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand. local inherits what you add to the base configuration, that of dev, other than the sections that environments.local sets to null. A secret that you add to the base in Google Secret Manager or a Kubernetes secret is read from that store even with --env local: give it a file entry under environments.local. A command without --env never reaches a remote provider: it asks for --env instead. Override under environments.local what local has of its own, such as a local database. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
+  sections: the Go commands read typed sections that the migration does not write; add compose (docker-compose plugin; the Go compose commands run in local, or on a server in an environment that sets compose.host, and give Docker Compose the legacy.variables of the environment, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand. local inherits what you add to the base configuration, that of dev, other than the sections that environments.local sets to null. A secret that you add to the base in Google Secret Manager or a Kubernetes secret is read from that store even with --env local: give it a file entry under environments.local. A command without --env never reaches a remote provider: it asks for --env instead. Override under environments.local what local has of its own, such as a local database. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
   taito_default_password: kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default password of local services and generated local secrets, which the runtime and Compose files read. taito-config.sh sets it to a literal, and taito.yaml is committed, so it must never be a real password
   taito_state_path: made relative to the project directory; check that the plugins that read it run there
 Warning: scripts/taito/config/main.sh set up environments by name, such as pr-123, which taito.yaml cannot express; see the review notes.
@@ -393,10 +393,12 @@ the plugins and settings of `taito-config.sh`:
 | Secrets of `taito_secrets` that the migration cannot map, or a secrets plugin without `taito_secrets` | `secrets`; the `secrets` review note lists them |
 | `taito_namespace` with Kubernetes                                                                     | `kubernetes`                                    |
 
-The `taito compose` commands run in `local` only, as the `docker-compose`
-plugin of Taito CLI 1.x did, and give Docker Compose the `legacy.variables` of
+The `taito compose` commands run in `local`, as the `docker-compose` plugin
+of Taito CLI 1.x did, and give Docker Compose the `legacy.variables` of
 `local`. So the Compose file of the project keeps working with the `compose`
-section alone.
+section alone. A 1.x project that ran Compose on a server with the `ssh`
+plugin sets `compose.host` for that environment instead; see
+[Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
 See
 [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables).
 
@@ -520,8 +522,9 @@ The Go commands read the typed sections of `taito.yaml`, not
    the secrets that the `secrets` review note lists. See
    [Write taito.yaml](/guides/configure/write-taito-yaml/) and
    [Add the other sections by hand](#add-the-other-sections-by-hand). The
-   `compose` commands run in `local` only and give Docker Compose the
-   `legacy.variables` of `local`, as Taito CLI 1.x did; see
+   `compose` commands run in `local`, or on the server of an environment that
+   sets `compose.host`, and give Docker Compose the `legacy.variables` of the
+   environment, as Taito CLI 1.x did; see
    [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables).
    Add the remote sections to the base configuration and keep their `null`
    lines under `environments.local`; give each secret that you add a `file`

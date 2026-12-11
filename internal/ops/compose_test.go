@@ -69,3 +69,45 @@ func TestLegacyComposeVariablesWithoutLegacySection(t *testing.T) {
 		t.Fatalf("variables %+v, error %v", variables, err)
 	}
 }
+
+func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
+	config := project.Effective{Path: "/p/taito.yaml", Directory: "/p", Environment: "dev", Compose: &project.Compose{}}
+
+	if ComposeRuns(config) {
+		t.Error("dev without a host runs Compose")
+	}
+
+	if _, _, err := ComposeStep(config, "up", nil, "", ComposeVariables{}); err == nil || !strings.Contains(err.Error(), "set environments.dev.compose.host") {
+		t.Errorf("step in dev: %v", err)
+	}
+
+	config.Compose.Host = "ssh://deploy@app1"
+
+	if !ComposeRuns(config) {
+		t.Error("dev with a host does not run Compose")
+	}
+
+	// The variables of the environment reach Compose on the server, and
+	// the image tag that compose.imageTagVariable names, for pull and up.
+	config.Compose.ImageTagVariable = "IMAGE_TAG"
+	commands, inputs, err := ComposeStep(config, "up", []string{"web"}, "1.2.3", ComposeVariables{Shown: []string{"taito_env=dev"}})
+
+	if err != nil || len(commands) != 2 || len(inputs) != 0 || !slices.Contains(commands[1].Environment, "taito_env=dev") ||
+		!slices.Contains(commands[1].Environment, "IMAGE_TAG=1.2.3") || !slices.Contains(commands[0].Environment, "IMAGE_TAG=1.2.3") {
+		t.Errorf("up: %v %v %v", commands, inputs, err)
+	}
+
+	if _, _, err := ComposeStep(config, "restart", nil, "", ComposeVariables{}); err == nil {
+		t.Error("an unknown step was accepted")
+	}
+
+	config.Environment, config.Compose = project.LocalEnvironment, nil
+
+	if !ComposeRuns(config) {
+		t.Error("local does not run Compose")
+	}
+
+	if _, _, err := ComposeStep(config, "status", nil, "", ComposeVariables{}); err == nil || !strings.Contains(err.Error(), "configure compose") {
+		t.Errorf("no compose section: %v", err)
+	}
+}

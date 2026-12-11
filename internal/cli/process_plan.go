@@ -24,15 +24,33 @@ type processPlan struct {
 	InheritedVariables []string `json:"inheritedVariables,omitempty"`
 	// Proxy tells whether a database command starts the proxy of its
 	// database around the steps, which do not show it.
-	Proxy string            `json:"proxy,omitempty"`
-	Steps []process.Command `json:"steps"`
+	Proxy string `json:"proxy,omitempty"`
+	// DockerHost is the Docker engine of a server that the docker steps
+	// run against, from compose.host.
+	DockerHost string `json:"dockerHost,omitempty"`
+	// Secrets are the secrets that steps read on stdin and write to a
+	// server: names and paths, never values.
+	Secrets []planSecret      `json:"secrets,omitempty"`
+	Steps   []process.Command `json:"steps"`
 }
 
 func newProcessPlan(config project.Effective, image string, steps []process.Command) processPlan {
 	return processPlan{
 		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, ToolsImage: image,
-		InheritedVariables: inheritedVariables(steps), Steps: steps,
+		InheritedVariables: inheritedVariables(steps), DockerHost: dockerHost(steps), Steps: steps,
 	}
+}
+
+// dockerHost returns the Docker engine that the docker steps select with
+// --host, or "" when they use that of this computer.
+func dockerHost(steps []process.Command) string {
+	for _, step := range steps {
+		if len(step.Arguments) > 2 && step.Arguments[0] == "docker" && step.Arguments[1] == "--host" {
+			return step.Arguments[2]
+		}
+	}
+
+	return ""
 }
 
 // inheritedVariables returns the sorted names of the Inherited entries of
@@ -89,6 +107,15 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 
 	if plan.Proxy != "" {
 		header.line("# Proxy", plan.Proxy)
+	}
+
+	if plan.DockerHost != "" {
+		header.line("# Docker host", plan.DockerHost)
+	}
+
+	// The values are read when the steps run, and never shown.
+	for _, secret := range plan.Secrets {
+		header.line("# Secret", fmt.Sprintf("%s → %s (step %d, value not shown)", secret.Name, secret.Path, secret.Step+1))
 	}
 
 	if err := header.flush(); err != nil {

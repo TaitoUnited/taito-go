@@ -1,0 +1,278 @@
+---
+title: Deploy to a server with Docker Compose
+description: Deploy a project to one Linux server with Docker Compose over SSH, copy its secrets there, and run the compose commands against it.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Run a simple project on one Linux server with the same Compose files that you
+use locally. Set `compose.host` for the environment, and `taito deploy` copies
+the secrets to the server, pulls the images and starts the containers there,
+over SSH. The `taito compose` commands then work on the server with `--env`.
+
+Use it for a small application that fits on one server. For several servers,
+rolling updates or autoscaling, use [Kubernetes](/guides/deploy/kubernetes/)
+or [Cloud Run](/guides/deploy/cloud-run/).
+
+<Aside type="caution">
+  One host per environment. `up` replaces the containers that changed in place,
+  with a brief interruption: there are no rolling updates and no second server
+  to fail over to.
+</Aside>
+
+## Before you start
+
+- The server has Docker with the Compose plugin, and an SSH user that can run
+  `docker` without `sudo`, usually a member of the `docker` group. Provision
+  it with Terraform, a [zone](/guides/zones/create/) or by hand: Taito does not
+  install anything there.
+- You reach the server with your own `ssh`, keys and SSH agent. Connect once
+  with `ssh deploy@app1.example.com docker version`, so that `ssh` knows the
+  host key and the user may run Docker.
+- The images are in a registry that the server can pull from, built and
+  pushed with [`taito image bake`](/guides/build-and-release/build-images/).
+  The server builds nothing. Log the Docker engine of the server in to a
+  private registry yourself, with `docker login` on the server.
+
+## Configure the environment
+
+Add a `compose` section to the environment, with the server and the Compose
+files to use there:
+
+```yaml title="taito.yaml" {13-19,25-28}
+version: 1
+
+compose:
+  files: [compose.yaml]
+  projectName: acme
+
+secrets:
+  db-password:
+    file: { path: secrets/local/db-password }
+
+environments:
+  prod:
+    compose:
+      host: ssh://deploy@app1.example.com
+      files: [compose.yaml, compose.prod.yaml]
+      projectName: acme-prod
+      imageTagVariable: IMAGE_TAG
+      secrets:
+        directory: /srv/acme/secrets
+    secrets:
+      db-password:
+        file: null
+        google: { project: acme-prod, name: db-password }
+
+deployments:
+  workflows:
+    app:
+      - compose: up
+```
+
+| Setting             | Use                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `host`              | The server, as `ssh://[USER@]HOST[:PORT]`. Only SSH: `tcp://` and `unix://` are refused.       |
+| `files`             | The Compose files. A production override sets the images and the server paths.                 |
+| `projectName`       | The Compose project on the server.                                                             |
+| `imageTagVariable`  | The variable that gets `--image-tag`, such as `image: registry.example.com/acme:${IMAGE_TAG}`. |
+| `secrets.directory` | An absolute path on the server, where Taito writes the secrets.                                |
+| `secrets.names`     | The secrets to copy. Default: every secret of the environment.                                 |
+
+`host` belongs under an environment other than `local`. In the base settings,
+or under `environments.local`, it is an error: `local` always runs on the
+Docker engine of your computer, and the base settings are what `local` runs.
+The `prod` environment inherits `files` and the other settings of the base
+`compose` section, but not a host.
+
+The configured host wins over `DOCKER_HOST` and the Docker context of your
+shell, so a leftover `DOCKER_HOST` cannot send a deployment elsewhere.
+
+## Know where the paths are
+
+Docker Compose runs on your computer and reads the Compose files there. Only
+the Docker engine is on the server. So every path that Compose hands to the
+engine, such as a bind mount, is a path on the **server**, while the Compose
+files and `.env` stay on your computer.
+
+- Use absolute server paths in the production Compose file, such as
+  `/srv/acme/secrets`. A relative bind mount resolves to the directory of
+  your computer, which the server does not have.
+- Use images from a registry. `build:` sections would send the build context
+  over SSH and build on the server; `taito deploy` does not build.
+
+## Mount the secrets
+
+Taito writes each secret to `DIRECTORY/NAME`, where `NAME` is its name under
+`secrets`. Mount the directory into the containers that need it:
+
+```yaml title="compose.prod.yaml"
+services:
+  app:
+    image: registry.example.com/acme:${IMAGE_TAG}
+    volumes:
+      - /srv/acme/secrets:/run/secrets:ro
+    environment:
+      DB_PASSWORD_FILE: /run/secrets/db-password
+```
+
+The application reads `/run/secrets/db-password`. A mounted directory shows
+a new value as soon as Taito copies it; restart the containers for the
+application to read it again.
+
+You can also use a Compose `secrets:` entry with `file: /srv/acme/secrets/db-password`.
+Compose then checks the path on your computer and warns that the file does
+not exist, and the container keeps the old file until it is recreated, so
+prefer the directory mount.
+
+<Aside type="caution">
+  The files are readable by the SSH user only (mode 0600, in a directory with
+  mode 0700). A container that runs as root reads them; one that runs as another
+  user needs the same user ID as the SSH user.
+</Aside>
+
+## Deploy
+
+<Steps>
+
+1. Preview the deployment. The plan names the server and lists the secrets
+   with the files they go to, never their values:
+
+   ```sh
+   taito deploy --env prod --plan --image-tag 1.4.2 app
+   ```
+
+   ```text
+   # Configuration  /home/me/acme/taito.yaml
+   # Environment    prod
+   # Docker host    ssh://deploy@app1.example.com
+   # Secret         db-password → /srv/acme/secrets/db-password (step 1, value not shown)
+   ssh -T -- deploy@app1.example.com 'sh -c …'
+   ssh -T -- deploy@app1.example.com 'sh -c …'
+   cd /home/me/acme && IMAGE_TAG=1.4.2 docker --host ssh://deploy@app1.example.com compose --project-name acme-prod -f /home/me/acme/compose.yaml -f /home/me/acme/compose.prod.yaml pull
+   cd /home/me/acme && IMAGE_TAG=1.4.2 docker --host ssh://deploy@app1.example.com compose --project-name acme-prod -f /home/me/acme/compose.yaml -f /home/me/acme/compose.prod.yaml up --detach --remove-orphans --no-build
+   ```
+
+2. Deploy:
+
+   ```sh
+   taito deploy --env prod --image-tag 1.4.2 app
+   ```
+
+   Taito reads each secret from its store and writes it to the server, then
+   runs `docker compose pull` and
+   `docker compose up --detach --remove-orphans --no-build` there. Compose
+   replaces the containers whose image or settings changed, and removes the
+   containers of services that the files no longer define.
+
+3. Check the containers:
+
+   ```sh
+   taito compose status --env prod
+   ```
+
+</Steps>
+
+A `compose: up` step can name services, by target or service name, to deploy
+only those:
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    web:
+      - compose: up
+        services: [web, worker]
+```
+
+`--dry-run` skips `compose: up` steps with a note: Compose has no preview
+that leaves the server untouched.
+
+## How Taito copies the secrets
+
+- **Values stay out of sight.** Each value goes to `ssh` on its stdin, which
+  writes it with `cat` on the server. It never appears in arguments, plans,
+  `--verbose` output or logs.
+- **Files are replaced at once.** Taito writes a temporary file and renames
+  it, so a container never reads half a value.
+- **Old secrets are removed.** Taito records the names that it wrote in
+  `DIRECTORY/.taito-secrets`, and the next copy removes the files of secrets
+  that are no longer configured. Files that Taito did not write stay.
+
+To change a secret without a deployment, copy the secrets and restart:
+
+```sh
+taito secret write --env prod db-password
+taito compose copy-secrets --env prod
+taito compose restart --env prod
+```
+
+## Work with the containers on the server
+
+The `taito compose` commands take `--env` of an environment with
+`compose.host`, and then run on its server:
+
+```sh
+taito compose logs --env prod web
+taito compose exec --env prod web printenv
+taito compose shell --env prod web
+taito compose restart --env prod
+```
+
+- `start` and `restart` always run the containers in the background on a
+  server: in the foreground, Compose would stop them when the SSH connection
+  or your terminal closes.
+- `down`, `recreate`, and `start` or `restart` with `--clean` ask for
+  confirmation first, unless you pass `--yes`. Without a terminal, `--yes` is
+  required.
+- In a project without a `legacy` section, the short commands work too, such
+  as `taito status:prod` and `taito logs:web:prod`.
+
+Without `--env`, every `taito compose` command runs the local project as
+before.
+
+## Remove the deployment
+
+A `compose: down` step stops and removes the containers and networks. It
+asks for confirmation like any teardown step:
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    remove:
+      - compose: down
+  lifecycle:
+    destroy: remove
+```
+
+```sh
+taito environment destroy --env prod
+```
+
+Volumes and the secret files stay on the server. `taito compose down --env
+prod --volumes --yes` also removes the volumes.
+
+## Troubleshooting
+
+- **`compose commands run in local, or in an environment with compose.host`**
+  The environment has no `compose.host`. See
+  [the knowledge base](/kb/compose-needs-a-host/).
+- **`Host key verification failed.`** `ssh` does not know the server yet.
+  Connect once with `ssh deploy@app1.example.com` and check the fingerprint.
+- **`permission denied while trying to connect to the Docker daemon socket`**
+  Add the SSH user to the `docker` group on the server.
+- **`mkdir: … Permission denied` or `chmod: … Operation not permitted`** The
+  secrets directory, or its parent, belongs to another user. Create the
+  directory for the SSH user, or pick a path in its home directory.
+- **`pull access denied`** The Docker engine of the server is not logged in
+  to the registry. Run `docker login` on the server.
+
+## Next steps
+
+- [Linux hosts over SSH](/providers/linux-ssh/): everything Taito does with a
+  plain server.
+- [Deployment workflows](/guides/deploy/workflows/): combine the Compose step
+  with Terraform and tasks.
+- [Secret stores](/guides/secrets/secret-stores/): where the values come
+  from.
+- [`compose` in taito.yaml](/reference/config/compose/) and
+  [`taito compose`](/reference/cli/compose/): the reference.

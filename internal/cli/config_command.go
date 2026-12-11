@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/fsutil"
 	"github.com/TaitoUnited/taito-go/internal/git"
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -95,7 +97,12 @@ func (app *App) explainConfig(config project.Effective) error {
 	report.line("Version", config.Version)
 	report.line("Environment", config.Environment)
 
-	if compose := config.Compose; compose != nil {
+	switch compose := config.Compose; {
+	case compose == nil:
+	case !ops.ComposeRuns(config):
+		// The compose commands refuse the environment.
+		report.line("Compose", "not used in "+config.Environment+": set compose.host to run Compose on a server")
+	default:
 		files := strings.Join(compose.Files, ", ")
 
 		if files == "" {
@@ -110,6 +117,16 @@ func (app *App) explainConfig(config project.Effective) error {
 
 		for _, alias := range sortedKeys(compose.Targets) {
 			report.line("Compose target", alias+" → "+compose.Targets[alias])
+		}
+
+		if compose.Host != "" {
+			report.line("Compose host", compose.Host)
+		}
+
+		if secrets := compose.Secrets; secrets != nil {
+			for _, name := range secrets.SecretNames(config.Secrets) {
+				report.line("Compose secret", name+" → "+path.Join(secrets.Directory, name))
+			}
 		}
 	}
 
@@ -172,6 +189,10 @@ func (app *App) explainConfig(config project.Effective) error {
 				report.line("  Terraform", step.Terraform+workflowActionLabel(step.Action))
 			case step.Helm != "":
 				report.line("  Helm", step.Helm+workflowActionLabel(step.Action))
+			case step.Compose != "" && len(step.Services) > 0:
+				report.line("  Compose", step.Compose+" "+strings.Join(step.Services, " "))
+			case step.Compose != "":
+				report.line("  Compose", step.Compose)
 			default:
 				report.line("  Task", step.Task)
 			}

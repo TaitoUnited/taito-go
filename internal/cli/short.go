@@ -66,10 +66,12 @@ var shortTasks = []string{"init", "install", "lint", "unit", "test"}
 // shortCommandHelp describes the short commands in the root help.
 const shortCommandHelp = `Short commands, in a project without a legacy section or a taito-config.sh
   start[:TARGET], stop[:TARGET], down
-      The local Compose project: taito compose start, stop and down
+      The local Compose project: taito compose start, stop and down; with
+      :ENV, that of an environment with compose.host
   restart, status, logs, shell and exec, as NAME[:TARGET][:ENV]
-      taito compose NAME without ENV; with it, taito kubernetes NAME or
-      taito cloud-run NAME, by where the environment has the target
+      taito compose NAME without ENV or with an ENV that has compose.host;
+      otherwise taito kubernetes NAME or taito cloud-run NAME, by where the
+      environment has the target
   db NAME[:TARGET][:ENV]
       taito database NAME; add, deploy, revert, rebase and log are those of
       taito database migrate. TARGET may be left out with one database.
@@ -538,12 +540,14 @@ func shortWorkload(name, target, env string, config project.Effective) ([]string
 		return nil, fmt.Errorf("%s takes no target", name)
 	}
 
-	if env == "" {
+	// An environment on a server runs Compose there.
+	if env == "" || config.Compose != nil && config.Compose.Host != "" {
 		return []string{"compose", name}, nil
 	}
 
 	if command.local {
-		return nil, fmt.Errorf("%s runs the local Compose project and takes no environment", name)
+		return nil, fmt.Errorf("%s runs the local Compose project, or that of an environment with compose.host, "+
+			"and takes no other environment", name)
 	}
 
 	kubernetes := config.Kubernetes != nil

@@ -108,8 +108,8 @@ const destroyWorkflowHelp = "It always asks for confirmation first, whatever ste
 	"prints the commands instead."
 
 // readWorkflowHelp describes the options of the workflows that only read.
-const readWorkflowHelp = "A workflow with a destroy or uninstall step asks for confirmation first, unless --yes is\n" +
-	"given. --plan only prints the commands."
+const readWorkflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +
+	"--yes is given. --plan only prints the commands."
 
 // runWorkflow runs the named deployment workflow. A destructive workflow,
 // or one whose steps destroy resources, needs confirmation.
@@ -118,20 +118,39 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		return usageErrorf(cmd, "invalid deployment image tag %q", options.imageTag)
 	}
 
-	plan, err := ops.Workflow(config, name, options.dryRun, options.imageTag)
+	variables, err := app.composeVariables(config)
 
 	if err != nil {
 		return err
 	}
 
+	plan, err := ops.WorkflowWith(config, name, ops.WorkflowOptions{DryRun: options.dryRun, ImageTag: options.imageTag, Compose: variables})
+
+	if err != nil {
+		return err
+	}
+
+	for _, number := range plan.Skipped {
+		if _, err := fmt.Fprintf(app.Stderr, "Skipping step %d, compose up: Docker Compose does not run in a dry run.\n", number); err != nil {
+			return err
+		}
+	}
+
 	var commands []process.Command
 
-	// tasks holds the task of each command that runs one.
+	// tasks holds the task of each command that runs one, and secrets the
+	// secret that a command reads on stdin.
 	tasks := map[int]taskPlan{}
+	secrets := map[int]ops.SecretInput{}
 
 	for _, step := range plan.Steps {
 		if step.Task == "" {
+			for index, input := range step.Secrets {
+				secrets[len(commands)+index] = input
+			}
+
 			commands = append(commands, step.Commands...)
+
 			continue
 		}
 
@@ -167,7 +186,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	}
 
 	if app.plan {
-		return app.execute(cmd.Context(), config, commands)
+		processes := newProcessPlan(config, app.planToolsImage(commands), commands)
+		processes.Secrets = planSecrets(secrets, 0)
+
+		return app.writePlan(processes)
 	}
 
 	if app.jsonOutput() {
@@ -184,12 +206,13 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 	streams, hint := app.hintedStreams(commands)
 
-	// Task secrets are resolved just before their step runs.
+	// Task secrets, and the secrets that compose steps copy to a server,
+	// are read just before their step runs.
 	return hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, func(index int, command *process.Command) error {
 		task, found := tasks[index]
 
 		if !found {
-			return nil
+			return app.secretInput(cmd.Context(), config, secrets, index, command)
 		}
 
 		values, err := app.resolveTaskSecrets(cmd.Context(), task)

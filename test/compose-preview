@@ -167,10 +167,10 @@ run_preview compose status previewfixture-server > "${fixture}/status"
 grep -Fq 'previewfixture-server' "${fixture}/status"
 [[ $(run_preview compose exec worker printenv PREVIEW_MODE) == override ]]
 if run_preview compose status --env=pilot > "${fixture}/refused" 2>&1; then
-  echo "Expected Compose to refuse an environment other than local." >&2
+  echo "Expected Compose to refuse an environment without compose.host." >&2
   exit 1
 fi
-grep -Fq 'compose commands run in local only' "${fixture}/refused"
+grep -Fq 'compose commands run in local, or in an environment with compose.host' "${fixture}/refused"
 [[ $(printf 'native stdin\n' | run_preview compose exec previewfixture-worker cat) == 'native stdin' ]]
 code=0
 run_preview compose exec previewfixture-worker /bin/sh -c 'exit 43' || code=$?

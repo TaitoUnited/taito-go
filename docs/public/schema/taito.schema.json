@@ -187,10 +187,24 @@
           },
           "type": "array"
         },
+        "host": {
+          "description": "The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer.",
+          "pattern": "^ssh://\\S+$",
+          "type": "string"
+        },
+        "imageTagVariable": {
+          "description": "The variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`.",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+          "type": "string"
+        },
         "projectName": {
           "description": "The Compose project name.",
           "pattern": "^[a-z0-9][a-z0-9_-]*$",
           "type": "string"
+        },
+        "secrets": {
+          "$ref": "#/$defs/ComposeSecrets",
+          "description": "Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`."
         },
         "targets": {
           "additionalProperties": {
@@ -225,6 +239,30 @@
           ],
           "description": "The Compose files, relative to the project root."
         },
+        "host": {
+          "anyOf": [
+            {
+              "pattern": "^ssh://\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer."
+        },
+        "imageTagVariable": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`."
+        },
         "projectName": {
           "anyOf": [
             {
@@ -236,6 +274,17 @@
             }
           ],
           "description": "The Compose project name."
+        },
+        "secrets": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComposeSecretsOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`."
         },
         "targets": {
           "anyOf": [
@@ -261,6 +310,65 @@
             }
           ],
           "description": "Maps target names to Compose service names. Other names are used as service names as is."
+        }
+      },
+      "type": "object"
+    },
+    "ComposeSecrets": {
+      "additionalProperties": false,
+      "description": "ComposeSecrets are the secrets that Taito copies to the server of a Compose environment.",
+      "properties": {
+        "directory": {
+          "description": "An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700.",
+          "pattern": "^/\\S*$",
+          "type": "string"
+        },
+        "names": {
+          "description": "The secrets of `secrets` to copy.",
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "directory"
+      ],
+      "type": "object"
+    },
+    "ComposeSecretsOverlay": {
+      "additionalProperties": false,
+      "description": "ComposeSecrets are the secrets that Taito copies to the server of a Compose environment.",
+      "properties": {
+        "directory": {
+          "anyOf": [
+            {
+              "pattern": "^/\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700."
+        },
+        "names": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The secrets of `secrets` to copy."
         }
       },
       "type": "object"
@@ -1032,10 +1140,10 @@
     },
     "DeploymentStep": {
       "additionalProperties": false,
-      "description": "DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm` and `task`.",
+      "description": "DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`, `compose` and `task`.",
       "properties": {
         "action": {
-          "description": "What the step does: for Terraform `apply` (the default), `plan`, `destroy` or `output`, and for Helm `upgrade` (the default), `uninstall` or `status`. Task steps take no action.",
+          "description": "What the step does: for Terraform `apply` (the default), `plan`, `destroy` or `output`, and for Helm `upgrade` (the default), `uninstall` or `status`. Compose and task steps take no action.",
           "enum": [
             "apply",
             "plan",
@@ -1047,9 +1155,27 @@
           ],
           "type": "string"
         },
+        "compose": {
+          "description": "Runs Docker Compose with the `compose` section of the environment, on the server of `compose.host`: `up` copies the secrets of `compose.secrets`, pulls the images and starts the containers in the background, replacing those that changed; `down` stops and removes the containers, and asks for confirmation; `status` lists them.",
+          "enum": [
+            "up",
+            "down",
+            "status"
+          ],
+          "type": "string"
+        },
         "helm": {
           "description": "Names a release of deployments.helm to run.",
           "type": "string"
+        },
+        "services": {
+          "description": "Limits a `compose: up` step to these services, by target name of `compose.targets` or service name.",
+          "items": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
         },
         "task": {
           "description": "Names a task to run, from `tasks` or a plugin.",

@@ -28,11 +28,13 @@ Run a deployment workflow.
 taito deploy WORKFLOW
 ```
 
-Deploy runs the steps of a workflow of `deployments.workflows` in order, such as Terraform modules, Helm releases and tasks, and stops at the first step that fails.
+Deploy runs the steps of a workflow of `deployments.workflows` in order, such as Terraform modules, Helm releases, Docker Compose on a server and tasks, and stops at the first step that fails.
 
-A workflow with a destroy or uninstall step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`.
+A compose up step copies the secrets of `compose.secrets` to the server of `compose.host`, then runs `docker compose pull` and `docker compose up` `--detach` `--remove-orphans` `--no-build` there: the images come from their registry, and the containers that changed are replaced in place.
 
-`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
+
+`--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
@@ -61,6 +63,8 @@ taito deploy --env dev app
 taito deploy --env prod --image-tag 1.4.2 app
 # Print the Terraform and Helm commands without running them
 taito deploy --env dev --plan app
+# Deploy with Docker Compose to the server of compose.host of prod
+taito deploy --env prod --yes app
 ```
 
 ## taito terraform module plan

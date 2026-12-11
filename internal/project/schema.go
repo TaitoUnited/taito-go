@@ -34,6 +34,8 @@ func Patterns() map[string]*regexp.Regexp {
 		"variable":       environmentVariableName,
 		"dnsLabel":       dnsLabel,
 		"composeProject": composeProjectName,
+		"composeHost":    composeHostPattern,
+		"hostPath":       hostPathPattern,
 		"zone":           zoneName,
 		"legacyPlugin":   legacyPlugin,
 		"legacyVariable": legacySetting,

@@ -1377,11 +1377,13 @@ func TestComposeGetsLegacyVariables(t *testing.T) {
 	}
 }
 
-func TestComposeRunsInLocalOnly(t *testing.T) {
+// TestComposeRunsInLocalOrOnAServer checks that an environment without
+// compose.host is refused: dev of legacyComposeConfig sets none.
+func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 	actions := [][]string{
 		{"start", "--detach"}, {"restart"}, {"stop"}, {"status"}, {"recreate", "web"}, {"exec", "web", "env"},
 		{"run", "web", "env"}, {"shell", "web"}, {"logs", "web"}, {"copy-to", "web", "a", "b"},
-		{"copy-from", "web", "a", "b"}, {"down"},
+		{"copy-from", "web", "a", "b"}, {"down"}, {"copy-secrets"},
 	}
 
 	for _, action := range actions {
@@ -1397,7 +1399,8 @@ func TestComposeRunsInLocalOnly(t *testing.T) {
 			var usage UsageError
 
 			if !errors.As(out.err, &usage) || usage.ExitCode() != 2 || len(out.runner.Calls) != 0 || out.stdout != "" ||
-				out.err.Error() != "compose commands run in local only; leave out --env dev, or use the kubernetes or cloud-run commands for dev" {
+				out.err.Error() != "compose commands run in local, or in an environment with compose.host; leave out --env dev, "+
+					"set environments.dev.compose.host to run Compose on a server over SSH, or use the kubernetes or cloud-run commands for dev" {
 				t.Errorf("%q: error %v, stdout %q, calls %s", args, out.err, out.stdout, out.runner.Text())
 			}
 		}

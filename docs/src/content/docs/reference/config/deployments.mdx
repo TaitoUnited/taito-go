@@ -70,8 +70,10 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | --- | --- | --- | --- | --- |
 | `terraform` | string | - | - | Names a module of `deployments.terraform` to run. |
 | `helm` | string | - | - | Names a release of `deployments.helm` to run. |
+| `compose` | string | - | - | Runs Docker Compose with the `compose` section of the environment, on the server of `compose.host`: `up` copies the secrets of `compose.secrets`, pulls the images and starts the containers in the background, replacing those that changed; `down` stops and removes the containers, and asks for confirmation; `status` lists them. One of `up`, `down`, `status`. |
+| `services` | list of strings | - | every service of the Compose files | Limits a `compose: up` step to these services, by target name of `compose.targets` or service name. Items: letters, digits, `.`, `_` and `-`, starting with a letter or digit. No duplicates. |
 | `task` | string | - | - | Names a task to run, from `tasks` or a plugin. |
-| `action` | string | - | apply for Terraform, upgrade for Helm | What the step does: for Terraform `apply` (the default), `plan`, `destroy` or `output`, and for Helm `upgrade` (the default), `uninstall` or `status`. Task steps take no action. One of `apply`, `plan`, `destroy`, `output`, `upgrade`, `uninstall`, `status`. |
+| `action` | string | - | apply for Terraform, upgrade for Helm | What the step does: for Terraform `apply` (the default), `plan`, `destroy` or `output`, and for Helm `upgrade` (the default), `uninstall` or `status`. Compose and task steps take no action. One of `apply`, `plan`, `destroy`, `output`, `upgrade`, `uninstall`, `status`. |
 
 - Set exactly one of `terraform`, `helm` and `task`.
 - `terraform` and `helm` must name an entry of `deployments.terraform` or `deployments.helm`; `task` a task of `tasks` or of a plugin that is enabled in the environment.

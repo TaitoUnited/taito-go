@@ -30,7 +30,7 @@ const KB_SIDEBAR = [
       'kb/environment-not-defined',
       'kb/needs-an-environment',
       'kb/configure-compose',
-      'kb/compose-local-only',
+      'kb/compose-needs-a-host',
       'kb/target-not-configured',
       'kb/missing-tool',
       'kb/unexpected-1x-command',
@@ -282,6 +282,7 @@ export default defineConfig({
                     'guides/deploy/terraform',
                     'guides/deploy/cloud-run',
                     'guides/deploy/kubernetes',
+                    'guides/deploy/compose-server',
                   ],
                 },
                 {

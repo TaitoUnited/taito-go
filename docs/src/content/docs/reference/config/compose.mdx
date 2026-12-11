@@ -18,6 +18,18 @@ Environments can override the section; see [environments](/reference/config/envi
 | `projectName` | string | - | chosen by Docker Compose: COMPOSE\_PROJECT\_NAME or the directory name | The Compose project name. Format: lowercase letters, digits, `_` and `-`, starting with a letter or digit. |
 | `files` | list of strings | - | compose.yaml or docker-compose.yml, found by Docker Compose | The Compose files, relative to the project root. Items: a path relative to the project root, without `..`. |
 | `targets` | map of strings | - | - | Maps target names to Compose service names. Other names are used as service names as is. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `host` | string | - | the Docker engine of this computer | The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer. Format: an SSH URL, `ssh://[USER@]HOST[:PORT]`. |
+| `imageTagVariable` | string | - | - | The variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `secrets` | object | - | - | Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`. |
+
+## compose.secrets
+
+Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `directory` | string | yes | - | An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700. Format: an absolute path on the server, without whitespace. |
+| `names` | list of strings | - | every secret of the environment | The secrets of `secrets` to copy. Items: letters, digits, `.`, `_` and `-`, starting with a letter or digit. No duplicates. |
 
 ## Example
 

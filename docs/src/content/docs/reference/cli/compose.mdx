@@ -23,6 +23,7 @@ The commands run `docker compose` from the project root, with the project name a
 | [`taito compose copy-to`](#taito-compose-copy-to) | Copy a local file or directory into a container. | plan |
 | [`taito compose copy-from`](#taito-compose-copy-from) | Copy a file or directory from a container. | plan |
 | [`taito compose down`](#taito-compose-down) | Stop and remove the containers of the project. | plan |
+| [`taito compose copy-secrets`](#taito-compose-copy-secrets) | Copy the secrets of an environment to its Compose server. | plan |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -34,9 +35,9 @@ Start the project or one service.
 taito compose start [SERVICE]
 ```
 
-Start runs `docker compose up` for every service, or for one, in the foreground until Ctrl-C. `--detach` runs the containers in the background instead. `--clean` first rebuilds the images and recreates the containers and their anonymous volumes, and removes containers of services that the Compose files no longer define.
+Start runs `docker compose up` for every service, or for one, in the foreground until Ctrl-C. `--detach` runs the containers in the background instead; on a server they always run in the background. `--clean` first rebuilds the images and recreates the containers and their anonymous volumes, and removes containers of services that the Compose files no longer define; on a server it asks for confirmation unless `--yes` is given.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -52,6 +53,7 @@ Supports `--plan`, which prints what the command would run without running it; a
 | --- | --- | --- | --- | --- |
 | `--clean` | - | boolean | - | Recreate containers, images and anonymous volumes. |
 | `--detach` | - | boolean | - | Run containers in the background. |
+| `--yes` | - | boolean | - | Confirm the change on a server without asking. |
 
 **Examples**
 
@@ -72,7 +74,7 @@ taito compose restart [SERVICE]
 
 Restart stops every service, or one, and starts it again with `docker compose up`. It takes the options of `taito compose start`.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -88,6 +90,7 @@ Supports `--plan`, which prints what the command would run without running it; a
 | --- | --- | --- | --- | --- |
 | `--clean` | - | boolean | - | Recreate containers, images and anonymous volumes. |
 | `--detach` | - | boolean | - | Run containers in the background. |
+| `--yes` | - | boolean | - | Confirm the change on a server without asking. |
 
 **Examples**
 
@@ -106,7 +109,7 @@ taito compose stop [SERVICE]
 
 Stop stops the containers of every service, or of one, without removing them. To remove the containers too, use `taito compose down`.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -133,7 +136,7 @@ taito compose status [SERVICE]
 
 Status lists the containers of every service, or of one, with their state and ports, as `docker compose ps` prints them.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -158,9 +161,9 @@ Rebuild the image of a service and replace its container.
 taito compose recreate SERVICE
 ```
 
-Recreate stops and removes the container of one service, rebuilds its image, and starts a new container. Use it after changing the Dockerfile or the dependencies of a service.
+Recreate stops and removes the container of one service, rebuilds its image, and starts a new container. Use it after changing the Dockerfile or the dependencies of a service. On a server the server builds the image, and the command asks for confirmation unless `--yes` is given.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -169,6 +172,12 @@ Supports `--plan`, which prints what the command would run without running it; a
 | Argument | Required | Description |
 | --- | --- | --- |
 | `SERVICE` | yes | A target of `compose.targets` or a Compose service. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | - | boolean | - | Confirm the change on a server without asking. |
 
 **Examples**
 
@@ -187,7 +196,7 @@ taito compose exec SERVICE COMMAND [ARG ...]
 
 Exec runs a command in the running container of a service with `docker compose exec`. The service must be running; to run a command in a new container, use `taito compose run`.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -225,7 +234,7 @@ taito compose run SERVICE COMMAND [ARG ...]
 
 Run starts a new container of a service with `COMMAND` as its entrypoint, without starting the services it depends on, and removes the container when the command exits. Use it for one-off commands when the service is not running.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -255,7 +264,7 @@ taito compose shell SERVICE
 
 Shell runs `/bin/sh` in the running container of a service. Exit the shell to return.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -287,7 +296,7 @@ taito compose logs SERVICE
 
 Logs prints the last 400 log lines of a service and follows new ones until Ctrl-C.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -320,7 +329,7 @@ taito compose copy-to SERVICE SOURCE DESTINATION
 
 Copy-to copies a local file or directory into the container of a service with `docker compose cp`.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -354,7 +363,7 @@ taito compose copy-from SERVICE SOURCE DESTINATION
 
 Copy-from copies a file or directory of the container of a service to a local path with `docker compose cp`.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -386,9 +395,9 @@ Stop and remove the containers of the project.
 taito compose down
 ```
 
-Down stops and removes the containers and networks of the project with `docker compose down`. Volumes, such as local database data, are kept unless `--volumes` is given.
+Down stops and removes the containers and networks of the project with `docker compose down`. Volumes, such as local database data, are kept unless `--volumes` is given. On a server it asks for confirmation unless `--yes` is given.
 
-It runs in local only, the base settings with the overrides of `environments.local`: with `--env` of another environment it fails, also with `--plan`. For the containers of a remote environment, use the kubernetes or cloud-run commands.
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -397,6 +406,7 @@ Supports `--plan`, which prints what the command would run without running it; a
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `--volumes` | - | boolean | - | Also remove volumes. |
+| `--yes` | - | boolean | - | Confirm the change on a server without asking. |
 
 **Examples**
 
@@ -404,6 +414,30 @@ Supports `--plan`, which prints what the command would run without running it; a
 taito compose down
 # Also remove volumes, such as local database data
 taito compose down --volumes
+# Remove the containers on the server of prod without a prompt
+taito compose down --env prod --yes
+```
+
+## taito compose copy-secrets
+
+Copy the secrets of an environment to its Compose server.
+
+```sh
+taito compose copy-secrets
+```
+
+Copy-secrets reads each secret of `compose.secrets` from its store and writes it to `compose.secrets.directory` on the server of `compose.host`, over SSH, as a file named after the secret, readable by the SSH user only. It removes the files of secrets that it copied before and that are no longer configured. The values go to ssh on its stdin: they never appear in arguments, plans or `--verbose` output. A compose up step of `taito deploy` copies the secrets too, before it starts the containers; run this command to change a secret without deploying, and then `taito compose restart --env ENV` for the containers to read it.
+
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+**Examples**
+
+```sh
+taito compose copy-secrets --env prod
+# List the secrets and the files on the server without reading them
+taito compose copy-secrets --env prod --plan
 ```
 
 ## Related

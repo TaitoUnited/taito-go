@@ -4,13 +4,23 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/TaitoUnited/taito-go/internal/compose"
 )
 
 var composeProjectName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
+// composeHostPattern is the shape of compose.host for the schema;
+// compose.ParseHost checks it fully.
+var composeHostPattern = regexp.MustCompile(`^ssh://\S+$`)
+
+// hostPathPattern is an absolute path on a server, without whitespace.
+var hostPathPattern = regexp.MustCompile(`^/\S*$`)
 
 // Compose is the Docker Compose project of the compose commands.
 type Compose struct {
@@ -21,6 +31,45 @@ type Compose struct {
 	// Targets maps target names to Compose service names. Other names are
 	// used as service names as is.
 	Targets map[string]string `yaml:"targets" schema:"keys=name,values=name"`
+	// Host is the Docker engine of a server that the environment runs on,
+	// as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the
+	// `compose` steps of workflows of the environment run Docker Compose on
+	// this computer against that engine, over SSH with your own `ssh`, keys
+	// and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context.
+	// Set it under `environments.ENV.compose` only: `local` and the base
+	// settings, which `local` runs, always use the Docker engine of this
+	// computer.
+	Host string `yaml:"host" schema:"pattern=composeHost" default:"the Docker engine of this computer"`
+	// ImageTagVariable is the variable that gets the `--image-tag` of
+	// `taito deploy` and the `taito environment` commands in the environment
+	// of Docker Compose, for the `up` steps of workflows. Compose files read
+	// it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`.
+	ImageTagVariable string `yaml:"imageTagVariable" schema:"pattern=variable"`
+	// Secrets copies secrets of the environment to files on the server of
+	// `host`, which the Compose files mount. It requires `host`.
+	Secrets *ComposeSecrets `yaml:"secrets"`
+}
+
+// ComposeSecrets are the secrets that Taito copies to the server of a
+// Compose environment.
+type ComposeSecrets struct {
+	// Directory is an absolute path on the server, such as
+	// `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`,
+	// where NAME is its name under `secrets`, as the SSH user of `host`, with
+	// mode 0600 in a directory with mode 0700.
+	Directory string `yaml:"directory" schema:"required,pattern=hostPath"`
+	// Names are the secrets of `secrets` to copy.
+	Names []string `yaml:"names" schema:"items=name,unique" default:"every secret of the environment"`
+}
+
+// SecretNames returns the names of the secrets that Taito copies to the
+// server, sorted, from secrets, the secrets of the environment.
+func (config *ComposeSecrets) SecretNames(secrets map[string]Secret) []string {
+	if len(config.Names) > 0 {
+		return slices.Sorted(slices.Values(config.Names))
+	}
+
+	return slices.Sorted(maps.Keys(secrets))
 }
 
 func (config *Compose) validate() error {
@@ -43,6 +92,63 @@ func (config *Compose) validate() error {
 	for _, alias := range slices.Sorted(maps.Keys(config.Targets)) {
 		if !ValidName(alias) || !ValidName(config.Targets[alias]) {
 			problems = append(problems, entry(fmt.Errorf("compose.targets entry %q must map a target name to a Compose service name using letters, digits, dots, underscores, or hyphens and starting with a letter or digit", alias), "compose", "targets", alias))
+		}
+	}
+
+	if config.Host != "" {
+		if _, err := compose.ParseHost(config.Host); err != nil {
+			problems = append(problems, entry(fmt.Errorf("compose.host %w", err), "compose", "host"))
+		}
+	}
+
+	if config.ImageTagVariable != "" && !environmentVariableName.MatchString(config.ImageTagVariable) {
+		problems = append(problems, entry(fmt.Errorf("compose.imageTagVariable %q must be an environment variable name", config.ImageTagVariable), "compose", "imageTagVariable"))
+	}
+
+	if secrets := config.Secrets; secrets != nil {
+		if !hostPathPattern.MatchString(secrets.Directory) || path.Clean(secrets.Directory) != secrets.Directory || secrets.Directory == "/" {
+			problems = append(problems, entry(fmt.Errorf("compose.secrets.directory %q must be an absolute path on the server, without whitespace, such as /srv/app/secrets", secrets.Directory), "compose", "secrets", "directory"))
+		}
+
+		if config.Host == "" {
+			problems = append(problems, entry(errors.New("compose.secrets needs compose.host: Taito copies the secrets to the server of the environment"), "compose", "secrets"))
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
+// validateComposeEnvironment checks the parts of the compose section that
+// depend on the environment: environment is "" for the base settings.
+// Only an environment other than local may set compose.host, and the
+// secrets that compose.secrets names must exist in it.
+func (config config) validateComposeEnvironment(environment string) error {
+	if config.Compose == nil {
+		return nil
+	}
+
+	var problems []error
+
+	switch {
+	case config.Compose.Host == "":
+	case environment == "":
+		problems = append(problems, entry(errors.New("set compose.host under environments.ENV.compose, not in the base settings: local runs the base settings, and always uses the Docker engine of this computer"), "compose", "host"))
+	case environment == LocalEnvironment:
+		problems = append(problems, entry(errors.New("compose.host cannot be set for local, which always uses the Docker engine of this computer; set it under another environment"), "compose", "host"))
+	}
+
+	if secrets := config.Compose.Secrets; secrets != nil {
+		seen := map[string]bool{}
+
+		for _, name := range secrets.Names {
+			switch _, found := config.Secrets[name]; {
+			case seen[name]:
+				problems = append(problems, entry(fmt.Errorf("compose.secrets.names lists %q more than once", name), "compose", "secrets", "names"))
+			case !found:
+				problems = append(problems, entry(fmt.Errorf("compose.secrets.names refers to unknown secret %q", name), "compose", "secrets", "names"))
+			}
+
+			seen[name] = true
 		}
 	}
 

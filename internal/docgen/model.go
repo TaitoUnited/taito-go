@@ -179,6 +179,8 @@ var projectPatternTexts = map[string]string{
 	"variable":       "an environment variable name: letters, digits and `_`, not starting with a digit",
 	"dnsLabel":       "a lowercase DNS label: lowercase letters, digits and `-`, starting and ending with a letter or digit",
 	"composeProject": "lowercase letters, digits, `_` and `-`, starting with a letter or digit",
+	"composeHost":    "an SSH URL, `ssh://[USER@]HOST[:PORT]`",
+	"hostPath":       "an absolute path on the server, without whitespace",
 	"zone":           "lowercase letters, digits and `-`, starting with a letter, at most 63 characters",
 	"legacyPlugin":   "letters, digits and `_ . / ~ # @ : -`, starting with a letter or digit",
 	"legacyVariable": "a lowercase Bash setting such as `taito_vc_repository`; not one that the runtime sets, such as `taito_env`, `taito_project`, `taito_plugins` or `taito_go_*`",

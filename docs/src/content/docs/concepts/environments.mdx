@@ -95,8 +95,9 @@ Commands without `--env` run in `local`, and `--env local` is the same. Without
 a `local` entry under `environments`, `local` is the base settings, so the
 base settings usually describe local development: the Compose project,
 databases on `127.0.0.1` and local links. The `compose` commands run in
-`local` only: Docker Compose runs the containers on your computer, so they
-refuse `--env` of another environment.
+`local`, where Docker Compose runs the containers on your computer, and in an
+environment that sets `compose.host`, where it runs them on that server over
+SSH. They refuse `--env` of any other environment.
 
 A command without `--env` runs in `local`, and it never reaches a remote
 provider. If it would, it fails and asks for `--env`, before it runs
@@ -138,6 +139,11 @@ as `dev: {}`. Otherwise the command stops:
 taito: environment "pr-123" is not defined
 defined environments: dev, prod; add a new one under environments in taito.yaml
 ```
+
+An environment can run on Kubernetes, on Cloud Run, or with Docker Compose
+on one server: `compose.host` under the environment names the server, such
+as `ssh://deploy@app1.example.com`. See
+[Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
 
 ### Pull request and feature environments
 

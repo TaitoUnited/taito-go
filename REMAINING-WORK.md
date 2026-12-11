@@ -4,10 +4,11 @@ What is left before the Go version of Taito CLI replaces 1.x. The Go version now
 
 ## 1. Verify in real projects
 
-Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state, the `kubernetes`, `helm` and Kubernetes `secret` commands and the Helm steps of the workflows against a k3s cluster, and the `compose` and `task` commands against real Docker Compose.
+Most commands were verified with Go tests, Bats sandboxes and mocked tools only. `make test-integration` also runs the `database` commands against real PostgreSQL, MySQL and Sqitch, the Terraform steps of the `environment` workflows and the `terraform module` commands against real Terraform with local state, the `kubernetes`, `helm` and Kubernetes `secret` commands and the Helm steps of the workflows against a k3s cluster, the `compose` and `task` commands against real Docker Compose, and the `compose` steps of `deploy`, the `compose` commands with `--env` and `compose copy-secrets` against a Docker engine in a local container reached over SSH.
 
 - **Local commands first:** `doctor`, `config validate/explain/migrate`, `compose`, `task`, `links`, `database` against a local proxy. Follow the [development setup](docs/src/content/docs/contributing/development-setup.mdx) page to run a build against a project.
 - **Remote environments:** `environment apply/destroy`, `deploy`, `image`, `helm`, `terraform`, `kubernetes`, `cloud-run`, `secret`, on one non-production environment per provider that projects actually use.
+- **Compose on a real server:** `deploy` with a `compose: up` step, `compose copy-secrets` and the `compose` commands with `--env` against a real Linux server over SSH, with secrets from Google Secret Manager, a private registry and a non-root container user. Only a local `docker:dind` container with sshd has run them (`test/integration/compose_ssh_test.go`); the server, a real `~/.ssh/config` with an SSH agent, `ProxyJump` and the host key prompt of a first connection are untried.
 - **Zones:** the 1.x `zone` commands through the compatibility runtime.
 - **Secret handling:** compare against commit `53c1e752`, the last commit before the secret steps moved to Go.
 - **One project with only `taito.yaml`:** convert it with `taito config migrate --write` and remove `taito-config.sh`.
@@ -35,7 +36,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 - **More Kubernetes:** `kubernetes status --all` without `kubernetes.selector` (node details and usage) and `--all-namespaces`, `logs` of a failing pod and of another container, and the commands with a terminal (`shell`, `exec` and `database connect` with `--tty`), which need a pseudo-terminal in the harness.
 - **More Terraform:** a remote backend, such as the `http` backend against a local server, and `workspace`.
-- **More Compose:** `compose shell`, which needs a terminal, and orphan containers with `start --clean`. `./test/compose-preview` still covers the 1.x launcher against Compose; drop it with the 1.x runtime.
+- **More Compose:** `compose shell`, which needs a terminal, and orphan containers with `start --clean`. On the SSH server: `copy-to`/`copy-from`, `recreate` (which builds on the server) and `run`. `./test/compose-preview` still covers the 1.x launcher against Compose; drop it with the 1.x runtime.
 - **More tasks:** plugin tasks.
 - **Recorded fixtures:** capture real tool output (`helm status --output json`, `terraform output -json`, `kubectl get pods -o json`) from the suite into `testdata/` and feed it to the unit-test mocks in place of hand-written JSON.
 - **Golden files** for plans and JSON output, with an update flag, where tests now match substrings.
@@ -281,29 +282,58 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   files, and refuse or warn before `up` when a variable without a default
   is unset.
 
-#### A `compose` section under a remote environment has no effect (polish)
+#### A `compose` section under an environment without `compose.host` has no effect (polish)
 
-- **Symptom:** the `compose` commands run in `local` only and refuse
-  `--env` of another environment, so `environments.dev.compose` is never
-  used. `config validate` accepts it silently, and `config explain --env
-  dev` still prints the Compose project that `dev` inherits or sets.
-- **Where:** `composeLocalOnly` in `internal/cli/commands_workload.go`;
-  `Compose` in `internal/project/config.go`; `explainConfig` in
-  `internal/cli/config_command.go`.
-- **Fix:** warn in `config validate` about `compose` under an environment
-  other than `local`, and leave the Compose lines out of `config explain`
-  for those environments.
+- **Symptom:** the `compose` commands refuse `--env` of an environment
+  without `compose.host`, so its `compose` overrides are never used.
+  `config validate` accepts them silently; `config explain --env dev`
+  says that Compose is not used in `dev`.
+- **Where:** `composeEnvironment` in `internal/cli/commands_workload.go`;
+  `Compose` in `internal/project/compose.go`.
+- **Fix:** warn in `config validate` about `compose` overrides under an
+  environment other than `local` without `host`.
 
-#### No Go command runs Compose on a remote host (gap)
+#### No registry login on a Compose server (gap)
 
-- **Symptom:** with the `compose` commands local only, the
-  [Linux hosts over SSH](docs/src/content/docs/providers/linux-ssh.mdx)
-  page tells users to run `docker compose` with `DOCKER_HOST=ssh://…`
-  themselves, or wrap it in a task. 1.x ran the Docker commands of remote
-  environments on the host with the `ssh` plugin, through the
-  compatibility runtime.
-- **Fix:** decide whether servers get a deployment step (`deployments`
-  with a Compose step and `--env`), or stay with tasks.
+- **Symptom:** a `compose: up` step runs `docker compose pull` on the
+  Docker engine of the server, which needs its own `docker login` for a
+  private registry. Taito does not log it in, so the first deployment of a
+  private image fails with `pull access denied` until someone logs in on
+  the server, and a short-lived token (Artifact Registry, ECR) expires
+  there.
+- **Where:** `ops.ComposeStep` in `internal/ops/compose.go`.
+- **Fix:** an optional registry login on the server before `pull`, such
+  as a `compose.registry` setting that pipes a token from a secret to
+  `docker login --password-stdin` over SSH.
+
+#### No database tunnel to a Compose server (gap)
+
+- **Symptom:** to reach the database of an environment on a Compose
+  server, you open `ssh -L` yourself and mark the database `proxy.local`,
+  as the [Linux hosts over SSH](docs/src/content/docs/providers/linux-ssh.mdx)
+  page describes. 1.x opened the tunnel with the `ssh` plugin.
+- **Where:** `internal/database` and `internal/project/connection.go`.
+  An SSH tunnel proxy (`databases.NAME.proxy.ssh`) is being built
+  separately; when it lands, derive its default destination from
+  `compose.host` and update the provider page.
+
+#### Secrets on a Compose server are readable by the SSH user only (known limit)
+
+- **Symptom:** `compose.secrets` writes files with mode 0600 owned by the
+  SSH user. A container that runs as another non-root user cannot read
+  them, and there is no setting for the owner, group or mode.
+- **Where:** `compose.Host.WriteSecret` in `internal/compose/host.go`.
+- **Fix:** if projects need it, add `compose.secrets.group` or a mode,
+  applied with `chgrp`/`chmod` in the same script.
+
+#### Each Docker call opens its own SSH connection (polish)
+
+- **Symptom:** with `compose.host`, every `docker compose` call and every
+  secret copy opens a new SSH connection, which is slow over a long
+  distance. Users can turn on `ControlMaster` in `~/.ssh/config`.
+- **Where:** `internal/compose/host.go`, `ops.ComposeSecrets`.
+- **Fix:** copy all secrets over one connection, such as with a tar
+  stream, and document or set up connection sharing.
 
 ### Plugins and extensions
 

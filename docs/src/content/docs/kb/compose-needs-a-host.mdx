@@ -1,0 +1,72 @@
+---
+title: "Fix 'compose commands run in local, or in an environment with compose.host'"
+description: You see this usage error, with exit status 2, when a taito compose command gets --env of an environment without compose.host.
+---
+
+The `taito compose` commands run in `local`, on the Docker engine of your
+computer, or in an environment that sets `compose.host`, on that server. With
+`--env` of any other environment, Taito stops before it runs anything, also
+with `--plan`. The error is a usage error with exit status 2. Nothing ran.
+
+```text
+taito: compose commands run in local, or in an environment with compose.host; leave out --env dev, set environments.dev.compose.host to run Compose on a server over SSH, or use the kubernetes or cloud-run commands for dev
+Run 'taito compose start --help' for usage.
+```
+
+A `compose` step of a workflow fails the same way, with
+`compose steps run in local, or in an environment with compose.host`.
+
+## Why the environment is refused
+
+Without `compose.host`, Docker Compose would run on the Docker engine of your
+computer, with the same project and container names in every environment.
+With the settings of `dev`, `taito compose start` would recreate your local
+containers with the values of `dev`, such as `taito_env=dev`. Taito CLI 1.x
+ran Compose only where the `docker-compose` plugin was enabled, usually
+`local`.
+
+## You meant the local containers
+
+Leave out `--env`, or pass `--env local`. Both run in `local`:
+
+```sh
+taito compose start --detach
+taito compose logs web
+```
+
+## You meant the containers on a server
+
+Set `compose.host` under the environment, with the SSH address of the server
+that runs its containers:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    compose:
+      host: ssh://deploy@dev1.example.com
+```
+
+The commands then run Compose on your computer against the Docker engine of
+that server. See
+[Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
+
+## You meant the containers of Kubernetes or Cloud Run
+
+Use the commands of the platform that runs them, with `--env`:
+
+```sh
+taito kubernetes logs --env dev web
+taito cloud-run logs --env dev web
+```
+
+The short commands, such as `taito logs:web:dev`, pick the platform that has
+the target in the environment.
+
+## Next steps
+
+- [Start and stop](/guides/local-development/start-and-stop/): run the local
+  Compose project.
+- [Deploy to a server with Docker Compose](/guides/deploy/compose-server/):
+  run an environment on a server.
+- [Docker Compose](/providers/docker-compose/): everything Taito does with
+  Compose.

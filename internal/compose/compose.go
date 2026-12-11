@@ -18,13 +18,23 @@ type Project struct {
 	Directory string
 	Name      string
 	Files     []string
+	// Host is the Docker engine of a server, or nil for that of this
+	// computer: the one of DOCKER_HOST or the Docker context.
+	Host *Host
 }
+
+// Remote reports whether the project runs on the Docker engine of a
+// server.
+func (project Project) Remote() bool { return project.Host != nil }
 
 // Request contains the already selected project and service.
 type Request struct {
-	Project       Project
-	Action        string
-	Service       string
+	Project Project
+	Action  string
+	Service string
+	// Services are the services of the deploy action; none means every
+	// service.
+	Services      []string
 	Index         int
 	Command       []string
 	Clean         bool
@@ -46,6 +56,12 @@ type Request struct {
 func (request Request) validate() error {
 	switch request.Action {
 	case "start", "stop", "restart", "status", "down", "clean":
+	case "deploy":
+		for _, service := range request.Services {
+			if service == "" || strings.HasPrefix(service, "-") || strings.ContainsRune(service, 0) {
+				return fmt.Errorf("invalid Compose service %q", service)
+			}
+		}
 	case "exec", "run", "logs", "copy-to", "copy-from":
 		if request.Service == "" {
 			return fmt.Errorf("a target is required for Compose %s", request.Action)
@@ -85,6 +101,12 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 	compose := process.Tool{
 		Name: "docker", Args: []string{"compose"}, Directory: request.Project.Directory,
 		Environment: slices.Clone(request.Variables), Inherited: request.Inherited,
+	}
+
+	// The host of the environment wins over DOCKER_HOST and the Docker
+	// context of the shell: --host comes before them all.
+	if request.Project.Remote() {
+		compose.Args = []string{"--host", request.Project.Host.URL, "compose"}
 	}
 
 	if request.Project.Name != "" {
@@ -129,6 +151,18 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		}
 
 		return []process.Command{invocation("ps")}, nil
+	case "deploy":
+		// The images come from their registry: the server builds nothing.
+		services := request.Services
+
+		if len(services) > 0 {
+			services = append([]string{"--"}, services...)
+		}
+
+		return []process.Command{
+			invocation(append([]string{"pull"}, services...)...),
+			invocation(append([]string{"up", "--detach", "--remove-orphans", "--no-build"}, services...)...),
+		}, nil
 	case "down":
 		if request.RemoveVolumes {
 			return []process.Command{invocation("down", "--volumes")}, nil
@@ -202,7 +236,10 @@ func (request Request) upArgs() []string {
 		args = append(args, "--force-recreate", "--build", "--remove-orphans", "--renew-anon-volumes")
 	}
 
-	if request.Detach {
+	// On a server the containers always run in the background: in the
+	// foreground, Compose would stop them when the SSH connection or the
+	// terminal closes.
+	if request.Detach || request.Project.Remote() {
 		args = append(args, "--detach")
 	}
 

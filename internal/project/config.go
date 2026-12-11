@@ -491,6 +491,7 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 	problems := []error{
 		data.CloudRun.validate(),
 		data.Compose.validate(),
+		data.validateComposeEnvironment(environment),
 		data.Legacy.validate(),
 		data.Zone.validate(),
 		data.validateZone(),

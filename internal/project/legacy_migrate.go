@@ -1229,8 +1229,9 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	var sections []string
 
 	if plugins["docker-compose"] {
-		sections = append(sections, "compose (docker-compose plugin; the Go compose commands run in local only, and give "+
-			"Docker Compose the legacy.variables of local, as 1.x did: "+guideComposeVariables+")")
+		sections = append(sections, "compose (docker-compose plugin; the Go compose commands run in local, or on a server in an "+
+			"environment that sets compose.host, and give Docker Compose the legacy.variables of the environment, as 1.x did: "+
+			guideComposeVariables+")")
 	}
 
 	if plugins["docker"] || bake {

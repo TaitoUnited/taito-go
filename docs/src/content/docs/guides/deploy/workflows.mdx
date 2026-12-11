@@ -1,6 +1,6 @@
 ---
 title: Deployment workflows
-description: Deploy an environment with one command that runs your Terraform, Helm and task steps in order.
+description: Deploy an environment with one command that runs your Terraform, Helm, Compose and task steps in order.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -13,8 +13,8 @@ ordered list of steps in `deployments.workflows`, and
 `taito deploy --env ENV WORKFLOW` runs the steps in order and stops at the
 first failure.
 
-Each step runs a Terraform module, a Helm release or a
-[project task](/extend/tasks/). The `taito environment` commands run
+Each step runs a Terraform module, a Helm release, Docker Compose on a
+server or a [project task](/extend/tasks/). The `taito environment` commands run
 workflows too, through `deployments.lifecycle`.
 
 `taito deploy` and the `taito environment` commands always need `--env`, also
@@ -35,7 +35,8 @@ did not name. To deploy to a local cluster, pass `--env local`.
 ## Define a workflow
 
 Add the workflow under `deployments.workflows`. Each step sets exactly one of
-`terraform`, `helm` and `task`, and optionally an `action`:
+`terraform`, `helm`, `compose` and `task`, and a Terraform or Helm step
+optionally an `action`:
 
 ```yaml title="taito.yaml" {22-26}
 version: 1
@@ -104,9 +105,10 @@ cd /home/me/acme && npm run smoke-test
 To ask the providers what would change, use `--dry-run`. It runs
 `terraform plan` instead of `apply` and renders Helm releases on the client.
 
-`--dry-run` cannot preview task, `destroy` or `uninstall` steps, because
-their effects cannot be simulated. It skips task steps with a note, and it
-refuses a workflow with a `destroy` or `uninstall` step. To preview the
+`--dry-run` cannot preview task, `compose: up`, `destroy`, `uninstall` or
+`compose: down` steps, because their effects cannot be simulated. It skips
+task and `compose: up` steps with a note, and it refuses a workflow with a
+teardown step. To preview the
 Terraform and Helm steps of such a workflow, run them one at a time:
 
 ```sh
@@ -149,6 +151,12 @@ default:
 | `helm`      | `upgrade`, `uninstall`, `status`      | `upgrade` |
 | `task`      | none: a task step cannot set `action` |           |
 
+A `compose` step names its action as its value: `up`, `down` or `status`.
+`up` copies the secrets of `compose.secrets` to the server of `compose.host`,
+then pulls the images and starts the containers in the background; `down`
+removes the containers and asks for confirmation like a teardown step. See
+[Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
+
 A task step names a task of `tasks`, or a plugin task such as
 `sample.show-project`. Its secrets are resolved just before the step runs.
 
@@ -161,13 +169,13 @@ A task step names a task of `tasks`, or a plugin task such as
 
 ## Options of taito deploy
 
-| Option            | Effect                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--plan`, `-n`    | Print the commands and do nothing else.                                                                                                        |
-| `--dry-run`       | Run `terraform plan` instead of `apply`, and `helm upgrade --dry-run=client --hide-secret`. Skips task steps; not allowed with teardown steps. |
-| `--image-tag TAG` | Pass `TAG` to the steps with `imageTagVariable` or `imageTagValue`; see [Versioning](/guides/build-and-release/versioning/).                   |
-| `--yes`           | Confirm a workflow that destroys resources without a prompt.                                                                                   |
-| `--verbose`, `-v` | Print each command before it runs.                                                                                                             |
+| Option            | Effect                                                                                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--plan`, `-n`    | Print the commands and do nothing else.                                                                                                                          |
+| `--dry-run`       | Run `terraform plan` instead of `apply`, and `helm upgrade --dry-run=client --hide-secret`. Skips task and `compose: up` steps; not allowed with teardown steps. |
+| `--image-tag TAG` | Pass `TAG` to the steps with `imageTagVariable` or `imageTagValue`; see [Versioning](/guides/build-and-release/versioning/).                                     |
+| `--yes`           | Confirm a workflow that destroys resources without a prompt.                                                                                                     |
+| `--verbose`, `-v` | Print each command before it runs.                                                                                                                               |
 
 ## Run workflows with the environment commands
 
@@ -212,7 +220,8 @@ without an entry fails with `configure deployments.lifecycle.init in …`. See
 
 ## Confirm a teardown
 
-A workflow with a `destroy` or `uninstall` step asks before it runs. So does
+A workflow with a `destroy`, `uninstall` or `compose: down` step asks before
+it runs. So does
 `environment destroy`, with any workflow:
 
 ```text
@@ -243,8 +252,8 @@ environments:
 
 - **`configure deployment workflow "app" in …/taito.yaml`** The workflow name
   is wrong, or the selected environment does not have it.
-- **`deployments.workflows entry "app" step 2 must select one Terraform module, Helm release or task`**
-  A step sets none or several of `terraform`, `helm` and `task`.
+- **`deployments.workflows entry "app" step 2 must select one Terraform module, Helm release, Compose action or task`**
+  A step sets none or several of `terraform`, `helm`, `compose` and `task`.
 - **`… refers to unknown Terraform module "app"`** The step names a module
   that `deployments.terraform` does not define.
 - **`use --plan to preview workflow "teardown" with a teardown step`**

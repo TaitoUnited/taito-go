@@ -40,12 +40,12 @@ The sections of `taito.yaml` choose the provider of each area:
 
 | Area           | Configured in            | Providers and the tools Taito runs                                                            |
 | -------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
-| Local services | `compose`                | Docker Compose (`docker compose`)                                                             |
+| Local services | `compose`                | Docker Compose (`docker compose`), also on a server over SSH (`ssh`)                          |
 | Workloads      | `kubernetes`, `cloudRun` | Kubernetes (`kubectl`), Google Cloud Run (`gcloud`)                                           |
 | Databases      | `databases`              | PostgreSQL (`psql` or `pgcli`, `pg_dump`, `pg_restore`), MySQL (`mysql`, `mysqldump`), Sqitch |
 | Database proxy | `databases.NAME.proxy`   | Cloud SQL Auth Proxy (`cloud-sql-proxy`), Kubernetes port forwarding, a local port            |
 | Secrets        | `secrets.NAME`           | Kubernetes secrets (`kubectl`), Google Secret Manager (`gcloud`)                              |
-| Deployment     | `deployments`            | Terraform (`terraform`), Helm (`helm`)                                                        |
+| Deployment     | `deployments`            | Terraform (`terraform`), Helm (`helm`), Docker Compose on a server (`docker`, `ssh`)          |
 | Images         | `images`                 | Docker Buildx (`docker buildx bake`, and `docker buildx imagetools create` for promotion)     |
 
 ### Provider status

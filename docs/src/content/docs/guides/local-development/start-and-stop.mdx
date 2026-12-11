@@ -144,8 +144,8 @@ your user ID, as Taito CLI 1.x did. See
 [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables)
 for the full list.
 
-The commands run in `local` only, as the `docker-compose` plugin of Taito CLI
-1.x did. Without `--env` and with `--env local` they are the same:
+The commands run in `local`, as the `docker-compose` plugin of Taito CLI 1.x
+did. Without `--env` and with `--env local` they are the same:
 
 ```bash
 taito compose start --detach
@@ -153,7 +153,9 @@ taito compose start --detach
 
 With `--env dev` they fail instead of recreating your local containers with
 the settings of `dev`; see
-[compose commands run in local only](/kb/compose-local-only/).
+[compose commands run in local, or in an environment with compose.host](/kb/compose-needs-a-host/).
+An environment that sets `compose.host` runs on its server instead; see
+[Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
 
 A command without `--env` never reaches a remote provider, so a remote
 section that `local` inherits from the base configuration, such as a Helm
@@ -204,9 +206,9 @@ A `compose` section under another environment has no effect.
   a default in the Compose file, such as `${NAME:-value}`.
 - **The wrong containers start.** Check the resolved Compose project with
   `taito config explain`.
-- **`compose commands run in local only`** You passed `--env` of another
-  environment. Leave it out; see
-  [the knowledge base](/kb/compose-local-only/).
+- **`compose commands run in local, or in an environment with compose.host`**
+  You passed `--env` of an environment without a server. Leave it out; see
+  [the knowledge base](/kb/compose-needs-a-host/).
 
 Add `--verbose` to any command to print each Docker Compose command before it
 runs.

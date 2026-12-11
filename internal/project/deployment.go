@@ -67,18 +67,28 @@ type HelmRelease struct {
 	ImageTagValue string `yaml:"imageTagValue" schema:"pattern=valuePath"`
 }
 
-// DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`
-// and `task`.
+// DeploymentStep is a step of a workflow. Set exactly one of `terraform`, `helm`,
+// `compose` and `task`.
 type DeploymentStep struct {
 	// Terraform names a module of deployments.terraform to run.
 	Terraform string `yaml:"terraform"`
 	// Helm names a release of deployments.helm to run.
 	Helm string `yaml:"helm"`
+	// Compose runs Docker Compose with the `compose` section of the
+	// environment, on the server of `compose.host`: `up` copies the secrets
+	// of `compose.secrets`, pulls the images and starts the containers in
+	// the background, replacing those that changed; `down` stops and
+	// removes the containers, and asks for confirmation; `status` lists
+	// them.
+	Compose string `yaml:"compose" schema:"enum=up|down|status"`
+	// Services limits a `compose: up` step to these services, by target
+	// name of `compose.targets` or service name.
+	Services []string `yaml:"services" schema:"items=name,unique" default:"every service of the Compose files"`
 	// Task names a task to run, from `tasks` or a plugin.
 	Task string `yaml:"task"`
 	// Action is what the step does: for Terraform `apply` (the default),
 	// `plan`, `destroy` or `output`, and for Helm `upgrade` (the default),
-	// `uninstall` or `status`. Task steps take no action.
+	// `uninstall` or `status`. Compose and task steps take no action.
 	Action string `yaml:"action" schema:"enum=apply|plan|destroy|output|upgrade|uninstall|status" default:"apply for Terraform, upgrade for Helm"`
 }
 
@@ -104,6 +114,7 @@ var (
 	lifecycleActions = []string{"apply", "destroy", "init", "output", "info"}
 	terraformActions = []string{"apply", "plan", "destroy", "output"}
 	helmActions      = []string{"upgrade", "uninstall", "status"}
+	composeActions   = []string{"up", "down", "status"}
 )
 
 func (config Deployments) validate() error {
@@ -191,14 +202,24 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 	for index, step := range steps {
 		selected := 0
 
-		for _, target := range []string{step.Terraform, step.Helm, step.Task} {
+		for _, target := range []string{step.Terraform, step.Helm, step.Compose, step.Task} {
 			if target != "" {
 				selected++
 			}
 		}
 
 		if selected != 1 {
-			return fmt.Errorf("deployments.workflows entry %q step %d must select one Terraform module, Helm release or task", name, index+1)
+			return fmt.Errorf("deployments.workflows entry %q step %d must select one Terraform module, Helm release, Compose action or task", name, index+1)
+		}
+
+		if len(step.Services) > 0 && step.Compose != "up" {
+			return fmt.Errorf("deployments.workflows entry %q step %d lists services, which only a compose: up step takes", name, index+1)
+		}
+
+		for position, service := range step.Services {
+			if !ValidName(service) || slices.Index(step.Services, service) != position {
+				return fmt.Errorf("deployments.workflows entry %q step %d needs unique service names of letters, digits, dots, underscores, or hyphens", name, index+1)
+			}
 		}
 
 		switch {
@@ -217,6 +238,14 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 
 			if step.Action != "" && !slices.Contains(helmActions, step.Action) {
 				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Helm action %q", name, index+1, step.Action)
+			}
+		case step.Compose != "":
+			if !slices.Contains(composeActions, step.Compose) {
+				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Compose action %q (use up, down or status)", name, index+1, step.Compose)
+			}
+
+			if step.Action != "" {
+				return fmt.Errorf("deployments.workflows entry %q step %d sets action for a Compose step, which names its action in compose", name, index+1)
 			}
 		case step.Action != "":
 			return fmt.Errorf("deployments.workflows entry %q step %d configures an action for a task", name, index+1)

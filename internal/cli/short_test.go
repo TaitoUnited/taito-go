@@ -127,7 +127,7 @@ func TestShortCommands(t *testing.T) {
 
 func TestShortCommandErrors(t *testing.T) {
 	for _, test := range []struct{ args, want string }{
-		{"start:dev", "takes no environment"},
+		{"start:dev", "takes no other environment"},
 		{"down:server", "takes no target"},
 		{"restart:nope:dev", `"nope" is not a target of kubernetes or cloudRun`},
 		{"logs:server:dev:prod", "names two environments"},

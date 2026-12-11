@@ -41,6 +41,7 @@ func TestSchemaEnumsMatchValidation(t *testing.T) {
 		{"tools.versions", tag(reflect.TypeFor[Tools](), "Versions", "keyenum"), VersionedTools},
 		{"deployments.lifecycle", tag(reflect.TypeFor[Deployments](), "Lifecycle", "keyenum"), lifecycleActions},
 		{"workflow step action", tag(reflect.TypeFor[DeploymentStep](), "Action", "enum"), slices.Concat(terraformActions, helmActions)},
+		{"workflow step compose", tag(reflect.TypeFor[DeploymentStep](), "Compose", "enum"), composeActions},
 		{"database dialect", tag(reflect.TypeFor[Database](), "Dialect", "enum"), databaseDialects},
 		{"postgresTLS.mode", tag(reflect.TypeFor[PostgresTLS](), "Mode", "enum"), postgresTLSModes},
 		{"links envSuffix", tag(reflect.TypeFor[Link](), "EnvSuffix", "enum"), suffixes},

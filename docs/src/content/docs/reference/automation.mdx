@@ -114,6 +114,22 @@ without `--plan`.
 `--dry-run`. It goes further than a plan: it runs `terraform plan` and
 renders Helm releases without applying them.
 
+## Pass `--env` to every remote command
+
+A command without `--env` runs in `local` and never reaches a remote
+provider. A command that would, such as `taito deploy`, `taito kubernetes`,
+or `taito secret read` of a secret in Google Secret Manager, fails with exit
+status 2 before it runs anything, also with `--plan` and `--dry-run`:
+
+```text
+taito: deploy needs an environment; pass --env, as in taito deploy --env dev app
+Run 'taito deploy --help' for usage.
+```
+
+In a script or a CI/CD pipeline, pass `--env` in every command that acts on an
+environment, and `--env local` for a local cluster. See
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+
 ## Run without a terminal
 
 Taito styles its output only in a terminal. When stdout is a pipe or a file,
@@ -184,7 +200,7 @@ a script, use `taito version --output json`, which prints an object with
 | ------------ | ---------------------------------------------------------------------- |
 | `0`          | The command succeeded.                                                 |
 | `1`          | The command failed, or a check such as `taito doctor --strict` failed. |
-| `2`          | Invalid arguments or options.                                          |
+| `2`          | Invalid arguments or options, or a missing `--env`.                    |
 | `130`        | You declined a confirmation, or pressed Ctrl-C.                        |
 | `128 + N`    | A signal ended Taito or the command it ran, such as `143` for SIGTERM. |
 | Other values | An external command failed, and Taito exits with its status.           |

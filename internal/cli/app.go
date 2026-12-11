@@ -69,7 +69,13 @@ func (app *App) write(value any, text func(io.Writer) error) error {
 
 // providers builds provider clients that use the app's runner and output.
 func (app *App) providers() ops.Providers {
-	return ops.Providers{Runner: app.Runner, Output: app.Stdout}
+	providers := ops.Providers{Runner: app.Runner, Output: app.Stdout}
+
+	if app.verbose {
+		providers.Trace = app.Stderr
+	}
+
+	return providers
 }
 
 // workDir returns where the project search starts: Dir, or the working
@@ -157,7 +163,10 @@ type spec struct {
 	// support --output json.
 	plan bool
 	// json marks commands whose output has a JSON form.
-	json    bool
+	json bool
+	// remote marks commands that always reach a remote environment, and
+	// fail without --env.
+	remote  bool
 	flags   func(*pflag.FlagSet)
 	targets func(project.Effective) []string
 
@@ -179,7 +188,14 @@ const (
 	// annotationForwards tells the reference which commands pass their
 	// arguments on.
 	annotationForwards = docgen.AnnotationForwards
+	// annotationRemote marks the commands that always reach a remote
+	// environment: without --env they fail before they do anything.
+	annotationRemote = docgen.AnnotationRemote
 )
+
+// remoteHelp ends the help of the commands that always need --env.
+const remoteHelp = "It needs --env, also with --plan, as it always acts on a remote environment: without --env it\n" +
+	"fails. --env local selects a local one, such as a local cluster."
 
 // command builds a native command from s.
 func (app *App) command(s spec) *cobra.Command {
@@ -201,6 +217,11 @@ func (app *App) command(s spec) *cobra.Command {
 
 	if s.json {
 		cmd.Annotations[annotationJSON] = "true"
+	}
+
+	if s.remote {
+		cmd.Annotations[annotationRemote] = "true"
+		cmd.Long = strings.TrimPrefix(cmd.Long+"\n\n"+remoteHelp, "\n\n")
 	}
 
 	if s.flags != nil {
@@ -252,8 +273,12 @@ func (app *App) runner(s spec) func(*cobra.Command, []string) error {
 		}
 	}
 
+	checked := func(cmd *cobra.Command, args []string) error {
+		return app.environmentRequired(cmd, args, run(cmd, args))
+	}
+
 	if !s.passthrough {
-		return run
+		return checked
 	}
 
 	return func(cmd *cobra.Command, args []string) error {
@@ -261,8 +286,56 @@ func (app *App) runner(s spec) func(*cobra.Command, []string) error {
 			return err
 		}
 
-		return run(cmd, args)
+		return checked(cmd, args)
 	}
+}
+
+// environmentRequired turns err, when a provider refused to act without
+// --env, into a usage error with an example of the command with --env.
+func (app *App) environmentRequired(cmd *cobra.Command, args []string, err error) error {
+	var required ops.EnvironmentRequired
+
+	if !errors.As(err, &required) {
+		return err
+	}
+
+	return usageErrorf(cmd, "%v, as in %s", err, app.envExample(cmd, args))
+}
+
+// needsEnvironment is the error of a command that always reaches a remote
+// environment, run without --env.
+func (app *App) needsEnvironment(cmd *cobra.Command, args []string) error {
+	return usageErrorf(cmd, "%s needs an environment; pass --env, as in %s",
+		strings.TrimPrefix(cmd.CommandPath(), rootName+" "), app.envExample(cmd, args))
+}
+
+// envExample is cmd with args and --env of an environment of the project:
+// dev when it has one, or else the first one other than local.
+func (app *App) envExample(cmd *cobra.Command, args []string) string {
+	example := "dev"
+
+	if file, err := app.load(); err == nil {
+		names := slices.DeleteFunc(file.Environments(), func(name string) bool { return name == project.LocalEnvironment })
+
+		if len(names) > 0 && !slices.Contains(names, example) {
+			example = names[0]
+		}
+	}
+
+	words := slices.Concat([]string{cmd.CommandPath(), "--env", example}, quotedWords(args))
+
+	return strings.Join(words, " ")
+}
+
+// quotedWords quotes args for a command line in a message.
+func quotedWords(args []string) []string {
+	quoted := make([]string, len(args))
+
+	for index, arg := range args {
+		quoted[index] = process.Quote(arg)
+	}
+
+	return quoted
 }
 
 // usageArgs makes the errors of check usage errors. Errors from Cobra's
@@ -296,6 +369,10 @@ func examples(lines ...string) string { return "  " + strings.Join(lines, "\n  "
 // described sets the long help of cmd, for commands that helpers build.
 func described(long string, cmd *cobra.Command) *cobra.Command {
 	cmd.Long = long
+
+	if cmd.Annotations[annotationRemote] != "" {
+		cmd.Long += "\n\n" + remoteHelp
+	}
 
 	return cmd
 }

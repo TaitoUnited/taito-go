@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -26,4 +27,22 @@ func (repo Repository) git() process.Tool {
 func (repo Repository) output(ctx context.Context, args ...string) (string, error) {
 	output, err := repo.git().Output(ctx, args...)
 	return strings.TrimSpace(string(output)), err
+}
+
+// Ignored reports whether Git ignores path, so that it is never committed.
+// known is false outside a Git repository, or when Git cannot tell, such
+// as when it is not installed.
+func (repo Repository) Ignored(ctx context.Context, path string) (ignored, known bool) {
+	_, err := repo.output(ctx, "check-ignore", "--quiet", "--", path)
+
+	var exit interface{ ExitCode() int }
+
+	switch {
+	case err == nil:
+		return true, true
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return false, true
+	default:
+		return false, false
+	}
 }

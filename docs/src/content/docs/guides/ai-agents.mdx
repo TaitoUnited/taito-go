@@ -170,6 +170,10 @@ Tasks and plugin commands can do anything. Read their definition in
   Helm with `--dry-run`, and show the result before running it for real.
 - **Ask before changing a remote environment,** and never touch `prod` (or any
   environment the user did not name) without an explicit request.
+- **Name the environment.** A command without `--env` runs in `local` and
+  never reaches a remote provider: a remote command fails with exit status 2
+  and `needs an environment; pass --env`. Do not pick an environment to make
+  it pass; ask the user which one they mean.
 - **Do not confirm on the user's behalf.** Workflows that destroy resources
   and the `database` `create`, `drop`, `recreate` and `kill` actions ask for
   confirmation, as do `import` and `restore` outside `local`. Without a
@@ -203,7 +207,8 @@ without the trailing slash, for Markdown; full text in `llms-full.txt`).
   `compose exec`, `compose run`, `kubernetes exec` and `database migrate`, put
   them before the target (`taito task run --env dev NAME ARGS`).
 - Environments: local (no `--env`, or `--env local`), dev, prod. Only declared
-  environments and local exist.
+  environments and local exist. Without `--env`, a command never reaches a
+  remote provider; when it asks for `--env`, ask me which environment I mean.
 - Before any command that changes an environment, run it with `--plan` (and
   `--dry-run` for deploy and environment commands) and ask me before running it.
   Never act on prod unless I ask. Never pass `--yes` unless I ask.

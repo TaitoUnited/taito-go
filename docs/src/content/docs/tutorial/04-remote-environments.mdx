@@ -34,7 +34,10 @@ project they describe your computer. An entry under `environments` overrides
 only what differs in that environment, and `--env NAME` selects it.
 
 Environments must be declared: `--env dev` fails until `taito.yaml` has a
-`dev` entry. See [Environments and overrides](/concepts/environments/).
+`dev` entry. A command without `--env` runs in `local` and never reaches a
+cluster, so `taito deploy`, `taito helm` and `taito kubernetes` fail without
+`--env` and ask for one, even though this cluster runs on your computer. See
+[Environments and overrides](/concepts/environments/).
 
 Taito does not install anything into the cluster itself. A deployment
 workflow runs the tools that you configure, here `helm upgrade --install`,
@@ -185,7 +188,7 @@ Here is what each part does:
   charts set.
 - **`deployments.helm.server`** is the release, and `imageTagValue` tells
   Taito to pass `--image-tag` to the chart as `image.tag`.
-- **The workflow `app`** is what `taito deploy app` runs.
+- **The workflow `app`** is what `taito deploy --env dev app` runs.
 - **In `dev`**, `compose: null` turns the local Compose project off, and the
   links point to the dev API. `null` removes a setting.
 

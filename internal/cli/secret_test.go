@@ -42,14 +42,14 @@ func TestSecretWriteCreatesAMissingSecret(t *testing.T) {
 	runner := &processtest.Runner{}
 	runner.On("gcloud", "--project=demo-dev", "secrets", "versions", "add").Fails(1, "ERROR: NOT_FOUND: Secret not found")
 
-	if out := secretRun(t, runner, "value", "secret", "write", "token"); out.err == nil || !strings.Contains(out.err.Error(), "secret not found") {
+	if out := secretRun(t, runner, "value", "secret", "write", "--env", "local", "token"); out.err == nil || !strings.Contains(out.err.Error(), "secret not found") {
 		t.Errorf("write without --create: %v", out.err)
 	}
 
 	runner = &processtest.Runner{}
 	runner.On("gcloud", "--project=demo-dev", "secrets", "versions", "add").Fails(1, "ERROR: NOT_FOUND: Secret not found")
 
-	out := secretRun(t, runner, "value", "secret", "write", "--create", "token")
+	out := secretRun(t, runner, "value", "secret", "write", "--env", "local", "--create", "token")
 	want := "gcloud --project=demo-dev secrets versions add registry-token --data-file=-\n" +
 		"gcloud --project=demo-dev secrets create registry-token --replication-policy=automatic --data-file=-\n"
 
@@ -59,7 +59,7 @@ func TestSecretWriteCreatesAMissingSecret(t *testing.T) {
 
 	// A Kubernetes secret is created in its namespace, which is not created.
 	runner = &processtest.Runner{}
-	out = secretRun(t, runner, "value", "secret", "write", "--create", "jwt")
+	out = secretRun(t, runner, "value", "secret", "write", "--env", "local", "--create", "jwt")
 	want = kubectl + "get secret --ignore-not-found -o json -- demo-server\n" + kubectl + "create --filename=-\n"
 
 	if out.err != nil || runner.Text()+"\n" != want {
@@ -78,7 +78,7 @@ func TestSecretGenerate(t *testing.T) {
 	runner := &processtest.Runner{}
 	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get").Returns(`{"data":{"OTHER":"eA=="}}`)
 
-	out := secretRun(t, runner, "", "secret", "generate", "--length", "12", "jwt")
+	out := secretRun(t, runner, "", "secret", "generate", "--env", "local", "--length", "12", "jwt")
 	want := strings.Repeat(kubectl+"get secret --ignore-not-found -o json -- demo-server\n", 2) +
 		kubectl + "patch secret --type=merge --patch-file=/dev/stdin -- demo-server\n"
 
@@ -100,8 +100,8 @@ func TestSecretGenerate(t *testing.T) {
 		args  []string
 		calls int
 	}{
-		{[]string{"secret", "generate", "jwt"}, 1},
-		{[]string{"secret", "generate", "--replace", "--type", "uuid", "jwt"}, 2},
+		{[]string{"secret", "generate", "--env", "local", "jwt"}, 1},
+		{[]string{"secret", "generate", "--env", "local", "--replace", "--type", "uuid", "jwt"}, 2},
 	} {
 		runner := &processtest.Runner{}
 		runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get").Returns(`{"data":{"JWT_SECRET":"eA=="}}`)
@@ -115,9 +115,9 @@ func TestSecretGenerate(t *testing.T) {
 
 	// The error names the option at fault.
 	for flag, args := range map[string][]string{
-		"--type hex: ": {"secret", "generate", "--type", "hex", "jwt"},
-		"--length 4: ": {"secret", "generate", "--type", "uuid", "--length", "4", "jwt"},
-		"--length 0: ": {"secret", "generate", "--length", "0", "jwt"},
+		"--type hex: ": {"secret", "generate", "--env", "local", "--type", "hex", "jwt"},
+		"--length 4: ": {"secret", "generate", "--env", "local", "--type", "uuid", "--length", "4", "jwt"},
+		"--length 0: ": {"secret", "generate", "--env", "local", "--length", "0", "jwt"},
 	} {
 		if out := secretRun(t, &processtest.Runner{}, "", args...); out.err == nil || !strings.HasPrefix(out.err.Error(), flag) || len(out.runner.Calls) != 0 {
 			t.Errorf("%q: accepted or wrong option: %v", args, out.err)
@@ -125,7 +125,7 @@ func TestSecretGenerate(t *testing.T) {
 	}
 
 	// A plan stores nothing.
-	out = secretRun(t, &processtest.Runner{}, "", "secret", "generate", "--plan", "token")
+	out = secretRun(t, &processtest.Runner{}, "", "secret", "generate", "--env", "local", "--plan", "token")
 
 	if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, "secrets versions add registry-token") {
 		t.Errorf("plan: %v %q", out.err, out.stdout)

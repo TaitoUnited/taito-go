@@ -134,6 +134,11 @@ The database commands start the Cloud SQL Auth Proxy for the time they run,
 unless the port of the database is already open, for example because
 `taito database proxy` runs in another terminal.
 
+Every command that reaches Google Cloud needs `--env`: a database with a
+`cloudSQL` proxy, a secret in Secret Manager, and the `kubernetes`,
+`cloud-run`, `helm`, `terraform module`, `deploy` and `environment` commands.
+Without `--env`, they fail and ask for one.
+
 To run a command that is not a `taito database` command through the proxy,
 put it after `--`:
 

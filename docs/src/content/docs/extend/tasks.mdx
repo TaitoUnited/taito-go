@@ -169,15 +169,21 @@ tasks:
       REGISTRY_TOKEN: registry-token
 ```
 
-`--plan` shows the bindings without reading any values:
+`taito task run --env dev --plan check-registry-token` shows the bindings
+without reading any values:
 
 ```text
 # Configuration  /home/me/example/taito.yaml
-# Environment    local
+# Environment    dev
 # Task           check-registry-token
 # Secret ref     REGISTRY_TOKEN → registry-token
 cd /home/me/example && /bin/sh -c 'test -n "$REGISTRY_TOKEN"'
 ```
+
+A secret in Google Secret Manager or a Kubernetes secret is remote, so a task
+that needs one fails without `--env`, also with `--plan`, and asks for one:
+`resolve REGISTRY_TOKEN for task "check-registry-token": secret "registry-token" is stored in Google Secret Manager; pass --env to read it`.
+A task whose secrets are in files of the project runs without `--env`.
 
 Use `secretEnv` instead when the caller already has the value, such as a
 CI/CD pipeline. It requires that the caller sets the variable, and the task

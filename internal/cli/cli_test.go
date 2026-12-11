@@ -538,11 +538,11 @@ secrets:
 		args []string
 		want []string
 	}{
-		{[]string{"secret", "read", "--plan", "token"}, []string{"gcloud --project=demo-dev secrets versions access latest --secret=registry-token"}},
-		{[]string{"secret", "read", "--plan", "jwt"}, []string{"kubectl --context ctx --namespace ns get secret --ignore-not-found -o json -- demo-server"}},
-		{[]string{"secret", "write", "--plan", "token"}, []string{"gcloud --project=demo-dev secrets versions add registry-token --data-file=-"}},
-		{[]string{"secret", "write", "--plan", "jwt"}, []string{"kubectl --context ctx --namespace ns patch secret --type=merge --patch-file=/dev/stdin -- demo-server"}},
-		{[]string{"database", "proxy", "--plan", "app", "6000", "--", "client"}, []string{
+		{[]string{"secret", "read", "--env", "local", "--plan", "token"}, []string{"gcloud --project=demo-dev secrets versions access latest --secret=registry-token"}},
+		{[]string{"secret", "read", "--env", "local", "--plan", "jwt"}, []string{"kubectl --context ctx --namespace ns get secret --ignore-not-found -o json -- demo-server"}},
+		{[]string{"secret", "write", "--env", "local", "--plan", "token"}, []string{"gcloud --project=demo-dev secrets versions add registry-token --data-file=-"}},
+		{[]string{"secret", "write", "--env", "local", "--plan", "jwt"}, []string{"kubectl --context ctx --namespace ns patch secret --type=merge --patch-file=/dev/stdin -- demo-server"}},
+		{[]string{"database", "proxy", "--env", "local", "--plan", "app", "6000", "--", "client"}, []string{
 			"kubectl --context ctx --namespace ns get pods -o json --selector app=postgres\n",
 			"kubectl --context ctx --namespace ns port-forward POD 6000:5432 --address 127.0.0.1\n",
 			"client\n",
@@ -741,13 +741,13 @@ kubernetes:
   namespace: ns
 `
 
-	out := invoke(t, config, "kubernetes", "status", "--plan")
+	out := invoke(t, config, "kubernetes", "status", "--env", "local", "--plan")
 
 	if out.err != nil || !strings.Contains(out.stdout, "ns") {
 		t.Errorf("plan = %q, %v", out.stdout, out.err)
 	}
 
-	out = invoke(t, config, "kubernetes", "status", "--all-namespaces", "--plan")
+	out = invoke(t, config, "kubernetes", "status", "--env", "local", "--all-namespaces", "--plan")
 
 	if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "kubernetes.selector") {
 		t.Errorf("--all-namespaces: exit %d, %q", code, message)
@@ -1221,7 +1221,7 @@ func TestInstallHints(t *testing.T) {
 }
 
 func TestVerboseTracesTheInjectedRunner(t *testing.T) {
-	out := invoke(t, fixtureConfig, "kubernetes", "scale", "-v", "web", "3")
+	out := invoke(t, fixtureConfig, "kubernetes", "scale", "--env", "local", "-v", "web", "3")
 
 	if out.err != nil {
 		t.Fatal(out.err)

@@ -198,13 +198,13 @@ grep -Fq 'project=demo,app=web' "${sandbox}/explain"
 grep -Eq 'Cloud Run target +web → app-dev' "${sandbox}/explain"
 
 "${taito}" compose exec --plan --output=json web printf '%s' 'hello world' > "${sandbox}/compose-plan"
-"${taito}" terraform module apply --plan app > "${sandbox}/terraform-plan"
+"${taito}" terraform module apply --env local --plan app > "${sandbox}/terraform-plan"
 "${taito}" helm upgrade --plan --output=json --env dev app --dry-run > "${sandbox}/helm-plan"
 "${taito}" image bake --plan --output=json app > "${sandbox}/image-plan"
 "${taito}" kubernetes exec --plan --output=json --env dev web 1 curl --help > "${sandbox}/kube-plan"
 "${taito}" cloud-run status --plan --output=json --env dev web > "${sandbox}/cloud-plan"
 "${taito}" deploy --plan --output=json --env dev app --dry-run --image-tag=fixture-build > "${sandbox}/deploy-plan"
-"${taito}" task run --plan --output=json container-secret > "${sandbox}/task-plan"
+"${taito}" task run --env local --plan --output=json container-secret > "${sandbox}/task-plan"
 "${taito}" doctor --env dev --output=json > "${sandbox}/doctor"
 "${taito}" kubernetes scale --plan --output=json --env dev web 3 > "${sandbox}/scale-plan"
 "${taito}" -q autocomplete 'cloud-run status --env=dev' > "${sandbox}/completion"
@@ -247,8 +247,8 @@ grep -Fq '"secretRefs":{"PROJECT_TOKEN":"task-token"}' "${sandbox}/task-plan"
 grep -Fq '"--env","PROJECT_TOKEN"' "${sandbox}/task-plan"
 grep -Fq '"name":"kubectl"' "${sandbox}/doctor"
 grep -Fq '"name":"cloud-sql-proxy"' "${sandbox}/doctor"
-PROJECT_TOKEN=wrong "${taito}" task run secret-check
-"${taito}" task run container-secret
+PROJECT_TOKEN=wrong "${taito}" task run --env local secret-check
+"${taito}" task run --env local container-secret
 grep -Fxq 'PROJECT_TOKEN' "${PROVIDER_LOG}"
 if grep -Fq 'local-fixture' "${sandbox}/task-plan" "${PROVIDER_LOG}"; then
   echo 'A task secret value appeared in the plan or argument list.' >&2
@@ -262,7 +262,7 @@ grep -Fxq -- '--replicas=3' "${PROVIDER_LOG}"
 "${taito}" compose run web printf '%s' 'literal command *'
 grep -Fxq -- 'literal command *' "${PROVIDER_LOG}"
 
-"${taito}" image promote app
+"${taito}" image promote --env local app
 grep -Fxq -- 'registry.example/app:released' "${PROVIDER_LOG}"
 
 "${taito}" compose exec web printf '%s' 'hello world'
@@ -279,7 +279,7 @@ grep -Fxq -- 'literal *' "${PROVIDER_LOG}"
 "${taito}" cloud-run status --env dev web > "${sandbox}/cloud-status"
 grep -Fxq 'app-dev' "${PROVIDER_LOG}"
 grep -Fq $'app-dev\tTrue\tapp-dev-001' "${sandbox}/cloud-status"
-"${taito}" terraform module plan app
+"${taito}" terraform module plan --env local app
 grep -Fxq -- '-var=version=hello world' "${PROVIDER_LOG}"
 grep -Fxq "${project}/modules/app" "${PROVIDER_LOG}"
 "${taito}" helm history --env dev app
@@ -308,7 +308,7 @@ if grep -Fxq -- 'helm' "${PROVIDER_LOG}"; then
 fi
 
 : > "${PROVIDER_LOG}"
-if "${taito}" database status app > "${sandbox}/db-error" 2>&1; then
+if "${taito}" database status --env local app > "${sandbox}/db-error" 2>&1; then
   echo 'Expected the database command to require APP_DB_PASSWORD.' >&2
   exit 1
 fi
@@ -317,9 +317,9 @@ grep -Fq 'APP_DB_PASSWORD' "${sandbox}/db-error"
 # The database commands start the proxy of the database when its port is
 # closed. The mock proxy opens no port, so they run as under a proxy here;
 # the Go tests and the integration suite cover the proxy they start.
-APP_DB_PASSWORD=fixture_password TAITO_GO_DATABASE_PROXY_ACTIVE=true "${taito}" database status app
+APP_DB_PASSWORD=fixture_password TAITO_GO_DATABASE_PROXY_ACTIVE=true "${taito}" database status --env local app
 grep -Fxq 'demo_user' "${PROVIDER_LOG}"
-APP_DB_PASSWORD=fixture_password TAITO_GO_DATABASE_PROXY_ACTIVE=true "${taito}" database migrate deploy app --set 'env=local dev'
+APP_DB_PASSWORD=fixture_password TAITO_GO_DATABASE_PROXY_ACTIVE=true "${taito}" database migrate deploy --env local app --set 'env=local dev'
 grep -Fxq 'env=local dev' "${PROVIDER_LOG}"
 grep -Fxq "${project}/migrations" "${PROVIDER_LOG}"
 if grep -Fq 'fixture_password' "${PROVIDER_LOG}"; then
@@ -332,12 +332,12 @@ fi
 grep -Fxq -- 'port-forward' "${PROVIDER_LOG}"
 grep -Fxq -- '6432:5432' "${PROVIDER_LOG}"
 grep -Fxq -- '127.0.0.1' "${PROVIDER_LOG}"
-"${taito}" database proxy cloud 6432 -- /bin/sh -c 'test "${TAITO_GO_DATABASE_PROXY_ACTIVE}" = true'
+"${taito}" database proxy --env local cloud 6432 -- /bin/sh -c 'test "${TAITO_GO_DATABASE_PROXY_ACTIVE}" = true'
 grep -Fxq -- 'fixture:europe-north1:demo-sql' "${PROVIDER_LOG}"
 
 "${taito}" secret read --env dev token "--file=${sandbox}/secret output"
 printf 'fixture\0\n' | cmp - "${sandbox}/secret output"
-"${taito}" secret read empty > "${sandbox}/empty"
+"${taito}" secret read --env local empty > "${sandbox}/empty"
 [[ ! -s "${sandbox}/empty" ]]
 grep -Fxq -- 'demo-dev' "${PROVIDER_LOG}"
 printf 'fixture\0\n' | "${taito}" secret write --env dev token
@@ -347,7 +347,19 @@ if grep -Fq 'Zml4dHVyZQAK' "${PROVIDER_LOG}"; then
   echo 'Secret data appeared in its argument list.' >&2
   exit 1
 fi
-printf 'fixture\0\n' | "${taito}" secret write empty
+printf 'fixture\0\n' | "${taito}" secret write --env local empty
 printf 'fixture\0\n' | cmp - "${SECRET_INPUT}"
+
+# Without --env, a command never reaches a remote provider: it runs in
+# local, and asks for --env instead.
+: > "${PROVIDER_LOG}"
+for command in 'deploy app' 'kubernetes status' 'helm history app' 'secret read empty' 'database proxy cloud'; do
+  status=0
+  # shellcheck disable=SC2086
+  "${taito}" ${command} --plan > /dev/null 2> "${sandbox}/no-env" || status=$?
+  [[ ${status} == 2 ]]
+  grep -Fq 'pass --env' "${sandbox}/no-env"
+done
+[[ ! -s "${PROVIDER_LOG}" ]]
 
 echo 'Go native provider resolution, planning, and execution contracts passed.'

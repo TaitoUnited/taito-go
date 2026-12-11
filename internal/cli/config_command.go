@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/TaitoUnited/taito-go/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/git"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -224,6 +226,8 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("Secret", fmt.Sprintf("%s (Google Secret Manager %s/%s)", alias, ref.Google.Project, ref.Google.Name))
 		case ref.Kubernetes != nil:
 			report.line("Secret", fmt.Sprintf("%s (Kubernetes %s/%s)", alias, ref.Kubernetes.Name, ref.Kubernetes.Key))
+		case ref.File != nil:
+			report.line("Secret", fmt.Sprintf("%s (file %s)", alias, ref.File.Path))
 		}
 	}
 
@@ -265,6 +269,9 @@ type validationReport struct {
 	// UnfetchedPlugins are the remote plugins whose manifests were not
 	// checked, because they are not in the cache.
 	UnfetchedPlugins []string `json:"unfetchedPlugins,omitempty"`
+	// Warnings are problems of a valid configuration, such as a secret
+	// file that Git does not ignore.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // validateConfig checks taito.yaml, every environment and the plugin
@@ -289,6 +296,14 @@ func (app *App) validateConfig(fetch bool) error {
 
 		if err = file.Validate(); err == nil {
 			err = app.validateExtensions(file)
+		}
+
+		if err == nil {
+			report.Warnings = app.unignoredSecretFiles(file)
+
+			for _, warning := range report.Warnings {
+				writeNote(app.Stderr, ui.Warn, "%s", warning)
+			}
 		}
 	}
 
@@ -573,4 +588,55 @@ func migrationReport(path string, migration project.Migration, verbose bool) str
 	}
 
 	return report.String()
+}
+
+// unignoredSecretFiles warns about the secret files of every environment
+// that Git does not ignore in the repository of the project, as their
+// values would be committed with the project.
+func (app *App) unignoredSecretFiles(file project.File) []string {
+	environments := file.Environments()
+
+	if !slices.Contains(environments, project.LocalEnvironment) {
+		environments = append(environments, project.LocalEnvironment)
+	}
+
+	paths := map[string][]string{}
+
+	for _, name := range environments {
+		config, err := file.Resolve(name)
+
+		if err != nil {
+			continue
+		}
+
+		for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
+			if ref := config.Secrets[alias]; ref.File != nil && !slices.Contains(paths[ref.File.Path], alias) {
+				paths[ref.File.Path] = append(paths[ref.File.Path], alias)
+			}
+		}
+	}
+
+	repository := git.Repository{Directory: filepath.Dir(file.Path), Runner: app.Runner}
+
+	var warnings []string
+
+	for _, path := range slices.Sorted(maps.Keys(paths)) {
+		if ignored, known := repository.Ignored(context.Background(), path); known && !ignored {
+			warnings = append(warnings, fmt.Sprintf("Git does not ignore %s, the file of secret %s, so its value would be committed; "+
+				"add it to .gitignore, such as with the line /secrets/", path, strings.Join(quoted(paths[path]), ", ")))
+		}
+	}
+
+	return warnings
+}
+
+// quoted quotes each of names.
+func quoted(names []string) []string {
+	result := make([]string, len(names))
+
+	for index, name := range names {
+		result[index] = strconv.Quote(name)
+	}
+
+	return result
 }

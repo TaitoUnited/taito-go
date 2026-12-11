@@ -46,7 +46,7 @@ func (app *App) environmentCommand() *cobra.Command {
 		}
 
 		return app.command(spec{
-			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags,
+			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags, remote: true,
 			long:    long + "\n\n" + help,
 			example: example,
 			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {

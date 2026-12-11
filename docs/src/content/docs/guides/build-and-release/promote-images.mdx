@@ -34,6 +34,9 @@ images:
     promote:
       from: europe-docker.pkg.dev/acme-dev/app/web:tested
       to: europe-docker.pkg.dev/acme-prod/app/web:release
+
+environments:
+  dev: {}
 ```
 
 An image target needs `bakeFile`, `promote` or both. You can leave `bakeFile`
@@ -46,22 +49,25 @@ out for an image that another tool builds.
 1. Check the command:
 
    ```sh
-   taito image promote --plan web
+   taito image promote --env dev --plan web
    ```
 
    ```text
    # Configuration  /home/me/acme/taito.yaml
-   # Environment    local
+   # Environment    dev
    cd /home/me/acme && docker buildx imagetools create --tag europe-docker.pkg.dev/acme-prod/app/web:release europe-docker.pkg.dev/acme-dev/app/web:tested
    ```
 
 2. Promote the image:
 
    ```sh
-   taito image promote web
+   taito image promote --env dev web
    ```
 
 </Steps>
+
+`image promote` acts on the registries of an environment, so it needs
+`--env`, also with `--plan`. Without it, the command fails and asks for one.
 
 The destination gets the same manifest, and therefore the same digest, as the
 source. Multi-platform images keep all their platforms.

@@ -10,6 +10,9 @@ Troubleshoot the Cloud Run services of your project by target name. The
 Google Cloud project and region, so each environment can point the same
 target at its own service.
 
+Every `taito cloud-run` command acts on Google Cloud, so it needs `--env`,
+also with `--plan`. Without it, the command fails and asks for one.
+
 <Aside>
   Taito does not deploy Cloud Run services. Deploy them with Terraform (see
   [Terraform modules](/guides/deploy/terraform/)) or with `gcloud run deploy`.
@@ -148,6 +151,9 @@ All four commands at a glance:
 
 ## Troubleshooting
 
+- **`cloud-run status needs an environment; pass --env, …`** Pass `--env`,
+  as in `taito cloud-run status --env dev`. See
+  [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 - **`configure Cloud Run target "web"`** The target is not in
   `cloudRun.targets` for the selected environment.
 - **`cloudRun requires project and region`** Both fields are required, also

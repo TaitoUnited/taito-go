@@ -45,7 +45,7 @@ Run a project or plugin task.
 taito task run NAME [ARG ...]
 ```
 
-Run runs a task with the command, working directory and container image that `taito.yaml` or the plugin manifest configures. Arguments after `NAME` are appended to the command. Before the task starts, taito checks that the variables of `secretEnv` are set and reads the secrets of `secretRefs` from their stores. The exit status is that of the task.
+Run runs a task with the command, working directory and container image that `taito.yaml` or the plugin manifest configures. Arguments after `NAME` are appended to the command. Before the task starts, taito checks that the variables of `secretEnv` are set and reads the secrets of `secretRefs` from their stores. Without `--env`, a task that needs a secret in Google Secret Manager or Kubernetes fails, also with `--plan`; pass `--env` to read it. The exit status is that of the task.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

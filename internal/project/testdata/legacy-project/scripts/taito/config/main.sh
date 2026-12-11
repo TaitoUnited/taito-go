@@ -7,6 +7,7 @@ taito_version=1
 taito_plugins="
   terraform:-local
   default-secrets
+  gcp-secrets:-local
   docker
   audit
   notify
@@ -24,6 +25,7 @@ taito_organization=${default_organization:-acme}
 taito_zone=acme-zone
 taito_provider=gcp
 taito_provider_region=europe-west1
+taito_provider_secrets_location=acme-secrets
 taito_namespace=$taito_project-$taito_env
 taito_domain=$taito_project-$taito_target_env.$default_domain_suffix
 taito_cdn_domain=
@@ -90,6 +92,7 @@ done
 
 taito_secrets="
   $db_database_app_secret:random
+  ${db_database_name//_/-}-db-mgr.password:random
   $taito_project-$taito_env-session.secret:random
 "
 

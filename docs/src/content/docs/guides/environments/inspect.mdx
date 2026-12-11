@@ -8,7 +8,8 @@ import { Aside } from '@astrojs/starlight/components';
 See what a remote environment consists of and whether it is healthy.
 `taito environment output` and `taito environment info` run read-only
 workflows that you choose, such as Terraform outputs and Helm release status,
-so everyone on your team inspects an environment the same way.
+so everyone on your team inspects an environment the same way. Both need
+`--env`; without it, they fail and ask for one.
 
 ## Before you start
 

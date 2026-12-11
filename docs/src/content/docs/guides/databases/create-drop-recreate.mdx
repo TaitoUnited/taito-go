@@ -19,7 +19,7 @@ its server, and `taito database kill` disconnects its sessions.
 
 - You can connect to the server; see
   [Connect and proxy](/guides/databases/connect/). For a remote database, the
-  commands start its proxy themselves.
+  commands start its proxy themselves, and need `--env`.
 - The connection user may create and drop databases. In PostgreSQL it needs
   the `CREATEDB` privilege, and ownership of the database to drop it. In MySQL
   it needs the `CREATE` and `DROP` privileges.

@@ -119,15 +119,29 @@ environments:
 
 `local` inherits every base setting that it does not override. When the base
 settings describe a remote environment, as in a project migrated from Taito
-CLI 1.x, set the remote sections to `null` under `local`, so that a command
-without `--env` never reaches them:
+CLI 1.x, a command without `--env` still never reaches it: a command that
+would, such as `taito deploy app`, fails and asks for `--env`. Override under
+`local` what it has of its own, such as a local database or a secret in a
+file:
 
 ```yaml title="taito.yaml"
 environments:
   local:
-    kubernetes: null
-    deployments: null
+    databases:
+      main:
+        host: 127.0.0.1
+        proxy: null
+    secrets:
+      api-key:
+        google: null
+        file:
+          path: secrets/local/example-local-api-key.secret
 ```
+
+Taito cannot tell that a direct database connection without a proxy goes to
+a remote host, so check with `taito config explain` that `local` points at
+your own database. See
+[Your local environment](/concepts/environments/#your-local-environment).
 
 ### An environment without overrides
 

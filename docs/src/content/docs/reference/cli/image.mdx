@@ -53,6 +53,8 @@ taito image promote TARGET
 
 Promote copies the image at `promote.from` to `promote.to` with `docker buildx imagetools create`, without pulling or rebuilding it, such as to release an image that was tested in another environment. It changes the registry and does not ask for confirmation.
 
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**

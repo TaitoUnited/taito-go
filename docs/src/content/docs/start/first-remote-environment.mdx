@@ -231,6 +231,9 @@ resources. In CI/CD, or when stdin is not a terminal, pass `--yes`. See
   `deployments.lifecycle`.
 - **`environment "dev" is not defined`** Add `dev` under `environments`, even
   as an empty mapping (`dev: {}`).
+- **`environment apply needs an environment; pass --env, …`** The command
+  acts on a remote environment, so it needs `--env`, also with `--plan`. See
+  [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 - **`deployments.helm requires kubernetes.context and kubernetes.namespace`**
   Helm releases deploy into the namespace of the `kubernetes` section. Add
   it.

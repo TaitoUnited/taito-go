@@ -180,7 +180,8 @@ func (app *App) taskCommand() *cobra.Command {
 			long: "Run runs a task with the command, working directory and container image that taito.yaml or the\n" +
 				"plugin manifest configures. Arguments after NAME are appended to the command. Before the task\n" +
 				"starts, taito checks that the variables of secretEnv are set and reads the secrets of secretRefs\n" +
-				"from their stores. The exit status is that of the task.",
+				"from their stores. Without --env, a task that needs a secret in Google Secret Manager or\n" +
+				"Kubernetes fails, also with --plan; pass --env to read it. The exit status is that of the task.",
 			example: examples(
 				"taito task run greet World",
 				"taito task run --env dev greet World",

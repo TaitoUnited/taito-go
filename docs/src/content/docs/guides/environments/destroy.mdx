@@ -8,7 +8,8 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 Remove a remote environment that you no longer need.
 `taito environment destroy` runs the teardown workflow that
 `deployments.lifecycle.destroy` names, for example uninstalling the Helm release and destroying the Terraform
-resources of the environment.
+resources of the environment. It needs `--env`, also with `--plan`; without
+it, the command fails before it removes anything.
 
 ## Before you start
 

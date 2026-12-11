@@ -138,7 +138,7 @@ func TestDatabasesExportTheSame(t *testing.T) {
 		settings := maps.Clone(variables)
 		test.change(settings)
 
-		databases := m.databases("dev", settings, settings, nil)
+		databases := m.databases("dev", settings, settings, nil, secretMapping{})
 		_, left := settings["db_main_name"]
 		_, suffix := settings["db_main_username_suffix"]
 
@@ -303,7 +303,7 @@ func TestMigrateLegacyProject(t *testing.T) {
 		"taito_default_password": "applies to every environment, as in 1.x",
 		"sections": "compose (docker-compose plugin; the Go compose commands give Docker Compose the legacy.variables of the selected environment, " +
 			"as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or " +
-			"docker-bake.hcl), deployments (terraform or helm plugin), secrets",
+			"docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand",
 	} {
 		if !strings.Contains(reviews[subject], want) {
 			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
@@ -426,6 +426,25 @@ func TestMigrateLegacyProject(t *testing.T) {
 			config.Links["logs"].EnvSuffix != "required" || config.Links["git"].EnvSuffix != "" ||
 			config.Links["app"].Description != "Application" || config.Links["app"].EnvSuffix != "optional" {
 			t.Errorf("%s: links %+v", environment, config.Links)
+		}
+
+		// local keeps its secrets in the files of 1.x, the others in Google
+		// Secret Manager, named as the gcp-secrets plugin names them; the
+		// database commands read the password of the manager, whom they
+		// connect as, from its secret.
+		session := config.Secrets["session.secret"]
+
+		switch {
+		case environment == LocalEnvironment:
+			if session.File == nil || session.File.Path != "secrets/local/orders-local-session.secret" || session.Google != nil {
+				t.Errorf("%s: secret %+v", environment, session)
+			}
+		case session.Google == nil || *session.Google != (GoogleSecret{Project: "acme-secrets", Name: "orders-" + environment + "_orders-" + environment + "-session_secret"}):
+			t.Errorf("%s: secret %+v", environment, session)
+		}
+
+		if len(config.Secrets) != 3 || db.PasswordSecret != "db-mgr.password" || db.Roles.App.PasswordSecret != "" {
+			t.Errorf("%s: secrets %v, passwordSecret %q", environment, config.Secrets, db.PasswordSecret)
 		}
 
 		if master, found := exported["db_database_master_username"]; !found || master != map[bool]string{true: "", false: "postgres"}[environment == "prod"] {

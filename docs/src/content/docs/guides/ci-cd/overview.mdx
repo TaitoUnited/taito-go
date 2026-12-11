@@ -150,6 +150,11 @@ point overridden. The page of each CI service shows how.
   In that mode, yes or no questions take their default answer instead of
   waiting for input. Set `taito_mode=ci` yourself if you run `taito` in CI
   without these images.
+- **Every remote command needs `--env`.** A command without `--env` runs in
+  `local` and never reaches a remote provider: `deploy`, `kubernetes`,
+  `helm` and the other remote commands, and a secret or database in a remote
+  store, fail with exit status 2 and ask for `--env`, also with `--plan`.
+  Pass `--env` in every step.
 - **Changes that need confirmation still fail without a terminal.** For a
   teardown workflow, for example, pass `--yes` after checking the plan.
 - **No browser opens.** `taito ext open URL` (used by plugins) prints the URL

@@ -25,6 +25,9 @@ type Providers struct {
 	Output io.Writer
 	// LookupEnv reads password variables. It defaults to os.LookupEnv.
 	LookupEnv func(string) (string, bool)
+	// Trace receives what a provider does without running a command, such
+	// as reading a secret file, with --verbose. Nil prints nothing.
+	Trace io.Writer
 }
 
 func (providers Providers) lookupEnv(name string) (string, bool) {
@@ -41,6 +44,10 @@ func (providers Providers) Kubernetes(config project.Effective) (kube.Scope, err
 		return kube.Scope{}, fmt.Errorf("configure kubernetes.context and kubernetes.namespace in %s", config.Path)
 	}
 
+	if err := remoteScope(config, fmt.Sprintf("Kubernetes context %q", config.Kubernetes.Context)); err != nil {
+		return kube.Scope{}, err
+	}
+
 	return kube.Scope{
 		Context: config.Kubernetes.Context, Namespace: config.Kubernetes.Namespace,
 		Directory: config.Directory, Streams: process.Terminal(providers.Output), Runner: providers.Runner,
@@ -51,6 +58,10 @@ func (providers Providers) Kubernetes(config project.Effective) (kube.Scope, err
 func (providers Providers) CloudRun(config project.Effective) (cloudrun.Client, error) {
 	if config.CloudRun == nil {
 		return cloudrun.Client{}, fmt.Errorf("configure cloudRun in %s to use the host Cloud Run commands", config.Path)
+	}
+
+	if err := remoteScope(config, fmt.Sprintf("Cloud Run project %q", config.CloudRun.Project)); err != nil {
+		return cloudrun.Client{}, err
 	}
 
 	return cloudrun.Client{
@@ -72,6 +83,11 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 	}
 
 	if !found {
+		if path, file, _ := SecretFile(config, alias); file {
+			return nil, fmt.Errorf("secret %q has no file at %s; store a value with 'taito secret write --create %s' or 'taito secret generate %s'",
+				alias, relativeSecretFile(config, path), alias, alias)
+		}
+
 		return nil, fmt.Errorf("secret target %q has no value in its configured provider", alias)
 	}
 
@@ -81,10 +97,14 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 // FindSecret reads the secret with the given alias from its provider, and
 // tells whether it has a value there.
 func (providers Providers) FindSecret(ctx context.Context, config project.Effective, alias string) ([]byte, bool, error) {
-	ref, ok := config.Secrets[alias]
+	ref, err := secretRef(config, alias, "read it")
 
-	if !ok {
-		return nil, false, fmt.Errorf("configure secret target %q in %s", alias, config.Path)
+	if err != nil {
+		return nil, false, err
+	}
+
+	if ref.File != nil {
+		return providers.readSecretFile(config, alias, ref.File)
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
@@ -119,10 +139,20 @@ func (providers Providers) FindSecret(ctx context.Context, config project.Effect
 // the given alias, or the one that writes it, for plans. The write command
 // reads the new value on stdin.
 func (providers Providers) SecretCommand(config project.Effective, alias string, write bool) (process.Command, error) {
-	ref, ok := config.Secrets[alias]
+	purpose := "read it"
 
-	if !ok {
-		return process.Command{}, fmt.Errorf("configure secret target %q in %s", alias, config.Path)
+	if write {
+		purpose = "write it"
+	}
+
+	ref, err := secretRef(config, alias, purpose)
+
+	if err != nil {
+		return process.Command{}, err
+	}
+
+	if ref.File != nil {
+		return process.Command{}, fmt.Errorf("secret %q is stored in a file, which no command reads; see SecretFile", alias)
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
@@ -179,10 +209,14 @@ func (providers Providers) SecretVariable(ctx context.Context, config project.Ef
 // WriteSecret replaces the value of the secret with the given alias. With
 // create it first creates a secret that its provider does not have.
 func (providers Providers) WriteSecret(ctx context.Context, config project.Effective, alias string, value []byte, create bool) error {
-	ref, ok := config.Secrets[alias]
+	ref, err := secretRef(config, alias, "write it")
 
-	if !ok {
-		return fmt.Errorf("configure secret target %q in %s", alias, config.Path)
+	if err != nil {
+		return err
+	}
+
+	if ref.File != nil {
+		return providers.writeSecretFile(config, alias, ref.File, value, create)
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
@@ -215,6 +249,17 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 
 	if !ok {
 		return database.Connection{}, fmt.Errorf("configure database target %q in %s", alias, config.Path)
+	}
+
+	if err := localDatabase(config, alias, db); err != nil {
+		return database.Connection{}, err
+	}
+
+	// A plan, which reads no password, fails like the command would.
+	if db.PasswordSecret != "" && !credentials {
+		if err := CheckSecret(config, db.PasswordSecret); err != nil {
+			return database.Connection{}, err
+		}
 	}
 
 	host, port := db.ClientEndpoint()
@@ -311,6 +356,19 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 	}
 
 	roles.Admin = admin
+
+	// A plan, which reads no password, fails like the command would.
+	if !credentials {
+		for _, alias := range []string{db.MasterPasswordSecret, db.Roles.Manager.PasswordSecret, db.Roles.App.PasswordSecret, db.Roles.Viewer.PasswordSecret} {
+			if alias == "" {
+				continue
+			}
+
+			if err := CheckSecret(config, alias); err != nil {
+				return database.Roles{}, false, err
+			}
+		}
+	}
 
 	for _, role := range []struct {
 		settings    project.DatabaseRole
@@ -423,6 +481,10 @@ func (providers Providers) DatabaseProxy(ctx context.Context, config project.Eff
 		return process.Command{}, "", fmt.Errorf("configure a proxy for database target %q in %s", alias, config.Path)
 	}
 
+	if err := localDatabase(config, alias, db); err != nil {
+		return process.Command{}, "", err
+	}
+
 	if cloud := db.Proxy.CloudSQL; cloud != nil {
 		proxy := database.CloudSQLProxy{
 			Project: cloud.Project, Region: cloud.Region, Instance: cloud.Instance,
@@ -457,6 +519,10 @@ func (providers Providers) KubernetesProxyPlan(config project.Effective, alias, 
 
 	if !ok || db.Proxy == nil || db.Proxy.Kubernetes == nil {
 		return nil, fmt.Errorf("configure a Kubernetes proxy for database target %q in %s", alias, config.Path)
+	}
+
+	if err := localDatabase(config, alias, db); err != nil {
+		return nil, err
 	}
 
 	scope, workload, mapping, err := providers.kubernetesProxy(config, db, port)

@@ -41,6 +41,8 @@ Connect opens an interactive SQL client on a database: `pgcli` when it is instal
 
 Like the other database commands, connect starts the `cloudSQL` or kubernetes proxy of the database when the port of the database is closed, and stops the proxy afterwards. It starts none when the port is open, such as with `taito database proxy` running in another terminal, which saves the start-up time of each command.
 
+Without `--env`, the database commands run in local and refuse a database with a `cloudSQL` or kubernetes proxy, or a password in a remote secret store: pass `--env` to reach it.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -460,6 +462,8 @@ Proxy forwards a remote database to a port of 127.0.0.1 so that clients, GUI too
 With a command after `--`, the proxy runs until the command exits, and the command runs in the current directory. A database with a local proxy, such as one that Docker Compose publishes, needs no proxy: the command prints its connection details, or runs the command directly.
 
 For a Kubernetes proxy, `--plan` prints the pod lookup and names the pod POD in the port-forward command, because the proxy finds its pod when it runs.
+
+Without `--env`, the database commands run in local and refuse a database with a `cloudSQL` or kubernetes proxy, or a password in a remote secret store: pass `--env` to reach it.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

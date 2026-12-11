@@ -66,9 +66,19 @@ taito links --env prod
 ```
 
 Without `--env`, a command runs in `local`: the base settings with the
-overrides of `environments.local`, if `taito.yaml` defines it. `--env local`
-is the same. Any other environment that `taito.yaml` does not define is an
-error:
+overrides of `environments.local`, if `taito.yaml` defines it. Such a command
+never reaches a remote provider. A command that would, such as
+`taito deploy app`, or `taito secret read` of a secret in Google Secret
+Manager, fails with exit status 2 and asks for `--env`:
+
+```text
+taito: deploy needs an environment; pass --env, as in taito deploy --env dev app
+Run 'taito deploy --help' for usage.
+```
+
+`--env local` selects the same settings and may reach a provider, such as a
+local Kubernetes cluster. Any other environment that `taito.yaml` does not
+define is an error:
 
 ```text
 taito: environment "pr-123" is not defined
@@ -280,7 +290,10 @@ in the command as in Taito CLI 1.x:
 - **The environment** is the last part, an environment of `taito.yaml` or
   `local`. Without one the command runs the local Compose project. With one it
   runs on the platform that has the target in that environment: `kubernetes`
-  first, then `cloudRun`.
+  first, then `cloudRun`. A short command that expands to a remote command
+  needs the environment like that command needs `--env`: `taito env apply`
+  without `:ENV` fails, and `taito secret show NAME` reads a secret in a file
+  without one.
 - **The database** may be left out when the project has one:
   `taito db connect:dev`. With several, name it: `taito db connect:reports:dev`.
 - **A task** of the project runs by its name alone when no command of taito

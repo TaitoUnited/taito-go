@@ -21,7 +21,9 @@ taito deploy --env dev app             # run the deployment workflow
 ```
 
 `app`, `web` and `unit-test` are names from the `taito.yaml` of the project.
-A command without `--env` runs in `local`, your own computer.
+A command without `--env` runs in `local`, your own computer, and never
+reaches a remote provider: a command that would, such as `taito deploy app`,
+fails and asks for `--env`.
 [Command-line basics](/start/command-line-basics/) explains targets, `--env`
 and the other options that every command takes.
 
@@ -70,7 +72,8 @@ Reference: [`taito compose`](/reference/cli/compose/),
 ## Databases
 
 The `database` commands act on a database of `taito.yaml`, locally or in the
-environment that `--env` selects.
+environment that `--env` selects. A database behind a Cloud SQL or Kubernetes
+proxy needs `--env`.
 
 - `taito database connect`: open an interactive SQL client.
 - `taito database proxy`: make a remote database reachable on a local port.
@@ -91,7 +94,8 @@ Reference: [`taito database`](/reference/cli/database/). Guides:
 ## Secrets
 
 The `secret` commands read and write the secrets of `taito.yaml` in their
-store, Google Secret Manager or Kubernetes.
+store: Google Secret Manager, Kubernetes or a file of the project. A secret in
+Google Secret Manager or Kubernetes needs `--env`; one in a file does not.
 
 - `taito secret read`: print the value of a secret from its store.
 - `taito secret write`: store a new value.
@@ -103,7 +107,9 @@ Reference: [`taito secret`](/reference/cli/secret/). Guide:
 ## Build and deploy
 
 You build images, run the deployment workflow of an environment, and then
-inspect what runs there.
+inspect what runs there. Every command here, except `image bake` and
+`image load`, acts on a remote environment and needs `--env`, also with
+`--plan`; `--env local` selects a local cluster.
 
 - `taito image bake`: build an image with Docker Bake.
 - `taito image promote`: copy a built image to its release reference.
@@ -132,7 +138,7 @@ Reference: [`taito image`](/reference/cli/image/),
 ## Environments and zones
 
 The `environment` commands run the workflows that `deployments.lifecycle`
-names, to create, inspect and remove a whole environment.
+names, to create, inspect and remove a whole environment. They need `--env`.
 
 - `taito environment init`: prepare an environment.
 - `taito environment apply`: create or update an environment.

@@ -187,39 +187,39 @@ tasks:
 	inCluster("create", "secret", "generic", "demo-server", "--namespace", kubernetesNamespace, "--from-literal=JWT_SECRET=old-value")
 
 	t.Run("a dry run installs nothing", func(t *testing.T) {
-		if out := p.ok("", "helm", "upgrade", "--dry-run", "app"); !strings.Contains(out, "kind: Deployment") {
+		if out := p.ok("", "helm", "upgrade", "--env", "local", "--dry-run", "app"); !strings.Contains(out, "kind: Deployment") {
 			t.Fatalf("dry run: %s", out)
 		}
 
-		if out := p.taito("", "helm", "history", "app"); out.code == 0 {
+		if out := p.taito("", "helm", "history", "--env", "local", "app"); out.code == 0 {
 			t.Fatalf("a dry run installed the release: %s", out.stdout)
 		}
 	})
 
 	t.Run("apply", func(t *testing.T) {
-		p.ok("", "environment", "apply", "--image-tag", "v1")
+		p.ok("", "environment", "apply", "--env", "local", "--image-tag", "v1")
 
-		if got := p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
+		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
 			t.Fatalf("RELEASE_TAG in the pod: %q", got)
 		}
 	})
 
 	t.Run("status and show", func(t *testing.T) {
-		if out := p.ok("", "kubernetes", "status"); !strings.Contains(out, "demo-") {
+		if out := p.ok("", "kubernetes", "status", "--env", "local"); !strings.Contains(out, "demo-") {
 			t.Fatalf("status: %s", out)
 		}
 
-		if out := p.ok("", "kubernetes", "show", "web"); !strings.Contains(out, "kind: Deployment") {
+		if out := p.ok("", "kubernetes", "show", "--env", "local", "web"); !strings.Contains(out, "kind: Deployment") {
 			t.Fatalf("show: %s", out)
 		}
 	})
 
 	t.Run("info", func(t *testing.T) {
-		if out := p.ok("", "environment", "info"); !strings.Contains(out, "STATUS: deployed") {
+		if out := p.ok("", "environment", "info", "--env", "local"); !strings.Contains(out, "STATUS: deployed") {
 			t.Fatalf("info: %s", out)
 		}
 
-		text := p.ok("", "environment", "info", "--output", "json")
+		text := p.ok("", "environment", "info", "--env", "local", "--output", "json")
 
 		var results struct {
 			Steps []struct {
@@ -248,13 +248,13 @@ tasks:
 
 	t.Run("copy files", func(t *testing.T) {
 		p.write("seed.txt", "copied by taito\n")
-		p.ok("", "kubernetes", "copy-to", "web", "seed.txt", "/tmp/seed.txt")
+		p.ok("", "kubernetes", "copy-to", "--env", "local", "web", "seed.txt", "/tmp/seed.txt")
 
-		if got := p.ok("", "kubernetes", "exec", "web", "cat", "/tmp/seed.txt"); got != "copied by taito\n" {
+		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "cat", "/tmp/seed.txt"); got != "copied by taito\n" {
 			t.Fatalf("file in the pod: %q", got)
 		}
 
-		p.ok("", "kubernetes", "copy-from", "web", "/tmp/seed.txt", "back.txt")
+		p.ok("", "kubernetes", "copy-from", "--env", "local", "web", "/tmp/seed.txt", "back.txt")
 
 		if got := p.read("back.txt"); got != "copied by taito\n" {
 			t.Fatalf("file copied back: %q", got)
@@ -262,18 +262,18 @@ tasks:
 	})
 
 	t.Run("scale, wait and restart", func(t *testing.T) {
-		p.ok("", "kubernetes", "scale", "web", "2")
-		p.ok("", "kubernetes", "wait", "web")
+		p.ok("", "kubernetes", "scale", "--env", "local", "web", "2")
+		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 
-		first := strings.TrimSpace(p.ok("", "kubernetes", "exec", "web", "0", "hostname"))
-		second := strings.TrimSpace(p.ok("", "kubernetes", "exec", "web", "1", "hostname"))
+		first := strings.TrimSpace(p.ok("", "kubernetes", "exec", "--env", "local", "web", "0", "hostname"))
+		second := strings.TrimSpace(p.ok("", "kubernetes", "exec", "--env", "local", "web", "1", "hostname"))
 
 		if first == "" || second == "" || first >= second {
 			t.Fatalf("pods are not in name order: %q, %q", first, second)
 		}
 
-		p.ok("", "kubernetes", "restart", "web", "1")
-		p.ok("", "kubernetes", "wait", "web")
+		p.ok("", "kubernetes", "restart", "--env", "local", "web", "1")
+		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 
 		if pods := inCluster("get", "pods", "--namespace", kubernetesNamespace, "--output", "name"); strings.Contains(pods, second) {
 			t.Fatalf("pod %s is still there after restart:\n%s", second, pods)
@@ -282,7 +282,7 @@ tasks:
 
 	t.Run("upgrade after scale", func(t *testing.T) {
 		// Helm 4 does not take replicas back from kubectl by itself.
-		out := p.taito("", "helm", "upgrade", "app")
+		out := p.taito("", "helm", "upgrade", "--env", "local", "app")
 
 		if out.code == 0 || !strings.Contains(out.stderr, ".spec.replicas") || !strings.Contains(out.stderr, "forceConflicts: true") {
 			t.Fatalf("upgrade after scale: exit status %d\n%s", out.code, out.stderr)
@@ -290,7 +290,7 @@ tasks:
 
 		forced := strings.Replace(config, "install: true", "install: true\n      forceConflicts: true", 1)
 		p.write("taito.yaml", strings.Replace(forced, "__NAMESPACE__", kubernetesNamespace, 1))
-		p.ok("", "helm", "upgrade", "app")
+		p.ok("", "helm", "upgrade", "--env", "local", "app")
 
 		replicas := inCluster("get", "deployment", "demo", "--namespace", kubernetesNamespace, "--output", "jsonpath={.spec.replicas}")
 
@@ -300,27 +300,27 @@ tasks:
 	})
 
 	t.Run("history and rollback", func(t *testing.T) {
-		p.ok("", "helm", "upgrade", "app")
+		p.ok("", "helm", "upgrade", "--env", "local", "app")
 
 		// Without --image-tag the release has the tag of its values again.
-		if got := p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "none" {
+		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "none" {
 			t.Fatalf("RELEASE_TAG after upgrade: %q", got)
 		}
 
-		if out := p.ok("", "helm", "history", "app"); !strings.Contains(out, "superseded") || !strings.Contains(out, "deployed") {
+		if out := p.ok("", "helm", "history", "--env", "local", "app"); !strings.Contains(out, "superseded") || !strings.Contains(out, "deployed") {
 			t.Fatalf("history: %s", out)
 		}
 
-		p.ok("", "helm", "rollback", "app", "1")
-		p.ok("", "kubernetes", "wait", "web")
+		p.ok("", "helm", "rollback", "--env", "local", "app", "1")
+		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 
-		if got := p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
+		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
 			t.Fatalf("RELEASE_TAG after rollback: %q", got)
 		}
 	})
 
 	t.Run("status of everything", func(t *testing.T) {
-		out := p.ok("", "kubernetes", "status", "--all")
+		out := p.ok("", "kubernetes", "status", "--env", "local", "--all")
 
 		// The project has a selector, so the nodes are left out.
 		for _, want := range []string{"Ingress\n", "Jobs\n", "NOMINATED NODE", "demo-"} {
@@ -331,13 +331,13 @@ tasks:
 	})
 
 	t.Run("shell", func(t *testing.T) {
-		if out := p.ok("echo shell-in-$RELEASE_TAG\n", "kubernetes", "shell", "web"); !strings.Contains(out, "shell-in-v1") {
+		if out := p.ok("echo shell-in-$RELEASE_TAG\n", "kubernetes", "shell", "--env", "local", "web"); !strings.Contains(out, "shell-in-v1") {
 			t.Fatalf("shell: %s", out)
 		}
 	})
 
 	t.Run("logs follow until interrupted", func(t *testing.T) {
-		logs := p.start("kubernetes", "logs", "web")
+		logs := p.start("kubernetes", "logs", "--env", "local", "web")
 		logs.waitFor("started\n")
 
 		out := logs.interrupt()
@@ -349,7 +349,7 @@ tasks:
 	})
 
 	t.Run("forward", func(t *testing.T) {
-		forwarding := p.start("kubernetes", "forward", "web", "9000:8080")
+		forwarding := p.start("kubernetes", "forward", "--env", "local", "web", "9000:8080")
 		forwarding.waitFor("Forwarding from 127.0.0.1:9000")
 
 		page := docker(t, "run", "--rm", "--network", "container:"+forward, "busybox:1.37", "wget", "-q", "-O", "-", "http://127.0.0.1:9000/")
@@ -381,7 +381,7 @@ tasks:
 		}
 
 		// A database command starts the proxy itself, and stops it.
-		got := p.ok("SELECT 'started=' || current_database();", "database", "connect", "app")
+		got := p.ok("SELECT 'started=' || current_database();", "database", "connect", "--env", "local", "app")
 
 		if !strings.Contains(got, "started=postgres") {
 			t.Fatalf("query through a proxy of its own: %q", got)
@@ -390,7 +390,7 @@ tasks:
 		forwardStopped()
 
 		// Under a proxy that runs already, it starts none.
-		got = p.ok("SELECT 'through=' || current_database();", "database", "proxy", "app", "--", taitoBinary, "database", "connect", "app")
+		got = p.ok("SELECT 'through=' || current_database();", "database", "proxy", "--env", "local", "app", "--", taitoBinary, "database", "connect", "--env", "local", "app")
 
 		if !strings.Contains(got, "through=postgres") {
 			t.Fatalf("query through the proxy: %q", got)
@@ -399,7 +399,7 @@ tasks:
 		forwardStopped()
 
 		// Any command runs while the proxy is up, and the port can differ.
-		got = p.ok("", "database", "proxy", "app", "6000", "--", "psql", "--host", "127.0.0.1", "--port", "6000", "--username", "postgres",
+		got = p.ok("", "database", "proxy", "--env", "local", "app", "6000", "--", "psql", "--host", "127.0.0.1", "--port", "6000", "--username", "postgres",
 			"--tuples-only", "--command", "SELECT 'command=' || 6 * 7")
 
 		if !strings.Contains(got, "command=42") {
@@ -423,12 +423,12 @@ tasks:
 		p.setenv("KUBECONFIG", filepath.Join(p.root, "kubeconfig"))
 		p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
 
-		if got := p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
+		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
 			t.Fatalf("RELEASE_TAG in the pod: %q", got)
 		}
 
 		port := freePort(t)
-		forwarding := p.start("kubernetes", "forward", "web", port+":8080")
+		forwarding := p.start("kubernetes", "forward", "--env", "local", "web", port+":8080")
 		forwarding.waitFor("Forwarding from 127.0.0.1:" + port)
 
 		// Docker on macOS brings a port of the host network to this
@@ -459,7 +459,7 @@ tasks:
 		// The proxy and the client run in containers of their own, and
 		// meet at the port of this computer.
 		port = freePort(t)
-		got := p.ok("", "database", "proxy", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
+		got := p.ok("", "database", "proxy", "--env", "local", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
 			"--tuples-only", "--command", "SELECT 'container=' || 6 * 7")
 
 		if !strings.Contains(got, "container=42") {
@@ -492,7 +492,7 @@ tasks:
 		p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
 
 		port := freePort(t)
-		forwarding := p.start("kubernetes", "forward", "web", port+":8080")
+		forwarding := p.start("kubernetes", "forward", "--env", "local", "web", port+":8080")
 		forwarding.waitFor("Forwarding from 0.0.0.0:" + port)
 
 		response, err := http.Get("http://127.0.0.1:" + port + "/")
@@ -519,7 +519,7 @@ tasks:
 		}
 
 		port = freePort(t)
-		got := p.ok("", "database", "proxy", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
+		got := p.ok("", "database", "proxy", "--env", "local", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
 			"--tuples-only", "--command", "SELECT 'published=' || 6 * 7")
 
 		if !strings.Contains(got, "published=42") {
@@ -544,7 +544,7 @@ tasks:
 
 		p.setenv("SHELL", filepath.Join(p.root, "editor", "sh"))
 		p.setenv("KUBE_EDITOR", filepath.Join(p.root, "editor", "sed")+" -i 's/terminationGracePeriodSeconds: 1$/terminationGracePeriodSeconds: 2/'")
-		p.ok("", "kubernetes", "edit", "web")
+		p.ok("", "kubernetes", "edit", "--env", "local", "web")
 
 		grace := inCluster("get", "deployment", "demo", "--namespace", kubernetesNamespace, "--output",
 			"jsonpath={.spec.template.spec.terminationGracePeriodSeconds}")
@@ -555,55 +555,63 @@ tasks:
 	})
 
 	t.Run("secrets", func(t *testing.T) {
-		if got := p.ok("", "secret", "read", "jwt"); got != "old-value" {
+		// Without --env a command runs in local, and never reaches the
+		// cluster, also when it is the one of local.
+		for _, args := range [][]string{{"secret", "read", "jwt"}, {"kubernetes", "status"}, {"helm", "history", "app"}} {
+			if out := p.taito("", args...); out.code != 2 || !strings.Contains(out.stderr, "pass --env") {
+				t.Fatalf("%v without --env: %d\n%s", args, out.code, out.stderr)
+			}
+		}
+
+		if got := p.ok("", "secret", "read", "--env", "local", "jwt"); got != "old-value" {
 			t.Fatalf("secret: %q", got)
 		}
 
 		// The value is stored as it is, with its line break.
-		p.ok("new value\n", "secret", "write", "jwt")
+		p.ok("new value\n", "secret", "write", "--env", "local", "jwt")
 
-		if got := p.ok("", "secret", "read", "jwt"); got != "new value\n" {
+		if got := p.ok("", "secret", "read", "--env", "local", "jwt"); got != "new value\n" {
 			t.Fatalf("secret after write: %q", got)
 		}
 
-		p.ok("", "secret", "read", "--file", "tmp/jwt", "jwt")
+		p.ok("", "secret", "read", "--env", "local", "--file", "tmp/jwt", "jwt")
 
 		if got := p.read("tmp/jwt"); got != "new value\n" {
 			t.Fatalf("secret file: %q", got)
 		}
 
 		// A missing secret is created only when asked.
-		if out := p.taito("value", "secret", "write", "api-key"); out.code == 0 {
+		if out := p.taito("value", "secret", "write", "--env", "local", "api-key"); out.code == 0 {
 			t.Fatal("wrote a secret that does not exist")
 		}
 
-		p.ok("value", "secret", "write", "--create", "api-key")
+		p.ok("value", "secret", "write", "--env", "local", "--create", "api-key")
 
-		if got := p.ok("", "secret", "read", "api-key"); got != "value" {
+		if got := p.ok("", "secret", "read", "--env", "local", "api-key"); got != "value" {
 			t.Fatalf("created secret: %q", got)
 		}
 
 		// Generate adds a key to that secret, and keeps a value unless
 		// told to replace it.
-		p.ok("", "secret", "generate", "session")
+		p.ok("", "secret", "generate", "--env", "local", "session")
 
-		first := p.ok("", "secret", "read", "session")
+		first := p.ok("", "secret", "read", "--env", "local", "session")
 
 		if len(first) != 40 {
 			t.Fatalf("generated secret: %q", first)
 		}
 
-		if out := p.taito("", "secret", "generate", "session"); out.code == 0 {
+		if out := p.taito("", "secret", "generate", "--env", "local", "session"); out.code == 0 {
 			t.Fatal("replaced a secret without --replace")
 		}
 
-		p.ok("", "secret", "generate", "--replace", "--type", "uuid", "session")
+		p.ok("", "secret", "generate", "--env", "local", "--replace", "--type", "uuid", "session")
 
-		if got := p.ok("", "secret", "read", "session"); len(got) != 36 || got == first {
+		if got := p.ok("", "secret", "read", "--env", "local", "session"); len(got) != 36 || got == first {
 			t.Fatalf("replaced secret: %q", got)
 		}
 
-		if got := p.ok("", "secret", "read", "api-key"); got != "value" {
+		if got := p.ok("", "secret", "read", "--env", "local", "api-key"); got != "value" {
 			t.Fatalf("other key after generate: %q", got)
 		}
 	})
@@ -611,32 +619,32 @@ tasks:
 	// A task gets the secrets of secretRefs from their store, also in a
 	// container, and needs the variables of secretEnv from its caller.
 	t.Run("tasks with secrets", func(t *testing.T) {
-		if out := p.taito("", "task", "run", "show-key"); out.code == 0 || !strings.Contains(out.stderr, "requires environment variable CALLER_TOKEN") {
+		if out := p.taito("", "task", "run", "--env", "local", "show-key"); out.code == 0 || !strings.Contains(out.stderr, "requires environment variable CALLER_TOKEN") {
 			t.Fatalf("task without its variable: %d\n%s", out.code, out.stderr)
 		}
 
 		p.setenv("CALLER_TOKEN", "from-the-caller")
 
-		if got := p.ok("", "task", "run", "show-key"); got != "value/from-the-caller" {
+		if got := p.ok("", "task", "run", "--env", "local", "show-key"); got != "value/from-the-caller" {
 			t.Fatalf("task with secrets: %q", got)
 		}
 
 		p.dockerClient()
 
-		if got := p.ok("", "task", "run", "boxed-key"); got != "value" {
+		if got := p.ok("", "task", "run", "--env", "local", "boxed-key"); got != "value" {
 			t.Fatalf("container task with a secret: %q", got)
 		}
 
 		// A plan names the bindings and reads nothing.
-		if out := p.ok("", "--plan", "--verbose", "task", "run", "show-key"); !strings.Contains(out, "API_KEY") || strings.Contains(out, "value/") {
+		if out := p.ok("", "--plan", "--verbose", "task", "run", "--env", "local", "show-key"); !strings.Contains(out, "API_KEY") || strings.Contains(out, "value/") {
 			t.Fatalf("plan of a task with secrets: %s", out)
 		}
 	})
 
 	t.Run("destroy", func(t *testing.T) {
-		p.ok("", "environment", "destroy", "--yes")
+		p.ok("", "environment", "destroy", "--env", "local", "--yes")
 
-		if out := p.taito("", "helm", "history", "app"); out.code == 0 {
+		if out := p.taito("", "helm", "history", "--env", "local", "app"); out.code == 0 {
 			t.Fatalf("the release is still there: %s", out.stdout)
 		}
 	})
@@ -662,18 +670,18 @@ tasks:
 		tag := func() string {
 			t.Helper()
 
-			return strings.TrimSpace(p.ok("", "kubernetes", "exec", "web", "printenv", "RELEASE_TAG"))
+			return strings.TrimSpace(p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"))
 		}
 
-		if out := p.ok("", "helm", "upgrade", "--dry-run", "app"); !strings.Contains(out, "kind: Deployment") {
+		if out := p.ok("", "helm", "upgrade", "--env", "local", "--dry-run", "app"); !strings.Contains(out, "kind: Deployment") {
 			t.Fatalf("dry run: %s", out)
 		}
 
-		if out := p.taito("", "helm", "history", "app"); out.code == 0 {
+		if out := p.taito("", "helm", "history", "--env", "local", "app"); out.code == 0 {
 			t.Fatalf("a dry run installed the release: %s", out.stdout)
 		}
 
-		p.ok("", "environment", "apply", "--image-tag", "v1")
+		p.ok("", "environment", "apply", "--env", "local", "--image-tag", "v1")
 
 		if got := tag(); got != "v1" {
 			t.Fatalf("RELEASE_TAG in the pod: %q", got)
@@ -688,7 +696,7 @@ tasks:
 			}
 		}
 
-		text := p.ok("", "environment", "info", "--output", "json")
+		text := p.ok("", "environment", "info", "--env", "local", "--output", "json")
 
 		if err := json.Unmarshal([]byte(text), &results); err != nil || len(results.Steps) != 1 ||
 			results.Steps[0].Result.Name != "demo" || results.Steps[0].Result.Info.Status != "deployed" {
@@ -696,9 +704,9 @@ tasks:
 		}
 
 		// The upgrade takes replicas back from kubectl without a conflict.
-		p.ok("", "kubernetes", "scale", "web", "2")
-		p.ok("", "kubernetes", "wait", "web")
-		p.ok("", "helm", "upgrade", "app")
+		p.ok("", "kubernetes", "scale", "--env", "local", "web", "2")
+		p.ok("", "kubernetes", "wait", "--env", "local", "web")
+		p.ok("", "helm", "upgrade", "--env", "local", "app")
 
 		replicas := inCluster("get", "deployment", "demo", "--namespace", namespace, "--output", "jsonpath={.spec.replicas}")
 
@@ -710,27 +718,27 @@ tasks:
 			t.Fatalf("RELEASE_TAG after upgrade: %q", got)
 		}
 
-		p.ok("", "helm", "rollback", "app", "1")
-		p.ok("", "kubernetes", "wait", "web")
+		p.ok("", "helm", "rollback", "--env", "local", "app", "1")
+		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 
 		if got := tag(); got != "v1" {
 			t.Fatalf("RELEASE_TAG after rollback: %q", got)
 		}
 
-		if out := p.ok("", "helm", "history", "app"); !strings.Contains(out, "superseded") || !strings.Contains(out, "Rollback to 1") {
+		if out := p.ok("", "helm", "history", "--env", "local", "app"); !strings.Contains(out, "superseded") || !strings.Contains(out, "Rollback to 1") {
 			t.Fatalf("history: %s", out)
 		}
 
 		forced := strings.Replace(config, "install: true", "install: true\n      forceConflicts: true", 1)
 		p.write("taito.yaml", strings.Replace(forced, "__NAMESPACE__", namespace, 1))
 
-		if out := p.taito("", "helm", "upgrade", "app"); out.code == 0 || !strings.Contains(out.stderr, "unknown flag: --force-conflicts") {
+		if out := p.taito("", "helm", "upgrade", "--env", "local", "app"); out.code == 0 || !strings.Contains(out.stderr, "unknown flag: --force-conflicts") {
 			t.Fatalf("upgrade with forceConflicts: exit status %d\n%s", out.code, out.stderr)
 		}
 
-		p.ok("", "environment", "destroy", "--yes")
+		p.ok("", "environment", "destroy", "--env", "local", "--yes")
 
-		if out := p.taito("", "helm", "history", "app"); out.code == 0 {
+		if out := p.taito("", "helm", "history", "--env", "local", "app"); out.code == 0 {
 			t.Fatalf("the release is still there: %s", out.stdout)
 		}
 	})

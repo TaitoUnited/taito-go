@@ -28,6 +28,7 @@ const KB_SIDEBAR = [
     items: [
       'guides/troubleshooting',
       'kb/environment-not-defined',
+      'kb/needs-an-environment',
       'kb/configure-compose',
       'kb/target-not-configured',
       'kb/missing-tool',

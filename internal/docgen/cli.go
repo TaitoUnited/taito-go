@@ -18,6 +18,9 @@ const (
 	// AnnotationForwards marks commands that pass the arguments after
 	// their first one on to another tool.
 	AnnotationForwards = "taito/forwards"
+	// AnnotationRemote marks commands that always reach a remote
+	// environment, and so need --env.
+	AnnotationRemote = "taito/remote"
 )
 
 // link is a link to another page of the site, by root-relative path.

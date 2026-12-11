@@ -128,6 +128,20 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 		return usageErrorf(cmd, "%s does not support --output json", synopsis(cmd))
 	}
 
+	// A command that names no environment runs in local, and never
+	// reaches a remote one.
+	// A taito option among the arguments that a command passes on, such
+	// as --env after the target, is reported as misplaced first.
+	if cmd.Annotations[annotationRemote] != "" && app.env == "" {
+		if cmd.Annotations[annotationForwards] != "" {
+			if err := app.checkPassedOptions(cmd, args); err != nil {
+				return err
+			}
+		}
+
+		return app.needsEnvironment(cmd, args)
+	}
+
 	app.Runner = process.Use(app.Runner)
 
 	if app.verbose {

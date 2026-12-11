@@ -131,6 +131,10 @@ type Effective struct {
 	Path        string
 	Directory   string
 	Environment string
+	// Implicit reports that the command named no environment, so that
+	// Environment is LocalEnvironment by default. Such a command never
+	// reaches a remote provider; see RemoteStore and Database.RemoteProxy.
+	Implicit    bool
 	Version     int
 	CloudRun    *CloudRun
 	Databases   map[string]Database
@@ -328,6 +332,7 @@ const LocalEnvironment = "local"
 // validates the result. An empty name is LocalEnvironment, which needs no
 // entry under environments: without one it is the base configuration.
 func (file File) Resolve(name string) (Effective, error) {
+	implicit := name == ""
 	name = cmp.Or(name, LocalEnvironment)
 	overlay, found := file.environments[name]
 
@@ -335,7 +340,10 @@ func (file File) Resolve(name string) (Effective, error) {
 		return Effective{}, file.undefinedEnvironment(name)
 	}
 
-	return file.resolve(name, overlay)
+	config, err := file.resolve(name, overlay)
+	config.Implicit = implicit && err == nil
+
+	return config, err
 }
 
 // ResolveBase resolves the base configuration, without the overrides of

@@ -17,6 +17,11 @@ Each step runs a Terraform module, a Helm release or a
 [project task](/extend/tasks/). The `taito environment` commands run
 workflows too, through `deployments.lifecycle`.
 
+`taito deploy` and the `taito environment` commands always need `--env`, also
+with `--plan` and `--dry-run`. Without it, they fail before they run anything
+and ask for one, so that a deployment never reaches an environment that you
+did not name. To deploy to a local cluster, pass `--env local`.
+
 ## Before you start
 
 - You have configured the [Terraform modules](/guides/deploy/terraform/) and

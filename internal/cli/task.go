@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -87,6 +88,13 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 
 	if err != nil {
 		return err
+	}
+
+	// The plan reads no secret, but fails like the task would.
+	for _, name := range sortedKeys(plan.secretRefs) {
+		if err := ops.CheckSecret(plan.config, plan.secretRefs[name]); err != nil {
+			return fmt.Errorf("resolve %s for task %q: %w", name, plan.name, err)
+		}
 	}
 
 	report := taskReport{

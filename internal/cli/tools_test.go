@@ -18,7 +18,7 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 	t.Setenv(toolsModeVariable, "container")
 	t.Setenv(toolsNetworkVariable, "host")
 
-	out := invoke(t, config, "kubernetes", "scale", "web", "3")
+	out := invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3")
 
 	if out.err != nil || len(out.runner.Calls) == 0 {
 		t.Fatalf("scale: %v", out.err)
@@ -35,7 +35,7 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 	}
 
 	// A plan shows the tool commands, and names the image they run in.
-	if out := invoke(t, config, "kubernetes", "scale", "web", "3", "--plan"); out.err != nil || len(out.runner.Calls) != 0 ||
+	if out := invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3", "--plan"); out.err != nil || len(out.runner.Calls) != 0 ||
 		!strings.Contains(out.stdout, "Tools image    example.com/tools:1\n") || !strings.Contains(out.stdout, `["kubectl" `) {
 		t.Errorf("plan: %v\n%s", out.err, out.stdout)
 	}
@@ -43,7 +43,7 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 	// TAITO_TOOLS_IMAGE overrides tools.image.
 	t.Setenv(toolsImageVariable, "local/tools:dev")
 
-	out = invoke(t, config, "kubernetes", "scale", "web", "3")
+	out = invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3")
 
 	if out.err != nil || !strings.Contains(out.runner.Text(), "--entrypoint kubectl local/tools:dev ") {
 		t.Fatalf("scale with %s: %v\n%s", toolsImageVariable, out.err, out.runner.Text())
@@ -52,7 +52,7 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 	// Without an image a tool cannot run, and a command without tools can.
 	t.Setenv(toolsImageVariable, "")
 
-	out = invoke(t, fixtureConfig, "kubernetes", "scale", "web", "3")
+	out = invoke(t, fixtureConfig, "kubernetes", "scale", "--env", "local", "web", "3")
 
 	if out.err == nil || !strings.Contains(out.err.Error(), "container mode needs a tools image") {
 		t.Errorf("scale without an image: %v", out.err)
@@ -65,7 +65,7 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 	// On the host nothing is wrapped.
 	t.Setenv(toolsModeVariable, "host")
 
-	out = invoke(t, config, "kubernetes", "scale", "web", "3")
+	out = invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3")
 
 	if out.err != nil || out.runner.Calls[0].Arguments[0] != "kubectl" {
 		t.Errorf("host mode: %v, %s", out.err, out.runner.Text())
@@ -186,7 +186,7 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 	first := func(config string) string {
 		t.Helper()
 
-		out := invoke(t, config, "kubernetes", "scale", "web", "3")
+		out := invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3")
 
 		if out.err != nil || len(out.runner.Calls) == 0 {
 			t.Fatalf("scale: %v", out.err)
@@ -209,7 +209,7 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 	found := lookPath
 	lookPath = func(string) (string, error) { return "", os.ErrNotExist }
 
-	out := invoke(t, withImage, "kubernetes", "scale", "web", "3")
+	out := invoke(t, withImage, "kubernetes", "scale", "--env", "local", "web", "3")
 
 	lookPath = found
 

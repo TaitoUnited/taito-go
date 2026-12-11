@@ -101,7 +101,7 @@ deployments:
 		p.write("infra/main.tf", "output \"greeting\" {\n  value = \"from the container\"\n}\n")
 
 		// terraform init runs first and must leave the answer for apply.
-		if out := p.ok("yes\n", "terraform", "module", "apply", "infra"); !strings.Contains(out, "from the container") {
+		if out := p.ok("yes\n", "terraform", "module", "apply", "--env", "local", "infra"); !strings.Contains(out, "from the container") {
 			t.Fatalf("apply: %s", out)
 		}
 	})

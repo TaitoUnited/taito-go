@@ -36,6 +36,7 @@ func (app *App) deployCommand() *cobra.Command {
 		),
 		args:    cobra.ExactArgs(1),
 		plan:    true,
+		remote:  true,
 		targets: workflowTargets,
 		flags:   options.bind,
 		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
@@ -48,7 +49,7 @@ func (app *App) terraformCommand() *cobra.Command {
 	action := func(use, short, long, example string) *cobra.Command {
 		return app.command(spec{
 			use: use, short: short, long: long, example: example,
-			args: cobra.ExactArgs(1), targets: terraformTargets,
+			args: cobra.ExactArgs(1), targets: terraformTargets, remote: true,
 			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
 				return ops.Terraform(config, args[0], cmd.Name(), "")
 			},
@@ -78,7 +79,7 @@ func (app *App) helmCommand() *cobra.Command {
 
 	action := func(use, short string, args cobra.PositionalArgs, flags func(*pflag.FlagSet), example string) *cobra.Command {
 		return app.command(spec{
-			use: use, short: short, args: args, flags: flags, example: example, targets: helmTargets,
+			use: use, short: short, args: args, flags: flags, example: example, targets: helmTargets, remote: true,
 			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
 				switch cmd.Name() {
 				case "history":
@@ -122,6 +123,9 @@ func (app *App) imageCommand() *cobra.Command {
 	action := func(use, short, example string) *cobra.Command {
 		return app.command(spec{
 			use: use, short: short, example: example, args: cobra.ExactArgs(1), targets: imageTargets,
+			// Promote changes a registry; bake builds locally, and the Bake
+			// file decides whether it pushes.
+			remote: use == "promote TARGET",
 			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
 				step, err := ops.Image(config, cmd.Name(), args[0])
 

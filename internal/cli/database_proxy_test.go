@@ -76,7 +76,7 @@ databases:
 		return result{stdout.String(), stderr.String(), err, runner}, string(forwarded)
 	}
 
-	out, forwarded := invokeProxy(false, "database", "status", "app")
+	out, forwarded := invokeProxy(false, "database", "status", "--env", "local", "app")
 
 	if out.err != nil {
 		t.Fatal(out.err, out.stderr)
@@ -102,10 +102,10 @@ databases:
 			active string
 			args   []string
 		}{
-			"open port":    {true, "", []string{"database", "status", "app"}},
-			"proxy active": {false, "true", []string{"database", "status", "app"}},
-			"remote host":  {false, "", []string{"database", "status", "direct"}},
-			"plan":         {false, "", []string{"database", "status", "--plan", "app"}},
+			"open port":    {true, "", []string{"database", "status", "--env", "local", "app"}},
+			"proxy active": {false, "true", []string{"database", "status", "--env", "local", "app"}},
+			"remote host":  {false, "", []string{"database", "status", "--env", "local", "direct"}},
+			"plan":         {false, "", []string{"database", "status", "--env", "local", "--plan", "app"}},
 		} {
 			t.Setenv(database.ProxyActive, test.active)
 
@@ -173,7 +173,7 @@ databases:
 
 	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
 
-	if err := run(context.Background(), app, []string{"database", "proxy", "app", "6000", "--", "client"}); err != nil {
+	if err := run(context.Background(), app, []string{"database", "proxy", "--env", "local", "app", "6000", "--", "client"}); err != nil {
 		t.Fatal(err, stderr.String())
 	}
 

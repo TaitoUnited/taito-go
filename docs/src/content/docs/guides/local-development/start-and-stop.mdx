@@ -150,6 +150,18 @@ Without `--env`, the commands run in `local`, as Taito CLI 1.x did:
 taito compose start --detach
 ```
 
+A command without `--env` never reaches a remote provider, so a remote
+section that `local` inherits from the base configuration, such as a Helm
+release, makes the command that uses it ask for `--env` instead of acting on
+`dev`.
+
+The local secrets of a migrated project stay in the files under `secrets/`
+where Taito CLI 1.x keeps them, and `taito config migrate` maps them to
+`file` stores, so `taito secret read` and the tasks that use them work
+without `--env`. Keep `secrets/` in `.gitignore`: `taito config validate`
+warns when Git does not ignore the file of a secret. See
+[Secret stores](/guides/secrets/secret-stores/#keep-secret-files-out-of-git).
+
 A project without a `legacy` section gets no variables from Taito. Docker
 Compose reads them from your shell and from the `.env` file next to the
 Compose file.

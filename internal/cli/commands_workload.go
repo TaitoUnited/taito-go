@@ -209,7 +209,7 @@ func (app *App) composeSteps(config project.Effective, request compose.Request) 
 func (app *App) cloudRunCommand() *cobra.Command {
 	action := func(use, short string, args cobra.PositionalArgs, example string) *cobra.Command {
 		return app.command(spec{
-			use: use, short: short, args: args, example: example, plan: true, targets: cloudRunTargets,
+			use: use, short: short, args: args, example: example, plan: true, remote: true, targets: cloudRunTargets,
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				target := ""
 
@@ -283,7 +283,7 @@ func (app *App) kubernetesCommand() *cobra.Command {
 
 	workload := func(use, short string, args cobra.PositionalArgs, passthrough bool, example string) *cobra.Command {
 		return app.command(spec{
-			use: use, short: short, args: args, passthrough: passthrough, example: example, plan: true, targets: kubernetesTargets,
+			use: use, short: short, args: args, passthrough: passthrough, example: example, plan: true, remote: true, targets: kubernetesTargets,
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				return app.runKubernetes(cmd, config, args[0], args[1:])
 			},
@@ -292,7 +292,7 @@ func (app *App) kubernetesCommand() *cobra.Command {
 
 	return app.group("kubernetes", "Troubleshoot Kubernetes workloads from taito.yaml",
 		app.command(spec{
-			use: "status", short: "Show the pods and jobs of the project", args: cobra.NoArgs, plan: true,
+			use: "status", short: "Show the pods and jobs of the project", args: cobra.NoArgs, plan: true, remote: true,
 			long: "Status lists the cron jobs and pods that match kubernetes.selector in the namespace of the\n" +
 				"environment, with pod details and resource usage. Without kubernetes.selector it lists everything\n" +
 				"in the namespace. --all adds ingresses and jobs, and nodes when there is no kubernetes.selector.\n" +

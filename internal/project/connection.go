@@ -234,6 +234,21 @@ type LocalProxy struct {
 	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"the port of the database"`
 }
 
+// RemoteProxy names the proxy of db that reaches a remote database, such
+// as "a Cloud SQL proxy", or is empty without one.
+func (db Database) RemoteProxy() string {
+	switch {
+	case db.Proxy == nil:
+		return ""
+	case db.Proxy.CloudSQL != nil:
+		return "a Cloud SQL proxy"
+	case db.Proxy.Kubernetes != nil:
+		return "a Kubernetes proxy"
+	}
+
+	return ""
+}
+
 // CloudSQLProxy forwards a Google Cloud SQL instance.
 type CloudSQLProxy struct {
 	// Project is the Google Cloud project of the instance.
@@ -295,13 +310,41 @@ func (proxy *DatabaseProxy) validate(alias string) error {
 }
 
 // Secret tells where the value of a secret is stored. Set exactly one
-// provider.
+// provider. Google and Kubernetes are remote stores, which a command
+// reaches only when `--env` is given; `file` is local.
 type Secret struct {
 	// Kubernetes stores the value in a key of a Kubernetes secret in the
 	// namespace of the `kubernetes` section.
 	Kubernetes *KubernetesSecret `yaml:"kubernetes"`
 	// Google stores the value in Google Secret Manager.
 	Google *GoogleSecret `yaml:"google"`
+	// File stores the value in a file of the project, such as one under the
+	// `secrets` directory that Taito CLI 1.x uses for the local
+	// environment. Keep the file out of Git.
+	File *FileSecret `yaml:"file"`
+}
+
+// FileSecret is a file that holds the value of a secret, exactly as
+// stored: `taito secret write` adds no newline.
+type FileSecret struct {
+	// Path is the file, relative to the project root, such as
+	// `secrets/local/shop-local-api-key.secret`. It must stay inside the
+	// project. Taito creates the file with mode 0600, and its directory
+	// with mode 0700.
+	Path string `yaml:"path" schema:"required,pattern=relativePath"`
+}
+
+// RemoteStore names the store of a secret that is not on this computer,
+// such as "Google Secret Manager", or is empty for a local store.
+func (ref Secret) RemoteStore() string {
+	switch {
+	case ref.Google != nil:
+		return "Google Secret Manager"
+	case ref.Kubernetes != nil:
+		return "a Kubernetes secret"
+	}
+
+	return ""
 }
 
 // KubernetesSecret is a key of a Kubernetes secret.
@@ -483,8 +526,20 @@ func validateSecrets(secrets map[string]Secret) error {
 }
 
 func (ref Secret) validate(alias string) error {
-	if (ref.Kubernetes == nil) == (ref.Google == nil) {
+	providers := 0
+
+	for _, set := range []bool{ref.Kubernetes != nil, ref.Google != nil, ref.File != nil} {
+		if set {
+			providers++
+		}
+	}
+
+	if providers != 1 {
 		return fmt.Errorf("secrets entry %q needs one provider", alias)
+	}
+
+	if file := ref.File; file != nil && !localPath(file.Path) {
+		return fmt.Errorf("secrets entry %q needs a file path inside the project, relative to its root", alias)
 	}
 
 	if kube := ref.Kubernetes; kube != nil && (!ValidName(kube.Name) || !ValidName(kube.Key)) {

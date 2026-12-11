@@ -9,6 +9,11 @@ Give a database a `proxy` when your computer cannot reach it directly, and
 `postgresTLS` or `mysqlTLS` when its server requires TLS. Both are settings of
 a database under `databases`, and you usually set them per environment.
 
+A database with a `cloudSQL` or `kubernetes` proxy is remote, so the database
+commands need `--env` for it. Without `--env`, they run in `local` and fail
+with `database "app" is reached through a Cloud SQL proxy; pass --env to reach
+it`. The examples on this page use `dev`.
+
 ## Before you start
 
 - You know how the database commands and `taito database proxy` work
@@ -46,7 +51,7 @@ a database under `databases`, and you usually set them per environment.
 2. Check the proxy command:
 
    ```bash
-   taito database proxy --plan app
+   taito database proxy --env dev --plan app
    ```
 
    The proxy listens on the loopback address only:
@@ -59,7 +64,7 @@ a database under `databases`, and you usually set them per environment.
    client:
 
    ```bash
-   taito database connect app
+   taito database connect --env dev app
    ```
 
    It prints `Starting the proxy of database "app" on 127.0.0.1:5433.` and
@@ -68,7 +73,7 @@ a database under `databases`, and you usually set them per environment.
 </Steps>
 
 To keep the proxy open for GUI tools and other clients, run
-`taito database proxy app` instead. It prints the log of the proxy, including
+`taito database proxy --env dev app` instead. It prints the log of the proxy, including
 `ready for new connections`.
 
 ## Choose a proxy provider

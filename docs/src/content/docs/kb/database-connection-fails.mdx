@@ -16,6 +16,18 @@ taito database connect --env dev --plan app
 taito config explain --env dev
 ```
 
+## The database is remote and you gave no --env
+
+```text
+taito: database "app" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito database connect --env dev app
+Run 'taito database connect --help' for usage.
+```
+
+A command without `--env` runs in `local` and never reaches a remote
+database. A database with a `cloudSQL` or `kubernetes` proxy, or with a
+password in a remote secret store, needs `--env`. Nothing ran. See
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+
 ## The password variable is not set
 
 ```text

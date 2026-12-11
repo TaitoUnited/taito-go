@@ -9,6 +9,8 @@ Create the resources of a remote environment, such as `dev` or `prod`, with
 two commands. `taito environment init` and `taito environment apply` run the
 deployment workflows that `deployments.lifecycle` names in `taito.yaml`. A
 workflow is an ordered list of Terraform modules, Helm releases and tasks.
+Both need `--env`, also with `--plan`: without it they fail and ask for one,
+because an environment command never acts on `local` unless you name it.
 
 ## Before you start
 

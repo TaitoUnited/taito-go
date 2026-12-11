@@ -16,8 +16,8 @@ the migrations directory of a database, with the connection settings of
   have `sqitch` with the driver of your database (PostgreSQL or MySQL).
 - You can connect to the database; see
   [Connect and proxy](/guides/databases/connect/). For a remote database,
-  `deploy`, `revert`, `rebase` and `log` start its proxy themselves. `add`
-  needs no proxy.
+  `deploy`, `revert`, `rebase` and `log` start its proxy themselves, and need
+  `--env`. `add` never connects, so it needs no proxy and no `--env`.
 - The migrations directory is a Sqitch project: it has a `sqitch.conf` and a
   `sqitch.plan`. Create one with `sqitch init`, for example
   `sqitch init example --engine pg` in the directory.

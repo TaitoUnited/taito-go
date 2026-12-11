@@ -71,7 +71,7 @@ deployments:
 	}) {
 		t.Helper()
 
-		text := p.ok("", "environment", action, "--output", "json")
+		text := p.ok("", "environment", action, "--env", "local", "--output", "json")
 
 		var results struct {
 			Workflow string
@@ -93,7 +93,7 @@ deployments:
 	}
 
 	t.Run("a dry run changes nothing", func(t *testing.T) {
-		if out := p.ok("", "environment", "apply", "--dry-run"); !strings.Contains(out, "Plan: 1 to add") {
+		if out := p.ok("", "environment", "apply", "--env", "local", "--dry-run"); !strings.Contains(out, "Plan: 1 to add") {
 			t.Fatalf("dry run: %s", out)
 		}
 
@@ -103,7 +103,7 @@ deployments:
 	})
 
 	t.Run("apply", func(t *testing.T) {
-		p.ok("", "environment", "apply", "--image-tag", "v1")
+		p.ok("", "environment", "apply", "--env", "local", "--image-tag", "v1")
 
 		if _, err := os.Stat(state); err != nil {
 			t.Fatalf("apply wrote no state at %s: %v", state, err)
@@ -111,7 +111,7 @@ deployments:
 	})
 
 	t.Run("output and info", func(t *testing.T) {
-		text := p.ok("", "environment", "output")
+		text := p.ok("", "environment", "output", "--env", "local")
 
 		if !strings.Contains(text, `image_tag = "v1"`) || !strings.Contains(text, "token = <sensitive>") {
 			t.Fatalf("output: %s", text)
@@ -131,11 +131,11 @@ deployments:
 	})
 
 	t.Run("module commands", func(t *testing.T) {
-		if out := p.ok("", "terraform", "module", "plan", "app"); !strings.Contains(out, "No changes") && !strings.Contains(out, "image_tag") {
+		if out := p.ok("", "terraform", "module", "plan", "--env", "local", "app"); !strings.Contains(out, "No changes") && !strings.Contains(out, "image_tag") {
 			t.Fatalf("module plan: %s", out)
 		}
 
-		p.ok("", "terraform", "module", "apply", "app")
+		p.ok("", "terraform", "module", "apply", "--env", "local", "app")
 
 		// Without --image-tag the variable has its default again.
 		if _, result := outputs("output"); result["image_tag"].Value == nil || *result["image_tag"].Value != "none" {
@@ -145,11 +145,11 @@ deployments:
 
 	t.Run("destroy", func(t *testing.T) {
 		// Without a terminal, a teardown needs --yes.
-		if out := p.taito("", "environment", "destroy"); out.code != 2 || !strings.Contains(out.stderr, "--yes") {
+		if out := p.taito("", "environment", "destroy", "--env", "local"); out.code != 2 || !strings.Contains(out.stderr, "--yes") {
 			t.Fatalf("destroy without --yes: exit status %d: %s", out.code, out.stderr)
 		}
 
-		p.ok("", "environment", "destroy", "--yes")
+		p.ok("", "environment", "destroy", "--env", "local", "--yes")
 
 		if _, result := outputs("output"); len(result) != 0 {
 			t.Fatalf("outputs after destroy: %+v", result)
@@ -200,7 +200,7 @@ tasks:
 	state := filepath.Join(p.root, "shared", "configured.tfstate")
 
 	// A dry run plans the module, and runs neither the importer nor a task.
-	if out := p.ok("", "environment", "apply", "--dry-run"); !strings.Contains(out, "Plan: 1 to add") {
+	if out := p.ok("", "environment", "apply", "--env", "local", "--dry-run"); !strings.Contains(out, "Plan: 1 to add") {
 		t.Fatalf("dry run: %s", out)
 	}
 
@@ -210,7 +210,7 @@ tasks:
 		}
 	}
 
-	p.ok("", "environment", "apply")
+	p.ok("", "environment", "apply", "--env", "local")
 
 	if _, err := os.Stat(state); err != nil {
 		t.Fatalf("the state is not where backend.hcl puts it: %v", err)
@@ -225,7 +225,7 @@ tasks:
 		t.Fatalf("state files seen by the tasks: %q", got)
 	}
 
-	p.ok("", "environment", "destroy", "--yes")
+	p.ok("", "environment", "destroy", "--env", "local", "--yes")
 
 	if content := p.read("shared/configured.tfstate"); strings.Contains(content, "terraform_data") {
 		t.Fatalf("state after destroy: %s", content)

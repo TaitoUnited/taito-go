@@ -101,7 +101,7 @@ func TestEnvironmentPlanMatchesExecution(t *testing.T) {
 }
 
 func TestTeardownNeedsConfirmationThroughBothEntryPoints(t *testing.T) {
-	for _, args := range [][]string{{"environment", "destroy"}, {"deploy", "teardown"}} {
+	for _, args := range [][]string{{"environment", "destroy", "--env", "local"}, {"deploy", "--env", "local", "teardown"}} {
 		out := invoke(t, environmentFixture, args...)
 
 		if out.err == nil || !strings.Contains(out.err.Error(), "--yes") || len(out.runner.Calls) != 0 {
@@ -111,7 +111,7 @@ func TestTeardownNeedsConfirmationThroughBothEntryPoints(t *testing.T) {
 }
 
 func TestDryRunSkipsWorkflowTasks(t *testing.T) {
-	out := invoke(t, environmentFixture, "environment", "apply", "--dry-run")
+	out := invoke(t, environmentFixture, "environment", "apply", "--env", "local", "--dry-run")
 	lines := out.runner.Lines()
 
 	if out.err != nil || len(lines) != 3 || !strings.HasPrefix(lines[1], "terraform plan") || !strings.Contains(lines[2], "--dry-run=client") {
@@ -123,7 +123,7 @@ func TestDryRunSkipsWorkflowTasks(t *testing.T) {
 	}
 
 	// A teardown has no dry-run form.
-	out = invoke(t, environmentFixture, "deploy", "teardown", "--dry-run")
+	out = invoke(t, environmentFixture, "deploy", "--env", "local", "teardown", "--dry-run")
 
 	if out.err == nil || !strings.Contains(out.err.Error(), "--plan") || len(out.runner.Calls) != 0 {
 		t.Fatalf("teardown dry run ran %v and returned %v", out.runner.Lines(), out.err)
@@ -131,12 +131,8 @@ func TestDryRunSkipsWorkflowTasks(t *testing.T) {
 }
 
 func TestWorkflowTasksGetTheSelectedEnvironment(t *testing.T) {
-	for env, want := range map[string]string{"": "TAITO_ENV=local", "dev": "TAITO_ENV=dev"} {
-		args := []string{"environment", "apply"}
-
-		if env != "" {
-			args = append(args, "--env", env)
-		}
+	for env, want := range map[string]string{"local": "TAITO_ENV=local", "dev": "TAITO_ENV=dev"} {
+		args := []string{"environment", "apply", "--env", env}
 
 		out := invoke(t, environmentFixture, args...)
 
@@ -207,7 +203,7 @@ func TestEnvironmentInfoPrintsOneJSONDocument(t *testing.T) {
 	}
 
 	// A workflow with other steps has no JSON form, and runs nothing.
-	out := invoke(t, strings.Replace(environmentFixture, "info: inspect", "info: provision", 1), "environment", "info", "--output=json")
+	out := invoke(t, strings.Replace(environmentFixture, "info: inspect", "info: provision", 1), "environment", "info", "--env", "local", "--output=json")
 
 	if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "step 1 has no JSON output") || len(out.runner.Calls) != 0 {
 		t.Errorf("provision as info: ran %q: %v", out.runner.Text(), out.err)
@@ -217,16 +213,16 @@ func TestEnvironmentInfoPrintsOneJSONDocument(t *testing.T) {
 func TestHelmForceConflictsAndTheConflictHint(t *testing.T) {
 	config := strings.Replace(environmentFixture, "install: true}", "install: true, forceConflicts: true}", 1)
 
-	if out := invoke(t, config, "helm", "upgrade", "--plan", "app"); out.err != nil || !strings.Contains(out.stdout, " upgrade --install --force-conflicts demo ") {
+	if out := invoke(t, config, "helm", "upgrade", "--env", "local", "--plan", "app"); out.err != nil || !strings.Contains(out.stdout, " upgrade --install --force-conflicts demo ") {
 		t.Errorf("plan %q: %v", out.stdout, out.err)
 	}
 
 	// A dry run renders on the client and applies nothing.
-	if out := invoke(t, config, "helm", "upgrade", "--plan", "--dry-run", "app"); out.err != nil || strings.Contains(out.stdout, "--force-conflicts") {
+	if out := invoke(t, config, "helm", "upgrade", "--env", "local", "--plan", "--dry-run", "app"); out.err != nil || strings.Contains(out.stdout, "--force-conflicts") {
 		t.Errorf("dry-run plan %q: %v", out.stdout, out.err)
 	}
 
-	if out := invoke(t, environmentFixture, "helm", "upgrade", "--plan", "app"); strings.Contains(out.stdout, "--force-conflicts") {
+	if out := invoke(t, environmentFixture, "helm", "upgrade", "--env", "local", "--plan", "app"); strings.Contains(out.stdout, "--force-conflicts") {
 		t.Errorf("plan without the setting: %q", out.stdout)
 	}
 
@@ -246,7 +242,7 @@ func TestHelmForceConflictsAndTheConflictHint(t *testing.T) {
 		runner.On("helm").Fails(1, test.stderr)
 
 		app := &App{Stdin: strings.NewReader(""), Stdout: &bytes.Buffer{}, Stderr: &stderr, Runner: runner, Dir: directory}
-		err := run(context.Background(), app, []string{"helm", "upgrade", "app"})
+		err := run(context.Background(), app, []string{"helm", "upgrade", "--env", "local", "app"})
 
 		if err == nil || strings.Contains(stderr.String(), "forceConflicts: true") != test.hint {
 			t.Errorf("stderr %q after %q: %v", stderr.String(), test.stderr, err)

@@ -1,0 +1,133 @@
+---
+title: "Fix 'needs an environment; pass --env'"
+description: You see this usage error, with exit status 2, when a command without --env would reach a remote environment.
+---
+
+A command without `--env` runs in `local`, and it never reaches a remote
+provider. When it would, Taito stops before it runs anything, also with
+`--plan` and `--dry-run`, and asks for `--env`. The error is a usage error with
+exit status 2. Nothing ran.
+
+The message names the command, or the secret or database that is remote, and
+repeats your command line with `--env`:
+
+```text
+taito: deploy needs an environment; pass --env, as in taito deploy --env dev app
+Run 'taito deploy --help' for usage.
+```
+
+```text
+taito: secret "gemini-api-key" is stored in Google Secret Manager; pass --env to read it, as in taito secret read --env dev gemini-api-key
+Run 'taito secret read --help' for usage.
+```
+
+```text
+taito: database "database" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito database connect --env dev database
+Run 'taito database connect --help' for usage.
+```
+
+```text
+taito: resolve TOKEN for task "x": secret "y" is stored in Google Secret Manager; pass --env to read it, as in taito task run --env dev x
+Run 'taito task run --help' for usage.
+```
+
+The example uses `dev` when the project defines it, and otherwise its first
+environment other than `local`. A secret in a Kubernetes secret says
+`is stored in a Kubernetes secret`, and a database with a Kubernetes proxy
+says `is reached through a Kubernetes proxy`. `secret write` and
+`secret generate` say `pass --env to write it`.
+
+## Why Taito asks for --env
+
+`local` is the base settings with the overrides of `environments.local`. In a
+project [migrated from Taito CLI 1.x](/legacy/migrate/), the base settings are
+the configuration of `dev`, so `local` inherits the cluster, the Helm releases
+and the Cloud SQL proxy of `dev` unless `environments.local` overrides them.
+Without this rule, `taito deploy app` would deploy to `dev` while it says
+"Environment local". Taito asks instead of guessing which environment you
+meant.
+
+Some commands always act on a remote environment and always need `--env`:
+`deploy`, `environment`, `terraform module`, `helm`, `cloud-run`, `kubernetes`
+and `image promote`. Others need it only when the configuration makes them
+remote:
+
+- **`secret read`, `write` and `generate`** need it for a secret in Google
+  Secret Manager or in a Kubernetes secret, and so does a database
+  `passwordSecret` or a task `secretRefs` entry that names one.
+- **The `database` commands** need it for a database with a `proxy.cloudSQL`
+  or `proxy.kubernetes`, or a password in a remote secret store.
+  `database migrate add` never connects, so it needs none.
+- **`task run`** needs it only for a secret in a remote store.
+
+## You meant a remote environment
+
+Pass the environment with `--env`, as the message shows. Put it before the
+target:
+
+```sh
+taito deploy --env dev app
+taito kubernetes logs --env dev web
+```
+
+In CI/CD, pass `--env` in every command of the pipeline.
+
+## You meant a local cluster
+
+`--env local` is allowed everywhere. If your cluster, Helm releases or
+Terraform state are local, such as a k3d or kind cluster, select `local`
+explicitly:
+
+```sh
+taito deploy --env local app
+taito kubernetes status --env local
+```
+
+## You meant a local secret
+
+Give the secret a [file store](/guides/secrets/secret-stores/) in `local`. A
+secret in a file is local, so it works without `--env`. When the base
+settings keep it in a remote store, replace the store under
+`environments.local`; the base store needs `null`, because an entry has
+exactly one store:
+
+```yaml title="taito.yaml"
+environments:
+  local:
+    secrets:
+      gemini-api-key:
+        google: null
+        file:
+          path: secrets/local/shop-local-gemini-api-key.secret
+```
+
+## You meant a local database
+
+Override the database under `environments.local` so that it is reached
+directly, or through a `proxy.local`, and remove the remote proxy and the
+remote password secret with `null`:
+
+```yaml title="taito.yaml"
+environments:
+  local:
+    databases:
+      database:
+        host: 127.0.0.1
+        port: 5432
+        proxy: null
+        passwordSecret: null
+        passwordEnv: DATABASE_PASSWORD
+```
+
+Taito cannot tell that a direct connection to a remote host, without a proxy,
+is remote. Check with `taito config explain` that `local` points at your own
+database.
+
+## Next steps
+
+- [Environments and overrides](/concepts/environments/#your-local-environment):
+  what `local` is, and how it inherits the base settings.
+- [Migrate to the Go version](/legacy/migrate/): override what `local` has of
+  its own after a migration.
+- [Exit codes and errors](/reference/exit-codes/) and
+  [global options](/reference/cli/global-options/): the reference.

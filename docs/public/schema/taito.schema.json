@@ -1457,6 +1457,40 @@
       },
       "type": "object"
     },
+    "FileSecret": {
+      "additionalProperties": false,
+      "description": "FileSecret is a file that holds the value of a secret, exactly as stored: `taito secret write` adds no newline.",
+      "properties": {
+        "path": {
+          "description": "The file, relative to the project root, such as `secrets/local/shop-local-api-key.secret`. It must stay inside the project. Taito creates the file with mode 0600, and its directory with mode 0700.",
+          "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "FileSecretOverlay": {
+      "additionalProperties": false,
+      "description": "FileSecret is a file that holds the value of a secret, exactly as stored: `taito secret write` adds no newline.",
+      "properties": {
+        "path": {
+          "anyOf": [
+            {
+              "pattern": "^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The file, relative to the project root, such as `secrets/local/shop-local-api-key.secret`. It must stay inside the project. Taito creates the file with mode 0600, and its directory with mode 0700."
+        }
+      },
+      "type": "object"
+    },
     "GoogleSecret": {
       "additionalProperties": false,
       "description": "GoogleSecret is a secret of Google Secret Manager. Taito reads its latest version.",
@@ -2431,8 +2465,12 @@
     },
     "Secret": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored. Set exactly one provider.",
+      "description": "Secret tells where the value of a secret is stored. Set exactly one provider. Google and Kubernetes are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
+        "file": {
+          "$ref": "#/$defs/FileSecret",
+          "description": "Stores the value in a file of the project, such as one under the `secrets` directory that Taito CLI 1.x uses for the local environment. Keep the file out of Git."
+        },
         "google": {
           "$ref": "#/$defs/GoogleSecret",
           "description": "Stores the value in Google Secret Manager."
@@ -2446,8 +2484,19 @@
     },
     "SecretOverlay": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored. Set exactly one provider.",
+      "description": "Secret tells where the value of a secret is stored. Set exactly one provider. Google and Kubernetes are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stores the value in a file of the project, such as one under the `secrets` directory that Taito CLI 1.x uses for the local environment. Keep the file out of Git."
+        },
         "google": {
           "anyOf": [
             {

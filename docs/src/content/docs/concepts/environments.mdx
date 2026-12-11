@@ -62,6 +62,8 @@ taito database connect --env prod app
 Taito merges `environments.prod` onto the base settings, validates the result
 and runs the command with it. Without `--env`, a command runs in `local`: the
 base settings with the overrides of `environments.local`, if you define it.
+A command without `--env` never reaches a remote provider; see
+[Your local environment](#your-local-environment).
 
 <Figure caption="Taito merges the overrides of the selected environment, local without --env, onto the base settings, validates the result, and runs the command with it.">
   <EnvironmentMerge />
@@ -94,11 +96,32 @@ a `local` entry under `environments`, `local` is the base settings, so the
 base settings usually describe local development: the Compose project,
 databases on `127.0.0.1` and local links.
 
-When the base settings describe a remote environment instead, as in a project
-[migrated from Taito CLI 1.x](/legacy/migrate/), add a `local` entry that
-overrides them. `local` inherits every base setting that its entry does not
-override, so override or remove with `null` the settings that must not reach
-your computer, such as `kubernetes` or `deployments`.
+A command without `--env` runs in `local`, and it never reaches a remote
+provider. If it would, it fails and asks for `--env`, before it runs
+anything, also with `--plan` and `--dry-run`:
+
+```text
+taito: deploy needs an environment; pass --env, as in taito deploy --env dev app
+Run 'taito deploy --help' for usage.
+```
+
+The error is a usage error with exit status 2. Some commands always act on a
+remote environment, so they always need `--env`: `deploy`, `environment`,
+`terraform module`, `helm`, `cloud-run`, `kubernetes` and `image promote`.
+Others need it when the configuration makes them remote: `secret` for a
+secret in Google Secret Manager or a Kubernetes secret, the `database`
+commands for a database with a Cloud SQL or Kubernetes proxy or a password in
+such a store, and `task run` for a task that needs such a secret. An explicit
+`--env local` is allowed everywhere, such as to deploy to a local cluster.
+
+When the base settings describe a remote environment, as in a project
+[migrated from Taito CLI 1.x](/legacy/migrate/), `local` inherits them, and
+the rule keeps it from acting on that environment by accident. Add a `local`
+entry that overrides what `local` has of its own, such as a local database
+or a [file store](/guides/secrets/secret-stores/) for its secrets. Taito
+cannot tell that a direct database connection without a proxy goes to a
+remote host, so override such a host under `environments.local`. See
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 
 ### Named remote environments
 

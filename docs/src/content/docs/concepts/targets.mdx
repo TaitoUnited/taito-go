@@ -10,7 +10,7 @@ A target is the name of the thing a command acts on, such as `app` in
 `taito database connect app`. Targets are the keys of the sections of
 `taito.yaml`.
 
-Names decouple commands from provider details. `taito kubernetes logs web`
+Names decouple commands from provider details. `taito kubernetes logs --env dev web`
 works whatever label selector, container or controller the workload has. When
 an environment changes those details, the target name stays the same.
 
@@ -32,7 +32,7 @@ kubernetes:
   context: acme-dev
   namespace: shop-dev
   targets:
-    web: # taito kubernetes logs web
+    web: # taito kubernetes logs --env dev web
       selector: app=web
       controller: deployment/shop-web
 
@@ -43,7 +43,8 @@ images:
 ```
 
 `taito database connect app` works the same way whether the database is
-local, behind a Cloud SQL proxy or in a Kubernetes pod.
+local, behind a Cloud SQL proxy or in a Kubernetes pod; only a remote one
+needs `--env`.
 
 <Figure caption="The command group decides which section of taito.yaml Taito looks in, and the target name picks the entry.">
   <Targets />

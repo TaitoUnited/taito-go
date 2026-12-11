@@ -13,6 +13,11 @@ run `terraform init` and then `plan` or `apply` in the module directory.
 
 Deployment workflows run the same modules as steps.
 
+`taito terraform module plan` and `apply` need `--env`, also with `--plan`,
+because a module manages the resources of an environment. Without it, they
+fail and ask for one. For a module that you try out with a local state file,
+pass `--env local`.
+
 ## Before you start
 
 - In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
@@ -147,6 +152,9 @@ deployments:
 
 ## Troubleshooting
 
+- **`terraform module plan needs an environment; pass --env, …`** Pass
+  `--env`, or `--env local` for local experiments. See
+  [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 - **`configure Terraform module "app" in …/taito.yaml`** The module is not in
   `deployments.terraform` for the selected environment.
 - **`deployments.terraform entry "app" uses a flag managed by Taito: -state`**

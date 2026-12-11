@@ -23,7 +23,7 @@ project name and the service targets, and the `taito compose` commands run
 | Terraform                     | Not applicable | Compose environments need no provisioning                                           |
 | Docker Compose                | Go command     | `compose start`, `stop`, `status`, `exec`, `logs`, `down` and more                  |
 | Databases                     | Go command     | Databases that Compose publishes on a local port, with a `local` proxy              |
-| Secret store                  | Not supported  | Compose reads secrets from environment variables or files                           |
+| Secret store                  | Go command     | A `file` store of `secrets` keeps local secrets in files of the project             |
 | CI/CD image                   | `ci-dockerd`   | `ci` with its own Docker daemon; see [CI images](/guides/ci-cd/overview/#ci-images) |
 | Zones                         | Not applicable | Compose runs on an existing Docker engine                                           |
 
@@ -135,15 +135,29 @@ hold the local default password. `--plan --output json` names them under
 
 ## Store secrets
 
-The Go commands have no Compose secret store. The Compose file reads secrets
-from environment variables or files, as Compose itself supports. Keep them out
-of Git, for example in an `.env` file that `.gitignore` lists.
+Keep the secrets of your local environment in files of the project, with a
+`file` store under `secrets`. A file is local, so `taito secret` and the
+databases and tasks that use the secret work without `--env`:
+
+```yaml title="taito.yaml"
+secrets:
+  gemini-api-key:
+    file:
+      path: secrets/local/shop-local-gemini-api-key.secret
+```
+
+The Compose file reads the same file, for example as a Compose secret, or
+takes secrets from environment variables, as Compose itself supports. Keep
+the files out of Git with the line `/secrets/` in `.gitignore`;
+`taito config validate` warns when Git does not ignore one. See
+[Secret stores](/guides/secrets/secret-stores/).
 
 ## Use the 1.x plugins
 
 In Taito CLI 1.x projects, the `docker-compose` plugin implements the local
 environment commands, such as `taito start`, and keeps local secrets in `./secrets/ENV`, through the
-compatibility runtime. See the
+compatibility runtime. These are the files that a `file` store names, so
+`taito config migrate` maps the local secrets to them. See the
 [plugin catalogue](/reference/plugin-catalogue/#docker-compose).
 
 ## Limits and troubleshooting

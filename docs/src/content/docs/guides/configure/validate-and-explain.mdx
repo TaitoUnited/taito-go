@@ -54,6 +54,16 @@ taito: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace
   steps of version 2 plugins name known workflows and anchors.
 - The sources of remote plugins, and the manifests of those in the cache.
 
+In a Git repository, `validate` also warns, on stderr and under `warnings` in
+its JSON output, when Git does not ignore the file of a secret with a `file`
+store:
+
+```text
+Git does not ignore secrets/local/x.secret, the file of secret "x", so its value would be committed; add it to .gitignore, such as with the line /secrets/
+```
+
+A warning does not make the configuration invalid.
+
 <Aside>
   Other commands also validate, but only the base settings and the selected
   environment, `local` without `--env`. A mistake in `prod` does not stop `taito
@@ -105,8 +115,16 @@ Database             app (postgres, example-database:5432/example)
   Proxy              local 127.0.0.1:7680
 ```
 
+A secret in a file of the project shows its path:
+
+```text
+Secret               gemini-api-key (file secrets/local/shop-local-gemini-api-key.secret)
+```
+
 Without `--env`, the command explains `local`, as does `--env local`: the
 base settings with the overrides of `environments.local`, if it is defined.
+`config explain` only reads `taito.yaml`, so it works without `--env` even
+when `local` inherits remote settings.
 
 ## Check the tools
 

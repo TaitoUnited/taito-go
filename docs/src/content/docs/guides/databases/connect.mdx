@@ -107,6 +107,24 @@ to local port 5433, so that both can run at the same time.
 A database that your computer can reach directly, for example over a VPN,
 needs no `proxy`. Set `host` and `port` to its address.
 
+## Pass --env for a remote database
+
+A database command without `--env` runs in `local`, and it never reaches a
+remote database through a proxy. For a database with a `cloudSQL` or
+`kubernetes` proxy, or with a password in Google Secret Manager or a
+Kubernetes secret, it fails before it connects and asks for `--env`:
+
+```text
+taito: database "app" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito database connect --env dev app
+Run 'taito database connect --help' for usage.
+```
+
+A database with a `local` proxy, or with a direct connection, works without
+`--env`. Taito cannot tell that a direct connection goes to a remote host, so
+keep the `host` of `local` on your own computer, and override it under
+`environments.local` when the base settings point elsewhere.
+`taito database migrate add` never connects, so it needs no `--env`.
+
 ## When a command starts the proxy
 
 These commands start the `cloudSQL` or `kubernetes` proxy of the database for
@@ -215,6 +233,8 @@ To disconnect them, see
 - **`configure a proxy for database target "app" in …/taito.yaml`**
   Add a `proxy` to the database; see
   [TLS and Cloud SQL or Kubernetes proxies](/guides/databases/tls-and-proxies/).
+- **`database "app" is reached through a Cloud SQL proxy; pass --env to reach it, …`**
+  Pass `--env`; see [Pass --env for a remote database](#pass-env-for-a-remote-database).
 - **`database proxy did not report readiness within 25s`**
   The proxy could not reach the instance. Run it alone with `--verbose` to see
   its output, and check your cloud credentials.

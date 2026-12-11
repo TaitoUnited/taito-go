@@ -10,6 +10,10 @@ Look inside a running workload without looking up pod names. The
 the `kubernetes` section, and you address workloads by target name, such as
 `web`. Taito finds the pods with the target's label selector.
 
+Every `taito kubernetes` command acts on a cluster, so it needs `--env`, also
+with `--plan`. Without it, the command fails and asks for one. For a local
+cluster, such as k3d or kind, pass `--env local`.
+
 ## Before you start
 
 - You have a context for the cluster in your kubeconfig, and in
@@ -102,7 +106,8 @@ taito: --plan is passed on to the command, not used by taito; put it before web:
 To pass it on to the command, put -- before web.
 ```
 
-See
+A misplaced option is reported before a missing `--env`, so fix the order
+first. See
 [Options of commands that pass arguments on](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).
 
 ## Forward a port
@@ -186,6 +191,9 @@ taito kubernetes scale --env dev --plan --output json web 3
 
 ## Troubleshooting
 
+- **`kubernetes status needs an environment; pass --env, …`** Pass `--env`
+  before the target, or `--env local` for a local cluster. See
+  [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 - **`kubernetes target "api" is not configured`** Add the target to
   `kubernetes.targets`.
 - **`configure kubernetes.selector to use --all-namespaces`** `status` needs

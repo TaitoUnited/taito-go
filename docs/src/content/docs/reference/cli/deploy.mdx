@@ -34,6 +34,8 @@ A workflow with a destroy or uninstall step asks for confirmation first, unless 
 
 `--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task steps and refuses workflows with teardown steps. `--plan` only prints the commands.
 
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -71,6 +73,8 @@ taito terraform module plan MODULE
 
 Plan runs `terraform init` and `terraform plan` in the directory of a module of `deployments.terraform`, with its backend configs, state file and `planOptions`. Terraform reads the state and calls its providers, but changes nothing; `--plan` only prints the commands.
 
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -94,6 +98,8 @@ taito terraform module apply MODULE
 ```
 
 Apply runs `terraform init`, the `import_state` script of the module when `importState` is set, and `terraform apply` in the directory of a module of `deployments.terraform`. Terraform shows the changes and asks for confirmation unless the `applyOptions` of the module include `-auto-approve`.
+
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -121,6 +127,8 @@ taito helm history RELEASE
 
 History lists the revisions of a release of `deployments.helm` with `helm history`, in the Kubernetes namespace of the environment. It changes nothing.
 
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 **Arguments**
@@ -144,6 +152,8 @@ taito helm rollback RELEASE REVISION
 ```
 
 Rollback rolls a release of `deployments.helm` back to an earlier revision with `helm rollback`. `taito helm history` lists the revisions. It does not ask for confirmation.
+
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -170,6 +180,8 @@ taito helm upgrade RELEASE
 ```
 
 Upgrade runs `helm upgrade` for a release of `deployments.helm`, with its chart, values files and options, in the Kubernetes namespace of the environment. With `install: true`, it installs a release that does not exist yet. `--dry-run` renders the release on the client without installing it. To pass an image tag, use `taito deploy` with `--image-tag`.
+
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

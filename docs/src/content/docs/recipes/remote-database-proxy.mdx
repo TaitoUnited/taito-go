@@ -53,6 +53,11 @@ Starting the proxy of database "app" on 127.0.0.1:5433.
 client. `local: null` removes the base provider, because a proxy has exactly
 one.
 
+`taito database connect app`, without `--env`, connects to the local
+database. Keep the remote proxy out of the base settings: a command without
+`--env` never reaches a remote provider, so a `cloudSQL` proxy inherited by
+`local` makes it fail and ask for `--env`.
+
 The two environments use different local ports, so the local database and
 the proxy can run at the same time. For a GUI tool, keep the proxy open with
 `taito database proxy --env dev app`.

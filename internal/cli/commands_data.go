@@ -18,12 +18,17 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/TaitoUnited/taito-go/internal/database"
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/secret"
 	"github.com/TaitoUnited/taito-go/internal/secret/generate"
 	"github.com/TaitoUnited/taito-go/internal/workload"
 )
+
+// databaseEnvHelp tells when the database commands need --env.
+const databaseEnvHelp = "Without --env, the database commands run in local and refuse a database with a cloudSQL or\n" +
+	"kubernetes proxy, or a password in a remote secret store: pass --env to reach it."
 
 func (app *App) databaseCommand() *cobra.Command {
 	var singleTransaction, yes bool
@@ -53,7 +58,7 @@ func (app *App) databaseCommand() *cobra.Command {
 			"Like the other database commands, connect starts the cloudSQL or kubernetes proxy of the database\n"+
 			"when the port of the database is closed, and stops the proxy afterwards. It starts none when the\n"+
 			"port is open, such as with 'taito database proxy' running in another terminal, which saves the\n"+
-			"start-up time of each command.",
+			"start-up time of each command.\n\n"+databaseEnvHelp,
 			action("connect TARGET", "Open an interactive SQL client on a database", cobra.ExactArgs(1), examples(
 				"# Connect to the local database",
 				"taito database connect database",
@@ -329,10 +334,15 @@ func (app *App) runMigration(cmd *cobra.Command, config project.Effective, alias
 		return fmt.Errorf("configure migrationsDirectory for database target %q in %s", alias, config.Path)
 	}
 
-	connection, err := app.providers().DatabaseConnection(cmd.Context(), config, alias, operation != "add" && !app.plan)
+	// Add writes files only, and connects to no database.
+	var connection database.Connection
 
-	if err != nil {
-		return err
+	if operation != "add" {
+		var err error
+
+		if connection, err = app.providers().DatabaseConnection(cmd.Context(), config, alias, !app.plan); err != nil {
+			return err
+		}
 	}
 
 	migration := database.Migration{
@@ -372,7 +382,7 @@ func (app *App) databaseProxyCommand() *cobra.Command {
 			"current directory. A database with a local proxy, such as one that Docker Compose publishes, needs\n" +
 			"no proxy: the command prints its connection details, or runs the command directly.\n\n" +
 			"For a Kubernetes proxy, --plan prints the pod lookup and names the pod POD in the port-forward\n" +
-			"command, because the proxy finds its pod when it runs.",
+			"command, because the proxy finds its pod when it runs.\n\n" + databaseEnvHelp,
 		example: examples(
 			"# Forward the dev database to its configured port until Ctrl-C",
 			"taito database proxy --env dev database",
@@ -521,6 +531,10 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 	})
 }
 
+// secretEnvHelp tells when the secret commands need --env.
+const secretEnvHelp = "Without --env, the command runs in local and refuses a secret in Google Secret Manager or\n" +
+	"Kubernetes: pass --env to reach it, or --env local for a local cluster. A secret in a file needs none."
+
 func (app *App) secretCommands() []*cobra.Command {
 	var readFile, writeFile, kind string
 	var force, create, replace bool
@@ -529,10 +543,11 @@ func (app *App) secretCommands() []*cobra.Command {
 	return []*cobra.Command{
 		app.command(spec{
 			use: "read TARGET", short: "Print the value of a secret from its store",
-			long: "Read reads a secret of taito.yaml from its store, the latest version in Google Secret Manager or a\n" +
-				"key of a Kubernetes secret, and prints the value to stdout exactly as stored. --file writes it to a\n" +
-				"file that only you can read instead. A binary value is not printed to a terminal unless --force\n" +
-				"is given. --plan prints the provider command without reading the secret.",
+			long: "Read reads a secret of taito.yaml from its store, the latest version in Google Secret Manager, a\n" +
+				"key of a Kubernetes secret or a file of the project, and prints the value to stdout exactly as\n" +
+				"stored. --file writes it to a file that only you can read instead. A binary value is not printed\n" +
+				"to a terminal unless --force is given. --plan prints the provider command, or the file, without\n" +
+				"reading the secret.\n\n" + secretEnvHelp,
 			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
 				"taito secret read --env dev registry-token",
@@ -552,13 +567,14 @@ func (app *App) secretCommands() []*cobra.Command {
 		app.command(spec{
 			use: "write TARGET", short: "Store a new value of a secret",
 			long: "Write reads a value from stdin, or from a file with --file, and stores it as a secret of taito.yaml:\n" +
-				"as a new version in Google Secret Manager, or in the key of a Kubernetes secret. The secret must\n" +
-				"exist already, unless --create is given: then a missing Secret Manager secret is created with\n" +
-				"automatic replication, and a missing Kubernetes secret in its namespace, which must exist. The\n" +
+				"as a new version in Google Secret Manager, in the key of a Kubernetes secret, or in its file. The\n" +
+				"secret must exist already, unless --create is given: then a missing Secret Manager secret is\n" +
+				"created with automatic replication, a missing Kubernetes secret in its namespace, which must exist,\n" +
+				"and a missing file with mode 0600, in a directory that Taito creates with mode 0700. The\n" +
 				"value is stored exactly as read, including a trailing newline, so pipe it with printf rather than\n" +
 				"echo. Write does not ask for confirmation. --plan prints the provider command that updates the\n" +
 				"secret, which gets the value on stdin, without reading the value or changing the secret. To store\n" +
-				"a random value, use 'taito secret generate'.",
+				"a random value, use 'taito secret generate'.\n\n" + secretEnvHelp,
 			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
 				"printf '%s' \"$TOKEN\" | taito secret write --env dev registry-token",
@@ -582,7 +598,7 @@ func (app *App) secretCommands() []*cobra.Command {
 				"unless --replace is given: use it to rotate a secret, and then restart or redeploy what reads the\n" +
 				"old value. The value is like that of 'taito random': a string of letters and digits with one\n" +
 				"symbol (40 characters), words joined with hyphens (6 words), or a UUID. --plan prints the\n" +
-				"provider command that stores the value, without creating one.",
+				"provider command that stores the value, without creating one.\n\n" + secretEnvHelp,
 			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
 				"# Give a new secret a random password of 40 characters",
@@ -644,6 +660,16 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 
 // planSecret prints the provider command that reads or writes a secret.
 func (app *App) planSecret(cmd *cobra.Command, config project.Effective, alias string, write bool) error {
+	path, file, err := ops.SecretFile(config, alias)
+
+	if err != nil {
+		return err
+	}
+
+	if file {
+		return app.writeSecretFilePlan(config, alias, path, write)
+	}
+
 	step, err := app.providers().SecretCommand(config, alias, write)
 
 	if err != nil {
@@ -757,5 +783,38 @@ func binary(value []byte) bool {
 
 	return strings.ContainsFunc(string(value), func(r rune) bool {
 		return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t'
+	})
+}
+
+// secretFilePlan is the plan of a secret command for a secret in a file:
+// the file that it reads or writes, without the value.
+type secretFilePlan struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	ConfigPath    string `json:"configPath"`
+	Environment   string `json:"environment,omitempty"`
+	Secret        string `json:"secret"`
+	Operation     string `json:"operation"`
+	File          string `json:"file"`
+}
+
+func (app *App) writeSecretFilePlan(config project.Effective, alias, path string, write bool) error {
+	plan := secretFilePlan{
+		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
+		Secret: alias, Operation: "read", File: path,
+	}
+	label := "# Read file"
+
+	if write {
+		plan.Operation, label = "write", "# Write file"
+	}
+
+	return app.write(plan, func(out io.Writer) error {
+		text := newReport(out)
+		text.line("# Configuration", plan.ConfigPath)
+		text.line("# Environment", plan.Environment)
+		text.line("# Secret", alias)
+		text.line(label, path)
+
+		return text.flush()
 	})
 }

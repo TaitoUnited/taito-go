@@ -89,6 +89,11 @@ Taito passes the password to the client in an environment variable
 (`PGPASSWORD`, `MYSQL_PWD` or `SQITCH_PASSWORD`), never on the command line.
 `--plan` does not read it.
 
+A password in Google Secret Manager or a Kubernetes secret is remote, so the
+database commands need `--env` to read it: without `--env` they fail and ask
+for one. For the `local` environment, use `passwordEnv` or a secret in a
+[file store](/guides/secrets/secret-stores/), which works without `--env`.
+
 ## Use another user in an environment
 
 Override the user or the secret in an environment, and declare the secret that

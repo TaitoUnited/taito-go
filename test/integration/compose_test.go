@@ -48,6 +48,12 @@ tasks:
     image: busybox:1.37
     workingDirectory: data
     command: [sh, -c, 'echo "in $(pwd) as $(id -u)"; cat note.txt']
+  show-key:
+    command: [printenv, LOCAL_KEY]
+    secretRefs: {LOCAL_KEY: local-key}
+secrets:
+  local-key:
+    file: {path: secrets/local/shop-local-api-key.secret}
 `)
 	p.write("compose.yaml", composeFile)
 	p.write("Dockerfile", "FROM busybox:1.37\nCOPY message.txt /message.txt\n")
@@ -226,6 +232,30 @@ tasks:
 
 		if out := p.taito("", "task", "run", "greet", "--", "x"); out.code != 0 {
 			t.Fatalf("task with --: %s", out.stderr)
+		}
+	})
+
+	// A secret in a file of the project works without --env: the commands
+	// run in local, and the file is local.
+	t.Run("local secret file", func(t *testing.T) {
+		if out := p.taito("", "secret", "read", "local-key"); out.code == 0 || !strings.Contains(out.stderr, "taito secret write --create local-key") {
+			t.Fatalf("missing file: %d\n%s", out.code, out.stderr)
+		}
+
+		p.ok("api value", "secret", "write", "--create", "local-key")
+
+		if got := p.read("secrets/local/shop-local-api-key.secret"); got != "api value" {
+			t.Fatalf("file: %q", got)
+		}
+
+		if got := p.ok("", "task", "run", "show-key"); got != "api value\n" {
+			t.Fatalf("task with the secret: %q", got)
+		}
+
+		p.ok("", "secret", "generate", "--replace", "local-key")
+
+		if got := p.ok("", "secret", "read", "local-key"); len(got) != 40 {
+			t.Fatalf("generated: %q", got)
 		}
 	})
 }

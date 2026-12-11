@@ -160,6 +160,9 @@ type migrator struct {
 	// kubernetes tells that the project uses Kubernetes through
 	// taito_namespace.
 	kubernetes bool
+	// unmappedSecrets tells that an environment lists secrets in
+	// taito_secrets whose store the migration cannot tell.
+	unmappedSecrets bool
 }
 
 // section is a part of a document that is kept or overridden as a whole,
@@ -576,7 +579,13 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 		document["cloudRun"] = cloudRun
 	}
 
-	if databases := m.databases(environment, variables, kept, plugins); len(databases) > 0 {
+	secrets := m.secrets(environment, kept, plugins)
+
+	if len(secrets.sections) > 0 {
+		document["secrets"] = secrets.sections
+	}
+
+	if databases := m.databases(environment, variables, kept, plugins, secrets); len(databases) > 0 {
 		document["databases"] = databases
 	}
 
@@ -660,7 +669,7 @@ func (m *migrator) cloudRun(environment string, variables map[string]string, plu
 // settings as taito-config.sh: the section replaces taito_databases.
 // settings are all the settings of the environment, and plugins its
 // legacy plugins, which tell whether 1.x starts the Cloud SQL proxy.
-func (m *migrator) databases(environment string, variables, settings map[string]string, plugins []any) map[string]any {
+func (m *migrator) databases(environment string, variables, settings map[string]string, plugins []any, secrets secretMapping) map[string]any {
 	aliases := strings.Fields(variables["taito_databases"])
 	databases := map[string]Database{}
 
@@ -705,6 +714,8 @@ func (m *migrator) databases(environment string, variables, settings map[string]
 
 		return nil
 	}
+
+	m.passwordSecrets(environment, databases, settings, secrets)
 
 	sections := map[string]any{}
 
@@ -1159,8 +1170,10 @@ func (m *migrator) noteSections(kept map[string]map[string]string) {
 		sections = append(sections, "deployments (terraform or helm plugin)")
 	}
 
-	if secrets || slices.ContainsFunc(slices.Collect(maps.Keys(plugins)), func(name string) bool { return strings.HasSuffix(name, "-secrets") }) {
-		sections = append(sections, "secrets (taito_secrets or a secrets plugin; database roles need passwordSecret)")
+	// The migration maps the secrets whose store it can tell; see the
+	// secrets notes for the rest.
+	if m.unmappedSecrets || !secrets && slices.ContainsFunc(slices.Collect(maps.Keys(plugins)), func(name string) bool { return strings.HasSuffix(name, "-secrets") }) {
+		sections = append(sections, "secrets (see the secrets notes; database roles need passwordSecret)")
 	}
 
 	if m.kubernetes {
@@ -1170,7 +1183,8 @@ func (m *migrator) noteSections(kept map[string]map[string]string) {
 	if len(sections) > 0 {
 		m.note(NoteReview, "sections", "the Go commands read typed sections that the migration does not write; add "+
 			strings.Join(sections, ", ")+" by hand. local inherits what you add to the base configuration, that of "+
-			"another environment: override it under environments.local, or set it to null there. See "+guidePhase, "")
+			"another environment, but a command without --env never reaches a remote provider: it asks for --env instead. "+
+			"Override under environments.local what local has of its own, such as a local database. See "+guidePhase, "")
 	}
 }
 

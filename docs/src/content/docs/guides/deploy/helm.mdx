@@ -17,6 +17,10 @@ the Kubernetes context and namespace of the `kubernetes` section:
 `RELEASE` is the key of the entry in `deployments.helm`, not the Helm release
 name.
 
+The `taito helm` commands act on a cluster, so they need `--env`, also with
+`--plan`. Without it, they fail and ask for one. For a local cluster, such as
+k3d or kind, pass `--env local`.
+
 ## Before you start
 
 - In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
@@ -180,6 +184,9 @@ Choose one:
 
 ## Troubleshooting
 
+- **`helm upgrade needs an environment; pass --env, …`** Pass `--env`, or
+  `--env local` for a local cluster. See
+  [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 - **`configure kubernetes.context and kubernetes.namespace in …`** Add the
   `kubernetes` section. Helm commands use its context and namespace.
 - **`configure Helm release "web" in …`** The key is not in

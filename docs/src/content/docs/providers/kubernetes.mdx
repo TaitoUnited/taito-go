@@ -132,6 +132,12 @@ Add `--plan` to see the kubectl command before it runs:
 taito kubernetes scale --env dev --plan web 3
 ```
 
+Every command that reaches the cluster needs `--env`, also with `--plan`:
+the `kubernetes` and `helm` commands, a database with a `kubernetes` proxy and
+a secret in a Kubernetes secret. Without it, they fail and ask for one. For a
+local cluster, such as k3d, kind or the cluster of Docker Desktop, pass
+`--env local`.
+
 See [Kubernetes operations](/guides/deploy/kubernetes/) for every command.
 
 ## Store secrets

@@ -779,7 +779,7 @@ var validationRules = map[string][]string{
 	"project.DatabaseProxy": {"Set exactly one of `cloudSQL`, `kubernetes` and `local`."},
 	"project.DatabaseTLS":   {"Set `certificate` and `key` together."},
 	"project.PostgresTLS":   {"Set `certificate` and `key` together."},
-	"project.Secret":        {"Set exactly one of `kubernetes` and `google`.", "Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require."},
+	"project.Secret":        {"Set exactly one of `kubernetes`, `google` and `file`.", "Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require."},
 	"project.Image":         {"Set `bakeFile`, `promote` or both.", "`bakeFile` requires `bakeTarget`.", "`promote.from` and `promote.to` must differ."},
 	"project.Deployments": {
 		"Each workflow of `lifecycle` must be defined in `workflows`.",

@@ -155,6 +155,22 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   `--accept-environment-patterns`, or drop the check when patterns are
   supported.
 
+#### config migrate maps the secrets of some stores only (gap)
+
+- **Symptom:** `config migrate` maps `taito_secrets` to `secrets` entries
+  only where the store of 1.x is unambiguous: the files of the
+  docker-compose plugin in `local`, and Google Secret Manager with the
+  gcp-secrets plugin when it is not a backup and no kubectl plugin is
+  enabled. Kubernetes secrets (the 1.x name maps to a secret and key, but
+  a `/NAMESPACE` suffix and the context do not fit the `kubernetes`
+  section, which the migration does not write), AWS, Azure and the files
+  of remote docker-compose hosts get a review note. Names that differ only
+  in `_` and `-`, or that differ between environments beyond the
+  `PROJECT-ENV-` prefix, become separate entries.
+- **Where:** `secrets` in `internal/project/legacy_secrets.go`.
+- **Fix:** map Kubernetes secrets once the migration writes the
+  `kubernetes` section.
+
 #### Terraform `state` and `backendConfigs` are relative to the module (gap)
 
 - **Symptom:** Terraform runs in the module directory, and `state` and
@@ -200,23 +216,23 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   trees do not.
 - **Fix:** print them with the blocks of `internal/ui`.
 
-#### `local` inherits the remote sections of a migrated base (gap)
+#### A direct connection to a remote database looks local (gap)
 
-- **Symptom:** a command without `--env` runs in `local`, the base settings
-  with the overrides of `environments.local`. In a project migrated from
-  1.x the base settings are those of `dev`, so a `kubernetes`, `cloudRun`,
-  `deployments`, `images` or remote `secrets` section that someone later
-  adds to the base reaches `local` too: `taito kubernetes status` without
-  `--env` would then use the dev cluster, labelled `local`. The migration
-  writes none of these sections, and nulls `cloudRun` and the Cloud SQL
-  proxy for `local` when it converts them; the `sections` review note and
-  the migration guide tell users to override or null what they add.
-- **Where:** `File.Resolve` in `internal/project/config.go`; the remote
-  commands in `internal/cli`.
-- **Fix:** decide whether remote-only commands refuse `local` when its
-  section comes unchanged from a base that other environments share, or
-  whether the migration writes `null` for the remote sections under
-  `environments.local`.
+- **Symptom:** a command without `--env` runs in `local` and never reaches
+  a remote provider: the always-remote commands (`deploy`, `environment`,
+  `terraform`, `helm`, `cloud-run`, `kubernetes`, `image promote`) refuse
+  to start, and the secret, database and task commands refuse a secret in
+  Google Secret Manager or Kubernetes and a database with a `cloudSQL` or
+  `kubernetes` proxy. A database that the base reaches directly, at a
+  remote `host` without a proxy, cannot be told from a local one, so
+  `local` still inherits it from a migrated base, whose settings are those
+  of `dev`, and connects to it. The rule also does not cover `extension
+  run`, which runs any plugin step, nor `image bake`, whose Bake file may
+  push.
+- **Where:** `localDatabase` in `internal/ops/environment.go`.
+- **Fix:** decide whether a database without a proxy needs a setting that
+  marks it as local, or whether `local` warns when it inherits a database
+  of the base that other environments share.
 
 #### config migrate cannot tell prose with a code extension from a reader (polish)
 
@@ -343,9 +359,9 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Fix:** add a `generate` setting to `secrets.NAME`, and make
   `environment apply` (or `secret generate --all`) create what is missing.
 
-#### Secret stores in taito.yaml are only Google and Kubernetes (gap)
+#### Secret stores in taito.yaml are only Google, Kubernetes and files (gap)
 
-- **Symptom:** `secrets.NAME` supports `kubernetes` and `google` only; AWS,
+- **Symptom:** `secrets.NAME` supports `kubernetes`, `google` and `file`; AWS,
   Azure Key Vault and other stores are available only through 1.x plugins
   or a version 2 plugin's `providers.secretStore` (1.x commands only).
 - **Where:** `Secret` in `internal/project/connection.go`.
@@ -369,8 +385,10 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   of `roles` and grants their privileges, by the 1.x conventions. There is
   no command that only creates or updates the users of an existing
   database (such as after rotating a password) or drops them,
-  `environment apply` does not create databases, `config migrate` does not
-  turn the 1.x role secrets into `passwordSecret` settings, and the
+  `environment apply` does not create databases, `config migrate` turns a
+  1.x role secret into the `passwordSecret` of the database only for the
+  role that the commands connect as, not into the `passwordSecret` of the
+  roles (which would make Taito create the users), and the
   collation and `db.sql` of 1.x are not applied. Tried against local
   PostgreSQL and MySQL only: on managed servers (Cloud SQL, RDS, Azure)
   the administrator may lack what the statements need, such as granting

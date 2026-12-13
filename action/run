@@ -21,7 +21,14 @@
 set -euo pipefail
 
 fail() {
-  printf '::error title=Taito CLI::args: %s\n' "$*" >&2
+  local message="$*"
+
+  # A workflow command ends at a line break, so the message is escaped the
+  # way GitHub reads it back, and no input can start a command of its own.
+  message=${message//'%'/%25}
+  message=${message//$'\r'/%0D}
+  message=${message//$'\n'/%0A}
+  printf '::error title=Taito CLI::args: %s\n' "${message}" >&2
   exit 2
 }
 

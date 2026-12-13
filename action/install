@@ -25,7 +25,14 @@ default_url="https://github.com/${repository}"
 version_pattern='^[a-zA-Z0-9][a-zA-Z0-9._-]*$'
 
 fail() {
-  printf '::error title=Taito CLI::%s\n' "$*" >&2
+  local message="$*"
+
+  # A workflow command ends at a line break, so the message is escaped the
+  # way GitHub reads it back, and no input can start a command of its own.
+  message=${message//'%'/%25}
+  message=${message//$'\r'/%0D}
+  message=${message//$'\n'/%0A}
+  printf '::error title=Taito CLI::%s\n' "${message}" >&2
   exit 1
 }
 
@@ -88,6 +95,11 @@ latest() {
 
   if [[ ${tag} == "${effective}" || ! ${tag} =~ ^v[0-9] ]]; then
     fail "${repository} has no published release that is not a pre-release; set the version input, such as version: 2.0.0-preview.1"
+  fi
+
+  # The tag becomes part of URLs, file names and the step outputs.
+  if [[ ! ${tag#v} =~ ${version_pattern} ]]; then
+    fail "the latest release has the tag ${tag}, which is not a version; set the version input"
   fi
 
   printf '%s\n' "${tag#v}"

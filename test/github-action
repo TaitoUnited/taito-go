@@ -150,6 +150,10 @@ install plain-http INPUT_VERSION="${version}" INPUT_RELEASE_URL="http://example.
 refused plain-http "release-url must start with https://"
 install bad-version INPUT_VERSION='1.0.0;id' INPUT_RELEASE_URL="file://${archives}" && exit 1
 refused bad-version "invalid version: 1.0.0;id"
+# A line break in an input cannot start a workflow command of its own.
+install newline-version INPUT_VERSION=$'1.0.0\n::warning::injected 100%' INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused newline-version "invalid version: 1.0.0%0A::warning::injected 100%25"
+grep -q '^::warning' "${fixture}/newline-version/log" && exit 1
 install bad-tools INPUT_TOOLS=docker INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
 refused bad-tools "tools must be host or container"
 install image-on-host INPUT_TOOLS_IMAGE=example/tools INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
@@ -214,4 +218,18 @@ install major TAITO_ACTION_REF="v${major}" INPUT_RELEASE_URL="${url}"
 grep -Fxq "version=${version}" "${fixture}/major/output"
 install other-major TAITO_ACTION_REF="v$((major + 1))" INPUT_RELEASE_URL="${url}" && exit 1
 refused other-major "the latest release ${version} is not a v$((major + 1)) release"
+
+# A latest tag that is not a version never reaches a URL or an output.
+kill "${server}"
+wait "${server}" 2> /dev/null || :
+rm -f "${fixture}/server/port"
+python3 -I "${fixture}/server/serve.py" "${fixture}/site" "v${version};id" "${fixture}/server/port" &
+server=$!
+for _ in $(seq 50); do
+  [[ -s "${fixture}/server/port" ]] && break
+  sleep 0.1
+done
+url="http://127.0.0.1:$(cat "${fixture}/server/port")"
+install bad-tag INPUT_VERSION=latest INPUT_RELEASE_URL="${url}" && exit 1
+refused bad-tag "which is not a version"
 echo "GitHub Action installation tests passed."

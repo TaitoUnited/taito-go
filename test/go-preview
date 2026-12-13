@@ -70,6 +70,10 @@ for refused in 'x $(id)' 'x `id`' 'x ; id' 'x > out' 'x $UNSET' 'x ${FILE:-y}' '
 done
 action_args 'x $UNSET' || :
 grep -Fq 'the environment variable UNSET is not set' "${sandbox}/action-error"
+# A line break in the args cannot start a workflow command of its own.
+action_args $'x ${a\n::warning::injected}' && exit 1
+grep -Fq '${a%0A::warning::injected} is not supported' "${sandbox}/action-error"
+grep -q '^::warning' "${sandbox}/action-error" && exit 1
 
 cd -- "${sandbox}/project"
 "${sandbox}/taito-go" --help > "${sandbox}/preview-help"

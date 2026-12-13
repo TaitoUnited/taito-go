@@ -28,7 +28,7 @@ taito terraform module plan --env dev infra
 `taito doctor` shows where the tools of your project run:
 
 ```text
-Tools                  container (image ghcr.io/taitounited/taito-tools:gcp, host network)
+Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
 ```
 
 ## Where each kind of command runs its tools
@@ -56,12 +56,14 @@ run in the container, `--plan` prints the tool commands as they are, and they
 use your terminal and your sign-ins.
 
 The image is the `taito-tools` image of your Taito version, from
-`ghcr.io/taitounited/taito-tools`. The first command that runs a tool pulls
+`ghcr.io/taitounited/taito-tools`, in the variant that your project needs;
+see [Variants of the tools image](#variants-of-the-tools-image). The first
+command that runs a tool pulls
 it when Docker does not have it yet. Taito says so and shows the output of
 `docker pull`:
 
 ```text
-taito: Pulling the tools image ghcr.io/taitounited/taito-tools:gcp, which is not on this computer.
+taito: Pulling the tools image ghcr.io/taitounited/taito-tools:gcp-1.0.0, which is not on this computer.
 ```
 
 When the pull fails, the command stops before its first tool, with an error
@@ -74,13 +76,77 @@ taito: tools image "example/tools:1" is not available: <reason>; set TAITO_TOOLS
 The tool containers themselves run with `docker run --pull never`, so
 nothing else pulls an image. `--plan` neither checks nor pulls the image.
 
-A project can name another image in `taito.yaml`, such as a smaller variant or
-an image with its own tools. Its commands then use that image:
+A project can name another image in `taito.yaml`, such as an image of your
+organization with its own tools. Its commands then use that image:
 
 ```yaml title="taito.yaml"
 tools:
-  image: ghcr.io/taitounited/taito-tools:gcp
+  image: ghcr.io/acme/tools:3
 ```
+
+### Variants of the tools image
+
+The `taito-tools` image comes in five variants, so that you download only the
+cloud CLIs that your project uses:
+
+| Variant | Tools                                                                                                                | Download |
+| ------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
+| `base`  | `taito`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` | 160 MB   |
+| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                               | 270 MB   |
+| `aws`   | `base`, `aws`                                                                                                        | 214 MB   |
+| `azure` | `base`, `az`, `kubelogin`                                                                                            | 234 MB   |
+| `all`   | Everything above                                                                                                     | 397 MB   |
+
+The download sizes are those of `linux/arm64`; unpacked, the variants take
+from 0.7 GB (`base`) to 2.2 GB (`all`). The variants share their layers: with
+`gcp` on your computer, `all` downloads only the AWS and Azure layers, and a
+new Taito version downloads only the layer of `taito` itself when the tools
+have not changed.
+
+Taito chooses one variant for the whole project, from the clouds that its
+base settings and any of its environments use. Switching between environments
+with `--env` therefore never pulls another image.
+
+| The project uses                                                                                                             | Variant                 |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `cloudRun`, a Cloud SQL proxy, a secret in Google Secret Manager, or a GKE `kubernetes.context` (`gke_...`)                  | `gcp`                   |
+| An EKS `kubernetes.context` (`arn:aws:eks:...`)                                                                              | `aws`                   |
+| `zone.provider`, the `legacy` variable `taito_provider` or a `legacy` plugin such as `gcp-db`, of Google Cloud, AWS or Azure | `gcp`, `aws` or `azure` |
+| More than one of these clouds                                                                                                | `all`                   |
+| None of them                                                                                                                 | `base`                  |
+
+Set `tools.variant` when the project needs a cloud CLI that Taito cannot see
+in `taito.yaml`, such as the CLI that the providers of a Terraform module run:
+
+```yaml title="taito.yaml"
+tools:
+  variant: all
+```
+
+`--plan`, `taito config explain` and `taito doctor` show the variant and why
+Taito chose it:
+
+```text
+# Tools image    ghcr.io/taitounited/taito-tools:gcp-1.0.0 (variant gcp: the project uses Google Cloud in cloudRun)
+```
+
+The variants also work for an image of your own that has them. `{variant}` in
+`tools.image` or `TAITO_TOOLS_IMAGE` stands for the chosen variant:
+
+```yaml title="taito.yaml"
+tools:
+  image: ghcr.io/acme/taito-tools:{variant}-1.0.0
+```
+
+An image without `{variant}` is used as it is, whatever `tools.variant` says.
+
+The layers of the image are compressed with zstd, which is smaller and faster
+to unpack than gzip. Pulling them needs Docker Engine 23.0 or later, or
+containerd 1.5 or later; an older engine cannot pull the image.
+
+The image leaves out what no Taito command runs: `gsutil` and `bq` (Taito
+copies files with `gcloud storage`), `aws help`, and `az extension add`, which
+needs pip.
 
 ### What a tool gets in the container
 
@@ -142,7 +208,7 @@ Taito checks this once for each Docker endpoint, by connecting from a
 container to a port that it listens on, and `taito doctor` shows the result:
 
 ```text
-Tools                  container (image ghcr.io/taitounited/taito-tools:gcp, host network)
+Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
 ```
 
 Where the check fails, as with Docker Desktop by default, the tool containers
@@ -210,7 +276,7 @@ takes the first of these that is set:
 ```yaml title="~/.taito/settings.yaml"
 tools:
   mode: host # or container
-  image: ghcr.io/taitounited/taito-tools:gcp # for projects that set no tools.image
+  image: ghcr.io/acme/taito-tools:{variant}-1.0.0 # for projects that set no tools.image
   network: auto # or host, bridge, or the name of a Docker network
 ```
 
@@ -219,7 +285,10 @@ The tools image is the first of these that is set:
 1. `TAITO_TOOLS_IMAGE`.
 2. `tools.image` of the project.
 3. `tools.image` of your settings file.
-4. The `taito-tools` image of your Taito version.
+4. The `taito-tools` image of your Taito version, tagged `VARIANT-VERSION`,
+   such as `gcp-1.0.0`.
+
+In each, `{variant}` stands for the variant that the project needs.
 
 In the `taito-tools` image itself, `TAITO_TOOLS` is `host`, so a CI job that
 runs in the image uses its tools directly.
@@ -290,7 +359,8 @@ Taito CLI
 ├── Config                 no taito-config.sh found
 ├── Go config              /home/me/shop/taito.yaml
 ├── Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
-╰── Tools                  container (image ghcr.io/taitounited/taito-tools:all-1.0.0, host network)
+├── Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
+╰── Tools variant          gcp: the project uses Google Cloud in cloudRun
 
 ╭───┬────────────────┬───────────────────────┬──────────╮
 │   │ Tool           │ Location              │ Notes    │
@@ -321,7 +391,7 @@ Doctor never pulls the tools image. When Docker does not have it, the `Tools`
 line says so, with what to do, and the tools of the image are not checked:
 
 ```text
-╰── Tools                  container: tools image "ghcr.io/taitounited/taito-tools:gcp" is not on this computer: the first command that runs a tool pulls it, or run "docker pull ghcr.io/taitounited/taito-tools:gcp" now; to use another image, set TAITO_TOOLS_IMAGE or tools.image, or TAITO_TOOLS=host to use the tools on PATH
+╰── Tools                  container: tools image "ghcr.io/taitounited/taito-tools:gcp-1.0.0" is not on this computer: the first command that runs a tool pulls it, or run "docker pull ghcr.io/taitounited/taito-tools:gcp-1.0.0" now; to use another image, set TAITO_TOOLS_IMAGE or tools.image, or TAITO_TOOLS=host to use the tools on PATH
 ...
 │ ✗ │ psql           │ in the tools image, not checked │ the tools image is not on this computer │
 ```

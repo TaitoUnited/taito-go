@@ -18,7 +18,7 @@ taito doctor
 ```
 
 ```text
-Tools                  container (image ghcr.io/taitounited/taito-tools:gcp, host network)
+Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
 ```
 
 The first command that runs a tool pulls the image when Docker does not have
@@ -47,16 +47,32 @@ tools:
 ## Choose the image
 
 Without other settings, Taito uses the `taito-tools` image of your Taito
-version, from `ghcr.io/taitounited/taito-tools`. A project can name another
-image, such as a smaller variant or one with its own tools:
+version, from `ghcr.io/taitounited/taito-tools`. It comes in the variants
+`base`, `gcp`, `aws`, `azure` and `all`, and Taito chooses the one with the
+cloud CLIs that the project uses in any of its environments: `gcp` for a
+project on Cloud Run, `base` for one without a cloud. Set `tools.variant` when
+the project needs another one:
 
 ```yaml title="taito.yaml"
 tools:
-  image: ghcr.io/taitounited/taito-tools:gcp
+  variant: all
+```
+
+A project can also name an image of its own, such as one with its own tools:
+
+```yaml title="taito.yaml"
+tools:
+  image: ghcr.io/acme/tools:3
 ```
 
 The image is the first of `TAITO_TOOLS_IMAGE`, `tools.image` of the project,
 `tools.image` of your settings file, and the image of your Taito version.
+`{variant}` in an image stands for the chosen variant. `taito doctor` and
+`--plan` show the variant and why Taito chose it. See
+[Variants of the tools image](/concepts/containers-and-tools/#variants-of-the-tools-image).
+
+Docker pulls the image with zstd layers, which needs Docker Engine 23.0 or
+later.
 
 ## Know what still runs on your computer
 

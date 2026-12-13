@@ -179,6 +179,11 @@ make tools-image VARIANTS="gcp all"    # taito-tools:gcp and taito-tools:all
 docker run --rm taito-tools:base taito-tools-versions
 ```
 
+`docker/tools/build` builds the variants that you name in one build of
+`docker/tools/docker-bake.hcl`. `TAITO_TOOLS_REPOSITORY` names the image
+instead of `taito-tools`, such as `taito-tools-next`, so that you can keep the
+images that you have.
+
 | Variant | Contents                                                                                                             |
 | ------- | -------------------------------------------------------------------------------------------------------------------- |
 | `base`  | `taito`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` |
@@ -186,6 +191,30 @@ docker run --rm taito-tools:base taito-tools-versions
 | `aws`   | `base`, `aws`                                                                                                        |
 | `azure` | `base`, `az`, `kubelogin`                                                                                            |
 | `all`   | Everything above                                                                                                     |
+
+Taito picks the variant from the clouds that the project uses; see
+[Variants of the tools image](/concepts/containers-and-tools/#variants-of-the-tools-image).
+
+- **Layers.** Every variant starts with the layers of `base`. The tools of
+  each provider are installed in a stage of their own and copied in as one
+  layer with `COPY --link`, in the order `gcp`, `aws`, `azure`. Such a layer
+  does not depend on the layers under it, so `gcp` and `all` share the `gcp`
+  layer byte for byte, and so do `aws` and `azure` with `all`, as long as the
+  variants come from one build. A new `taito` changes only its own layer.
+  `docker/tools/check-layers` checks the sharing of the variants in Docker:
+
+  ```sh
+  make tools-image VARIANTS="base gcp aws azure all"
+  docker/tools/check-layers taito-tools
+  ```
+
+- **Trims.** The image leaves out what no Taito command runs: `gsutil` and
+  `bq` (Taito copies files with `gcloud storage`), the AWS CLI examples, which
+  only `aws help` reads, and pip, setuptools, headers and desktop modules of
+  the Pythons bundled with the Google Cloud and Azure CLIs, so
+  `az extension add` does not work in the image. The `__pycache__`
+  directories stay: a container that runs as your user cannot write them, and
+  each call would compile the modules again.
 
 - **Versions** are build arguments at the top of each stage in
   `docker/tools/Dockerfile`, except the Go version of the build stage, which
@@ -209,15 +238,24 @@ docker run --rm taito-tools:base taito-tools-versions
 ### Build and publish the image in CI
 
 `.github/workflows/tools-image.yaml` builds every variant for `linux/amd64`
-and prints the versions of its tools, on pull requests that change
-`docker/tools`, on manual runs and on `v*` tags. This build pushes nothing;
-`taito-tools-versions` fails it when a tool of the image does not run.
+in one build, checks that they share their layers and prints the versions of
+their tools, on pull requests that change `docker/tools`, on manual runs and
+on `v*` tags. This build pushes nothing; `taito-tools-versions` fails it when
+a tool of the image does not run.
 
 When a `v*` tag is pushed, the workflow also runs the checks of `ci.yaml`.
 When they and the build have passed, it publishes the variants for
 `linux/amd64` and `linux/arm64` to `ghcr.io/taitounited/taito-tools`, tagged
 `VARIANT-VERSION` (such as `base-2.0.0`), and for a version without a
-pre-release part also as the moving tag `VARIANT`.
+pre-release part also as the moving tag `VARIANT`. The variants come from one
+build there too, so the registry stores each shared layer once.
+
+The layers are compressed with zstd at level 19, the best that BuildKit has,
+also those of the Debian image (`force-compression`). Measured with a local
+registry on arm64, `all` is 397 MB with zstd and 567 MB with gzip, and pulls
+in about 6 seconds instead of 9: a higher zstd level makes the download
+smaller without making the unpacking slower. Pulling zstd layers needs Docker
+Engine 23.0 or containerd 1.5 or later.
 
 Only that publish job can write packages. A manual run on a tag never
 publishes.
@@ -228,8 +266,10 @@ publishes.
   tag only builds the images for `linux/amd64`.
 </Aside>
 
-After the first image is published, set `defaultToolsImage` in
-`internal/cli/tools.go` to it.
+After the first image is published, set `defaultToolsRepository` in
+`internal/cli/tools.go` to `ghcr.io/taitounited/taito-tools`. Taito then uses
+the tag `VARIANT-VERSION` of its own version, with the variant that the
+project needs.
 
 ## Documentation site
 

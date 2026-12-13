@@ -1,7 +1,10 @@
 package database
 
 import (
+	"context"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -9,12 +12,92 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
+// Lifecycle creates, drops or recreates a database, or ends its sessions.
 type Lifecycle struct {
 	Operation           string
 	Dialect             string
 	MaintenanceDatabase string
 }
 
+// Commands returns the commands of the operation on the database of
+// connection. It is Command, except for kill on MySQL: MySQL has no
+// statement that ends the sessions of one database, so one command lists
+// them and another kills them; RunMySQLKill runs the two.
+func (request Lifecycle) Commands(connection Connection) ([]process.Command, error) {
+	if request.Dialect != "mysql" || request.Operation != "kill" {
+		command, err := request.Command(connection)
+
+		return []process.Command{command}, err
+	}
+
+	name := connection.Name
+
+	if !validMySQLDatabase(name) {
+		return nil, fmt.Errorf("invalid MySQL database name %q", name)
+	}
+
+	if request.MaintenanceDatabase != "" {
+		return nil, fmt.Errorf("a maintenance database is only supported for PostgreSQL")
+	}
+
+	connection.Name = "mysql"
+	// The name is a string literal of a session without backslash escapes.
+	list := clientCommand("mysql", "", "", nil, connection).With("--protocol=TCP", "--batch", "--skip-column-names",
+		"--execute", mysqlNoBackslashEscapes+"; SELECT ID FROM information_schema.PROCESSLIST WHERE DB = "+mysqlLiteral(name)+" ORDER BY ID")
+	// --force goes on when a session has ended since it was listed.
+	kill := clientCommand("mysql", "", "", nil, connection).With("--protocol=TCP", "--force", "--execute", MySQLSessionsPlaceholder)
+
+	return []process.Command{list, kill}, nil
+}
+
+// MySQLSessionsPlaceholder is the argument of the command that kills the
+// sessions of a MySQL database that RunMySQLKill replaces with a KILL
+// statement for each session that the command before it lists. Plans show
+// it as it is.
+const MySQLSessionsPlaceholder = "KILL CONNECTION SESSION_ID"
+
+// RunMySQLKill runs the commands of a MySQL kill from Lifecycle.Commands:
+// list prints the ID of each session, and kill gets a KILL statement for
+// each in place of MySQLSessionsPlaceholder. Without sessions it runs only
+// list.
+func RunMySQLKill(ctx context.Context, runner process.Runner, streams process.IO, list, kill process.Command) error {
+	output, err := process.Use(runner).Output(ctx, list, streams.Stderr)
+
+	if err != nil {
+		return err
+	}
+
+	var statements []string
+
+	for _, line := range strings.Fields(string(output)) {
+		if _, err := strconv.ParseUint(line, 10, 64); err != nil {
+			return fmt.Errorf("unexpected session ID %q from the MySQL server", line)
+		}
+
+		statements = append(statements, "KILL CONNECTION "+line)
+	}
+
+	if streams.Stderr != nil {
+		fmt.Fprintf(streams.Stderr, "Ending %d sessions of the database.\n", len(statements))
+	}
+
+	if len(statements) == 0 {
+		return nil
+	}
+
+	kill.Arguments = slices.Clone(kill.Arguments)
+
+	for i, argument := range kill.Arguments {
+		if argument == MySQLSessionsPlaceholder {
+			kill.Arguments[i] = strings.Join(statements, "; ")
+		}
+	}
+
+	return process.Use(runner).Run(ctx, kill, streams)
+}
+
+// Command returns the command of the operation on the database of
+// connection. MySQL has no single command for kill; see Commands.
 func (request Lifecycle) Command(connection Connection) (process.Command, error) {
 	name := connection.Name
 
@@ -56,7 +139,8 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 			return command.With("-c", kill), nil
 		}
 	case "mysql":
-		// MySQL has no statement that ends the sessions of one database.
+		// MySQL has no statement that ends the sessions of one database:
+		// see Commands.
 		if request.Operation == "kill" {
 			break
 		}

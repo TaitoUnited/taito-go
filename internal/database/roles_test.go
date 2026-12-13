@@ -45,15 +45,32 @@ func TestRolesCreateThePostgresUsers(t *testing.T) {
 
 	for _, want := range []string{
 		`SELECT E'CREATE ROLE "shop"' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = E'shop') \gexec`,
-		`ALTER ROLE "shop" WITH LOGIN PASSWORD E'mgr''secret\\' CREATEDB CONNECTION LIMIT 40;`,
+		`ALTER ROLE "shop" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`,
+		`' CREATEDB CONNECTION LIMIT 40;`,
 		`ALTER ROLE "shop" SET statement_timeout = '10min';`,
-		`ALTER ROLE "shop_app" WITH LOGIN PASSWORD E'app-secret' CONNECTION LIMIT 40;`,
-		`ALTER ROLE "shop_viewer" WITH LOGIN PASSWORD E'viewer-secret' CONNECTION LIMIT 20;`,
+		`ALTER ROLE "shop_app" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`,
+		`ALTER ROLE "shop_viewer" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`,
+		`' CONNECTION LIMIT 20;`,
 		"\\set ON_ERROR_STOP 0\nGRANT pg_signal_backend TO \"shop\";",
 	} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("SQL lacks %q:\n%s", want, sql)
 		}
+	}
+
+	// The statements carry verifiers, never the passwords.
+	for _, password := range []string{"mgr", "app-secret", "viewer-secret"} {
+		if strings.Contains(sql, password) {
+			t.Errorf("SQL contains the password %q:\n%s", password, sql)
+		}
+	}
+
+	// SASLprep may change a password that is not ASCII, so the server
+	// derives its verifier.
+	roles.Application.Password = "äpp-secret"
+
+	if command, err = roles.Users(true); err != nil || !strings.Contains(input(t, command), `PASSWORD E'äpp-secret' CONNECTION LIMIT 40;`) {
+		t.Errorf("a password that is not ASCII: %v", err)
 	}
 
 	// A plan has no passwords and needs none.
@@ -157,6 +174,54 @@ func TestRolesCreateTheMySQLUsersAndDatabase(t *testing.T) {
 
 	if got := create.Arguments[len(create.Arguments)-1]; got != want || !strings.Contains(create.String(), "-D mysql -u admin") {
 		t.Errorf("create: %s", create.String())
+	}
+}
+
+func TestRolesGrantOnAnExistingDatabase(t *testing.T) {
+	roles := testRoles("postgres")
+	command, err := roles.Grants()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := command.String()
+
+	for _, want := range []string{
+		`-c 'GRANT CONNECT, TEMPORARY ON DATABASE "shop" TO "shop_app"'`,
+		`-c 'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "shop_app"'`,
+		`-c 'GRANT SELECT ON ALL TABLES IN SCHEMA public TO "shop_viewer"'`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("grants lack %s: %s", want, got)
+		}
+	}
+
+	if strings.Contains(got, "CREATE DATABASE") {
+		t.Errorf("grants create the database: %s", got)
+	}
+
+	roles = testRoles("mysql")
+
+	if command, err = roles.Grants(); err != nil || strings.Contains(command.String(), "CREATE DATABASE") ||
+		!strings.Contains(command.Arguments[len(command.Arguments)-1], "GRANT SELECT ON `shop`.* TO 'shop_viewer'@'%'") {
+		t.Errorf("MySQL grants: %v: %s", err, command.String())
+	}
+}
+
+func TestRolesRequireTheConfiguredPasswordLength(t *testing.T) {
+	roles := testRoles("mysql")
+	roles.PasswordLength = 20
+
+	_, err := roles.Users(true)
+
+	if err == nil || !strings.Contains(err.Error(), `the password of database user "shop" has 11 characters; give it at least 20`) {
+		t.Fatalf("short password: %v", err)
+	}
+
+	// A plan reads no passwords.
+	if _, err := roles.Users(false); err != nil {
+		t.Fatalf("plan: %v", err)
 	}
 }
 

@@ -27,6 +27,9 @@ type Roles struct {
 	// Application and Viewer are created when they name a user.
 	Application Credentials
 	Viewer      Credentials
+	// PasswordLength is the shortest password that a user may get. Zero
+	// accepts any password that is not empty.
+	PasswordLength int
 }
 
 // managed returns the users in the order they are created, with what each
@@ -74,6 +77,11 @@ func (roles Roles) validate(passwords bool) error {
 
 		if role.Password == "" || strings.ContainsRune(role.Password, 0) || !utf8.ValidString(role.Password) {
 			return fmt.Errorf("the password of database user %q is empty or not text", role.User)
+		}
+
+		if length := utf8.RuneCountInString(role.Password); length < roles.PasswordLength {
+			return fmt.Errorf("the password of database user %q has %d characters; give it at least %d, such as with 'taito secret generate'",
+				role.User, length, roles.PasswordLength)
 		}
 	}
 
@@ -153,10 +161,28 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 
 		fmt.Fprintf(&sql, "SELECT %s WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s) \\gexec\n",
 			postgresLiteral("CREATE ROLE "+user), postgresLiteral(role.User))
-		// The password is plain text in the statement, which the server
-		// log records when log_statement is ddl or all, or when the
-		// statement fails; the server stores only its hash.
-		fmt.Fprintf(&sql, "ALTER ROLE %s WITH LOGIN PASSWORD %s%s CONNECTION LIMIT %d;\n", user, postgresLiteral(role.Password), options, limit)
+
+		// The statement carries the SCRAM-SHA-256 verifier of the password,
+		// which the server stores as it is, so that a server that logs the
+		// statement, when log_statement is ddl or all or the statement
+		// fails, records no password. Only a password that is not ASCII,
+		// whose verifier the server derives after SASLprep, is plain text
+		// in the statement.
+		password := role.Password
+
+		if passwords {
+			verifier, ok, err := scramVerifier(role.Password)
+
+			if err != nil {
+				return process.Command{}, err
+			}
+
+			if ok {
+				password = verifier
+			}
+		}
+
+		fmt.Fprintf(&sql, "ALTER ROLE %s WITH LOGIN PASSWORD %s%s CONNECTION LIMIT %d;\n", user, postgresLiteral(password), options, limit)
 		fmt.Fprintf(&sql, "ALTER ROLE %s SET statement_timeout = '%s';\n", user, timeout)
 	}
 
@@ -178,6 +204,21 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 // users their privileges on it: as the manager for PostgreSQL, and as Admin
 // for MySQL, where only an administrator may grant.
 func (roles Roles) Create() (process.Command, error) {
+	return roles.privileges(true)
+}
+
+// Grants returns the command that grants the users their privileges on the
+// database that Create created, again: the statements of Create without
+// the one that creates the database. A grant that a user has already is
+// granted again without an error, so that the command can run any time,
+// such as after Users has created a user that was added later.
+func (roles Roles) Grants() (process.Command, error) {
+	return roles.privileges(false)
+}
+
+// privileges returns the command of Create, or with create false that of
+// Grants.
+func (roles Roles) privileges(create bool) (process.Command, error) {
 	if err := roles.validate(false); err != nil {
 		return process.Command{}, err
 	}
@@ -188,7 +229,11 @@ func (roles Roles) Create() (process.Command, error) {
 		admin, _ := roles.maintenance(roles.Admin)
 		// The user names are string literals, which mysqlLiteral quotes for
 		// this mode.
-		statements := []string{mysqlNoBackslashEscapes, "CREATE DATABASE " + mysqlIdentifier(name)}
+		statements := []string{mysqlNoBackslashEscapes}
+
+		if create {
+			statements = append(statements, "CREATE DATABASE "+mysqlIdentifier(name))
+		}
 
 		for _, role := range roles.managed() {
 			statements = append(statements, role.grant(name))
@@ -220,12 +265,17 @@ func (roles Roles) Create() (process.Command, error) {
 		owners = postgresIdentifier(master) + ", " + owners
 	}
 
-	statements := []string{
-		"CREATE DATABASE " + database,
-		"ALTER DATABASE " + database + " SET statement_timeout = '60s'",
-		"GRANT ALL PRIVILEGES ON DATABASE " + database + " TO " + owners,
-		"REVOKE CONNECT ON DATABASE " + database + " FROM PUBLIC",
+	var statements []string
+
+	if create {
+		statements = append(statements, "CREATE DATABASE "+database)
 	}
+
+	statements = append(statements,
+		"ALTER DATABASE "+database+" SET statement_timeout = '60s'",
+		"GRANT ALL PRIVILEGES ON DATABASE "+database+" TO "+owners,
+		"REVOKE CONNECT ON DATABASE "+database+" FROM PUBLIC",
+	)
 
 	// The rest runs in the new database.
 	inside := []string{
@@ -260,6 +310,14 @@ func (roles Roles) Create() (process.Command, error) {
 
 		for i, privileges := range reader.privileges {
 			inside = append(inside, defaults(privileges, []string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i], user))
+		}
+
+		// The tables, sequences and functions that exist already, which
+		// the default privileges do not reach. A new database has none.
+		if !create {
+			for i, privileges := range reader.privileges {
+				inside = append(inside, "GRANT "+privileges+" ON ALL "+[]string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i]+" IN SCHEMA public TO "+user)
+			}
 		}
 	}
 

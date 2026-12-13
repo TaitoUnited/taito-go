@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/TaitoUnited/taito-go/internal/database"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
@@ -43,7 +44,13 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				host, port := db.ClientEndpoint()
 				address := net.JoinHostPort(host, strconv.Itoa(port))
 
-				if err := app.confirmChange(cmd, fmt.Sprintf("%s database %q at %s", cmd.Name(), db.Name, address)); err != nil {
+				change := fmt.Sprintf("%s database %q at %s", cmd.Name(), db.Name, address)
+
+				if cmd.Name() == "users" {
+					change = fmt.Sprintf("create or update the users of database %q at %s", db.Name, address)
+				}
+
+				if err := app.confirmChange(cmd, change); err != nil {
 					return err
 				}
 			}
@@ -55,6 +62,11 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 			}
 
 			return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
+				// MySQL lists the sessions to kill, and kills them.
+				if config.Databases[alias].Dialect == "mysql" && cmd.Name() == "kill" {
+					return database.RunMySQLKill(ctx, app.Runner, app.streams(), steps[0], steps[1])
+				}
+
 				return app.execute(ctx, config, steps)
 			})
 		},

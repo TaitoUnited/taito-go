@@ -267,6 +267,7 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 		Directory: config.Directory, Name: db.Name, Host: host, Port: strconv.Itoa(port),
 		Credentials:        database.Credentials{User: db.ConnectionUser()},
 		PasswordConfigured: db.PasswordEnv != "" || db.PasswordSecret != "",
+		OptionFile:         db.Dialect == "mysql" && mysqlOptionFile(providers.lookupEnv),
 	}
 
 	if credentials {
@@ -303,6 +304,47 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 
 	return connection, nil
 }
+
+// mysqlOptionFile reports whether the MySQL client finds a password of its
+// own; tests replace it.
+var mysqlOptionFile = database.MySQLOptionFile
+
+// DatabaseConnectionAs is DatabaseConnection as user, or as the user of
+// the database commands when user is empty. A user other than that one
+// connects with the password setting of the role in roles whose user it
+// is, or without a password, which the client then asks for: the password
+// settings of the database are those of its own user.
+func (providers Providers) DatabaseConnectionAs(ctx context.Context, config project.Effective, alias, user string, credentials bool) (database.Connection, error) {
+	db := config.Databases[alias]
+	own := user == "" || user == db.ConnectionUser()
+	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && own)
+
+	if err != nil || own {
+		return connection, err
+	}
+
+	role, _ := db.Role(user)
+	env, secretName := role.Password()
+	connection.Credentials = database.Credentials{User: user}
+	connection.PasswordConfigured = env != "" || secretName != ""
+
+	if !credentials {
+		if secretName != "" {
+			return connection, CheckSecret(config, secretName)
+		}
+
+		return connection, nil
+	}
+
+	connection.Password, err = providers.password(ctx, config, alias, env, secretName)
+
+	return connection, err
+}
+
+// managedPasswordLength is the shortest password of a user that taito
+// creates outside local, as Taito CLI 1.x required of MySQL users. A local
+// database takes any password.
+const managedPasswordLength = 20
 
 // password reads a password of the database with the given alias from the
 // environment variable or the secret that holds it. Without either it is
@@ -343,6 +385,10 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 	}
 
 	roles := database.Roles{Dialect: db.Dialect, MaintenanceDatabase: db.MaintenanceDatabase, Master: db.MasterUser}
+
+	if config.Environment != project.LocalEnvironment {
+		roles.PasswordLength = managedPasswordLength
+	}
 
 	if db.MasterUser != "" {
 		admin.Credentials = database.Credentials{User: db.MasterUser}
@@ -391,13 +437,15 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 }
 
 // DatabaseLifecycle returns the commands that create, drop or recreate the
-// database with the given alias, or end its sessions. For a database with
+// database with the given alias, or end its sessions, or with operation
+// "users" create its users and grant their privileges. For a database with
 // managed users, create also creates the users and grants them their
 // privileges, and the other operations run as the manager for PostgreSQL
 // and as the administrator for MySQL. Otherwise they run as the
 // LifecycleUser for PostgreSQL, and as the user of the other commands for
 // MySQL, where only an administrator may create a database. Without
-// credentials the commands are for a plan.
+// credentials the commands are for a plan. A MySQL kill has two commands;
+// see database.RunMySQLKill.
 func (providers Providers) DatabaseLifecycle(ctx context.Context, config project.Effective, alias, operation string, credentials bool) ([]process.Command, error) {
 	roles, managed, err := providers.databaseRoles(ctx, config, alias, credentials)
 
@@ -406,6 +454,12 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 	}
 
 	db := config.Databases[alias]
+
+	if operation == "users" && !managed {
+		return nil, fmt.Errorf("database target %q has no users for taito to create; give roles.manager a passwordEnv or passwordSecret in %s",
+			alias, config.Path)
+	}
+
 	user := db.ConnectionUser()
 
 	if db.Dialect == "postgres" {
@@ -414,25 +468,25 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 
 	// With managed users, the manager runs what the user of the database
 	// otherwise does. The password settings of the database are those of
-	// its user, so another user, such as an unmanaged manager, has none:
-	// the client asks for the password, or psql reads PGPASSWORD.
-	own := user == db.ConnectionUser()
-	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && !managed && own)
+	// its user, so another user, such as an unmanaged manager, connects
+	// with the connect password of its role, or the client asks for the
+	// password, or psql reads PGPASSWORD.
+	var connection database.Connection
+
+	if managed {
+		connection, err = providers.DatabaseConnection(ctx, config, alias, false)
+	} else {
+		connection, err = providers.DatabaseConnectionAs(ctx, config, alias, user, credentials)
+	}
 
 	if err != nil {
 		return nil, err
 	}
 
-	if !own {
-		connection.Credentials = database.Credentials{User: user}
-		connection.PasswordConfigured = false
-	}
-
 	lifecycle := func(operation string) ([]process.Command, error) {
 		request := database.Lifecycle{Dialect: db.Dialect, Operation: operation, MaintenanceDatabase: db.MaintenanceDatabase}
-		command, err := request.Command(connection)
 
-		return []process.Command{command}, err
+		return request.Commands(connection)
 	}
 
 	if !managed {
@@ -448,7 +502,20 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 		connection.Credentials = roles.Admin.Credentials
 	}
 
-	if operation != "create" && (operation != "recreate" || db.Dialect == "mysql") {
+	connection.PasswordConfigured = true
+
+	switch {
+	case operation == "users":
+		users, err := roles.Users(credentials)
+
+		if err != nil {
+			return nil, err
+		}
+
+		grants, err := roles.Grants()
+
+		return []process.Command{users, grants}, err
+	case operation != "create" && (operation != "recreate" || db.Dialect == "mysql"):
 		return lifecycle(operation)
 	}
 

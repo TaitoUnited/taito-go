@@ -1,9 +1,13 @@
 package database
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 func TestLifecycleCommands(t *testing.T) {
@@ -70,5 +74,66 @@ func TestLifecycleRejectsWhatADialectLacks(t *testing.T) {
 		if _, err := request.Command(Connection{Name: "shop"}); err == nil {
 			t.Errorf("accepted %s for MySQL", operation)
 		}
+	}
+}
+
+func TestMySQLKillListsAndKillsTheSessions(t *testing.T) {
+	request := Lifecycle{Dialect: "mysql", Operation: "kill"}
+	connection := Connection{Host: "db", Port: "3306", Name: "it's", Credentials: Credentials{User: "root", Password: "pw"}}
+	commands, err := request.Commands(connection)
+
+	if err != nil || len(commands) != 2 {
+		t.Fatalf("commands: %v %v", commands, err)
+	}
+
+	list, kill := commands[0], commands[1]
+
+	if got := list.Arguments[len(list.Arguments)-1]; !strings.Contains(got, "WHERE DB = 'it''s'") || !slices.Contains(list.Arguments, "--skip-column-names") {
+		t.Errorf("list: %v", list.Arguments)
+	}
+
+	if !slices.Contains(kill.Arguments, MySQLSessionsPlaceholder) || !slices.Contains(kill.Arguments, "--force") {
+		t.Errorf("kill: %v", kill.Arguments)
+	}
+
+	runner := &processtest.Runner{}
+	runner.On("mysql").Returns("12\n15\n").Once()
+
+	var stderr strings.Builder
+
+	if err := RunMySQLKill(context.Background(), runner, process.IO{Stderr: &stderr}, list, kill); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(runner.Calls) != 2 || runner.Calls[1].Arguments[len(runner.Calls[1].Arguments)-1] != "KILL CONNECTION 12; KILL CONNECTION 15" {
+		t.Fatalf("calls: %s", runner.Text())
+	}
+
+	if !strings.Contains(stderr.String(), "Ending 2 sessions") || !slices.Contains(kill.Arguments, MySQLSessionsPlaceholder) {
+		t.Errorf("stderr %q, kill changed: %v", stderr.String(), kill.Arguments)
+	}
+
+	// Without sessions nothing is killed; an unexpected answer fails.
+	for output, fails := range map[string]bool{"": false, "12; DROP": true} {
+		runner := &processtest.Runner{}
+		runner.On("mysql").Returns(output)
+
+		if err := RunMySQLKill(context.Background(), runner, process.IO{}, list, kill); (err != nil) != fails || len(runner.Calls) != 1 {
+			t.Errorf("output %q: %v: %s", output, err, runner.Text())
+		}
+	}
+}
+
+func TestMySQLStatusListsTheSessions(t *testing.T) {
+	request, err := Parse([]string{"mysql", "status"})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	command := request.Command(Connection{Host: "db", Port: "3306", Name: "shop", Credentials: Credentials{User: "app", Password: "pw"}})
+
+	if got := command.Arguments[len(command.Arguments)-1]; !strings.Contains(got, "information_schema.PROCESSLIST") || !slices.Contains(command.Arguments, "--table") {
+		t.Errorf("status: %v", command.Arguments)
 	}
 }

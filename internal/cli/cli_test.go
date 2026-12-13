@@ -879,7 +879,9 @@ databases:
 		t.Errorf("passwords: %v, %v", users.Secrets, create.Secrets)
 	}
 
-	if input := out.runner.Inputs[0]; !strings.Contains(input, "PASSWORD E'manager-password' CREATEDB") || !strings.Contains(input, "PASSWORD E'app-password'") {
+	// The statements carry the verifiers of the passwords.
+	if input := out.runner.Inputs[0]; !strings.Contains(input, `ALTER ROLE "demo" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`) ||
+		!strings.Contains(input, `ALTER ROLE "demo_app" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`) || strings.Contains(input, "-password") {
 		t.Errorf("users: %s", input)
 	}
 

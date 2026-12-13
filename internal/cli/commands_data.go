@@ -33,6 +33,7 @@ const databaseEnvHelp = "Without --env, the database commands run in local and r
 
 func (app *App) databaseCommand() *cobra.Command {
 	var singleTransaction, yes bool
+	var user string
 
 	confirmFlag := func(flags *pflag.FlagSet) {
 		flags.BoolVar(&yes, "yes", false, "confirm the change without asking")
@@ -47,7 +48,18 @@ func (app *App) databaseCommand() *cobra.Command {
 				}
 			},
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
-				return app.runDatabase(cmd, config, args[0], args[1:], singleTransaction, yes)
+				// The client options of connect come after --, which Cobra
+				// removed: Parse takes them after it.
+				before, options, dashed := splitAtDash(cmd, args)
+				rest := slices.Clone(before[1:])
+
+				if dashed {
+					rest = append(append(rest, "--"), options...)
+				}
+
+				return app.runDatabase(cmd, config, before[0], rest, databaseOptions{
+					singleTransaction: singleTransaction, yes: yes, user: user,
+				})
 			},
 		})
 	}
@@ -55,21 +67,31 @@ func (app *App) databaseCommand() *cobra.Command {
 	return app.group("database", "Run commands against a configured database",
 		described("Connect opens an interactive SQL client on a database: pgcli when it is installed, otherwise\n"+
 			"psql, for PostgreSQL, and mysql for MySQL. It connects to the host and port of the database as its\n"+
-			"user, with the password from passwordEnv or passwordSecret.\n\n"+
+			"user, with the password from passwordEnv or passwordSecret. --user connects as another user: with\n"+
+			"the password setting of the role in roles whose user it is, or otherwise without a password, which\n"+
+			"the client asks for. Options after -- go to the client, such as -c for a statement of psql.\n\n"+
 			"Like the other database commands, connect starts the cloudSQL, kubernetes or ssh proxy of the\n"+
 			"database when its local port is closed, and stops the proxy afterwards. It starts none when the\n"+
 			"port is open, such as with 'taito database proxy' running in another terminal, which saves the\n"+
 			"start-up time of each command.\n\n"+databaseEnvHelp,
-			action("connect TARGET", "Open an interactive SQL client on a database", cobra.ExactArgs(1), examples(
+			action("connect TARGET [-- CLIENT OPTION ...]", "Open an interactive SQL client on a database", databaseConnectArgs, examples(
 				"# Connect to the local database",
 				"taito database connect database",
 				"# Connect to the dev database; its proxy starts and stops with the client",
 				"taito database connect --env dev database",
-			))),
-		described("Status lists the sessions of a PostgreSQL database: user, process ID, state, start time and\n"+
-			"how long the current query has run. It changes nothing; to end the sessions, use\n"+
-			"'taito database kill'.",
-			action("status TARGET", "List the sessions of a PostgreSQL database", cobra.ExactArgs(1), examples(
+				"# Connect as the viewer of roles, with its password setting",
+				"taito database connect --env dev --user shop_viewer database",
+				"# Run one statement with psql and exit",
+				"taito database connect --env dev database -- -c 'SELECT count(*) FROM orders'",
+			), func(flags *pflag.FlagSet) {
+				flags.StringVar(&user, "user", "", "connect as this database user instead of the user of the database")
+			})),
+		described("Status lists the sessions of a database. For PostgreSQL it shows the user, process ID, state,\n"+
+			"start time and how long the current query has run, from pg_stat_activity. For MySQL it shows the\n"+
+			"ID, user, client host, command, state and seconds in that state, from the process list; a user\n"+
+			"without the PROCESS privilege sees only its own sessions. It changes nothing; to end the\n"+
+			"sessions, use 'taito database kill'.",
+			action("status TARGET", "List the sessions of a database", cobra.ExactArgs(1), examples(
 				"taito database status --env dev database",
 			))),
 		described("Dump writes the contents of a database as SQL to FILE, with pg_dump for PostgreSQL and mysqldump\n"+
@@ -134,10 +156,23 @@ func (app *App) databaseCommand() *cobra.Command {
 				"taito database recreate database",
 				"taito database recreate --env dev --yes database",
 			))),
-		described("Kill ends every session of a PostgreSQL database except its own, such as before a drop or after\n"+
-			"a client has hung. "+confirmHelp,
-			app.databaseLifecycleCommand("kill TARGET", "End the sessions of a PostgreSQL database", examples(
+		described("Kill ends every session of a database except its own, such as before a drop or after a client\n"+
+			"has hung. For PostgreSQL it runs pg_terminate_backend for each session. MySQL has no statement for\n"+
+			"the sessions of one database, so kill lists them from the process list and runs KILL CONNECTION\n"+
+			"for each; ending the sessions of other users takes the CONNECTION_ADMIN privilege. "+confirmHelp,
+			app.databaseLifecycleCommand("kill TARGET", "End the sessions of a database", examples(
 				"taito database kill --env dev database",
+			))),
+		described("Users creates the users of a database that has managed users, those of roles with a passwordEnv\n"+
+			"or passwordSecret, or gives existing ones their passwords, and grants them their privileges on the\n"+
+			"database again, as create does, without creating the database. Run it after rotating a password,\n"+
+			"or after adding a role to a database that exists. The privileges reach the tables, sequences and\n"+
+			"functions that exist, and those that the manager creates later. It drops no users. "+confirmHelp,
+			app.databaseLifecycleCommand("users TARGET", "Create or update the users of a database", examples(
+				"# Give the users the passwords of their secrets after a rotation",
+				"taito database users --env dev database",
+				"# Show the commands without running them",
+				"taito database users --env dev --plan database",
 			))),
 		app.migrateCommand(),
 		app.databaseProxyCommand(),
@@ -148,7 +183,24 @@ func (app *App) databaseCommand() *cobra.Command {
 // confirmed outside the local environment.
 var changesDatabase = map[string]bool{"import": true, "restore": true}
 
-func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias string, rest []string, singleTransaction, yes bool) error {
+// databaseConnectArgs accepts the target of connect, and client options
+// after --.
+func databaseConnectArgs(cmd *cobra.Command, args []string) error {
+	args, _, _ = splitAtDash(cmd, args)
+
+	return cobra.ExactArgs(1)(cmd, args)
+}
+
+// databaseOptions are the options of the database commands.
+type databaseOptions struct {
+	singleTransaction, yes bool
+	// user is the user that connect connects as.
+	user string
+}
+
+func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias string, rest []string, options databaseOptions) error {
+	singleTransaction, yes := options.singleTransaction, options.yes
+
 	db, ok := config.Databases[alias]
 
 	if !ok {
@@ -185,8 +237,12 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 		}
 	}
 
+	if options.user != "" && !validDatabaseUser(options.user) {
+		return usageErrorf(cmd, "invalid database user %q", options.user)
+	}
+
 	// A plan needs no password: it never prints one.
-	connection, err := app.providers().DatabaseConnection(cmd.Context(), config, alias, !app.plan)
+	connection, err := app.providers().DatabaseConnectionAs(cmd.Context(), config, alias, options.user, !app.plan)
 
 	if err != nil {
 		return err
@@ -201,6 +257,13 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 	return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
 		return request.Run(ctx, connection)
 	})
+}
+
+// validDatabaseUser reports whether user may be passed to a database
+// client as a user name: it is text without control characters and does
+// not start with "-", which the client would read as an option.
+func validDatabaseUser(user string) bool {
+	return utf8.ValidString(user) && !strings.HasPrefix(user, "-") && !strings.ContainsFunc(user, unicode.IsControl)
 }
 
 // listening reports whether something accepts connections at address.

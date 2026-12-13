@@ -3,8 +3,10 @@
 package integration
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 const databasePassword = "integration-secret"
@@ -192,6 +194,37 @@ databases:
 		p.ok("", "database", "recreate", "--yes", "orders")
 		privileges()
 
+		// The server stores the verifiers that taito computed, and the
+		// users log in with their passwords, as privileges() did.
+		if got := query("SELECT string_agg(rolname, ',' ORDER BY rolname) FROM pg_authid WHERE rolpassword LIKE 'SCRAM-SHA-256$4096:%' AND rolname LIKE 'orders%';"); !strings.Contains(got, "orders,orders_app,orders_viewer") {
+			t.Fatalf("verifiers: %q", got)
+		}
+
+		// users gives the users their new passwords and grants again.
+		rotated := *p
+		rotated.environment = append(slices.Clone(p.environment), "ORDERS_APP_PASSWORD=rotated-app-secret")
+		rotated.ok("", "database", "users", "--yes", "orders")
+
+		if out := rotated.taito("SELECT 'rotated';", "database", "connect", "orders"); out.code != 0 || !strings.Contains(out.stdout, "rotated") {
+			t.Fatalf("connect with the rotated password: %s", out.stderr)
+		}
+
+		if out := as("orders", "SELECT 1;"); out.code == 0 {
+			t.Fatal("connected with the password before the rotation")
+		}
+
+		rotated.ok("", "database", "users", "--yes", "orders")
+		p.ok("", "database", "users", "--yes", "orders")
+
+		// connect --user takes the password setting of the role.
+		if out := p.taito("SELECT 'viewer=' || current_user;", "database", "connect", "--user", "orders_viewer", "orders"); out.code != 0 || !strings.Contains(out.stdout, "viewer=orders_viewer") {
+			t.Fatalf("connect --user: %s %s", out.stdout, out.stderr)
+		}
+
+		if out := p.ok("", "database", "connect", "orders", "--", "-c", "SELECT 'option=' || 1"); !strings.Contains(out, "option=1") {
+			t.Fatalf("client options: %q", out)
+		}
+
 		p.ok("", "database", "kill", "--yes", "orders")
 		p.ok("", "database", "drop", "--yes", "orders")
 
@@ -246,7 +279,7 @@ databases:
 func TestMySQLDatabaseCommands(t *testing.T) {
 	t.Parallel()
 
-	network, _ := startBackend(t, mysqlImage, []string{"--env", "MYSQL_ROOT_PASSWORD=" + databasePassword}, nil,
+	network, server := startBackend(t, mysqlImage, []string{"--env", "MYSQL_ROOT_PASSWORD=" + databasePassword}, nil,
 		"mysqladmin", "ping", "--host", "127.0.0.1", "--user", "root", "--password="+databasePassword)
 
 	p := newProject(t, `version: 1
@@ -368,6 +401,34 @@ databases:
 
 		if got := query("SELECT body FROM notes WHERE id = 2;"); !strings.Contains(got, "second") {
 			t.Fatalf("row after import of the dump: %q", got)
+		}
+	})
+
+	t.Run("status and kill", func(t *testing.T) {
+		// A session that sleeps in the database until it is killed.
+		docker(t, "exec", "--detach", "--env", "MYSQL_PWD="+databasePassword, server,
+			"mysql", "--user", "root", "--database", "shop", "--execute", "SELECT SLEEP(300)")
+
+		sleeping := func() bool {
+			t.Helper()
+
+			return strings.Contains(p.ok("", "database", "status", "shop"), "User sleep")
+		}
+
+		for deadline := time.Now().Add(30 * time.Second); !sleeping(); {
+			if time.Now().After(deadline) {
+				t.Fatalf("status lacks the sleeping session: %s", p.ok("", "database", "status", "shop"))
+			}
+
+			time.Sleep(200 * time.Millisecond)
+		}
+
+		if out := p.taito("", "database", "kill", "--yes", "shop"); out.code != 0 || !strings.Contains(out.stderr, "Ending 1 sessions") {
+			t.Fatalf("kill: %s", out.stderr)
+		}
+
+		if sleeping() {
+			t.Fatal("the session lives after kill")
 		}
 	})
 

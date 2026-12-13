@@ -1,6 +1,9 @@
 package project
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A database with a local proxy is reached on this computer at its
 // published port, by default the port of the database; host stays the
@@ -38,6 +41,7 @@ func TestLifecycleUser(t *testing.T) {
 		{Database{Name: "n", User: "u", Roles: DatabaseRoles{Manager: DatabaseRole{User: "mgr"}}}, "u", "u", "explicit user"},
 		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}, Manager: DatabaseRole{User: "mgr"}}}, "mgr", "app", "unmanaged manager"},
 		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}, Manager: managed}}, "mgr", "mgr", "managed manager"},
+		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}, Manager: DatabaseRole{User: "mgr", ConnectPasswordEnv: "MGR"}}}, "mgr", "mgr", "manager with a connect password"},
 		{Database{Name: "n", Roles: DatabaseRoles{Manager: DatabaseRole{User: "mgr"}}}, "mgr", "mgr", "manager only"},
 		{Database{Name: "n", Roles: DatabaseRoles{Default: DatabaseRole{User: "app"}}}, "app", "app", "default only"},
 		{Database{Name: "n"}, "n", "n", "no users"},
@@ -49,5 +53,30 @@ func TestLifecycleUser(t *testing.T) {
 		if user := test.db.LifecycleUser(LocalEnvironment); user != test.local {
 			t.Errorf("%s in local: %s, want %s", test.description, user, test.local)
 		}
+	}
+}
+
+func TestConnectPasswordSettings(t *testing.T) {
+	secrets := map[string]Secret{"mgr": {File: &FileSecret{Path: "secrets/mgr"}}}
+	db := Database{Dialect: "postgres", Host: "db", Name: "n"}
+
+	for setting, roles := range map[string]DatabaseRoles{
+		"":                                 {Manager: DatabaseRole{User: "mgr", ConnectPasswordSecret: "mgr"}},
+		"sets both a password and":         {Manager: DatabaseRole{User: "mgr", PasswordEnv: "A", ConnectPasswordEnv: "B"}},
+		"needs a configured roles.manager": {Manager: DatabaseRole{User: "mgr", ConnectPasswordSecret: "missing"}},
+		"needs roles.viewer.user with its": {Viewer: DatabaseRole{ConnectPasswordEnv: "V"}},
+	} {
+		db.Roles = roles
+		err := db.validate("app", secrets)
+
+		if setting == "" && err != nil || setting != "" && (err == nil || !strings.Contains(err.Error(), setting)) {
+			t.Errorf("%+v: %v", roles, err)
+		}
+	}
+
+	role, found := Database{Roles: DatabaseRoles{Viewer: DatabaseRole{User: "v", ConnectPasswordEnv: "V"}}}.Role("v")
+
+	if env, _ := role.Password(); !found || env != "V" {
+		t.Errorf("role: %+v %t", role, found)
 	}
 }

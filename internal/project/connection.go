@@ -47,7 +47,8 @@ type Database struct {
 	// `user`, or without `user` of the user that the commands connect as by
 	// default. The database commands fail when it is not set. A command that
 	// connects as another user, such as `taito database create` as the
-	// manager, leaves it out, and the client asks for the password.
+	// manager, uses the password setting of that user's role in `roles`, or
+	// without one leaves the password out, and the client asks for it.
 	PasswordEnv string `yaml:"passwordEnv,omitempty" schema:"pattern=variable"`
 	// PasswordSecret names a secret of `secrets` that holds the password of
 	// `user`; the database commands read it from its store. It cannot be
@@ -122,10 +123,12 @@ type DatabaseRoles struct {
 	// PostgreSQL database as the manager. When `passwordEnv` or
 	// `passwordSecret` is set, `create` also creates the manager and the
 	// other users with a password setting, and the manager takes precedence
-	// over `user`. Without either, `user` takes precedence, and the client
-	// asks for the password of the manager; in `local` the commands connect
-	// as the user of the other commands instead, with its password, as a
-	// local database usually has only the user it was created with.
+	// over `user`. Without either, `user` takes precedence, and the
+	// commands connect as the manager with the password of
+	// `connectPasswordEnv` or `connectPasswordSecret`, or the client asks
+	// for it. In `local`, a manager without any password setting gives way
+	// to the user of the other commands, with its password, as a local
+	// database usually has only the user it was created with.
 	Manager DatabaseRole `yaml:"manager,omitempty"`
 	// Viewer has read-only access.
 	Viewer DatabaseRole `yaml:"viewer,omitempty"`
@@ -144,6 +147,18 @@ type DatabaseRole struct {
 	// that `taito database create` gives the user. It cannot be combined
 	// with `passwordEnv`.
 	PasswordSecret string `yaml:"passwordSecret,omitempty"`
+	// ConnectPasswordEnv names the environment variable that holds the
+	// password of a user that exists already and that Taito does not
+	// create, such as a manager that an administrator created. The database
+	// commands connect as the user with it, and `taito database connect
+	// --user` too; `taito database create` leaves the user alone. It cannot
+	// be combined with `passwordEnv` or `passwordSecret`.
+	ConnectPasswordEnv string `yaml:"connectPasswordEnv,omitempty" schema:"pattern=variable"`
+	// ConnectPasswordSecret names a secret of `secrets` that holds the
+	// password of a user that exists already, like `connectPasswordEnv`. It
+	// cannot be combined with `connectPasswordEnv`, `passwordEnv` or
+	// `passwordSecret`.
+	ConnectPasswordSecret string `yaml:"connectPasswordSecret,omitempty"`
 	// Secret names the secret of the password in the secrets of Taito CLI
 	// 1.x.
 	Secret string `yaml:"secret,omitempty" schema:"pattern=noSpace"`
@@ -169,6 +184,37 @@ func (role DatabaseRole) Managed() bool {
 	return role.PasswordEnv != "" || role.PasswordSecret != ""
 }
 
+// Password returns the settings that hold the password of the user, the
+// variable and the secret, of which at most one is set: those of the
+// password that taito gives it, or of the password of a user that exists
+// already.
+func (role DatabaseRole) Password() (env, secret string) {
+	if role.Managed() {
+		return role.PasswordEnv, role.PasswordSecret
+	}
+
+	return role.ConnectPasswordEnv, role.ConnectPasswordSecret
+}
+
+// HasPassword tells whether the configuration holds the password of the
+// user.
+func (role DatabaseRole) HasPassword() bool {
+	env, secret := role.Password()
+
+	return env != "" || secret != ""
+}
+
+// Role returns the role of db whose user is user, and whether it has one.
+func (db Database) Role(user string) (DatabaseRole, bool) {
+	for _, role := range []DatabaseRole{db.Roles.Manager, db.Roles.App, db.Roles.Viewer, db.Roles.Default} {
+		if user != "" && role.User == user {
+			return role, true
+		}
+	}
+
+	return DatabaseRole{}, false
+}
+
 // ConnectionUser is the user of the Go commands: user, or like the legacy
 // plugins the default user, then the manager, whose name defaults to that
 // of the database.
@@ -186,13 +232,14 @@ func (db Database) ConnectionUser() string {
 // `passwordSecret` hold. A manager with a password setting is the one taito
 // creates, and replaces user for these commands; see DatabaseRoles.Manager.
 //
-// In local, a manager without a password setting gives way to the user of
-// the other commands, with its password: a local database, such as the one
+// In local, a manager without a password setting, or a connectPasswordEnv
+// or connectPasswordSecret, gives way to the user of the other commands,
+// with its password: a local database, such as the one
 // that Docker Compose creates with POSTGRES_USER, usually has only that
 // user, and local has no password of the manager. Taito CLI 1.x connected
 // as the manager there too, with an empty password.
 func (db Database) LifecycleUser(environment string) string {
-	if environment == LocalEnvironment && !db.Roles.Manager.Managed() {
+	if environment == LocalEnvironment && !db.Roles.Manager.HasPassword() {
 		return db.ConnectionUser()
 	}
 
@@ -560,7 +607,20 @@ func (db Database) validateRoles(alias string, secrets map[string]Secret) error 
 			return err
 		}
 
+		if err := password("roles."+role.name+".connectPasswordEnv", role.ConnectPasswordEnv, role.ConnectPasswordSecret); err != nil {
+			return err
+		}
+
+		if role.Managed() && (role.ConnectPasswordEnv != "" || role.ConnectPasswordSecret != "") {
+			return fmt.Errorf("databases entry %q sets both a password and a connect password for roles.%s; "+
+				"use passwordEnv or passwordSecret for a user that taito creates, and the connect settings for one that exists", alias, role.name)
+		}
+
 		if !role.Managed() {
+			if role.HasPassword() && role.User == "" {
+				return fmt.Errorf("databases entry %q needs roles.%s.user with its connect password", alias, role.name)
+			}
+
 			continue
 		}
 

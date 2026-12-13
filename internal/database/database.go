@@ -16,6 +16,14 @@ FROM pg_stat_activity
 WHERE datname = current_database()
 ORDER BY backend_start, pid`
 
+// mysqlStatusQuery lists the sessions of the database of the connection,
+// without the text of their statements, which may hold values such as
+// passwords. A user without the PROCESS privilege sees only its own.
+const mysqlStatusQuery = `SELECT ID AS id, USER AS user, HOST AS host, COMMAND AS command, STATE AS state, TIME AS seconds
+FROM information_schema.PROCESSLIST
+WHERE DB = DATABASE()
+ORDER BY ID`
+
 type Credentials struct {
 	User     string
 	Password string
@@ -31,8 +39,13 @@ type Connection struct {
 	// the user, which a connection for a plan leaves out. Without a
 	// password and without it, the MySQL client asks for one.
 	PasswordConfigured bool
-	MySQLTLS           *MySQLTLS
-	Environment        []string
+	// OptionFile tells that the MySQL client finds a password of its own,
+	// in ~/.my.cnf, ~/.mylogin.cnf or MYSQL_PWD, so that a connection
+	// without a password does not ask for one: -p would make the client
+	// ask, and ignore that password.
+	OptionFile  bool
+	MySQLTLS    *MySQLTLS
+	Environment []string
 }
 
 // MySQLTLS configures the TLS of a MySQL client: an --ssl-mode such as
@@ -141,13 +154,9 @@ func Parse(args []string) (Request, error) {
 
 	switch request.Operation {
 	case "connect":
-	case "status":
-		if request.Dialect != "postgres" || len(args) > 1 {
-			return Request{}, fmt.Errorf("db status requires PostgreSQL and accepts an optional username")
-		}
-	case "kill":
-		if request.Dialect != "postgres" || len(args) > 1 {
-			return Request{}, fmt.Errorf("db kill requires PostgreSQL and accepts an optional username")
+	case "status", "kill":
+		if len(args) > 1 {
+			return Request{}, fmt.Errorf("db %s accepts an optional username", request.Operation)
 		}
 	case "dump", "import", "restore":
 		if request.Operation == "restore" && request.Dialect != "postgres" {
@@ -242,9 +251,10 @@ func clientCommand(dialect, operation, file string, options []string, connection
 		argv = append(argv, connection.MySQLTLS.options()...)
 
 		// Without a password in the configuration the client asks for one,
-		// as psql does by itself. A plan leaves a configured password out,
-		// and must not show the prompt that the run does not have.
-		if credentials.Password == "" && !connection.PasswordConfigured {
+		// as psql does by itself, unless it has one of its own. A plan
+		// leaves a configured password out, and must not show the prompt
+		// that the run does not have.
+		if credentials.Password == "" && !connection.PasswordConfigured && !connection.OptionFile {
 			argv = append(argv, "-p")
 		}
 
@@ -256,6 +266,11 @@ func clientCommand(dialect, operation, file string, options []string, connection
 			argv = append(argv, "--", database)
 		} else {
 			argv = append(argv, "-D", database, "-u", credentials.User)
+
+			if operation == "status" {
+				argv = append(argv, "--table", "--execute", mysqlStatusQuery)
+			}
+
 			argv = append(argv, options...)
 		}
 	}
@@ -265,6 +280,30 @@ func clientCommand(dialect, operation, file string, options []string, connection
 	command.Secrets = passwordSecret(passwordVariable, credentials.Password)
 
 	return command
+}
+
+// MySQLOptionFile reports whether the MySQL client may find a password of
+// its own for the user running taito: MYSQL_PWD is set, or the home
+// directory has ~/.my.cnf or ~/.mylogin.cnf. Tools in a container see
+// neither, so a project that runs its tools there needs a password setting.
+func MySQLOptionFile(lookupEnv func(string) (string, bool)) bool {
+	if _, set := lookupEnv("MYSQL_PWD"); set {
+		return true
+	}
+
+	home, err := os.UserHomeDir()
+
+	if err != nil {
+		return false
+	}
+
+	for _, name := range []string{".my.cnf", ".mylogin.cnf"} {
+		if _, err := os.Stat(filepath.Join(home, name)); err == nil {
+			return true
+		}
+	}
+
+	return false
 }
 
 // passwordSecret sets variable to password, or leaves it unset without a

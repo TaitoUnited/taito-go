@@ -8,6 +8,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // workflowHelp describes the options of the commands that run workflows.
@@ -59,6 +60,10 @@ func (app *App) terraformCommand() *cobra.Command {
 			use: use, short: short, long: long, example: example,
 			args: cobra.ExactArgs(1), targets: terraformTargets, remote: true,
 			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
+				for _, note := range ops.TerraformNotes(config, args[0]) {
+					writeNote(app.Stderr, ui.Warn, "%s", note)
+				}
+
 				return ops.Terraform(config, args[0], cmd.Name(), "")
 			},
 		})

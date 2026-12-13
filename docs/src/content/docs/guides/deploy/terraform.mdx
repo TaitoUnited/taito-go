@@ -39,7 +39,7 @@ deployments:
   terraform:
     app:
       directory: infra/app
-      backendConfigs: [dev.backend.tfvars]
+      backendConfigs: [infra/app/dev.backend.tfvars]
 
 environments:
   dev: {}
@@ -47,19 +47,68 @@ environments:
     deployments:
       terraform:
         app:
-          backendConfigs: [prod.backend.tfvars]
+          backendConfigs: [infra/app/prod.backend.tfvars]
 ```
 
 Here `prod` uses another backend configuration file than `dev`.
 
-<Aside type="caution">
-  Terraform runs in `directory`, and Taito passes `state` and `backendConfigs`
-  to it as written, so they resolve relative to the module directory:
-  `backendConfigs: [dev.backend.tfvars]` reads `infra/app/dev.backend.tfvars`.
+`state` and `backendConfigs` are relative to the project root, like the other
+paths of `taito.yaml`. Taito passes them to Terraform as absolute paths, so a
+backend file can be shared by several modules or kept outside the module
+directory. Validation rejects absolute paths and `..`, so the files must be
+inside the project.
+
+Paths inside a backend file, such as the `path` of the local backend, are
+read by Terraform, which runs in the module directory: they stay relative to
+the module directory.
+
+<Aside type="caution" title="Paths relative to the module are deprecated">
+  Earlier versions resolved `state` and `backendConfigs` relative to the module
+  directory. A path that does not exist relative to the project root but does
+  relative to the module directory is still used, with a note such as `taito:
+  deployments.terraform.app: backend config dev.backend.tfvars is read relative
+  to the module directory, which is deprecated`. Write it relative to the
+  project root, as the note says. A state file that does not exist yet is
+  created relative to the project root.
 </Aside>
 
-Validation rejects absolute paths and `..`, so the files must be inside the
-module directory.
+## Keep the state in a local file
+
+For a module without a remote backend, `state` selects the state file of the
+environment:
+
+```yaml title="taito.yaml" {5,10}
+deployments:
+  terraform:
+    app:
+      directory: infra/app
+      state: infra/state/local.tfstate
+
+environments:
+  dev:
+    deployments:
+      terraform:
+        app:
+          state: infra/state/dev.tfstate
+```
+
+Declare the local backend in the module:
+
+```hcl title="infra/app/backend.tf"
+terraform {
+  backend "local" {}
+}
+```
+
+With the block, Taito gives the file to `terraform init` as the `path` of the
+backend (`-backend-config=path=FILE`). Without it, Taito passes `-state=FILE`
+to each command, which Terraform has deprecated: every command prints
+`Warning: Deprecated flag: -state`. Taito finds the block by reading the
+`.tf` files of the module directory. `terraform output` runs without
+`init`, so it always reads the file with `-state`, which is not deprecated
+there.
+
+Remote backends ignore `state`.
 
 ## Plan and apply
 
@@ -92,7 +141,7 @@ and then `terraform plan`:
 ```text
 # Configuration  /home/me/acme/taito.yaml
 # Environment    dev
-cd /home/me/acme/infra/app && TF_CLI_ARGS='' TF_CLI_ARGS_init='' terraform init -reconfigure -backend-config=dev.backend.tfvars
+cd /home/me/acme/infra/app && TF_CLI_ARGS='' TF_CLI_ARGS_init='' terraform init -reconfigure -backend-config=/home/me/acme/infra/app/dev.backend.tfvars
 cd /home/me/acme/infra/app && terraform plan
 ```
 
@@ -104,17 +153,17 @@ backend state.
 
 ## Module settings
 
-| Field              | Use                                                                                                         |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `directory`        | The root module, relative to the project root. Required.                                                    |
-| `state`            | A local state file, passed as `-state=`. It applies to the local backend only.                              |
-| `backendConfigs`   | Backend configuration files, passed to `terraform init` as `-backend-config=`.                              |
-| `initOptions`      | Extra options of `terraform init`, except for `plan`.                                                       |
-| `planOptions`      | Extra options of `terraform plan`.                                                                          |
-| `applyOptions`     | Extra options of `terraform apply`, for example `-auto-approve`.                                            |
-| `destroyOptions`   | Extra options of `terraform destroy` in teardown workflows.                                                 |
-| `importState`      | Run the module's `import_state` script, if there is one, after `init`. Only for `apply`.                    |
-| `imageTagVariable` | The variable that gets `--image-tag` in workflows; see [Versioning](/guides/build-and-release/versioning/). |
+| Field              | Use                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `directory`        | The root module, relative to the project root. Required.                                                                 |
+| `state`            | A local state file, relative to the project root. See [Keep the state in a local file](#keep-the-state-in-a-local-file). |
+| `backendConfigs`   | Backend configuration files, relative to the project root, passed to `terraform init` as `-backend-config=`.             |
+| `initOptions`      | Extra options of `terraform init`, except for `plan`.                                                                    |
+| `planOptions`      | Extra options of `terraform plan`.                                                                                       |
+| `applyOptions`     | Extra options of `terraform apply`, for example `-auto-approve`.                                                         |
+| `destroyOptions`   | Extra options of `terraform destroy` in teardown workflows.                                                              |
+| `importState`      | Run the module's `import_state` script, if there is one, after `init`. Only for `apply`.                                 |
+| `imageTagVariable` | The variable that gets `--image-tag` in workflows; see [Versioning](/guides/build-and-release/versioning/).              |
 
 Taito manages `-chdir`, `-state`, `-state-out` and `-backend-config` itself,
 so the option lists cannot contain them.
@@ -162,8 +211,13 @@ deployments:
 - **`Error: Backend initialization required`** The backend changed. Taito
   always runs `init -reconfigure`; migrate existing state by hand with
   `terraform init -migrate-state` in the module directory.
-- **`Error: Failed to read variables file`** The path is relative to the
-  module directory, not to the project root.
+- **`Error: Failed to read variables file`** The path of `-var-file` in the
+  option lists is relative to the module directory, not to the project root.
+- **`Warning: Deprecated flag: -state`** The module has no backend block. Add
+  `backend "local" {}`, as in
+  [Keep the state in a local file](#keep-the-state-in-a-local-file).
+- **`… is read relative to the module directory, which is deprecated`**
+  Write the path relative to the project root, as the note shows.
 
 ## Next steps
 

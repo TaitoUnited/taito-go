@@ -26,8 +26,9 @@ version: 1
 Taito finds the nearest `taito.yaml` in the current directory or its parents,
 so you can run commands from any subdirectory.
 
-Relative paths in the file start at the project root. The exceptions are the
-Terraform `state` and `backendConfigs`, which start at the module directory.
+Relative paths in the file start at the project root, also the Terraform
+`state` and `backendConfigs`. Paths inside the files that tools read, such as
+a Terraform `-var-file` option, are the tool's own.
 
 ## Add the sections that your project needs
 

@@ -44,10 +44,10 @@ deployments:
   terraform:
     bootstrap:
       directory: infra/bootstrap
-      backendConfigs: [dev.backend.tfvars]
+      backendConfigs: [infra/bootstrap/dev.backend.tfvars]
     infra:
       directory: infra/app
-      backendConfigs: [dev.backend.tfvars]
+      backendConfigs: [infra/app/dev.backend.tfvars]
   helm:
     app:
       name: example
@@ -75,9 +75,9 @@ environments:
     deployments:
       terraform:
         bootstrap:
-          backendConfigs: [prod.backend.tfvars]
+          backendConfigs: [infra/bootstrap/prod.backend.tfvars]
         infra:
-          backendConfigs: [prod.backend.tfvars]
+          backendConfigs: [infra/app/prod.backend.tfvars]
       helm:
         app:
           values: [charts/prod-values.yaml]
@@ -236,8 +236,8 @@ See [How CI pipelines call Taito](/guides/ci-cd/overview/).
   contains a `destroy` or `uninstall` step, which needs confirmation. Check
   the workflow, then pass `--yes`.
 - **Terraform cannot find a backend file.** `state` and `backendConfigs` are
-  passed to Terraform as written, and Terraform runs in the module
-  `directory`, so give them relative to that directory.
+  relative to the project root, such as `infra/app/dev.backend.tfvars`. See
+  [Terraform modules](/guides/deploy/terraform/).
 - **Helm fails with a context error.** `kubernetes.context` must name a
   context in your kubeconfig. Check it with `kubectl config get-contexts`.
 

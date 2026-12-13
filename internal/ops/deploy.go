@@ -38,9 +38,12 @@ func Terraform(config project.Effective, alias, operation, imageTag string) ([]p
 		return nil, fmt.Errorf("configure Terraform module %q in %s", alias, config.Path)
 	}
 
+	files := module.Files(config.Directory, alias)
+	directory := filepath.Join(config.Directory, module.Directory)
+
 	var backend []string
 
-	for _, path := range module.BackendConfigs {
+	for _, path := range files.BackendConfigs {
 		backend = append(backend, "-backend-config="+path)
 	}
 
@@ -57,16 +60,20 @@ func Terraform(config project.Effective, alias, operation, imageTag string) ([]p
 	}
 
 	request := terraform.Deployment{
-		Directory: filepath.Join(config.Directory, module.Directory), State: module.State, Backend: backend,
-		InitOptions: initOptions, PlanOptions: module.PlanOptions, ApplyOptions: operationOptions,
+		Directory: directory, State: files.State, LocalBackend: files.State != "" && terraform.DeclaresLocalBackend(directory),
+		Backend: backend, InitOptions: initOptions, PlanOptions: module.PlanOptions, ApplyOptions: operationOptions,
 		ImportState: module.ImportState && operation == "apply",
 	}
 
 	var options []string
 
 	if operation == "output" {
-		if module.State != "" {
-			options = []string{"-state=" + module.State}
+		// terraform output runs without init, so it reads the state file
+		// of the environment with -state, which is not deprecated there,
+		// rather than the backend of the last init, which may be another
+		// environment's.
+		if files.State != "" {
+			options = []string{"-state=" + files.State}
 		}
 
 		command, err := request.Action(operation, options)
@@ -79,6 +86,18 @@ func Terraform(config project.Effective, alias, operation, imageTag string) ([]p
 	}
 
 	return request.Commands(operation, options)
+}
+
+// TerraformNotes are the deprecation notes of the module alias, such as a
+// state file that is found relative to the module directory only.
+func TerraformNotes(config project.Effective, alias string) []string {
+	module, ok := config.Deployments.Terraform[alias]
+
+	if !ok {
+		return nil
+	}
+
+	return module.Files(config.Directory, alias).Notes
 }
 
 func helmRelease(config project.Effective, alias string) (helm.Release, project.HelmRelease, error) {
@@ -182,6 +201,9 @@ type WorkflowPlan struct {
 	// Skipped are the numbers of the compose up steps that a dry run
 	// leaves out, from 1.
 	Skipped []int
+	// Notes are deprecation notes of the configuration of the steps, such
+	// as a Terraform state file found relative to its module directory.
+	Notes []string
 }
 
 type WorkflowStep struct {
@@ -265,6 +287,12 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 
 			bound = bound || action != "output" && config.Deployments.Terraform[step.Terraform].ImageTagVariable != ""
 			steps, err = Terraform(config, step.Terraform, action, imageTag)
+
+			for _, note := range TerraformNotes(config, step.Terraform) {
+				if !slices.Contains(plan.Notes, note) {
+					plan.Notes = append(plan.Notes, note)
+				}
+			}
 		case step.Helm != "" && (step.Action == "" || step.Action == "upgrade"):
 			action = "upgrade"
 			bound = bound || config.Deployments.Helm[step.Helm].ImageTagValue != ""

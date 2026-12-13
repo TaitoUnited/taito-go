@@ -69,6 +69,52 @@ func TestCommandsRejectUnknownOperation(t *testing.T) {
 	}
 }
 
+func TestLocalBackendGetsTheStateAtInit(t *testing.T) {
+	deployment := Deployment{Directory: t.TempDir(), State: "/p/dev.tfstate", LocalBackend: true,
+		Backend: []string{"-backend-config=/p/b.hcl"}, ApplyOptions: []string{"-auto-approve"}}
+	commands, err := deployment.Commands("apply", nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := "terraform init -reconfigure -backend-config=/p/b.hcl -backend-config=path=/p/dev.tfstate\nterraform apply -auto-approve"
+
+	if got := lines(commands); got != want {
+		t.Fatalf("commands:\n%s", got)
+	}
+
+	if !slices.Equal(deployment.Backend, []string{"-backend-config=/p/b.hcl"}) {
+		t.Fatalf("Commands changed Backend: %q", deployment.Backend)
+	}
+}
+
+func TestDeclaresLocalBackend(t *testing.T) {
+	tests := map[string]bool{
+		"terraform {\n  backend \"local\" {}\n}\n":                       true,
+		"terraform {\n\tbackend \"local\" {\n\t\tpath = \"x\"\n\t}\n}\n": true,
+		"terraform {\n  backend \"gcs\" {}\n}\n":                         false,
+		"# backend \"local\" {}\n":                                       false,
+		"resource \"terraform_data\" \"x\" {}\n":                         false,
+	}
+
+	for content, want := range tests {
+		directory := t.TempDir()
+
+		if err := os.WriteFile(filepath.Join(directory, "main.tf"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := DeclaresLocalBackend(directory); got != want {
+			t.Errorf("DeclaresLocalBackend(%q) = %t", content, got)
+		}
+	}
+
+	if DeclaresLocalBackend(filepath.Join(t.TempDir(), "missing")) {
+		t.Error("a missing module declares a local backend")
+	}
+}
+
 func TestStateIsOptional(t *testing.T) {
 	commands, err := (Deployment{}).Commands("apply", []string{"-var=x=1"})
 

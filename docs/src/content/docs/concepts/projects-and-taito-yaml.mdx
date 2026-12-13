@@ -3,8 +3,6 @@ title: Projects and taito.yaml
 description: Describe a project once in taito.yaml, so that the same commands work in every project.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
 import Figure from '@components/Figure.astro';
 import CommandFlow from '@components/diagrams/CommandFlow.astro';
 
@@ -104,11 +102,10 @@ Relative paths in the file start at the project root, the directory of
 
 Tasks run in the project root unless they set a `workingDirectory`.
 
-<Aside type="caution">
-  The `state` and `backendConfigs` of a Terraform module are relative to the
-  module directory, not the project root. See [Terraform
-  modules](/guides/deploy/terraform/).
-</Aside>
+The `state` and `backendConfigs` of a Terraform module are relative to the
+project root too. Paths inside the files that a tool reads, such as the
+`path` in a Terraform backend file, are the tool's own; see
+[Terraform modules](/guides/deploy/terraform/).
 
 ## How taito.yaml relates to other concepts
 

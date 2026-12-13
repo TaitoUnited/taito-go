@@ -49,7 +49,7 @@ deployments:
   terraform:
     app:
       directory: infra/app
-      backendConfigs: [dev.backend.tfvars]
+      backendConfigs: [infra/app/dev.backend.tfvars]
       applyOptions: [-auto-approve]
       imageTagVariable: image_tag
   helm:

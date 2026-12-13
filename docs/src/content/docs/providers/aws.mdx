@@ -78,7 +78,7 @@ deployments:
   terraform:
     app:
       directory: infra/aws
-      backendConfigs: [dev.s3.tfbackend]
+      backendConfigs: [infra/aws/dev.s3.tfbackend]
       applyOptions: [-auto-approve]
   workflows:
     app:
@@ -97,13 +97,13 @@ environments:
   dev: {}
 ```
 
-| Section                 | AWS use                                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `kubernetes`            | `context` is the context that `update-kubeconfig` wrote, such as its `--alias`.               |
-| `deployments.terraform` | Modules that use the `aws` provider. `backendConfigs` are relative to the module `directory`. |
-| `deployments.helm`      | Helm releases on EKS.                                                                         |
-| `images`                | Images in ECR.                                                                                |
-| `databases`             | RDS and Aurora databases for PostgreSQL and MySQL.                                            |
+| Section                 | AWS use                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `kubernetes`            | `context` is the context that `update-kubeconfig` wrote, such as its `--alias`.         |
+| `deployments.terraform` | Modules that use the `aws` provider. `backendConfigs` are relative to the project root. |
+| `deployments.helm`      | Helm releases on EKS.                                                                   |
+| `images`                | Images in ECR.                                                                          |
+| `databases`             | RDS and Aurora databases for PostgreSQL and MySQL.                                      |
 
 ## Everyday commands
 

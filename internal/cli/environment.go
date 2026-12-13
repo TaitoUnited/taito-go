@@ -12,6 +12,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/plugins"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 type workflowOptions struct {
@@ -151,6 +152,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 	if err != nil {
 		return err
+	}
+
+	for _, note := range plan.Notes {
+		writeNote(app.Stderr, ui.Warn, "%s", note)
 	}
 
 	for _, number := range plan.Skipped {

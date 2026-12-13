@@ -5,16 +5,20 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 // Deployment runs Terraform in Directory. State is optional and selects a
-// local state file.
+// local state file: with LocalBackend, the path of the local backend that
+// the module declares, given to terraform init; without, the deprecated
+// -state option of each command, which works without a backend block.
 type Deployment struct {
 	Directory    string
 	State        string
+	LocalBackend bool
 	Backend      []string
 	InitOptions  []string
 	PlanOptions  []string
@@ -47,7 +51,7 @@ func (deployment Deployment) Commands(operation string, options []string) ([]pro
 
 	args := slices.Clone(operationOptions)
 
-	if deployment.State != "" {
+	if deployment.State != "" && !deployment.LocalBackend {
 		// -state applies to the local backend only; remote backends ignore it.
 		args = append(args, "-state="+deployment.State)
 	}
@@ -69,8 +73,14 @@ func (deployment Deployment) Initialize(reconfigure, importState bool) ([]proces
 		init = append(init, "-reconfigure")
 	}
 
+	backend := deployment.Backend
+
+	if deployment.State != "" && deployment.LocalBackend {
+		backend = append(slices.Clone(backend), "-backend-config=path="+deployment.State)
+	}
+
 	commands := []process.Command{
-		deployment.command(slices.Concat(init, deployment.InitOptions, deployment.Backend)...),
+		deployment.command(slices.Concat(init, deployment.InitOptions, backend)...),
 	}
 
 	if importState {
@@ -99,4 +109,28 @@ func (deployment Deployment) Action(operation string, options []string) (process
 
 func (deployment Deployment) command(args ...string) process.Command {
 	return process.New(deployment.Directory, "terraform").With(args...)
+}
+
+// localBackend matches a backend "local" block at the start of a line, as
+// terraform fmt writes it.
+var localBackend = regexp.MustCompile(`(?m)^[ \t]*backend[ \t]+"local"[ \t]*\{`)
+
+// DeclaresLocalBackend reports whether a .tf file of the module in
+// directory declares the local backend. It reads the files as text,
+// without parsing HCL: a commented block with # or // at the start of the
+// line does not count, a block comment does.
+func DeclaresLocalBackend(directory string) bool {
+	files, err := filepath.Glob(filepath.Join(directory, "*.tf"))
+
+	if err != nil {
+		return false
+	}
+
+	for _, file := range files {
+		if data, err := os.ReadFile(file); err == nil && localBackend.Match(data) {
+			return true
+		}
+	}
+
+	return false
 }

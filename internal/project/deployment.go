@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,14 +15,21 @@ import (
 type TerraformModule struct {
 	// Directory is the module, relative to the project root.
 	Directory string `yaml:"directory" schema:"required,pattern=relativePath"`
-	// State is a local state file, passed to Terraform as `-state`.
-	// Terraform runs in the module directory, so the path is relative to
-	// `directory`, not to the project root. Remote backends ignore it.
-	State string `yaml:"state" schema:"pattern=modulePath" default:"the backend of the module"`
-	// BackendConfigs are backend configuration files, passed to `terraform
-	// init` as `-backend-config`. Terraform runs in the module directory, so
-	// the paths are relative to `directory`, not to the project root.
-	BackendConfigs []string `yaml:"backendConfigs" schema:"items=modulePath"`
+	// State is a local state file, relative to the project root. When the
+	// module declares `backend "local"`, Taito passes it to `terraform
+	// init` as the `path` of that backend; otherwise as `-state` to each
+	// command, which Terraform has deprecated (add `backend "local" {}` to
+	// the module). Remote backends ignore it. A path that exists only
+	// relative to the module `directory`, as earlier versions read it, is
+	// still used, with a deprecation note.
+	State string `yaml:"state" schema:"pattern=relativePath" default:"the backend of the module"`
+	// BackendConfigs are backend configuration files, relative to the
+	// project root, passed to `terraform init` as `-backend-config`. Paths
+	// inside a file, such as the `path` of the local backend, are relative
+	// to the module directory, where Terraform runs. A file that exists
+	// only relative to the module `directory`, as earlier versions read it,
+	// is still used, with a deprecation note.
+	BackendConfigs []string `yaml:"backendConfigs" schema:"items=relativePath"`
 	// InitOptions are extra options of terraform init.
 	InitOptions []string `yaml:"initOptions"`
 	// PlanOptions are extra options of terraform plan.
@@ -253,6 +261,57 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 	}
 
 	return nil
+}
+
+// TerraformFiles are the state file and backend configuration files of a
+// module as Terraform gets them: absolute paths, so that they do not
+// depend on the module directory where Terraform runs.
+type TerraformFiles struct {
+	State          string
+	BackendConfigs []string
+	// Notes tell about paths that were found only relative to the module
+	// directory, as earlier versions read them.
+	Notes []string
+}
+
+// Files resolves the state and backend configuration files of the module
+// named alias against projectDir, the project root. A path that does not
+// exist there but exists relative to the module directory is the file of
+// an older configuration, which resolved them that way: it is used, with
+// a note. Otherwise, also for a state file that does not exist yet, the
+// path is relative to the project root.
+func (module TerraformModule) Files(projectDir, alias string) TerraformFiles {
+	var files TerraformFiles
+
+	resolve := func(setting, path string) string {
+		fromRoot := filepath.Join(projectDir, path)
+		fromModule := filepath.Join(projectDir, module.Directory, path)
+
+		if fromModule == fromRoot || exists(fromRoot) || !exists(fromModule) {
+			return fromRoot
+		}
+
+		files.Notes = append(files.Notes, fmt.Sprintf("deployments.terraform.%s: %s %s is read relative to the module directory, "+
+			"which is deprecated; write it relative to the project root, as %s", alias, setting, path,
+			filepath.ToSlash(filepath.Join(module.Directory, path))))
+
+		return fromModule
+	}
+
+	if module.State != "" {
+		files.State = resolve("state", module.State)
+	}
+
+	for _, path := range module.BackendConfigs {
+		files.BackendConfigs = append(files.BackendConfigs, resolve("backend config", path))
+	}
+
+	return files
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func localPath(path string) bool { return filepath.IsLocal(path) && !strings.ContainsRune(path, 0) }

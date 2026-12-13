@@ -53,9 +53,9 @@ func TestEnvironmentPlanMatchesExecution(t *testing.T) {
 		action   string
 		expected []string
 	}{
-		{"apply", []string{"terraform init -reconfigure", "terraform apply -state=state.tfstate", "helm --kube-context ctx --namespace dev-demo upgrade --install demo", "printf 'seed data'"}},
-		{"destroy", []string{"helm --kube-context ctx --namespace dev-demo uninstall demo", "terraform init -reconfigure", "terraform destroy -auto-approve -state=state.tfstate"}},
-		{"info", []string{"terraform output -state=state.tfstate", "helm --kube-context ctx --namespace dev-demo status demo"}},
+		{"apply", []string{"terraform init -reconfigure", "terraform apply -state=/", "helm --kube-context ctx --namespace dev-demo upgrade --install demo", "printf 'seed data'"}},
+		{"destroy", []string{"helm --kube-context ctx --namespace dev-demo uninstall demo", "terraform init -reconfigure", "terraform destroy -auto-approve -state=/"}},
+		{"info", []string{"terraform output -state=/", "helm --kube-context ctx --namespace dev-demo status demo"}},
 	}
 
 	for _, test := range tests {
@@ -82,12 +82,23 @@ func TestEnvironmentPlanMatchesExecution(t *testing.T) {
 				t.Fatalf("ran %v and returned %v, plan %s", run.runner.Lines(), run.err, preview.stdout)
 			}
 
+			// The project of the run is the parent of infra, where Terraform
+			// runs.
+			var runProject string
+
+			for _, call := range run.runner.Calls {
+				if filepath.Base(call.Directory) == "infra" {
+					runProject = filepath.Dir(call.Directory)
+				}
+			}
+
 			for i, line := range run.runner.Lines() {
 				planned := slices.Clone(plan.Steps[i].Arguments)
 
 				for j, arg := range planned {
-					if strings.HasPrefix(arg, filepath.Dir(plan.ConfigPath)+string(filepath.Separator)) {
-						runProject := filepath.Dir(run.runner.Calls[0].Directory)
+					// Paths of the project, such as the -state of a Terraform
+					// module, are absolute.
+					if strings.Contains(arg, filepath.Dir(plan.ConfigPath)+string(filepath.Separator)) {
 						planned[j] = strings.Replace(arg, filepath.Dir(plan.ConfigPath), runProject, 1)
 					}
 				}
@@ -182,7 +193,8 @@ func TestEnvironmentInfoPrintsOneJSONDocument(t *testing.T) {
 
 	lines := runner.Lines()
 
-	if len(lines) != 2 || !strings.HasSuffix(lines[0], "terraform output -state=state.tfstate -json") ||
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], "/state.tfstate -json") ||
+		!strings.Contains(lines[0], "terraform output -state=/") ||
 		!strings.HasSuffix(lines[1], "status demo --output json") {
 		t.Errorf("ran %q", lines)
 	}

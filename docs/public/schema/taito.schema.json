@@ -2797,12 +2797,12 @@
         },
         "name": {
           "description": "The name of the secret in the store.",
-          "pattern": "(?:^\\S*$)|\\$\\{env\\.(?:name|suffix)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
         "store": {
           "description": "The name of the store in `providers.secretStore` of a plugin that applies to the environment, or `PLUGIN/STORE` when several plugins have a store of that name.",
-          "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{env\\.(?:name|suffix)\\}",
+          "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         }
       },
@@ -2829,7 +2829,7 @@
         "name": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{env\\.(?:name|suffix)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
               "type": "string"
             },
             {
@@ -2841,7 +2841,7 @@
         "store": {
           "anyOf": [
             {
-              "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{env\\.(?:name|suffix)\\}",
+              "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
               "type": "string"
             },
             {

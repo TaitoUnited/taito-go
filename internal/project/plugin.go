@@ -125,7 +125,7 @@ func (file *File) loadPlugins(entries []PluginEntry) error {
 	environments := file.keys()
 
 	for _, entry := range entries {
-		src := source{path: file.Path}
+		src := source{path: file.Path, origins: file.origins}
 		origin, err := remote.Parse(entry.Path)
 
 		if err != nil {
@@ -213,7 +213,7 @@ func PluginSources(path string) ([]remote.Source, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
-	src := source{path, document}
+	src := source{path: path, root: document}
 	index := -1
 
 	if document.Kind == yaml.MappingNode {
@@ -265,7 +265,7 @@ func (file *File) checkOverrides(plugins []string) error {
 		}
 	}
 
-	return source{path: file.Path}.report(errors.Join(problems...))
+	return source{path: file.Path, origins: file.origins}.report(errors.Join(problems...))
 }
 
 // resolvePlugins returns the plugins that apply to environment, with the
@@ -427,7 +427,7 @@ func readPlugin(path string) (pluginManifest, error) {
 		return pluginManifest{}, source{path: path}.report(err)
 	}
 
-	src := source{path, document}
+	src := source{path: path, root: document}
 
 	var settings map[string]extension.Setting
 

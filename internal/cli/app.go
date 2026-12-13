@@ -122,7 +122,12 @@ func (app *App) load() (project.File, error) {
 
 			cache := remote.NewCache(app.Stderr)
 
-			return project.LoadFromWith(directory, project.LoadOptions{Plugins: cache.Locator(context.Background(), !app.cachedPlugins)})
+			// Organization defaults are fetched even when plugins are not:
+			// without them the configuration would be different.
+			return project.LoadFromWith(directory, developerFiles(project.LoadOptions{
+				Plugins:  cache.Locator(context.Background(), !app.cachedPlugins),
+				Defaults: cache.Locator(context.Background(), true),
+			}))
 		})
 	}
 

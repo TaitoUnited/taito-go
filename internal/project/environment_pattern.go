@@ -31,17 +31,22 @@ func SampleEnvironment(pattern string) string {
 	return strings.TrimSuffix(pattern, "*") + "1"
 }
 
-// The variables of string values. Each names the environment being
-// resolved; the forms that start with `$${env.` stay literal, without one
-// `$`.
+// The variables of string values. ${env.name} and ${env.suffix} name the
+// environment being resolved, ${project.name} the project; the forms that
+// start with `$${env.` or `$${project.` stay literal, without one `$`.
 const (
-	variablePrefix  = "${env."
-	escapedVariable = "$${env."
+	variablePrefix        = "${env."
+	escapedVariable       = "$${env."
+	projectVariablePrefix = "${project."
+	escapedProjectPrefix  = "$${project."
 	// NameVariable is the name of the environment, such as pr-123.
 	NameVariable = "${env.name}"
 	// SuffixVariable is the part of the name that the `*` of a pattern
 	// matched, such as 123 for pr-123 and pr-*.
 	SuffixVariable = "${env.suffix}"
+	// ProjectVariable is the name of the project: the name setting of
+	// taito.yaml.
+	ProjectVariable = "${project.name}"
 )
 
 // environmentName is what the variables of an environment's settings
@@ -52,11 +57,18 @@ type environmentName struct {
 	// part of name that its `*` matched. Only the settings of the pattern
 	// itself have ${env.suffix}.
 	pattern, suffix string
+	// project is the name of the project, empty when taito.yaml sets none.
+	project string
+}
+
+// HasVariable reports whether value holds a variable, escaped or not.
+func HasVariable(value string) bool {
+	return strings.Contains(value, variablePrefix) || strings.Contains(value, projectVariablePrefix)
 }
 
 // expand replaces the variables of value.
 func (vars environmentName) expand(value string) (string, error) {
-	if !strings.Contains(value, variablePrefix) {
+	if !HasVariable(value) {
 		return value, nil
 	}
 
@@ -70,25 +82,20 @@ func (vars environmentName) expand(value string) (string, error) {
 			expanded.WriteString(variablePrefix)
 
 			index += len(escapedVariable)
-		case strings.HasPrefix(rest, variablePrefix):
+		case strings.HasPrefix(rest, escapedProjectPrefix):
+			expanded.WriteString(projectVariablePrefix)
+
+			index += len(escapedProjectPrefix)
+		case strings.HasPrefix(rest, variablePrefix), strings.HasPrefix(rest, projectVariablePrefix):
+			prefix := rest[:strings.IndexByte(rest, '.')+1]
 			end := strings.IndexByte(rest, '}')
 
 			if end < 0 {
-				return "", fmt.Errorf("%q has %s without a closing }; write $%s for a literal %s", value, variablePrefix, variablePrefix, variablePrefix)
+				return "", fmt.Errorf("%q has %s without a closing }; write $%s for a literal %s", value, prefix, prefix, prefix)
 			}
 
-			switch variable := rest[:end+1]; variable {
-			case NameVariable:
-				expanded.WriteString(vars.name)
-			case SuffixVariable:
-				if vars.pattern == "" {
-					return "", fmt.Errorf("%s is only set in the settings of an environment pattern, such as pr-*; use %s here", SuffixVariable, NameVariable)
-				}
-
-				expanded.WriteString(vars.suffix)
-			default:
-				return "", fmt.Errorf("unknown variable %s in %q: use %s or %s, or $%s for a literal %s", variable, value,
-					NameVariable, SuffixVariable, variablePrefix, variablePrefix)
+			if err := vars.write(&expanded, rest[:end+1], prefix, value); err != nil {
+				return "", err
 			}
 
 			index += end + 1
@@ -100,6 +107,32 @@ func (vars environmentName) expand(value string) (string, error) {
 	}
 
 	return expanded.String(), nil
+}
+
+// write writes what variable, found in value, stands for. prefix is the
+// start of the variable, such as ${env.
+func (vars environmentName) write(expanded *strings.Builder, variable, prefix, value string) error {
+	switch variable {
+	case NameVariable:
+		expanded.WriteString(vars.name)
+	case SuffixVariable:
+		if vars.pattern == "" {
+			return fmt.Errorf("%s is only set in the settings of an environment pattern, such as pr-*; use %s here", SuffixVariable, NameVariable)
+		}
+
+		expanded.WriteString(vars.suffix)
+	case ProjectVariable:
+		if vars.project == "" {
+			return fmt.Errorf("%s needs the name of the project: set name in %s, such as name: my-project", ProjectVariable, ConfigName)
+		}
+
+		expanded.WriteString(vars.project)
+	default:
+		return fmt.Errorf("unknown variable %s in %q: use %s, %s or %s, or $%s for a literal %s", variable, value,
+			NameVariable, SuffixVariable, ProjectVariable, prefix, prefix)
+	}
+
+	return nil
 }
 
 // substitute returns a copy of node with the variables of its string
@@ -152,9 +185,42 @@ func (vars environmentName) substitute(node *yaml.Node) (*yaml.Node, []error) {
 }
 
 // EscapeVariables escapes value so that it stays literal in taito.yaml,
-// where ${env.NAME} is a variable.
+// where ${env.NAME} and ${project.NAME} are variables.
 func EscapeVariables(value string) string {
-	return strings.ReplaceAll(value, variablePrefix, escapedVariable)
+	return strings.ReplaceAll(strings.ReplaceAll(value, variablePrefix, escapedVariable), projectVariablePrefix, escapedProjectPrefix)
+}
+
+// longSampleLength is the length of the long sample name of a pattern,
+// such as a pull request number or a branch name in a real name.
+const longSampleLength = 30
+
+// LongSampleEnvironment is a long name that pattern matches: its prefix
+// and digits, 30 characters in all, such as pr-999999999999999999999999999.
+func LongSampleEnvironment(pattern string) string {
+	prefix := strings.TrimSuffix(pattern, "*")
+	return prefix + strings.Repeat("9", max(1, longSampleLength-len(prefix)))
+}
+
+// LongNameProblems resolves each pattern with LongSampleEnvironment and
+// reports the problems of a pattern that resolves with its short sample
+// name, such as pr-1, but not with the long one: a limit such as the 53
+// characters of a Helm release name that a long real name would break.
+func (file File) LongNameProblems() []string {
+	var problems []string
+
+	for _, pattern := range file.Patterns() {
+		if _, err := file.Resolve(SampleEnvironment(pattern)); err != nil {
+			continue
+		}
+
+		name := LongSampleEnvironment(pattern)
+
+		if _, err := file.Resolve(name); err != nil {
+			problems = append(problems, fmt.Sprintf("with a %d-character name such as %s, pattern %s breaks a limit: %v", len(name), name, pattern, err))
+		}
+	}
+
+	return problems
 }
 
 // Patterns lists the environment patterns of the configuration, such as
@@ -267,13 +333,19 @@ func (file File) chain(key string) []string {
 // variables returns what the variables of the settings of key stand for
 // when environment name is resolved through it.
 func (file File) variables(name, key string) environmentName {
-	vars := environmentName{name: name}
+	vars := file.vars(name)
 
 	if IsEnvironmentPattern(key) {
 		vars.pattern, vars.suffix = key, strings.TrimPrefix(name, strings.TrimSuffix(key, "*"))
 	}
 
 	return vars
+}
+
+// vars returns what the variables of the base settings stand for when
+// environment name is resolved.
+func (file File) vars(name string) environmentName {
+	return environmentName{name: name, project: file.name}
 }
 
 // checkEnvironments checks what relates the entries of the environments

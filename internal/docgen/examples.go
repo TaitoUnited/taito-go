@@ -127,6 +127,27 @@ links:
 var sectionExamples = map[string]string{ //nolint:gosec // Example configurations, not credentials.
 	"version": `version: 1
 `,
+	"name": `version: 1
+name: shop
+kubernetes:
+  context: gke_shop-dev_europe-west1_common
+  namespace: ${project.name}-${env.name}
+tasks:
+  report:
+    # The task gets the name in TAITO_PROJECT too.
+    command: [./scripts/report.sh, "${project.name}"]
+`,
+	"defaults": `version: 1
+name: shop
+defaults:
+  # The defaults that the projects of the organization share, as a file of
+  # the project or pinned like a remote plugin, naming the file after ':':
+  # organization: git+https://github.com/example/taito-defaults.git#v3:defaults.yaml
+  organization: taito/organization-defaults.yaml
+  # The same configuration for every developer: no ~/.taito/defaults.yaml,
+  # no taito.user.yaml.
+  user: false
+`,
 	"plugins": `version: 1
 plugins:
   # A local manifest, relative to the project root

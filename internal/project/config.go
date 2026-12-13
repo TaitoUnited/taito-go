@@ -34,6 +34,14 @@ type config struct {
 	// Version is the format version of taito.yaml. It is required, and only
 	// version 1 exists.
 	Version int `yaml:"version" schema:"required,enum=1"`
+	// Name is the name of the project, such as `shop`. Settings can use it
+	// as `${project.name}`, which lets the organization defaults name
+	// resources after the project, and tasks get it in TAITO_PROJECT.
+	Name string `yaml:"name" schema:"pattern=name"`
+	// Defaults selects the files whose settings taito.yaml is merged onto:
+	// the organization defaults that the project names, and whether the
+	// developer's own files apply.
+	Defaults *DefaultsSettings `yaml:"defaults"`
 	// Plugins lists the plugins of the project: manifest paths relative to
 	// the project root, remote plugin sources, or mappings that also give
 	// the plugin settings and limit it to environments.
@@ -77,7 +85,7 @@ type config struct {
 
 // rootOnly lists the keys an environment cannot override. An environment
 // overrides the settings of plugins by plugin name instead (pluginOverride).
-var rootOnly = []string{"version", "environments", "zone"}
+var rootOnly = []string{"version", "name", "defaults", "environments", "zone"}
 
 // Task is a project command that `taito task run` runs.
 type Task struct {
@@ -119,14 +127,38 @@ type File struct {
 	// unfetched are the remote plugins that the cache does not have.
 	unfetched []remote.Source
 	options   LoadOptions
+	// name is the name of the project, what ${project.name} stands for.
+	name string
+	// layers are the files that make up the configuration, and origins
+	// the nodes that the defaults and overrides files added, with their
+	// path. layerNodes holds the settings of each of those files by path.
+	layers     []Layer
+	origins    map[*yaml.Node]string
+	layerNodes map[string]*yaml.Node
+	// projectRoot is the base settings of taito.yaml alone, without the
+	// defaults, and overrides the settings of taito.user.yaml, which are
+	// merged onto local last.
+	projectRoot, overrides *yaml.Node
 }
 
-// LoadOptions selects how a configuration loads its remote plugins.
+// LoadOptions selects how a configuration loads its remote plugins and
+// which files of the developer it reads.
 type LoadOptions struct {
 	// Plugins returns the manifest of a remote plugin source, fetching it
 	// when needed. Nil looks in the cache only: a plugin that is not
 	// fetched is left out and listed by Unfetched.
 	Plugins func(remote.Source) (string, error)
+	// Defaults returns the file of remote organization defaults, fetching
+	// it when needed; nil uses Plugins. Unlike a plugin, organization
+	// defaults that cannot be found are an error.
+	Defaults func(remote.Source) (string, error)
+	// UserDefaults is the user defaults file to merge under the project,
+	// such as ~/.taito/defaults.yaml, or empty for none. A missing file is
+	// none, unless RequireUserDefaults is set.
+	UserDefaults        string
+	RequireUserDefaults bool
+	// UserOverrides reads taito.user.yaml next to taito.yaml for local.
+	UserOverrides bool
 }
 
 // Effective is the configuration for one environment. Each Resolve call
@@ -142,8 +174,16 @@ type Effective struct {
 	// Implicit reports that the command named no environment, so that
 	// Environment is LocalEnvironment by default. Such a command never
 	// reaches a remote provider; see RemoteStore and Database.RemoteProxy.
-	Implicit    bool
-	Version     int
+	Implicit bool
+	Version  int
+	// Name is the name of the project, if taito.yaml sets one.
+	Name string
+	// Layers are the files that make up the configuration of the
+	// environment, from the lowest precedence to the highest, and Origins
+	// the settings that a defaults or overrides file set, by dotted path,
+	// such as tools.versions.terraform, with the file.
+	Layers      []Layer
+	Origins     map[string]string
 	CloudRun    *CloudRun
 	Databases   map[string]Database
 	Secrets     map[string]Secret
@@ -246,15 +286,26 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		}
 	}
 
+	settings, settingsNode, headerProblems := file.readHeader(&root)
+	problems = append(problems, headerProblems...)
 	file.root = &root
 
 	if err := errors.Join(problems...); err != nil {
 		return File{}, file.report("", nil, err)
 	}
 
+	file.projectRoot = &root
+	merged, err := file.loadLayers(&root, settings, settingsNode)
+
+	if err != nil {
+		return File{}, err
+	}
+
+	file.root = merged
+
 	// The base configuration alone is checked as local, the environment
 	// that it is without overrides.
-	node, substituted := environmentName{name: LocalEnvironment}.substitute(file.root)
+	node, substituted := file.vars(LocalEnvironment).substitute(file.root)
 
 	if err := errors.Join(substituted...); err != nil {
 		return File{}, file.report("", nil, err)
@@ -278,11 +329,53 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, err
 	}
 
-	if _, err := file.resolvePlugins("", nil, environmentName{name: LocalEnvironment}); err != nil {
+	if _, err := file.resolvePlugins("", nil, file.vars(LocalEnvironment)); err != nil {
 		return File{}, file.report("", nil, err)
 	}
 
 	return file, nil
+}
+
+// readHeader reads the name and defaults settings of root, the base
+// settings of taito.yaml, which must be known before the defaults files
+// are merged and variables replaced.
+func (file *File) readHeader(root *yaml.Node) (*DefaultsSettings, *yaml.Node, []error) {
+	var problems []error
+
+	if key, complete := walk(root, []string{"name"}); complete && key != nil {
+		value := dereference(root.Content[keyIndex(root, "name")+1])
+
+		if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!str" || !ValidName(value.Value) {
+			problems = append(problems, positioned(value, errors.New("name must be the name of the project, such as shop: "+
+				"letters, digits, ., _ and -, starting with a letter or digit")))
+		} else {
+			file.name = value.Value
+		}
+	}
+
+	index := keyIndex(root, "defaults")
+
+	if index < 0 {
+		return nil, nil, problems
+	}
+
+	node := dereference(root.Content[index+1])
+
+	if isNull(node) {
+		return nil, nil, problems
+	}
+
+	var settings DefaultsSettings
+
+	if errs := checkFields(node, reflect.TypeFor[DefaultsSettings]()); len(errs) > 0 {
+		return nil, nil, append(problems, errs...)
+	}
+
+	if err := node.Decode(&settings); err != nil {
+		return nil, nil, append(problems, positioned(node, fmt.Errorf("defaults: %w", err)))
+	}
+
+	return &settings, node, problems
 }
 
 func (file *File) addEnvironments(node *yaml.Node) []error {
@@ -406,12 +499,21 @@ func (file File) ResolveBase(name string) (Effective, error) {
 // base configuration is, so they name no environment.
 func (file File) resolve(name, key string) (Effective, error) {
 	chain := file.chain(key)
-	vars := environmentName{name: name}
+	vars := file.vars(name)
 	node, problems := vars.substitute(file.root)
 	label := ""
 
 	for _, entry := range chain {
 		overlay, errs := file.variables(name, entry).substitute(file.environments[entry])
+		node, label = merge(node, overlay), name
+
+		problems = append(problems, errs...)
+	}
+
+	// Each developer's overrides of local come last, as
+	// taito-user-config.sh did in Taito CLI 1.x.
+	if name == LocalEnvironment && file.overrides != nil {
+		overlay, errs := vars.substitute(file.overrides)
 		node, label = merge(node, overlay), name
 
 		problems = append(problems, errs...)
@@ -429,6 +531,12 @@ func (file File) resolve(name, key string) (Effective, error) {
 
 	if err := file.validate(name, label, node, data); err != nil {
 		return Effective{}, err
+	}
+
+	if name == LocalEnvironment && len(file.layerNodes) > 0 {
+		if err := file.checkLocalLayers(data, file.projectOnly(name, chain)); err != nil {
+			return Effective{}, file.report(label, nil, err)
+		}
 	}
 
 	plugins, err := file.resolvePlugins(name, chain, vars)
@@ -471,6 +579,9 @@ func (file File) resolve(name, key string) (Effective, error) {
 		Environment:   name,
 		Pattern:       file.PatternOf(name),
 		Version:       data.Version,
+		Name:          file.name,
+		Layers:        file.layersOf(name),
+		Origins:       file.originsOf(node),
 		CloudRun:      data.CloudRun,
 		Databases:     data.Databases,
 		Secrets:       data.Secrets,

@@ -339,6 +339,11 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	problems := []error{add("version", 1)}
 
+	// The project of 1.x names the project, when no environment changes it.
+	if name := migratedName(base, overrides); name != "" {
+		problems = append(problems, add("name", name))
+	}
+
 	// taito.yaml replaces ${env.name} and ${env.suffix} in every string
 	// value, so the values of taito-config.sh escape them. The patterns
 	// escaped theirs.
@@ -778,6 +783,30 @@ func hasPlugin(plugins []any, name string) bool {
 		base, _, _ := strings.Cut(plugin.(string), ":")
 		return base == name
 	})
+}
+
+// migratedName returns legacy.project of the base settings for the name of
+// taito.yaml, or an empty string when an environment overrides it, as no
+// environment can set name.
+func migratedName(base map[string]any, overrides map[string]any) string {
+	project := func(document any) (string, bool) {
+		settings, _ := document.(map[string]any)
+		legacy, _ := settings["legacy"].(map[string]any)
+		value, found := legacy["project"]
+		name, _ := value.(string)
+
+		return name, found
+	}
+
+	name, _ := project(base)
+
+	for _, override := range overrides {
+		if _, changed := project(override); changed {
+			return ""
+		}
+	}
+
+	return name
 }
 
 // compact leaves out empty strings and zero numbers.

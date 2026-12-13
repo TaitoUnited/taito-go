@@ -9,8 +9,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 // userSettings are the settings of a developer, as opposed to those of a
@@ -46,6 +49,40 @@ func settingsPath() string {
 	}
 
 	return filepath.Join(home, ".taito", "settings.yaml")
+}
+
+// userDefaultsVariable names the user defaults file to read instead of
+// ~/.taito/defaults.yaml, also in CI/CD, or is none to read none.
+const userDefaultsVariable = "TAITO_USER_DEFAULTS"
+
+// continuousIntegration reports whether Taito runs in CI/CD: taito_mode=ci, as Taito CLI
+// 1.x pipelines set, or CI=true, which most CI services set.
+func continuousIntegration() bool {
+	switch strings.ToLower(os.Getenv("CI")) {
+	case "true", "1", "yes":
+		return true
+	}
+
+	return os.Getenv("taito_mode") == "ci"
+}
+
+// developerFiles returns the options that select the developer's own
+// files for taito.yaml: the user defaults, by default ~/.taito/defaults.yaml
+// and in CI/CD none unless TAITO_USER_DEFAULTS names one, and the
+// taito.user.yaml overrides of local, never in CI/CD.
+func developerFiles(options project.LoadOptions) project.LoadOptions {
+	ci := continuousIntegration()
+	options.UserOverrides = !ci
+
+	switch value := os.Getenv(userDefaultsVariable); {
+	case value == "none":
+	case value != "":
+		options.UserDefaults, options.RequireUserDefaults = value, true
+	case !ci && settingsPath() != "":
+		options.UserDefaults = filepath.Join(filepath.Dir(settingsPath()), project.UserDefaultsName)
+	}
+
+	return options
 }
 
 // loadUserSettings reads the user settings. A missing file is no settings.

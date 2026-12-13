@@ -46,6 +46,7 @@ func (app *App) doctorCommand() *cobra.Command {
 
 func (app *App) configCommands() []*cobra.Command {
 	var fetch bool
+	var defaultsFile string
 	var migrate migrateOptions
 
 	return []*cobra.Command{
@@ -58,7 +59,11 @@ func (app *App) configCommands() []*cobra.Command {
 				"It also checks that the steps of enabled version 2 plugins name known workflows and anchors.\n" +
 				"Remote plugins that are not in the cache get a note on stderr and only their source is checked;\n" +
 				"--fetch fetches them first so that their manifests are checked too.\n\n" +
-				"With --output json it prints an object with 'valid', 'configPath' and, for an invalid\n" +
+				"It validates taito.yaml as merged with its defaults: ~/.taito/defaults.yaml, the organization\n" +
+				"defaults that the defaults section names and, for local, taito.user.yaml, and lists the files.\n" +
+				"With --defaults it checks one defaults file alone instead, outside a project: its keys, types\n" +
+				"and variables.\n\n" +
+				"With --output json it prints an object with 'valid', 'configPath', 'defaults' and, for an invalid\n" +
 				"configuration, 'error', and exits with status 1 when the configuration is invalid.",
 			example: examples(
 				"taito config validate",
@@ -66,13 +71,20 @@ func (app *App) configCommands() []*cobra.Command {
 				"taito config validate --output json",
 				"# Also fetch and check remote plugins that are not cached",
 				"taito config validate --fetch",
+				"# Check a defaults file by itself",
+				"taito config validate --defaults ~/.taito/defaults.yaml",
 			),
 			args: cobra.NoArgs,
 			json: true,
 			flags: func(flags *pflag.FlagSet) {
 				flags.BoolVar(&fetch, "fetch", false, "fetch remote plugins that are not cached")
+				flags.StringVar(&defaultsFile, "defaults", "", "check this defaults file alone instead of the project")
 			},
 			run: func(*cobra.Command, []string) error {
+				if defaultsFile != "" {
+					return app.validateDefaults(defaultsFile)
+				}
+
 				return app.validateConfig(fetch)
 			},
 		}),
@@ -83,8 +95,11 @@ func (app *App) configCommands() []*cobra.Command {
 				"Cloud Run services, Kubernetes targets, Terraform modules, Helm releases, workflows, lifecycle\n" +
 				"commands, images and databases. Use it to check what an environment override changes, or what a\n" +
 				"target name points to. It changes nothing.\n\n" +
+				"It also lists the files merged with taito.yaml, from ~/.taito/defaults.yaml to taito.user.yaml,\n" +
+				"and the settings that each one set.\n\n" +
 				"With --output json it prints the resolved sections under 'config', with the field names of\n" +
-				"taito.yaml. The plugins, legacy and zone sections are left out.",
+				"taito.yaml, the files under 'layers' and the file of each setting that a defaults file set under\n" +
+				"'origins'. The plugins, legacy and zone sections are left out.",
 			example: examples(
 				"taito config explain",
 				"taito config explain --env dev --output json",
@@ -120,13 +135,18 @@ func (app *App) configCommands() []*cobra.Command {
 				"taito-config.sh instead. It refuses to replace an existing file without --force, and to write\n" +
 				"one that loses environments set up by name, which it could not convert, without\n" +
 				"--accept-lost-environments. To draft taito.yaml without running the script, use\n" +
-				"'taito config import'.",
+				"'taito config import'.\n\n" +
+				"With --user-defaults it runs ~/.taito/taito-config.sh instead and drafts ~/.taito/defaults.yaml,\n" +
+				"the user defaults of the Go version, listing what becomes of each setting; --write writes it.\n" +
+				"Without --user-defaults it never writes outside the project.",
 			example: examples(
 				"# Print taito.yaml and review the report on stderr",
 				"taito config migrate",
 				"# Migrate only dev and prod, and write taito.yaml",
 				"taito config migrate --env dev,prod --write",
 				"taito config migrate --file legacy/taito-config.sh --no-user-config",
+				"# Draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh",
+				"taito config migrate --user-defaults",
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {
@@ -137,6 +157,8 @@ func (app *App) configCommands() []*cobra.Command {
 				flags.BoolVar(&migrate.acceptLost, "accept-lost-environments", false,
 					"with --write, write taito.yaml although environments that taito-config.sh sets up by name stop working")
 				flags.BoolVar(&migrate.alone, "no-user-config", false, "do not source ~/.taito/taito-config.sh first")
+				flags.BoolVar(&migrate.userDefaults, "user-defaults", false,
+					"draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh instead of migrating a project")
 			},
 			run: func(cmd *cobra.Command, _ []string) error {
 				return app.migrateConfig(cmd.Context(), migrate)

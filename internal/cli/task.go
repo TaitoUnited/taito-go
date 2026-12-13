@@ -157,12 +157,23 @@ type taskPlan struct {
 }
 
 // taskEnvironmentVariable is the variable that tells a task the selected
-// environment: local without --env.
-const taskEnvironmentVariable = "TAITO_ENV"
+// environment: local without --env. taskProjectVariable tells it the name
+// of the project, when taito.yaml sets one.
+const (
+	taskEnvironmentVariable = "TAITO_ENV"
+	taskProjectVariable     = "TAITO_PROJECT"
+)
 
-// selectedEnvironment is the entry of taskEnvironmentVariable for the task.
-func (plan taskPlan) selectedEnvironment() string {
-	return taskEnvironmentVariable + "=" + plan.config.Environment
+// taskVariables are the NAME=VALUE entries that tell the task the selected
+// environment and the name of the project.
+func (plan taskPlan) taskVariables() []string {
+	variables := []string{taskEnvironmentVariable + "=" + plan.config.Environment}
+
+	if plan.config.Name != "" {
+		variables = append(variables, taskProjectVariable+"="+plan.config.Name)
+	}
+
+	return variables
 }
 
 // process returns the command that runs invocation as a step. A container
@@ -171,7 +182,7 @@ func (plan taskPlan) process(invocation []string) process.Command {
 	command := process.New(plan.directory, invocation...)
 
 	if plan.image == "" {
-		command.Environment = []string{plan.selectedEnvironment()}
+		command.Environment = plan.taskVariables()
 	}
 
 	return command
@@ -271,7 +282,7 @@ var execProcess = syscall.Exec
 // variables that taito sets, with the values of the secrets as ***.
 func (plan taskPlan) trace(invocation []string, secrets map[string]string) process.Command {
 	command := process.New(plan.directory, invocation...)
-	command.Environment = []string{plan.selectedEnvironment()}
+	command.Environment = plan.taskVariables()
 
 	for _, name := range sortedKeys(secrets) {
 		command.Secrets = append(command.Secrets, name+"="+secrets[name])
@@ -325,7 +336,7 @@ func (plan taskPlan) environment(resolved map[string]string) []string {
 	for _, entry := range base {
 		name, _, _ := strings.Cut(entry, "=")
 
-		if _, replaced := resolved[name]; !replaced && name != "PWD" && name != taskEnvironmentVariable {
+		if _, replaced := resolved[name]; !replaced && name != "PWD" && name != taskEnvironmentVariable && name != taskProjectVariable {
 			environment = append(environment, entry)
 		}
 	}
@@ -334,8 +345,12 @@ func (plan taskPlan) environment(resolved map[string]string) []string {
 		environment = append(environment, "PWD="+plan.directory)
 	}
 
-	if _, replaced := resolved[taskEnvironmentVariable]; !replaced {
-		environment = append(environment, plan.selectedEnvironment())
+	for _, variable := range plan.taskVariables() {
+		name, _, _ := strings.Cut(variable, "=")
+
+		if _, replaced := resolved[name]; !replaced {
+			environment = append(environment, variable)
+		}
 	}
 
 	for _, name := range sortedKeys(resolved) {

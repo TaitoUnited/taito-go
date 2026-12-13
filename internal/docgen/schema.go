@@ -199,8 +199,11 @@ func (s *schemas) value(t reflect.Type, r rules, owner reflect.Type, overlay boo
 			schema["pattern"] = withVariables(patternOf(owner, r.pattern).expr)
 		}
 
+		// A value with a variable, such as https://${env.name}.example.com,
+		// is no valid URI until the variable is replaced, so it is accepted
+		// as it is, and validation checks it after the replacement.
 		if r.format != "" {
-			schema["format"] = r.format
+			schema["anyOf"] = []object{{"format": r.format}, {"pattern": variableExpression}}
 		}
 
 		if r.maxLength != nil {
@@ -285,11 +288,14 @@ func defaultValue(f field) (any, bool) {
 	}
 }
 
+// variableExpression matches a string value with a variable:
+// ${env.name}, ${env.suffix} or ${project.name}.
+const variableExpression = `\$\{(?:env\.(?:name|suffix)|project\.name)\}`
+
 // withVariables extends the pattern of a string value to also accept a
-// value with ${env.name} or ${env.suffix}, which validation checks once
-// they are replaced.
+// value with a variable, which validation checks once it is replaced.
 func withVariables(expression string) string {
-	return "(?:" + expression + `)|\$\{env\.(?:name|suffix)\}`
+	return "(?:" + expression + ")|" + variableExpression
 }
 
 // describe returns the doc comment of a field as a description: without

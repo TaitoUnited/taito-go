@@ -174,10 +174,13 @@ func environmentsPage(order int) string {
 	p.paragraph("A key that ends in `-*`, `.*` or `_*`, such as `pr-*`, is a pattern. `--env pr-123` selects the environment of that name " +
 		"if taito.yaml defines one, and otherwise the pattern that matches it: a name that starts with the part before the `*` " +
 		"and has at least one character more. A pattern never matches `local`, and two patterns may not match the same names.")
-	p.paragraph("String values, in every environment and in the base configuration, may use two variables: `" + project.NameVariable +
-		"`, the name of the environment, such as `pr-123`, and, in the settings of a pattern only, `" + project.SuffixVariable +
-		"`, the part that the `*` matched, such as `123`. Write `$${env.` for a literal `${env.`. Validation checks the values " +
-		"after the variables are replaced; `taito config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`.")
+	p.paragraph("String values, in every environment, in the base configuration and in defaults files, may use three variables: `" +
+		project.NameVariable + "`, the name of the environment, such as `pr-123`; in the settings of a pattern only, `" +
+		project.SuffixVariable + "`, the part that the `*` matched, such as `123`; and `" + project.ProjectVariable +
+		"`, the [`name`](" + SiteBase + "reference/config/name/) of the project. Write `$${env.` or `$${project.` for a literal `${env.` " +
+		"or `${project.`. Keys are never replaced. Validation checks the values after the variables are replaced; " +
+		"`taito config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`, and warns when a 30-character " +
+		"name, such as `pr-` and 27 digits, breaks a limit, such as the 53 characters of a Helm release name.")
 	p.heading("environments")
 	p.table(fieldHeader, [][]string{{"`environments`", "map of objects", "-", "-", cell("The settings of each environment, by environment name or pattern. Keys: " +
 		patternOf(project.ConfigType(), "environment").text + "; names: " + patternOf(project.ConfigType(), "name").text +
@@ -634,6 +637,25 @@ var sectionGuides = map[string]sectionGuide{
 		related: []link{
 			{"Write taito.yaml", "guides/configure/write-taito-yaml/"},
 			{"Projects and taito.yaml", "concepts/projects-and-taito-yaml/"},
+		},
+	},
+	"name": {
+		intro: "Name the project when settings or tasks need its name. Settings use it as `" + project.ProjectVariable +
+			"`, which lets organization defaults name Kubernetes namespaces, Helm releases and secrets after the project; " +
+			"tasks get it in `TAITO_PROJECT`. Environments and defaults files cannot set it.",
+		related: []link{
+			{"User and organization defaults", "guides/configure/user-and-organization-defaults/"},
+			{"Environment overrides", "guides/configure/environment-overrides/"},
+		},
+	},
+	"defaults": {
+		intro: "`taito.yaml` is merged onto defaults: the user defaults in `~/.taito/defaults.yaml`, then the organization " +
+			"defaults that this section names. Environments override the result, and each developer's `taito.user.yaml` " +
+			"overrides `local` last. In CI/CD only the organization defaults are read. " +
+			"[`taito config explain`](" + SiteBase + "reference/cli/config/) lists the files and the settings that each one set.",
+		related: []link{
+			{"User and organization defaults", "guides/configure/user-and-organization-defaults/"},
+			{"Validate and explain configuration", "guides/configure/validate-and-explain/"},
 		},
 	},
 	"plugins": {

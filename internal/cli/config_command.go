@@ -34,6 +34,9 @@ type migrateOptions struct {
 	// acceptLost writes taito.yaml although it loses environments that
 	// taito-config.sh sets up by name.
 	acceptLost bool
+	// userDefaults migrates ~/.taito/taito-config.sh to
+	// ~/.taito/defaults.yaml instead of a project.
+	userDefaults bool
 }
 
 // legacyConfig returns path, or the nearest taito-config.sh from the
@@ -102,6 +105,32 @@ func (app *App) explainConfig(config project.Effective) error {
 
 	if config.Pattern != "" {
 		report.line("Pattern", config.Pattern)
+	}
+
+	if config.Name != "" {
+		report.line("Project", config.Name)
+	}
+
+	// The files merged with taito.yaml, and what each one set.
+	for _, layer := range config.Layers {
+		if layer.Kind == project.LayerProject {
+			continue
+		}
+
+		description := layer.Description()
+		report.line(strings.ToUpper(description[:1])+description[1:], layer.Path)
+
+		var paths []string
+
+		for _, setting := range sortedKeys(config.Origins) {
+			if config.Origins[setting] == layer.Path {
+				paths = append(paths, setting)
+			}
+		}
+
+		if len(paths) > 0 {
+			report.line("  Sets", strings.Join(paths, ", "))
+		}
 	}
 
 	switch compose := config.Compose; {
@@ -311,6 +340,57 @@ type validationReport struct {
 	// Warnings are problems of a valid configuration, such as a secret
 	// file that Git does not ignore.
 	Warnings []string `json:"warnings,omitempty"`
+	// Defaults are the defaults and overrides files that were merged with
+	// taito.yaml, from the lowest precedence to the highest.
+	Defaults []project.Layer `json:"defaults,omitempty"`
+}
+
+// unignoredOverrides warns when Git does not ignore taito.user.yaml, the
+// developer's own settings, which do not belong in the repository.
+func (app *App) unignoredOverrides(file project.File) []string {
+	for _, layer := range file.Layers() {
+		if layer.Kind != project.LayerOverrides {
+			continue
+		}
+
+		repository := git.Repository{Directory: filepath.Dir(file.Path), Runner: app.Runner}
+
+		if ignored, known := repository.Ignored(context.Background(), project.UserOverridesName); known && !ignored {
+			return []string{fmt.Sprintf("Git does not ignore %s, your own settings for local, so they would be committed; "+
+				"add the line /%s to .gitignore", project.UserOverridesName, project.UserOverridesName)}
+		}
+	}
+
+	return nil
+}
+
+// validateDefaults checks a defaults file alone, outside a project.
+func (app *App) validateDefaults(path string) error {
+	err := project.ValidateDefaults(path)
+
+	if !app.jsonOutput() {
+		if err != nil {
+			return err
+		}
+
+		return ui.Write(app.Stdout, ui.Status{Tone: ui.Good, Text: "Valid defaults: " + path})
+	}
+
+	report := validationReport{SchemaVersion: 1, Valid: err == nil, ConfigPath: path}
+
+	if err != nil {
+		report.Error = err.Error()
+	}
+
+	if err := json.NewEncoder(app.Stdout).Encode(report); err != nil {
+		return err
+	}
+
+	if !report.Valid {
+		return process.ExitStatus(1)
+	}
+
+	return nil
 }
 
 // validateConfig checks taito.yaml, every environment and the plugin
@@ -337,8 +417,22 @@ func (app *App) validateConfig(fetch bool) error {
 			err = app.validateExtensions(file)
 		}
 
+		for _, layer := range file.Layers() {
+			if layer.Kind != project.LayerProject {
+				report.Defaults = append(report.Defaults, layer)
+			}
+		}
+
 		if err == nil {
 			report.Warnings = append(app.unignoredSecretFiles(file), file.ComposeWarnings()...)
+			report.Warnings = append(report.Warnings, file.LongNameProblems()...)
+			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
+
+			if _, err := os.Stat(filepath.Join(filepath.Dir(file.Path), project.LegacyUserConfigName)); err == nil {
+				report.Warnings = append(report.Warnings, fmt.Sprintf("%s is read only by the compose commands in local and by the "+
+					"Taito CLI 1.x commands; move your settings to %s, which every command reads for local",
+					project.LegacyUserConfigName, project.UserOverridesName))
+			}
 
 			for _, warning := range report.Warnings {
 				writeNote(app.Stderr, ui.Warn, "%s", warning)
@@ -351,7 +445,13 @@ func (app *App) validateConfig(fetch bool) error {
 			return err
 		}
 
-		return ui.Write(app.Stdout, ui.Status{Tone: ui.Good, Text: "Valid configuration: " + file.Path})
+		blocks := []ui.Block{ui.Status{Tone: ui.Good, Text: "Valid configuration: " + file.Path}}
+
+		for _, layer := range report.Defaults {
+			blocks = append(blocks, ui.Text("  with "+layer.Description()+": "+layer.Path))
+		}
+
+		return ui.Write(app.Stdout, blocks...)
 	}
 
 	report.Valid = err == nil
@@ -378,8 +478,18 @@ type explanation struct {
 	Environment   string `json:"environment,omitempty"`
 	// Pattern is the entry of environments that Environment matched, such
 	// as pr-*, when taito.yaml does not name the environment.
-	Pattern   string `json:"pattern,omitempty"`
+	Pattern string `json:"pattern,omitempty"`
+	// Project is the name of the project, if taito.yaml sets one.
+	Project   string `json:"project,omitempty"`
 	Directory string `json:"directory"`
+	// Layers are the files that make up the configuration, from the lowest
+	// precedence to the highest: the user defaults, the organization
+	// defaults, taito.yaml and, for local, taito.user.yaml, those that
+	// were read. Origins names the file of each setting that a defaults or
+	// overrides file set, by dotted path, such as tools.versions.terraform;
+	// the other settings come from taito.yaml.
+	Layers  []project.Layer   `json:"layers"`
+	Origins map[string]string `json:"origins,omitempty"`
 	// Config holds the resolved sections with the field names of taito.yaml.
 	Config map[string]any `json:"config"`
 	// LocalProxies are the addresses that the database commands connect to,
@@ -439,7 +549,7 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 	}
 
 	report := explanation{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Pattern: config.Pattern,
-		Directory: config.Directory, Config: map[string]any{}}
+		Project: config.Name, Directory: config.Directory, Layers: config.Layers, Origins: config.Origins, Config: map[string]any{}}
 
 	if err := yaml.Unmarshal(data, &report.Config); err != nil {
 		return fmt.Errorf("decode configuration: %w", err)
@@ -470,9 +580,79 @@ func workflowActionLabel(action string) string {
 	return " (" + action + ")"
 }
 
+// migrateUserDefaults evaluates ~/.taito/taito-config.sh and prints a
+// draft of ~/.taito/defaults.yaml, or writes it with --write, with a
+// report on stderr. It writes nothing outside the project unless asked.
+func (app *App) migrateUserDefaults(ctx context.Context, options migrateOptions) error {
+	home, err := os.UserHomeDir()
+
+	if err != nil {
+		return err
+	}
+
+	legacy := filepath.Join(home, ".taito", project.LegacyConfigName)
+
+	if _, err := os.Stat(legacy); err != nil {
+		return fmt.Errorf("no %s to migrate: %w", legacy, err)
+	}
+
+	target := filepath.Join(filepath.Dir(settingsPath()), project.UserDefaultsName)
+
+	if _, err := os.Stat(target); options.write && !options.force && err == nil {
+		return fmt.Errorf("%s exists; use --force to replace it", target)
+	}
+
+	runner := app.Runner
+
+	if !debugOutput() {
+		runner = untraced(runner)
+	}
+
+	evaluator := project.LegacyEvaluator{File: legacy, Home: home, Path: os.Getenv("PATH"), Runner: runner, Timeout: time.Minute}
+	run, err := evaluator.Evaluate(ctx, "")
+
+	if err != nil {
+		return err
+	}
+
+	draft, groups := project.MigrateUserDefaults(run.Variables)
+
+	var report strings.Builder
+
+	fmt.Fprintf(&report, "Migrated %s: %d settings, none of which has a setting of the user defaults.\n", legacy, len(run.Variables))
+
+	for _, group := range groups {
+		fmt.Fprintf(&report, "  %s: %s\n", strings.Join(group.Names, ", "), group.Reason)
+	}
+
+	if options.write {
+		err = fsutil.WriteAtomic(target, 0o644, func(out io.Writer) error {
+			_, err := out.Write(draft)
+			return err
+		})
+
+		if err == nil {
+			fmt.Fprintf(&report, "Wrote %s. Add the settings that every project of yours shares, and check it with "+
+				"'taito config validate --defaults %s'.\n", target, target)
+		}
+	} else {
+		_, err = app.Stdout.Write(draft)
+	}
+
+	if _, writeErr := io.WriteString(app.Stderr, report.String()); err == nil {
+		err = writeErr
+	}
+
+	return err
+}
+
 // migrateConfig evaluates taito-config.sh for each environment and prints
 // or writes the converted taito.yaml, with a report on stderr.
 func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error {
+	if options.userDefaults {
+		return app.migrateUserDefaults(ctx, options)
+	}
+
 	path, err := app.legacyConfig(options.file)
 
 	if err != nil {

@@ -111,6 +111,19 @@ func loadExample(t *testing.T, content string) error {
 		}
 	}
 
+	// The organization defaults of the defaults example.
+	if strings.Contains(content, "organization: taito/") {
+		defaults := filepath.Join(directory, "taito", "organization-defaults.yaml")
+
+		if err := os.MkdirAll(filepath.Dir(defaults), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(defaults, []byte("version: 1\ntools:\n  versions:\n    terraform: 1.9.8\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	file, err := project.LoadFile(path)
 
 	if err != nil {

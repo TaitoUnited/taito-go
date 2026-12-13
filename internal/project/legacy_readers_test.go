@@ -76,7 +76,7 @@ func TestLegacyReaders(t *testing.T) {
 // migrationFile tells the files of the migration itself, which are not
 // readers.
 func migrationFile(file string) bool {
-	return slices.Contains([]string{"legacy_environments.go", "legacy_eval.go", "legacy_import.go", "legacy_migrate.go", "legacy_readers.go"}, filepath.Base(file)) &&
+	return slices.Contains([]string{"legacy_environments.go", "legacy_eval.go", "legacy_import.go", "legacy_migrate.go", "legacy_readers.go", "legacy_user_defaults.go"}, filepath.Base(file)) &&
 		filepath.Base(filepath.Dir(file)) == "project"
 }
 

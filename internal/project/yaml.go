@@ -201,14 +201,17 @@ func entry(err error, path ...string) error {
 // positionError locates a problem at a node of the configuration.
 type positionError struct {
 	line, column int
-	err          error
+	// node is the node of the problem, which tells the file that it is
+	// in when the configuration merges several.
+	node *yaml.Node
+	err  error
 }
 
 func (e *positionError) Error() string { return e.err.Error() }
 func (e *positionError) Unwrap() error { return e.err }
 
 func positioned(node *yaml.Node, err error) error {
-	return &positionError{line: node.Line, column: node.Column, err: err}
+	return &positionError{line: node.Line, column: node.Column, node: node, err: err}
 }
 
 // source is a YAML file that problems are reported against.
@@ -216,6 +219,18 @@ type source struct {
 	path string
 	// root locates problems that name a configuration path; it may be nil.
 	root *yaml.Node
+	// origins are the nodes that come from other files than path, such as
+	// a defaults file, by node, with the path of their file.
+	origins map[*yaml.Node]string
+}
+
+// file returns the file that node is in.
+func (src source) file(node *yaml.Node) string {
+	if origin, found := src.origins[node]; found {
+		return origin
+	}
+
+	return src.path
 }
 
 // report prefixes each problem in err with the file name and, where known,
@@ -235,10 +250,10 @@ func (src source) report(err error) error {
 
 		switch {
 		case errors.As(problem, &atNode):
-			location = fmt.Sprintf("%s:%d:%d", src.path, atNode.line, atNode.column)
+			location = fmt.Sprintf("%s:%d:%d", src.file(atNode.node), atNode.line, atNode.column)
 		case errors.As(problem, &atPath):
 			if key, _ := walk(src.root, atPath.path); key != nil {
-				location = fmt.Sprintf("%s:%d:%d", src.path, key.Line, key.Column)
+				location = fmt.Sprintf("%s:%d:%d", src.file(key), key.Line, key.Column)
 			}
 		}
 
@@ -253,7 +268,7 @@ func (src source) report(err error) error {
 // was checked.
 func (file File) report(environment string, node *yaml.Node, err error) error {
 	if err == nil || environment == "" {
-		return source{file.Path, node}.report(err)
+		return source{file.Path, node, file.origins}.report(err)
 	}
 
 	problems := flatten(err)
@@ -267,7 +282,7 @@ func (file File) report(environment string, node *yaml.Node, err error) error {
 		problems[index] = fmt.Errorf("%s: %w", label, problem)
 	}
 
-	return source{file.Path, node}.report(errors.Join(problems...))
+	return source{file.Path, node, file.origins}.report(errors.Join(problems...))
 }
 
 func flatten(err error) []error {

@@ -379,7 +379,7 @@ func TestMigrateLegacyProject(t *testing.T) {
 
 	for subject, want := range map[string]string{
 		"environments": "environments.local sets cloudRun, deployments and kubernetes to null",
-		"sections":     "Kubernetes secret is read from that store even with --env local: give it a file entry under environments.local",
+		"sections":     "that local refuses, even with --env local, so that local never uses those of dev: give local its own under environments.local",
 	} {
 		if !strings.Contains(reviews[subject], want) {
 			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
@@ -556,8 +556,11 @@ func TestMigrateLegacyProject(t *testing.T) {
 			t.Errorf("%s: secret %+v", environment, session)
 		}
 
-		if len(config.Secrets) != 3 || db.PasswordSecret != "db-mgr.password" || db.Roles.App.PasswordSecret != "" {
-			t.Errorf("%s: secrets %v, passwordSecret %q", environment, config.Secrets, db.PasswordSecret)
+		// The application, whose user exists, gets the password of its
+		// secret to connect with, not one that Taito would give it.
+		if len(config.Secrets) != 3 || db.PasswordSecret != "db-mgr.password" || db.Roles.App.PasswordSecret != "" ||
+			db.Roles.App.ConnectPasswordSecret != "db-app.password" {
+			t.Errorf("%s: secrets %v, passwordSecret %q, app %+v", environment, config.Secrets, db.PasswordSecret, db.Roles.App)
 		}
 
 		if master, found := exported["db_database_master_username"]; !found || master != map[bool]string{true: "", false: "postgres"}[environment == "prod"] {

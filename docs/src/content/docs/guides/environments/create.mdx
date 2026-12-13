@@ -147,12 +147,30 @@ Taito runs the steps in order and stops at the first one that fails, with
 that command's exit status. Terraform asks for its own approval before
 applying unless the module's `applyOptions` include `-auto-approve`.
 
-<Aside>
-  `environment apply` only runs its workflow. It does not generate or save
-  secrets. Generate each secret with `taito secret generate`, or create them in
-  Terraform; see [Generate and rotate
-  secrets](/guides/secrets/generated-secrets/).
-</Aside>
+## Store the secrets and create the database
+
+`environment apply` only runs its workflow. It does not store secrets or
+create databases, unless a step of the workflow does. Before the first
+deployment, store a value for each secret of the environment that has a
+`generate` setting and no value yet:
+
+```bash
+taito secret generate --env dev --all
+```
+
+It leaves the secrets that have a value alone, so you can run it again after
+adding a secret. Then create the database, and with managed users, those of
+`roles` with a password setting:
+
+```bash
+taito database create --env dev database
+```
+
+`taito database users --env dev database` creates the users of a database
+that exists, or gives them new passwords after you rotate their secrets.
+Outside `local` a password of a managed user needs at least 20 characters.
+See [Generate and rotate secrets](/guides/secrets/generated-secrets/) and
+[Users and roles](/guides/databases/users-and-roles/).
 
 ## Pin an image tag
 

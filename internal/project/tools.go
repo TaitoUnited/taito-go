@@ -190,7 +190,8 @@ func (config Effective) Clouds() []CloudUse {
 }
 
 // Clouds returns the clouds whose CLI the project needs in its base
-// settings or in any of its environments, with the settings that show
+// settings or in any of its environments and environment patterns, with
+// the settings that show
 // each, so that every environment uses the same variant of the tools
 // image. An environment that does not resolve is left out: the commands
 // for it report its problems.
@@ -202,8 +203,9 @@ func (file File) Clouds() []CloudUse {
 		configs = append(configs, config)
 	}
 
-	for _, name := range file.Environments() {
-		if config, err := file.Resolve(name); err == nil {
+	// A pattern, such as pr-*, counts by a name that it matches.
+	for _, sample := range file.Samples("") {
+		if config, err := file.Resolve(sample.Name); err == nil {
 			configs = append(configs, config)
 		}
 	}

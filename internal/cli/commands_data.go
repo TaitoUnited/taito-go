@@ -760,7 +760,9 @@ func (app *App) secretCommands() []*cobra.Command {
 				"creates a secret in its store when it is missing, like 'taito secret write --create'.\n\n" +
 				"A secret that has a value is left alone: with --all generate goes on with the others, and a secret\n" +
 				"that you name fails the command before anything is stored. --replace stores new values in their\n" +
-				"place, to rotate the secrets; then restart or redeploy what reads the old values. Outside the\n" +
+				"place, to rotate the secrets; then restart or redeploy what reads the old values. With --all,\n" +
+				"--replace leaves out a secret that another environment, or a pattern such as pr-*, has in the\n" +
+				"same store, and says so; name it to replace it there too. Outside the\n" +
 				"local environment, replacing a value asks for confirmation unless --yes is given; without a\n" +
 				"terminal, --yes is required. --plan lists the secrets with their methods and stores, without\n" +
 				"reading or making a value.\n\n" + secretEnvHelp,
@@ -795,8 +797,8 @@ func (app *App) secretCommands() []*cobra.Command {
 				"environment, from its store: a Google Secret Manager secret with all of its versions, the key of a\n" +
 				"Kubernetes secret, which keeps its other keys, an AWS Secrets Manager secret, which AWS keeps for\n" +
 				"its recovery window of 30 days, a parameter of the SSM Parameter Store, or a file. A secret without\n" +
-				"a value is skipped. --all leaves out a secret that another environment has in the same store, and\n" +
-				"says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
+				"a value is skipped. --all leaves out a secret that another environment, or a pattern such as\n" +
+				"pr-*, has in the same store, and says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
 				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretEnvHelp,
 			args: cobra.ArbitraryArgs, targets: secretTargets, plan: true,
 			example: examples(

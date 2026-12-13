@@ -1,6 +1,10 @@
 package project
 
-import "testing"
+import (
+	"maps"
+	"strings"
+	"testing"
+)
 
 const sharedConfig = `version: 1
 kubernetes: {context: ctx, namespace: base}
@@ -103,5 +107,78 @@ func TestDatabaseRemote(t *testing.T) {
 
 	if !(Database{Host: "127.0.0.1", Proxy: &DatabaseProxy{SSH: &SSHProxy{Server: "bastion"}}}).Remote() {
 		t.Error("a database behind an SSH tunnel is local")
+	}
+}
+
+func TestWhatEnumeratesTheEnvironmentsCoversThePatterns(t *testing.T) {
+	file, err := parseConfig([]byte(`version: 1
+environments:
+  dev: {}
+  pr-1: {}
+  pr-*:
+    compose: {files: [compose.pr.yaml]}
+    secrets:
+      token: {aws: {region: eu-west-1, name: "/demo/${env.name}/token"}}
+`))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// pr-1 is an environment of its own, so pr-2 stands for pr-*.
+	if samples := file.Samples(""); len(samples) != 3 || samples[2] != (Sample{Name: "pr-2", Entry: "pr-*"}) {
+		t.Errorf("samples %v", samples)
+	}
+
+	if uses := file.Clouds(); len(uses) != 1 || uses[0].Cloud != "aws" {
+		t.Errorf("clouds %v", uses)
+	}
+
+	if warnings := file.ComposeWarnings(); len(warnings) != 1 || !strings.HasPrefix(warnings[0], "environments.pr-*.compose has no effect") {
+		t.Errorf("warnings %q", warnings)
+	}
+}
+
+func TestMarkSharedNamesThePatternsThatShare(t *testing.T) {
+	file, err := parseConfig([]byte(`version: 1
+databases:
+  main: {dialect: postgres, host: db.example.com, name: shop}
+secrets:
+  token: {google: {project: demo-dev, name: token}}
+  own: {google: {project: demo-dev, name: dev-own}}
+environments:
+  dev: {}
+  pr-*:
+    extends: dev
+    databases:
+      main: {name: "shop_${env.suffix}"}
+    secrets:
+      own: {google: {project: demo-dev, name: "${env.name}-own"}}
+`))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, want := range map[string]map[string]string{
+		// pr-1 is compared with pr-2, which shares only what dev does.
+		"pr-1":  {"token": "dev, local, pr-*", "own": "", "main": ""},
+		"dev":   {"token": "local, pr-*", "own": "local", "main": "local"},
+		"local": {"token": "dev, pr-*", "own": "dev", "main": "dev"},
+	} {
+		config, err := file.Resolve(name)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		file.MarkShared(&config)
+
+		got := map[string]string{"token": config.Secrets["token"].SharedWith, "own": config.Secrets["own"].SharedWith,
+			"main": config.Databases["main"].SharedWith}
+
+		if !maps.Equal(got, want) {
+			t.Errorf("%s: shared %v, want %v", name, got, want)
+		}
 	}
 }

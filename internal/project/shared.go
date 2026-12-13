@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,11 +12,15 @@ import (
 // config, the resolved configuration of one environment of file: whether
 // the environment takes each from the base settings, and which other
 // environments of the file have the same secret in the same store, or
-// reach the same database. Local uses them to refuse a remote secret or
-// database that it inherits from a base which another environment shares,
-// such as the base of a migrated project, whose settings are those of dev;
-// `environment destroy --secrets` to keep the secrets of other
-// environments. An environment that does not resolve is left out.
+// reach the same database. A pattern, such as pr-*, counts as one of them,
+// by its name, when a name that it matches shares the secret or the
+// database, such as a pattern that extends dev and keeps the secrets of
+// dev. Local uses them to refuse a remote secret or database that it
+// inherits from a base which another environment shares, such as the base
+// of a migrated project, whose settings are those of dev; `environment
+// destroy --secrets` and `secret generate --all --replace` to keep the
+// secrets of other environments. An environment that does not resolve is
+// left out.
 func (file File) MarkShared(config *Effective) {
 	if len(config.Secrets) == 0 && len(config.Databases) == 0 {
 		return
@@ -25,21 +30,23 @@ func (file File) MarkShared(config *Effective) {
 	secrets := map[string][]string{}
 	databases := map[string][]string{}
 
-	names := slices.Collect(maps.Keys(file.environments))
+	samples := file.Samples(config.Environment)
 
 	// Local is an environment without an entry too: then it is the base.
-	if !slices.Contains(names, LocalEnvironment) {
-		names = append(names, LocalEnvironment)
+	if !slices.Contains(file.Environments(), LocalEnvironment) {
+		samples = append(samples, Sample{Name: LocalEnvironment, Entry: LocalEnvironment})
 	}
 
-	slices.Sort(names)
+	slices.SortStableFunc(samples, func(a, b Sample) int {
+		return cmp.Or(cmp.Compare(boolOrder(IsEnvironmentPattern(a.Entry)), boolOrder(IsEnvironmentPattern(b.Entry))), cmp.Compare(a.Entry, b.Entry))
+	})
 
-	for _, name := range names {
-		if name == config.Environment {
+	for _, sample := range samples {
+		if sample.Name == config.Environment {
 			continue
 		}
 
-		other, err := file.Resolve(name)
+		other, err := file.Resolve(sample.Name)
 
 		if err != nil {
 			continue
@@ -47,13 +54,13 @@ func (file File) MarkShared(config *Effective) {
 
 		for alias, ref := range config.Secrets {
 			if theirs, found := other.Secrets[alias]; found && secretLocation(*config, ref) == secretLocation(other, theirs) {
-				secrets[alias] = append(secrets[alias], name)
+				secrets[alias] = append(secrets[alias], sample.Entry)
 			}
 		}
 
 		for alias, db := range config.Databases {
 			if theirs, found := other.Databases[alias]; found && databaseLocation(*config, db) == databaseLocation(other, theirs) {
-				databases[alias] = append(databases[alias], name)
+				databases[alias] = append(databases[alias], sample.Entry)
 			}
 		}
 	}
@@ -118,4 +125,13 @@ func databaseLocation(config Effective, db Database) string {
 	}
 
 	return location
+}
+
+// boolOrder sorts false before true.
+func boolOrder(value bool) int {
+	if value {
+		return 1
+	}
+
+	return 0
 }

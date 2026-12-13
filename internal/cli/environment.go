@@ -119,7 +119,8 @@ const destroyWorkflowHelp = "It always asks for confirmation first, whatever ste
 	"Destroy leaves the secrets of the environment in their stores, so that applying the environment\n" +
 	"again finds them. --secrets deletes them too, once the workflow has succeeded, like\n" +
 	"'taito secret remove --all': every secret of the environment except those that another\n" +
-	"environment has in the same store. The confirmation names them."
+	"environment has in the same store, such as the secrets of dev that pr-123 uses when pr-* extends\n" +
+	"dev. The confirmation names the secrets that it deletes, and a note those that it keeps."
 
 // readWorkflowHelp describes the options of the workflows that only read.
 const readWorkflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +

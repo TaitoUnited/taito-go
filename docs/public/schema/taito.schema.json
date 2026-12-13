@@ -13,7 +13,7 @@
           "type": "boolean"
         },
         "profile": {
-          "description": "The credential profile of the aws tool.",
+          "description": "The credential profile of the aws tool. It is left out when `AWS_ACCESS_KEY_ID` holds a key, such as in CI.",
           "pattern": "(?:^\\S*$)|\\$\\{env\\.(?:name|suffix)\\}",
           "type": "string"
         },
@@ -65,7 +65,7 @@
               "type": "null"
             }
           ],
-          "description": "The credential profile of the aws tool."
+          "description": "The credential profile of the aws tool. It is left out when `AWS_ACCESS_KEY_ID` holds a key, such as in CI."
         },
         "region": {
           "anyOf": [

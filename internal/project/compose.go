@@ -217,7 +217,9 @@ func (config config) validateComposeEnvironment(environment string) error {
 func (file File) ComposeWarnings() []string {
 	var warnings []string
 
-	for _, name := range file.Environments() {
+	// A pattern, such as pr-*, is checked with a name that it matches.
+	for _, sample := range file.Samples("") {
+		name := sample.Entry
 		overlay := dereference(file.environments[name])
 
 		if name == LocalEnvironment || overlay == nil || overlay.Kind != yaml.MappingNode {
@@ -230,7 +232,7 @@ func (file File) ComposeWarnings() []string {
 			continue
 		}
 
-		if config, err := file.Resolve(name); err == nil && (config.Compose == nil || config.Compose.Host == "") {
+		if config, err := file.Resolve(sample.Name); err == nil && (config.Compose == nil || config.Compose.Host == "") {
 			warnings = append(warnings, fmt.Sprintf("environments.%s.compose has no effect without compose.host: the compose commands "+
 				"and steps run in local, or on the server of an environment with compose.host; set environments.%s.compose.host, "+
 				"or remove the section", name, name))

@@ -77,9 +77,15 @@ func (providers Providers) google(config project.Effective, project string) secr
 }
 
 // aws returns the client of a secret in AWS Secrets Manager or the SSM
-// Parameter Store.
+// Parameter Store. Like Taito CLI 1.x, it leaves the profile out when
+// AWS_ACCESS_KEY_ID holds a key, such as in CI, where --profile would
+// take precedence over the key.
 func (providers Providers) aws(store *project.AWSSecret) secret.AWS {
 	client := aws.Client{Runner: providers.Runner, Region: store.Region, Profile: store.Profile}
+
+	if key, _ := providers.lookupEnv("AWS_ACCESS_KEY_ID"); key != "" {
+		client.Profile = ""
+	}
 
 	return secret.AWS{Client: client, SSM: store.ParameterStore}
 }
@@ -98,7 +104,14 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 				alias, relativeSecretFile(config, path), alias, alias)
 		}
 
-		return nil, fmt.Errorf("secret target %q has no value in its configured provider", alias)
+		env := ""
+
+		if !config.Implicit {
+			env = " --env " + config.Environment
+		}
+
+		return nil, fmt.Errorf("secret %q has no value in %s; store one with 'taito secret generate%s %s' or 'taito secret write%s %s'",
+			alias, config.Secrets[alias].Store(), env, alias, env, alias)
 	}
 
 	return value, nil

@@ -99,6 +99,29 @@ After you confirm, the steps run in order and stop at the first failure.
   environment silently.
 </Aside>
 
+## Delete the secrets too
+
+Destroy leaves the secrets of the environment in their stores, so that
+applying the environment again finds them. `--secrets` deletes them once the
+workflow has succeeded:
+
+```bash
+taito environment destroy --env pr-123 --secrets --plan
+```
+
+It keeps every secret that another environment has in the same store, and
+says so. A pattern environment such as `pr-123`, which `extends: dev`, keeps
+the secrets of `dev` that it inherits, and destroying `dev` keeps the ones
+that its pattern environments use:
+
+```text
+Kept secret "registry-token", which dev, pr-* has in the same store.
+```
+
+The confirmation names the secrets that it deletes. `--secrets` does not drop
+databases; run `taito database drop --env pr-123 database` for a database of
+its own that the workflow does not remove.
+
 ## Destroy from CI/CD and scripts
 
 Without a terminal, the command fails with
@@ -152,8 +175,10 @@ taito deploy --env dev destroy-infra
   `--dry-run` cannot simulate teardown steps. Use `--plan`.
 - **`configure deployments.lifecycle.destroy in …/taito.yaml`** Add the
   `destroy` key and a teardown workflow.
-- **Secrets remain.** Taito does not delete the secrets of `secrets`. Delete
-  them in the secret store, or in Terraform if it created them.
+- **Secrets remain.** Destroy keeps the secrets unless you pass `--secrets`,
+  and `--secrets` keeps those that another environment has in the same store.
+  Delete a shared secret by name with `taito secret remove`, or in Terraform if
+  it created it.
 
 ## Next steps
 

@@ -271,3 +271,42 @@ func TestRolesMatchTheMySQLProvisioning(t *testing.T) {
 		}
 	}
 }
+
+// TestRolesQuoteTheNamesOfAPatternEnvironment creates the users and the
+// database of names that ${env.name} gives a pattern environment, such as
+// pr-a.b-c9: dots and dashes stay inside quoted identifiers and literals.
+func TestRolesQuoteTheNamesOfAPatternEnvironment(t *testing.T) {
+	roles := testRoles("postgres")
+	roles.Admin.Name = "shop_pr-a.b-c9"
+	roles.Manager.User, roles.Application.User, roles.Viewer.User = "pr-a.b-c9", "pr-a.b-c9_app", "pr-a.b-c9_viewer"
+
+	users, err := roles.Users(true)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	create, err := roles.Create()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sql := input(t, users) + "\n" + strings.Join(create.Arguments, "\n")
+
+	for _, want := range []string{
+		`SELECT E'CREATE ROLE "pr-a.b-c9_app"' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = E'pr-a.b-c9_app') \gexec`,
+		`CREATE DATABASE "shop_pr-a.b-c9"`, `GRANT ALL PRIVILEGES ON DATABASE "shop_pr-a.b-c9" TO "admin", "pr-a.b-c9"`,
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("SQL lacks %q:\n%s", want, sql)
+		}
+	}
+
+	// A MySQL database name cannot have a dot, which MySQL reads as a path.
+	roles.Dialect = "mysql"
+
+	if _, err := roles.Create(); err == nil || !strings.Contains(err.Error(), `invalid MySQL database name "shop_pr-a.b-c9"`) {
+		t.Errorf("mysql: %v", err)
+	}
+}

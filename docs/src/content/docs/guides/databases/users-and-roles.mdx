@@ -368,6 +368,14 @@ The settings are exported to the runtime as `db_ALIAS_*` variables; see
 [Migrate to the Go version](/legacy/migrate/). The Go commands also read
 `roles.default.user` and `roles.manager.user` as fallbacks for `user`.
 
+`taito config migrate` maps the password secret of each role whose secret it
+maps: the secret of the user that the commands connect as becomes
+`passwordSecret` of the database, and that of another role with a user
+`connectPasswordSecret` of the role. The users of a 1.x project exist
+already, so the migration gives no role a `passwordSecret`, and
+`taito database users` has nothing to create until you give `roles.manager`
+one.
+
 ## Troubleshooting
 
 - **`databases entry "app" needs a configured passwordSecret and no passwordEnv`**
@@ -396,9 +404,9 @@ The settings are exported to the runtime as `db_ALIAS_*` variables; see
 - **`permission denied` when the application reads a table.** The table was
   created by another user than the manager, so the `app` got no privileges on
   it. Run migrations as the manager.
-- **`secret target "…" has no value in its configured provider`**
-  The secret exists in `taito.yaml` but not in its store. Write it with
-  `taito secret write`.
+- **`secret "…" has no value in Google Secret Manager; store one with …`**
+  The secret exists in `taito.yaml` but not in its store. Store a value with
+  `taito secret generate`, or write one with `taito secret write`.
 
 ## Next steps
 

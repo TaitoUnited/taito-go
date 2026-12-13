@@ -175,8 +175,13 @@ an `if`, ends the reading; Taito names each such line in a warning:
 taito: /home/me/example/taito-user-config.sh line 4: not an assignment; the lines from here on are not read; Docker Compose gets only literal assignments of this file, NAME=value; move the setting into taito.yaml, or set it in your shell
 ```
 
+The other commands, such as `taito database connect`, read only
+`taito.yaml`: a database port that you change in `taito-user-config.sh`
+reaches Docker Compose, but not them.
+
 `~/.taito/taito-config.sh` and the organization settings of 1.x are not
-read; `taito config migrate` folds their settings into `taito.yaml`.
+read. `taito config migrate` writes the project settings as they are after
+`~/.taito/taito-config.sh`, and leaves out what only that file sets.
 
 The commands run in `local`, as the `docker-compose` plugin of Taito CLI 1.x
 did. Without `--env` and with `--env local` they are the same:

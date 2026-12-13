@@ -134,8 +134,7 @@ environment from running at the same time.
 ## Give each environment a database
 
 A shared `dev` database is the simplest choice. To give each pull request
-its own, name it after the environment, and create it in a task or a
-Terraform module of the deployment workflow:
+its own on the database server of `dev`, name it after the environment:
 
 ```yaml title="taito.yaml"
 environments:
@@ -146,8 +145,74 @@ environments:
         name: acme_pr_${env.suffix}
 ```
 
-`taito database migrate deploy --env "$ENV" app` then migrates the database
-of the pull request.
+Create it before the first deployment, and drop it when the pull request
+closes. `database create` fails when the database exists, so the workflow
+creates it only when the pull request is opened:
+
+```yaml title=".github/workflows/pull-request.yaml"
+- if: github.event.action == 'opened'
+  run: taito database create --env "$ENV" --yes app
+- if: github.event.action != 'closed'
+  run: taito database migrate deploy --env "$ENV" app
+- if: github.event.action == 'closed'
+  run: taito database drop --env "$ENV" --yes app
+```
+
+`database create` connects as the user of `dev`, which needs the privilege
+to create databases. With managed users, `roles` with a `passwordSecret`
+named after the environment, it also creates the users of the pull request,
+and `taito database users --env "$ENV" app` gives them new passwords later;
+see [Users and roles](/guides/databases/users-and-roles/). Outside `local`
+their passwords need at least 20 characters.
+
+## Give each environment its own secrets
+
+A pull request environment that `extends: dev` uses the secrets of `dev`.
+Give a secret its own value per pull request by naming it after the
+environment, with a `generate` setting that tells how to make the value:
+
+```yaml title="taito.yaml"
+environments:
+  'pr-*':
+    extends: dev
+    secrets:
+      session-key:
+        google:
+          project: acme-dev
+          name: acme-${env.name}-session-key
+        generate:
+          type: string
+          length: 48
+```
+
+The deployment step then stores a value for each secret of the environment
+that has none, and leaves the others alone, so it is safe to run on every
+update:
+
+```yaml title=".github/workflows/pull-request.yaml"
+- if: github.event.action != 'closed'
+  run: taito secret generate --env "$ENV" --all
+```
+
+Remove the environment with its secrets when the pull request closes:
+
+```yaml title=".github/workflows/pull-request.yaml"
+- if: github.event.action == 'closed'
+  run: taito environment destroy --env "$ENV" --secrets --yes
+```
+
+`--secrets` deletes the secrets of `pr-123`, such as
+`acme-pr-123-session-key`, after the destroy workflow has succeeded. It keeps
+every secret that another environment has in the same store, such as the
+secrets of `dev` that `pr-123` inherits, and names each one that it keeps.
+Check what it would delete first:
+
+```sh
+taito environment destroy --env pr-123 --secrets --plan
+```
+
+`taito secret generate --all --replace` keeps the shared secrets in the same
+way; name a secret to replace its value for `dev` and every pull request.
 
 ## Troubleshooting
 
@@ -156,6 +221,14 @@ of the pull request.
   `environments` on the target branch of the pull request.
 - **`patterns "pr-*" and "pr-x-*" both match names such as …`** Two patterns
   overlap. Give each a prefix that does not start with the other's.
+- **`environment "pr--1" is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit`**
+  `${env.suffix}` must start with a letter or digit, so that a setting that
+  starts with it is never an option or `..`. Use the number of the pull
+  request.
+- **`Kept secret "…", which dev, pr-* has in the same store.`** The secret is
+  one of `dev`, which the pull request environment inherits. It stays, as it
+  should; give the pattern a secret of its own to delete it with the
+  environment.
 - **A setting fails validation only for some names**, such as a release name
   over 53 characters. `taito config validate` checks the pattern with the name
   `pr-1`; check a long name with `taito config explain --env NAME`.

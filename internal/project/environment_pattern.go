@@ -169,6 +169,42 @@ func (file File) Patterns() []string {
 	})
 }
 
+// Sample is an environment that stands for an entry of the environments
+// section: a named environment, or for a pattern a name that it matches,
+// such as pr-1 for pr-*.
+type Sample struct {
+	// Name is the environment to resolve, and Entry the key of the
+	// environments section that it stands for: Name itself, or the
+	// pattern.
+	Name, Entry string
+}
+
+// Samples lists the environments that taito.yaml defines by name, sorted,
+// then a sample name for each pattern, such as pr-1 for pr-*, so that
+// what enumerates the environments of a project covers the pattern
+// environments too. A sample is never avoid: pr-2 stands for pr-* when
+// avoid is pr-1, the environment being compared with the others.
+func (file File) Samples(avoid string) []Sample {
+	var samples []Sample
+
+	for _, name := range file.Environments() {
+		samples = append(samples, Sample{Name: name, Entry: name})
+	}
+
+	for _, pattern := range file.Patterns() {
+		prefix := strings.TrimSuffix(pattern, "*")
+
+		for _, suffix := range []string{"1", "2"} {
+			if name := prefix + suffix; name != avoid && file.PatternOf(name) == pattern {
+				samples = append(samples, Sample{Name: name, Entry: pattern})
+				break
+			}
+		}
+	}
+
+	return samples
+}
+
 // keys lists the entries of the environments section, names and
 // patterns, sorted.
 func (file File) keys() []string {
@@ -186,8 +222,11 @@ func (file File) match(name string) (string, bool) {
 		return "", false
 	}
 
+	// What the * matches, ${env.suffix}, starts with a letter or digit like
+	// a name, so that it is never "..", ".", or an option such as -x where
+	// a setting starts with it.
 	for _, pattern := range file.Patterns() {
-		if extension.EnvironmentMatches(pattern, name) {
+		if extension.EnvironmentMatches(pattern, name) && ValidName(strings.TrimPrefix(name, strings.TrimSuffix(pattern, "*"))) {
 			return pattern, true
 		}
 	}

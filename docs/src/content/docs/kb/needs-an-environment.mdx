@@ -59,7 +59,9 @@ remote:
 
 - **`secret read`, `write`, `generate` and `remove`** need it for a secret
   in Google Secret Manager, AWS or a Kubernetes secret, and so does a database
-  `passwordSecret` or a task `secretRefs` entry that names one.
+  password setting (`passwordSecret`, `masterPasswordSecret`, or
+  `passwordSecret` or `connectPasswordSecret` of a role) or a task
+  `secretRefs` entry that names one.
 - **The `database` commands** need it for a database with a `proxy.cloudSQL`,
   `proxy.kubernetes` or `proxy.ssh`, or a password in a remote secret store.
   `database migrate add` never connects, so it needs none.
@@ -158,7 +160,18 @@ taito: secret "registry-token" is stored in Google Secret Manager, which local i
 taito: database "database" at db.example.com:5432 is remote, which local inherits from the base settings like dev does; give local a database of its own under environments.local.databases, or pass --env dev to reach it
 ```
 
-This error is not a usage error; it exits with status 1. Give `local` an
+Another environment can be a pattern, such as `pr-*`, whose environments
+keep the secret or the database of the base settings. The message names the
+pattern, and asks for `--env` with a name that it matches, such as
+`--env pr-1`:
+
+```text
+taito: secret "token" is stored in Google Secret Manager, which local inherits from the base settings like pr-* does; give it a file entry under environments.local.secrets, or set its store there, or pass --env with a name that pr-* matches to read it
+```
+
+This error is not a usage error; it exits with status 1, like the other
+errors of the configuration, such as `configure secret target "…"` for a
+secret that the environment does not have. Give `local` an
 entry of its own, as in [You meant a local secret](#you-meant-a-local-secret)
 or [You meant a local database](#you-meant-a-local-database). An entry that
 `environments.local` sets itself is allowed, even when it is remote, such as

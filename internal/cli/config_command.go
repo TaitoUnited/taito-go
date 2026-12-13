@@ -643,7 +643,12 @@ func migrationReport(path string, migration project.Migration, verbose bool) str
 // that Git does not ignore in the repository of the project, as their
 // values would be committed with the project.
 func (app *App) unignoredSecretFiles(file project.File) []string {
-	environments := file.Environments()
+	// A pattern, such as pr-*, counts by a name that it matches.
+	var environments []string
+
+	for _, sample := range file.Samples("") {
+		environments = append(environments, sample.Name)
+	}
 
 	if !slices.Contains(environments, project.LocalEnvironment) {
 		environments = append(environments, project.LocalEnvironment)

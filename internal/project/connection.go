@@ -551,7 +551,8 @@ type AWSSecret struct {
 	// Name is the name of the secret, or of the parameter, such as
 	// `/shop/prod/api-key`.
 	Name string `yaml:"name" schema:"required"`
-	// Profile is the credential profile of the aws tool.
+	// Profile is the credential profile of the aws tool. It is left out
+	// when `AWS_ACCESS_KEY_ID` holds a key, such as in CI.
 	Profile string `yaml:"profile,omitempty" schema:"pattern=noSpace" default:"the credentials that aws finds by itself"`
 	// ParameterStore keeps the value in the SSM Parameter Store as a
 	// SecureString parameter, instead of in Secrets Manager.

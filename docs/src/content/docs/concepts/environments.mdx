@@ -110,9 +110,9 @@ Run 'taito deploy --help' for usage.
 
 The error is a usage error with exit status 2. Some commands always act on a
 remote environment, so they always need `--env`: `deploy`, `environment`,
-`terraform module`, `helm`, `cloud-run`, `kubernetes` and `image promote`.
-Others need it when the configuration makes them remote: `secret` for a
-secret in Google Secret Manager or a Kubernetes secret, the `database`
+`terraform module`, `helm`, `cloud-run`, `kubernetes`, `compose copy-secrets`
+and `image promote`. Others need it when the configuration makes them remote:
+`secret` for a secret in Google Secret Manager, AWS or a Kubernetes secret, the `database`
 commands for a database with a Cloud SQL or Kubernetes proxy, an SSH tunnel or
 a password in such a store, and `task run` for a task that needs such a secret. An explicit
 `--env local` is allowed everywhere, such as to deploy to a local cluster.
@@ -121,9 +121,11 @@ When the base settings describe a remote environment, as in a project
 [migrated from Taito CLI 1.x](/legacy/migrate/), `local` inherits them, and
 the rule keeps it from acting on that environment by accident. Add a `local`
 entry that overrides what `local` has of its own, such as a local database
-or a [file store](/guides/secrets/secret-stores/) for its secrets. Taito
-cannot tell that a direct database connection without a proxy goes to a
-remote host, so override such a host under `environments.local`. See
+or a [file store](/guides/secrets/secret-stores/) for its secrets. With or
+without `--env local`, `local` also refuses a remote secret or database that
+it inherits and another environment, or a pattern such as `pr-*`, has too,
+such as a database at a remote host; see
+[Remote secrets that local inherits](/concepts/secrets/#remote-secrets-that-local-inherits). See
 [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 
 ### Named remote environments
@@ -150,7 +152,8 @@ as `ssh://deploy@app1.example.com`. See
 
 A pattern defines short-lived environments whose names CI chooses, such as one
 per pull request. Its key is a prefix that ends in `-`, `.` or `_`, followed by
-`*`: `pr-*` matches `pr-123` and `pr-feature-x`. The settings use
+`*`: `pr-*` matches `pr-123` and `pr-feature-x`, names whose part after the
+prefix starts with a letter or digit, but not `pr--x` or `pr-..`. The settings use
 `${env.name}` for the whole name and `${env.suffix}` for the part that the `*`
 matched:
 
@@ -194,6 +197,15 @@ An environment can point at the same resources as another. For example, a
 canary can deploy a second Helm release into the production namespace, and
 override only the release name. See the examples in
 [Environment overrides](/guides/configure/environment-overrides/).
+
+A pattern environment that `extends: dev` and keeps the secrets of `dev`
+shares them with `dev`. The commands that delete or replace the secrets of
+an environment as a whole, `taito environment destroy --secrets`,
+`taito secret remove --all` and `taito secret generate --all --replace`,
+leave out a secret that another environment, or a pattern, has in the same
+store, and name it: destroying `pr-123` never deletes a secret of `dev`, and
+destroying `dev` keeps the ones that `pr-*` uses. A secret that you name is
+acted on, shared or not.
 
 ## How environments relate to other concepts
 

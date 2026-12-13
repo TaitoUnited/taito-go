@@ -85,11 +85,41 @@ func (app *App) generateSecrets(cmd *cobra.Command, aliases []string, options ge
 		return err
 	}
 
+	if options.all && options.replace {
+		if selected, err = app.unsharedSecrets(selected); err != nil {
+			return err
+		}
+	}
+
 	if app.plan {
 		return app.writeSecretListPlan(config, "generate", selected, options.replace)
 	}
 
 	return app.storeGenerated(cmd, config, selected, options)
+}
+
+// unsharedSecrets leaves out of selected the secrets that another
+// environment has in the same store, such as those of dev that a pattern
+// environment extending dev uses, and names them on stderr: --all
+// --replace replaces only the values of the environment itself. A secret
+// that is named is replaced, shared or not.
+func (app *App) unsharedSecrets(selected []secretMethod) ([]secretMethod, error) {
+	var kept []secretMethod
+
+	for _, item := range selected {
+		if item.ref.SharedWith == "" {
+			kept = append(kept, item)
+			continue
+		}
+
+		note := fmt.Sprintf("Kept secret %q, which %s has in the same store; name it to replace its value there too.", item.alias, item.ref.SharedWith)
+
+		if err := ui.Write(app.Stderr, ui.Text(note)); err != nil {
+			return nil, err
+		}
+	}
+
+	return kept, nil
 }
 
 // checkMethod checks the options of generate, without making a value.

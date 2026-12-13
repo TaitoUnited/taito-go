@@ -500,9 +500,9 @@ func (file File) Validate() error {
 		names = append(names, LocalEnvironment)
 	}
 
-	for _, pattern := range file.Patterns() {
-		if sample := SampleEnvironment(pattern); file.PatternOf(sample) == pattern {
-			names = append(names, sample)
+	for _, sample := range file.Samples("") {
+		if sample.Name != sample.Entry {
+			names = append(names, sample.Name)
 		}
 	}
 
@@ -524,6 +524,15 @@ func (file File) Environments() []string {
 // undefinedEnvironment reports that name is not an environment of the
 // file, with the closest one and the ones it defines.
 func (file File) undefinedEnvironment(name string) error {
+	// A name with the prefix of a pattern, but not a suffix that the
+	// pattern matches, such as pr--x for pr-*.
+	for _, pattern := range file.Patterns() {
+		if prefix := strings.TrimSuffix(pattern, "*"); ValidName(name) && strings.HasPrefix(name, prefix) && name != prefix {
+			return fmt.Errorf("environment %q is not defined: pattern %s matches only names whose part after %s starts with a letter or digit, "+
+				"such as %s; choose such a name", name, pattern, prefix, SampleEnvironment(pattern))
+		}
+	}
+
 	return UndefinedEnvironment(name, file.keys())
 }
 

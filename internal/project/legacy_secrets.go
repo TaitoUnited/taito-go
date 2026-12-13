@@ -6,6 +6,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -92,10 +93,12 @@ type secretMapping struct {
 
 // secrets converts taito_secrets to the secrets section, where the store
 // that 1.x uses for the environment is unambiguous: the files of the
-// docker-compose plugin in local, and Google Secret Manager with the
-// gcp-secrets plugin, when it is not a backup and no kubectl plugin keeps
-// the secrets too. taito_secrets stays in legacy.variables, as the 1.x
-// commands read it.
+// docker-compose plugin in local; Google Secret Manager with the
+// gcp-secrets plugin, and AWS Secrets Manager or the SSM Parameter Store
+// with the aws-secrets or aws-secrets-ssm plugin, when it is not a backup
+// and no kubectl plugin keeps the secrets too. Each secret gets the
+// generate setting of its method, where Taito has one. taito_secrets
+// stays in legacy.variables, as the 1.x commands read it.
 func (m *migrator) secrets(environment string, settings map[string]string, plugins []any) secretMapping {
 	mapping := secretMapping{sections: map[string]any{}, aliases: map[string]string{}}
 	secrets := legacySecrets(environment, settings)
@@ -106,11 +109,13 @@ func (m *migrator) secrets(environment string, settings map[string]string, plugi
 
 	project := settings["taito_project"]
 	location := settings["taito_provider_secrets_location"]
-	google := pluginEnabled(plugins, "gcp-secrets", environment) && !pluginEnabled(plugins, "kubectl", environment) &&
-		ValidName(location) && settings["taito_provider_secrets_mode"] != "backup"
+	remote := !pluginEnabled(plugins, "kubectl", environment) && ValidName(location) && settings["taito_provider_secrets_mode"] != "backup"
+	google := remote && pluginEnabled(plugins, "gcp-secrets", environment)
+	ssm := pluginEnabled(plugins, "aws-secrets-ssm", environment)
+	aws := remote && !google && (ssm || pluginEnabled(plugins, "aws-secrets", environment)) && ValidName(settings["taito_provider_region"])
 	files := environment == LocalEnvironment && pluginEnabled(plugins, "docker-compose", environment)
 
-	var unmapped []string
+	var unmapped, encoded, methods []string
 
 	for _, secret := range secrets {
 		group, property, ok := secret.split()
@@ -118,6 +123,9 @@ func (m *migrator) secrets(environment string, settings map[string]string, plugi
 		// names its secrets after that one.
 		alias := secret.alias(project, cmp.Or(settings["taito_env"], environment))
 		id := secret.namespace + "_" + group + "_" + property
+		awsName := "/" + location + "/" + secret.namespace + "/" + group + "." + property
+
+		var entry section
 
 		switch {
 		case !ok || !ValidName(alias) || !ValidName(group) || !ValidName(property):
@@ -125,69 +133,179 @@ func (m *migrator) secrets(environment string, settings map[string]string, plugi
 		case mapping.aliases[secret.name] != "" || mapping.sections[alias] != nil:
 			// A secret listed twice keeps its first entry.
 		case files:
-			mapping.sections[alias] = section{"file": map[string]any{"path": path.Join("secrets", environment, group+"."+property)}}
+			entry = section{"file": map[string]any{"path": path.Join("secrets", environment, group+"."+property)}}
 		case google && ValidName(secret.namespace) && ValidName(id):
-			mapping.sections[alias] = section{"google": map[string]any{"project": location, "name": id}}
+			entry = section{"google": map[string]any{"project": location, "name": id}}
+		case aws && !literalMethod(secret.method):
+			// The aws-secrets plugins store these values in base64, which
+			// the aws store of taito.yaml does not decode.
+			encoded = append(encoded, secret.name)
+		case aws && ValidName(secret.namespace) && awsSecretName.MatchString(awsName):
+			store := map[string]any{"region": settings["taito_provider_region"], "name": awsName}
+
+			if profile := cmp.Or(settings["taito_provider_user_profile"], settings["taito_organization"]); profile != "" {
+				store["profile"] = profile
+			}
+
+			if ssm {
+				store["parameterStore"] = true
+			}
+
+			entry = section{"aws": store}
 		default:
 			unmapped = append(unmapped, secret.name)
 		}
 
-		if mapping.sections[alias] != nil && mapping.aliases[secret.name] == "" {
-			mapping.aliases[secret.name] = alias
+		if entry == nil {
+			continue
 		}
+
+		if generate := legacyGenerate(secret.method); generate != nil {
+			entry["generate"] = generate
+		} else {
+			methods = append(methods, secret.method)
+		}
+
+		mapping.sections[alias] = entry
+		mapping.aliases[secret.name] = alias
 	}
 
 	switch {
-	case files && len(mapping.sections) > 0:
+	case len(mapping.sections) == 0:
+	case files:
 		m.note(NoteMapped, "secrets", "from taito_secrets: files under secrets/"+environment+
 			", where the docker-compose plugin of 1.x keeps them, so that both versions read the same files", environment)
-	case len(mapping.sections) > 0:
+	case google:
 		m.note(NoteMapped, "secrets", "from taito_secrets and taito_provider_secrets_location: Google Secret Manager, "+
 			"as the gcp-secrets plugin names the secrets", environment)
+	case ssm:
+		m.note(NoteMapped, "secrets", "from taito_secrets, taito_provider_secrets_location and taito_provider_region: "+
+			"the SSM Parameter Store, as the aws-secrets-ssm plugin names the parameters (/LOCATION/NAMESPACE/NAME), "+
+			"with the profile of taito_provider_user_profile or taito_organization", environment)
+	default:
+		m.note(NoteMapped, "secrets", "from taito_secrets, taito_provider_secrets_location and taito_provider_region: "+
+			"AWS Secrets Manager, as the aws-secrets plugin names the secrets (/LOCATION/NAMESPACE/NAME), "+
+			"with the profile of taito_provider_user_profile or taito_organization", environment)
+	}
+
+	if len(mapping.sections) > 0 {
+		m.note(NoteMapped, "secrets.NAME.generate", "from the methods of taito_secrets: random as a string of 48 characters, "+
+			"random-N, random-words-N, random-uuid, and manual or manual-N as a value that you type; taito secret generate "+
+			"makes a random value in local too, where 1.x used taito_default_password", environment)
+	}
+
+	if methods = slices.Compact(slices.Sorted(slices.Values(methods))); len(methods) > 0 {
+		m.note(NoteReview, "secrets.NAME.generate", fmt.Sprintf("taito_secrets uses the methods %s, which taito secret generate "+
+			"does not have: the secrets have no generate setting, so write their values with taito secret write", strings.Join(methods, ", ")), environment)
+	}
+
+	if len(encoded) > 0 {
+		m.unmappedSecrets = true
+		m.note(NoteReview, "secrets", fmt.Sprintf("taito_secrets lists %s, whose values the aws-secrets plugins store in base64, "+
+			"which the aws store of taito.yaml reads as they are; add them under secrets by hand once their values are stored as they are",
+			strings.Join(encoded, ", ")), environment)
 	}
 
 	if len(unmapped) > 0 {
 		m.unmappedSecrets = true
 		m.note(NoteReview, "secrets", fmt.Sprintf("taito_secrets lists %s, whose store the migration cannot tell (only the "+
-			"files of the docker-compose plugin in local and the gcp-secrets plugin without kubectl are mapped); "+
-			"add them under secrets by hand", strings.Join(unmapped, ", ")), environment)
+			"files of the docker-compose plugin in local, and the gcp-secrets, aws-secrets and aws-secrets-ssm plugins without "+
+			"kubectl are mapped); add them under secrets by hand", strings.Join(unmapped, ", ")), environment)
 	}
 
 	return mapping
 }
 
-// passwordSecrets sets the passwordSecret of each database to the secret
-// of its connection user, when 1.x reads the password of that role from a
-// secret that the environment maps: db_ALIAS_ROLE_secret, by default
-// NAME-db-app.password and NAME-db-mgr.password. The roles themselves get
-// none, as a password setting there makes Taito create the users.
+// literalMethod tells whether the secret plugins of 1.x store the values
+// of method as they are, rather than in base64.
+func literalMethod(method string) bool {
+	return method == "" || method == "provided" || strings.HasPrefix(method, "random") || strings.HasPrefix(method, "manual")
+}
+
+// legacyGenerate returns the generate setting of a 1.x secret method, or
+// nil for a method that Taito does not have, such as file or htpasswd:
+// random, a string of 48 characters as in 1.x; random-N; random-words and
+// random-words-N; random-uuid; and manual or manual-N, a value that you
+// type, at least 8 or N characters long.
+func legacyGenerate(method string) map[string]any {
+	kind, rest, _ := strings.Cut(method, "-")
+	length := 0
+
+	switch {
+	case kind == "random" && rest == "uuid":
+		return map[string]any{"type": "uuid"}
+	case kind == "random" && (rest == "words" || strings.HasPrefix(rest, "words-")):
+		kind, rest = "words", strings.TrimPrefix(strings.TrimPrefix(rest, "words"), "-")
+	case kind == "random":
+		kind, length = "string", 48
+	case kind != "manual":
+		return nil
+	}
+
+	if rest != "" {
+		number, err := strconv.Atoi(rest)
+
+		if err != nil || number < 1 || number > map[string]int{"string": 4096, "words": 256, "manual": 4096}[kind] {
+			return nil
+		}
+
+		length = number
+	}
+
+	generate := map[string]any{"type": kind}
+
+	if length != 0 {
+		generate["length"] = length
+	}
+
+	return generate
+}
+
+// passwordSecrets sets the password settings of each database, when 1.x
+// reads the password of a role from a secret that the environment maps:
+// db_ALIAS_ROLE_secret, by default NAME-db-app.password and
+// NAME-db-mgr.password. The secret of the connection user becomes the
+// passwordSecret of the database, and that of another role with a user,
+// such as the manager when the commands connect as the application, its
+// connectPasswordSecret, for `taito database connect --user` and the
+// lifecycle commands, which run as the manager. A connect password only
+// connects: passwordSecret on a role would make Taito create the user and
+// set its password, while the users of a migrated project exist already.
 func (m *migrator) passwordSecrets(environment string, databases map[string]Database, settings map[string]string, mapping secretMapping) {
 	for _, alias := range slices.Sorted(maps.Keys(databases)) {
 		db := databases[alias]
 		name := strings.ReplaceAll(db.Name, "_", "-")
 		user := db.ConnectionUser()
+		connected := db.PasswordEnv != ""
 
 		for _, role := range []struct {
-			user, secret string
+			name   string
+			role   *DatabaseRole
+			secret string
 		}{
-			{db.Roles.App.User, cmp.Or(settings["db_"+alias+"_app_secret"], name+"-db-app.password")},
-			{db.Roles.Manager.User, cmp.Or(settings["db_"+alias+"_mgr_secret"], name+"-db-mgr.password")},
-			{db.Roles.Viewer.User, settings["db_"+alias+"_viewer_secret"]},
-			{db.Roles.Default.User, settings["db_"+alias+"_default_secret"]},
+			{"app", &db.Roles.App, cmp.Or(settings["db_"+alias+"_app_secret"], name+"-db-app.password")},
+			{"manager", &db.Roles.Manager, cmp.Or(settings["db_"+alias+"_mgr_secret"], name+"-db-mgr.password")},
+			{"viewer", &db.Roles.Viewer, settings["db_"+alias+"_viewer_secret"]},
+			{"default", &db.Roles.Default, settings["db_"+alias+"_default_secret"]},
 		} {
 			secret := mapping.aliases[role.secret]
 
-			if role.user == "" || role.user != user || secret == "" || db.PasswordEnv != "" {
-				continue
+			switch {
+			case role.role.User == "" || secret == "":
+			case role.role.User == user && !connected:
+				connected = true
+				db.PasswordSecret = secret
+
+				m.note(NoteMapped, "databases."+alias+".passwordSecret", fmt.Sprintf("secret %s, which holds the password of %s, "+
+					"the user that the Go database commands connect as", secret, user), environment)
+			case role.role.User != user && !role.role.HasPassword():
+				role.role.ConnectPasswordSecret = secret
+
+				m.note(NoteMapped, "databases."+alias+".roles."+role.name+".connectPasswordSecret", fmt.Sprintf("secret %s, "+
+					"which holds the password of %s; Taito connects as the user with it, and does not create the user", secret, role.role.User), environment)
 			}
-
-			db.PasswordSecret = secret
-			databases[alias] = db
-
-			m.note(NoteMapped, "databases."+alias+".passwordSecret", fmt.Sprintf("secret %s, which holds the password of %s, "+
-				"the user that the Go database commands connect as", secret, user), environment)
-
-			break
 		}
+
+		databases[alias] = db
 	}
 }

@@ -1408,7 +1408,7 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	// The migration maps the secrets whose store it can tell; see the
 	// secrets notes for the rest.
 	if m.unmappedSecrets || !secrets && slices.ContainsFunc(slices.Collect(maps.Keys(plugins)), func(name string) bool { return strings.HasSuffix(name, "-secrets") }) {
-		sections = append(sections, "secrets (see the secrets notes; database roles need passwordSecret)")
+		sections = append(sections, "secrets (see the secrets notes; the password settings of the databases refer to them)")
 	}
 
 	if m.kubernetes {
@@ -1423,8 +1423,9 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 
 	if base != LocalEnvironment {
 		inherits = "local inherits what you add to the base configuration, that of " + base + ", other than the sections that " +
-			"environments.local sets to null. A secret that you add to the base in Google Secret Manager or a Kubernetes secret " +
-			"is read from that store even with --env local: give it a file entry under environments.local. " +
+			"environments.local sets to null. A remote secret or database that you add to the base, which " + base + " shares, is one " +
+			"that local refuses, even with --env local, so that local never uses those of " + base + ": give local its own under " +
+			"environments.local, such as a file entry for a secret. " +
 			"A command without --env never reaches a remote provider: it asks for --env instead. "
 	}
 

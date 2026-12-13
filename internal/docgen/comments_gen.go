@@ -51,7 +51,7 @@ var docComments = map[string]string{
 	"project.AWSSecret":                          "AWSSecret is a secret of AWS Secrets Manager or a parameter of the SSM Parameter Store, which Taito reads and writes with the aws command-line tool. The value goes to aws on stdin, and a file value must be text.",
 	"project.AWSSecret.Name":                     "Name is the name of the secret, or of the parameter, such as `/shop/prod/api-key`.",
 	"project.AWSSecret.ParameterStore":           "ParameterStore keeps the value in the SSM Parameter Store as a SecureString parameter, instead of in Secrets Manager.",
-	"project.AWSSecret.Profile":                  "Profile is the credential profile of the aws tool.",
+	"project.AWSSecret.Profile":                  "Profile is the credential profile of the aws tool. It is left out when `AWS_ACCESS_KEY_ID` holds a key, such as in CI.",
 	"project.AWSSecret.Region":                   "Region is the AWS region of the secret, such as `eu-west-1`.",
 	"project.CloudRun":                           "CloudRun selects the Google Cloud Run services of a project.",
 	"project.CloudRun.Project":                   "Project is the Google Cloud project of the services.",

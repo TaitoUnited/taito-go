@@ -67,7 +67,7 @@ It always asks for confirmation first, whatever steps the workflow has, unless `
 
 `--dry-run` cannot preview a destroy or uninstall step and refuses a workflow that has one; `--plan` prints the commands instead.
 
-Destroy leaves the secrets of the environment in their stores, so that applying the environment again finds them. `--secrets` deletes them too, once the workflow has succeeded, like `taito secret remove --all`: every secret of the environment except those that another environment has in the same store. The confirmation names them.
+Destroy leaves the secrets of the environment in their stores, so that applying the environment again finds them. `--secrets` deletes them too, once the workflow has succeeded, like `taito secret remove --all`: every secret of the environment except those that another environment has in the same store, such as the secrets of dev that pr-123 uses when pr-\* extends dev. The confirmation names the secrets that it deletes, and a note those that it keeps.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 

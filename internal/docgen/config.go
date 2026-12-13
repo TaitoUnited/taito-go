@@ -817,6 +817,7 @@ var validationRules = map[string][]string{
 		"Environment names: " + projectPatternTexts["name"] + "; a pattern is a prefix that ends in `-`, `.` or `_`, and a trailing `*`.",
 		"Two patterns may not match the same names, such as `pr-*` and `pr-x-*`.",
 		"`extends` names a defined environment, not a pattern, and may not form a cycle.",
+		"A pattern matches a name whose part after the prefix, `${env.suffix}`, starts with a letter or digit: `pr-*` matches `pr-123`, not `pr--x` or `pr-..`.",
 		"`${env.suffix}` is only set in the settings of a pattern.",
 		"An environment can give settings only to the plugins of `plugins`.",
 	},

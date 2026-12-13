@@ -151,8 +151,17 @@ Secrets Operator on EKS. Kubernetes secrets on EKS work too; see
 [Kubernetes](/providers/kubernetes/#store-secrets).
 
 The 1.x `aws-secrets` and `aws-secrets-ssm` plugins name a secret
-`/ZONE/NAMESPACE/NAME.PROPERTY`, as in `/acme-dev/shop-dev/db.password`.
-Give that name in `aws.name` to read the same secret with the Go commands.
+`/LOCATION/NAMESPACE/NAME.PROPERTY`, where LOCATION is
+`taito_provider_secrets_location`, often the name of the zone, as in
+`/acme-dev/shop-dev/shop-dev-db.password`. Give that name in `aws.name` to
+read the same secret with the Go commands; `taito config migrate` writes it
+for you, with the region of `taito_provider_region` and the profile of
+`taito_provider_user_profile` or `taito_organization`. The plugins store the
+value of a secret with the `file` method in base64, which the Go commands
+read as it is, so the migration leaves such secrets out.
+
+`aws.profile` is left out when `AWS_ACCESS_KEY_ID` holds a key, such as in
+CI, as Taito CLI 1.x did: the key would otherwise give way to the profile.
 
 ## Use the 1.x plugins
 

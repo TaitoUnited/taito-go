@@ -189,3 +189,73 @@ func TestExpandVariables(t *testing.T) {
 		}
 	}
 }
+
+// TestSubstitutedValuesAreValidated resolves a pattern whose settings
+// reach a shell, ssh, aws or SQL with names that a pattern matches and
+// that look hostile: dots and dashes, and underscores, which the registry
+// refuses. The values are
+// validated after substitution like literal ones.
+func TestSubstitutedValuesAreValidated(t *testing.T) {
+	file, err := parseConfig([]byte(`version: 1
+databases:
+  main:
+    dialect: postgres
+    host: db.example.com
+    name: shop
+secrets:
+  token: {file: {path: secrets/token}}
+environments:
+  pr-*:
+    databases:
+      main:
+        name: "shop_${env.name}"
+        proxy: {ssh: {server: "deploy@${env.suffix}.example.com"}}
+        roles:
+          manager: {user: "${env.name}_mgr", passwordSecret: token}
+    secrets:
+      token: {file: null, aws: {region: eu-west-1, name: "/demo/${env.name}/token"}}
+      key: {google: {project: demo, name: "${env.suffix}-key"}}
+    compose:
+      host: "ssh://deploy@${env.suffix}.example.com"
+      secrets: {directory: "/srv/demo/${env.suffix}"}
+      registry: {server: "${env.suffix}.registry.example.com", username: u, passwordSecret: token}
+`))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := file.Resolve("pr-a.b-c9")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	db := config.Databases["main"]
+
+	for got, want := range map[string]string{
+		db.Name: "shop_pr-a.b-c9", db.Roles.Manager.User: "pr-a.b-c9_mgr", db.Proxy.SSH.Server: "deploy@a.b-c9.example.com",
+		config.Secrets["token"].AWS.Name: "/demo/pr-a.b-c9/token", config.Secrets["key"].Google.Name: "a.b-c9-key",
+		config.Compose.Host: "ssh://deploy@a.b-c9.example.com", config.Compose.Secrets.Directory: "/srv/demo/a.b-c9",
+		config.Compose.Registry.Server: "a.b-c9.registry.example.com",
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+
+	// The * matches a suffix that starts with a letter or digit: never
+	// "..", which would leave the secrets directory, or "-x", an option.
+	for _, name := range []string{"pr-..", "pr--x", "pr-.x", "pr-_x"} {
+		if _, err := file.Resolve(name); err == nil || !strings.Contains(err.Error(), "is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+
+	// A suffix that a setting does not accept fails like a literal value.
+	for _, name := range []string{"pr-x_y"} {
+		if _, err := file.Resolve(name); err == nil {
+			t.Errorf("%s resolves", name)
+		}
+	}
+}

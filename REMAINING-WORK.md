@@ -133,7 +133,14 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   them for the PR and feature environments of 1.x projects when it can check
   the result. Unit tests, the preview and a migrated copy of one real project
   cover them; no real PR environment has been created or destroyed with
-  them, and the `pr-*` workflow of the CI guide has not run on GitHub.
+  them, and the `pr-*` workflow of the CI guide has not run on GitHub. What
+  enumerates the environments of a project (`MarkShared`, `File.Clouds`,
+  `ComposeWarnings`, the secret-file check of `config validate`, `doctor`)
+  counts a pattern by one sample name, `pr-1` or `pr-2` (`File.Samples`), so
+  a pattern whose settings differ between its names in other ways than the
+  name itself is judged by that sample. `environment destroy --secrets` and
+  `secret remove/generate --all` keep the secrets that a pattern shares, but
+  only the recording runner has checked it.
 - **Where:** `internal/project/environment_pattern.go`,
   `internal/project/legacy_patterns.go`,
   `internal/bridge/project_environment.go`.
@@ -150,7 +157,10 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   editors that check formats. `taito config validate` checks the values
   after the substitution, with `pr-1` for `pr-*`; a longer real name can
   still exceed a limit such as the 53 characters of a Helm release name.
-  Keys are never substituted.
+  Keys are never substituted. A pattern matches only names whose part after
+  the prefix, `${env.suffix}`, starts with a letter or digit, so that it is
+  never `..` or an option; the plugin conditions of manifests
+  (`extension.EnvironmentMatches`) still match any suffix.
 - **Where:** `withVariables` in `internal/docgen/schema.go`;
   `environmentName.expand` in `internal/project/environment_pattern.go`.
 - **Fix:** decide whether the schema should allow the variables in `uri`
@@ -181,12 +191,22 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 - **Symptom:** `config migrate` maps `taito_secrets` to `secrets` entries
   only where the store of 1.x is unambiguous: the files of the
-  docker-compose plugin in `local`, and Google Secret Manager with the
-  gcp-secrets plugin when it is not a backup and no kubectl plugin is
-  enabled. Kubernetes secrets (the 1.x name maps to a secret and key, but
+  docker-compose plugin in `local`, Google Secret Manager with the
+  gcp-secrets plugin, and AWS Secrets Manager or the SSM Parameter Store
+  with the aws-secrets or aws-secrets-ssm plugin
+  (`/LOCATION/NAMESPACE/NAME.PROPERTY`, as `internal/secret/aws.go` names
+  them), when it is not a backup and no kubectl plugin is enabled. An AWS
+  secret whose method the plugins store in base64 (`file`, `htpasswd`, …) is
+  left out with a note, as the `aws` store reads values as they are; the
+  AWS mapping was checked against the plugin code and unit tests only, not a
+  real account. Kubernetes secrets (the 1.x name maps to a secret and key, but
   a `/NAMESPACE` suffix and the context do not fit the `kubernetes`
-  section, which the migration does not write), AWS, Azure and the files
-  of remote docker-compose hosts get a review note. Names that differ only
+  section, which the migration does not write), Azure and the files
+  of remote docker-compose hosts get a review note. The methods become
+  `generate` settings (`random` a string of 48, `random-N`,
+  `random-words[-N]`, `random-uuid`, `manual[-N]`); in `local` that makes
+  `secret generate` store a random value where 1.x used
+  `taito_default_password` (decision to confirm). Names that differ only
   in `_` and `-`, or that differ between environments beyond the
   `PROJECT-ENV-` prefix, become separate entries. A sample of a converted
   pattern, such as `pr-*` with `taito_env=dev`, gets the entries of `dev`.
@@ -273,8 +293,8 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 - **Symptom:** with `--env local`, or without `--env`, the secret, database
   and task commands refuse a remote secret or database that `local`
-  inherits from the base settings when another environment has the same one
-  (`MarkShared`). A remote entry that `local` sets itself, or that only
+  inherits from the base settings when another environment, or a pattern
+  such as `pr-*` by a sample name, has the same one (`MarkShared`). A remote entry that `local` sets itself, or that only
   `local` uses, is allowed, as is a direct connection to a host name
   without a domain, which `Database.Remote` counts as local (the service
   name of a Compose database). A host name without a domain that resolves to
@@ -311,9 +331,14 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   an `if` block that only a shell can read.
 - **Where:** `ops.LegacyComposeVariables` in `internal/ops/compose.go`,
   `project.ReadLegacyUserConfig` in `internal/project/user_config.go`.
+  The other Go commands, such as `database connect`, read only
+  `taito.yaml`: a database port that `taito-user-config.sh` changes reaches
+  Compose but not them, and the compatibility runtime applies the file in
+  every environment, the `compose` commands only in `local`.
 - **Fix:** decide together with the user and organization defaults of the
-  Go version (see `guides/configure/user-and-organization-defaults.mdx`);
-  `config migrate` folds them into `taito.yaml` meanwhile.
+  Go version (see `guides/configure/user-and-organization-defaults.mdx`).
+  `config migrate` writes the settings of the project as they are after
+  `~/.taito/taito-config.sh`, and leaves out what only that file sets.
 
 #### `compose run` on a server may build a missing image (known limit)
 
@@ -432,15 +457,14 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   an environment by their `generate` settings, but `environment apply` does
   not run it, as the 1.x `env apply` did. The 1.x methods `file`, `csrkey`,
   `htpasswd`, `template`, `copy/` and `read/` have no `generate` type, and
-  there is no command to export secrets. `config migrate` does not yet turn
-  the 1.x methods into `generate` settings (see the migration note in the
-  commit of `secret generate`: `random[-N]` is `string` with length N, 48
-  by default in 1.x; `random-words-N` is `words`; `random-uuid` is `uuid`;
-  `manual[-N]` is `manual` with N as the shortest value).
+  there is no command to export secrets. `secret generate --all --replace`
+  leaves out the secrets that another environment or pattern shares, also
+  for `dev`, whose secrets a `pr-*` that extends it shares (decision to
+  confirm: rotating them from `dev` takes their names).
 - **Where:** `internal/cli/secret_generate.go`;
   `internal/project/legacy_secrets.go`.
 - **Fix:** decide whether `environment apply` runs `secret generate --all`
-  first, and map the methods in `config migrate`.
+  first.
 
 #### Secret stores beyond Google, AWS, Kubernetes and files (gap)
 
@@ -448,11 +472,8 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   `file`. The AWS store (Secrets Manager and the SSM Parameter Store) is
   tested with the recording runner only. Azure Key Vault and HashiCorp
   Vault have no store: 1.x had none either (`azure-secrets` serves only a
-  database token, `vault-secrets` is empty). `config migrate` does not yet
-  map the secrets of the `aws-secrets` plugin to `aws` entries (region from
-  `taito_provider_region`, name `/ZONE/NAMESPACE/NAME.PROPERTY`,
-  `parameterStore` for `aws-secrets-ssm`, profile from `taito_provider_profile`
-  when set).
+  database token, `vault-secrets` is empty). `aws.profile` is left out when
+  `AWS_ACCESS_KEY_ID` is set, as 1.x did; untried against a real account.
 - **Where:** `Secret` in `internal/project/connection.go`;
   `internal/secret/aws.go`.
 - **Fix:** verify the AWS store against a real account and remove its
@@ -468,10 +489,11 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   update the manager, app and viewer of `roles` and grant their privileges.
   No command drops a user that a role no longer names, `environment apply`
   creates no databases or users, and the collation and `db.sql` of 1.x are
-  not applied. `config migrate` turns a 1.x role secret into the
-  `passwordSecret` of the database only for the role that the commands
-  connect as; it does not yet write `roles.manager.connectPasswordSecret`
-  from the `db_ALIAS_mgr_secret` of 1.x. Tried against local PostgreSQL and
+  not applied. `config migrate` writes `passwordSecret` of the database for
+  the role that the commands connect as, and `connectPasswordSecret` for the
+  other roles with a mapped secret; it gives no role a `passwordSecret`, as
+  the users of a 1.x project exist, so `database users` creates nothing in a
+  migrated project until one is added. Tried against local PostgreSQL and
   MySQL only: on managed servers (Cloud SQL, RDS, Azure) the administrator
   may lack what the statements need, such as granting `pg_signal_backend`.
   MySQL passwords are sent as clear SQL (no client-side hash that works
@@ -479,8 +501,8 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 - **Where:** `Roles` in `internal/database/roles.go`; `DatabaseLifecycle`
   in `internal/ops/providers.go`; `internal/project/legacy_migrate.go`.
 - **Fix:** add `database users --drop` if needed, decide whether
-  `environment apply` runs `create` and `users`, map the mgr secret in
-  `config migrate`, and verify on each managed service.
+  `environment apply` runs `create` and `users`, and verify on each managed
+  service.
 
 #### No Systems Manager or Azure Bastion proxy (gap)
 

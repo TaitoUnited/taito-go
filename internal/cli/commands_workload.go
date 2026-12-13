@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -307,9 +308,11 @@ func composeEnvironment(cmd *cobra.Command, config project.Effective) error {
 		return nil
 	}
 
+	// A pattern environment, such as pr-123, gets its settings from its
+	// pattern, pr-*.
 	return usageErrorf(cmd, "compose commands run in local, or in an environment with compose.host; leave out --env %s, "+
 		"set environments.%s.compose.host to run Compose on a server over SSH, or use the kubernetes or cloud-run commands for %s",
-		config.Environment, config.Environment, config.Environment)
+		config.Environment, cmp.Or(config.Pattern, config.Environment), config.Environment)
 }
 
 // confirmCompose asks before a compose command that stops, removes or

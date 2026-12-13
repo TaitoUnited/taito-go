@@ -42,6 +42,18 @@ Shell completion offers the environments of the project after `--env`, and
 the prefix of each pattern, such as `pr-`, so you can press Tab instead of
 typing the name.
 
+## The name has the prefix of a pattern
+
+The part of the name after the prefix of a pattern, `${env.suffix}`, must
+start with a letter or digit, so that a setting that starts with it is never
+`..` or an option:
+
+```text
+taito: environment "pr--1" is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit, such as pr-1; choose such a name
+```
+
+Use a name such as `pr-1`, built from the number of the pull request.
+
 ## You want one environment per branch or pull request
 
 A name such as `pr-123` needs a pattern that matches it. Add one that starts

@@ -78,10 +78,17 @@ type InheritedByLocal struct {
 }
 
 func (err InheritedByLocal) Error() string {
+	// The environments come first, then the patterns, such as pr-*, which
+	// --env cannot name.
 	first, _, _ := strings.Cut(err.Shared, ", ")
+	env := "--env " + first
 
-	return fmt.Sprintf("%s, which local inherits from the base settings like %s does; %s, or pass --env %s to %s",
-		err.What, err.Shared, err.Fix, first, err.Purpose)
+	if project.IsEnvironmentPattern(first) {
+		env = "--env with a name that " + first + " matches"
+	}
+
+	return fmt.Sprintf("%s, which local inherits from the base settings like %s does; %s, or pass %s to %s",
+		err.What, err.Shared, err.Fix, env, err.Purpose)
 }
 
 // CheckSecret fails like the commands that read the secret with the given

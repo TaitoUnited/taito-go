@@ -97,11 +97,11 @@ func (step nativeStep) doPrepare() error {
 		return step.missingCIVariable("ERROR: DO_API_KEY environment variable not set.", "Configure DO_API_KEY in your CI/CD settings.")
 	}
 
-	// doctl auth init takes the token as an argument here, as in 1.x, so
-	// other local users can see it in the process list while doctl runs.
-	// It is masked in traces.
-	initialize := process.New("", "doctl", "-t", key, "auth", "init")
-	initialize.Redact = []string{key}
+	// doctl auth init saves the token of DIGITALOCEAN_ACCESS_TOKEN without
+	// asking for one, as its help says, so the token stays out of the
+	// arguments, which the process list shows.
+	initialize := process.New("", "doctl", "auth", "init")
+	initialize.Secrets = []string{"DIGITALOCEAN_ACCESS_TOKEN=" + key}
 
 	out, done := step.outputFile("taito_dout")
 	err := step.runTo(initialize, out)

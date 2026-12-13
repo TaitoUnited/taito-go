@@ -45,14 +45,15 @@ func TestDOPrepareInitializesCIAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"doctl -t key auth init", "doctl kubernetes cluster kubeconfig save kube"}
+	want := []string{"doctl auth init", "doctl kubernetes cluster kubeconfig save kube"}
 
 	if !slices.Equal(runner.Lines(), want) {
 		t.Fatalf("ran %q", runner.Lines())
 	}
 
-	if !slices.Equal(runner.Calls[0].Redact, []string{"key"}) {
-		t.Fatalf("the token is not masked in traces: %q", runner.Calls[0].Redact)
+	// The token reaches doctl in its environment, not in the arguments.
+	if !slices.Equal(runner.Calls[0].Secrets, []string{"DIGITALOCEAN_ACCESS_TOKEN=key"}) || slices.Contains(runner.Calls[0].Arguments, "key") {
+		t.Fatalf("token passed as %q, arguments %q", runner.Calls[0].Secrets, runner.Calls[0].Arguments)
 	}
 
 	delete(env, "DO_API_KEY")

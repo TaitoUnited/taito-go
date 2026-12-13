@@ -176,6 +176,15 @@ In a terminal, Taito colors its own output and adds a few symbols:
 - **`›`** comes before each step of a command that runs several, and `✓`
   after it.
 - **Tables and trees** take the place of plain lines.
+- **`# removes data`** ends a step of a plan (`--plan`) that deletes what
+  running it again does not bring back, such as `terraform destroy` or a
+  `DROP DATABASE`. The comment keeps the line valid shell.
+- **Questions, `--verbose` traces and the `ERROR:` and `WARNING:` lines** of
+  Taito CLI 1.x commands are styled too: traces are dimmed, and the messages
+  get their mark.
+
+In a locale that is not UTF-8, the symbols, tables and trees use ASCII
+characters.
 
 Help texts are styled the same way, and `taito version` and `taito --help`
 show the name of Taito CLI in large letters. The output of the tools that

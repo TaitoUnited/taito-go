@@ -28,6 +28,16 @@ export NO_COLOR=1
 `NO_COLOR` removes the colors only. The symbols, tables and trees stay,
 because they depend on whether the output is a terminal.
 
+## Use ASCII symbols and lines
+
+When the locale names a character set other than UTF-8, or none, as `C` and
+`POSIX` do, Taito draws its symbols, tables and trees with ASCII characters,
+such as `ok`, `x`, `+---+` and `` `-- ``. Set the locale for one command:
+
+```sh
+LC_ALL=C taito doctor
+```
+
 ## Remove the symbols and tables too
 
 Output that goes to a pipe or a file has neither colors nor symbols, and the

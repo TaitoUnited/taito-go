@@ -72,11 +72,10 @@ formats and options.
 1. If the Terraform state was damaged, restore it from the bucket's object
    versions.
 
-2. Recreate the infrastructure from the zone directory. These are 1.x
-   commands; see [Create a zone](/guides/zones/create/):
+2. Sign in to the cloud provider, and recreate the infrastructure from the
+   zone directory:
 
    ```sh
-   taito auth
    taito zone apply
    ```
 

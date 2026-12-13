@@ -10,10 +10,11 @@ monitoring system of its own: the zone's infrastructure template sets up the
 cloud provider's logging, metrics and uptime checks with Terraform. Taito
 guides you through the manual parts and gives you quick status checks.
 
-<Aside type="caution">
-  `zone status` and `zone apply` are Taito CLI 1.x commands that run through the
-  compatibility runtime; see [Create a zone](/guides/zones/create/). `kubernetes
-  status` is a Go command.
+<Aside>
+  The notification-channel guidance and `taito_uptime_provider` below belong to
+  the `gcp-zone` plugin of a zone from a Taito CLI 1.x template, whose `zone
+  apply` runs through the compatibility runtime; see [Infrastructure
+  zones](/concepts/zones/#zone-commands).
 </Aside>
 
 ## Before you start
@@ -29,7 +30,9 @@ In the zone directory, check the zone at a glance:
 taito zone status
 ```
 
-You see the nodes, workloads, ingresses and jobs of the cluster.
+It runs the `info` workflow of the zone, such as the Terraform outputs and the
+status of its Helm releases. `taito kubernetes status --env ENV` in a project
+shows the workloads of one environment.
 
 ## Set up alerts and uptime checks
 

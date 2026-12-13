@@ -47,7 +47,7 @@ func TestZoneValidation(t *testing.T) {
 	for config, want := range map[string]string{
 		"version: 1\nzone: {name: Acme, provider: gcp}\nlegacy: {plugins: [x]}":                                                         `zone.name "Acme"`,
 		"version: 1\nzone: {name: acme, provider: moon}\nlegacy: {plugins: [x]}":                                                        `zone.provider "moon"`,
-		"version: 1\nzone: {name: acme, provider: gcp}":                                                                                 "requires legacy.plugins",
+		"version: 1\nzone: {name: acme, provider: gcp}":                                                                                 "requires deployments.lifecycle, the workflows of the zone commands, or legacy.plugins",
 		"version: 1\nzone: {name: acme, provider: gcp, nope: 1}\nlegacy: {plugins: [x]}":                                                "field nope is not allowed",
 		"version: 1\nzone: {name: acme, provider: gcp}\nlegacy: {plugins: [x], variables: {taito_zone: other}}":                         "set taito_zone in the zone section",
 		"version: 1\nzone: {name: acme, provider: gcp}\nlegacy: {plugins: [x]}\nenvironments: {zone: {zone: {name: b, provider: gcp}}}": "cannot set zone",

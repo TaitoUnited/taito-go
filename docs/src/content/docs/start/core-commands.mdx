@@ -151,9 +151,15 @@ names, to create, inspect and remove a whole environment. They need `--env`.
 Reference: [`taito environment`](/reference/cli/environment/). Guide:
 [Create an environment](/guides/environments/create/).
 
-The zone commands, which create and maintain the shared infrastructure of a
-[zone](/concepts/zones/), are Taito CLI 1.x commands that run through the
-compatibility runtime. See [Create a zone](/guides/zones/create/).
+The zone commands create and maintain the shared infrastructure of a
+[zone](/concepts/zones/), in its own directory:
+
+- `taito zone apply`, `destroy`, `init`, `status`: run the workflows of the
+  zone's `deployments.lifecycle`, without `--env`.
+- `taito zone doctor`: check the zone and its tools.
+
+Reference: [`taito zone`](/reference/cli/zone/). Guide:
+[Create a zone](/guides/zones/create/).
 
 ## Utilities
 

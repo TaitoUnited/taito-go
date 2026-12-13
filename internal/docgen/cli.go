@@ -174,6 +174,20 @@ var cliPages = []cliPage{
 		},
 	},
 	{
+		file: "zone", title: "taito zone", commands: []string{"zone"},
+		description: "Apply, check and destroy the shared infrastructure of a zone with the workflows that deployments.lifecycle names.",
+		intro: "Run the commands in a zone directory, whose `taito.yaml` has a `zone` section. Each runs the workflow that " +
+			"`deployments.lifecycle` maps it to, with the settings of `taito.yaml` as they are: a zone has no environments, " +
+			"so the commands take no `--env`. A zone that lists Taito CLI 1.x zone plugins in `legacy.plugins` and sets no " +
+			"lifecycle entry for a command runs the 1.x command of the compatibility runtime instead.",
+		related: []link{
+			{"Create a zone", "guides/zones/create/"},
+			{"Maintain and upgrade a zone", "guides/zones/maintain/"},
+			{"Infrastructure zones", "concepts/zones/"},
+			{"zone reference", "reference/config/zone/"},
+		},
+	},
+	{
 		file: "links", title: "taito links and open", commands: []string{"links", "open"},
 		description: "List the links of a project, such as its application and dashboards, and open them in the browser.",
 		intro: "Links are URLs of a project that the `links` section of `taito.yaml` names. Environments override them, " +

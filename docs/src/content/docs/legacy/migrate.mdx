@@ -847,24 +847,31 @@ and [image](/reference/cli/image/). The `environment` commands run the
 workflows that `deployments.lifecycle` names; see
 [Create an environment](/guides/environments/create/).
 
-| Taito CLI 1.x                                                                | Go command                                          |
-| ---------------------------------------------------------------------------- | --------------------------------------------------- |
-| `env init [NAME]`                                                            | `taito environment init --env ENV`                  |
-| `env apply[:ENV] [NAME]`                                                     | `taito environment apply --env ENV`                 |
-| `env info:ENV [NAME]`                                                        | `taito environment info --env ENV`                  |
-| `env output:ENV [NAME]`                                                      | `taito environment output --env ENV`                |
-| `env destroy:ENV [NAME]`                                                     | `taito environment destroy --env ENV`               |
-| `deployment deploy:ENV [IMAGE_TAG]`                                          | `taito deploy --env ENV [--image-tag TAG] WORKFLOW` |
-| `deployment wait[:ENV]`                                                      | `taito kubernetes wait --env ENV TARGET [TIMEOUT]`  |
-| `deployment revisions[:ENV]`                                                 | `taito helm history --env ENV RELEASE`              |
-| `deployment revert[:ENV] [REVISION]`                                         | `taito helm rollback --env ENV RELEASE REVISION`    |
-| `artifact prepare:TARGET[:ENV] IMAGE_TAG`                                    | `taito image bake TARGET`                           |
-| `artifact release:TARGET[:ENV] IMAGE_TAG`                                    | `taito image promote --env ENV TARGET`              |
-| `deployment start`, `cancel`, `verify`                                       | None                                                |
-| `build prepare`, `build release`                                             | None                                                |
-| `project apply`, `project destroy`                                           | None                                                |
-| `storage mount`, `cdn invalidate`                                            | None                                                |
-| `zone create`, `init`, `apply`, `status`, `doctor`, `maintenance`, `destroy` | None                                                |
+| Taito CLI 1.x                              | Go command                                          |
+| ------------------------------------------ | --------------------------------------------------- |
+| `env init [NAME]`                          | `taito environment init --env ENV`                  |
+| `env apply[:ENV] [NAME]`                   | `taito environment apply --env ENV`                 |
+| `env info:ENV [NAME]`                      | `taito environment info --env ENV`                  |
+| `env output:ENV [NAME]`                    | `taito environment output --env ENV`                |
+| `env destroy:ENV [NAME]`                   | `taito environment destroy --env ENV`               |
+| `deployment deploy:ENV [IMAGE_TAG]`        | `taito deploy --env ENV [--image-tag TAG] WORKFLOW` |
+| `deployment wait[:ENV]`                    | `taito kubernetes wait --env ENV TARGET [TIMEOUT]`  |
+| `deployment revisions[:ENV]`               | `taito helm history --env ENV RELEASE`              |
+| `deployment revert[:ENV] [REVISION]`       | `taito helm rollback --env ENV RELEASE REVISION`    |
+| `artifact prepare:TARGET[:ENV] IMAGE_TAG`  | `taito image bake TARGET`                           |
+| `artifact release:TARGET[:ENV] IMAGE_TAG`  | `taito image promote --env ENV TARGET`              |
+| `deployment start`, `cancel`, `verify`     | None                                                |
+| `build prepare`, `build release`           | None                                                |
+| `project apply`, `project destroy`         | None                                                |
+| `storage mount`, `cdn invalidate`          | None                                                |
+| `zone apply`, `destroy`, `init`, `status`  | `taito zone apply`, `destroy`, `init`, `status`     |
+| `zone doctor`                              | `taito zone doctor`                                 |
+| `zone create`, `maintenance`, `pool drain` | None                                                |
+
+The Go zone commands run the workflows of `deployments.lifecycle` and take no
+`--env`. A migrated zone that keeps its zone plugins in `legacy.plugins`, and
+sets no lifecycle entry for a command, still runs the 1.x command; see
+[Infrastructure zones](/concepts/zones/#zone-commands).
 
 The Go version also has `taito terraform module plan` and
 `taito terraform module apply`, which Taito CLI 1.x ran only as part of

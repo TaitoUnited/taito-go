@@ -52,6 +52,9 @@ type App struct {
 	cachedPlugins bool
 	// hooks are the plugin hooks of the command that runs.
 	hooks *commandPlugins
+	// zone is the configuration of the zone that a zone command resolved,
+	// which resolve returns.
+	zone *project.Effective
 }
 
 func (app *App) streams() process.IO {
@@ -128,10 +131,24 @@ func (app *App) load() (project.File, error) {
 
 // resolve loads taito.yaml for the selected environment.
 func (app *App) resolve() (project.Effective, error) {
+	if app.zone != nil {
+		return *app.zone, nil
+	}
+
 	file, err := app.load()
 
 	if err != nil {
 		return project.Effective{}, err
+	}
+
+	// A zone directory has no environments: a command without --env, such
+	// as config explain, sees the settings of the zone commands, and still
+	// counts as one that names no environment.
+	if app.env == "" && file.IsZone() {
+		config, err := file.ResolveBase(project.ZoneEnvironment)
+		config.Environment, config.Implicit = project.ZoneEnvironment, true
+
+		return config, err
 	}
 
 	config, err := file.Resolve(app.env)

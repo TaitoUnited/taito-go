@@ -759,9 +759,12 @@ var sectionGuides = map[string]sectionGuide{
 	},
 	"zone": {
 		intro: "A zone is the shared infrastructure that projects deploy into, such as a cloud project with a Kubernetes " +
-			"cluster and database servers. A `taito.yaml` with a `zone` section describes a zone, not a project.",
+			"cluster and database servers. A `taito.yaml` with a `zone` section describes a zone, not a project. " +
+			"[`taito zone`](" + SiteBase + "reference/cli/zone/) runs the workflows of its `deployments.lifecycle`, " +
+			"or the Taito CLI 1.x zone commands of the plugins in `legacy.plugins`; a zone needs one of them.",
 		related: []link{
 			{"Infrastructure zones", "concepts/zones/"},
+			{"taito zone", "reference/cli/zone/"},
 			{"Create a zone", "guides/zones/create/"},
 			{"Maintain and upgrade a zone", "guides/zones/maintain/"},
 		},

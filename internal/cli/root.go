@@ -68,6 +68,7 @@ func newRoot(app *App) *cobra.Command {
 		app.imageCommand(),
 		app.databaseCommand(),
 		container("secret", "Read and write the secrets of taito.yaml", true, app.secretCommands()...),
+		container("zone", "Apply, check and destroy the shared infrastructure of a zone", true, app.zoneCommands()...),
 		app.randomCommand(),
 		app.readmeCommand(),
 		app.versionCommand(),

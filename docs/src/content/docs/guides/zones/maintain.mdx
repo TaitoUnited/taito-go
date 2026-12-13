@@ -9,15 +9,16 @@ Keep a zone up to date by changing its code, reviewing the plan and applying
 it with `taito zone apply`. A zone is code: Terraform modules, Helm charts and
 Kubernetes resources in a Git repository.
 
-<Aside type="caution">
-  The zone commands on this page are Taito CLI 1.x commands that run through the
-  compatibility runtime; see [Create a zone](/guides/zones/create/).
+<Aside>
+  `zone maintenance` and `pool drain` are Taito CLI 1.x commands of the zone
+  plugins, which a zone from a 1.x template runs through the compatibility
+  runtime; see [Infrastructure zones](/concepts/zones/#zone-commands).
 </Aside>
 
 ## Before you start
 
 - Have the zone directory and its Git history.
-- Run `taito auth` in the zone directory.
+- Sign in to the cloud provider with its own tools.
 - Pause deployments to the zone during maintenance.
 
 ## Upgrade the Terraform providers and modules
@@ -31,14 +32,15 @@ Kubernetes resources in a Git repository.
    ```
 
 2. Change the provider and module versions in the zone's Terraform files, and
-   upgrade them. `zone init` runs `terraform init -upgrade`:
+   add `-upgrade` to the `initOptions` of the module while you upgrade. Preview
+   the changes:
 
    ```sh
-   taito zone init
+   taito zone apply --dry-run
    ```
 
-3. Apply the changes. The Terraform step shows the plan and asks before it
-   changes anything:
+3. Apply the changes. Terraform shows the plan and asks before it changes
+   anything:
 
    ```sh
    taito zone apply
@@ -48,15 +50,14 @@ Kubernetes resources in a Git repository.
 
 </Steps>
 
-Each zone command except `zone status` first asks you to confirm the zone,
-and then asks before each change:
+`zone destroy` always asks you to confirm the zone first:
 
 ```text
-The operation is targeting zone acme-gcp-dev. Do you want to continue?
+Run teardown workflow "teardown" for zone acme-dev? [y/N]
 ```
 
-`zone status` prints the cluster status, the installed Helm charts and the
-Terraform outputs.
+`zone status` runs the `info` workflow, such as the Terraform outputs and the
+status of the Helm releases.
 
 ## Move workloads to a new node pool
 
@@ -68,10 +69,11 @@ To replace a node pool by hand:
 
 1. Add the new pool in the Terraform variables and run `taito zone apply`.
 
-2. Cordon and drain the old pool. Taito asks before each phase:
+2. Cordon and drain the nodes of the old pool, one at a time:
 
    ```sh
-   taito pool drain pool-1
+   kubectl cordon NODE
+   kubectl drain NODE --ignore-daemonsets --delete-emptydir-data
    ```
 
 3. Remove the old pool from the Terraform variables and run
@@ -79,23 +81,26 @@ To replace a node pool by hand:
 
 </Steps>
 
-`pool drain` supports Google Cloud (GKE) only. On other providers it prints
-`Provider aws not supported`; use `kubectl cordon` and `kubectl drain` there.
+In a zone from a 1.x template on Google Cloud (GKE), the 1.x command
+`taito pool drain pool-1` cordons and drains a whole pool, and asks before
+each phase.
 
 ## Rotate zone secrets
 
-Run `taito zone maintenance`. It asks which zone secrets to regenerate and
-saves them to Kubernetes. Restart the workloads that read them afterwards.
+Rotate the secrets that the zone's Terraform or charts create in the same
+code, and apply the zone. Restart the workloads that read them afterwards. In
+a zone from a 1.x template, `taito zone maintenance` asks which zone secrets to
+regenerate and saves them to Kubernetes.
 
-Database master passwords are set on the first apply. Change them in the
-cloud console as `zone apply` suggests.
+Database master passwords are set on the first apply, and stay in the
+Terraform state. Change them in the cloud console afterwards.
 
 ## Watch the certificates
 
-`zone apply` stores a self-signed default certificate, so that HTTPS listeners
-start before real certificates exist. Real certificates come from what the
-template installs, such as cert-manager or managed certificates, and renew
-without Taito. Monitor their expiry dates.
+Real certificates come from what the zone installs, such as cert-manager or
+managed certificates, and renew without Taito. Monitor their expiry dates. In
+a zone from a 1.x template, `zone apply` also stores a self-signed default
+certificate, so that HTTPS listeners start before real certificates exist.
 
 ## Go through the periodic checklist
 
@@ -106,10 +111,10 @@ without Taito. Monitor their expiry dates.
 
 ## Troubleshooting
 
-- **`ERROR: You can run zone commands only inside a zone directory.`** Run the
-  command in the zone directory.
-- **`Error: Inconsistent dependency lock file`** Run `taito zone init` after
-  you change provider versions.
+- **`taito.yaml is not a zone`** Run the command in the zone directory.
+- **`Error: Inconsistent dependency lock file`** Add `-upgrade` to the
+  `initOptions` of the module after you change provider versions, and run
+  `taito zone apply --dry-run`.
 - **A drain never finishes.** A PodDisruptionBudget blocks eviction. Scale the
   workload up, or relax the budget during maintenance.
 
@@ -121,6 +126,5 @@ without Taito. Monitor their expiry dates.
   upgrade goes wrong.
 - [Kubernetes operations](/guides/deploy/kubernetes/): check the workloads of
   a project after an upgrade.
-- [Infrastructure zones](/concepts/zones/) and
-  [`zone` in taito.yaml](/reference/config/zone/): the concept and the
-  reference.
+- [`taito zone`](/reference/cli/zone/) and
+  [`zone` in taito.yaml](/reference/config/zone/): the reference.

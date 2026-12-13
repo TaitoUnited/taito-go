@@ -52,6 +52,12 @@ func TestNativeCommandsDoNotShadowBashCommands(t *testing.T) {
 			continue
 		}
 
+		// A zone that runs its zone plugins takes the 1.x commands; see
+		// legacyZone and TestZoneCommandsOfA1xZoneGoToTheRuntime.
+		if strings.HasPrefix(name, "zone ") {
+			continue
+		}
+
 		if isNative(root, strings.Fields(name)) {
 			t.Errorf("native command shadows Bash command %q (%s)", name, path)
 		}

@@ -103,11 +103,11 @@ the production zone.
 A zone is created from an infrastructure template and maintained by the
 people who run the shared infrastructure, usually not by each project team.
 
-<Aside type="caution">
-  The Go version has no zone commands yet. `taito zone create`, `zone apply`,
-  `zone status` and the other zone commands are Taito CLI 1.x commands that run
-  through the compatibility runtime, with 1.x options and output, and `--plan`
-  does not preview them.
+<Aside>
+  `taito zone apply`, `destroy`, `init` and `status` run the workflows of the
+  zone's `deployments.lifecycle`, as `taito environment` does for a project, and
+  take no `--env`. A zone from a Taito CLI 1.x template runs its zone plugins
+  through the compatibility runtime instead.
 </Aside>
 
 The zone guides cover the routines:

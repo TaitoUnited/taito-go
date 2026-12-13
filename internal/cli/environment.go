@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 
@@ -18,6 +19,8 @@ type workflowOptions struct {
 	imageTag    string
 	// secrets deletes the secrets of the environment after a destroy.
 	secrets bool
+	// target is what a confirmation names, the environment when empty.
+	target string
 }
 
 func (options *workflowOptions) bind(flags *pflag.FlagSet) {
@@ -59,6 +62,10 @@ func (app *App) environmentCommand() *cobra.Command {
 			long:    long + "\n\n" + help,
 			example: example,
 			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {
+				if config.Zone != nil {
+					return zoneDirectoryError(config, map[string]string{"info": "status", "output": "status"}[name], name)
+				}
+
 				workflow := config.Deployments.Lifecycle[name]
 
 				if workflow == "" {
@@ -281,7 +288,7 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	}
 
 	if (plan.Destructive || destructive) && !options.yes {
-		prompt := fmt.Sprintf("Run teardown workflow %q for %s", name, config.Environment)
+		prompt := fmt.Sprintf("Run teardown workflow %q for %s", name, cmp.Or(options.target, config.Environment))
 
 		if len(deleted) > 0 {
 			prompt += " and delete its secrets " + quotedAliases(deleted)

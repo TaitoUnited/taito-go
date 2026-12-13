@@ -8,9 +8,12 @@ import (
 )
 
 // Zone configures a directory of shared infrastructure: the cloud project or
-// account, Kubernetes cluster and databases that many projects deploy into. A
-// zone directory runs the Taito CLI 1.x zone commands, such as `taito zone
-// apply`, through the plugins that `legacy.plugins` lists.
+// account, Kubernetes cluster and databases that many projects deploy into. In
+// a zone directory, `taito zone apply`, `destroy`, `init` and `status` run the
+// workflows that `deployments.lifecycle` names, with the settings at the root
+// of the file: a zone has no environments. A zone without those workflows runs
+// the Taito CLI 1.x zone commands through the plugins that `legacy.plugins`
+// lists.
 type Zone struct {
 	// Name identifies the zone, for example the Google Cloud project ID.
 	Name string `yaml:"name" schema:"required,pattern=zone"`
@@ -56,8 +59,9 @@ func (data config) validateZone() error {
 
 	var problems []error
 
-	if data.Legacy == nil || len(data.Legacy.Plugins) == 0 {
-		problems = append(problems, entry(errors.New("a zone requires legacy.plugins to list its zone plugins"), "zone"))
+	if (data.Legacy == nil || len(data.Legacy.Plugins) == 0) && len(data.Deployments.Lifecycle) == 0 {
+		problems = append(problems, entry(errors.New("a zone requires deployments.lifecycle, the workflows of the zone commands, "+
+			"or legacy.plugins, the Taito CLI 1.x zone plugins"), "zone"))
 	}
 
 	if data.CloudRun != nil {

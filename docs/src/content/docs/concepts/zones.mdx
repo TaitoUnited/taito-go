@@ -40,9 +40,10 @@ rights.
 ## Zone directories and project directories
 
 A directory whose `taito.yaml` has a `zone` section is a zone directory, not a
-project:
+project. Its `deployments` section describes the infrastructure, and
+`deployments.lifecycle` names the workflows that the zone commands run:
 
-```yaml title="taito.yaml" {3-7}
+```yaml title="taito.yaml" {3-7,20-23}
 version: 1
 
 zone:
@@ -51,8 +52,23 @@ zone:
   region: europe-north1
   stateBucket: acme-dev-terraform-state
 
-legacy:
-  plugins: [terraform-zone, kubectl-zone]
+deployments:
+  terraform:
+    infrastructure:
+      directory: terraform
+  workflows:
+    provision:
+      - terraform: infrastructure
+    inspect:
+      - terraform: infrastructure
+        action: output
+    teardown:
+      - terraform: infrastructure
+        action: destroy
+  lifecycle:
+    apply: provision
+    info: inspect
+    destroy: teardown
 ```
 
 | Field         | Description                                                                                                       |
@@ -65,11 +81,34 @@ legacy:
 
 A zone cannot set `cloudRun`, and an environment cannot override `zone`.
 
-<Aside>
-  A zone also needs `legacy.plugins`. The zone commands (creating, applying,
-  checking and maintaining a zone) are Taito CLI 1.x commands that run through
-  the compatibility runtime, with zone plugins such as `terraform-zone`,
-  `kubectl-zone` and `helm-zone`.
+## Zone commands
+
+A zone has no environments: there is one `acme-dev`, not a `dev` and a `prod`
+of it. The zone commands run in the zone directory, take no `--env`, and use
+the settings of `taito.yaml` as they are. Inside them, `${env.name}` is
+`zone`.
+
+| Command              | Runs                            | Asks first                              |
+| -------------------- | ------------------------------- | --------------------------------------- |
+| `taito zone apply`   | `deployments.lifecycle.apply`   | When a step destroys resources          |
+| `taito zone init`    | `deployments.lifecycle.init`    | When a step destroys resources          |
+| `taito zone status`  | `deployments.lifecycle.info`    | When a step destroys resources          |
+| `taito zone destroy` | `deployments.lifecycle.destroy` | Always, naming the zone, unless `--yes` |
+| `taito zone doctor`  | The checks of `taito doctor`    | Never; it changes nothing               |
+
+Every command except `doctor` shows its commands with `--plan`. Terraform
+also asks before it changes anything, unless a module sets `-auto-approve`.
+In a zone directory, the `taito environment` commands refuse to run and name
+the zone command to use instead, and commands without `--env`, such as
+`taito config explain`, show the settings of the zone.
+
+<Aside title="Zones of Taito CLI 1.x">
+  A zone created from a Taito CLI 1.x infrastructure template lists zone
+  plugins, such as `terraform-zone` and `kubectl-zone`, in `legacy.plugins`.
+  Where such a zone sets no `deployments.lifecycle` entry for a command, `taito
+  zone apply`, `destroy`, `init` and `status` run the 1.x command of the
+  compatibility runtime, as `taito zone create`, `zone maintenance` and `pool
+  drain` always do. A zone needs `deployments.lifecycle` or `legacy.plugins`.
 </Aside>
 
 ## How a project uses a zone
@@ -104,16 +143,15 @@ environments:
   `zone` section makes a directory a zone directory instead of a project.
 - **[Environments](/concepts/environments/):** each project environment runs
   in one zone, and its overrides name the resources of that zone.
-- **[Providers and plugins](/concepts/providers-and-plugins/):** the zone
-  commands run with the Taito CLI 1.x zone plugins listed in
-  `legacy.plugins`.
+- **[Deployment workflows](/guides/deploy/workflows/):** the zone commands
+  run workflows, as `taito environment` does for a project.
 
 ## Next steps
 
-- [Create a zone](/guides/zones/create/): start a zone from an infrastructure
-  template.
+- [Create a zone](/guides/zones/create/): describe the infrastructure of a
+  zone and apply it.
 - [Maintain and upgrade](/guides/zones/maintain/): keep a zone up to date.
 - [Project templates](/extend/templates/): see the list of infrastructure
   templates.
-- [`zone`](/reference/config/zone/) and
-  [`legacy`](/reference/config/legacy/): the reference.
+- [`taito zone`](/reference/cli/zone/) and
+  [`zone`](/reference/config/zone/): the reference.

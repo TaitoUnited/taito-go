@@ -168,6 +168,18 @@ Create, inspect and remove environments with the workflows that deployments.life
 | [`taito environment output`](/reference/cli/environment/#taito-environment-output) | Print the outputs of an environment. | plan, JSON |
 | [`taito environment info`](/reference/cli/environment/#taito-environment-info) | Show the state of an environment. | plan, JSON |
 
+## [taito zone](/reference/cli/zone/)
+
+Apply, check and destroy the shared infrastructure of a zone with the workflows that deployments.lifecycle names.
+
+| Command | Description | Supports |
+| --- | --- | --- |
+| [`taito zone apply`](/reference/cli/zone/#taito-zone-apply) | Create or update the infrastructure of the zone. | plan |
+| [`taito zone destroy`](/reference/cli/zone/#taito-zone-destroy) | Remove the infrastructure of the zone. | plan |
+| [`taito zone init`](/reference/cli/zone/#taito-zone-init) | Prepare the zone. | plan |
+| [`taito zone status`](/reference/cli/zone/#taito-zone-status) | Show the state of the zone. | plan, JSON |
+| [`taito zone doctor`](/reference/cli/zone/#taito-zone-doctor) | Check the zone configuration and the tools it needs. | JSON |
+
 ## [taito links and open](/reference/cli/links/)
 
 List the links of a project, such as its application and dashboards, and open them in the browser.

@@ -563,6 +563,10 @@ func projectTools(config project.Effective) []string {
 		if ref.Google != nil {
 			tools = append(tools, "gcloud")
 		}
+
+		if ref.AWS != nil {
+			tools = append(tools, "aws")
+		}
 	}
 
 	return tools

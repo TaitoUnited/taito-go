@@ -67,6 +67,8 @@ It always asks for confirmation first, whatever steps the workflow has, unless `
 
 `--dry-run` cannot preview a destroy or uninstall step and refuses a workflow that has one; `--plan` prints the commands instead.
 
+Destroy leaves the secrets of the environment in their stores, so that applying the environment again finds them. `--secrets` deletes them too, once the workflow has succeeded, like `taito secret remove --all`: every secret of the environment except those that another environment has in the same store. The confirmation names them.
+
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
@@ -77,6 +79,7 @@ Supports `--plan`, which prints what the command would run without running it; a
 | --- | --- | --- | --- | --- |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
+| `--secrets` | - | boolean | - | Also delete the secrets of the environment that no other environment shares, after the workflow. |
 | `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
 
 **Examples**
@@ -85,6 +88,8 @@ Supports `--plan`, which prints what the command would run without running it; a
 taito environment destroy --env dev
 # Confirm without a prompt, such as in CI/CD
 taito environment destroy --env dev --yes
+# Delete the secrets of the environment too
+taito environment destroy --env pr-12 --secrets
 ```
 
 ## taito environment init

@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/TaitoUnited/taito-go/internal/aws"
 	"github.com/TaitoUnited/taito-go/internal/cloudrun"
 	"github.com/TaitoUnited/taito-go/internal/database"
 	"github.com/TaitoUnited/taito-go/internal/gcloud"
@@ -74,6 +76,14 @@ func (providers Providers) google(config project.Effective, project string) secr
 	return secret.Google{Client: gcloud.Client{Directory: config.Directory, Runner: providers.Runner}, Project: project}
 }
 
+// aws returns the client of a secret in AWS Secrets Manager or the SSM
+// Parameter Store.
+func (providers Providers) aws(store *project.AWSSecret) secret.AWS {
+	client := aws.Client{Runner: providers.Runner, Region: store.Region, Profile: store.Profile}
+
+	return secret.AWS{Client: client, SSM: store.ParameterStore}
+}
+
 // ReadSecret reads the secret with the given alias from its provider.
 func (providers Providers) ReadSecret(ctx context.Context, config project.Effective, alias string) ([]byte, error) {
 	value, found, err := providers.FindSecret(ctx, config, alias)
@@ -126,6 +136,12 @@ func (providers Providers) FindSecret(ctx context.Context, config project.Effect
 		return value, found, nil
 	}
 
+	if store := ref.AWS; store != nil {
+		value, err := providers.aws(store).Read(ctx, store.Name)
+
+		return []byte(value), value != "", err
+	}
+
 	if ref.Google == nil {
 		return nil, false, noSecretProvider(config, alias)
 	}
@@ -169,6 +185,16 @@ func (providers Providers) SecretCommand(config project.Effective, alias string,
 		}
 
 		return client.ReadCommand(kube.Name), nil
+	}
+
+	if store := ref.AWS; store != nil {
+		client := providers.aws(store)
+
+		if write {
+			return client.PutCommand(), nil
+		}
+
+		return client.ReadCommand(store.Name), nil
 	}
 
 	if ref.Google == nil {
@@ -229,6 +255,15 @@ func (providers Providers) WriteSecret(ctx context.Context, config project.Effec
 		client := secret.Kubernetes{Scope: scope, ExistingNamespace: true}
 
 		return client.Write(ctx, kube.Name, map[string][]byte{kube.Key: value}, create)
+	}
+
+	if store := ref.AWS; store != nil {
+		// The aws tool takes the value as a JSON string.
+		if !utf8.Valid(value) {
+			return fmt.Errorf("secret %q is not text, which AWS stores here; base64-encode it first", alias)
+		}
+
+		return providers.aws(store).Put(ctx, store.Name, string(value), create)
 	}
 
 	if ref.Google == nil {

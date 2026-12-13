@@ -101,7 +101,7 @@ func TestSecretGenerate(t *testing.T) {
 		calls int
 	}{
 		{[]string{"secret", "generate", "--env", "local", "jwt"}, 1},
-		{[]string{"secret", "generate", "--env", "local", "--replace", "--type", "uuid", "jwt"}, 2},
+		{[]string{"secret", "generate", "--env", "local", "--replace", "--type", "uuid", "jwt"}, 3},
 	} {
 		runner := &processtest.Runner{}
 		runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get").Returns(`{"data":{"JWT_SECRET":"eA=="}}`)
@@ -124,10 +124,10 @@ func TestSecretGenerate(t *testing.T) {
 		}
 	}
 
-	// A plan stores nothing.
-	out = secretRun(t, &processtest.Runner{}, "", "secret", "generate", "--env", "local", "--plan", "token")
+	// A plan reads and stores nothing; it names the method and the store.
+	out = secretRun(t, &processtest.Runner{}, "", "secret", "generate", "--env", "local", "--plan", "--type", "words", "token")
 
-	if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, "secrets versions add registry-token") {
+	if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, "token  6 words  Google Secret Manager") {
 		t.Errorf("plan: %v %q", out.err, out.stdout)
 	}
 }

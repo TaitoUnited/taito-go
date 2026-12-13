@@ -32,8 +32,33 @@ var words = sync.OnceValue(func() []string {
 	return list
 })
 
+// Check reports whether Random accepts kind and args, without generating a
+// value, such as for a plan.
+func Check(kind string, args []string) error {
+	switch kind {
+	case "string":
+		_, err := count(args, 40, 4096)
+		return err
+	case "words":
+		_, err := count(args, 6, 256)
+		return err
+	case "uuid":
+		if len(args) != 0 {
+			return fmt.Errorf("UUID generation takes no length")
+		}
+
+		return nil
+	default:
+		return fmt.Errorf("unknown random value type %q", kind)
+	}
+}
+
 // Random accepts string, words, or uuid and an optional length or word count.
 func Random(kind string, args []string) (string, error) {
+	if err := Check(kind, args); err != nil {
+		return "", err
+	}
+
 	switch kind {
 	case "string":
 		length, err := count(args, 40, 4096)

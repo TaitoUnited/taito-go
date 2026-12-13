@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -14,6 +15,8 @@ import (
 type workflowOptions struct {
 	dryRun, yes bool
 	imageTag    string
+	// secrets deletes the secrets of the environment after a destroy.
+	secrets bool
 }
 
 func (options *workflowOptions) bind(flags *pflag.FlagSet) {
@@ -43,6 +46,11 @@ func (app *App) environmentCommand() *cobra.Command {
 			flags, help = options.bindRead, readWorkflowHelp
 		case destructive:
 			help = destroyWorkflowHelp
+			flags = func(set *pflag.FlagSet) {
+				options.bind(set)
+				set.BoolVar(&options.secrets, "secrets", false,
+					"also delete the secrets of the environment that no other environment shares, after the workflow")
+			}
 		}
 
 		return app.command(spec{
@@ -75,6 +83,8 @@ func (app *App) environmentCommand() *cobra.Command {
 				"taito environment destroy --env dev",
 				"# Confirm without a prompt, such as in CI/CD",
 				"taito environment destroy --env dev --yes",
+				"# Delete the secrets of the environment too",
+				"taito environment destroy --env pr-12 --secrets",
 			)),
 		action("init", "Prepare an environment",
 			"Init runs the workflow that deployments.lifecycle.init names, for one-time setup that apply needs,\n"+
@@ -105,7 +115,11 @@ const destroyWorkflowHelp = "It always asks for confirmation first, whatever ste
 	"destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
 	"Terraform steps whose module sets imageTagVariable.\n\n" +
 	"--dry-run cannot preview a destroy or uninstall step and refuses a workflow that has one; --plan\n" +
-	"prints the commands instead."
+	"prints the commands instead.\n\n" +
+	"Destroy leaves the secrets of the environment in their stores, so that applying the environment\n" +
+	"again finds them. --secrets deletes them too, once the workflow has succeeded, like\n" +
+	"'taito secret remove --all': every secret of the environment except those that another\n" +
+	"environment has in the same store. The confirmation names them."
 
 // readWorkflowHelp describes the options of the workflows that only read.
 const readWorkflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +
@@ -191,8 +205,24 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		commands = append(commands, task.process(arguments))
 	}
 
+	// The secrets that destroy --secrets deletes after the workflow.
+	var deleted []secretMethod
+
+	if options.secrets {
+		if deleted, err = app.environmentSecrets(config); err != nil {
+			return err
+		}
+	}
+
 	if app.plan {
-		processes := newProcessPlan(config, app.planToolsImage(commands), commands)
+		steps, err := app.secretDeleteSteps(config, deleted)
+
+		if err != nil {
+			return err
+		}
+
+		all := append(slices.Clone(commands), steps...)
+		processes := newProcessPlan(config, app.planToolsImage(all), all)
 		processes.Secrets = planSecrets(secrets, 0)
 		processes.UserConfig, processes.Registry = variables.UserConfig, composeRegistryNote(preflights)
 
@@ -205,6 +235,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 	if (plan.Destructive || destructive) && !options.yes {
 		prompt := fmt.Sprintf("Run teardown workflow %q for %s", name, config.Environment)
+
+		if len(deleted) > 0 {
+			prompt += " and delete its secrets " + quotedAliases(deleted)
+		}
 
 		if err := app.confirmChange(cmd, prompt); err != nil {
 			return err
@@ -224,7 +258,7 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 	// Task secrets, and the secrets that compose steps copy to a server,
 	// are read just before their step runs.
-	return hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, func(index int, command *process.Command) error {
+	err = hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, func(index int, command *process.Command) error {
 		task, found := tasks[index]
 
 		if !found {
@@ -251,4 +285,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 		return nil
 	}))
+
+	if err != nil || len(deleted) == 0 {
+		return err
+	}
+
+	return app.removeSecrets(cmd.Context(), config, deleted)
 }

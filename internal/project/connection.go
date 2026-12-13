@@ -112,6 +112,12 @@ type Database struct {
 	// SSL turns TLS on or off for the Taito CLI 1.x database plugins;
 	// `postgresTLS` and `mysqlTLS` configure the clients of the Go commands.
 	SSL DatabaseSSL `yaml:"ssl,omitempty"`
+
+	// Inherited tells that the environment takes the database from the
+	// base settings, and SharedWith names the other environments,
+	// comma-separated, that reach the same database; see Secret.
+	Inherited  bool   `yaml:"-" json:"-"`
+	SharedWith string `yaml:"-" json:"-"`
 }
 
 // DatabaseRoles are the users of a database, by the role each has.
@@ -324,6 +330,30 @@ type LocalProxy struct {
 	Port int `yaml:"port,omitempty" schema:"min=0,max=65535" default:"the port of the database"`
 }
 
+// Remote reports whether db is on another computer: the commands reach it
+// through a Cloud SQL, Kubernetes or SSH proxy, or directly at an address
+// that is not a loopback address, or at a host name with a domain, such as
+// db.example.com. A name without a domain, such as the service name of a
+// Docker Compose database, and the names under localhost and
+// host.docker.internal count as local.
+func (db Database) Remote() bool {
+	if db.RemoteProxy() != "" {
+		return true
+	}
+
+	if db.Proxy != nil && db.Proxy.Local != nil {
+		return false
+	}
+
+	if ip := net.ParseIP(db.Host); ip != nil {
+		return !ip.IsLoopback()
+	}
+
+	host := strings.TrimSuffix(strings.ToLower(db.Host), ".")
+
+	return strings.Contains(host, ".") && !strings.HasSuffix(host, ".localhost") && host != "host.docker.internal"
+}
+
 // RemoteProxy names the proxy of db that reaches a remote database, such
 // as "a Cloud SQL proxy", or is empty without one.
 func (db Database) RemoteProxy() string {
@@ -430,20 +460,108 @@ func ValidSSHDestination(server string) bool {
 	return !strings.Contains(host, ":") || net.ParseIP(host) != nil
 }
 
-// Secret tells where the value of a secret is stored. Set exactly one
-// provider. Google and Kubernetes are remote stores, which a command
-// reaches only when `--env` is given; `file` is local.
+// Secret tells where the value of a secret is stored, and how `taito
+// secret generate` makes a new one. Set exactly one provider. Google,
+// Kubernetes and AWS are remote stores, which a command reaches only when
+// `--env` is given; `file` is local.
 type Secret struct {
 	// Kubernetes stores the value in a key of a Kubernetes secret in the
 	// namespace of the `kubernetes` section.
 	Kubernetes *KubernetesSecret `yaml:"kubernetes"`
 	// Google stores the value in Google Secret Manager.
 	Google *GoogleSecret `yaml:"google"`
+	// AWS stores the value in AWS Secrets Manager, or in the SSM Parameter
+	// Store with `parameterStore`.
+	AWS *AWSSecret `yaml:"aws,omitempty"`
 	// File stores the value in a file of the project, such as one under the
 	// `secrets` directory that Taito CLI 1.x uses for the local
 	// environment. Keep the file out of Git.
 	File *FileSecret `yaml:"file"`
+	// Generate tells how `taito secret generate` makes a value: a random
+	// string, words or UUID, or a value that you type. Without it the
+	// command makes a random string of 40 characters, and `--all` leaves
+	// the secret out.
+	Generate *SecretGenerate `yaml:"generate,omitempty"`
+
+	// Inherited tells that the environment takes the secret from the base
+	// settings: environments.ENV.secrets does not set it. SharedWith names
+	// the other environments, comma-separated, in which the secret is the
+	// same value in the same store. Both are set by MarkShared.
+	Inherited  bool   `yaml:"-" json:"-"`
+	SharedWith string `yaml:"-" json:"-"`
 }
+
+// SecretGenerate tells how `taito secret generate` makes the value of a
+// secret.
+type SecretGenerate struct {
+	// Type is the kind of value: `string`, letters and digits with one
+	// symbol; `words`, words joined with hyphens; `uuid`; or `manual`, a
+	// value that you type twice, without echo, in a terminal.
+	Type string `yaml:"type" schema:"required,enum=string|words|uuid|manual"`
+	// Length is the number of characters of a string, from 1 to 4096, the
+	// number of words, from 1 to 256, or the shortest value that you may
+	// type for manual. A UUID takes none.
+	Length int `yaml:"length,omitempty" schema:"min=0,max=4096" default:"40 characters, 6 words, 8 characters for manual"`
+}
+
+// The kinds of generated values. The enum of the schema tag repeats them.
+var secretGenerateTypes = []string{"string", "words", "uuid", "manual"}
+
+// Manual tells whether the value is typed by hand.
+func (generate *SecretGenerate) Manual() bool {
+	return generate != nil && generate.Type == "manual"
+}
+
+// ManualLength is the shortest value that may be typed for a manual secret.
+func (generate *SecretGenerate) ManualLength() int {
+	if generate == nil || generate.Length == 0 {
+		return 8
+	}
+
+	return generate.Length
+}
+
+// Method describes how the value is made, such as "string of 40
+// characters", for plans and messages.
+func (generate *SecretGenerate) Method() string {
+	kind, length := "string", 0
+
+	if generate != nil {
+		kind, length = generate.Type, generate.Length
+	}
+
+	switch kind {
+	case "words":
+		return fmt.Sprintf("%d words", cmp.Or(length, 6))
+	case "uuid":
+		return "UUID"
+	case "manual":
+		return fmt.Sprintf("typed by hand, at least %d characters", generate.ManualLength())
+	default:
+		return fmt.Sprintf("string of %d characters", cmp.Or(length, 40))
+	}
+}
+
+// AWSSecret is a secret of AWS Secrets Manager or a parameter of the SSM
+// Parameter Store, which Taito reads and writes with the aws command-line
+// tool. The value goes to aws on stdin, and a file value must be text.
+type AWSSecret struct {
+	// Region is the AWS region of the secret, such as `eu-west-1`.
+	Region string `yaml:"region" schema:"required,pattern=name"`
+	// Name is the name of the secret, or of the parameter, such as
+	// `/shop/prod/api-key`.
+	Name string `yaml:"name" schema:"required"`
+	// Profile is the credential profile of the aws tool.
+	Profile string `yaml:"profile,omitempty" schema:"pattern=noSpace" default:"the credentials that aws finds by itself"`
+	// ParameterStore keeps the value in the SSM Parameter Store as a
+	// SecureString parameter, instead of in Secrets Manager.
+	ParameterStore bool `yaml:"parameterStore,omitempty"`
+}
+
+// awsSecretName matches the names that both Secrets Manager and the
+// Parameter Store accept, without a leading "-", which aws would read as an
+// option.
+var awsSecretName = regexp.MustCompile(`^[A-Za-z0-9/_.][A-Za-z0-9/_.+=@-]{0,511}$`)
 
 // FileSecret is a file that holds the value of a secret, exactly as
 // stored: `taito secret write` adds no newline.
@@ -463,9 +581,23 @@ func (ref Secret) RemoteStore() string {
 		return "Google Secret Manager"
 	case ref.Kubernetes != nil:
 		return "a Kubernetes secret"
+	case ref.AWS != nil && ref.AWS.ParameterStore:
+		return "the AWS SSM Parameter Store"
+	case ref.AWS != nil:
+		return "AWS Secrets Manager"
 	}
 
 	return ""
+}
+
+// Store names the store of the secret, such as "Google Secret Manager" or
+// "a file", for plans and messages.
+func (ref Secret) Store() string {
+	if ref.File != nil {
+		return "a file"
+	}
+
+	return ref.RemoteStore()
 }
 
 // KubernetesSecret is a key of a Kubernetes secret.
@@ -662,7 +794,7 @@ func validateSecrets(secrets map[string]Secret) error {
 func (ref Secret) validate(alias string) error {
 	providers := 0
 
-	for _, set := range []bool{ref.Kubernetes != nil, ref.Google != nil, ref.File != nil} {
+	for _, set := range []bool{ref.Kubernetes != nil, ref.Google != nil, ref.AWS != nil, ref.File != nil} {
 		if set {
 			providers++
 		}
@@ -682,6 +814,28 @@ func (ref Secret) validate(alias string) error {
 
 	if google := ref.Google; google != nil && (!ValidName(google.Project) || !ValidName(google.Name)) {
 		return fmt.Errorf("secrets entry %q needs a valid Google project and secret name", alias)
+	}
+
+	if aws := ref.AWS; aws != nil {
+		if !ValidName(aws.Region) || !awsSecretName.MatchString(aws.Name) || strings.HasSuffix(aws.Name, ".METHOD") {
+			return fmt.Errorf("secrets entry %q needs an AWS region and a secret name of letters, digits and /_.+=@-", alias)
+		}
+
+		if strings.ContainsFunc(aws.Profile, isSpace) || strings.HasPrefix(aws.Profile, "-") {
+			return fmt.Errorf("secrets entry %q needs an AWS profile name without whitespace", alias)
+		}
+	}
+
+	if generate := ref.Generate; generate != nil {
+		if !slices.Contains(secretGenerateTypes, generate.Type) {
+			return fmt.Errorf("secrets entry %q needs a generate type of string, words, uuid or manual", alias)
+		}
+
+		limit := map[string]int{"string": 4096, "words": 256, "uuid": 0, "manual": 4096}[generate.Type]
+
+		if generate.Length < 0 || generate.Length > limit {
+			return fmt.Errorf("secrets entry %q needs a generate length from 1 to %d for %s, or none", alias, limit, generate.Type)
+		}
 	}
 
 	return nil

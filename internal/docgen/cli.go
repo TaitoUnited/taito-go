@@ -765,6 +765,8 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"image load FILE":                         "An image archive, such as one from docker save, relative to the project root.",
 	"image load [FILE ...]":                   "More image archives.",
 	"database TARGET":                         "A database of `databases` in taito.yaml.",
+	"secret generate [TARGET ...]":            "Secrets of `secrets` in taito.yaml. Leave them out with `--all`.",
+	"secret remove [TARGET ...]":              "Secrets of `secrets` in taito.yaml. Leave them out with `--all`.",
 	"database connect [-- CLIENT OPTION ...]": "Options that are passed on to the client, such as `-c 'SELECT 1'` for psql.",
 	"database dump FILE":                      "The file to write the dump to. An existing file is replaced only when the dump succeeds.",
 	"database import FILE":                    "The SQL file to run.",

@@ -154,6 +154,36 @@ environments:
 	}
 }
 
+func TestLocalRefusesARemoteDatabaseThatDevShares(t *testing.T) {
+	const config = `version: 1
+databases:
+  app: {dialect: postgres, host: db.example.com, name: demo, user: demo}
+environments:
+  dev: {}
+`
+
+	for _, args := range [][]string{{"database", "connect", "app"}, {"database", "connect", "--env", "local", "app"}} {
+		out := invoke(t, config, args...)
+
+		if out.err == nil || len(out.runner.Calls) != 0 || !strings.Contains(out.err.Error(),
+			`database "app" at db.example.com:5432 is remote, which local inherits from the base settings like dev does; `+
+				`give local a database of its own under environments.local.databases, or pass --env dev to reach it`) {
+			t.Errorf("%q: %v", args, out.err)
+		}
+	}
+
+	// dev reaches it; so does local when it sets it itself.
+	if out := invoke(t, config, "database", "connect", "--env", "dev", "app"); out.err != nil {
+		t.Errorf("dev: %v", out.err)
+	}
+
+	own := config + "  local:\n    databases:\n      app: {host: db.example.com}\n"
+
+	if out := invoke(t, own, "database", "connect", "app"); out.err != nil {
+		t.Errorf("local's own: %v", out.err)
+	}
+}
+
 func TestDatabaseKillAndStatusOnMySQL(t *testing.T) {
 	t.Setenv("TAITO_TEST_APP_PASSWORD", "app-password")
 

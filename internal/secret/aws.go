@@ -204,6 +204,87 @@ func (client AWS) Write(ctx context.Context, key, method, value string) error {
 	return wrap(client.input(ctx, map[string]any{"SecretId": key, "Tags": tags}, "secretsmanager", "tag-resource"))
 }
 
+// Put stores value under key without a method, for the secrets of
+// taito.yaml. Without create the secret or parameter must exist. A Secrets
+// Manager secret that was deleted, and waits for its recovery window to
+// end, is restored, as in Write. The value goes to aws on stdin.
+func (client AWS) Put(ctx context.Context, key, value string, create bool) error {
+	if key == "" || strings.HasPrefix(key, "-") {
+		return fmt.Errorf("invalid %s secret name %q", client.store(), key)
+	}
+
+	wrap := func(err error) error {
+		if err == nil {
+			return nil
+		}
+
+		return fmt.Errorf("write %s secret %q: %w", client.store(), key, err)
+	}
+
+	missing := fmt.Errorf("%s has no secret %q; pass --create to create it", client.store(), key)
+
+	if client.SSM {
+		if !create {
+			current, err := client.Read(ctx, key)
+
+			if err != nil {
+				return err
+			}
+
+			if current == "" {
+				return missing
+			}
+		}
+
+		return wrap(client.input(ctx, map[string]any{"Name": key, "Value": value, "Type": "SecureString", "Overwrite": true}, "ssm", "put-parameter"))
+	}
+
+	secret, found, err := client.describe(ctx, key)
+
+	switch {
+	case err != nil:
+		return wrap(err)
+	case !found && !create:
+		return missing
+	case !found:
+		return wrap(client.input(ctx, map[string]any{"Name": key, "SecretString": value}, "secretsmanager", "create-secret"))
+	case secret.DeletedDate != nil:
+		if _, err := client.output(ctx, "secretsmanager", "restore-secret", "--secret-id", key); err != nil {
+			return wrap(err)
+		}
+	}
+
+	return wrap(client.input(ctx, map[string]any{"SecretId": key, "SecretString": value}, "secretsmanager", "put-secret-value"))
+}
+
+// ReadCommand returns the command that reads key, for plans.
+func (client AWS) ReadCommand(key string) process.Command {
+	if client.SSM {
+		return client.Client.Tool().Command("ssm", "get-parameter", "--name", key, "--with-decryption", "--output", "json")
+	}
+
+	return client.Client.Tool().Command("secretsmanager", "get-secret-value", "--secret-id", key, "--output", "json")
+}
+
+// PutCommand returns the command that stores a new value of an existing
+// secret, which it reads as JSON on stdin, for plans.
+func (client AWS) PutCommand() process.Command {
+	if client.SSM {
+		return client.Client.Tool().Command("ssm", "put-parameter", "--cli-input-json", "file:///dev/stdin")
+	}
+
+	return client.Client.Tool().Command("secretsmanager", "put-secret-value", "--cli-input-json", "file:///dev/stdin")
+}
+
+// DeleteCommand returns the command that deletes key, for plans.
+func (client AWS) DeleteCommand(key string) process.Command {
+	if client.SSM {
+		return client.Client.Tool().Command("ssm", "delete-parameter", "--name", key)
+	}
+
+	return client.Client.Tool().Command("secretsmanager", "delete-secret", "--secret-id", key)
+}
+
 // Delete removes key and its method. A Secrets Manager secret is kept for
 // the default recovery window, so that a destroyed environment can be
 // recovered; Write restores it when the environment is applied again.

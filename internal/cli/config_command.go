@@ -257,6 +257,8 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("Secret", fmt.Sprintf("%s (Google Secret Manager %s/%s)", alias, ref.Google.Project, ref.Google.Name))
 		case ref.Kubernetes != nil:
 			report.line("Secret", fmt.Sprintf("%s (Kubernetes %s/%s)", alias, ref.Kubernetes.Name, ref.Kubernetes.Key))
+		case ref.AWS != nil:
+			report.line("Secret", fmt.Sprintf("%s (%s %s)", alias, ref.RemoteStore(), ref.AWS.Name))
 		case ref.File != nil:
 			report.line("Secret", fmt.Sprintf("%s (file %s)", alias, ref.File.Path))
 		}

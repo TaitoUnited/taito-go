@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -125,6 +126,29 @@ var (
 	serviceAccountAttempts   = 10
 	serviceAccountRetryDelay = 200 * time.Millisecond
 )
+
+// DeleteKey removes key from a Secret and keeps its other data, which
+// other secrets of taito.yaml may hold. A missing Secret has nothing to
+// delete.
+func (client Kubernetes) DeleteKey(ctx context.Context, name, key string) error {
+	if err := client.deleteKeys(ctx, name, key); err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+
+	return nil
+}
+
+// DeleteCommand returns the command that removes keys from a Secret, for
+// plans. It reads the patch on stdin.
+func (client Kubernetes) DeleteCommand(name string) process.Command {
+	return client.PatchCommand(name)
+}
+
+// DeleteCommand returns the gcloud command that deletes a secret, for
+// plans.
+func (client Google) DeleteCommand(id string) process.Command {
+	return client.tool().Command("secrets", "delete", id, "--quiet")
+}
 
 // deleteKeys removes keys from a Secret and keeps its other data. It
 // returns ErrNotFound when the Secret does not exist.

@@ -122,7 +122,13 @@ func (app *App) resolve() (project.Effective, error) {
 		return project.Effective{}, err
 	}
 
-	return file.Resolve(app.env)
+	config, err := file.Resolve(app.env)
+
+	if err == nil {
+		file.MarkShared(&config)
+	}
+
+	return config, err
 }
 
 // execute runs commands in order, or prints them in plan mode.

@@ -1,5 +1,87 @@
 {
   "$defs": {
+    "AWSSecret": {
+      "additionalProperties": false,
+      "description": "AWSSecret is a secret of AWS Secrets Manager or a parameter of the SSM Parameter Store, which Taito reads and writes with the aws command-line tool. The value goes to aws on stdin, and a file value must be text.",
+      "properties": {
+        "name": {
+          "description": "The name of the secret, or of the parameter, such as `/shop/prod/api-key`.",
+          "type": "string"
+        },
+        "parameterStore": {
+          "description": "Keeps the value in the SSM Parameter Store as a SecureString parameter, instead of in Secrets Manager.",
+          "type": "boolean"
+        },
+        "profile": {
+          "description": "The credential profile of the aws tool.",
+          "pattern": "^\\S*$",
+          "type": "string"
+        },
+        "region": {
+          "description": "The AWS region of the secret, such as `eu-west-1`.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "name"
+      ],
+      "type": "object"
+    },
+    "AWSSecretOverlay": {
+      "additionalProperties": false,
+      "description": "AWSSecret is a secret of AWS Secrets Manager or a parameter of the SSM Parameter Store, which Taito reads and writes with the aws command-line tool. The value goes to aws on stdin, and a file value must be text.",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the secret, or of the parameter, such as `/shop/prod/api-key`."
+        },
+        "parameterStore": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Keeps the value in the SSM Parameter Store as a SecureString parameter, instead of in Secrets Manager."
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "pattern": "^\\S*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The credential profile of the aws tool."
+        },
+        "region": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The AWS region of the secret, such as `eu-west-1`."
+        }
+      },
+      "type": "object"
+    },
     "CloudRun": {
       "additionalProperties": false,
       "description": "CloudRun selects the Google Cloud Run services of a project.",
@@ -2781,11 +2863,19 @@
     },
     "Secret": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored. Set exactly one provider. Google and Kubernetes are remote stores, which a command reaches only when `--env` is given; `file` is local.",
+      "description": "Secret tells where the value of a secret is stored, and how `taito secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
+        "aws": {
+          "$ref": "#/$defs/AWSSecret",
+          "description": "Stores the value in AWS Secrets Manager, or in the SSM Parameter Store with `parameterStore`."
+        },
         "file": {
           "$ref": "#/$defs/FileSecret",
           "description": "Stores the value in a file of the project, such as one under the `secrets` directory that Taito CLI 1.x uses for the local environment. Keep the file out of Git."
+        },
+        "generate": {
+          "$ref": "#/$defs/SecretGenerate",
+          "description": "Tells how `taito secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters, and `--all` leaves the secret out."
         },
         "google": {
           "$ref": "#/$defs/GoogleSecret",
@@ -2798,10 +2888,84 @@
       },
       "type": "object"
     },
+    "SecretGenerate": {
+      "additionalProperties": false,
+      "description": "SecretGenerate tells how `taito secret generate` makes the value of a secret.",
+      "properties": {
+        "length": {
+          "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. A UUID takes none.",
+          "maximum": 4096,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "description": "The kind of value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; or `manual`, a value that you type twice, without echo, in a terminal.",
+          "enum": [
+            "string",
+            "words",
+            "uuid",
+            "manual"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "SecretGenerateOverlay": {
+      "additionalProperties": false,
+      "description": "SecretGenerate tells how `taito secret generate` makes the value of a secret.",
+      "properties": {
+        "length": {
+          "anyOf": [
+            {
+              "maximum": 4096,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. A UUID takes none."
+        },
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "string",
+                "words",
+                "uuid",
+                "manual"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The kind of value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; or `manual`, a value that you type twice, without echo, in a terminal."
+        }
+      },
+      "type": "object"
+    },
     "SecretOverlay": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored. Set exactly one provider. Google and Kubernetes are remote stores, which a command reaches only when `--env` is given; `file` is local.",
+      "description": "Secret tells where the value of a secret is stored, and how `taito secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
+        "aws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AWSSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stores the value in AWS Secrets Manager, or in the SSM Parameter Store with `parameterStore`."
+        },
         "file": {
           "anyOf": [
             {
@@ -2812,6 +2976,17 @@
             }
           ],
           "description": "Stores the value in a file of the project, such as one under the `secrets` directory that Taito CLI 1.x uses for the local environment. Keep the file out of Git."
+        },
+        "generate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecretGenerateOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tells how `taito secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters, and `--all` leaves the secret out."
         },
         "google": {
           "anyOf": [

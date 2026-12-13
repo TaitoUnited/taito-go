@@ -171,13 +171,35 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 
 			for _, env := range []string{"local", "dev"} {
 				out := invokeRemote(t, insert("--env", env, "--plan")...)
+				message := errorText(out.err)
 
-				if message := errorText(out.err); strings.Contains(message, "pass --env") {
+				// Local refuses what it inherits from the base, which dev
+				// shares: the secret in Google Secret Manager, and the
+				// databases that dev reaches the same way.
+				if env == "local" && inheritedByLocal[name] {
+					if !strings.Contains(message, "which local inherits from the base settings like dev does") || len(out.runner.Calls) != 0 {
+						t.Errorf("--env local: %q", message)
+					}
+
+					continue
+				}
+
+				if strings.Contains(message, "pass --env") {
 					t.Errorf("--env %s: %q", env, message)
 				}
 			}
 		})
 	}
+}
+
+// inheritedByLocal are the commands of TestCommandsWithoutEnvNeverReachARemoteProvider
+// that local refuses with --env: their secret or database is the same in
+// dev. The Kubernetes ones differ, as dev has a namespace of its own.
+var inheritedByLocal = map[string]bool{
+	"secret read google-token": true, "secret write google-token": true,
+	"database connect cloud": true, "database create cloud": true, "database proxy cloud": true,
+	"database connect tunnel": true, "database proxy tunnel": true,
+	"database connect remote-password": true, "task run remote": true,
 }
 
 // invokeRemote runs args in a copy of remoteFixture with the files that the
@@ -335,7 +357,8 @@ func TestSecretFileStoreWorksWithoutEnv(t *testing.T) {
 
 	out = call("", "secret", "generate", "--plan", "--output", "json", "file-token")
 
-	if out.err != nil || !strings.Contains(out.stdout, `"operation":"write"`) || !strings.Contains(out.stdout, `"file":`) {
+	if out.err != nil || !strings.Contains(out.stdout, `"operation":"generate"`) || !strings.Contains(out.stdout, `"file":`) ||
+		!strings.Contains(out.stdout, `"method":"string of 40 characters"`) {
 		t.Errorf("json plan %q: %v", out.stdout, out.err)
 	}
 

@@ -22,7 +22,6 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/secret"
-	"github.com/TaitoUnited/taito-go/internal/secret/generate"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 	"github.com/TaitoUnited/taito-go/internal/workload"
 )
@@ -696,9 +695,10 @@ const secretEnvHelp = "Without --env, the command runs in local and refuses a se
 	"Kubernetes: pass --env to reach it, or --env local for a local cluster. A secret in a file needs none."
 
 func (app *App) secretCommands() []*cobra.Command {
-	var readFile, writeFile, kind string
-	var force, create, replace bool
-	var length int
+	var readFile, writeFile string
+	var force, create bool
+	var generating generateOptions
+	var deleting deleteOptions
 
 	return []*cobra.Command{
 		app.command(spec{
@@ -751,30 +751,67 @@ func (app *App) secretCommands() []*cobra.Command {
 			},
 		}),
 		app.command(spec{
-			use: "generate TARGET", short: "Store a random value as a secret",
-			long: "Generate creates a random value, from a cryptographically secure source, and stores it as a secret\n" +
-				"of taito.yaml without showing it. It creates the secret in its store when it is missing, like\n" +
-				"'taito secret write --create'. A secret that has a value is left alone and the command fails,\n" +
-				"unless --replace is given: use it to rotate a secret, and then restart or redeploy what reads the\n" +
-				"old value. The value is like that of 'taito random': a string of letters and digits with one\n" +
-				"symbol (40 characters), words joined with hyphens (6 words), or a UUID. --plan prints the\n" +
-				"provider command that stores the value, without creating one.\n\n" + secretEnvHelp,
-			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
+			use: "generate [TARGET ...]", short: "Store new values of secrets",
+			long: "Generate makes a new value for each secret that you name, or with --all for every secret with a\n" +
+				"generate setting in taito.yaml, and stores it without showing it. The generate setting of a secret\n" +
+				"tells how: a random string, words or UUID from a cryptographically secure source, or a value that\n" +
+				"you type twice, without echo, which needs a terminal. A secret without one gets a random string of\n" +
+				"40 characters; --type and --length override the setting for the secrets that you name. Generate\n" +
+				"creates a secret in its store when it is missing, like 'taito secret write --create'.\n\n" +
+				"A secret that has a value is left alone: with --all generate goes on with the others, and a secret\n" +
+				"that you name fails the command before anything is stored. --replace stores new values in their\n" +
+				"place, to rotate the secrets; then restart or redeploy what reads the old values. Outside the\n" +
+				"local environment, replacing a value asks for confirmation unless --yes is given; without a\n" +
+				"terminal, --yes is required. --plan lists the secrets with their methods and stores, without\n" +
+				"reading or making a value.\n\n" + secretEnvHelp,
+			args: cobra.ArbitraryArgs, targets: secretTargets, plan: true,
 			example: examples(
 				"# Give a new secret a random password of 40 characters",
 				"taito secret generate --env dev database-password",
+				"# Store a value for every secret of dev with a generate setting that has none",
+				"taito secret generate --env dev --all",
+				"# Rotate two secrets",
+				"taito secret generate --env dev --replace session-key api-token",
 				"# A passphrase of 8 words",
 				"taito secret generate --env dev --type words --length 8 backup-passphrase",
-				"# Replace the value of a secret that has one",
-				"taito secret generate --env dev --replace session-key",
+				"# List the secrets and their methods without storing anything",
+				"taito secret generate --env dev --all --plan",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&kind, "type", "string", "the kind of value: string, words or uuid")
-				flags.IntVar(&length, "length", 0, "the number of characters of a string, or of words (default 40 characters, 6 words)")
-				flags.BoolVar(&replace, "replace", false, "replace the value of a secret that has one")
+				flags.StringVar(&generating.kind, "type", "string", "the kind of value for the named secrets: string, words, uuid or manual")
+				flags.IntVar(&generating.length, "length", 0,
+					"the number of characters of a string, or of words, or the shortest manual value (default 40 characters, 6 words, 8)")
+				flags.BoolVar(&generating.replace, "replace", false, "replace the values of secrets that have one")
+				flags.BoolVar(&generating.all, "all", false, "every secret with a generate setting")
+				flags.BoolVar(&generating.yes, "yes", false, "confirm replacing values without asking")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
-				return app.generateSecret(cmd, args[0], kind, length, replace)
+				return app.generateSecrets(cmd, args, generating)
+			},
+		}),
+		app.command(spec{
+			use: "remove [TARGET ...]", short: "Delete secrets from their stores",
+			long: "Remove deletes the value of each secret that you name, or with --all of every secret of the\n" +
+				"environment, from its store: a Google Secret Manager secret with all of its versions, the key of a\n" +
+				"Kubernetes secret, which keeps its other keys, an AWS Secrets Manager secret, which AWS keeps for\n" +
+				"its recovery window of 30 days, a parameter of the SSM Parameter Store, or a file. A secret without\n" +
+				"a value is skipped. --all leaves out a secret that another environment has in the same store, and\n" +
+				"says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
+				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretEnvHelp,
+			args: cobra.ArbitraryArgs, targets: secretTargets, plan: true,
+			example: examples(
+				"taito secret remove --env dev old-api-token",
+				"# Delete every secret of a pull request environment",
+				"taito secret remove --env pr-12 --all --yes",
+				"# Show what would be deleted",
+				"taito secret remove --env dev --all --plan",
+			),
+			flags: func(flags *pflag.FlagSet) {
+				flags.BoolVar(&deleting.all, "all", false, "every secret of the environment that no other environment shares")
+				flags.BoolVar(&deleting.yes, "yes", false, "confirm the deletion without asking")
+			},
+			run: func(cmd *cobra.Command, args []string) error {
+				return app.deleteSecrets(cmd, args, deleting)
 			},
 		}),
 	}
@@ -837,62 +874,6 @@ func (app *App) planSecret(cmd *cobra.Command, config project.Effective, alias s
 	}
 
 	return app.execute(cmd.Context(), config, []process.Command{step})
-}
-
-// generateSecret stores a random value as the secret with the given alias.
-// It never prints the value.
-func (app *App) generateSecret(cmd *cobra.Command, alias, kind string, length int, replace bool) error {
-	var size []string
-
-	if cmd.Flags().Changed("length") {
-		size = []string{strconv.Itoa(length)}
-	}
-
-	// The generator also checks the options, so a plan generates a value
-	// too, which it does not use.
-	value, err := generate.Random(kind, size)
-
-	switch {
-	case err == nil:
-	case !slices.Contains([]string{"string", "words", "uuid"}, kind):
-		return usageErrorf(cmd, "--type %s: %v", kind, err)
-	case len(size) > 0:
-		return usageErrorf(cmd, "--length %d: %v", length, err)
-	default:
-		return err
-	}
-
-	config, err := app.resolve()
-
-	if err != nil {
-		return err
-	}
-
-	if app.plan {
-		return app.planSecret(cmd, config, alias, true)
-	}
-
-	providers := app.providers()
-
-	if !replace {
-		_, found, err := providers.FindSecret(cmd.Context(), config, alias)
-
-		if err != nil {
-			return err
-		}
-
-		if found {
-			return fmt.Errorf("secret %q has a value; pass --replace to store a new one", alias)
-		}
-	}
-
-	if err := providers.WriteSecret(cmd.Context(), config, alias, []byte(value), true); err != nil {
-		return err
-	}
-
-	_, err = fmt.Fprintf(app.Stderr, "Stored a new value of secret %q.\n", alias)
-
-	return err
 }
 
 func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create bool) error {

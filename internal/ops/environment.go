@@ -2,6 +2,9 @@ package ops
 
 import (
 	"fmt"
+	"net"
+	"strconv"
+	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
@@ -31,18 +34,67 @@ func secretRef(config project.Effective, alias, purpose string) (project.Secret,
 		return project.Secret{}, fmt.Errorf("configure secret target %q in %s", alias, config.Path)
 	}
 
-	if store := ref.RemoteStore(); store != "" && config.Implicit {
+	store := ref.RemoteStore()
+
+	if store != "" && config.Implicit {
 		return project.Secret{}, EnvironmentRequired{Reason: fmt.Sprintf("secret %q is stored in %s", alias, store), Purpose: purpose}
 	}
 
+	if store != "" && inheritedByLocal(config, ref.Inherited, ref.SharedWith) {
+		return project.Secret{}, InheritedByLocal{
+			What:    fmt.Sprintf("secret %q is stored in %s", alias, store),
+			Shared:  ref.SharedWith,
+			Fix:     "give it a file entry under environments.local.secrets, or set its store there",
+			Purpose: purpose,
+		}
+	}
+
 	return ref, nil
+}
+
+// inheritedByLocal reports whether a remote secret or database of config
+// is one that local takes from the base settings, which other
+// environments share.
+func inheritedByLocal(config project.Effective, inherited bool, shared string) bool {
+	return config.Environment == project.LocalEnvironment && inherited && shared != ""
+}
+
+// InheritedByLocal is the error of a command in local that would reach a
+// remote secret or database that local inherits from the base settings
+// and shares with another environment, such as the base of a migrated
+// project, whose settings are those of dev: local would use the secret or
+// the database of that environment. Local reaches a remote store only for
+// what environments.local sets itself.
+type InheritedByLocal struct {
+	// What is remote, such as `secret "x" is stored in Google Secret
+	// Manager`.
+	What string
+	// Shared names the environments that share it.
+	Shared string
+	// Fix tells what to set under environments.local.
+	Fix string
+	// Purpose is what the command does with it, such as "read it".
+	Purpose string
+}
+
+func (err InheritedByLocal) Error() string {
+	first, _, _ := strings.Cut(err.Shared, ", ")
+
+	return fmt.Sprintf("%s, which local inherits from the base settings like %s does; %s, or pass --env %s to %s",
+		err.What, err.Shared, err.Fix, first, err.Purpose)
 }
 
 // CheckSecret fails like the commands that read the secret with the given
 // alias would, for a plan that does not read it: the secret is not
 // configured, or it is in a remote store and the command has no --env.
 func CheckSecret(config project.Effective, alias string) error {
-	_, err := secretRef(config, alias, "read it")
+	return CheckSecretFor(config, alias, "read it")
+}
+
+// CheckSecretFor is CheckSecret for a command that does what purpose
+// tells with the secret, such as "write it".
+func CheckSecretFor(config project.Effective, alias, purpose string) error {
+	_, err := secretRef(config, alias, purpose)
 
 	return err
 }
@@ -51,9 +103,25 @@ func CheckSecret(config project.Effective, alias string) error {
 // through a Cloud SQL or Kubernetes proxy or an SSH tunnel. A database that Taito reaches
 // directly, at a remote host without a proxy, it cannot tell from a local
 // one.
+//
+// In local, explicit or not, it also fails for a remote database that
+// local inherits from the base settings and that another environment
+// reaches too, such as a database at a remote host that the base of a
+// migrated project, whose settings are those of dev, reaches directly.
 func localDatabase(config project.Effective, alias string, db project.Database) error {
 	if proxy := db.RemoteProxy(); proxy != "" && config.Implicit {
 		return EnvironmentRequired{Reason: fmt.Sprintf("database %q is reached through %s", alias, proxy), Purpose: "reach it"}
+	}
+
+	if db.Remote() && inheritedByLocal(config, db.Inherited, db.SharedWith) {
+		host, port := db.ClientEndpoint()
+
+		return InheritedByLocal{
+			What:    fmt.Sprintf("database %q at %s is remote", alias, net.JoinHostPort(host, strconv.Itoa(port))),
+			Shared:  db.SharedWith,
+			Fix:     "give local a database of its own under environments.local.databases",
+			Purpose: "reach it",
+		}
 	}
 
 	return nil

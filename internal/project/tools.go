@@ -140,6 +140,10 @@ func (config Effective) Clouds() []CloudUse {
 		if config.Secrets[alias].Google != nil {
 			add(ToolsGCP, "secrets."+alias+".google")
 		}
+
+		if config.Secrets[alias].AWS != nil {
+			add(ToolsAWS, "secrets."+alias+".aws")
+		}
 	}
 
 	if kubernetes := config.Kubernetes; kubernetes != nil {

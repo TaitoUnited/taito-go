@@ -447,8 +447,8 @@ func TestGCPPublishAssetsCopiesTheFunctionPackage(t *testing.T) {
 	}
 
 	want := [][]string{
-		{"gsutil", "cp", "./tmp/web.zip", "gs://acme-functions/packages/abc123/web.zip"},
-		{"gsutil", "cp", "./tmp/web.zip", "gs://acme-functions/packages/abc123-untested/web.zip"},
+		{"gcloud", "storage", "cp", "./tmp/web.zip", "gs://acme-functions/packages/abc123/web.zip"},
+		{"gcloud", "storage", "cp", "./tmp/web.zip", "gs://acme-functions/packages/abc123-untested/web.zip"},
 	}
 
 	if calls := runnerOf(step).Calls; len(calls) != len(want) ||
@@ -484,7 +484,7 @@ func TestGCPPublishAssetsCopiesStaticContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := runnerOf(step).Lines(); !slices.Equal(got, []string{"gsutil cp -r ./tmp/web/service gs://acme-assets/assets/abc123/web"}) {
+	if got := runnerOf(step).Lines(); !slices.Equal(got, []string{"gcloud storage cp --recursive ./tmp/web/service gs://acme-assets/assets/abc123/web"}) {
 		t.Fatalf("static content: ran %q", got)
 	}
 
@@ -496,7 +496,7 @@ func TestGCPPublishAssetsCopiesStaticContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := runnerOf(step).Lines(); !slices.Equal(got, []string{"gsutil cp -r ./tmp/web/service gs://acme-assets/assets/abc123-untested/web"}) {
+	if got := runnerOf(step).Lines(); !slices.Equal(got, []string{"gcloud storage cp --recursive ./tmp/web/service gs://acme-assets/assets/abc123-untested/web"}) {
 		t.Fatalf("untested tag: ran %q", got)
 	}
 }

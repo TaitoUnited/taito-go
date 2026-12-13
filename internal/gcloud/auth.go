@@ -1,4 +1,4 @@
-// Package gcloud drives the gcloud and gsutil command-line clients.
+// Package gcloud drives the gcloud command-line client.
 package gcloud
 
 import (

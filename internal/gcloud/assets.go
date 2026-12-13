@@ -7,6 +7,9 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
+// Assets copies the packages of functions or the static content of a
+// target to a Cloud Storage bucket, with gcloud storage, for the image tag
+// and for its -untested tag.
 type Assets struct {
 	Target      string
 	Type        string
@@ -23,14 +26,14 @@ func (assets Assets) Commands(directory string) ([]process.Command, error) {
 	}
 
 	source, destination := "./tmp/"+assets.Target+".zip", assets.Target+".zip"
-	arguments := []string{"gsutil", "cp"}
+	arguments := []string{"gcloud", "storage", "cp"}
 
 	switch assets.Type {
 	case "function":
 	case "static_content":
 		source, destination = "./tmp/"+assets.Target+"/service", assets.Target
 
-		arguments = append(arguments, "-r")
+		arguments = append(arguments, "--recursive")
 	default:
 		return nil, fmt.Errorf("invalid Google Cloud asset type %q", assets.Type)
 	}

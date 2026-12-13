@@ -1,0 +1,65 @@
+---
+title: "Fix 'defaults never make local reach another computer'"
+description: You see this error when a defaults file or taito.user.yaml gives local a remote database or secret.
+---
+
+`local` is the environment of every command without `--env`, and Taito keeps
+it on your computer. A defaults file, such as `~/.taito/defaults.yaml` or the
+organization defaults, fills in settings, but it cannot make a database or a
+secret of `local` remote, and neither can your `taito.user.yaml`. The commands
+for `local` stop with an error that names the file and the line:
+
+```text
+taito: /home/me/.taito/defaults.yaml:3:3: database "analytics" of local is remote (a Cloud SQL proxy), which the user defaults set; defaults and taito.user.yaml never make local reach another computer: set databases.analytics for local in taito.yaml, or use --env with an environment that has it
+```
+
+A database counts as remote when the commands reach it through a Cloud SQL,
+Kubernetes or SSH proxy, or at a host name with a domain. A secret counts as
+remote in Google Secret Manager, AWS or Kubernetes. Commands with `--env` of
+another environment still work.
+
+## The defaults are meant for remote environments
+
+Move the entry under the environments that use it. In organization defaults,
+which have no environments, give `local` its own value in each project, or
+leave the entry out of the defaults:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    databases:
+      analytics:
+        dialect: postgres
+        host: 127.0.0.1
+        port: 5432
+        name: analytics
+        user: reader
+        proxy:
+          cloudSQL:
+            project: acme-dev
+            region: europe-west1
+            instance: common
+```
+
+## You want local to use the remote database
+
+Set it for `local` in `taito.yaml`, where the whole team sees it, or run the
+command with `--env` of the environment that has it:
+
+```sh
+taito database connect analytics --env dev
+```
+
+## The value comes from taito.user.yaml
+
+Remove the entry from `taito.user.yaml`. That file changes `local` for you
+only, and must keep it on your computer. Run `taito config explain` to see
+which file sets each value.
+
+## Next steps
+
+- [User and organization defaults](/guides/configure/user-and-organization-defaults/):
+  the files and their order.
+- [Environments](/concepts/environments/): why `local` never reaches a remote
+  environment without `--env`.
+- [`taito config`](/reference/cli/config/): the reference.

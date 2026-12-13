@@ -1,92 +1,250 @@
 ---
 title: User and organization defaults
-description: Share settings between projects with a remote plugin or a project template.
+description: Share settings between the projects of an organization, keep your own defaults, and override local for yourself.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Share tasks and settings between the projects of your organization with a
-plugin, or start new projects from a template. `taito.yaml` is self-contained:
-the commands in `taito --help` read only the project's own `taito.yaml`, and
-no user or organization file adds defaults to it.
-
-<Aside type="caution">
-  There is no `~/.taito/taito.yaml` or organization-level `taito.yaml`. Values
-  that Taito CLI 1.x projects kept in `~/.taito/taito-config.sh`, such as a
-  default cloud project or registry, must be written into each project's
-  `taito.yaml`, or provided by a shared plugin.
-</Aside>
-
-The Taito CLI 1.x commands still read user and organization configuration
-files. See [Taito CLI 1.x configuration files](#taito-cli-1x-configuration-files).
+Put the settings that every project of your organization repeats, such as
+tool versions, the Kubernetes context of a zone or common links, in one
+organization defaults file. Keep your own defaults in `~/.taito/defaults.yaml`,
+and change `local` for yourself in `taito.user.yaml`. `taito.yaml` is merged
+onto the defaults, so a project sets only what differs.
 
 ## Before you start
 
 - Read [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) and
-  [Providers and plugins](/concepts/providers-and-plugins/).
+  [Environments](/concepts/environments/).
 
-## Choose a plugin or a template
+## How the files are merged
 
-- **A remote plugin** shares behavior and settings that change over time:
-  steps, hooks and tasks. Each project pins the version it uses, and upgrades
-  by changing the pin.
-- **A project template** shares a starting point: the sections of
-  `taito.yaml`, CI/CD and infrastructure. The values are copied into the new
-  project once, so later changes to the template do not reach existing
-  projects. See [Project templates](/extend/templates/).
+Taito reads these files, in this order. A later file overrides an earlier one:
 
-## Share settings with a remote plugin
+| Order | File                                        | Scope                                    | Read in CI/CD |
+| ----- | ------------------------------------------- | ---------------------------------------- | ------------- |
+| 1     | `~/.taito/defaults.yaml`                    | Your defaults for every project.         | No            |
+| 2     | The file that `defaults.organization` names | The defaults that the project chooses.   | Yes           |
+| 3     | `taito.yaml`, its base settings             | The project.                             | Yes           |
+| 4     | `taito.yaml`, `environments.NAME`           | One environment, with what it `extends`. | Yes           |
+| 5     | `taito.user.yaml` next to `taito.yaml`      | Your own settings for `local` only.      | No            |
 
-A remote plugin shares tasks, workflow steps, hooks and typed settings between
-projects.
+They merge the way environments do: mappings merge key by key, `null` removes
+a setting, and lists, such as `plugins`, replace the earlier list. For example,
+with these two files every environment of the project gets the Terraform
+version of the organization, and `local` gets your own link on top:
+
+```yaml title="taito/organization-defaults.yaml"
+version: 1
+tools:
+  versions:
+    terraform: 1.9.8
+kubernetes:
+  context: gke_acme-dev_europe-west1_common
+  namespace: ${project.name}-${env.name}
+```
+
+```yaml title="taito.yaml"
+version: 1
+name: shop
+defaults:
+  organization: taito/organization-defaults.yaml
+environments:
+  prod:
+    kubernetes:
+      context: gke_acme-prod_europe-west1_common
+```
+
+`--env prod` resolves to the namespace `shop-prod` in the context of `prod`.
+A defaults file is `version: 1` and any section of `taito.yaml` except `name`,
+`defaults`, `environments`, `zone` and `legacy`, which make the project what it
+is. Variables, such as `${project.name}` and `${env.name}`, take the values of
+the project and the environment that is being resolved, and paths are relative
+to the project root, as in `taito.yaml`.
+
+## Choose the right file
+
+- **`~/.taito/settings.yaml`** says how Taito runs on your computer, not what a
+  project is: `tools.mode`, `tools.image` and `tools.network`. See
+  [Containers and tools](/concepts/containers-and-tools/).
+- **Organization defaults** hold project settings that your projects share:
+  tool versions, the tools image, the context and namespace pattern of a zone,
+  shared links and plugins. CI/CD reads them, so they are part of the project.
+- **`~/.taito/defaults.yaml`** holds your defaults for project settings that no
+  project or organization sets, such as a link to your team's handbook. CI/CD
+  does not read it.
+- **`taito.user.yaml`** changes `local` of one project for you, such as the
+  port of a local database. It replaces `taito-user-config.sh` of Taito CLI
+  1.x.
+
+## Share organization defaults
 
 <Steps>
 
-1. Create a plugin in a repository of your organization, with a
-   `taito-plugin.yaml` that declares the settings and tasks to share. See
-   [Writing a plugin](/extend/plugins/).
+1. Write the defaults file. Keep it in a repository of your organization, or
+   in the project itself, such as in a Git submodule:
 
-2. List the plugin in the `plugins` section of each project, pinned to a tag
-   or commit, and give the project-specific settings:
-
-   ```yaml title="taito.yaml"
-   plugins:
-     - path: git+ssh://git@github.com/acme/taito-plugins.git#v1.4.0:defaults
-       settings:
-         team: payments
+   ```yaml title="defaults.yaml"
+   version: 1
+   tools:
+     versions:
+       terraform: 1.9.8
+       helm: 3.15.4
+   links:
+     handbook:
+       url: https://handbook.example.com
    ```
 
-3. Fetch the plugin and check the configuration:
+2. Check the file by itself:
 
-   ```bash
-   taito extension fetch
+   ```sh
+   taito config validate --defaults defaults.yaml
+   ```
+
+   ```text
+   Valid defaults: defaults.yaml
+   ```
+
+3. Name it in each project. A remote source is pinned like a
+   [remote plugin](/extend/remote-plugins/), and names the file after its
+   colon:
+
+   ```yaml title="taito.yaml" {3-4}
+   version: 1
+   name: shop
+   defaults:
+     organization: git+https://github.com/acme/taito-defaults.git#v3.1.0:defaults.yaml
+   ```
+
+   Taito fetches the source into the cache of remote plugins the first time a
+   command needs it. A project upgrades by changing the pin.
+
+4. Check the merged configuration:
+
+   ```sh
    taito config validate
    ```
 
-   `taito config validate` prints `Valid configuration:` and the path of the
-   file.
-
-4. List the tasks of the plugin. They appear as `PLUGIN.TASK`:
-
-   ```bash
-   taito task list
+   ```text
+   Valid configuration: /home/me/shop/taito.yaml
+     with organization defaults: /home/me/.taito/plugins/…/defaults.yaml
    ```
 
 </Steps>
 
-Plugin settings can have defaults in the manifest, so projects set only what
-differs. You override them per environment with
-`environments.NAME.plugins.PLUGIN.settings`. See
-[Plugin settings and environments](/extend/plugin-settings/) and
-[Remote plugins](/extend/remote-plugins/).
+Organization defaults are trusted like a remote plugin: they can add tasks and
+plugins to every project that names them. Pin a tag or a commit that your
+organization controls.
 
-To move branch and tag pins to their current commits, run
-`taito extension fetch --update`.
+## Keep your own defaults
+
+Create `~/.taito/defaults.yaml` in the same format:
+
+```yaml title="~/.taito/defaults.yaml"
+version: 1
+links:
+  handbook:
+    url: https://handbook.example.com/payments
+```
+
+Every project that does not set `links.handbook` itself now has the link in
+`taito links`. Set `TAITO_USER_DEFAULTS` to the path of another file to read
+that one instead, or to `none` to read none. If `TAITO_HOME` is set, Taito
+reads `.taito/defaults.yaml` there.
+
+To draft the file from the `~/.taito/taito-config.sh` of Taito CLI 1.x, see
+[Taito CLI 1.x configuration files](#taito-cli-1x-configuration-files).
+
+## Override local for yourself
+
+Create `taito.user.yaml` next to `taito.yaml`, and add it to `.gitignore`:
+
+```yaml title="taito.user.yaml"
+version: 1
+databases:
+  database:
+    port: 6001
+```
+
+It applies to `local` only, after `environments.local`, so `--env dev` is not
+affected. It cannot set `plugins`, which every environment shares, and of the
+`legacy` section only `legacy.variables`, the variables that the `taito
+compose` commands give Docker Compose. The Taito CLI 1.x commands keep reading
+`taito-user-config.sh` instead. `taito config validate` warns when Git does not
+ignore the file.
+
+## Make the configuration the same for everyone
+
+To read neither `~/.taito/defaults.yaml` nor `taito.user.yaml` in a project,
+turn the developer's files off:
+
+```yaml title="taito.yaml" {2-3}
+version: 1
+defaults:
+  user: false
+```
+
+Then every developer and CI/CD resolve the same configuration, from
+`taito.yaml` and the organization defaults.
+
+## Defaults in CI/CD
+
+In CI/CD, Taito reads only `taito.yaml` and the organization defaults that it
+names, so that a pipeline resolves the same configuration on every runner.
+Taito counts as running in CI/CD when `CI` is `true`, as most CI services set
+it, or when `taito_mode` is `ci`.
+
+- To give a pipeline user defaults anyway, set `TAITO_USER_DEFAULTS` to the
+  path of a file in the repository or the runner image. A missing file is
+  then an error.
+- To see locally what CI/CD resolves, run
+  `taito_mode=ci taito config explain --env dev`.
+
+## Check where a value comes from
+
+`taito config explain` lists the files that it merged and the settings that
+each defaults file set. The other settings come from `taito.yaml`:
+
+```sh
+taito config explain --env dev
+```
+
+```text
+Configuration          /home/me/shop/taito.yaml
+Version                1
+Environment            dev
+Project                shop
+User defaults          /home/me/.taito/defaults.yaml
+  Sets                 links.handbook.url
+Organization defaults  /home/me/shop/taito/organization-defaults.yaml
+  Sets                 kubernetes.context, kubernetes.namespace, tools.versions.terraform
+```
+
+With `--output json`, `layers` lists the files and `origins` maps each setting
+that a defaults file set, such as `tools.versions.terraform`, to its file.
+
+## What defaults cannot change
+
+Defaults fill in settings; they never weaken the rules that keep `local` on
+your computer:
+
+- **`local` stays local.** A database or secret of `local` that is remote only
+  because of `~/.taito/defaults.yaml`, the organization defaults or
+  `taito.user.yaml`, such as one through a Cloud SQL proxy or in Google Secret
+  Manager, is an error that names the file and line. Set it for `local` in
+  `taito.yaml`, or use `--env`.
+- **`compose.host` is never in the base settings or `local`**, also not
+  through a defaults file.
+- **A command without `--env` still runs in `local`**, and the rules for
+  secrets and databases that `local` shares with other environments apply to
+  the merged configuration.
+
+Problems in a defaults file name that file, such as
+`/home/me/.taito/defaults.yaml:3:3: field verions is not allowed here`.
 
 ## Taito CLI 1.x configuration files
 
-The Taito CLI 1.x commands (those not in `taito --help`) read these files, in
-this order. Later files override earlier ones:
+The Taito CLI 1.x commands (those not in `taito --help`) read their own files,
+in this order:
 
 | File                                                | Scope                              |
 | --------------------------------------------------- | ---------------------------------- |
@@ -95,56 +253,60 @@ this order. Later files override earlier ones:
 | `taito.yaml` `legacy` section, or `taito-config.sh` | The project.                       |
 | `taito-user-config.sh` in the project root          | Your own settings for one project. |
 
-### Select an organization
+They read the organization defaults through `taito.yaml`, but not
+`~/.taito/defaults.yaml` or `taito.user.yaml`. The `taito compose` commands
+also apply the literal assignments of `taito-user-config.sh` in `local`, and
+`taito config validate` suggests moving them to `taito.user.yaml`.
 
-Select an organization with the launcher option at the start of the command
-line. It works only for Taito CLI 1.x commands:
+### Draft your user defaults
 
-```bash
-taito -o acme COMMAND
-```
+`taito config migrate --user-defaults` runs `~/.taito/taito-config.sh` and
+prints a draft of `~/.taito/defaults.yaml`; `--write` writes it. The 1.x file
+holds settings of the 1.x runtime (`taito_image`, `taito_global_plugins`), of
+project templates (`template_default_*`) and of single projects, none of which
+belong in the user defaults, so the draft lists each setting, without its
+value, with what to do with it.
 
-A missing organization file is an error: `ERROR: Taito config file not found`.
-For the commands in `taito --help`, `-o` means `--output` instead.
+`taito config migrate` of a project reads `~/.taito/taito-config.sh` before the
+project's `taito-config.sh`, as the runtime does, and leaves out settings that
+only the user file sets. Use `--no-user-config` to ignore the user file.
 
-### Settings of the compatibility runtime
+### Select a 1.x organization
+
+`taito -o acme COMMAND` selects `~/.taito/taito-config-acme.sh` for Taito CLI
+1.x commands only. A missing organization file is an error:
+`ERROR: Taito config file not found`. For the commands in `taito --help`, `-o`
+means `--output`; their organization defaults come from `defaults.organization`.
 
 `~/.taito/taito-config.sh` also sets options of the compatibility runtime
 itself, such as `taito_image` for the tools image, and the global plugins and
-extensions (`taito_global_plugins`, `taito_global_extensions`).
-
-`taito extension fetch` downloads the git and archive extensions of
-`taito_global_extensions` and of the project's `taito_extensions` into
-`~/.taito/extensions`. Nothing downloads them when a command runs. A git extension such as
-`git@github.com:acme/taito-extensions.git/global` is cloned to
-`~/.taito/extensions/taito-extensions`, and the runtime loads the extension
-from its folder, `~/.taito/extensions/taito-extensions/global`.
-`taito doctor` shows which extensions it finds there.
-
-### User files and config migrate
-
-`taito config migrate` reads `~/.taito/taito-config.sh` before the project's
-`taito-config.sh`, as the runtime does. It leaves out settings that only the
-user file sets, because the runtime still reads that file. Use
-`--no-user-config` to ignore the user file.
+extensions (`taito_global_plugins`, `taito_global_extensions`). `taito upgrade`
+downloads the git and archive extensions of `taito_global_extensions` into
+`~/.taito/extensions`; `taito doctor` shows which extensions it finds there.
 
 ## Troubleshooting
 
-- **A Taito CLI 1.x command and a `taito --help` command disagree about a
-  value.** The 1.x command may get it from `~/.taito/taito-config.sh` or
-  `taito-user-config.sh`. Move the value into `taito.yaml`.
+- **`environments cannot be set in the user defaults; set it in taito.yaml`**
+  A defaults file holds base settings only. Move environments to `taito.yaml`.
+- **`database "database" of local is remote (a Cloud SQL proxy), which the
+user defaults set`** See
+  [Fix "defaults never make local reach another computer"](/kb/defaults-make-local-remote/).
+- **`${project.name} needs the name of the project`** A defaults file uses the
+  variable, and the project has no `name`. Add `name` to `taito.yaml`.
+- **A value differs between your computer and CI/CD.** Your
+  `~/.taito/defaults.yaml` or `taito.user.yaml` sets it. Run
+  `taito config explain` to see which file.
 - **`unknown output format "acme" (use text or json)`** `-o` after a command
   name is `--output`. Put `-o ORGANIZATION` first, and only for Taito CLI 1.x
   commands.
 
 ## Next steps
 
-- [Remote plugins](/extend/remote-plugins/): pin, fetch and update a shared
-  plugin.
-- [Plugin settings and environments](/extend/plugin-settings/): declare
-  settings with defaults.
+- [Environment overrides](/guides/configure/environment-overrides/): the merge
+  rules and the variables.
+- [Validate and explain configuration](/guides/configure/validate-and-explain/):
+  check the merged configuration.
 - [Migrate to the Go version](/legacy/migrate/): move values out of
   `taito-config.sh`.
-- [`plugins`](/reference/config/plugins/),
-  [`legacy`](/reference/config/legacy/) and
-  [`taito extension`](/reference/cli/extension/): the reference.
+- [`defaults`](/reference/config/defaults/) and
+  [`name`](/reference/config/name/): the reference.

@@ -175,13 +175,27 @@ an `if`, ends the reading; Taito names each such line in a warning:
 taito: /home/me/example/taito-user-config.sh line 4: not an assignment; the lines from here on are not read; Docker Compose gets only literal assignments of this file, NAME=value; move the setting into taito.yaml, or set it in your shell
 ```
 
-The other commands, such as `taito database connect`, read only
-`taito.yaml`: a database port that you change in `taito-user-config.sh`
-reaches Docker Compose, but not them.
+The other commands, such as `taito database connect`, do not read
+`taito-user-config.sh`: a database port that you change there reaches Docker
+Compose, but not them. Move your settings to `taito.user.yaml`, which every
+command reads for `local`: typed settings, such as `databases.NAME.port`,
+and the variables that Compose gets, under `legacy.variables`:
+
+```yaml title="taito.user.yaml"
+version: 1
+legacy:
+  variables:
+    db_database_port: '6001'
+```
+
+`taito config validate` reminds you while `taito-user-config.sh` exists. See
+[Override local for yourself](/guides/configure/user-and-organization-defaults/#override-local-for-yourself).
 
 `~/.taito/taito-config.sh` and the organization settings of 1.x are not
-read. `taito config migrate` writes the project settings as they are after
-`~/.taito/taito-config.sh`, and leaves out what only that file sets.
+read; the Go commands read `~/.taito/defaults.yaml` and the organization
+defaults of `taito.yaml` instead. `taito config migrate` writes the project
+settings as they are after `~/.taito/taito-config.sh`, and leaves out what
+only that file sets.
 
 The commands run in `local`, as the `docker-compose` plugin of Taito CLI 1.x
 did. Without `--env` and with `--env local` they are the same:

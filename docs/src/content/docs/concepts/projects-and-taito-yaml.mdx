@@ -58,6 +58,8 @@ project uses.
 | Section        | Describes                                                       | Used by                                   |
 | -------------- | --------------------------------------------------------------- | ----------------------------------------- |
 | `version`      | The file format. Always `1`.                                    | Every command                             |
+| `name`         | The name of the project, `${project.name}` in settings.         | Settings, tasks (`TAITO_PROJECT`)         |
+| `defaults`     | The organization defaults, and whether your own files apply.    | Every command                             |
 | `compose`      | The Docker Compose project and its services.                    | `taito compose`                           |
 | `kubernetes`   | The cluster context, namespace and workloads.                   | `taito kubernetes`, Helm, secrets         |
 | `cloudRun`     | The Google Cloud project, region and Cloud Run services.        | `taito cloud-run`                         |
@@ -115,6 +117,10 @@ project root too. Paths inside the files that a tool reads, such as the
 
 - **[Environments](/concepts/environments/):** the top-level sections are the
   base settings, and `environments.NAME` overrides them for `--env NAME`.
+- **[Defaults](/guides/configure/user-and-organization-defaults/):** the base
+  settings are merged onto your `~/.taito/defaults.yaml` and the organization
+  defaults that `defaults` names, and your `taito.user.yaml` overrides `local`
+  last. `taito config explain` names the file of each value.
 - **[Targets](/concepts/targets/):** the names inside the sections, such as
   `app` in `databases.app`, are what commands take as their target argument.
 - **[Providers and plugins](/concepts/providers-and-plugins/):** sections such

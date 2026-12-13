@@ -205,7 +205,9 @@ deployments:
 ```
 
 `--dry-run` skips task steps; use `--plan` to preview them. The task gets the
-name of the selected environment in `TAITO_ENV`. See
+name of the selected environment in `TAITO_ENV`, and the
+[`name`](/reference/config/name/) of the project, if `taito.yaml` sets one, in
+`TAITO_PROJECT`. See
 [the selected environment](/extend/tasks/#the-selected-environment).
 
 ## Provision from CI/CD

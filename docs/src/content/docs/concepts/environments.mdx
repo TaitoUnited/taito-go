@@ -183,11 +183,16 @@ the pattern starts from the base settings.
   `pr-*` and `pr-x-*` cannot both be defined. A pattern never matches
   `local`.
 - **Validation covers patterns.** `taito config validate` resolves each
-  pattern with `1` in place of the `*`, such as `pr-1`, and
-  `taito config explain --env pr-123` shows which pattern a name matched.
+  pattern with `1` in place of the `*`, such as `pr-1`, and warns when a
+  30-character name, such as `pr-` and 27 digits, breaks a limit, such as the
+  53 characters of a Helm release name. `taito config explain --env pr-123`
+  shows which pattern a name matched.
 
 `${env.name}` works in every environment and in the base settings, where it
-is `local`. Write `$${env.` for a literal `${env.`. See
+is `local`. `${project.name}` is the [`name`](/reference/config/name/) of the
+project, so `namespace: ${project.name}-${env.name}` works in any project,
+also in shared [organization defaults](/guides/configure/user-and-organization-defaults/).
+Write `$${env.` or `$${project.` for a literal `${env.` or `${project.`. See
 [Pull request environments in CI](/guides/ci-cd/pull-request-environments/)
 for the workflow that creates and removes them.
 

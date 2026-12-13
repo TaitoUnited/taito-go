@@ -55,16 +55,32 @@ taito: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace
 - The manifests of the plugins in `plugins`, their settings, and that the
   steps of version 2 plugins name known workflows and anchors.
 - The sources of remote plugins, and the manifests of those in the cache.
+- `taito.yaml` as merged with its
+  [defaults](/guides/configure/user-and-organization-defaults/):
+  `~/.taito/defaults.yaml`, the organization defaults and, for `local`,
+  `taito.user.yaml`. The output lists each file that it read, and a problem
+  names the file that it is in.
 
 In a Git repository, `validate` also warns, on stderr and under `warnings` in
 its JSON output, when Git does not ignore the file of a secret with a `file`
-store:
+store, or `taito.user.yaml`:
 
 ```text
 Git does not ignore secrets/local/x.secret, the file of secret "x", so its value would be committed; add it to .gitignore, such as with the line /secrets/
 ```
 
-A warning does not make the configuration invalid.
+It also warns when a pattern resolves with `pr-1` but not with a 30-character
+name, such as `pr-` and 27 digits, because a long real name would break a
+limit, such as the 53 characters of a Helm release name. A warning does not
+make the configuration invalid.
+
+To check a defaults file by itself, outside a project, name it with
+`--defaults`. It checks the keys, types and variables of the file; the rest is
+checked in each project that merges it:
+
+```bash
+taito config validate --defaults ~/.taito/defaults.yaml
+```
 
 <Aside>
   Other commands also validate, but only the base settings and the selected
@@ -129,10 +145,20 @@ Environment          pr-123
 Pattern              pr-*
 ```
 
+When defaults files are merged with `taito.yaml`, a line names each file, and
+a `Sets` line under it lists the settings that it set. With `--output json`,
+`layers` lists the files and `origins` maps those settings to their file:
+
+```text
+Project              example
+User defaults        /home/me/.taito/defaults.yaml
+  Sets               links.handbook.url
+```
+
 Without `--env`, the command explains `local`, as does `--env local`: the
-base settings with the overrides of `environments.local`, if it is defined.
-`config explain` only reads `taito.yaml`, so it works without `--env` even
-when `local` inherits remote settings.
+base settings with the overrides of `environments.local`, if it is defined,
+and your `taito.user.yaml`. `config explain` only reads the configuration, so
+it works without `--env` even when `local` inherits remote settings.
 
 ## Check the tools
 

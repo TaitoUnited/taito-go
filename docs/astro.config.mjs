@@ -32,6 +32,7 @@ const KB_SIDEBAR = [
       'kb/configure-compose',
       'kb/compose-needs-a-host',
       'kb/ssh-cannot-reach-docker-server',
+      'kb/defaults-make-local-remote',
       'kb/target-not-configured',
       'kb/missing-tool',
       'kb/unexpected-1x-command',

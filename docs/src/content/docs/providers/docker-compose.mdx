@@ -134,8 +134,9 @@ command gives Docker Compose:
   your user and group IDs, which the 1.x templates pass to builds as
   `USER_UID`.
 
-In `local`, the literal assignments of your `taito-user-config.sh` override
-these settings, as the file did in 1.x; see
+In `local`, `legacy.variables` of your `taito.user.yaml`, and then the
+literal assignments of a `taito-user-config.sh`, override these settings, as
+the latter file did in 1.x; see
 [Start a project migrated from Taito CLI 1.x](/guides/local-development/start-and-stop/#start-a-project-migrated-from-taito-cli-1x).
 
 Before the commands that create containers (`start` and `restart` of the

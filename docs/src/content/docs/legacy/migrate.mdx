@@ -228,7 +228,13 @@ otherwise export `dev local prod` instead of the declared `dev prod`.
   With `--env`, only the named environments and `local` are migrated.
 - **User configuration.** `~/.taito/taito-config.sh` is sourced before the
   project file unless you pass `--no-user-config`. Settings that only the user
-  file sets are left out, because the runtime still reads that file.
+  file sets are left out, because the runtime still reads that file. The Go
+  commands read your defaults from `~/.taito/defaults.yaml` instead;
+  `taito config migrate --user-defaults` drafts it and lists what becomes of
+  each setting of the 1.x file. See
+  [User and organization defaults](/guides/configure/user-and-organization-defaults/).
+- **Project name.** `taito_project` becomes `name`, unless an environment
+  changes it, and `legacy.project`.
 - **Sourced files.** The migration records the files that `taito-config.sh`
   sources, such as `scripts/taito/config/main.sh`, so that it can tell
   settings that only the configuration reads from settings that something

@@ -211,6 +211,11 @@ environments:
   prefix that does not start with the other's, such as `pr-*` and `feat-*`.
 - **`${env.suffix} is only set in the settings of an environment pattern`** Use
   `${env.name}` outside a pattern.
+- **`${project.name} needs the name of the project`** Add `name` at the top of
+  `taito.yaml`, such as `name: shop`.
+- **`config validate` warns that a 30-character name breaks a limit.** A long
+  real name, such as one from a branch, would fail. Shorten what you build from
+  `${env.name}`, or use `${env.suffix}`.
 - **`environment "NAME" cannot set version`** Remove `version` from the
   environment. Only the top level sets it.
 - **An error names an environment that you did not select.** You ran

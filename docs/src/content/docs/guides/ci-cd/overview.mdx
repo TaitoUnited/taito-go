@@ -160,6 +160,11 @@ pipeline before a deployment can fail halfway.
 - **Questions take their default answer** when `taito_mode=ci` is set,
   instead of waiting for input. The GitHub Action sets it; set it yourself in
   other CI services.
+- **Only the project's configuration counts.** In CI/CD, when `CI=true` or
+  `taito_mode=ci`, Taito reads `taito.yaml` and the organization defaults that
+  it names, but not `~/.taito/defaults.yaml` or `taito.user.yaml`, so every
+  runner resolves the same configuration. See
+  [Defaults in CI/CD](/guides/configure/user-and-organization-defaults/#defaults-in-cicd).
 - **Every remote command needs `--env`.** A command without `--env` runs in
   `local` and never reaches a remote provider: `deploy`, `kubernetes`,
   `helm` and the other remote commands, and a secret or database in a remote

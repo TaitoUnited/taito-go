@@ -226,7 +226,7 @@ if [[ -x /bin/zsh ]]; then
 fi
 [[ ! -e "${PROVIDER_LOG}" ]]
 grep -Fq '"app","printf","%s","hello world"' "${sandbox}/compose-plan"
-grep -Fq -- "'-backend-config=backend with spaces.tfvars'" "${sandbox}/terraform-plan"
+grep -Eq -- "'-backend-config=/[^']*/backend with spaces\.tfvars'" "${sandbox}/terraform-plan"
 grep -Fq -- '"--dry-run=client","--hide-secret"' "${sandbox}/helm-plan"
 grep -Fq -- '"fixture-dev"' "${sandbox}/helm-plan"
 

@@ -1349,11 +1349,13 @@ environments:
 func TestComposeGetsLegacyVariables(t *testing.T) {
 	out := invoke(t, legacyComposeConfig, "compose", "start", "--detach", "--env", "local")
 
-	if out.err != nil || len(out.runner.Calls) != 1 {
+	// The check of the variables gets the same variables as up.
+	if out.err != nil || len(out.runner.Calls) != 2 || out.runner.Calls[0].Label != "docker compose config" ||
+		!slices.Equal(out.runner.Calls[0].Inherited, out.runner.Calls[1].Inherited) {
 		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
 	}
 
-	call := out.runner.Calls[0]
+	call := out.runner.Calls[1]
 
 	for _, want := range []string{"taito_project=demo", "db_database_name=demo_local", "taito_default_password=local-default-pw"} {
 		if !slices.Contains(call.Inherited, want) {
@@ -1453,11 +1455,11 @@ func TestComposePlanHidesLegacyVariables(t *testing.T) {
 func TestComposeWithoutLegacySectionGetsNoVariables(t *testing.T) {
 	out := invoke(t, fixtureConfig, "compose", "start", "--detach")
 
-	if out.err != nil || len(out.runner.Calls) != 1 {
+	if out.err != nil || len(out.runner.Calls) != 2 {
 		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
 	}
 
-	if call := out.runner.Calls[0]; call.Environment != nil || call.Inherited != nil {
+	if call := out.runner.Calls[1]; call.Environment != nil || call.Inherited != nil {
 		t.Errorf("compose environment %q, inherited %q", call.Environment, call.Inherited)
 	}
 

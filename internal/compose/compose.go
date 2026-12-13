@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,7 +50,13 @@ type Request struct {
 	Detach        bool
 	RemoveVolumes bool
 	KeepContainer bool
-	Dockerfile    string
+	// Build builds the images before the containers start. Without it,
+	// Compose on this computer builds the images that are missing, and
+	// Clean and the clean of a service rebuild them; on a server Taito
+	// passes --no-build, so that the server only runs images from their
+	// registry, as a deployment does.
+	Build      bool
+	Dockerfile string
 	// Variables are NAME=value entries that Compose gets in its
 	// environment, which plans print, such as taito_env.
 	Variables []string
@@ -192,7 +199,7 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		return []process.Command{
 			invocation("stop", request.Service),
 			invocation("rm", "--force", request.Service),
-			invocation("up", "--force-recreate", "--build", "--no-start", request.Service),
+			invocation("up", "--force-recreate", request.buildOption(true), "--no-start", request.Service),
 			invocation("start", request.Service),
 		}, nil
 	case "run":
@@ -248,7 +255,15 @@ func (request Request) upArgs() []string {
 	args := []string{"up"}
 
 	if request.Clean {
-		args = append(args, "--force-recreate", "--build", "--remove-orphans", "--renew-anon-volumes")
+		args = append(args, "--force-recreate")
+	}
+
+	if option := request.buildOption(request.Clean); option != "" {
+		args = append(args, option)
+	}
+
+	if request.Clean {
+		args = append(args, "--remove-orphans", "--renew-anon-volumes")
 	}
 
 	// On a server the containers always run in the background: in the
@@ -259,6 +274,69 @@ func (request Request) upArgs() []string {
 	}
 
 	return args
+}
+
+// buildOption returns the build option of up: --build with Build, or
+// when rebuild asks for it on this computer, --no-build on a server
+// otherwise, and nothing on this computer, where Compose builds the
+// images that are missing.
+func (request Request) buildOption(rebuild bool) string {
+	switch {
+	case request.Build || rebuild && !request.Project.Remote():
+		return "--build"
+	case request.Project.Remote():
+		return "--no-build"
+	}
+
+	return ""
+}
+
+// Check returns the command that interpolates the Compose files with the
+// environment of the request without running anything, docker compose
+// config --quiet, for the actions that create containers: Compose prints
+// a warning on stderr for each variable that is not set, which
+// UnsetVariables reads. ok is false for the other actions.
+func (request Request) Check() (command process.Command, ok bool) {
+	switch {
+	case request.Action == "deploy" || request.Action == "clean" || request.Action == "run":
+	case (request.Action == "start" || request.Action == "restart") && request.Service == "":
+	default:
+		return process.Command{}, false
+	}
+
+	check := request
+	check.Action, check.Service, check.Services, check.Command, check.Clean, check.Detach = "status", "", nil, nil, false, false
+
+	plan, err := check.Plan(false)
+
+	if err != nil || len(plan) != 1 {
+		return process.Command{}, false
+	}
+
+	command = plan[0]
+	command.Arguments = append(command.Arguments[:len(command.Arguments)-1], "config", "--quiet")
+	command.Label = "docker compose config"
+
+	return command, true
+}
+
+// unsetVariable matches the warning of Docker Compose about a variable
+// that is not set, in its plain and its logfmt form:
+// The "NAME" variable is not set. Defaulting to a blank string.
+var unsetVariable = regexp.MustCompile(`The \\?"([a-zA-Z_][a-zA-Z0-9_]*)\\?" variable is not set`)
+
+// UnsetVariables returns the sorted names of the variables that Docker
+// Compose warned about in stderr, the output of Check.
+func UnsetVariables(stderr []byte) []string {
+	var names []string
+
+	for _, match := range unsetVariable.FindAllSubmatch(stderr, -1) {
+		names = append(names, string(match[1]))
+	}
+
+	slices.Sort(names)
+
+	return slices.Compact(names)
 }
 
 // Run runs the plan of the request with its streams.

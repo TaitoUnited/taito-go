@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/TaitoUnited/taito-go/internal/compose"
 )
 
@@ -48,6 +50,30 @@ type Compose struct {
 	// Secrets copies secrets of the environment to files on the server of
 	// `host`, which the Compose files mount. It requires `host`.
 	Secrets *ComposeSecrets `yaml:"secrets"`
+	// Registry gives the Docker engine of `host` the credentials of a
+	// private registry for the pulls of `taito deploy` and of the
+	// `taito compose` commands that start containers. Compose sends the
+	// credentials of this computer with each pull, so you need it only when
+	// `docker login` on this computer is not an option, such as when the
+	// password is a secret of the environment. It requires `host`.
+	Registry *ComposeRegistry `yaml:"registry"`
+}
+
+// ComposeRegistry is a private registry that the server of a Compose
+// environment pulls images from.
+type ComposeRegistry struct {
+	// Server is the host of the registry, with its port if any, as the
+	// image names of the Compose files start with it, such as
+	// `registry.example.com` or `europe-north1-docker.pkg.dev`.
+	Server string `yaml:"server" schema:"required,pattern=registryServer"`
+	// Username is the user of the registry, such as `_json_key` for a
+	// Google service account key.
+	Username string `yaml:"username" schema:"required"`
+	// PasswordSecret is the secret under `secrets` that holds the password
+	// or token. Taito reads it before the docker calls of a command and
+	// writes it, for them only, to a Docker configuration that it removes
+	// afterwards; it never appears in arguments, plans or logs.
+	PasswordSecret string `yaml:"passwordSecret" schema:"required,pattern=name"`
 }
 
 // ComposeSecrets are the secrets that Taito copies to the server of a
@@ -60,6 +86,11 @@ type ComposeSecrets struct {
 	Directory string `yaml:"directory" schema:"required,pattern=hostPath"`
 	// Names are the secrets of `secrets` to copy.
 	Names []string `yaml:"names" schema:"items=name,unique" default:"every secret of the environment"`
+	// Group lets a group of the server read the secrets, such as a group
+	// whose ID is that of the user that a container runs as: the files get
+	// mode 0640 and the directory mode 0750, both owned by the group. The
+	// SSH user must be a member of the group. Nobody else may read them.
+	Group string `yaml:"group" schema:"pattern=secretGroup" default:"none: only the SSH user may read them"`
 }
 
 // SecretNames returns the names of the secrets that Taito copies to the
@@ -113,6 +144,24 @@ func (config *Compose) validate() error {
 		if config.Host == "" {
 			problems = append(problems, entry(errors.New("compose.secrets needs compose.host: Taito copies the secrets to the server of the environment"), "compose", "secrets"))
 		}
+
+		if err := (compose.SecretAccess{Group: secrets.Group}).Validate(); err != nil {
+			problems = append(problems, entry(fmt.Errorf("compose.secrets.%w", err), "compose", "secrets", "group"))
+		}
+	}
+
+	if registry := config.Registry; registry != nil {
+		if err := compose.ValidateRegistryServer(registry.Server); err != nil {
+			problems = append(problems, entry(fmt.Errorf("compose.registry.%w", err), "compose", "registry", "server"))
+		}
+
+		if err := compose.ValidateRegistryUsername(registry.Username); err != nil {
+			problems = append(problems, entry(fmt.Errorf("compose.registry.%w", err), "compose", "registry", "username"))
+		}
+
+		if config.Host == "" {
+			problems = append(problems, entry(errors.New("compose.registry needs compose.host: the credentials are for the pulls of the server of the environment"), "compose", "registry"))
+		}
 	}
 
 	return errors.Join(problems...)
@@ -152,5 +201,41 @@ func (config config) validateComposeEnvironment(environment string) error {
 		}
 	}
 
+	if registry := config.Compose.Registry; registry != nil && registry.PasswordSecret != "" {
+		if _, found := config.Secrets[registry.PasswordSecret]; !found {
+			problems = append(problems, entry(fmt.Errorf("compose.registry.passwordSecret refers to unknown secret %q", registry.PasswordSecret), "compose", "registry", "passwordSecret"))
+		}
+	}
+
 	return errors.Join(problems...)
+}
+
+// ComposeWarnings returns a warning for each environment other than local
+// whose own settings have a compose section, while the environment has
+// no compose.host: the compose commands and steps refuse such an
+// environment, so that the section has no effect.
+func (file File) ComposeWarnings() []string {
+	var warnings []string
+
+	for _, name := range file.Environments() {
+		overlay := dereference(file.environments[name])
+
+		if name == LocalEnvironment || overlay == nil || overlay.Kind != yaml.MappingNode {
+			continue
+		}
+
+		index := keyIndex(overlay, "compose")
+
+		if index < 0 || isNull(dereference(overlay.Content[index+1])) {
+			continue
+		}
+
+		if config, err := file.Resolve(name); err == nil && (config.Compose == nil || config.Compose.Host == "") {
+			warnings = append(warnings, fmt.Sprintf("environments.%s.compose has no effect without compose.host: the compose commands "+
+				"and steps run in local, or on the server of an environment with compose.host; set environments.%s.compose.host, "+
+				"or remove the section", name, name))
+		}
+	}
+
+	return warnings
 }

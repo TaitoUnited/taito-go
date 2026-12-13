@@ -27,6 +27,10 @@ func TestPlan(t *testing.T) {
 		{Request{Action: "run", Service: "api", Command: []string{"npm run", "x"}}, true, base + "run --no-deps --rm --entrypoint ''\\''npm run'\\''' -- api x"},
 		{Request{Action: "logs", Service: "api"}, false, base + "logs --follow --tail 400 --index 1 -- api"},
 		{Request{Action: "restart"}, false, base + "stop\n" + base + "up"},
+		// --build builds every image first; without it Compose builds the
+		// missing ones on this computer.
+		{Request{Action: "start", Build: true}, false, base + "up --build"},
+		{Request{Action: "start", Clean: true, Build: true}, false, base + "up --force-recreate --build --remove-orphans --renew-anon-volumes"},
 		{Request{Action: "clean", Service: "api"}, false,
 			base + "stop api\n" + base + "rm --force api\n" + base + "up --force-recreate --build --no-start api\n" + base + "start api"},
 	} {
@@ -120,5 +124,61 @@ func TestPlanVariables(t *testing.T) {
 
 	if len(variables) != 1 || cap(variables) != 1 {
 		t.Errorf("plan changed the variables of the request: %q", variables)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	project := Project{Directory: "/app", Name: "demo", Files: []string{"compose.yaml"}}
+
+	for _, test := range []struct {
+		request Request
+		checked bool
+	}{
+		{Request{Action: "start"}, true},
+		{Request{Action: "start", Service: "api"}, false},
+		{Request{Action: "restart"}, true},
+		{Request{Action: "restart", Service: "api"}, false},
+		{Request{Action: "clean", Service: "api"}, true},
+		{Request{Action: "run", Service: "api", Command: []string{"sh"}}, true},
+		{Request{Action: "deploy", Services: []string{"api"}}, true},
+		{Request{Action: "status"}, false},
+		{Request{Action: "down"}, false},
+		{Request{Action: "exec", Service: "api", Command: []string{"sh"}}, false},
+	} {
+		test.request.Project = project
+		test.request.Variables = []string{"taito_env=local"}
+		test.request.Inherited = []string{"db_password=x"}
+		check, ok := test.request.Check()
+
+		if ok != test.checked {
+			t.Errorf("%+v: checked %v", test.request, ok)
+			continue
+		}
+
+		if !ok {
+			continue
+		}
+
+		// The check sees the files and variables of the commands.
+		if got := process.QuoteArgs(check.Arguments); got != "docker compose --project-name demo -f /app/compose.yaml config --quiet" ||
+			strings.Join(check.Environment, " ") != "taito_env=local" || len(check.Inherited) != 1 {
+			t.Errorf("%s: %s %q", test.request.Action, got, check.Environment)
+		}
+	}
+}
+
+func TestUnsetVariables(t *testing.T) {
+	stderr := `time="2026-12-13T11:29:34+02:00" level=warning msg="The \"UNSET_ONE\" variable is not set. Defaulting to a blank string."
+WARN[0000] The "B_TWO" variable is not set. Defaulting to a blank string.
+WARN[0000] The "B_TWO" variable is not set. Defaulting to a blank string.
+something else
+`
+
+	if got := UnsetVariables([]byte(stderr)); strings.Join(got, ",") != "B_TWO,UNSET_ONE" {
+		t.Errorf("unset %q", got)
+	}
+
+	if got := UnsetVariables(nil); got != nil {
+		t.Errorf("none: %q", got)
 	}
 }

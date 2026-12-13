@@ -33,6 +33,11 @@ if [[ ${taito_db_proxy_host_port:-} ]]; then
 fi
 exit "${DOCKER_STATUS:-0}"
 DOCKER
+# The ssh check of the compose commands on a server reaches no server.
+cat > "${sandbox}/bin/ssh" <<'SSH'
+#!/bin/bash
+printf '%s\n' "$@" > "${SSH_ARGS:-/dev/null}"
+SSH
 
 chmod +x "${sandbox}/bin/"*
 touch "${sandbox}/project/taito-config.sh" "${sandbox}/project with spaces/taito-config.sh"
@@ -327,10 +332,14 @@ grep -Fq "compose commands run in local, or in an environment with compose.host;
 # dev runs Compose here against the Docker engine of its server, also when
 # the shell selects another one.
 "${isolated[@]}" DOCKER_HOST=tcp://elsewhere:2375 DOCKER_ARGS="${sandbox}/native-compose-args" \
-  DOCKER_CWD="${sandbox}/native-compose-cwd" "${sandbox}/taito-go" compose status --env=dev jobs
+  DOCKER_CWD="${sandbox}/native-compose-cwd" SSH_ARGS="${sandbox}/native-ssh-args" \
+  "${sandbox}/taito-go" compose status --env=dev jobs
 printf '%s\n' --host ssh://deploy@preview.example:2222 compose --project-name preview-dev \
   -f "${compose_root}/compose.yaml" -f "${compose_root}/config/work override.yaml" ps -- worker-dev |
   diff -u - "${sandbox}/native-compose-args"
+# Before the docker calls, one ssh that never asks checks the server.
+printf '%s\n' -T -o BatchMode=yes -o ConnectTimeout=15 -p 2222 -- deploy@preview.example |
+  diff -u - <(head -n 9 "${sandbox}/native-ssh-args")
 run_native_compose status --env=local jobs
 printf '%s\n' compose --project-name preview-project -f "${compose_root}/compose.yaml" \
   -f "${compose_root}/config/work override.yaml" ps -- worker | diff -u - "${sandbox}/native-compose-args"

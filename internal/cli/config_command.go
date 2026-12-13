@@ -334,7 +334,7 @@ func (app *App) validateConfig(fetch bool) error {
 		}
 
 		if err == nil {
-			report.Warnings = app.unignoredSecretFiles(file)
+			report.Warnings = append(app.unignoredSecretFiles(file), file.ComposeWarnings()...)
 
 			for _, warning := range report.Warnings {
 				writeNote(app.Stderr, ui.Warn, "%s", warning)

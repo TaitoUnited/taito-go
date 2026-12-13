@@ -302,6 +302,34 @@ func TestShortCompletion(t *testing.T) {
 	}
 }
 
+// An environment with compose.host offers every short command of Compose,
+// with its Compose targets; one without it offers none of the local ones.
+func TestShortCompletionOfAComposeServer(t *testing.T) {
+	out := invoke(t, remoteComposeConfig, "-q", "autocomplete", "")
+	lines := strings.Split(strings.TrimSpace(out.stdout), "\n")
+
+	for _, want := range []string{
+		"start:prod", "stop:prod", "down:prod", "restart:prod", "status:prod", "logs:web:prod", "exec:web:prod",
+		"shell:web:prod", "start:web:prod", "stop:web:prod",
+	} {
+		if out.err != nil || !slices.Contains(lines, want) {
+			t.Errorf("lacks %q: %v\n%s", want, out.err, out.stdout)
+		}
+	}
+
+	for _, unwanted := range []string{"start:dev", "down:dev", "logs:web:dev", "down:web:prod", "status:dev"} {
+		if slices.Contains(lines, unwanted) {
+			t.Errorf("suggests %q", unwanted)
+		}
+	}
+
+	out = invoke(t, remoteComposeConfig, "-q", "descriptions", "down")
+
+	if !strings.Contains(out.stdout, "down:prod") || !strings.Contains(out.stdout, "# Short for taito compose down") {
+		t.Errorf("descriptions: %s", out.stdout)
+	}
+}
+
 // The directory of the binary comes first on PATH when it has a taito
 // launcher, so that the commands that taito starts call this version.
 func TestPreferOwnLauncher(t *testing.T) {

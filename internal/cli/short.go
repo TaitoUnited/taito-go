@@ -311,11 +311,25 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 			}
 		}
 
-		if command.local {
-			continue
-		}
-
 		for _, env := range environments {
+			// An environment on a server runs every short command of
+			// Compose there, also for its Compose targets.
+			if config := configs[env]; config.Compose != nil && config.Compose.Host != "" {
+				add(name+":"+env, "compose "+name)
+
+				if command.target {
+					for _, target := range composeTargets(config) {
+						add(name+":"+target+":"+env, "compose "+name)
+					}
+				}
+
+				continue
+			}
+
+			if command.local {
+				continue
+			}
+
 			if words, err := shortWorkload(name, "", env, configs[env]); err == nil && (name == "status" || name == "restart" && words[0] == "cloud-run") {
 				add(name+":"+env, strings.Join(words, " "))
 			}

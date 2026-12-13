@@ -24,7 +24,7 @@ func (app *App) composeCommand() *cobra.Command {
 		passthrough bool
 		// build turns the positional arguments into a request.
 		build func(request *compose.Request, args []string)
-		flags func(flags *pflag.FlagSet, request *compose.Request)
+		flags func(flags *pflag.FlagSet, request *compose.Request, options *composeOptions)
 	}
 
 	service := func(request *compose.Request, args []string) {
@@ -35,19 +35,20 @@ func (app *App) composeCommand() *cobra.Command {
 	withCommand := func(request *compose.Request, args []string) {
 		request.Service, request.Command = args[0], args[1:]
 	}
-	// yes confirms a change on a server without asking; local commands
-	// never ask.
-	var yes bool
-
-	confirm := func(flags *pflag.FlagSet) {
-		flags.BoolVar(&yes, "yes", false, "confirm the change on a server without asking")
+	confirm := func(flags *pflag.FlagSet, options *composeOptions) {
+		flags.BoolVar(&options.yes, "yes", false, "confirm the change on a server without asking")
 	}
-	projectFlags := func(flags *pflag.FlagSet, request *compose.Request) {
+	build := func(flags *pflag.FlagSet, request *compose.Request) {
+		flags.BoolVar(&request.Build, "build", false, "build the images first, also on a server")
+	}
+	projectFlags := func(flags *pflag.FlagSet, request *compose.Request, options *composeOptions) {
 		flags.BoolVar(&request.Detach, "detach", false, "run containers in the background")
 		flags.BoolVar(&request.Clean, "clean", false, "recreate containers, images and anonymous volumes")
-		confirm(flags)
+		flags.BoolVar(&options.prod, "prod", false, "set the dockerfile variable to Dockerfile.build, as 1.x did")
+		build(flags, request)
+		confirm(flags, options)
 	}
-	index := func(flags *pflag.FlagSet, request *compose.Request) {
+	index := func(flags *pflag.FlagSet, request *compose.Request, _ *composeOptions) {
 		flags.IntVar(&request.Index, "index", 0, "select a service replica, starting at zero")
 	}
 
@@ -55,14 +56,23 @@ func (app *App) composeCommand() *cobra.Command {
 		{use: "start [SERVICE]", short: "Start the project or one service", args: cobra.MaximumNArgs(1), build: service, flags: projectFlags,
 			long: "Start runs docker compose up for every service, or for one, in the foreground until Ctrl-C.\n" +
 				"--detach runs the containers in the background instead; on a server they always run in the\n" +
-				"background. --clean first rebuilds the images and recreates the containers and their anonymous\n" +
-				"volumes, and removes containers of services that the Compose files no longer define; on a server\n" +
-				"it asks for confirmation unless --yes is given.",
+				"background. --clean first recreates the containers and their anonymous volumes, rebuilding the\n" +
+				"images on this computer, and removes containers of services that the Compose files no longer\n" +
+				"define; on a server it asks for confirmation unless --yes is given.\n\n" +
+				"On a server Compose builds no images unless --build is given, so that the server runs only\n" +
+				"images from their registry, as a deployment does; on this computer it builds the images that\n" +
+				"are missing, and every image with --build. --prod sets the dockerfile variable of the Compose\n" +
+				"files to Dockerfile.build instead of Dockerfile, to build the production images, as Taito CLI 1.x\n" +
+				"did.\n\n" +
+				"Before it starts the containers it checks the variables that the Compose files read: on a server\n" +
+				"it refuses one that is not set, and on this computer it warns.",
 			example: examples(
 				"taito compose start",
 				"# Start in the background after removing old containers and images",
 				"taito compose start --detach --clean",
 				"taito compose start server",
+				"# Build and start the production images",
+				"taito compose start --prod --build",
 			)},
 		{use: "restart [SERVICE]", short: "Restart the project or one service", args: cobra.MaximumNArgs(1), build: service, flags: projectFlags,
 			long: "Restart stops every service, or one, and starts it again with docker compose up. It takes the\n" +
@@ -72,7 +82,7 @@ func (app *App) composeCommand() *cobra.Command {
 				"taito compose restart server",
 			)},
 		{use: "stop [SERVICE]", short: "Stop the project or one service", args: cobra.MaximumNArgs(1), build: service,
-			flags: func(flags *pflag.FlagSet, _ *compose.Request) { confirm(flags) },
+			flags: func(flags *pflag.FlagSet, _ *compose.Request, options *composeOptions) { confirm(flags, options) },
 			long: "Stop stops the containers of every service, or of one, without removing them. To remove the\n" +
 				"containers too, use 'taito compose down'. On a server it asks for confirmation unless --yes is\n" +
 				"given.",
@@ -91,14 +101,20 @@ func (app *App) composeCommand() *cobra.Command {
 			)},
 		{use: "recreate SERVICE", short: "Rebuild the image of a service and replace its container", args: cobra.ExactArgs(1),
 			long: "Recreate stops and removes the container of one service, rebuilds its image, and starts a new\n" +
-				"container. Use it after changing the Dockerfile or the dependencies of a service. On a server\n" +
-				"the server builds the image, and the command asks for confirmation unless --yes is given.",
+				"container. Use it after changing the Dockerfile or the dependencies of a service. On a server it\n" +
+				"replaces the container from the image that the server has, and builds the image there only with\n" +
+				"--build; it asks for confirmation unless --yes is given.",
 			build: func(request *compose.Request, args []string) {
 				request.Action, request.Service = "clean", args[0]
-			}, flags: func(flags *pflag.FlagSet, _ *compose.Request) { confirm(flags) },
+			}, flags: func(flags *pflag.FlagSet, request *compose.Request, options *composeOptions) {
+				build(flags, request)
+				confirm(flags, options)
+			},
 			example: examples(
 				"# Rebuild the image of server and replace its container",
 				"taito compose recreate server",
+				"# Replace the container of server on the server of prod",
+				"taito compose recreate server --env prod --yes",
 			)},
 		{use: "exec SERVICE COMMAND [ARG ...]", short: "Run a command in a running container", args: cobra.MinimumNArgs(2), passthrough: true, build: withCommand, flags: index,
 			long: "Exec runs a command in the running container of a service with docker compose exec. The service\n" +
@@ -143,9 +159,9 @@ func (app *App) composeCommand() *cobra.Command {
 			long: "Down stops and removes the containers and networks of the project with docker compose down.\n" +
 				"Volumes, such as local database data, are kept unless --volumes is given. On a server it asks\n" +
 				"for confirmation unless --yes is given.",
-			flags: func(flags *pflag.FlagSet, request *compose.Request) {
+			flags: func(flags *pflag.FlagSet, request *compose.Request, options *composeOptions) {
 				flags.BoolVar(&request.RemoveVolumes, "volumes", false, "also remove volumes")
-				confirm(flags)
+				confirm(flags, options)
 			}, example: examples(
 				"taito compose down",
 				"# Also remove volumes, such as local database data",
@@ -159,6 +175,7 @@ func (app *App) composeCommand() *cobra.Command {
 
 	for _, action := range actions {
 		request := &compose.Request{}
+		options := &composeOptions{}
 		name, _, _ := strings.Cut(action.use, " ")
 
 		var targets func(project.Effective) []string
@@ -171,14 +188,15 @@ func (app *App) composeCommand() *cobra.Command {
 			use: action.use, short: action.short, long: action.long + "\n\n" + composeEnvironmentHelp, example: action.example, args: action.args,
 			passthrough: action.passthrough,
 			targets:     targets,
+			plan:        true,
 			flags: func(flags *pflag.FlagSet) {
 				if action.flags != nil {
-					action.flags(flags, request)
+					action.flags(flags, request, options)
 				}
 			},
-			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
+			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				if err := composeEnvironment(cmd, config); err != nil {
-					return nil, err
+					return err
 				}
 
 				request.Action = name
@@ -187,13 +205,7 @@ func (app *App) composeCommand() *cobra.Command {
 					action.build(request, args)
 				}
 
-				steps, err := app.composeSteps(config, *request)
-
-				if err != nil || app.plan || yes {
-					return steps, err
-				}
-
-				return steps, app.confirmCompose(cmd, config, *request)
+				return app.runComposeCommand(cmd, config, *request, *options)
 			},
 		}))
 	}
@@ -206,10 +218,85 @@ func (app *App) composeCommand() *cobra.Command {
 	return cmd
 }
 
+// composeOptions are the options of the compose commands that are not
+// part of a compose.Request.
+type composeOptions struct {
+	// yes confirms a change on a server without asking; local commands
+	// never ask.
+	yes bool
+	// prod sets the dockerfile variable to Dockerfile.build.
+	prod bool
+}
+
+// runComposeCommand plans request, a request of the compose commands, and
+// prints the plan, or asks for confirmation on a server where the request
+// changes containers, runs the checks of composePrepare and runs it.
+func (app *App) runComposeCommand(cmd *cobra.Command, config project.Effective, request compose.Request, options composeOptions) error {
+	target, err := ops.ComposeProject(config)
+
+	if err != nil {
+		return err
+	}
+
+	request.Project = target
+	// The question names the target as given.
+	asked := request
+
+	if request.Service != "" {
+		request.Service = ops.ComposeService(config, request.Service)
+	}
+
+	variables, err := app.composeVariables(config)
+
+	if err != nil {
+		return err
+	}
+
+	if options.prod {
+		variables.Production()
+	}
+
+	request.Variables, request.Inherited = variables.Shown, variables.Inherited
+
+	commands, err := request.Plan(process.Interactive(app.Stdout))
+
+	if err != nil {
+		return err
+	}
+
+	preflights := []ops.ComposePreflight{ops.NewComposePreflight(config, request)}
+
+	if app.plan {
+		plan := newProcessPlan(config, app.planToolsImage(commands), commands)
+		plan.UserConfig, plan.Registry = variables.UserConfig, composeRegistryNote(preflights)
+
+		return app.writePlan(plan)
+	}
+
+	if !options.yes {
+		if err := app.confirmCompose(cmd, config, asked); err != nil {
+			return err
+		}
+	}
+
+	prepare, cleanup, err := app.composePrepare(cmd.Context(), config, commands, preflights)
+
+	defer cleanup()
+
+	if err != nil {
+		return err
+	}
+
+	streams, hint := app.hintedStreams(commands)
+
+	return hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, prepare))
+}
+
 // composeEnvironmentHelp ends the help of the compose commands.
 const composeEnvironmentHelp = "Without --env it runs in local, on the Docker engine of this computer. With --env of an\n" +
 	"environment that sets compose.host, it runs Docker Compose here against the Docker engine of that\n" +
-	"server, over SSH. With --env of another environment it fails, also with --plan."
+	"server, over SSH, after checking once that ssh reaches the server without asking for anything.\n" +
+	"With --env of another environment it fails, also with --plan."
 
 // composeEnvironment refuses an environment other than local without
 // compose.host: Compose runs the containers of local on this computer, and
@@ -241,14 +328,16 @@ func (app *App) confirmCompose(cmd *cobra.Command, config project.Effective, req
 		change = "Stop and remove the containers, networks and volumes of " + where
 	case request.Action == "down":
 		change = "Stop and remove the containers and networks of " + where
-	case request.Action == "clean":
+	case request.Action == "clean" && request.Build:
 		change = fmt.Sprintf("Rebuild and replace the container of %s in %s", request.Service, where)
+	case request.Action == "clean":
+		change = fmt.Sprintf("Replace the container of %s in %s", request.Service, where)
 	case request.Action == "stop" && request.Service != "":
 		change = fmt.Sprintf("Stop the containers of %s in %s", request.Service, where)
 	case request.Action == "stop":
 		change = "Stop the containers of " + where
 	case request.Clean:
-		change = "Recreate the containers, images and anonymous volumes of " + where
+		change = "Recreate the containers and anonymous volumes of " + where
 	default:
 		return nil
 	}
@@ -256,31 +345,8 @@ func (app *App) confirmCompose(cmd *cobra.Command, config project.Effective, req
 	return app.confirmChange(cmd, change)
 }
 
-func (app *App) composeSteps(config project.Effective, request compose.Request) ([]process.Command, error) {
-	target, err := ops.ComposeProject(config)
-
-	if err != nil {
-		return nil, err
-	}
-
-	request.Project = target
-
-	if request.Service != "" {
-		request.Service = ops.ComposeService(config, request.Service)
-	}
-
-	variables, err := app.composeVariables(config)
-
-	if err != nil {
-		return nil, err
-	}
-
-	request.Variables, request.Inherited = variables.Shown, variables.Inherited
-
-	return request.Plan(process.Interactive(app.Stdout))
-}
-
-// composeVariables returns the variables of Docker Compose for config.
+// composeVariables returns the variables of Docker Compose for config, and
+// warns about the lines of taito-user-config.sh that it did not read.
 // Compose files of 1.x projects read the settings of the project, such as
 // ${taito_env} and ${db_database_name}, on every command.
 func (app *App) composeVariables(config project.Effective) (ops.ComposeVariables, error) {
@@ -290,7 +356,13 @@ func (app *App) composeVariables(config project.Effective) (ops.ComposeVariables
 		return ops.ComposeVariables{}, err
 	}
 
-	return ops.LegacyComposeVariables(config, file.Environments())
+	variables, err := ops.LegacyComposeVariables(config, file.Environments())
+
+	if err == nil {
+		app.writeUserConfigNotes(variables)
+	}
+
+	return variables, err
 }
 
 func (app *App) cloudRunCommand() *cobra.Command {

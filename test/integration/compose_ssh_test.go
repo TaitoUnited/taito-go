@@ -17,12 +17,15 @@ import (
 const dindImage = "docker:29-dind"
 
 // serverDockerfile builds a server with Docker and an SSH user, deploy,
-// who may use Docker. The start script installs the public key of the
-// test and runs sshd next to the Docker engine.
+// who may use Docker and is a member of the group app, whose ID 1234 the
+// containers of the test run with. The start script installs the public
+// key of the test and runs sshd next to the Docker engine. htpasswd sets
+// up the password of the private registry of the test.
 const serverDockerfile = `FROM ` + dindImage + `
-RUN apk add --no-cache openssh-server \
+RUN apk add --no-cache openssh-server apache2-utils \
  && (addgroup -S docker 2>/dev/null || true) \
  && adduser -D -s /bin/sh -G docker deploy \
+ && addgroup -g 1234 app && addgroup deploy app \
  && echo 'deploy:*' | chpasswd -e \
  && ln -sf /usr/local/bin/docker /usr/bin/docker \
  && ssh-keygen -A
@@ -42,8 +45,15 @@ exec dockerd-entrypoint.sh dockerd --host unix:///var/run/docker.sock --group do
 `
 
 // sshServerAlias is the name of the server in the SSH configuration of
-// the test.
-const sshServerAlias = "taito-test-server"
+// the test, with an underscore, as SSH config aliases may have.
+const sshServerAlias = "taito-test_server"
+
+// registryUser and registryPassword sign in to the private registry that
+// the test runs on the server, at localhost:5000 of its Docker engine.
+const (
+	registryUser     = "taito"
+	registryPassword = "registry-password-not-to-print"
+)
 
 // startComposeServer builds the server image, starts a container of it with
 // a key pair of its own, and puts an ssh on the PATH of taito that reads
@@ -130,8 +140,9 @@ func startComposeServer(t *testing.T, p *project) string {
 		t.Fatal(err)
 	}
 
-	// Docker and Taito both run ssh from PATH.
-	script := fmt.Sprintf("#!/bin/sh\nexec %q -F %q \"$@\"\n", realSSH, config)
+	// Docker and Taito both run ssh from PATH. Each connection adds a line
+	// to ssh.log, which the test counts.
+	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> %q\nexec %q -F %q \"$@\"\n", filepath.Join(keys, "ssh.log"), realSSH, config)
 
 	if err := os.WriteFile(filepath.Join(p.tools, "ssh"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -157,6 +168,8 @@ secrets:
     file: {path: secrets/prod/api-key.secret}
   old-key:
     file: {path: secrets/prod/old-key.secret}
+  registry-password:
+    file: {path: secrets/prod/registry-password.secret}
 databases:
   app:
     dialect: postgres
@@ -182,13 +195,19 @@ environments:
       imageTagVariable: IMAGE_TAG
       secrets:
         directory: /home/deploy/app/secrets
+        group: "1234"
+        names: [api-key, old-key]
+      registry: {server: "localhost:5000", username: `+registryUser+`, passwordSecret: registry-password}
     databases:
       app:
         proxy: {ssh: {server: deploy@`+sshServerAlias+`, port: `+port+`}}
 `)
+	// The image of app comes from the private registry of the server. It
+	// runs as a user that is not the SSH user, in the group of the secrets.
 	p.write("compose.yaml", `services:
   app:
-    image: busybox:${IMAGE_TAG:-latest}
+    image: localhost:5000/app:${IMAGE_TAG:-latest}
+    user: "4321:1234"
     command: [sh, -c, "echo app started; sleep infinity"]
     stop_signal: SIGKILL
   # Published on the loopback address of the server only, where the SSH
@@ -197,7 +216,15 @@ environments:
     image: `+postgresImage+`
     environment: {POSTGRES_PASSWORD: `+databasePassword+`}
     ports: ["127.0.0.1:5432:5432"]
+  # Built on the server by recreate --build only; deployments leave it out.
+  built:
+    build: {context: ./built}
+    profiles: [build]
+    command: [sh, -c, "cat /built; sleep infinity"]
+    stop_signal: SIGKILL
 `)
+	p.write("built/Dockerfile", "FROM busybox:1.37\nARG MARK=one\nRUN echo \"built $MARK\" > /built\n")
+	p.write("secrets/prod/registry-password.secret", registryPassword)
 	// The secrets directory of the server, mounted read-only: the
 	// containers see a new value as soon as Taito copies it.
 	p.write("compose.prod.yaml", `services:
@@ -221,6 +248,22 @@ environments:
 
 	onServer := func(script string) string { return docker(t, "exec", server, "sh", "-c", script) }
 
+	// A private registry on the server, which requires a password, with
+	// the image of app in it. The Docker engine of the server is never
+	// signed in to it: Compose sends the credentials with each pull.
+	onServer(`set -e
+mkdir -p /auth
+htpasswd -Bbn ` + registryUser + ` ` + registryPassword + ` > /auth/htpasswd
+docker run --detach --name registry --publish 127.0.0.1:5000:5000 --volume /auth:/auth \
+  --env REGISTRY_AUTH=htpasswd --env REGISTRY_AUTH_HTPASSWD_REALM=test --env REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd registry:2 >/dev/null
+until wget -q -O /dev/null http://127.0.0.1:5000/v2/ 2>&1 | grep -q 401; do sleep 0.2; done
+docker pull -q busybox:1.37 >/dev/null
+docker tag busybox:1.37 localhost:5000/app:1.37
+printf '%s' ` + registryPassword + ` | DOCKER_CONFIG=/tmp/push docker login --username ` + registryUser + ` --password-stdin localhost:5000 >/dev/null
+DOCKER_CONFIG=/tmp/push docker push -q localhost:5000/app:1.37 >/dev/null
+rm -rf /tmp/push
+docker image rm localhost:5000/app:1.37 >/dev/null`)
+
 	t.Run("refused without compose.host", func(t *testing.T) {
 		if out := p.taito("", "compose", "status", "--env", "dev"); out.code != 2 ||
 			!strings.Contains(out.stderr, "set environments.dev.compose.host") {
@@ -228,17 +271,81 @@ environments:
 		}
 	})
 
+	t.Run("unset variables", func(t *testing.T) {
+		// A variable that nothing sets stops a deployment before anything
+		// changes on the server.
+		saved := p.read("compose.prod.yaml")
+		p.write("compose.prod.yaml", saved+"    environment:\n      API_URL: ${TAITO_TEST_UNSET}\n")
+		out := p.taito("", "deploy", "--env", "prod", "--image-tag", "1.37", "app")
+		p.write("compose.prod.yaml", saved)
+
+		if out.code != 1 || !strings.Contains(out.stderr, "the Compose files read variables that are not set: TAITO_TEST_UNSET") {
+			t.Fatalf("deploy: %d\n%s", out.code, out.stderr)
+		}
+
+		if got := onServer("ls -A /home/deploy 2>/dev/null"); strings.Contains(got, "app") {
+			t.Fatalf("the deployment changed the server: %q", got)
+		}
+	})
+
+	t.Run("registry", func(t *testing.T) {
+		// Without compose.registry the server cannot pull the private
+		// image: this computer has no credentials either.
+		saved := p.read("taito.yaml")
+		p.write("taito.yaml", strings.Replace(saved, "      registry: {server:", "      #registry: {server:", 1))
+		out := p.taito("", "deploy", "--env", "prod", "--image-tag", "1.37", "app")
+		p.write("taito.yaml", saved)
+
+		if out.code == 0 || !strings.Contains(strings.ToLower(out.stderr), "auth") {
+			t.Fatalf("deploy without the registry: %d\n%s", out.code, out.stderr)
+		}
+	})
+
 	t.Run("deploy", func(t *testing.T) {
 		plan := p.ok("", "deploy", "--env", "prod", "--plan", "app")
 
-		if !strings.Contains(plan, "api-key → /home/deploy/app/secrets/api-key") || strings.Contains(plan, "first value") {
+		if !strings.Contains(plan, "api-key → /home/deploy/app/secrets/api-key") || strings.Contains(plan, "first value") ||
+			!strings.Contains(plan, "localhost:5000 as "+registryUser+", password from secret registry-password (value not shown)") {
 			t.Fatalf("plan:\n%s", plan)
 		}
 
-		out := p.taito("", "deploy", "--env", "prod", "--image-tag", "1.37", "app")
+		// taito gets no TMPDIR, so its temporary files go to /tmp.
+		temporary, _ := filepath.Glob("/tmp/taito-docker-*")
+		sshLog := filepath.Join(filepath.Dir(p.root), "keys", "ssh.log")
+		_ = os.Remove(sshLog)
 
-		if out.code != 0 || strings.Contains(out.stdout+out.stderr, "first value") {
+		started := time.Now()
+		out := p.taito("", "--verbose", "deploy", "--env", "prod", "--image-tag", "1.37", "app")
+
+		// Each docker call opens its own SSH connection: they are counted
+		// here, not limited, as a measure of what ControlMaster would save.
+		data, _ := os.ReadFile(sshLog)
+		connections := strings.Count(string(data), "\n")
+
+		t.Logf("deploy over SSH took %s with %d SSH connections", time.Since(started).Round(time.Millisecond), connections)
+
+		if out.code != 0 || strings.Contains(out.stdout+out.stderr, "first value") || strings.Contains(out.stdout+out.stderr, registryPassword) {
 			t.Fatalf("deploy: %d\n%s\n%s", out.code, out.stdout, out.stderr)
+		}
+
+		// One ssh of Taito copies the secrets; Docker opens its own for
+		// pull and up.
+		if got := strings.Count(out.stderr, "+ ssh "); got != 1 {
+			t.Errorf("ssh calls of Taito: %d\n%s", got, out.stderr)
+		}
+
+		// Taito removes the Docker configuration with the password, and
+		// signs in nowhere: neither this computer nor the server keeps it.
+		if after, _ := filepath.Glob("/tmp/taito-docker-*"); len(after) > len(temporary) {
+			t.Errorf("left behind: %q", after)
+		}
+
+		if data, err := os.ReadFile(filepath.Join(filepath.Dir(p.root), "docker", "config.json")); err == nil && strings.Contains(string(data), "localhost:5000") {
+			t.Errorf("the Docker configuration of this computer holds the registry: %s", data)
+		}
+
+		if got := onServer("cat /home/deploy/.docker/config.json /root/.docker/config.json 2>/dev/null || true"); strings.Contains(got, "localhost:5000") {
+			t.Errorf("the server holds the registry: %s", got)
 		}
 
 		// The containers run on the server, not on this computer.
@@ -246,15 +353,21 @@ environments:
 			t.Fatal("the container runs on the local engine")
 		}
 
-		if got := onServer("docker inspect --format '{{.Config.Image}}' " + name + "-app-1"); strings.TrimSpace(got) != "busybox:1.37" {
+		if got := onServer("docker inspect --format '{{.Config.Image}}' " + name + "-app-1"); strings.TrimSpace(got) != "localhost:5000/app:1.37" {
 			t.Fatalf("image on the server: %q", got)
 		}
+
+		// The compose commands get the image tag of the deployment from
+		// the shell, as a user sets it.
+		p.setenv("IMAGE_TAG", "1.37")
 	})
 
 	t.Run("secrets", func(t *testing.T) {
-		got := onServer("cd /home/deploy/app/secrets && stat -c '%a %U %n' . api-key old-key")
+		// The group of compose.secrets.group may read them: the container
+		// runs as a user that is not the SSH user, in that group.
+		got := onServer("cd /home/deploy/app/secrets && stat -c '%a %U %g %n' . api-key old-key")
 
-		if got != "700 deploy .\n600 deploy api-key\n600 deploy old-key\n" {
+		if got != "750 deploy 1234 .\n640 deploy 1234 api-key\n640 deploy 1234 old-key\n" {
 			t.Fatalf("modes on the server:\n%s", got)
 		}
 
@@ -262,11 +375,14 @@ environments:
 			t.Fatalf("secret in the container: %q", got)
 		}
 
+		if got := p.ok("", "compose", "exec", "--env", "prod", "web", "id", "-u"); strings.TrimSpace(got) != "4321" {
+			t.Fatalf("user of the container: %q", got)
+		}
+
 		// A secret that is no longer configured goes; a file that Taito
 		// did not write stays. A new value reaches the running container.
 		onServer("echo mine > /home/deploy/app/secrets/mine")
-		p.write("taito.yaml", strings.Replace(p.read("taito.yaml"), "        directory: /home/deploy/app/secrets\n",
-			"        directory: /home/deploy/app/secrets\n        names: [api-key]\n", 1))
+		p.write("taito.yaml", strings.Replace(p.read("taito.yaml"), "        names: [api-key, old-key]\n", "        names: [api-key]\n", 1))
 		p.write("secrets/prod/api-key.secret", "second value")
 		p.ok("", "compose", "copy-secrets", "--env", "prod")
 
@@ -303,6 +419,51 @@ environments:
 		if out.code != 0 || !strings.Contains(out.stdout, name+"-app-1") {
 			t.Fatalf("status with DOCKER_TLS_VERIFY: %d\n%s\n%s", out.code, out.stdout, out.stderr)
 		}
+	})
+
+	t.Run("copy, run and recreate", func(t *testing.T) {
+		p.write("upload.txt", "uploaded")
+		p.ok("", "compose", "copy-to", "--env", "prod", "web", filepath.Join(p.root, "upload.txt"), "/tmp/upload.txt")
+
+		if got := p.ok("", "compose", "exec", "--env", "prod", "web", "cat", "/tmp/upload.txt"); got != "uploaded" {
+			t.Fatalf("copy-to: %q", got)
+		}
+
+		p.ok("", "compose", "copy-from", "--env", "prod", "web", "/tmp/upload.txt", filepath.Join(p.root, "download.txt"))
+
+		if got := p.read("download.txt"); got != "uploaded" {
+			t.Fatalf("copy-from: %q", got)
+		}
+
+		// run starts a new container on the server and removes it.
+		if got := p.ok("", "compose", "run", "--env", "prod", "web", "echo", "one-off"); strings.TrimSpace(got) != "one-off" {
+			t.Fatalf("run: %q", got)
+		}
+
+		// recreate replaces the container from the image of the server,
+		// without building.
+		before := onServer("docker inspect --format '{{.Id}}' " + name + "-app-1")
+
+		p.ok("", "compose", "recreate", "--env", "prod", "--yes", "web")
+
+		if after := onServer("docker inspect --format '{{.Id}}' " + name + "-app-1"); after == before {
+			t.Fatal("recreate kept the container")
+		}
+
+		// Without --build the server builds nothing, and a service whose
+		// image it lacks fails; --build builds it there.
+		if out := p.taito("", "compose", "recreate", "--env", "prod", "--yes", "built"); out.code == 0 {
+			t.Fatalf("recreate of an image that is not built succeeded:\n%s", out.stderr)
+		}
+
+		p.ok("", "compose", "recreate", "--env", "prod", "--yes", "--build", "built")
+
+		if got := p.ok("", "compose", "exec", "--env", "prod", "built", "cat", "/built"); strings.TrimSpace(got) != "built one" {
+			t.Fatalf("built image: %q", got)
+		}
+
+		// down leaves the containers of services whose profile is off.
+		onServer("docker rm --force " + name + "-built-1")
 	})
 
 	t.Run("database through an SSH tunnel to the server", func(t *testing.T) {

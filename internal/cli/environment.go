@@ -141,9 +141,15 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	// tasks holds the task of each command that runs one, and secrets the
 	// secret that a command reads on stdin.
 	tasks := map[int]taskPlan{}
-	secrets := map[int]ops.SecretInput{}
+	secrets := map[int][]ops.SecretInput{}
+
+	var preflights []ops.ComposePreflight
 
 	for _, step := range plan.Steps {
+		if step.Preflight != nil {
+			preflights = append(preflights, *step.Preflight)
+		}
+
 		if step.Task == "" {
 			for index, input := range step.Secrets {
 				secrets[len(commands)+index] = input
@@ -188,6 +194,7 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	if app.plan {
 		processes := newProcessPlan(config, app.planToolsImage(commands), commands)
 		processes.Secrets = planSecrets(secrets, 0)
+		processes.UserConfig, processes.Registry = variables.UserConfig, composeRegistryNote(preflights)
 
 		return app.writePlan(processes)
 	}
@@ -204,6 +211,15 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		}
 	}
 
+	// The checks of the compose steps run before any step.
+	prepareCompose, cleanup, err := app.composePrepare(cmd.Context(), config, commands, preflights)
+
+	defer cleanup()
+
+	if err != nil {
+		return err
+	}
+
 	streams, hint := app.hintedStreams(commands)
 
 	// Task secrets, and the secrets that compose steps copy to a server,
@@ -212,6 +228,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		task, found := tasks[index]
 
 		if !found {
+			if err := prepareCompose(index, command); err != nil {
+				return err
+			}
+
 			return app.secretInput(cmd.Context(), config, secrets, index, command)
 		}
 

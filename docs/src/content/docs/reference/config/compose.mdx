@@ -21,6 +21,7 @@ Environments can override the section; see [environments](/reference/config/envi
 | `host` | string | - | the Docker engine of this computer | The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer. Format: an SSH URL, `ssh://[USER@]HOST[:PORT]`. |
 | `imageTagVariable` | string | - | - | The variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `secrets` | object | - | - | Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`. |
+| `registry` | object | - | - | Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito deploy` and of the `taito compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`. |
 
 ## compose.secrets
 
@@ -30,6 +31,17 @@ Copies secrets of the environment to files on the server of `host`, which the Co
 | --- | --- | --- | --- | --- |
 | `directory` | string | yes | - | An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700. Format: an absolute path on the server, without whitespace. |
 | `names` | list of strings | - | every secret of the environment | The secrets of `secrets` to copy. Items: letters, digits, `.`, `_` and `-`, starting with a letter or digit. No duplicates. |
+| `group` | string | - | none: only the SSH user may read them | Lets a group of the server read the secrets, such as a group whose ID is that of the user that a container runs as: the files get mode 0640 and the directory mode 0750, both owned by the group. The SSH user must be a member of the group. Nobody else may read them. Format: a group name or ID: letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`. |
+
+## compose.registry
+
+Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito deploy` and of the `taito compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `server` | string | yes | - | The host of the registry, with its port if any, as the image names of the Compose files start with it, such as `registry.example.com` or `europe-north1-docker.pkg.dev`. Format: the host of a registry, with an optional `:PORT`, such as `registry.example.com`. |
+| `username` | string | yes | - | The user of the registry, such as `_json_key` for a Google service account key. |
+| `passwordSecret` | string | yes | - | The secret under `secrets` that holds the password or token. Taito reads it before the `docker` calls of a command and writes it, for them only, to a Docker configuration that it removes afterwards; it never appears in arguments, plans or logs. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 
 ## Example
 

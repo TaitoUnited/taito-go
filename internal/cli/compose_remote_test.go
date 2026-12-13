@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/TaitoUnited/taito-go/internal/compose"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
@@ -101,8 +103,50 @@ func invokeRemoteComposeWith(t *testing.T, runner *processtest.Runner, terminal 
 
 	app := &App{Stdin: strings.NewReader(stdin), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
 	err := run(t.Context(), app, args)
+	commands, checks := splitChecks(runner)
+	composeChecks.Store(commands, checks)
 
-	return result{stdout.String(), stderr.String(), err, runner}
+	return result{stdout.String(), stderr.String(), err, commands}
+}
+
+// composeChecks holds the checks that splitChecks took out of the runner
+// of a result, by that runner.
+var composeChecks sync.Map
+
+// checksOf returns the checks of out, a result of invokeRemoteCompose.
+func checksOf(out result) []process.Command {
+	checks, _ := composeChecks.Load(out.runner)
+	commands, _ := checks.([]process.Command)
+
+	return commands
+}
+
+// splitChecks returns the calls of runner without the checks that the
+// compose commands run before their commands (an ssh check and docker
+// compose config), with their inputs, and the checks.
+func splitChecks(runner *processtest.Runner) (*processtest.Runner, []process.Command) {
+	commands := &processtest.Runner{Responses: runner.Responses}
+
+	var checks []process.Command
+
+	for index, call := range runner.Calls {
+		if call.Label == "ssh check" || call.Label == "docker compose config" {
+			checks = append(checks, call)
+			continue
+		}
+
+		if input, found := runner.Inputs[index]; found {
+			if commands.Inputs == nil {
+				commands.Inputs = map[int]string{}
+			}
+
+			commands.Inputs[len(commands.Calls)] = input
+		}
+
+		commands.Calls = append(commands.Calls, call)
+	}
+
+	return commands, checks
 }
 
 // leaksSecret reports whether a secret value shows anywhere but on the
@@ -138,8 +182,11 @@ func TestComposeRunsOnTheHostOfTheEnvironment(t *testing.T) {
 	}{
 		{[]string{"status"}, "ps"},
 		{[]string{"status", "web"}, "ps -- app"},
-		// On a server the containers always run in the background.
-		{[]string{"start"}, "up --detach"},
+		// On a server the containers always run in the background, from
+		// images that the server does not build.
+		{[]string{"start"}, "up --no-build --detach"},
+		{[]string{"start", "--build"}, "up --build --detach"},
+		{[]string{"start", "--prod"}, "up --no-build --detach"},
 		{[]string{"restart"}, "stop"},
 		{[]string{"stop", "web", "--yes"}, "stop app"},
 		{[]string{"logs", "web"}, "logs --follow --tail 400 --index 1 -- app"},
@@ -175,6 +222,19 @@ func TestComposeRunsOnTheHostOfTheEnvironment(t *testing.T) {
 		if slices.Contains(call.Environment, "taito_env=local") {
 			t.Errorf("%q: local variables: %q", args, call.Environment)
 		}
+
+		// The first docker call to the server comes after one ssh check,
+		// which runs with BatchMode, so that ssh never asks.
+		if len(checksOf(out)) == 0 || checksOf(out)[0].Label != "ssh check" ||
+			!slices.Equal(checksOf(out)[0].Arguments[:10], []string{"ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222", "--", "deploy@app1.example.com"}) {
+			t.Errorf("%q: checks %v", args, checksOf(out))
+		}
+	}
+
+	// --prod sets the dockerfile variable.
+	if out := invokeRemoteCompose(t, false, "", "compose", "start", "--prod"); out.err != nil || len(out.runner.Calls) != 1 ||
+		!slices.Contains(out.runner.Calls[0].Environment, "dockerfile=Dockerfile.build") {
+		t.Errorf("--prod: %v %q", out.err, out.runner.Calls)
 	}
 
 	// restart starts the containers in the background as well.
@@ -185,13 +245,75 @@ func TestComposeRunsOnTheHostOfTheEnvironment(t *testing.T) {
 	}
 
 	// Local stays on the Docker engine of this computer, in the foreground,
-	// with the settings of the shell.
+	// with the settings of the shell, and needs no ssh check.
 	out = invokeRemoteCompose(t, false, "", "compose", "start")
 
 	if out.err != nil || len(out.runner.Calls) != 1 || slices.Contains(out.runner.Calls[0].Arguments, "--host") ||
-		slices.Contains(out.runner.Calls[0].Arguments, "--detach") || len(out.runner.Calls[0].Unset) != 0 {
-		t.Errorf("local start: %v, %s", out.err, out.runner.Text())
+		slices.Contains(out.runner.Calls[0].Arguments, "--detach") || len(out.runner.Calls[0].Unset) != 0 ||
+		len(checksOf(out)) != 1 || checksOf(out)[0].Label != "docker compose config" {
+		t.Errorf("local start: %v, %s %v", out.err, out.runner.Text(), checksOf(out))
 	}
+}
+
+// The ssh check stops a compose command on a server before any docker
+// call, with the reason of ssh and what to do.
+func TestComposeSSHCheck(t *testing.T) {
+	runner := &processtest.Runner{}
+	runner.On("ssh").Fails(255, "deploy@app1.example.com: Permission denied (publickey).")
+
+	out := invokeRemoteComposeWith(t, runner, false, "", "compose", "status", "--env", "prod")
+
+	if out.err == nil || len(out.runner.Calls) != 0 || !strings.Contains(out.err.Error(),
+		"ssh cannot reach the Docker server ssh://deploy@app1.example.com:2222 without asking for anything, which the docker calls need: "+
+			"deploy@app1.example.com: Permission denied (publickey).; add your key to ssh-agent with ssh-add") {
+		t.Errorf("failing check: %v\n%s", out.err, out.runner.Text())
+	}
+
+	// A deployment that starts with Taito's own ssh needs no check: that
+	// ssh runs with BatchMode and fails by itself.
+	if out := invokeRemoteCompose(t, false, "", "deploy", "--env", "prod", "app"); out.err != nil ||
+		slices.ContainsFunc(checksOf(out), func(check process.Command) bool { return check.Label == "ssh check" }) {
+		t.Errorf("deploy: %v %v", out.err, checksOf(out))
+	}
+}
+
+// Variables that the Compose files read and nothing sets stop a command
+// that starts containers on a server, and only warn on this computer.
+func TestComposeUnsetVariables(t *testing.T) {
+	warning := `WARN[0000] The "API_URL" variable is not set. Defaulting to a blank string.` + "\n"
+
+	for _, args := range [][]string{
+		{"compose", "start", "--env", "prod"},
+		{"compose", "restart", "--env", "prod"},
+		{"compose", "recreate", "web", "--env", "prod", "--yes"},
+		{"compose", "run", "--env", "prod", "web", "true"},
+		{"deploy", "--env", "prod", "app"},
+	} {
+		out := invokeRemoteComposeWith(t, unsetRunner(warning), false, "", args...)
+
+		if out.err == nil || len(out.runner.Calls) != 0 || !strings.Contains(out.err.Error(), "the Compose files read variables that are not set: API_URL; "+
+			"Compose would start the containers on ssh://deploy@app1.example.com:2222 with blank values; set them in taito.yaml") {
+			t.Errorf("%q: %v\n%s", args, out.err, out.runner.Text())
+		}
+	}
+
+	// Commands that start nothing do not check.
+	if out := invokeRemoteComposeWith(t, unsetRunner(warning), false, "", "compose", "status", "--env", "prod"); out.err != nil {
+		t.Errorf("status: %v", out.err)
+	}
+
+	// On this computer it warns and starts the containers.
+	out := invokeRemoteComposeWith(t, unsetRunner(warning), false, "", "compose", "start")
+
+	if out.err != nil || len(out.runner.Calls) != 1 || !strings.Contains(out.stderr, "the Compose files read variables that are not set, which Compose leaves blank: API_URL") {
+		t.Errorf("local: %v\n%s", out.err, out.stderr)
+	}
+}
+
+// unsetRunner answers every docker call with warning on stderr, as
+// docker compose config prints it.
+func unsetRunner(warning string) *processtest.Runner {
+	return &processtest.Runner{Responses: []*processtest.Response{{Prefix: []string{"docker"}, Stderr: warning}}}
 }
 
 func TestComposePlanShowsTheHost(t *testing.T) {
@@ -315,33 +437,31 @@ func TestComposeDeployStep(t *testing.T) {
 
 	lines := out.runner.Lines()
 
-	// Two secrets, the pruning of old ones, pull and up.
-	if len(lines) != 5 {
+	// One copy of both secrets, which also prunes old ones, pull and up.
+	if len(lines) != 3 {
 		t.Fatalf("calls:\n%s", out.runner.Text())
 	}
 
-	for index, name := range []string{"api-key", "db-password"} {
-		call := out.runner.Calls[index]
-
-		// ssh never asks: a deployment without a terminal fails instead of
-		// waiting for a passphrase or a host key.
-		if call.Arguments[0] != "ssh" || len(call.Arguments) != 11 ||
-			!slices.Equal(call.Arguments[1:10], []string{"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222", "--", "deploy@app1.example.com"}) ||
-			!strings.HasSuffix(call.Arguments[10], " sh '/srv/acme/secrets' '"+name+"'") ||
-			!strings.Contains(call.Arguments[10], "umask 077") || !strings.Contains(call.Arguments[10], "chmod 600") {
-			t.Errorf("secret %s: %q", name, call.Arguments)
-		}
+	// ssh never asks: a deployment without a terminal fails instead of
+	// waiting for a passphrase or a host key.
+	if call := out.runner.Calls[0]; call.Arguments[0] != "ssh" || len(call.Arguments) != 11 ||
+		!slices.Equal(call.Arguments[1:10], []string{"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222", "--", "deploy@app1.example.com"}) ||
+		!strings.HasSuffix(call.Arguments[10], ` sh '/srv/acme/secrets' '' '600' '700' 'api-key' 'db-password'`) ||
+		!strings.Contains(call.Arguments[10], "umask 077") || !strings.Contains(call.Arguments[10], ".taito-secrets") {
+		t.Errorf("secrets: %q", call.Arguments)
 	}
 
-	if out.runner.Inputs[0] != apiKeyValue || out.runner.Inputs[1] != dbPasswordValue {
-		t.Errorf("secret values on stdin: %v", len(out.runner.Inputs))
+	// The values go on its stdin, base64-encoded, one line each.
+	if out.runner.Inputs[0] != string(compose.SecretStream([][]byte{[]byte(apiKeyValue), []byte(dbPasswordValue)})) {
+		t.Errorf("secret values on stdin: %d", len(out.runner.Inputs))
 	}
 
-	if prune := out.runner.Calls[2].Arguments[10]; !strings.Contains(prune, ".taito-secrets") || !strings.HasSuffix(prune, ` sh '/srv/acme/secrets' 'api-key' 'db-password'`) {
-		t.Errorf("prune: %q", prune)
+	// It checks the variables of up first, with the image tag.
+	if checks := checksOf(out); len(checks) != 1 || checks[0].Label != "docker compose config" || !slices.Contains(checks[0].Environment, "IMAGE_TAG=1.4.2") {
+		t.Errorf("checks: %v", checks)
 	}
 
-	pull, up := out.runner.Calls[3], out.runner.Calls[4]
+	pull, up := out.runner.Calls[1], out.runner.Calls[2]
 
 	if !strings.HasSuffix(pull.String(), " pull") || !strings.HasSuffix(up.String(), " up --detach --remove-orphans --no-build") ||
 		!slices.Contains(up.Environment, "IMAGE_TAG=1.4.2") || !slices.Contains(up.Arguments, "ssh://deploy@app1.example.com:2222") {
@@ -362,8 +482,8 @@ func TestComposeDeployStep(t *testing.T) {
 	// Services select the services of up, by target name.
 	out = invokeRemoteCompose(t, false, "", "deploy", "--env", "prod", "web")
 
-	if lines := out.runner.Lines(); out.err != nil || len(lines) != 5 || !strings.HasSuffix(lines[3], "pull -- app worker") ||
-		!strings.HasSuffix(lines[4], "up --detach --remove-orphans --no-build -- app worker") {
+	if lines := out.runner.Lines(); out.err != nil || len(lines) != 3 || !strings.HasSuffix(lines[1], "pull -- app worker") ||
+		!strings.HasSuffix(lines[2], "up --detach --remove-orphans --no-build -- app worker") {
 		t.Errorf("services: %v\n%s", out.err, out.runner.Text())
 	}
 }
@@ -378,7 +498,7 @@ func TestComposeDeployPlanListsSecretsWithoutValues(t *testing.T) {
 	for _, want := range []string{
 		"# Docker host", "ssh://deploy@app1.example.com:2222",
 		"api-key → /srv/acme/secrets/api-key (step 1, value not shown)",
-		"db-password → /srv/acme/secrets/db-password (step 2, value not shown)",
+		"db-password → /srv/acme/secrets/db-password (step 1, value not shown)",
 		"docker --host ssh://deploy@app1.example.com:2222 compose --project-name acme-prod",
 	} {
 		if !strings.Contains(out.stdout, want) {
@@ -406,7 +526,8 @@ func TestComposeDeployPlanListsSecretsWithoutValues(t *testing.T) {
 func TestComposeCopySecrets(t *testing.T) {
 	out := invokeRemoteCompose(t, false, "", "compose", "copy-secrets", "--env", "prod")
 
-	if out.err != nil || len(out.runner.Calls) != 3 || out.runner.Inputs[0] != apiKeyValue || leaksSecret(out) {
+	if out.err != nil || len(out.runner.Calls) != 1 || len(checksOf(out)) != 0 ||
+		out.runner.Inputs[0] != string(compose.SecretStream([][]byte{[]byte(apiKeyValue), []byte(dbPasswordValue)})) || leaksSecret(out) {
 		t.Fatalf("copy-secrets: %v\n%s", out.err, out.runner.Text())
 	}
 
@@ -417,8 +538,7 @@ func TestComposeCopySecrets(t *testing.T) {
 		t.Errorf("without --env: %v", out.err)
 	}
 
-	// A secret that cannot be read stops the copy before the files that
-	// follow it.
+	// A secret that cannot be read stops the copy before ssh runs.
 	directory := t.TempDir()
 	config := strings.Replace(remoteComposeConfig, "secrets/prod/db-password.secret", "secrets/prod/missing.secret", 1)
 
@@ -439,7 +559,7 @@ func TestComposeCopySecrets(t *testing.T) {
 
 	err := run(t.Context(), app, []string{"compose", "copy-secrets", "--env", "prod"})
 
-	if err == nil || !strings.Contains(err.Error(), `read secret "db-password" for /srv/acme/secrets/db-password`) || len(runner.Calls) != 1 {
+	if err == nil || !strings.Contains(err.Error(), `read secret "db-password" for /srv/acme/secrets/db-password`) || len(runner.Calls) != 0 {
 		t.Errorf("missing secret: %v, calls %s", err, runner.Text())
 	}
 }
@@ -454,7 +574,8 @@ func TestComposeWorkflowSteps(t *testing.T) {
 
 	out = invokeRemoteCompose(t, false, "", "environment", "destroy", "--env", "prod", "--yes")
 
-	if out.err != nil || len(out.runner.Calls) != 1 || !strings.HasSuffix(out.runner.Calls[0].String(), "compose.prod.yaml down") {
+	if out.err != nil || len(out.runner.Calls) != 1 || !strings.HasSuffix(out.runner.Calls[0].String(), "compose.prod.yaml down") ||
+		len(checksOf(out)) != 1 || checksOf(out)[0].Label != "ssh check" {
 		t.Errorf("destroy --yes: %v\n%s", out.err, out.runner.Text())
 	}
 
@@ -551,26 +672,22 @@ func TestComposeSecretValuesStayOutOfErrors(t *testing.T) {
 
 	var failure *process.Error
 
-	if !errors.As(out.err, &failure) || len(runner.Calls) != 1 || leaksSecret(out) {
+	if !errors.As(out.err, &failure) || len(out.runner.Calls) != 1 || leaksSecret(out) {
 		t.Errorf("failing ssh: %v, calls %s", out.err, runner.Text())
 	}
 
 	// The same with --verbose, whose trace prints every command, for the
-	// deployment and for copy-secrets, and for a failure after the first
-	// value went out. Each value reaches only the stdin of its own ssh.
+	// deployment and for copy-secrets. The values reach only the stdin of
+	// the one ssh that copies them.
 	for _, args := range [][]string{
 		{"--verbose", "deploy", "--env", "prod", "app"},
 		{"--verbose", "compose", "copy-secrets", "--env", "prod"},
 		{"--verbose", "--plan", "deploy", "--env", "prod", "app"},
 	} {
-		for _, fails := range []int{0, 1, 2} {
+		for _, fails := range []int{0, 1} {
 			runner := &processtest.Runner{}
 
 			// fails is the ssh call that fails, from 1; 0 fails none.
-			if fails == 2 {
-				runner.On("ssh").Once()
-			}
-
 			if fails > 0 {
 				runner.On("ssh").Fails(255, "deploy@app1.example.com: Permission denied (publickey).")
 			}
@@ -581,9 +698,9 @@ func TestComposeSecretValuesStayOutOfErrors(t *testing.T) {
 				t.Errorf("%q, failing ssh %d: %v\n%s", args, fails, out.err, out.stderr)
 			}
 
-			for index, input := range runner.Inputs {
-				if want := []string{apiKeyValue, dbPasswordValue, ""}; index < len(want) && input != want[index] {
-					t.Errorf("%q: stdin %d is not the value of its secret", args, index)
+			for index, input := range out.runner.Inputs {
+				if index == 0 && input != string(compose.SecretStream([][]byte{[]byte(apiKeyValue), []byte(dbPasswordValue)})) {
+					t.Errorf("%q: stdin %d is not the values of the secrets", args, index)
 				}
 			}
 		}

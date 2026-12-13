@@ -26,12 +26,20 @@ type processPlan struct {
 	// the plan printing their values, such as the settings of taito.yaml
 	// that Docker Compose gets for a project with a legacy section.
 	InheritedVariables []string `json:"inheritedVariables,omitempty"`
+	// UserConfig is the taito-user-config.sh whose assignments are among
+	// InheritedVariables, for the local compose commands of a project with
+	// a legacy section.
+	UserConfig string `json:"userConfig,omitempty"`
 	// Proxy tells whether a database command starts the proxy of its
 	// database around the steps, which do not show it.
 	Proxy string `json:"proxy,omitempty"`
 	// DockerHost is the Docker engine of a server that the docker steps
 	// run against, from compose.host.
 	DockerHost string `json:"dockerHost,omitempty"`
+	// Registry is the private registry whose credentials the docker steps
+	// get, from compose.registry: server, user and secret, never the
+	// password.
+	Registry string `json:"registry,omitempty"`
 	// Secrets are the secrets that steps read on stdin and write to a
 	// server: names and paths, never values.
 	Secrets []planSecret      `json:"secrets,omitempty"`
@@ -112,7 +120,13 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 	// The values may hold a password: the plan counts them, and the JSON
 	// plan names them.
 	if names := plan.InheritedVariables; len(names) > 0 {
-		header.line("# Variables", fmt.Sprintf("%d more from %s, values not shown (names with --output json)", len(names), project.ConfigName))
+		source := project.ConfigName
+
+		if plan.UserConfig != "" {
+			source += " and " + project.LegacyUserConfigName
+		}
+
+		header.line("# Variables", fmt.Sprintf("%d more from %s, values not shown (names with --output json)", len(names), source))
 	}
 
 	if plan.Proxy != "" {
@@ -121,6 +135,10 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 
 	if plan.DockerHost != "" {
 		header.line("# Docker host", plan.DockerHost)
+	}
+
+	if plan.Registry != "" {
+		header.line("# Registry", plan.Registry)
 	}
 
 	// The values are read when the steps run, and never shown.

@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+
+	"github.com/TaitoUnited/taito-go/internal/compose"
 )
 
 // The functions below describe taito.yaml for the documentation and the
@@ -37,6 +39,8 @@ func Patterns() map[string]*regexp.Regexp {
 		"composeProject": composeProjectName,
 		"composeHost":    composeHostPattern,
 		"hostPath":       hostPathPattern,
+		"registryServer": compose.RegistryServerPattern,
+		"secretGroup":    compose.SecretGroupPattern,
 		"zone":           zoneName,
 		"legacyPlugin":   legacyPlugin,
 		"legacyVariable": legacySetting,

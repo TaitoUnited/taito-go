@@ -189,7 +189,7 @@ type WorkflowStep struct {
 	// Secrets are the secrets that commands of the step read on stdin, by
 	// the index of the command: the caller reads each value just before
 	// its command runs.
-	Secrets map[int]SecretInput
+	Secrets map[int][]SecretInput
 	Task    string
 	// Terraform or Helm is the alias of the module or release of a provider
 	// step, and Action what the step does with it, such as "apply",
@@ -200,6 +200,9 @@ type WorkflowStep struct {
 	// status.
 	Compose bool
 	Action  string
+	// Preflight is what the caller checks and prepares before the commands
+	// of a compose step run, or nil for other steps.
+	Preflight *ComposePreflight
 }
 
 // WorkflowOptions are the options of a workflow run.
@@ -243,7 +246,10 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 		var steps []process.Command
 		var err error
 
-		var inputs map[int]SecretInput
+		var (
+			inputs    map[int][]SecretInput
+			preflight *ComposePreflight
+		)
 
 		action := step.Action
 
@@ -276,7 +282,10 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 				continue
 			}
 
-			steps, inputs, err = ComposeStep(config, action, step.Services, imageTag, options.Compose)
+			var checks ComposePreflight
+
+			steps, inputs, checks, err = ComposeStep(config, action, step.Services, imageTag, options.Compose)
+			preflight = &checks
 		}
 
 		if err != nil {
@@ -285,7 +294,7 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 
 		plan.Steps = append(plan.Steps, WorkflowStep{
 			Commands: steps, Secrets: inputs, Task: step.Task, Terraform: step.Terraform, Helm: step.Helm,
-			Compose: step.Compose != "", Action: action,
+			Compose: step.Compose != "", Action: action, Preflight: preflight,
 		})
 	}
 

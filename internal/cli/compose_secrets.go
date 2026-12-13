@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/TaitoUnited/taito-go/internal/compose"
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
@@ -21,10 +22,10 @@ func (app *App) composeSecretsCommand() *cobra.Command {
 		use: "copy-secrets", short: "Copy the secrets of an environment to its Compose server", args: cobra.NoArgs,
 		plan: true, remote: true,
 		long: "Copy-secrets reads each secret of compose.secrets from its store and writes it to\n" +
-			"compose.secrets.directory on the server of compose.host, over SSH, as a file named after the\n" +
-			"secret, readable by the SSH user only. It removes the files of secrets that it copied before and\n" +
-			"that are no longer configured. The values go to ssh on its stdin: they never appear in arguments,\n" +
-			"plans or --verbose output. A compose up step of 'taito deploy' copies the secrets too, before it\n" +
+			"compose.secrets.directory on the server of compose.host, over one SSH connection, as a file named\n" +
+			"after the secret, readable by the SSH user only, or also by compose.secrets.group. It removes the\n" +
+			"files of secrets that it copied before and that are no longer configured. The values go to ssh on\n" +
+			"its stdin: they never appear in arguments, plans or --verbose output. A compose up step of 'taito deploy' copies the secrets too, before it\n" +
 			"starts the containers; run this command to change a secret without deploying, and then 'taito\n" +
 			"compose restart --env ENV' for the containers to read it.",
 		example: examples(
@@ -61,23 +62,30 @@ func (app *App) composeSecretsCommand() *cobra.Command {
 	})
 }
 
-// secretInput gives command the value of the secret that inputs list for
-// index, if any, on its stdin. The value is read just before the command
-// runs, and never reaches its arguments or a trace.
-func (app *App) secretInput(ctx context.Context, config project.Effective, inputs map[int]ops.SecretInput, index int, command *process.Command) error {
-	input, found := inputs[index]
+// secretInput gives command the values of the secrets that inputs list
+// for index, if any, on its stdin, as compose.SecretStream. The values are
+// read just before the command runs, and never reach its arguments or a
+// trace.
+func (app *App) secretInput(ctx context.Context, config project.Effective, inputs map[int][]ops.SecretInput, index int, command *process.Command) error {
+	secrets, found := inputs[index]
 
 	if !found {
 		return nil
 	}
 
-	value, err := app.providers().ReadSecret(ctx, config, input.Name)
+	values := make([][]byte, 0, len(secrets))
 
-	if err != nil {
-		return fmt.Errorf("read secret %q for %s: %w", input.Name, input.Path, err)
+	for _, input := range secrets {
+		value, err := app.providers().ReadSecret(ctx, config, input.Name)
+
+		if err != nil {
+			return fmt.Errorf("read secret %q for %s: %w", input.Name, input.Path, err)
+		}
+
+		values = append(values, value)
 	}
 
-	command.Stdin = bytes.NewReader(value)
+	command.Stdin = bytes.NewReader(compose.SecretStream(values))
 
 	return nil
 }
@@ -92,11 +100,13 @@ type planSecret struct {
 }
 
 // planSecrets lists inputs for a plan whose steps start at offset.
-func planSecrets(inputs map[int]ops.SecretInput, offset int) []planSecret {
+func planSecrets(inputs map[int][]ops.SecretInput, offset int) []planSecret {
 	var secrets []planSecret
 
 	for _, index := range slices.Sorted(maps.Keys(inputs)) {
-		secrets = append(secrets, planSecret{Name: inputs[index].Name, Path: inputs[index].Path, Step: offset + index})
+		for _, input := range inputs[index] {
+			secrets = append(secrets, planSecret{Name: input.Name, Path: input.Path, Step: offset + index})
+		}
 	}
 
 	return secrets

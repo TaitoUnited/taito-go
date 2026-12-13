@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/url"
@@ -22,8 +23,11 @@ type Host struct {
 }
 
 var (
-	sshUser     = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9._-]*$`)
-	sshHostname = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$|^\[[0-9a-fA-F:.]+\]$`)
+	sshUser = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9._-]*$`)
+	// sshHostname is a host name, an IPv4 address or a Host alias of
+	// ~/.ssh/config, which may hold underscores, or an IPv6 address in
+	// brackets. Docker passes the name to ssh unchanged.
+	sshHostname = regexp.MustCompile(`^[a-zA-Z0-9_]([a-zA-Z0-9._-]*[a-zA-Z0-9_])?$|^\[[0-9a-fA-F:.]+\]$`)
 )
 
 // errHostForm is the error of a Docker host that is not an SSH URL.
@@ -112,43 +116,92 @@ func singleQuoted(word string) string {
 	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }
 
-// SecretManifest is the file in a secret directory that lists the secrets
-// that Taito wrote there, so that it removes only its own files.
-const SecretManifest = ".taito-secrets"
-
-// WriteSecret returns the command that writes its stdin to directory/name
-// on the server, readable by the SSH user only: mode 0600 in a directory
-// with mode 0700. The file is replaced at once, so that a container never
-// reads half a value. The caller sets Stdin to the value; it never appears
-// in the arguments. directory and name reach the script as $1 and $2.
-func (host Host) WriteSecret(directory, name string) process.Command {
-	script := `set -e; umask 077; d=$1; n=$2; ` +
-		`mkdir -p -- "$d"; chmod 700 "$d"; t="$d/.$n.taito-new"; rm -f -- "$t"; ` +
-		`cat > "$t"; chmod 600 "$t"; mv -f -- "$t" "$d/$n"`
-
-	command := host.SSH(script, directory, name)
-	command.Label = "ssh write secret " + name
+// Check returns the command that checks, once before the docker calls of a
+// command, that ssh reaches the server without asking anything and that
+// docker is on the PATH of the SSH user there. Docker starts ssh itself
+// for each call, without BatchMode, so that a key with a passphrase and no
+// agent, or an unknown host key, would make each of its calls ask; Taito's
+// own ssh fails instead, with the reason on stderr.
+func (host Host) Check() process.Command {
+	command := host.SSH(`command -v docker >/dev/null 2>&1 || { echo "docker is not on the PATH of the SSH user" >&2; exit 127; }`)
+	command.Label = "ssh check"
+	command.Stdin = strings.NewReader("")
 
 	return command
 }
 
-// PruneSecrets returns the command that removes the files of directory on
-// the server that the manifest of an earlier copy lists and names does
-// not, and records names as the new manifest. Files that Taito did not
-// write stay, and so do names of the manifest that are empty, start with a
-// dot or hold a slash. directory reaches the script as $1, and names as the
-// parameters after it.
-func (host Host) PruneSecrets(directory string, names []string) process.Command {
-	script := `set -e; umask 077; d=$1; shift; ` +
-		`mkdir -p -- "$d"; chmod 700 "$d"; m="$d/` + SecretManifest + `"; ` +
+// SecretManifest is the file in a secret directory that lists the secrets
+// that Taito wrote there, so that it removes only its own files.
+const SecretManifest = ".taito-secrets"
+
+// SecretGroupPattern is a group name or ID for SecretAccess.
+var SecretGroupPattern = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9._-]*$`)
+
+// SecretAccess is who may read the secret files on the server besides the
+// SSH user. The zero value keeps them to the SSH user: mode 0600 in a
+// directory with mode 0700. With Group, a group name or ID, the files and
+// the directory belong to that group, which may read them: mode 0640 in a
+// directory with mode 0750. Nobody else may read them.
+type SecretAccess struct {
+	Group string
+}
+
+// Validate refuses a group that is not a plain group name or ID.
+func (access SecretAccess) Validate() error {
+	if access.Group != "" && !SecretGroupPattern.MatchString(access.Group) {
+		return fmt.Errorf("group %q must be a group name or ID", access.Group)
+	}
+
+	return nil
+}
+
+// modes returns the modes of the files and of the directory.
+func (access SecretAccess) modes() (file, directory string) {
+	if access.Group != "" {
+		return "640", "750"
+	}
+
+	return "600", "700"
+}
+
+// CopySecrets returns the command that writes the secrets names to
+// directory on the server, over one SSH connection, and then removes the
+// files that the manifest of an earlier copy lists and names does not, and
+// records names as the new manifest. Its stdin must be SecretStream of the
+// values, in the order of names: one base64 line each, so that no value
+// appears in the arguments. Each file is replaced at once, so that a
+// container never reads half a value. Files that Taito did not write stay,
+// and so do names of the manifest that are empty, start with a dot or hold
+// a slash. directory, the group and the modes reach the script as $1 to $4,
+// and names as the parameters after them.
+func (host Host) CopySecrets(directory string, names []string, access SecretAccess) process.Command {
+	file, mode := access.modes()
+	script := `set -e; umask 077; d=$1; g=$2; f=$3; dm=$4; shift 4; ` +
+		`mkdir -p -- "$d"; if [ -n "$g" ]; then chgrp -- "$g" "$d"; fi; chmod "$dm" "$d"; ` +
+		`for n in "$@"; do IFS= read -r v || { echo "the value of secret $n did not arrive" >&2; exit 1; }; ` +
+		`t="$d/.$n.taito-new"; rm -f -- "$t"; printf "%s" "$v" | base64 -d > "$t"; ` +
+		`if [ -n "$g" ]; then chgrp -- "$g" "$t"; fi; chmod "$f" "$t"; mv -f -- "$t" "$d/$n"; done; ` +
+		`m="$d/` + SecretManifest + `"; ` +
 		`if [ -f "$m" ]; then while IFS= read -r n; do case "$n" in ""|.*|*/*) continue ;; esac; ` +
 		`keep=; for k in "$@"; do if [ "$k" = "$n" ]; then keep=1; fi; done; ` +
 		`if [ -z "$keep" ]; then rm -f -- "$d/$n"; fi; done < "$m"; fi; ` +
 		`: > "$m.taito-new"; for k in "$@"; do printf "%s\n" "$k" >> "$m.taito-new"; done; mv -f -- "$m.taito-new" "$m"`
 
-	command := host.SSH(script, append([]string{directory}, names...)...)
-	command.Label = "ssh prune secrets"
-	command.Stdin = strings.NewReader("")
+	command := host.SSH(script, append([]string{directory, access.Group, file, mode}, names...)...)
+	command.Label = "ssh copy secrets"
 
 	return command
+}
+
+// SecretStream is the stdin of CopySecrets: each value base64-encoded on a
+// line of its own, in the order of the names.
+func SecretStream(values [][]byte) []byte {
+	var stream []byte
+
+	for _, value := range values {
+		stream = base64.StdEncoding.AppendEncode(stream, value)
+		stream = append(stream, '\n')
+	}
+
+	return stream
 }

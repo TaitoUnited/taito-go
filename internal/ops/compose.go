@@ -6,8 +6,10 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/compose"
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -21,9 +23,26 @@ type ComposeVariables struct {
 	// Shown are the variables that the command computes, such as
 	// taito_env. Plans print them.
 	Shown []string
-	// Inherited are the settings of taito.yaml. Plans leave their values
-	// out: legacy.variables may hold a local default password.
+	// Inherited are the settings of taito.yaml, and in local those of
+	// taito-user-config.sh over them. Plans leave their values out:
+	// legacy.variables may hold a local default password.
 	Inherited []string
+	// UserConfig is the taito-user-config.sh whose assignments Inherited
+	// holds, or "" when none applies, and UserVariables their names.
+	UserConfig    string
+	UserVariables []string
+	// Notes are the lines of UserConfig that were not read, for a warning.
+	Notes []project.ImportNote
+}
+
+// Production sets dockerfile to Dockerfile.build, as start --prod of the
+// docker-compose plugin of Taito CLI 1.x did, so that Compose files that
+// read ${dockerfile} build the production images.
+func (variables *ComposeVariables) Production() {
+	variables.Shown = slices.DeleteFunc(slices.Clone(variables.Shown), func(entry string) bool {
+		return strings.HasPrefix(entry, "dockerfile=")
+	})
+	variables.Shown = append(variables.Shown, "dockerfile=Dockerfile.build")
 }
 
 // LegacyComposeVariables returns the variables that Taito CLI 1.x gave Docker
@@ -34,7 +53,10 @@ type ComposeVariables struct {
 // it returns none. environments are those that taito.yaml defines.
 //
 // The variables are those of the environment that the command resolved,
-// local without --env, as in the compatibility runtime.
+// local without --env, as in the compatibility runtime. In local, the
+// literal assignments of the taito-user-config.sh of the project override
+// them, as that file did in 1.x; on a server they do not apply, so that a
+// deployment does not depend on the files of one developer.
 func LegacyComposeVariables(config project.Effective, environments []string) (ComposeVariables, error) {
 	if config.Legacy == nil {
 		return ComposeVariables{}, nil
@@ -47,6 +69,28 @@ func LegacyComposeVariables(config project.Effective, environments []string) (Co
 	}
 
 	var variables ComposeVariables
+
+	if config.Environment == project.LocalEnvironment {
+		path := filepath.Join(config.Directory, project.LegacyUserConfigName)
+		user, err := project.ReadLegacyUserConfig(path)
+
+		if err != nil {
+			return ComposeVariables{}, err
+		}
+
+		for _, entry := range user.Variables {
+			name, value, _ := strings.Cut(entry, "=")
+			settings[name] = value
+			variables.UserVariables = append(variables.UserVariables, name)
+		}
+
+		if len(user.Variables) > 0 || len(user.Notes) > 0 {
+			variables.UserConfig, variables.Notes = path, user.Notes
+		}
+
+		slices.Sort(variables.UserVariables)
+		variables.UserVariables = slices.Compact(variables.UserVariables)
+	}
 
 	for _, name := range slices.Sorted(maps.Keys(settings)) {
 		variables.Inherited = append(variables.Inherited, name+"="+settings[name])
@@ -121,12 +165,13 @@ type SecretInput struct {
 	Path string
 }
 
-// ComposeSecrets returns the commands that copy the secrets of
-// compose.secrets to the server of compose.host, and the secret that each
-// command reads on stdin, by its index. The values are read when the
-// commands run; they never appear in the commands. It returns nothing for
-// an environment without compose.secrets.
-func ComposeSecrets(config project.Effective) ([]process.Command, map[int]SecretInput, error) {
+// ComposeSecrets returns the command that copies the secrets of
+// compose.secrets to the server of compose.host, over one SSH connection,
+// and the secrets that it reads on stdin, by its index, in the order that
+// compose.SecretStream takes them. The values are read when the command
+// runs; they never appear in it. It returns nothing for an environment
+// without compose.secrets.
+func ComposeSecrets(config project.Effective) ([]process.Command, map[int][]SecretInput, error) {
 	if config.Compose == nil || config.Compose.Secrets == nil {
 		return nil, nil, nil
 	}
@@ -143,10 +188,13 @@ func ComposeSecrets(config project.Effective) ([]process.Command, map[int]Secret
 
 	directory := config.Compose.Secrets.Directory
 	names := config.Compose.Secrets.SecretNames(config.Secrets)
+	access := compose.SecretAccess{Group: config.Compose.Secrets.Group}
 
-	var commands []process.Command
+	if err := access.Validate(); err != nil {
+		return nil, nil, fmt.Errorf("compose.secrets.%w", err)
+	}
 
-	inputs := map[int]SecretInput{}
+	var inputs []SecretInput
 
 	for _, name := range names {
 		// Validation allows no other names; the file name on the server
@@ -159,34 +207,67 @@ func ComposeSecrets(config project.Effective) ([]process.Command, map[int]Secret
 			return nil, nil, err
 		}
 
-		inputs[len(commands)] = SecretInput{Name: name, Path: path.Join(directory, name)}
-		commands = append(commands, target.Host.WriteSecret(directory, name))
+		inputs = append(inputs, SecretInput{Name: name, Path: path.Join(directory, name)})
 	}
 
-	return append(commands, target.Host.PruneSecrets(directory, names)), inputs, nil
+	return []process.Command{target.Host.CopySecrets(directory, names, access)}, map[int][]SecretInput{0: inputs}, nil
+}
+
+// ComposePreflight is what Taito checks and prepares before the commands
+// of a compose command or step run.
+type ComposePreflight struct {
+	// Check interpolates the Compose files with the variables of the
+	// commands, for the actions that create containers: Compose warns
+	// about each variable that is not set (compose.UnsetVariables). It is
+	// nil for the other actions.
+	Check *process.Command
+	// Host is the server of compose.host, or nil for the Docker engine of
+	// this computer.
+	Host *compose.Host
+	// Registry is compose.registry, for the actions that may pull images
+	// on the server, or nil.
+	Registry *project.ComposeRegistry
+}
+
+// NewComposePreflight returns the preflight of request, a request of the
+// compose commands or steps of config.
+func NewComposePreflight(config project.Effective, request compose.Request) ComposePreflight {
+	var preflight ComposePreflight
+
+	if check, ok := request.Check(); ok {
+		preflight.Check = &check
+
+		if request.Project.Remote() && config.Compose != nil {
+			preflight.Registry = config.Compose.Registry
+		}
+	}
+
+	preflight.Host = request.Project.Host
+
+	return preflight
 }
 
 // ComposeStep plans a compose step of a workflow: "up" copies the secrets
 // of compose.secrets, pulls the images and starts the containers in the
 // background, "down" removes the containers, and "status" lists them.
 // services limits up to those services, by target or service name.
-func ComposeStep(config project.Effective, action string, services []string, imageTag string, variables ComposeVariables) ([]process.Command, map[int]SecretInput, error) {
+func ComposeStep(config project.Effective, action string, services []string, imageTag string, variables ComposeVariables) ([]process.Command, map[int][]SecretInput, ComposePreflight, error) {
 	if !ComposeRuns(config) {
-		return nil, nil, fmt.Errorf("compose steps run in local, or in an environment with compose.host; set environments.%s.compose.host to run Docker Compose on a server",
+		return nil, nil, ComposePreflight{}, fmt.Errorf("compose steps run in local, or in an environment with compose.host; set environments.%s.compose.host to run Docker Compose on a server",
 			config.Environment)
 	}
 
 	target, err := ComposeProject(config)
 
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, ComposePreflight{}, err
 	}
 
 	request := compose.Request{Project: target, Action: action, Variables: slices.Clone(variables.Shown), Inherited: variables.Inherited}
 
 	var (
 		commands []process.Command
-		inputs   map[int]SecretInput
+		inputs   map[int][]SecretInput
 	)
 
 	switch action {
@@ -202,18 +283,18 @@ func ComposeStep(config project.Effective, action string, services []string, ima
 		}
 
 		if commands, inputs, err = ComposeSecrets(config); err != nil {
-			return nil, nil, err
+			return nil, nil, ComposePreflight{}, err
 		}
 	case "down", "status":
 	default:
-		return nil, nil, fmt.Errorf("unknown Compose step %q", action)
+		return nil, nil, ComposePreflight{}, fmt.Errorf("unknown Compose step %q", action)
 	}
 
 	planned, err := request.Plan(false)
 
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, ComposePreflight{}, err
 	}
 
-	return append(commands, planned...), inputs, nil
+	return append(commands, planned...), inputs, NewComposePreflight(config, request), nil
 }

@@ -202,6 +202,10 @@
           "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{env\\.(?:name|suffix)\\}",
           "type": "string"
         },
+        "registry": {
+          "$ref": "#/$defs/ComposeRegistry",
+          "description": "Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito deploy` and of the `taito compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`."
+        },
         "secrets": {
           "$ref": "#/$defs/ComposeSecrets",
           "description": "Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`."
@@ -275,6 +279,17 @@
           ],
           "description": "The Compose project name."
         },
+        "registry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComposeRegistryOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito deploy` and of the `taito compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`."
+        },
         "secrets": {
           "anyOf": [
             {
@@ -314,6 +329,74 @@
       },
       "type": "object"
     },
+    "ComposeRegistry": {
+      "additionalProperties": false,
+      "description": "ComposeRegistry is a private registry that the server of a Compose environment pulls images from.",
+      "properties": {
+        "passwordSecret": {
+          "description": "The secret under `secrets` that holds the password or token. Taito reads it before the docker calls of a command and writes it, for them only, to a Docker configuration that it removes afterwards; it never appears in arguments, plans or logs.",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+          "type": "string"
+        },
+        "server": {
+          "description": "The host of the registry, with its port if any, as the image names of the Compose files start with it, such as `registry.example.com` or `europe-north1-docker.pkg.dev`.",
+          "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$",
+          "type": "string"
+        },
+        "username": {
+          "description": "The user of the registry, such as `_json_key` for a Google service account key.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "username",
+        "passwordSecret"
+      ],
+      "type": "object"
+    },
+    "ComposeRegistryOverlay": {
+      "additionalProperties": false,
+      "description": "ComposeRegistry is a private registry that the server of a Compose environment pulls images from.",
+      "properties": {
+        "passwordSecret": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The secret under `secrets` that holds the password or token. Taito reads it before the docker calls of a command and writes it, for them only, to a Docker configuration that it removes afterwards; it never appears in arguments, plans or logs."
+        },
+        "server": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The host of the registry, with its port if any, as the image names of the Compose files start with it, such as `registry.example.com` or `europe-north1-docker.pkg.dev`."
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The user of the registry, such as `_json_key` for a Google service account key."
+        }
+      },
+      "type": "object"
+    },
     "ComposeSecrets": {
       "additionalProperties": false,
       "description": "ComposeSecrets are the secrets that Taito copies to the server of a Compose environment.",
@@ -321,6 +404,11 @@
         "directory": {
           "description": "An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700.",
           "pattern": "(?:^/\\S*$)|\\$\\{env\\.(?:name|suffix)\\}",
+          "type": "string"
+        },
+        "group": {
+          "description": "Lets a group of the server read the secrets, such as a group whose ID is that of the user that a container runs as: the files get mode 0640 and the directory mode 0750, both owned by the group. The SSH user must be a member of the group. Nobody else may read them.",
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]*$",
           "type": "string"
         },
         "names": {
@@ -353,6 +441,18 @@
             }
           ],
           "description": "An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700."
+        },
+        "group": {
+          "anyOf": [
+            {
+              "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9._-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lets a group of the server read the secrets, such as a group whose ID is that of the user that a container runs as: the files get mode 0640 and the directory mode 0750, both owned by the group. The SSH user must be a member of the group. Nobody else may read them."
         },
         "names": {
           "anyOf": [

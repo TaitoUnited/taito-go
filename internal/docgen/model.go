@@ -174,7 +174,7 @@ func patternOf(owner reflect.Type, name string) pattern {
 	return pattern{}
 }
 
-var projectPatternTexts = map[string]string{
+var projectPatternTexts = map[string]string{ //nolint:gosec // descriptions of patterns, such as secretGroup, not credentials
 	"name":           "letters, digits, `.`, `_` and `-`, starting with a letter or digit",
 	"environment":    "an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`",
 	"variable":       "an environment variable name: letters, digits and `_`, not starting with a digit",
@@ -182,6 +182,8 @@ var projectPatternTexts = map[string]string{
 	"composeProject": "lowercase letters, digits, `_` and `-`, starting with a letter or digit",
 	"composeHost":    "an SSH URL, `ssh://[USER@]HOST[:PORT]`",
 	"hostPath":       "an absolute path on the server, without whitespace",
+	"registryServer": "the host of a registry, with an optional `:PORT`, such as `registry.example.com`",
+	"secretGroup":    "a group name or ID: letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`",
 	"zone":           "lowercase letters, digits and `-`, starting with a letter, at most 63 characters",
 	"legacyPlugin":   "letters, digits and `_ . / ~ # @ : -`, starting with a letter or digit",
 	"sshDestination": "`[USER@]HOST`: letters, digits, `.`, `_` and `-`, and `:` in an IPv6 address; not starting with `-`",

@@ -115,9 +115,14 @@ func localDatabase(config project.Effective, alias string, db project.Database) 
 
 	if db.Remote() && inheritedByLocal(config, db.Inherited, db.SharedWith) {
 		host, port := db.ClientEndpoint()
+		what := fmt.Sprintf("database %q at %s is remote", alias, net.JoinHostPort(host, strconv.Itoa(port)))
+
+		if proxy := db.RemoteProxy(); proxy != "" {
+			what = fmt.Sprintf("database %q is reached through %s", alias, proxy)
+		}
 
 		return InheritedByLocal{
-			What:    fmt.Sprintf("database %q at %s is remote", alias, net.JoinHostPort(host, strconv.Itoa(port))),
+			What:    what,
 			Shared:  db.SharedWith,
 			Fix:     "give local a database of its own under environments.local.databases",
 			Purpose: "reach it",

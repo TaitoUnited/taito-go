@@ -136,9 +136,9 @@ func (app *App) imageCommand() *cobra.Command {
 	action := func(use, short, example string) *cobra.Command {
 		return app.command(spec{
 			use: use, short: short, example: example, args: cobra.ExactArgs(1), targets: imageTargets,
-			// Promote changes a registry; bake builds locally, and the Bake
-			// file decides whether it pushes.
-			remote: use == "promote TARGET",
+			// Promote changes a registry; bake (below) builds locally, and
+			// the Bake file decides whether it pushes.
+			remote: true,
 			steps: func(cmd *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
 				step, err := ops.Image(config, cmd.Name(), args[0])
 
@@ -151,14 +151,37 @@ func (app *App) imageCommand() *cobra.Command {
 		})
 	}
 
+	var imageTag string
+
 	return app.group("image", "Build or promote a configured container image",
-		described("Bake builds an image with docker buildx bake: the bakeTarget of its bakeFile, with its builder\n"+
-			"when it sets one. The Bake file decides the tags and whether the image is pushed.",
-			action("bake TARGET", "Build an image with Docker Bake", examples(
+		app.command(spec{
+			use: "bake TARGET", short: "Build an image with Docker Bake",
+			long: "Bake builds an image with docker buildx bake: the bakeTarget of its bakeFile, with its builder\n" +
+				"when it sets one. The Bake file decides the tags and whether the image is pushed.\n\n" +
+				"--image-tag passes a tag in the environment variable that imageTagVariable of the image names,\n" +
+				"such as TAG. Docker Bake reads it only for a variable that the Bake file declares, as in\n" +
+				"variable \"TAG\" {}, so bake refuses a file that does not declare it.",
+			example: examples(
 				"taito image bake app",
+				"# Build with the tag 1.4.2 in the variable that imageTagVariable names",
+				"taito image bake --image-tag 1.4.2 app",
 				"# Print the docker buildx bake command",
 				"taito image bake --plan app",
-			))),
+			),
+			args: cobra.ExactArgs(1), targets: imageTargets,
+			flags: func(flags *pflag.FlagSet) {
+				flags.StringVar(&imageTag, "image-tag", "", "pass an image tag in the Bake variable that imageTagVariable names")
+			},
+			steps: func(_ *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
+				step, err := ops.ImageBake(config, args[0], imageTag)
+
+				if err != nil {
+					return nil, err
+				}
+
+				return []process.Command{step}, nil
+			},
+		}),
 		described("Promote copies the image at promote.from to promote.to with docker buildx imagetools create,\n"+
 			"without pulling or rebuilding it, such as to release an image that was tested in another\n"+
 			"environment. It changes the registry and does not ask for confirmation.",

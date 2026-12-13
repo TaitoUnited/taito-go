@@ -16,6 +16,12 @@ type Image struct {
 	BakeTarget string `yaml:"bakeTarget" schema:"pattern=name"`
 	// Builder is the Buildx builder to build with.
 	Builder string `yaml:"builder" schema:"pattern=name" default:"the current Buildx builder"`
+	// ImageTagVariable is the variable of the Bake file that gets the
+	// `--image-tag` of `taito image bake`, such as `TAG`. Docker Bake sets a
+	// variable from the environment variable of the same name only when the
+	// file declares it, so the Bake file must declare it, as in
+	// `variable "TAG" {}`.
+	ImageTagVariable string `yaml:"imageTagVariable" schema:"pattern=variable"`
 	// Promote copies a built image to another reference.
 	Promote *ImagePromotion `yaml:"promote"`
 }
@@ -45,6 +51,10 @@ func (image Image) validate(alias string) error {
 		if image.Builder != "" && !ValidName(image.Builder) {
 			return fmt.Errorf("images entry %q has an invalid builder name", alias)
 		}
+	}
+
+	if image.ImageTagVariable != "" && (image.BakeFile == "" || !environmentVariableName.MatchString(image.ImageTagVariable)) {
+		return fmt.Errorf("images entry %q needs a bakeFile and an environment variable name for imageTagVariable", alias)
 	}
 
 	if promotion := image.Promote; promotion != nil {

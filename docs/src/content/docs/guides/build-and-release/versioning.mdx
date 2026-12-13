@@ -126,12 +126,12 @@ Commit SHAs need no release step, and every build has a unique tag. Build with
 the SHA as the tag, and deploy the same SHA:
 
 ```sh
-TAG="$GITHUB_SHA" taito image bake web
+taito image bake --image-tag "$GITHUB_SHA" web
 taito deploy --env dev --image-tag "$GITHUB_SHA" app
 ```
 
-See [Build and bake images](/guides/build-and-release/build-images/) for the
-`TAG` variable of the Bake file.
+`taito image bake --image-tag` needs `imageTagVariable` on the image; see
+[Build and bake images](/guides/build-and-release/build-images/#pass-a-tag-or-other-values-to-the-build).
 
 ## Troubleshooting
 

@@ -85,12 +85,38 @@ to the registry, add `output = ["type=registry"]` to the target.
 
 ## Pass a tag or other values to the build
 
-`taito image bake` has no tag option. Bake reads its variables from
-environment variables of the same name, and Taito passes its environment to
-Docker:
+Pass a tag with `--image-tag`. Set `imageTagVariable` to the Bake variable
+that holds the tag:
+
+```yaml title="taito.yaml" {6}
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+    imageTagVariable: TAG
+```
 
 ```sh
-TAG="$GITHUB_SHA" taito image bake web
+taito image bake --image-tag "$GITHUB_SHA" web
+```
+
+Taito passes the tag to Docker in the environment variable of that name, which
+`--plan` shows:
+
+```text
+cd /home/me/acme && TAG=0d1f3a9 docker buildx bake -f /home/me/acme/docker-bake.hcl runtime
+```
+
+Bake sets a variable from the environment only when the Bake file declares it,
+so Taito refuses `--image-tag` when the file has no `variable "TAG"` block.
+In a Compose file used as a Bake file, the file must use the variable, as in
+`${TAG}`.
+
+Bake reads its other variables from environment variables of the same name,
+and Taito passes its environment to Docker:
+
+```sh
+REGISTRY=europe-docker.pkg.dev/acme/app taito image bake --image-tag 1.4.2 web
 ```
 
 To deploy that same tag, pass it to `taito deploy --image-tag`; see
@@ -215,6 +241,11 @@ every month.
 - **`images entry "web" needs a relative Bake file and valid target`**
   `bakeFile` must be a path inside the project, and `bakeTarget` is required
   whenever `bakeFile` or `builder` is set.
+- **`set images.web.imageTagVariable to the variable of … that holds the tag`**
+  `--image-tag` needs `imageTagVariable` on the image.
+- **`docker-bake.hcl does not declare variable TAG, so Docker Bake would ignore --image-tag`**
+  Add `variable "TAG" {}` to the Bake file, or set `imageTagVariable` to the
+  variable that it declares.
 - **`ERROR: Cache export is not supported for the docker driver`** Create a
   builder with the `docker-container` driver and set it as `builder`.
 - **Push fails with `unauthorized`.** Log in to the registry with the

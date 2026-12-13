@@ -357,7 +357,7 @@ func Image(config project.Effective, operation, alias string) (process.Command, 
 			return process.Command{}, fmt.Errorf("configure a Bake file for image target %q", alias)
 		}
 
-		return image.BakeFile(config.Directory, filepath.Join(config.Directory, target.BakeFile), target.Builder, target.BakeTarget), nil
+		return ImageBake(config, alias, "")
 	case "promote":
 		if target.Promote == nil {
 			return process.Command{}, fmt.Errorf("configure a promotion for image target %q", alias)
@@ -367,4 +367,52 @@ func Image(config project.Effective, operation, alias string) (process.Command, 
 	default:
 		return process.Command{}, fmt.Errorf("unknown image operation %q", operation)
 	}
+}
+
+// ImageBake builds the image target alias with docker buildx bake. A
+// non-empty imageTag is passed in the environment variable that
+// imageTagVariable names, which Bake reads only for a variable that the
+// Bake file declares; ImageBake checks the declaration, so that the tag
+// is never silently left out.
+func ImageBake(config project.Effective, alias, imageTag string) (process.Command, error) {
+	target, ok := config.Images[alias]
+
+	switch {
+	case !ok:
+		return process.Command{}, fmt.Errorf("configure image target %q in %s", alias, config.Path)
+	case target.BakeFile == "":
+		return process.Command{}, fmt.Errorf("configure a Bake file for image target %q", alias)
+	}
+
+	file := filepath.Join(config.Directory, target.BakeFile)
+	step := image.BakeFile(config.Directory, file, target.Builder, target.BakeTarget)
+
+	if imageTag == "" {
+		return step, nil
+	}
+
+	if !ValidImageTag(imageTag) {
+		return process.Command{}, fmt.Errorf("invalid image tag %q: use letters, digits, '_', '.' and '-', at most 128 characters", imageTag)
+	}
+
+	if target.ImageTagVariable == "" {
+		return process.Command{}, fmt.Errorf("set images.%s.imageTagVariable to the variable of %s that holds the tag, such as TAG, "+
+			"to pass --image-tag", alias, target.BakeFile)
+	}
+
+	declared, err := image.BakeDeclares(file, target.ImageTagVariable)
+
+	if err != nil {
+		return process.Command{}, err
+	}
+
+	if !declared {
+		return process.Command{}, fmt.Errorf("%s does not declare variable %s, so Docker Bake would ignore --image-tag; "+
+			"add variable \"%s\" {} to it, or change images.%s.imageTagVariable", target.BakeFile, target.ImageTagVariable,
+			target.ImageTagVariable, alias)
+	}
+
+	step.Environment = append(step.Environment, target.ImageTagVariable+"="+imageTag)
+
+	return step, nil
 }

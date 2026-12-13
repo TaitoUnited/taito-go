@@ -90,8 +90,10 @@ tools that the environment needs, compares each version with
 `tools.versions`, and fails the job when one is missing or differs. The next
 steps then do not fail halfway through a deployment because of a tool.
 
-`TAG` is a variable of the Bake file, not a Taito option; see
-[Build and bake images](/guides/build-and-release/build-images/). If the
+`TAG` is a variable of the Bake file, which Bake reads from the environment.
+With `imageTagVariable: TAG` on the image,
+`taito image bake --image-tag "$GITHUB_SHA" web` sets it too; see
+[Build and bake images](/guides/build-and-release/build-images/#pass-a-tag-or-other-values-to-the-build). If the
 database is reachable only through a proxy, the migration starts the proxy
 itself; see
 [Databases behind a proxy](/guides/ci-cd/overview/#databases-behind-a-proxy).

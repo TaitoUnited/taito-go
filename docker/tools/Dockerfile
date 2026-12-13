@@ -5,7 +5,22 @@
 # itself in it. Build it with docker/tools/build from the repository root.
 #
 # Targets: base (Docker client, kubectl, Helm, Terraform, database clients),
-# gcp, aws and azure (base and the tools of one provider), and all.
+# gcp, aws and azure (base and the tools of one provider), and all (base and
+# the tools of every provider). taito picks the variant from what the
+# project uses; see "Containers and tools" in the docs.
+#
+# Layers: every variant starts with the layers of base. The tools of each
+# provider are installed in a stage of their own (gcp-tools, aws-tools,
+# azure-tools) and copied in as one layer with COPY --link, always in the
+# order gcp, aws, azure. A --link layer does not depend on the layers under
+# it, so the gcp layer of gcp and of all, the aws layer of aws and of all,
+# and the azure layer of azure and of all are the same blob when they come
+# from one build: a registry stores each once, and Docker downloads it once.
+# Neither do they change when only taito changes, as long as the
+# build cache keeps them. Build the variants in one build of
+# docker/tools/docker-bake.hcl, as docker/tools/build and the workflow do,
+# or they do not share layers; docker/tools/check-layers checks it. The
+# workflow publishes the layers compressed with zstd.
 
 # The Go version comes from release/go-version: docker/tools/build and the
 # workflow pass it. A build without it fails.
@@ -30,7 +45,9 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
 # its image, which has both architectures.
 FROM mysql:${MYSQL_VERSION} AS mysql
 
-FROM debian:${DEBIAN_VERSION}-slim AS base
+# system is base without taito, so that a new taito does not install the
+# provider tools again.
+FROM debian:${DEBIAN_VERSION}-slim AS system
 ARG TARGETARCH
 # The versions of the tools. docker/tools/versions prints the installed
 # ones; keep the images of test/integration in step with these.
@@ -41,33 +58,49 @@ ARG POSTGRESQL_VERSION=18
 LABEL org.opencontainers.image.title="taito-tools" \
       org.opencontainers.image.source="https://github.com/TaitoUnited/taito-go" \
       org.opencontainers.image.description="Taito CLI and the tools that its commands run"
-COPY docker/tools/install /usr/local/lib/taito-tools/install
-RUN /usr/local/lib/taito-tools/install base
-COPY --from=mysql /usr/bin/mysql /usr/bin/mysqldump /usr/local/bin/
-COPY --from=build /out/taito /usr/local/bin/taito
-COPY docker/tools/versions /usr/local/bin/taito-tools-versions
-# taito in the image runs the tools of the image.
-ENV TAITO_TOOLS=host
+# The install script is mounted, not copied: the image does not need it.
+RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
+    taito-tools-install base
+
+FROM system AS base
+COPY --link --from=mysql /usr/bin/mysql /usr/bin/mysqldump /usr/local/bin/
+COPY --link docker/tools/versions /usr/local/bin/taito-tools-versions
+COPY --link --from=build /out/taito /usr/local/bin/taito
+# taito in the image runs the tools of the image. The AWS CLI prints
+# without a pager.
+ENV TAITO_TOOLS=host AWS_PAGER=""
 WORKDIR /project
 
-FROM base AS gcp
+# The stages that install the tools of one provider. Only /stage of each
+# goes into the variants.
+FROM system AS gcp-tools
 ARG TARGETARCH
 ARG CLOUD_SQL_PROXY_VERSION=2.28.2
-RUN /usr/local/lib/taito-tools/install gcp
+RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
+    taito-tools-install gcp
+
+FROM system AS aws-tools
+ARG TARGETARCH
+ARG AWS_CLI_VERSION=2.43.4
+RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
+    taito-tools-install aws
+
+FROM system AS azure-tools
+ARG TARGETARCH
+ARG KUBELOGIN_VERSION=0.2.22
+RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
+    taito-tools-install azure
+
+FROM base AS gcp
+COPY --link --from=gcp-tools /stage/ /
 
 FROM base AS aws
-ARG TARGETARCH
-ARG AWS_CLI_VERSION=2.43.4
-RUN /usr/local/lib/taito-tools/install aws
+COPY --link --from=aws-tools /stage/ /
 
 FROM base AS azure
-ARG TARGETARCH
-ARG KUBELOGIN_VERSION=0.2.22
-RUN /usr/local/lib/taito-tools/install azure
+COPY --link --from=azure-tools /stage/ /
 
 FROM base AS all
-ARG TARGETARCH
-ARG CLOUD_SQL_PROXY_VERSION=2.28.2
-ARG AWS_CLI_VERSION=2.43.4
-ARG KUBELOGIN_VERSION=0.2.22
-RUN /usr/local/lib/taito-tools/install gcp aws azure
+COPY --link --from=gcp-tools /stage/ /
+COPY --link --from=aws-tools /stage/ /
+COPY --link --from=azure-tools /stage/ /

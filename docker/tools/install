@@ -1,12 +1,20 @@
 #!/bin/sh
-# Installs the tools of the taito-tools image: docker/tools/install GROUP...
+# Installs the tools of the taito-tools image: docker/tools/install GROUP
 # with the groups base, gcp, aws and azure. The Dockerfile sets the versions
 # and TARGETARCH (amd64 or arm64).
+#
+# base installs into the image itself. A provider group installs in a stage
+# of its own and then copies only the files of its tools, trimmed, to
+# /stage, which the Dockerfile copies into the variants with COPY --link.
+# The layer of a provider is then the same, byte for byte, in its own
+# variant and in all: the files of a provider must not need packages that
+# base lacks, and the APT state of the stage stays out of the image.
 set -eu
 
 export DEBIAN_FRONTEND=noninteractive
 keyrings=/etc/apt/keyrings
 codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+stage=/stage
 
 case ${TARGETARCH} in
   amd64) uname_arch=x86_64 ;;
@@ -32,8 +40,40 @@ packages() {
   apt-get install -y -qq --no-install-recommends "$@"
 }
 
+# keep PATH... copies files and directories to the same paths under /stage,
+# with their links and modes.
+keep() {
+  for path in "$@"; do
+    mkdir -p "${stage}$(dirname "${path}")"
+    cp -a "${path}" "${stage}${path}"
+  done
+}
+
+# link TARGET NAME adds the link /usr/local/bin/NAME to TARGET in /stage.
+link() {
+  mkdir -p "${stage}/usr/local/bin"
+  ln -s "$1" "${stage}/usr/local/bin/$2"
+}
+
+# trim_python DIR removes from a bundled Python what a CLI never runs: pip
+# and its kin, the headers and static library for building extensions, and
+# the parts of the standard library for a desktop or for tests. The
+# __pycache__ directories stay: a container that runs as another user than
+# root cannot write them again, and each call would compile the modules.
+trim_python() {
+  rm -rf "$1"/include "$1"/lib/libpython3*.a "$1"/lib/python3*/config-3* \
+    "$1"/lib/python3*/ensurepip "$1"/lib/python3*/idlelib "$1"/lib/python3*/tkinter \
+    "$1"/lib/python3*/turtledemo "$1"/lib/python3*/test \
+    "$1"/lib/python3*/site-packages/pip "$1"/lib/python3*/site-packages/pip-* \
+    "$1"/lib/python3*/site-packages/setuptools "$1"/lib/python3*/site-packages/setuptools-* \
+    "$1"/lib/python3*/site-packages/wheel "$1"/lib/python3*/site-packages/wheel-* \
+    "$1"/bin/pip "$1"/bin/pip3 "$1"/bin/pip3.* "$1"/bin/idle3 "$1"/bin/idle3.*
+}
+
 install_base() {
-  packages ca-certificates curl gnupg git openssh-client jq gettext-base make unzip zip openssl
+  # less is the pager of psql and git. The AWS CLI would use it too, but
+  # the image turns its pager off.
+  packages ca-certificates curl gnupg git openssh-client jq gettext-base make unzip zip openssl less
   install -d "${keyrings}"
 
   repository docker https://download.docker.com/linux/debian/gpg \
@@ -72,17 +112,37 @@ install_gcp() {
     "https://packages.cloud.google.com/apt cloud-sdk main"
   packages google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin
 
+  # Taito copies files with gcloud storage, so gsutil and bq go. The
+  # bundled Python stays: its cryptography and gRPC serve gcloud commands.
+  sdk=/usr/lib/google-cloud-sdk
+  rm -rf "${sdk}/platform/gsutil" "${sdk}/platform/bq" "${sdk}/bin/gsutil" "${sdk}/bin/bq" \
+    "${sdk}/bin/bootstrapping/gsutil.py" "${sdk}/bin/bootstrapping/bq.py" \
+    "${sdk}/bin/dev_appserver.py" "${sdk}/bin/java_dev_appserver.sh" \
+    "${sdk}/bin/bootstrapping/java_dev_appserver.py" \
+    "${sdk}"/.install/bq.* "${sdk}"/.install/bq-nix.* "${sdk}"/.install/gsutil.* "${sdk}"/.install/gsutil-nix.*
+  trim_python "${sdk}/platform/bundledpythonunix"
+  keep "${sdk}"
+  for program in gcloud gke-gcloud-auth-plugin docker-credential-gcloud git-credential-gcloud.sh gcloud-crc32c; do
+    link "${sdk}/bin/${program}" "${program}"
+  done
+
   cd /tmp
   fetch "https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v${CLOUD_SQL_PROXY_VERSION}/cloud-sql-proxy.linux.${TARGETARCH}" cloud-sql-proxy
-  install -m 755 cloud-sql-proxy /usr/local/bin/cloud-sql-proxy
+  install -D -m 755 cloud-sql-proxy "${stage}/usr/local/bin/cloud-sql-proxy"
 }
 
 install_aws() {
-  packages groff-base less
   cd /tmp
   fetch "https://awscli.amazonaws.com/awscli-exe-linux-${uname_arch}-${AWS_CLI_VERSION}.zip" awscli.zip
   unzip -q awscli.zip
   ./aws/install
+
+  # The examples serve only aws help, which also needs groff, so the image
+  # has no aws help; the completer serves only shell completion.
+  dist=/usr/local/aws-cli/v2/${AWS_CLI_VERSION}/dist
+  rm -rf "${dist}/awscli/examples" "${dist}/aws_completer"
+  keep /usr/local/aws-cli
+  link /usr/local/aws-cli/v2/current/bin/aws aws
 }
 
 install_azure() {
@@ -92,12 +152,18 @@ install_azure() {
     "https://packages.microsoft.com/repos/azure-cli bookworm main"
   packages azure-cli
 
+  # Without pip, az extension add cannot install extensions; no Taito
+  # command uses one.
+  trim_python /opt/az
+  # /usr/bin/az finds /opt/az by its own path, so it keeps it.
+  keep /opt/az /usr/bin/az
+
   cd /tmp
   fetch "https://github.com/Azure/kubelogin/releases/download/v${KUBELOGIN_VERSION}/kubelogin-linux-${TARGETARCH}.zip" kubelogin.zip
   fetch "https://github.com/Azure/kubelogin/releases/download/v${KUBELOGIN_VERSION}/kubelogin-linux-${TARGETARCH}.zip.sha256" kubelogin.zip.sha256
   echo "$(cut -d' ' -f1 kubelogin.zip.sha256)  kubelogin.zip" | sha256sum --check --quiet
   unzip -q kubelogin.zip
-  install -m 755 "bin/linux_${TARGETARCH}/kubelogin" /usr/local/bin/kubelogin
+  install -D -m 755 "bin/linux_${TARGETARCH}/kubelogin" "${stage}/usr/local/bin/kubelogin"
 }
 
 for group in "$@"; do

@@ -4,13 +4,13 @@
 #   docker/tools/build [VARIANT...]
 #
 # The variants are base, gcp, aws, azure and all; the default is base. Each
-# is tagged IMAGE:VARIANT, with IMAGE from TAITO_TOOLS_IMAGE (default
-# taito-tools). The script publishes nothing.
+# is tagged REPOSITORY:VARIANT, with REPOSITORY from TAITO_TOOLS_REPOSITORY
+# (default taito-tools). The variants come from one build of
+# docker/tools/docker-bake.hcl, so that they share the layers of base and of
+# each provider (see the Dockerfile). The script publishes nothing.
 set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
-image=${TAITO_TOOLS_IMAGE:-taito-tools}
-revision=$(git -C "${repo}" rev-parse --verify HEAD 2> /dev/null || :)
 
 [[ $# -gt 0 ]] || set -- base
 
@@ -19,10 +19,15 @@ for variant in "$@"; do
     base | gcp | aws | azure | all) ;;
     *) printf 'Unknown taito-tools variant: %s\n' "${variant}" >&2; exit 2 ;;
   esac
-
-  docker buildx build --load --file "${repo}/docker/tools/Dockerfile" --target "${variant}" \
-    --build-arg "GO_VERSION=$(sed 's/^go//' "${repo}/release/go-version")" \
-    --build-arg "TAITO_VERSION=${TAITO_RUNTIME_VERSION:-development}" \
-    --build-arg "TAITO_REVISION=${revision}" \
-    --tag "${image}:${variant}" "${repo}"
 done
+
+cd "${repo}"
+
+# Bake reads its variables from the environment, so the ones that the
+# script does not set are cleared.
+VERSION='' MOVING_TAGS=false GHA_CACHE='' \
+  REPOSITORY=${TAITO_TOOLS_REPOSITORY:-taito-tools} \
+  GO_VERSION=$(sed 's/^go//' release/go-version) \
+  TAITO_VERSION=${TAITO_RUNTIME_VERSION:-development} \
+  TAITO_REVISION=$(git rev-parse --verify HEAD 2> /dev/null || :) \
+  docker buildx bake --file docker/tools/docker-bake.hcl --load "$@"

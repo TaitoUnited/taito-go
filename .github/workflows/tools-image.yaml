@@ -3,16 +3,21 @@ name: "tools image"
 
 # Builds the taito-tools image (docker/tools) in its variants.
 #
-# The build job builds each variant for amd64 and prints the versions of its
-# tools, on pull requests that change the image, on manual runs and on v*
-# tags. It pushes nothing and cannot: it has no packages permission.
+# The build job builds the five variants for amd64 in one build of
+# docker/tools/docker-bake.hcl, checks that they share their layers and
+# prints the versions of their tools, on pull requests that change the
+# image, on manual runs and on v* tags. It pushes nothing and cannot: it has
+# no packages permission.
 #
-# The publish job pushes the variants for amd64 and arm64 to the registry.
-# It runs only when a v* tag is pushed (a manual run on a tag does not
-# publish) and the repository variable PUBLISH_TOOLS_IMAGE is 'true', and
-# only after the checks of ci.yaml and the build job have passed. The tags
-# are VARIANT-VERSION, such as base-2.0.0, and for a version without a
-# pre-release part also the moving tag VARIANT.
+# The publish job pushes the variants for amd64 and arm64 to the registry,
+# also in one build, so that the variants share the blobs of base and of
+# each provider there. The layers are compressed with zstd, which Docker
+# Engine 23.0 and containerd 1.5 or later can pull. It runs only when a v*
+# tag is pushed (a manual run on a tag does not publish) and the repository
+# variable PUBLISH_TOOLS_IMAGE is 'true', and only after the checks of
+# ci.yaml and the build job have passed. The tags are VARIANT-VERSION, such
+# as base-2.0.0, and for a version without a pre-release part also the
+# moving tag VARIANT.
 
 on:
   pull_request:
@@ -37,10 +42,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [base, gcp, aws, azure, all]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,26 +64,29 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build
-        uses: docker/build-push-action@v6
+        uses: docker/bake-action@v6
+        env:
+          GO_VERSION: ${{ steps.settings.outputs.go }}
+          TAITO_VERSION: ${{ steps.settings.outputs.version }}
+          TAITO_REVISION: ${{ github.sha }}
+          GHA_CACHE: tools
         with:
-          context: .
-          file: docker/tools/Dockerfile
-          target: ${{ matrix.variant }}
-          platforms: linux/amd64
-          push: false
+          source: .
+          files: docker/tools/docker-bake.hcl
           load: true
-          tags: taito-tools:${{ matrix.variant }}
-          build-args: |
-            GO_VERSION=${{ steps.settings.outputs.go }}
-            TAITO_VERSION=${{ steps.settings.outputs.version }}
-            TAITO_REVISION=${{ github.sha }}
-          cache-from: type=gha,scope=tools-${{ matrix.variant }}
-          cache-to: type=gha,mode=max,scope=tools-${{ matrix.variant }}
+          set: |
+            *.platform=linux/amd64
+
+      - name: Check the shared layers
+        run: docker/tools/check-layers taito-tools
 
       - name: Print the versions of the tools
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: docker run --rm "taito-tools:${VARIANT}" taito-tools-versions
+        run: |
+          for variant in base gcp aws azure all; do
+            echo "::group::${variant}"
+            docker run --rm "taito-tools:${variant}" taito-tools-versions
+            echo "::endgroup::"
+          done
 
   # The checks of ci.yaml, run only when the tag is about to be published.
   checks:
@@ -96,34 +100,28 @@ jobs:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_TOOLS_IMAGE == 'true' }}
     needs: [checks, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [base, gcp, aws, azure, all]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Choose the version and the tags
         id: settings
-        env:
-          VARIANT: ${{ matrix.variant }}
         run: |
           version=${GITHUB_REF_NAME#v}
-          tags="${IMAGE}:${VARIANT}-${version}"
+          moving=true
 
-          # A pre-release, such as 2.0.0-preview.1, leaves the moving tag.
-          if [[ ${version} != *-* ]]; then
-            tags="${tags},${IMAGE}:${VARIANT}"
+          # A pre-release, such as 2.0.0-preview.1, leaves the moving tags.
+          if [[ ${version} == *-* ]]; then
+            moving=false
           fi
 
           {
             echo "version=${version}"
-            echo "tags=${tags}"
+            echo "moving=${moving}"
             echo "go=$(sed 's/^go//' release/go-version)"
           } >> "${GITHUB_OUTPUT}"
 
@@ -140,20 +138,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # zstd at level 19, the best that BuildKit has: 30 % smaller than
+      # gzip and faster to unpack. force-compression recompresses the layers
+      # of the Debian image too, which come gzipped.
       - name: Build and push
-        uses: docker/build-push-action@v6
+        uses: docker/bake-action@v6
+        env:
+          REPOSITORY: ${{ env.IMAGE }}
+          VERSION: ${{ steps.settings.outputs.version }}
+          MOVING_TAGS: ${{ steps.settings.outputs.moving }}
+          GO_VERSION: ${{ steps.settings.outputs.go }}
+          TAITO_VERSION: ${{ steps.settings.outputs.version }}
+          TAITO_REVISION: ${{ github.sha }}
+          GHA_CACHE: tools-publish
         with:
-          context: .
-          file: docker/tools/Dockerfile
-          target: ${{ matrix.variant }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.settings.outputs.tags }}
-          build-args: |
-            GO_VERSION=${{ steps.settings.outputs.go }}
-            TAITO_VERSION=${{ steps.settings.outputs.version }}
-            TAITO_REVISION=${{ github.sha }}
-          cache-from: |
-            type=gha,scope=tools-${{ matrix.variant }}
-            type=gha,scope=tools-${{ matrix.variant }}-publish
-          cache-to: type=gha,mode=max,scope=tools-${{ matrix.variant }}-publish
+          source: .
+          files: docker/tools/docker-bake.hcl
+          set: |
+            *.platform=linux/amd64,linux/arm64
+            *.output=type=registry,compression=zstd,compression-level=19,force-compression=true,oci-mediatypes=true

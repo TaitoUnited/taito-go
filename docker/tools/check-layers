@@ -1,0 +1,56 @@
+#!/bin/bash
+# Checks that the variants of the taito-tools image in Docker share their
+# layers as the Dockerfile intends:
+#
+#   docker/tools/check-layers [REPOSITORY]
+#
+# Every variant starts with the layers of base; gcp, aws and azure add one
+# layer each, and all adds the same three layers, in the order gcp, aws,
+# azure. REPOSITORY defaults to taito-tools; the five variants must be
+# loaded, as docker/tools/build base gcp aws azure all does.
+set -euo pipefail
+
+repository=${1:-taito-tools}
+
+layers() {
+  docker image inspect --format '{{range .RootFS.Layers}}{{println .}}{{end}}' "${repository}:$1" | sed '/^$/d'
+}
+
+# The digests have no spaces, so word splitting makes the arrays; macOS
+# has no mapfile in its Bash.
+# shellcheck disable=SC2207
+base=($(layers base))
+# shellcheck disable=SC2207
+all=($(layers all))
+status=0
+count=${#base[@]}
+
+[[ ${#all[@]} -eq $((count + 3)) ]] || { echo "all has ${#all[@]} layers, not $((count + 3))" >&2; status=1; }
+
+index=0
+
+for variant in gcp aws azure; do
+  # shellcheck disable=SC2207
+  own=($(layers "${variant}"))
+
+  if [[ ${#own[@]} -ne $((count + 1)) ]]; then
+    echo "${variant} has ${#own[@]} layers, not $((count + 1))" >&2
+    status=1
+  elif [[ ${own[*]:0:count} != "${base[*]}" ]]; then
+    echo "${variant} does not start with the layers of base" >&2
+    status=1
+  elif [[ ${own[count]} != "${all[count + index]:-}" ]]; then
+    echo "the ${variant} layer differs between ${variant} and all" >&2
+    status=1
+  else
+    printf '%-6s %s\n' "${variant}" "${own[count]}"
+  fi
+
+  index=$((index + 1))
+done
+
+[[ ${all[*]:0:count} == "${base[*]}" ]] || { echo "all does not start with the layers of base" >&2; status=1; }
+
+[[ ${status} -ne 0 ]] || echo "The ${count} layers of base and the provider layers are shared."
+
+exit "${status}"

@@ -32,6 +32,8 @@ const (
 	LayerOrganization = "organization"
 	LayerProject      = "project"
 	LayerOverrides    = "overrides"
+	// layerAlone is a defaults file that is checked outside a project.
+	layerAlone = "defaults"
 )
 
 // DefaultsSettings is the defaults section of taito.yaml: which files add
@@ -79,6 +81,8 @@ func (layer Layer) Description() string {
 		return "organization defaults"
 	case LayerOverrides:
 		return "overrides of local"
+	case layerAlone:
+		return "defaults file"
 	}
 
 	return "project"
@@ -313,7 +317,7 @@ func (file *File) organizationLayer(name string, node *yaml.Node) (Layer, error)
 // a task refers to, is checked when a project merges the file.
 func ValidateDefaults(path string) error {
 	origins := map[*yaml.Node]string{}
-	node, err := readLayer(path, LayerUser, origins)
+	node, err := readLayer(path, layerAlone, origins)
 
 	if err != nil {
 		return err

@@ -19,7 +19,7 @@ func TestProjectEnvironmentRefusesUndefinedEnvironments(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, environment := range []string{"dev", "prod", "local", "zone", ""} {
+	for _, environment := range []string{"dev", "prod", "local", ""} {
 		var out strings.Builder
 
 		if err := WriteProjectEnvironment(&out, []string{directory, environment}); err != nil || !strings.HasSuffix(out.String(), "ok\x00") {
@@ -55,11 +55,45 @@ func TestProjectEnvironmentRefusesUndefinedEnvironments(t *testing.T) {
 	}
 }
 
+// TestProjectEnvironmentAcceptsZoneOnlyInAZone refuses the environment of
+// the zone commands in a project, with or without environments, and accepts
+// it in a zone directory and where taito.yaml defines it.
+func TestProjectEnvironmentAcceptsZoneOnlyInAZone(t *testing.T) {
+	const zone = "version: 1\nzone: {name: acme, provider: gcp}\nlegacy: {plugins: [terraform-zone]}\n"
+
+	for config, accepted := range map[string]bool{
+		"version: 1\nlegacy: {project: orders}\nenvironments: {dev: {}}\n":           false,
+		"version: 1\nlegacy: {project: orders}\n":                                    false,
+		"version: 1\nlegacy: {project: orders}\nenvironments: {dev: {}, zone: {}}\n": true,
+		zone:                               true,
+		zone + "environments: {dev: {}}\n": true,
+	} {
+		directory := t.TempDir()
+
+		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		var out strings.Builder
+
+		err := WriteProjectEnvironment(&out, []string{directory, "zone"})
+
+		if accepted && (err != nil || !strings.HasSuffix(out.String(), "ok\x00")) {
+			t.Errorf("%s: %q, %v", config, out.String(), err)
+		}
+
+		if !accepted && (err == nil || !strings.Contains(err.Error(), "zone section") || out.Len() != 0) {
+			t.Errorf("%s: accepted zone: %q, %v", config, out.String(), err)
+		}
+	}
+}
+
 // A 1.x command without an environment gets the settings of local, as the
-// Go commands do; zone, which taito.yaml does not define, gets the base.
+// Go commands do; zone, which a zone directory does not define, gets the
+// base.
 func TestProjectEnvironmentWithoutEnvironmentIsLocal(t *testing.T) {
 	directory := t.TempDir()
-	config := "version: 1\nlegacy: {project: orders, variables: {db_database_name: orders_dev}}\n" +
+	config := "version: 1\nzone: {name: acme, provider: gcp}\nlegacy: {plugins: [terraform-zone], variables: {db_database_name: orders_dev}}\n" +
 		"environments: {dev: {}, local: {legacy: {variables: {db_database_name: orders_local}}}}\n"
 
 	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {

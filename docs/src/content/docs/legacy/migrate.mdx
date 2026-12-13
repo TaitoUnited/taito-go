@@ -577,9 +577,10 @@ taito --plan env apply:dev
 ```
 
 The 1.x commands, like the Go commands, accept only the environments
-declared under `environments`, and `local`. They also accept `zone`, the
-environment that the 1.x commands of a zone project (`taito_type: zone`) run
-in; the Go commands do not. An environment such as `pr-123` that no pattern matches fails instead of
+declared under `environments`, and `local`. In a zone directory, whose
+`taito.yaml` has a `zone` section, they also accept `zone`, the environment
+that the 1.x zone commands run in. An environment such as `pr-123` that no
+pattern matches fails instead of
 running with the settings of another environment:
 
 ```text

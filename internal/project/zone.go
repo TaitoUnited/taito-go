@@ -119,6 +119,18 @@ func (zone Zone) variables() map[string]string {
 	return variables
 }
 
+// ZoneEnvironment is the environment of the zone commands: a zone directory
+// has no environments of its own.
+const ZoneEnvironment = "zone"
+
+// IsZone reports whether taito.yaml has a zone section, which makes its
+// directory a zone directory.
+func (file File) IsZone() bool {
+	key, found := walk(file.root, []string{"zone"})
+
+	return found && key != nil
+}
+
 // ZoneVariables returns the Bash settings of the zone, or nil without one.
 func (config Effective) ZoneVariables() map[string]string {
 	if config.Zone == nil {

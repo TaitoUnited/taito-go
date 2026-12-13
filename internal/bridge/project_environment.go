@@ -71,15 +71,22 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 
 // undefinedEnvironments are the environments that need no entry under
 // environments: local is that of a command that names none, as is the
-// empty name, and zone that of the zone commands.
-var undefinedEnvironments = []string{"", "local", "zone"}
+// empty name, and zone that of the zone commands, in a zone directory.
+var undefinedEnvironments = []string{"", "local", project.ZoneEnvironment}
 
 // definedEnvironment refuses an environment that taito.yaml does not
 // define and that none of its patterns matches, such as pr-123 without a
 // pr-* entry, when it defines some: the base configuration is that of
 // another environment, so its database, state and domain would be wrong.
-// A taito.yaml without environments has one configuration for all.
+// A taito.yaml without environments has one configuration for all. zone
+// needs no entry only in a zone directory, whose taito.yaml has a zone
+// section: elsewhere the base configuration is not that of a zone.
 func definedEnvironment(environment string, file project.File) error {
+	if environment == project.ZoneEnvironment && !file.IsZone() && !file.Defines(environment) {
+		return errors.New("the environment zone is that of the zone commands, which run only in a zone directory, " +
+			"whose taito.yaml has a zone section; select an environment of the project instead")
+	}
+
 	keys := slices.Concat(file.Environments(), file.Patterns())
 
 	if len(keys) == 0 || file.Defines(environment) || slices.Contains(undefinedEnvironments, environment) {

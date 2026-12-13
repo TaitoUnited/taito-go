@@ -172,6 +172,8 @@ mkdir -p "${fixture}/server" "${fixture}/site/releases/download/v${version}"
 cp "${archives}/${asset}" "${archives}/${sums}" "${fixture}/site/releases/download/v${version}/"
 cat > "${fixture}/server/serve.py" << 'PYTHON'
 import http.server
+import os
+import socketserver
 import sys
 
 site, tag, port_file = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -196,18 +198,51 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
-with open(port_file, "w") as port:
+class Server(http.server.HTTPServer):
+    # HTTPServer.server_bind looks up the fully qualified name of the
+    # address, a reverse DNS lookup that can stall for many seconds on macOS
+    # runners. The name is not needed here.
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+server = Server(("127.0.0.1", 0), Handler)
+# The port file appears whole or not at all.
+with open(port_file + ".tmp", "w") as port:
     port.write(str(server.server_port))
+os.replace(port_file + ".tmp", port_file)
 server.serve_forever()
 PYTHON
-python3 -I "${fixture}/server/serve.py" "${fixture}/site" "v${version}" "${fixture}/server/port" &
-server=$!
-for _ in $(seq 50); do
-  [[ -s "${fixture}/server/port" ]] && break
-  sleep 0.1
-done
-url="http://127.0.0.1:$(cat "${fixture}/server/port")"
+
+# serve starts the server with the latest release tag $1, waits for its port
+# and sets url. It fails with the output of the server if the server exits
+# or has no port within 60 seconds.
+serve() {
+  local port="${fixture}/server/port" log="${fixture}/server/log" i status
+  rm -f -- "${port}"
+  python3 -I "${fixture}/server/serve.py" "${fixture}/site" "$1" "${port}" > "${log}" 2>&1 &
+  server=$!
+  for ((i = 0; i < 600; i++)); do
+    [[ -s ${port} ]] && break
+    if ! kill -0 "${server}" 2> /dev/null; then
+      wait "${server}" && status=0 || status=$?
+      server=""
+      printf 'The release server exited with status %s before it had a port:\n' "${status}" >&2
+      cat -- "${log}" >&2
+      exit 1
+    fi
+    sleep 0.1
+  done
+  if [[ ! -s ${port} ]]; then
+    echo "The release server had no port after 60 seconds:" >&2
+    cat -- "${log}" >&2
+    exit 1
+  fi
+  url="http://127.0.0.1:$(< "${port}")"
+}
+
+serve "v${version}"
 
 install latest INPUT_VERSION=latest INPUT_RELEASE_URL="${url}"
 grep -Fxq "version=${version}" "${fixture}/latest/output"
@@ -222,14 +257,7 @@ refused other-major "the latest release ${version} is not a v$((major + 1)) rele
 # A latest tag that is not a version never reaches a URL or an output.
 kill "${server}"
 wait "${server}" 2> /dev/null || :
-rm -f "${fixture}/server/port"
-python3 -I "${fixture}/server/serve.py" "${fixture}/site" "v${version};id" "${fixture}/server/port" &
-server=$!
-for _ in $(seq 50); do
-  [[ -s "${fixture}/server/port" ]] && break
-  sleep 0.1
-done
-url="http://127.0.0.1:$(cat "${fixture}/server/port")"
+serve "v${version};id"
 install bad-tag INPUT_VERSION=latest INPUT_RELEASE_URL="${url}" && exit 1
 refused bad-tag "which is not a version"
 echo "GitHub Action installation tests passed."

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // containerTools are the programs that a Container runner runs in the
@@ -352,13 +353,30 @@ func (container Container) prepare(ctx context.Context, command Command) error {
 		return nil
 	}
 
-	image, err := container.Image()
+	image, err := container.image()
 
 	if err != nil {
 		return err
 	}
 
 	return container.Prepare(ctx, image)
+}
+
+// image returns the tools image, and refuses one that docker would read as
+// an option, such as --privileged, or that is not one word: TAITO_TOOLS_IMAGE
+// and the settings of the user are not checked as tools.image is.
+func (container Container) image() (string, error) {
+	image, err := container.Image()
+
+	if err != nil {
+		return "", err
+	}
+
+	if image == "" || strings.HasPrefix(image, "-") || strings.ContainsFunc(image, unicode.IsSpace) || strings.ContainsRune(image, 0) {
+		return "", fmt.Errorf("invalid tools image %q: give an image reference, such as ghcr.io/taitounited/taito-tools:gcp", image)
+	}
+
+	return image, nil
 }
 
 func (container Container) Run(ctx context.Context, command Command, streams IO) error {
@@ -404,7 +422,7 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		return command, nil
 	}
 
-	image, err := container.Image()
+	image, err := container.image()
 
 	if err != nil {
 		return Command{}, err

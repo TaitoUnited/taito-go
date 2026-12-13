@@ -225,10 +225,14 @@ func TestStopRemovesTheContainerOfAKilledCommand(t *testing.T) {
 		t.Fatalf("container name: %q in %q", name, wrapped.Arguments)
 	}
 
-	// A docker that ignores SIGTERM, and records what it removes.
-	removed := filepath.Join(project, "removed")
+	// A docker that ignores SIGTERM, and records what it removes. It says
+	// when it ignores SIGTERM: under load a shell may take longer than any
+	// fixed wait to get there, and a SIGTERM before that ends it within the
+	// grace period, so that Stop rightly removes nothing.
+	removed, ready := filepath.Join(project, "removed"), filepath.Join(project, "ready")
 	docker := filepath.Join(project, "docker")
-	script := "#!/bin/sh\nif [ \"$1\" = rm ]; then echo \"$@\" > " + removed + "; exit 0; fi\ntrap '' TERM\nwhile :; do sleep 0.05; done\n"
+	script := "#!/bin/sh\nif [ \"$1\" = rm ]; then echo \"$@\" > " + removed + "; exit 0; fi\ntrap '' TERM\n: > " + ready +
+		"\nwhile :; do sleep 0.05; done\n"
 
 	if err := os.WriteFile(docker, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -242,7 +246,17 @@ func TestStopRemovesTheContainerOfAKilledCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	time.Sleep(200 * time.Millisecond)
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+
+		if time.Now().After(deadline) {
+			background.Stop(0)
+			t.Fatal("the docker script did not start")
+		}
+	}
+
 	background.Stop(300 * time.Millisecond)
 
 	if got, _ := os.ReadFile(removed); strings.TrimSpace(string(got)) != "rm --force "+name {
@@ -598,5 +612,28 @@ func TestContainerPreparesTheImage(t *testing.T) {
 
 	if len(record.commands) != 2 {
 		t.Errorf("commands: %q", record.commands)
+	}
+}
+
+// A tools image that docker would read as an option, or as several words,
+// is refused before docker runs.
+func TestContainerRefusesAnImageThatIsAnOption(t *testing.T) {
+	for _, image := range []string{"--privileged", "-v/:/host", "tools:1 --privileged", ""} {
+		container, _, project := testContainer(t, nil)
+		container.Image = func() (string, error) { return image, nil }
+		prepared := false
+		container.Prepare = func(context.Context, string) error {
+			prepared = true
+
+			return nil
+		}
+
+		if _, err := container.Wrap(New(project, "psql"), false, false); err == nil || !strings.Contains(err.Error(), "invalid tools image") {
+			t.Errorf("image %q: Wrap error %v", image, err)
+		}
+
+		if err := container.prepare(t.Context(), New(project, "psql")); err == nil || prepared {
+			t.Errorf("image %q: prepare error %v, prepared %v", image, err, prepared)
+		}
 	}
 }

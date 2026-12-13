@@ -78,7 +78,7 @@ func (layer Layer) Description() string {
 	case LayerOrganization:
 		return "organization defaults"
 	case LayerOverrides:
-		return "your overrides of local"
+		return "overrides of local"
 	}
 
 	return "project"
@@ -116,8 +116,22 @@ func readLayer(path, kind string, origins map[*yaml.Node]string) (*yaml.Node, er
 
 	forbidden := layerOnly
 
+	// The overrides of local may change the variables that the Compose
+	// commands and the 1.x commands get, as taito-user-config.sh did, but
+	// not enable the compatibility runtime.
 	if kind == LayerOverrides {
-		forbidden = append(slices.Clone(layerOnly), "plugins")
+		forbidden = append(slices.DeleteFunc(slices.Clone(layerOnly), func(key string) bool { return key == "legacy" }), "plugins")
+
+		if index := keyIndex(document, "legacy"); index >= 0 {
+			legacy := dereference(document.Content[index+1])
+
+			for field := 0; legacy.Kind == yaml.MappingNode && field+1 < len(legacy.Content); field += 2 {
+				if key := legacy.Content[field]; key.Value != "variables" {
+					problems = append(problems, positioned(key, fmt.Errorf("legacy.%s cannot be set in %s; only legacy.variables can",
+						key.Value, UserOverridesName)))
+				}
+			}
+		}
 	}
 
 	settings := &yaml.Node{Kind: yaml.MappingNode, Tag: document.Tag, Line: document.Line, Column: document.Column}

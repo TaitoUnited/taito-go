@@ -229,6 +229,31 @@ secrets: {token: {google: {project: acme-shared, name: token}}}
 	}
 }
 
+func TestOverridesSetOnlyTheLegacyVariables(t *testing.T) {
+	file, _, err := defaultsProject(t, map[string]string{
+		UserOverridesName: "version: 1\nlegacy: {variables: {db_database_port: \"6001\"}}\n",
+		ConfigName:        "version: 1\nlegacy: {project: shop, variables: {db_database_port: \"5001\"}}\nenvironments: {dev: {}}\n",
+	}, LoadOptions{UserOverrides: true})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	local, err := file.Resolve("")
+
+	if err != nil || local.Legacy.Variables["db_database_port"] != "6001" || local.Legacy.Project != "shop" {
+		t.Fatalf("legacy = %+v, err = %v", local.Legacy, err)
+	}
+
+	for _, overrides := range []string{"version: 1\nlegacy: {plugins: [docker]}\n", "version: 1\nplugins: []\n"} {
+		_, _, err := defaultsProject(t, map[string]string{UserOverridesName: overrides, ConfigName: "version: 1\n"}, LoadOptions{UserOverrides: true})
+
+		if err == nil || !strings.Contains(err.Error(), "cannot be set in") {
+			t.Errorf("%q: err = %v", overrides, err)
+		}
+	}
+}
+
 func TestOverridesCannotSetComposeHost(t *testing.T) {
 	file, directory, err := defaultsProject(t, map[string]string{
 		UserOverridesName: "version: 1\ncompose: {host: ssh://deploy@server.example.com}\n",

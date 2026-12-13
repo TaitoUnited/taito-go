@@ -76,13 +76,24 @@ WORKDIR /project
 FROM system AS gcp-tools
 ARG TARGETARCH
 ARG CLOUD_SQL_PROXY_VERSION=2.28.2
+# Google publishes no checksum files, only the SHA-256 of each binary in
+# the notes of the release on GitHub
+# (github.com/GoogleCloudPlatform/cloud-sql-proxy/releases): copy both from
+# there when you change the version.
+ARG CLOUD_SQL_PROXY_SHA256_AMD64=e7270ee200aa080fe75f435bc2ccea45b018b5a68c9540f4e8c4b312e767cf48
+ARG CLOUD_SQL_PROXY_SHA256_ARM64=34679c7d1f81dd83e9ee0748c3c8924c32d8f63e81e7cd5e3b730ec5792b50d2
 RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
     taito-tools-install gcp
 
 FROM system AS aws-tools
 ARG TARGETARCH
 ARG AWS_CLI_VERSION=2.43.4
+# The installer is checked against its PGP signature with the key of the
+# AWS CLI Team, docker/tools/aws-cli.asc, as AWS publishes it in "Installing
+# or updating to the latest version of the AWS CLI". The install script
+# also checks the fingerprint of the key.
 RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
+    --mount=type=bind,source=docker/tools/aws-cli.asc,target=/usr/local/share/taito-tools/aws-cli.asc \
     taito-tools-install aws
 
 FROM system AS azure-tools

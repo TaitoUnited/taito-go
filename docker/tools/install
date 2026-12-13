@@ -22,6 +22,10 @@ case ${TARGETARCH} in
   *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;;
 esac
 
+# The fingerprint of the AWS CLI Team key, as AWS documents it. The key
+# expires on 2027-07-01; AWS then publishes an extended or new one.
+aws_cli_fingerprint=FB5DB77FD5C118B80511ADA8A6310ACC4672475C
+
 # fetch URL FILE downloads a file, and fails on an HTTP error.
 fetch() {
   curl --fail --silent --show-error --location --retry 3 --output "$2" "$1"
@@ -128,12 +132,32 @@ install_gcp() {
 
   cd /tmp
   fetch "https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v${CLOUD_SQL_PROXY_VERSION}/cloud-sql-proxy.linux.${TARGETARCH}" cloud-sql-proxy
+  case ${TARGETARCH} in
+    amd64) proxy_sha256=${CLOUD_SQL_PROXY_SHA256_AMD64} ;;
+    arm64) proxy_sha256=${CLOUD_SQL_PROXY_SHA256_ARM64} ;;
+  esac
+  echo "${proxy_sha256}  cloud-sql-proxy" | sha256sum --check --quiet
   install -D -m 755 cloud-sql-proxy "${stage}/usr/local/bin/cloud-sql-proxy"
 }
 
 install_aws() {
   cd /tmp
   fetch "https://awscli.amazonaws.com/awscli-exe-linux-${uname_arch}-${AWS_CLI_VERSION}.zip" awscli.zip
+  fetch "https://awscli.amazonaws.com/awscli-exe-linux-${uname_arch}-${AWS_CLI_VERSION}.zip.sig" awscli.zip.sig
+  # The key of the AWS CLI Team must be the one that AWS documents, and
+  # the only key that gpg checks the signature with.
+  key=/usr/local/share/taito-tools/aws-cli.asc
+  GNUPGHOME=$(mktemp -d)
+  export GNUPGHOME
+  fingerprint=$(gpg --batch --show-keys --with-colons "${key}" | awk -F: '$1 == "fpr" { print $10; exit }')
+  if [ "${fingerprint}" != "${aws_cli_fingerprint}" ]; then
+    echo "unexpected AWS CLI signing key ${fingerprint}" >&2
+    exit 1
+  fi
+  gpg --batch --yes --dearmor --output aws-cli.gpg "${key}"
+  gpg --batch --no-default-keyring --keyring /tmp/aws-cli.gpg --verify awscli.zip.sig awscli.zip
+  rm -rf "${GNUPGHOME}"
+  unset GNUPGHOME
   unzip -q awscli.zip
   ./aws/install
 

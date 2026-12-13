@@ -223,8 +223,15 @@ Taito picks the variant from the clouds that the project uses; see
 - **Checksums.** `docker/tools/install` downloads the tools and checks the
   SHA-256 checksums that their publishers provide for `kubectl`, `helm`,
   `terraform` and `kubelogin`. The APT packages are checked by the signing
-  keys of their repositories. `cloud-sql-proxy` and the AWS CLI are downloaded
-  over HTTPS without a checksum check.
+  keys of their repositories. Google publishes the SHA-256 of each
+  `cloud-sql-proxy` binary only in the notes of its GitHub release, so the
+  Dockerfile pins them in `CLOUD_SQL_PROXY_SHA256_AMD64` and
+  `CLOUD_SQL_PROXY_SHA256_ARM64`: copy both from the release notes when you
+  change `CLOUD_SQL_PROXY_VERSION`. The AWS CLI installer is checked against
+  its PGP signature with the AWS CLI Team key in `docker/tools/aws-cli.asc`,
+  whose fingerprint `docker/tools/install` also checks against the one in the
+  AWS CLI installation guide. The key expires on 1 July 2027; replace the
+  file and the fingerprint when AWS publishes a new one.
 - **MySQL.** `mysql` and `mysqldump` come from the official MySQL image,
   because Oracle has Debian packages for amd64 only and the MariaDB client
   lacks the `--ssl-mode` option that Taito uses.

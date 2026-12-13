@@ -133,6 +133,37 @@ pre-release.
 To try the packaging without a tag, run the workflow by hand from the Actions
 tab: it uploads the archives as a workflow artifact and creates no release.
 
+## The GitHub Action
+
+`action.yml` is a composite action. `action/install` downloads the archive of
+the runner and the checksum file from
+`https://github.com/TaitoUnited/taito-go/releases/download/vVERSION/`, checks
+the archive, extracts the whole bundle and adds its `bin/` to `PATH`, so that
+`taito` finds the compatibility runtime beside its binary. `action/run` runs
+the `args` input. A release therefore needs:
+
+- **The archive and checksum names of `release/package-preview`.** When they
+  change, such as when the binary is renamed to `taito`, change
+  `action/install` in the same commit.
+- **A published release.** The action cannot see a draft. At a tag such as
+  `v2.0.0`, the action installs the release of that tag; at any other ref it
+  asks where `/releases/latest` redirects to, which skips pre-releases.
+- **A major tag, optionally.** After you publish a release that is not a
+  pre-release, you can move the major tag, such as `v2`, to it, for users who
+  pin the action at `@v2`:
+
+  ```sh
+  git tag -fa v2 -m v2 v2.0.0^{}
+  git push --force origin v2
+  ```
+
+  At a major tag the action installs the latest release, and fails when that
+  release has another major version.
+
+`./test/github-action` installs archives built by `release/package-preview`
+with `action/install`, and the `action` job of `ci.yaml` runs the action of
+the checkout against them on Linux and macOS.
+
 ## The taito-tools image
 
 `docker/tools` builds the image: `taito` and the tools that its commands run,

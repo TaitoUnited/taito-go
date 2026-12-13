@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# Installs a Taito CLI release for the GitHub Action (action.yml): picks the
+# version, downloads the release archive of this runner and the checksum file
+# of the release, checks the archive against it and extracts it. Fails
+# closed: nothing is installed unless the checksum matches.
+#
+# Runs outside GitHub Actions too (test/github-action). It reads:
+#
+#   INPUT_VERSION      "", "latest", or a version such as 2.0.0 or v2.0.0
+#   INPUT_TOOLS        "host" (default) or "container"
+#   INPUT_TOOLS_IMAGE  the tools image for "container"; "" lets taito choose
+#   INPUT_RELEASE_URL  "", or the base URL of the releases, for mirrors and
+#                      tests: https://, file:// or http:// on the loopback
+#                      address
+#   TAITO_ACTION_REF   the ref of the action (github.action_ref)
+#   RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP: set by the runner; without them the
+#   platform comes from uname and the installation goes to TAITO_INSTALL_DIR
+#   GITHUB_PATH, GITHUB_ENV, GITHUB_OUTPUT: files that the runner reads
+#   after the step; skipped when unset
+set -euo pipefail
+
+repository=TaitoUnited/taito-go
+default_url="https://github.com/${repository}"
+# The versions that release/package-preview accepts.
+version_pattern='^[a-zA-Z0-9][a-zA-Z0-9._-]*$'
+
+fail() {
+  printf '::error title=Taito CLI::%s\n' "$*" >&2
+  exit 1
+}
+
+# A step output, environment variable or path for the following steps.
+emit() {
+  local file=$1 line=$2
+
+  if [[ -n ${file} ]]; then
+    printf '%s\n' "${line}" >> "${file}"
+  fi
+}
+
+platform() {
+  local os arch
+
+  os=${RUNNER_OS:-$(uname -s)}
+  arch=${RUNNER_ARCH:-$(uname -m)}
+
+  case ${os} in
+    Linux | linux) os=linux ;;
+    macOS | Darwin) os=darwin ;;
+    Windows | MINGW* | MSYS* | CYGWIN*)
+      fail "Taito CLI has no Windows release; run the job on a Linux or macOS runner, such as runs-on: ubuntu-latest" ;;
+    *) fail "no Taito CLI release for the operating system ${os}" ;;
+  esac
+
+  case ${arch} in
+    X64 | x86_64 | amd64) arch=amd64 ;;
+    ARM64 | arm64 | aarch64) arch=arm64 ;;
+    *) fail "no Taito CLI release for the architecture ${arch}; use an x64 or arm64 runner" ;;
+  esac
+
+  printf '%s_%s\n' "${os}" "${arch}"
+}
+
+base_url=${INPUT_RELEASE_URL:-${default_url}}
+base_url=${base_url%/}
+curl_options=(--fail --silent --show-error --location --retry 3 --connect-timeout 30)
+
+case ${base_url} in
+  https://*) curl_options+=(--proto "=https" --proto-redir "=https" --tlsv1.2) ;;
+  file://*) curl_options+=(--proto "=file") ;;
+  http://127.0.0.1:* | http://127.0.0.1/* | http://localhost:* | http://localhost/*)
+    curl_options+=(--proto "=http" --proto-redir "=http") ;;
+  *) fail "release-url must start with https://, file:// or http://127.0.0.1, not ${base_url}" ;;
+esac
+
+# latest asks GitHub where /releases/latest redirects to, which needs no API
+# call and no token. That is the newest release that is not a pre-release.
+latest() {
+  local effective tag
+
+  if [[ ${base_url} == file://* ]]; then
+    fail "set the version input: a file:// release-url has no latest release"
+  fi
+
+  effective=$(curl "${curl_options[@]}" --output /dev/null --write-out '%{url_effective}' "${base_url}/releases/latest") ||
+    fail "could not find the latest release at ${base_url}/releases/latest; set the version input"
+  tag=${effective##*/releases/tag/}
+
+  if [[ ${tag} == "${effective}" || ! ${tag} =~ ^v[0-9] ]]; then
+    fail "${repository} has no published release that is not a pre-release; set the version input, such as version: 2.0.0-preview.1"
+  fi
+
+  printf '%s\n' "${tag#v}"
+}
+
+# resolve_version chooses the version: the input, then a release tag that
+# the action was used at, such as @v2.0.0, and otherwise the latest release.
+# At a major or minor tag, such as @v2, the latest release must belong to it.
+resolve_version() {
+  local requested=${INPUT_VERSION:-} ref=${TAITO_ACTION_REF:-} found
+
+  case ${requested} in
+    latest) latest; return ;;
+    "") ;;
+    v[0-9]*) requested=${requested#v} ;;
+  esac
+
+  if [[ -n ${requested} ]]; then
+    [[ ${requested} =~ ${version_pattern} ]] || fail "invalid version: ${INPUT_VERSION}"
+    printf '%s\n' "${requested}"
+
+    return
+  fi
+
+  if [[ ${ref} =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    printf '%s\n' "${ref#v}"
+
+    return
+  fi
+
+  found=$(latest)
+
+  if [[ ${ref} =~ ^v[0-9]+(\.[0-9]+)?$ && ${found} != "${ref#v}."* ]]; then
+    fail "the latest release ${found} is not a ${ref} release; set the version input"
+  fi
+
+  printf '%s\n' "${found}"
+}
+
+sha256() {
+  if command -v sha256sum > /dev/null; then
+    sha256sum "$1"
+  else
+    shasum -a 256 "$1"
+  fi | {
+    read -r sum _
+    printf '%s\n' "${sum}"
+  }
+}
+
+# expected_sum prints the checksum of the asset in a SHA256SUMS file. The
+# file has the lines of sha256sum: a checksum, a space, and the name, which
+# may start with "*" (binary mode) or "./".
+expected_sum() {
+  local sums=$1 asset=$2 sum name found=""
+
+  while read -r sum name; do
+    name=${name#\*}
+    name=${name#./}
+
+    if [[ ${name} == "${asset}" ]]; then
+      [[ -z ${found} ]] || fail "the checksum file lists ${asset} more than once"
+      found=${sum}
+    fi
+  done < "${sums}"
+
+  [[ ${found} =~ ^[0-9a-f]{64}$ ]] || fail "the checksum file of the release has no SHA-256 checksum for ${asset}"
+  printf '%s\n' "${found}"
+}
+
+case ${INPUT_TOOLS:-host} in
+  host | container) ;;
+  *) fail "tools must be host or container, not ${INPUT_TOOLS}" ;;
+esac
+
+if [[ -n ${INPUT_TOOLS_IMAGE:-} && ${INPUT_TOOLS:-host} != container ]]; then
+  fail "tools-image needs tools: container"
+fi
+
+if [[ ${INPUT_TOOLS_IMAGE:-} =~ [[:space:]] || ${INPUT_TOOLS_IMAGE:-} == -* ]]; then
+  fail "invalid tools-image: ${INPUT_TOOLS_IMAGE}"
+fi
+
+target=$(platform)
+version=$(resolve_version)
+name="taito-go_${version}_${target}"
+asset="${name}.tar.gz"
+sums="taito-go_${version}_SHA256SUMS"
+release_url="${base_url}/releases/download/v${version}"
+
+if [[ ${base_url} == file://* ]]; then
+  # A directory with the files of a release, such as the output directory
+  # of release/package-preview.
+  release_url=${base_url}
+fi
+
+if [[ -n ${RUNNER_TEMP:-} ]]; then
+  parent=${RUNNER_TEMP}
+else
+  parent=${TAITO_INSTALL_DIR:?set RUNNER_TEMP or TAITO_INSTALL_DIR}
+fi
+
+mkdir -p -- "${parent}"
+install=$(mktemp -d "${parent}/taito.XXXXXX")
+# Nothing stays behind when a step below fails.
+trap 'rm -rf -- "${install}"' EXIT
+download="${install}/download"
+mkdir "${download}"
+
+printf 'Installing Taito CLI %s for %s from %s\n' "${version}" "${target}" "${release_url}"
+curl "${curl_options[@]}" --output "${download}/${sums}" "${release_url}/${sums}" ||
+  fail "could not download ${release_url}/${sums}; check that release ${version} exists"
+curl "${curl_options[@]}" --output "${download}/${asset}" "${release_url}/${asset}" ||
+  fail "could not download ${release_url}/${asset}"
+
+expected=$(expected_sum "${download}/${sums}" "${asset}")
+actual=$(sha256 "${download}/${asset}")
+
+if [[ ${actual} != "${expected}" ]]; then
+  fail "checksum mismatch for ${asset}: expected ${expected}, got ${actual}; nothing was installed"
+fi
+
+printf 'Checksum %s matches %s\n' "${actual}" "${sums}"
+tar -xzf "${download}/${asset}" -C "${install}" --no-same-owner
+rm -rf -- "${download}"
+bundle="${install}/${name}"
+
+# The bundle holds bin/taito (which runs bin/taito-go), the binaries, and
+# legacy/, the compatibility runtime that taito finds beside its binary.
+for file in bin/taito bin/taito-go legacy/src/taito; do
+  [[ -x ${bundle}/${file} ]] || fail "the release archive ${asset} has no ${file}"
+done
+
+bin="${bundle}/bin"
+"${bin}/taito" --version
+trap - EXIT
+
+emit "${GITHUB_PATH:-}" "${bin}"
+emit "${GITHUB_ENV:-}" "TAITO_TOOLS=${INPUT_TOOLS:-host}"
+
+if [[ -n ${INPUT_TOOLS_IMAGE:-} ]]; then
+  emit "${GITHUB_ENV:-}" "TAITO_TOOLS_IMAGE=${INPUT_TOOLS_IMAGE}"
+fi
+
+# Questions take their default answer, as in the CI images of 1.x.
+if [[ -z ${taito_mode:-} ]]; then
+  emit "${GITHUB_ENV:-}" "taito_mode=ci"
+fi
+
+emit "${GITHUB_OUTPUT:-}" "version=${version}"
+emit "${GITHUB_OUTPUT:-}" "bin=${bin}"
+
+if [[ -z ${GITHUB_PATH:-} ]]; then
+  printf 'Installed %s\n' "${bin}/taito"
+fi

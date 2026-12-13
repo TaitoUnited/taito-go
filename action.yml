@@ -1,19 +1,94 @@
-# Provides GitHub Actions support for running Taito CLI commands on GA.
+# Installs Taito CLI on a GitHub Actions runner and, with args, runs one
+# taito command. It pulls no image: the tools run from the runner (host
+# mode), which on GitHub's and Blacksmith's Ubuntu runners already has
+# gcloud, aws, az, kubectl, helm, terraform and Docker.
+#
+#   - uses: TaitoUnited/taito-go@v2.0.0
+#   - run: taito doctor --strict --env dev
+#
+# The work is done by action/install and action/run, which
+# test/github-action and test/go-preview also run outside GitHub Actions.
+# See docs/src/content/docs/guides/ci-cd/github-actions.mdx.
 name: "Taito CLI"
-description: "Run Taito CLI commands on GitHub Actions"
+description: "Install Taito CLI and run taito commands on GitHub Actions"
+branding:
+  icon: "terminal"
+  color: "blue"
+
 inputs:
+  version:
+    description: >-
+      The Taito CLI release to install, such as 2.0.0 or v2.0.0, or latest.
+      By default, the release of the tag that the action is used at
+      (uses: TaitoUnited/taito-go@v2.0.0 installs 2.0.0); at any other ref,
+      such as a commit SHA, a branch or a major tag such as v2, the latest
+      release that is not a pre-release, which at a major tag must have that
+      major version. Pre-releases are installed only when named here.
+    required: false
+    default: ""
   args:
-    description: "Taito CLI arguments to run, split into words like a shell command line"
-    required: true
+    description: >-
+      A taito command line without taito, such as "config validate". Without
+      it the action only installs taito, and later steps call taito
+      themselves. The words are split without a shell (see action/run):
+      quotes group words and $NAME and ${NAME} expand environment
+      variables, but nothing runs as code. Never put an untrusted expression,
+      such as a pull request title, here: set it in the step's env and refer
+      to the variable.
+    required: false
+    default: ""
+  tools:
+    description: >-
+      Where taito runs the tools for this and the later steps of the job:
+      host, the tools on the runner's PATH (the default), or container, the
+      tools image, which Docker pulls on first use. Sets TAITO_TOOLS.
+    required: false
+    default: "host"
+  tools-image:
+    description: >-
+      The tools image for tools: container, such as
+      ghcr.io/taitounited/taito-tools:gcp-2.0.0. Sets TAITO_TOOLS_IMAGE.
+      Without it taito uses tools.image of taito.yaml, or the taito-tools
+      image of its own version.
+    required: false
+    default: ""
+  release-url:
+    description: >-
+      Where to download the release from, for mirrors and tests: a base URL
+      laid out like https://github.com/TaitoUnited/taito-go (the default),
+      with releases/download/vVERSION/ under it, or a file:// directory that
+      holds the archive and the checksum file of the version. The archive is
+      checked against the checksum file from the same place.
+    required: false
+    default: ""
+
+outputs:
+  version:
+    description: "The installed Taito CLI version."
+    value: ${{ steps.install.outputs.version }}
+  bin:
+    description: "The directory of taito, which the action adds to PATH."
+    value: ${{ steps.install.outputs.bin }}
+
 runs:
-  using: "docker"
-  image: "docker://ghcr.io/taitounited/taito-cli:ci"
-  # The runner would pass the input as one word. The shell reads it from
-  # INPUT_ARGS, outside the script text, and splits it like a command line:
-  # quotes group words, and $VAR and $(...) expand, so never put untrusted
-  # ${{ }} values in the input; pass them in step env variables instead.
-  entrypoint: "sh"
-  args:
-    - "-c"
-    - 'eval "set -- ${INPUT_ARGS}" && exec taito "$@"'
-    - "taito"
+  using: "composite"
+  steps:
+    # Inputs reach the scripts as environment variables, never as script
+    # text, so no value can inject shell code.
+    - id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_TOOLS: ${{ inputs.tools }}
+        INPUT_TOOLS_IMAGE: ${{ inputs.tools-image }}
+        INPUT_RELEASE_URL: ${{ inputs.release-url }}
+        TAITO_ACTION_REF: ${{ github.action_ref }}
+      run: bash "${GITHUB_ACTION_PATH}/action/install"
+
+    - if: inputs.args != ''
+      shell: bash
+      env:
+        INPUT_ARGS: ${{ inputs.args }}
+        TAITO_TOOLS: ${{ inputs.tools }}
+        TAITO_BIN_DIR: ${{ steps.install.outputs.bin }}
+      run: bash "${GITHUB_ACTION_PATH}/action/run"

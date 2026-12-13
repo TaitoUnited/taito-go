@@ -1,18 +1,14 @@
 ---
 title: GitHub Actions
-description: Run taito commands in GitHub Actions, with the Taito CLI action or in a job container.
+description: Install taito in GitHub Actions with the Taito CLI action, run the tools of the runner, and deploy with taito commands.
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Run `taito` in GitHub Actions in one of two ways: with the Taito CLI action,
-for single build and test commands, or in a job container, for deployments
-that need cloud tools and credentials.
-
-| Option                                  | Image                                       | Use it for                                                                 |
-| --------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------- |
-| The action, `TaitoUnited/taito-cli`     | always `ghcr.io/taitounited/taito-cli:ci`   | One `taito` command per step: `config validate`, builds, tests.            |
-| A job container (`container:` of a job) | a CI image of your choice, such as `ci-gcp` | Several `run` steps that share cloud credentials: deployments, migrations. |
+Run `taito` in GitHub Actions, or on Blacksmith runners, with the Taito CLI
+action. It installs the `taito` release on the runner in a few seconds and
+pulls no image: the tools come from the runner, which already has `gcloud`,
+`aws`, `az`, `kubectl`, `helm`, `terraform` and Docker.
 
 ## Before you start
 
@@ -20,39 +16,14 @@ that need cloud tools and credentials.
 - You have decided how the workflow authenticates to the cloud provider,
   preferably with OpenID Connect, so that no long-lived keys are stored; see
   [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
-- You have picked the [CI image](/guides/ci-cd/overview/#ci-images) for your
-  provider.
+- The project pins the tool versions that it needs in `tools.versions`, so
+  that `taito doctor --strict` can check the runner; see
+  [Check which tools a project needs](/kb/check-project-tools/).
 
-## Run build and test commands with the action
+## Deploy with the action
 
-The action has one input, `args`: the `taito` command line without `taito`.
-Pin the action to a full commit SHA of the `TaitoUnited/taito-go` repository;
-see [Pin the action version](#pin-the-action-version).
-
-```yaml title=".github/workflows/test.yaml"
-name: test
-on:
-  pull_request:
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      # Replace FULL_COMMIT_SHA with a 40-character commit SHA of taito-go
-      - uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
-        with:
-          args: config validate
-      - uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
-        with:
-          args: task run --env dev unit-test
-```
-
-## Deploy in a job container
-
-For a deployment, run the job in the CI image of your cloud provider. This
-example builds, migrates, deploys and promotes on pushes to `dev`, and
-authenticates to Google Cloud with Workload Identity Federation:
+This workflow builds, migrates, deploys and promotes on pushes to `dev`, and
+signs in to Google Cloud with Workload Identity Federation:
 
 ```yaml title=".github/workflows/deploy.yaml"
 name: deploy
@@ -67,11 +38,17 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    container: ghcr.io/taitounited/taito-cli:ci-gcp
     env:
       ENV: dev
     steps:
       - uses: actions/checkout@v4
+
+      # Installs taito 2.0.0 and adds it to PATH
+      - uses: TaitoUnited/taito-go@v2.0.0
+
+      # Fails the job at once when a tool is missing or has the wrong version
+      - run: taito doctor --strict --env "$ENV"
+
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -81,6 +58,7 @@ jobs:
           cluster_name: acme-cluster
           location: europe-north1
       - run: gcloud auth configure-docker europe-docker.pkg.dev --quiet
+
       - run: TAG="$GITHUB_SHA" taito image bake --env "$ENV" web
       - run: taito database migrate deploy --env "$ENV" app
       - run: taito deploy --env "$ENV" --image-tag "$GITHUB_SHA" app
@@ -88,77 +66,202 @@ jobs:
       - run: taito image promote --env "$ENV" web
 ```
 
+The action does three things for the later steps of the job:
+
+- **It puts `taito` on `PATH`.** It downloads the release archive of the
+  runner's operating system and architecture, checks it against the SHA-256
+  checksum file of the release, and stops the job without installing anything
+  when they differ.
+- **It runs the tools from the runner.** It sets `TAITO_TOOLS=host`, so Taito
+  runs `kubectl`, `helm` and the other tools from `PATH` instead of pulling the
+  tools image.
+- **It sets `taito_mode=ci`**, unless the job sets it, so questions take
+  their default answer; see
+  [How Taito behaves in CI](/guides/ci-cd/overview/#how-taito-behaves-in-ci).
+
+<Aside>
+  Taito CLI 1.x commands, which projects with a `taito-config.sh` still use, run
+  through the compatibility runtime in the `ghcr.io/taitounited/taito-cli:cli`
+  image, also in CI. The commands in `taito --help` run the tools of the runner.
+</Aside>
+
+Run `taito doctor --strict` first, with the `--env` of the job: it lists the
+tools that the environment needs, compares each version with
+`tools.versions`, and fails the job when one is missing or differs. The next
+steps then do not fail halfway through a deployment because of a tool.
+
 `TAG` is a variable of the Bake file, not a Taito option; see
 [Build and bake images](/guides/build-and-release/build-images/). If the
 database is reachable only through a proxy, the migration starts the proxy
 itself; see
 [Databases behind a proxy](/guides/ci-cd/overview/#databases-behind-a-proxy).
 
-Push the workflows, and follow the runs in the **Actions** tab of the
+Push the workflow, and follow the run in the **Actions** tab of the
 repository. Each step prints the output of the tools that Taito runs. A failed
-command fails its step, and GitHub skips the rest of the job.
+command fails its step, and GitHub skips the rest of the job. Add `--verbose`
+to a command to print each tool command before it runs.
 
-Add `--verbose` to a command to print each tool command before it runs.
+## Choose the Taito CLI version
 
-## How the action reads `args`
+`uses: TaitoUnited/taito-go@v2.0.0` installs Taito CLI 2.0.0: at a release
+tag, the action installs the release of that tag. Set `version` to install
+another one:
 
-The action runs this command in the `ci` image:
-
-```sh
-sh -c 'eval "set -- ${INPUT_ARGS}" && exec taito "$@"'
+```yaml
+- uses: TaitoUnited/taito-go@v2.0.0
+  with:
+    version: 2.1.0-preview.1
 ```
 
-GitHub passes `args` to the container in the `INPUT_ARGS` environment
-variable, and the shell splits it into words like a command line:
+| You use the action at            | It installs                                                                |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| A release tag, such as `@v2.0.0` | That release.                                                              |
+| A major tag, such as `@v2`       | The latest release, which must be a 2.x release; otherwise the step fails. |
+| A commit SHA or a branch         | The latest release.                                                        |
+| Any ref, with `version: 2.0.0`   | 2.0.0. `version: latest` installs the latest release.                      |
+
+The latest release is the newest one that is not a pre-release. A
+pre-release, such as `2.0.0-preview.1`, is installed only when `version`
+names it.
+
+Pin the action to a release tag or to a full commit SHA, so that a change to
+the action cannot change your pipeline without notice. GitHub recommends a
+full commit SHA (`@` and 40 hexadecimal characters) for third-party actions,
+because a tag can be moved. At a commit SHA, also set `version`, so that the
+Taito CLI version stays pinned too:
+
+```yaml
+# Replace FULL_COMMIT_SHA with the commit of the v2.0.0 tag
+- uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
+  with:
+    version: 2.0.0
+```
+
+The action has no Windows release: run the job on a Linux or macOS runner,
+on x64 or arm64.
+
+## Run one command with `args`
+
+You can also give the action a command to run, in `args`: the `taito`
+command line without `taito`. This is handy for a single check, such as in a
+pull request workflow:
+
+```yaml title=".github/workflows/test.yaml"
+name: test
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: TaitoUnited/taito-go@v2.0.0
+        with:
+          args: config validate
+      - run: taito task run --env dev unit-test
+```
+
+The action splits `args` into words without a shell, so nothing in it runs as
+code:
 
 - **Spaces separate words, and quotes group them.** For example,
   `args: database import --env dev --yes app 'dumps/my file.sql'` runs `taito`
   with seven arguments, the last one `dumps/my file.sql`.
-- **`$NAME` and `$(…)` expand, as in a shell.** A variable in double quotes,
-  `"$NAME"`, stays one word, and its value is not expanded again.
-- **Variables come from the step's `env`** and from the variables that GitHub
-  sets in every container, such as `GITHUB_SHA`.
+- **`$NAME` and `${NAME}` take the value of an environment variable**, such as
+  one from the step's `env` or `GITHUB_SHA`, except inside single quotes. The
+  value stays one word, even with spaces in it. A variable that is not set
+  fails the step.
+- **Nothing else expands.** `$(…)`, backticks and unquoted `;`, `&`, `|`,
+  `<`, `>`, `(` and `)` fail the step, and `*` and `~` are passed on as they
+  are. Use a `run` step for anything that needs a shell.
 
-### Keep untrusted values out of `args`
+### Keep untrusted values out of commands
 
 <Aside type="danger">
-  Never put an untrusted `${{}}` value in `args`. GitHub substitutes the
-  expression before the shell reads it, so a pull request title with `$(…)` in
-  it runs that command with the job's credentials.
+  Never put an untrusted `${{}}` value in `args` or in the text of a `run` step.
+  GitHub substitutes the expression before the step runs, so in a `run` step a
+  pull request title with `$(…)` in it runs that command with the job's
+  credentials.
 </Aside>
 
 Treat pull request titles and bodies, branch names, issue comments and commit
 messages as untrusted. Set them in the step's `env`, and refer to the
-variable in double quotes:
+variable:
 
 ```yaml
-- uses: TaitoUnited/taito-go@FULL_COMMIT_SHA
+- run: taito task run --env dev notify "$PR_TITLE"
   env:
     PR_TITLE: ${{ github.event.pull_request.title }}
-  with:
-    args: task run --env dev notify "$PR_TITLE"
 ```
 
-The same rule applies to `run` steps in a job container.
+## Run on Blacksmith runners
 
-## Pin the action version
+Blacksmith runners are compatible with GitHub Actions, and according to
+Blacksmith's documentation they run the same image as GitHub's Ubuntu
+runners, with the same tools. The workflow above runs there unchanged when you
+replace `runs-on` with a Blacksmith runner label, such as
+`blacksmith-2vcpu-ubuntu-2604`.
 
-`TaitoUnited/taito-go@main` runs whatever `action.yml` the `main` branch
-has when the job starts, so a change to the action can break, or change, your
-pipeline without notice. Pin the action instead:
+According to
+[Blacksmith's documentation](https://docs.blacksmith.sh/blacksmith-caching/docker-container-caching),
+Blacksmith caches the Docker images that jobs pull, per organization and by
+default, and evicts an image after 8 days without use. A job that runs in the
+tools image therefore pays for the pull only on its first run.
 
-- **A full commit SHA** (`@` and 40 hexadecimal characters) cannot move. This
-  is what GitHub recommends for third-party actions.
-- **A release tag** (`@vN.N.N`) is easier to read, but a tag can be moved.
+## When to use the tools image in CI
 
-Pinning the action does not pin the Taito CLI version inside it: the action
-always pulls the `ci` image, which follows the `master` branch. To pin that
-too, run the commands in a job container with a version-tagged image, such as
-`ghcr.io/taitounited/taito-cli:ci-N.N.N`.
+The `taito-tools` image holds `taito` and the tools that its commands run.
+Use it as the job container when the tools of the runner do not do:
+
+- **The tool versions must match exactly**, such as a Terraform version that
+  a state file requires, and the runner image has another one. Each release
+  of the image has fixed versions.
+- **The runner is bare**, such as a self-hosted runner without the cloud
+  CLIs. On Google Cloud Build, GitLab CI, Bitbucket Pipelines and Jenkins, the
+  image is the usual way; see the guides of those services.
+
+Pick the variant of your provider: `gcp`, `aws`, `azure`, or `all`, and
+`base` for Kubernetes and Docker Compose without a cloud CLI. Use the tag of
+your Taito CLI version, such as `gcp-2.0.0`. `taito` in the image runs in
+host mode, with the tools of the image, so the job needs no action:
+
+```yaml title=".github/workflows/deploy.yaml" {4,6}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+    env:
+      taito_mode: ci
+      ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+      - run: taito doctor --strict --env "$ENV"
+      # The same sign-in and taito steps as above
+```
+
+GitHub mounts the Docker socket of the runner into the job container, so
+`image bake` works in it.
+
+You can also keep `taito` on the runner and run only the tools in the image,
+with `tools: container`. Taito then runs each tool in a container of the
+tools image, which Docker pulls on first use. Without `tools-image`, Taito
+uses `tools.image` of `taito.yaml`, or the `taito-tools` image of its own
+version:
+
+```yaml
+- uses: TaitoUnited/taito-go@v2.0.0
+  with:
+    tools: container
+    tools-image: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+```
+
+See [Containers and tools](/concepts/containers-and-tools/).
 
 ## Authenticate to the cloud provider
 
-The `kubernetes.context` of `taito.yaml` must match the context that the
+Use the official sign-in action of your provider, with OpenID Connect. The
+`kubernetes.context` of `taito.yaml` must match the context that the
 credentials step writes to the kubeconfig, so set it per environment.
 
 <Tabs syncKey="provider">
@@ -183,9 +286,9 @@ environments:
 <TabItem label="AWS">
 
 ```yaml title=".github/workflows/deploy.yaml"
-container: ghcr.io/taitounited/taito-cli:ci-aws
 steps:
   - uses: actions/checkout@v4
+  - uses: TaitoUnited/taito-go@v2.0.0
   - uses: aws-actions/configure-aws-credentials@v4
     with:
       role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
@@ -203,9 +306,9 @@ With `--alias`, the kubeconfig context is `acme-dev`, so set
 <TabItem label="Azure">
 
 ```yaml title=".github/workflows/deploy.yaml"
-container: ghcr.io/taitounited/taito-cli:ci-azure
 steps:
   - uses: actions/checkout@v4
+  - uses: TaitoUnited/taito-go@v2.0.0
   - uses: azure/login@v2
     with:
       client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -217,7 +320,7 @@ steps:
 
 The kubeconfig context is the cluster name, `acme-cluster`. AKS clusters with
 Microsoft Entra ID authentication also need
-`kubelogin convert-kubeconfig -l azurecli`.
+`kubelogin convert-kubeconfig -l azurecli`, and `kubelogin` on the runner.
 
 </TabItem>
 </Tabs>
@@ -235,7 +338,6 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    container: ghcr.io/taitounited/taito-cli:ci-gcp
     environment: ${{ github.ref_name == 'main' && 'prod' || github.ref_name }}
     env:
       ENV: ${{ github.ref_name == 'main' && 'prod' || github.ref_name }}
@@ -273,16 +375,21 @@ has no pull request or other temporary environments.
 
 ## Troubleshooting
 
+- **`doctor found N problem(s)`** A tool of the environment is missing from
+  the runner, or its version differs from `tools.versions`. Install that
+  version in a step before doctor, or run the job in the tools image; see
+  [Fix a missing tool or a wrong tool version](/kb/missing-tool/).
+- **`checksum mismatch for taito-go_…`** The downloaded archive differs from
+  the checksum file of the release, and the action installed nothing. Run the
+  job again; if it fails again, report it.
+- **`… has no published release that is not a pre-release`** Set `version` to
+  the pre-release that you want.
+- **`Taito CLI has no Windows release`** Run the job on `ubuntu-latest` or
+  another Linux or macOS runner.
+- **`args: … is not supported; use a run step`** `args` has shell syntax, such
+  as `$(…)` or `>`. Move the command to a `run` step.
 - **`pass --yes to confirm when stdin is not a terminal`** The command would
   destroy resources. Check it with `--plan`, then add `--yes`.
-- **`executable file not found` for `kubectl`, `helm`, `terraform` or
-  `gcloud`.** The action always uses the `ci` image, which has no deployment
-  tools. Run deployment commands in a job container with an image such as
-  `ci-gcp`.
-- **A shell error such as `unexpected EOF while looking for matching` from the
-  action.** A quote in `args` has no closing pair. Quote words as in a shell.
-- **The action runs `taito` with all of `args` as one argument.** The pinned
-  version predates the `args` splitting. Pin a newer commit.
 - **`error: context "…" does not exist`** `kubernetes.context` does not match
   the context that the credentials step wrote. List the contexts with
   `kubectl config get-contexts`.
@@ -295,8 +402,8 @@ has no pull request or other temporary environments.
 
 - [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
   give the workflow its credentials and secret values.
-- [Build and bake images](/guides/build-and-release/build-images/): set up
-  the build and its cache.
+- [Check which tools a project needs](/kb/check-project-tools/): pin the tool
+  versions that `taito doctor --strict` checks.
 - [Deployment workflows](/guides/deploy/workflows/): define what
   `taito deploy` runs.
 - [The action definition (action.yml)](https://github.com/TaitoUnited/taito-go/blob/main/action.yml)

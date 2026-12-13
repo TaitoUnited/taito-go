@@ -1,43 +1,44 @@
 ---
 title: GitLab, Bitbucket and Azure Pipelines
-description: Run taito commands in GitLab CI/CD, Bitbucket Pipelines and Azure Pipelines with the Taito CLI CI images.
+description: Run taito commands in GitLab CI/CD, Bitbucket Pipelines and Azure Pipelines in the taito-tools image.
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Deploy from GitLab CI/CD, Bitbucket Pipelines or Azure Pipelines. You run the
-job inside a Taito CLI CI image, such as `ci-gcp`, and call `taito` from the
-job's script.
+job in the `taito-tools` image of your provider, such as
+`taito-tools:gcp-2.0.0`, and call `taito` from the job's script. Taito runs the
+tools of the image.
 
 ## Before you start
 
 - The repository has a `taito.yaml` that passes `taito config validate`.
 - The cloud credentials are stored as protected CI variables; see
   [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
-- You have chosen the [CI image](/guides/ci-cd/overview/#ci-images) for your
-  cloud provider.
+- You have chosen the variant of the
+  [tools image](/guides/ci-cd/overview/#tools-in-ci) for your cloud provider.
 
 ## Add the pipeline file
 
 Add the pipeline file of your CI service to the repository, then commit it
 and push to the `dev` branch.
 
-The CI images use `taito` as their entry point. The examples override it
-where the CI service needs a shell.
+Each job sets `taito_mode=ci` and starts with `taito doctor --strict`, which
+fails the job when a tool of the environment is missing or has the wrong
+version.
 
 <Tabs syncKey="ci">
 <TabItem label="GitLab">
 
 ```yaml title=".gitlab-ci.yml"
 deploy:
-  image:
-    name: ghcr.io/taitounited/taito-cli:ci-gcp
-    entrypoint: ['']
+  image: ghcr.io/taitounited/taito-tools:gcp-2.0.0
   services:
     - docker:dind
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ''
+    taito_mode: ci
     ENV: dev
   rules:
     - if: $CI_COMMIT_BRANCH == "dev"
@@ -45,6 +46,7 @@ deploy:
     - gcloud auth activate-service-account --key-file "$GCP_KEY_FILE"
     - gcloud auth configure-docker europe-docker.pkg.dev --quiet
     - gcloud container clusters get-credentials acme-cluster --location europe-north1 --project acme-dev
+    - taito doctor --strict --env "$ENV"
     - TAG="$CI_COMMIT_SHA" taito image bake --env "$ENV" web
     - taito deploy --env "$ENV" --image-tag "$CI_COMMIT_SHA" app
     - taito kubernetes wait --env "$ENV" web 5m
@@ -56,7 +58,7 @@ deploy:
 <TabItem label="Bitbucket">
 
 ```yaml title="bitbucket-pipelines.yml"
-image: ghcr.io/taitounited/taito-cli:ci-gcp
+image: ghcr.io/taitounited/taito-tools:gcp-2.0.0
 
 pipelines:
   branches:
@@ -66,19 +68,16 @@ pipelines:
           services:
             - docker
           script:
-            - export ENV=dev
+            - export ENV=dev taito_mode=ci
             - echo "$GCP_KEY" > /tmp/gcp-key.json
             - gcloud auth activate-service-account --key-file /tmp/gcp-key.json
             - gcloud auth configure-docker europe-docker.pkg.dev --quiet
             - gcloud container clusters get-credentials acme-cluster --location europe-north1 --project acme-dev
+            - taito doctor --strict --env "$ENV"
             - TAG="$BITBUCKET_COMMIT" taito image bake --env "$ENV" web
             - taito deploy --env "$ENV" --image-tag "$BITBUCKET_COMMIT" app
             - taito kubernetes wait --env "$ENV" web 5m
 ```
-
-Bitbucket Pipelines has no setting for the entry point. If your runner
-passes the script to the image's `taito` entry point, build a derived image
-with `ENTRYPOINT []` and use it instead.
 
 </TabItem>
 <TabItem label="Azure Pipelines">
@@ -91,18 +90,18 @@ trigger:
 pool:
   vmImage: ubuntu-latest
 
-container:
-  image: ghcr.io/taitounited/taito-cli:ci-azure
-  options: --entrypoint ""
+container: ghcr.io/taitounited/taito-tools:azure-2.0.0
 
 variables:
   ENV: dev
+  taito_mode: ci
 
 steps:
   - script: |
       az login --service-principal --username "$(AZURE_CLIENT_ID)" --password "$AZURE_CLIENT_SECRET" --tenant "$(AZURE_TENANT_ID)"
       az aks get-credentials --resource-group acme --name acme-cluster
       az acr login --name acmeregistry
+      taito doctor --strict --env "$ENV"
     env:
       AZURE_CLIENT_SECRET: $(AZURE_CLIENT_SECRET)
   - script: TAG="$(Build.SourceVersion)" taito image bake --env "$ENV" web
@@ -120,16 +119,17 @@ failing `taito` command exits with a non-zero status and stops the pipeline.
 
 ## Deploy to another cloud
 
-Use the matching image (`ci-aws`, `ci-azure`, `ci-do`, `ci-openshift`) and its
-login commands.
+Use the matching variant of the image (`aws` or `azure`) and its login
+commands. For DigitalOcean or OpenShift, build an image of your own on top of
+`base`, with `doctl` or `oc`.
 [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/)
 lists the login commands and the kubeconfig context that each one writes.
 
 ## Give the build a Docker daemon
 
 `image bake` needs a Docker daemon. GitLab provides it with the `docker:dind`
-service, and Bitbucket with the `docker` service. On runners without one, use
-the `ci-dockerd` image, which can start its own.
+service, and Bitbucket with the `docker` service. The tools image has the
+Docker client only.
 
 <Aside type="caution">
   Bitbucket's `docker` service restricts some Docker features, such as
@@ -144,9 +144,10 @@ name, mapping your production branch to `prod`.
 
 ## Troubleshooting
 
-- **The job fails at once with a Taito error or help text.** The CI service
-  passed its shell script to the image's `taito` entry point. Override the
-  entry point as in the examples.
+- **`doctor found N problem(s)`** A tool of the environment is missing from
+  the image, or its version differs from `tools.versions`. Use the variant
+  that has the tool, or the image of the Taito CLI version whose tools match;
+  see [Fix a missing tool or a wrong tool version](/kb/missing-tool/).
 - **`Cannot connect to the Docker daemon`** Add the Docker service, or set
   `DOCKER_HOST` to it.
 - **`pass --yes to confirm when stdin is not a terminal`** A teardown needs
@@ -160,5 +161,5 @@ name, mapping your production branch to `prod`.
 - [Deployment workflows](/guides/deploy/workflows/): define what
   `taito deploy` runs.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): the commands of a
-  pipeline, the CI images and how Taito behaves in CI.
+  pipeline, the tools image and how Taito behaves in CI.
 - [CLI reference](/reference/cli/): the reference.

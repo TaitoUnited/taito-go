@@ -39,18 +39,32 @@ touch "${sandbox}/project/taito-config.sh" "${sandbox}/project with spaces/taito
 isolated=(env -i "HOME=${sandbox}/home" "PATH=${sandbox}/bin:/usr/bin:/bin"
   "TAITO_LEGACY_ROOT=${repo}")
 
-# The GitHub Action splits its args input into words like a shell.
+# The GitHub Action splits its args input into words without a shell.
 mkdir "${sandbox}/action-bin"
 printf '%s\n' '#!/bin/sh' 'printf "<%s>\n" "$@"' > "${sandbox}/action-bin/taito"
 chmod +x "${sandbox}/action-bin/taito"
-action_script=$(sed -n "s/^ *- '\(eval .*\)'\$/\1/p" "${repo}/action.yml")
-[[ ${action_script} ]]
-env -i PATH="${sandbox}/action-bin:/usr/bin:/bin" INPUT_ARGS="database import --env dev app 'my file.sql'" \
-  sh -c "${action_script}" taito > "${sandbox}/action-args"
+action_args() {
+  env -i PATH=/usr/bin:/bin TAITO_BIN_DIR="${sandbox}/action-bin" FILE='dumps/a b.sql' EMPTY= \
+    INPUT_ARGS="$1" bash "${repo}/action/run" > "${sandbox}/action-args" 2> "${sandbox}/action-error"
+}
+action_args "database import --env dev app 'my file.sql'"
 printf '<%s>\n' database import --env dev app 'my file.sql' | diff - "${sandbox}/action-args"
-env -i PATH="${sandbox}/action-bin:/usr/bin:/bin" INPUT_ARGS="config validate" \
-  sh -c "${action_script}" taito > "${sandbox}/action-args"
+action_args "config validate"
 printf '<%s>\n' config validate | diff - "${sandbox}/action-args"
+# Variables expand once and stay one word; nothing else is expanded.
+action_args "x \$FILE \"\${FILE}\" '\$FILE' \$EMPTY \"\$EMPTY\" a\\ b \"q\\\"\" * ~"
+printf '<%s>\n' x 'dumps/a b.sql' 'dumps/a b.sql' '$FILE' '' 'a b' 'q"' '*' '~' | diff - "${sandbox}/action-args"
+action_args $'two\nlines \\\n  continued'
+printf '<%s>\n' two lines continued | diff - "${sandbox}/action-args"
+for refused in 'x $(id)' 'x `id`' 'x ; id' 'x > out' 'x $UNSET' 'x ${FILE:-y}' 'x $1' "x 'open" 'x \' ''; do
+  if action_args "${refused}"; then
+    printf 'Expected the action to refuse args: %s\n' "${refused}" >&2
+    exit 1
+  fi
+  [[ ! -s "${sandbox}/action-args" ]]
+done
+action_args 'x $UNSET' || :
+grep -Fq 'the environment variable UNSET is not set' "${sandbox}/action-error"
 
 cd -- "${sandbox}/project"
 "${sandbox}/taito-go" --help > "${sandbox}/preview-help"

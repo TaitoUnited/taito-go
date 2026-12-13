@@ -64,6 +64,10 @@ too old or not the version that the project requires:
 taito doctor --strict
 ```
 
+Make it the first step of the pipeline, with the `--env` of the job, so that
+the pipeline stops before a deployment can fail halfway; see
+[Tools in CI](/guides/ci-cd/overview/#tools-in-ci).
+
 ## Read the report in a script
 
 In a pipe or a file, the report is plain lines of a name and a value. JSON

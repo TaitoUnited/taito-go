@@ -182,8 +182,9 @@ run through the compatibility runtime in the
 `ghcr.io/taitounited/taito-cli:cli` image instead. Docker pulls it the first
 time you run such a command. See [Taito CLI 1.x](/legacy/taito-cli-1/).
 
-CI/CD pipelines use the smaller `ci` images. See
-[How CI pipelines call Taito](/guides/ci-cd/overview/).
+In CI/CD, the Taito CLI action installs the release on GitHub Actions and
+Blacksmith runners, and other CI services run the job in the `taito-tools`
+image. See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci).
 
 ## Upgrade
 

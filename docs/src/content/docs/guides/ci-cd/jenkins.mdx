@@ -1,12 +1,13 @@
 ---
 title: Jenkins
-description: Run taito commands in a Jenkins declarative pipeline with a Taito CLI CI image as the Docker agent.
+description: Run taito commands in a Jenkins declarative pipeline with the taito-tools image as the Docker agent.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Deploy from Jenkins with a declarative pipeline. The pipeline uses a Taito
-CLI CI image as its Docker agent and calls `taito` in `sh` steps.
+Deploy from Jenkins with a declarative pipeline. The pipeline uses the
+`taito-tools` image as its Docker agent and calls `taito` in `sh` steps, which
+run the tools of the image.
 
 ## Before you start
 
@@ -19,21 +20,21 @@ CLI CI image as its Docker agent and calls `taito` in `sh` steps.
 
 <Steps>
 
-1. Add a `Jenkinsfile`. The empty `--entrypoint` lets Jenkins run its own
-   commands in the container, and the Docker socket lets `image bake` reach
-   the agent's Docker daemon:
+1. Add a `Jenkinsfile`. The Docker socket lets `image bake` reach the agent's
+   Docker daemon:
 
    ```groovy title="Jenkinsfile"
    pipeline {
      agent {
        docker {
-         image 'ghcr.io/taitounited/taito-cli:ci-gcp'
-         args '--entrypoint= -v /var/run/docker.sock:/var/run/docker.sock -u root'
+         image 'ghcr.io/taitounited/taito-tools:gcp-2.0.0'
+         args '-v /var/run/docker.sock:/var/run/docker.sock -u root'
        }
      }
 
      environment {
        ENV = "${env.BRANCH_NAME == 'main' ? 'prod' : env.BRANCH_NAME}"
+       taito_mode = 'ci'
        GOOGLE_APPLICATION_CREDENTIALS = credentials('gcp-deploy-key')
      }
 
@@ -43,6 +44,7 @@ CLI CI image as its Docker agent and calls `taito` in `sh` steps.
            sh 'gcloud auth activate-service-account --key-file "$GOOGLE_APPLICATION_CREDENTIALS"'
            sh 'gcloud auth configure-docker europe-docker.pkg.dev --quiet'
            sh 'gcloud container clusters get-credentials acme-cluster --location europe-north1 --project acme-dev'
+           sh 'taito doctor --strict --env "$ENV"'
          }
        }
        stage('Build') {
@@ -79,8 +81,8 @@ stops at the first failing `sh` step.
 
 ## Adapt the pipeline
 
-- **Other clouds.** Use `ci-aws`, `ci-azure`, `ci-do` or `ci-openshift`, and
-  replace the authentication stage with the provider's login commands.
+- **Other clouds.** Use the `aws` or `azure` variant of the image, and replace
+  the authentication stage with the provider's login commands.
 - **Approval before production.** Add an `input` step before the deploy stage
   when `ENV` is `prod`.
 - **Teardown jobs.** Pass `--yes` to `taito environment destroy`, because
@@ -88,8 +90,6 @@ stops at the first failing `sh` step.
 
 ## Troubleshooting
 
-- **The stage hangs or Jenkins prints `The container started but didn't run the expected command`.**
-  The image's `taito` entry point was not overridden.
 - **`permission denied while trying to connect to the Docker daemon socket`**
   The container user cannot use the socket.
 - **`pass --yes to confirm when stdin is not a terminal`** A teardown needs
@@ -103,5 +103,5 @@ stops at the first failing `sh` step.
 - [Deployment workflows](/guides/deploy/workflows/): define what
   `taito deploy` runs.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): the commands of a
-  pipeline, the CI images and how Taito behaves in CI.
+  pipeline, the tools image and how Taito behaves in CI.
 - [CLI reference](/reference/cli/): the reference.

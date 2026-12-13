@@ -115,41 +115,51 @@ Arguments after the database target go to Sqitch; see
   case whether to run it automatically.
 </Aside>
 
-## CI images
+## Tools in CI
 
-The Taito CLI
-[container registry](https://github.com/TaitoUnited/taito-cli/pkgs/container/taito-cli)
-has images for CI/CD. Their entry point is `taito`, and they set
-`taito_mode=ci`.
+A pipeline needs `taito` and the tools that its commands run. Get them in one
+of two ways:
 
-| Image          | Contains                                                                |
-| -------------- | ----------------------------------------------------------------------- |
-| `ci`           | Tools for building and testing.                                         |
-| `ci-dockerd`   | `ci` with `dockerd`, for CI services that need their own Docker daemon. |
-| `ci-deploy`    | Deployment tools without cloud provider tools.                          |
-| `ci-aws`       | Deployment tools for Amazon Web Services.                               |
-| `ci-azure`     | Deployment tools for Microsoft Azure.                                   |
-| `ci-gcp`       | Deployment tools for Google Cloud.                                      |
-| `ci-do`        | Deployment tools for DigitalOcean.                                      |
-| `ci-openshift` | Deployment tools for OpenShift.                                         |
-| `ci-upcloud`   | Deployment tools for UpCloud.                                           |
-| `ci-all`       | Tools for every cloud provider.                                         |
+- **Install `taito` on the runner, and use the runner's tools.** GitHub's
+  Ubuntu runners, and Blacksmith's, already have `gcloud`, `aws`, `az`,
+  `kubectl`, `helm`, `terraform` and Docker. The Taito CLI action installs the
+  release and runs the tools from `PATH`, so the job pulls no image; see
+  [GitHub Actions](/guides/ci-cd/github-actions/).
+- **Run the job in the `taito-tools` image.** It holds `taito` and the tools
+  that its commands run, in fixed versions, and `taito` in it runs those tools
+  directly. Use it on runners without the tools, such as Google Cloud Build,
+  GitLab CI, Bitbucket Pipelines, Jenkins and self-hosted runners, or when the
+  tool versions must match exactly.
 
-Each image also has `-canary`, `-dev` and version-tagged (`-N.N.N`) variants.
+The image is `ghcr.io/taitounited/taito-tools`, in one variant per provider:
 
-If the pipeline pulls the whole image on every build, cache it in the CI
-service or mirror it in your own registry. You can also build a smaller image
-with only the tools you need.
+| Variant | Contents                                                                                                             |
+| ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `base`  | `taito`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` |
+| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                               |
+| `aws`   | `base`, `aws`                                                                                                        |
+| `azure` | `base`, `az`, `kubelogin`                                                                                            |
+| `all`   | Everything above                                                                                                     |
 
-CI services that run a shell script inside the image need the `taito` entry
-point overridden. The page of each CI service shows how.
+Tag it with the variant and your Taito CLI version, such as `gcp-2.0.0`, so
+that the tools change only when you upgrade. The tag without a version, such
+as `gcp`, follows the latest release. The image has no `doctl` or `oc`: for
+DigitalOcean or OpenShift, build an image of your own on top of it.
+
+The image has no entry point of its own, so a CI service can run a shell
+script in it. If the pipeline pulls the image on every build, cache it in the
+CI service or mirror it in your own registry.
+
+Whichever you choose, start the pipeline with
+`taito doctor --strict --env "$ENV"`. It checks that every tool that the
+environment needs is there, in the version of `tools.versions`, and fails the
+pipeline before a deployment can fail halfway.
 
 ## How Taito behaves in CI
 
-- **Questions take their default answer.** The CI images set `taito_mode=ci`.
-  In that mode, yes or no questions take their default answer instead of
-  waiting for input. Set `taito_mode=ci` yourself if you run `taito` in CI
-  without these images.
+- **Questions take their default answer** when `taito_mode=ci` is set,
+  instead of waiting for input. The GitHub Action sets it; set it yourself in
+  other CI services.
 - **Every remote command needs `--env`.** A command without `--env` runs in
   `local` and never reaches a remote provider: `deploy`, `kubernetes`,
   `helm` and the other remote commands, and a secret or database in a remote

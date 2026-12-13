@@ -39,7 +39,7 @@ Docker and an SSH user, nothing else.
 | Docker Compose                | Go command       | `deploy` with a `compose` step; `compose` commands with `--env`                        |
 | Databases                     | Go command       | `database` commands through an SSH tunnel that Taito opens, with an `ssh` proxy        |
 | Secret store                  | Go command       | `compose.secrets` copies secrets of any store to files on the server                   |
-| CI/CD image                   | `ci-deploy`      | See [CI images](/guides/ci-cd/overview/#ci-images)                                     |
+| CI/CD tools image             | `base`           | See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)                                 |
 | Zones                         | 1.x runtime only | `zone.provider: linux` with `ansible-zone`; see [Create a zone](/guides/zones/create/) |
 
 **Go command** means a `taito` command of the Go version does it. **1.x

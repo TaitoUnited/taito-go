@@ -1,0 +1,217 @@
+#!/bin/bash
+# Tests the installation of the GitHub Action (action/install) against real
+# release archives: the version rule, the checksum check, which must fail
+# closed, and what the action hands to the later steps of a job.
+#
+#   ./test/github-action                   builds the archives with
+#                                          release/package-preview (needs the
+#                                          Go of release/go-version)
+#   ./test/github-action DIRECTORY VERSION uses archives built before
+#
+# The latest-release cases need python3 for a local HTTP server, and are
+# skipped without it.
+set -euo pipefail
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+fixture=$(mktemp -d)
+server=""
+cleanup() {
+  if [[ -n ${server} ]]; then
+    kill "${server}" 2> /dev/null || :
+    wait "${server}" 2> /dev/null || :
+  fi
+
+  rm -rf -- "${fixture}"
+}
+trap cleanup EXIT
+fixture=$(cd -- "${fixture}" && pwd -P)
+
+if [[ $# == 2 ]]; then
+  archives=$(cd -- "$1" && pwd -P)
+  version=$2
+elif [[ $# == 0 ]]; then
+  version=0.0.0-action.1
+  archives="${fixture}/archives"
+  GOTOOLCHAIN=local "${repo}/release/package-preview" "${version}" "${archives}" > /dev/null
+else
+  echo "Usage: test/github-action [ARCHIVE_DIRECTORY VERSION]" >&2
+  exit 2
+fi
+
+case $(uname -s)_$(uname -m) in
+  Darwin_arm64) platform=darwin_arm64 ;;
+  Darwin_x86_64) platform=darwin_amd64 ;;
+  Linux_aarch64 | Linux_arm64) platform=linux_arm64 ;;
+  Linux_x86_64) platform=linux_amd64 ;;
+  *) echo "Unsupported test platform." >&2; exit 1 ;;
+esac
+
+asset="taito-go_${version}_${platform}.tar.gz"
+sums="taito-go_${version}_SHA256SUMS"
+[[ -f "${archives}/${asset}" && -f "${archives}/${sums}" ]]
+
+# install runs action/install as a step of a job would, in a clean
+# environment, with the runner files of case $1. The other arguments are
+# NAME=VALUE inputs.
+install() {
+  local case=$1
+  shift
+  mkdir -p "${fixture}/${case}/temp"
+  : > "${fixture}/${case}/path"
+  : > "${fixture}/${case}/env"
+  : > "${fixture}/${case}/output"
+  env -i HOME="${fixture}/home" PATH=/usr/bin:/bin \
+    RUNNER_TEMP="${fixture}/${case}/temp" GITHUB_PATH="${fixture}/${case}/path" \
+    GITHUB_ENV="${fixture}/${case}/env" GITHUB_OUTPUT="${fixture}/${case}/output" \
+    "$@" bash "${repo}/action/install" > "${fixture}/${case}/log" 2>&1
+}
+
+# refused checks that case $1 failed with a message that contains $2, and
+# installed nothing.
+refused() {
+  if ! grep -Fq -- "$2" "${fixture}/$1/log"; then
+    printf 'Case %s: expected "%s" in:\n' "$1" "$2" >&2
+    cat "${fixture}/$1/log" >&2
+    exit 1
+  fi
+
+  [[ ! -s "${fixture}/$1/path" && ! -s "${fixture}/$1/output" ]]
+  [[ -z $(ls -A "${fixture}/$1/temp") ]]
+}
+
+mkdir "${fixture}/home"
+
+# An explicit version from a file:// directory.
+install explicit INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}"
+bin=$(cat "${fixture}/explicit/path")
+[[ ${bin} == "${fixture}/explicit/temp/taito."*"/taito-go_${version}_${platform}/bin" ]]
+grep -Fxq "version=${version}" "${fixture}/explicit/output"
+grep -Fxq "bin=${bin}" "${fixture}/explicit/output"
+grep -Fxq "TAITO_TOOLS=host" "${fixture}/explicit/env"
+grep -Fxq "taito_mode=ci" "${fixture}/explicit/env"
+grep -Fq TAITO_TOOLS_IMAGE "${fixture}/explicit/env" && exit 1
+grep -Fq "Checksum " "${fixture}/explicit/log"
+[[ ! -e $(dirname -- "$(dirname -- "${bin}")")/download ]]
+[[ $("${bin}/taito" --version) == "taito ${version} "* ]]
+[[ $("${bin}/taito-go" --version) == "taito ${version} "* ]]
+
+# taito finds the compatibility runtime of the bundle beside its binary.
+mkdir "${fixture}/project"
+printf 'version: 1\ntools:\n  versions:\n    git: "2"\n' > "${fixture}/project/taito.yaml"
+(
+  cd "${fixture}/project"
+  env -i HOME="${fixture}/home" PATH="${bin}:/usr/bin:/bin" TAITO_TOOLS=host taito_mode=ci \
+    taito doctor --strict --output json > "${fixture}/doctor.json"
+)
+grep -Fq "$(dirname -- "${bin}")/legacy/src/taito" "${fixture}/doctor.json"
+grep -Fq '"required":"2"' <(tr -d ' \n' < "${fixture}/doctor.json")
+
+# A v prefix, and the tag that the action was used at.
+install prefixed INPUT_VERSION="v${version}" INPUT_RELEASE_URL="file://${archives}"
+grep -Fxq "version=${version}" "${fixture}/prefixed/output"
+install ref TAITO_ACTION_REF="v${version}" INPUT_RELEASE_URL="file://${archives}"
+grep -Fxq "version=${version}" "${fixture}/ref/output"
+
+# A taito_mode of the job stays.
+install mode taito_mode=normal INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}"
+grep -Fq taito_mode "${fixture}/mode/env" && exit 1
+
+# Container mode with an image.
+install container INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" \
+  INPUT_TOOLS=container INPUT_TOOLS_IMAGE=ghcr.io/taitounited/taito-tools:gcp-1.0.0
+grep -Fxq "TAITO_TOOLS=container" "${fixture}/container/env"
+grep -Fxq "TAITO_TOOLS_IMAGE=ghcr.io/taitounited/taito-tools:gcp-1.0.0" "${fixture}/container/env"
+
+# A changed archive fails closed.
+mkdir "${fixture}/tampered-release"
+cp "${archives}/${sums}" "${fixture}/tampered-release/"
+cp "${archives}/${asset}" "${fixture}/tampered-release/"
+printf 'x' >> "${fixture}/tampered-release/${asset}"
+install tampered INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${fixture}/tampered-release" && exit 1
+refused tampered "checksum mismatch for ${asset}"
+
+# So does a checksum file without the archive.
+mkdir "${fixture}/unlisted-release"
+cp "${archives}/${asset}" "${fixture}/unlisted-release/"
+grep -Fv "${asset}" "${archives}/${sums}" > "${fixture}/unlisted-release/${sums}"
+install unlisted INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${fixture}/unlisted-release" && exit 1
+refused unlisted "no SHA-256 checksum for ${asset}"
+
+# And a missing checksum file or archive.
+install missing INPUT_VERSION=9.9.9 INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused missing "could not download file://${archives}/taito-go_9.9.9_SHA256SUMS"
+
+# Inputs that the action refuses.
+install windows RUNNER_OS=Windows RUNNER_ARCH=X64 INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused windows "Taito CLI has no Windows release"
+install x86 RUNNER_OS=Linux RUNNER_ARCH=X86 INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused x86 "no Taito CLI release for the architecture X86"
+install plain-http INPUT_VERSION="${version}" INPUT_RELEASE_URL="http://example.com/taito" && exit 1
+refused plain-http "release-url must start with https://"
+install bad-version INPUT_VERSION='1.0.0;id' INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused bad-version "invalid version: 1.0.0;id"
+install bad-tools INPUT_TOOLS=docker INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused bad-tools "tools must be host or container"
+install image-on-host INPUT_TOOLS_IMAGE=example/tools INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused image-on-host "tools-image needs tools: container"
+install file-latest INPUT_RELEASE_URL="file://${archives}" && exit 1
+refused file-latest "a file:// release-url has no latest release"
+
+# The latest release, from a local server laid out like GitHub releases.
+if ! command -v python3 > /dev/null; then
+  echo "Skipping the latest-release cases: python3 is not installed."
+  echo "GitHub Action installation tests passed."
+  exit 0
+fi
+
+mkdir -p "${fixture}/server" "${fixture}/site/releases/download/v${version}"
+cp "${archives}/${asset}" "${archives}/${sums}" "${fixture}/site/releases/download/v${version}/"
+cat > "${fixture}/server/serve.py" << 'PYTHON'
+import http.server
+import sys
+
+site, tag, port_file = sys.argv[1], sys.argv[2], sys.argv[3]
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=site, **kwargs)
+
+    def do_GET(self):
+        if self.path == "/releases/latest":
+            self.send_response(302)
+            self.send_header("Location", "/releases/tag/" + tag)
+            self.end_headers()
+        elif self.path == "/releases/tag/" + tag:
+            self.send_response(200)
+            self.end_headers()
+        else:
+            super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
+server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+with open(port_file, "w") as port:
+    port.write(str(server.server_port))
+server.serve_forever()
+PYTHON
+python3 -I "${fixture}/server/serve.py" "${fixture}/site" "v${version}" "${fixture}/server/port" &
+server=$!
+for _ in $(seq 50); do
+  [[ -s "${fixture}/server/port" ]] && break
+  sleep 0.1
+done
+url="http://127.0.0.1:$(cat "${fixture}/server/port")"
+
+install latest INPUT_VERSION=latest INPUT_RELEASE_URL="${url}"
+grep -Fxq "version=${version}" "${fixture}/latest/output"
+install branch TAITO_ACTION_REF=main INPUT_RELEASE_URL="${url}"
+grep -Fxq "version=${version}" "${fixture}/branch/output"
+major=${version%%.*}
+install major TAITO_ACTION_REF="v${major}" INPUT_RELEASE_URL="${url}"
+grep -Fxq "version=${version}" "${fixture}/major/output"
+install other-major TAITO_ACTION_REF="v$((major + 1))" INPUT_RELEASE_URL="${url}" && exit 1
+refused other-major "the latest release ${version} is not a v$((major + 1)) release"
+echo "GitHub Action installation tests passed."

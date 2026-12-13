@@ -19,13 +19,16 @@ prints a skip message otherwise).
 ## What CI runs
 
 The GitHub Actions workflow `.github/workflows/ci.yaml` runs the same Make
-targets on every pull request and push to `main`, in four jobs:
+targets on every pull request and push to `main`, in five jobs:
 
 1. `make lint`, `make coverage`, `make vuln`, `make test-smoke` and
    `make catalogue-check`
 2. `make test-bats`
 3. `make tools-image` and `make test-integration`
-4. the [documentation checks](#documentation-checks)
+4. on Linux and macOS: the release archives with `release/package-preview`,
+   `./test/github-action` against them, and the GitHub Action of the checkout
+   (`uses: ./`), which installs them and runs `taito doctor --strict`
+5. the [documentation checks](#documentation-checks)
 
 ## Go tests
 
@@ -46,13 +49,14 @@ go test ./internal/project/...
 
 ## Smoke and preview tests
 
-| Script                       | What it checks                                                                                                                                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `./test/all smoke`           | Builds the binary and copies `legacy/examples/project-and-extension` into a sandbox. Checks host completion and descriptions, help, project extension dispatch through the container entry point, and Git staging. |
-| `./test/go-preview`          | Compares the launchers with mocked executables (a fake `docker` records its arguments). Covers extension precedence, hook ordering, continuation, overrides, failure propagation and version 2 extensions.         |
-| `./test/go-native-providers` | Run by `go-preview`: native configuration, planning and execution in a project path with spaces.                                                                                                                   |
+| Script                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./test/all smoke`           | Builds the binary and copies `legacy/examples/project-and-extension` into a sandbox. Checks host completion and descriptions, help, project extension dispatch through the container entry point, and Git staging.                                                                                                                                                                                                   |
+| `./test/go-preview`          | Compares the launchers with mocked executables (a fake `docker` records its arguments). Covers extension precedence, hook ordering, continuation, overrides, failure propagation, version 2 extensions and how the GitHub Action splits its `args` input (`action/run`).                                                                                                                                             |
+| `./test/github-action`       | Installs real release archives with `action/install`, the script of the GitHub Action: the version rule, the latest release from a local server, a checksum mismatch and a missing checksum that must fail closed, and what the action hands to later steps. Builds the archives with `release/package-preview` (which needs the Go of `release/go-version`), or takes `DIRECTORY VERSION` of archives built before. |
+| `./test/go-native-providers` | Run by `go-preview`: native configuration, planning and execution in a project path with spaces.                                                                                                                                                                                                                                                                                                                     |
 
-`make test-smoke` runs `./test/all smoke` and `./test/go-preview`. Each script
+`make test-smoke` runs `./test/all smoke` and `./test/go-preview`. `./test/github-action` runs only in CI and by hand, because it needs the Go version of releases. Each script
 runs in a temporary directory with an isolated `HOME` and `PATH`, so your own
 configuration and credentials stay out of the fixture.
 

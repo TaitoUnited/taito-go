@@ -17,7 +17,7 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
 - **Secret handling:** compare against commit `53c1e752`, the last commit before the secret steps moved to Go.
 - **One project with only `taito.yaml`:** convert it with `taito config migrate --write` and remove `taito-config.sh`.
 - **Checks that need real systems:**
-  - the GitHub Action (`action.yml`) argument splitting in a workflow run, and that step `env` values reach the container;
+  - the GitHub Action (`action.yml`) on real GitHub and Blacksmith runners, after the first release: the download from the releases page, `github.action_ref` in a composite action (the version rule depends on it), the `/releases/latest` redirect, that `GITHUB_ENV` and `GITHUB_PATH` reach the later steps, and `taito doctor --strict --env` against the tools of the runner image. The `action` job of `ci.yaml` runs the action of the checkout against locally built archives, but has not run on GitHub yet;
   - the tools-image contract check for `--plan` against the published images.
 
 ### Docs ahead of the code
@@ -26,9 +26,10 @@ The docs describe the Go version as it will be released, so that they need no re
 
 - **Container mode by default:** installation, "Containers and tools", the quick start, the tutorial and the guide prerequisites say that the tools run in the `taito-tools` image of the release (`ghcr.io/taitounited/taito-tools`) without any setting, and that only Docker and `taito` are needed. Today `defaultToolsImage` is empty and the image is not published; see "Tools in a container or on the host".
 - **Release archives:** the installation page sends readers to the GitHub releases page, which has no release yet.
+- **The GitHub Action and CI:** the CI/CD guides say that `uses: TaitoUnited/taito-go@v2.0.0` installs that release and that other CI services run the job in `ghcr.io/taitounited/taito-tools:VARIANT-VERSION`. No release and no tools image exist yet, and the version `2.0.0` in the examples is a placeholder for the first release. The Blacksmith section repeats what Blacksmith's documentation says (same runner image, Docker image cache per organization, evicted after 8 days); it is not verified by us. The guides also rely on the `taito-tools` image having no entry point of its own (Cloud Build steps set `entrypoint: taito`, GitLab and Azure set none).
 - **Verified providers:** the "Provider status" table in `concepts/providers-and-plugins.mdx` lists Docker Compose, Kubernetes, Google Cloud and Google Cloud Run as verified. Verify each in a real project first (Docker Compose and Kubernetes also run in the integration suite).
 
-Not written ahead, because the design is open: the released command name (the installation page still explains `taito-go`), the CI/CD guides (still on the `taito-cli:ci-*` images), and everything under "Product gaps", which the docs describe as it works today.
+Not written ahead, because the design is open: the released command name (the installation page still explains `taito-go`), and everything under "Product gaps", which the docs describe as it works today.
 
 ### Experimental providers
 
@@ -68,11 +69,12 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`), the module path is `github.com/TaitoUnited/taito-go`, and the docs and the GitHub Action point to this repository. Still open:
 
 - **CI:** the taito-cli workflows are replaced by `ci.yaml` (Go checks, Bats, the integration suite and the docs build), `tools-image.yaml`, `release.yaml` and `deploy-docs.yml`. The first run of `ci.yaml` passed the integration and docs jobs; the Go and Bats jobs failed and were fixed, so check the next run. `tools-image.yaml` now runs the CI checks before it publishes, and `release.yaml` has not run yet.
-- **Container images:** the Dockerfiles, the workflows, `action.yml` and the docs still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decided: the Go version publishes its tools image as `taito-tools` (see "Tools in a container or on the host"), so that publishing from here does not change the images 1.x projects pull; move the references over when that image exists. Inside the images the code is still at `/taito-cli`.
+- **Container images:** the Dockerfiles and the workflows still use `ghcr.io/taitounited/taito-cli` and `taito-cli-deps`, the images the Bash version uses. Decided: the Go version publishes its tools image as `taito-tools` (see "Tools in a container or on the host"), so that publishing from here does not change the images 1.x projects pull; move the references over when that image exists. Inside the images the code is still at `/taito-cli`.
 - **Docs deployment is off**, until the Go version has been tried in a real project: the deploy job and the artifact upload of `deploy-docs.yml` are disabled with `false &&`. Remove both to publish; the workflow then deploys only when run by hand from `main`.
 - **Docs hosting:** the site now defaults to `https://taitounited.github.io/taito-go/`, and the `# yaml-language-server` headers and JSON Schema IDs use that address. Enable GitHub Pages there, or set `DOCS_SITE` and `DOCS_BASE` and run `make docs` if the docs go elsewhere.
 - **Contributor pages:** if the docs move from `/taito-go`, update the base path in `writing-documentation.mdx` and `docs/README.md`.
-- **First release tag**, so users can pin the action to a tag instead of a commit SHA.
+- **First release tag**, so users can pin the action to a tag instead of a commit SHA. The action installs the release of its tag, so the tag must have a published (not draft) release; optionally move a major tag such as `v2` after each release (see `contributing/release-process.mdx`).
+- **The GitHub Action on Windows:** there are no Windows archives, so `action/install` fails on Windows runners with a message. Decide whether to support them.
 
 ### Tools in a container or on the host
 
@@ -94,7 +96,7 @@ Still to build, in order:
    - **`--plan`** does not say whether Docker has the tools image; `doctor` does.
    - **Tests:** Helm, the Cloud SQL proxy and a terminal in container mode, and Docker Desktop.
 3. **The default image.** The mode is settled: `TAITO_TOOLS`, then `tools.mode` of `~/.taito/settings.yaml`, and otherwise the tools image when one is set (`TAITO_TOOLS_IMAGE`, `tools.image` of the project or of the settings file) and `PATH` when none is or Docker is missing. `defaultToolsImage` in `internal/cli/tools.go` is empty, so a project without an image still runs its tools from `PATH`: set it to the published image, with a tag that matches the release, to make container mode the default everywhere. A command that writes the settings file (`taito config tools`) is still missing.
-4. **Docs:** installation and "Containers and tools" already describe container mode as the default (see "Docs ahead of the code"). The CI/CD guides still use the `taito-cli:ci-*` images.
+4. **Docs:** installation and "Containers and tools" already describe container mode as the default (see "Docs ahead of the code"). The CI/CD guides use the binary and the tools of the runner on GitHub Actions and Blacksmith, and the `taito-tools` image elsewhere. "The tools image of Taito CLI 1.x commands" in `concepts/containers-and-tools.mdx` still sends CI users to the `ci` images.
 
 ## 5. Open questions
 
@@ -624,7 +626,10 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
   named `taito-go`, the bundles are not signed, and the 1.x images with a
   matching runtime are not published from here.
 - **Where:** `release/`; `.github/workflows/release.yaml`.
-- **Fix:** rename the binary to `taito`, and sign the bundles.
+- **Fix:** rename the binary to `taito`, and sign the bundles. The GitHub
+  Action (`action/install`) downloads `taito-go_VERSION_OS_ARCH.tar.gz` and
+  `taito-go_VERSION_SHA256SUMS`: rename them there in the same commit, and
+  keep `bin/taito` in the bundle.
 
 #### `version --notes` prints the 1.x changelog (gap)
 
@@ -650,7 +655,7 @@ Do this after the fixes above.
   - **MySQL password policy:** the 1.x provisioning requires passwords of 20 characters and rejects duplicate users; the `roles` of `database create` accept any password. Decide on one policy.
   - **MySQL and `~/.my.cnf`:** without `passwordEnv` or `passwordSecret` the client gets `-p`, which overrides a password in `~/.my.cnf`.
   - **Downloads without checksums:** `docker/tools/Dockerfile` checks kubectl, helm, terraform and kubelogin, but not `cloud-sql-proxy` or the AWS CLI.
-  - **`action.yml` and `docker/Dockerfile-*`** still build on the taito-cli images; see "New repository".
+  - **`docker/Dockerfile-*`** still build on the taito-cli images; see "New repository".
   - **Flaky test:** `TestStopRemovesTheContainerOfAKilledCommand` in `internal/process` fails now and then under load.
-  - **actionlint** has not been run on the workflows.
+  - **actionlint** has not been run on the workflows. zizmor (offline) found nothing in `action.yml`; in `ci.yaml` it reports unpinned action tags and `persist-credentials` in every job.
 - **Clean up:** remove dead code, leftovers of the Bash migration that nothing uses, stale comments and unused test fixtures. Keep `make verify` and the docs checks passing.

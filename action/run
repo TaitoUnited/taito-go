@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Runs taito with the args input of the GitHub Action (action.yml), split
+# into words without a shell: nothing in INPUT_ARGS is ever run as code.
+#
+# - Spaces, tabs and newlines separate words.
+# - 'single quotes' keep everything inside them as it is.
+# - "double quotes" group words; inside them a backslash escapes $, `, " and
+#   a backslash.
+# - Outside quotes a backslash keeps the next character as it is.
+# - $NAME and ${NAME} are replaced with the value of an environment variable,
+#   except in single quotes. The value is never split into words or expanded
+#   again. A variable that is not set is an error.
+# - Command substitution, other parameter expansions, globs and shell
+#   operators are not supported: $( ), backticks, $1 or $?, and unquoted
+#   ; & | < > ( ) are errors. * ? [ ] and ~ are passed on as they are. Use a
+#   run step for anything that needs a shell.
+#
+# TAITO_BIN_DIR, when set, is put first on PATH.
+# The quotes and backslashes below are literal on purpose.
+# shellcheck disable=SC1003,SC2016
+set -euo pipefail
+
+fail() {
+  printf '::error title=Taito CLI::args: %s\n' "$*" >&2
+  exit 2
+}
+
+input=${INPUT_ARGS:-}
+words=()
+word=""
+have=""
+quote=""
+i=0
+n=${#input}
+
+# expand reads a variable reference at i, which is at "$", and appends its
+# value to word.
+expand() {
+  local next=${input:i+1:1} name="" rest
+
+  case ${next} in
+    "{")
+      rest=${input:i+2}
+      name=${rest%%\}*}
+
+      if [[ ${name} == "${rest}" ]]; then
+        fail 'a ${ has no closing }'
+      fi
+
+      i=$((i + 3 + ${#name}))
+      ;;
+    [A-Za-z_])
+      rest=${input:i+1}
+      name=${rest%%[!A-Za-z0-9_]*}
+      i=$((i + 1 + ${#name}))
+      ;;
+    "(") fail 'command substitution $( ) is not supported; use a run step' ;;
+    [0-9] | '?' | '#' | '@' | '*' | '!' | '$' | '-') fail "\$${next} is not supported; use an environment variable" ;;
+    *)
+      # A $ before a space, a quote or the end stays as it is.
+      word+='$'
+      have=1
+      i=$((i + 1))
+
+      return
+      ;;
+  esac
+
+  if [[ ! ${name} =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    fail "\${${name}} is not supported; use \${NAME} of an environment variable"
+  fi
+
+  if [[ -z ${!name+set} ]]; then
+    fail "the environment variable ${name} is not set"
+  fi
+
+  word+=${!name}
+
+  # An empty variable outside quotes is no word, as in a shell.
+  if [[ -n ${!name} || -n ${quote} ]]; then
+    have=1
+  fi
+}
+
+while ((i < n)); do
+  c=${input:i:1}
+
+  if [[ ${quote} == "'" ]]; then
+    if [[ ${c} == "'" ]]; then
+      quote=""
+    else
+      word+=${c}
+    fi
+
+    i=$((i + 1))
+    continue
+  fi
+
+  if [[ ${quote} == '"' ]]; then
+    case ${c} in
+      '"') quote="" ;;
+      '$') expand; continue ;;
+      '`') fail 'command substitution with backticks is not supported; use a run step' ;;
+      '\')
+        next=${input:i+1:1}
+
+        case ${next} in
+          '$' | '`' | '"' | '\') word+=${next}; i=$((i + 1)) ;;
+          $'\n') i=$((i + 1)) ;;
+          *) word+='\' ;;
+        esac
+        ;;
+      *) word+=${c} ;;
+    esac
+
+    i=$((i + 1))
+    continue
+  fi
+
+  case ${c} in
+    ' ' | $'\t' | $'\n')
+      if [[ -n ${have} ]]; then
+        words+=("${word}")
+      fi
+
+      word=""
+      have=""
+      ;;
+    "'" | '"') quote=${c}; have=1 ;;
+    '$') expand; continue ;;
+    '`') fail 'command substitution with backticks is not supported; use a run step' ;;
+    '\')
+      if ((i + 1 >= n)); then
+        fail 'a backslash at the end'
+      fi
+
+      next=${input:i+1:1}
+      i=$((i + 1))
+
+      if [[ ${next} != $'\n' ]]; then
+        word+=${next}
+        have=1
+      fi
+      ;;
+    ';' | '&' | '|' | '<' | '>' | '(' | ')')
+      fail "the shell operator ${c} is not supported; quote it, or use a run step" ;;
+    *) word+=${c}; have=1 ;;
+  esac
+
+  i=$((i + 1))
+done
+
+if [[ -n ${quote} ]]; then
+  fail "a ${quote} quote has no closing pair"
+fi
+
+if [[ -n ${have} ]]; then
+  words+=("${word}")
+fi
+
+if ((${#words[@]} == 0)); then
+  fail 'no arguments'
+fi
+
+if [[ -n ${TAITO_BIN_DIR:-} ]]; then
+  PATH="${TAITO_BIN_DIR}:${PATH}"
+fi
+
+exec taito "${words[@]}"

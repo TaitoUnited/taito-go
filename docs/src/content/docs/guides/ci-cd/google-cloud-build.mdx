@@ -1,13 +1,14 @@
 ---
 title: Google Cloud Build
-description: Run taito commands as Google Cloud Build steps with the ci-gcp image, without stored keys.
+description: Run taito commands as Google Cloud Build steps in the taito-tools image, without stored keys.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
 Deploy from Google Cloud Build by running each `taito` command as a build
-step with the `ci-gcp` image. The image's entry point is `taito`, so a step
-with `args: [deploy, …]` runs `taito deploy …`.
+step in the `gcp` variant of the `taito-tools` image. With
+`entrypoint: taito`, a step with `args: [deploy, …]` runs `taito deploy …`,
+and Taito runs the tools of the image.
 
 Steps authenticate as the build's service account through the metadata
 server, so there are no keys to store.
@@ -35,32 +36,38 @@ server, so there are no keys to store.
    options:
      env:
        - KUBECONFIG=/workspace/.kubeconfig
+       - taito_mode=ci
 
    steps:
      - id: credentials
-       name: ghcr.io/taitounited/taito-cli:ci-gcp
+       name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
        entrypoint: bash
        args:
          - -c
          - |
            gcloud container clusters get-credentials acme-cluster --location europe-north1 --project $PROJECT_ID
            gcloud auth configure-docker europe-docker.pkg.dev --quiet
+           taito doctor --strict --env $_ENV
 
      - id: build
-       name: ghcr.io/taitounited/taito-cli:ci-gcp
+       name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+       entrypoint: taito
        env: [TAG=$COMMIT_SHA]
        args: [image, bake, --env, $_ENV, web]
 
      - id: migrate
-       name: ghcr.io/taitounited/taito-cli:ci-gcp
+       name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+       entrypoint: taito
        args: [database, migrate, deploy, --env, $_ENV, app]
 
      - id: deploy
-       name: ghcr.io/taitounited/taito-cli:ci-gcp
+       name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+       entrypoint: taito
        args: [deploy, --env, $_ENV, --image-tag, $COMMIT_SHA, app]
 
      - id: wait
-       name: ghcr.io/taitounited/taito-cli:ci-gcp
+       name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+       entrypoint: taito
        args: [kubernetes, wait, --env, $_ENV, web, 5m]
    ```
 
@@ -101,7 +108,8 @@ Client role:
 
 ```yaml title="cloudbuild.yaml"
 - id: migrate
-  name: ghcr.io/taitounited/taito-cli:ci-gcp
+  name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+  entrypoint: taito
   args: [database, migrate, deploy, --env, $_ENV, app]
 ```
 
@@ -109,8 +117,9 @@ See [TLS and database proxies](/guides/databases/tls-and-proxies/).
 
 ## Shorten the image pull
 
-Mirror the CI image from `ghcr.io` to Artifact Registry and use the mirror as
-the step `name`.
+Mirror the tools image from `ghcr.io` to Artifact Registry and use the
+mirror as the step `name`. Keep the version in its tag, so that the tools
+change only when you upgrade Taito CLI.
 
 ## Troubleshooting
 
@@ -129,5 +138,5 @@ the step `name`.
 - [Google Cloud](/providers/google-cloud/): everything Taito does with Google
   Cloud.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): the commands of a
-  pipeline, the CI images and how Taito behaves in CI.
+  pipeline, the tools image and how Taito behaves in CI.
 - [CLI reference](/reference/cli/): the reference.

@@ -98,6 +98,67 @@ jobs:
       - name: Integration suite
         run: make test-integration
 
+  # Installs taito with the GitHub Action of this checkout (action.yml), as
+  # the workflow of a project would, from release archives that the job
+  # builds, and runs it in host mode. It downloads nothing from a release.
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      VERSION: 0.0.0-ci.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read the Go version of releases
+        id: go
+        run: echo "version=$(sed 's/^go//' release/go-version)" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache-dependency-path: go.sum
+
+      - name: Package the release archives
+        run: release/package-preview "${VERSION}" "${RUNNER_TEMP}/release"
+
+      - name: Test the installation script
+        run: test/github-action "${RUNNER_TEMP}/release" "${VERSION}"
+
+      - name: Install taito with the action
+        id: taito
+        uses: ./
+        with:
+          version: ${{ env.VERSION }}
+          release-url: file://${{ runner.temp }}/release
+
+      - name: Run taito from PATH
+        env:
+          INSTALLED: ${{ steps.taito.outputs.version }}
+        run: |
+          [[ ${INSTALLED} == "${VERSION}" ]]
+          [[ $(taito version) == "${VERSION}" ]]
+          [[ ${TAITO_TOOLS} == host && ${taito_mode} == ci ]]
+          mkdir "${RUNNER_TEMP}/project"
+          cd "${RUNNER_TEMP}/project"
+          printf 'version: 1\ntools:\n  versions:\n    git: "2"\n' > taito.yaml
+          taito doctor
+          taito doctor --strict
+
+      - name: Run a command with the args input
+        uses: ./
+        with:
+          version: ${{ env.VERSION }}
+          release-url: file://${{ runner.temp }}/release
+          args: config validate --help
+
   # Builds the docs site, which validates its links. Nothing is published:
   # deploy-docs.yml does that, and it is switched off.
   docs:

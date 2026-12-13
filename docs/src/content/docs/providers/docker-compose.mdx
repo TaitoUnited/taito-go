@@ -16,19 +16,19 @@ project name and the service targets, and the `taito compose` commands run
 
 ## What works
 
-| Task                          | Support        | Commands and notes                                                                  |
-| ----------------------------- | -------------- | ----------------------------------------------------------------------------------- |
-| Authenticate                  | Provider tools | `docker login` for private images; Compose needs nothing else                       |
-| Build and push images         | Go command     | `image bake`; `compose recreate` rebuilds one service                               |
-| Promote images                | Go command     | `image promote`                                                                     |
-| Kubernetes workloads and Helm | Not applicable | See [Kubernetes](/providers/kubernetes/)                                            |
-| Cloud Run services            | Not applicable | Google Cloud only                                                                   |
-| Terraform                     | Not applicable | Compose environments need no provisioning                                           |
-| Docker Compose                | Go command     | `compose start`, `stop`, `status`, `exec`, `logs`, `down` and more; `deploy`        |
-| Databases                     | Go command     | A `local` proxy to a published port; on a server, an `ssh` proxy                    |
-| Secret store                  | Go command     | A `file` store for local secrets; `compose.secrets` copies them to a server         |
-| CI/CD image                   | `ci-dockerd`   | `ci` with its own Docker daemon; see [CI images](/guides/ci-cd/overview/#ci-images) |
-| Zones                         | Not applicable | Compose runs on an existing Docker engine                                           |
+| Task                          | Support        | Commands and notes                                                                                |
+| ----------------------------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools | `docker login` for private images; Compose needs nothing else                                     |
+| Build and push images         | Go command     | `image bake`; `compose recreate` rebuilds one service                                             |
+| Promote images                | Go command     | `image promote`                                                                                   |
+| Kubernetes workloads and Helm | Not applicable | See [Kubernetes](/providers/kubernetes/)                                                          |
+| Cloud Run services            | Not applicable | Google Cloud only                                                                                 |
+| Terraform                     | Not applicable | Compose environments need no provisioning                                                         |
+| Docker Compose                | Go command     | `compose start`, `stop`, `status`, `exec`, `logs`, `down` and more; `deploy`                      |
+| Databases                     | Go command     | A `local` proxy to a published port; on a server, an `ssh` proxy                                  |
+| Secret store                  | Go command     | A `file` store for local secrets; `compose.secrets` copies them to a server                       |
+| CI/CD tools image             | `base`         | The CI service provides the Docker daemon; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
+| Zones                         | Not applicable | Compose runs on an existing Docker engine                                                         |
 
 **Go command** means a `taito` command of the Go version does it. **Provider
 tools** means you use Docker's own tool.

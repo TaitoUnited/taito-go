@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -37,30 +38,39 @@ var (
 	caseLabel       = regexp.MustCompile(`(?m)^\s*\(?"?([A-Za-z0-9][A-Za-z0-9_-]*)"?\*\s*\)`)
 )
 
-// maxSamples limits the environments that are evaluated as samples of the
-// patterns.
-const maxSamples = 3
+// maxPatterns limits the patterns whose samples are evaluated.
+const maxPatterns = 5
 
 // environmentLogic is what the configuration does for environments that
 // the migration does not evaluate.
 type environmentLogic struct {
+	// directory is the project directory, with links resolved.
+	directory string
 	// files are the env-NAME.sh files that no migrated environment sourced,
 	// relative to the project directory.
 	files []string
 	// tests are the patterns of the environment names that each sourced
 	// file tests, by the file relative to the project directory.
 	tests map[string][]string
-	// samples are the environments evaluated for the patterns.
+	// samples are the evaluated samples of the patterns.
 	samples []environmentSample
 }
 
-// environmentSample is an environment evaluated as an example of a
-// pattern, and the settings in which it differs from the base environment.
+// environmentSample is a pattern with its two sample environments, see
+// sampleSuffix, and how they differ from the base environment.
 type environmentSample struct {
-	name, pattern, base string
-	differs             []string
-	problem             error
+	pattern, base string
+	// name is the sample that the pattern is written from, and check the
+	// one that it is checked with.
+	name, check string
+	runs        map[string]LegacyRun
+	differs     []string
+	problem     error
 }
+
+// names are the sample environments, the one that the pattern is written
+// from first.
+func (sample environmentSample) names() []string { return []string{sample.name, sample.check} }
 
 func (logic environmentLogic) found() bool {
 	return len(logic.files) > 0 || len(logic.tests) > 0
@@ -69,6 +79,44 @@ func (logic environmentLogic) found() bool {
 // sources are the files that hold the logic.
 func (logic environmentLogic) sources() []string {
 	return slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(logic.files), slices.Collect(maps.Keys(logic.tests))...))))
+}
+
+// unconverted are the files that hold logic which the converted patterns
+// do not cover: an env-NAME.sh file that neither a migrated environment
+// nor the sample of a converted pattern sources, and a file that tests a
+// pattern that was not converted.
+func (logic environmentLogic) unconverted(converted []string) []string {
+	covered := map[string]bool{}
+
+	for _, sample := range logic.samples {
+		if !slices.Contains(converted, sample.pattern) {
+			continue
+		}
+
+		for _, run := range sample.runs {
+			for _, file := range run.Sources {
+				if name, err := filepath.Rel(logic.directory, file); err == nil {
+					covered[filepath.ToSlash(name)] = true
+				}
+			}
+		}
+	}
+
+	var sources []string
+
+	for _, file := range logic.files {
+		if !covered[file] {
+			sources = append(sources, file)
+		}
+	}
+
+	for file, patterns := range logic.tests {
+		if slices.ContainsFunc(patterns, func(pattern string) bool { return !slices.Contains(converted, pattern) }) {
+			sources = append(sources, file)
+		}
+	}
+
+	return slices.Compact(slices.Sorted(slices.Values(sources)))
 }
 
 // patterns are the patterns of the environment names that the sourced
@@ -87,7 +135,7 @@ func (logic environmentLogic) patterns() []string {
 // migration does not evaluate in the sourced files and next to them.
 // directory and sources are absolute, with links resolved.
 func detectEnvironmentLogic(directory string, sources map[string]bool, listed []string) environmentLogic {
-	logic := environmentLogic{tests: map[string][]string{}}
+	logic := environmentLogic{directory: directory, tests: map[string][]string{}}
 	relative := func(file string) string {
 		if name, err := filepath.Rel(directory, file); err == nil && filepath.IsLocal(name) {
 			return filepath.ToSlash(name)
@@ -144,23 +192,33 @@ func detectEnvironmentLogic(directory string, sources map[string]bool, listed []
 	return logic
 }
 
-// sample evaluates an environment for each pattern, such as pr-1 for pr-*,
-// and lists the settings in which it differs from the base environment.
+// sample evaluates the two sample environments of each pattern, such as
+// pr-8642 and pr-73 for pr-*, and lists the settings in which the first
+// differs from the base environment.
 func (logic *environmentLogic) sample(ctx context.Context, evaluator LegacyEvaluator, runs map[string]LegacyRun, base string) {
 	for _, pattern := range logic.patterns() {
-		name := strings.TrimSuffix(pattern, "*") + "1"
-
-		if _, evaluated := runs[name]; evaluated || !ValidName(name) || len(logic.samples) == maxSamples {
-			continue
+		if len(logic.samples) == maxPatterns {
+			break
 		}
 
-		sample := environmentSample{name: name, pattern: pattern, base: base}
-		run, err := evaluator.Evaluate(ctx, name)
+		prefix := strings.TrimSuffix(pattern, "*")
+		sample := environmentSample{pattern: pattern, base: base, name: prefix + sampleSuffix, check: prefix + checkSuffix,
+			runs: map[string]LegacyRun{}}
 
-		if err != nil {
-			sample.problem = err
-		} else {
-			sample.differs = differentSettings(run.Variables, runs[base].Variables)
+		if !IsEnvironmentPattern(pattern) {
+			sample.problem = errors.New("taito.yaml needs a pattern whose prefix ends in -, . or _")
+		}
+
+		for _, name := range sample.names() {
+			if sample.problem != nil {
+				break
+			}
+
+			sample.runs[name], sample.problem = evaluator.Evaluate(ctx, name)
+		}
+
+		if sample.problem == nil {
+			sample.differs = differentSettings(sample.runs[sample.name].Variables, runs[base].Variables)
 		}
 
 		logic.samples = append(logic.samples, sample)
@@ -198,30 +256,65 @@ func differentSettings(variables, base map[string]string) []string {
 	return names
 }
 
+// lostEnvironments is what --write without --accept-lost-environments
+// refuses to lose.
+const lostEnvironments = "these environments do not work through the Go version or its compatibility runtime with taito.yaml; " +
+	"--write needs --accept-lost-environments"
+
 // noteEnvironmentLogic reports the logic of environments that the
-// migration does not evaluate.
-func (m *migrator) noteEnvironmentLogic() {
-	const consequence = "taito.yaml cannot express environments by pattern, so these environments do not work " +
-		"through the Go version or its compatibility runtime until it can; --write needs --force"
-
-	for _, file := range m.logic.files {
-		m.note(NoteReview, file, "no migrated environment sources this environment file. "+consequence, "")
-	}
-
-	for file, patterns := range m.logic.tests {
-		m.note(NoteReview, file, "tests taito_env or taito_target_env against "+strings.Join(patterns, ", ")+". "+consequence, "")
-	}
+// migration does not evaluate: the patterns that it converted, and why
+// it did not convert the rest. converted are the patterns written, and
+// rejected tells why the others were not.
+func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]string) {
+	reasons := map[string]string{}
 
 	for _, sample := range m.logic.samples {
 		switch {
+		case slices.Contains(converted, sample.pattern):
+			m.note(NoteMapped, "environments."+sample.pattern, fmt.Sprintf("from the evaluation of %s, checked against %s: "+
+				"taito.yaml gives both the settings of taito-config.sh, with ${env.name} and ${env.suffix} in place of the name",
+				sample.name, sample.check), "")
 		case sample.problem != nil:
 			problem, _, _ := strings.Cut(sample.problem.Error(), "\n")
-			m.note(NoteReview, sample.name, fmt.Sprintf("evaluating this sample of %s failed: %s", sample.pattern, problem), "")
-		case len(sample.differs) == 0:
-			m.note(NoteReview, sample.name, fmt.Sprintf("this sample of %s has the settings of %s", sample.pattern, sample.base), "")
-		default:
-			m.note(NoteReview, sample.name, fmt.Sprintf("this sample of %s differs from %s in %s", sample.pattern, sample.base,
-				strings.Join(sample.differs, ", ")), "")
+			reasons[sample.pattern] = "evaluating " + sample.name + " failed: " + problem
+		case rejected[sample.pattern] != "":
+			reasons[sample.pattern] = rejected[sample.pattern]
+		}
+
+		if reason := reasons[sample.pattern]; reason != "" {
+			differs := "has the settings of " + sample.base
+
+			if len(sample.differs) > 0 {
+				differs = "differs from " + sample.base + " in " + strings.Join(sample.differs, ", ")
+			}
+
+			m.note(NoteReview, "environments."+sample.pattern, "not converted to a pattern: "+reason+"; "+sample.name+" "+differs, "")
+		}
+	}
+
+	for _, pattern := range m.logic.patterns() {
+		if _, sampled := reasons[pattern]; !sampled && !slices.Contains(converted, pattern) &&
+			!slices.ContainsFunc(m.logic.samples, func(sample environmentSample) bool { return sample.pattern == pattern }) {
+			reasons[pattern] = fmt.Sprintf("the migration converts at most %d patterns", maxPatterns)
+			m.note(NoteReview, "environments."+pattern, "not converted to a pattern: "+reasons[pattern], "")
+		}
+	}
+
+	unconverted := m.logic.unconverted(converted)
+
+	for _, file := range m.logic.files {
+		if slices.Contains(unconverted, file) {
+			m.note(NoteReview, file, "neither a migrated environment nor a converted pattern sources this environment file, so "+
+				"taito.yaml cannot run it. "+lostEnvironments, "")
+		}
+	}
+
+	for file, patterns := range m.logic.tests {
+		lost := slices.DeleteFunc(slices.Clone(patterns), func(pattern string) bool { return slices.Contains(converted, pattern) })
+
+		if len(lost) > 0 {
+			m.note(NoteReview, file, "tests taito_env or taito_target_env against "+strings.Join(lost, ", ")+
+				", which the migration did not convert to patterns (see environments.PATTERN). "+lostEnvironments, "")
 		}
 	}
 }

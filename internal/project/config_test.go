@@ -177,7 +177,7 @@ environments:
 		t.Errorf("compose = %+v", dev.Compose)
 	}
 
-	base, err := file.ResolveBase()
+	base, err := file.ResolveBase("")
 
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestResolveWithoutEnvironmentIsLocal(t *testing.T) {
 			}
 		}
 
-		if config, err := file.ResolveBase(); err != nil || config.Environment != "" || config.Databases["main"].Name != "app_dev" {
+		if config, err := file.ResolveBase(""); err != nil || config.Environment != "" || config.Databases["main"].Name != "app_dev" {
 			t.Errorf("%s: base environment %q, database %q, error %v", name, config.Environment, config.Databases["main"].Name, err)
 		}
 	}

@@ -257,9 +257,14 @@ func (file File) report(environment string, node *yaml.Node, err error) error {
 	}
 
 	problems := flatten(err)
+	label := fmt.Sprintf("environment %q", environment)
+
+	if pattern := file.PatternOf(environment); pattern != "" {
+		label += fmt.Sprintf(" (pattern %q)", pattern)
+	}
 
 	for index, problem := range problems {
-		problems[index] = fmt.Errorf("environment %q: %w", environment, problem)
+		problems[index] = fmt.Errorf("%s: %w", label, problem)
 	}
 
 	return source{file.Path, node}.report(errors.Join(problems...))

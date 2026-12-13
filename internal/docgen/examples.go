@@ -160,6 +160,11 @@ environments:
       vault:
         settings:
           address: https://vault.example.com/prod
+  # One environment for each pull request, such as pr-123
+  "pr-*":
+    extends: dev
+    kubernetes:
+      namespace: my-project-${env.name}
   # local turns Kubernetes off
   local:
     kubernetes: null

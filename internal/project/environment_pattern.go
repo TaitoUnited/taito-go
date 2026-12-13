@@ -1,0 +1,286 @@
+package project
+
+import (
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/TaitoUnited/taito-go/internal/extension"
+)
+
+// environmentKey is a key of the environments section: an environment
+// name, or a pattern, a prefix that ends in `-`, `.` or `_` and a trailing
+// `*`, such as `pr-*`. The separator keeps a pattern from matching names
+// that only start alike, such as database for d*, which the short
+// commands would take for an environment.
+var environmentKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$|^[a-zA-Z0-9][a-zA-Z0-9._-]*[-._]\*$`)
+
+// IsEnvironmentPattern reports whether key is a pattern of the
+// environments section, such as `pr-*`.
+func IsEnvironmentPattern(key string) bool {
+	return strings.HasSuffix(key, "*") && environmentKey.MatchString(key)
+}
+
+// SampleEnvironment is the name that `taito config validate` resolves a
+// pattern with: the pattern with `1` in place of its `*`, such as pr-1.
+func SampleEnvironment(pattern string) string {
+	return strings.TrimSuffix(pattern, "*") + "1"
+}
+
+// The variables of string values. Each names the environment being
+// resolved; the forms that start with `$${env.` stay literal, without one
+// `$`.
+const (
+	variablePrefix  = "${env."
+	escapedVariable = "$${env."
+	// NameVariable is the name of the environment, such as pr-123.
+	NameVariable = "${env.name}"
+	// SuffixVariable is the part of the name that the `*` of a pattern
+	// matched, such as 123 for pr-123 and pr-*.
+	SuffixVariable = "${env.suffix}"
+)
+
+// environmentName is what the variables of an environment's settings
+// stand for.
+type environmentName struct {
+	name string
+	// pattern is the pattern that matched name, if any, and suffix the
+	// part of name that its `*` matched. Only the settings of the pattern
+	// itself have ${env.suffix}.
+	pattern, suffix string
+}
+
+// expand replaces the variables of value.
+func (vars environmentName) expand(value string) (string, error) {
+	if !strings.Contains(value, variablePrefix) {
+		return value, nil
+	}
+
+	var expanded strings.Builder
+
+	for index := 0; index < len(value); {
+		rest := value[index:]
+
+		switch {
+		case strings.HasPrefix(rest, escapedVariable):
+			expanded.WriteString(variablePrefix)
+
+			index += len(escapedVariable)
+		case strings.HasPrefix(rest, variablePrefix):
+			end := strings.IndexByte(rest, '}')
+
+			if end < 0 {
+				return "", fmt.Errorf("%q has %s without a closing }; write $%s for a literal %s", value, variablePrefix, variablePrefix, variablePrefix)
+			}
+
+			switch variable := rest[:end+1]; variable {
+			case NameVariable:
+				expanded.WriteString(vars.name)
+			case SuffixVariable:
+				if vars.pattern == "" {
+					return "", fmt.Errorf("%s is only set in the settings of an environment pattern, such as pr-*; use %s here", SuffixVariable, NameVariable)
+				}
+
+				expanded.WriteString(vars.suffix)
+			default:
+				return "", fmt.Errorf("unknown variable %s in %q: use %s or %s, or $%s for a literal %s", variable, value,
+					NameVariable, SuffixVariable, variablePrefix, variablePrefix)
+			}
+
+			index += end + 1
+		default:
+			expanded.WriteByte(value[index])
+
+			index++
+		}
+	}
+
+	return expanded.String(), nil
+}
+
+// substitute returns a copy of node with the variables of its string
+// values replaced. Keys stay as they are.
+func (vars environmentName) substitute(node *yaml.Node) (*yaml.Node, []error) {
+	node = dereference(node)
+
+	if node == nil {
+		return nil, nil
+	}
+
+	copied := *node
+
+	switch node.Kind {
+	case yaml.ScalarNode:
+		if node.ShortTag() != "!!str" {
+			return &copied, nil
+		}
+
+		value, err := vars.expand(node.Value)
+
+		if err != nil {
+			return &copied, []error{positioned(node, err)}
+		}
+
+		copied.Value = value
+
+		return &copied, nil
+	case yaml.MappingNode, yaml.SequenceNode, yaml.DocumentNode:
+		var problems []error
+
+		copied.Content = make([]*yaml.Node, len(node.Content))
+
+		for index, child := range node.Content {
+			if node.Kind == yaml.MappingNode && index%2 == 0 {
+				copied.Content[index] = child
+				continue
+			}
+
+			value, errs := vars.substitute(child)
+			copied.Content[index] = value
+
+			problems = append(problems, errs...)
+		}
+
+		return &copied, problems
+	default:
+		return &copied, nil
+	}
+}
+
+// EscapeVariables escapes value so that it stays literal in taito.yaml,
+// where ${env.NAME} is a variable.
+func EscapeVariables(value string) string {
+	return strings.ReplaceAll(value, variablePrefix, escapedVariable)
+}
+
+// Patterns lists the environment patterns of the configuration, such as
+// pr-*, sorted.
+func (file File) Patterns() []string {
+	return slices.Sorted(func(yield func(string) bool) {
+		for key := range file.environments {
+			if IsEnvironmentPattern(key) && !yield(key) {
+				return
+			}
+		}
+	})
+}
+
+// keys lists the entries of the environments section, names and
+// patterns, sorted.
+func (file File) keys() []string {
+	return slices.Sorted(maps.Keys(file.environments))
+}
+
+// match returns the entry of the environments section for name: the
+// environment of that name, or else the pattern that matches it.
+func (file File) match(name string) (string, bool) {
+	if _, found := file.environments[name]; found && !IsEnvironmentPattern(name) {
+		return name, true
+	}
+
+	if !ValidName(name) {
+		return "", false
+	}
+
+	for _, pattern := range file.Patterns() {
+		if extension.EnvironmentMatches(pattern, name) {
+			return pattern, true
+		}
+	}
+
+	return "", false
+}
+
+// Defines reports whether name is local, an environment of taito.yaml,
+// or a name that one of its patterns matches.
+func (file File) Defines(name string) bool {
+	_, found := file.match(name)
+	return found || name == LocalEnvironment
+}
+
+// PatternOf returns the pattern that the environment name resolves to,
+// such as pr-* for pr-123, or an empty string for a named environment.
+func (file File) PatternOf(name string) string {
+	if key, found := file.match(name); found && IsEnvironmentPattern(key) {
+		return key
+	}
+
+	return ""
+}
+
+// chain lists the entries that make up the overrides of key: the
+// environments that it extends, the farthest first, and key itself.
+func (file File) chain(key string) []string {
+	var keys []string
+
+	for key != "" {
+		keys = append([]string{key}, keys...)
+		key = file.extends[key]
+	}
+
+	return keys
+}
+
+// variables returns what the variables of the settings of key stand for
+// when environment name is resolved through it.
+func (file File) variables(name, key string) environmentName {
+	vars := environmentName{name: name}
+
+	if IsEnvironmentPattern(key) {
+		vars.pattern, vars.suffix = key, strings.TrimPrefix(name, strings.TrimSuffix(key, "*"))
+	}
+
+	return vars
+}
+
+// checkEnvironments checks what relates the entries of the environments
+// section: the environments that they extend and the patterns that match
+// the same names.
+func (file File) checkEnvironments(keys map[string]*yaml.Node) []error {
+	var problems []error
+
+	for _, key := range slices.Sorted(maps.Keys(file.extends)) {
+		target := file.extends[key]
+		_, defined := file.environments[target]
+
+		switch {
+		case IsEnvironmentPattern(target):
+			problems = append(problems, positioned(keys[key], fmt.Errorf("environment %q extends %q, a pattern; extend an environment by its name", key, target)))
+		case !defined:
+			problems = append(problems, positioned(keys[key], fmt.Errorf("environment %q extends %q, which is not defined%s", key, target,
+				suggestion(target, file.Environments()))))
+		}
+	}
+
+	for _, key := range slices.Sorted(maps.Keys(file.extends)) {
+		seen := map[string]bool{key: true}
+
+		for next := file.extends[key]; next != ""; next = file.extends[next] {
+			if seen[next] {
+				problems = append(problems, positioned(keys[key], fmt.Errorf("environment %q extends itself through %q; remove one of the extends", key, next)))
+				break
+			}
+
+			seen[next] = true
+		}
+	}
+
+	patterns := file.Patterns()
+
+	for index, pattern := range patterns {
+		for _, other := range patterns[index+1:] {
+			first, second := strings.TrimSuffix(pattern, "*"), strings.TrimSuffix(other, "*")
+
+			if strings.HasPrefix(first, second) || strings.HasPrefix(second, first) {
+				problems = append(problems, positioned(keys[other], fmt.Errorf("patterns %q and %q both match names such as %q; "+
+					"give each pattern a prefix that does not start with the other", pattern, other, SampleEnvironment(max(pattern, other)))))
+			}
+		}
+	}
+
+	return problems
+}

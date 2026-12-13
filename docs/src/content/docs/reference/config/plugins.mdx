@@ -17,7 +17,7 @@ Environments cannot change the list, but they can override the settings of a plu
 | --- | --- | --- | --- | --- |
 | `path` | string | yes | - | The manifest (`taito-plugin.yaml`) relative to the project root, or a pinned remote source: `git+https://HOST/ORG/REPO.git#REF[:SUBDIR]`, `git+ssh://USER@HOST/ORG/REPO.git#REF[:SUBDIR]` or `https://HOST/PATH.tar.gz#sha256=HEX[:SUBDIR]`. An entry can be just the path. |
 | `settings` | map of values | - | - | Gives values to the settings that the manifest declares. Names: letters, digits, `_` and `-`, starting with a letter. |
-| `environments` | list of strings | - | - | Limits the plugin to these environments, which environments defines; local, the environment of a command without `--env`, needs no entry there. Items: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `environments` | list of strings | - | - | Limits the plugin to these environments, which environments defines; local, the environment of a command without `--env`, needs no entry there. A pattern of environments, such as `pr-*`, stands for the environments that it matches. Items: an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`. |
 
 - Local manifests are relative to the project root; remote sources must be pinned to a ref or checksum.
 - `environments` must name environments of `environments`.

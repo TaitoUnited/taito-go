@@ -31,6 +31,9 @@ type migrateOptions struct {
 	file                string
 	environments        []string
 	write, force, alone bool
+	// acceptLost writes taito.yaml although it loses environments that
+	// taito-config.sh sets up by name.
+	acceptLost bool
 }
 
 // legacyConfig returns path, or the nearest taito-config.sh from the
@@ -96,6 +99,10 @@ func (app *App) explainConfig(config project.Effective) error {
 	report.line("Configuration", config.Path)
 	report.line("Version", config.Version)
 	report.line("Environment", config.Environment)
+
+	if config.Pattern != "" {
+		report.line("Pattern", config.Pattern)
+	}
 
 	switch compose := config.Compose; {
 	case compose == nil:
@@ -365,7 +372,10 @@ type explanation struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	ConfigPath    string `json:"configPath"`
 	Environment   string `json:"environment,omitempty"`
-	Directory     string `json:"directory"`
+	// Pattern is the entry of environments that Environment matched, such
+	// as pr-*, when taito.yaml does not name the environment.
+	Pattern   string `json:"pattern,omitempty"`
+	Directory string `json:"directory"`
 	// Config holds the resolved sections with the field names of taito.yaml.
 	Config map[string]any `json:"config"`
 	// LocalProxies are the addresses that the database commands connect to,
@@ -424,7 +434,7 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 		return fmt.Errorf("encode configuration: %w", err)
 	}
 
-	report := explanation{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
+	report := explanation{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Pattern: config.Pattern,
 		Directory: config.Directory, Config: map[string]any{}}
 
 	if err := yaml.Unmarshal(data, &report.Config); err != nil {
@@ -499,15 +509,16 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		report += fmt.Sprintf("error: the converted configuration does not load:\n%v\n", migration.Problem)
 	}
 
-	// Environments set up by name, such as pr-123, would stop working.
-	patterns := len(migration.Patterns) > 0 && !options.force
+	// Environments set up by name, such as pr-123, that no pattern covers
+	// would stop working.
+	lost := len(migration.Lost) > 0 && !options.acceptLost
 
-	if len(migration.Patterns) > 0 {
-		report += fmt.Sprintf("Warning: %s set up environments by name, such as pr-123, which taito.yaml cannot express; see the review notes.\n",
-			strings.Join(migration.Patterns, ", "))
+	if len(migration.Lost) > 0 {
+		report += fmt.Sprintf("Warning: %s set up environments by name that the migration could not convert to patterns; see the review notes.\n",
+			strings.Join(migration.Lost, ", "))
 	}
 
-	if options.write && migration.Problem == nil && !patterns {
+	if options.write && migration.Problem == nil && !lost {
 		err = fsutil.WriteAtomic(target, 0644, func(out io.Writer) error {
 			_, err := out.Write(migration.YAML)
 			return err
@@ -530,9 +541,9 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 	case err != nil:
 	case migration.Problem != nil:
 		err = errors.New("the converted configuration needs review")
-	case options.write && patterns:
+	case options.write && lost:
 		err = fmt.Errorf("%s not written: the environments that %s set up by name would stop working; "+
-			"pass --force to write it anyway", target, strings.Join(migration.Patterns, ", "))
+			"pass --accept-lost-environments to write it anyway", target, strings.Join(migration.Lost, ", "))
 	}
 
 	return err

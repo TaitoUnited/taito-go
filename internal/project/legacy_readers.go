@@ -378,19 +378,55 @@ func scanFile(files fs.FS, file string, references projectReferences) {
 		return
 	}
 
+	shell := shellScript(path.Base(file), data)
+	data = withoutComments(file, data)
+
 	for _, word := range projectWord.FindAll(data, -1) {
 		if _, found := references.words[string(word)]; !found {
 			references.words[string(word)] = file
 		}
 	}
 
-	if shellScript(path.Base(file), data) {
+	if shell {
 		shellReads(string(data), func(entry string) {
 			if _, found := references.patterns[entry]; strings.Contains(entry, "*") && !found {
 				references.patterns[entry] = file
 			}
 		})
 	}
+}
+
+// lineComments are the prefixes of the comment lines of files, by
+// extension, and "" for files without one, such as shell scripts and
+// Makefiles. A setting that a comment names is not read, as in an example
+// left commented out in a script.
+var lineComments = map[string][]string{
+	"": {"#"}, ".sh": {"#"}, ".bash": {"#"}, ".zsh": {"#"}, ".yaml": {"#"}, ".yml": {"#"}, ".py": {"#"}, ".rb": {"#"},
+	".toml": {"#"}, ".conf": {"#"}, ".env": {"#"}, ".properties": {"#"}, ".tfvars": {"#"}, ".dockerfile": {"#"},
+	".tf": {"#", "//"}, ".hcl": {"#", "//"}, ".js": {"//"}, ".mjs": {"//"}, ".cjs": {"//"}, ".ts": {"//"}, ".go": {"//"},
+	".java": {"//"}, ".kt": {"//"}, ".cs": {"//"}, ".c": {"//"}, ".h": {"//"}, ".cpp": {"//"},
+}
+
+// withoutComments returns data without its comment lines, for the files
+// whose comment syntax lineComments knows.
+func withoutComments(file string, data []byte) []byte {
+	prefixes, known := lineComments[strings.ToLower(path.Ext(file))]
+
+	if !known {
+		return data
+	}
+
+	var kept bytes.Buffer
+
+	for line := range bytes.Lines(data) {
+		trimmed := bytes.TrimLeft(line, " \t")
+
+		if !slices.ContainsFunc(prefixes, func(prefix string) bool { return bytes.HasPrefix(trimmed, []byte(prefix)) }) {
+			kept.Write(line)
+		}
+	}
+
+	return kept.Bytes()
 }
 
 func shellScript(name string, data []byte) bool {

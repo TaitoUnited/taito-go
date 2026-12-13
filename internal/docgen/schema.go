@@ -30,7 +30,7 @@ func ConfigSchema() ([]byte, error) {
 	root["properties"].(object)["environments"] = object{
 		"description":          environmentsDoc,
 		"type":                 []any{"object", "null"},
-		"propertyNames":        object{"pattern": patternOf(project.ConfigType(), "name").expr},
+		"propertyNames":        object{"pattern": patternOf(project.ConfigType(), "environment").expr},
 		"additionalProperties": nullable(object{"$ref": "#/$defs/Environment"}),
 	}
 	s.defs["Environment"] = s.environment()
@@ -72,6 +72,12 @@ func (s *schemas) environment() object {
 		if !slices.Contains(project.RootOnly(), f.name) {
 			properties[f.name] = s.property(f, true)
 		}
+	}
+
+	properties["extends"] = object{
+		"description": extendsDoc,
+		"type":        "string",
+		"pattern":     patternOf(project.ConfigType(), "name").expr,
 	}
 
 	properties["plugins"] = object{
@@ -190,7 +196,7 @@ func (s *schemas) value(t reflect.Type, r rules, owner reflect.Type, overlay boo
 		}
 
 		if r.pattern != "" {
-			schema["pattern"] = patternOf(owner, r.pattern).expr
+			schema["pattern"] = withVariables(patternOf(owner, r.pattern).expr)
 		}
 
 		if r.format != "" {
@@ -279,6 +285,13 @@ func defaultValue(f field) (any, bool) {
 	}
 }
 
+// withVariables extends the pattern of a string value to also accept a
+// value with ${env.name} or ${env.suffix}, which validation checks once
+// they are replaced.
+func withVariables(expression string) string {
+	return "(?:" + expression + `)|\$\{env\.(?:name|suffix)\}`
+}
+
 // describe returns the doc comment of a field as a description: without
 // the Go name that starts it, as in "Port is the port" or "Files are".
 func describe(f field) string { return sentences(f.goName, f.doc()) }
@@ -297,9 +310,13 @@ func sentences(goName, doc string) string {
 	return string(unicode.ToUpper(rune(rest[0]))) + rest[1:]
 }
 
-const environmentsDoc = "Environments override the base configuration by environment name, such as dev or prod. " +
+const environmentsDoc = "Environments override the base configuration by environment name, such as dev or prod, " +
+	"or by pattern, such as pr-*, for environments that CI creates by name. " +
 	"Each entry is deep-merged onto the base settings: mappings merge key by key, null removes a setting, " +
 	"and lists and other values replace the base value. version, environments and zone cannot be overridden."
+
+const extendsDoc = "The environment, by name, whose overrides this one starts from, before its own: " +
+	"a pattern such as pr-* that extends dev gets the settings of dev with its own changes."
 
 const environmentPluginsDoc = "Plugin settings for the environment, by plugin name. " +
 	"They are merged onto the settings that plugins gives the plugin."

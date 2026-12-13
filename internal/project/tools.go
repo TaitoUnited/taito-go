@@ -194,7 +194,7 @@ func (file File) Clouds() []CloudUse {
 	found := map[string][]string{}
 	configs := []Effective{}
 
-	if config, err := file.ResolveBase(); err == nil {
+	if config, err := file.ResolveBase(""); err == nil {
 		configs = append(configs, config)
 	}
 

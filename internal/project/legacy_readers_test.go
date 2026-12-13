@@ -237,6 +237,11 @@ func TestScanProjectSkipsCopies(t *testing.T) {
 		"scripts/taito/config/main.sh":            "default_sourced_name=x\n",
 		".gitignore":                              "/ignored/\n/.claude/worktrees/\n",
 		".claude/worktrees/feature/scripts/x.yml": "zone: ${default_worktree_zone}\n",
+		// Comments name settings without reading them.
+		"docs/example.sh":       "#!/bin/sh\n# echo ${default_commented_name}\n  # ${default_indented_name}\necho ${default_example_name}\n",
+		"notes.yaml":            "# default_noted_name is the zone\nzone: x\n",
+		"scripts/run":           "#!/bin/bash\necho \"${st_${run}_class}\"\n",
+		"client/vite.config.ts": "// default_ts_name\nexport default { name: process.env.default_read_name }\n",
 	}
 
 	for name, content := range files {
@@ -263,7 +268,18 @@ func TestScanProjectSkipsCopies(t *testing.T) {
 			t.Errorf("st_bucket_name: %q", file)
 		}
 
-		for _, name := range []string{"default_alert_email", "default_worktree_zone", "default_nested_name", "default_module_name", "default_sourced_name"} {
+		for _, name := range []string{"default_example_name", "default_read_name"} {
+			if !references.has(name) {
+				t.Errorf("%s is not referenced", name)
+			}
+		}
+
+		if !references.has("st_x_class") {
+			t.Errorf("the pattern of scripts/run is not referenced")
+		}
+
+		for _, name := range []string{"default_alert_email", "default_worktree_zone", "default_nested_name", "default_module_name", "default_sourced_name",
+			"default_commented_name", "default_indented_name", "default_noted_name", "default_ts_name"} {
 			if references.has(name) {
 				t.Errorf("%s is referenced by %s", name, references.file(name))
 			}

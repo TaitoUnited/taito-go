@@ -31,6 +31,7 @@ func RootOnly() []string { return slices.Clone(rootOnly) }
 func Patterns() map[string]*regexp.Regexp {
 	return map[string]*regexp.Regexp{
 		"name":           namePattern,
+		"environment":    environmentKey,
 		"variable":       environmentVariableName,
 		"dnsLabel":       dnsLabel,
 		"composeProject": composeProjectName,

@@ -40,8 +40,9 @@ type PluginEntry struct {
 	Settings map[string]any `yaml:"settings" schema:"keys=settingName"`
 	// Environments limits the plugin to these environments, which
 	// environments defines; local, the environment of a command without
-	// `--env`, needs no entry there.
-	Environments []string `yaml:"environments" schema:"items=name"`
+	// `--env`, needs no entry there. A pattern of environments, such as
+	// `pr-*`, stands for the environments that it matches.
+	Environments []string `yaml:"environments" schema:"items=environment"`
 
 	// node locates the entry and settings its settings in taito.yaml.
 	node, settings *yaml.Node
@@ -121,7 +122,7 @@ type DisabledTask struct {
 func (file *File) loadPlugins(entries []PluginEntry) error {
 	file.tasks = make(map[string]pluginTask)
 	names := make(map[string]string)
-	environments := file.Environments()
+	environments := file.keys()
 
 	for _, entry := range entries {
 		src := source{path: file.Path}
@@ -253,7 +254,7 @@ func (file *File) checkOverrides(plugins []string) error {
 
 	var problems []error
 
-	for _, environment := range file.Environments() {
+	for _, environment := range file.keys() {
 		overlay := file.pluginOverlays[environment]
 
 		for index := 0; overlay != nil && index+1 < len(overlay.Content); index += 2 {
@@ -268,8 +269,10 @@ func (file *File) checkOverrides(plugins []string) error {
 }
 
 // resolvePlugins returns the plugins that apply to environment, with the
-// settings of the environment merged onto those of the entry.
-func (file File) resolvePlugins(environment string) ([]Plugin, error) {
+// settings of the entries of chain, the environments section entries of
+// the environment, merged onto those of the entry. vars are what the
+// variables of the settings of the entry stand for.
+func (file File) resolvePlugins(environment string, chain []string, vars environmentName) ([]Plugin, error) {
 	var resolved []Plugin
 	var problems []error
 
@@ -278,10 +281,16 @@ func (file File) resolvePlugins(environment string) ([]Plugin, error) {
 			continue
 		}
 
-		node := plugin.settings
+		node, errs := vars.substitute(plugin.settings)
+		problems = append(problems, errs...)
 
-		if override := file.settingsOverride(environment, plugin.name); override != nil {
-			node = merge(node, override)
+		for _, entry := range chain {
+			if override := file.settingsOverride(entry, plugin.name); override != nil {
+				override, errs = file.variables(environment, entry).substitute(override)
+				node = merge(node, override)
+
+				problems = append(problems, errs...)
+			}
 		}
 
 		settings, err := plugin.resolveSettings(node, environment)

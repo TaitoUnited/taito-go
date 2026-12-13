@@ -22,7 +22,7 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 		return errors.New("specify the project directory and environment")
 	}
 
-	config, environments, err := loadProject(args[0], args[1])
+	config, file, err := loadProject(args[0], args[1])
 
 	if errors.Is(err, os.ErrNotExist) {
 		_, err = io.WriteString(out, "bash\x00ok\x00")
@@ -45,11 +45,11 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 		config.Legacy = &project.LegacyConfig{}
 	}
 
-	if err := definedEnvironment(args[1], environments); err != nil {
+	if err := definedEnvironment(args[1], file); err != nil {
 		return err
 	}
 
-	variables, err := config.BashVariables(environments)
+	variables, err := config.BashVariables(file.Environments())
 
 	if err != nil {
 		return err
@@ -75,22 +75,26 @@ func WriteProjectEnvironment(out io.Writer, args []string) error {
 var undefinedEnvironments = []string{"", "local", "zone"}
 
 // definedEnvironment refuses an environment that taito.yaml does not
-// define, such as pr-123, when it defines some: the base configuration is
-// that of another environment, so its database, state and domain would be
-// wrong. A taito.yaml without environments has one configuration for all.
-func definedEnvironment(environment string, environments []string) error {
-	if len(environments) == 0 || slices.Contains(environments, environment) || slices.Contains(undefinedEnvironments, environment) {
+// define and that none of its patterns matches, such as pr-123 without a
+// pr-* entry, when it defines some: the base configuration is that of
+// another environment, so its database, state and domain would be wrong.
+// A taito.yaml without environments has one configuration for all.
+func definedEnvironment(environment string, file project.File) error {
+	keys := slices.Concat(file.Environments(), file.Patterns())
+
+	if len(keys) == 0 || file.Defines(environment) || slices.Contains(undefinedEnvironments, environment) {
 		return nil
 	}
 
-	return project.UndefinedEnvironment(environment, environments)
+	return project.UndefinedEnvironment(environment, slices.Sorted(slices.Values(keys)))
 }
 
-// loadProject resolves taito.yaml in directory for environment, and lists
-// the environments it defines. An empty environment is local, as in the Go
-// commands, and an environment that taito.yaml does not define, other than
-// local, gets the base configuration.
-func loadProject(directory, environment string) (project.Effective, []string, error) {
+// loadProject resolves taito.yaml in directory for environment. An empty
+// environment is local, as in the Go commands; a name that a pattern of
+// taito.yaml matches, such as pr-123 for pr-*, resolves through it; and
+// another environment that taito.yaml does not define gets the base
+// configuration.
+func loadProject(directory, environment string) (project.Effective, project.File, error) {
 	// Remote plugins are fetched by the first command that resolves
 	// taito.yaml: on the host in the project stage of the launcher, where
 	// the user's git credentials and ssh agent work. The tools container
@@ -103,21 +107,20 @@ func loadProject(directory, environment string) (project.Effective, []string, er
 		project.LoadOptions{Plugins: cache.Locator(context.Background(), true)})
 
 	if err != nil {
-		return project.Effective{}, nil, err
+		return project.Effective{}, project.File{}, err
 	}
 
-	environments := file.Environments()
 	environment = cmp.Or(environment, project.LocalEnvironment)
 
-	if environment != project.LocalEnvironment && !slices.Contains(environments, environment) {
-		config, err := file.ResolveBase()
+	if !file.Defines(environment) {
+		config, err := file.ResolveBase(environment)
 
-		return config, environments, err
+		return config, file, err
 	}
 
 	config, err := file.Resolve(environment)
 
-	return config, environments, err
+	return config, file, err
 }
 
 // projectPlugins returns the plugins of taito.yaml in the project directory

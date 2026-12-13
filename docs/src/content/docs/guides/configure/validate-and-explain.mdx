@@ -44,7 +44,9 @@ taito: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace
 ### What validate checks
 
 - The base settings, and the result of merging each environment onto them,
-  also `local` when `taito.yaml` does not define it.
+  also `local` when `taito.yaml` does not define it. A pattern, such as
+  `pr-*`, is resolved with `1` in place of its `*`, as `pr-1`, and its errors
+  name both: `environment "pr-1" (pattern "pr-*")`.
 - Field names and types, required fields, names and paths.
 - References between sections, such as workflow steps that name Terraform
   modules, Helm releases and tasks, `passwordSecret` and `secretRefs` that
@@ -118,6 +120,15 @@ A secret in a file of the project shows its path:
 Secret               gemini-api-key (file secrets/local/shop-local-gemini-api-key.secret)
 ```
 
+For a name that a pattern matches, such as `--env pr-123`, a `Pattern` line
+after `Environment` names the pattern, and the settings show the name in
+place of `${env.name}` and `${env.suffix}`:
+
+```text
+Environment          pr-123
+Pattern              pr-*
+```
+
 Without `--env`, the command explains `local`, as does `--env local`: the
 base settings with the overrides of `environments.local`, if it is defined.
 `config explain` only reads `taito.yaml`, so it works without `--env` even
@@ -169,6 +180,7 @@ taito config explain --env dev --output json
   field names of `taito.yaml` and without the `plugins`, `legacy` and `zone`
   sections. `localProxies` maps each database with a local proxy to the
   address that the database commands connect to, such as `127.0.0.1:7680`.
+  `pattern` names the pattern that the environment matched, if any.
 
 ## Troubleshooting
 

@@ -1,0 +1,8 @@
+# The Compose file that the docker-compose plugin of 1.x runs in local.
+services:
+  orders-server:
+    image: orders-server
+  orders-database:
+    image: postgres
+    environment:
+      POSTGRES_PASSWORD: ${taito_default_password}

@@ -114,7 +114,9 @@ func (m *migrator) secrets(environment string, settings map[string]string, plugi
 
 	for _, secret := range secrets {
 		group, property, ok := secret.split()
-		alias := secret.alias(project, environment)
+		// An environment that 1.x runs as another, such as pr-123 as dev,
+		// names its secrets after that one.
+		alias := secret.alias(project, cmp.Or(settings["taito_env"], environment))
 		id := secret.namespace + "_" + group + "_" + property
 
 		switch {

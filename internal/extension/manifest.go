@@ -136,13 +136,29 @@ type Ready struct {
 // Condition limits a step or hook.
 type Condition struct {
 	// Environments lists the environments that the step or hook runs in;
-	// empty means every environment.
+	// empty means every environment. An entry that ends in `*`, such as
+	// `pr-*`, is a pattern: it matches the environments whose names start
+	// with what comes before the `*`.
 	Environments []string `yaml:"environments,omitempty"`
 }
 
 // Applies reports whether the condition allows env.
 func (condition Condition) Applies(env string) bool {
-	return len(condition.Environments) == 0 || slices.Contains(condition.Environments, env)
+	return len(condition.Environments) == 0 ||
+		slices.ContainsFunc(condition.Environments, func(entry string) bool { return entry == env || EnvironmentMatches(entry, env) })
+}
+
+// EnvironmentMatches reports whether pattern, an environment name with a
+// trailing `*` such as `pr-*`, matches the environment name: name starts
+// with the part before the `*` and has at least one character more. A
+// pattern never matches local, the environment of a command without
+// --env. An entry without a trailing `*`, or with only a `*`, matches
+// nothing.
+func EnvironmentMatches(pattern, name string) bool {
+	prefix, isPattern := strings.CutSuffix(pattern, "*")
+
+	return isPattern && prefix != "" && !strings.Contains(prefix, "*") && name != "local" &&
+		len(name) > len(prefix) && strings.HasPrefix(name, prefix)
 }
 
 // Providers are implementations of built-in interfaces, by name.

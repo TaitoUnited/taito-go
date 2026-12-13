@@ -122,7 +122,14 @@ func (app *App) writeProjectSuggestions(root *cobra.Command, mode string, prefix
 		return true, nil //nolint:nilerr // without a valid project there is nothing to complete
 	}
 
+	// A pattern offers its prefix, such as pr- for pr-*, for the user to
+	// finish.
 	environments := file.Environments()
+
+	for _, pattern := range file.Patterns() {
+		environments = append(environments, strings.TrimSuffix(pattern, "*"))
+	}
+
 	environment, target := "", ""
 
 	for index := consumed; index < len(words); index++ {
@@ -148,7 +155,7 @@ func (app *App) writeProjectSuggestions(root *cobra.Command, mode string, prefix
 
 		switch {
 		case inline:
-			if isEnv && !slices.Contains(environments, value) {
+			if isEnv && !file.Defines(value) {
 				return true, completeWords(app.Stdout, mode, words[:index], word, prefixed(head, environments), "Environment")
 			}
 		case index == len(words)-1:
@@ -161,7 +168,7 @@ func (app *App) writeProjectSuggestions(root *cobra.Command, mode string, prefix
 			index++
 			value = words[index]
 
-			if isEnv && !slices.Contains(environments, value) {
+			if isEnv && !file.Defines(value) {
 				return true, completeWords(app.Stdout, mode, words[:index], value, environments, "Environment")
 			}
 		}

@@ -86,3 +86,42 @@ func TestProjectEnvironmentWithoutEnvironmentIsLocal(t *testing.T) {
 		t.Errorf("zone %q", exported["zone"])
 	}
 }
+
+// A name that a pattern of taito.yaml matches gets the settings of the
+// pattern, with the name in place of its variables, and legacy.environment
+// becomes taito_env, as taito-config.sh of 1.x set it for PR environments.
+func TestProjectEnvironmentResolvesPatterns(t *testing.T) {
+	directory := t.TempDir()
+	config := "version: 1\nlegacy: {project: orders, variables: {db_database_name: orders_dev, taito_domain: orders-dev.example.com}}\n" +
+		"environments:\n  dev: {}\n  'pr-*':\n    legacy:\n      environment: dev\n" +
+		"      variables: {db_database_name: 'orders_pr_${env.suffix}', taito_domain: 'orders-${env.name}.example.com'}\n"
+
+	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var out strings.Builder
+
+	if err := WriteProjectEnvironment(&out, []string{directory, "pr-123"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"\x00db_database_name=orders_pr_123\x00", "\x00taito_domain=orders-pr-123.example.com\x00",
+		"\x00taito_env=dev\x00", "\x00taito_environments=dev\x00"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("lacks %q: %q", want, out.String())
+		}
+	}
+
+	out.Reset()
+
+	if err := WriteProjectEnvironment(&out, []string{directory, "dev"}); err != nil || strings.Contains(out.String(), "taito_env=") {
+		t.Errorf("dev: %q, %v", out.String(), err)
+	}
+
+	err := WriteProjectEnvironment(&out, []string{directory, "f-1"})
+
+	if err == nil || !strings.Contains(err.Error(), "defined environments: dev, pr-*;") {
+		t.Errorf("f-1: %v", err)
+	}
+}

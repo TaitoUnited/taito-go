@@ -1,6 +1,6 @@
 ---
 title: "environments"
-description: "Environments override the base configuration by environment name, such as dev or prod."
+description: "Environments override the base configuration by environment name, such as dev or prod, or by pattern, such as pr-*, for environments that CI creates by name."
 sidebar:
   order: 12
 ---
@@ -13,15 +13,23 @@ Use environments for the settings that differ between local development and remo
 
 Commands select an environment with `--env`. Without it they run in `local`, which needs no entry: without one, `local` is the base configuration, which usually describes local development. `taito config explain --env NAME` shows the result of the overrides.
 
+A key that ends in `-*`, `.*` or `_*`, such as `pr-*`, is a pattern. `--env pr-123` selects the environment of that name if taito.yaml defines one, and otherwise the pattern that matches it: a name that starts with the part before the `*` and has at least one character more. A pattern never matches `local`, and two patterns may not match the same names.
+
+String values, in every environment and in the base configuration, may use two variables: `${env.name}`, the name of the environment, such as `pr-123`, and, in the settings of a pattern only, `${env.suffix}`, the part that the `*` matched, such as `123`. Write `$${env.` for a literal `${env.`. Validation checks the values after the variables are replaced; `taito config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`.
+
 ## environments
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `environments` | map of objects | - | - | The settings of each environment, by environment name. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. An empty or null environment has no settings of its own. |
+| `environments` | map of objects | - | - | The settings of each environment, by environment name or pattern. Keys: an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`; names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. An empty or null environment has no settings of its own. |
 
 ## environments.NAME
 
 An environment takes every section of the base configuration except `version`, `environments`, `zone`, with the same fields; settings that the base configuration sets need not be repeated. `plugins` differs: it gives plugins settings by plugin name.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `extends` | string | - | - | The environment, by name, whose overrides this one starts from, before its own: a pattern such as pr-\* that extends dev gets the settings of dev with its own changes. It names an environment, not a pattern; chains are allowed, cycles are not. |
 
 ## environments.NAME.plugins.NAME
 
@@ -31,7 +39,10 @@ Plugin settings for the environment, by plugin name. They are merged onto the se
 | --- | --- | --- | --- | --- |
 | `settings` | map of values | - | - | Overrides settings of the plugin for the environment. Names: letters, digits, `_` and `-`, starting with a letter. |
 
-- Environment names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
+- Environment names: letters, digits, `.`, `_` and `-`, starting with a letter or digit; a pattern is a prefix that ends in `-`, `.` or `_`, and a trailing `*`.
+- Two patterns may not match the same names, such as `pr-*` and `pr-x-*`.
+- `extends` names a defined environment, not a pattern, and may not form a cycle.
+- `${env.suffix}` is only set in the settings of a pattern.
 - An environment can give settings only to the plugins of `plugins`.
 
 ## Exports to plugins
@@ -63,6 +74,11 @@ environments:
       vault:
         settings:
           address: https://vault.example.com/prod
+  # One environment for each pull request, such as pr-123
+  "pr-*":
+    extends: dev
+    kubernetes:
+      namespace: my-project-${env.name}
   # local turns Kubernetes off
   local:
     kubernetes: null

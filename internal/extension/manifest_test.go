@@ -115,3 +115,21 @@ func TestSettingDefaults(t *testing.T) {
 		t.Fatal("suggestions")
 	}
 }
+
+// An entry with a trailing * matches the environments that start with its
+// prefix, but never local.
+func TestConditionPatterns(t *testing.T) {
+	condition := Condition{Environments: []string{"dev", "pr-*", "lo*"}}
+
+	for name, want := range map[string]bool{"dev": true, "pr-1": true, "pr-": false, "pr": false, "prod": false, "local": false, "lol": true} {
+		if condition.Applies(name) != want {
+			t.Errorf("Applies(%q) = %v", name, !want)
+		}
+	}
+
+	for _, pattern := range []string{"*", "pr-", "p*r*"} {
+		if EnvironmentMatches(pattern, "pr-1") {
+			t.Errorf("EnvironmentMatches(%q)", pattern)
+		}
+	}
+}

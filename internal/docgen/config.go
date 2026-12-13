@@ -171,12 +171,22 @@ func environmentsPage(order int) string {
 	p.paragraph("Commands select an environment with `--env`. Without it they run in `local`, which needs no entry: " +
 		"without one, `local` is the base configuration, which usually describes local development. " +
 		"`taito config explain --env NAME` shows the result of the overrides.")
+	p.paragraph("A key that ends in `-*`, `.*` or `_*`, such as `pr-*`, is a pattern. `--env pr-123` selects the environment of that name " +
+		"if taito.yaml defines one, and otherwise the pattern that matches it: a name that starts with the part before the `*` " +
+		"and has at least one character more. A pattern never matches `local`, and two patterns may not match the same names.")
+	p.paragraph("String values, in every environment and in the base configuration, may use two variables: `" + project.NameVariable +
+		"`, the name of the environment, such as `pr-123`, and, in the settings of a pattern only, `" + project.SuffixVariable +
+		"`, the part that the `*` matched, such as `123`. Write `$${env.` for a literal `${env.`. Validation checks the values " +
+		"after the variables are replaced; `taito config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`.")
 	p.heading("environments")
-	p.table(fieldHeader, [][]string{{"`environments`", "map of objects", "-", "-", cell("The settings of each environment, by environment name. Names: " +
-		patternOf(project.ConfigType(), "name").text + ". An empty or null environment has no settings of its own.")}})
+	p.table(fieldHeader, [][]string{{"`environments`", "map of objects", "-", "-", cell("The settings of each environment, by environment name or pattern. Keys: " +
+		patternOf(project.ConfigType(), "environment").text + "; names: " + patternOf(project.ConfigType(), "name").text +
+		". An empty or null environment has no settings of its own.")}})
 	p.heading("environments.NAME")
 	p.paragraph("An environment takes every section of the base configuration except `" + strings.Join(project.RootOnly(), "`, `") +
 		"`, with the same fields; settings that the base configuration sets need not be repeated. `plugins` differs: it gives plugins settings by plugin name.")
+	p.table(fieldHeader, [][]string{{"`extends`", "string", "-", "-", cell(extendsDoc + " It names an environment, not a pattern; " +
+		"chains are allowed, cycles are not.")}})
 	p.heading("environments.NAME.plugins.NAME")
 	p.paragraph(environmentPluginsDoc)
 	p.table(fieldHeader, fieldRows(project.EnvironmentPluginType()))
@@ -804,7 +814,10 @@ var validationRules = map[string][]string{
 		"`legacy.variables` cannot set the settings of the zone section: `taito_type`, `taito_zone`, `taito_provider`, `taito_provider_region`, `taito_provider_zone` and `taito_state_bucket`.",
 	},
 	"section.environments": {
-		"Environment names: " + projectPatternTexts["name"] + ".",
+		"Environment names: " + projectPatternTexts["name"] + "; a pattern is a prefix that ends in `-`, `.` or `_`, and a trailing `*`.",
+		"Two patterns may not match the same names, such as `pr-*` and `pr-x-*`.",
+		"`extends` names a defined environment, not a pattern, and may not form a cycle.",
+		"`${env.suffix}` is only set in the settings of a pattern.",
 		"An environment can give settings only to the plugins of `plugins`.",
 	},
 	"extension.Manifest": {"Version 1 manifests declare only `tasks`."},

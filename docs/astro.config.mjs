@@ -290,6 +290,7 @@ export default defineConfig({
                   items: [
                     'guides/ci-cd/overview',
                     'guides/ci-cd/github-actions',
+                    'guides/ci-cd/pull-request-environments',
                     'guides/ci-cd/gitlab-bitbucket-azure',
                     'guides/ci-cd/google-cloud-build',
                     'guides/ci-cd/jenkins',

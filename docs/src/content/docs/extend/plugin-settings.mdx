@@ -98,7 +98,10 @@ taito: task "notify.hello" is from plugin notify, which is not enabled in local;
 
 A command without `--env` runs in `local`, so plugins without `environments`
 apply there, and plugins whose `environments` list `local`. `local` needs no
-entry under `environments` to be listed.
+entry under `environments` to be listed. A
+[pattern](/concepts/environments/#pull-request-and-feature-environments) that
+`environments` defines, such as `"pr-*"`, stands for every environment that it
+matches.
 
 A deployment workflow of an environment that runs a task of a plugin that is
 not enabled there is a configuration error.

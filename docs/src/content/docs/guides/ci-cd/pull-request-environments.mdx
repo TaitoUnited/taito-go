@@ -1,0 +1,171 @@
+---
+title: Pull request environments in CI
+description: Deploy each pull request to its own environment, such as pr-123, from GitHub Actions with an environment pattern, and remove it when the pull request closes.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Give every pull request its own running copy of the project, so that
+reviewers can try the change before it is merged. One pattern in
+`taito.yaml`, such as `pr-*`, describes all of these environments, and the CI
+workflow picks the name from the number of the pull request.
+
+## Before you start
+
+- The project deploys to a shared environment, such as `dev`, with
+  `taito deploy`; see [GitHub Actions](/guides/ci-cd/github-actions/).
+- You know what each pull request environment gets of its own, such as a
+  Helm release, a database or a host name, and what it shares with `dev`,
+  such as the cluster and the namespace.
+
+## Describe the environments with a pattern
+
+Add a pattern that starts from `dev` and gives each environment its own
+release and host name:
+
+```yaml title="taito.yaml" {22-30}
+version: 1
+
+kubernetes:
+  context: gke_acme-dev_europe-north1_acme-cluster
+  namespace: acme-dev
+
+deployments:
+  helm:
+    app:
+      name: acme
+      chart: charts/app
+      values: [charts/dev-values.yaml]
+      install: true
+      wait: true
+      imageTagValue: image.tag
+  workflows:
+    app:
+      - helm: app
+    teardown:
+      - helm: app
+        action: uninstall
+  lifecycle:
+    destroy: teardown
+
+environments:
+  dev: {}
+  'pr-*':
+    extends: dev
+    deployments:
+      helm:
+        app:
+          name: acme-${env.name}
+          values: [charts/dev-values.yaml, charts/pr-values.yaml]
+    links:
+      web:
+        url: https://${env.name}.dev.acme.example
+```
+
+`--env pr-123` deploys the release `acme-pr-123` into the namespace of `dev`.
+`${env.name}` is the whole name, `pr-123`, and `${env.suffix}` would be
+`123`. Check the result before you push:
+
+```sh
+taito config validate
+taito config explain --env pr-123
+```
+
+`config explain` names the pattern that `pr-123` matched, and shows the
+settings with the name in place. A Helm release name has at most 53
+characters, so keep the suffix short: the number of the pull request, not
+the branch name.
+
+## Deploy each pull request
+
+This workflow deploys a pull request when it is opened or updated, and
+removes its environment when it is closed:
+
+```yaml title=".github/workflows/pull-request.yaml"
+name: pull request
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+
+jobs:
+  environment:
+    runs-on: ubuntu-latest
+    env:
+      ENV: pr-${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: TaitoUnited/taito-go@v2.0.0
+      - run: taito doctor --strict --env "$ENV"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: acme-cluster
+          location: europe-north1
+
+      - if: github.event.action != 'closed'
+        run: taito deploy --env "$ENV" --image-tag "$GITHUB_SHA" app
+      - if: github.event.action == 'closed'
+        run: taito environment destroy --env "$ENV" --yes
+```
+
+The number of the pull request is an integer that GitHub sets, so it is safe
+in `ENV`; never build the name from the branch name or the title. The
+`concurrency` group keeps a deployment and the removal of the same
+environment from running at the same time.
+
+<Aside type="caution">
+  Pull requests from forks run with the code of the fork. Keep them away from
+  the credentials of `dev`, for example with a GitHub environment that requires
+  an approval; see [CI secrets and image
+  registries](/guides/ci-cd/secrets-and-registries/).
+</Aside>
+
+## Give each environment a database
+
+A shared `dev` database is the simplest choice. To give each pull request
+its own, name it after the environment, and create it in a task or a
+Terraform module of the deployment workflow:
+
+```yaml title="taito.yaml"
+environments:
+  'pr-*':
+    extends: dev
+    databases:
+      app:
+        name: acme_pr_${env.suffix}
+```
+
+`taito database migrate deploy --env "$ENV" app` then migrates the database
+of the pull request.
+
+## Troubleshooting
+
+- **`environment "pr-123" is not defined`** `taito.yaml` has no pattern that
+  matches the name, or the pattern is on another branch. Add `'pr-*'` under
+  `environments` on the target branch of the pull request.
+- **`patterns "pr-*" and "pr-x-*" both match names such as …`** Two patterns
+  overlap. Give each a prefix that does not start with the other's.
+- **A setting fails validation only for some names**, such as a release name
+  over 53 characters. `taito config validate` checks the pattern with the name
+  `pr-1`; check a long name with `taito config explain --env NAME`.
+
+## Next steps
+
+- [Environments and overrides](/concepts/environments/#pull-request-and-feature-environments):
+  the rules of patterns, `extends` and the name variables.
+- [Destroy an environment](/guides/environments/destroy/): what
+  `taito environment destroy` runs.
+- [GitHub Actions](/guides/ci-cd/github-actions/): install the action and
+  sign in to the cloud.
+- [`environments`](/reference/config/environments/): the reference.

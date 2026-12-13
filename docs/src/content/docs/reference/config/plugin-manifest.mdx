@@ -69,7 +69,7 @@ Limits the step to some environments.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `environments` | list of strings | - | - | Lists the environments that the step or hook runs in; empty means every environment. |
+| `environments` | list of strings | - | - | Lists the environments that the step or hook runs in; empty means every environment. An entry that ends in `*`, such as `pr-*`, is a pattern: it matches the environments whose names start with what comes before the `*`. |
 
 ## hooks[]
 
@@ -107,7 +107,7 @@ Limits the hook to some environments.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `environments` | list of strings | - | - | Lists the environments that the step or hook runs in; empty means every environment. |
+| `environments` | list of strings | - | - | Lists the environments that the step or hook runs in; empty means every environment. An entry that ends in `*`, such as `pr-*`, is a pattern: it matches the environments whose names start with what comes before the `*`. |
 
 ## providers
 

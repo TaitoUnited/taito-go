@@ -1,21 +1,19 @@
 ---
 title: Fix 'environment "NAME" is not defined'
-description: You see this error when --env names an environment that taito.yaml does not list.
+description: You see this error when --env names an environment that taito.yaml neither lists nor matches with a pattern.
 ---
 
 Taito prints this error when the name after `--env` is not a key under
-`environments` in `taito.yaml`. Nothing ran.
+`environments` in `taito.yaml`, and no pattern there, such as `pr-*`, matches
+it. Nothing ran.
 
 ```text
 taito: environment "prd" is not defined; did you mean "prod"?
-defined environments: dev, prod; add a new one under environments in taito.yaml
+defined environments: dev, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
 ```
 
-The second line lists the environments that the file defines. The
-suggestion appears when one of them is close to the name you gave.
-
-`--env` accepts only the environments that the file defines. There are no
-implicit or wildcard environments.
+The second line lists the environments and patterns that the file defines.
+The suggestion appears when one of them is close to the name you gave.
 
 ## The environment has no entry yet
 
@@ -40,29 +38,36 @@ Use the suggested name, or compare the name with the defined environments
 that the message lists. Names consist of letters, digits, `.`, `_` and `-`,
 and start with a letter or digit.
 
-Shell completion offers the environments of the project after `--env`, so
-you can press Tab instead of typing the name.
+Shell completion offers the environments of the project after `--env`, and
+the prefix of each pattern, such as `pr-`, so you can press Tab instead of
+typing the name.
 
 ## You want one environment per branch or pull request
 
-A name such as `pr-123` fails, because no pattern matches several
-environments. Define a fixed pool instead, and give each its own namespace:
+A name such as `pr-123` needs a pattern that matches it. Add one that starts
+from the environment it resembles:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {5-8}
 environments:
-  feat1:
+  dev:
     kubernetes:
-      namespace: example-feat1
-  feat2:
+      namespace: example-dev
+  'pr-*':
+    extends: dev
     kubernetes:
-      namespace: example-feat2
+      namespace: example-${env.name}
 ```
+
+A pattern needs a prefix that ends in `-`, `.` or `_`, and it matches only
+names that are longer than its prefix: `pr-*` matches `pr-123`, not `pr-` or
+`pr123`. See
+[Pull request and feature environments](/concepts/environments/#pull-request-and-feature-environments).
 
 ## You want to select the local settings by name
 
 `--env local` works without an entry. Commands without `--env` run in
 `local` too, which is the base settings unless you add a `local` entry with
-the values that differ on your computer:
+the values that differ on your computer. No pattern matches `local`.
 
 ```yaml title="taito.yaml"
 environments:

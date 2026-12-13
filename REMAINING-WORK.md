@@ -53,7 +53,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 - **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
 - **Delete the legacy code:** `legacy/bin`, `legacy/src`, `legacy/plugins`, the Bats suites (after porting their remaining cases to Go tests), `internal/bridge` and the depguard rule that allows importing it. Keep only what the extension adapter still needs, if A6 keeps it.
-- **Port what still needs the 1.x runtime first:** zone commands, secret generation and rotation, user and organization defaults, PR and feature environments, plugin steps and hooks in the Go commands. See the product gaps below.
+- **Port what still needs the 1.x runtime first:** zone commands, secret generation and rotation, user and organization defaults, plugin steps and hooks in the Go commands. See the product gaps below.
 - **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `test/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
 
 ## 3. Packaging and release
@@ -61,7 +61,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 - Rename the binary from `taito-go` to `taito`, and make `release/package-preview` the normal release.
 - Publish preview builds: `release.yaml` packages the archives on a `v*` tag and attaches them to a draft GitHub release, but no tag has been pushed and the workflow has not run yet. Until a release is published, the installation page tells people to get an archive from the maintainers or build from source; update it then.
 - Retire the old image variants (`docker/Dockerfile-*`) and the Linux companion binary if the container launcher no longer needs it. The `taito-tools` image is already trimmed to the provider tools; see "Tools in a container or on the host".
-- Rebuild and publish the 1.x `taito-cli` images so they carry the current runtime (contract 23). The workflow that published them from this repository is removed, so that publishing from here does not change the images 1.x projects pull; decide where they are built. Once rebuilt, the runtime in them reads `taito.yaml` when a project has one, and refuses environments that it does not define, so the PR and feature environments of a migrated project would then fail in CI; see "No PR, feature or wildcard environments". Today the migration guide says that CI pipelines in these images keep reading `taito-config.sh`.
+- Rebuild and publish the 1.x `taito-cli` images so they carry the current runtime (contract 23). The workflow that published them from this repository is removed, so that publishing from here does not change the images 1.x projects pull; decide where they are built. Once rebuilt, the runtime in them reads `taito.yaml` when a project has one, and refuses environments that it neither defines nor matches with a pattern, so the PR and feature environments of a migrated project work in CI only if the migration converted them to patterns (or they were added by hand); see "Environment patterns are not verified in a real project". Today the migration guide says that CI pipelines in these images keep reading `taito-config.sh`.
 - Releases: sign the archives, and create the tag from the changelog.
 
 ## 4. New repository
@@ -126,46 +126,56 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Fix:** define a user defaults file (for example
   `~/.taito/taito.yaml`) merged under the project's base settings.
 
-#### No PR, feature or wildcard environments (gap)
+#### Environment patterns are not verified in a real project (gap)
 
-- **Symptom:** every environment must be declared by name under
-  `environments`; `--env pr-123` fails with `environment "pr-123" is not
-  defined`. Names are literal (`namePattern` in `config.go`), so there are
-  no patterns such as `pr-*`. The compatibility runtime refuses the same
-  environments once `taito.yaml` exists (`definedEnvironment` in
-  `internal/bridge/project_environment.go`), so the PR and feature
-  environments of a 1.x project, which `taito-config.sh` sets up by name, do
-  not work through the Go version at all yet. `config migrate` detects such
-  logic and refuses `--write` without `--force`.
-- **Where:** environment lookup and validation in
-  `internal/project/config.go`; `internal/bridge/project_environment.go`.
-- **Fix:** support environment patterns or templates with the name as a
-  variable, so CI can create and destroy short-lived environments, and let
-  the compatibility runtime use them. Then drop the `--force` requirement of
-  `config migrate`.
+- **Symptom:** `environments` accepts patterns such as `pr-*`, with
+  `extends`, `${env.name}` and `${env.suffix}`, and `config migrate` writes
+  them for the PR and feature environments of 1.x projects when it can check
+  the result. Unit tests, the preview and a migrated copy of one real project
+  cover them; no real PR environment has been created or destroyed with
+  them, and the `pr-*` workflow of the CI guide has not run on GitHub.
+- **Where:** `internal/project/environment_pattern.go`,
+  `internal/project/legacy_patterns.go`,
+  `internal/bridge/project_environment.go`.
+- **Fix:** create and destroy one PR environment of a migrated project with
+  the Go version, through the compatibility runtime and through
+  `taito deploy`.
+
+#### Variables in taito.yaml are limited to the environment name (polish)
+
+- **Symptom:** `${env.name}` and `${env.suffix}` are the only variables.
+  The JSON Schema accepts them in place of any string with a `pattern`, so
+  an editor does not check a value that contains one; a `format: uri` value
+  such as a link URL with `${env.name}` in it may still be flagged by
+  editors that check formats. `taito config validate` checks the values
+  after the substitution, with `pr-1` for `pr-*`; a longer real name can
+  still exceed a limit such as the 53 characters of a Helm release name.
+  Keys are never substituted.
+- **Where:** `withVariables` in `internal/docgen/schema.go`;
+  `environmentName.expand` in `internal/project/environment_pattern.go`.
+- **Fix:** decide whether the schema should allow the variables in `uri`
+  values too, and whether `validate` should also try a long sample name.
 
 #### config migrate finds only common forms of environments set up by name (gap)
 
-- **Symptom:** the migration reports `env-NAME.sh` files that no migrated
+- **Symptom:** the migration finds `env-NAME.sh` files that no migrated
   environment sources, and tests of `taito_env` or `taito_target_env`
-  against a glob with a literal prefix, including `case` labels. It misses
-  regular expression matches (`=~`), tests through other variables and
-  other forms, and then writes `taito.yaml` without a warning, although
-  those environments stop working.
-- **Where:** `internal/project/legacy_environments.go`.
+  against a glob with a literal prefix, including `case` labels, and
+  converts them to patterns when two sample names (`PREFIX8642` and
+  `PREFIX73`) give the same settings apart from the name and the exports
+  match 1.x. It misses regular expression matches (`=~`), tests through
+  other variables and other forms, and then writes `taito.yaml` without a
+  warning, although those environments stop working. It does not convert a
+  pattern whose prefix has no `-`, `.` or `_` at the end (such as `pr*`),
+  values derived from the name in other ways than by including it (such as
+  its length), more than five patterns, or patterns that make a zone or
+  enable other version 2 plugins; those get a review note and need
+  `--accept-lost-environments`.
+- **Where:** `internal/project/legacy_environments.go`,
+  `internal/project/legacy_patterns.go`.
 - **Fix:** evaluate the configuration with a few sample names, such as
   `pr-1` and `f-x`, even without a detected pattern, and report the
   settings that differ from the base environment.
-
-#### `--force` of config migrate has two meanings (polish)
-
-- **Symptom:** `config migrate --write --force` both replaces an existing
-  `taito.yaml` and writes one despite environments set up by name, so a
-  user who only wants to overwrite also accepts the second.
-- **Where:** `migrateConfig` in `internal/cli/config_command.go`.
-- **Fix:** a separate option for the environment patterns, such as
-  `--accept-environment-patterns`, or drop the check when patterns are
-  supported.
 
 #### config migrate maps the secrets of some stores only (gap)
 
@@ -178,10 +188,41 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   section, which the migration does not write), AWS, Azure and the files
   of remote docker-compose hosts get a review note. Names that differ only
   in `_` and `-`, or that differ between environments beyond the
-  `PROJECT-ENV-` prefix, become separate entries.
+  `PROJECT-ENV-` prefix, become separate entries. A sample of a converted
+  pattern, such as `pr-*` with `taito_env=dev`, gets the entries of `dev`.
+  Nothing more can be mapped without a new store or the `kubernetes`
+  section: a Kubernetes entry names a secret of the namespace of
+  `kubernetes`, and the migration cannot write that section reliably
+  (`taito_namespace` and the kube context of 1.x are created by the
+  runtime, not configured).
 - **Where:** `secrets` in `internal/project/legacy_secrets.go`.
 - **Fix:** map Kubernetes secrets once the migration writes the
   `kubernetes` section.
+
+#### config migrate does not write images or deployments (gap)
+
+- **Symptom:** the review note `sections` asks for `images` (docker plugin
+  or `docker-bake.hcl`) and `deployments` (terraform or helm plugin) by
+  hand. Neither can be derived so that the Go commands do what 1.x did:
+  - `images`: the docker plugin of 1.x runs `docker build` with
+    `CONTAINER/Dockerfile.build` for each container of `taito_containers`
+    and pushes to `taito_container_registry`; the Go `images` section only
+    builds a target of a Docker Bake file, which 1.x projects do not have,
+    or copies an image. A `docker-bake.hcl` of the project would need an
+    HCL reader, and its targets do not name the containers of 1.x.
+  - `deployments.helm`: the helm plugin of 1.x renders `scripts/helm.yaml`
+    and the `scripts/helm-NAME.yaml` files of the environment, of the PR
+    prefix and of labels with every setting substituted (`${taito_...}`),
+    and names the release `PROJECT-ENV`. Go passes values files to Helm
+    unchanged, so the values would lose their substitutions.
+  - `deployments.terraform`: the terraform plugin of 1.x exports the
+    settings as `TF_VAR_` variables and picks the directory and backend
+    from the provider and `taito_state_bucket`; the Go module passes none
+    of that.
+- **Where:** `sections` note in `internal/project/legacy_migrate.go`.
+- **Fix:** add value rendering to `deployments.helm`, or a Bake file
+  generator for images, if projects need the conversion; until then the
+  note stays.
 
 #### Terraform `state` and `backendConfigs` are relative to the module (gap)
 
@@ -248,12 +289,14 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 #### config migrate cannot tell prose with a code extension from a reader (polish)
 
-- **Symptom:** the reader scan of `config migrate` treats every file with
-  a code extension as one that may read a setting, so a prose-like file
-  such as `notes.yaml` or a commented `docs/example.sh` that names a
-  setting keeps it in `legacy.variables`. Only Markdown and other prose
-  extensions, and names such as `README`, are skipped.
-- **Where:** `readerName` and `readerContent` in
+- **Symptom:** the reader scan of `config migrate` ignores comments: `#`
+  lines of shell, YAML, Python, Ruby, Terraform, Dockerfiles and similar
+  files, and `//` lines of JavaScript, TypeScript, Go and HCL, so a
+  commented `docs/example.sh` or a `# …` line of `notes.yaml` no longer
+  keeps a setting. A setting named in plain text of a code file, such as a
+  string in a YAML value or a block comment (`/* */`), still keeps it in
+  `legacy.variables`.
+- **Where:** `readerName`, `readerContent` and `withoutComments` in
   `internal/project/legacy_readers.go`.
 - **Fix:** low priority; the cost is a kept setting, not a lost one.
 

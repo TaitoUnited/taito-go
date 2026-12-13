@@ -14,8 +14,8 @@ because an environment command never acts on `local` unless you name it.
 
 ## Before you start
 
-- The environment is declared under `environments` in `taito.yaml`. Taito does
-  not create environments such as `pr-123` on the fly. See
+- The environment is declared under `environments` in `taito.yaml`, by name
+  or by a pattern, such as `pr-*` for `pr-123`. See
   [Environments and overrides](/concepts/environments/).
 - The infrastructure that the environment runs on exists, such as a
   Kubernetes cluster or a Google Cloud project. See
@@ -208,7 +208,8 @@ See [How CI pipelines call Taito](/guides/ci-cd/overview/).
 ## Troubleshooting
 
 - **`environment "pr-123" is not defined`** Add the environment under
-  `environments` in `taito.yaml`, even as `pr-123: {}`.
+  `environments` in `taito.yaml`, even as `pr-123: {}`, or a pattern such as
+  `"pr-*"` that matches it.
 - **`configure deployments.lifecycle.apply in …/taito.yaml`** The command has
   no workflow. Add the key under `deployments.lifecycle`.
 - **`use --plan to preview workflow "…" with a teardown step`** `--dry-run`

@@ -74,13 +74,22 @@ grep -Fq 'task run' "${sandbox}/preview-help"
 cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-project"
 (
   cd -- "${sandbox}/legacy-project"
-  # The project sets up pr-* environments by name, so --write needs --force.
-  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write > /dev/null 2> "${sandbox}/migrate-refused" && exit 1
-  [[ ! -e taito.yaml ]]
-  grep -Fq 'set up by name would stop working; pass --force' "${sandbox}/migrate-refused"
-  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force 2> "${sandbox}/migrate-report"
+  # The project sets up pr-* environments by name, which become a pattern,
+  # and local runs the Compose file of the docker-compose plugin.
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write 2> "${sandbox}/migrate-report"
+  grep -Fq 'environments.pr-*: from the evaluation of pr-8642, checked against pr-73' "${sandbox}/migrate-report"
+  grep -Fxq '        taito_domain: orders-${env.name}.example.com' taito.yaml
+  grep -Fxq '        server: orders-server' taito.yaml
   "${sandbox}/taito-go" config validate > /dev/null
+  "${sandbox}/taito-go" config explain --env pr-123 | grep -Fq 'pr-*'
+  # --force only replaces taito.yaml; an environment file that no pattern
+  # covers needs --accept-lost-environments.
   "${sandbox}/taito-go" config migrate --write 2> /dev/null && exit 1
+  printf '%s\n' 'taito_domain=stag.example.com' > scripts/taito/env-stag.sh
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force > /dev/null 2> "${sandbox}/migrate-refused" && exit 1
+  grep -Fq 'pass --accept-lost-environments to write it anyway' "${sandbox}/migrate-refused"
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force --accept-lost-environments 2> /dev/null
+  rm scripts/taito/env-stag.sh
   grep -Fq '  taito_default_password: kept in legacy.variables, so it applies to every environment' "${sandbox}/migrate-report"
   grep -Fq 'only the sourced configuration reads them (default_ 2)' "${sandbox}/migrate-report"
   grep -Fxq '  - scripts/extension/audit/taito-plugin.yaml' taito.yaml
@@ -549,7 +558,7 @@ version: 1
 plugins:
   - path: greeter/taito-plugin.yaml
     settings: {greeting: hello}
-    environments: [dev]
+    environments: [dev, "pr-*"]
 legacy:
   project: yaml-project
   plugins: [runtime:dev]
@@ -571,6 +580,13 @@ environments:
     plugins:
       greeter:
         settings: {greeting: hi}
+  # pr-123 runs as dev, with its own database host, as 1.x set it up.
+  "pr-*":
+    extends: dev
+    legacy: {environment: dev, plugins: [runtime]}
+    databases:
+      database:
+        host: pr-db-${env.suffix}
 CONFIG
   cat > greeter/taito-plugin.yaml <<'PLUGIN'
 version: 2
@@ -586,7 +602,7 @@ PLUGIN
   chmod +x greeter/greet
   cat > extension/runtime/status-50 <<'PLUGIN'
 #!/bin/bash -e
-printf '%s\n' "${taito_project}" "${taito_target_env}" "${db_database_type}/${db_database_host}/${db_database_port}" "${link_urls}"
+printf '%s\n' "${taito_project}" "${taito_target_env}" "${taito_env}" "${taito_branch}" "${db_database_type}/${db_database_host}/${db_database_port}" "${link_urls}"
 taito::call_next "$@"
 PLUGIN
   chmod +x extension/runtime/status-50
@@ -595,11 +611,14 @@ PLUGIN
     cd nested
     "${isolated[@]}" taito_mode=ci SSH_AUTH_SOCK=unused \
       "taito_enabled_extensions=${roots}" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
-      "${repo}/legacy/src/taito" -q status:dev
+      "${repo}/legacy/src/taito" -q "status:${1:-dev}"
   )
-  printf '%s\n' yaml-project dev pg/dev-db/5432 'two words' '$(exit 91)' '"greeting":"hi"' > expected
+  printf '%s\n' yaml-project dev dev dev pg/dev-db/5432 'two words' '$(exit 91)' '"greeting":"hi"' > expected
   run_yaml_fixture > received
   diff -u expected received
+  printf '%s\n' yaml-project pr-12 dev dev pg/pr-db-12/5432 'two words' '$(exit 91)' '"greeting":"hi"' > expected-pr
+  run_yaml_fixture pr-12 > received
+  diff -u expected-pr received
   printf '%s\n' 'exit 90' > taito-config.sh
   run_yaml_fixture > received
   diff -u expected received

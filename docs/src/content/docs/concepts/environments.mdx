@@ -131,13 +131,14 @@ remote host, so override such a host under `environments.local`. See
 You can name an environment `dev`, `test`, `stag`, `prod` or anything else
 made of letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 
-`--env` accepts only environments that are defined, and `local`. An
+`--env` accepts only environments that are defined, names that a
+[pattern](#pull-request-and-feature-environments) matches, and `local`. An
 environment that uses the base settings as they are still needs an entry, such
 as `dev: {}`. Otherwise the command stops:
 
 ```text
 taito: environment "pr-123" is not defined
-defined environments: dev, prod; add a new one under environments in taito.yaml
+defined environments: dev, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
 ```
 
 An environment can run on Kubernetes, on Cloud Run, or with Docker Compose
@@ -147,10 +148,45 @@ as `ssh://deploy@app1.example.com`. See
 
 ### Pull request and feature environments
 
-Short-lived environments, such as one per pull request, are not built in, and
-names are literal: there are no patterns such as `pr-*`. Define a fixed set
-of names instead, such as `feat1` and `feat2`, and point their overrides at
-the resources they use.
+A pattern defines short-lived environments whose names CI chooses, such as one
+per pull request. Its key is a prefix that ends in `-`, `.` or `_`, followed by
+`*`: `pr-*` matches `pr-123` and `pr-feature-x`. The settings use
+`${env.name}` for the whole name and `${env.suffix}` for the part that the `*`
+matched:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    kubernetes:
+      context: acme-dev
+      namespace: shop-dev
+  'pr-*':
+    extends: dev
+    kubernetes:
+      namespace: shop-${env.name}
+    databases:
+      app:
+        name: shop_pr_${env.suffix}
+```
+
+`--env pr-123` gets the settings of `dev`, then those of the pattern, with the
+namespace `shop-pr-123` and the database `shop_pr_123`. `extends` names the
+environment that a pattern, or any other environment, starts from; without it,
+the pattern starts from the base settings.
+
+- **An exact name wins.** If `environments` also has `pr-1`, `--env pr-1`
+  uses that entry and not the pattern.
+- **Patterns do not overlap.** Two patterns may not match the same names, so
+  `pr-*` and `pr-x-*` cannot both be defined. A pattern never matches
+  `local`.
+- **Validation covers patterns.** `taito config validate` resolves each
+  pattern with `1` in place of the `*`, such as `pr-1`, and
+  `taito config explain --env pr-123` shows which pattern a name matched.
+
+`${env.name}` works in every environment and in the base settings, where it
+is `local`. Write `$${env.` for a literal `${env.`. See
+[Pull request environments in CI](/guides/ci-cd/pull-request-environments/)
+for the workflow that creates and removes them.
 
 ### Environments that share resources
 

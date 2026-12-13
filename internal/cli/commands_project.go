@@ -109,13 +109,17 @@ func (app *App) configCommands() []*cobra.Command {
 				"the others keep only their differences. ~/.taito/taito-config.sh is read first, unless\n" +
 				"--no-user-config is given.\n\n" +
 				"Databases, with the Cloud SQL proxies that the gcp plugin starts, Cloud Run services, zone settings\n" +
-				"and version 2 plugins get their own sections. Credentials, values that look like secrets, host\n" +
+				"and version 2 plugins get their own sections, and local gets the docker-compose.yaml and services\n" +
+				"that the docker-compose plugin ran. Credentials, values that look like secrets, host\n" +
 				"settings and settings that are empty in every environment are left out; --verbose lists them.\n" +
 				"With --verbose and TAITO_DEBUG=1 it also prints the commands that evaluate taito-config.sh.\n\n" +
+				"Environments that taito-config.sh sets up by name, such as pr-123 for pull requests, become\n" +
+				"patterns, such as pr-*, when the migration finds the logic and taito.yaml reproduces what\n" +
+				"taito-config.sh exports for two sample names; the report lists the rest.\n\n" +
 				"Migrate prints taito.yaml to stdout and a report to stderr. --write writes taito.yaml next to\n" +
-				"taito-config.sh instead. It refuses to replace an existing file, or to write one when\n" +
-				"taito-config.sh sets up environments by name, such as pr-123, which taito.yaml cannot express;\n" +
-				"--force writes it in both cases. To draft taito.yaml without running the script, use\n" +
+				"taito-config.sh instead. It refuses to replace an existing file without --force, and to write\n" +
+				"one that loses environments set up by name, which it could not convert, without\n" +
+				"--accept-lost-environments. To draft taito.yaml without running the script, use\n" +
 				"'taito config import'.",
 			example: examples(
 				"# Print taito.yaml and review the report on stderr",
@@ -129,7 +133,9 @@ func (app *App) configCommands() []*cobra.Command {
 				flags.StringVar(&migrate.file, "file", "", "the taito-config.sh to migrate (default: the nearest one)")
 				flags.StringSliceVarP(&migrate.environments, "env", "e", nil, "migrate only these environments (comma-separated)")
 				flags.BoolVar(&migrate.write, "write", false, "write taito.yaml instead of printing it")
-				flags.BoolVar(&migrate.force, "force", false, "with --write, replace an existing taito.yaml and write despite environments set up by name")
+				flags.BoolVar(&migrate.force, "force", false, "with --write, replace an existing taito.yaml")
+				flags.BoolVar(&migrate.acceptLost, "accept-lost-environments", false,
+					"with --write, write taito.yaml although environments that taito-config.sh sets up by name stop working")
 				flags.BoolVar(&migrate.alone, "no-user-config", false, "do not source ~/.taito/taito-config.sh first")
 			},
 			run: func(cmd *cobra.Command, _ []string) error {

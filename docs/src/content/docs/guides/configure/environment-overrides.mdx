@@ -159,19 +159,30 @@ environments:
 
 ### Feature and pull request environments
 
-There are no wildcard environments: `--env pr-123` fails with
-`environment "pr-123" is not defined`. Define a fixed pool of environments,
-such as `feat1` and `feat2`, and give each its own namespace and links:
+Give environments whose names CI chooses, such as `pr-123`, one entry with a
+pattern. Start it from the environment it resembles with `extends`, and put
+the name in what must differ with `${env.name}` or `${env.suffix}`:
 
-```yaml title="taito.yaml"
+```yaml title="taito.yaml" {6-12}
 environments:
-  feat1:
+  dev:
     kubernetes:
-      namespace: example-feat1
-  feat2:
+      context: example-dev
+      namespace: example-dev
+  'pr-*':
+    extends: dev
     kubernetes:
-      namespace: example-feat2
+      namespace: example-${env.name}
+    links:
+      web:
+        url: https://${env.name}.dev.example.com
 ```
+
+`--env pr-123` runs in the namespace `example-pr-123` of the dev cluster. To
+check a name
+before CI uses it, run `taito config explain --env pr-123`. See
+[Pull request and feature environments](/concepts/environments/#pull-request-and-feature-environments)
+for the rules.
 
 ### A canary next to production
 
@@ -195,7 +206,11 @@ environments:
 ## Troubleshooting
 
 - **`environment "NAME" is not defined`** Add the environment under
-  `environments`, even as `NAME: {}`.
+  `environments`, even as `NAME: {}`, or a pattern that matches it.
+- **`patterns "A" and "B" both match names such as …`** Give each pattern a
+  prefix that does not start with the other's, such as `pr-*` and `feat-*`.
+- **`${env.suffix} is only set in the settings of an environment pattern`** Use
+  `${env.name}` outside a pattern.
 - **`environment "NAME" cannot set version`** Remove `version` from the
   environment. Only the top level sets it.
 - **An error names an environment that you did not select.** You ran

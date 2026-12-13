@@ -17,6 +17,7 @@ Environments can override the section; see [environments](/reference/config/envi
 | --- | --- | --- | --- | --- |
 | `project` | string | - | - | The project name, `taito_project` of the Bash runtime. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `organization` | string | - | - | The organization of the project, `taito_organization` of the Bash runtime. |
+| `environment` | string | - | the name of the environment | Taito\_env of the Bash runtime when it differs from the name of the environment, such as `dev` for PR environments that share the resources of dev, as 1.x projects set up in `taito-config.sh`. `taito_target_env` stays the name given with `--env`. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `plugins` | list of strings | - | - | Lists the Bash plugins of the project in the order that they run, such as `docker` or `gcp-db:-local`. Items: letters, digits and `_ . / ~ # @ : -`, starting with a letter or digit. |
 | `variables` | map of strings | - | - | Other settings of the Bash runtime and its plugins, such as `taito_vc_repository`, by variable name. Names: a lowercase Bash setting such as `taito_vc_repository`; not one that the runtime sets, such as `taito_env`, `taito_project`, `taito_plugins` or `taito_go_*`. |
 
@@ -28,6 +29,7 @@ The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get
 | --- | --- |
 | `legacy.project` | `taito_project` |
 | `legacy.organization` | `taito_organization` |
+| `legacy.environment` | `taito_env` |
 | `legacy.plugins` | `taito_plugins` |
 | `legacy.variables` | `NAME` |
 

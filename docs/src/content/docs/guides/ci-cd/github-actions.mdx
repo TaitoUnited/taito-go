@@ -370,8 +370,9 @@ Teardown needs `--yes`, because the job has no terminal:
 - run: taito environment destroy --env "$ENV" --yes
 ```
 
-The environment must be declared under `environments` in `taito.yaml`. Taito
-has no pull request or other temporary environments.
+The environment must be declared under `environments` in `taito.yaml`, by
+name or by a pattern such as `pr-*`; see
+[Pull request environments in CI](/guides/ci-cd/pull-request-environments/).
 
 ## Troubleshooting
 

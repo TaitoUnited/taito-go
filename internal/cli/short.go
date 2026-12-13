@@ -136,7 +136,7 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 		return nil, true, UsageError{Command: rootName + " " + name, Err: fmt.Errorf(format, values...)}
 	}
 
-	target, env, err := shortAddress(address, file.Environments())
+	target, env, err := shortAddress(address, file)
 
 	// A name that is no task of the project is a command of the other
 	// route, whatever its address looks like.
@@ -455,7 +455,7 @@ func (app *App) shortOpen(root *cobra.Command, args []string) []string {
 	switch _, global := globalEnvironment(root, globals); {
 	case env == "local" && !global:
 		return slices.Concat(globals, []string{"open", link})
-	case slices.Contains(file.Environments(), env) && !global:
+	case file.Defines(env) && !global:
 		return slices.Concat(globals, []string{"open", "--env", env, link})
 	default:
 		return args
@@ -500,7 +500,7 @@ func shortEnvironment(words []string, env string, task bool) []string {
 // shortAddress splits the address of a short command, [TARGET][:ENV], by
 // what its parts name: an environment of the project, or a target. The
 // environment local is that of the commands without one.
-func shortAddress(address string, environments []string) (target, env string, err error) {
+func shortAddress(address string, file project.File) (target, env string, err error) {
 	if address == "" {
 		return "", "", nil
 	}
@@ -511,7 +511,7 @@ func shortAddress(address string, environments []string) (target, env string, er
 		switch {
 		case part == "":
 			return "", "", errors.New("the address has an empty part; use NAME[:TARGET][:ENV]")
-		case part == "local" || slices.Contains(environments, part):
+		case file.Defines(part):
 			if env != "" || local {
 				return "", "", fmt.Errorf("the address names two environments; use NAME[:TARGET][:ENV]")
 			}
@@ -521,7 +521,7 @@ func shortAddress(address string, environments []string) (target, env string, er
 			}
 		case target != "":
 			return "", "", fmt.Errorf("%q is not an environment of the project (%s); use NAME[:TARGET][:ENV]",
-				part, strings.Join(slices.Concat([]string{"local"}, environments), ", "))
+				part, strings.Join(slices.Concat([]string{"local"}, file.Environments(), file.Patterns()), ", "))
 		default:
 			target = part
 		}

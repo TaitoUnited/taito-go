@@ -200,7 +200,7 @@ func TestConvertLegacy(t *testing.T) {
 	runs["local"].Variables["taito_plugins"] = "docker-compose"
 	runs["local"].Variables["taito_zone"] = ""
 
-	migration, err := convertLegacy(migrator{directory: root, listed: []string{"dev", "prod"}}, runs)
+	migration, err := convertWithPatterns(migrator{directory: root, listed: []string{"dev", "prod"}}, runs)
 
 	if err != nil || migration.Problem != nil {
 		t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
@@ -244,7 +244,7 @@ func TestLocalTurnsOffRemoteSections(t *testing.T) {
 	convert := func(runs map[string]LegacyRun, listed ...string) Migration {
 		t.Helper()
 
-		migration, err := convertLegacy(migrator{directory: t.TempDir(), listed: listed}, runs)
+		migration, err := convertWithPatterns(migrator{directory: t.TempDir(), listed: listed}, runs)
 
 		if err != nil || migration.Problem != nil {
 			t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
@@ -359,15 +359,12 @@ func TestMigrateLegacyProject(t *testing.T) {
 		t.Errorf("dropped %v", dropped)
 	}
 
-	// The configuration sets up pr-* environments, which taito.yaml cannot
-	// express; pr-1 is evaluated as a sample.
+	// The configuration sets up pr-* environments by name, which become a
+	// pattern; see below.
 	for subject, want := range map[string]string{
 		"kubernetes": "kubernetes.context", "environments": "a command without --env runs in local", "taito_state_path": "relative",
-		"scripts/taito/config/main.sh": "against pr-*", "pr-1": "differs from dev in link_urls, taito_app_url, taito_domain",
 		"taito_default_password": "applies to every environment, as in 1.x",
-		"sections": "compose (docker-compose plugin; the Go compose commands run in local, or on a server in an environment that sets " +
-			"compose.host, and give Docker Compose the legacy.variables of the environment, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables), images (docker plugin or " +
-			"docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand",
+		"sections":               "add images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand",
 	} {
 		if !strings.Contains(reviews[subject], want) {
 			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
@@ -376,7 +373,7 @@ func TestMigrateLegacyProject(t *testing.T) {
 
 	// The Go commands accept local only; the compatibility runtime also
 	// accepts zone (definedEnvironment in internal/bridge).
-	if want := "(such as pr-123), other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in"; !strings.Contains(reviews["environments"], want) {
+	if want := "(such as pr-* for pr-123), other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in"; !strings.Contains(reviews["environments"], want) {
 		t.Errorf("review note environments = %q, want %q", reviews["environments"], want)
 	}
 
@@ -389,8 +386,7 @@ func TestMigrateLegacyProject(t *testing.T) {
 		}
 	}
 
-	for _, subject := range []string{"kubernetes", "environments", "taito_state_path", "scripts/taito/config/main.sh", "pr-1",
-		"taito_default_password", "sections"} {
+	for _, subject := range []string{"kubernetes", "environments", "taito_state_path", "taito_default_password", "sections"} {
 		delete(reviews, subject)
 	}
 
@@ -413,8 +409,28 @@ func TestMigrateLegacyProject(t *testing.T) {
 		t.Errorf("unexpected review notes %v", reviews)
 	}
 
-	if !slices.Equal(migration.Patterns, []string{"scripts/taito/config/main.sh"}) {
-		t.Errorf("patterns %v", migration.Patterns)
+	if !slices.Equal(migration.Patterns, []string{"pr-*"}) || len(migration.Lost) > 0 {
+		t.Errorf("patterns %v, lost %v", migration.Patterns, migration.Lost)
+	}
+
+	if !slices.ContainsFunc(migration.Notes, func(note MigrationNote) bool {
+		return note.Kind == NoteMapped && note.Subject == "environments.pr-*" && strings.Contains(note.Message, "checked against pr-73")
+	}) {
+		t.Errorf("no note on the pr-* pattern: %+v", migration.Notes)
+	}
+
+	// local gets the Compose file and services of the docker-compose plugin.
+	if want := "    compose:\n      files:\n        - docker-compose.yaml\n      targets:\n        database: orders-database\n" +
+		"        server: orders-server\n"; !strings.Contains(string(migration.YAML), want) {
+		t.Errorf("taito.yaml lacks %q:\n%s", want, migration.YAML)
+	}
+
+	// The pattern writes the name as a variable, and taito_env as
+	// legacy.environment.
+	for _, line := range []string{"  pr-*:\n", "      environment: dev\n", "        taito_domain: orders-${env.name}.example.com\n"} {
+		if !strings.Contains(string(migration.YAML), line) {
+			t.Errorf("taito.yaml lacks %q:\n%s", line, migration.YAML)
+		}
 	}
 
 	// taito_default_password is a literal local default of the project
@@ -549,7 +565,63 @@ func TestMigrateLegacyProject(t *testing.T) {
 		}
 	}
 
+	checkPatternEnvironment(t, file, evaluator, dropped)
 	checkRemoteSectionsAddedLater(t, root, migration.YAML)
+}
+
+// checkPatternEnvironment compares what taito.yaml exports for pr-123, a
+// name that neither sample of the migration used, with what the shell
+// produces for it.
+func checkPatternEnvironment(t *testing.T, file File, evaluator LegacyEvaluator, dropped map[string]bool) {
+	t.Helper()
+
+	config, err := file.Resolve("pr-123")
+
+	if err != nil || config.Pattern != "pr-*" {
+		t.Fatalf("pr-123: %+v, %v", config, err)
+	}
+
+	exported, err := config.BashVariables(file.Environments())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	run, err := evaluator.Evaluate(context.Background(), "pr-123")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if run.Variables["taito_env"] != "dev" || exported["taito_env"] != "dev" || exported["taito_domain"] != "orders-pr-123.example.com" {
+		t.Errorf("pr-123: shell taito_env %q, exported %v", run.Variables["taito_env"], exported)
+	}
+
+	for name, value := range run.Variables {
+		switch {
+		case !LegacyVariable(name) || credentialSetting(name) || name == "taito_host_uname" || dropped[name]:
+		case name == "taito_plugins":
+			plugins := slices.DeleteFunc(strings.Fields(value), func(plugin string) bool { return plugin == "audit" })
+
+			if !slices.Equal(plugins, strings.Fields(exported[name])) {
+				t.Errorf("pr-123: %s = %q, shell %q", name, exported[name], value)
+			}
+		case name == "taito_databases":
+			if !slices.Equal(strings.Fields(value), strings.Fields(exported[name])) {
+				t.Errorf("pr-123: %s = %q, shell %q", name, exported[name], value)
+			}
+		case name == "link_urls":
+			if !sameLinkURLs(exported[name], value) {
+				t.Errorf("pr-123: %s = %q, shell %q", name, exported[name], value)
+			}
+		case name == "taito_state_path":
+			if exported[name] != "state/dev" {
+				t.Errorf("pr-123: %s = %q", name, exported[name])
+			}
+		case exported[name] != value:
+			t.Errorf("pr-123: %s = %q, shell %q", name, exported[name], value)
+		}
+	}
 }
 
 // checkRemoteSectionsAddedLater adds the remote sections to the base
@@ -673,7 +745,7 @@ func TestLinkPlaceholders(t *testing.T) {
 		runs[environment] = LegacyRun{Variables: map[string]string{"taito_project": "orders", "link_urls": text}}
 	}
 
-	migration, err := convertLegacy(migrator{directory: t.TempDir(), listed: []string{"dev"}}, runs)
+	migration, err := convertWithPatterns(migrator{directory: t.TempDir(), listed: []string{"dev"}}, runs)
 
 	if err != nil || migration.Problem != nil || !strings.Contains(string(migration.YAML), "description: Application\n") {
 		t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
@@ -729,7 +801,7 @@ func TestCloudSQLProxy(t *testing.T) {
 	runs["local"].Variables["db_database_external_port"] = "6000"
 	runs["prod"].Variables["db_database_external_port"] = "6001"
 
-	migration, err := convertLegacy(migrator{directory: root, listed: []string{"dev", "prod"}}, runs)
+	migration, err := convertWithPatterns(migrator{directory: root, listed: []string{"dev", "prod"}}, runs)
 
 	if err != nil || migration.Problem != nil {
 		t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)

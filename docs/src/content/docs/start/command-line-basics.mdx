@@ -77,12 +77,12 @@ Run 'taito deploy --help' for usage.
 ```
 
 `--env local` selects the same settings and may reach a provider, such as a
-local Kubernetes cluster. Any other environment that `taito.yaml` does not
-define is an error:
+local Kubernetes cluster. Any other environment that `taito.yaml` neither
+defines nor matches with a pattern, such as `pr-*`, is an error:
 
 ```text
 taito: environment "pr-123" is not defined
-defined environments: dev, prod; add a new one under environments in taito.yaml
+defined environments: dev, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
 ```
 
 See [Environments and overrides](/concepts/environments/).

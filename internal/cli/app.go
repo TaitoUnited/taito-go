@@ -559,8 +559,8 @@ func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// isEnvironment reports whether name is local or an environment of
-// taito.yaml.
+// isEnvironment reports whether name is local, an environment of
+// taito.yaml or a name that one of its patterns matches.
 func (app *App) isEnvironment(name string) bool {
 	if name == "local" {
 		return true
@@ -568,7 +568,7 @@ func (app *App) isEnvironment(name string) bool {
 
 	file, err := app.load()
 
-	return err == nil && slices.Contains(file.Environments(), name)
+	return err == nil && file.Defines(name)
 }
 
 // givenOptions renders the options given to cmd, for a corrected command

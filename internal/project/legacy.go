@@ -18,6 +18,11 @@ type LegacyConfig struct {
 	// Organization is the organization of the project, taito_organization
 	// of the Bash runtime.
 	Organization string `yaml:"organization,omitempty"`
+	// Environment is taito_env of the Bash runtime when it differs from the
+	// name of the environment, such as `dev` for PR environments that
+	// share the resources of dev, as 1.x projects set up in
+	// taito-config.sh. taito_target_env stays the name given with --env.
+	Environment string `yaml:"environment,omitempty" schema:"pattern=name" default:"the name of the environment"`
 	// Plugins lists the Bash plugins of the project in the order that they
 	// run, such as `docker` or `gcp-db:-local`.
 	Plugins []string `yaml:"plugins,omitempty" schema:"items=legacyPlugin"`
@@ -38,6 +43,10 @@ func (settings *LegacyConfig) validate() error {
 
 	if settings.Project != "" && !ValidName(settings.Project) {
 		problems = append(problems, entry(errors.New("invalid project name"), "legacy", "project"))
+	}
+
+	if settings.Environment != "" && !ValidName(settings.Environment) {
+		problems = append(problems, entry(fmt.Errorf("invalid environment name %q", settings.Environment), "legacy", "environment"))
 	}
 
 	for _, plugin := range settings.Plugins {
@@ -90,6 +99,10 @@ func (config Effective) BashVariables(environments []string) (map[string]string,
 
 	if settings.Organization != "" {
 		variables["taito_organization"] = settings.Organization
+	}
+
+	if settings.Environment != "" {
+		variables["taito_env"] = settings.Environment
 	}
 
 	// legacy.variables keeps the order of taito_environments, and leaves

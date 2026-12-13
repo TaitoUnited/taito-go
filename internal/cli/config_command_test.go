@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -12,10 +13,12 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
-// TestMigrateRefusesEnvironmentPatterns does not write taito.yaml without
-// --force when taito-config.sh sets up environments by name, such as pr-1,
-// which taito.yaml cannot express.
-func TestMigrateRefusesEnvironmentPatterns(t *testing.T) {
+// migrateProject runs config migrate on a taito-config.sh that sets up
+// pr-* environments by name, whose taito_domain domain makes from the name
+// of the environment.
+func migrateProject(t *testing.T, domain func(environment string) string) (string, func(args ...string) result) {
+	t.Helper()
+
 	directory := t.TempDir()
 	config := filepath.Join(directory, "taito-config.sh")
 
@@ -33,12 +36,12 @@ func TestMigrateRefusesEnvironmentPatterns(t *testing.T) {
 			}
 		}
 
-		settings := "taito_project=orders\x00taito_environments=dev prod\x00taito_domain=orders-" + environment + ".example.com\x00"
+		settings := "taito_project=orders\x00taito_environments=dev prod\x00taito_domain=" + domain(environment) + "\x00"
 
 		return "PWD=/\x00\x00PWD=/\x00\x00" + settings + "\x00" + config + "\x00\x00"
 	}
 
-	migrate := func(args ...string) result {
+	return filepath.Join(directory, "taito.yaml"), func(args ...string) result {
 		var stdout, stderr bytes.Buffer
 
 		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
@@ -46,12 +49,44 @@ func TestMigrateRefusesEnvironmentPatterns(t *testing.T) {
 
 		return result{stdout.String(), stderr.String(), err, runner}
 	}
+}
 
-	target := filepath.Join(directory, "taito.yaml")
+// TestMigrateWritesEnvironmentPatterns writes the pr-* environments of
+// taito-config.sh as a pattern, and needs --force only to replace an
+// existing taito.yaml.
+func TestMigrateWritesEnvironmentPatterns(t *testing.T) {
+	target, migrate := migrateProject(t, func(environment string) string { return "orders-" + environment + ".example.com" })
 	out := migrate("--write")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "--force") || !strings.Contains(out.stderr, "Warning: taito-config.sh set up environments") ||
-		!strings.Contains(out.stderr, "pr-1: this sample of pr-* differs from dev in taito_domain") {
+	if out.err != nil || !strings.Contains(out.stderr, "environments.pr-*: from the evaluation of pr-8642, checked against pr-73") ||
+		strings.Contains(out.stderr, "Warning:") {
+		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
+	}
+
+	if data, err := os.ReadFile(target); err != nil || !strings.Contains(string(data), "taito_domain: orders-${env.name}.example.com") {
+		t.Fatalf("taito.yaml: %v\n%s", err, data)
+	}
+
+	if out := migrate("--write", "--accept-lost-environments"); out.err == nil || !strings.Contains(out.err.Error(), "use --force to replace it") {
+		t.Fatalf("replace without --force: %v", out.err)
+	}
+
+	if out := migrate("--write", "--force"); out.err != nil {
+		t.Fatalf("migrate --write --force: %v\n%s", out.err, out.stderr)
+	}
+}
+
+// TestMigrateRefusesLostEnvironments does not write taito.yaml without
+// --accept-lost-environments when the pr-* environments of taito-config.sh
+// cannot be written as a pattern, here because the domain has the length
+// of the name; --force does not accept the loss.
+func TestMigrateRefusesLostEnvironments(t *testing.T) {
+	target, migrate := migrateProject(t, func(environment string) string { return strconv.Itoa(len(environment)) + ".example.com" })
+	out := migrate("--write", "--force")
+
+	if out.err == nil || !strings.Contains(out.err.Error(), "--accept-lost-environments") ||
+		!strings.Contains(out.stderr, "Warning: taito-config.sh set up environments by name that the migration could not convert") ||
+		!strings.Contains(out.stderr, "environments.pr-*: not converted to a pattern: the settings of pr-8642 and pr-73 differ in more than the name") {
 		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
 	}
 
@@ -63,10 +98,10 @@ func TestMigrateRefusesEnvironmentPatterns(t *testing.T) {
 		t.Fatalf("print: %v\n%s", out.err, out.stderr)
 	}
 
-	out = migrate("--write", "--force")
+	out = migrate("--write", "--accept-lost-environments")
 
 	if out.err != nil || !strings.Contains(out.stderr, "Taito CLI 1.x and the taito-cli CI images still read taito-config.sh") {
-		t.Fatalf("migrate --write --force: %v\n%s", out.err, out.stderr)
+		t.Fatalf("migrate --write --accept-lost-environments: %v\n%s", out.err, out.stderr)
 	}
 
 	if _, err := os.Stat(target); err != nil {

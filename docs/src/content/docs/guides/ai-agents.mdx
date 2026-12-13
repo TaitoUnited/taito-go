@@ -134,9 +134,10 @@ and answer `does not support --plan`.
   `database migrate` actions pass everything after the target to the tool, so
   write `taito task run --env dev smoke-test`, not
   `taito task run smoke-test --env dev`.
-- **Environments must be declared** under `environments` in `taito.yaml`.
-  There are no automatic pull request or feature environments; an undeclared
-  name fails with `environment "NAME" is not defined`.
+- **Environments must be declared** under `environments` in `taito.yaml`,
+  by name or by a pattern such as `pr-*`; a name that neither defines fails
+  with `environment "NAME" is not defined`. `taito config explain --env NAME`
+  shows which entry a name selects.
 - **Tools run in the tools image**, which needs Docker, or on the host in
   host mode. There, a missing tool is reported by `taito doctor`, not
   installed by Taito.

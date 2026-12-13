@@ -150,12 +150,16 @@ func (app *App) validateExtensions(file project.File) error {
 		names = append(names, project.LocalEnvironment)
 	}
 
+	for _, pattern := range file.Patterns() {
+		names = append(names, project.SampleEnvironment(pattern))
+	}
+
 	for _, name := range names {
 		var config project.Effective
 		var err error
 
 		if name == "" {
-			config, err = file.ResolveBase()
+			config, err = file.ResolveBase("")
 		} else {
 			config, err = file.Resolve(name)
 		}

@@ -176,6 +176,7 @@ func patternOf(owner reflect.Type, name string) pattern {
 
 var projectPatternTexts = map[string]string{
 	"name":           "letters, digits, `.`, `_` and `-`, starting with a letter or digit",
+	"environment":    "an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`",
 	"variable":       "an environment variable name: letters, digits and `_`, not starting with a digit",
 	"dnsLabel":       "a lowercase DNS label: lowercase letters, digits and `-`, starting and ending with a letter or digit",
 	"composeProject": "lowercase letters, digits, `_` and `-`, starting with a letter or digit",

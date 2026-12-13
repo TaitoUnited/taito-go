@@ -104,9 +104,13 @@ type Task struct {
 // File is a project configuration whose base settings are valid. Environments
 // are validated when they are resolved, or all at once by Validate.
 type File struct {
-	Path         string
-	root         *yaml.Node
+	Path string
+	root *yaml.Node
+	// environments holds the entries of the environments section, by
+	// environment name or pattern, such as pr-*.
 	environments map[string]*yaml.Node
+	// extends holds the environment that each entry extends, if any.
+	extends map[string]string
 	// pluginOverlays holds environments.ENV.plugins, which is not merged
 	// like the rest of an environment: plugins is a list.
 	pluginOverlays map[string]*yaml.Node
@@ -131,6 +135,10 @@ type Effective struct {
 	Path        string
 	Directory   string
 	Environment string
+	// Pattern is the entry of the environments section that Environment
+	// matched, such as pr-* for pr-123, or empty for an environment that
+	// taito.yaml names.
+	Pattern string
 	// Implicit reports that the command named no environment, so that
 	// Environment is LocalEnvironment by default. Such a command never
 	// reaches a remote provider; see RemoteStore and Database.RemoteProxy.
@@ -208,7 +216,8 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, fmt.Errorf("%s: %w", path, err)
 	}
 
-	file := File{Path: path, environments: map[string]*yaml.Node{}, pluginOverlays: map[string]*yaml.Node{}, options: options}
+	file := File{Path: path, environments: map[string]*yaml.Node{}, extends: map[string]string{}, pluginOverlays: map[string]*yaml.Node{},
+		options: options}
 
 	if document.Kind != yaml.MappingNode {
 		return File{}, file.report("", nil, positioned(document, errors.New("the configuration must be a mapping")))
@@ -243,7 +252,15 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, file.report("", nil, err)
 	}
 
-	base, err := file.decode("", file.root)
+	// The base configuration alone is checked as local, the environment
+	// that it is without overrides.
+	node, substituted := environmentName{name: LocalEnvironment}.substitute(file.root)
+
+	if err := errors.Join(substituted...); err != nil {
+		return File{}, file.report("", nil, err)
+	}
+
+	base, err := file.decode("", node)
 
 	if err != nil {
 		return File{}, err
@@ -257,11 +274,11 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, err
 	}
 
-	if err := file.validate("", "", file.root, base); err != nil {
+	if err := file.validate("", "", node, base); err != nil {
 		return File{}, err
 	}
 
-	if _, err := file.resolvePlugins(""); err != nil {
+	if _, err := file.resolvePlugins("", nil, environmentName{name: LocalEnvironment}); err != nil {
 		return File{}, file.report("", nil, err)
 	}
 
@@ -281,12 +298,21 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 
 	var problems []error
 
+	keys := map[string]*yaml.Node{}
+
 	for index := 0; index+1 < len(node.Content); index += 2 {
 		key, value := node.Content[index], dereference(node.Content[index+1])
 
 		switch {
-		case !ValidName(key.Value):
-			problems = append(problems, positioned(key, fmt.Errorf("invalid environment name %q", key.Value)))
+		case key.Value == "*":
+			problems = append(problems, positioned(key, fmt.Errorf("invalid environment pattern %q: a pattern needs a prefix before its *, "+
+				"such as pr-*", key.Value)))
+
+			continue
+		case !environmentKey.MatchString(key.Value):
+			problems = append(problems, positioned(key, fmt.Errorf("invalid environment name %q: use a name, or for a pattern a prefix "+
+				"that ends in -, . or _ and a trailing *, such as pr-*", key.Value)))
+
 			continue
 		case file.environments[key.Value] != nil:
 			problems = append(problems, positioned(key, fmt.Errorf("environment %q is defined more than once", key.Value)))
@@ -302,6 +328,19 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 			if field, _ := walk(value, []string{name}); field != nil {
 				problems = append(problems, positioned(field, fmt.Errorf("environment %q cannot set %s", key.Value, name)))
 			}
+		}
+
+		if index := keyIndex(value, "extends"); index >= 0 {
+			target := dereference(value.Content[index+1])
+			value = &yaml.Node{Kind: value.Kind, Tag: value.Tag, Line: value.Line, Column: value.Column,
+				Content: slices.Delete(slices.Clone(value.Content), index, index+2)}
+
+			if target.Kind != yaml.ScalarNode || target.ShortTag() != "!!str" || !environmentKey.MatchString(target.Value) {
+				problems = append(problems, positioned(target, fmt.Errorf("environment %q: extends must name an environment", key.Value)))
+				continue
+			}
+
+			file.extends[key.Value] = target.Value
 		}
 
 		if index := keyIndex(value, "plugins"); index >= 0 {
@@ -320,9 +359,10 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 		}
 
 		file.environments[key.Value] = value
+		keys[key.Value] = key
 	}
 
-	return problems
+	return append(problems, file.checkEnvironments(keys)...)
 }
 
 // LocalEnvironment is the environment of a command that names none.
@@ -330,17 +370,19 @@ const LocalEnvironment = "local"
 
 // Resolve merges the named environment onto the base configuration and
 // validates the result. An empty name is LocalEnvironment, which needs no
-// entry under environments: without one it is the base configuration.
+// entry under environments: without one it is the base configuration. A
+// name that taito.yaml does not define resolves through the pattern that
+// matches it, such as pr-* for pr-123.
 func (file File) Resolve(name string) (Effective, error) {
 	implicit := name == ""
 	name = cmp.Or(name, LocalEnvironment)
-	overlay, found := file.environments[name]
+	key, found := file.match(name)
 
 	if !found && name != LocalEnvironment {
 		return Effective{}, file.undefinedEnvironment(name)
 	}
 
-	config, err := file.resolve(name, overlay)
+	config, err := file.resolve(name, key)
 	config.Implicit = implicit && err == nil
 
 	return config, err
@@ -349,19 +391,34 @@ func (file File) Resolve(name string) (Effective, error) {
 // ResolveBase resolves the base configuration, without the overrides of
 // any environment, for the compatibility runtime, which runs a command
 // for an environment that taito.yaml does not define, such as zone, with
-// it. Its Environment is empty.
-func (file File) ResolveBase() (Effective, error) {
-	return file.resolve("", nil)
+// it. name is what ${env.name} stands for, local when it is empty. Its
+// Environment is empty.
+func (file File) ResolveBase(name string) (Effective, error) {
+	config, err := file.resolve(cmp.Or(name, LocalEnvironment), "")
+	config.Environment = ""
+
+	return config, err
 }
 
-// resolve merges overlay, the overrides of environment name, onto the base
-// configuration. The problems of a configuration without overrides were
-// found where the base configuration is, so they name no environment.
-func (file File) resolve(name string, overlay *yaml.Node) (Effective, error) {
-	node, label := file.root, ""
+// resolve merges the overrides of key, the entry of the environments
+// section that environment name resolves to, onto the base configuration.
+// The problems of a configuration without overrides were found where the
+// base configuration is, so they name no environment.
+func (file File) resolve(name, key string) (Effective, error) {
+	chain := file.chain(key)
+	vars := environmentName{name: name}
+	node, problems := vars.substitute(file.root)
+	label := ""
 
-	if overlay != nil {
-		node, label = merge(file.root, overlay), name
+	for _, entry := range chain {
+		overlay, errs := file.variables(name, entry).substitute(file.environments[entry])
+		node, label = merge(node, overlay), name
+
+		problems = append(problems, errs...)
+	}
+
+	if err := errors.Join(problems...); err != nil {
+		return Effective{}, file.report(label, nil, err)
 	}
 
 	data, err := file.decode(label, node)
@@ -374,7 +431,7 @@ func (file File) resolve(name string, overlay *yaml.Node) (Effective, error) {
 		return Effective{}, err
 	}
 
-	plugins, err := file.resolvePlugins(name)
+	plugins, err := file.resolvePlugins(name, chain, vars)
 
 	if err != nil {
 		return Effective{}, file.report(name, nil, err)
@@ -399,8 +456,10 @@ func (file File) resolve(name string, overlay *yaml.Node) (Effective, error) {
 			resolved.Sources = append(resolved.Sources, "tasks."+taskName)
 		}
 
-		if key, complete := walk(overlay, []string{"tasks", taskName}); complete && key != nil {
-			resolved.Sources = append(resolved.Sources, "environments."+name+".tasks."+taskName)
+		for _, entry := range chain {
+			if found, complete := walk(file.environments[entry], []string{"tasks", taskName}); complete && found != nil {
+				resolved.Sources = append(resolved.Sources, "environments."+entry+".tasks."+taskName)
+			}
 		}
 
 		tasks[taskName] = resolved
@@ -410,6 +469,7 @@ func (file File) resolve(name string, overlay *yaml.Node) (Effective, error) {
 		Path:          file.Path,
 		Directory:     filepath.Dir(file.Path),
 		Environment:   name,
+		Pattern:       file.PatternOf(name),
 		Version:       data.Version,
 		CloudRun:      data.CloudRun,
 		Databases:     data.Databases,
@@ -428,8 +488,9 @@ func (file File) resolve(name string, overlay *yaml.Node) (Effective, error) {
 	}, nil
 }
 
-// Validate resolves every environment, and local when it is not defined,
-// and reports all problems at once.
+// Validate resolves every environment, local when it is not defined, and
+// each pattern with its sample name, such as pr-1 for pr-*, and reports
+// all problems at once.
 func (file File) Validate() error {
 	var problems []error
 
@@ -437,6 +498,12 @@ func (file File) Validate() error {
 
 	if !slices.Contains(names, LocalEnvironment) {
 		names = append(names, LocalEnvironment)
+	}
+
+	for _, pattern := range file.Patterns() {
+		if sample := SampleEnvironment(pattern); file.PatternOf(sample) == pattern {
+			names = append(names, sample)
+		}
 	}
 
 	for _, name := range names {
@@ -448,14 +515,16 @@ func (file File) Validate() error {
 	return errors.Join(problems...)
 }
 
+// Environments lists the environments that taito.yaml defines by name,
+// sorted, without the patterns.
 func (file File) Environments() []string {
-	return slices.Sorted(maps.Keys(file.environments))
+	return slices.DeleteFunc(file.keys(), IsEnvironmentPattern)
 }
 
 // undefinedEnvironment reports that name is not an environment of the
 // file, with the closest one and the ones it defines.
 func (file File) undefinedEnvironment(name string) error {
-	return UndefinedEnvironment(name, file.Environments())
+	return UndefinedEnvironment(name, file.keys())
 }
 
 // UndefinedEnvironment reports that name is not one of the environments
@@ -466,8 +535,8 @@ func UndefinedEnvironment(name string, environments []string) error {
 		return fmt.Errorf("environment %q is not defined: %s defines no environments; add it under environments", name, ConfigName)
 	}
 
-	return fmt.Errorf("environment %q is not defined%s\ndefined environments: %s; add a new one under environments in %s",
-		name, suggestion(name, environments), strings.Join(environments, ", "), ConfigName)
+	return fmt.Errorf("environment %q is not defined%s\ndefined environments: %s; add a new one, or a pattern such as pr-*, "+
+		"under environments in %s", name, suggestion(name, environments), strings.Join(environments, ", "), ConfigName)
 }
 
 func (file File) decode(environment string, node *yaml.Node) (config, error) {

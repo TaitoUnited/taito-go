@@ -418,9 +418,11 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		"taito refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), "+
 		"other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in"+localOff, "")
 	m.noteEnvironmentLogic(written, m.rejected)
-	m.noteSections(kept, environments[reference])
+	scaffold := m.noteSections(kept, environments[reference])
 
-	migration := Migration{Environments: environments, YAML: data.Bytes(), Problem: problem, Patterns: written,
+	// The drafts are comments, so the configuration that verify loaded is
+	// what the commands read.
+	migration := Migration{Environments: environments, YAML: append(data.Bytes(), scaffold...), Problem: problem, Patterns: written,
 		Lost: m.logic.unconverted(written)}
 	migration.Notes = m.collect(environments)
 
@@ -1384,8 +1386,10 @@ const guideComposeVariables = "https://taitounited.github.io/taito-go/providers/
 
 // noteSections lists the sections that the Go commands read and that the
 // migration does not write, from the plugins that some environment enables
-// and the settings. base is the environment of the base configuration.
-func (m *migrator) noteSections(kept map[string]map[string]string, base string) {
+// and the settings, and returns the drafts of images and deployments as
+// comments for the end of taito.yaml. base is the environment of the base
+// configuration.
+func (m *migrator) noteSections(kept map[string]map[string]string, base string) string {
 	plugins := map[string]bool{}
 	secrets := false
 
@@ -1410,12 +1414,21 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 			guideComposeVariables+")")
 	}
 
+	scaffold := sectionScaffold(m.directory, kept[base], plugins)
+	drafted := func(section string) string {
+		if strings.Contains(scaffold, "\n# "+section+":\n") {
+			return "; drafted as comments at the end of taito.yaml"
+		}
+
+		return ""
+	}
+
 	if plugins["docker"] || bake {
-		sections = append(sections, "images (docker plugin or docker-bake.hcl)")
+		sections = append(sections, "images (docker plugin or docker-bake.hcl"+drafted("images")+")")
 	}
 
 	if plugins["terraform"] || plugins["helm"] {
-		sections = append(sections, "deployments (terraform or helm plugin)")
+		sections = append(sections, "deployments (terraform or helm plugin"+drafted("deployments")+")")
 	}
 
 	// The migration maps the secrets whose store it can tell; see the
@@ -1429,7 +1442,7 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	}
 
 	if len(sections) == 0 {
-		return
+		return scaffold
 	}
 
 	inherits := ""
@@ -1445,6 +1458,8 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	m.note(NoteReview, "sections", "the Go commands read typed sections that the migration does not write; add "+
 		strings.Join(sections, ", ")+" by hand. "+inherits+
 		"Override under environments.local what local has of its own, such as a local database. See "+guidePhase, "")
+
+	return scaffold
 }
 
 // joinAnd lists names as in "a, b and c".

@@ -471,6 +471,36 @@ the plugins and settings of `taito-config.sh`:
 | Secrets of `taito_secrets` that the migration cannot map, or a secrets plugin without `taito_secrets` | `secrets`; the `secrets` review note lists them |
 | `taito_namespace` with Kubernetes                                                                     | `kubernetes`                                    |
 
+For `images` and `deployments`, the migration writes drafts as comments at
+the end of `taito.yaml`, and the `sections` note says so:
+
+- **`images`:** an entry for each container of `taito_containers` whose
+  directory has the `Dockerfile.build` or `Dockerfile` that the `docker`
+  plugin built. Each names a target of a `docker-bake.hcl` that you write.
+- **`deployments.helm`:** the chart in `scripts/helm` as the release
+  `PROJECT-${env.name}`, with `scripts/helm.yaml` and
+  `scripts/helm-${env.name}.yaml` as values files.
+- **`deployments.terraform`:** a module for each directory of
+  `scripts/terraform` with `.tf` files.
+
+They stay comments because, as they are, they would not do what 1.x did:
+1.x built the images without a Bake file, replaced the `${taito_...}`
+settings in the Helm values files before passing them to Helm, and gave
+Terraform the settings as `TF_VAR_` variables and a backend from
+`taito_state_bucket`. Each draft says what to change. Uncomment a draft when
+you have changed it, and check it with `taito config explain` and `--plan`:
+
+```yaml title="taito.yaml"
+# images:
+#   server:
+#     # 1.x built ./server with server/Dockerfile.build and pushed it to taito_container_registry.
+#     # Write a docker-bake.hcl target server that does the same, with the tag in a
+#     # variable such as TAG; imageTagVariable lets 'taito image bake --image-tag' set it.
+#     bakeFile: docker-bake.hcl
+#     bakeTarget: server
+#     imageTagVariable: TAG
+```
+
 The `taito compose` commands run in `local`, as the `docker-compose` plugin
 of Taito CLI 1.x did, and give Docker Compose the `legacy.variables` of
 `local`. So the Compose file of the project keeps working with the `compose`

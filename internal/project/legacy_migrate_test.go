@@ -318,6 +318,15 @@ func TestMigrateLegacyProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The Dockerfile of a container of taito_containers gets an images draft.
+	if err := os.MkdirAll(filepath.Join(root, "server"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(root, "server", "Dockerfile.build"), []byte("FROM scratch\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	evaluator := LegacyEvaluator{File: filepath.Join(root, LegacyConfigName), Home: t.TempDir(), UserConfig: true,
 		Path: os.Getenv("PATH"), Timeout: time.Minute}
 	migration, err := MigrateLegacy(context.Background(), evaluator, nil)
@@ -364,11 +373,16 @@ func TestMigrateLegacyProject(t *testing.T) {
 	for subject, want := range map[string]string{
 		"kubernetes": "kubernetes.context", "environments": "a command without --env runs in local", "taito_state_path": "relative",
 		"taito_default_password": "applies to every environment, as in 1.x",
-		"sections":               "add images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand",
+		"sections": "add images (docker plugin or docker-bake.hcl; drafted as comments at the end of taito.yaml), " +
+			"deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand",
 	} {
 		if !strings.Contains(reviews[subject], want) {
 			t.Errorf("review note %s = %q, want %q", subject, reviews[subject], want)
 		}
+	}
+
+	if !strings.Contains(string(migration.YAML), "\n# images:\n#   server:\n#     # 1.x built ./server with server/Dockerfile.build") {
+		t.Errorf("taito.yaml lacks the images draft:\n%s", migration.YAML)
 	}
 
 	// The Go commands accept local only; the compatibility runtime also

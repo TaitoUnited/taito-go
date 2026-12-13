@@ -27,6 +27,8 @@ Run `taito config validate` to check the file and every environment from the com
 | Section | Description |
 | --- | --- |
 | [`version`](/reference/config/version/) | The format version of taito.yaml. |
+| [`name`](/reference/config/name/) | The name of the project, such as `shop`. |
+| [`defaults`](/reference/config/defaults/) | Selects the files whose settings taito.yaml is merged onto: the organization defaults that the project names, and whether the developer's own files apply. |
 | [`plugins`](/reference/config/plugins/) | Lists the plugins of the project: manifest paths relative to the project root, remote plugin sources, or mappings that also give the plugin settings and limit it to environments. |
 | [`environments`](/reference/config/environments/) | Environments override the base configuration by environment name, such as dev or prod, or by pattern, such as pr-\*, for environments that CI creates by name. |
 | [`databases`](/reference/config/databases/) | Configures the databases of the project by target name, as the `taito database` commands address them. |

@@ -27,6 +27,8 @@ taito image bake TARGET
 
 Bake builds an image with `docker buildx bake`: the `bakeTarget` of its `bakeFile`, with its builder when it sets one. The Bake file decides the tags and whether the image is pushed.
 
+`--image-tag` passes a tag in the environment variable that `imageTagVariable` of the image names, such as TAG. Docker Bake reads it only for a variable that the Bake file declares, as in variable "TAG" \{\}, so bake refuses a file that does not declare it.
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `image bake`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -37,10 +39,18 @@ Runs the hooks of plugins that name `image bake`; see [Add a hook](/extend/plugi
 | --- | --- | --- |
 | `TARGET` | yes | An image of `images` in taito.yaml. |
 
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--image-tag` | - | string | - | Pass an image tag in the Bake variable that `imageTagVariable` names. |
+
 **Examples**
 
 ```sh
 taito image bake app
+# Build with the tag 1.4.2 in the variable that imageTagVariable names
+taito image bake --image-tag 1.4.2 app
 # Print the docker buildx bake command
 taito image bake --plan app
 ```

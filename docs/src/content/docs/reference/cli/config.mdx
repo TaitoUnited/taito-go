@@ -30,7 +30,9 @@ Validate checks `taito.yaml`, every environment in it and the manifests of its p
 
 It also checks that the steps of enabled version 2 plugins name known workflows and anchors. Remote plugins that are not in the cache get a note on stderr and only their source is checked; `--fetch` fetches them first so that their manifests are checked too.
 
-With `--output` json it prints an object with `valid`, `configPath` and, for an invalid configuration, `error`, and exits with status 1 when the configuration is invalid.
+It validates `taito.yaml` as merged with its defaults: `~/.taito/defaults.yaml`, the organization defaults that the defaults section names and, for local, `taito.user.yaml`, and lists the files. With `--defaults` it checks one defaults file alone instead, outside a project: its keys, types and variables.
+
+With `--output` json it prints an object with `valid`, `configPath`, `defaults` and, for an invalid configuration, `error`, and exits with status 1 when the configuration is invalid.
 
 Supports `--output json`.
 
@@ -38,6 +40,7 @@ Supports `--output json`.
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
+| `--defaults` | - | string | - | Check this defaults file alone instead of the project. |
 | `--fetch` | - | boolean | - | Fetch remote plugins that are not cached. |
 
 **Examples**
@@ -48,6 +51,8 @@ taito config validate
 taito config validate --output json
 # Also fetch and check remote plugins that are not cached
 taito config validate --fetch
+# Check a defaults file by itself
+taito config validate --defaults ~/.taito/defaults.yaml
 ```
 
 ## taito config explain
@@ -60,7 +65,9 @@ taito config explain
 
 Explain prints the configuration as the selected environment resolves it: the Compose project, Cloud Run services, Kubernetes targets, Terraform modules, Helm releases, workflows, lifecycle commands, images and databases. Use it to check what an environment override changes, or what a target name points to. It changes nothing.
 
-With `--output` json it prints the resolved sections under `config`, with the field names of `taito.yaml`. The plugins, legacy and zone sections are left out.
+It also lists the files merged with `taito.yaml`, from `~/.taito/defaults.yaml` to `taito.user.yaml`, and the settings that each one set.
+
+With `--output` json it prints the resolved sections under `config`, with the field names of `taito.yaml`, the files under `layers` and the file of each setting that a defaults file set under `origins`. The plugins, legacy and zone sections are left out.
 
 Supports `--output json`.
 
@@ -91,6 +98,8 @@ Environments that `taito-config.sh` sets up by name, such as pr-123 for pull req
 
 Migrate prints `taito.yaml` to stdout and a report to stderr. `--write` writes `taito.yaml` next to `taito-config.sh` instead. It refuses to replace an existing file without `--force`, and to write one that loses environments set up by name, which it could not convert, without `--accept-lost-environments`. To draft `taito.yaml` without running the script, use `taito config import`.
 
+With `--user-defaults` it runs `~/.taito/taito-config.sh` instead and drafts `~/.taito/defaults.yaml`, the user defaults of the Go version, listing what becomes of each setting; `--write` writes it. Without `--user-defaults` it never writes outside the project.
+
 **Options**
 
 | Option | Short | Type | Default | Description |
@@ -100,6 +109,7 @@ Migrate prints `taito.yaml` to stdout and a report to stderr. `--write` writes `
 | `--file` | - | string | - | The `taito-config.sh` to migrate (default: the nearest one). |
 | `--force` | - | boolean | - | With `--write`, replace an existing `taito.yaml`. |
 | `--no-user-config` | - | boolean | - | Do not source `~/.taito/taito-config.sh` first. |
+| `--user-defaults` | - | boolean | - | Draft `~/.taito/defaults.yaml` from `~/.taito/taito-config.sh` instead of migrating a project. |
 | `--write` | - | boolean | - | Write `taito.yaml` instead of printing it. |
 
 **Examples**
@@ -110,6 +120,8 @@ taito config migrate
 # Migrate only dev and prod, and write taito.yaml
 taito config migrate --env dev,prod --write
 taito config migrate --file legacy/taito-config.sh --no-user-config
+# Draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh
+taito config migrate --user-defaults
 ```
 
 ## taito config import

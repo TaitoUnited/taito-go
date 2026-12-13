@@ -110,7 +110,7 @@ func TestComposeHostScriptsMatchTheBashHandlers(t *testing.T) {
 		// Other options that contain -b do not detach.
 		{"start --build", nil, []string{"--build"}, (nativeStep).composeStart,
 			[]string{"dockerfile=Dockerfile docker compose -f docker-compose.yaml up"}},
-		{"start --clean", nil, []string{"--clean"}, (nativeStep).composeStart, []string{"export COMPOSE_HTTP_TIMEOUT=180",
+		{"start --clean", nil, []string{"--clean"}, (nativeStep).composeStart, []string{
 			"dockerfile=Dockerfile docker compose -f docker-compose.yaml up --force-recreate --build --remove-orphans --renew-anon-volumes"}},
 		{"start:server", server, nil, (nativeStep).composeStart,
 			[]string{"dockerfile=Dockerfile docker compose -f docker-compose.yaml start acme-chat-server"}},

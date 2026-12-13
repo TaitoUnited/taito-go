@@ -256,11 +256,6 @@ func (step nativeStep) startScript(file string, args []string) string {
 
 	var lines []string
 
-	if strings.Contains(options, " --clean ") {
-		// A longer HTTP timeout for the builds.
-		lines = append(lines, "export COMPOSE_HTTP_TIMEOUT=180")
-	}
-
 	if strings.Contains(options, " --restart ") {
 		lines = append(lines, composeLine(file, "stop"))
 	}

@@ -1,0 +1,29 @@
+#!/bin/sh
+# A secret store that keeps each secret in a file of FIXTURE_STORE. The
+# request comes on stdin; values never appear in arguments.
+set -eu
+operation=$1
+request=$(cat)
+name=$(printf '%s' "$request" | jq -r '.name')
+file="$FIXTURE_STORE/$name"
+echo "store $operation $name" >> "$FIXTURE_LOG"
+case "$operation" in
+  read)
+    if [ -f "$file" ]; then
+      jq -cn --rawfile value "$file" '{found: true, value: $value}'
+    else
+      echo '{"found": false}'
+    fi
+    ;;
+  write)
+    printf '%s' "$request" | jq -j '.value' > "$file"
+    echo '{"found": true}'
+    ;;
+  delete)
+    if [ -f "$file" ]; then rm "$file"; echo '{"found": true}'; else echo '{"found": false}'; fi
+    ;;
+  *)
+    echo "unknown operation $operation" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,32 @@
+# A version 2 plugin for the tests of the Go commands: a step, hooks, a
+# command and a secret store, as shell scripts. Each executable appends a
+# line to the file in FIXTURE_LOG.
+version: 2
+name: fixture
+settings:
+  channel:
+    type: string
+    default: '#dev'
+commands:
+  fixture hello:
+    description: Print a greeting
+    run: [./bin/hello]
+steps:
+  - workflow: deploy
+    name: fixture.notify
+    after: task.build
+    run: [./bin/step]
+    plan: [./bin/step, --describe]
+    secretEnv: [API_KEY=api.key]
+  - workflow: deploy
+    name: fixture.last
+    run: [./bin/step]
+hooks:
+  - commands: [deploy, fixture hello]
+    run: [./bin/hook, before]
+  - commands: [deploy, fixture hello]
+    phase: after
+    run: [./bin/hook, after]
+providers:
+  secretStore:
+    files: [./bin/store]

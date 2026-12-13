@@ -203,6 +203,13 @@ func run(ctx context.Context, app *App, args []string) error {
 		return root.ExecuteContext(ctx)
 	}
 
+	// Built-in commands win over those of plugins, which win over short
+	// commands.
+	if app.pluginCommand(root, native) {
+		root.SetArgs(native)
+		return root.ExecuteContext(ctx)
+	}
+
 	if short, translated, err := app.shortCommand(root, native); translated {
 		if err != nil {
 			return err

@@ -42,8 +42,14 @@ type processPlan struct {
 	Registry string `json:"registry,omitempty"`
 	// Secrets are the secrets that steps read on stdin and write to a
 	// server: names and paths, never values.
-	Secrets []planSecret      `json:"secrets,omitempty"`
+	Secrets []planSecret `json:"secrets,omitempty"`
+	// Plugins are the steps that plugins add: hooks, services and steps
+	// of the workflow, by the index of the step.
+	Plugins []planPlugin      `json:"plugins,omitempty"`
 	Steps   []process.Command `json:"steps"`
+	// Command is the command whose hooks the plugins are, for the text
+	// plan.
+	Command string `json:"-"`
 }
 
 func newProcessPlan(config project.Effective, image toolsImageChoice, steps []process.Command) processPlan {
@@ -139,6 +145,10 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 
 	if plan.Registry != "" {
 		header.line("# Registry", plan.Registry)
+	}
+
+	for _, plugin := range plan.Plugins {
+		header.line("# Plugin", plugin.line(plan.Command))
 	}
 
 	// The values are read when the steps run, and never shown.

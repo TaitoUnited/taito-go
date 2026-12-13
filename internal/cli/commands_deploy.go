@@ -41,11 +41,12 @@ func (app *App) deployCommand() *cobra.Command {
 			"# Deploy with Docker Compose to the server of compose.host of prod",
 			"taito deploy --env prod --yes app",
 		),
-		args:    cobra.ExactArgs(1),
-		plan:    true,
-		remote:  true,
-		targets: workflowTargets,
-		flags:   options.bind,
+		args:     cobra.ExactArgs(1),
+		plan:     true,
+		remote:   true,
+		ownHooks: true,
+		targets:  workflowTargets,
+		flags:    options.bind,
 		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 			return app.runWorkflow(cmd, config, args[0], options, false)
 		},

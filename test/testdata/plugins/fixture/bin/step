@@ -1,0 +1,12 @@
+#!/bin/sh
+# Logs the step and what it got; --describe prints the plan line.
+set -eu
+if [ "${1:-}" = --describe ]; then
+  echo "Notify $(jq -r '.settings.channel' "$TAITO_CONTEXT")"
+  exit 0
+fi
+step=$(jq -r '.step' "$TAITO_CONTEXT")
+values=$(jq -c '.values // {}' "$TAITO_CONTEXT")
+if [ -n "${API_KEY:-}" ]; then key=set; else key=unset; fi
+echo "step $step key=$key values=$values" >> "$FIXTURE_LOG"
+printf '{"type":"value","name":"ran","value":"%s"}\n' "$step" >> "$TAITO_OUTPUT"

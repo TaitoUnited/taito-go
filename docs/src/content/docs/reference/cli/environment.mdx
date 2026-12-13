@@ -37,6 +37,8 @@ It needs `--env`, also with `--plan`, as it always acts on a remote environment:
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `environment apply`, and the plugin steps with `workflow: environment apply` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
+
 **Options**
 
 | Option | Short | Type | Default | Description |
@@ -72,6 +74,8 @@ Destroy leaves the secrets of the environment in their stores, so that applying 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `environment destroy`, and the plugin steps with `workflow: environment destroy` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
 
 **Options**
 
@@ -110,6 +114,8 @@ It needs `--env`, also with `--plan`, as it always acts on a remote environment:
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `environment init`, and the plugin steps with `workflow: environment init` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
+
 **Options**
 
 | Option | Short | Type | Default | Description |
@@ -142,6 +148,8 @@ It needs `--env`, also with `--plan`, as it always acts on a remote environment:
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `environment output`, and the plugin steps with `workflow: environment output` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
+
 **Options**
 
 | Option | Short | Type | Default | Description |
@@ -173,6 +181,8 @@ A workflow with a destroy, uninstall or compose down step asks for confirmation 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `environment info`, and the plugin steps with `workflow: environment info` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
 
 **Options**
 

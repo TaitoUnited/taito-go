@@ -261,6 +261,8 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("Secret", fmt.Sprintf("%s (%s %s)", alias, ref.RemoteStore(), ref.AWS.Name))
 		case ref.File != nil:
 			report.line("Secret", fmt.Sprintf("%s (file %s)", alias, ref.File.Path))
+		case ref.Plugin != nil:
+			report.line("Secret", fmt.Sprintf("%s (plugin store %s, %s)", alias, ref.Plugin.Store, ref.Plugin.StoreName(alias)))
 		}
 	}
 

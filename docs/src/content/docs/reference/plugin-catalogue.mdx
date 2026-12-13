@@ -816,10 +816,10 @@ Creates a new zone directory from a zone template with `zone create`. Reads
 
 ## Plugins without steps
 
-These Taito CLI 1.x plugin names have no steps in the Go version. Listing them
-in `legacy.plugins` adds nothing, and neither `taito config validate` nor
-`taito doctor` warns about them, so check a migrated plugin list against this
-one:
+These Taito CLI 1.x plugin names have no steps: 1.x had no implementation of
+them either. Listing them in `legacy.plugins` or `taito_plugins` adds nothing,
+so `taito config validate`, `taito doctor` and `taito config migrate` warn
+about them, unless an extension of the project has a plugin of that name:
 
 `aws-storage`, `azure-monitoring`, `azure-storage`, `do-storage`,
 `gcp-global`, `gitlab-ci`, `istio`, `jenkins-ci`, `knative`, `kube-secrets`,

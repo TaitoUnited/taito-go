@@ -98,6 +98,8 @@ func newRoot(app *App) *cobra.Command {
 	})
 	root.SetUsageTemplate(usageTemplate)
 
+	markWorkflowCommands(root)
+
 	return root
 }
 

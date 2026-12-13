@@ -9,7 +9,7 @@
           "type": "string"
         },
         "legacyEnvironment": {
-          "description": "Gives the executable the `taito_*` variables and the Bash library of Taito CLI 1.x, for scripts migrated from handler files.",
+          "description": "Gives the executable the `taito_*` variables of Taito CLI 1.x, for scripts migrated from handler files: in the Go commands those that taito.yaml gives, in 1.x commands all of them and the Bash library.",
           "type": "boolean"
         },
         "plan": {
@@ -60,7 +60,7 @@
       "description": "Hook runs around commands: `run` before them (or after them with `phase: after`), `service` in the background until the command ends.",
       "properties": {
         "commands": {
-          "description": "Limits the hook; empty means every command.",
+          "description": "Limits the hook to commands by name, such as `deploy` or `environment apply`; empty means every command. A Go command and a 1.x command match only by their own names: `env apply` is not `environment apply`.",
           "items": {
             "pattern": "(?:^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$)|\\$\\{env\\.(?:name|suffix)\\}",
             "type": "string"
@@ -68,11 +68,11 @@
           "type": "array"
         },
         "legacyEnvironment": {
-          "description": "Gives the executable the `taito_*` variables and the Bash library of Taito CLI 1.x, for scripts migrated from handler files.",
+          "description": "Gives the executable the `taito_*` variables of Taito CLI 1.x, for scripts migrated from handler files: in the Go commands those that taito.yaml gives, in 1.x commands all of them and the Bash library.",
           "type": "boolean"
         },
         "order": {
-          "description": "Places the hook among the built-in hooks by their former numbers; without it, hooks run first (or last with phase after).",
+          "description": "Places the hook among the built-in hooks of Taito CLI 1.x commands by their former numbers; without it, hooks run first (or last with phase after). The Go commands ignore it.",
           "maximum": 99,
           "minimum": 0,
           "type": "integer"
@@ -140,7 +140,7 @@
             "minItems": 1,
             "type": "array"
           },
-          "description": "Maps a store name to the command line of a provider executable; see the provider protocol of the Go extension SDK (package ext).",
+          "description": "Maps a store name to the command line of a provider executable, which the secrets of taito.yaml use with `secrets.NAME.plugin.store`; see the provider protocol of the Go extension SDK (package ext).",
           "propertyNames": {
             "pattern": "^[a-z0-9][a-z0-9_-]*$"
           },
@@ -207,7 +207,7 @@
       "description": "Step adds a step to the workflow of a built-in command.",
       "properties": {
         "after": {
-          "description": "Anchors the step after a built-in step, by its name (`secrets.generate`) or plugin and name (`kubectl/secrets.generate`). Without an anchor the step runs after the other main steps.",
+          "description": "Anchors the step after a step of the workflow: in the Go commands a step of the deployment workflow by `KIND.NAME` (`helm.web`) or kind (`helm`), in 1.x commands a built-in step by its name (`secrets.generate`) or plugin and name (`kubectl/secrets.generate`), and in both the step of a plugin by `NAME` or `PLUGIN/NAME`. Without an anchor the step runs at the end of the workflow (in 1.x commands, after the other main steps).",
           "type": "string"
         },
         "before": {
@@ -215,7 +215,7 @@
           "type": "string"
         },
         "legacyEnvironment": {
-          "description": "Gives the executable the `taito_*` variables and the Bash library of Taito CLI 1.x, for scripts migrated from handler files.",
+          "description": "Gives the executable the `taito_*` variables of Taito CLI 1.x, for scripts migrated from handler files: in the Go commands those that taito.yaml gives, in 1.x commands all of them and the Bash library.",
           "type": "boolean"
         },
         "name": {
@@ -224,7 +224,7 @@
           "type": "string"
         },
         "order": {
-          "description": "The number of a migrated handler file. It places the step among the built-in steps by their former numbers when there is no anchor or the anchor is not in the workflow, as handler files were.",
+          "description": "The number of a migrated handler file. In Taito CLI 1.x commands it places the step among the built-in steps by their former numbers when there is no anchor or the anchor is not in the workflow, as handler files were. The Go commands ignore it.",
           "maximum": 99,
           "minimum": 0,
           "type": "integer"
@@ -257,7 +257,7 @@
           "description": "Limits the step to some environments."
         },
         "workflow": {
-          "description": "The Taito CLI 1.x command whose workflow the step joins, such as `env apply` or `env-apply`.",
+          "description": "The command whose workflow the step joins: `deploy`, `environment apply`, `environment destroy`, `environment init`, `environment output` or `environment info`, or a Taito CLI 1.x command such as `env apply` or `env-apply`.",
           "pattern": "(?:^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$)|\\$\\{env\\.(?:name|suffix)\\}",
           "type": "string"
         }
@@ -329,14 +329,14 @@
       "additionalProperties": {
         "$ref": "#/$defs/Command"
       },
-      "description": "Adds new top-level commands, by command name such as `vault login`. The compatibility runtime runs them, with the Taito CLI 1.x address: `taito vault login:dev`.",
+      "description": "Adds new commands, by command name such as `vault login`, which runs as `taito vault login`. Built-in commands win: a command whose first word is a built-in or short command is an error. In Taito CLI 1.x commands it runs with the address, as `taito vault login:dev`.",
       "propertyNames": {
         "pattern": "^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$"
       },
       "type": "object"
     },
     "hooks": {
-      "description": "Commands that run before or after the Taito CLI 1.x commands of the compatibility runtime, or services that run while they do. The Go commands in `taito --help` do not run hooks.",
+      "description": "Commands that run before or after commands, or services that run while they do: the Go commands whose reference page says so, the commands of plugins, and the Taito CLI 1.x commands.",
       "items": {
         "$ref": "#/$defs/Hook"
       },
@@ -362,7 +362,7 @@
       "type": "object"
     },
     "steps": {
-      "description": "Adds steps to the workflows of the Taito CLI 1.x commands that the compatibility runtime runs, such as `env apply`. The Go commands in `taito --help` do not run plugin steps.",
+      "description": "Adds steps to the deployment workflows of `deploy` and the `environment` commands, and to the workflows of the Taito CLI 1.x commands, such as `env apply`.",
       "items": {
         "$ref": "#/$defs/Step"
       },

@@ -26,6 +26,10 @@ type AnchorProblem struct {
 }
 
 func (problem AnchorProblem) String() string {
+	if problem.Step < 0 && problem.Manifest == "" {
+		return problem.Message
+	}
+
 	if problem.Step < 0 {
 		return problem.Manifest + ": " + problem.Message
 	}
@@ -46,6 +50,13 @@ func missingAnchor(command, anchor string) string {
 // as enabled. It also reports the extensions that plugins enable although
 // they require settings, which only the plugins of taito.yaml can give.
 func CheckAnchors(plugins, roots, files []string) ([]AnchorProblem, error) {
+	return CheckAnchorsWith(plugins, roots, files, nil)
+}
+
+// CheckAnchorsWith is CheckAnchors for a project whose Go commands run the
+// workflows of goWorkflows, such as deploy: the steps that join them are
+// checked by the Go commands, not here.
+func CheckAnchorsWith(plugins, roots, files, goWorkflows []string) ([]AnchorProblem, error) {
 	names := make([]string, len(plugins))
 
 	for index, spec := range plugins {
@@ -117,6 +128,10 @@ func CheckAnchors(plugins, roots, files []string) ([]AnchorProblem, error) {
 	for _, manifest := range manifests {
 		for index, step := range manifest.Steps {
 			command := extension.CommandName(step.Workflow)
+
+			if slices.ContainsFunc(goWorkflows, func(name string) bool { return extension.CommandName(name) == command }) {
+				continue
+			}
 
 			if !known[command] {
 				problems = append(problems, AnchorProblem{manifest.Path, index, true,

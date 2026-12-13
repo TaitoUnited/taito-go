@@ -477,6 +477,10 @@ type Secret struct {
 	// `secrets` directory that Taito CLI 1.x uses for the local
 	// environment. Keep the file out of Git.
 	File *FileSecret `yaml:"file"`
+	// Plugin stores the value in a secret store that a plugin of `plugins`
+	// provides with `providers.secretStore` in its manifest, such as a
+	// company vault.
+	Plugin *PluginSecret `yaml:"plugin,omitempty"`
 	// Generate tells how `taito secret generate` makes a value: a random
 	// string, words or UUID, or a value that you type. Without it the
 	// command makes a random string of 40 characters, and `--all` leaves
@@ -574,6 +578,31 @@ type FileSecret struct {
 	Path string `yaml:"path" schema:"required,pattern=relativePath"`
 }
 
+// PluginSecret is a secret in the store of a plugin. Taito runs the
+// provider executable of the store with the operation (read, write or
+// delete) as its last argument, and passes the name and the value as JSON
+// on stdin and stdout, never in arguments.
+type PluginSecret struct {
+	// Store is the name of the store in `providers.secretStore` of a plugin
+	// that applies to the environment, or `PLUGIN/STORE` when several
+	// plugins have a store of that name.
+	Store string `yaml:"store" schema:"required,pattern=pluginStore"`
+	// Name is the name of the secret in the store.
+	Name string `yaml:"name,omitempty" schema:"pattern=noSpace" default:"the name of the secret entry"`
+	// Location is passed to the store with every request, such as the path
+	// of a vault.
+	Location string `yaml:"location,omitempty"`
+}
+
+// pluginStorePattern matches STORE and PLUGIN/STORE.
+var pluginStorePattern = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$`)
+
+// StoreName is the name of the secret in its store: name, or the name of
+// the secret entry.
+func (plugin *PluginSecret) StoreName(alias string) string {
+	return cmp.Or(plugin.Name, alias)
+}
+
 // RemoteStore names the store of a secret that is not on this computer,
 // such as "Google Secret Manager", or is empty for a local store.
 func (ref Secret) RemoteStore() string {
@@ -586,6 +615,9 @@ func (ref Secret) RemoteStore() string {
 		return "the AWS SSM Parameter Store"
 	case ref.AWS != nil:
 		return "AWS Secrets Manager"
+	case ref.Plugin != nil:
+		// The store may be anywhere, so it counts as remote.
+		return fmt.Sprintf("the plugin secret store %q", ref.Plugin.Store)
 	}
 
 	return ""
@@ -795,7 +827,7 @@ func validateSecrets(secrets map[string]Secret) error {
 func (ref Secret) validate(alias string) error {
 	providers := 0
 
-	for _, set := range []bool{ref.Kubernetes != nil, ref.Google != nil, ref.AWS != nil, ref.File != nil} {
+	for _, set := range []bool{ref.Kubernetes != nil, ref.Google != nil, ref.AWS != nil, ref.File != nil, ref.Plugin != nil} {
 		if set {
 			providers++
 		}
@@ -824,6 +856,16 @@ func (ref Secret) validate(alias string) error {
 
 		if strings.ContainsFunc(aws.Profile, isSpace) || strings.HasPrefix(aws.Profile, "-") {
 			return fmt.Errorf("secrets entry %q needs an AWS profile name without whitespace", alias)
+		}
+	}
+
+	if plugin := ref.Plugin; plugin != nil {
+		if !pluginStorePattern.MatchString(plugin.Store) {
+			return fmt.Errorf("secrets entry %q needs a plugin store name, STORE or PLUGIN/STORE", alias)
+		}
+
+		if strings.ContainsFunc(plugin.Name, isSpace) {
+			return fmt.Errorf("secrets entry %q needs a plugin secret name without whitespace", alias)
 		}
 	}
 

@@ -52,6 +52,14 @@ func (providers Providers) DeleteSecret(ctx context.Context, config project.Effe
 		return providers.aws(ref.AWS).Delete(ctx, ref.AWS.Name)
 	case ref.Google != nil:
 		return providers.google(config, ref.Google.Project).Delete(ctx, ref.Google.Name)
+	case ref.Plugin != nil:
+		store, err := providers.pluginStore(config, alias, ref.Plugin)
+
+		if err != nil {
+			return err
+		}
+
+		return store.Delete(ctx, "", ref.Plugin.StoreName(alias))
 	}
 
 	return noSecretProvider(config, alias)
@@ -82,6 +90,14 @@ func (providers Providers) DeleteSecretCommand(config project.Effective, alias s
 		return providers.aws(ref.AWS).DeleteCommand(ref.AWS.Name), true, nil
 	case ref.Google != nil:
 		return providers.google(config, ref.Google.Project).DeleteCommand(ref.Google.Name), true, nil
+	case ref.Plugin != nil:
+		store, err := providers.pluginStore(config, alias, ref.Plugin)
+
+		if err != nil {
+			return process.Command{}, false, err
+		}
+
+		return store.Operation("delete"), true, nil
 	}
 
 	return process.Command{}, false, noSecretProvider(config, alias)

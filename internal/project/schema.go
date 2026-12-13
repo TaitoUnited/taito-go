@@ -45,5 +45,6 @@ func Patterns() map[string]*regexp.Regexp {
 		"legacyPlugin":   legacyPlugin,
 		"legacyVariable": legacySetting,
 		"sshDestination": sshDestination,
+		"pluginStore":    pluginStorePattern,
 	}
 }

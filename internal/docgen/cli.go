@@ -21,6 +21,8 @@ const (
 	// AnnotationRemote marks commands that always reach a remote
 	// environment, and so need --env.
 	AnnotationRemote = "taito/remote"
+	// AnnotationHooks marks commands that run the hooks of plugins.
+	AnnotationHooks = "taito/hooks"
 )
 
 // link is a link to another page of the site, by root-relative path.
@@ -387,6 +389,14 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 			"add `--output json` for a plan in JSON.")
 	case cmd.Annotations[AnnotationJSON] != "":
 		p.paragraph("Supports `--output json`.")
+	}
+
+	switch name := strings.TrimPrefix(commandPath(cmd), "taito "); cmd.Annotations[AnnotationHooks] {
+	case "workflow":
+		p.paragraph(fmt.Sprintf("Runs the hooks of plugins that name `%s`, and the plugin steps with `workflow: %s` among its steps; "+
+			"see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).", name, name))
+	case "true":
+		p.paragraph(fmt.Sprintf("Runs the hooks of plugins that name `%s`; see [Add a hook](/extend/plugins/#add-a-hook).", name))
 	}
 
 	if cmd.Annotations[AnnotationForwards] != "" {

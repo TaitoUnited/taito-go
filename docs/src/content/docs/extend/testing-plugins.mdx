@@ -141,15 +141,16 @@ status 1 on them.
 
 ## See where a step runs in a command
 
-Use `taito --plan COMMAND` with the Taito CLI 1.x command that the step
-joins. It shows where the steps run, without running the command:
+Use `--plan` with the command that the step joins. It shows where the steps
+and hooks run, without running them:
 
 ```sh
-taito --plan env apply:dev
+taito deploy --env dev --plan app
 ```
 
-`--plan` must come before the command there: after it, taito refuses the
-command and runs nothing.
+For a Taito CLI 1.x command, `--plan` must come before the command, as in
+`taito --plan env apply:dev`: after it, taito refuses the command and runs
+nothing.
 
 ## Troubleshooting
 

@@ -156,6 +156,9 @@ those that a Bash handler runs in a child process.
 
 A project can also enable plugins with `legacy.plugins` (or `taito_plugins`
 of `taito-config.sh`) and extensions with `taito_extensions`.
+`taito extension fetch` downloads the git and archive extensions of
+`taito_extensions` into `~/.taito/extensions`; no other command downloads
+them.
 
 - **Order.** Plugins of `taito.yaml` come after the plugins of
   `taito_plugins` and `taito_global_plugins`: their hooks run after the hooks

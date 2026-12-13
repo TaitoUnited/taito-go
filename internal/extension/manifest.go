@@ -26,17 +26,19 @@ type Manifest struct {
 	// Name is the plugin name. It qualifies the tasks of the plugin, as in
 	// `NAME.TASK`, and selects the plugin in `environments.ENV.plugins`.
 	Name string `yaml:"name" schema:"required,pattern=name"`
-	// Commands adds new top-level commands, by command name such as `vault
-	// login`. The compatibility runtime runs them, with the Taito CLI 1.x
-	// address: `taito vault login:dev`.
+	// Commands adds new commands, by command name such as `vault login`,
+	// which runs as `taito vault login`. Built-in commands win: a command
+	// whose first word is a built-in or short command is an error. In
+	// Taito CLI 1.x commands it runs with the address, as
+	// `taito vault login:dev`.
 	Commands map[string]Command `yaml:"commands" schema:"keys=command"`
-	// Steps adds steps to the workflows of the Taito CLI 1.x commands that
-	// the compatibility runtime runs, such as `env apply`. The Go commands
-	// in `taito --help` do not run plugin steps.
+	// Steps adds steps to the deployment workflows of `deploy` and the
+	// `environment` commands, and to the workflows of the Taito CLI 1.x
+	// commands, such as `env apply`.
 	Steps []Step `yaml:"steps"`
-	// Hooks are commands that run before or after the Taito CLI 1.x commands
-	// of the compatibility runtime, or services that run while they do. The
-	// Go commands in `taito --help` do not run hooks.
+	// Hooks are commands that run before or after commands, or services
+	// that run while they do: the Go commands whose reference page says so,
+	// the commands of plugins, and the Taito CLI 1.x commands.
 	Hooks []Hook `yaml:"hooks"`
 	// Providers are implementations of built-in interfaces, such as secret
 	// stores.
@@ -67,9 +69,10 @@ type Executable struct {
 	// `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the
 	// project configuration.
 	SecretEnv []string `yaml:"secretEnv,omitempty" schema:"items=secretEnv"`
-	// LegacyEnvironment gives the executable the `taito_*` variables and the
-	// Bash library of Taito CLI 1.x, for scripts migrated from handler
-	// files.
+	// LegacyEnvironment gives the executable the `taito_*` variables of
+	// Taito CLI 1.x, for scripts migrated from handler files: in the Go
+	// commands those that taito.yaml gives, in 1.x commands all of them and
+	// the Bash library.
 	LegacyEnvironment bool `yaml:"legacyEnvironment,omitempty"`
 }
 
@@ -82,21 +85,28 @@ type Command struct {
 
 // Step adds a step to the workflow of a built-in command.
 type Step struct {
-	// Workflow is the Taito CLI 1.x command whose workflow the step joins,
-	// such as `env apply` or `env-apply`.
+	// Workflow is the command whose workflow the step joins: `deploy`,
+	// `environment apply`, `environment destroy`, `environment init`,
+	// `environment output` or `environment info`, or a Taito CLI 1.x
+	// command such as `env apply` or `env-apply`.
 	Workflow string `yaml:"workflow" schema:"required,pattern=command"`
 	// Name names the step in plans; it defaults to the executable.
 	Name string `yaml:"name,omitempty" schema:"pattern=stepName" default:"the file name of the executable"`
-	// After anchors the step after a built-in step, by its name
-	// (`secrets.generate`) or plugin and name (`kubectl/secrets.generate`).
-	// Without an anchor the step runs after the other main steps.
+	// After anchors the step after a step of the workflow: in the Go
+	// commands a step of the deployment workflow by `KIND.NAME`
+	// (`helm.web`) or kind (`helm`), in 1.x commands a built-in step by its
+	// name (`secrets.generate`) or plugin and name
+	// (`kubectl/secrets.generate`), and in both the step of a plugin by
+	// `NAME` or `PLUGIN/NAME`. Without an anchor the step runs at the end
+	// of the workflow (in 1.x commands, after the other main steps).
 	After string `yaml:"after,omitempty"`
 	// Before anchors the step before a built-in step, by name like `after`.
 	// Set `after` or `before`, not both.
 	Before string `yaml:"before,omitempty"`
-	// Order is the number of a migrated handler file. It places the step
-	// among the built-in steps by their former numbers when there is no
-	// anchor or the anchor is not in the workflow, as handler files were.
+	// Order is the number of a migrated handler file. In Taito CLI 1.x
+	// commands it places the step among the built-in steps by their former
+	// numbers when there is no anchor or the anchor is not in the workflow,
+	// as handler files were. The Go commands ignore it.
 	Order *int `yaml:"order,omitempty" schema:"min=0,max=99"`
 	// When limits the step to some environments.
 	When       Condition `yaml:"when,omitempty"`
@@ -106,12 +116,16 @@ type Step struct {
 // Hook runs around commands: `run` before them (or after them with `phase:
 // after`), `service` in the background until the command ends.
 type Hook struct {
-	// Commands limits the hook; empty means every command.
+	// Commands limits the hook to commands by name, such as `deploy` or
+	// `environment apply`; empty means every command. A Go command and a
+	// 1.x command match only by their own names: `env apply` is not
+	// `environment apply`.
 	Commands []string `yaml:"commands,omitempty" schema:"items=command"`
 	// Phase runs the hook before or after the command.
 	Phase string `yaml:"phase,omitempty" schema:"enum=before|after" default:"before"`
-	// Order places the hook among the built-in hooks by their former
-	// numbers; without it, hooks run first (or last with phase after).
+	// Order places the hook among the built-in hooks of Taito CLI 1.x
+	// commands by their former numbers; without it, hooks run first (or
+	// last with phase after). The Go commands ignore it.
 	Order *int `yaml:"order,omitempty" schema:"min=0,max=99"`
 	// Service is a command line that runs in the background while the
 	// command runs, such as a proxy. Set `run` or `service`, not both.
@@ -164,8 +178,9 @@ func EnvironmentMatches(pattern, name string) bool {
 // Providers are implementations of built-in interfaces, by name.
 type Providers struct {
 	// SecretStore maps a store name to the command line of a provider
-	// executable; see the provider protocol of the Go extension SDK
-	// (package ext).
+	// executable, which the secrets of taito.yaml use with
+	// `secrets.NAME.plugin.store`; see the provider protocol of the Go
+	// extension SDK (package ext).
 	SecretStore map[string][]string `yaml:"secretStore" schema:"keys=name,minItems=1"`
 }
 
@@ -255,7 +270,7 @@ func (manifest *Manifest) Validate() error {
 
 		switch {
 		case !commandPattern.MatchString(strings.TrimSpace(step.Workflow)):
-			add("%s: set workflow to a command such as \"env apply\"", label)
+			add("%s: set workflow to a command such as \"deploy\" or \"environment apply\"", label)
 		case step.After != "" && step.Before != "":
 			add("%s: set after or before, not both", label)
 		case step.Name != "" && !stepNamePattern.MatchString(step.Name):

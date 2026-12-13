@@ -761,7 +761,9 @@ handler files or required settings.
 
 Extensions outside the project, such as a git or tarball source in
 `taito_extensions`, become [remote plugins](/extend/remote-plugins/) with a
-pinned source.
+pinned source. Until then, `taito extension fetch` downloads them into
+`~/.taito/extensions`, where the compatibility runtime finds them. Their
+specs pin nothing, so it prints the commit or sha256 that it fetched.
 
 ## Phase 6: Delete taito-config.sh
 
@@ -808,7 +810,8 @@ several platforms maps to the group of the platform.
 | `config[:ENV]`                                      | `taito config explain --env ENV`                                                                                                     |
 | `readme`                                            | `taito readme`                                                                                                                       |
 | `version [--notes]`                                 | `taito version [--notes]`                                                                                                            |
-| `auth[:ENV]`, `trouble`, `upgrade`, `--`            | None                                                                                                                                 |
+| `auth[:ENV]`, `upgrade`, `--`                       | None                                                                                                                                 |
+| `trouble`                                           | `taito doctor`                                                                                                                       |
 | `develop`                                           | None; write a task                                                                                                                   |
 | `start[:TARGET]`                                    | `taito compose start [SERVICE]`                                                                                                      |
 | `stop`                                              | `taito compose stop [SERVICE]`                                                                                                       |
@@ -897,17 +900,19 @@ database. The 1.x `USERNAME` argument of `db connect` is `--user USER`.
 See [secret](/reference/cli/secret/), [links](/reference/cli/links/) and
 [utilities](/reference/cli/utilities/).
 
-| Taito CLI 1.x                                     | Go command                                                           |
-| ------------------------------------------------- | -------------------------------------------------------------------- |
-| `secrets[:ENV] [NAME]`, `secret show[:ENV] NAME`  | `taito secret read --env ENV TARGET`                                 |
-| `secret update[:ENV] NAME`                        | `taito secret write --env ENV TARGET` (value from stdin or `--file`) |
-| `secret rotate[:ENV] NAME`                        | `taito secret generate --env ENV --replace TARGET`                   |
-| `secret export`, `secret copy between`            | None                                                                 |
-| `open NAME[:ENV]`                                 | `taito open --env ENV NAME`; `taito links` lists them                |
-| `conventions`, `env list`, `env:ENV`, `env merge` | None                                                                 |
-| `random string LENGTH`                            | `taito random string [LENGTH]`                                       |
-| `random words COUNT`                              | `taito random words [COUNT]`                                         |
-| `random uuid`                                     | `taito random uuid`                                                  |
+| Taito CLI 1.x                                    | Go command                                                                  |
+| ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `secrets[:ENV] [NAME]`, `secret show[:ENV] NAME` | `taito secret read --env ENV TARGET`                                        |
+| `secret update[:ENV] NAME`                       | `taito secret write --env ENV TARGET` (value from stdin or `--file`)        |
+| `secret rotate[:ENV] NAME`                       | `taito secret generate --env ENV --replace TARGET`                          |
+| `secret export[:ENV] NAME`                       | `taito secret read --env ENV NAME > FILE`                                   |
+| `secret copy between:SOURCE:DEST NAME`           | `taito secret read --env SOURCE NAME \| taito secret write --env DEST NAME` |
+| `open NAME[:ENV]`                                | `taito open --env ENV NAME`; `taito links` lists them                       |
+| `conventions`, `env list`, `env:ENV`             | None                                                                        |
+| `env merge`                                      | None; merge the environment branches with git                               |
+| `random string LENGTH`                           | `taito random string [LENGTH]`                                              |
+| `random words COUNT`                             | `taito random words [COUNT]`                                                |
+| `random uuid`                                    | `taito random uuid`                                                         |
 
 With a `legacy` block, `taito open NAME:ENV` without options still opens the
 links of `link_urls` through the compatibility runtime, as before.

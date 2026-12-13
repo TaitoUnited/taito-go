@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/TaitoUnited/taito-go/internal/ops"
+	"github.com/TaitoUnited/taito-go/internal/plugins"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
@@ -54,7 +55,7 @@ func (app *App) environmentCommand() *cobra.Command {
 		}
 
 		return app.command(spec{
-			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags, remote: true,
+			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags, remote: true, ownHooks: true,
 			long:    long + "\n\n" + help,
 			example: example,
 			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {
@@ -153,14 +154,51 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 	var commands []process.Command
 
-	// tasks holds the task of each command that runs one, and secrets the
-	// secret that a command reads on stdin.
+	// tasks holds the task of each command that runs one, secrets the
+	// secret that a command reads on stdin, and steps the plugin step of
+	// a command.
 	tasks := map[int]taskPlan{}
 	secrets := map[int][]ops.SecretInput{}
+	steps := map[int]plugins.Item{}
 
-	var preflights []ops.ComposePreflight
+	var (
+		preflights []ops.ComposePreflight
+		planned    []planPlugin
+	)
 
-	for _, step := range plan.Steps {
+	hooks := app.hooks
+	entries, unplaced := plugins.Place(workflowStepNames(plan), plugins.Steps(hooks.loaded, hooks.session.Command, config.Environment))
+
+	if app.jsonOutput() && !app.plan && slices.ContainsFunc(entries, plugins.Entry.Plugin) {
+		return usageErrorf(cmd, "workflow %q has plugin steps, which have no JSON output", name)
+	}
+
+	for _, entry := range entries {
+		if entry.Plugin() {
+			// A plugin step has no dry-run form, like a task.
+			if options.dryRun {
+				hooks.skip(app.Stderr, []plugins.Item{entry.Item})
+				continue
+			}
+
+			command, err := hooks.session.PlanCommand(entry.Item)
+
+			if err != nil {
+				return err
+			}
+
+			if app.plan {
+				planned = append(planned, app.planPlugin(cmd.Context(), hooks.session, len(commands), entry.Item))
+			}
+
+			steps[len(commands)] = entry.Item
+			commands = append(commands, command)
+
+			continue
+		}
+
+		step := plan.Steps[entry.Step]
+
 		if step.Preflight != nil {
 			preflights = append(preflights, *step.Preflight)
 		}
@@ -216,22 +254,30 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	}
 
 	if app.plan {
-		steps, err := app.secretDeleteSteps(config, deleted)
+		deletions, err := app.secretDeleteSteps(config, deleted)
 
 		if err != nil {
 			return err
 		}
 
-		all := append(slices.Clone(commands), steps...)
+		all := append(slices.Clone(commands), deletions...)
 		processes := newProcessPlan(config, app.planToolsImage(all), all)
 		processes.Secrets = planSecrets(secrets, 0)
 		processes.UserConfig, processes.Registry = variables.UserConfig, composeRegistryNote(preflights)
+		processes.Plugins = planned
+
+		for _, item := range unplaced {
+			processes.Plugins = append(processes.Plugins, planPlugin{
+				Step: -1, Plugin: item.Plugin.Name(), Kind: string(item.Kind), Name: item.Name, Placement: item.Anchor(),
+				Description: fmt.Sprintf("no step of workflow %q matches, so it does not run", name),
+			})
+		}
 
 		return app.writePlan(processes)
 	}
 
 	if app.jsonOutput() {
-		return app.writeWorkflowResults(cmd, config, name, plan)
+		return stopped(app.hookedRun(cmd, func() error { return app.writeWorkflowResults(cmd, config, name, plan) }))
 	}
 
 	if (plan.Destructive || destructive) && !options.yes {
@@ -246,8 +292,45 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		}
 	}
 
+	// The hooks run after the confirmation, so that a declined teardown
+	// runs nothing.
+	return stopped(app.hookedRun(cmd, func() error {
+		return app.runWorkflowSteps(cmd, config, commands, workflowRun{tasks, secrets, steps, preflights, deleted})
+	}))
+}
+
+// workflowRun is what runWorkflowSteps runs with the commands of a
+// workflow: the task, the secrets read on stdin and the plugin step of a
+// command by its index, the checks of the compose steps, and the secrets
+// to delete afterwards.
+type workflowRun struct {
+	tasks      map[int]taskPlan
+	secrets    map[int][]ops.SecretInput
+	steps      map[int]plugins.Item
+	preflights []ops.ComposePreflight
+	deleted    []secretMethod
+}
+
+// hookedRun runs the services and before hooks of the command, then run,
+// then the after hooks when run succeeded.
+func (app *App) hookedRun(cmd *cobra.Command, run func() error) error {
+	if err := app.hooks.begin(cmd.Context(), app.Stderr); err != nil {
+		return err
+	}
+
+	if err := run(); err != nil {
+		return err
+	}
+
+	return app.hooks.finish(cmd.Context(), app.Stderr)
+}
+
+// runWorkflowSteps runs the commands of a workflow in order.
+func (app *App) runWorkflowSteps(cmd *cobra.Command, config project.Effective, commands []process.Command, run workflowRun) error {
+	tasks, secrets, deleted := run.tasks, run.secrets, run.deleted
+
 	// The checks of the compose steps run before any step.
-	prepareCompose, cleanup, err := app.composePrepare(cmd.Context(), config, commands, preflights)
+	prepareCompose, cleanup, err := app.composePrepare(cmd.Context(), config, commands, run.preflights)
 
 	defer cleanup()
 
@@ -257,9 +340,46 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 	streams, hint := app.hintedStreams(commands)
 
+	// pending is the plugin step that ran last, whose outputs apply before
+	// the next step.
+	var pending *plugins.Pending
+
+	finish := func() error {
+		if pending == nil {
+			return nil
+		}
+
+		step := pending
+		pending = nil
+
+		return step.Finish(cmd.Context())
+	}
+
+	defer func() {
+		if pending != nil {
+			pending.Close()
+		}
+	}()
+
 	// Task secrets, and the secrets that compose steps copy to a server,
 	// are read just before their step runs.
 	err = hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, func(index int, command *process.Command) error {
+		if err := finish(); err != nil {
+			return err
+		}
+
+		if item, found := run.steps[index]; found {
+			prepared, err := app.hooks.session.Prepare(cmd.Context(), item)
+
+			if err != nil {
+				return err
+			}
+
+			pending, *command = prepared, prepared.Command()
+
+			return nil
+		}
+
 		task, found := tasks[index]
 
 		if !found {
@@ -287,9 +407,35 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		return nil
 	}))
 
+	if err == nil {
+		err = finish()
+	}
+
 	if err != nil || len(deleted) == 0 {
 		return err
 	}
 
 	return app.removeSecrets(cmd.Context(), config, deleted)
+}
+
+// workflowStepNames names the steps of a workflow for the anchors of
+// plugin steps: terraform.MODULE, helm.RELEASE, compose.ACTION and
+// task.NAME.
+func workflowStepNames(plan ops.WorkflowPlan) []string {
+	names := make([]string, len(plan.Steps))
+
+	for index, step := range plan.Steps {
+		switch {
+		case step.Terraform != "":
+			names[index] = plugins.StepName("terraform", step.Terraform)
+		case step.Helm != "":
+			names[index] = plugins.StepName("helm", step.Helm)
+		case step.Compose:
+			names[index] = plugins.StepName("compose", step.Action)
+		default:
+			names[index] = plugins.StepName("task", step.Task)
+		}
+	}
+
+	return names
 }

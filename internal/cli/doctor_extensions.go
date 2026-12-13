@@ -115,7 +115,39 @@ func checkAnchors(sources []settingSource, extensions []extensionCheck, manifest
 		return nil, nil
 	}
 
-	return bridge.CheckAnchors(append(plugins, "basic"), append(roots, builtinPlugins()), manifests)
+	return bridge.CheckAnchorsWith(append(plugins, "basic"), append(roots, builtinPlugins()), manifests, workflowCommands)
+}
+
+// steplessPlugins warns about the plugins of taito_plugins,
+// taito_global_plugins and legacy.plugins that add no steps, unless an
+// enabled extension has a plugin of that name.
+func steplessPlugins(sources []settingSource, extensions []extensionCheck) []bridge.AnchorProblem {
+	var problems []bridge.AnchorProblem
+
+	seen := map[string]bool{}
+
+	for _, from := range sources {
+		for _, spec := range strings.Fields(from.lookup("taito_plugins") + " " + from.lookup("taito_global_plugins")) {
+			name, _, _ := strings.Cut(spec, ":")
+
+			if seen[name] || !slices.Contains(extension.PluginsWithoutSteps, name) || providedByExtension(extensions, name) {
+				continue
+			}
+
+			seen[name] = true
+			problems = append(problems, bridge.AnchorProblem{Manifest: from.name, Step: -1, Message: fmt.Sprintf(
+				"plugin %q adds no steps: Taito CLI 1.x had no implementation of it, so it does nothing; remove it", name)})
+		}
+	}
+
+	return problems
+}
+
+// providedByExtension reports whether an enabled extension has the plugin.
+func providedByExtension(extensions []extensionCheck, name string) bool {
+	return slices.ContainsFunc(extensions, func(check extensionCheck) bool {
+		return slices.ContainsFunc(check.Plugins, func(plugin extensionPlugin) bool { return plugin.Name == name })
+	})
 }
 
 // writeAnchorProblems writes the problems of extension steps as lines of a
@@ -156,6 +188,8 @@ func (app *App) validateExtensions(file project.File) error {
 		}
 	}
 
+	var configs []project.Effective
+
 	for _, name := range names {
 		var config project.Effective
 		var err error
@@ -164,6 +198,7 @@ func (app *App) validateExtensions(file project.File) error {
 			config, err = file.ResolveBase("")
 		} else {
 			config, err = file.Resolve(name)
+			configs = append(configs, config)
 		}
 
 		if err != nil {
@@ -191,7 +226,16 @@ func (app *App) validateExtensions(file project.File) error {
 	}
 
 	sources := settingSources(legacyConfig, home, file.Path, legacy)
-	problems, err := checkAnchors(sources, enabledExtensions(sources, home, projectDir), manifests)
+	extensions := enabledExtensions(sources, home, projectDir)
+	problems, err := checkAnchors(sources, extensions, manifests)
+
+	if err != nil {
+		return err
+	}
+
+	problems = append(problems, steplessPlugins(sources, extensions)...)
+
+	goProblems, err := checkGoPlugins(configs)
 
 	if err != nil {
 		return err
@@ -205,6 +249,16 @@ func (app *App) validateExtensions(file project.File) error {
 		} else if _, err := fmt.Fprintln(app.Stderr, severity(problem)+problem.String()); err != nil {
 			return err
 		}
+	}
+
+	for _, warning := range goProblems.warnings {
+		if _, err := fmt.Fprintln(app.Stderr, "warning: "+warning); err != nil {
+			return err
+		}
+	}
+
+	for _, problem := range goProblems.errors {
+		errs = append(errs, errors.New(problem))
 	}
 
 	return errors.Join(errs...)
@@ -245,28 +299,13 @@ func inspectExtension(spec, variable, source, home, projectDir string) extension
 
 // missingExtension describes how to get an extension that is not in its
 // directory. Nothing fetches git and archive extensions when a command
-// runs: 'taito upgrade' downloads those of taito_global_extensions.
-func missingExtension(spec, variable, home string, err error) string {
-	extensions := filepath.Join(home, ".taito", "extensions")
-	directory := extension.Directory(spec, home, "")
-
-	var source string
-
-	switch {
-	case strings.HasPrefix(spec, "git@"):
-		repository := extension.ParseGitSpec(spec)
-		source = "clone " + repository.URL + " into " + filepath.Join(extensions, repository.Name)
-	case strings.HasSuffix(spec, "gz"):
-		source = "extract " + spec[strings.LastIndex(spec, "=")+1:] + " into " + extensions
-	default:
+// runs: 'taito extension fetch' downloads them.
+func missingExtension(spec, _, home string, err error) string {
+	if _, downloaded := extension.Downloaded(spec); !downloaded {
 		return err.Error()
 	}
 
-	if variable == "taito_global_extensions" {
-		return fmt.Sprintf("not found in %s; run 'taito upgrade' to download it, or %s", directory, source)
-	}
-
-	return fmt.Sprintf("not found in %s; %s", directory, source)
+	return fmt.Sprintf("not found in %s; run 'taito extension fetch' to download it", extension.Directory(spec, home, ""))
 }
 
 // legacyHandlers counts the handler files of the extension.

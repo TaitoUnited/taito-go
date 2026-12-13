@@ -166,6 +166,8 @@ type migrator struct {
 	// plugins are the version 2 plugins of local extensions by name, as
 	// manifest paths relative to the project.
 	plugins map[string]string
+	// provided are the plugins of the local extensions, by name.
+	provided map[string]bool
 	// references are what the project files other than the sourced
 	// configuration refer to, or nil to keep every setting.
 	references *projectReferences
@@ -627,6 +629,12 @@ func (m *migrator) extensionPlugins(runs map[string]LegacyRun) map[string]string
 			}
 
 			for _, plugin := range found {
+				if m.provided == nil {
+					m.provided = map[string]bool{}
+				}
+
+				m.provided[plugin.Name] = true
+
 				switch {
 				case plugin.Manifest == "":
 				case plugin.Legacy():
@@ -695,6 +703,11 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 			converted[path] = append(converted[path], environment)
 		case path != "":
 			m.note(NoteReview, plugin, "the qualifier of this version 2 plugin cannot be converted; it stays in legacy.plugins", environment)
+
+			plugins = append(plugins, plugin)
+		case slices.Contains(extension.PluginsWithoutSteps, name) && !m.provided[name]:
+			m.note(NoteReview, plugin, "Taito CLI 1.x had no implementation of this plugin, so it does nothing; "+
+				"it stays in legacy.plugins, remove it there", environment)
 
 			plugins = append(plugins, plugin)
 		default:

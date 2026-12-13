@@ -211,9 +211,9 @@ func (run *runtime) writePlan() error {
 				step.Description = step.Describe(planned)
 				entry.Step = &step
 			case legacyExtensionHandler(entry.Path):
-				// A Bash hook may implement the command; the plan cannot
-				// tell.
-				implemented = true
+				// A handler file of the command implements it; a pre or
+				// post hook only runs around it.
+				implemented = implemented || entry.Phase == workflow.Main
 				entry.Label = "legacy extension handler"
 			}
 

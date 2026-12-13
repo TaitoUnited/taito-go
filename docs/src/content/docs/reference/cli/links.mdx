@@ -28,6 +28,8 @@ Links prints the name, URL and description of each link of `taito.yaml`, as the 
 
 Supports `--output json`.
 
+Runs the hooks of plugins that name `links`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Examples**
 
 ```sh
@@ -50,6 +52,8 @@ A link with `envSuffix`: required has no local URL, so it needs `--env` with ano
 In a project with a legacy section, or with a `taito-config.sh` and no links, `taito open` without options goes to the Taito CLI 1.x compatibility runtime instead, as in `taito open app:dev`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `open`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 **Arguments**
 

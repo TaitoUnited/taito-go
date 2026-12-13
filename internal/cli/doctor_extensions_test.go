@@ -120,11 +120,11 @@ func TestDownloadedExtensions(t *testing.T) {
 
 	for _, test := range []struct{ spec, variable, want string }{
 		{"git@github.com:acme/missing.git/folder", "taito_global_extensions", "not found in " + filepath.Join(extensions, "missing", "folder") +
-			"; run 'taito upgrade' to download it, or clone git@github.com:acme/missing.git into " + filepath.Join(extensions, "missing")},
+			"; run 'taito extension fetch' to download it"},
 		{"git@github.com:acme/missing.git", "taito_extensions", "not found in " + filepath.Join(extensions, "missing") +
-			"; clone git@github.com:acme/missing.git into " + filepath.Join(extensions, "missing")},
+			"; run 'taito extension fetch' to download it"},
 		{"ext-1.0=https://example.invalid/ext.tar.gz", "taito_extensions", "not found in " + filepath.Join(extensions, "ext-1.0") +
-			"; extract https://example.invalid/ext.tar.gz into " + extensions},
+			"; run 'taito extension fetch' to download it"},
 	} {
 		if got := inspectExtension(test.spec, test.variable, "user", home, "").Problem; got != test.want {
 			t.Errorf("%s: problem = %q, want %q", test.spec, got, test.want)

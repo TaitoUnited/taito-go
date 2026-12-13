@@ -1,0 +1,11 @@
+#!/bin/sh
+# Logs the phase, the command and the environment; fails when FIXTURE_FAIL
+# names the phase.
+set -eu
+command=$(jq -r '.command' "$TAITO_CONTEXT")
+env=$(jq -r '.environment' "$TAITO_CONTEXT")
+echo "hook $1 $command $env" >> "$FIXTURE_LOG"
+if [ "${FIXTURE_FAIL:-}" = "$1" ]; then
+  echo "hook $1 fails" >&2
+  exit 3
+fi

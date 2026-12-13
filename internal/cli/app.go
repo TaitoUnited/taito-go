@@ -50,6 +50,8 @@ type App struct {
 	// cachedPlugins leaves out the remote plugins that are not fetched,
 	// instead of fetching them, for completion and checks.
 	cachedPlugins bool
+	// hooks are the plugin hooks of the command that runs.
+	hooks *commandPlugins
 }
 
 func (app *App) streams() process.IO {
@@ -59,7 +61,17 @@ func (app *App) streams() process.IO {
 func (app *App) jsonOutput() bool { return app.output == "json" }
 
 // write prints value as JSON with --output json, and with text otherwise.
+// A plan of a command with plugin hooks lists them too.
 func (app *App) write(value any, text func(io.Writer) error) error {
+	if app.plan && app.hooks.any() {
+		return app.writeHookedPlan(value, text)
+	}
+
+	return app.writeValue(value, text)
+}
+
+// writeValue is write without the hooks.
+func (app *App) writeValue(value any, text func(io.Writer) error) error {
 	if app.jsonOutput() {
 		return json.NewEncoder(app.Stdout).Encode(value)
 	}
@@ -142,9 +154,20 @@ func (app *App) execute(ctx context.Context, config project.Effective, commands 
 	return hint(process.RunAll(ctx, app.Runner, commands, streams))
 }
 
-// writePlan prints plan, as text or JSON.
+// writePlan prints plan, as text or JSON, with the plugin hooks of the
+// command among its steps.
 func (app *App) writePlan(plan processPlan) error {
-	return app.write(plan, func(out io.Writer) error {
+	plan, err := app.withHookSteps(context.Background(), plan)
+
+	if err != nil {
+		return err
+	}
+
+	if app.hooks != nil {
+		plan.Command = app.hooks.session.Command
+	}
+
+	return app.writeValue(plan, func(out io.Writer) error {
 		return writeProcessPlan(out, plan)
 	})
 }
@@ -175,9 +198,12 @@ type spec struct {
 	json bool
 	// remote marks commands that always reach a remote environment, and
 	// fail without --env.
-	remote  bool
-	flags   func(*pflag.FlagSet)
-	targets func(project.Effective) []string
+	remote bool
+	// ownHooks marks a runConfig command that runs the plugin hooks
+	// itself, after its confirmation: see App.hooks.
+	ownHooks bool
+	flags    func(*pflag.FlagSet)
+	targets  func(project.Effective) []string
 
 	// Exactly one of run, runConfig and steps runs the command.
 	run func(cmd *cobra.Command, args []string) error
@@ -224,6 +250,10 @@ func (app *App) command(s spec) *cobra.Command {
 		cmd.Annotations[annotationPlan] = "true"
 	}
 
+	if s.steps != nil || s.runConfig != nil {
+		cmd.Annotations[annotationHooks] = "true"
+	}
+
 	if s.json {
 		cmd.Annotations[annotationJSON] = "true"
 	}
@@ -262,13 +292,17 @@ func (app *App) runner(s spec) func(*cobra.Command, []string) error {
 				return err
 			}
 
+			if app.hooks, err = app.commandPlugins(cmd, args, config); err != nil {
+				return err
+			}
+
 			commands, err := s.steps(cmd, args, config)
 
 			if err != nil {
 				return err
 			}
 
-			return app.execute(cmd.Context(), config, commands)
+			return app.withPlugins(cmd, func() error { return app.execute(cmd.Context(), config, commands) })
 		}
 	case s.runConfig != nil:
 		run = func(cmd *cobra.Command, args []string) error {
@@ -278,7 +312,17 @@ func (app *App) runner(s spec) func(*cobra.Command, []string) error {
 				return err
 			}
 
-			return s.runConfig(cmd, args, config)
+			if app.hooks, err = app.commandPlugins(cmd, args, config); err != nil {
+				return err
+			}
+
+			if s.ownHooks {
+				defer app.hooks.close()
+
+				return s.runConfig(cmd, args, config)
+			}
+
+			return app.withPlugins(cmd, func() error { return s.runConfig(cmd, args, config) })
 		}
 	}
 

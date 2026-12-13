@@ -10,8 +10,8 @@ store. A plugin is a directory with a `taito-plugin.yaml` manifest and the
 executables that it runs, and you can write the executables in any language.
 
 The manifest declares what the plugin adds to a project: tasks, new commands,
-steps in the workflows of Taito CLI 1.x commands, hooks around commands,
-secret stores and the settings that projects give it.
+steps in deployment workflows, hooks around commands, secret stores and the
+settings that projects give it.
 
 Before you write one, check the
 [built-in plugins](/reference/plugin-catalogue/) and the
@@ -30,28 +30,27 @@ manifest.
 
 ## What a plugin can add
 
-| Manifest section | Adds                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `tasks`          | Tasks that `taito task run PLUGIN.TASK` runs. Version 1 and 2.                                          |
-| `settings`       | Typed values that projects give the plugin in `taito.yaml`.                                             |
-| `commands`       | New top-level commands, such as `vault login`.                                                          |
-| `steps`          | Steps in the workflow of a Taito CLI 1.x command, such as `env apply`, before or after a built-in step. |
-| `hooks`          | Executables that run before or after commands, or services that run while a command runs.               |
-| `providers`      | Secret stores (`secretStore`) that back the built-in secret steps.                                      |
+| Manifest section | Adds                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| `tasks`          | Tasks that `taito task run PLUGIN.TASK` runs. Version 1 and 2.                            |
+| `settings`       | Typed values that projects give the plugin in `taito.yaml`.                               |
+| `commands`       | New commands, such as `taito vault login`.                                                |
+| `steps`          | Steps in the deployment workflows of `taito deploy` and the `taito environment` commands. |
+| `hooks`          | Executables that run before or after commands, or services that run while a command runs. |
+| `providers`      | Secret stores (`secretStore`) that `secrets.NAME.plugin` in `taito.yaml` names.           |
 
-<Aside type="caution" title="Compatibility runtime only">
-  Commands, steps and hooks join the Taito CLI 1.x commands of the
-  [compatibility runtime](/legacy/taito-cli-1/), such as `taito env apply:dev`
-  or `taito db connect:dev`, so this page names those commands. The structured
-  Go commands, such as `taito environment apply`, do not run plugin steps or
-  hooks: extend those with [tasks](/extend/tasks/) in [deployment
-  workflows](/guides/deploy/workflows/).
+<Aside title="Taito CLI 1.x commands">
+  The same manifest also works in the Taito CLI 1.x commands of the
+  [compatibility runtime](/legacy/taito-cli-1/), such as `taito env apply:dev`.
+  There, steps and hooks name the 1.x commands; see [Plugins in Taito CLI 1.x
+  commands](#plugins-in-taito-cli-1x-commands).
 </Aside>
 
 ## The layout of a plugin
 
 The example on this page is a `notify` plugin that posts a chat message after
-`env apply`. It lives in the project that uses it:
+`taito deploy` has installed the Helm releases. It lives in the project that
+uses it:
 
 <FileTree>
 
@@ -85,14 +84,17 @@ settings:
     default: false
 
 steps:
-  - workflow: env apply
+  - workflow: deploy
     name: notify.post
+    after: helm
     run: [./bin/post]
+    plan: [./bin/post, --describe]
 ```
 
 `name` identifies the plugin: its steps are labelled `notify` in plans, and
 its tasks would be `notify.TASK`. Executables starting with `./` are relative
-to the plugin directory.
+to the plugin directory. `after: helm` puts the step after the last Helm
+release of each deploy workflow.
 
 ## Write the step executable
 
@@ -103,6 +105,10 @@ The executable reads the [context](#the-step-protocol) from the file in
 #!/bin/sh
 set -eu
 channel=$(jq -r '.settings.channel' "$TAITO_CONTEXT")
+if [ "${1:-}" = --describe ]; then
+  echo "Post to ${channel}"
+  exit 0
+fi
 env=$(jq -r '.environment' "$TAITO_CONTEXT")
 dry_run=$(jq -r '.settings.dryRun' "$TAITO_CONTEXT")
 
@@ -110,7 +116,7 @@ taito ext title "Notify ${channel}"
 if [ "${dry_run}" = true ]; then
   echo "Would post to ${channel} about ${env}"
 else
-  curl -fsS -d "channel=${channel}" -d "text=Applied ${env}" \
+  curl -fsS -d "channel=${channel}" -d "text=Deployed ${env}" \
     https://chat.example.com/hooks/deploy
 fi
 printf '{"type":"value","name":"posted","value":"%s"}\n' "${channel}" \
@@ -127,9 +133,7 @@ chmod +x plugins/notify/bin/post
 
 <Steps>
 
-1. List the plugin in `taito.yaml` and give it its required setting. The Taito
-   CLI 1.x commands that steps join need a `legacy` section, which also makes
-   the `environments` known to them:
+1. List the plugin in `taito.yaml` and give it its required setting:
 
    ```yaml title="taito.yaml"
    version: 1
@@ -137,14 +141,10 @@ chmod +x plugins/notify/bin/post
      - path: plugins/notify/taito-plugin.yaml
        settings:
          channel: '#dev'
-   environments:
-     dev: {}
-   legacy:
-     project: example
    ```
 
-2. Validate the configuration. This checks the manifest, the settings and
-   where the step lands in the workflow:
+2. Validate the configuration. This checks the manifest, the settings, the
+   commands that hooks name and where each step lands in the workflows:
 
    ```sh
    taito config validate
@@ -182,25 +182,28 @@ file.
 
 ## See where the step runs
 
-Print the plan of the command that the step joins. In a Taito CLI 1.x
-command, `--plan` goes before the command; after it, taito refuses the
-command and runs nothing:
+Print the plan of the command that the step joins. A plan runs no step and
+no hook; it runs only the `plan` command line of each step, for its
+description:
 
 ```sh
-taito --plan env apply:dev
+taito deploy --env dev --plan app
 ```
 
-The plan lists the step after the built-in main steps, labelled with the
-plugin name:
+The plan names each plugin item with its place among the commands, and lists
+its command:
 
 ```text
-Workflow env-apply:
-  1.  main   basic   env.clean       Remove generated files with --clean
-  2.  main   notify  notify.post     Run /home/me/example/plugins/notify/bin/post
-  3.  after  basic   command.finish  Run command aliases and report commands that no plugin implements
+# Configuration  /home/me/example/taito.yaml
+# Environment    dev
+# Plugin         notify step notify.post, after helm (step 2): Post to #dev
+cd /home/me/example && helm --kube-context dev-ctx --namespace acme-dev upgrade --install acme-web /home/me/example/charts/web
+cd /home/me/example && TAITO_EXTENSION_DIR=/home/me/example/plugins/notify /home/me/example/plugins/notify/bin/post app
+cd /home/me/example && TAITO_ENV=dev npm run smoke-test
 ```
 
-`taito env apply:dev` then runs the step.
+`taito deploy --env dev app` then runs the step after the Helm release.
+`--output json` adds a `plugins` array to the JSON plan.
 
 ## A manifest with every section
 
@@ -209,21 +212,21 @@ This manifest uses every section:
 ```yaml title="taito-plugin.yaml"
 version: 2
 name: acme-vault
-commands: # new top-level commands
+commands: # new commands
   vault login:
     description: Log in to the company vault
     run: [./bin/vault-login]
-steps: # additions to the workflows of Taito CLI 1.x commands
-  - workflow: env apply
+steps: # additions to deployment workflows
+  - workflow: environment apply
     name: vault.sync # shown by --plan; defaults to the executable name
-    after: secrets.generate # or before:; NAME or PLUGIN/NAME; needs generate-secrets in legacy.plugins
+    after: terraform # or before:; KIND, KIND.NAME, or a plugin step as NAME or PLUGIN/NAME
     run: [./bin/sync-secrets]
     plan: [./bin/sync-secrets, --describe]
     secretEnv: [DB_PASSWORD=db.password]
     when: { environments: [dev, prod] }
 hooks: # around commands
   - run: [./bin/audit] # before every command
-  - commands: [db connect, db import]
+  - commands: [database connect, database import]
     service: [./bin/open-tunnel] # runs until the command ends
     ready: { port: 15432, timeout: 30 }
   - phase: after
@@ -245,9 +248,9 @@ tasks: # the same format as the tasks of taito.yaml
   lines: an executable and its arguments. A first word starting with `./` is
   relative to the plugin directory; in `run`, `service`, `plan` and providers
   it must stay inside it.
-- **Where they run.** Steps, commands and hooks run in the project root with
-  the arguments of the command appended, and get `TAITO_EXTENSION_DIR`, the
-  plugin directory.
+- **Where they run.** Steps, commands and hooks run on the host, also in
+  container mode, in the project root with the arguments of the command
+  appended, and get `TAITO_EXTENSION_DIR`, the plugin directory.
 - **Version 1** manifests declare only `tasks`. Use `version: 2` for
   everything else.
 - **Validation.** Unknown fields and invalid values are errors in
@@ -255,61 +258,111 @@ tasks: # the same format as the tasks of taito.yaml
 
 ## Add a command
 
-`commands` adds top-level commands. The name is lowercase words separated by
-single spaces, such as `vault login`, and the command runs like a Taito CLI
-1.x command: `taito vault login:dev`.
+`commands` adds commands. The name is lowercase words separated by single
+spaces, such as `vault login`, and runs as `taito vault login`, with the
+global options, such as `--env dev`, before the arguments that it passes on:
 
-A plugin cannot add a command that another plugin already implements.
+```sh
+taito vault login --env dev --role admin
+```
+
+The hooks of plugins that name `vault login` run around it, and `--plan`
+prints its command line without running it.
+
+- **Built-in commands win.** A plugin command whose first word is a built-in
+  command or a short command, such as `secret sync` or `db reset`, is an error
+  in `taito config validate`:
+  `command "secret sync": "secret" is a built-in command of taito, which wins; rename the command`.
+- **Two plugins** cannot declare the same command.
+- A **project task** of the same name loses to the plugin command; rename one
+  of them.
 
 ## Add a step to a workflow
 
-A step joins the workflow of the command in `workflow`, written with spaces
-(`env apply`) or dashes (`env-apply`). The workflow must be a Taito CLI 1.x
-command or a command of an enabled plugin.
+A step joins the deployment workflows of the command in `workflow`:
 
-- **Anchors** place the step next to a built-in step with `after` or `before`
-  (one of them). `taito --plan COMMAND` lists the steps of a command with
-  their plugins and names, such as `kubectl secrets.save`: anchor it as
-  `secrets.save` or `kubectl/secrets.save`. Anchor the steps of a version 2
-  plugin by the `name` of its manifest, such as `acme-vault/vault.sync`.
-- **Without an anchor**, a step runs after the built-in main steps.
-- **A missing anchor** fails the command
-  (`no step "NAME" in the env-apply workflow`), unless the step also has an
-  `order`. `order` (0 to 99) is the number of a migrated handler file: it
-  places the step among the built-in steps by their former numbers.
+| `workflow`            | The step joins                                                      |
+| --------------------- | ------------------------------------------------------------------- |
+| `deploy`              | Every workflow of `deployments.workflows` that `taito deploy` runs. |
+| `environment apply`   | The workflow of `deployments.lifecycle.apply`.                      |
+| `environment destroy` | The workflow of `deployments.lifecycle.destroy`.                    |
+| `environment init`    | The workflow of `deployments.lifecycle.init`.                       |
+| `environment output`  | The workflow of `deployments.lifecycle.output`.                     |
+| `environment info`    | The workflow of `deployments.lifecycle.info`.                       |
+
+The steps of a workflow are named by their kind and name: `terraform.app`,
+`helm.web`, `compose.up`, `task.smoke-test`.
+
+- **Anchors** place the step with `after` or `before` (one of them). An anchor
+  is a full step name, such as `helm.web`, or a kind alone, such as `helm`:
+  `after` goes after the last step that it matches, `before` before the first.
+  Anchor to the step of another plugin by its `name` or `PLUGIN/NAME`, such as
+  `acme-vault/vault.sync`. Steps anchored after the same step run in manifest
+  order.
+- **Without an anchor**, a step runs at the end of the workflow.
+- **An anchor that matches no step** of a workflow leaves the step out of that
+  workflow. The plan says so, and `taito config validate` warns when the step
+  runs in no workflow at all:
+
+  ```text
+  warning: plugins/notify/taito-plugin.yaml: steps[0]: "helm.app" matches no step of the workflows that "deploy" runs, so the step never runs; anchor it to terraform, helm, compose or task, or KIND.NAME such as helm.app
+  ```
+
 - **`when.environments`** limits the step to some environments.
 - **`plan`** is a command line that describes the step on one line for
   `--plan`; Taito runs it with `options.plan` set in the context and shows the
   first line that it prints. Without it, plans show the `run` command line.
-
-The steps of an anchor depend on which built-in plugins the project enables.
-`taito config validate` reports an anchor that no enabled plugin provides:
-
-```text
-taito: plugins/notify/taito-plugin.yaml: steps[0]: no step "secrets.save" in the env-apply workflow: plugin docker-compose, kubectl, aws-secrets-ssm, aws-secrets, gcp-secrets is not enabled, so env-apply fails; enable the plugin or set order
-```
+- **`--dry-run`** runs no plugin steps or hooks; the command prints a note for
+  each one that it skips.
+- **`order`** applies only in Taito CLI 1.x commands.
+- **JSON results.** `taito environment output --output json` and
+  `environment info --output json` refuse a workflow with plugin steps, whose
+  output is not JSON.
 
 ## Add a hook
 
-Hooks run before every command, or only the commands in `commands`, in
-manifest order. `phase: after` runs a hook after the command.
+Hooks run around the Go commands of a project: `taito deploy`, the
+`environment`, `database`, `compose`, `kubernetes`, `cloud-run`,
+`terraform module`, `helm` and `image` commands, `taito task`, `taito open`,
+`taito links`, `taito config explain` and the commands of plugins. Each
+reference page says whether its command runs hooks; the `secret`, `config
+validate`, `doctor` and `extension` commands run none.
+A hook without `commands` runs around all of them; `commands` names the
+commands as you type them after `taito`, such as `environment apply` or
+`database connect`. Short commands, such as `taito env apply:dev`, run the
+hooks of the command that they stand for.
 
-`order` (0 to 99) places a hook among the built-in hooks by their former
-numbers. Without it, hooks run first, or last with `phase: after`.
+- **Before hooks** run after Taito has read the configuration and checked the
+  arguments, before the command asks anything or runs a tool. In `taito
+deploy` and the `environment` commands they run after the confirmation of a
+  teardown.
+- **`phase: after`** hooks run after the command succeeds; a failed command
+  runs none.
+- **A failing hook** fails the command with the exit status of the hook, and
+  nothing after it runs.
+- **`stop`** output from a hook ends the command successfully, without the
+  rest of it.
+- Hooks run in manifest order, in the order of the plugins in `taito.yaml`.
+  `order` applies only in Taito CLI 1.x commands.
 
 A **service** hook (`service` instead of `run`) starts before the command,
 waits until its `ready.port` accepts connections (for at most
 `ready.timeout` seconds, 30 by default), and is stopped when the command
-ends. Use it for proxies and tunnels.
+ends. Use it for proxies and tunnels. Services also start in a dry run.
 
 ## Give an executable a secret
 
 Executables get no secret values unless they ask for them. `secretEnv`
 entries are `VARIABLE=SECRET`: the executable gets the value of secret
-`SECRET` of the project (the secrets of `taito_secrets`) as environment
-variable `VARIABLE`, which `taito ext secret get SECRET` also reads.
+`SECRET` of `taito.yaml` as environment variable `VARIABLE`, which `taito ext
+secret get SECRET` also reads. Taito reads the value from its store just
+before the executable runs, with the same rules as `taito secret read`: a
+secret in a remote store needs `--env`. Plans show the variable as
+`VARIABLE=***`, and no output or log contains the value.
 
-A step that names a secret that the project does not declare fails.
+A step that names a secret that the project does not declare fails before
+anything runs. A `secret` output stores the value in the store of the secret
+right away.
 
 ## Declare settings
 
@@ -324,9 +377,16 @@ values in `taito.yaml`; see
 ## Run a script migrated from Taito CLI 1.x
 
 `legacyEnvironment: true` on a step, command or hook gives the executable the
-`taito_*` variables and the Bash library of Taito CLI 1.x. It is meant for
-scripts migrated from handler files; see
+`taito_*` variables of Taito CLI 1.x. It is meant for scripts migrated from
+handler files; see
 [Migrate Bash extensions](/legacy/migrate/#phase-5-convert-bash-extensions).
+
+- In the Go commands the executable gets the variables that `taito.yaml`
+  gives: those of `legacy.variables`, `taito_project`, `taito_organization`,
+  `taito_env`, `taito_target_env`, `taito_project_path`, `taito_command`,
+  `taito_plugin_path`, `taito_verbose`, and `taito_mode=ci` in CI. The Bash
+  library of 1.x is not loaded.
+- In Taito CLI 1.x commands it gets all of them, and the Bash library.
 
 ## The step protocol
 
@@ -338,7 +398,7 @@ Taito runs a step, command or hook with two environment variables.
 {
   "protocol": 1,
   "extension": "acme-vault",
-  "command": "env-apply",
+  "command": "environment-apply",
   "step": "vault.sync",
   "args": ["--clean"],
   "environment": "dev",
@@ -373,14 +433,14 @@ Taito runs a step, command or hook with two environment variables.
 }
 ```
 
-| Field       | Contains                                                                                                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extension` | The `name` of the manifest.                                                                                                                                            |
-| `command`   | The command, with dashes, such as `env-apply`.                                                                                                                         |
-| `values`    | Values that earlier steps of the command output, as `EXTENSION.NAME`.                                                                                                  |
-| `secrets`   | The secrets of the project, with the `variable` of those that the executable declares in `secretEnv`. Never the values.                                                |
-| `settings`  | The settings of the plugin for the environment, defaults included.                                                                                                     |
-| `databases` | The connection settings of the project databases: the application user, the manager user that owns the schema, and the names of the secrets that hold their passwords. |
+| Field       | Contains                                                                                                                                                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extension` | The `name` of the manifest.                                                                                                                                                                                                |
+| `command`   | The command, with dashes, such as `environment-apply` or `deploy`.                                                                                                                                                         |
+| `values`    | Values that earlier steps of the command output, as `EXTENSION.NAME`.                                                                                                                                                      |
+| `secrets`   | The secrets of the project, with the `variable` of those that the executable declares in `secretEnv`. Never the values.                                                                                                    |
+| `settings`  | The settings of the plugin for the environment, defaults included.                                                                                                                                                         |
+| `databases` | The connection settings of the project databases: the address where the database commands reach them, the application user, the manager user that owns the schema, and the names of the secrets that hold their passwords. |
 
 `TAITO_OUTPUT` names a file that the step appends JSON lines to:
 
@@ -392,8 +452,9 @@ Taito runs a step, command or hook with two environment variables.
 
 - **value** reaches the later steps of the command as `EXTENSION.NAME` in
   `values`.
-- **secret** sets the value of a secret of the project, such as a password
-  that `env apply` then saves to the secret store.
+- **secret** sets the value of a secret of the project. A Go command writes it
+  to the store of the secret at once; a 1.x command such as `env apply` saves
+  it with its secret steps.
 - **stop** ends the command successfully after the step, for a step that
   handled the command.
 
@@ -409,13 +470,23 @@ language prompts, secrets and database settings.
 
 ## Secret store providers
 
-An enabled plugin with a `secretStore` provider adds the secret steps of the
-built-in secret plugins, backed by the provider executable:
+`providers.secretStore` names stores, each an executable. A secret of
+`taito.yaml` uses one with `plugin`:
 
-- read the secrets that a command needs,
-- save changed secrets in `env apply` and `secret rotate`,
-- delete them in `env destroy`,
-- and `secret show` and `secret export`.
+```yaml title="taito.yaml"
+secrets:
+  api.key:
+    plugin:
+      store: vault # or acme-vault/vault when two plugins have a vault store
+      name: my-project/api-key # the name in the store; the entry name by default
+      location: secret/my-project # passed to the provider as location
+```
+
+`taito secret read`, `write`, `generate` and `remove`, `secretEnv`,
+`secret` outputs and the database commands then use the provider. A plugin
+store counts as remote: commands need `--env` for it, and the `local`
+environment does not reach it. In Taito CLI 1.x commands, an enabled plugin
+with a store also backs the secret steps of the built-in secret plugins.
 
 Taito runs the provider with the operation (`read`, `write` or `delete`) as
 its last argument and a request as JSON on stdin:
@@ -439,30 +510,55 @@ The provider answers on stdout with `{"value": "...", "found": true}`.
 - Values that are not UTF-8 text are base64-encoded and marked with
   `"encoding": "base64"`, both ways.
 - Errors go to stderr with a non-zero exit status.
-- `location` comes from `taito_provider_secrets_location`.
+- `location` comes from `secrets.NAME.plugin.location`, or in 1.x commands
+  from `taito_provider_secrets_location`.
+- The value travels only on stdin and stdout, never in arguments.
 
-A provider keeps the method of each value: a write of `NAME` stores its
-method, and Taito reads it back as the secret `NAME.METHOD`, which the provider
-answers with the method as the value, or as not found. Without it, Taito
-assumes the default method of the secret, so a file secret would come back as
-text. `ext.ServeSecretStore` of the [Go SDK](/extend/sdk/#the-go-sdk) does
-this for you.
+In 1.x commands a provider keeps the method of each value: a write of `NAME`
+stores its method, and Taito reads it back as the secret `NAME.METHOD`, which
+the provider answers with the method as the value, or as not found. Without
+it, Taito assumes the default method of the secret, so a file secret would
+come back as text. `ext.ServeSecretStore` of the
+[Go SDK](/extend/sdk/#the-go-sdk) does this for you.
+
+## Plugins in Taito CLI 1.x commands
+
+The 1.x commands of the [compatibility runtime](/legacy/taito-cli-1/), such
+as `taito env apply:dev`, run the same manifests with their own names:
+
+- `workflow` and hook `commands` name the 1.x command, such as `env apply`.
+  A hook of `environment apply` does not run in `env apply:dev`, and the
+  other way round.
+- Anchors name the steps of the built-in plugins, such as `secrets.generate`
+  or `kubectl/secrets.save`; `taito --plan COMMAND` lists them. `order` (0 to 99) places a step or hook among them by the number of a migrated handler
+  file, and a step whose anchor is missing fails the command unless it has an
+  `order`.
+- Plugin commands run as `taito vault login:dev`.
+- `--plan` goes before the command: `taito --plan env apply:dev`.
 
 ## Troubleshooting
 
-- **`no step "NAME" in the env-apply workflow`** The anchor is not in the
-  workflow for the enabled plugins. Check `taito --plan env apply:ENV`, enable
-  the plugin, or add an `order`.
+- **`matches no step of the workflows`** The anchor of a step names no step
+  of the workflows that its command runs. Check `taito deploy --plan` and the
+  names of the steps, such as `helm.web`.
+- **`is not a Go command or a command of a plugin, so the hook never runs`**
+  Fix the name in `commands`, such as `environment apply` instead of
+  `env apply`.
+- **`no step "NAME" in the env-apply workflow`** In a 1.x command, the anchor
+  is not in the workflow for the enabled plugins. Check
+  `taito --plan env apply:ENV`, enable the plugin, or add an `order`.
 - **`plugin NAME: set required setting "SETTING"`** Give the setting in the
   `plugins` entry of `taito.yaml`.
 - **`unknown secret "NAME": declare it in the project configuration`** Add
-  the secret to `taito_secrets`, or fix the name in `secretEnv`.
-- **`the command did not fetch secret "NAME"`** The command does not read
-  secrets. Read the secret only in commands that fetch them, such as
-  `env apply`.
-- **The step does not run for `taito environment apply`.** Plugin steps join
-  Taito CLI 1.x workflows only. Use a [task](/extend/tasks/) in a
-  [deployment workflow](/guides/deploy/workflows/) instead.
+  the secret to `secrets` in `taito.yaml`, or fix the name in `secretEnv`.
+- **`no plugin of … has the secret store "NAME"`** No enabled plugin of the
+  environment declares the store. Enable the plugin, or fix
+  `secrets.NAME.plugin.store`.
+- **`skipping plugin NAME …: plugin hooks and steps do not run in a dry run`**
+  `--dry-run` skips them; use `--plan` to see them.
+- **`the command did not fetch secret "NAME"`** In a 1.x command, the command
+  does not read secrets. Read the secret only in commands that fetch them,
+  such as `env apply`.
 - **`NOTE: extension DIR uses legacy handler files`** Convert it with
   [`taito extension migrate`](/legacy/migrate/#phase-5-convert-bash-extensions).
 

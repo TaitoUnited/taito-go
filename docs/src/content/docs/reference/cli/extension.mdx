@@ -11,7 +11,7 @@ Use `fetch` to fill the plugin cache ahead of time, such as in a CI/CD image, an
 
 | Command | What it does | Supports |
 | --- | --- | --- |
-| [`taito extension fetch`](#taito-extension-fetch) | Download the remote plugins of taito.yaml into the cache. | - |
+| [`taito extension fetch`](#taito-extension-fetch) | Download the remote plugins and extensions of the project. | - |
 | [`taito extension migrate`](#taito-extension-migrate) | Draft version 2 manifests for the Taito CLI 1.x plugins of an extension. | - |
 | [`taito extension run`](#taito-extension-run) | Run one step of a plugin manifest, to test it. | JSON |
 
@@ -19,7 +19,7 @@ Every command also takes the [global options](/reference/cli/global-options/).
 
 ## taito extension fetch
 
-Download the remote plugins of taito.yaml into the cache.
+Download the remote plugins and extensions of the project.
 
 ```sh
 taito extension fetch
@@ -27,13 +27,15 @@ taito extension fetch
 
 Fetch downloads the git and archive plugins of `taito.yaml` that are not in the plugin cache, `~/.taito/plugins`. Commands fetch a missing plugin when they need it; fetch does it ahead of time, such as in a CI/CD image or before going offline.
 
-`--update` fetches plugins pinned to a branch, tag or abbreviated commit again, which moves them to the commit that the pin names now. Plugins pinned to a full commit or a sha256 checksum cannot change and stay as cached.
+It also downloads the git and archive extensions of Taito CLI 1.x that `taito_extensions` and `taito_global_extensions` enable, in `taito-config.sh`, `~/.taito/taito-config.sh` and the legacy section of `taito.yaml`, into `~/.taito/extensions`, where the compatibility runtime finds them: the default branch of git@HOST:ORG/REPO.git[/FOLDER] into REPO, and the top-level directory NAME of NAME=https://HOST/PATH.tar.gz. Their specs have no pin, so fetch prints the commit or sha256 that it got. No other command downloads them. Nothing that fetch downloads runs while it fetches.
+
+`--update` fetches plugins pinned to a branch, tag or abbreviated commit again, which moves them to the commit that the pin names now. Plugins pinned to a full commit or a sha256 checksum cannot change and stay as cached. It also downloads the extensions of Taito CLI 1.x again.
 
 **Options**
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--update` | - | boolean | - | Fetch plugins pinned to a branch, tag or abbreviated commit again. |
+| `--update` | - | boolean | - | Fetch plugins pinned to a branch, tag or abbreviated commit, and 1.x extensions, again. |
 
 **Examples**
 

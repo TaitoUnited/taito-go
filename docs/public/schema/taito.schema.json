@@ -2741,6 +2741,72 @@
       ],
       "description": "PluginEntry is an item of `plugins` in taito.yaml: the path of a plugin manifest, or a mapping with the path, the settings of the plugin and the environments that it is limited to."
     },
+    "PluginSecret": {
+      "additionalProperties": false,
+      "description": "PluginSecret is a secret in the store of a plugin. Taito runs the provider executable of the store with the operation (read, write or delete) as its last argument, and passes the name and the value as JSON on stdin and stdout, never in arguments.",
+      "properties": {
+        "location": {
+          "description": "Passed to the store with every request, such as the path of a vault.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name of the secret in the store.",
+          "pattern": "(?:^\\S*$)|\\$\\{env\\.(?:name|suffix)\\}",
+          "type": "string"
+        },
+        "store": {
+          "description": "The name of the store in `providers.secretStore` of a plugin that applies to the environment, or `PLUGIN/STORE` when several plugins have a store of that name.",
+          "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{env\\.(?:name|suffix)\\}",
+          "type": "string"
+        }
+      },
+      "required": [
+        "store"
+      ],
+      "type": "object"
+    },
+    "PluginSecretOverlay": {
+      "additionalProperties": false,
+      "description": "PluginSecret is a secret in the store of a plugin. Taito runs the provider executable of the store with the operation (read, write or delete) as its last argument, and passes the name and the value as JSON on stdin and stdout, never in arguments.",
+      "properties": {
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Passed to the store with every request, such as the path of a vault."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "pattern": "(?:^\\S*$)|\\$\\{env\\.(?:name|suffix)\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the secret in the store."
+        },
+        "store": {
+          "anyOf": [
+            {
+              "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{env\\.(?:name|suffix)\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the store in `providers.secretStore` of a plugin that applies to the environment, or `PLUGIN/STORE` when several plugins have a store of that name."
+        }
+      },
+      "type": "object"
+    },
     "PostgresTLS": {
       "additionalProperties": false,
       "description": "PostgresTLS configures TLS for the PostgreSQL clients.",
@@ -2916,6 +2982,10 @@
         "kubernetes": {
           "$ref": "#/$defs/KubernetesSecret",
           "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section."
+        },
+        "plugin": {
+          "$ref": "#/$defs/PluginSecret",
+          "description": "Stores the value in a secret store that a plugin of `plugins` provides with `providers.secretStore` in its manifest, such as a company vault."
         }
       },
       "type": "object"
@@ -3041,6 +3111,17 @@
             }
           ],
           "description": "Stores the value in a key of a Kubernetes secret in the namespace of the `kubernetes` section."
+        },
+        "plugin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PluginSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Stores the value in a secret store that a plugin of `plugins` provides with `providers.secretStore` in its manifest, such as a company vault."
         }
       },
       "type": "object"

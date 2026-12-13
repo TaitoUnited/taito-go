@@ -405,3 +405,7 @@ func BuiltinAnchors(plugins, command string) ([]extension.Anchor, error) {
 
 	return anchors, nil
 }
+
+// BuiltinCommands lists the Taito CLI 1.x commands that the built-in
+// plugins implement with Go steps, such as env-apply.
+func BuiltinCommands() []string { return builtinSteps.Commands() }

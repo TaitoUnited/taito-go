@@ -102,6 +102,8 @@ func secretLocation(config Effective, ref Secret) string {
 		return fmt.Sprintf("aws %s %s %t %s", ref.AWS.Region, ref.AWS.Profile, ref.AWS.ParameterStore, ref.AWS.Name)
 	case ref.File != nil:
 		return "file " + ref.File.Path
+	case ref.Plugin != nil:
+		return "plugin " + ref.Plugin.Store + " " + ref.Plugin.Location + " " + ref.Plugin.Name
 	}
 
 	return ""

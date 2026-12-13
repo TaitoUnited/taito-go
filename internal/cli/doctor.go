@@ -185,6 +185,10 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 
 	report.inspectExtensions(legacySettings, manifests)
 
+	if report.ConfigError == "" && (report.NativeConfig != "" || app.env != "") {
+		report.checkGoPlugins(app)
+	}
+
 	// The tools of tools.versions are tools of the project too.
 	tools = slices.AppendSeq(tools, maps.Keys(required))
 
@@ -315,6 +319,33 @@ func (report *doctorReport) inspectExtensions(legacy []*project.LegacyConfig, ma
 
 	if report.ExtensionSteps, err = checkAnchors(sources, report.Extensions, manifests); err != nil {
 		report.ExtensionError = err.Error()
+	}
+
+	report.ExtensionSteps = append(report.ExtensionSteps, steplessPlugins(sources, report.Extensions)...)
+}
+
+// checkGoPlugins adds the problems of the plugins of taito.yaml with the Go
+// commands to the extension steps.
+func (report *doctorReport) checkGoPlugins(app *App) {
+	config, err := app.resolve()
+
+	if err != nil {
+		return
+	}
+
+	problems, err := checkGoPlugins([]project.Effective{config})
+
+	if err != nil {
+		report.ExtensionError = err.Error()
+		return
+	}
+
+	for _, message := range problems.errors {
+		report.ExtensionSteps = append(report.ExtensionSteps, bridge.AnchorProblem{Step: -1, Error: true, Message: message})
+	}
+
+	for _, message := range problems.warnings {
+		report.ExtensionSteps = append(report.ExtensionSteps, bridge.AnchorProblem{Step: -1, Message: message})
 	}
 }
 

@@ -45,6 +45,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose start`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -86,6 +88,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose restart`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -123,6 +127,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose stop`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -158,6 +164,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose status`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -184,6 +192,8 @@ Recreate stops and removes the container of one service, rebuilds its image, and
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `compose recreate`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 **Arguments**
 
@@ -220,6 +230,8 @@ Exec runs a command in the running container of a service with `docker compose e
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `compose exec`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 Put taito options, such as `--env`, before `SERVICE`: taito stops reading options there and passes the arguments after `SERVICE` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `SERVICE`.
 
@@ -259,6 +271,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose run`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 Put taito options, such as `--env`, before `SERVICE`: taito stops reading options there and passes the arguments after `SERVICE` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `SERVICE`.
 
 **Arguments**
@@ -288,6 +302,8 @@ Shell runs `/bin/sh` in the running container of a service. Exit the shell to re
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `compose shell`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 **Arguments**
 
@@ -321,6 +337,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose logs`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -353,6 +371,8 @@ Copy-to copies a local file or directory into the container of a service with `d
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `compose copy-to`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 **Arguments**
 
@@ -388,6 +408,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose copy-from`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Arguments**
 
 | Argument | Required | Description |
@@ -422,6 +444,8 @@ Without `--env` it runs in local, on the Docker engine of this computer. With `-
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
+Runs the hooks of plugins that name `compose down`; see [Add a hook](/extend/plugins/#add-a-hook).
+
 **Options**
 
 | Option | Short | Type | Default | Description |
@@ -452,6 +476,8 @@ Copy-secrets reads each secret of `compose.secrets` from its store and writes it
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `compose copy-secrets`; see [Add a hook](/extend/plugins/#add-a-hook).
 
 **Examples**
 

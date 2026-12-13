@@ -1327,7 +1327,9 @@ func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
 
 	out = invoke(t, "", "extension", "migrate", filepath.Dir(plugin))
 
-	if out.err != nil || !strings.Contains(out.stdout, "name: acme") {
+	// The anchors come from the Go steps of the built-in plugins, which
+	// need no runtime.
+	if out.err != nil || !strings.Contains(out.stdout, "name: acme") || !strings.Contains(out.stdout, "after: generate-secrets/secrets.generate") {
 		t.Errorf("migrate %q %q: %v", out.stdout, out.stderr, out.err)
 	}
 }

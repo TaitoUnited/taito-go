@@ -110,7 +110,7 @@ In other languages, you read the context file yourself and call the
      channel: { type: string, required: true }
      dryRun: { type: boolean, default: false }
    steps:
-     - workflow: env apply
+     - workflow: deploy
        name: notify.post
        run: [./bin/post]
        secretEnv: [NOTIFY_WEBHOOK=notify.webhook]
@@ -118,8 +118,8 @@ In other languages, you read the context file yourself and call the
 
 </Steps>
 
-The step needs `notify.webhook` among the secrets of the project, and the
-command must fetch it, as `env apply` does.
+The step needs `notify.webhook` among the secrets of `taito.yaml`; Taito
+reads it from its store just before the step runs.
 
 To test the step, use `exttest.Run` and `taito extension run`. See
 [Testing a plugin](/extend/testing-plugins/).

@@ -29,13 +29,19 @@ func (app *App) extensionCommand() *cobra.Command {
 	return app.group("extension", "Fetch, migrate and test plugins",
 		app.command(spec{
 			use:   "fetch",
-			short: "Download the remote plugins of taito.yaml into the cache",
+			short: "Download the remote plugins and extensions of the project",
 			long: "Fetch downloads the git and archive plugins of taito.yaml that are not in the plugin cache,\n" +
 				"~/.taito/plugins. Commands fetch a missing plugin when they need it; fetch does it ahead of time,\n" +
 				"such as in a CI/CD image or before going offline.\n\n" +
+				"It also downloads the git and archive extensions of Taito CLI 1.x that taito_extensions and\n" +
+				"taito_global_extensions enable, in taito-config.sh, ~/.taito/taito-config.sh and the legacy\n" +
+				"section of taito.yaml, into ~/.taito/extensions, where the compatibility runtime finds them: the\n" +
+				"default branch of git@HOST:ORG/REPO.git[/FOLDER] into REPO, and the top-level directory NAME of\n" +
+				"NAME=https://HOST/PATH.tar.gz. Their specs have no pin, so fetch prints the commit or sha256 that it\n" +
+				"got. No other command downloads them. Nothing that fetch downloads runs while it fetches.\n\n" +
 				"--update fetches plugins pinned to a branch, tag or abbreviated commit again, which moves them to\n" +
 				"the commit that the pin names now. Plugins pinned to a full commit or a sha256 checksum cannot\n" +
-				"change and stay as cached.",
+				"change and stay as cached. It also downloads the extensions of Taito CLI 1.x again.",
 			example: examples(
 				"taito extension fetch",
 				"# Move branch and tag pins to their current commits",
@@ -43,7 +49,7 @@ func (app *App) extensionCommand() *cobra.Command {
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {
-				flags.BoolVar(&update, "update", false, "fetch plugins pinned to a branch, tag or abbreviated commit again")
+				flags.BoolVar(&update, "update", false, "fetch plugins pinned to a branch, tag or abbreviated commit, and 1.x extensions, again")
 			},
 			run: func(cmd *cobra.Command, _ []string) error { return app.fetchPlugins(cmd.Context(), update) },
 		}),

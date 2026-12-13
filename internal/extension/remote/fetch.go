@@ -133,30 +133,7 @@ var httpsOnly = &http.Client{
 // fetchArchive downloads an archive next to files, verifies its checksum
 // and only then extracts it into files.
 func (cache Cache) fetchArchive(ctx context.Context, source Source, files string) (string, error) {
-	limit := cmp.Or(cache.MaxSize, defaultMaxSize)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, source.URL, nil)
-
-	if err != nil {
-		return "", err
-	}
-
-	response, err := cmp.Or(cache.Client, httpsOnly).Do(request)
-
-	if err != nil {
-		return "", err
-	}
-
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("download: %s", response.Status)
-	}
-
-	if response.ContentLength > limit {
-		return "", fmt.Errorf("the archive is larger than %d bytes", limit)
-	}
-
-	archive, err := os.CreateTemp(filepath.Dir(files), ".download-")
+	archive, sum, err := cache.download(ctx, source.URL, filepath.Dir(files))
 
 	if err != nil {
 		return "", err
@@ -165,25 +142,65 @@ func (cache Cache) fetchArchive(ctx context.Context, source Source, files string
 	defer os.Remove(archive.Name())
 	defer archive.Close()
 
+	if sum != source.Checksum {
+		return "", fmt.Errorf("checksum mismatch: the archive has sha256 %s, taito.yaml pins %s", sum, source.Checksum)
+	}
+
+	return source.Checksum, extract(archive, files, cmp.Or(cache.MaxSize, defaultMaxSize))
+}
+
+// download downloads an archive over https into a temporary file in
+// directory, at most MaxSize bytes, and returns the file, positioned at its
+// start, and its sha256. The caller closes and removes the file.
+func (cache Cache) download(ctx context.Context, address, directory string) (*os.File, string, error) {
+	limit := cmp.Or(cache.MaxSize, defaultMaxSize)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+
+	if err != nil {
+		return nil, "", err
+	}
+
+	response, err := cmp.Or(cache.Client, httpsOnly).Do(request)
+
+	if err != nil {
+		return nil, "", err
+	}
+
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("download: %s", response.Status)
+	}
+
+	if response.ContentLength > limit {
+		return nil, "", fmt.Errorf("the archive is larger than %d bytes", limit)
+	}
+
+	archive, err := os.CreateTemp(directory, ".download-")
+
+	if err != nil {
+		return nil, "", err
+	}
+
+	fail := func(err error) (*os.File, string, error) {
+		return nil, "", errors.Join(err, archive.Close(), os.Remove(archive.Name()))
+	}
+
 	hash := sha256.New()
 	size, err := io.Copy(io.MultiWriter(archive, hash), io.LimitReader(response.Body, limit+1))
 
 	switch {
 	case err != nil:
-		return "", fmt.Errorf("download: %w", err)
+		return fail(fmt.Errorf("download: %w", err))
 	case size > limit:
-		return "", fmt.Errorf("the archive is larger than %d bytes", limit)
-	}
-
-	if sum := hex.EncodeToString(hash.Sum(nil)); sum != source.Checksum {
-		return "", fmt.Errorf("checksum mismatch: the archive has sha256 %s, taito.yaml pins %s", sum, source.Checksum)
+		return fail(fmt.Errorf("the archive is larger than %d bytes", limit))
 	}
 
 	if _, err := archive.Seek(0, io.SeekStart); err != nil {
-		return "", err
+		return fail(err)
 	}
 
-	return source.Checksum, extract(archive, files, limit)
+	return archive, hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 // extract unpacks a tar.gz into root. It accepts directories, regular

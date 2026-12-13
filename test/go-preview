@@ -969,3 +969,84 @@ if grep -Fq 'synthetic-diagnostic' "${sandbox}/secret-provider-output"; then
 fi
 printf '\373\377\000\012' | cmp - tmp/secrets/local/fixture-binary.blob
 echo "Go Kubernetes and Secret Manager retrieval contracts passed."
+
+# A version 2 plugin joins the Go commands: hooks around deploy and its own
+# command, steps in the deploy workflow and a secret store. The fixture
+# scripts read their context with jq.
+if command -v jq > /dev/null; then
+  plugin_project="${sandbox}/plugin-project"
+  mkdir -p "${plugin_project}/store"
+  cp -R "${repo}/test/testdata/plugins/fixture" "${plugin_project}/plugin"
+  cat > "${plugin_project}/taito.yaml" <<'CONFIG'
+version: 1
+plugins:
+  - plugin/taito-plugin.yaml
+environments:
+  dev: {}
+secrets:
+  api.key:
+    plugin:
+      store: files
+tasks:
+  build:
+    command: [sh, -c, 'echo task build >> "$FIXTURE_LOG"']
+  finish:
+    command: [sh, -c, 'echo task finish >> "$FIXTURE_LOG"']
+deployments:
+  workflows:
+    app:
+      - task: build
+      - task: finish
+CONFIG
+  run_plugin() (
+    cd -- "${plugin_project}"
+    env -i "HOME=${sandbox}/home" "PATH=$(dirname -- "$(command -v jq)"):/usr/bin:/bin" \
+      FIXTURE_LOG="${sandbox}/plugin-log" FIXTURE_STORE="${plugin_project}/store" ${FIXTURE_FAIL:+FIXTURE_FAIL="${FIXTURE_FAIL}"} \
+      "${sandbox}/taito-go" "$@"
+  )
+  run_plugin config validate > /dev/null
+  plugin_secret=synthetic-plugin-secret-value
+  printf '%s' "${plugin_secret}" | run_plugin secret write --env dev api.key > "${sandbox}/plugin-output" 2>&1
+  [[ $(run_plugin secret read --env dev api.key) == "${plugin_secret}" ]]
+
+  # --plan lists the plugin items and runs none of them.
+  : > "${sandbox}/plugin-log"
+  run_plugin deploy --env dev --plan app > "${sandbox}/plugin-plan"
+  grep -Fq 'fixture hook hook.hook, before deploy (step 1)' "${sandbox}/plugin-plan"
+  grep -Fq 'fixture step fixture.notify, after task.build (step 3)' "${sandbox}/plugin-plan"
+  grep -Fq 'Notify #dev' "${sandbox}/plugin-plan"
+  grep -Fq 'API_KEY=***' "${sandbox}/plugin-plan"
+  [[ ! -s "${sandbox}/plugin-log" ]]
+
+  # deploy runs the hooks, the tasks and the steps in order; the step gets
+  # the secret in its environment and nothing prints it.
+  run_plugin deploy --env dev app > "${sandbox}/plugin-output" 2>&1
+  printf '%s\n' 'hook before deploy dev' 'task build' 'store read api.key' \
+    'step fixture.notify key=set values={}' 'task finish' \
+    'step fixture.last key=unset values={"fixture.ran":"fixture.notify"}' 'hook after deploy dev' |
+    diff - "${sandbox}/plugin-log"
+
+  # A failing before hook stops the command with its status.
+  : > "${sandbox}/plugin-log"
+  status_code=0
+  FIXTURE_FAIL=before run_plugin deploy --env dev app > "${sandbox}/plugin-output" 2>&1 || status_code=$?
+  [[ ${status_code} == 3 ]]
+  grep -Fq 'plugin fixture hook.hook' "${sandbox}/plugin-output"
+  printf '%s\n' 'hook before deploy dev' | diff - "${sandbox}/plugin-log"
+
+  # The command of the plugin runs with the hooks.
+  : > "${sandbox}/plugin-log"
+  [[ $(run_plugin fixture hello --env dev a b) == 'hello a b from dev' ]]
+  printf '%s\n' 'hook before fixture-hello dev' 'command hello a b' 'hook after fixture-hello dev' |
+    diff - "${sandbox}/plugin-log"
+
+  run_plugin secret remove --env dev --yes api.key > "${sandbox}/plugin-output" 2>&1
+  [[ ! -e "${plugin_project}/store/api.key" ]]
+  if grep -rFq "${plugin_secret}" "${sandbox}/plugin-log" "${sandbox}/plugin-plan" "${sandbox}/plugin-output"; then
+    echo "The plugin secret appeared in output." >&2
+    exit 1
+  fi
+  echo "Go plugin hooks, steps, commands and secret store passed."
+else
+  echo "Skipping the Go plugin checks: jq is not installed."
+fi

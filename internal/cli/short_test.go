@@ -142,6 +142,10 @@ func TestShortCommandErrors(t *testing.T) {
 		{"init --clean", "has no task init"},
 		{"unit:server", "has no task unit"},
 		{"test:a:b", `"b" is not an environment`},
+		{"env merge:dev", "merge the branch of one environment into the next with git"},
+		{"secret export:dev", "taito secret read --env ENV NAME > FILE"},
+		{"secret copy:dev", "taito secret read --env SOURCE NAME | taito secret write --env TARGET NAME"},
+		{"trouble", "run taito doctor"},
 	} {
 		app := shortApp(t, shortConfig)
 		_, translated, err := app.shortCommand(newRoot(app), strings.Fields(test.args))
@@ -163,7 +167,7 @@ func TestShortCommandErrors(t *testing.T) {
 // Other commands, and the projects that the compatibility runtime runs
 // with their plugins, are left alone.
 func TestShortCommandsLeaveTheRest(t *testing.T) {
-	for _, args := range []string{"deploy:server", "db details", "db", "db:dev", "env", "env merge:dev", "secret export:dev", "zone:a:b", "open client", "compose start", "--help", ""} {
+	for _, args := range []string{"deploy:server", "db details", "db", "db:dev", "env", "zone:a:b", "open client", "compose start", "--help", ""} {
 		app := shortApp(t, shortConfig)
 
 		if got, translated, err := app.shortCommand(newRoot(app), strings.Fields(args)); translated || err != nil {
@@ -198,6 +202,16 @@ func TestShortCommandsLeaveTheRest(t *testing.T) {
 
 	if got, translated, err := app.shortCommand(newRoot(app), []string{"start"}); translated || err != nil {
 		t.Errorf("a nearer taito-config.sh: %q, %v", got, err)
+	}
+}
+
+// A project task of a retired 1.x name runs as the task.
+func TestShortRetiredNameRunsATask(t *testing.T) {
+	app := shortApp(t, strings.Replace(shortConfig, "  seed:", "  trouble:\n    command: [./trouble.sh]\n  seed:", 1))
+	got, translated, err := app.shortCommand(newRoot(app), []string{"trouble"})
+
+	if !translated || err != nil || strings.Join(got, " ") != "task run trouble" {
+		t.Fatalf("trouble: %q, %v, %v", got, translated, err)
 	}
 }
 

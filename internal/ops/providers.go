@@ -155,6 +155,16 @@ func (providers Providers) FindSecret(ctx context.Context, config project.Effect
 		return []byte(value), value != "", err
 	}
 
+	if plugin := ref.Plugin; plugin != nil {
+		store, err := providers.pluginStore(config, alias, plugin)
+
+		if err != nil {
+			return nil, false, err
+		}
+
+		return store.Find(ctx, "", plugin.StoreName(alias))
+	}
+
 	if ref.Google == nil {
 		return nil, false, noSecretProvider(config, alias)
 	}
@@ -208,6 +218,20 @@ func (providers Providers) SecretCommand(config project.Effective, alias string,
 		}
 
 		return client.ReadCommand(store.Name), nil
+	}
+
+	if plugin := ref.Plugin; plugin != nil {
+		store, err := providers.pluginStore(config, alias, plugin)
+
+		if err != nil {
+			return process.Command{}, err
+		}
+
+		if write {
+			return store.Operation("write"), nil
+		}
+
+		return store.Operation("read"), nil
 	}
 
 	if ref.Google == nil {
@@ -277,6 +301,17 @@ func (providers Providers) WriteSecret(ctx context.Context, config project.Effec
 		}
 
 		return providers.aws(store).Put(ctx, store.Name, string(value), create)
+	}
+
+	// A store of a plugin creates a secret that it does not have.
+	if plugin := ref.Plugin; plugin != nil {
+		store, err := providers.pluginStore(config, alias, plugin)
+
+		if err != nil {
+			return err
+		}
+
+		return store.Write(ctx, "", plugin.StoreName(alias), "", value)
 	}
 
 	if ref.Google == nil {

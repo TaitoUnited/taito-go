@@ -75,3 +75,27 @@ func (store ExtensionStore) Delete(ctx context.Context, namespace, name string) 
 	_, err := store.call(ctx, ext.OperationDelete, extprotocol.SecretRequest{Name: name, Namespace: namespace})
 	return err
 }
+
+// Find reads a value as the store keeps it, and tells whether the store
+// has it. Unlike Read, it applies no method to the value.
+func (store ExtensionStore) Find(ctx context.Context, namespace, name string) ([]byte, bool, error) {
+	response, err := store.call(ctx, ext.OperationRead, extprotocol.SecretRequest{Name: name, Namespace: namespace})
+
+	if err != nil || !response.Found {
+		return nil, false, err
+	}
+
+	data, err := extprotocol.DecodeValue(response.Value, response.Encoding)
+
+	if err != nil {
+		return nil, false, fmt.Errorf("secret provider: value of %s: %w", name, err)
+	}
+
+	return data, true, nil
+}
+
+// Operation is the command of an operation, for plans: the provider reads
+// the request, and for a write the value, on stdin.
+func (store ExtensionStore) Operation(operation string) process.Command {
+	return store.Command.With(operation)
+}

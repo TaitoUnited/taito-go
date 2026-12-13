@@ -99,14 +99,14 @@ plugins:
 
 What a plugin can contribute depends on its manifest version:
 
-| Contribution   | Manifest version | What it does                                                               |
-| -------------- | ---------------- | -------------------------------------------------------------------------- |
-| Tasks          | 1 and 2          | Commands run with `taito task run PLUGIN.TASK`.                            |
-| Settings       | 2                | Typed values that the project gives in `taito.yaml`, per environment.      |
-| Commands       | 2                | New commands, such as `vault login`, run by the compatibility runtime.     |
-| Workflow steps | 2                | Steps added before or after the built-in steps of a Taito CLI 1.x command. |
-| Hooks          | 2                | Executables or background services around Taito CLI 1.x commands.          |
-| Secret stores  | 2                | A `secretStore` provider for the secrets of Taito CLI 1.x commands.        |
+| Contribution   | Manifest version | What it does                                                          |
+| -------------- | ---------------- | --------------------------------------------------------------------- |
+| Tasks          | 1 and 2          | Commands run with `taito task run PLUGIN.TASK`.                       |
+| Settings       | 2                | Typed values that the project gives in `taito.yaml`, per environment. |
+| Commands       | 2                | New commands, such as `taito vault login`.                            |
+| Workflow steps | 2                | Steps in deployment workflows, before or after a step that you name.  |
+| Hooks          | 2                | Executables or background services that run around commands.          |
+| Secret stores  | 2                | A `secretStore` provider that `secrets.NAME.plugin` uses.             |
 
 ### Where plugins come from
 
@@ -128,13 +128,11 @@ A command does its work as an ordered list of steps.
   `deployments.workflows`: Terraform modules, Helm releases and tasks, in
   order.
 - **Taito CLI 1.x commands** run a workflow of built-in steps from the enabled
-  plugins. Version 2 plugins add steps to these workflows, anchored before or
-  after a named built-in step, and hooks that run around them.
+  plugins.
 
-<Aside type="caution">
-  Plugin steps and hooks do not join the workflows of the commands in `taito
-  --help`, such as `taito deploy`. They run only with Taito CLI 1.x commands.
-</Aside>
+Version 2 plugins add steps to both kinds of workflow, anchored before or
+after a named step, such as `after: helm` in `taito deploy`, and hooks that
+run around the commands. See [Writing a plugin](/extend/plugins/).
 
 In both cases, `--plan` shows the steps in order without running them, and a
 failing step stops the rest:

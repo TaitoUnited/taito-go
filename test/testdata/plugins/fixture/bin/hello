@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+echo "hello $* from $(jq -r '.environment' "$TAITO_CONTEXT")"
+echo "command hello $*" >> "$FIXTURE_LOG"

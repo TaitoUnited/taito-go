@@ -870,3 +870,24 @@ func TestCloudSQLProxy(t *testing.T) {
 		t.Errorf("disabled plugin: proxy %+v", proxy)
 	}
 }
+
+// A 1.x plugin without an implementation stays in legacy.plugins, with a
+// note to remove it.
+func TestMigrateNotesPluginsWithoutSteps(t *testing.T) {
+	runs := map[string]LegacyRun{"local": {Variables: map[string]string{"taito_project": "orders", "taito_plugins": "docker-compose gitlab-ci"}}}
+	migration, err := convertWithPatterns(migrator{directory: t.TempDir()}, runs)
+
+	if err != nil || migration.Problem != nil {
+		t.Fatalf("convert: %v, %v", err, migration.Problem)
+	}
+
+	if !slices.ContainsFunc(migration.Notes, func(note MigrationNote) bool {
+		return note.Kind == NoteReview && note.Subject == "gitlab-ci" && strings.Contains(note.Message, "remove it there")
+	}) || slices.ContainsFunc(migration.Notes, func(note MigrationNote) bool { return note.Subject == "docker-compose" }) {
+		t.Errorf("notes %+v", migration.Notes)
+	}
+
+	if !strings.Contains(string(migration.YAML), "gitlab-ci") {
+		t.Errorf("gitlab-ci left legacy.plugins:\n%s", migration.YAML)
+	}
+}

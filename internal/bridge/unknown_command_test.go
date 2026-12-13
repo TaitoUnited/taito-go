@@ -126,3 +126,42 @@ func TestUnknownCommandReport(t *testing.T) {
 		})
 	}
 }
+
+// A pre or post hook of a legacy extension runs around a command but does
+// not implement it, so the plan of an unknown command fails as the run
+// would; a handler file of the command implements it.
+func TestPlanCountsOnlyLegacyHandlersThatImplementTheCommand(t *testing.T) {
+	run, out := testRuntime(t)
+	unknownCommandEnv(t, "nosuchthing")
+
+	extension := t.TempDir()
+	hook := filepath.Join(extension, "acme", "hooks", "pre-20")
+	handler := filepath.Join(extension, "acme", "nosuchthing-50")
+
+	for _, file := range []string{hook, handler} {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(file, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	run.command = "nosuchthing"
+
+	t.Setenv("TAITO_GO_CALL_CHAIN", hook+"\ngo:/basic/command.finish")
+
+	var status ExitStatus
+
+	if err := run.writePlan(); !errors.As(err, &status) || !strings.Contains(out.String(), "Unknown command") {
+		t.Fatalf("plan with a hook only = %v\n%s", err, out.String())
+	}
+
+	out.Reset()
+	t.Setenv("TAITO_GO_CALL_CHAIN", hook+"\n"+handler+"\ngo:/basic/command.finish")
+
+	if err := run.writePlan(); err != nil || !strings.Contains(out.String(), "legacy extension handler") {
+		t.Fatalf("plan with a handler = %v\n%s", err, out.String())
+	}
+}

@@ -24,3 +24,28 @@ func TestFileSecretValidation(t *testing.T) {
 		t.Error("RemoteStore")
 	}
 }
+
+func TestPluginSecretValidation(t *testing.T) {
+	for store, valid := range map[string]bool{"files": true, "fixture/files": true, "": false, "a/b/c": false, "Files": false, "-x": false} {
+		ref := Secret{Plugin: &PluginSecret{Store: store}}
+
+		if err := ref.validate("a"); (err == nil) != valid {
+			t.Errorf("%q: %v", store, err)
+		}
+	}
+
+	ref := Secret{Plugin: &PluginSecret{Store: "files", Name: "two words"}}
+
+	if err := ref.validate("a"); err == nil {
+		t.Error("a name with whitespace is valid")
+	}
+
+	// A plugin store is outside the project: commands need --env for it.
+	if (Secret{Plugin: &PluginSecret{Store: "files"}}).RemoteStore() == "" {
+		t.Error("a plugin store is not remote")
+	}
+
+	if got := (&PluginSecret{Store: "files"}).StoreName("api.key"); got != "api.key" {
+		t.Errorf("StoreName = %q", got)
+	}
+}

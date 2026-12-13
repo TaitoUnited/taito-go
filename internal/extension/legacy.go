@@ -134,6 +134,16 @@ func inspectPlugin(name, directory string) (Plugin, error) {
 	return plugin, nil
 }
 
+// PluginsWithoutSteps are the names of Taito CLI 1.x plugins that the
+// compatibility runtime accepts in taito_plugins and legacy.plugins but
+// that add no steps: neither Go steps nor handler files implement them,
+// as their 1.x directories were empty or held only a README. config
+// validate, doctor and config migrate warn about them.
+var PluginsWithoutSteps = []string{
+	"aws-storage", "azure-monitoring", "azure-storage", "do-storage", "gcp-global", "gitlab-ci", "istio",
+	"jenkins-ci", "knative", "kube-secrets", "make", "tekton-ci", "vault-secrets",
+}
+
 // Directory returns the local directory of an extension spec as the
 // launcher resolves it: git repositories and archives are under
 // ~/.taito/extensions (see Downloaded), local paths may start with ~ or ./

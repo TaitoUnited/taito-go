@@ -53,7 +53,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 - **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
 - **Delete the legacy code:** `legacy/bin`, `legacy/src`, `legacy/plugins`, the Bats suites (after porting their remaining cases to Go tests), `internal/bridge` and the depguard rule that allows importing it. Keep only what the extension adapter still needs, if A6 keeps it.
-- **Port what still needs the 1.x runtime first:** zone commands, the 1.x secret methods that `generate` lacks, user and organization defaults, plugin steps and hooks in the Go commands. See the product gaps below.
+- **Port what still needs the 1.x runtime first:** zone commands, the 1.x secret methods that `generate` lacks, user and organization defaults, the Bash library of `legacyEnvironment` executables. See the product gaps below.
 - **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `test/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
 
 ## 3. Packaging and release
@@ -261,20 +261,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   deprecation period. The doc comments and the reference describe the
   current behaviour.
 
-#### Short commands run no hooks, and cover some names in part (gap)
-
-- **Symptom:** in a project without a `legacy` section and a
-  `taito-config.sh`, the short commands of `internal/cli/short.go` run
-  their Go commands: containers, `db …`, `env …`, `secret show`, `update`
-  and `rotate`, `open LINK:ENV` and project tasks. The secret commands need
-  the name of a secret, where 1.x went through all of them, and
-  `taito auth` only tells how to sign in. Other 1.x names (`secret export`,
-  `secret copy`, `env merge`, `trouble`) still go to the compatibility
-  runtime, which does nothing in such a project.
-- **Fix:** decide whether `taito start` runs a task or hook that the
-  project names, such as fetching local secrets, and whether `secret show`
-  without a name reads every secret.
-
 #### Styled output does not cover every command (polish)
 
 - **Symptom:** in a terminal, `internal/ui` styles `taito doctor` (a tree
@@ -387,67 +373,57 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Plugins and extensions
 
-#### Plugin steps and hooks join only 1.x workflows (gap)
+#### Plugins in the Go commands are verified with fixtures only (gap)
 
-- **Symptom:** version 2 plugin `steps`, `hooks`, `commands` and
-  `providers.secretStore` work only with Taito CLI 1.x commands
-  (`taito env apply:dev`). The Go commands, such as
-  `taito environment apply --env dev` and `taito deploy`, never run them.
-  The docs therefore teach plugin workflows with 1.x command names.
-- **Where:** only `internal/bridge` (`workflow_extensions.go`, `StepsOf`,
-  `HooksOf`, `CommandOf`) reads them.
-- **Fix:** run plugin steps and hooks around the Go commands, with anchors
-  named after Go workflow steps.
+- **Symptom:** version 2 plugin `commands`, `hooks`, `steps` and
+  `providers.secretStore` now work in the Go commands (`deploy`, the
+  `environment` workflows, the hooked commands, `secrets.NAME.plugin`).
+  Only Go tests with the recording runner and the fixture plugin of
+  `test/testdata/plugins/fixture` in `test/go-preview` have run them; no
+  real plugin, and not the integration suite.
+- **Where:** `internal/plugins`; `internal/cli/plugins.go`,
+  `plugin_commands.go`, `plugin_checks.go`; `runWorkflowSteps` in
+  `internal/cli/environment.go`; `internal/ops/secret_plugin.go`.
+- **Fix:** run a real plugin (such as a chat notification after `deploy`, or
+  a Vault store) in a project, and add the fixture plugin to
+  `make test-integration` with a Helm or Terraform step to anchor to.
 
-#### 13 legacy plugins without Go steps are skipped silently (gap)
+#### Plugin executables in Go commands get no Bash library (gap)
 
-- **Symptom:** `aws-storage`, `azure-monitoring`, `azure-storage`,
-  `do-storage`, `gcp-global`, `gitlab-ci`, `istio`, `jenkins-ci`, `knative`,
-  `kube-secrets`, `make`, `tekton-ci` and `vault-secrets` in
-  `legacy.plugins` add no steps; neither `config validate` nor `doctor`
-  warns.
-- **Where:** the step registry in `internal/bridge` (`workflows.go` and
-  `native_*.go`); `legacy/plugins/*` of these are empty or README only.
-- **Fix:** warn in `config validate` and `doctor` for enabled plugins
-  without steps, or remove them from the accepted names.
+- **Symptom:** `legacyEnvironment: true` gives an executable in a Go command
+  only the `taito_*` variables that `taito.yaml` gives (`legacy.variables`,
+  `taito_project`, `taito_env`, …), not the Bash library or the variables
+  that 1.x plugins computed. Scripts migrated from handler files that call
+  `taito::…` functions fail there and work only in 1.x commands.
+- **Where:** `legacyVariables` in `internal/plugins/session.go`.
+- **Fix:** decide with A6 (section 2) whether the Go commands load the
+  frozen library, or whether such scripts must be rewritten with
+  `taito ext` helpers.
 
-#### Project extensions from git or archives are never downloaded (gap)
+#### The secret commands run no plugin hooks (polish)
 
-- **Symptom:** `taito upgrade` downloads the git and archive specs of
-  `taito_global_extensions` into `~/.taito/extensions`, but nothing
-  downloads those of a project's `taito_extensions`. The runtime adds their
-  directory under `~/.taito/extensions` and finds no plugins there unless the
-  user cloned or extracted them by hand; `taito doctor` tells how.
-- **Where:** `readExtensions` in `internal/bridge/host.go`;
-  `missingExtension` in `internal/cli/doctor_extensions.go`.
-- **Fix:** download them in `taito upgrade` too, or on first use, or
-  require local paths for project extensions.
+- **Symptom:** `taito secret read`, `write`, `generate` and `remove` run no
+  hooks, unlike the other Go commands of a project, so a hook cannot, for
+  example, log in to a vault first. Their reference pages say so.
+- **Where:** the `secret` commands in `internal/cli/commands_data.go` use
+  `run`, not `runConfig`, which `withPlugins` wraps.
+- **Fix:** move them to `runConfig` and pin that the secret value never
+  reaches a hook (hooks get only the command arguments).
 
-#### Plans of 1.x commands assume that any legacy extension hook implements the command (polish)
+#### Extensions of 1.x specs are fetched without a pin (known limit)
 
-- **Symptom:** `--plan` of a 1.x command that no plugin implements fails
-  with `Unknown command`, as the run would, unless a legacy extension Bash
-  handler is in the chain: the plan cannot tell whether the hook implements
-  the command, so an unknown command with such a hook still prints a plan.
-- **Where:** `writePlan` in `internal/bridge/runtime_chain.go`.
-- **Fix:** tell the legacy handlers that implement a command from those
-  that only run before or after it, and count only the first.
-
-#### `ext database env` gives steps the address inside the Compose network (polish)
-
-- **Symptom:** for a database with a `local` proxy, the Go database
-  commands connect to `127.0.0.1` and the published port, but the step
-  context and `taito ext database env` give `host` and `port`, the address
-  inside the Compose network that the 1.x plugins use. That is right for
-  steps in the runtime container of a local database command, which joins
-  the Compose network, and wrong for a step that runs on the host.
-- **Where:** `extensionContext` in `internal/bridge/extension_steps.go`.
-- **Fix:** when plugin steps run around the Go commands on the host, give
-  them `ClientEndpoint()` of `internal/project/connection.go`.
-
-#### `extension migrate` needs the compatibility runtime (gap)
-
-See "Some commands need `TAITO_LEGACY_ROOT`".
+- **Symptom:** `taito extension fetch` downloads the git and archive
+  extensions of `taito_extensions` and `taito_global_extensions`, but their
+  specs (`git@HOST:ORG/REPO.git[/FOLDER]`, `NAME=https://…tar.gz`) carry no
+  commit or checksum, so nothing beyond TLS and the host's credentials
+  vouches for them. Fetch prints the commit or sha256 it got. A git
+  extension is fetched without its `.git` directory, so the `git pull` of
+  the 1.x `taito upgrade` cannot update it; `extension fetch --update` does.
+  Fetching a git spec was tested only through its parts (the hardened git
+  fetch of remote plugins, the spec checks); no ssh repository was cloned.
+- **Where:** `FetchLegacyExtension` in `internal/extension/remote/legacy.go`.
+- **Fix:** none planned: convert such extensions to pinned remote plugins
+  (`config migrate` notes them).
 
 ### Secrets
 

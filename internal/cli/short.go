@@ -58,6 +58,18 @@ var shortSecrets = map[string][]string{
 // shortGroups are the short commands of two words, by the first.
 var shortGroups = map[string]map[string][]string{"db": shortDatabase, "env": shortEnvironments, "secret": shortSecrets}
 
+// shortRetired are the names of Taito CLI 1.x that have no Go command, with
+// what to do instead. In a project without a legacy section or a
+// taito-config.sh they fail with it instead of reaching the compatibility
+// runtime, which does nothing in such a project.
+var shortRetired = map[string]string{
+	"secret export": "read a secret into a file with " + rootName + " secret read --env ENV NAME > FILE",
+	"secret copy": "copy a secret with " + rootName + " secret read --env SOURCE NAME | " +
+		rootName + " secret write --env TARGET NAME",
+	"env merge": "merge the branch of one environment into the next with git, such as git switch test && git merge dev",
+	"trouble":   "run " + rootName + " doctor, which checks the tools, the configuration and the plugins",
+}
+
 // shortTasks are the names of Taito CLI 1.x that ran the scripts of a
 // project. As short commands they run the project task of the same name,
 // and fail without one instead of doing nothing in the other route.
@@ -121,8 +133,9 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	}
 
 	task := words == nil && !grouped && name != "" && !strings.HasPrefix(name, "-")
+	replacement, retired := shortRetired[name]
 
-	if words == nil && !task {
+	if words == nil && !task && !retired {
 		return nil, false, nil
 	}
 
@@ -134,6 +147,12 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 
 	fail := func(format string, values ...any) ([]string, bool, error) {
 		return nil, true, UsageError{Command: rootName + " " + name, Err: fmt.Errorf(format, values...)}
+	}
+
+	// A 1.x name without a Go command fails with what replaces it, unless
+	// the project has a task of that name.
+	if _, defined := base.Tasks[name]; retired && !defined {
+		return nil, true, fmt.Errorf("%s is a command of Taito CLI 1.x that the Go commands do not have; %s", name, replacement)
 	}
 
 	target, env, err := shortAddress(address, file)

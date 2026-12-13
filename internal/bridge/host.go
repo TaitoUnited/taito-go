@@ -75,7 +75,7 @@ func (launch *host) printf(format string, args ...any) {
 
 // fail prints a message to standard error and returns status 1.
 func (launch *host) fail(format string, args ...any) error {
-	_, _ = fmt.Fprintf(launch.streams.Stderr, format+"\n", args...)
+	writeLine(launch.streams.Stderr, fmt.Sprintf(format, args...))
 	return ExitStatus(1)
 }
 
@@ -88,7 +88,7 @@ func (launch *host) main(args []string) error {
 
 	if !launch.shellCommand {
 		if err := misplacedPlan(launch.args); err != nil {
-			_, _ = fmt.Fprintf(launch.streams.Stderr, "taito: %v\n", err)
+			writeLine(launch.streams.Stderr, fmt.Sprintf("taito: %v", err))
 			return ExitStatus(2)
 		}
 	}

@@ -54,13 +54,13 @@ func RunRuntime(ctx context.Context, runner process.Runner, streams process.IO, 
 	return run.main(args)
 }
 
-func (run *runtime) out(format string, args ...any) {
-	_, _ = fmt.Fprintf(run.streams.Stdout, format, args...)
+func (run *runtime) out(text string) {
+	_, _ = io.WriteString(run.streams.Stdout, text)
 }
 
 func (run *runtime) lines(lines ...string) {
 	for _, line := range lines {
-		run.out("%s\n", line)
+		writeLine(run.streams.Stdout, line)
 	}
 }
 
@@ -89,7 +89,7 @@ func (run *runtime) main(args []string) error {
 	words, err := run.parseOptions(args)
 
 	if err != nil {
-		_, _ = fmt.Fprintf(run.streams.Stderr, "taito: %v\n", err)
+		writeLine(run.streams.Stderr, fmt.Sprintf("taito: %v", err))
 		return ExitStatus(2)
 	}
 

@@ -91,7 +91,7 @@ func (queues *hostQueues) start(launch *host) error {
 		defer writer.Close()
 
 		if err := queues.forward(bufio.NewReader(file), writer); err != nil {
-			fmt.Fprintln(launch.streams.Stderr, "WARNING:", err)
+			writeLine(launch.streams.Stderr, "WARNING: "+err.Error())
 		}
 	}()
 

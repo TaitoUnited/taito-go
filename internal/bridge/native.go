@@ -63,7 +63,7 @@ func (step nativeStep) printf(format string, args ...any) {
 
 func (step nativeStep) println(lines ...string) {
 	for _, line := range lines {
-		step.printf("%s\n", line)
+		writeLine(step.streams.Stdout, line)
 	}
 }
 
@@ -91,7 +91,7 @@ func (step nativeStep) require(names ...string) error {
 // eprintln prints lines to stderr.
 func (step nativeStep) eprintln(lines ...string) {
 	for _, line := range lines {
-		_, _ = fmt.Fprintln(step.stderr(), line)
+		writeLine(step.stderr(), line)
 	}
 }
 

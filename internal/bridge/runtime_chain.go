@@ -90,7 +90,7 @@ func (run *runtime) planChain(extensionSpecs string) error {
 			})
 
 			if len(handlers) == 0 {
-				_, _ = fmt.Fprintln(run.streams.Stderr, "ERROR: deployment dry-run requires the built-in Terraform or Helm plugin.")
+				writeLine(run.streams.Stderr, "ERROR: deployment dry-run requires the built-in Terraform or Helm plugin.")
 				return ExitStatus(1)
 			}
 
@@ -121,7 +121,7 @@ func (run *runtime) deploymentDryRun() (bool, error) {
 		case param == "--dry-run":
 			dryRun = true
 		case strings.HasPrefix(param, "--dry-run="):
-			_, _ = fmt.Fprintln(run.streams.Stderr, "ERROR: use --dry-run without a value.")
+			writeLine(run.streams.Stderr, "ERROR: use --dry-run without a value.")
 			return false, ExitStatus(1)
 		default:
 			preview = append(preview, param)

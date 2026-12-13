@@ -13,7 +13,7 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
   - The database tunnel (`databases.NAME.proxy.ssh`): only OpenSSH in an `alpine` container (`test/integration/ssh_test.go`, in host mode and in container mode on the host and bridge networks, OrbStack on macOS) and the PostgreSQL of a Compose deployment on the `docker:dind` server (`compose_ssh_test.go`) have run it. MySQL through the tunnel, Docker Desktop and Linux are untried. On Linux with a forced `bridge` network the tool containers cannot reach the tunnel, which listens on `127.0.0.1`, as with other local ports (see "Tools in a container or on the host").
   - For both: a real `~/.ssh/config` with keys in `ssh-agent` or the macOS keychain, a jump host (`ProxyJump`), and the failure on the unknown host key of a first connection (Taito's own ssh calls run with `BatchMode=yes`, and a check with `BatchMode=yes` runs before the first Docker call; the ssh that `docker --host ssh://` runs has no `BatchMode` itself).
   - Then remove the Experimental badges: the provider page `providers/linux-ssh.mdx` and its row in "Provider status", the SSH tab of `guides/databases/tls-and-proxies.mdx` and the recipe `remote-database-proxy.mdx`.
-- **Zones:** the 1.x `zone` commands through the compatibility runtime.
+- **Zones:** `taito zone apply`, `status` and `destroy` of a real zone, with Terraform and Helm against a real cloud account (only a Terraform module without providers on local state has run them, in `test/integration/zone_test.go`), and the 1.x zone commands of a zone from a 1.x template through the compatibility runtime.
 - **Secret handling:** compare against commit `53c1e752`, the last commit before the secret steps moved to Go.
 - **One project with only `taito.yaml`:** convert it with `taito config migrate --write` and remove `taito-config.sh`.
 - **Checks that need real systems:**
@@ -53,7 +53,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 - **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
 - **Delete the legacy code:** `legacy/bin`, `legacy/src`, `legacy/plugins`, the Bats suites (after porting their remaining cases to Go tests), `internal/bridge` and the depguard rule that allows importing it. Keep only what the extension adapter still needs, if A6 keeps it.
-- **Port what still needs the 1.x runtime first:** zone commands, the 1.x secret methods that `generate` lacks, user and organization defaults, the Bash library of `legacyEnvironment` executables. See the product gaps below.
+- **Port what still needs the 1.x runtime first:** the zone plugins of zones from 1.x templates (see "Zones from 1.x templates need the runtime"), the 1.x secret methods that `generate` lacks, user and organization defaults, the Bash library of `legacyEnvironment` executables. See the product gaps below.
 - **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `test/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
 
 ## 3. Packaging and release
@@ -89,6 +89,7 @@ Still to build, in order:
    - **Unverified:** the amd64 build of the new layout (only arm64 was built and measured), the workflow itself with `docker/bake-action` (its first run is the next pull request that changes `docker/tools`), zstd in a real registry (only a local `registry:2` was tried), and how an engine older than Docker 23.0 or containerd 1.5 fails on the zstd layers. `gcloud storage cp`, which replaced `gsutil cp` for Google Cloud assets, has not run against real Cloud Storage.
    - **Gone from the image:** `aws help` (no examples, no groff) and `az extension add` (no pip). Add them back if a command or a user needs them.
    - **Smaller still:** the Google Cloud CLI keeps its bundled Python (109 MB after the trims). Debian's Python 3.13 would add 24 MB to base instead, but loses the bundled cryptography and gRPC and is untested with `gcloud`. The Azure CLI's SDKs (484 MB) carry many API versions each.
+   - **Pinned downloads:** the AWS CLI installer is checked against the key of the AWS CLI Team in `docker/tools/aws-cli.asc`, which expires on 2027-07-01: replace it and `aws_cli_fingerprint` in `docker/tools/install` when AWS publishes the new one, or the build fails. `CLOUD_SQL_PROXY_SHA256_*` in the Dockerfile change with `CLOUD_SQL_PROXY_VERSION` (Google publishes them only in the release notes). The actions of the workflows are pinned to commit SHAs: update the SHA and its version comment together (Dependabot could).
    - Rebuilds between releases for tool updates (dated tags), a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito` in it running in host mode.
 2. **Finish container mode.** `TAITO_TOOLS=container` runs the tools in `tools.image` or `TAITO_TOOLS_IMAGE` (`process.Container`), and `test/integration` covers the database commands, Sqitch and Terraform that way. Still open:
    - **Without the host network** (Docker Desktop by default, Colima), Taito rewrites loopback hosts in arguments and settings to `host.docker.internal` and publishes the ports of proxies and port-forwards. Not covered: hosts inside files, such as a kubeconfig of a local cluster at `127.0.0.1`, and Linux with a bridge network, where `host.docker.internal` does not reach ports published at `127.0.0.1`. Not tried with Docker Desktop or Colima themselves, only with OrbStack and `TAITO_TOOLS_NETWORK`.
@@ -527,25 +528,27 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Infrastructure zones
 
-#### The 1.x commands accept zone in any project (polish)
+#### Zones from 1.x templates need the runtime (gap)
 
-- **Symptom:** the compatibility runtime accepts the environment `zone`
-  without an entry under `environments` in every project, and runs the
-  command with the base configuration. Only a zone project
-  (`taito_type: zone`) uses it; the Go commands refuse it.
-- **Where:** `undefinedEnvironments` in
-  `internal/bridge/project_environment.go`.
-- **Fix:** accept `zone` only when `taito.yaml` has a `zone` section.
-
-#### Zone commands only through the 1.x runtime (gap)
-
-- **Symptom:** `zone apply`, `zone destroy`, `zone status`, `pool drain` and
-  the other zone commands are not Go commands; they run in the tools
-  container through the compatibility runtime and cannot be previewed with
-  the Go `--plan`. `zone doctor` is not implemented.
-- **Where:** `internal/cli` has no zone commands; `internal/bridge`
-  `native_*_zone.go` implement the 1.x steps.
-- **Fix:** add `taito zone` commands on top of the `zone` section.
+- **Symptom:** `taito zone apply`, `destroy`, `init` and `status` run the
+  workflows of `deployments.lifecycle` in a zone directory, without `--env`,
+  and `zone doctor` runs the doctor checks for the zone. A zone created from
+  a 1.x infrastructure template has no such workflows: its Terraform module
+  reads the `*.yaml` files of the zone rendered into `*.json.tmp` variables,
+  and its `zone apply` is an interactive sequence of plugin steps (secrets,
+  certificates, the registry secret, DNS guidance, placeholders, the remote
+  state switch, bastion keys). So such a zone, which lists its plugins in
+  `legacy.plugins`, keeps running the 1.x commands through the compatibility
+  runtime (`legacyZone` in `internal/cli/zone.go`), as do `zone create`,
+  `zone maintenance` and `pool drain` in every zone. `config migrate` writes
+  no `deployments` for a zone.
+- **Where:** `internal/cli/zone.go`; the 1.x steps in `internal/bridge`
+  `native_*_zone.go` and `workflow_environments.go`.
+- **Fix:** publish infrastructure templates whose `taito.yaml` has the
+  workflows (Terraform variables in `.tfvars` files instead of rendered
+  YAML), and decide what of the interactive steps becomes tasks of the
+  template, before the 1.x runtime goes. Decide also whether `zone apply`
+  should confirm the zone as 1.x did; today only `zone destroy` always asks.
 
 ### Release
 
@@ -576,12 +579,12 @@ Do this after the fixes above.
 ### Code review and cleanup
 
 - **Review:** one round is done: the Go code, the scripts and the workflows were read and about 70 findings fixed. Repeat it before the release. Left open from that round:
-  - **Test variables in docker arguments:** the 1.x test step (`internal/bridge/native_docker_suites.go`) passes `test_all_*` and `test_TARGET_*` values as `-e NAME=VALUE` words, so they show in the process list. Fix: a 0600 env file per run passed with `--env-file` (`docker compose run` needs `--env-from-file` or an override file), removed with a trap.
-  - **DigitalOcean token:** `doctl -t TOKEN auth init` keeps the token in the arguments (masked in traces). Check whether `doctl auth init` reads `DIGITALOCEAN_ACCESS_TOKEN` without asking, and pass it by environment.
-  - **Plugin task commands:** `internal/cli/task.go` resolves a plugin task `command` with a path separator against the plugin directory without rejecting `..`, unlike the manifest executables.
-  - **`COMPOSE_HTTP_TIMEOUT`:** the bridge still sets it (`native_compose.go`, `native_docker_suites.go`), although Compose v2 ignores it.
-  - **Downloads without checksums:** `docker/tools/Dockerfile` checks kubectl, helm, terraform and kubelogin, but not `cloud-sql-proxy` or the AWS CLI.
-  - **`docker/Dockerfile-*`** still build on the taito-cli images; see "New repository".
-  - **Flaky test:** `TestStopRemovesTheContainerOfAKilledCommand` in `internal/process` fails now and then under load.
-  - **actionlint** has not been run on the workflows. zizmor (offline) found nothing in `action.yml`; in `ci.yaml` it reports unpinned action tags and `persist-credentials` in every job.
+  - **Workflow lint:** actionlint (with shellcheck) finds nothing; zizmor `--offline` leaves only `self-repository` (help level: `uses: ./` could use the self-repository syntax) and informational `anonymous-definition` findings.
+  - **Test variables of a root runtime:** the 1.x test step writes the `test_all_*` and `test_TARGET_*` values to a 0600 `.taito-test-*.env` file in the project, which the host script removes with a trap. With `--root` the tools container creates it as root, so the host's `docker` cannot read it. A value with a line break (or for `docker compose run`, a single quote) still goes in the arguments, and older Compose v2 releases have no `docker compose run --env-from-file` (the release that added it is not checked; Compose 5.5 has it).
+  - **DigitalOcean token:** `doctl auth init` now reads `DIGITALOCEAN_ACCESS_TOKEN`, as doctl's own help says; not tried with the doctl of the 1.x image or a real account.
+- **Second review round** of the code of 6e3a0e6..5f66876 (remote Compose, the SSH tunnel, SCRAM, secret generate and remove, the AWS store, container mode, patterns, the migration readers, the GitHub Action). Fixed: a tools image from `TAITO_TOOLS_IMAGE` or the user settings that `docker` would read as an option, workflow commands in the error messages of `action/install` and `action/run`, and the tag behind `/releases/latest`. Left open (all low):
+  - **Shell quoting on Compose servers:** `Host.SSH` in `internal/compose/host.go` quotes for POSIX sh, bash and zsh. A fish login shell reads `\'` inside single quotes as an escape, and `compose.secrets.directory` allows backslashes. Fix: refuse `\` in the directory (`hostPathPattern` in `internal/project/compose.go`), or document that the SSH user's login shell must be POSIX-like.
+  - **Container mounts:** `Container.Wrap` in `internal/process/container.go` mounts with `--volume PATH:PATH`, which breaks on a path that contains `:`. `files` mounts every existing path that an argument names, read-write, including paths in credential directories that the tool does not get. Fix: `--mount type=bind,...` with CSV quoting; apply the withheld directories to arguments too, and mount read-only where the tool only reads.
+  - **Tools image check:** `chooseToolsImage` in `internal/cli/tools.go` checks only `tools.image` of `taito.yaml` as an image reference. `TAITO_TOOLS_IMAGE` and the user settings reach `docker pull` and `docker image inspect` unchecked (`process.Container` now refuses an image that starts with `-` or holds whitespace). Fix: validate every source with `validImageReference`.
+  - **Negated checks in test scripts:** `! grep …` lines in `test/go-preview` never fail under `set -e`. Rewrite them as `grep … && exit 1`.
 - **Clean up:** remove dead code, leftovers of the Bash migration that nothing uses, stale comments and unused test fixtures. Keep `make verify` and the docs checks passing.

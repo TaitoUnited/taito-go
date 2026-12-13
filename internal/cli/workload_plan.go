@@ -22,6 +22,9 @@ type workloadPlan struct {
 	// ToolsImage is the image that the tool of the action runs in; it is
 	// empty when the tool runs from PATH.
 	ToolsImage string `json:"toolsImage,omitempty"`
+	// ToolsVariant and ToolsVariantReason are as in processPlan.
+	ToolsVariant       string `json:"toolsVariant,omitempty"`
+	ToolsVariantReason string `json:"toolsVariantReason,omitempty"`
 }
 
 type cloudRunPlan struct {
@@ -57,7 +60,7 @@ func (app *App) writeKubernetesPlan(config project.Effective, scope kube.Scope, 
 	details.Context, details.Namespace = scope.Context, scope.Namespace
 	plan := newWorkloadPlan(config, "kubernetes", action, target)
 	plan.Kubernetes = &details
-	plan.ToolsImage = app.planToolsImage([]process.Command{process.New("", "kubectl")})
+	plan.setToolsImage(app.planToolsImage([]process.Command{process.New("", "kubectl")}))
 
 	return app.write(plan, plan.writeText)
 }
@@ -66,9 +69,13 @@ func (app *App) writeKubernetesPlan(config project.Effective, scope kube.Scope, 
 func (app *App) writeCloudRunPlan(config project.Effective, action, target string, details cloudRunPlan) error {
 	plan := newWorkloadPlan(config, "cloud-run", action, target)
 	plan.CloudRun = &details
-	plan.ToolsImage = app.planToolsImage([]process.Command{process.New("", "gcloud")})
+	plan.setToolsImage(app.planToolsImage([]process.Command{process.New("", "gcloud")}))
 
 	return app.write(plan, plan.writeText)
+}
+
+func (plan *workloadPlan) setToolsImage(choice toolsImageChoice) {
+	plan.ToolsImage, plan.ToolsVariant, plan.ToolsVariantReason = choice.Image, choice.Variant, choice.Reason
 }
 
 func (plan workloadPlan) writeText(out io.Writer) error {
@@ -79,7 +86,7 @@ func (plan workloadPlan) writeText(out io.Writer) error {
 	text.line("Action", plan.Provider+" "+plan.Action)
 
 	if plan.ToolsImage != "" {
-		text.line("Tools image", plan.ToolsImage)
+		text.line("Tools image", variantNote(plan.ToolsImage, plan.ToolsVariant, plan.ToolsVariantReason))
 	}
 
 	if plan.Target != "" {

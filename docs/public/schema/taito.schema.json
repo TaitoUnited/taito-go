@@ -3059,8 +3059,19 @@
       "description": "Tools tells which versions of the programs that taito runs the project needs.",
       "properties": {
         "image": {
-          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.",
+          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-2.0.0`: `variant` below, or the one that taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is.",
           "pattern": "^[^\\s-]\\S*$",
+          "type": "string"
+        },
+        "variant": {
+          "description": "The variant of the `taito-tools` image: `base` (no cloud CLI), `gcp`, `aws`, `azure` or `all` (every cloud CLI). By default taito chooses it from the clouds that the base settings and the environments of the project use; set it when the project needs a cloud CLI that taito cannot see, such as for the providers of a Terraform module. It applies to the default image and to an image with `{variant}`, and not to an image without `{variant}`.",
+          "enum": [
+            "base",
+            "gcp",
+            "aws",
+            "azure",
+            "all"
+          ],
           "type": "string"
         },
         "versions": {
@@ -3103,7 +3114,25 @@
               "type": "null"
             }
           ],
-          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it."
+          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-2.0.0`: `variant` below, or the one that taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is."
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "enum": [
+                "base",
+                "gcp",
+                "aws",
+                "azure",
+                "all"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The variant of the `taito-tools` image: `base` (no cloud CLI), `gcp`, `aws`, `azure` or `all` (every cloud CLI). By default taito chooses it from the clouds that the base settings and the environments of the project use; set it when the project needs a cloud CLI that taito cannot see, such as for the providers of a Terraform module. It applies to the default image and to an image with `{variant}`, and not to an image without `{variant}`."
         },
         "versions": {
           "anyOf": [

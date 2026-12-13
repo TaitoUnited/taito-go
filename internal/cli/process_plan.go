@@ -18,6 +18,10 @@ type processPlan struct {
 	// ToolsImage is the image that the tools among the steps run in; it
 	// is empty when they run from PATH.
 	ToolsImage string `json:"toolsImage,omitempty"`
+	// ToolsVariant is the variant of the taito-tools image in ToolsImage,
+	// when the image has one, and ToolsVariantReason why it is that one.
+	ToolsVariant       string `json:"toolsVariant,omitempty"`
+	ToolsVariantReason string `json:"toolsVariantReason,omitempty"`
 	// InheritedVariables names the variables that the steps get without
 	// the plan printing their values, such as the settings of taito.yaml
 	// that Docker Compose gets for a project with a legacy section.
@@ -34,9 +38,10 @@ type processPlan struct {
 	Steps   []process.Command `json:"steps"`
 }
 
-func newProcessPlan(config project.Effective, image string, steps []process.Command) processPlan {
+func newProcessPlan(config project.Effective, image toolsImageChoice, steps []process.Command) processPlan {
 	return processPlan{
-		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, ToolsImage: image,
+		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
+		ToolsImage: image.Image, ToolsVariant: image.Variant, ToolsVariantReason: image.Reason,
 		InheritedVariables: inheritedVariables(steps), DockerHost: dockerHost(steps), Steps: steps,
 	}
 }
@@ -70,21 +75,26 @@ func inheritedVariables(steps []process.Command) []string {
 	return slices.Compact(names)
 }
 
-// planToolsImage returns the tools image that steps run in: "" when none
-// of them is a tool of the image, or the tools run from PATH.
-func (app *App) planToolsImage(steps []process.Command) string {
+// planToolsImage returns the tools image that steps run in, and why it is
+// that one: no image when none of them is a tool of the image, or the
+// tools run from PATH.
+func (app *App) planToolsImage(steps []process.Command) toolsImageChoice {
 	container, ok := app.Runner.(process.Container)
 	tool := func(step process.Command) bool {
 		return len(step.Arguments) > 0 && process.ContainerTool(step.Arguments[0])
 	}
 
 	if !ok || !slices.ContainsFunc(steps, tool) || !container.Active() {
-		return ""
+		return toolsImageChoice{}
 	}
 
 	image, _ := container.Image()
 
-	return image
+	if choice, err := app.chooseToolsImage(); err == nil && choice.Image == image {
+		return choice
+	}
+
+	return toolsImageChoice{Image: image}
 }
 
 // writeProcessPlan prints the configuration, the environment, the tools
@@ -96,7 +106,7 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 	header.line("# Environment", plan.Environment)
 
 	if plan.ToolsImage != "" {
-		header.line("# Tools image", plan.ToolsImage)
+		header.line("# Tools image", variantNote(plan.ToolsImage, plan.ToolsVariant, plan.ToolsVariantReason))
 	}
 
 	// The values may hold a password: the plan counts them, and the JSON
@@ -143,4 +153,14 @@ func writePlanStep(out io.Writer, step process.Command) error {
 	}
 
 	return ui.Write(out, ui.Text(line))
+}
+
+// variantNote is image, with the variant of the taito-tools image and why
+// it is that one when the image has a variant.
+func variantNote(image, variant, reason string) string {
+	if variant == "" {
+		return image
+	}
+
+	return toolsImageChoice{Image: image, Variant: variant, Reason: reason}.String()
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
@@ -103,7 +104,10 @@ func (app *App) selectTools() error {
 	docker := app.Runner
 	network := sync.OnceValue(func() string { return app.toolsNetwork(docker) })
 
-	container := process.NewContainer(app.Runner, app.toolsImage, project, network, strings.Fields(os.Getenv(toolsOptionsVariable)))
+	// The image is chosen once for a command: with {variant}, choosing it
+	// reads every environment of the project.
+	image := sync.OnceValues(app.toolsImage)
+	container := process.NewContainer(app.Runner, image, project, network, strings.Fields(os.Getenv(toolsOptionsVariable)))
 
 	// The image is checked, and pulled when missing, once for a command,
 	// before its first tool.
@@ -382,25 +386,122 @@ func (cache networkCache) write(network string) {
 	_ = os.WriteFile(cache.path, data, 0o644)
 }
 
-// defaultToolsImage is the tools image of a project that sets none. It is
-// empty until the taito-tools image is published; with none, such a project
-// runs its tools from PATH.
-const defaultToolsImage = ""
+// defaultToolsRepository is the repository of the tools image of a
+// project that sets none, which taito uses with the tag VARIANT-VERSION of
+// this release (see defaultToolsImage). It is empty until the taito-tools
+// image is published; with none, such a project runs its tools from PATH.
+const defaultToolsRepository = ""
+
+// variantPlaceholder in a tools image stands for the variant that the
+// project needs.
+const variantPlaceholder = "{variant}"
+
+// defaultToolsImage returns the tools image of a project that sets none:
+// the image of this release, with a placeholder for the variant, or "".
+func defaultToolsImage() string {
+	if defaultToolsRepository == "" {
+		return ""
+	}
+
+	return defaultToolsRepository + ":" + variantPlaceholder + "-" + runtimeVersion
+}
+
+// toolsImageChoice is the tools image of a command and why it is that one.
+type toolsImageChoice struct {
+	// Image is the image reference.
+	Image string `json:"image"`
+	// Source is the setting that the image comes from.
+	Source string `json:"source"`
+	// Variant is the variant of the taito-tools image that replaced
+	// {variant}, and Reason why it is that one. Both are empty for an
+	// image without {variant}.
+	Variant string `json:"variant,omitempty"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// String describes the choice, such as "taito-tools:gcp (variant gcp: the
+// project uses Google Cloud in cloudRun)".
+func (choice toolsImageChoice) String() string {
+	if choice.Variant == "" {
+		return fmt.Sprintf("%s (%s)", choice.Image, choice.Source)
+	}
+
+	return fmt.Sprintf("%s (variant %s: %s)", choice.Image, choice.Variant, choice.Reason)
+}
 
 // toolsImage returns the tools image: TAITO_TOOLS_IMAGE, tools.image of
-// taito.yaml, tools.image of the user settings, or the default one.
+// taito.yaml, tools.image of the user settings, or the default one, with
+// {variant} replaced by the variant that the project needs.
 func (app *App) toolsImage() (string, error) {
-	if image := os.Getenv(toolsImageVariable); image != "" {
-		return image, nil
+	choice, err := app.chooseToolsImage()
+
+	return choice.Image, err
+}
+
+// chooseToolsImage returns the tools image and why it is that one.
+func (app *App) chooseToolsImage() (toolsImageChoice, error) {
+	config, configErr := app.resolve()
+	var choice toolsImageChoice
+
+	switch {
+	case os.Getenv(toolsImageVariable) != "":
+		choice = toolsImageChoice{Image: os.Getenv(toolsImageVariable), Source: toolsImageVariable}
+	case configErr == nil && config.Tools != nil && config.Tools.Image != "":
+		choice = toolsImageChoice{Image: config.Tools.Image, Source: "tools.image of " + project.ConfigName}
+	case app.settings.Tools.Image != "":
+		choice = toolsImageChoice{Image: app.settings.Tools.Image, Source: "tools.image of the user settings"}
+	case defaultToolsImage() != "":
+		choice = toolsImageChoice{Image: defaultToolsImage(), Source: "the image of this release"}
+	default:
+		return choice, errors.New("container mode needs a tools image: set tools.image in taito.yaml or " + toolsImageVariable)
 	}
 
-	if config, err := app.resolve(); err == nil && config.Tools != nil && config.Tools.Image != "" {
-		return config.Tools.Image, nil
+	if !strings.Contains(choice.Image, variantPlaceholder) {
+		return choice, nil
 	}
 
-	if image := cmp.Or(app.settings.Tools.Image, defaultToolsImage); image != "" {
-		return image, nil
+	choice.Variant, choice.Reason = app.toolsVariant(config, configErr)
+	choice.Image = strings.ReplaceAll(choice.Image, variantPlaceholder, choice.Variant)
+
+	return choice, nil
+}
+
+// toolsVariant returns the variant of the taito-tools image for config,
+// and why: tools.variant, or the variant that has the CLIs of the clouds
+// that the project uses in any of its environments. The variant is the
+// same for every environment, so that switching between them does not pull
+// another image.
+func (app *App) toolsVariant(config project.Effective, configErr error) (variant, reason string) {
+	if configErr != nil {
+		return project.ToolsBase, "no project configuration"
 	}
 
-	return "", errors.New("container mode needs a tools image: set tools.image in taito.yaml or " + toolsImageVariable)
+	if config.Tools != nil && config.Tools.Variant != "" {
+		return config.Tools.Variant, "tools.variant of " + project.ConfigName
+	}
+
+	file, err := app.load()
+
+	if err != nil {
+		return project.ToolsBase, "no project configuration"
+	}
+
+	uses := file.Clouds()
+
+	return project.ToolsVariant(uses), cloudsReason(uses)
+}
+
+// cloudsReason tells which clouds uses are, and which settings show them.
+func cloudsReason(uses []project.CloudUse) string {
+	if len(uses) == 0 {
+		return "the project uses no cloud CLI"
+	}
+
+	parts := make([]string, len(uses))
+
+	for index, use := range uses {
+		parts[index] = fmt.Sprintf("%s in %s", project.CloudNames[use.Cloud], strings.Join(use.Settings, ", "))
+	}
+
+	return "the project uses " + strings.Join(parts, "; ")
 }

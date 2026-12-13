@@ -48,7 +48,7 @@ func (app *App) composeSecretsCommand() *cobra.Command {
 			}
 
 			if app.plan {
-				plan := newProcessPlan(config, "", commands)
+				plan := newProcessPlan(config, toolsImageChoice{}, commands)
 				plan.Secrets = planSecrets(inputs, 0)
 
 				return app.writePlan(plan)

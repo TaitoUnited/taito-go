@@ -274,6 +274,10 @@ func (app *App) explainConfig(config project.Effective) error {
 		}
 	}
 
+	if choice, err := app.chooseToolsImage(); err == nil {
+		report.line("Tools image", choice.String())
+	}
+
 	if config.Tools != nil {
 		for _, tool := range sortedKeys(config.Tools.Versions) {
 			report.line("Tool version", tool+" "+config.Tools.Versions[tool])
@@ -367,6 +371,10 @@ type explanation struct {
 	// LocalProxies are the addresses that the database commands connect to,
 	// by the alias of a database with a local proxy.
 	LocalProxies map[string]string `json:"localProxies,omitempty"`
+	// ToolsImage is the tools image of container mode, where it comes
+	// from and, for an image with a variant, which variant and why. It is
+	// left out when no image is set.
+	ToolsImage *toolsImageChoice `json:"toolsImage,omitempty"`
 }
 
 // localProxyAddress is the address on this computer of db, which has a
@@ -421,6 +429,10 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 
 	if err := yaml.Unmarshal(data, &report.Config); err != nil {
 		return fmt.Errorf("decode configuration: %w", err)
+	}
+
+	if choice, err := app.chooseToolsImage(); err == nil {
+		report.ToolsImage = &choice
 	}
 
 	for alias, db := range config.Databases {

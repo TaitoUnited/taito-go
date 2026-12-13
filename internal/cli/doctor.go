@@ -49,12 +49,18 @@ type doctorReport struct {
 	RuntimeError  string `json:"legacyRuntimeError,omitempty"`
 	// ToolsMode is "host" or "container"; in container mode ToolsImage and
 	// ToolsNetwork tell where the tools of the image run.
-	ToolsMode    string      `json:"toolsMode"`
-	ToolsReason  string      `json:"toolsReason,omitempty"`
-	ToolsImage   string      `json:"toolsImage,omitempty"`
-	ToolsNetwork string      `json:"toolsNetwork,omitempty"`
-	ToolsError   string      `json:"toolsError,omitempty"`
-	Tools        []toolCheck `json:"tools"`
+	ToolsMode    string `json:"toolsMode"`
+	ToolsReason  string `json:"toolsReason,omitempty"`
+	ToolsImage   string `json:"toolsImage,omitempty"`
+	ToolsNetwork string `json:"toolsNetwork,omitempty"`
+	// ToolsImageSource is the setting that ToolsImage comes from.
+	// ToolsVariant is the variant of the taito-tools image, when the
+	// image has one, and ToolsVariantReason why it is that one.
+	ToolsImageSource   string      `json:"toolsImageSource,omitempty"`
+	ToolsVariant       string      `json:"toolsVariant,omitempty"`
+	ToolsVariantReason string      `json:"toolsVariantReason,omitempty"`
+	ToolsError         string      `json:"toolsError,omitempty"`
+	Tools              []toolCheck `json:"tools"`
 	// Extensions are informational: legacy layouts still run.
 	Extensions []extensionCheck `json:"extensions,omitempty"`
 	// ExtensionSteps are steps of version 2 extensions that do not run
@@ -205,6 +211,10 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 			report.ToolsError = err.Error()
 			inImage.problem = "no tools image is set"
 		} else {
+			if choice, err := app.chooseToolsImage(); err == nil && choice.Image == report.ToolsImage {
+				report.ToolsImageSource, report.ToolsVariant, report.ToolsVariantReason = choice.Source, choice.Variant, choice.Reason
+			}
+
 			inImage.image = report.ToolsImage
 			report.ToolsError = inImage.inspect(ctx, container.Runner, tools)
 
@@ -666,6 +676,13 @@ func (report doctorReport) general(text *ui.Fields) {
 		text.Toned(ui.Bad, "Tools", "container: "+report.ToolsError)
 	case report.ToolsMode == "container":
 		text.Add("Tools", fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork))
+
+		switch {
+		case report.ToolsVariant != "":
+			text.Add("Tools variant", report.ToolsVariant+": "+report.ToolsVariantReason)
+		case report.ToolsImageSource != "":
+			text.Add("Tools image from", report.ToolsImageSource)
+		}
 	case report.ToolsReason != "":
 		text.Add("Tools", fmt.Sprintf("%s (%s)", report.ToolsMode, report.ToolsReason))
 	default:

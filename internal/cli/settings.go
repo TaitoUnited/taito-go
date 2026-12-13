@@ -24,7 +24,8 @@ type userSettings struct {
 type toolsSettings struct {
 	// Mode is "container" or "host"; TAITO_TOOLS overrides it.
 	Mode string `yaml:"mode"`
-	// Image is the tools image of projects that set no tools.image.
+	// Image is the tools image of projects that set no tools.image. As
+	// there, {variant} stands for the variant that the project needs.
 	Image string `yaml:"image"`
 	// Network is the Docker network of the tool containers;
 	// TAITO_TOOLS_NETWORK overrides it.

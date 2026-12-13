@@ -436,3 +436,127 @@ func TestDoctorChecksTheToolsImage(t *testing.T) {
 		t.Errorf("text:\n%s", text)
 	}
 }
+
+// TestToolsImageVariant replaces {variant} in the tools image with the
+// variant that the clouds of the project need, or with tools.variant, and
+// uses an image without {variant} as it is.
+func TestToolsImageVariant(t *testing.T) {
+	const project = "version: 1\nkubernetes:\n  context: kind-dev\n  namespace: ns\n  targets:\n" +
+		"    web: {selector: app=web, controller: deployment/web}\n" +
+		"environments:\n  prod:\n    kubernetes: {context: gke_p_europe-north1_c}\n"
+
+	t.Setenv(toolsModeVariable, "container")
+	t.Setenv(toolsNetworkVariable, "host")
+	t.Setenv(toolsImageVariable, "")
+
+	scale := []string{"kubernetes", "scale", "--env", "local", "web", "3"}
+	config := project + "tools:\n  image: example.com/tools:{variant}-1\n"
+
+	// The local environment uses no cloud, but prod uses GKE: the variant
+	// is that of the whole project.
+	out := invoke(t, config, scale...)
+
+	if out.err != nil || !strings.Contains(out.runner.Text(), "--entrypoint kubectl example.com/tools:gcp-1 ") {
+		t.Fatalf("scale: %v\n%s", out.err, out.runner.Text())
+	}
+
+	want := "example.com/tools:gcp-1 (variant gcp: the project uses Google Cloud in kubernetes.context)"
+
+	if out := invoke(t, config, append(scale, "--plan")...); out.err != nil || !strings.Contains(out.stdout, "Tools image    "+want+"\n") {
+		t.Errorf("plan: %v\n%s", out.err, out.stdout)
+	}
+
+	if out := invoke(t, config, append(scale, "--plan", "--output", "json")...); out.err != nil ||
+		!strings.Contains(out.stdout, `"toolsImage":"example.com/tools:gcp-1","toolsVariant":"gcp"`) {
+		t.Errorf("JSON plan: %v\n%s", out.err, out.stdout)
+	}
+
+	if out := invoke(t, config, "config", "explain"); out.err != nil || !regexp.MustCompile(`Tools image +`+regexp.QuoteMeta(want)+`\n`).MatchString(out.stdout) {
+		t.Errorf("config explain: %v\n%s", out.err, out.stdout)
+	}
+
+	var explained explanation
+
+	if out := invoke(t, config, "config", "explain", "--output", "json"); out.err != nil || json.Unmarshal([]byte(out.stdout), &explained) != nil ||
+		explained.ToolsImage == nil || *explained.ToolsImage != (toolsImageChoice{
+		Image: "example.com/tools:gcp-1", Source: "tools.image of taito.yaml", Variant: "gcp", Reason: "the project uses Google Cloud in kubernetes.context",
+	}) {
+		t.Errorf("config explain JSON: %v\n%s", out.err, out.stdout)
+	}
+
+	// doctor tells the variant and why.
+	directory := t.TempDir()
+	writeFile(t, filepath.Join(directory, "taito.yaml"), config)
+
+	for _, args := range [][]string{{"doctor", "--output", "json"}, {"doctor"}} {
+		var stdout strings.Builder
+
+		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &strings.Builder{}, Runner: &processtest.Runner{}, Dir: directory}
+
+		if err := run(t.Context(), app, args); err != nil {
+			t.Fatalf("doctor: %v", err)
+		}
+
+		var report doctorReport
+
+		switch {
+		case len(args) == 1:
+			if !regexp.MustCompile(`Tools variant +gcp: the project uses Google Cloud in kubernetes.context\n`).MatchString(stdout.String()) {
+				t.Errorf("doctor:\n%s", stdout.String())
+			}
+		case json.Unmarshal([]byte(stdout.String()), &report) != nil || report.ToolsImage != "example.com/tools:gcp-1" ||
+			report.ToolsVariant != "gcp" || report.ToolsImageSource != "tools.image of taito.yaml":
+			t.Errorf("doctor JSON:\n%s", stdout.String())
+		}
+	}
+
+	// tools.variant overrides the choice.
+	out = invoke(t, config+"  variant: all\n", append(scale, "--plan")...)
+
+	if out.err != nil || !strings.Contains(out.stdout, "example.com/tools:all-1 (variant all: tools.variant of taito.yaml)\n") {
+		t.Errorf("tools.variant: %v\n%s", out.err, out.stdout)
+	}
+
+	// TAITO_TOOLS_IMAGE takes {variant} too, and without it is used as it is,
+	// tools.variant or not.
+	t.Setenv(toolsImageVariable, "local/tools:{variant}")
+
+	if out := invoke(t, project, scale...); out.err != nil || !strings.Contains(out.runner.Text(), " local/tools:gcp ") {
+		t.Errorf("TAITO_TOOLS_IMAGE with {variant}: %v\n%s", out.err, out.runner.Text())
+	}
+
+	t.Setenv(toolsImageVariable, "local/tools:dev")
+
+	if out := invoke(t, config+"  variant: aws\n", append(scale, "--plan")...); out.err != nil || !strings.Contains(out.stdout, "Tools image    local/tools:dev\n") {
+		t.Errorf("TAITO_TOOLS_IMAGE as it is: %v\n%s", out.err, out.stdout)
+	}
+}
+
+// TestToolsVariantWithoutProject is base outside a project.
+func TestToolsVariantWithoutProject(t *testing.T) {
+	t.Setenv(toolsImageVariable, "tools:{variant}")
+	t.Chdir(t.TempDir())
+
+	app := &App{Stderr: &strings.Builder{}}
+	choice, err := app.chooseToolsImage()
+
+	if err != nil || choice != (toolsImageChoice{Image: "tools:base", Source: toolsImageVariable, Variant: "base", Reason: "no project configuration"}) {
+		t.Errorf("choice %+v, %v", choice, err)
+	}
+}
+
+// TestDefaultToolsImage keeps the tag scheme VARIANT-VERSION of the
+// published image.
+func TestDefaultToolsImage(t *testing.T) {
+	if defaultToolsRepository == "" {
+		if image := defaultToolsImage(); image != "" {
+			t.Errorf("default image %q without a repository", image)
+		}
+
+		return
+	}
+
+	if want := defaultToolsRepository + ":{variant}-" + runtimeVersion; defaultToolsImage() != want {
+		t.Errorf("default image %q, want %q", defaultToolsImage(), want)
+	}
+}

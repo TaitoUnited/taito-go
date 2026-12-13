@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"os/user"
@@ -137,9 +138,16 @@ func (step nativeStep) printReadme() error {
 	return nil
 }
 
-// printVersion prints the version or the release notes and ends the chain.
+// printVersion prints the version or the release notes of the
+// compatibility runtime and ends the chain. They are the release notes of
+// Taito CLI 1.x: CHANGELOG.md of the runtime (legacy/ of this repository,
+// the root of a taito-cli checkout), or of the checkout.
 func (step nativeStep) printVersion() error {
-	data, err := os.ReadFile(filepath.Join(step.getenv("taito_checkout_path"), "CHANGELOG.md"))
+	data, err := os.ReadFile(filepath.Join(step.getenv("taito_cli_path"), "CHANGELOG.md"))
+
+	if errors.Is(err, fs.ErrNotExist) {
+		data, err = os.ReadFile(filepath.Join(step.getenv("taito_checkout_path"), "CHANGELOG.md"))
+	}
 
 	if err != nil {
 		return err

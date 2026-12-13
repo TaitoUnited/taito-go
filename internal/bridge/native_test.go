@@ -181,6 +181,20 @@ func TestVersionEndsTheChain(t *testing.T) {
 	if err := step.printVersion(); !errors.Is(err, errStopChain) || output.String() != "2.3.1 (2026)\n" {
 		t.Fatalf("version: %v, %q", err, output.String())
 	}
+
+	// The release notes of the runtime win over those of the checkout,
+	// which are the release notes of the Go version.
+	runtime := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(runtime, "CHANGELOG.md"), []byte("# 1.x\n\n## 0.321.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	step, output, _ = testStep(t, map[string]string{"taito_checkout_path": checkout, "taito_cli_path": runtime})
+
+	if err := step.printVersion(); !errors.Is(err, errStopChain) || output.String() != "0.321.0\n" {
+		t.Fatalf("runtime version: %v, %q", err, output.String())
+	}
 }
 
 func TestEnvironmentApplyCleansOnlyWithTheOption(t *testing.T) {

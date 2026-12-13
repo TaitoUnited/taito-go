@@ -535,7 +535,7 @@ chmod +x "${sandbox}/bin/taito"
 "${isolated[@]}" taito_mode=dev SSH_AUTH_SOCK=unused CHAIN_MARKER=from-caller \
   "taito_enabled_extensions=${PWD}/extension" TAITO_GO_CHAIN_PLANNER="${sandbox}/taito-go" \
   "${repo}/legacy/src/taito" -q status:dev nested > "${sandbox}/chain-nested"
-version=$(sed -n '/## [0-9]\./p' "${repo}/CHANGELOG.md" | cut -c 4- | head -n1)
+version=$(sed -n '/## [0-9]\./p' "${repo}/legacy/CHANGELOG.md" | cut -c 4- | head -n1)
 [[ ${version} ]]
 grep -Fq -- "${version}" "${sandbox}/chain-nested"
 echo "Go provider chain contract passed."

@@ -21,6 +21,28 @@ Taito CLI release consists of two kinds of artifacts:
   planned work.
 </Aside>
 
+## Release notes
+
+`CHANGELOG.md` at the root of the repository holds the release notes of the Go
+version. The binary embeds it (`changelog.go`), `taito version --notes` prints
+it, and each release archive carries a copy.
+
+- **Keep it current.** Add a line under `## Unreleased` with each change that
+  users notice: a new command or setting, a changed default, a removed
+  feature or a fix of a bug that users met. Group the lines under `###`
+  headings such as `Configuration`, `Commands` and `Plugins and extensions`,
+  and write them in the present tense, as the docs are.
+- **At a release,** rename `## Unreleased` to the version without the `v`,
+  such as `## 2.0.0`, and start a new empty `## Unreleased` above it when the
+  next change lands. The first release of the Go version is 2.0.0.
+- **Breaking changes** say what users must change, as in the line about the
+  Go module path of `pkg/ext`.
+
+`legacy/CHANGELOG.md` holds the release notes of Taito CLI 1.x. The
+compatibility runtime prints its first version as its own version, so add a
+line there only when the runtime changes what a 1.x command does, under a new
+1.x version.
+
 ## The pinned compiler
 
 [release/go-version](https://github.com/TaitoUnited/taito-go/blob/main/release/go-version)

@@ -17,6 +17,12 @@ on:
 permissions:
   contents: read
 
+# One run of a tag at a time; a second run waits instead of cancelling one
+# that may be creating the release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   checks:
     uses: ./.github/workflows/ci.yaml
@@ -26,20 +32,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: write # gh release create makes the draft release
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Read the Go version of releases
         id: go
         run: echo "version=$(sed 's/^go//' release/go-version)" >> "${GITHUB_OUTPUT}"
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        # No cache: a release builds from a clean module download, not from
+        # a cache that a pull request could have written.
         with:
           go-version: ${{ steps.go.outputs.version }}
-          cache-dependency-path: go.sum
+          cache: false
 
       - name: Choose the version
         id: version
@@ -61,7 +71,7 @@ jobs:
         run: release/package-preview "${VERSION}" dist
 
       - name: Upload the archives
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: taito-go_${{ steps.version.outputs.version }}
           path: dist/

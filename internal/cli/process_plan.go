@@ -171,16 +171,18 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 
 // writePlanStep prints step as a shell-quoted line. In a terminal the
 // change of directory before the command is dimmed, so that the command
-// stands out.
+// stands out, and a step that removes data ends in a comment that says
+// so (ui.PlanStep).
 func writePlanStep(out io.Writer, step process.Command) error {
 	line := step.String()
 	prefix := "cd " + process.Quote(step.Directory) + " && "
+	block := ui.PlanStep{Command: line, Destructive: process.Destructive(step)}
 
 	if command, found := strings.CutPrefix(line, prefix); found && step.Directory != "" {
-		line = ui.Muted.Render(prefix) + command
+		block.Directory, block.Command = prefix, command
 	}
 
-	return ui.Write(out, ui.Text(line))
+	return ui.Write(out, block)
 }
 
 // variantNote is image, with the variant of the taito-tools image and why

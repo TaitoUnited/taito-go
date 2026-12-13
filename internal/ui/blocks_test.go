@@ -256,3 +256,60 @@ func TestBanner(t *testing.T) {
 		"\x1b[1;32m██    ██\x1b[m\n"+
 		"\x1b[1;32m██    ██\x1b[m\n")
 }
+
+// TestLinesFallBackToASCII is not parallel: it replaces getenv, which
+// the parallel tests read after it.
+func TestLinesFallBackToASCII(t *testing.T) {
+	saved := getenv
+	getenv = func(name string) string { return map[string]string{"LANG": "C"}[name] }
+
+	t.Cleanup(func() { getenv = saved })
+
+	tree := Tree{Label: "app", Children: []Tree{
+		{Label: "web", Children: []Tree{{Label: "client"}, {Label: "server"}}},
+		{Label: "database"},
+	}}
+
+	check(t, plain(t, tree), "app\n"+
+		"|-- web\n"+
+		"|   |-- client\n"+
+		"|   `-- server\n"+
+		"`-- database\n")
+
+	table := &Table{Border: true, Header: []string{"Tool", "Location"}}
+	table.Row("git", "/usr/bin/git")
+
+	check(t, plain(t, table), ""+
+		"+------+--------------+\n"+
+		"| Tool | Location     |\n"+
+		"+------+--------------+\n"+
+		"| git  | /usr/bin/git |\n"+
+		"+------+--------------+\n")
+
+	fields := &Fields{Tree: true}
+	fields.Heading("Taito CLI")
+	fields.Add("Platform", "darwin/arm64")
+	fields.Add("Config", "taito.yaml")
+
+	check(t, plain(t, fields), "Taito CLI\n|-- Platform  darwin/arm64\n`-- Config    taito.yaml\n")
+	check(t, plain(t, Bullets("web")), "* web\n")
+}
+
+func TestPlanStepMarksADestructiveStepInATerminal(t *testing.T) {
+	t.Parallel()
+
+	step := PlanStep{Directory: "cd /p && ", Command: "terraform destroy", Destructive: true}
+
+	check(t, plain(t, step), "cd /p && terraform destroy\n")
+	check(t, styled(t, step), "\x1b[2mcd /p && \x1b[mterraform destroy  \x1b[33m# removes data\x1b[m\n")
+	check(t, styled(t, PlanStep{Command: "terraform plan"}), "terraform plan\n")
+}
+
+func TestTraceAndQuestion(t *testing.T) {
+	t.Parallel()
+
+	check(t, plain(t, Trace("psql -c 'select 1'")), "+ psql -c 'select 1'\n")
+	check(t, styled(t, Trace("ls")), "\x1b[2m+ ls\x1b[m\n")
+	check(t, plain(t, Question{Text: "Drop database app?", Choices: "[y/N]"}), "Drop database app? [y/N] ")
+	check(t, styled(t, Question{Text: "Go?", Choices: "[Y/n]"}), "\x1b[1mGo?\x1b[m \x1b[2m[Y/n]\x1b[m ")
+}

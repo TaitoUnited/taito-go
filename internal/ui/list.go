@@ -6,7 +6,11 @@ import (
 )
 
 // Bullets returns items as a bullet list.
-func Bullets(items ...string) Block { return listOf(list.Bullet, items) }
+func Bullets(items ...string) Block { return listOf(bullet, items) }
+
+// bullet starts an item of a bullet list with Bullet, which falls back
+// to ASCII.
+func bullet(list.Items, int) string { return Bullet() }
 
 // Numbered returns items as a numbered list.
 func Numbered(items ...string) Block { return listOf(list.Arabic, items) }
@@ -34,7 +38,8 @@ type Tree struct {
 
 func (root Tree) Render(bool) string {
 	rendered := root.node().
-		Enumerator(tree.RoundedEnumerator).
+		Enumerator(branch).
+		Indenter(indent).
 		EnumeratorStyle(styles[Muted].PaddingRight(1)).
 		IndenterStyle(styles[Muted].PaddingRight(1)).
 		ItemStyle(base)
@@ -54,4 +59,29 @@ func (root Tree) node() *tree.Tree {
 	}
 
 	return node
+}
+
+// branch draws the line to a child of a tree, in ASCII where the locale
+// is not UTF-8.
+func branch(children tree.Children, index int) string {
+	return branchLine(children.Length()-1 == index)
+}
+
+// branchLine is the branch line of an item that others follow, or of the
+// last one.
+func branchLine(last bool) string {
+	if last {
+		return symbol("╰──", "`--")
+	}
+
+	return symbol("├──", "|--")
+}
+
+// indent draws the line that passes the children of an earlier child.
+func indent(children tree.Children, index int) string {
+	if children.Length()-1 == index {
+		return "   "
+	}
+
+	return symbol("│  ", "|  ")
 }

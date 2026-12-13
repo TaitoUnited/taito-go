@@ -115,7 +115,7 @@ func (table *Table) box() string {
 
 	cell := base.Padding(0, 1)
 	box := lipglosstable.New().
-		Border(lipgloss.RoundedBorder()).
+		Border(border()).
 		BorderStyle(styles[Muted]).
 		StyleFunc(func(row, _ int) lipgloss.Style {
 			if row == lipglosstable.HeaderRow {
@@ -134,4 +134,14 @@ func (table *Table) box() string {
 	}
 
 	return box.String() + "\n"
+}
+
+// border is the line of a table with Border: rounded, or ASCII where the
+// locale is not UTF-8.
+func border() lipgloss.Border {
+	if utf8Locale(getenv) {
+		return lipgloss.RoundedBorder()
+	}
+
+	return lipgloss.ASCIIBorder()
 }

@@ -88,3 +88,47 @@ func marked(terminal bool, tone Tone) string {
 
 	return ""
 }
+
+// Trace is the line of --verbose that shows a command before it starts:
+// a plus sign and the command, shell-quoted. In a terminal it is dimmed,
+// so that the output of the command stands out.
+type Trace string
+
+func (trace Trace) Render(bool) string { return Muted.Render("+ "+string(trace)) + "\n" }
+
+// PlanStep is the line of a plan that shows a command that the plan would
+// run: the change of directory before it, if any, and the command,
+// shell-quoted. In a terminal the change of directory is dimmed, so that
+// the command stands out, and a Destructive step, which removes data,
+// ends in a comment that says so. The comment keeps the line valid shell.
+type PlanStep struct {
+	Directory, Command string
+	Destructive        bool
+}
+
+func (step PlanStep) Render(terminal bool) string {
+	line := Muted.Render(step.Directory) + step.Command
+
+	if terminal && step.Destructive {
+		line += "  " + Warn.Render("# removes data")
+	}
+
+	return line + "\n"
+}
+
+// Question asks the person at the terminal for an answer: the text and
+// the choices, if any, such as [y/N]. Unlike the other blocks it does
+// not end its line, so that the answer is typed after it.
+type Question struct {
+	Text, Choices string
+}
+
+func (question Question) Render(bool) string {
+	text := Strong.Render(question.Text) + " "
+
+	if question.Choices != "" {
+		text += Muted.Render(question.Choices) + " "
+	}
+
+	return text
+}

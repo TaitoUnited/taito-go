@@ -2,7 +2,6 @@ package cli
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/prompt"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 	"github.com/TaitoUnited/taito-go/pkg/ext"
 )
 
@@ -45,7 +45,7 @@ func (app *App) ask(cmd *cobra.Command, q question) (bool, error) {
 		options = "[Y/n]"
 	}
 
-	if _, err := fmt.Fprintf(app.Stderr, "%s %s ", q.text, options); err != nil {
+	if err := ui.Write(app.Stderr, ui.Question{Text: q.text, Choices: options}); err != nil {
 		return false, err
 	}
 
@@ -82,7 +82,7 @@ func (app *App) confirmChange(cmd *cobra.Command, change string) error {
 		return err
 	}
 
-	_, _ = fmt.Fprintln(app.Stderr, "Cancelled")
+	_ = ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: "Cancelled"})
 
 	return errCancelled
 }

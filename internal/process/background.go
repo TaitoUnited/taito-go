@@ -3,12 +3,13 @@ package process
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"os/exec"
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 // Background is a command that runs alongside the commands of taito, such
@@ -55,7 +56,7 @@ func StartWith(runner Runner, command Command, streams IO) (*Background, error) 
 	}
 
 	if trace := traceOf(runner); trace != nil {
-		_, _ = fmt.Fprintln(trace, "+", command.String())
+		_ = ui.Write(trace, ui.Trace(command.String()))
 	}
 
 	return Start(command, streams)

@@ -306,7 +306,7 @@ func (app *App) secretValue(ctx context.Context, item secretMethod) ([]byte, err
 	minimum := method.ManualLength()
 
 	for attempt := 1; ; attempt++ {
-		if _, err := fmt.Fprintf(app.Stderr, "Value of secret %q (at least %d characters): ", item.alias, minimum); err != nil {
+		if err := ui.Write(app.Stderr, ui.Question{Text: fmt.Sprintf("Value of secret %q (at least %d characters):", item.alias, minimum)}); err != nil {
 			return nil, err
 		}
 
@@ -316,7 +316,9 @@ func (app *App) secretValue(ctx context.Context, item secretMethod) ([]byte, err
 			return nil, fmt.Errorf("read the value of secret %q: %w", item.alias, err)
 		}
 
-		if _, err := fmt.Fprintf(app.Stderr, "\nThe same value again: "); err != nil {
+		_, _ = fmt.Fprintln(app.Stderr)
+
+		if err := ui.Write(app.Stderr, ui.Question{Text: "The same value again:"}); err != nil {
 			return nil, err
 		}
 
@@ -420,7 +422,7 @@ func (app *App) writeSecretListPlan(config project.Effective, operation string, 
 			return err
 		}
 
-		table := &ui.Table{Indent: "  "}
+		table := &ui.Table{Indent: "  ", Tones: []ui.Tone{ui.Accent}}
 
 		for _, entry := range plan.Secrets {
 			store := entry.Store

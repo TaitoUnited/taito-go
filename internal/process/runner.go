@@ -262,12 +262,12 @@ type tracer struct {
 }
 
 func (t tracer) Run(ctx context.Context, command Command, streams IO) error {
-	_, _ = fmt.Fprintln(t.trace, "+", command.String())
+	_ = ui.Write(t.trace, ui.Trace(command.String()))
 	return t.runner.Run(ctx, command, streams)
 }
 
 func (t tracer) Output(ctx context.Context, command Command, stderr io.Writer) ([]byte, error) {
-	_, _ = fmt.Fprintln(t.trace, "+", command.String())
+	_ = ui.Write(t.trace, ui.Trace(command.String()))
 	return t.runner.Output(ctx, command, stderr)
 }
 
@@ -314,7 +314,7 @@ func (runner Exec) Output(ctx context.Context, command Command, stderr io.Writer
 // for how signals and cancellation reach the child.
 func (runner Exec) supervise(ctx context.Context, command Command, cmd *exec.Cmd, captured *bytes.Buffer) error {
 	if runner.Trace != nil {
-		_, _ = fmt.Fprintln(runner.Trace, "+", command.String())
+		_ = ui.Write(runner.Trace, ui.Trace(command.String()))
 	}
 
 	signals := make(chan os.Signal, 1)

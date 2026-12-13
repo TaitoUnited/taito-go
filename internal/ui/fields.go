@@ -26,13 +26,6 @@ type field struct {
 // Table.
 const columnGap = 2
 
-// The branch lines of a tree: of an item that others follow, and of the
-// last one.
-const (
-	branchMiddle = "├──"
-	branchLast   = "╰──"
-)
-
 // commentMark starts the labels of fields that are comments, as in the
 // header of a plan that a shell can run. Such a field is muted as a whole.
 const commentMark = "# "
@@ -89,13 +82,9 @@ func (fields *Fields) Render(terminal bool) string {
 			label := Pad(row.label, width+columnGap)
 
 			if fields.Tree {
-				branch := branchMiddle
+				line := branchLine(index == end-start-1)
 
-				if index == end-start-1 {
-					branch = branchLast
-				}
-
-				text.WriteString(Muted.Render(branch) + " " + Pad(Accent.Render(row.label), width+columnGap) + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n")
+				text.WriteString(Muted.Render(line) + " " + Pad(Accent.Render(row.label), width+columnGap) + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n")
 
 				continue
 			}

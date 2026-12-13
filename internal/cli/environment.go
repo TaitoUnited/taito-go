@@ -159,7 +159,7 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	}
 
 	for _, number := range plan.Skipped {
-		if _, err := fmt.Fprintf(app.Stderr, "Skipping step %d, compose up: Docker Compose does not run in a dry run.\n", number); err != nil {
+		if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: fmt.Sprintf("Skipping step %d, compose up: Docker Compose does not run in a dry run.", number)}); err != nil {
 			return err
 		}
 	}
@@ -227,7 +227,7 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 		// A task has no dry-run form, so a dry run leaves it out.
 		if options.dryRun {
-			if _, err := fmt.Fprintf(app.Stderr, "Skipping task %q: tasks do not run in a dry run.\n", step.Task); err != nil {
+			if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: fmt.Sprintf("Skipping task %q: tasks do not run in a dry run.", step.Task)}); err != nil {
 				return err
 			}
 

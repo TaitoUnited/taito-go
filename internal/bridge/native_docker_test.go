@@ -7,6 +7,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -852,7 +853,27 @@ func testProject(t *testing.T, env map[string]string, args ...string) (nativeSte
 	return step, output, runner
 }
 
-const testOptions = "-e taito_running_tests=true -e taito_target_env=dev -e taito_env=dev -e taito_mode=MODE -e API_URL=http://server:8080 -e 'TOKEN=a b'"
+const testOptions = "-e taito_running_tests=true -e taito_target_env=dev -e taito_env=dev -e taito_mode=MODE --env-file " + testFile
+
+// testFile is the file of the test variables, as testScripts names it.
+const testFile = "./.taito-test-N.env"
+
+// testTrap removes the file of the test variables at the end of a script.
+const testTrap = "trap 'rm -f " + testFile + "' EXIT && "
+
+// testScripts are the host scripts that the runner ran, with the random
+// part of the names of the files of test variables replaced by N.
+func testScripts(runner *processtest.Runner) []string {
+	scripts := composeScripts(runner)
+
+	for index, script := range scripts {
+		scripts[index] = testFileName.ReplaceAllString(script, "./.taito-test-N.env")
+	}
+
+	return scripts
+}
+
+var testFileName = regexp.MustCompile(`\./\.taito-test-[0-9]+\.env`)
 
 func TestDockerTestRunsTheSuitesInTheLocalContainer(t *testing.T) {
 	step, output, runner := testProject(t, map[string]string{"taito_env": "local", "taito_target_env": "local", "taito_mode": ""}, "", "only")
@@ -867,7 +888,7 @@ func TestDockerTestRunsTheSuitesInTheLocalContainer(t *testing.T) {
 			podLine("acme-chat-server", "") + " && docker exec " + options + " -it \"${pod:?container of the target is not running}\" ./test.sh " + name + " only)"
 	}
 
-	if scripts := composeScripts(runner); !slices.Equal(scripts, []string{":  && " + suite("api") + " && " + suite("e2e") + " && " + suite("smoke") + " && :"}) {
+	if scripts := testScripts(runner); !slices.Equal(scripts, []string{testTrap + ":  && " + suite("api") + " && " + suite("e2e") + " && " + suite("smoke") + " && :"}) {
 		t.Fatalf("ran %q", scripts)
 	}
 
@@ -899,17 +920,17 @@ func TestDockerTestRunsTheTesterImageWithACopyOfTheComposeFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	options := strings.NewReplacer("target_env=dev", "target_env=canary", "taito_env=dev", "taito_env=prod", "MODE", "ci").Replace(testOptions)
+	options := strings.NewReplacer("target_env=dev", "target_env=canary", "taito_env=dev", "taito_env=prod", "MODE", "ci", "--env-file", "--env-from-file").Replace(testOptions)
 	file := "./.taito-ci-docker-compose-cicd.yaml"
 	want := []string{
-		"(docker image tag acme-chat-server-tester:latest acme-chat-server-cicd:latest || (echo 'ERROR: Container acme-chat-server-tester:latest must be built " +
+		testTrap + "(docker image tag acme-chat-server-tester:latest acme-chat-server-cicd:latest || (echo 'ERROR: Container acme-chat-server-tester:latest must be built " +
 			"before tests can be run. HINT: taito start' >&2 && (exit 1))) && :  && (echo && echo 'TEST server:prod suite=api' && " +
-			"taito_skip_override=false taito -v init:prod --clean && COMPOSE_HTTP_TIMEOUT=90 DOCKER_HOST_PATH=. COMPOSE_PROJECT_NAME=acme " +
+			"taito_skip_override=false taito -v init:prod --clean && DOCKER_HOST_PATH=. COMPOSE_PROJECT_NAME=acme " +
 			"docker compose -f " + file + " run --rm " + options + " acme-chat-server-cicd sh -c 'sleep 5 && ./test.sh api') && :",
 		"DOCKER_HOST_PATH=. docker compose -f " + file + " down || echo OK",
 	}
 
-	if scripts := composeScripts(runner); !slices.Equal(scripts, want) {
+	if scripts := testScripts(runner); !slices.Equal(scripts, want) {
 		t.Fatalf("ran\n%s\nwant\n%s", strings.Join(scripts, "\n"), strings.Join(want, "\n"))
 	}
 
@@ -935,7 +956,7 @@ func TestDockerTestStopsTheComposeContainersAfterAFailureAndMasksSecrets(t *test
 		t.Fatalf("left the containers running: %q", scripts)
 	}
 
-	if strings.Contains(output.String(), "TOKEN=a b") || !strings.Contains(output.String(), "TOKEN=***") {
+	if strings.Contains(output.String(), "a b") || !strings.Contains(output.String(), "--env-from-file ./.taito-test-") {
 		t.Fatalf("printed the test secret: %s", output)
 	}
 
@@ -956,8 +977,8 @@ func TestDockerTestRunsTheDevelopmentImageAndWarnsAboutTheFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if scripts := composeScripts(runner); len(scripts) != 1 ||
-		!strings.HasPrefix(scripts[0], "(docker image tag chat_acme-chat-server acme-chat-server:latest || ") ||
+	if scripts := testScripts(runner); len(scripts) != 1 ||
+		!strings.HasPrefix(scripts[0], testTrap+"(docker image tag chat_acme-chat-server acme-chat-server:latest || ") ||
 		!strings.HasSuffix(scripts[0], ` --network=host -v "$(pwd)"/server:/server --entrypoint sh acme-chat-server:latest ./test.sh api) && :`) {
 		t.Fatalf("ran %q", scripts)
 	}
@@ -1001,6 +1022,11 @@ func TestDockerTestQuotesTheValuesForTheNestedShells(t *testing.T) {
 
 	tests, _ := os.ReadFile("tests.log")
 	inits, _ := os.ReadFile("taito.log")
+
+	// The script removes the file of the test variables when it ends.
+	if files, _ := os.ReadDir("."); slices.ContainsFunc(files, func(file os.DirEntry) bool { return strings.HasPrefix(file.Name(), ".taito-test-") }) {
+		t.Error("the script left the file of the test variables")
+	}
 
 	// Every word of the matching line is a suite.
 	if string(tests) != `[a][it's "SUITE" x]`+"\n"+`[SUITE][it's "SUITE" x]`+"\n" || string(inits) != "init:dev --clean\ninit:dev --clean\n" ||

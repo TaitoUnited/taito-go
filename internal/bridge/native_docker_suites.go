@@ -2,7 +2,10 @@ package bridge
 
 import (
 	"cmp"
+	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,10 +58,10 @@ func (step nativeStep) dockerTest() error {
 	}
 
 	variables := slices.Concat(step.testVariables("test_all_"), step.testVariables("test_"+dir+"_"))
-	options := process.QuoteArgs(slices.Concat([]string{
+	options := process.QuoteArgs([]string{
 		"-e", "taito_running_tests=true", "-e", "taito_target_env=" + step.getenv("taito_target_env"),
 		"-e", "taito_env=" + env, "-e", "taito_mode=" + step.getenv("taito_mode"),
-	}, variables))
+	})
 	secrets := maskedTestValues(variables)
 
 	composeFile, suffix := "", ""
@@ -117,7 +120,7 @@ func (step nativeStep) dockerTest() error {
 			}
 
 			command = func(suite string) string {
-				return "COMPOSE_HTTP_TIMEOUT=90 DOCKER_HOST_PATH=" + hostPath + " COMPOSE_PROJECT_NAME=" + process.Quote(step.getenv("COMPOSE_PROJECT_NAME")) +
+				return "DOCKER_HOST_PATH=" + hostPath + " COMPOSE_PROJECT_NAME=" + process.Quote(step.getenv("COMPOSE_PROJECT_NAME")) +
 					" docker compose -f " + process.Quote("./"+composeFile) + " run --rm " + options + " " + process.Quote(container) + " sh -c " +
 					process.Quote("sleep 5 && "+test(suite))
 			}
@@ -126,6 +129,30 @@ func (step nativeStep) dockerTest() error {
 				return "docker run " + options + " --network=host -v \"$(pwd)\"/" + process.Quote(dir+":/"+dir) + " --entrypoint sh " + tested + " " + test(suite)
 			}
 		}
+	}
+
+	// The test variables go to docker in a file that only the user can
+	// read, not in the arguments, which the process list shows. The
+	// commands may run later on the host, so the script removes the file.
+	file, kept, err := writeTestVariables(variables, composing)
+
+	if err != nil {
+		return err
+	}
+
+	if file != "" {
+		option := "--env-file"
+
+		if composing {
+			option = "--env-from-file"
+		}
+
+		options += " " + option + " " + process.Quote(file)
+		before = "trap " + process.Quote("rm -f "+process.Quote(file)) + " EXIT && " + before
+	}
+
+	for _, variable := range kept {
+		options += " " + process.QuoteArgs([]string{"-e", variable})
 	}
 
 	commands := ""
@@ -143,6 +170,10 @@ func (step nativeStep) dockerTest() error {
 	}
 
 	if commands == "" {
+		if file != "" {
+			_ = os.Remove(file)
+		}
+
 		return nil
 	}
 
@@ -175,7 +206,61 @@ func (step nativeStep) dockerTest() error {
 	return nil
 }
 
-// maskedTestValues are the values of the NAME=VALUE options whose names look
+// testVariablesFile is the pattern of the names of the files that hold the
+// test variables, in the project directory.
+const testVariablesFile = ".taito-test-*.env"
+
+// writeTestVariables writes the NAME=VALUE entries of variables to a new
+// file in the working directory, the project, that only the user can read:
+// for docker --env-file, or for docker compose --env-from-file when compose
+// is set. It returns the file as a ./ path, empty when no entry fits, and
+// the entries that the format cannot hold: a value with a line break, or
+// for Compose a single quote, and a name that is not a plain identifier.
+func writeTestVariables(variables []string, compose bool) (string, []string, error) {
+	var lines strings.Builder
+	var kept []string
+
+	for _, variable := range variables {
+		name, value, _ := strings.Cut(variable, "=")
+
+		switch {
+		case !testVariableName.MatchString(name) || strings.ContainsAny(value, "\r\n\x00"):
+			kept = append(kept, variable)
+		case compose && strings.Contains(value, "'"):
+			kept = append(kept, variable)
+		case compose:
+			// Compose expands variables in values that are not in single
+			// quotes, and reads single-quoted ones as they are.
+			lines.WriteString(name + "='" + value + "'\n")
+		default:
+			lines.WriteString(name + "=" + value + "\n")
+		}
+	}
+
+	if lines.Len() == 0 {
+		return "", kept, nil
+	}
+
+	file, err := os.CreateTemp(".", testVariablesFile)
+
+	if err != nil {
+		return "", nil, fmt.Errorf("write the test variables: %w", err)
+	}
+
+	_, err = file.WriteString(lines.String())
+
+	if err = errors.Join(err, file.Close()); err != nil {
+		_ = os.Remove(file.Name())
+		return "", nil, fmt.Errorf("write the test variables: %w", err)
+	}
+
+	return "./" + filepath.Base(file.Name()), kept, nil
+}
+
+// testVariableName matches the names that both env file formats read.
+var testVariableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// maskedTestValues are the values of the NAME=VALUE entries whose names look
 // secret, which traces mask.
 func maskedTestValues(options []string) []string {
 	var values []string
@@ -189,21 +274,21 @@ func maskedTestValues(options []string) []string {
 	return values
 }
 
-// testVariables are docker -e options for the variables whose names start
-// with prefix, without the prefix, as separate arguments.
+// testVariables are the NAME=VALUE entries of the variables whose names
+// start with prefix, without the prefix.
 func (step nativeStep) testVariables(prefix string) []string {
-	var options []string
+	var variables []string
 
 	entries := step.environ()
 	slices.Sort(entries)
 
 	for _, entry := range entries {
 		if rest, ok := strings.CutPrefix(entry, prefix); ok && !strings.Contains(entry, "npm_package_scripts") {
-			options = append(options, "-e", rest)
+			variables = append(variables, rest)
 		}
 	}
 
-	return options
+	return variables
 }
 
 // ciComposeFile is the Compose test file to run. In CI/CD, which might run

@@ -36,7 +36,8 @@ environment other than `local`. A secret in a Kubernetes secret says
 `is stored in a Kubernetes secret`, a database with a Kubernetes proxy says
 `is reached through a Kubernetes proxy`, and one with an SSH proxy
 `is reached through an SSH tunnel`. `secret write` and
-`secret generate` say `pass --env to write it`.
+`secret generate` say `pass --env to write it`, and `secret remove` says
+`pass --env to delete it`.
 
 ## Why Taito asks for --env
 
@@ -56,8 +57,8 @@ Some commands always act on a remote environment and always need `--env`:
 `compose copy-secrets` and `image promote`. Others need it only when the configuration makes them
 remote:
 
-- **`secret read`, `write` and `generate`** need it for a secret in Google
-  Secret Manager or in a Kubernetes secret, and so does a database
+- **`secret read`, `write`, `generate` and `remove`** need it for a secret
+  in Google Secret Manager, AWS or a Kubernetes secret, and so does a database
   `passwordSecret` or a task `secretRefs` entry that names one.
 - **The `database` commands** need it for a database with a `proxy.cloudSQL`,
   `proxy.kubernetes` or `proxy.ssh`, or a password in a remote secret store.
@@ -82,7 +83,7 @@ In CI/CD, pass `--env` in every command of the pipeline.
 
 ## You meant a local cluster
 
-`--env local` is allowed everywhere. If your cluster, Helm releases or
+`--env local` is allowed for every command. If your cluster, Helm releases or
 Terraform state are local, such as a k3d or kind cluster, select `local`
 explicitly. In a migrated project, first replace the `kubernetes: null` and
 `deployments: null` of `environments.local` with the local settings:
@@ -91,6 +92,10 @@ explicitly. In a migrated project, first replace the `kubernetes: null` and
 taito deploy --env local app
 taito kubernetes status --env local
 ```
+
+With `--env local`, a secret or database that `local` inherits from the base
+settings, and that another environment has in the same place, is still
+refused; see [Local inherits a remote secret or database](#local-inherits-a-remote-secret-or-database).
 
 ## You meant a local secret
 
@@ -128,9 +133,37 @@ environments:
         passwordEnv: DATABASE_PASSWORD
 ```
 
-Taito cannot tell that a direct connection to a remote host, without a proxy,
-is remote. Check with `taito config explain` that `local` points at your own
-database.
+Without `--env`, Taito asks for an environment only for a database behind a
+remote proxy. A direct connection to a host name with a domain, such as
+`db.example.com`, or to an address that is not a loopback address, counts as
+remote too, but only when `local` inherits it from the base settings and
+another environment uses the same database; see the next section. A host name
+without a domain, such as the service name of a Docker Compose database,
+counts as local. Check with `taito config explain` that `local` points at
+your own database.
+
+## Local inherits a remote secret or database
+
+With `--env local`, or without `--env`, a command refuses a remote secret or
+database that `local` takes from the base settings when another environment
+has the same one: the same Secret Manager secret, AWS secret, Kubernetes
+secret in the same namespace, or database at the same address. It is that
+environment's, and a command run for `local` would read or change it:
+
+```text
+taito: secret "registry-token" is stored in Google Secret Manager, which local inherits from the base settings like dev does; give it a file entry under environments.local.secrets, or set its store there, or pass --env dev to read it
+```
+
+```text
+taito: database "database" at db.example.com:5432 is remote, which local inherits from the base settings like dev does; give local a database of its own under environments.local.databases, or pass --env dev to reach it
+```
+
+This error is not a usage error; it exits with status 1. Give `local` an
+entry of its own, as in [You meant a local secret](#you-meant-a-local-secret)
+or [You meant a local database](#you-meant-a-local-database). An entry that
+`environments.local` sets itself is allowed, even when it is remote, such as
+a shared development database that you name there on purpose. To act on the
+other environment, pass its name with `--env`.
 
 ## Next steps
 

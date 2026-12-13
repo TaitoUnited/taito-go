@@ -99,7 +99,9 @@ Google Secret Manager or Kubernetes needs `--env`; one in a file does not.
 
 - `taito secret read`: print the value of a secret from its store.
 - `taito secret write`: store a new value.
-- `taito secret generate`: store a random value.
+- `taito secret generate`: store a random value, or with `--all` one for every
+  secret with a `generate` setting.
+- `taito secret remove`: delete a secret from its store.
 
 Reference: [`taito secret`](/reference/cli/secret/). Guide:
 [Read and write secrets](/guides/secrets/read-and-write/).

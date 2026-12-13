@@ -111,6 +111,26 @@ to local port 5433, so that both can run at the same time.
 A database that your computer can reach directly, for example over a VPN,
 needs no `proxy`. Set `host` and `port` to its address.
 
+### Pass options to the client
+
+Give options of the client after `--`, such as a query to run instead of an
+interactive session:
+
+```bash
+taito database connect --env dev app -- -c 'SELECT count(*) FROM orders'
+```
+
+To connect as another user of the database, pass `--user`; see
+[Connect as another user](/guides/databases/users-and-roles/#connect-as-another-user).
+
+### MySQL option files
+
+`mysql` reads a password from `~/.my.cnf`, from `~/.mylogin.cnf`, which
+`mysql_config_editor` writes, or from `MYSQL_PWD`. When the database has no
+password setting and one of them exists, Taito leaves out `-p`, so that
+`mysql` uses the stored password instead of asking. In container mode, the
+container does not see your option files.
+
 ## Pass --env for a remote database
 
 A database command without `--env` runs in `local`, and it never reaches a
@@ -124,9 +144,13 @@ Run 'taito database connect --help' for usage.
 ```
 
 A database with a `local` proxy, or with a direct connection, works without
-`--env`. Taito cannot tell that a direct connection goes to a remote host, so
-keep the `host` of `local` on your own computer, and override it under
-`environments.local` when the base settings point elsewhere.
+`--env`. When `local` inherits a direct connection to another computer from
+the base settings, and another environment uses the same database, the
+command refuses it too; see
+[Local inherits a remote secret or database](/kb/needs-an-environment/#local-inherits-a-remote-secret-or-database).
+A host name without a domain, such as the service name of a Docker Compose
+database, counts as local. Override `host` under `environments.local` when
+the base settings point elsewhere.
 `taito database migrate add` never connects, so it needs no `--env`.
 
 ## When a command starts the proxy
@@ -257,8 +281,10 @@ Ctrl-C in an interactive client reaches only the client, not the proxy. A
 
 ## List the sessions of a database
 
-`taito database status` lists the sessions of a PostgreSQL database: user,
-process ID, state, start time and how long the current query has run.
+`taito database status` lists the sessions of the database. For PostgreSQL
+it shows the user, process ID, state, start time and how long the current
+query has run; for MySQL the ID, user, host, command, state and time of each
+session from `information_schema.PROCESSLIST`, without the queries.
 
 ```bash
 taito database status --env dev app
@@ -292,8 +318,8 @@ To disconnect them, see
   through an SSH tunnel.** The server cannot reach `host` and `port` of the
   database. Run the command with `--verbose` to see the message of ssh, such
   as `connect failed: Connection refused`.
-- **`db status requires PostgreSQL`**
-  `status` supports PostgreSQL only.
+- **MySQL `status` shows only your own sessions.** Seeing the sessions of
+  other users needs the `PROCESS` privilege.
 - **The client asks for a password.** Neither `passwordEnv` nor
   `passwordSecret` is set, so the client uses its own password file
   (`~/.pgpass`) or prompts.

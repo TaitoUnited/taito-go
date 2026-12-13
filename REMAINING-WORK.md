@@ -53,7 +53,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 - **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
 - **Delete the legacy code:** `legacy/bin`, `legacy/src`, `legacy/plugins`, the Bats suites (after porting their remaining cases to Go tests), `internal/bridge` and the depguard rule that allows importing it. Keep only what the extension adapter still needs, if A6 keeps it.
-- **Port what still needs the 1.x runtime first:** zone commands, secret generation and rotation, user and organization defaults, plugin steps and hooks in the Go commands. See the product gaps below.
+- **Port what still needs the 1.x runtime first:** zone commands, the 1.x secret methods that `generate` lacks, user and organization defaults, plugin steps and hooks in the Go commands. See the product gaps below.
 - **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `test/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
 
 ## 3. Packaging and release
@@ -269,23 +269,22 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   trees do not.
 - **Fix:** print them with the blocks of `internal/ui`.
 
-#### A direct connection to a remote database looks local (gap)
+#### `local` with a remote database or secret of its own is not refused (known limit)
 
-- **Symptom:** a command without `--env` runs in `local` and never reaches
-  a remote provider: the always-remote commands (`deploy`, `environment`,
-  `terraform`, `helm`, `cloud-run`, `kubernetes`, `image promote`) refuse
-  to start, and the secret, database and task commands refuse a secret in
-  Google Secret Manager or Kubernetes and a database with a `cloudSQL`,
-  `kubernetes` or `ssh` proxy. A database that the base reaches directly, at a
-  remote `host` without a proxy, cannot be told from a local one, so
-  `local` still inherits it from a migrated base, whose settings are those
-  of `dev`, and connects to it. The rule also does not cover `extension
-  run`, which runs any plugin step, nor `image bake`, whose Bake file may
-  push.
-- **Where:** `localDatabase` in `internal/ops/environment.go`.
-- **Fix:** decide whether a database without a proxy needs a setting that
-  marks it as local, or whether `local` warns when it inherits a database
-  of the base that other environments share.
+- **Symptom:** with `--env local`, or without `--env`, the secret, database
+  and task commands refuse a remote secret or database that `local`
+  inherits from the base settings when another environment has the same one
+  (`MarkShared`). A remote entry that `local` sets itself, or that only
+  `local` uses, is allowed, as is a direct connection to a host name
+  without a domain, which `Database.Remote` counts as local (the service
+  name of a Compose database). A host name without a domain that resolves to
+  another computer, such as one of a search domain, looks local. The rule
+  also does not cover `extension run`, which runs any plugin step, nor
+  `image bake`, whose Bake file may push.
+- **Where:** `localDatabase` and `secretRef` in
+  `internal/ops/environment.go`; `MarkShared` in
+  `internal/project/shared.go`.
+- **Fix:** if projects need it, a setting that marks a database as remote.
 
 #### config migrate cannot tell prose with a code extension from a reader (polish)
 
@@ -427,128 +426,77 @@ See "Some commands need `TAITO_LEGACY_ROOT`".
 
 ### Secrets
 
-#### No generation or rotation of all the secrets of an environment (gap)
+#### `environment apply` generates no secrets (gap)
 
-- **Symptom:** `taito secret generate TARGET` stores a random value for one
-  secret, and `--replace` rotates it. Nothing generates the missing secrets
-  of an environment in one go, as the 1.x `env apply` did, or rotates several
-  (`secret rotate`), and `taito.yaml` cannot say how a secret is generated
-  (its kind and length, or that it is entered by hand). There are no
-  commands to export or delete secrets either.
-- **Where:** `generateSecret` in `internal/cli/commands_data.go`; `Secret`
-  in `internal/project/connection.go` has only the store.
-- **Fix:** add a `generate` setting to `secrets.NAME`, and make
-  `environment apply` (or `secret generate --all`) create what is missing.
+- **Symptom:** `taito secret generate --all` stores the missing secrets of
+  an environment by their `generate` settings, but `environment apply` does
+  not run it, as the 1.x `env apply` did. The 1.x methods `file`, `csrkey`,
+  `htpasswd`, `template`, `copy/` and `read/` have no `generate` type, and
+  there is no command to export secrets. `config migrate` does not yet turn
+  the 1.x methods into `generate` settings (see the migration note in the
+  commit of `secret generate`: `random[-N]` is `string` with length N, 48
+  by default in 1.x; `random-words-N` is `words`; `random-uuid` is `uuid`;
+  `manual[-N]` is `manual` with N as the shortest value).
+- **Where:** `internal/cli/secret_generate.go`;
+  `internal/project/legacy_secrets.go`.
+- **Fix:** decide whether `environment apply` runs `secret generate --all`
+  first, and map the methods in `config migrate`.
 
-#### `--env local` reads a remote secret that a migrated base adds later (known limit)
+#### Secret stores beyond Google, AWS, Kubernetes and files (gap)
 
-- **Symptom:** `config migrate` sets `kubernetes`, `cloudRun` and
-  `deployments` to `null` under `environments.local`, so that what the user
-  adds to the base, whose settings are those of `dev`, never reaches
-  `local`. It does not null `secrets`, because `local` has its own `file`
-  entries. A Google Secret Manager or Kubernetes secret added to the base
-  later is inherited by `local`: without `--env` the command refuses it, but
-  `secret read --env local NAME`, a `passwordSecret` or a task `secretRefs`
-  entry reads the remote store. The `sections` review note and the
-  migration guide tell the user to give such a secret a `file` entry under
-  `environments.local`. The same holds for `kubernetes` when the `kubectl`
-  or `helm` plugin of 1.x applies to `local`: the migration leaves it out,
-  with a review note.
-- **Where:** `offLocal` and `noteSections` in
-  `internal/project/legacy_migrate.go`.
-- **Fix:** decide whether `--env local` should refuse a remote secret store
-  that `local` inherits from a base that another environment shares, or
-  whether `config validate` should warn about it.
-
-#### Secret stores in taito.yaml are only Google, Kubernetes and files (gap)
-
-- **Symptom:** `secrets.NAME` supports `kubernetes`, `google` and `file`; AWS,
-  Azure Key Vault and other stores are available only through 1.x plugins
-  or a version 2 plugin's `providers.secretStore` (1.x commands only).
-- **Where:** `Secret` in `internal/project/connection.go`.
-- **Fix:** add AWS Secrets Manager and Azure Key Vault providers.
-
-#### `environment destroy` leaves the secrets (gap)
-
-- **Symptom:** `secret write --create` and `secret generate` create a
-  secret, but no command deletes one, and `environment destroy` does not
-  delete the secrets of the environment.
-- **Where:** `internal/cli/commands_data.go`; `Delete` exists in
-  `internal/secret` for both stores.
-- **Fix:** add `secret delete`, and decide whether `environment destroy`
-  deletes the declared secrets.
+- **Symptom:** `secrets.NAME` supports `kubernetes`, `google`, `aws` and
+  `file`. The AWS store (Secrets Manager and the SSM Parameter Store) is
+  tested with the recording runner only. Azure Key Vault and HashiCorp
+  Vault have no store: 1.x had none either (`azure-secrets` serves only a
+  database token, `vault-secrets` is empty). `config migrate` does not yet
+  map the secrets of the `aws-secrets` plugin to `aws` entries (region from
+  `taito_provider_region`, name `/ZONE/NAMESPACE/NAME.PROPERTY`,
+  `parameterStore` for `aws-secrets-ssm`, profile from `taito_provider_profile`
+  when set).
+- **Where:** `Secret` in `internal/project/connection.go`;
+  `internal/secret/aws.go`.
+- **Fix:** verify the AWS store against a real account and remove its
+  Experimental note; add Key Vault (`az keyvault secret`, value on stdin with
+  `--file /dev/stdin`) and Vault (`vault kv`, value with `-` on stdin) when a
+  project needs them.
 
 ### Databases
 
-#### Managed database users are created only with the database (gap)
+#### Managed database users are not dropped, nor created by `environment apply` (gap)
 
-- **Symptom:** `taito database create` creates the manager, app and viewer
-  of `roles` and grants their privileges, by the 1.x conventions. There is
-  no command that only creates or updates the users of an existing
-  database (such as after rotating a password) or drops them,
-  `environment apply` does not create databases, `config migrate` turns a
-  1.x role secret into the `passwordSecret` of the database only for the
-  role that the commands connect as, not into the `passwordSecret` of the
-  roles (which would make Taito create the users), and the
-  collation and `db.sql` of 1.x are not applied. Tried against local
-  PostgreSQL and MySQL only: on managed servers (Cloud SQL, RDS, Azure)
-  the administrator may lack what the statements need, such as granting
-  `pg_signal_backend`.
+- **Symptom:** `taito database create` and `taito database users` create or
+  update the manager, app and viewer of `roles` and grant their privileges.
+  No command drops a user that a role no longer names, `environment apply`
+  creates no databases or users, and the collation and `db.sql` of 1.x are
+  not applied. `config migrate` turns a 1.x role secret into the
+  `passwordSecret` of the database only for the role that the commands
+  connect as; it does not yet write `roles.manager.connectPasswordSecret`
+  from the `db_ALIAS_mgr_secret` of 1.x. Tried against local PostgreSQL and
+  MySQL only: on managed servers (Cloud SQL, RDS, Azure) the administrator
+  may lack what the statements need, such as granting `pg_signal_backend`.
+  MySQL passwords are sent as clear SQL (no client-side hash that works
+  with `caching_sha2_password`).
 - **Where:** `Roles` in `internal/database/roles.go`; `DatabaseLifecycle`
-  in `internal/ops/providers.go`.
-- **Fix:** add `taito database users TARGET`, call it and `create` from
-  `environment apply` for databases with `create: true`, and verify on each
-  managed service.
+  in `internal/ops/providers.go`; `internal/project/legacy_migrate.go`.
+- **Fix:** add `database users --drop` if needed, decide whether
+  `environment apply` runs `create` and `users`, map the mgr secret in
+  `config migrate`, and verify on each managed service.
 
-#### An unmanaged PostgreSQL manager needs its password typed outside local (gap)
-
-- **Symptom:** outside `local`, `database create`, `drop`, `recreate` and
-  `kill` connect to PostgreSQL as `roles.manager.user` when the database
-  has no `user`, also when the manager has neither `passwordEnv` nor
-  `passwordSecret`; psql then asks for the password. 1.x read it from the
-  `db_ALIAS_mgr_secret` secret. In a migrated project whose default user is
-  the app user, `passwordSecret` holds the password of the app, so nothing
-  holds that of the manager. A password setting on `roles.manager` would
-  also make `create` create the users. In `local` the commands connect as
-  the user of the other commands instead (`LifecycleUser`), as the local
-  container usually has no manager. The 1.x `db create` and `db drop` that
-  the compatibility runtime runs still connect as the manager in `local`,
-  with the empty password of the missing secret, as 1.x did.
-- **Where:** `LifecycleUser` in `internal/project/connection.go`;
-  `DatabaseLifecycle` in `internal/ops/providers.go`; the `passwordSecret`
-  mapping in `internal/project/legacy_migrate.go`.
-- **Fix:** a manager password setting that does not create users, such as
-  `roles.manager.connectPasswordSecret`, written by `config migrate` from
-  the mgr secret.
-
-#### `database kill` and `status` are PostgreSQL only (gap)
-
-- **Symptom:** MySQL has `create`, `drop` and `recreate`, but no `kill` or
-  `status`.
-- **Where:** `internal/database/lifecycle.go`; `Parse` in
-  `internal/database/database.go`.
-- **Fix:** list and kill the sessions from `information_schema.processlist`.
-
-#### `database connect` takes no user or client options (gap)
-
-- **Symptom:** `database connect` accepts exactly one argument, so the
-  username and client options that `database.Parse` supports cannot be
-  given.
-- **Where:** `cobra.ExactArgs(1)` in `internal/cli/commands_data.go`.
-- **Fix:** accept `--user` and passthrough client options.
-
-#### No proxies for private RDS or private Azure databases (gap)
+#### No Systems Manager or Azure Bastion proxy (gap)
 
 - **Symptom:** the database commands start the `cloudSQL`, `kubernetes` or
-  `ssh` proxy of a database themselves, but there are no Go proxies for
-  private RDS or private Azure databases; an `ssh` proxy through a bastion
-  covers some of them. `--plan` of a database command names the proxy it
-  would start in a `# Proxy` line (`proxy` in the JSON plan), but not as a
-  step with its command; `taito database proxy --plan` shows that command.
+  `ssh` proxy of a database themselves. A private RDS or Azure database is
+  reached through an `ssh` proxy to a bastion, which the docs describe;
+  AWS Systems Manager port forwarding, Azure Bastion and IAM-based tunnels
+  need the user to open them and mark the database `proxy.local`. `--plan`
+  of a database command names the proxy it would start in a `# Proxy` line
+  (`proxy` in the JSON plan), but not as a step with its command;
+  `taito database proxy --plan` shows that command.
 - **Where:** `internal/project/connection.go` (proxy kinds); `throughProxy`
   in `internal/cli/commands_data.go`.
-- **Fix:** add the proxies that projects need; show the proxy command as a
-  step of the plan.
+- **Fix:** add an `ssm` proxy (`aws ssm start-session --document-name
+  AWS-StartPortForwardingSessionToRemoteHost`) when a project needs it;
+  show the proxy command as a step of the plan.
 
 ### Build and deploy
 
@@ -634,10 +582,6 @@ Do this after the fixes above.
   - **DigitalOcean token:** `doctl -t TOKEN auth init` keeps the token in the arguments (masked in traces). Check whether `doctl auth init` reads `DIGITALOCEAN_ACCESS_TOKEN` without asking, and pass it by environment.
   - **Plugin task commands:** `internal/cli/task.go` resolves a plugin task `command` with a path separator against the plugin directory without rejecting `..`, unlike the manifest executables.
   - **`COMPOSE_HTTP_TIMEOUT`:** the bridge still sets it (`native_compose.go`, `native_docker_suites.go`), although Compose v2 ignores it.
-  - **`secret generate --plan`** still generates a value in memory before it returns; `internal/secret/generate` needs an exported validator.
-  - **Database passwords in SQL:** `database create` sends role passwords as plain SQL, which a server that logs statements may record. PostgreSQL could get a client-computed SCRAM-SHA-256 verifier.
-  - **MySQL password policy:** the 1.x provisioning requires passwords of 20 characters and rejects duplicate users; the `roles` of `database create` accept any password. Decide on one policy.
-  - **MySQL and `~/.my.cnf`:** without `passwordEnv` or `passwordSecret` the client gets `-p`, which overrides a password in `~/.my.cnf`.
   - **Downloads without checksums:** `docker/tools/Dockerfile` checks kubectl, helm, terraform and kubelogin, but not `cloud-sql-proxy` or the AWS CLI.
   - **`docker/Dockerfile-*`** still build on the taito-cli images; see "New repository".
   - **Flaky test:** `TestStopRemovesTheContainerOfAKilledCommand` in `internal/process` fails now and then under load.

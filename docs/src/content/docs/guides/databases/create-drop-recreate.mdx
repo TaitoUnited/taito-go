@@ -85,7 +85,8 @@ its server, and `taito database kill` disconnects its sessions.
 | `taito database create TARGET`   | `CREATE DATABASE`                                                           | `CREATE DATABASE`                          |
 | `taito database drop TARGET`     | Disconnects the sessions, then `DROP DATABASE IF EXISTS`                    | `DROP DATABASE IF EXISTS`                  |
 | `taito database recreate TARGET` | Disconnects the sessions, `DROP DATABASE IF EXISTS`, `CREATE DATABASE`      | `DROP DATABASE IF EXISTS; CREATE DATABASE` |
-| `taito database kill TARGET`     | Disconnects every other session of the database with `pg_terminate_backend` | Not supported                              |
+| `taito database kill TARGET`     | Disconnects every other session of the database with `pg_terminate_backend` | Lists the sessions, then `KILL CONNECTION` |
+| `taito database users TARGET`    | Creates or updates the users of `roles`, and grants their privileges        | The same                                   |
 
 The commands create or drop only the database and run no migrations. They
 create users and grant privileges only for a database whose `roles.manager`
@@ -138,9 +139,10 @@ databases:
 
 ## Troubleshooting
 
-- **`database kill is unsupported for mysql`**
-  `kill` supports PostgreSQL only. End MySQL sessions with
-  `taito database connect` and `KILL`.
+- **MySQL `kill` ends only your own sessions, or fails with `You are not
+owner of thread`.** Ending the sessions of other users needs the
+  `CONNECTION_ADMIN` privilege. The command prints
+  `Ending 2 sessions of the database.` before it ends them.
 - **`permission denied to create database`**
   The connection user lacks `CREATEDB`. Use a user that has it, for example by
   overriding `user` in an environment, or ask the server's administrator.

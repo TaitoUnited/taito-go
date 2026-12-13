@@ -6,16 +6,17 @@ description: Choose the user and password of the database commands, and let Tait
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Every `taito database` command connects as one user of the database target.
-Use this page to set that user and its password, to use another user for
-administrative work, and to let `taito database create` create the users of
-the `roles` settings.
+Use this page to set that user and its password, to connect as another user,
+and to let `taito database create` and `taito database users` create the
+users of the `roles` settings.
 
 ## Before you start
 
 - The database is configured under `databases`; see
   [Connect and proxy](/guides/databases/connect/).
 - The users exist on the database server. Create them with SQL, in Terraform
-  or in your cloud console, or let `taito database create` create them; see
+  or in your cloud console, or let `taito database create` or
+  `taito database users` create them; see
   [Create the users with the database](#create-the-users-with-the-database).
 
 ## Set the user and the password
@@ -120,9 +121,20 @@ In a CI/CD pipeline, store the password in the CI secret store and expose it
 as the variable that `passwordEnv` names. See
 [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
 
+## Connect as another user
+
+`taito database connect --user USER` opens the client as another user of the
+same database. Taito takes the password from the role of `roles` with that
+user, and passes none for a user that no role names, so the client asks for
+it or reads `~/.pgpass`:
+
+```bash
+taito database connect --env dev --user example_viewer app
+```
+
 ## Use another user for administrative work
 
-A command always connects as the user of its target. To create or drop
+The other commands connect as the user of their target. To create or drop
 databases or run migrations as a more privileged user, add a second target for
 the same database:
 
@@ -152,8 +164,9 @@ taito database migrate deploy app-admin
 ## Create the users with the database
 
 `taito database create` can create the users of a database and grant them
-their privileges, by the conventions of Taito CLI 1.x. Give the manager
-`passwordEnv` or `passwordSecret` to turn this on:
+their privileges, by the conventions of Taito CLI 1.x, and
+`taito database users` creates or updates them for a database that exists.
+Give the manager `passwordEnv` or `passwordSecret` to turn this on:
 
 ```yaml title="taito.yaml" {8-19}
 databases:
@@ -180,10 +193,11 @@ databases:
 <Steps>
 
 1. Store the passwords first, for example with `taito secret generate`; see
-   [Generate and rotate secrets](/guides/secrets/generated-secrets/):
+   [Generate and rotate secrets](/guides/secrets/generated-secrets/).
+   Outside `local`, each password needs at least 20 characters:
 
    ```bash
-   taito secret generate --env dev manager-db-password
+   taito secret generate --env dev manager-db-password app-db-password viewer-db-password
    ```
 
 2. Create the users and the database:
@@ -194,11 +208,63 @@ databases:
 
 </Steps>
 
+Taito sends the passwords to the server in SQL statements on stdin, never as
+command arguments. For PostgreSQL, the statements hold a SCRAM-SHA-256
+verifier that Taito computes, not the password, so a server that logs
+statements, such as with `log_statement` set to `ddl`, logs no password.
+
 <Aside type="caution">
-  Taito sends the passwords to the server in SQL statements, never as command
-  arguments. A server that logs statements, such as PostgreSQL with
-  `log_statement` set to `ddl` or `all`, may write them to its log.
+  A PostgreSQL password with characters outside ASCII, and every MySQL password,
+  is sent in clear text in the SQL. A server that logs statements may write it
+  to its log.
 </Aside>
+
+### Password length
+
+Outside `local`, `taito database create` and `taito database users` refuse a
+password of a managed user that has fewer than 20 characters, before they
+connect:
+
+```text
+the password of database user "example_app" has 12 characters; give it at least 20, such as with 'taito secret generate'
+```
+
+The rule is the same for PostgreSQL and MySQL, and stands in for the password
+policy that a server may or may not have: a MySQL server with the
+`validate_password` component also checks its own policy, and a random string
+of 20 characters or more passes its default policy. In `local`, any password
+that is not empty is accepted.
+
+### Create or update the users of an existing database
+
+`taito database users` creates the users of the roles and grants their
+privileges on the database, and on the tables, sequences and functions that
+it holds already. It leaves the data alone. Run it after you add a role, or
+after you rotate a password, to set the new password on the server:
+
+<Steps>
+
+1. Store a new password:
+
+   ```bash
+   taito secret generate --env dev --replace app-db-password
+   ```
+
+2. Set it on the server. Outside `local` the command asks first; pass `--yes`
+   in CI/CD:
+
+   ```bash
+   taito database users --env dev app
+   ```
+
+3. Restart the workloads that connect as the user, so that they read the new
+   password.
+
+</Steps>
+
+Until the restart, running workloads keep their open connections, but new
+connections with the old password fail. The command does not drop users that
+a role no longer names.
 
 ### What each role may do
 
@@ -261,6 +327,28 @@ password: a local database, such as the one that Docker Compose creates with
 `POSTGRES_USER`, usually has only that user, and Taito CLI 1.x, which
 connected as the manager there too, found no password for it.
 
+### Connect as a manager that exists
+
+When the manager exists already, such as one that Terraform creates, give it
+`connectPasswordEnv` or `connectPasswordSecret` instead. Taito then connects
+as the manager with that password, in every environment, local included, and
+creates no users, so no password is typed in CI/CD:
+
+```yaml title="taito.yaml" {6-8}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    roles:
+      manager:
+        user: example
+        connectPasswordSecret: manager-db-password
+```
+
+A role sets either the password of a managed user or a connect password, not
+both. `taito database connect --user` uses either of them.
+
 `--plan` shows the commands and the SQL of the database. It does not show the
 SQL that creates the users, which holds their passwords.
 
@@ -289,6 +377,16 @@ The settings are exported to the runtime as `db_ALIAS_*` variables; see
   Export the variable before you run the command.
 - **`password authentication failed for user "example"`**
   No `user` is set, so Taito connected as the database name. Set `user`.
+- **`the password of database user "…" has 12 characters; give it at least 20`**
+  Store a longer password, such as with
+  `taito secret generate --replace`.
+- **`database target "app" has no users for taito to create`**
+  `taito database users` needs a managed manager. Give `roles.manager` a
+  `passwordEnv` or `passwordSecret`.
+- **`databases entry "app" sets both a password and a connect password for roles.manager`**
+  Keep `passwordEnv` or `passwordSecret` to let Taito manage the user, or
+  `connectPasswordEnv` or `connectPasswordSecret` to connect as an existing
+  one.
 - **`databases entry "app" needs a password for roles.manager, which creates the database, to create roles.app`**
   `app` or `viewer` has a password setting but the manager has none. Give
   `roles.manager` a `passwordEnv` or `passwordSecret`.

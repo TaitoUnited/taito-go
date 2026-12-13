@@ -224,6 +224,53 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
   </TabItem>
 </Tabs>
 
+## Reach a private database through a bastion
+
+A managed database in a private network, such as Amazon RDS or Aurora in a
+VPC, or Azure Database for PostgreSQL or MySQL with private access, has no
+public address. Taito reaches it through an SSH tunnel to a bastion host, a
+small server in the same network that accepts SSH:
+
+```yaml title="taito.yaml"
+databases:
+  app:
+    dialect: postgres
+    host: shop-dev.abc123.eu-west-1.rds.amazonaws.com
+    port: 5432
+    name: shop
+    user: shop_app
+    passwordSecret: app-db-password
+    proxy:
+      ssh:
+        server: bastion-dev
+        port: 6432
+```
+
+`host` is the private address of the database, which the bastion resolves,
+and `server` a `Host` of your `~/.ssh/config` that names the bastion, its
+user and key:
+
+```text title="~/.ssh/config"
+Host bastion-dev
+  HostName bastion.dev.example.com
+  User ec2-user
+  IdentityFile ~/.ssh/shop-dev.pem
+```
+
+The commands then work as with any other proxy:
+
+```bash
+taito database connect --env dev app
+```
+
+Taito has no proxy of its own for AWS Systems Manager Session Manager, Azure
+Bastion or a cloud's IAM-based database tunnel. With one of them, open the
+port forward yourself, such as with
+`aws ssm start-session --document-name AWS-StartPortForwardingSessionToRemoteHost`
+or `az network bastion tunnel`, and mark the database `proxy.local` with the
+local port. A `kubernetes` proxy to a pod that reaches the database works
+too.
+
 ## Connect over TLS
 
 `postgresTLS` and `mysqlTLS` configure the clients of the Go commands: `psql`,

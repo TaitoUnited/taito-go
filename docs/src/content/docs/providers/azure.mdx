@@ -122,8 +122,8 @@ taito kubernetes status --env dev
 
 ## Store secrets
 
-The `secrets` section of `taito.yaml` supports Kubernetes and Google Secret
-Manager only. On Azure, choose one of these:
+The `secrets` section of `taito.yaml` has no Key Vault store. On Azure,
+choose one of these:
 
 - **Kubernetes secrets** on AKS, with `secrets.NAME.kubernetes`; see
   [Kubernetes](/providers/kubernetes/#store-secrets).
@@ -145,10 +145,12 @@ details.
 
 ## Limits and troubleshooting
 
-- `taito secret read`, `secret write` and `secret generate` cannot reach Key
-  Vault.
-- There is no Go database proxy for private Azure databases. Reach them
-  through a VPN, or a `kubernetes` proxy to a pod that can reach them.
+- `taito secret` commands cannot reach Key Vault.
+- To reach a private Azure database, use an
+  [`ssh` proxy](/guides/databases/tls-and-proxies/#reach-a-private-database-through-a-bastion)
+  through a virtual machine in the same network, a VPN, or a `kubernetes`
+  proxy to a pod that can reach it. Taito has no Azure Bastion proxy; open
+  `az network bastion tunnel` yourself and mark the database `proxy.local`.
 - `azure-storage` and `azure-monitoring` have no Go commands.
 - **`kubectl` asks for a device login or fails with `exec plugin` errors.**
   Run `kubelogin convert-kubeconfig -l azurecli` after

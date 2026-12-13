@@ -230,11 +230,14 @@ taito compose restart --env prod
 - `start` and `restart` always run the containers in the background on a
   server: in the foreground, Compose would stop them when the SSH connection
   or your terminal closes.
-- `down`, `recreate`, and `start` or `restart` with `--clean` ask for
-  confirmation first, unless you pass `--yes`. Without a terminal, `--yes` is
-  required.
+- `stop`, `down`, `recreate`, and `start` or `restart` with `--clean` ask
+  for confirmation first, unless you pass `--yes`. Stopping one service, as
+  in `taito compose stop --env prod web`, names it in the question. Without
+  a terminal, `--yes` is required. `restart` without `--clean` and `--plan`
+  never ask.
 - In a project without a `legacy` section, the short commands work too, such
-  as `taito status:prod` and `taito logs:web:prod`.
+  as `taito status:prod` and `taito logs:web:prod`. `taito stop:prod` and
+  `taito down:prod` ask like the long commands.
 
 Without `--env`, every `taito compose` command runs the local project as
 before.

@@ -345,14 +345,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Fix:** for an environment with `compose.host`, offer every workload
   short command with `:ENV`, and the Compose targets with `:TARGET:ENV`.
 
-#### Stopping the containers on a Compose server asks nothing (open question)
-
-- **Symptom:** `taito compose stop --env prod` (and `stop:prod`) stops the
-  production containers without confirmation; only `down`, `recreate` and
-  `--clean` ask. `restart` replaces them without asking too.
-- **Where:** `confirmCompose` in `internal/cli/commands_workload.go`.
-- **Fix:** decide whether `stop` on a server should ask like `down`.
-
 #### The ssh of Docker may still ask (known limit)
 
 - **Symptom:** Taito runs its own ssh calls (secret copy, database tunnel)

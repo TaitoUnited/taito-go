@@ -107,7 +107,7 @@ Stop the project or one service.
 taito compose stop [SERVICE]
 ```
 
-Stop stops the containers of every service, or of one, without removing them. To remove the containers too, use `taito compose down`.
+Stop stops the containers of every service, or of one, without removing them. To remove the containers too, use `taito compose down`. On a server it asks for confirmation unless `--yes` is given.
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH. With `--env` of another environment it fails, also with `--plan`.
 
@@ -119,11 +119,19 @@ Supports `--plan`, which prints what the command would run without running it; a
 | --- | --- | --- |
 | `[SERVICE]` | no | A target of `compose.targets` or a Compose service. Without it, the command applies to every service. |
 
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | - | boolean | - | Confirm the change on a server without asking. |
+
 **Examples**
 
 ```sh
 taito compose stop
 taito compose stop worker
+# Stop worker on the server of prod without a prompt
+taito compose stop worker --env prod --yes
 ```
 
 ## taito compose status

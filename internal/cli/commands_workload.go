@@ -72,11 +72,15 @@ func (app *App) composeCommand() *cobra.Command {
 				"taito compose restart server",
 			)},
 		{use: "stop [SERVICE]", short: "Stop the project or one service", args: cobra.MaximumNArgs(1), build: service,
+			flags: func(flags *pflag.FlagSet, _ *compose.Request) { confirm(flags) },
 			long: "Stop stops the containers of every service, or of one, without removing them. To remove the\n" +
-				"containers too, use 'taito compose down'.",
+				"containers too, use 'taito compose down'. On a server it asks for confirmation unless --yes is\n" +
+				"given.",
 			example: examples(
 				"taito compose stop",
 				"taito compose stop worker",
+				"# Stop worker on the server of prod without a prompt",
+				"taito compose stop worker --env prod --yes",
 			)},
 		{use: "status [SERVICE]", short: "List the containers of the project", args: cobra.MaximumNArgs(1), build: service,
 			long: "Status lists the containers of every service, or of one, with their state and ports, as docker\n" +
@@ -221,8 +225,9 @@ func composeEnvironment(cmd *cobra.Command, config project.Effective) error {
 		config.Environment, config.Environment, config.Environment)
 }
 
-// confirmCompose asks before a compose command that removes or replaces
-// containers on a server. Local commands never ask.
+// confirmCompose asks before a compose command that stops, removes or
+// replaces containers on a server. Local commands never ask; restart asks
+// only with --clean, as it starts the containers again.
 func (app *App) confirmCompose(cmd *cobra.Command, config project.Effective, request compose.Request) error {
 	if config.Compose == nil || config.Compose.Host == "" {
 		return nil
@@ -238,6 +243,10 @@ func (app *App) confirmCompose(cmd *cobra.Command, config project.Effective, req
 		change = "Stop and remove the containers and networks of " + where
 	case request.Action == "clean":
 		change = fmt.Sprintf("Rebuild and replace the container of %s in %s", request.Service, where)
+	case request.Action == "stop" && request.Service != "":
+		change = fmt.Sprintf("Stop the containers of %s in %s", request.Service, where)
+	case request.Action == "stop":
+		change = "Stop the containers of " + where
 	case request.Clean:
 		change = "Recreate the containers, images and anonymous volumes of " + where
 	default:

@@ -334,7 +334,13 @@ environments:
 	})
 
 	t.Run("stop and start", func(t *testing.T) {
-		p.ok("", "compose", "stop", "--env", "prod")
+		// stop asks on a server; without a terminal it needs --yes.
+		if out := p.taito("", "compose", "stop", "--env", "prod"); out.code != 2 || !strings.Contains(out.stderr, "pass --yes") {
+			t.Fatalf("stop without --yes: %d\n%s", out.code, out.stderr)
+		}
+
+		p.ok("", "compose", "exec", "--env", "prod", "web", "true")
+		p.ok("", "compose", "stop", "--env", "prod", "--yes")
 
 		if out := p.taito("", "compose", "exec", "--env", "prod", "web", "true"); out.code == 0 {
 			t.Fatal("exec in a stopped service succeeded")

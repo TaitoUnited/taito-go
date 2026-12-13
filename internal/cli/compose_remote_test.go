@@ -141,7 +141,7 @@ func TestComposeRunsOnTheHostOfTheEnvironment(t *testing.T) {
 		// On a server the containers always run in the background.
 		{[]string{"start"}, "up --detach"},
 		{[]string{"restart"}, "stop"},
-		{[]string{"stop", "web"}, "stop app"},
+		{[]string{"stop", "web", "--yes"}, "stop app"},
 		{[]string{"logs", "web"}, "logs --follow --tail 400 --index 1 -- app"},
 		{[]string{"exec", "web", "env"}, "exec --index 1 -T -- app env"},
 		{[]string{"run", "web", "env"}, "run --no-deps --rm -T --entrypoint env -- app"},
@@ -214,6 +214,7 @@ func TestComposePlanShowsTheHost(t *testing.T) {
 func TestComposeOnAServerConfirmsDestructiveCommands(t *testing.T) {
 	for _, args := range [][]string{
 		{"down"}, {"down", "--volumes"}, {"recreate", "web"}, {"start", "--clean"}, {"restart", "--clean"},
+		{"stop"}, {"stop", "web"},
 	} {
 		command := slices.Concat([]string{"compose", args[0], "--env", "prod"}, args[1:])
 
@@ -247,9 +248,31 @@ func TestComposeOnAServerConfirmsDestructiveCommands(t *testing.T) {
 		}
 	}
 
+	// The question of stop names the server, and the service when one is
+	// given.
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"compose", "stop", "--env", "prod"}, "Stop the containers of prod on ssh://deploy@app1.example.com:2222?"},
+		{[]string{"compose", "stop", "--env", "prod", "web"}, "Stop the containers of web in prod on ssh://deploy@app1.example.com:2222?"},
+	} {
+		if out := invokeRemoteCompose(t, true, "n\n", test.args...); !strings.Contains(out.stderr+out.stdout, test.want) {
+			t.Errorf("%q: question lacks %q:\n%s%s", test.args, test.want, out.stdout, out.stderr)
+		}
+	}
+
+	// restart without --clean starts the containers again, so it does not
+	// ask, as kubernetes restart and cloud-run restart do not.
+	if out := invokeRemoteCompose(t, false, "", "compose", "restart", "--env", "prod"); out.err != nil || len(out.runner.Calls) != 2 {
+		t.Errorf("restart: %v\n%s", out.err, out.runner.Text())
+	}
+
 	// Local commands never ask.
-	if out := invokeRemoteCompose(t, false, "", "compose", "down"); out.err != nil || len(out.runner.Calls) != 1 {
-		t.Errorf("local down: %v", out.err)
+	for _, args := range [][]string{{"compose", "down"}, {"compose", "stop"}, {"compose", "stop", "web"}} {
+		if out := invokeRemoteCompose(t, false, "", args...); out.err != nil || len(out.runner.Calls) != 1 {
+			t.Errorf("local %q: %v", args, out.err)
+		}
 	}
 }
 
@@ -500,9 +523,21 @@ func TestShortCommandsUseComposeOnAServer(t *testing.T) {
 		}
 	}
 
-	// down:prod removes containers on the server, so it asks.
-	if out := invokeRemoteCompose(t, false, "", "down:prod"); !strings.Contains(fmt.Sprint(out.err), "pass --yes") || len(out.runner.Calls) != 0 {
-		t.Errorf("down:prod: %v\n%s", out.err, out.runner.Text())
+	// down:prod and stop:prod change the containers on the server, so they
+	// ask, and run with --yes.
+	for _, args := range [][]string{{"down:prod"}, {"stop:prod"}, {"stop:web:prod"}} {
+		if out := invokeRemoteCompose(t, false, "", args...); !strings.Contains(fmt.Sprint(out.err), "pass --yes") || len(out.runner.Calls) != 0 {
+			t.Errorf("%q: %v\n%s", args, out.err, out.runner.Text())
+		}
+
+		if out := invokeRemoteCompose(t, false, "", append(args, "--yes")...); out.err != nil || len(out.runner.Calls) != 1 {
+			t.Errorf("%q --yes: %v\n%s", args, out.err, out.runner.Text())
+		}
+	}
+
+	if out := invokeRemoteCompose(t, false, "", "stop:web:prod", "--yes"); len(out.runner.Calls) != 1 ||
+		!strings.Contains(out.runner.Calls[0].String(), " stop app") {
+		t.Errorf("stop:web:prod: %s", out.runner.Text())
 	}
 }
 

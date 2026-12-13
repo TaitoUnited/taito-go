@@ -133,6 +133,11 @@ taito compose copy-secrets --env prod
 taito compose restart --env prod
 ```
 
+`stop`, `down`, `recreate` and `--clean` change the running containers on the
+server, so they ask for confirmation unless you pass `--yes`; without a
+terminal, `--yes` is required. `restart` without `--clean` does not ask. See
+[Work with the containers on the server](/guides/deploy/compose-server/#work-with-the-containers-on-the-server).
+
 Each Docker call opens a new SSH connection. To reuse one, turn on
 `ControlMaster` for the server in `~/.ssh/config`.
 

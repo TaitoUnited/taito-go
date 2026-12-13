@@ -59,7 +59,8 @@ deployments:
 	p.write("terraform/main.tf", zoneModule)
 	p.tool("terraform", terraformImage, "none", "TF_CLI_ARGS", "TF_CLI_ARGS_init")
 
-	state := filepath.Join(p.root, "terraform", "zone.tfstate")
+	// state is relative to the zone directory, as to a project root.
+	state := filepath.Join(p.root, "zone.tfstate")
 
 	t.Run("plan", func(t *testing.T) {
 		out := p.ok("", "zone", "apply", "--plan")

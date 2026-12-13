@@ -82,6 +82,16 @@ func LegacyVariable(name string) bool {
 	}
 }
 
+// ProjectName returns the name of the project for the Go commands and
+// plugins: name, or legacy.project when taito.yaml sets only that.
+func (config Effective) ProjectName() string {
+	if config.Name == "" && config.Legacy != nil {
+		return config.Legacy.Project
+	}
+
+	return config.Name
+}
+
 // BashVariables returns the settings that the compatibility runtime
 // exports for the configuration: legacy.variables, then the settings of the
 // typed sections, which take precedence. environments are the environments
@@ -93,8 +103,10 @@ func (config Effective) BashVariables(environments []string) (map[string]string,
 	variables["taito_version"] = strconv.Itoa(config.Version)
 	variables["taito_plugins"] = strings.Join(settings.Plugins, " ")
 
-	if settings.Project != "" {
-		variables["taito_project"] = settings.Project
+	// A project that sets name but not legacy.project still tells the
+	// runtime its name.
+	if project := cmp.Or(settings.Project, config.Name); project != "" {
+		variables["taito_project"] = project
 	}
 
 	if settings.Organization != "" {

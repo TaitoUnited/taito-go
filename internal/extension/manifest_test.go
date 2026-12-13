@@ -1,6 +1,7 @@
 package extension
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -121,7 +122,10 @@ func TestSettingDefaults(t *testing.T) {
 func TestConditionPatterns(t *testing.T) {
 	condition := Condition{Environments: []string{"dev", "pr-*", "lo*"}}
 
-	for name, want := range map[string]bool{"dev": true, "pr-1": true, "pr-": false, "pr": false, "prod": false, "local": false, "lol": true} {
+	for name, want := range map[string]bool{"dev": true, "pr-1": true, "pr-": false, "pr": false, "prod": false, "local": false, "lol": true,
+		// What the * matches starts with a letter or digit, as in
+		// taito.yaml.
+		"pr--x": false, "pr-.": false, "pr-..": false, "pr-a.b_c-1": true, "pr-1/x": false} {
 		if condition.Applies(name) != want {
 			t.Errorf("Applies(%q) = %v", name, !want)
 		}
@@ -130,6 +134,33 @@ func TestConditionPatterns(t *testing.T) {
 	for _, pattern := range []string{"*", "pr-", "p*r*"} {
 		if EnvironmentMatches(pattern, "pr-1") {
 			t.Errorf("EnvironmentMatches(%q)", pattern)
+		}
+	}
+}
+
+// TestExecutablesStayInThePluginDirectory applies the rule of plugin task
+// commands to the executables of manifests: a relative path with a / is
+// relative to the plugin directory and may not leave it.
+func TestExecutablesStayInThePluginDirectory(t *testing.T) {
+	for executable, outside := range map[string]bool{
+		"./bin/x": false, "bin/x": false, "make": false, "/usr/bin/env": false,
+		"../x": true, "./../x": true, "bin/../../x": true, "./bin/../../x": true,
+	} {
+		if OutsidePlugin(executable) != outside {
+			t.Errorf("OutsidePlugin(%q) = %v", executable, !outside)
+		}
+	}
+
+	manifest := &Manifest{Directory: filepath.Join("plugins", "acme")}
+
+	for line, want := range map[string]string{
+		"bin/x":        filepath.Join("plugins", "acme", "bin", "x"),
+		"./bin/x":      filepath.Join("plugins", "acme", "bin", "x"),
+		"make":         "make",
+		"/usr/bin/env": "/usr/bin/env",
+	} {
+		if got := manifest.Resolve([]string{line, "a"}); got[0] != want || got[1] != "a" {
+			t.Errorf("Resolve(%q) = %q, want %s", line, got, want)
 		}
 	}
 }

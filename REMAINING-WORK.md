@@ -53,7 +53,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 - **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
 - **Delete the legacy code:** `legacy/bin`, `legacy/src`, `legacy/plugins`, the Bats suites (after porting their remaining cases to Go tests), `internal/bridge` and the depguard rule that allows importing it. Keep only what the extension adapter still needs, if A6 keeps it.
-- **Port what still needs the 1.x runtime first:** the zone plugins of zones from 1.x templates (see "Zones from 1.x templates need the runtime"), the 1.x secret methods that `generate` lacks, the Bash library of `legacyEnvironment` executables. See the product gaps below.
+- **Port what still needs the 1.x runtime first:** the zone plugins of zones from 1.x templates and `zone create`, `zone maintenance` and `pool drain` (see "Zones from 1.x templates need the runtime"), the 1.x secret methods that `generate` lacks, the Bash library of `legacyEnvironment` executables, the reader of `taito-user-config.sh`, and the 1.x commands of projects that still have `taito-config.sh` or a `legacy` section, including the "None" rows of the command tables in `legacy/migrate.mdx`. See the product gaps below.
 - **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `test/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
 
 ## 3. Packaging and release
@@ -124,15 +124,18 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   by the Go commands (unit tests and a manual run only). Still open: the
   compatibility runtime (`loadProject` in
   `internal/bridge/project_environment.go`) reads the organization defaults
-  but not the user defaults or `taito.user.yaml`, so a plugin that only the
-  user defaults add is missing in 1.x commands; `taito extension fetch` and
+  but not the user defaults or `taito.user.yaml`; `taito extension fetch` and
   `--update` do not fetch remote organization defaults (the first command that
   loads `taito.yaml` fetches them, also with `config validate` without
   `--fetch`); a remote source must name a `.yaml` file after its colon; 1.x
   `taito-config-ORG.sh` files have no Go counterpart (the organization
   defaults come from the project); `config migrate --user-defaults` maps no
   setting, as none of the 1.x user settings has a place in the user defaults,
-  and only lists them.
+  and only lists them. Decided: the user defaults cannot list `plugins`, as
+  CI/CD does not read them and their hooks and steps would make a deployment
+  from one computer differ; the organization defaults can, and plans name the
+  file in a `# Plugins from` line. Defaults also merge into a zone, which
+  needs `name` to use `${project.name}` (`zone.name` is not the project name).
 - **Where:** `internal/project/defaults.go`, `developerFiles` in
   `internal/cli/settings.go`.
 - **Fix:** try an organization defaults repository with two real projects,
@@ -161,20 +164,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Fix:** create and destroy one PR environment of a migrated project with
   the Go version, through the compatibility runtime and through
   `taito deploy`.
-
-#### Plugin conditions match any suffix of a pattern (polish)
-
-- **Symptom:** a pattern of `environments` matches only names whose part
-  after the prefix, `${env.suffix}`, starts with a letter or digit, so that it
-  is never `..` or an option; the plugin conditions of manifests
-  (`extension.EnvironmentMatches`, used by `Condition` in
-  `internal/extension/manifest.go`) still match any suffix. The variables are
-  `${env.name}`, `${env.suffix}` and `${project.name}`; the schema accepts
-  them in values with a `pattern` or a `format`, and `config validate` also
-  resolves each pattern with a 30-character name and warns about the limits
-  it breaks.
-- **Where:** `EnvironmentMatches` in `internal/extension/manifest.go`.
-- **Fix:** apply the suffix rule of `project.File.match` there too.
 
 #### config migrate finds only common forms of environments set up by name (gap)
 
@@ -360,16 +349,32 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 - **Symptom:** version 2 plugin `commands`, `hooks`, `steps` and
   `providers.secretStore` now work in the Go commands (`deploy`, the
-  `environment` workflows, the hooked commands, `secrets.NAME.plugin`).
-  Only Go tests with the recording runner and the fixture plugin of
-  `test/testdata/plugins/fixture` in `test/go-preview` have run them; no
-  real plugin, and not the integration suite.
+  `environment` and `zone` workflows, the hooked commands,
+  `secrets.NAME.plugin`). Before hooks run just before the first program of
+  a command, after its checks and confirmation. Only Go tests with the
+  recording runner and the fixture plugin of `test/testdata/plugins/fixture`
+  in `test/go-preview` have run them; no real plugin, and not the
+  integration suite.
 - **Where:** `internal/plugins`; `internal/cli/plugins.go`,
   `plugin_commands.go`, `plugin_checks.go`; `runWorkflowSteps` in
   `internal/cli/environment.go`; `internal/ops/secret_plugin.go`.
 - **Fix:** run a real plugin (such as a chat notification after `deploy`, or
   a Vault store) in a project, and add the fixture plugin to
   `make test-integration` with a Helm or Terraform step to anchor to.
+
+#### A plugin executable named like a tool runs in the tools container (polish)
+
+- **Symptom:** the docs say that steps, commands and hooks run on the host,
+  also in container mode. That holds for executables of the plugin
+  (`./bin/notify`, which are absolute paths by then) and for programs that
+  the tools image lacks, but in container mode a `run` whose program is a
+  tool of the image, such as `[kubectl, apply, -f, x.yaml]`, goes into the
+  tools container, which does not get `TAITO_CONTEXT`, `TAITO_OUTPUT` or the
+  plugin directory mounted.
+- **Where:** `process.ContainerTool` in `internal/process/container.go`;
+  `Session` in `internal/plugins/session.go`.
+- **Fix:** mark the commands of plugins to run on the host, or document that
+  such a step should call the tool from a script of the plugin.
 
 #### Plugin executables in Go commands get no Bash library (gap)
 

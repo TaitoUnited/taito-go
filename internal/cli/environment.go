@@ -178,8 +178,9 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		planned    []planPlugin
 	)
 
+	// A caller that set no hooks has no plugin steps either.
 	hooks := app.hooks
-	entries, unplaced := plugins.Place(workflowStepNames(plan), plugins.Steps(hooks.loaded, hooks.session.Command, config.Environment))
+	entries, unplaced := plugins.Place(workflowStepNames(plan), hooks.steps(config.Environment))
 
 	if app.jsonOutput() && !app.plan && slices.ContainsFunc(entries, plugins.Entry.Plugin) {
 		return usageErrorf(cmd, "workflow %q has plugin steps, which have no JSON output", name)

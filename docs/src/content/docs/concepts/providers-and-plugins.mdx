@@ -124,7 +124,8 @@ What a plugin can contribute depends on its manifest version:
 A command does its work as an ordered list of steps.
 
 - **Commands in `taito --help`** build their steps from `taito.yaml`. For
-  `taito deploy` and `taito environment`, you write the workflow yourself under
+  `taito deploy`, `taito environment` and `taito zone`, you write the workflow
+  yourself under
   `deployments.workflows`: Terraform modules, Helm releases and tasks, in
   order.
 - **Taito CLI 1.x commands** run a workflow of built-in steps from the enabled

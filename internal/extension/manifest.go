@@ -87,8 +87,9 @@ type Command struct {
 type Step struct {
 	// Workflow is the command whose workflow the step joins: `deploy`,
 	// `environment apply`, `environment destroy`, `environment init`,
-	// `environment output` or `environment info`, or a Taito CLI 1.x
-	// command such as `env apply` or `env-apply`.
+	// `environment output` or `environment info` in a project, `zone
+	// apply`, `zone destroy`, `zone init` or `zone status` in a zone, or
+	// a Taito CLI 1.x command such as `env apply` or `env-apply`.
 	Workflow string `yaml:"workflow" schema:"required,pattern=command"`
 	// Name names the step in plans; it defaults to the executable.
 	Name string `yaml:"name,omitempty" schema:"pattern=stepName" default:"the file name of the executable"`
@@ -164,15 +165,17 @@ func (condition Condition) Applies(env string) bool {
 
 // EnvironmentMatches reports whether pattern, an environment name with a
 // trailing `*` such as `pr-*`, matches the environment name: name starts
-// with the part before the `*` and has at least one character more. A
-// pattern never matches local, the environment of a command without
-// --env. An entry without a trailing `*`, or with only a `*`, matches
-// nothing.
+// with the part before the `*`, and what the `*` matches starts with a
+// letter or digit and has only letters, digits, `.`, `_` and `-`, as in
+// the environment patterns of taito.yaml. A pattern never matches local,
+// the environment of a command without --env. An entry without a
+// trailing `*`, or with only a `*`, matches nothing.
 func EnvironmentMatches(pattern, name string) bool {
 	prefix, isPattern := strings.CutSuffix(pattern, "*")
+	suffix, found := strings.CutPrefix(name, prefix)
 
 	return isPattern && prefix != "" && !strings.Contains(prefix, "*") && name != "local" &&
-		len(name) > len(prefix) && strings.HasPrefix(name, prefix)
+		found && suffixPattern.MatchString(suffix)
 }
 
 // Providers are implementations of built-in interfaces, by name.
@@ -189,6 +192,8 @@ var (
 	commandPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$`)
 	stepNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 	variablePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	// suffixPattern is what the * of an environment pattern matches.
+	suffixPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 )
 
 // CommandName turns "env apply" into env-apply, the name the runtime uses.
@@ -407,18 +412,29 @@ func (executable Executable) check() error {
 	return nil
 }
 
-// outsidePlugin reports whether a relative executable leaves the plugin
-// directory, which may be a fetched copy of the plugin.
-func outsidePlugin(executable string) bool {
-	return (strings.HasPrefix(executable, "./") || strings.HasPrefix(executable, "../")) &&
-		!filepath.IsLocal(filepath.FromSlash(executable))
+// PluginRelative reports whether executable is a path relative to the
+// plugin directory: a path with a / that is not absolute, such as
+// ./bin/notify or bin/notify. A name without a /, such as make, is found
+// on PATH. The executables of manifests and the commands of plugin tasks
+// follow this rule alike.
+func PluginRelative(executable string) bool {
+	return strings.Contains(executable, "/") && !filepath.IsAbs(filepath.FromSlash(executable))
 }
+
+// OutsidePlugin reports whether a relative executable leaves the plugin
+// directory, which may be a fetched copy of the plugin.
+func OutsidePlugin(executable string) bool {
+	return PluginRelative(executable) && !filepath.IsLocal(filepath.FromSlash(executable))
+}
+
+func outsidePlugin(executable string) bool { return OutsidePlugin(executable) }
 
 func outsideMessage(field, executable string) string {
 	return fmt.Sprintf("%s %q is outside the plugin directory; ./ paths are relative to it", field, executable)
 }
 
-// Resolve returns a command line with a ./ executable made absolute.
+// Resolve returns a command line with an executable relative to the
+// plugin directory made absolute; see PluginRelative.
 func (manifest *Manifest) Resolve(line []string) []string {
 	if len(line) == 0 {
 		return nil
@@ -426,8 +442,8 @@ func (manifest *Manifest) Resolve(line []string) []string {
 
 	resolved := slices.Clone(line)
 
-	if strings.HasPrefix(resolved[0], "./") {
-		resolved[0] = filepath.Join(manifest.Directory, resolved[0])
+	if PluginRelative(resolved[0]) {
+		resolved[0] = filepath.Join(manifest.Directory, filepath.FromSlash(resolved[0]))
 	}
 
 	return resolved

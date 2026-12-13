@@ -91,7 +91,8 @@ func (layer Layer) Description() string {
 // layerOnly lists the keys that a defaults or overrides file cannot set:
 // what makes the project what it is, and what enables the compatibility
 // runtime. Overrides cannot replace the plugins either, which every
-// environment shares.
+// environment shares, and the user defaults cannot set them, as their
+// hooks and steps would run on one computer only.
 var layerOnly = []string{"name", "defaults", "environments", "zone", "legacy"}
 
 // readLayer reads a defaults or overrides file into the node of its
@@ -151,6 +152,11 @@ func readLayer(path, kind string, origins map[*yaml.Node]string) (*yaml.Node, er
 			if value.Kind != yaml.ScalarNode || value.Value != "1" {
 				problems = append(problems, positioned(value, errors.New("set version to 1")))
 			}
+		case kind == LayerUser && key.Value == "plugins":
+			// The user defaults are not read in CI/CD, and their hooks and
+			// steps would change what deploy does on one computer only.
+			problems = append(problems, positioned(key, fmt.Errorf("plugins cannot be set in the user defaults, which CI/CD does not read; "+
+				"list the plugin in %s or in the organization defaults", ConfigName)))
 		case slices.Contains(forbidden, key.Value):
 			problems = append(problems, positioned(key, fmt.Errorf("%s cannot be set in the %s; set it in %s", key.Value,
 				Layer{Kind: kind}.Description(), ConfigName)))

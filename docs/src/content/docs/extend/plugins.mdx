@@ -245,9 +245,9 @@ tasks: # the same format as the tasks of taito.yaml
 ```
 
 - **Executables** (`run`, `service`, `plan`, task `command`) are command
-  lines: an executable and its arguments. A first word starting with `./` is
-  relative to the plugin directory; in `run`, `service`, `plan` and providers
-  it must stay inside it.
+  lines: an executable and its arguments. A first word with a `/` that is not
+  absolute, such as `./bin/notify` or `bin/notify`, is relative to the plugin
+  directory and must stay inside it; a name without a `/` is found on `PATH`.
 - **Where they run.** Steps, commands and hooks run on the host, also in
   container mode, in the project root with the arguments of the command
   appended, and get `TAITO_EXTENSION_DIR`, the plugin directory.
@@ -289,6 +289,14 @@ A step joins the deployment workflows of the command in `workflow`:
 | `environment init`    | The workflow of `deployments.lifecycle.init`.                       |
 | `environment output`  | The workflow of `deployments.lifecycle.output`.                     |
 | `environment info`    | The workflow of `deployments.lifecycle.info`.                       |
+| `zone apply`          | In a zone, the workflow of `deployments.lifecycle.apply`.           |
+| `zone destroy`        | In a zone, the workflow of `deployments.lifecycle.destroy`.         |
+| `zone init`           | In a zone, the workflow of `deployments.lifecycle.init`.            |
+| `zone status`         | In a zone, the workflow of `deployments.lifecycle.info`.            |
+
+In a zone the `environment` and `deploy` workflows join nothing, and in a
+project the `zone` workflows join nothing. A step or hook of a zone command runs
+in the environment `zone`, so `when.environments: [zone]` limits it to zones.
 
 The steps of a workflow are named by their kind and name: `terraform.app`,
 `helm.web`, `compose.up`, `task.smoke-test`.
@@ -315,14 +323,14 @@ The steps of a workflow are named by their kind and name: `terraform.app`,
 - **`--dry-run`** runs no plugin steps or hooks; the command prints a note for
   each one that it skips.
 - **`order`** applies only in Taito CLI 1.x commands.
-- **JSON results.** `taito environment output --output json` and
-  `environment info --output json` refuse a workflow with plugin steps, whose
-  output is not JSON.
+- **JSON results.** `taito environment output --output json`,
+  `environment info --output json` and `zone status --output json` refuse a
+  workflow with plugin steps, whose output is not JSON.
 
 ## Add a hook
 
-Hooks run around the Go commands of a project: `taito deploy`, the
-`environment`, `database`, `compose`, `kubernetes`, `cloud-run`,
+Hooks run around the Go commands of a project or zone: `taito deploy`, the
+`environment` commands, `zone apply`, `destroy`, `init` and `status`, the `database`, `compose`, `kubernetes`, `cloud-run`,
 `terraform module`, `helm` and `image` commands, `taito task`, `taito open`,
 `taito links`, `taito config explain` and the commands of plugins. Each
 reference page says whether its command runs hooks; the `secret`, `config
@@ -332,10 +340,11 @@ commands as you type them after `taito`, such as `environment apply` or
 `database connect`. Short commands, such as `taito env apply:dev`, run the
 hooks of the command that they stand for.
 
-- **Before hooks** run after Taito has read the configuration and checked the
-  arguments, before the command asks anything or runs a tool. In `taito
-deploy` and the `environment` commands they run after the confirmation of a
-  teardown.
+- **Before hooks** run after the command has made its checks and asked its
+  confirmation, just before it runs its first program, so a command that is
+  refused or declined runs no hook. A command that runs no program, such as
+  `taito links`, runs its before hooks when it has finished, before the after
+  hooks.
 - **`phase: after`** hooks run after the command succeeds; a failed command
   runs none.
 - **A failing hook** fails the command with the exit status of the hook, and
@@ -345,8 +354,8 @@ deploy` and the `environment` commands they run after the confirmation of a
 - Hooks run in manifest order, in the order of the plugins in `taito.yaml`.
   `order` applies only in Taito CLI 1.x commands.
 
-A **service** hook (`service` instead of `run`) starts before the command,
-waits until its `ready.port` accepts connections (for at most
+A **service** hook (`service` instead of `run`) starts with the before
+hooks, waits until its `ready.port` accepts connections (for at most
 `ready.timeout` seconds, 30 by default), and is stopped when the command
 ends. Use it for proxies and tunnels. Services also start in a dry run.
 
@@ -437,6 +446,7 @@ Taito runs a step, command or hook with two environment variables.
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `extension` | The `name` of the manifest.                                                                                                                                                                                                |
 | `command`   | The command, with dashes, such as `environment-apply` or `deploy`.                                                                                                                                                         |
+| `project`   | The `name` of `taito.yaml`, or `legacy.project` when only that is set. Empty when neither is.                                                                                                                              |
 | `values`    | Values that earlier steps of the command output, as `EXTENSION.NAME`.                                                                                                                                                      |
 | `secrets`   | The secrets of the project, with the `variable` of those that the executable declares in `secretEnv`. Never the values.                                                                                                    |
 | `settings`  | The settings of the plugin for the environment, defaults included.                                                                                                                                                         |

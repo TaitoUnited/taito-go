@@ -187,6 +187,10 @@ func (app *App) writePlan(plan processPlan) error {
 
 	if app.hooks != nil {
 		plan.Command = app.hooks.session.Command
+
+		if len(plan.Plugins) > 0 {
+			plan.PluginsFrom = pluginsFrom(app.hooks.session.Config)
+		}
 	}
 
 	return app.writeValue(plan, func(out io.Writer) error {
@@ -221,8 +225,9 @@ type spec struct {
 	// remote marks commands that always reach a remote environment, and
 	// fail without --env.
 	remote bool
-	// ownHooks marks a runConfig command that runs the plugin hooks
-	// itself, after its confirmation: see App.hooks.
+	// ownHooks marks a command that runs the plugin hooks itself, after
+	// its confirmation: see App.hooks. A run command with ownHooks sets
+	// App.hooks itself, as the zone commands do.
 	ownHooks bool
 	flags    func(*pflag.FlagSet)
 	targets  func(project.Effective) []string
@@ -272,7 +277,7 @@ func (app *App) command(s spec) *cobra.Command {
 		cmd.Annotations[annotationPlan] = "true"
 	}
 
-	if s.steps != nil || s.runConfig != nil {
+	if s.steps != nil || s.runConfig != nil || s.ownHooks {
 		cmd.Annotations[annotationHooks] = "true"
 	}
 

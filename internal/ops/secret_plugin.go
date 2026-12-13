@@ -64,14 +64,9 @@ func (providers Providers) pluginStore(config project.Effective, alias string, r
 	manifest := found[0].Manifest
 	command := process.New(config.Directory, manifest.Resolve(manifest.Providers.SecretStore[store])...)
 	command.Environment = []string{"TAITO_EXTENSION_DIR=" + manifest.Directory}
-	project := ""
-
-	if config.Legacy != nil {
-		project = config.Legacy.Project
-	}
 
 	return secret.ExtensionStore{
-		Command: command, Runner: providers.Runner, Location: ref.Location, Project: project, Environment: config.Environment,
+		Command: command, Runner: providers.Runner, Location: ref.Location, Project: config.ProjectName(), Environment: config.Environment,
 	}, nil
 }
 

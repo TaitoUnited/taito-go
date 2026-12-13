@@ -102,6 +102,20 @@ In a zone directory, the `taito environment` commands refuse to run and name
 the zone command to use instead, and commands without `--env`, such as
 `taito config explain`, show the settings of the zone.
 
+A zone uses the same tools as a project:
+
+- **Plugins** listed in `plugins` hook `zone apply`, `destroy`, `init` and
+  `status`, and add steps to their workflows with `workflow: zone apply` and
+  the like; see [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
+- **Defaults** merge into a zone as into a project: the organization defaults
+  that `defaults.organization` names, and on your computer
+  `~/.taito/defaults.yaml`. A defaults file cannot set `zone`. A zone that
+  uses `${project.name}`, such as through the organization defaults, sets
+  `name` too; `zone.name` is not the project name. See
+  [User and organization defaults](/guides/configure/user-and-organization-defaults/).
+- **Terraform** state and `backendConfigs` paths are relative to the zone
+  directory, as they are to the project root.
+
 <Aside title="Zones of Taito CLI 1.x">
   A zone created from a Taito CLI 1.x infrastructure template lists zone
   plugins, such as `terraform-zone` and `kubectl-zone`, in `legacy.plugins`.

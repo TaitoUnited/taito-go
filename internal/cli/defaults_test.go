@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
@@ -145,5 +147,45 @@ func TestMigrateWritesTheProjectName(t *testing.T) {
 
 	if out.err != nil || !strings.Contains(out.stdout, "\nname: orders\n") {
 		t.Fatalf("%v\n%s", out.err, out.stdout)
+	}
+}
+
+// TestMigrateUserDefaultsReadsTaitoHome reads the 1.x user configuration
+// where the runtime reads it: in TAITO_HOME, not in HOME.
+func TestMigrateUserDefaultsReadsTaitoHome(t *testing.T) {
+	userDefaults(t, "version: 1\n")
+
+	home := os.Getenv("TAITO_HOME")
+	legacy := filepath.Join(home, ".taito", project.LegacyConfigName)
+
+	if err := os.WriteFile(legacy, []byte("taito_image=example\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("HOME", t.TempDir())
+
+	runner := &processtest.Runner{}
+	runner.On("env", "-i").Respond = func(process.Command) string {
+		return "PWD=/\x00\x00PWD=/\x00\x00taito_image=example\x00\x00" + legacy + "\x00\x00"
+	}
+
+	var stdout, stderr strings.Builder
+
+	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: t.TempDir()}
+
+	if err := run(t.Context(), app, []string{"config", "migrate", "--user-defaults"}); err != nil {
+		t.Fatalf("migrate --user-defaults: %v\n%s", err, stderr.String())
+	}
+
+	if len(runner.Calls) != 1 || !slices.Contains(runner.Calls[0].Arguments, legacy) {
+		t.Errorf("evaluated %v", runner.Lines())
+	}
+}
+
+func TestExplainShowsTheImageTagVariable(t *testing.T) {
+	out := invoke(t, "version: 1\nimages:\n  app: {bakeFile: docker-bake.hcl, bakeTarget: app, imageTagVariable: TAG}\n", "config", "explain")
+
+	if out.err != nil || !strings.Contains(out.stdout, "--image-tag in TAG") {
+		t.Errorf("explain: %v\n%s", out.err, out.stdout)
 	}
 }

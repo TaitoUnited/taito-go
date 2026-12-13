@@ -419,3 +419,27 @@ environments:
 		t.Fatalf("problems = %v", problems)
 	}
 }
+
+// TestUserDefaultsCannotListPlugins keeps the plugins, whose hooks and
+// steps change what commands do, the same on every computer and in CI/CD:
+// the organization defaults may list them, the user defaults may not.
+func TestUserDefaultsCannotListPlugins(t *testing.T) {
+	_, _, err := defaultsProject(t, map[string]string{
+		"user.yaml": "version: 1\nplugins: [git+https://github.com/me/hooks.git#v1]\n",
+		ConfigName:  "version: 1\n",
+	}, LoadOptions{})
+
+	if err == nil || !strings.Contains(err.Error(), "plugins cannot be set in the user defaults") {
+		t.Errorf("err = %v", err)
+	}
+
+	// The organization defaults may list one; this one does not exist.
+	_, _, err = defaultsProject(t, map[string]string{
+		"org.yaml": "version: 1\nplugins: [plugins/acme]\n",
+		ConfigName: "version: 1\ndefaults: {organization: org.yaml}\n",
+	}, LoadOptions{})
+
+	if err == nil || strings.Contains(err.Error(), "cannot be set") || !strings.Contains(err.Error(), "plugins/acme") {
+		t.Errorf("organization plugins: err = %v", err)
+	}
+}

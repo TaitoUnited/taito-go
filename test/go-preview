@@ -90,7 +90,10 @@ cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-proj
   grep -Fxq '        taito_domain: orders-${env.name}.example.com' taito.yaml
   grep -Fxq '        server: orders-server' taito.yaml
   "${sandbox}/taito-go" config validate > /dev/null
-  "${sandbox}/taito-go" config explain --env pr-123 | grep -Fq 'pr-*'
+  # grep -q stops reading early: capture the output first, or taito-go may
+  # die of SIGPIPE under pipefail.
+  explained=$("${sandbox}/taito-go" config explain --env pr-123)
+  grep -Fq 'pr-*' <<<"${explained}"
   # --force only replaces taito.yaml; an environment file that no pattern
   # covers needs --accept-lost-environments.
   "${sandbox}/taito-go" config migrate --write 2> /dev/null && exit 1
@@ -105,7 +108,8 @@ cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-proj
   grep -Fq 'taito_default_password: secret1234' taito.yaml
   # local reads the secret files of 1.x without --env.
   grep -Fq 'path: secrets/local/orders-local-session.secret' taito.yaml
-  "${sandbox}/taito-go" secret read --plan session.secret | grep -Fq "secrets/local/orders-local-session.secret"
+  planned=$("${sandbox}/taito-go" secret read --plan session.secret)
+  grep -Fq "secrets/local/orders-local-session.secret" <<<"${planned}"
   # local turns off the remote sections that phase 3 adds to the base.
   grep -Fxq '    kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally' taito.yaml
   ! grep -Eq 'taito_host_uname|'"${sandbox}" taito.yaml
@@ -689,7 +693,8 @@ CONFIG
   run_git remote add origin "${sandbox}/unused-remote"
   run_git update-ref refs/remotes/origin/stag HEAD
 
-  run_git_command "${sandbox}/taito-go" env list | grep -Fq stag
+  listed=$(run_git_command "${sandbox}/taito-go" env list)
+  grep -Fq stag <<<"${listed}"
   run_git_command "${sandbox}/taito-go" env:stag
   [[ $(run_git branch --show-current) == stag ]]
   if run_git_command "${sandbox}/taito-go" feat list > "${sandbox}/git-retired" 2>&1; then

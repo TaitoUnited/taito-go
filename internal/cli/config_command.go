@@ -247,6 +247,10 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("  Bake", fmt.Sprintf("%s (%s)", target.BakeFile, target.BakeTarget))
 		}
 
+		if target.ImageTagVariable != "" {
+			report.line("  Image tag", "--image-tag in "+target.ImageTagVariable)
+		}
+
 		if promotion := target.Promote; promotion != nil {
 			report.line("  Promotion", promotion.From+" → "+promotion.To)
 		}
@@ -580,11 +584,21 @@ func workflowActionLabel(action string) string {
 	return " (" + action + ")"
 }
 
+// legacyHome is the directory whose .taito/taito-config.sh the runtime
+// reads: TAITO_HOME, or the home directory.
+func legacyHome() (string, error) {
+	if home := os.Getenv("TAITO_HOME"); home != "" {
+		return home, nil
+	}
+
+	return os.UserHomeDir()
+}
+
 // migrateUserDefaults evaluates ~/.taito/taito-config.sh and prints a
 // draft of ~/.taito/defaults.yaml, or writes it with --write, with a
 // report on stderr. It writes nothing outside the project unless asked.
 func (app *App) migrateUserDefaults(ctx context.Context, options migrateOptions) error {
-	home, err := os.UserHomeDir()
+	home, err := legacyHome()
 
 	if err != nil {
 		return err
@@ -665,7 +679,7 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		return fmt.Errorf("%s exists; use --force to replace it", target)
 	}
 
-	home, err := os.UserHomeDir()
+	home, err := legacyHome()
 
 	if err != nil {
 		return err

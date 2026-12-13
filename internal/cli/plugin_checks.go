@@ -71,13 +71,26 @@ func deploymentStepName(step project.DeploymentStep) string {
 
 // joinedWorkflows returns the workflows of deployments.workflows that the
 // Go command runs: every one for deploy, the one of
-// deployments.lifecycle for an environment command.
+// deployments.lifecycle for an environment command in a project, and for a
+// zone command in a zone.
 func joinedWorkflows(config project.Effective, command string) []string {
+	zone := config.Zone != nil
+
 	if command == "deploy" {
+		if zone {
+			return nil
+		}
+
 		return slices.Sorted(maps.Keys(config.Deployments.Workflows))
 	}
 
 	action, found := strings.CutPrefix(command, "environment ")
+
+	if zoneAction, isZone := strings.CutPrefix(command, "zone "); isZone {
+		action, found = zoneLifecycle[zoneAction], zone
+	} else if zone {
+		found = false
+	}
 
 	if workflow := config.Deployments.Lifecycle[action]; found && workflow != "" {
 		return []string{workflow}

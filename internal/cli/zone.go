@@ -45,7 +45,7 @@ func (app *App) zoneCommands() []*cobra.Command {
 		}
 
 		return app.command(spec{
-			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags,
+			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags, ownHooks: true,
 			long:    long + "\n\n" + zoneHelp,
 			example: example,
 			run: func(cmd *cobra.Command, _ []string) error {
@@ -63,6 +63,14 @@ func (app *App) zoneCommands() []*cobra.Command {
 				}
 
 				options.target = "zone " + config.Zone.Name
+
+				// The hooks and plugin steps of a zone command run as those
+				// of the environment commands, in the environment zone.
+				if app.hooks, err = app.commandPlugins(cmd, nil, config); err != nil {
+					return err
+				}
+
+				defer app.hooks.close()
 
 				return app.runWorkflow(cmd, config, workflow, options, destructive)
 			},

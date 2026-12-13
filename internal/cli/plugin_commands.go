@@ -145,6 +145,12 @@ func (app *App) addPluginCommand(root *cobra.Command, words, line []string, shor
 				return app.writePlan(plan)
 			}
 
+			// The command runs with the runner of the session, so the
+			// before hooks start here.
+			if err := app.hooks.begin(cmd.Context(), app.Stderr); err != nil {
+				return err
+			}
+
 			return session.Run(cmd.Context(), item)
 		},
 	})

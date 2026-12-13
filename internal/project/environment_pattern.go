@@ -290,9 +290,10 @@ func (file File) match(name string) (string, bool) {
 
 	// What the * matches, ${env.suffix}, starts with a letter or digit like
 	// a name, so that it is never "..", ".", or an option such as -x where
-	// a setting starts with it.
+	// a setting starts with it. The plugin conditions match by the same
+	// rule.
 	for _, pattern := range file.Patterns() {
-		if extension.EnvironmentMatches(pattern, name) && ValidName(strings.TrimPrefix(name, strings.TrimSuffix(pattern, "*"))) {
+		if extension.EnvironmentMatches(pattern, name) {
 			return pattern, true
 		}
 	}

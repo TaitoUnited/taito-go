@@ -173,8 +173,8 @@ plugin. A plugin with tasks is a directory with a manifest and its scripts:
        command: [./release-notes.sh]
    ```
 
-   A command that starts with `./` in a manifest is relative to the plugin
-   directory. The task still runs in the project root, so `git` sees the
+   A command with a `/`, such as `./bin/lint`, is relative to the plugin
+   directory in a manifest. The task still runs in the project root, so `git` sees the
    project.
 
 3. List the plugin in `taito.yaml`:

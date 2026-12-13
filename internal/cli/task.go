@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
@@ -203,15 +204,15 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 
 	command := append(slices.Clone(task.Command), args[1:]...)
 
-	if task.Manifest != "" && strings.ContainsRune(command[0], os.PathSeparator) && !filepath.IsAbs(command[0]) {
+	if task.Manifest != "" && extension.PluginRelative(command[0]) {
 		// A relative command stays in the plugin directory, which may be
 		// a fetched copy of the plugin, as the executables of manifests do.
-		if !filepath.IsLocal(command[0]) {
+		if extension.OutsidePlugin(command[0]) {
 			return taskPlan{}, fmt.Errorf("the command %q of task %q is outside the directory of its plugin; ./ paths are relative to %s",
 				command[0], name, filepath.Dir(task.Manifest))
 		}
 
-		command[0] = filepath.Join(filepath.Dir(task.Manifest), command[0])
+		command[0] = filepath.Join(filepath.Dir(task.Manifest), filepath.FromSlash(command[0]))
 
 		if task.Image != "" {
 			relative, err := filepath.Rel(config.Directory, command[0])

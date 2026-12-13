@@ -894,7 +894,7 @@ workflows that `deployments.lifecycle` names; see
 | `deployment wait[:ENV]`                    | `taito kubernetes wait --env ENV TARGET [TIMEOUT]`  |
 | `deployment revisions[:ENV]`               | `taito helm history --env ENV RELEASE`              |
 | `deployment revert[:ENV] [REVISION]`       | `taito helm rollback --env ENV RELEASE REVISION`    |
-| `artifact prepare:TARGET[:ENV] IMAGE_TAG`  | `taito image bake TARGET`                           |
+| `artifact prepare:TARGET[:ENV] IMAGE_TAG`  | `taito image bake [--image-tag TAG] TARGET`         |
 | `artifact release:TARGET[:ENV] IMAGE_TAG`  | `taito image promote --env ENV TARGET`              |
 | `deployment start`, `cancel`, `verify`     | None                                                |
 | `build prepare`, `build release`           | None                                                |

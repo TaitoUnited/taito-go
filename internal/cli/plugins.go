@@ -36,6 +36,7 @@ func markWorkflowCommands(root *cobra.Command) {
 // which plugin steps join by the name of the command.
 var workflowCommands = []string{
 	"deploy", "environment apply", "environment destroy", "environment init", "environment output", "environment info",
+	"zone apply", "zone destroy", "zone init", "zone status",
 }
 
 // commandPlugins are the plugin hooks of the Go command that runs, and the
@@ -96,6 +97,16 @@ func (app *App) commandPlugins(cmd *cobra.Command, args []string, config project
 	return hooks, nil
 }
 
+// steps returns the plugin steps that join the workflow of the command in
+// environment. A command without plugins, whose hooks are nil, has none.
+func (hooks *commandPlugins) steps(environment string) []plugins.Item {
+	if hooks == nil {
+		return nil
+	}
+
+	return plugins.Steps(hooks.loaded, hooks.session.Command, environment)
+}
+
 // any reports whether the command has hooks.
 func (hooks *commandPlugins) any() bool {
 	return hooks != nil && len(hooks.before)+len(hooks.after)+len(hooks.services) > 0
@@ -152,9 +163,12 @@ func (hooks *commandPlugins) close() {
 }
 
 // withPlugins runs a command between its hooks: the services and the
-// before hooks first, the after hooks when it succeeds, as long as no
-// executable outputs stop. It does nothing more in plan mode, where the
-// plan lists the hooks.
+// before hooks just before the command runs its first program, so that
+// its checks, refusals and confirmations come first, and the after hooks
+// when it succeeds, as long as no executable outputs stop. A command that
+// runs no program runs its before hooks when it has finished, before the
+// after hooks. It does nothing more in plan mode, where the plan lists
+// the hooks.
 func (app *App) withPlugins(cmd *cobra.Command, run func() error) error {
 	hooks := app.hooks
 
@@ -166,15 +180,46 @@ func (app *App) withPlugins(cmd *cobra.Command, run func() error) error {
 
 	ctx := cmd.Context()
 
-	if err := hooks.begin(ctx, app.Stderr); err != nil {
-		return stopped(err)
+	if hooks.any() {
+		original := app.Runner
+		app.Runner = &hookedRunner{Runner: process.Use(original), begin: func(ctx context.Context) error { return hooks.begin(ctx, app.Stderr) }}
+
+		defer func() { app.Runner = original }()
 	}
 
 	if err := run(); err != nil {
 		return stopped(err)
 	}
 
+	if err := hooks.begin(ctx, app.Stderr); err != nil {
+		return stopped(err)
+	}
+
 	return stopped(hooks.finish(ctx, app.Stderr))
+}
+
+// hookedRunner runs begin, the services and before hooks of the command,
+// before the first program that the command runs.
+type hookedRunner struct {
+	process.Runner
+
+	begin func(context.Context) error
+}
+
+func (runner *hookedRunner) Run(ctx context.Context, command process.Command, streams process.IO) error {
+	if err := runner.begin(ctx); err != nil {
+		return err
+	}
+
+	return runner.Runner.Run(ctx, command, streams)
+}
+
+func (runner *hookedRunner) Output(ctx context.Context, command process.Command, stderr io.Writer) ([]byte, error) {
+	if err := runner.begin(ctx); err != nil {
+		return nil, err
+	}
+
+	return runner.Runner.Output(ctx, command, stderr)
 }
 
 // stopped turns the stop of an executable into success.
@@ -184,6 +229,25 @@ func stopped(err error) error {
 	}
 
 	return err
+}
+
+// pluginsFrom names the defaults file that lists the plugins of config,
+// with its kind, such as "org.yaml (organization defaults)", or returns ""
+// when taito.yaml lists them.
+func pluginsFrom(config project.Effective) string {
+	origin := config.Origins["plugins"]
+
+	if origin == "" || origin == config.Path {
+		return ""
+	}
+
+	for _, layer := range config.Layers {
+		if layer.Path == origin {
+			return fmt.Sprintf("%s (%s)", origin, layer.Description())
+		}
+	}
+
+	return origin
 }
 
 // planPlugin is a step of a plan that a plugin adds: a hook, service or
@@ -348,11 +412,21 @@ func (app *App) writeHookedPlan(value any, text func(io.Writer) error) error {
 			return err
 		}
 
+		if from := pluginsFrom(app.hooks.session.Config); from != "" && len(entries) > 0 {
+			if document["pluginsFrom"], err = json.Marshal(from); err != nil {
+				return err
+			}
+		}
+
 		return json.NewEncoder(app.Stdout).Encode(document)
 	}
 
 	command := app.hooks.session.Command
 	header := newReport(app.Stdout)
+
+	if from := pluginsFrom(app.hooks.session.Config); from != "" && len(entries) > 0 {
+		header.line("# Plugins from", from)
+	}
 
 	for _, entry := range entries {
 		entry.Step = -1

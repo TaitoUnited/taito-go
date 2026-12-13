@@ -80,9 +80,7 @@ func (session *Session) Invocation(item Item, values map[string]string) (extensi
 		invocation.Args = []string{}
 	}
 
-	if config.Legacy != nil {
-		invocation.Project = config.Legacy.Project
-	}
+	invocation.Project = config.ProjectName()
 
 	for _, name := range slices.Sorted(maps.Keys(config.Secrets)) {
 		invocation.Secrets = append(invocation.Secrets, ext.Secret{Name: name})
@@ -156,6 +154,11 @@ func (session *Session) legacyVariables(manifest *extension.Manifest) []string {
 		maps.Copy(variables, config.Legacy.Variables)
 		variables["taito_project"] = config.Legacy.Project
 		variables["taito_organization"] = config.Legacy.Organization
+	}
+
+	// As the runtime gets it: legacy.project, or else name.
+	if variables["taito_project"] == "" && config.Name != "" {
+		variables["taito_project"] = config.Name
 	}
 
 	env := config.Environment

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -56,6 +57,9 @@ environments:
       namespace: wrong
 `
 
+// zoneStatePath matches the absolute state file of the zone module.
+var zoneStatePath = regexp.MustCompile(`-state=/\S*/zone\.tfstate`)
+
 func TestZoneCommandsRunTheLifecycleWorkflowsInZone(t *testing.T) {
 	for action, want := range map[string][]string{
 		"apply":   {"terraform init -reconfigure", "terraform apply -state=zone.tfstate", "helm --kube-context acme-dev --namespace infra-zone upgrade --install ingress"},
@@ -72,6 +76,9 @@ func TestZoneCommandsRunTheLifecycleWorkflowsInZone(t *testing.T) {
 			}
 
 			for index, line := range lines {
+				// The state of a module resolves against the zone root.
+				line = zoneStatePath.ReplaceAllString(line, "-state=zone.tfstate")
+
 				if !strings.HasPrefix(line, want[index]) {
 					t.Errorf("step %d ran %q, want %q", index+1, line, want[index])
 				}

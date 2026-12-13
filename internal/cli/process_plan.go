@@ -45,8 +45,11 @@ type processPlan struct {
 	Secrets []planSecret `json:"secrets,omitempty"`
 	// Plugins are the steps that plugins add: hooks, services and steps
 	// of the workflow, by the index of the step.
-	Plugins []planPlugin      `json:"plugins,omitempty"`
-	Steps   []process.Command `json:"steps"`
+	Plugins []planPlugin `json:"plugins,omitempty"`
+	// PluginsFrom names the defaults file that lists the plugins, when
+	// taito.yaml does not.
+	PluginsFrom string            `json:"pluginsFrom,omitempty"`
+	Steps       []process.Command `json:"steps"`
 	// Command is the command whose hooks the plugins are, for the text
 	// plan.
 	Command string `json:"-"`
@@ -145,6 +148,10 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 
 	if plan.Registry != "" {
 		header.line("# Registry", plan.Registry)
+	}
+
+	if plan.PluginsFrom != "" {
+		header.line("# Plugins from", plan.PluginsFrom)
 	}
 
 	for _, plugin := range plan.Plugins {

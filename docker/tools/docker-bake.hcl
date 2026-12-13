@@ -3,7 +3,7 @@
 # from the repository root; docker/tools/build and the tools-image workflow
 # do:
 #
-#   GO_VERSION=1.26.4 docker buildx bake --file docker/tools/docker-bake.hcl --load base gcp
+#   GO_VERSION=1.27.5 docker buildx bake --file docker/tools/docker-bake.hcl --load base gcp
 #
 # The targets are base, gcp, aws, azure and all; the default builds them all.
 

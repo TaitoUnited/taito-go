@@ -1,0 +1,58 @@
+---
+title: "Fix 'ssh cannot reach the Docker server without asking for anything'"
+description: You see this error when a taito compose command on a server cannot run ssh without a passphrase or host key question, or docker is missing there.
+---
+
+A `taito compose` command with `--env` of an environment with `compose.host`
+first checks that `ssh` reaches the server without a question, and that the
+SSH user can find `docker`. When the check fails, Taito stops before any
+Docker call. Nothing changed on the server.
+
+```text
+taito: ssh cannot reach the Docker server ssh://deploy@app1.example.com without asking for anything, which the docker calls need: Permission denied (publickey).; add your key to ssh-agent with ssh-add, connect once with ssh to accept the host key, and check that the SSH user may run docker there
+```
+
+The text after `need:` is what `ssh` or the server said.
+
+## Why Taito checks
+
+Docker runs `ssh` itself for every call to the server. A question from
+`ssh`, for a passphrase or an unknown host key, would hang the command or
+fail with an unclear Docker error. So Taito runs `ssh` once with
+`BatchMode=yes`, which fails instead of asking.
+
+## Your key has a passphrase
+
+Load the key into your SSH agent, then run the command again:
+
+```sh
+ssh-add ~/.ssh/id_ed25519
+```
+
+## ssh does not know the server
+
+The message says `Host key verification failed.` Connect once and check the
+fingerprint:
+
+```sh
+ssh deploy@app1.example.com docker version
+```
+
+## docker is not on the PATH of the SSH user
+
+The message says `docker is not on the PATH of the SSH user`. Install Docker
+on the server, or add its directory to the `PATH` that a non-interactive
+shell of the SSH user gets. Check with `ssh deploy@app1.example.com command -v docker`.
+
+## The host is an alias
+
+`compose.host` may name a `Host` of your `~/.ssh/config`, such as
+`ssh://deploy@app_1`. Check that `ssh deploy@app_1` works in your terminal
+without a question.
+
+## Next steps
+
+- [Deploy to a server with Docker Compose](/guides/deploy/compose-server/#what-taito-checks-first):
+  what Taito checks before a command on a server.
+- [Linux hosts over SSH](/providers/linux-ssh/): everything Taito does with
+  a plain server.

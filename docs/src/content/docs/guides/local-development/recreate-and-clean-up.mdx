@@ -30,6 +30,11 @@ background, so it returns once the container has started. Afterwards,
 `taito compose status` shows a new container for the service. The other
 containers are untouched.
 
+With `--env` of an environment on a server, `recreate` replaces the
+container from the image that the server has, and builds nothing; add
+`--build` to build it there. See
+[Work with the containers on the server](/guides/deploy/compose-server/#work-with-the-containers-on-the-server).
+
 ## Rebuild every service
 
 Rebuild all images and replace all containers and their anonymous volumes:

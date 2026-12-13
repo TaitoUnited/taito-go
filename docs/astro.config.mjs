@@ -31,6 +31,7 @@ const KB_SIDEBAR = [
       'kb/needs-an-environment',
       'kb/configure-compose',
       'kb/compose-needs-a-host',
+      'kb/ssh-cannot-reach-docker-server',
       'kb/target-not-configured',
       'kb/missing-tool',
       'kb/unexpected-1x-command',

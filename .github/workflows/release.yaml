@@ -5,7 +5,11 @@ name: "release"
 # Linux, amd64 and arm64, with their checksums.
 #
 # A v* tag runs the checks, builds the archives and attaches them to a draft
-# GitHub release, which a maintainer reviews and publishes by hand. A manual
+# GitHub release, which a maintainer reviews and publishes by hand. The
+# notes of the release are the section of the version in CHANGELOG.md
+# (release/release-notes), followed by the notes that GitHub generates; a
+# tag without such a section fails before the archives are built. A tag with a
+# pre-release part, such as v1.0.0-preview.1, makes a pre-release. A manual
 # run builds the archives as a workflow artifact only, to try the packaging.
 
 on:
@@ -60,6 +64,12 @@ jobs:
             echo "version=0.0.0-${GITHUB_SHA::12}" >> "${GITHUB_OUTPUT}"
           fi
 
+      - name: Read the release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: release/release-notes "${VERSION}" > "${RUNNER_TEMP}/release-notes.md"
+
       # Builds two archives into a temporary directory and tests activation,
       # upgrade and rollback with the pinned Go.
       - name: Test packaging and activation
@@ -81,11 +91,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          options=(--draft --verify-tag --title "Taito CLI ${VERSION}" --generate-notes)
+          options=(--draft --verify-tag --title "Taito CLI ${VERSION}"
+            --notes-file "${RUNNER_TEMP}/release-notes.md" --generate-notes)
 
-          # A version with a pre-release part, such as 1.0.0-preview.1.
+          # A version with a pre-release part, such as 1.0.0-preview.1. A
+          # pre-release never becomes the latest release, which the action
+          # installs by default.
           if [[ ${VERSION} == *-* ]]; then
             options+=(--prerelease)
           fi

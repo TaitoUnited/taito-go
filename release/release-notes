@@ -1,0 +1,31 @@
+#!/bin/bash
+# Prints the release notes of VERSION: the section "## VERSION" of
+# CHANGELOG.md, without its heading. The release workflow makes them the
+# notes of the draft release, and fails when CHANGELOG.md has no section for
+# the version of the tag.
+#
+#   release/release-notes VERSION
+set -euo pipefail
+
+if [[ $# != 1 || ! $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
+  echo "Usage: release/release-notes VERSION" >&2
+  exit 2
+fi
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+
+notes=$(awk -v heading="## $1" '
+  $0 == heading { found = 1; next }
+  found && /^## / { exit }
+  found { print }
+' "${repo}/CHANGELOG.md")
+
+# The blank lines around the section are left out.
+notes=$(printf '%s\n' "${notes}" | sed -e '/./,$!d')
+
+if [[ -z ${notes//[[:space:]]/} ]]; then
+  printf 'CHANGELOG.md has no section "## %s": rename "## Unreleased" to it before you tag the release.\n' "$1" >&2
+  exit 1
+fi
+
+printf '%s\n' "${notes}"

@@ -57,19 +57,34 @@ type Migration struct {
 	// their name, such as pr-123, that the patterns do not cover: those
 	// environments stop working with taito.yaml.
 	Lost []string
+	// LeftOut are the patterns that only the 1.x project template sets up,
+	// such as f-*, which the migration leaves out on purpose: they are not
+	// lost.
+	LeftOut []string
+}
+
+// MigrateOptions select what MigrateLegacy converts.
+type MigrateOptions struct {
+	// Environments limits the environments; local is always one of them.
+	Environments []string
+	// TemplatePatterns also writes the environment patterns that only the
+	// generic files of the 1.x project template set up, such as f-* and
+	// h-*, which are left out by default.
+	TemplatePatterns bool
 }
 
 // MigrateLegacy evaluates taito-config.sh for local, the environment of
 // the runtime when a command names none, to read taito_environments, and
-// then for every other environment, and converts the results. environments
-// limits the environments; local is always one of them, as a command
-// without --env runs in local and must not get the base configuration,
-// that of another environment.
+// then for every other environment, and converts the results. Local is
+// always one of the environments, as a command without --env runs in
+// local and must not get the base configuration, that of another
+// environment.
 func MigrateLegacy(
 	ctx context.Context,
 	evaluator LegacyEvaluator,
-	environments []string,
+	options MigrateOptions,
 ) (Migration, error) {
+	environments := options.Environments
 	base, err := evaluator.Evaluate(ctx, "local")
 
 	if err != nil {
@@ -116,7 +131,12 @@ func MigrateLegacy(
 		directory = absolute
 	}
 
-	m := migrator{directory: directory, home: evaluator.Home, listed: listed}
+	m := migrator{
+		directory:        directory,
+		home:             evaluator.Home,
+		listed:           listed,
+		templatePatterns: options.TemplatePatterns,
+	}
 
 	// The sources have their links resolved, and so must the files.
 	references := scanProject(ctx, evaluator.Runner, realPath(directory), sources)
@@ -124,7 +144,14 @@ func MigrateLegacy(
 	m.logic = detectEnvironmentLogic(realPath(directory), sources, listed)
 
 	if m.logic.found() && len(runs) > 0 {
-		m.logic.sample(ctx, evaluator, runs, m.reference(slices.Sorted(maps.Keys(runs))))
+		m.logic.sample(
+			ctx,
+			evaluator,
+			runs,
+			m.reference(slices.Sorted(maps.Keys(runs))),
+			listed,
+			sources,
+		)
 	}
 
 	return convertWithPatterns(m, runs)
@@ -187,6 +214,9 @@ type migrator struct {
 	// rejected tells why the patterns of logic that are not written were
 	// rejected, by pattern.
 	rejected map[string]string
+	// templatePatterns writes the patterns that only the 1.x project
+	// template sets up too, see templateOnly.
+	templatePatterns bool
 	// composeWritten tells that the migration wrote a compose section.
 	composeWritten bool
 	// kubernetes tells that the project uses Kubernetes through
@@ -217,10 +247,14 @@ func (m *migrator) note(kind, subject, message, environment string) {
 }
 
 // candidates are the samples of the patterns that may be written: both
-// samples were evaluated, and the pattern was not rejected.
+// samples were evaluated, the pattern was not rejected, and it is not left
+// out (leftOut).
 func (m *migrator) candidates() []environmentSample {
+	left := m.leftOut()
+
 	return slices.DeleteFunc(slices.Clone(m.logic.samples), func(sample environmentSample) bool {
-		return sample.problem != nil || m.rejected[sample.pattern] != ""
+		return sample.problem != nil || m.rejected[sample.pattern] != "" ||
+			slices.Contains(left, sample.pattern)
 	})
 }
 
@@ -464,7 +498,8 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		YAML:         append(data.Bytes(), scaffold...),
 		Problem:      problem,
 		Patterns:     written,
-		Lost:         m.logic.unconverted(written),
+		Lost:         m.logic.unconverted(append(slices.Clone(written), m.leftOut()...)),
+		LeftOut:      m.leftOut(),
 	}
 	migration.Notes = m.collect(environments)
 

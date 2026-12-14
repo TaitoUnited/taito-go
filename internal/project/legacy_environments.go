@@ -70,6 +70,54 @@ type environmentSample struct {
 	runs        map[string]LegacyRun
 	differs     []string
 	problem     error
+	// template tells that only the generic files of the 1.x project
+	// template set the pattern up, as an environment of its own; see
+	// templateOnly.
+	template bool
+}
+
+// templateFiles is the directory of the generic configuration files of
+// the 1.x project templates, such as scripts/taito/config/main.sh, which
+// `taito upgrade` replaces: the project's own settings are elsewhere.
+const templateFiles = "scripts/taito/config/"
+
+// templateOnly tells whether only the generic code of the 1.x project
+// template sets up the environments of sample, such as the f-* (feature
+// branch) and h-* (hotfix branch) environments of full-stack-template,
+// which a project gets whether it uses them or not. That is so when none
+// of these holds:
+//
+//   - the samples run as an environment of taito_environments, as pr-*
+//     runs as dev with taito_env=dev;
+//   - a sourced file outside the template's generic files tests the
+//     pattern, so the project wrote that logic itself;
+//   - a sample sources a file that no migrated environment sources, such
+//     as scripts/taito/env-pr.sh: the project has settings of its own for
+//     the pattern.
+func (logic environmentLogic) templateOnly(
+	sample environmentSample,
+	listed []string,
+	sources map[string]bool,
+) bool {
+	for _, run := range sample.runs {
+		if slices.Contains(listed, run.Variables["taito_env"]) {
+			return false
+		}
+
+		for _, file := range run.Sources {
+			if !sources[file] {
+				return false
+			}
+		}
+	}
+
+	for file, patterns := range logic.tests {
+		if slices.Contains(patterns, sample.pattern) && !strings.HasPrefix(file, templateFiles) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // names are the sample environments, the one that the pattern is written
@@ -94,7 +142,8 @@ func (logic environmentLogic) sources() []string {
 // unconverted are the files that hold logic which the converted patterns
 // do not cover: an env-NAME.sh file that neither a migrated environment
 // nor the sample of a converted pattern sources, and a file that tests a
-// pattern that was not converted.
+// pattern that was not converted. converted includes the patterns left out
+// on purpose, see templateOnly: they are not lost.
 func (logic environmentLogic) unconverted(converted []string) []string {
 	covered := map[string]bool{}
 
@@ -212,12 +261,16 @@ func detectEnvironmentLogic(
 
 // sample evaluates the two sample environments of each pattern, such as
 // pr-8642 and pr-73 for pr-*, and lists the settings in which the first
-// differs from the base environment.
+// differs from the base environment. listed is taito_environments, and
+// sources the files that the migrated environments source, for
+// templateOnly.
 func (logic *environmentLogic) sample(
 	ctx context.Context,
 	evaluator LegacyEvaluator,
 	runs map[string]LegacyRun,
 	base string,
+	listed []string,
+	sources map[string]bool,
 ) {
 	for _, pattern := range logic.patterns() {
 		if len(logic.samples) == maxPatterns {
@@ -250,6 +303,7 @@ func (logic *environmentLogic) sample(
 				sample.runs[sample.name].Variables,
 				runs[base].Variables,
 			)
+			sample.template = logic.templateOnly(sample, listed, sources)
 		}
 
 		logic.samples = append(logic.samples, sample)
@@ -298,9 +352,27 @@ const lostEnvironments = "these environments do not work through the Go version 
 // rejected tells why the others were not.
 func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]string) {
 	reasons := map[string]string{}
+	left := m.leftOut()
+
+	if len(left) > 0 {
+		m.note(
+			NoteReview,
+			"environments",
+			fmt.Sprintf(
+				"left out %s: only the generic files of the 1.x project template (%s) set them up, "+
+					"as environments of their own that taito_environments does not list, and the project has no settings of its own for them; "+
+					"add them with --include-template-patterns",
+				strings.Join(left, ", "),
+				strings.Join(m.templateSources(left), ", "),
+			),
+			"",
+		)
+	}
 
 	for _, sample := range m.logic.samples {
 		switch {
+		case slices.Contains(left, sample.pattern):
+			continue
 		case slices.Contains(converted, sample.pattern):
 			m.note(
 				NoteMapped,
@@ -338,6 +410,7 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 
 	for _, pattern := range m.logic.patterns() {
 		if _, sampled := reasons[pattern]; !sampled && !slices.Contains(converted, pattern) &&
+			!slices.Contains(left, pattern) &&
 			!slices.ContainsFunc(
 				m.logic.samples,
 				func(sample environmentSample) bool { return sample.pattern == pattern },
@@ -355,7 +428,8 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 		}
 	}
 
-	unconverted := m.logic.unconverted(converted)
+	covered := append(slices.Clone(converted), left...)
+	unconverted := m.logic.unconverted(covered)
 
 	for _, file := range m.logic.files {
 		if slices.Contains(unconverted, file) {
@@ -372,7 +446,7 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 	for file, patterns := range m.logic.tests {
 		lost := slices.DeleteFunc(
 			slices.Clone(patterns),
-			func(pattern string) bool { return slices.Contains(converted, pattern) },
+			func(pattern string) bool { return slices.Contains(covered, pattern) },
 		)
 
 		if len(lost) > 0 {
@@ -385,4 +459,35 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 			)
 		}
 	}
+}
+
+// leftOut are the patterns that the migration leaves out because only the
+// template sets them up, see templateOnly, unless --include-template-patterns
+// asks for them.
+func (m *migrator) leftOut() []string {
+	var left []string
+
+	for _, sample := range m.logic.samples {
+		if sample.template && !m.templatePatterns {
+			left = append(left, sample.pattern)
+		}
+	}
+
+	return slices.Compact(slices.Sorted(slices.Values(left)))
+}
+
+// templateSources are the template files that test patterns.
+func (m *migrator) templateSources(patterns []string) []string {
+	var files []string
+
+	for file, tested := range m.logic.tests {
+		if slices.ContainsFunc(
+			tested,
+			func(pattern string) bool { return slices.Contains(patterns, pattern) },
+		) {
+			files = append(files, file)
+		}
+	}
+
+	return slices.Sorted(slices.Values(files))
 }

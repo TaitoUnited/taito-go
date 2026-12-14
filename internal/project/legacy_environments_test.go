@@ -217,3 +217,124 @@ func TestReplaceSuffix(t *testing.T) {
 		}
 	}
 }
+
+func TestTemplateOnly(t *testing.T) {
+	logic := environmentLogic{
+		tests: map[string][]string{
+			"scripts/taito/config/main.sh": {"f-*", "h-*", "pr-*"},
+			"scripts/taito/project.sh":     {"h-*"},
+		},
+	}
+	known := map[string]bool{"/p/taito-config.sh": true, "/p/scripts/taito/env-dev.sh": true}
+	sample := func(pattern, env string, sources ...string) environmentSample {
+		run := LegacyRun{Variables: map[string]string{"taito_env": env}, Sources: sources}
+
+		return environmentSample{
+			pattern: pattern,
+			runs:    map[string]LegacyRun{"a": run, "b": run},
+		}
+	}
+
+	for _, test := range []struct {
+		name   string
+		sample environmentSample
+		want   bool
+	}{
+		{
+			"an environment of its own that only the template tests",
+			sample("f-*", "f-8642", "/p/taito-config.sh", "/p/scripts/taito/env-dev.sh"),
+			true,
+		},
+		{"runs as dev", sample("pr-*", "dev", "/p/taito-config.sh"), false},
+		{
+			"sources a file of its own",
+			sample("f-*", "f-8642", "/p/taito-config.sh", "/p/scripts/taito/env-f.sh"),
+			false,
+		},
+		{"tested by a project file", sample("h-*", "h-8642", "/p/taito-config.sh"), false},
+	} {
+		if got := logic.templateOnly(
+			test.sample,
+			[]string{"dev", "prod"},
+			known,
+		); got != test.want {
+			t.Errorf("%s: templateOnly = %t", test.name, got)
+		}
+	}
+}
+
+// TestMigrateLeavesOutTemplatePatterns converts a project whose f-*
+// environments only the template sets up: they are left out, without
+// counting as lost, unless templatePatterns asks for them.
+func TestMigrateLeavesOutTemplatePatterns(t *testing.T) {
+	runs, logic := patternRuns(func(name string) string { return name + ".dev.example.com" })
+	sample := &logic.samples[0]
+	sample.pattern, sample.name, sample.check, sample.template = "f-*", "f-8642", "f-73", true
+	sample.runs = map[string]LegacyRun{
+		"f-8642": sample.runs["pr-8642"],
+		"f-73":   sample.runs["pr-73"],
+	}
+	logic.tests = map[string][]string{"scripts/taito/config/main.sh": {"f-*"}}
+
+	for name, run := range sample.runs {
+		run.Variables["taito_env"] = name
+		run.Variables["taito_domain"] = name + ".dev.example.com"
+		run.Variables["db_database_name"] = "orders_" + strings.ReplaceAll(name, "-", "_")
+	}
+
+	migration, err := convertWithPatterns(
+		migrator{directory: t.TempDir(), listed: []string{"dev", "prod"}, logic: logic},
+		runs,
+	)
+
+	if err != nil || migration.Problem != nil || len(migration.Patterns) > 0 ||
+		len(migration.Lost) > 0 || !slices.Equal(migration.LeftOut, []string{"f-*"}) ||
+		strings.Contains(string(migration.YAML), "f-*") {
+		t.Fatalf(
+			"migration %v, %v, patterns %v, lost %v, left out %v\n%s",
+			err,
+			migration.Problem,
+			migration.Patterns,
+			migration.Lost,
+			migration.LeftOut,
+			migration.YAML,
+		)
+	}
+
+	if !slices.ContainsFunc(migration.Notes, func(note MigrationNote) bool {
+		return note.Kind == NoteReview && note.Subject == "environments" &&
+			strings.HasPrefix(
+				note.Message,
+				"left out f-*: only the generic files of the 1.x project template "+
+					"(scripts/taito/config/main.sh)",
+			) &&
+			strings.HasSuffix(note.Message, "add them with --include-template-patterns")
+	}) {
+		t.Errorf("notes %+v", migration.Notes)
+	}
+
+	migration, err = convertWithPatterns(
+		migrator{
+			directory:        t.TempDir(),
+			listed:           []string{"dev", "prod"},
+			logic:            logic,
+			templatePatterns: true,
+		},
+		runs,
+	)
+
+	if err != nil || migration.Problem != nil ||
+		!slices.Equal(migration.Patterns, []string{"f-*"}) ||
+		len(migration.LeftOut) > 0 ||
+		len(migration.Lost) > 0 {
+		t.Fatalf(
+			"with template patterns: %v, %v, patterns %v, lost %v, left out %v\n%s",
+			err,
+			migration.Problem,
+			migration.Patterns,
+			migration.Lost,
+			migration.LeftOut,
+			migration.YAML,
+		)
+	}
+}

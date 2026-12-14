@@ -181,7 +181,14 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   values derived from the name in other ways than by including it (such as
   its length), more than five patterns, or patterns that make a zone or
   enable other version 2 plugins; those get a review note and need
-  `--accept-lost-environments`.
+  `--accept-lost-environments`. It leaves out, with a review note, the
+  patterns that only the generic files of the 1.x project template set up
+  (`f-*` and `h-*` of full-stack-template; `--include-template-patterns`
+  converts them): it tells them by their files being under
+  `scripts/taito/config/`, their samples running as environments of their
+  own, and their sourcing no file of their own. A project that customized
+  `scripts/taito/config/main.sh` for such a pattern loses it without a
+  warning.
 - **Where:** `internal/project/legacy_environments.go`,
   `internal/project/legacy_patterns.go`.
 - **Fix:** evaluate the configuration with a few sample names, such as

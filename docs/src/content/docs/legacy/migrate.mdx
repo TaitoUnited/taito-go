@@ -121,10 +121,11 @@ It prints the file to stdout and a report to stderr.
    If `taito-config.sh` sets up environments by name, such as the `pr-*`
    environments of every project made from full-stack-template, the
    migration writes them as
-   [environment patterns](#environments-set-up-by-name). When it cannot
-   convert one, `--write` refuses and names the files that set it up; add
-   `--accept-lost-environments` if you accept that those environments stop
-   working.
+   [environment patterns](#environments-set-up-by-name). It leaves out the
+   `f-*` and `h-*` branch environments that only the generic files of the
+   template set up. When it cannot convert one, `--write` refuses and names
+   the files that set it up; add `--accept-lost-environments` if you accept
+   that those environments stop working.
 
    From then on, the Go version and its compatibility runtime read
    `taito.yaml` instead of `taito-config.sh`. Taito CLI 1.x and the CI images
@@ -179,6 +180,9 @@ It prints the file to stdout and a report to stderr.
 - `--file PATH` names another `taito-config.sh`.
 - `--no-user-config` skips `~/.taito/taito-config.sh`.
 - `--force` replaces an existing `taito.yaml`.
+- `--include-template-patterns` also converts the
+  [patterns that only the project template sets up](#patterns-of-the-project-template),
+  such as `f-*` and `h-*`.
 - `--accept-lost-environments` writes `taito.yaml` even when
   `taito-config.sh` sets up
   [environments by name](#environments-set-up-by-name) that the migration
@@ -409,7 +413,7 @@ to typed sections**, **Kept in legacy.variables**, **Dropped** and
 parentheses.
 
 ```text
-Migrated /work/example/taito-config.sh for dev, local, prod: 20 settings in legacy.variables; 5 mapped, 2 kept, 6 dropped, 7 to review.
+Migrated /work/example/taito-config.sh for dev, local, prod: 20 settings in legacy.variables; 5 mapped, 2 kept, 6 dropped, 6 to review.
 Mapped to typed sections:
   compose: files from the docker-compose plugin of 1.x, which runs docker-compose.yaml, and targets from taito_containers, which it runs as the services PROJECT-TARGET of that file; the Go compose commands give Docker Compose the legacy.variables of the environment, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables (local)
   databases.database: from taito_databases and the db_database_ settings that are set
@@ -429,12 +433,10 @@ Dropped:
 Review:
   environments: the base configuration is that of dev, and a command without --env runs in local, the base configuration with the overrides of environments.local; taito-go refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in; environments.local sets cloudRun, deployments and kubernetes to null, so that what you add to the base configuration later does not reach a remote provider even with --env local: replace a null with local settings if the project runs that locally
   kubernetes: taito_namespace stays in legacy.variables, so taito-go keeps creating the kube context named after it. To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace
-  environments.f-*: not converted to a pattern: the settings of f-8642 and f-73 differ in more than the name, in legacy.variables.taito_app_url; f-8642 differs from dev in link_urls, taito_app_url, taito_domain
-  scripts/taito/config/main.sh: tests taito_env or taito_target_env against f-*, which the migration did not convert to patterns (see environments.PATTERN). these environments do not work through the Go version or its compatibility runtime with taito.yaml; --write needs --accept-lost-environments
+  environments: left out f-*, h-*: only the generic files of the 1.x project template (scripts/taito/config/main.sh) set them up, as environments of their own that taito_environments does not list, and the project has no settings of its own for them; add them with --include-template-patterns
   sections: the Go commands read typed sections that the migration does not write; add images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand. local inherits what you add to the base configuration, that of dev, other than the sections that environments.local sets to null. A remote secret or database that you add to the base, which dev shares, is one that local refuses, even with --env local, so that local never uses those of dev: give local its own under environments.local, such as a file entry for a secret. A command without --env never reaches a remote provider: it asks for --env instead. Override under environments.local what local has of its own, such as a local database. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
   taito_default_password: kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default password of local services and generated local secrets, which the runtime and Compose files read. taito-config.sh sets it to a literal, and taito.yaml is committed, so it must never be a real password
   taito_state_path: made relative to the project directory; check that the plugins that read it run there
-Warning: scripts/taito/config/main.sh set up environments by name that the migration could not convert to patterns; see the review notes.
 ```
 
 Other review notes cover settings that the script unsets, output that the
@@ -511,12 +513,31 @@ and compares the variables that `taito.yaml` exports with those that
 - the prefix does not end in `-`, `.` or `_`, or the script tests more than
   five patterns.
 
-A `environments.PATTERN` review note gives the reason. The Go version and its
+An `environments.PATTERN` review note gives the reason. The Go version and its
 compatibility runtime refuse an environment that `taito.yaml` neither
 defines nor matches, so such environments stop working once `taito.yaml`
 exists. That is why `--write` refuses to write it unless you pass
 `--accept-lost-environments`. Write the pattern by hand instead, or keep
 running those environments with Taito CLI 1.x.
+
+#### Patterns of the project template
+
+The generic files of the 1.x project templates, under `scripts/taito/config/`,
+test environment names that many projects never use, such as the `f-*`
+(feature branch) and `h-*` (hotfix branch) environments of
+full-stack-template. The migration leaves out a pattern when nothing but those
+files sets it up:
+
+- its environments are environments of their own, not one of
+  `taito_environments` (`pr-*` runs as `dev`, so it stays);
+- no other sourced file tests the pattern;
+- its sample names source no file that the migrated environments do not
+  source, such as `scripts/taito/env-pr.sh`.
+
+A review note names the patterns that were left out. They do not count as lost
+environments, so `--write` needs no `--accept-lost-environments` for them. If
+the project uses such environments, add `--include-template-patterns` to
+convert them like the others.
 
 ### The compose section
 

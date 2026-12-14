@@ -34,6 +34,9 @@ type migrateOptions struct {
 	// acceptLost writes taito.yaml although it loses environments that
 	// taito-config.sh sets up by name.
 	acceptLost bool
+	// templatePatterns also converts the environment patterns that only the
+	// generic files of the 1.x project template set up, such as f-*.
+	templatePatterns bool
 	// userDefaults migrates ~/.taito/taito-config.sh to
 	// ~/.taito/defaults.yaml instead of a project.
 	userDefaults bool
@@ -788,7 +791,10 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 
 	evaluator := project.LegacyEvaluator{File: path, Home: home, UserConfig: !options.alone,
 		Path: os.Getenv("PATH"), Runner: runner, Timeout: time.Minute}
-	migration, err := project.MigrateLegacy(ctx, evaluator, options.environments)
+	migration, err := project.MigrateLegacy(ctx, evaluator, project.MigrateOptions{
+		Environments:     options.environments,
+		TemplatePatterns: options.templatePatterns,
+	})
 
 	if err != nil {
 		return err

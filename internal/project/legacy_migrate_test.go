@@ -411,7 +411,7 @@ func TestMigrateLegacyProject(t *testing.T) {
 		Path:       os.Getenv("PATH"),
 		Timeout:    time.Minute,
 	}
-	migration, err := MigrateLegacy(context.Background(), evaluator, nil)
+	migration, err := MigrateLegacy(context.Background(), evaluator, MigrateOptions{})
 
 	if err != nil || migration.Problem != nil {
 		t.Fatalf("migrate: %v, %v\n%s", err, migration.Problem, migration.YAML)

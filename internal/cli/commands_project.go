@@ -131,7 +131,10 @@ func (app *App) configCommands() []*cobra.Command {
 				"With --verbose and TAITO_DEBUG=1 it also prints the commands that evaluate taito-config.sh.\n\n" +
 				"Environments that taito-config.sh sets up by name, such as pr-123 for pull requests, become\n" +
 				"patterns, such as pr-*, when the migration finds the logic and taito.yaml reproduces what\n" +
-				"taito-config.sh exports for two sample names; the report lists the rest.\n\n" +
+				"taito-config.sh exports for two sample names; the report lists the rest. Patterns that only\n" +
+				"the generic files of the 1.x project template set up, as environments of their own, such as\n" +
+				"the f-* and h-* branch environments of full-stack-template, are left out unless\n" +
+				"--include-template-patterns is given.\n\n" +
 				"Migrate prints taito.yaml to stdout and a report to stderr. --write writes taito.yaml next to\n" +
 				"taito-config.sh instead. It refuses to replace an existing file without --force, and to write\n" +
 				"one that loses environments set up by name, which it could not convert, without\n" +
@@ -164,6 +167,12 @@ func (app *App) configCommands() []*cobra.Command {
 					"accept-lost-environments",
 					false,
 					"with --write, write taito.yaml although environments that taito-config.sh sets up by name stop working",
+				)
+				flags.BoolVar(
+					&migrate.templatePatterns,
+					"include-template-patterns",
+					false,
+					"also convert the environment patterns that only the 1.x project template sets up, such as f-* and h-*",
 				)
 				flags.BoolVar(&migrate.alone, "no-user-config", false,
 					"do not source ~/.taito/taito-config.sh first")

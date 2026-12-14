@@ -67,6 +67,7 @@ project uses.
 | `secrets`      | Where each secret is stored.                                    | `taito-go secret`, databases, tasks, plugins    |
 | `images`       | Container images to build with Docker Bake and to promote.      | `taito-go image`                                |
 | `deployments`  | Terraform modules, Helm releases, workflows and their lifecycle | `taito-go deploy`, `taito-go environment`, Helm |
+| `variables`    | Values that the files of the project read, by name.             | Compose files, tasks, plugins, Terraform, Helm  |
 | `tasks`        | Project commands.                                               | `taito-go task`                                 |
 | `plugins`      | Plugin manifests and their settings.                            | Tasks, workflows and hooks of plugins           |
 | `links`        | URLs of the project.                                            | `taito-go links`, `taito-go open`               |

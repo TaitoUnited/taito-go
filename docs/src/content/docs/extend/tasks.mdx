@@ -136,6 +136,12 @@ the variable is `local`. When `taito.yaml` sets [`name`](/reference/config/name/
 the task also gets it in `TAITO_PROJECT`. A task that runs in a Docker `image`
 gets both variables in the container.
 
+A task also gets the [variables](/concepts/variables/) of `taito.yaml` and
+the other
+[values that Taito provides](/concepts/variables/#values-that-taito-provides),
+such as `TAITO_DATABASE_APP_HOST`, as environment variables, on the host and
+in a container. They win over variables of the same name in your shell.
+
 A task command is not a shell command line, so start a shell to use the
 variable in arguments:
 

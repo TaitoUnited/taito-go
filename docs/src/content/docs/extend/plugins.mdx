@@ -399,7 +399,11 @@ handler files; see
 
 ## The step protocol
 
-Taito runs a step, command or hook with two environment variables.
+Taito runs a step, command or hook with two environment variables of its
+own. The executable also gets the [variables](/concepts/variables/) of
+`taito.yaml` and the
+[values that Taito provides](/concepts/variables/#values-that-taito-provides),
+such as `TAITO_ENV` and `TAITO_PROJECT`, in its environment.
 
 `TAITO_CONTEXT` names a JSON file that describes the command:
 

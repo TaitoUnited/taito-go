@@ -77,6 +77,13 @@ func shortApp(t *testing.T, config string, files ...string) *App {
 	return &App{Dir: directory}
 }
 
+// pendingCommand reports whether a command that a pending row of the
+// table names is still missing. The tests of what such a form does until
+// then are skipped once the command exists.
+func pendingCommand(command string) bool {
+	return findCommand(newRoot(&App{}), strings.Fields(command)) == nil
+}
+
 func TestShortCommands(t *testing.T) {
 	for _, test := range []struct{ args, want string }{
 		{"start", "compose start"},
@@ -193,7 +200,7 @@ func TestShortCommands(t *testing.T) {
 func TestShortCommandErrors(t *testing.T) {
 	for _, test := range []struct{ args, want string }{
 		{"start:dev", "takes no other environment"},
-		{"down:dev", "takes no other environment"},
+		{"stop:prod", "takes no other environment"},
 		{"down:server", "down takes no target"},
 		{"restart:nope:dev", `"nope" is not a target of kubernetes or cloudRun`},
 		{"logs:server:dev:prod", "more than a target and an environment"},
@@ -222,7 +229,6 @@ func TestShortCommandErrors(t *testing.T) {
 		{"test:a:b", `"b" is not an environment`},
 		{"env merge:dev", "merge the branch of one environment into the next with git"},
 		{"env-merge:dev", "there is no env merge in this version"},
-		{"secret export:dev", "taito-go secret read --env ENV NAME > FILE"},
 		{"secret copy:dev", "taito-go secret read --env SOURCE NAME | taito-go secret write --env TARGET NAME"},
 		{"trouble", "run taito-go doctor"},
 	} {
@@ -233,6 +239,25 @@ func TestShortCommandErrors(t *testing.T) {
 
 		if !translated || !errors.As(err, &usage) || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%q: %v, %v; want %q", test.args, translated, err, test.want)
+		}
+	}
+
+	// The forms whose commands are not built yet.
+	for form, test := range map[string]struct{ command, want string }{
+		"down:dev":          {"environment down", "takes no other environment"},
+		"secret export:dev": {"secret export", "taito-go secret read --env ENV NAME > FILE"},
+	} {
+		if !pendingCommand(test.command) {
+			continue
+		}
+
+		app := shortApp(t, shortConfig)
+
+		if _, translated, err := app.shortCommand(
+			newRoot(app),
+			strings.Fields(form),
+		); !translated || err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%q: %v, %v; want %q", form, translated, err, test.want)
 		}
 	}
 
@@ -542,7 +567,10 @@ func TestShortFormsInHelp(t *testing.T) {
 	out := invoke(t, "", "--help")
 
 	for _, form := range shortform.Forms {
-		if _, retired := shortform.FindRetired(form.Key()); retired {
+		if !slices.ContainsFunc(
+			form.Runs,
+			func(run shortform.Run) bool { return !pendingCommand(run.Command) },
+		) {
 			continue
 		}
 
@@ -563,10 +591,15 @@ func TestShortFormsInHelp(t *testing.T) {
 		}
 	}
 
-	for _, unwanted := range []string{"secret export", "legacy section", "environment down"} {
-		if strings.Contains(out.stdout, unwanted) {
+	// A pending row is left out until its command exists.
+	for _, unwanted := range []string{"secret export", "environment down"} {
+		if pendingCommand(unwanted) && strings.Contains(out.stdout, unwanted) {
 			t.Errorf("root help has %q", unwanted)
 		}
+	}
+
+	if strings.Contains(out.stdout, "legacy section") {
+		t.Errorf("root help names the legacy section: %s", out.stdout)
 	}
 
 	out = invoke(t, "", "database", "migrate", "deploy", "--help")
@@ -902,6 +935,11 @@ func TestShortCompletion(t *testing.T) {
 			"secret show", "down:dev", "restart:dev", "kill:server", "secret export:dev", "config", "deploy",
 			"status:pr-1",
 		} {
+			if line == "down:dev" && !pendingCommand("environment down") ||
+				line == "secret export:dev" && !pendingCommand("secret export") {
+				continue
+			}
+
 			if slices.Contains(lines, line) {
 				t.Errorf("autocomplete %q suggests %q", prefix, line)
 			}
@@ -948,6 +986,10 @@ func TestShortCompletionOfAComposeServer(t *testing.T) {
 	}
 
 	for _, unwanted := range []string{"start:dev", "down:dev", "logs:web:dev", "down:web:prod", "status:dev"} {
+		if unwanted == "down:dev" && !pendingCommand("environment down") {
+			continue
+		}
+
 		if slices.Contains(lines, unwanted) {
 			t.Errorf("suggests %q", unwanted)
 		}
@@ -1030,5 +1072,56 @@ func TestPreferOwnLauncher(t *testing.T) {
 
 	if got := run(binary, path); got != path {
 		t.Errorf("without the runtime: %s", got)
+	}
+}
+
+// In a project with a legacy section, what is no Go command and no short
+// form that expands still goes to the compatibility runtime, and a short
+// form that expands runs its Go command.
+func TestRuntimeFallbackWithALegacySection(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The runtime changes the working directory of the process to that of
+	// the project; the test puts it back.
+	t.Chdir(root)
+	t.Setenv("TAITO_LEGACY_ROOT", root)
+	t.Setenv("TAITO_GO_CONTAINER_RUNNER", "")
+
+	legacy := shortConfig + "legacy:\n  plugins: [docker-compose]\n"
+
+	for _, args := range [][]string{
+		{"xyzzy"},
+		{"artifact", "release:server:dev", "1.0.0"},
+		// Short forms that do not expand: a task that the project lacks,
+		// a target that the environment lacks, and a retired name.
+		{"init"},
+		{"restart:nope:dev"},
+		{"trouble"},
+		{"secret", "export:dev"},
+	} {
+		out := invoke(t, legacy, args...)
+
+		var usage UsageError
+
+		// The runtime starts by reading its configuration with Bash, which
+		// the runner of the test records instead of running.
+		if errors.As(out.err, &usage) || len(out.runner.Calls) == 0 ||
+			!strings.Contains(
+				strings.Join(out.runner.Calls[0].Arguments, " "),
+				filepath.Join("legacy", "src")+string(filepath.Separator),
+			) {
+			t.Errorf("%v: %v, calls %+v", args, out.err, out.runner.Calls)
+		}
+	}
+
+	out := invoke(t, legacy, "--plan", "db", "connect:dev")
+
+	if out.err != nil || !strings.Contains(out.stdout, "psql -h 127.0.0.1") ||
+		len(out.runner.Calls) != 0 {
+		t.Errorf("db connect:dev: %v\n%s", out.err, out.stdout)
 	}
 }

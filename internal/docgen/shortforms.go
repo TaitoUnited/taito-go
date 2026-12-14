@@ -207,6 +207,14 @@ func shortForms(root *cobra.Command) string {
 	var retired [][]string
 
 	for _, command := range shortform.RetiredCommands {
+		// A form whose command exists by now is no longer gone.
+		if form, found := shortform.Find(shortform.Key(strings.Fields(command.Name))); found &&
+			slices.ContainsFunc(form.Runs, func(run shortform.Run) bool {
+				return documented(root, run.Command) != nil
+			}) {
+			continue
+		}
+
 		retired = append(retired, []string{
 			codeCell(rootName + " " + command.Name), cell(sentence(command.Instead)),
 		})

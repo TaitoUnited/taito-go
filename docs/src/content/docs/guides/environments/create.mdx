@@ -164,7 +164,7 @@ deployments need, in this order:
 The secrets come first, because the database users get their passwords from
 them:
 
-```yaml title="taito.yaml" {4,7,13-14}
+```yaml title="taito.yaml" {4,7,14-15}
 secrets:
   manager-db-password:
     google: { project: acme-dev, name: acme-dev-manager-db-password }
@@ -176,6 +176,7 @@ secrets:
 databases:
   database:
     dialect: postgres
+    host: db.acme.example
     name: acme_dev
     create: true
     initFile: database/init.sql

@@ -99,10 +99,11 @@ has `passwordEnv` or `passwordSecret`; see
 database, as the user that owns it, for what must exist before the first
 migration: extensions, schemas, or a baseline:
 
-```yaml title="taito.yaml" {5}
+```yaml title="taito.yaml" {6}
 databases:
   app:
     dialect: postgres
+    host: 127.0.0.1
     name: example
     initFile: database/init.sql
 ```
@@ -117,10 +118,11 @@ database before its workflow when the server does not have it, with its
 users and its `initFile`, and `taito-go environment destroy --databases`
 drops it:
 
-```yaml title="taito.yaml" {5}
+```yaml title="taito.yaml" {6}
 databases:
   app:
     dialect: postgres
+    host: 127.0.0.1
     name: example
     create: true
 ```

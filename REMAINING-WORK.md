@@ -604,11 +604,17 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   version is not applied (`initFile` covers `db.sql`). `config migrate`
   writes `passwordSecret` of the database for the role that the commands
   connect as, and `connectPasswordSecret` for the other roles with a
-  mapped secret; it gives no role a `passwordSecret` and no database
-  `create`, as the users and databases of a Bash project exist, so apply
-  creates nothing in a migrated project until they are added (Phase D
-  decides what it writes for pattern environments such as `pr-*`, whose
-  databases CI creates). Tried against local PostgreSQL and MySQL only: on
+  mapped secret; it gives no role a `passwordSecret`, as the users of a
+  Bash project exist, but it writes `create: true` where the Bash
+  configuration had it. So in a migrated project apply checks for the
+  database as the manager, creates it as the manager when it is missing,
+  and creates no users: in a new environment, where the manager does not
+  exist yet, the check fails and apply stops with a message that names
+  `--skip-databases` (seen in the plan of the fluxio-itp copy; Phase D
+  decides whether migrate writes `masterUser` and managed roles for the
+  environments that apply creates, such as `pr-*`). `environment apply` of
+  a migrated project also asks for, or in CI/CD fails on, each `manual` or
+  `file` secret that has no value yet; `--skip-secrets` leaves them out. Tried against local PostgreSQL and MySQL only: on
   managed servers (Cloud SQL, RDS, Azure) the administrator may lack what
   the statements need, such as granting `pg_signal_backend` or dropping a
   role that owns objects elsewhere. MySQL passwords are sent as clear SQL

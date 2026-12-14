@@ -291,6 +291,12 @@ func writePlanBefore(out io.Writer, plan processPlan) error {
 			continue
 		}
 
+		if before.Proxy != "" {
+			if err := comment("proxy: %s", before.Proxy); err != nil {
+				return err
+			}
+		}
+
 		if err := comment("the check, which prints 1 when the database exists"); err != nil {
 			return err
 		}

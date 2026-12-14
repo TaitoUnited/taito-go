@@ -205,9 +205,10 @@ export default defineConfig({
 - **`add`** connects to no database, so its task gets no connection.
 
 A task that runs in a Compose service, with
-[`compose`](/extend/tasks/#run-a-task-in-a-compose-service), reaches a local
-database by its `host` and `port` settings, inside the network of the
-containers:
+[`compose`](/extend/tasks/#run-a-task-in-a-compose-service), gets the `host`
+and `port` settings of a database with a `local` proxy, the address of the
+database inside the network of the containers, instead of the published
+port on this computer:
 
 ```yaml title="taito.yaml"
 tasks:

@@ -45,7 +45,10 @@ type planBefore struct {
 	// Database is the name of the database target, Check the command that
 	// tells whether the database exists, Create the commands that run
 	// when it does not, and Update those that run when it does.
+	// Proxy describes the proxy that the commands of a database run
+	// through, when it has one.
 	Database string            `json:"database,omitempty"`
+	Proxy    string            `json:"proxy,omitempty"`
 	Check    *process.Command  `json:"check,omitempty"`
 	Create   []process.Command `json:"create,omitempty"`
 	Update   []process.Command `json:"update,omitempty"`
@@ -178,6 +181,7 @@ func (app *App) planPreparation(
 			Description: fmt.Sprintf("create database %q unless it exists", db.Name),
 			Skip:        skipDatabasesOption,
 			Database:    alias,
+			Proxy:       proxyPlan(db),
 		}
 
 		check, err := providers.DatabaseLifecycle(ctx, config, alias, "exists", false)

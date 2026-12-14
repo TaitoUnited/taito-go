@@ -540,9 +540,11 @@ func (app *App) migrateCommand() *cobra.Command {
 			"each command that the tool has, as in 'migrate: {deploy: db-migrate, status: db-status}'. A command\n"+
 			"with a task runs the task instead of Sqitch, with the arguments after TARGET appended to its\n"+
 			"command.\n\n"+
+			"Migrations connect as the manager, the owner of the database, when roles.manager names a user\n"+
+			"with a password setting, and otherwise as the user of the other database commands.\n\n"+
 			"The task gets the connection settings of the database in its environment:\n"+
 			"TAITO_DATABASE_DIALECT, TAITO_DATABASE_HOST, TAITO_DATABASE_PORT, TAITO_DATABASE_NAME and\n"+
-			"TAITO_DATABASE_USER, and when the database has a passwordEnv or passwordSecret also\n"+
+			"TAITO_DATABASE_USER, and when that user has a passwordEnv or passwordSecret also\n"+
 			"TAITO_DATABASE_PASSWORD and TAITO_DATABASE_URL, a connection URL such as\n"+
 			"postgres://USER:PASSWORD@HOST:PORT/NAME. The password is never an argument, and plans and traces\n"+
 			"do not show it. Like the other database commands, migrate starts the cloudSQL, kubernetes or ssh\n"+
@@ -659,8 +661,7 @@ func (app *App) runMigration(
 	if operation != "add" {
 		var err error
 
-		if connection, err = app.providers().
-			DatabaseConnection(cmd.Context(), config, alias, !app.plan); err != nil {
+		if connection, err = app.migrationConnection(cmd.Context(), config, alias); err != nil {
 			return err
 		}
 	}
@@ -696,6 +697,25 @@ func (app *App) runMigration(
 	})
 }
 
+// migrationConnection returns the connection of the migrations of a
+// database: as the manager, the owner of the database, when roles.manager
+// names a user with a password setting, and otherwise as the user of the
+// other database commands. A plan needs no password: it never prints one.
+func (app *App) migrationConnection(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+) (database.Connection, error) {
+	manager := config.Databases[alias].Roles.Manager
+	user := ""
+
+	if env, secret := manager.Password(); manager.User != "" && (env != "" || secret != "") {
+		user = manager.User
+	}
+
+	return app.providers().DatabaseConnectionAs(ctx, config, alias, user, !app.plan)
+}
+
 // runMigrationTask runs the task that migrate names for a command of
 // database migrate, with the connection settings of the database in its
 // environment and the proxy of the database running.
@@ -720,9 +740,7 @@ func (app *App) runMigrationTask(
 		return app.runTask(cmd.Context(), plan)
 	}
 
-	// A plan needs no password: it never prints one.
-	connection, err := app.providers().
-		DatabaseConnection(cmd.Context(), config, alias, !app.plan)
+	connection, err := app.migrationConnection(cmd.Context(), config, alias)
 
 	if err != nil {
 		return err

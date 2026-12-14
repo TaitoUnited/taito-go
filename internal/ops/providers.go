@@ -486,7 +486,8 @@ var mysqlOptionFile = database.MySQLOptionFile
 // the database commands when user is empty. A user other than that one
 // connects with the password setting of the role in roles whose user it
 // is, or without a password, which the client then asks for: the password
-// settings of the database are those of its own user.
+// settings of the database are those of its own user, who without them
+// has those of its role too.
 func (providers Providers) DatabaseConnectionAs(
 	ctx context.Context,
 	config project.Effective,
@@ -494,15 +495,18 @@ func (providers Providers) DatabaseConnectionAs(
 	credentials bool,
 ) (database.Connection, error) {
 	db := config.Databases[alias]
-	own := user == "" || user == db.ConnectionUser()
+	role, _ := db.Role(user)
+	env, secretName := role.Password()
+	// The user of the database commands has the password settings of the
+	// database, and without them those of its role.
+	own := user == "" || user == db.ConnectionUser() &&
+		(db.PasswordEnv != "" || db.PasswordSecret != "" || env == "" && secretName == "")
 	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && own)
 
 	if err != nil || own {
 		return connection, err
 	}
 
-	role, _ := db.Role(user)
-	env, secretName := role.Password()
 	connection.Credentials = database.Credentials{User: user}
 	connection.PasswordConfigured = env != "" || secretName != ""
 
@@ -741,7 +745,15 @@ func (providers Providers) DatabaseLifecycle(
 			owner.Credentials = roles.Admin.Credentials
 		}
 
-		return append(steps, request.Command(owner)), nil
+		step := request.Command(owner)
+
+		// The MySQL client reads the file on stdin, as database import
+		// gives it.
+		if db.Dialect == "mysql" {
+			step.Stdin = &lazyFile{path: request.File}
+		}
+
+		return append(steps, step), nil
 	}
 
 	if !managed {
@@ -918,4 +930,31 @@ func (providers Providers) kubernetesProxy(
 	}
 
 	return scope, workload, port + ":" + strconv.Itoa(settings.Port), nil
+}
+
+// lazyFile reads a file that it opens at the first read, so that a
+// command that never runs opens nothing.
+type lazyFile struct {
+	path string
+	file *os.File
+}
+
+func (lazy *lazyFile) Read(buffer []byte) (int, error) {
+	if lazy.file == nil {
+		file, err := os.Open(lazy.path)
+
+		if err != nil {
+			return 0, fmt.Errorf("open the SQL file of initFile: %w", err)
+		}
+
+		lazy.file = file
+	}
+
+	count, err := lazy.file.Read(buffer)
+
+	if err != nil {
+		_ = lazy.file.Close()
+	}
+
+	return count, err
 }

@@ -26,9 +26,11 @@
 # The Go version comes from release/go-version: docker/tools/build and the
 # workflow pass it. A build without it fails.
 ARG GO_VERSION
-ARG DEBIAN_VERSION=13
-ARG MYSQL_VERSION=8.4
 
+# The base images are pinned by digest, so that a build uses what was
+# reviewed and not what the tag points to that day. docker/tools/base-images
+# prints the current digests of the tags; update these before a release. The
+# golang image only builds taito and is chosen by release/go-version.
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION:?set-the-build-argument-GO_VERSION-from-release/go-version} AS build
 ARG TARGETOS TARGETARCH
 ARG TAITO_VERSION=development
@@ -45,11 +47,11 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
 # The MySQL client of Oracle, which has the --ssl-mode option that taito
 # uses. Oracle has Debian packages for amd64 only, so the programs come from
 # its image, which has both architectures.
-FROM mysql:${MYSQL_VERSION} AS mysql
+FROM mysql:8.4@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378 AS mysql
 
 # system is base without taito, so that a new taito does not install the
 # provider tools again.
-FROM debian:${DEBIAN_VERSION}-slim AS system
+FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS system
 ARG TARGETARCH
 # The versions of the tools. docker/tools/versions prints the installed
 # ones; keep the images of test/integration in step with these.

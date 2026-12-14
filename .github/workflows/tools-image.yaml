@@ -118,6 +118,22 @@ jobs:
         with:
           persist-credentials: false
 
+      # A release is built only from a commit of main: a tag on another
+      # commit, such as one of an unmerged branch, stops here.
+      - name: Check that the tag is on main
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" --jq .status)
+          case "${status}" in
+            identical | behind) ;;
+            *)
+              echo "::error::${GITHUB_REF_NAME} is not on main (compare status: ${status})"
+              exit 1
+              ;;
+          esac
+
       - name: Choose the version and the tags
         id: settings
         run: |

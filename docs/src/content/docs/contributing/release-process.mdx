@@ -166,14 +166,25 @@ tab: it uploads the archives as a workflow artifact and creates no release.
    git status --short   # prints nothing
    ```
 
-2. Check that `CHANGELOG.md` has the section of the version, and that the
+2. Check that the base images of the tools image are current. The Dockerfile
+   pins them by digest, so nothing updates them between releases:
+
+   ```sh
+   docker/tools/base-images
+   ```
+
+   Copy a digest that it reports as outdated into the `FROM` line of
+   `docker/tools/Dockerfile`, and commit that to `main` before the tag. The
+   release workflows refuse a tag that is not on `main`.
+
+3. Check that `CHANGELOG.md` has the section of the version, and that the
    release notes read well:
 
    ```sh
    release/release-notes 1.0.0-preview.1
    ```
 
-3. Run the checks of [Testing](/contributing/testing/), and build and try
+4. Run the checks of [Testing](/contributing/testing/), and build and try
    the archives as in [Build and package](#build-and-package), with the
    version of the tag:
 
@@ -183,7 +194,7 @@ tab: it uploads the archives as a workflow artifact and creates no release.
    ./test/github-action /tmp/taito-release 1.0.0-preview.1
    ```
 
-4. To publish the tools image with the release, set the repository variable
+5. To publish the tools image with the release, set the repository variable
    `PUBLISH_TOOLS_IMAGE` to `true` under Settings, Secrets and variables,
    Actions, Variables, or with the GitHub CLI:
 

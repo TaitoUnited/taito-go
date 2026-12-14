@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Prints the base images of docker/tools/Dockerfile with the digest that
+# each tag has now, and whether the Dockerfile pins that digest. Run it
+# before a release and copy a new digest into the FROM line.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+status=0
+
+while read -r image; do
+  tag=${image%@*}
+  pinned=${image#*@}
+  current=$(docker buildx imagetools inspect "${tag}" --format '{{.Manifest.Digest}}')
+
+  if [[ "${pinned}" == "${current}" ]]; then
+    echo "current   ${tag}@${current}"
+  else
+    echo "outdated  ${tag}@${current} (the Dockerfile pins ${pinned})"
+    status=1
+  fi
+done < <(sed -n 's/^FROM \([^ ]*@sha256:[0-9a-f]*\).*/\1/p' Dockerfile)
+
+exit "${status}"

@@ -352,6 +352,27 @@ A `taito_environments` whose order differs from the sorted environments of
 `taito.yaml` also stays, because commands such as `env merge` follow its
 order.
 
+Lists of words keep their words but not the layout of `taito-config.sh`.
+Settings such as `taito_secrets`, `taito_cicd_secrets`, `taito_containers` and
+`taito_buckets` lose their leading line break and indentation: a single word
+stands on its own, a list written on several lines gets one word a line, and a
+list on one line gets one space between its words. The runtime, the plugins and
+the Go handlers split these settings into words, so they read the same list.
+
+```yaml
+legacy:
+  variables:
+    taito_buckets: bucket
+    taito_cicd_secrets: |
+      orders-dev-db-mgr.password
+      orders-dev-token.secret
+```
+
+A list keeps its layout when a project file reads it, or when a new layout
+would change which targets `taito::skip_if_not` of a 1.x extension finds in it.
+Settings whose lines matter, such as `link_urls` and `taito_secret_hints`, are
+always kept as they are.
+
 The migration drops:
 
 - settings that only the configuration reads, such as the `default_*`

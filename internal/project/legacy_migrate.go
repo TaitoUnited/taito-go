@@ -767,7 +767,7 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 		values := make(map[string]any, len(variables))
 
 		for name, value := range variables {
-			values[name] = value
+			values[name] = m.tidyList(name, value)
 		}
 
 		legacy["variables"] = values
@@ -1333,7 +1333,7 @@ func (m *migrator) verify(data []byte, kept, samples map[string]map[string]strin
 				strings.Join(listed, " "), strings.Join(m.listed, " ")), environment)
 		}
 
-		for _, found := range exportProblems(exported, kept[environment], removed[environment]) {
+		for _, found := range exportProblems(exported, kept[environment], removed[environment], m.tidied) {
 			m.note(NoteReview, found[0], found[1], environment)
 		}
 	}
@@ -1349,7 +1349,7 @@ func (m *migrator) verify(data []byte, kept, samples map[string]map[string]strin
 				break
 			}
 
-			if found := exportProblems(exported, samples[name], removed[sample.pattern]); len(found) > 0 {
+			if found := exportProblems(exported, samples[name], removed[sample.pattern], m.tidied); len(found) > 0 {
 				names := make([]string, len(found))
 
 				for index, problem := range found {
@@ -1370,8 +1370,10 @@ func (m *migrator) verify(data []byte, kept, samples map[string]map[string]strin
 // exportProblems compares the settings that taito.yaml exports for an
 // environment with want, those of taito-config.sh, and returns each that
 // differs with the problem. removed are the plugins that moved from
-// legacy.plugins to plugins.
-func exportProblems(exported, want map[string]string, removed []string) [][2]string {
+// legacy.plugins to plugins, and tidied tells which word lists the
+// migration wrote without the layout of taito-config.sh: they need only
+// split into the same words.
+func exportProblems(exported, want map[string]string, removed []string, tidied func(string) bool) [][2]string {
 	var problems [][2]string
 
 	lists := []string{"taito_plugins", "taito_databases"}
@@ -1386,7 +1388,7 @@ func exportProblems(exported, want map[string]string, removed []string) [][2]str
 			if !slices.Equal(plugins, strings.Fields(value)) {
 				problems = append(problems, [2]string{name, "taito.yaml exports a different plugin list"})
 			}
-		case slices.Contains(lists, name) && slices.Equal(strings.Fields(want[name]), strings.Fields(value)):
+		case (slices.Contains(lists, name) || tidied(name) && found) && slices.Equal(strings.Fields(want[name]), strings.Fields(value)):
 		case !found && want[name] == "":
 		case !found:
 			problems = append(problems, [2]string{name, "taito.yaml does not export this setting"})

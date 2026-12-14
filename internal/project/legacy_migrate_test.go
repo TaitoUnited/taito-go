@@ -455,6 +455,16 @@ func TestMigrateLegacyProject(t *testing.T) {
 		}
 	}
 
+	// The word lists lose the line breaks and indentation of
+	// taito-config.sh: taito_secrets has a secret a line, and the bucket of
+	// " bucket " stands on its own.
+	for _, line := range []string{"    taito_buckets: bucket\n", "    taito_secrets: |\n      orders-dev-db-app.password:random\n" +
+		"      orders-dev-db-mgr.password:random\n      orders-dev-session.secret:random\n"} {
+		if !strings.Contains(string(migration.YAML), line) {
+			t.Errorf("taito.yaml lacks %q:\n%s", line, migration.YAML)
+		}
+	}
+
 	if !strings.Contains(string(migration.YAML), "taito_default_password: secret1234") {
 		t.Errorf("taito.yaml lacks taito_default_password:\n%s", migration.YAML)
 	}
@@ -525,6 +535,12 @@ func TestMigrateLegacyProject(t *testing.T) {
 				if !sameLinkURLs(exported[name], value) {
 					t.Errorf("%s: %s = %q, shell %q", environment, name, exported[name], value)
 				}
+			case isWordList(name):
+				// The migration writes word lists tidily: the runtime and the
+				// handlers split them into the same words.
+				if _, found := exported[name]; !found || !slices.Equal(strings.Fields(exported[name]), strings.Fields(value)) {
+					t.Errorf("%s: %s = %q, shell %q", environment, name, exported[name], value)
+				}
 			case name == "taito_state_path":
 				if exported[name] != "state/"+environment {
 					t.Errorf("%s: %s = %q", environment, name, exported[name])
@@ -586,6 +602,12 @@ func TestMigrateLegacyProject(t *testing.T) {
 	checkRemoteSectionsAddedLater(t, root, migration.YAML)
 }
 
+// isWordList tells whether the migration may write a setting tidily.
+func isWordList(name string) bool {
+	_, found := wordLists[name]
+	return found
+}
+
 // checkPatternEnvironment compares what taito.yaml exports for pr-123, a
 // name that neither sample of the migration used, with what the shell
 // produces for it.
@@ -629,6 +651,10 @@ func checkPatternEnvironment(t *testing.T, file File, evaluator LegacyEvaluator,
 			}
 		case name == "link_urls":
 			if !sameLinkURLs(exported[name], value) {
+				t.Errorf("pr-123: %s = %q, shell %q", name, exported[name], value)
+			}
+		case isWordList(name):
+			if _, found := exported[name]; !found || !slices.Equal(strings.Fields(exported[name]), strings.Fields(value)) {
 				t.Errorf("pr-123: %s = %q, shell %q", name, exported[name], value)
 			}
 		case name == "taito_state_path":

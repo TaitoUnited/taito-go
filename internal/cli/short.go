@@ -694,10 +694,39 @@ func cmpOr(value, fallback string) string {
 	return `"` + value + `"`
 }
 
+// defaultTargets are the targets that a form without one in its address
+// chooses from: the databases, or the workflows. When the project has
+// several workflows, those that deployments.lifecycle gives to the
+// environment commands are left out, so that deploy:dev runs the one
+// workflow that is not the apply, down or destroy of the environment.
+func defaultTargets(form shortform.Form, config project.Effective) []string {
+	names := shortTargets(form.Target, config)
+
+	if form.Target != shortform.Workflow || len(names) < 2 {
+		return names
+	}
+
+	deployed := slices.DeleteFunc(slices.Clone(names), func(name string) bool {
+		for _, workflow := range config.Deployments.Lifecycle {
+			if workflow == name {
+				return true
+			}
+		}
+
+		return false
+	})
+
+	if len(deployed) == 1 {
+		return deployed
+	}
+
+	return names
+}
+
 // onlyTarget returns the target of a form without one in its address: the
 // only database or workflow of the project.
 func onlyTarget(form shortform.Form, env string, config project.Effective) (string, error) {
-	names := shortTargets(form.Target, config)
+	names := defaultTargets(form, config)
 	kind := strings.TrimPrefix(kindLabel(form.Target), "a ")
 
 	switch len(names) {
@@ -1310,7 +1339,7 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 			}
 
 			// The only database or workflow needs no name.
-			if form.DefaultTarget && len(targets) == 2 {
+			if form.DefaultTarget && len(defaultTargets(form, env.config)) == 1 {
 				targets = targets[:1]
 			}
 
@@ -1337,7 +1366,7 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 				case target == "" && takes == targetRequired && !form.DefaultTarget && env.name != "":
 					continue
 				case target == "" && form.DefaultTarget && takes == targetRequired &&
-					len(shortTargets(form.Target, env.config)) != 1:
+					len(defaultTargets(form, env.config)) != 1:
 					continue
 				}
 

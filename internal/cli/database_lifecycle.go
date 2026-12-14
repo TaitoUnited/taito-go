@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -17,7 +18,7 @@ import (
 const confirmHelp = "It asks for confirmation unless --yes is given; without a terminal, --yes is required."
 
 func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Command {
-	var yes bool
+	var yes, drop bool
 
 	return app.command(spec{
 		use:     use,
@@ -28,15 +29,26 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 		targets: databaseTargets,
 		flags: func(flags *pflag.FlagSet) {
 			flags.BoolVar(&yes, "yes", false, "confirm the change without asking")
+
+			if strings.HasPrefix(use, "users ") {
+				flags.BoolVar(&drop, "drop", false,
+					"drop the users instead, once their database is dropped")
+			}
 		},
 		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 			alias := args[0]
 			providers := app.providers()
+			operation := cmd.Name()
+
+			if drop {
+				operation = "drop-users"
+			}
+
 			steps, err := providers.DatabaseLifecycle(
 				cmd.Context(),
 				config,
 				alias,
-				cmd.Name(),
+				operation,
 				false,
 			)
 
@@ -57,9 +69,16 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 
 				change := fmt.Sprintf("%s database %q at %s", cmd.Name(), db.Name, address)
 
-				if cmd.Name() == "users" {
+				switch operation {
+				case "users":
 					change = fmt.Sprintf(
 						"create or update the users of database %q at %s",
+						db.Name,
+						address,
+					)
+				case "drop-users":
+					change = fmt.Sprintf(
+						"drop the users of database %q at %s",
 						db.Name,
 						address,
 					)
@@ -70,7 +89,7 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				}
 			}
 
-			steps, err = providers.DatabaseLifecycle(cmd.Context(), config, alias, cmd.Name(), true)
+			steps, err = providers.DatabaseLifecycle(cmd.Context(), config, alias, operation, true)
 
 			if err != nil {
 				return err

@@ -226,7 +226,11 @@ func (app *App) databaseCommand() *cobra.Command {
 				"or passwordSecret, or gives existing ones their passwords, and grants them their privileges on the\n"+
 				"database again, as create does, without creating the database. Run it after rotating a password,\n"+
 				"or after adding a role to a database that exists. The privileges reach the tables, sequences and\n"+
-				"functions that exist, and those that the manager creates later. It drops no users. "+confirmHelp,
+				"functions that exist, and those that the manager creates later.\n\n"+
+				"--drop drops the users instead, as masterUser, or as the user of the target without one: run it\n"+
+				"after '"+rootName+" database drop', when no other database uses the users. PostgreSQL refuses to drop\n"+
+				"a user that still owns objects or has privileges in another database. Users that a role no longer\n"+
+				"names are not Taito's to find: drop them with the SQL client. "+confirmHelp,
 			app.databaseLifecycleCommand(
 				"users TARGET",
 				"Create or update the users of a database",
@@ -235,6 +239,8 @@ func (app *App) databaseCommand() *cobra.Command {
 					rootName+" database users --env dev database",
 					"# Show the commands without running them",
 					rootName+" database users --env dev --plan database",
+					"# Drop the users of a database that is dropped",
+					rootName+" database users --env pr-12 --drop database",
 				),
 			),
 		),

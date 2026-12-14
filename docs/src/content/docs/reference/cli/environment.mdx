@@ -12,6 +12,7 @@ Each command runs the workflow that `deployments.lifecycle` maps it to, with the
 | Command | What it does | Supports |
 | --- | --- | --- |
 | [`taito-go environment apply`](#taito-go-environment-apply) | Create or update an environment. | plan |
+| [`taito-go environment down`](#taito-go-environment-down) | Remove what is deployed of an environment. | plan |
 | [`taito-go environment destroy`](#taito-go-environment-destroy) | Remove an environment. | plan |
 | [`taito-go environment init`](#taito-go-environment-init) | Prepare an environment. | plan |
 | [`taito-go environment output`](#taito-go-environment-output) | Print the outputs of an environment. | plan, JSON |
@@ -29,6 +30,12 @@ taito-go environment apply
 
 Apply runs the workflow that `deployments.lifecycle.apply` names, usually Terraform modules and Helm releases that create or update the infrastructure and deployments of the environment.
 
+Before the workflow, apply prepares what the workflow and the deployments need, in this order:
+
+1. Secrets. It generates a value for each secret with a generate setting that has none, like `taito-go secret generate --all`, and never changes a value that exists. A secret that needs an answer, such as a manual one, is asked for in a terminal; without one, and in CI/CD, apply fails before it stores anything, and tells how to store the value. `--skip-secrets` leaves the step out. 2. Databases. For each database with `create: true`, it creates the database when its server does not have it, like `taito-go database create`, which also runs its `initFile`, and otherwise creates or updates its users, like `taito-go database users`, when `roles.manager` has a password setting. The secrets come first because the users get their passwords from them. `--skip-databases` leaves the step out.
+
+Both run again safely: what exists is left as it is. In a terminal, apply asks before it generates secrets and before it creates a database, unless `--yes` is given; without a terminal and in CI/CD it goes on without asking. `--plan` lists the secrets with their methods and prints the database commands, and `--dry-run` tells what it would generate and create, and changes nothing.
+
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
 `--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
@@ -45,7 +52,9 @@ Runs the hooks of plugins that name `environment apply`, and the plugin steps wi
 | --- | --- | --- | --- | --- |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--skip-databases` | - | boolean | - | Do not create the databases with create, nor their users. |
+| `--skip-secrets` | - | boolean | - | Do not generate the values of the secrets that have none. |
+| `--yes` | - | boolean | - | Confirm generating secrets, creating databases and a workflow that destroys resources. |
 
 **Examples**
 
@@ -53,6 +62,48 @@ Runs the hooks of plugins that name `environment apply`, and the plugin steps wi
 taito-go environment apply --env dev
 # Preview the changes without applying them
 taito-go environment apply --env dev --dry-run
+# Show what apply would generate, create and run
+taito-go environment apply --env dev --plan
+# Only run the workflow
+taito-go environment apply --env dev --skip-secrets --skip-databases
+```
+
+## taito-go environment down
+
+Remove what is deployed of an environment.
+
+```sh
+taito-go environment down
+```
+
+Down runs the workflow that `deployments.lifecycle.down` names: steps that remove what a deployment put in the environment, such as `helm` uninstall for a release, `terraform destroy` for the module of a Cloud Run service, compose down on a server, or a task. The environment itself stays, with its infrastructure, secrets and databases, so that `taito-go deploy` brings it up again; to remove it all, use `taito-go environment destroy`.
+
+It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`, which a module may need to plan its destroy.
+
+`--dry-run` cannot preview a destroy or uninstall step and refuses a workflow that has one; `--plan` prints the commands instead.
+
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `environment down`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
+| `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+
+**Examples**
+
+```sh
+taito-go environment down --env pr-12
+# Confirm without a prompt, such as in the CI/CD job of a closed pull request
+taito-go environment down --env pr-12 --yes
+# Show the commands of the workflow
+taito-go environment down --env pr-12 --plan
 ```
 
 ## taito-go environment destroy
@@ -71,6 +122,8 @@ It always asks for confirmation first, whatever steps the workflow has, unless `
 
 Destroy leaves the secrets of the environment in their stores, so that applying the environment again finds them. `--secrets` deletes them too, once the workflow has succeeded, like `taito-go secret remove --all`: every secret of the environment except those that another environment has in the same store, such as the secrets of dev that pr-123 uses when pr-\* extends dev. The confirmation names the secrets that it deletes, and a note those that it keeps.
 
+Destroy leaves the databases too. `--databases` drops the databases with `create: true`, the ones that `taito-go environment apply` creates, once the workflow has succeeded and before the secrets go, like `taito-go database drop`: the data is lost. It keeps a database that another environment reaches too, and says so. `--database-users` also drops the users of roles that Taito created, those with a `passwordEnv` or `passwordSecret`; PostgreSQL refuses to drop a user that another database still uses, so leave it out when environments share their users.
+
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
@@ -81,6 +134,8 @@ Runs the hooks of plugins that name `environment destroy`, and the plugin steps 
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
+| `--database-users` | - | boolean | - | With `--databases`, also drop the users of roles that Taito created. |
+| `--databases` | - | boolean | - | Also drop the databases with create that no other environment reaches, after the workflow. |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
 | `--secrets` | - | boolean | - | Also delete the secrets of the environment that no other environment shares, after the workflow. |
@@ -92,8 +147,8 @@ Runs the hooks of plugins that name `environment destroy`, and the plugin steps 
 taito-go environment destroy --env dev
 # Confirm without a prompt, such as in CI/CD
 taito-go environment destroy --env dev --yes
-# Delete the secrets of the environment too
-taito-go environment destroy --env pr-12 --secrets
+# Delete the secrets of the environment and drop its databases too
+taito-go environment destroy --env pr-12 --secrets --databases
 ```
 
 ## taito-go environment init

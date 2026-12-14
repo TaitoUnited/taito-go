@@ -48,8 +48,14 @@ type processPlan struct {
 	Plugins []planPlugin `json:"plugins,omitempty"`
 	// PluginsFrom names the defaults file that lists the plugins, when
 	// taito.yaml does not.
-	PluginsFrom string            `json:"pluginsFrom,omitempty"`
-	Steps       []process.Command `json:"steps"`
+	PluginsFrom string `json:"pluginsFrom,omitempty"`
+	// Before is what environment apply does before the steps: the secrets
+	// that it generates when they have no value, and the databases that
+	// it creates when they do not exist. Workflow names the workflow of
+	// the steps.
+	Before   []planBefore      `json:"before,omitempty"`
+	Workflow string            `json:"workflow,omitempty"`
+	Steps    []process.Command `json:"steps"`
 	// Command is the command whose hooks the plugins are, for the text
 	// plan.
 	Command string `json:"-"`
@@ -190,6 +196,10 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 		return err
 	}
 
+	if err := writePlanBefore(out, plan); err != nil {
+		return err
+	}
+
 	for _, step := range plan.Steps {
 		if err := writePlanStep(out, step); err != nil {
 			return err
@@ -223,4 +233,90 @@ func variantNote(image, variant, reason string) string {
 	}
 
 	return toolsImageChoice{Image: image, Variant: variant, Reason: reason}.String()
+}
+
+// writePlanBefore prints what environment apply does before its workflow,
+// as comments in the order that it happens, with the commands of each
+// database: the check, and what runs when the database is missing and
+// when it exists.
+func writePlanBefore(out io.Writer, plan processPlan) error {
+	if len(plan.Before) == 0 {
+		return nil
+	}
+
+	comment := func(format string, args ...any) error {
+		text := newReport(out)
+		text.text(fmt.Sprintf("# "+format, args...))
+
+		return text.flush()
+	}
+
+	steps := func(commands []process.Command) error {
+		for _, step := range commands {
+			if err := writePlanStep(out, step); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+
+	for index, before := range plan.Before {
+		if err := comment(
+			"Before the workflow, %d: %s (leave out with %s)",
+			index+1,
+			before.Description,
+			before.Skip,
+		); err != nil {
+			return err
+		}
+
+		if before.Kind == "secrets" {
+			table := &ui.Table{Indent: "#   ", Tones: []ui.Tone{ui.Accent}}
+
+			for _, entry := range before.Secrets {
+				store := entry.Store
+
+				if entry.File != "" {
+					store = "file " + entry.File
+				}
+
+				table.Row(entry.Secret, entry.Method, store)
+			}
+
+			if err := ui.Write(out, table); err != nil {
+				return err
+			}
+
+			continue
+		}
+
+		if err := comment("the check, which prints 1 when the database exists"); err != nil {
+			return err
+		}
+
+		if err := steps([]process.Command{*before.Check}); err != nil {
+			return err
+		}
+
+		if err := comment("when it does not exist"); err != nil {
+			return err
+		}
+
+		if err := steps(before.Create); err != nil {
+			return err
+		}
+
+		if len(before.Update) > 0 {
+			if err := comment("when it exists"); err != nil {
+				return err
+			}
+
+			if err := steps(before.Update); err != nil {
+				return err
+			}
+		}
+	}
+
+	return comment("Workflow %s", plan.Workflow)
 }

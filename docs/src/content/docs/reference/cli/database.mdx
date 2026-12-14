@@ -347,7 +347,9 @@ Create or update the users of a database.
 taito-go database users TARGET
 ```
 
-Users creates the users of a database that has managed users, those of roles with a `passwordEnv` or `passwordSecret`, or gives existing ones their passwords, and grants them their privileges on the database again, as create does, without creating the database. Run it after rotating a password, or after adding a role to a database that exists. The privileges reach the tables, sequences and functions that exist, and those that the manager creates later. It drops no users. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
+Users creates the users of a database that has managed users, those of roles with a `passwordEnv` or `passwordSecret`, or gives existing ones their passwords, and grants them their privileges on the database again, as create does, without creating the database. Run it after rotating a password, or after adding a role to a database that exists. The privileges reach the tables, sequences and functions that exist, and those that the manager creates later.
+
+`--drop` drops the users instead, as `masterUser`, or as the user of the target without one: run it after `taito-go database drop`, when no other database uses the users. PostgreSQL refuses to drop a user that still owns objects or has privileges in another database. Users that a role no longer names are not Taito's to find: drop them with the SQL client. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -363,6 +365,7 @@ Runs the hooks of plugins that name `database users`; see [Add a hook](/extend/p
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
+| `--drop` | - | boolean | - | Drop the users instead, once their database is dropped. |
 | `--yes` | - | boolean | - | Confirm the change without asking. |
 
 **Examples**
@@ -372,6 +375,8 @@ Runs the hooks of plugins that name `database users`; see [Add a hook](/extend/p
 taito-go database users --env dev database
 # Show the commands without running them
 taito-go database users --env dev --plan database
+# Drop the users of a database that is dropped
+taito-go database users --env pr-12 --drop database
 ```
 
 ## taito-go database migrate add

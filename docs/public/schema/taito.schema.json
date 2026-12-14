@@ -1513,10 +1513,11 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Maps the `taito-go environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run.",
+          "description": "Maps the `taito-go environment` commands (`apply`, `down`, `destroy`, `init`, `output` and `info`) to the workflows they run.",
           "propertyNames": {
             "enum": [
               "apply",
+              "down",
               "destroy",
               "init",
               "output",
@@ -1596,6 +1597,7 @@
               "propertyNames": {
                 "enum": [
                   "apply",
+                  "down",
                   "destroy",
                   "init",
                   "output",
@@ -1608,7 +1610,7 @@
               "type": "null"
             }
           ],
-          "description": "Maps the `taito-go environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run."
+          "description": "Maps the `taito-go environment` commands (`apply`, `down`, `destroy`, `init`, `output` and `info`) to the workflows they run."
         },
         "terraform": {
           "anyOf": [

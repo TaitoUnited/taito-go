@@ -144,7 +144,7 @@ var docComments = map[string]string{
 	"project.DeploymentStep.Terraform":           "Terraform names a module of deployments.terraform to run.",
 	"project.Deployments":                        "Deployments configures what `taito-go deploy` and the `taito-go environment` commands run.",
 	"project.Deployments.Helm":                   "Helm configures Helm releases by name.",
-	"project.Deployments.Lifecycle":              "Lifecycle maps the `taito-go environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run.",
+	"project.Deployments.Lifecycle":              "Lifecycle maps the `taito-go environment` commands (`apply`, `down`, `destroy`, `init`, `output` and `info`) to the workflows they run.",
 	"project.Deployments.Terraform":              "Terraform configures Terraform modules by name.",
 	"project.Deployments.Workflows":              "Workflows are ordered lists of steps that `taito-go deploy` and the `taito-go environment` commands run, by name. A workflow stops at the first step that fails.",
 	"project.FileSecret":                         "FileSecret is a file that holds the value of a secret, exactly as stored: `taito-go secret write` adds no newline.",

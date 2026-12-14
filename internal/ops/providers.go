@@ -647,8 +647,9 @@ func (providers Providers) databaseRoles(
 // DatabaseLifecycle returns the commands that create, drop or recreate the
 // database with the given alias, or end its sessions, or with operation
 // "users" create its users and grant their privileges, or with operation
-// "exists" print 1 when the database exists. Create and recreate end with
-// the SQL file of initFile, when the database has one. For a database with
+// "exists" print 1 when the database exists, or with operation
+// "drop-users" drop its managed users. Create and recreate end with the
+// SQL file of initFile, when the database has one. For a database with
 // managed users, create also creates the users and grants them their
 // privileges, and the other operations run as the manager for PostgreSQL
 // and as the administrator for MySQL. Otherwise they run as the
@@ -670,12 +671,18 @@ func (providers Providers) DatabaseLifecycle(
 
 	db := config.Databases[alias]
 
-	if operation == "users" && !managed {
+	if (operation == "users" || operation == "drop-users") && !managed {
 		return nil, fmt.Errorf(
 			"database target %q has no users for Taito to create; give roles.manager a passwordEnv or passwordSecret in %s",
 			alias,
 			config.Path,
 		)
+	}
+
+	if operation == "drop-users" {
+		drop, err := roles.DropUsers()
+
+		return []process.Command{drop}, err
 	}
 
 	user := db.ConnectionUser()

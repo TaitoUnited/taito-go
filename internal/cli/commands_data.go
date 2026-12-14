@@ -1039,6 +1039,7 @@ func (app *App) secretCommands() []*cobra.Command {
 				return app.deleteSecrets(cmd, args, deleting)
 			},
 		}),
+		app.secretExportCommand(),
 	}
 }
 

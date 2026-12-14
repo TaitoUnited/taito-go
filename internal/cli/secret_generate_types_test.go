@@ -47,6 +47,36 @@ func typesRun(t *testing.T, directory, stdin string, args ...string) result {
 	return result{stdout.String(), stderr.String(), err, runner}
 }
 
+// runIn runs taito with args and stdin in the project of directory, with
+// a recording runner that setup prepares.
+func runIn(
+	t *testing.T,
+	directory, stdin string,
+	setup func(*processtest.Runner),
+	args ...string,
+) result {
+	t.Helper()
+
+	var stdout, stderr bytes.Buffer
+
+	runner := &processtest.Runner{}
+
+	if setup != nil {
+		setup(runner)
+	}
+
+	app := &App{
+		Stdin:  strings.NewReader(stdin),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
+	err := run(context.Background(), app, args)
+
+	return result{stdout.String(), stderr.String(), err, runner}
+}
+
 func typesProject(t *testing.T) string {
 	t.Helper()
 	t.Setenv("taito_mode", "")

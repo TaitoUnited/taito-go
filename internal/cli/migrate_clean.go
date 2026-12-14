@@ -246,7 +246,7 @@ func (app *App) migrateProject(
 
 	list := checklistPath(directory, options)
 
-	if exists && !(options.write && options.force) {
+	if exists && (!options.write || !options.force) {
 		migrated.Checklist = withoutSettled(target, migrated.Checklist)
 	}
 

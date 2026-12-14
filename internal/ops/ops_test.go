@@ -440,3 +440,41 @@ func TestDatabaseProxyForwardsKubernetesTarget(t *testing.T) {
 		t.Fatalf("proxy = %s, %q", command, ready)
 	}
 }
+
+func TestWorkflowApprovesTerraform(t *testing.T) {
+	config := fixture()
+
+	for _, test := range []struct {
+		name    string
+		approve bool
+		options []string
+		want    string
+	}{
+		{"asks", false, nil, "terraform apply -var=image_tag=v1"},
+		{"approved", true, nil, "terraform apply -auto-approve -var=image_tag=v1"},
+		{
+			"approved in the configuration",
+			true,
+			[]string{"-auto-approve"},
+			"terraform apply -auto-approve -var=image_tag=v1",
+		},
+	} {
+		module := config.Deployments.Terraform["app"]
+		module.ApplyOptions = test.options
+		config.Deployments.Terraform["app"] = module
+
+		plan, err := WorkflowWith(
+			config,
+			"all",
+			WorkflowOptions{ImageTag: "v1", Approve: test.approve},
+		)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := text(plan.Steps[0].Commands); !strings.HasSuffix(got, "&& "+test.want) {
+			t.Errorf("%s: commands:\n%s\nwant the last to be %s", test.name, got, test.want)
+		}
+	}
+}

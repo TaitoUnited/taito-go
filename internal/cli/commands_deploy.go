@@ -14,7 +14,7 @@ import (
 // workflowHelp describes the options of the commands that run workflows.
 const workflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +
 	"--yes is given; without a terminal, --yes is required. Terraform itself asks before it applies\n" +
-	"changes unless the applyOptions of the module include -auto-approve. --image-tag passes an image\n" +
+	"changes unless --yes is given or the applyOptions of the module include -auto-approve. --image-tag passes an image\n" +
 	"tag to the steps whose module or release sets imageTagVariable or imageTagValue, and to compose\n" +
 	"up steps when compose.imageTagVariable is set.\n\n" +
 	"--dry-run runs terraform plan instead of apply and renders Helm releases without installing them; it\n" +

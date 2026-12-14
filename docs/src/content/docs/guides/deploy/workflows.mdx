@@ -266,8 +266,9 @@ environments:
 - **`use --plan to preview workflow "teardown" with a teardown step`**
   `--dry-run` was combined with a `destroy` or `uninstall` step.
 - **Terraform waits for `Enter a value:`.** `terraform apply` asks for
-  approval. Add `applyOptions: [-auto-approve]` (and `destroyOptions` for
-  destroy) for unattended runs.
+  approval. Pass `--yes` for unattended runs, which Taito passes on as
+  `-auto-approve`, or add `applyOptions: [-auto-approve]` (and
+  `destroyOptions` for destroy) to never have the prompt.
 - **`configure kubernetes.context and kubernetes.namespace in …`** A Helm step
   needs the `kubernetes` section.
 

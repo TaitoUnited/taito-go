@@ -62,7 +62,7 @@ var zoneStatePath = regexp.MustCompile(`-state=/\S*/zone\.tfstate`)
 
 func TestZoneCommandsRunTheLifecycleWorkflowsInZone(t *testing.T) {
 	for action, want := range map[string][]string{
-		"apply":   {"terraform init -reconfigure", "terraform apply -state=zone.tfstate", "helm --kube-context acme-dev --namespace infra-zone upgrade --install ingress"},
+		"apply":   {"terraform init -reconfigure", "terraform apply -auto-approve -state=zone.tfstate", "helm --kube-context acme-dev --namespace infra-zone upgrade --install ingress"},
 		"init":    {"terraform init -reconfigure", "terraform plan -state=zone.tfstate"},
 		"status":  {"terraform output -state=zone.tfstate"},
 		"destroy": {"helm --kube-context acme-dev --namespace infra-zone uninstall ingress", "terraform init -reconfigure", "terraform destroy -auto-approve -state=zone.tfstate"},

@@ -129,8 +129,8 @@ func (app *App) zoneCommands() []*cobra.Command {
 			"Create or update the infrastructure of the zone",
 			"Apply runs the workflow that deployments.lifecycle.apply names, usually the Terraform modules\n"+
 				"and Helm releases of the shared infrastructure: the cloud project or account, the cluster, the\n"+
-				"database servers and monitoring. Terraform itself asks before it changes anything unless the\n"+
-				"applyOptions of the module include -auto-approve.",
+				"database servers and monitoring. Terraform itself asks before it changes anything unless --yes is\n"+
+				"given or the applyOptions of the module include -auto-approve.",
 			false,
 			examples(
 				rootName+" zone apply",

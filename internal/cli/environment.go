@@ -41,7 +41,12 @@ func (options *workflowOptions) bind(flags *pflag.FlagSet) {
 // bindRead binds the options of the workflows that only read, which have
 // nothing to preview or deploy.
 func (options *workflowOptions) bindRead(flags *pflag.FlagSet) {
-	flags.BoolVar(&options.yes, "yes", false, "confirm a workflow that destroys resources")
+	flags.BoolVar(
+		&options.yes,
+		"yes",
+		false,
+		"confirm a workflow that destroys resources, and let Terraform apply and destroy without asking",
+	)
 }
 
 func (app *App) environmentCommand() *cobra.Command {
@@ -235,16 +240,16 @@ const applyWorkflowHelp = "Before the workflow, apply prepares what the workflow
 
 // downWorkflowHelp describes the options of environment down.
 const downWorkflowHelp = "It always asks for confirmation first, whatever steps the workflow has, unless --yes is given;\n" +
-	"without a terminal, --yes is required. Terraform itself asks before it destroys resources unless the\n" +
-	"destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
+	"without a terminal, --yes is required. With --yes Terraform does not ask either; without it, Terraform asks before it\n" +
+	"destroys resources unless the destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
 	"Terraform steps whose module sets imageTagVariable, which a module may need to plan its destroy.\n\n" +
 	"--dry-run cannot preview a destroy or uninstall step and refuses a workflow that has one; --plan\n" +
 	"prints the commands instead."
 
 // destroyWorkflowHelp describes the options of environment destroy.
 const destroyWorkflowHelp = "It always asks for confirmation first, whatever steps the workflow has, unless --yes is given;\n" +
-	"without a terminal, --yes is required. Terraform itself asks before it destroys resources unless the\n" +
-	"destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
+	"without a terminal, --yes is required. With --yes Terraform does not ask either; without it, Terraform asks before it\n" +
+	"destroys resources unless the destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
 	"Terraform steps whose module sets imageTagVariable.\n\n" +
 	"--dry-run cannot preview a destroy or uninstall step and refuses a workflow that has one; --plan\n" +
 	"prints the commands instead.\n\n" +
@@ -286,7 +291,12 @@ func (app *App) runWorkflow(
 	plan, err := ops.WorkflowWith(
 		config,
 		name,
-		ops.WorkflowOptions{DryRun: options.dryRun, ImageTag: options.imageTag, Compose: variables},
+		ops.WorkflowOptions{
+			DryRun:   options.dryRun,
+			ImageTag: options.imageTag,
+			Compose:  variables,
+			Approve:  options.yes,
+		},
 	)
 
 	if err != nil {

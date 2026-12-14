@@ -36,7 +36,7 @@ Before the workflow, apply prepares what the workflow and the deployments need, 
 
 Both run again safely: what exists is left as it is. In a terminal, apply asks before it generates secrets and before it creates a database, unless `--yes` is given; without a terminal and in CI/CD it goes on without asking. `--plan` lists the secrets with their methods and prints the database commands, and `--dry-run` tells what it would generate and create, and changes nothing.
 
-A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
 `--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
@@ -80,7 +80,7 @@ taito-go environment down
 
 Down runs the workflow that `deployments.lifecycle.down` names: steps that remove what a deployment put in the environment, such as `helm` uninstall for a release, `terraform destroy` for the module of a Cloud Run service, compose down on a server, or a task. The environment itself stays, with its infrastructure, secrets and databases, so that `taito-go deploy` brings it up again; to remove it all, use `taito-go environment destroy`.
 
-It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`, which a module may need to plan its destroy.
+It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. With `--yes` Terraform does not ask either; without it, Terraform asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`, which a module may need to plan its destroy.
 
 `--dry-run` cannot preview a destroy or uninstall step and refuses a workflow that has one; `--plan` prints the commands instead.
 
@@ -98,7 +98,7 @@ Runs the hooks of plugins that name `environment down`, and the plugin steps wit
 | --- | --- | --- | --- | --- |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 
@@ -120,7 +120,7 @@ taito-go environment destroy
 
 Destroy runs the workflow that `deployments.lifecycle.destroy` names, usually steps that uninstall Helm releases and destroy Terraform resources.
 
-It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`.
+It always asks for confirmation first, whatever steps the workflow has, unless `--yes` is given; without a terminal, `--yes` is required. With `--yes` Terraform does not ask either; without it, Terraform asks before it destroys resources unless the `destroyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the Terraform steps whose module sets `imageTagVariable`.
 
 `--dry-run` cannot preview a destroy or uninstall step and refuses a workflow that has one; `--plan` prints the commands instead.
 
@@ -145,7 +145,7 @@ Runs the hooks of plugins that name `environment destroy`, and the plugin steps 
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
 | `--secrets` | - | boolean | - | Also delete the secrets of the environment that no other environment shares, after the workflow. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 
@@ -167,7 +167,7 @@ taito-go environment init
 
 Init runs the workflow that `deployments.lifecycle.init` names, for one-time setup that apply needs, such as a Terraform module that creates a state bucket.
 
-A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
 `--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
@@ -185,7 +185,7 @@ Runs the hooks of plugins that name `environment init`, and the plugin steps wit
 | --- | --- | --- | --- | --- |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 
@@ -219,7 +219,7 @@ Runs the hooks of plugins that name `environment output`, and the plugin steps w
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 
@@ -255,7 +255,7 @@ Runs the hooks of plugins that name `environment info`, and the plugin steps wit
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 

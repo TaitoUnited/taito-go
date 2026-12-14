@@ -27,7 +27,7 @@ Create or update the infrastructure of the zone.
 taito-go zone apply
 ```
 
-Apply runs the workflow that `deployments.lifecycle.apply` names, usually the Terraform modules and Helm releases of the shared infrastructure: the cloud project or account, the cluster, the database servers and monitoring. Terraform itself asks before it changes anything unless the `applyOptions` of the module include `-auto-approve`.
+Apply runs the workflow that `deployments.lifecycle.apply` names, usually the Terraform modules and Helm releases of the shared infrastructure: the cloud project or account, the cluster, the database servers and monitoring. Terraform itself asks before it changes anything unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`.
 
 A zone directory has no environments: the zone commands take no `--env`, and run with the settings of `taito.yaml` as they are, in the environment zone, where $\{env.name\} is zone. In a zone that sets no `deployments.lifecycle` entry for the action but lists Taito CLI 1.x zone plugins in `legacy.plugins`, the command is the 1.x command of the compatibility runtime instead.
 
@@ -40,7 +40,7 @@ Runs the hooks of plugins that name `zone apply`, and the plugin steps with `wor
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 
@@ -74,7 +74,7 @@ Runs the hooks of plugins that name `zone destroy`, and the plugin steps with `w
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 
@@ -103,7 +103,7 @@ Runs the hooks of plugins that name `zone init`, and the plugin steps with `work
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 
@@ -133,7 +133,7 @@ Runs the hooks of plugins that name `zone status`, and the plugin steps with `wo
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 

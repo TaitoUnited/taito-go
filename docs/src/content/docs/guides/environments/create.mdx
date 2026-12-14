@@ -145,7 +145,8 @@ taito-go config validate
 
 Taito runs the steps in order and stops at the first one that fails, with
 that command's exit status. Terraform asks for its own approval before
-applying unless the module's `applyOptions` include `-auto-approve`.
+applying unless you pass `--yes`, which Taito passes on as `-auto-approve`,
+or the module's `applyOptions` include `-auto-approve`.
 
 ## Secrets and databases
 

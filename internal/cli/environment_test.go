@@ -57,7 +57,7 @@ func TestEnvironmentPlanMatchesExecution(t *testing.T) {
 			"apply",
 			[]string{
 				"terraform init -reconfigure",
-				"terraform apply -state=/",
+				"terraform apply -auto-approve -state=/",
 				"helm --kube-context ctx --namespace dev-demo upgrade --install demo",
 				"printf 'seed data'",
 			},
@@ -85,7 +85,7 @@ func TestEnvironmentPlanMatchesExecution(t *testing.T) {
 			preview := invoke(
 				t,
 				environmentFixture,
-				append(slices.Clone(args), "--plan", "--output=json")...)
+				append(slices.Clone(args), "--plan", "--output=json", "--yes")...)
 
 			if preview.err != nil || len(preview.runner.Calls) != 0 {
 				t.Fatalf("plan ran %v and returned %v", preview.runner.Lines(), preview.err)

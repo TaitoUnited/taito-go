@@ -89,8 +89,9 @@ environments:
 </Steps>
 
 After you confirm, the steps run in order and stop at the first failure.
-`terraform destroy` asks for its own approval unless the module's
-`destroyOptions` include `-auto-approve`.
+With `--yes`, Taito passes `-auto-approve` to `terraform destroy`. Without
+it, Terraform asks for its own approval unless the module's `destroyOptions`
+include `-auto-approve`.
 
 <Aside type="caution">
   `environment destroy` always asks for confirmation, whatever the workflow
@@ -182,8 +183,8 @@ explicitly:
 taito-go environment destroy --env dev --yes
 ```
 
-To let Terraform destroy without its own prompt, add `-auto-approve` to the
-module's `destroyOptions`:
+`--yes` lets Terraform destroy without its own prompt. To never have the
+prompt, add `-auto-approve` to the module's `destroyOptions`:
 
 ```yaml title="taito.yaml" {5}
 deployments:

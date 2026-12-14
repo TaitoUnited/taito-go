@@ -32,7 +32,7 @@ Deploy runs the steps of a workflow of `deployments.workflows` in order, such as
 
 A compose up step copies the secrets of `compose.secrets` to the server of `compose.host`, then runs `docker compose pull` and `docker compose up` `--detach` `--remove-orphans` `--no-build` there: the images come from their registry, and the containers that changed are replaced in place.
 
-A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
+A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given; without a terminal, `--yes` is required. Terraform itself asks before it applies changes unless `--yes` is given or the `applyOptions` of the module include `-auto-approve`. `--image-tag` passes an image tag to the steps whose module or release sets `imageTagVariable` or `imageTagValue`, and to compose up steps when `compose.imageTagVariable` is set.
 
 `--dry-run` runs `terraform plan` instead of apply and renders Helm releases without installing them; it skips task and compose up steps and refuses workflows with teardown steps. `--plan` only prints the commands, and the names and server paths of the secrets that compose up steps copy.
 
@@ -56,7 +56,7 @@ Runs the hooks of plugins that name `deploy`, and the plugin steps with `workflo
 | --- | --- | --- | --- | --- |
 | `--dry-run` | - | boolean | - | Plan Terraform changes and render Helm releases without applying them. |
 | `--image-tag` | - | string | - | Pass an image tag to steps with `imageTagVariable` or `imageTagValue`. |
-| `--yes` | - | boolean | - | Confirm a workflow that destroys resources. |
+| `--yes` | - | boolean | - | Confirm a workflow that destroys resources, and let Terraform apply and destroy without asking. |
 
 **Examples**
 

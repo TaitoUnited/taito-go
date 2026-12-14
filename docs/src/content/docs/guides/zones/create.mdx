@@ -123,8 +123,7 @@ commands use the settings of `taito.yaml` as they are.
 
 </Steps>
 
-In CI/CD, add `-auto-approve` to the `applyOptions` of the module, so that
-Terraform does not ask.
+In CI/CD, pass `--yes`, so that Terraform does not ask.
 
 <Aside title="Zones from Taito CLI 1.x templates">
   `taito-go zone create gcp` copies an [infrastructure

@@ -329,6 +329,26 @@ type WorkflowOptions struct {
 	// Compose are the variables of Docker Compose for compose steps; see
 	// ComposeEnvironment.
 	Compose ComposeVariables
+	// Approve passes -auto-approve to terraform apply and destroy, so that
+	// Terraform does not ask for the confirmation that the caller has
+	// given already, such as with --yes.
+	Approve bool
+}
+
+// approveTerraform adds -auto-approve to the terraform apply and destroy
+// commands that do not have it.
+func approveTerraform(commands []process.Command) {
+	for index, command := range commands {
+		arguments := command.Arguments
+
+		if len(arguments) < 2 || arguments[0] != "terraform" ||
+			(arguments[1] != "apply" && arguments[1] != "destroy") ||
+			slices.Contains(arguments, "-auto-approve") {
+			continue
+		}
+
+		commands[index].Arguments = slices.Insert(slices.Clone(arguments), 2, "-auto-approve")
+	}
 }
 
 // Workflow resolves every provider step before execution begins.
@@ -398,6 +418,10 @@ func WorkflowWith(
 			// A module gets the tag as var.taito_image_tag too.
 			bound = bound || action != "output"
 			steps, err = Terraform(config, step.Terraform, action, imageTag)
+
+			if options.Approve {
+				approveTerraform(steps)
+			}
 
 			for _, note := range TerraformNotes(config, step.Terraform) {
 				if !slices.Contains(plan.Notes, note) {

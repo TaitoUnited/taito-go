@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -439,18 +440,27 @@ func (cache networkCache) write(network string) {
 
 // defaultToolsRepository is the repository of the tools image of a
 // project that sets none, which taito uses with the tag VARIANT-VERSION of
-// this release (see defaultToolsImage). It is empty until the taito-tools
-// image is published; with none, such a project runs its tools from PATH.
-const defaultToolsRepository = ""
+// this release (see defaultToolsImage). The tools-image workflow publishes
+// the tags of each release there.
+const defaultToolsRepository = "ghcr.io/taitounited/taito-tools"
 
 // variantPlaceholder in a tools image stands for the variant that the
 // project needs.
 const variantPlaceholder = "{variant}"
 
+// releaseVersionPattern matches the versions that the release workflows
+// publish an image for: MAJOR.MINOR.PATCH with an optional pre-release
+// part, such as 1.0.0 or 1.0.0-preview.1. A development build
+// ("development") and the 0.0.0-… versions of packaging tests have no
+// image.
+var releaseVersionPattern = regexp.MustCompile(`^[1-9][0-9]*\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
+
 // defaultToolsImage returns the tools image of a project that sets none:
-// the image of this release, with a placeholder for the variant, or "".
+// the image of this release, with a placeholder for the variant, or "" for
+// a build that is not a release, so that it never pulls a tag that does not
+// exist.
 func defaultToolsImage() string {
-	if defaultToolsRepository == "" {
+	if defaultToolsRepository == "" || !releaseVersionPattern.MatchString(runtimeVersion) {
 		return ""
 	}
 
@@ -510,8 +520,11 @@ func (app *App) chooseToolsImage() (toolsImageChoice, error) {
 	case defaultToolsImage() != "":
 		choice = toolsImageChoice{Image: defaultToolsImage(), Source: "the image of this release"}
 	default:
-		return choice, errors.New(
-			"container mode needs a tools image: set tools.image in taito.yaml or " + toolsImageVariable,
+		return choice, fmt.Errorf(
+			"container mode needs a tools image: set tools.image in taito.yaml or %s; "+
+				"this build (version %s) is not a release and has no image of its own",
+			toolsImageVariable,
+			runtimeVersion,
 		)
 	}
 

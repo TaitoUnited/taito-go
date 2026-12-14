@@ -671,16 +671,55 @@ func TestToolsVariantWithoutProject(t *testing.T) {
 
 // TestDefaultToolsImage keeps the tag scheme VARIANT-VERSION of the
 // published image.
+// A build that is not a release has no default image, so that it never
+// pulls a tag that the workflow did not publish.
 func TestDefaultToolsImage(t *testing.T) {
-	if defaultToolsRepository == "" {
-		if image := defaultToolsImage(); image != "" {
-			t.Errorf("default image %q without a repository", image)
-		}
+	stamped := runtimeVersion
 
-		return
+	t.Cleanup(func() { runtimeVersion = stamped })
+
+	for version, want := range map[string]string{
+		"1.0.0":           "ghcr.io/taitounited/taito-tools:{variant}-1.0.0",
+		"1.0.0-preview.1": "ghcr.io/taitounited/taito-tools:{variant}-1.0.0-preview.1",
+		"12.3.45":         "ghcr.io/taitounited/taito-tools:{variant}-12.3.45",
+		"development":     "",
+		"0.0.0-ci.1":      "",
+		"0.0.0-abc123":    "",
+		"test-1":          "",
+		"v1.0.0":          "",
+		"1.0":             "",
+		"":                "",
+	} {
+		runtimeVersion = version
+
+		if image := defaultToolsImage(); image != want {
+			t.Errorf("version %q: default image %q, want %q", version, image, want)
+		}
+	}
+}
+
+// A release build in container mode uses the image of its release, and a
+// development build says that it has none.
+func TestDefaultToolsImageChoice(t *testing.T) {
+	stamped := runtimeVersion
+
+	t.Cleanup(func() { runtimeVersion = stamped })
+	t.Setenv(toolsImageVariable, "")
+	t.Chdir(t.TempDir())
+
+	app := &App{Stderr: &strings.Builder{}}
+	runtimeVersion = "1.0.0-preview.1"
+	choice, err := app.chooseToolsImage()
+
+	if err != nil || choice.Image != "ghcr.io/taitounited/taito-tools:base-1.0.0-preview.1" ||
+		choice.Source != "the image of this release" {
+		t.Errorf("release choice %+v, %v", choice, err)
 	}
 
-	if want := defaultToolsRepository + ":{variant}-" + runtimeVersion; defaultToolsImage() != want {
-		t.Errorf("default image %q, want %q", defaultToolsImage(), want)
+	runtimeVersion = "development"
+
+	if _, err := app.chooseToolsImage(); err == nil ||
+		!strings.Contains(err.Error(), "version development") {
+		t.Errorf("development choice error %v", err)
 	}
 }

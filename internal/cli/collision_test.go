@@ -61,6 +61,13 @@ func TestNativeCommandsDoNotShadowBashCommands(t *testing.T) {
 			continue
 		}
 
+		// The native secret export needs --dir; without an option the
+		// command goes to the runtime in a project that it runs: see
+		// legacySecretExport.
+		if name == "secret export" {
+			continue
+		}
+
 		if isNative(root, strings.Fields(name)) {
 			t.Errorf("native command shadows Bash command %q (%s)", name, path)
 		}

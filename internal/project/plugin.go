@@ -320,6 +320,7 @@ func (file File) resolvePlugins(
 	environment string,
 	chain []string,
 	vars environmentName,
+	variables map[string]string,
 ) ([]Plugin, error) {
 	var resolved []Plugin
 	var problems []error
@@ -340,6 +341,11 @@ func (file File) resolvePlugins(
 				problems = append(problems, errs...)
 			}
 		}
+
+		// The settings of plugins read the variables of the environment,
+		// like the other settings.
+		node, errs = substituteValues(node, variables)
+		problems = append(problems, errs...)
 
 		settings, err := plugin.resolveSettings(node, environment)
 

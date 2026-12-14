@@ -34,6 +34,9 @@ type Session struct {
 	Streams process.IO
 	// Verbose and CI are the options of the context.
 	Verbose, CI bool
+	// ImageTag is the --image-tag of the command, which executables get
+	// in TAITO_IMAGE_TAG.
+	ImageTag string
 	// ReadSecret reads a secret of taito.yaml for the secretEnv of an
 	// executable, just before the executable runs.
 	ReadSecret func(ctx context.Context, name string) (string, error)
@@ -69,6 +72,14 @@ func (session *Session) Invocation(
 
 	if item.Executable.LegacyEnvironment {
 		command.Inherited = session.legacyVariables(manifest)
+	}
+
+	// Like tasks and Docker Compose, executables get the variables section
+	// of the environment and the TAITO_* values.
+	provided := config.ProjectValues(session.ImageTag)
+
+	for _, name := range slices.Sorted(maps.Keys(provided)) {
+		command.Inherited = append(command.Inherited, name+"="+provided[name])
 	}
 
 	invocation := ext.Invocation{

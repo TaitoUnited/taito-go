@@ -546,6 +546,7 @@ func (file File) projectOnly(name string, chain []string) config {
 		node = merge(node, overlay)
 	}
 
+	node, _, _ = expandVariables(node)
 	node, from, _ := applySecretDefaults(node)
 
 	var data config

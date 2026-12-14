@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
@@ -114,7 +115,7 @@ func RunEach(
 			input.Stdin = nil
 		}
 
-		if err := Use(runner).Run(ctx, command, input); err != nil {
+		if err := runWithFiles(ctx, runner, command, input); err != nil {
 			if len(commands) > 1 {
 				return &StepError{
 					Index:   index + 1,
@@ -133,6 +134,57 @@ func RunEach(
 	}
 
 	return nil
+}
+
+// runWithFiles runs command with its Files in place: it writes them
+// first and removes them afterwards, also when the command fails.
+func runWithFiles(ctx context.Context, runner Runner, command Command, streams IO) error {
+	defer RemoveFiles(command.Files)
+
+	if err := WriteFiles(command.Files); err != nil {
+		return err
+	}
+
+	return Use(runner).Run(ctx, command, streams)
+}
+
+// WriteFiles writes files, each readable by the user only, with the
+// directories that they need.
+func WriteFiles(files []File) error {
+	for _, file := range files {
+		if err := os.MkdirAll(filepath.Dir(file.Path), 0o700); err != nil {
+			return fmt.Errorf("prepare the directory of %s: %w", file.Path, err)
+		}
+
+		err := fsutil.WriteAtomic(file.Path, 0o600, func(out io.Writer) error {
+			_, err := out.Write(file.Data)
+			return err
+		})
+
+		if err != nil {
+			return fmt.Errorf("write %s: %w", file.Path, err)
+		}
+	}
+
+	return nil
+}
+
+// RemoveFiles removes files, and the directories above each that its
+// Parents counts when they are empty.
+func RemoveFiles(files []File) {
+	for _, file := range files {
+		_ = os.Remove(file.Path)
+
+		directory := filepath.Dir(file.Path)
+
+		for range file.Parents {
+			if os.Remove(directory) != nil {
+				break
+			}
+
+			directory = filepath.Dir(directory)
+		}
+	}
 }
 
 // Error reports a failed command.

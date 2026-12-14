@@ -43,6 +43,9 @@ type processPlan struct {
 	// Secrets are the secrets that steps read on stdin and write to a
 	// server: names and paths, never values.
 	Secrets []planSecret `json:"secrets,omitempty"`
+	// Rendered are the values files that Taito renders for steps from the
+	// files of a render setting, and removes after the step.
+	Rendered []planRendered `json:"rendered,omitempty"`
 	// Plugins are the steps that plugins add: hooks, services and steps
 	// of the workflow, by the index of the step.
 	Plugins []planPlugin `json:"plugins,omitempty"`
@@ -64,7 +67,34 @@ func newProcessPlan(
 		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
 		ToolsImage: image.Image, ToolsVariant: image.Variant, ToolsVariantReason: image.Reason,
 		InheritedVariables: inheritedVariables(steps), DockerHost: dockerHost(steps), Steps: steps,
+		Rendered: renderedFiles(steps),
 	}
+}
+
+// planRendered is a values file that a plan renders: where it is written
+// while its step runs, and the files that it is merged from.
+type planRendered struct {
+	Path    string   `json:"path"`
+	Sources []string `json:"sources"`
+	// Step is the index of the first step that reads it, from 0.
+	Step int `json:"step"`
+}
+
+// renderedFiles lists the Files of steps, each once.
+func renderedFiles(steps []process.Command) []planRendered {
+	var rendered []planRendered
+
+	for index, step := range steps {
+		for _, file := range step.Files {
+			if !slices.ContainsFunc(rendered, func(known planRendered) bool {
+				return known.Path == file.Path
+			}) {
+				rendered = append(rendered, planRendered{file.Path, file.Sources, index})
+			}
+		}
+	}
+
+	return rendered
 }
 
 // dockerHost returns the Docker engine that the docker steps select with
@@ -146,9 +176,21 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 		header.line(
 			"# Variables",
 			fmt.Sprintf(
-				"%d more from %s, values not shown (names with --output json)",
+				"%d more from %s, values not shown (names with --output json, values with config explain)",
 				len(names),
 				source,
+			),
+		)
+	}
+
+	for _, file := range plan.Rendered {
+		header.line(
+			"# Rendered",
+			fmt.Sprintf(
+				"%s ← %s (from step %d, removed afterwards)",
+				file.Path,
+				strings.Join(file.Sources, ", "),
+				file.Step+1,
 			),
 		)
 	}

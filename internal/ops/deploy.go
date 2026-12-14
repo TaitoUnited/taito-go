@@ -16,6 +16,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/image"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/render"
 	"github.com/TaitoUnited/taito-go/internal/terraform"
 )
 
@@ -48,6 +49,10 @@ func Terraform(
 
 	for _, path := range files.BackendConfigs {
 		backend = append(backend, "-backend-config="+path)
+	}
+
+	for _, setting := range module.BackendSettings() {
+		backend = append(backend, "-backend-config="+setting)
 	}
 
 	initOptions := module.InitOptions
@@ -89,11 +94,50 @@ func Terraform(
 		return []process.Command{command}, err
 	}
 
+	environment, err := terraformVariables(config, alias, module, imageTag)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var rendered []process.File
+
+	if settings := module.Render; settings != nil {
+		// Without output the module gets the file as -var-file; with it,
+		// the module reads the file itself.
+		path, parents := renderedPath(config, "terraform", alias, ".tfvars.json"), 2
+
+		if settings.Output != "" {
+			path, parents = filepath.Join(config.Directory, settings.Output), 0
+		} else {
+			options = append(options, "-var-file="+path)
+		}
+
+		file, err := renderedFile(config, imageTag, settings.Files, path, parents, render.JSON)
+
+		if err != nil {
+			return nil, fmt.Errorf("deployments.terraform.%s.render: %w", alias, err)
+		}
+
+		rendered = []process.File{file}
+	}
+
 	if imageTag != "" && module.ImageTagVariable != "" {
 		options = append(options, "-var="+module.ImageTagVariable+"="+imageTag)
 	}
 
-	return request.Commands(operation, options)
+	commands, err := request.Commands(operation, options)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for index := range commands {
+		environment.apply(&commands[index])
+		commands[index].Files = rendered
+	}
+
+	return commands, nil
 }
 
 // TerraformNotes are the deprecation notes of the module alias, such as a
@@ -214,13 +258,34 @@ func HelmUpgrade(
 		options = append(options, "--values", filepath.Join(config.Directory, file))
 	}
 
+	var rendered []process.File
+
+	if target.Render != nil {
+		path := renderedPath(config, "helm", alias, ".yaml")
+		file, err := renderedFile(config, imageTag, target.Render.Files, path, 2, render.YAML)
+
+		if err != nil {
+			return nil, fmt.Errorf("deployments.helm.%s.render: %w", alias, err)
+		}
+
+		rendered = []process.File{file}
+
+		options = append(options, "--values", path)
+	}
+
 	if imageTag != "" && target.ImageTagValue != "" {
 		options = append(options, "--set-string", target.ImageTagValue+"="+imageTag)
 	}
 
 	options = append(options, target.Name, filepath.Join(config.Directory, target.Chart))
 
-	return release.Commands("upgrade", options)
+	commands, err := release.Commands("upgrade", options)
+
+	if err == nil && len(commands) > 0 {
+		commands[len(commands)-1].Files = rendered
+	}
+
+	return commands, err
 }
 
 type WorkflowPlan struct {
@@ -262,7 +327,7 @@ type WorkflowOptions struct {
 	DryRun   bool
 	ImageTag string
 	// Compose are the variables of Docker Compose for compose steps; see
-	// LegacyComposeVariables.
+	// ComposeEnvironment.
 	Compose ComposeVariables
 }
 
@@ -330,9 +395,8 @@ func WorkflowWith(
 				action = "plan"
 			}
 
-			bound = bound ||
-				action != "output" &&
-					config.Deployments.Terraform[step.Terraform].ImageTagVariable != ""
+			// A module gets the tag as var.taito_image_tag too.
+			bound = bound || action != "output"
 			steps, err = Terraform(config, step.Terraform, action, imageTag)
 
 			for _, note := range TerraformNotes(config, step.Terraform) {
@@ -342,14 +406,17 @@ func WorkflowWith(
 			}
 		case step.Helm != "" && (step.Action == "" || step.Action == "upgrade"):
 			action = "upgrade"
-			bound = bound || config.Deployments.Helm[step.Helm].ImageTagValue != ""
+			bound = bound || config.Deployments.Helm[step.Helm].ImageTagValue != "" ||
+				config.Deployments.Helm[step.Helm].Render != nil
 			steps, err = HelmUpgrade(config, step.Helm, dryRun, imageTag)
 		case step.Helm != "":
 			steps, err = helmWorkflowStep(config, step.Helm, step.Action)
+		case step.Task != "":
+			bound = true
 		case step.Compose != "":
 			action = step.Compose
-			bound = bound ||
-				action == "up" && config.Compose != nil && config.Compose.ImageTagVariable != ""
+			// Compose files read the tag as ${TAITO_IMAGE_TAG} too.
+			bound = bound || action == "up"
 
 			// Compose has no preview of up that changes nothing on the
 			// server, such as the secrets.
@@ -388,7 +455,9 @@ func WorkflowWith(
 
 	if imageTag != "" && !bound {
 		return WorkflowPlan{}, errors.New(
-			"configure imageTagVariable or imageTagValue on a deployment step to pass an image tag",
+			"no step of the workflow takes an image tag: Terraform apply, plan and destroy steps, " +
+				"compose up steps, tasks and rendered Helm values get it as TAITO_IMAGE_TAG, and a Helm " +
+				"release in the value of imageTagValue",
 		)
 	}
 

@@ -1103,7 +1103,7 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 }
 
 func (config config) validateReferences() error {
-	var problems []error
+	problems := config.validateTerraformReferences()
 
 	if config.Kubernetes == nil && len(config.Deployments.Helm) != 0 {
 		problems = append(

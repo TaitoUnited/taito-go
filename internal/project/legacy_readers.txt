@@ -23,6 +23,7 @@ all_databases
 all_storages
 allow_skip
 ansible_options
+api_key
 app_secret
 app_user_suffix
 app_username
@@ -170,6 +171,7 @@ default_secret
 default_user_suffix
 default_username
 default_value
+depends_on
 dest_env
 determine_suffix
 disable_usage_reporting
@@ -187,6 +189,7 @@ env_var_name
 external_port
 find_secret_name
 folder_name
+for_each
 force_add
 found_index
 gcp_auth_already_done
@@ -243,6 +246,7 @@ plugin_path
 postgres_hosts
 postgres_instances
 print_creds
+private_key
 proxy_host
 proxy_port
 proxy_ssl_enabled

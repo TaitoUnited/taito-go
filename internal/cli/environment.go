@@ -235,6 +235,11 @@ func (app *App) runWorkflow(
 
 	// A caller that set no hooks has no plugin steps either.
 	hooks := app.hooks
+
+	if hooks != nil && hooks.session != nil {
+		hooks.session.ImageTag = options.imageTag
+	}
+
 	entries, unplaced := plugins.Place(workflowStepNames(plan), hooks.steps(config.Environment))
 
 	if app.jsonOutput() && !app.plan && slices.ContainsFunc(entries, plugins.Entry.Plugin) {
@@ -300,6 +305,8 @@ func (app *App) runWorkflow(
 		if err != nil {
 			return err
 		}
+
+		task.imageTag = options.imageTag
 
 		arguments, err := task.invocation(!app.plan && process.Interactive(app.Stdout))
 
@@ -496,6 +503,10 @@ func (app *App) runWorkflowSteps(
 
 				if !found {
 					if err := prepareCompose(index, command); err != nil {
+						return err
+					}
+
+					if err := app.resolveSecretRefs(cmd.Context(), config, command); err != nil {
 						return err
 					}
 

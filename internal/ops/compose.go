@@ -20,12 +20,15 @@ import (
 // environment of Docker Compose, which interpolates the Compose files with
 // them on every command.
 type ComposeVariables struct {
-	// Shown are the variables that the command computes, such as
-	// taito_env. Plans print them.
+	// Shown are the variables that the command computes for a project
+	// with a legacy section, such as taito_env. Plans print them.
 	Shown []string
-	// Inherited are the settings of taito.yaml, and in local those of
-	// taito-user-config.sh over them. Plans leave their values out:
-	// legacy.variables may hold a local default password.
+	// Inherited are the variables section of the environment and the
+	// TAITO_* values, and for a project with a legacy section the settings
+	// that the compatibility runtime exports, with those of
+	// taito-user-config.sh over them in local. Plans list their names and
+	// leave their values out: legacy.variables may hold a local default
+	// password.
 	Inherited []string
 	// UserConfig is the taito-user-config.sh whose assignments Inherited
 	// holds, or "" when none applies, and UserVariables their names.
@@ -43,6 +46,40 @@ func (variables *ComposeVariables) Production() {
 		return strings.HasPrefix(entry, "dockerfile=")
 	})
 	variables.Shown = append(variables.Shown, "dockerfile=Dockerfile.build")
+}
+
+// ComposeEnvironment returns the variables that Docker Compose gets for
+// config: the variables section of the environment and the TAITO_* values
+// (ProjectEnvironment), and for a taito.yaml that still has a legacy
+// section those of LegacyComposeVariables under them, so that a name that
+// both define has the value of the variables section.
+func ComposeEnvironment(
+	config project.Effective,
+	environments []string,
+) (ComposeVariables, error) {
+	variables, err := LegacyComposeVariables(config, environments)
+
+	if err != nil {
+		return ComposeVariables{}, err
+	}
+
+	entries := ProjectEnvironment(config, "")
+	defined := make(map[string]bool, len(entries))
+
+	for _, entry := range entries {
+		name, _, _ := strings.Cut(entry, "=")
+		defined[name] = true
+	}
+
+	overridden := func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return defined[name]
+	}
+
+	variables.Shown = slices.DeleteFunc(variables.Shown, overridden)
+	variables.Inherited = append(slices.DeleteFunc(variables.Inherited, overridden), entries...)
+
+	return variables, nil
 }
 
 // LegacyComposeVariables returns the variables that Taito CLI 1.x gave Docker
@@ -308,6 +345,10 @@ func ComposeStep(
 
 		for _, service := range services {
 			request.Services = append(request.Services, ComposeService(config, service))
+		}
+
+		if imageTag != "" {
+			request.Variables = append(request.Variables, project.TaitoImageTag+"="+imageTag)
 		}
 
 		if imageTag != "" && config.Compose.ImageTagVariable != "" {

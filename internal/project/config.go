@@ -42,6 +42,19 @@ type config struct {
 	// the organization defaults that the project names, and whether the
 	// developer's own files apply.
 	Defaults *DefaultsSettings `yaml:"defaults"`
+	// Variables are values of the project that its files read and that
+	// taito.yaml has no setting for, such as a domain name, by name. A
+	// value is a string, a number or a boolean. Docker Compose, tasks and
+	// the executables of plugins get them as environment variables, next
+	// to the `TAITO_*` values that Taito provides; Terraform modules get
+	// those that `projectVariables` selects, and rendered values files
+	// read them as `${NAME}`. String settings of taito.yaml, the values of
+	// other variables included, read one as `${var.NAME}`. A name has
+	// letters, digits and `_`, does not start with a digit or with
+	// `TAITO_` in any case, and is not a variable that the tools read
+	// themselves, such as `PATH` or `COMPOSE_FILE`. Never put a credential
+	// here: use `secrets`.
+	Variables map[string]any `yaml:"variables" schema:"keys=projectVariable"`
 	// Plugins lists the plugins of the project: manifest paths relative to
 	// the project root, remote plugin sources, or mappings that also give
 	// the plugin settings and limit it to environments.
@@ -186,10 +199,16 @@ type Effective struct {
 	// environment, from the lowest precedence to the highest, and Origins
 	// the settings that a defaults or overrides file set, by dotted path,
 	// such as tools.versions.terraform, with the file.
-	Layers    []Layer
-	Origins   map[string]string
-	CloudRun  *CloudRun
-	Databases map[string]Database
+	Layers  []Layer
+	Origins map[string]string
+	// Variables are the variables section of the environment, with the
+	// references between the variables replaced, and VariableSources
+	// where each got its value: a defaults or overrides file, or the
+	// section of taito.yaml, such as environments.dev.variables.
+	Variables       map[string]string
+	VariableSources map[string]string
+	CloudRun        *CloudRun
+	Databases       map[string]Database
 	// Secrets are the secrets of the environment with secretDefaults
 	// applied, as if each set its store settings itself, and
 	// SecretDefaults the secretDefaults section that was applied.
@@ -333,8 +352,9 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 	// The base configuration alone is checked as local, the environment
 	// that it is without overrides.
 	node, substituted := file.vars(LocalEnvironment).substitute(file.root)
+	node, variables, undefined := expandVariables(node)
 
-	if err := errors.Join(substituted...); err != nil {
+	if err := errors.Join(append(substituted, undefined...)...); err != nil {
 		return File{}, file.report("", nil, err)
 	}
 
@@ -356,7 +376,7 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, err
 	}
 
-	if _, err := file.resolvePlugins("", nil, file.vars(LocalEnvironment)); err != nil {
+	if _, err := file.resolvePlugins("", nil, file.vars(LocalEnvironment), variables); err != nil {
 		return File{}, file.report("", nil, err)
 	}
 
@@ -610,7 +630,9 @@ func (file File) resolve(name, key string) (Effective, error) {
 		problems = append(problems, errs...)
 	}
 
-	if err := errors.Join(problems...); err != nil {
+	node, variables, undefined := expandVariables(node)
+
+	if err := errors.Join(append(problems, undefined...)...); err != nil {
 		return Effective{}, file.report(label, nil, err)
 	}
 
@@ -630,7 +652,7 @@ func (file File) resolve(name, key string) (Effective, error) {
 		}
 	}
 
-	plugins, err := file.resolvePlugins(name, chain, vars)
+	plugins, err := file.resolvePlugins(name, chain, vars, variables)
 
 	if err != nil {
 		return Effective{}, file.report(name, nil, err)
@@ -675,30 +697,34 @@ func (file File) resolve(name, key string) (Effective, error) {
 		tasks[taskName] = resolved
 	}
 
+	origins := file.originsOf(node)
+
 	return Effective{
-		Path:           file.Path,
-		Directory:      filepath.Dir(file.Path),
-		Environment:    name,
-		Pattern:        file.PatternOf(name),
-		Version:        data.Version,
-		Name:           file.name,
-		Layers:         file.layersOf(name),
-		Origins:        file.originsOf(node),
-		CloudRun:       data.CloudRun,
-		Databases:      data.Databases,
-		Secrets:        data.Secrets,
-		SecretDefaults: data.SecretDefaults,
-		Images:         data.Images,
-		Deployments:    data.Deployments,
-		Compose:        data.Compose,
-		Kubernetes:     data.Kubernetes,
-		Tasks:          tasks,
-		DisabledTasks:  disabled,
-		Plugins:        plugins,
-		Links:          data.Links,
-		Tools:          data.Tools,
-		Legacy:         data.Legacy,
-		Zone:           data.Zone,
+		Path:            file.Path,
+		Directory:       filepath.Dir(file.Path),
+		Environment:     name,
+		Pattern:         file.PatternOf(name),
+		Version:         data.Version,
+		Name:            file.name,
+		Layers:          file.layersOf(name),
+		Origins:         origins,
+		Variables:       variables,
+		VariableSources: file.variableSources(name, chain, variables, origins),
+		CloudRun:        data.CloudRun,
+		Databases:       data.Databases,
+		Secrets:         data.Secrets,
+		SecretDefaults:  data.SecretDefaults,
+		Images:          data.Images,
+		Deployments:     data.Deployments,
+		Compose:         data.Compose,
+		Kubernetes:      data.Kubernetes,
+		Tasks:           tasks,
+		DisabledTasks:   disabled,
+		Plugins:         plugins,
+		Links:           data.Links,
+		Tools:           data.Tools,
+		Legacy:          data.Legacy,
+		Zone:            data.Zone,
 	}, nil
 }
 
@@ -840,6 +866,7 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		validateTasks(data.Tasks),
 		data.Tools.validate(),
 		data.validateReferences(),
+		data.validateTaitoValues(),
 	}
 
 	for _, taskName := range slices.Sorted(maps.Keys(data.Tasks)) {

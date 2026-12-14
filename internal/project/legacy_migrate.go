@@ -2088,7 +2088,7 @@ func storeFirst(mapping *yaml.Node) {
 // of the reference, then legacy, whose variables are the long tail of 1.x
 // settings, and environments last.
 var sectionOrder = []string{
-	"version", "name", "defaults", "zone", "plugins", "databases",
+	"version", "name", "defaults", "zone", "variables", "plugins", "databases",
 	"secretDefaults", "secrets", "images", "deployments", "cloudRun",
 	"kubernetes", "compose", "tasks", "tools", "links", "legacy", "environments",
 }

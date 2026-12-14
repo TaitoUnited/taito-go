@@ -57,6 +57,11 @@ func (plan taskPlan) invocation(tty bool) ([]string, error) {
 		args = append(args, "--env", variable)
 	}
 
+	// Docker takes the values of these from its own environment.
+	for _, name := range plan.variableNames() {
+		args = append(args, "--env", name)
+	}
+
 	args = append(args,
 		"--mount", strings.TrimSuffix(mount.String(), "\n"),
 		"--workdir", path.Join("/project", filepath.ToSlash(relativeDir)),

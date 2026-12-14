@@ -121,6 +121,7 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 		Arguments:     invocation,
 		SecretEnv:     plan.secretEnv,
 		SecretRefs:    plan.secretRefs,
+		Variables:     plan.variableNames(),
 	}
 
 	return app.write(report, func(out io.Writer) error {
@@ -128,6 +129,10 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 		text.line("# Configuration", report.ConfigPath)
 		text.line("# Environment", report.Environment)
 		text.line("# Task", report.Name)
+
+		if len(report.Variables) > 0 {
+			text.line("# Variables", strings.Join(report.Variables, ", "))
+		}
 
 		if len(report.SecretEnv) > 0 {
 			text.line("# Secret env", strings.Join(report.SecretEnv, ", "))
@@ -157,6 +162,10 @@ type taskReport struct {
 	Arguments     []string          `json:"arguments"`
 	SecretEnv     []string          `json:"secretEnv,omitempty"`
 	SecretRefs    map[string]string `json:"secretRefs,omitempty"`
+	// Variables names the variables of taito.yaml and the TAITO_* values
+	// that the task gets, other than TAITO_ENV and TAITO_PROJECT, which
+	// the plan prints.
+	Variables []string `json:"variables,omitempty"`
 }
 
 // taskPlan is a task invocation in the configuration it was planned for.
@@ -168,14 +177,18 @@ type taskPlan struct {
 	secretEnv  []string
 	secretRefs map[string]string
 	config     project.Effective
+	// imageTag is the --image-tag of the workflow that runs the task, which
+	// the task gets in TAITO_IMAGE_TAG.
+	imageTag string
 }
 
 // taskEnvironmentVariable is the variable that tells a task the selected
 // environment: local without --env. taskProjectVariable tells it the name
-// of the project, when taito.yaml sets one.
+// of the project, when taito.yaml sets one. Plans print these two; the
+// other TAITO_* values and the variables section are listed by name.
 const (
-	taskEnvironmentVariable = "TAITO_ENV"
-	taskProjectVariable     = "TAITO_PROJECT"
+	taskEnvironmentVariable = project.TaitoEnv
+	taskProjectVariable     = project.TaitoProject
 )
 
 // taskVariables are the NAME=VALUE entries that tell the task the selected
@@ -190,10 +203,37 @@ func (plan taskPlan) taskVariables() []string {
 	return variables
 }
 
+// projectVariables are the NAME=VALUE entries of the variables section and
+// of the TAITO_* values that taskVariables does not hold, sorted by name.
+func (plan taskPlan) projectVariables() []string {
+	return slices.DeleteFunc(
+		ops.ProjectEnvironment(plan.config, plan.imageTag),
+		func(entry string) bool {
+			name, _, _ := strings.Cut(entry, "=")
+			return name == taskEnvironmentVariable || name == taskProjectVariable
+		},
+	)
+}
+
+// variableNames are the names of the entries of projectVariables.
+func (plan taskPlan) variableNames() []string {
+	entries := plan.projectVariables()
+	names := make([]string, len(entries))
+
+	for index, entry := range entries {
+		names[index], _, _ = strings.Cut(entry, "=")
+	}
+
+	return names
+}
+
 // process returns the command that runs invocation as a step. A container
-// task gets the selected environment through its docker arguments.
+// task gets the selected environment through its docker arguments, and
+// the other variables through the environment of docker, which passes on
+// those that --env names.
 func (plan taskPlan) process(invocation []string) process.Command {
 	command := process.New(plan.directory, invocation...)
+	command.Inherited = plan.projectVariables()
 
 	if plan.image == "" {
 		command.Environment = plan.taskVariables()
@@ -314,6 +354,7 @@ var execProcess = syscall.Exec
 func (plan taskPlan) trace(invocation []string, secrets map[string]string) process.Command {
 	command := process.New(plan.directory, invocation...)
 	command.Environment = plan.taskVariables()
+	command.Inherited = plan.projectVariables()
 
 	for _, name := range sortedKeys(secrets) {
 		command.Secrets = append(command.Secrets, name+"="+secrets[name])
@@ -361,15 +402,23 @@ func (app *App) resolveTaskSecrets(ctx context.Context, plan taskPlan) (map[stri
 }
 
 func (plan taskPlan) environment(resolved map[string]string) []string {
+	// What taito.yaml gives the task wins over the environment of taito,
+	// and a secret of the task over both.
+	variables := slices.Concat(plan.projectVariables(), plan.taskVariables())
+	set := map[string]bool{"PWD": true}
+
+	for _, variable := range variables {
+		name, _, _ := strings.Cut(variable, "=")
+		set[name] = true
+	}
+
 	base := os.Environ()
-	environment := make([]string, 0, len(base)+len(resolved)+2)
+	environment := make([]string, 0, len(base)+len(variables)+len(resolved)+1)
 
 	for _, entry := range base {
 		name, _, _ := strings.Cut(entry, "=")
 
-		if _, replaced := resolved[name]; !replaced && name != "PWD" &&
-			name != taskEnvironmentVariable &&
-			name != taskProjectVariable {
+		if _, replaced := resolved[name]; !replaced && !set[name] {
 			environment = append(environment, entry)
 		}
 	}
@@ -378,7 +427,7 @@ func (plan taskPlan) environment(resolved map[string]string) []string {
 		environment = append(environment, "PWD="+plan.directory)
 	}
 
-	for _, variable := range plan.taskVariables() {
+	for _, variable := range variables {
 		name, _, _ := strings.Cut(variable, "=")
 
 		if _, replaced := resolved[name]; !replaced {

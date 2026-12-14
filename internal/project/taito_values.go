@@ -1,0 +1,182 @@
+package project
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// TaitoValue describes one of the values that Taito provides to project
+// files for the resolved environment, next to the variables section. The
+// documentation and the reference are generated from TaitoValues.
+type TaitoValue struct {
+	// Name is the name of the value, with DATABASE for the name of a
+	// database in the per-database values.
+	Name string
+	// From is the setting of taito.yaml or the option that the value comes
+	// from.
+	From string
+	// Description tells what the value is and when it is set.
+	Description string
+}
+
+// The names of the values that Taito provides.
+const (
+	TaitoProject        = "TAITO_PROJECT"
+	TaitoEnv            = "TAITO_ENV"
+	TaitoImageTag       = "TAITO_IMAGE_TAG"
+	TaitoComposeProject = "TAITO_COMPOSE_PROJECT"
+	TaitoNamespace      = "TAITO_NAMESPACE"
+	taitoDatabasePrefix = "TAITO_DATABASE_"
+)
+
+// TaitoValues is the fixed set of values that Taito provides, in the
+// order that the documentation lists them. Everything else that a project
+// file reads is a variable of the variables section.
+var TaitoValues = []TaitoValue{
+	{
+		TaitoProject, "`name`",
+		"The name of the project. Set when taito.yaml has a `name`.",
+	},
+	{
+		TaitoEnv, "`--env`",
+		"The name of the environment that the command runs for, such as `dev` or `pr-123`; " +
+			"`local` without `--env`.",
+	},
+	{
+		TaitoImageTag, "`--image-tag`",
+		"The image tag given to `deploy` or an `environment` command. Set only with `--image-tag`.",
+	},
+	{
+		TaitoComposeProject,
+		"`compose.projectName`",
+		"The name of the Docker Compose project. Set when the environment sets `compose.projectName`.",
+	},
+	{
+		TaitoNamespace,
+		"`kubernetes.namespace`",
+		"The Kubernetes namespace of the environment. Set when the environment has a `kubernetes` section.",
+	},
+	{
+		taitoDatabasePrefix + "DATABASE_HOST",
+		"`databases.DATABASE.host`",
+		"The host of a database, as taito.yaml gives it: with a `local` proxy the address inside the " +
+			"network of the database, such as a Compose service name.",
+	},
+	{
+		taitoDatabasePrefix + "DATABASE_PORT", "`databases.DATABASE.port`",
+		"The port of `host`, or the default port of the dialect.",
+	},
+	{
+		taitoDatabasePrefix + "DATABASE_NAME", "`databases.DATABASE.name`",
+		"The name of the database on the server.",
+	},
+	{
+		taitoDatabasePrefix + "DATABASE_USER", "`databases.DATABASE.user`",
+		"The user of database connections: `user`, or else `roles.default.user`, " +
+			"`roles.manager.user` or the name of the database.",
+	},
+}
+
+// TaitoDatabaseSegment is the part of the per-database values that names
+// the database: its name under databases in upper case, with every
+// character other than a letter or a digit as `_`, such as REPORT_DB for
+// report-db.
+func TaitoDatabaseSegment(name string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z':
+			return r - 'a' + 'A'
+		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			return r
+		}
+
+		return '_'
+	}, name)
+}
+
+// TaitoValues returns the values that Taito provides for the
+// configuration, by name, without TAITO_IMAGE_TAG, which a command adds
+// when it has an image tag.
+func (config Effective) TaitoValues() map[string]string {
+	values := map[string]string{TaitoEnv: config.Environment}
+
+	if config.Name != "" {
+		values[TaitoProject] = config.Name
+	}
+
+	if config.Compose != nil && config.Compose.ProjectName != "" {
+		values[TaitoComposeProject] = config.Compose.ProjectName
+	}
+
+	if config.Kubernetes != nil && config.Kubernetes.Namespace != "" {
+		values[TaitoNamespace] = config.Kubernetes.Namespace
+	}
+
+	for name, db := range config.Databases {
+		prefix := taitoDatabasePrefix + TaitoDatabaseSegment(name)
+		values[prefix+"_HOST"] = db.Host
+		values[prefix+"_PORT"] = strconv.Itoa(db.TCPPort())
+		values[prefix+"_NAME"] = db.Name
+		values[prefix+"_USER"] = db.ConnectionUser()
+	}
+
+	return values
+}
+
+// ProjectValues returns the variables of the environment and the values
+// that Taito provides, by name: what project files read. imageTag adds
+// TAITO_IMAGE_TAG when it is not empty.
+func (config Effective) ProjectValues(imageTag string) map[string]string {
+	values := maps.Clone(config.Variables)
+
+	if values == nil {
+		values = map[string]string{}
+	}
+
+	maps.Copy(values, config.TaitoValues())
+
+	if imageTag != "" {
+		values[TaitoImageTag] = imageTag
+	}
+
+	return values
+}
+
+// validateTaitoValues refuses databases whose names give the same
+// TAITO_DATABASE_ values, such as report-db and report_db.
+func (data config) validateTaitoValues() error {
+	segments := map[string]string{}
+
+	var problems []error
+
+	for _, name := range slices.Sorted(maps.Keys(data.Databases)) {
+		segment := TaitoDatabaseSegment(name)
+
+		if other, taken := segments[segment]; taken {
+			problems = append(
+				problems,
+				entry(
+					fmt.Errorf(
+						"databases %q and %q both get the values %s%s_*; rename one of them",
+						other,
+						name,
+						taitoDatabasePrefix,
+						segment,
+					),
+					"databases",
+					name,
+				),
+			)
+
+			continue
+		}
+
+		segments[segment] = name
+	}
+
+	return errors.Join(problems...)
+}

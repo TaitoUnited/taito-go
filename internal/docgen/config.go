@@ -165,6 +165,10 @@ func sectionPage(section field, order int) (string, error) {
 	writeTables(&p, section.name, section, true)
 	p.bullets(rulesOf("section." + section.name))
 
+	if section.name == "variables" {
+		writeTaitoValues(&p)
+	}
+
 	exports, err := exportsOf(section)
 
 	if err != nil {
@@ -184,6 +188,27 @@ func sectionPage(section field, order int) (string, error) {
 	p.related(guide.related)
 
 	return p.String(), nil
+}
+
+// writeTaitoValues lists the values that Taito provides, from
+// project.TaitoValues.
+func writeTaitoValues(p *page) {
+	p.heading("Values that Taito provides")
+	p.paragraph(
+		"Next to the variables of this section, Taito provides a fixed set of values for the environment " +
+			"that a command runs for. Project files read them like variables, and `taito.yaml` cannot set them. " +
+			"`DATABASE` is the name of a database under `databases` in upper case, with every other " +
+			"character than a letter or a digit as `_`: `TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. " +
+			"A Terraform module reads them in lower case, such as `var.taito_env`.",
+	)
+
+	rows := make([][]string, len(project.TaitoValues))
+
+	for index, value := range project.TaitoValues {
+		rows[index] = []string{"`" + value.Name + "`", value.From, value.Description}
+	}
+
+	p.table([]string{"Value", "From", "Description"}, rows)
 }
 
 func environmentsPage(order int) string {
@@ -769,6 +794,20 @@ var sectionGuides = map[string]sectionGuide{
 			{"Validate and explain configuration", "guides/configure/validate-and-explain/"},
 		},
 	},
+	"variables": {
+		intro: "Use `variables` for what the files of the project need and `taito.yaml` has no setting for: " +
+			"a domain name, the region of a cloud project, a feature switch. Docker Compose files read them as " +
+			"`${NAME}`, tasks and plugins as environment variables, Terraform modules as input variables, and " +
+			"rendered values files as `${NAME}`. Settings of `taito.yaml` itself read them as `${var.NAME}`. " +
+			"[`" + rootName + " config explain`](" + SiteBase + "reference/cli/config/) prints each variable of an " +
+			"environment with where its value comes from.",
+		related: []link{
+			{"Variables", "concepts/variables/"},
+			{"Environment overrides", "guides/configure/environment-overrides/"},
+			{"Docker Compose", "providers/docker-compose/"},
+			{"Terraform modules", "guides/deploy/terraform/"},
+		},
+	},
 	"databases": {
 		intro: "Each database is a target of the [`" + rootName + " database`](" + SiteBase + "reference/cli/database/) commands, " +
 			"which connect to its `host` and `port`. Locally it is usually a Docker Compose service; in a remote environment, " +
@@ -902,6 +941,17 @@ var sectionGuides = map[string]sectionGuide{
 func rulesOf(key string) []string { return validationRules[key] }
 
 var validationRules = map[string][]string{
+	"section.variables": {
+		"A value is a string, a number or a boolean, and is passed on as it is written: `5432`, `true`. " +
+			"A list or a mapping for a Terraform module goes in `deployments.terraform.NAME.variables`.",
+		"A string value reads another variable as `${var.NAME}`, and `${env.name}`, `${env.suffix}` and " +
+			"`${project.name}` like every setting. `$${var.` is a literal `${var.`. A variable that refers to " +
+			"itself, directly or through others, is an error.",
+		"`${var.NAME}` of a variable that the environment does not define is an error. The base settings are " +
+			"checked as `local`, so a variable that they read needs a value there too.",
+		"An environment sets a variable to `null` to remove it.",
+		"`" + rootName + " config validate` warns about a variable whose name or value looks like a credential.",
+	},
 	"project.config": {
 		"`version` is required and must be 1.",
 		"Unknown fields are errors, also in environments.",

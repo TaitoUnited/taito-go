@@ -184,20 +184,22 @@ func patternOf(owner reflect.Type, name string) pattern {
 }
 
 var projectPatternTexts = map[string]string{ //nolint:gosec // descriptions of patterns, such as secretGroup, not credentials
-	"name":           "letters, digits, `.`, `_` and `-`, starting with a letter or digit",
-	"environment":    "an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`",
-	"variable":       "an environment variable name: letters, digits and `_`, not starting with a digit",
-	"dnsLabel":       "a lowercase DNS label: lowercase letters, digits and `-`, starting and ending with a letter or digit",
-	"composeProject": "lowercase letters, digits, `_` and `-`, starting with a letter or digit",
-	"composeHost":    "an SSH URL, `ssh://[USER@]HOST[:PORT]`",
-	"hostPath":       "an absolute path on the server, without whitespace",
-	"registryServer": "the host of a registry, with an optional `:PORT`, such as `registry.example.com`",
-	"secretGroup":    "a group name or ID: letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`",
-	"zone":           "lowercase letters, digits and `-`, starting with a letter, at most 63 characters",
-	"legacyPlugin":   "letters, digits and `_ . / ~ # @ : -`, starting with a letter or digit",
-	"sshDestination": "`[USER@]HOST`: letters, digits, `.`, `_` and `-`, and `:` in an IPv6 address; not starting with `-`",
-	"pluginStore":    "`STORE` or `PLUGIN/STORE`: lowercase letters, digits, `_` and `-`",
-	"legacyVariable": "a lowercase Bash setting such as `taito_vc_repository`; not one that the runtime sets, such as `taito_env`, `taito_project`, `taito_plugins` or `taito_go_*`",
+	"name":            "letters, digits, `.`, `_` and `-`, starting with a letter or digit",
+	"environment":     "an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`",
+	"variable":        "an environment variable name: letters, digits and `_`, not starting with a digit",
+	"projectVariable": "letters, digits and `_`, not starting with a digit or, in any case, with `TAITO_`; not a variable that the tools read themselves, such as `PATH`, `HOME` or one that starts with `COMPOSE_`, `DOCKER_`, `TF_` or `HELM_`",
+	"backendSetting":  "letters, digits, `_` and `-`, starting with a letter or `_`",
+	"dnsLabel":        "a lowercase DNS label: lowercase letters, digits and `-`, starting and ending with a letter or digit",
+	"composeProject":  "lowercase letters, digits, `_` and `-`, starting with a letter or digit",
+	"composeHost":     "an SSH URL, `ssh://[USER@]HOST[:PORT]`",
+	"hostPath":        "an absolute path on the server, without whitespace",
+	"registryServer":  "the host of a registry, with an optional `:PORT`, such as `registry.example.com`",
+	"secretGroup":     "a group name or ID: letters, digits, `.`, `_` and `-`, starting with a letter, digit or `_`",
+	"zone":            "lowercase letters, digits and `-`, starting with a letter, at most 63 characters",
+	"legacyPlugin":    "letters, digits and `_ . / ~ # @ : -`, starting with a letter or digit",
+	"sshDestination":  "`[USER@]HOST`: letters, digits, `.`, `_` and `-`, and `:` in an IPv6 address; not starting with `-`",
+	"pluginStore":     "`STORE` or `PLUGIN/STORE`: lowercase letters, digits, `_` and `-`",
+	"legacyVariable":  "a lowercase Bash setting such as `taito_vc_repository`; not one that the runtime sets, such as `taito_env`, `taito_project`, `taito_plugins` or `taito_go_*`",
 }
 
 var extensionPatternTexts = map[string]string{

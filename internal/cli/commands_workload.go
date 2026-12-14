@@ -448,8 +448,9 @@ func (app *App) confirmCompose(
 
 // composeVariables returns the variables of Docker Compose for config, and
 // warns about the lines of taito-user-config.sh that it did not read.
-// Compose files of 1.x projects read the settings of the project, such as
-// ${taito_env} and ${db_database_name}, on every command.
+// Compose files read the variables section and the TAITO_* values, such
+// as ${TAITO_ENV}, on every command, and those of a project with a legacy
+// section its settings, such as ${taito_env} and ${db_database_name}.
 func (app *App) composeVariables(config project.Effective) (ops.ComposeVariables, error) {
 	file, err := app.load()
 
@@ -457,7 +458,7 @@ func (app *App) composeVariables(config project.Effective) (ops.ComposeVariables
 		return ops.ComposeVariables{}, err
 	}
 
-	variables, err := ops.LegacyComposeVariables(config, file.Environments())
+	variables, err := ops.ComposeEnvironment(config, file.Environments())
 
 	if err == nil {
 		app.writeUserConfigNotes(variables)

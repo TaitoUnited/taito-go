@@ -70,6 +70,14 @@ type Command struct {
 	// Secrets are extra NAME=value environment entries that are never
 	// printed or serialized, such as database passwords.
 	Secrets []string `json:"-"`
+	// SecretRefs are NAME=SECRET entries: environment variables whose
+	// values the caller reads from the secret named SECRET just before
+	// the command runs, and adds to Secrets. String prints them as ***.
+	SecretRefs []string `json:"-"`
+	// Files are files that exist only while the command runs, such as a
+	// rendered values file: RunEach writes them before the command and
+	// removes them after it.
+	Files []File `json:"-"`
 	// Redact lists values, such as a password that a program only accepts
 	// as an argument, that String prints as *** wherever they appear in
 	// the arguments. Prefer Secrets or Stdin, which keep values out of the
@@ -88,6 +96,19 @@ type Command struct {
 	// containerName is the name of the container of a background command
 	// that a Container runner wrapped.
 	containerName string
+}
+
+// File is a file that exists only while a command runs.
+type File struct {
+	// Path is the absolute path of the file, which only the user can
+	// read.
+	Path string
+	Data []byte
+	// Sources are the files that Data was made from, for plans.
+	Sources []string
+	// Parents is the number of directories above the file that are
+	// removed with it when they are empty.
+	Parents int
 }
 
 // New returns a command for argv in directory.
@@ -172,7 +193,7 @@ func (command Command) String() string {
 		line.WriteString(name + "=" + shown + " ")
 	}
 
-	for _, entry := range command.Secrets {
+	for _, entry := range slices.Concat(command.Secrets, command.unresolvedRefs()) {
 		name, _, _ := strings.Cut(entry, "=")
 		line.WriteString(name + "=*** ")
 	}
@@ -200,11 +221,34 @@ func (command Command) MarshalJSON() ([]byte, error) {
 		environment = append(environment, entry)
 	}
 
+	for _, entry := range command.SecretRefs {
+		name, _, _ := strings.Cut(entry, "=")
+		environment = append(environment, name+"=***")
+	}
+
 	return json.Marshal(struct {
 		Directory   string   `json:"directory,omitempty"`
 		Arguments   []string `json:"arguments"`
 		Environment []string `json:"environment,omitempty"`
 	}{command.Directory, command.redacted(), environment})
+}
+
+// unresolvedRefs returns the entries of SecretRefs whose variables are not
+// in Secrets yet.
+func (command Command) unresolvedRefs() []string {
+	var refs []string
+
+	for _, entry := range command.SecretRefs {
+		name, _, _ := strings.Cut(entry, "=")
+
+		if !slices.ContainsFunc(command.Secrets, func(secret string) bool {
+			return strings.HasPrefix(secret, name+"=")
+		}) {
+			refs = append(refs, entry)
+		}
+	}
+
+	return refs
 }
 
 // masked reports whether String hides the value of the Environment entry

@@ -177,7 +177,47 @@ func (app *App) execute(
 
 	streams, hint := app.hintedStreams(commands)
 
-	return hint(process.RunAll(ctx, app.Runner, commands, streams))
+	return hint(
+		process.RunEach(
+			ctx,
+			app.Runner,
+			commands,
+			streams,
+			func(_ int, command *process.Command) error {
+				return app.resolveSecretRefs(ctx, config, command)
+			},
+		),
+	)
+}
+
+// resolveSecretRefs reads the secrets that the SecretRefs of command name,
+// such as the secretVariables of a Terraform module, just before the
+// command runs, and adds them to its Secrets.
+func (app *App) resolveSecretRefs(
+	ctx context.Context,
+	config project.Effective,
+	command *process.Command,
+) error {
+	if len(command.SecretRefs) == 0 {
+		return nil
+	}
+
+	secrets := command.Secrets[:len(command.Secrets):len(command.Secrets)]
+
+	for _, entry := range command.SecretRefs {
+		variable, name, _ := strings.Cut(entry, "=")
+		value, err := app.providers().SecretVariable(ctx, config, name)
+
+		if err != nil {
+			return fmt.Errorf("read secret %q for %s: %w", name, variable, err)
+		}
+
+		secrets = append(secrets, variable+"="+value)
+	}
+
+	command.Secrets = secrets
+
+	return nil
 }
 
 // writePlan prints plan, as text or JSON, with the plugin hooks of the

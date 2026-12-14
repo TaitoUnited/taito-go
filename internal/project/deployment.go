@@ -30,6 +30,35 @@ type TerraformModule struct {
 	// only relative to the module `directory`, as earlier versions read it,
 	// is still used, with a deprecation note.
 	BackendConfigs []string `yaml:"backendConfigs" schema:"items=relativePath"`
+	// Backend are settings of the backend that the module declares, by
+	// name, such as `bucket` and `prefix`, passed to `terraform init` as
+	// `-backend-config=NAME=VALUE` after the files of `backendConfigs`, so
+	// that a backend whose settings follow the project and the environment
+	// needs no file. A value is a string, a number or a boolean. Plans
+	// print them: a credential of a backend belongs in the environment of
+	// the command, not here.
+	Backend map[string]any `yaml:"backend" schema:"keys=backendSetting"`
+	// Variables are input variables of the module, by name, passed to
+	// Terraform in the environment as `TF_VAR_NAME`. A string, number or
+	// boolean is passed as written; a list or a mapping is passed as JSON,
+	// which Terraform reads for a variable of a list, set, map or object
+	// type. They win over `projectVariables` and over the `taito_*`
+	// variables that Taito passes. Plans print them.
+	Variables map[string]any `yaml:"variables" schema:"keys=variable"`
+	// ProjectVariables names the variables of the `variables` section of
+	// taito.yaml that the module gets as `TF_VAR_NAME`, under their own
+	// names; `"*"` passes them all. Terraform ignores those that the
+	// module does not declare.
+	ProjectVariables []string `yaml:"projectVariables" schema:"unique"`
+	// SecretVariables maps input variables of the module to names of
+	// `secrets`. Taito reads each secret from its store when a command of
+	// the module runs and passes it as `TF_VAR_NAME`; plans print `***`.
+	// Declare such a variable `sensitive` in the module, and remember that
+	// Terraform stores it in the state.
+	SecretVariables map[string]string `yaml:"secretVariables" schema:"keys=variable,values=name"`
+	// Render merges YAML files into one JSON file of values for the
+	// module, with the variables of the project replaced.
+	Render *TerraformRender `yaml:"render"`
 	// InitOptions are extra options of terraform init.
 	InitOptions []string `yaml:"initOptions"`
 	// PlanOptions are extra options of terraform plan.
@@ -46,6 +75,50 @@ type TerraformModule struct {
 	ImageTagVariable string `yaml:"imageTagVariable" schema:"pattern=variable"`
 }
 
+// TerraformRender renders values files for a Terraform module. The YAML
+// files of `files` are read in order and merged: mappings merge key by
+// key, and other values replace earlier ones. In their values and keys,
+// `${NAME}` stands for a variable of the `variables` section or a
+// `TAITO_*` value, and `$${` for a literal `${`; a name that is neither
+// fails the command. An unquoted value is typed after the replacement, so
+// that `replicas: ${REPLICAS}` is a number; quote it to keep a string.
+type TerraformRender struct {
+	// Files are the YAML files, relative to the project root, from the
+	// most general to the most specific, such as `scripts/terraform.yaml`
+	// and `scripts/terraform-${env.name}.yaml`. A file that does not exist
+	// is skipped, but one of them must exist.
+	Files []string `yaml:"files" schema:"required,minItems=1,items=relativePath"`
+	// Output is where the merged JSON file is written, relative to the
+	// project root, for a module that reads the file itself, such as with
+	// `jsondecode(file(...))`. Without it the file is written under
+	// `.taito/rendered` in the project and passed to `terraform plan`,
+	// `apply` and `destroy` as `-var-file`, so that its top-level keys are
+	// input variables of the module. Either way the file exists only
+	// while a command of the module runs.
+	Output string `yaml:"output" schema:"pattern=relativePath" default:".taito/rendered/terraform-NAME-ENV.tfvars.json, passed as -var-file"`
+}
+
+// HelmRender renders a values file for a Helm release. The YAML files of
+// `files` are read in order and merged: mappings merge key by key, and
+// other values replace earlier ones. In their values and keys, `${NAME}`
+// stands for a variable of the `variables` section or a `TAITO_*` value,
+// and `$${` for a literal `${`; a name that is neither fails the command.
+// An unquoted value is typed after the replacement, so that
+// `replicas: ${REPLICAS}` is a number; quote it to keep a string.
+type HelmRender struct {
+	// Files are the YAML files, relative to the project root, from the
+	// most general to the most specific, such as `scripts/helm.yaml` and
+	// `scripts/helm-${env.name}.yaml`. A file that does not exist is
+	// skipped, but one of them must exist. The merged file is written
+	// under `.taito/rendered` in the project while the command runs, and
+	// passed to Helm after the files of `values`.
+	Files []string `yaml:"files" schema:"required,minItems=1,items=relativePath"`
+}
+
+// RenderedDirectory is where the rendered values files of Terraform
+// modules and Helm releases are written, relative to the project root.
+const RenderedDirectory = ".taito/rendered"
+
 // HelmRelease is a Helm release that workflows and the `taito-go helm` commands
 // manage, in the namespace of the `kubernetes` section.
 type HelmRelease struct {
@@ -56,6 +129,9 @@ type HelmRelease struct {
 	// Values are values files, relative to the project root, in the order
 	// Helm reads them.
 	Values []string `yaml:"values" schema:"items=relativePath"`
+	// Render merges YAML files into one values file for the release, with
+	// the variables of the project replaced.
+	Render *HelmRender `yaml:"render"`
 	// Install installs the release when it does not exist yet, with `helm
 	// upgrade --install`.
 	Install bool `yaml:"install"`
@@ -189,6 +265,23 @@ func (module TerraformModule) validate(name string) error {
 		return fmt.Errorf("deployments.terraform entry %q has an invalid imageTagVariable", name)
 	}
 
+	if err := module.validateVariables(name); err != nil {
+		return err
+	}
+
+	if render := module.Render; render != nil {
+		if err := validateRenderFiles("deployments.terraform", name, render.Files); err != nil {
+			return err
+		}
+
+		if render.Output != "" && !localPath(render.Output) {
+			return fmt.Errorf(
+				"deployments.terraform entry %q needs a render.output relative to the project root",
+				name,
+			)
+		}
+	}
+
 	for _, option := range slices.Concat(module.InitOptions, module.PlanOptions, module.ApplyOptions, module.DestroyOptions) {
 		flag, _, _ := strings.Cut(option, "=")
 
@@ -227,6 +320,12 @@ func (release HelmRelease) validate(name string) error {
 	for _, path := range release.Values {
 		if !localPath(path) {
 			return fmt.Errorf("deployments.helm entry %q has an invalid values path %q", name, path)
+		}
+	}
+
+	if release.Render != nil {
+		if err := validateRenderFiles("deployments.helm", name, release.Render.Files); err != nil {
+			return err
 		}
 	}
 

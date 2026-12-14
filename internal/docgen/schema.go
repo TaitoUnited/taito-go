@@ -306,9 +306,10 @@ func defaultValue(f field) (any, bool) {
 }
 
 // variableExpression matches a string value with a variable:
-// ${env.name}, ${env.suffix}, ${project.name}, or one of the ${secret.*}
-// variables of the store settings of secrets.
-const variableExpression = `\$\{(?:env\.(?:name|suffix)|project\.name|secret\.(?:name|group|property))\}`
+// ${env.name}, ${env.suffix}, ${project.name}, ${var.NAME} of the
+// variables section, or one of the ${secret.*} variables of the store
+// settings of secrets.
+const variableExpression = `\$\{(?:env\.(?:name|suffix)|project\.name|var\.[a-zA-Z_][a-zA-Z0-9_]*|secret\.(?:name|group|property))\}`
 
 // withVariables extends the pattern of a string value to also accept a
 // value with a variable, which validation checks once it is replaced.

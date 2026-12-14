@@ -136,6 +136,21 @@ func (app *App) explainConfig(config project.Effective) error {
 		}
 	}
 
+	// What project files read: the variables section, with where each
+	// value comes from, and the values that Taito provides.
+	for _, name := range sortedKeys(config.Variables) {
+		report.line(
+			"Variable",
+			fmt.Sprintf("%s = %s (%s)", name, config.Variables[name], config.VariableSources[name]),
+		)
+	}
+
+	taito := config.TaitoValues()
+
+	for _, name := range sortedKeys(taito) {
+		report.line("Taito value", name+" = "+taito[name])
+	}
+
 	switch compose := config.Compose; {
 	case compose == nil:
 	case !ops.ComposeRuns(config):
@@ -215,11 +230,43 @@ func (app *App) explainConfig(config project.Effective) error {
 		}
 
 		report.line("Terraform", fmt.Sprintf("%s (%s, %s)", alias, module.Directory, state))
+
+		for _, setting := range module.BackendSettings() {
+			report.line("  Backend", setting)
+		}
+
+		for _, name := range sortedKeys(module.Variables) {
+			if value, err := project.TerraformValue(module.Variables[name]); err == nil {
+				report.line("  Variable", name+" = "+value)
+			}
+		}
+
+		if len(module.ProjectVariables) > 0 {
+			report.line("  Project variables", strings.Join(module.ProjectVariables, ", "))
+		}
+
+		for _, name := range sortedKeys(module.SecretVariables) {
+			report.line("  Secret variable", name+" → "+module.SecretVariables[name])
+		}
+
+		if render := module.Render; render != nil {
+			target := "-var-file"
+
+			if render.Output != "" {
+				target = render.Output
+			}
+
+			report.line("  Render", strings.Join(render.Files, ", ")+" → "+target)
+		}
 	}
 
 	for _, alias := range sortedKeys(config.Deployments.Helm) {
 		release := config.Deployments.Helm[alias]
 		report.line("Helm release", fmt.Sprintf("%s → %s (%s)", alias, release.Name, release.Chart))
+
+		if release.Render != nil {
+			report.line("  Render", strings.Join(release.Render.Files, ", ")+" → --values")
+		}
 	}
 
 	for _, alias := range sortedKeys(config.Deployments.Workflows) {
@@ -488,6 +535,7 @@ func (app *App) validateConfig(fetch bool) error {
 		if err == nil {
 			report.Warnings = append(app.unignoredSecretFiles(file), file.ComposeWarnings()...)
 			report.Warnings = append(report.Warnings, file.LongNameProblems()...)
+			report.Warnings = append(report.Warnings, file.VariableWarnings()...)
 			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
 
 			if _, err := os.Stat(
@@ -557,6 +605,13 @@ type explanation struct {
 	// the other settings come from taito.yaml.
 	Layers  []project.Layer   `json:"layers"`
 	Origins map[string]string `json:"origins,omitempty"`
+	// Variables are the variables section of the environment, by name:
+	// each value, with the references between variables replaced, and
+	// where it comes from, a defaults or overrides file or the section of
+	// taito.yaml, such as environments.dev.variables. TaitoValues are the
+	// TAITO_* values that Taito provides for the environment.
+	Variables   map[string]explainedVariable `json:"variables,omitempty"`
+	TaitoValues map[string]string            `json:"taitoValues"`
 	// Config holds the resolved sections with the field names of taito.yaml.
 	// Its secrets are resolved: each has the settings that it takes from
 	// secretDefaults, as if it set them itself.
@@ -578,6 +633,13 @@ type explanation struct {
 func localProxyAddress(db project.Database) string {
 	host, port := db.ClientEndpoint()
 	return net.JoinHostPort(host, strconv.Itoa(port))
+}
+
+// explainedVariable is a variable of the variables section with where
+// its value comes from.
+type explainedVariable struct {
+	Value  string `json:"value"`
+	Source string `json:"source"`
 }
 
 // explainedTask is a task with where it comes from.
@@ -651,7 +713,16 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 		Directory:     config.Directory,
 		Layers:        config.Layers,
 		Origins:       config.Origins,
+		TaitoValues:   config.TaitoValues(),
 		Config:        map[string]any{},
+	}
+
+	if len(config.Variables) > 0 {
+		report.Variables = make(map[string]explainedVariable, len(config.Variables))
+
+		for name, value := range config.Variables {
+			report.Variables[name] = explainedVariable{value, config.VariableSources[name]}
+		}
 	}
 
 	if len(fromDefaults) > 0 {

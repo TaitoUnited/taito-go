@@ -148,6 +148,32 @@ defaults:
   # no taito.user.yaml.
   user: false
 `,
+	"variables": `version: 1
+name: shop
+variables:
+  # Compose files, tasks and plugins read these as DOMAIN and REPLICAS.
+  DOMAIN: localhost:8080
+  REPLICAS: 1
+  # A value reads other variables, the environment and the project.
+  PUBLIC_URL: http://${var.DOMAIN}
+  BUCKET: ${project.name}-${env.name}-files
+compose:
+  files: [docker-compose.yaml]
+links:
+  app:
+    # Settings of taito.yaml read a variable as ${var.NAME}.
+    url: ${var.PUBLIC_URL}
+environments:
+  dev:
+    variables:
+      DOMAIN: dev.shop.example.com
+      PUBLIC_URL: https://${var.DOMAIN}
+  prod:
+    variables:
+      DOMAIN: shop.example.com
+      PUBLIC_URL: https://${var.DOMAIN}
+      REPLICAS: 3
+`,
 	"plugins": `version: 1
 plugins:
   # A local manifest, relative to the project root

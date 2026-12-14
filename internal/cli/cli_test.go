@@ -1683,20 +1683,25 @@ func TestComposePlanHidesLegacyVariables(t *testing.T) {
 	}
 }
 
-func TestComposeWithoutLegacySectionGetsNoVariables(t *testing.T) {
+func TestComposeWithoutLegacySectionGetsNoLegacyVariables(t *testing.T) {
 	out := invoke(t, fixtureConfig, "compose", "start", "--detach")
 
 	if out.err != nil || len(out.runner.Calls) != 2 {
 		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
 	}
 
-	if call := out.runner.Calls[1]; call.Environment != nil || call.Inherited != nil {
+	// Only the TAITO_* values, whose names the plan counts.
+	want := []string{"TAITO_COMPOSE_PROJECT=demo", "TAITO_ENV=local", "TAITO_NAMESPACE=ns"}
+
+	if call := out.runner.Calls[1]; call.Environment != nil ||
+		!slices.Equal(call.Inherited, want) {
 		t.Errorf("compose environment %q, inherited %q", call.Environment, call.Inherited)
 	}
 
 	out = invoke(t, fixtureConfig, "compose", "start", "--plan")
 
-	if strings.Contains(out.stdout, "# Variables") || strings.Contains(out.stdout, "taito_env") {
+	if !strings.Contains(out.stdout, "# Variables      3 more from taito.yaml") ||
+		strings.Contains(out.stdout, "taito_env") {
 		t.Errorf("plan:\n%s", out.stdout)
 	}
 }

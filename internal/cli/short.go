@@ -699,6 +699,7 @@ func cmpOr(value, fallback string) string {
 // several workflows, those that deployments.lifecycle gives to the
 // environment commands are left out, so that deploy:dev runs the one
 // workflow that is not the apply, down or destroy of the environment.
+// When that still leaves several, it runs the workflow named deploy.
 func defaultTargets(form shortform.Form, config project.Effective) []string {
 	names := shortTargets(form.Target, config)
 
@@ -718,6 +719,11 @@ func defaultTargets(form shortform.Form, config project.Effective) []string {
 
 	if len(deployed) == 1 {
 		return deployed
+	}
+
+	// Among several, the workflow named deploy is the one that deploy runs.
+	if slices.Contains(names, "deploy") {
+		return []string{"deploy"}
 	}
 
 	return names

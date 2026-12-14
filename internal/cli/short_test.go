@@ -1132,3 +1132,28 @@ func TestRuntimeFallbackWithALegacySection(t *testing.T) {
 		t.Errorf("db connect:dev: %v\n%s", out.err, out.stdout)
 	}
 }
+
+func TestShortDeployPrefersTheDeployWorkflow(t *testing.T) {
+	// Two workflows are left once those of the lifecycle are set aside:
+	// deploy:dev runs the one named deploy.
+	app := shortApp(t, `version: 1
+deployments:
+  terraform:
+    app: {directory: infra/app}
+    shared: {directory: infra/shared}
+  workflows:
+    apply: [{terraform: app}]
+    deploy: [{terraform: app}]
+    shared: [{terraform: shared}]
+  lifecycle: {apply: apply}
+environments:
+  dev: {}
+`)
+
+	got, translated, err := app.shortCommand(newRoot(app), []string{"deploy:dev", "1.2.3"})
+
+	if want := "deploy --env dev --image-tag 1.2.3 deploy"; err != nil || !translated ||
+		strings.Join(got, " ") != want {
+		t.Fatalf("%q, %v, %v; want %q", strings.Join(got, " "), translated, err, want)
+	}
+}

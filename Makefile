@@ -6,7 +6,7 @@ GOVULNCHECK_VERSION := v1.10.0
 # Lowest total statement coverage that make coverage accepts.
 COVERAGE_MINIMUM := 50
 
-.PHONY: help build fmt lint test coverage vuln test-smoke test-bats test-integration tools-image catalogue-check docs verify
+.PHONY: help build fmt lint test coverage vuln test-smoke test-bats test-integration test-e2e-gcp tools-image catalogue-check docs verify
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-15s %s\n", $$1, $$2}'
@@ -57,6 +57,9 @@ test-bats: ## Run the Bats provider suite against a fresh build (needs bats)
 
 test-integration: ## Run taito against real tools and local backends in Docker (needs docker)
 	go test -tags integration -count=1 ./test/integration/...
+
+test-e2e-gcp: ## Run taito against the Google Cloud sandbox of examples/gcp-cloud-run (needs its credentials)
+	go test -tags e2e -count=1 -timeout 45m -v ./test/e2e/...
 
 tools-image: ## Build the taito-tools image for this computer (needs docker); VARIANTS="base gcp aws azure all"
 	docker/tools/build $(VARIANTS)

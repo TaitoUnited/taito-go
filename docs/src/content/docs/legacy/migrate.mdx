@@ -1517,6 +1517,13 @@ settings go to `environments`, and logic to [tasks](/extend/tasks/).
   design; accept it.
 - **`the environment dev … has no kubernetes or cloudRun section`** See
   [Containers of remote environments](#containers-of-remote-environments).
+- **`--plan must come before the command, or it would run for real`** While
+  `taito-config.sh` is still in the project, a command that the Go version
+  does not know goes to the compatibility runtime of the preview releases.
+  The command has no counterpart for this project as it is: for `status:dev`
+  or `logs:server:dev` see
+  [Containers of remote environments](#containers-of-remote-environments);
+  for another command see the [command mapping](#command-mapping).
 - **An item under "Edit" does not leave the checklist.** The line still
   reads the old name or runs `taito`. Run `taito-go config migrate --check`
   again after the fix; the item names the exact line.

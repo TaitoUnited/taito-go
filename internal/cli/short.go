@@ -948,8 +948,8 @@ func shortTask(name, target string, config project.Effective) []string {
 
 // usesRuntime reports whether the commands that are not Go commands go to
 // the compatibility runtime in the working directory: it has no
-// taito.yaml, or one with a legacy section, or a taito-config.sh nearer
-// than taito.yaml. Elsewhere such a command is unknown.
+// taito.yaml, or one with a legacy section, or a taito-config.sh next to
+// taito.yaml or nearer than it. Elsewhere such a command is unknown.
 func (app *App) usesRuntime() bool {
 	directory, err := app.workDir()
 
@@ -983,15 +983,9 @@ func (app *App) usesRuntime() bool {
 		}
 	}
 
-	// A taito-config.sh nearer than taito.yaml is the configuration of a
-	// project that the compatibility runtime runs. One next to a
-	// taito.yaml without a legacy section is what a migration has not
-	// deleted yet: nothing reads it.
+	// A taito-config.sh next to taito.yaml, or nearer than it, is the
+	// configuration of a project that the compatibility runtime runs.
 	for {
-		if directory == top {
-			return false
-		}
-
 		if _, err := os.Stat(filepath.Join(directory, project.LegacyConfigName)); err == nil {
 			return true
 		}

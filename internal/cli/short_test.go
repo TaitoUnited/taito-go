@@ -685,10 +685,9 @@ func TestShortCommandsWithTheRuntime(t *testing.T) {
 		app     *App
 		runtime bool
 	}{
-		"a Go project":     {shortApp(t, shortConfig), false},
-		"a legacy section": {shortApp(t, shortConfig+"legacy:\n  plugins: [docker-compose]\n"), true},
-		// What a migration has not deleted yet: nothing reads it.
-		"a taito-config.sh":        {shortApp(t, shortConfig, "taito-config.sh"), false},
+		"a Go project":             {shortApp(t, shortConfig), false},
+		"a legacy section":         {shortApp(t, shortConfig+"legacy:\n  plugins: [docker-compose]\n"), true},
+		"a taito-config.sh":        {shortApp(t, shortConfig, "taito-config.sh"), true},
 		"a nearer taito-config.sh": {nested, true},
 		"no taito.yaml":            {&App{Dir: t.TempDir()}, true},
 		"a broken taito.yaml":      {shortApp(t, "version: 1\nnope: true\n"), false},

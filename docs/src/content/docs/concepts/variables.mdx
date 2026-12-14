@@ -81,10 +81,9 @@ Variable             REPLICAS = 1 (variables)
   variable.
 
 <Aside type="caution">
-  Variables are committed, passed to tools and printed by `config explain`.
-  Keep credentials under [`secrets`](/concepts/secrets/).
-  `taito-go config validate` warns about a variable whose name or value looks
-  like a credential.
+  Variables are committed, passed to tools and printed by `config explain`. Keep
+  credentials under [`secrets`](/concepts/secrets/). `taito-go config validate`
+  warns about a variable whose name or value looks like a credential.
 </Aside>
 
 ## References in taito.yaml
@@ -110,17 +109,17 @@ Next to your variables, Taito provides a fixed set of values for the
 environment that a command runs for. Files read them like variables, and
 `taito.yaml` cannot define them:
 
-| Value                              | From                               |
-| ---------------------------------- | ---------------------------------- |
-| `TAITO_PROJECT`                    | `name`                             |
-| `TAITO_ENV`                        | `--env`, or `local`                |
-| `TAITO_IMAGE_TAG`                  | `--image-tag`                      |
-| `TAITO_COMPOSE_PROJECT`            | `compose.projectName`              |
-| `TAITO_NAMESPACE`                  | `kubernetes.namespace`             |
-| `TAITO_DATABASE_<DATABASE>_HOST`   | `databases.DATABASE.host`          |
-| `TAITO_DATABASE_<DATABASE>_PORT`   | `databases.DATABASE.port`          |
-| `TAITO_DATABASE_<DATABASE>_NAME`   | `databases.DATABASE.name`          |
-| `TAITO_DATABASE_<DATABASE>_USER`   | The user of database connections   |
+| Value                            | From                             |
+| -------------------------------- | -------------------------------- |
+| `TAITO_PROJECT`                  | `name`                           |
+| `TAITO_ENV`                      | `--env`, or `local`              |
+| `TAITO_IMAGE_TAG`                | `--image-tag`                    |
+| `TAITO_COMPOSE_PROJECT`          | `compose.projectName`            |
+| `TAITO_NAMESPACE`                | `kubernetes.namespace`           |
+| `TAITO_DATABASE_<DATABASE>_HOST` | `databases.DATABASE.host`        |
+| `TAITO_DATABASE_<DATABASE>_PORT` | `databases.DATABASE.port`        |
+| `TAITO_DATABASE_<DATABASE>_NAME` | `databases.DATABASE.name`        |
+| `TAITO_DATABASE_<DATABASE>_USER` | The user of database connections |
 
 A value is set only when its setting is: a project without a `kubernetes`
 section has no `TAITO_NAMESPACE`. `<DATABASE>` is the name of the database in
@@ -131,13 +130,13 @@ describes each value.
 
 ## Who gets the variables
 
-| Consumer                 | How it reads a variable                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| Docker Compose files     | `${NAME}`: every `taito-go compose` command and Compose deployment sets them.            |
-| Tasks                    | Environment variables, on the host and in the container of a task with `image`.          |
-| Plugin executables       | Environment variables of steps, hooks and commands.                                      |
-| Terraform modules        | Input variables: the ones that `projectVariables` selects, and the values of Taito.      |
-| Rendered values files    | `${NAME}` in the YAML files of `render` under a Terraform module or a Helm release.      |
+| Consumer              | How it reads a variable                                                             |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| Docker Compose files  | `${NAME}`: every `taito-go compose` command and Compose deployment sets them.       |
+| Tasks                 | Environment variables, on the host and in the container of a task with `image`.     |
+| Plugin executables    | Environment variables of steps, hooks and commands.                                 |
+| Terraform modules     | Input variables: the ones that `projectVariables` selects, and the values of Taito. |
+| Rendered values files | `${NAME}` in the YAML files of `render` under a Terraform module or a Helm release. |
 
 The values of `taito.yaml` win over variables of the same name in your shell,
 so a command gives the same result on every computer.

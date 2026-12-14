@@ -64,17 +64,17 @@ environments:
 Here `dev` uses its own namespace and adds a values file. A release has these
 settings:
 
-| Field            | Use                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| `name`           | The Helm release name: a lowercase DNS label of up to 53 characters. Required.                |
-| `chart`          | The chart directory, relative to the project root. Required.                                  |
-| `values`         | Values files, relative to the project root, in the order Helm reads them.                     |
+| Field            | Use                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `name`           | The Helm release name: a lowercase DNS label of up to 53 characters. Required.                           |
+| `chart`          | The chart directory, relative to the project root. Required.                                             |
+| `values`         | Values files, relative to the project root, in the order Helm reads them.                                |
 | `render`         | Values files rendered with variables. See [Render values from variables](#render-values-from-variables). |
-| `install`        | Add `--install`, so that `upgrade` creates a missing release.                                 |
-| `wait`           | Add `--wait`, so that `upgrade` waits until the resources are ready.                          |
-| `skipCRDs`       | Add `--skip-crds`.                                                                            |
-| `forceConflicts` | Add `--force-conflicts`, so that the chart takes over fields that another tool owns (Helm 4). |
-| `imageTagValue`  | The chart value, such as `image.tag`, that gets `--image-tag` in deployment workflows.        |
+| `install`        | Add `--install`, so that `upgrade` creates a missing release.                                            |
+| `wait`           | Add `--wait`, so that `upgrade` waits until the resources are ready.                                     |
+| `skipCRDs`       | Add `--skip-crds`.                                                                                       |
+| `forceConflicts` | Add `--force-conflicts`, so that the chart takes over fields that another tool owns (Helm 4).            |
+| `imageTagValue`  | The chart value, such as `image.tag`, that gets `--image-tag` in deployment workflows.                   |
 
 ## Render values from variables
 

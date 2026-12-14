@@ -153,22 +153,22 @@ backend state.
 
 ## Module settings
 
-| Field              | Use                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `directory`        | The root module, relative to the project root. Required.                                                                 |
-| `state`            | A local state file, relative to the project root. See [Keep the state in a local file](#keep-the-state-in-a-local-file). |
-| `backendConfigs`   | Backend configuration files, relative to the project root, passed to `terraform init` as `-backend-config=`.             |
+| Field              | Use                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `directory`        | The root module, relative to the project root. Required.                                                                                       |
+| `state`            | A local state file, relative to the project root. See [Keep the state in a local file](#keep-the-state-in-a-local-file).                       |
+| `backendConfigs`   | Backend configuration files, relative to the project root, passed to `terraform init` as `-backend-config=`.                                   |
 | `backend`          | Backend settings, passed to `terraform init` as `-backend-config=KEY=VALUE`. See [Configure the backend](#configure-the-backend-in-taitoyaml). |
-| `variables`        | Input variables of the module. See [Pass variables to a module](#pass-variables-to-a-module).                            |
-| `projectVariables` | The variables of the project that the module gets as input variables, or `["*"]` for all.                                |
-| `secretVariables`  | Input variables that get the value of a secret.                                                                          |
-| `render`           | YAML files rendered into one variables file. See [Render a variables file](#render-a-variables-file).                    |
-| `initOptions`      | Extra options of `terraform init`, except for `plan`.                                                                    |
-| `planOptions`      | Extra options of `terraform plan`.                                                                                       |
-| `applyOptions`     | Extra options of `terraform apply`, for example `-auto-approve`.                                                         |
-| `destroyOptions`   | Extra options of `terraform destroy` in teardown workflows.                                                              |
-| `importState`      | Run the module's `import_state` script, if there is one, after `init`. Only for `apply`.                                 |
-| `imageTagVariable` | The variable that gets `--image-tag` in workflows; see [Versioning](/guides/build-and-release/versioning/).              |
+| `variables`        | Input variables of the module. See [Pass variables to a module](#pass-variables-to-a-module).                                                  |
+| `projectVariables` | The variables of the project that the module gets as input variables, or `["*"]` for all.                                                      |
+| `secretVariables`  | Input variables that get the value of a secret.                                                                                                |
+| `render`           | YAML files rendered into one variables file. See [Render a variables file](#render-a-variables-file).                                          |
+| `initOptions`      | Extra options of `terraform init`, except for `plan`.                                                                                          |
+| `planOptions`      | Extra options of `terraform plan`.                                                                                                             |
+| `applyOptions`     | Extra options of `terraform apply`, for example `-auto-approve`.                                                                               |
+| `destroyOptions`   | Extra options of `terraform destroy` in teardown workflows.                                                                                    |
+| `importState`      | Run the module's `import_state` script, if there is one, after `init`. Only for `apply`.                                                       |
+| `imageTagVariable` | The variable that gets `--image-tag` in workflows; see [Versioning](/guides/build-and-release/versioning/).                                    |
 
 Taito manages `-chdir`, `-state`, `-state-out` and `-backend-config` itself,
 so the option lists cannot contain them.
@@ -366,7 +366,7 @@ deployments:
   always runs `init -reconfigure`; migrate existing state by hand with
   `terraform init -migrate-state` in the module directory.
 - **`… refers to REGION, which is neither under variables in taito.yaml nor a
-  TAITO_* value`** A file of `render` reads `${REGION}`. Define the variable,
+TAITO_* value`** A file of `render` reads `${REGION}`. Define the variable,
   or write `$${REGION}` for a literal.
 - **`Error: No value for required variable`** The module declares a variable
   that nothing sets. Add it to `variables`, or list the project variable in

@@ -10,7 +10,6 @@ import (
 	"github.com/spf13/pflag"
 
 	taitogo "github.com/TaitoUnited/taito-go"
-	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
@@ -109,22 +108,4 @@ func (app *App) versionCommand() *cobra.Command {
 			})
 		},
 	})
-}
-
-// containerRunner returns the launcher that runs Bash commands in the tools
-// container, if TAITO_GO_CONTAINER_RUNNER sets one.
-func containerRunner() string { return os.Getenv("TAITO_GO_CONTAINER_RUNNER") }
-
-// builtinPlugins returns the directory of the built-in plugins of the
-// compatibility runtime. Without a runtime it names a directory that does
-// not exist: the built-in steps are Go steps, which need no files, so only
-// handler files that a runtime adds are then unknown.
-func builtinPlugins() string {
-	root, err := bridge.FindLegacyRoot()
-
-	if err != nil {
-		root = filepath.Join(os.TempDir(), "taito-cli")
-	}
-
-	return filepath.Join(root, "legacy", "plugins")
 }

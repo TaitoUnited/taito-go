@@ -209,31 +209,6 @@ func TestInvocation(t *testing.T) {
 
 func context0() context.Context { return context.Background() }
 
-func TestLegacyVariables(t *testing.T) {
-	session := &Session{
-		Config: project.Effective{
-			Environment: "dev",
-			Directory:   "/project",
-			Legacy: &project.LegacyConfig{
-				Project:     "demo",
-				Environment: "development",
-				Variables:   map[string]string{"taito_zone": "z"},
-			},
-		},
-		Command: "environment apply", CI: true,
-	}
-	variables := session.legacyVariables(&extension.Manifest{Directory: "/plugin"})
-
-	for _, want := range []string{
-		"taito_command=environment-apply", "taito_env=development", "taito_target_env=dev", "taito_mode=ci",
-		"taito_plugin_path=/plugin", "taito_project=demo", "taito_project_path=/project", "taito_zone=z",
-	} {
-		if !slices.Contains(variables, want) {
-			t.Errorf("no %s in %v", want, variables)
-		}
-	}
-}
-
 func TestApply(t *testing.T) {
 	plugin := loadFixture(t)[0]
 	item := Item{Plugin: plugin, Kind: KindHook, Name: "hook.hook"}

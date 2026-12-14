@@ -117,8 +117,7 @@ func SameMigratedLinks(exported, original string) bool { return sameLinkURLs(exp
 // databases, link_urls, and the settings of the kubernetes, cloudRun and
 // zone sections.
 func MigratedSettings(config Effective) (map[string]string, error) {
-	config.Legacy = &LegacyConfig{}
-	settings, err := config.BashVariables(nil)
+	settings, err := config.bashVariables(nil)
 
 	for _, name := range []string{
 		"taito_version", "taito_plugins", "taito_project", "taito_databases",

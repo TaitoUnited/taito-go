@@ -35,7 +35,7 @@ func newRoot(app *App) *cobra.Command {
 		Short:         "Taito CLI",
 		SilenceErrors: true,
 		SilenceUsage:  true,
-		// Bash owns every command that is not native; see isNative.
+		// A word that names no command is refused in run; see isNative.
 		Args: cobra.NoArgs,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			return app.prepare(cmd, args)
@@ -66,8 +66,7 @@ func newRoot(app *App) *cobra.Command {
 		app.extCommand(),
 		container(
 			"config",
-			"Validate, explain, import and migrate taito.yaml",
-			false,
+			"Validate, explain and migrate taito.yaml",
 			app.configCommands()...),
 		app.taskCommand(),
 		app.linksCommand(),
@@ -80,7 +79,6 @@ func newRoot(app *App) *cobra.Command {
 		container(
 			"terraform",
 			"Plan or apply a configured Terraform module",
-			true,
 			app.terraformCommand(),
 		),
 		app.helmCommand(),
@@ -89,12 +87,10 @@ func newRoot(app *App) *cobra.Command {
 		container(
 			"secret",
 			"Read and write the secrets of taito.yaml",
-			true,
 			app.secretCommands()...),
 		container(
 			"zone",
 			"Apply, check and destroy the shared infrastructure of a zone",
-			true,
 			app.zoneCommands()...),
 		app.randomCommand(),
 		app.readmeCommand(),
@@ -309,17 +305,15 @@ func entries(root *cobra.Command) []*cobra.Command {
 func writeRootHelp(out io.Writer, root *cobra.Command) error {
 	var help strings.Builder
 
-	help.WriteString("Usage: " + rootName + " COMMAND [OPTIONS] [ARG ...]\n\nGo commands\n")
+	help.WriteString("Usage: " + rootName + " COMMAND [OPTIONS] [ARG ...]\n\nCommands\n")
 
 	for _, cmd := range entries(root) {
 		fmt.Fprintf(&help, "  %s\n      %s\n", synopsis(cmd), cmd.Short)
 	}
 
 	help.WriteString("\n" + shortHelp(root))
-	help.WriteString("\nOptions for every Go command\n")
+	help.WriteString("\nOptions for every command\n")
 	help.WriteString(root.PersistentFlags().FlagUsages())
-	help.WriteString("\nExisting Taito commands are available through the Bash launcher.\n")
-	help.WriteString("Run " + rootName + " --legacy-help for the existing command reference.\n")
 
 	return ui.Write(
 		out,

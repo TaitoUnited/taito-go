@@ -60,7 +60,7 @@ var cliPages = []cliPage{
 		commands:    []string{"config"},
 		description: "Validate and explain taito.yaml, and convert a Taito CLI 1.x taito-config.sh to it.",
 		intro: "`validate` and `explain` read `taito.yaml` and change nothing. " +
-			"`migrate` and `import` draft a `taito.yaml` from the `taito-config.sh` of a Taito CLI 1.x project.",
+			"`migrate` converts a Taito CLI 1.x project, with its `taito-config.sh`, to `taito.yaml`.",
 		related: []link{
 			{"Validate and explain configuration", "guides/configure/validate-and-explain/"},
 			{"Write taito.yaml", "guides/configure/write-taito-yaml/"},
@@ -204,8 +204,7 @@ var cliPages = []cliPage{
 		description: "Apply, check and destroy the shared infrastructure of a zone with the workflows that deployments.lifecycle names.",
 		intro: "Run the commands in a zone directory, whose `taito.yaml` has a `zone` section. Each runs the workflow that " +
 			"`deployments.lifecycle` maps it to, with the settings of `taito.yaml` as they are: a zone has no environments, " +
-			"so the commands take no `--env`. A zone that lists Taito CLI 1.x zone plugins in `legacy.plugins` and sets no " +
-			"lifecycle entry for a command runs the 1.x command of the compatibility runtime instead.",
+			"so the commands take no `--env`.",
 		related: []link{
 			{"Create a zone", "guides/zones/create/"},
 			{"Maintain and upgrade a zone", "guides/zones/maintain/"},
@@ -240,7 +239,7 @@ var cliPages = []cliPage{
 		file:        "extension",
 		title:       rootName + " extension",
 		commands:    []string{"extension"},
-		description: "Fetch remote plugins, convert Taito CLI 1.x plugins to version 2 manifests and test plugin steps.",
+		description: "Fetch remote plugins, draft manifests for Taito CLI 1.x plugins and test plugin steps.",
 		intro: "Use `fetch` to fill the plugin cache ahead of time, such as in a CI/CD image, and `migrate` and `run` " +
 			"when you write or convert a plugin.",
 		related: []link{
@@ -431,12 +430,12 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 			" restart:server:dev` or `" + rootName + " db connect:dev`. " +
 			"See [Short forms](" + SiteBase + "reference/cli/" + shortFormsPage + "/) for every form and the command that it runs.",
 	)
-	index.heading("Taito CLI 1.x commands")
+	index.heading("Unknown commands")
 	index.markdown(
-		"In a project with a `legacy` section in `taito.yaml` or a `taito-config.sh`, a command that is neither a command " +
-			"of these pages nor a short form that expands goes to the compatibility runtime, which runs the Taito CLI 1.x command. " +
-			"In other projects such a command fails with exit status 2 and names the closest command. " +
-			"See [Taito CLI 1.x](" + SiteBase + "legacy/taito-cli-1/).",
+		"A command that is neither a command of these pages, a short form nor a command of a plugin fails with exit status 2 " +
+			"and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI 1.x, " +
+			"every command that needs the configuration stops and names `" + rootName + " config migrate`: " +
+			"see [Migrate from Taito CLI 1.x](" + SiteBase + "legacy/migrate/).",
 	)
 	pages["index.mdx"] = index.String()
 	pages["global-options.mdx"] = globalOptions(root)
@@ -826,8 +825,7 @@ func globalOptions(root *cobra.Command) string {
 	p.heading("Plan and JSON output")
 	p.paragraph(
 		"`--plan` works with the commands that support it, and `--output json` with the commands that have a JSON form; " +
-			"the [command reference](" + SiteBase + "reference/cli/) says which. Other commands reject them with exit status 2. " +
-			"In a Taito CLI 1.x command of the compatibility runtime, `--plan` goes before the command.",
+			"the [command reference](" + SiteBase + "reference/cli/) says which. Other commands reject them with exit status 2.",
 	)
 	p.heading("Environment variables")
 
@@ -888,16 +886,6 @@ var environmentVariables = [][2]string{
 		"The directory whose `.taito` directory holds the user settings (`taito-config.sh`) and the plugin cache (`plugins`). Defaults to `HOME`.",
 	},
 	{
-		"TAITO_LEGACY_ROOT",
-		"The Taito CLI checkout or bundle whose `legacy` directory runs the commands that are not Go commands. Defaults to the parent of the directory of the " + rootName + " binary.",
-	},
-	{
-		"TAITO_GO_CONTAINER_RUNNER",
-		"The Taito CLI 1.x runtime that runs the commands that are not Go commands in the current environment, instead of in a new tools container. " +
-			"The Taito CLI images set it to `/taito-cli/legacy/src/taito`, because Taito already runs in the tools container there. " +
-			"On your computer, leave it unset: the commands then run in the tools container.",
-	},
-	{
 		"TAITO_TOOLS",
 		"Where the commands in `" + rootName + " --help` run their tools: `host` from `PATH`, `container` in containers of the tools image. " +
 			"It overrides `tools.mode` of `~/.taito/settings.yaml`. Without either, the tools run in the tools image when one is set and Docker is installed, and from `PATH` otherwise.",
@@ -946,9 +934,6 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"ext open URL":                            "The URL to open.",
 	"ext secret NAME":                         "The name of a secret of the step context.",
 	"ext database env [TARGET]":               "A database of the context. Defaults to the command target when it is a database, then the database called database, then the only one.",
-	"ext run-on-host COMMAND":                 "The executable to run on the host.",
-	"ext run-on-host [ARG ...]":               "Arguments of the executable.",
-	"config import [FILE]":                    "The taito-config.sh to read. Defaults to the nearest one.",
 	"task run NAME":                           "A task of `tasks` in taito.yaml, or `PLUGIN.TASK` of a plugin. `" + rootName + " task list` lists them.",
 	"task run [ARG ...]":                      "Arguments that are appended to the command of the task.",
 	"open LINK":                               "A link of `links` in taito.yaml. `" + rootName + " links` lists them.",

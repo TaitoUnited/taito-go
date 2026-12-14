@@ -1,20 +1,17 @@
 $ taito-go doctor
 [1mTaito CLI[m
-[2m├──[m [36mPlatform[m               linux/amd64
-[2m├──[m [36mDirectory[m              /home/me/shop
-[2m├──[m [36mConfig[m                 no taito-config.sh found
-[2m├──[m [36mGo config[m              /home/me/shop/taito.yaml
-[2m├──[m [36mEnvironment[m            local
-[2m├──[m [36mCompatibility runtime[m  /usr/local/lib/taito/src/taito
-[2m╰──[m [36mTools[m                  host (no tools image is set)
+[2m├──[m [36mPlatform[m     linux/amd64
+[2m├──[m [36mDirectory[m    /home/me/shop
+[2m├──[m [36mConfig[m       /home/me/shop/taito.yaml
+[2m├──[m [36mEnvironment[m  local
+[2m╰──[m [36mTools[m        host (no tools image is set)
 
-[2m╭───┬────────────────┬───────────────────────┬──────────╮[m
-[2m│[m [1m[m  [2m│[m [1mTool[m           [2m│[m [1mLocation[m              [2m│[m [1mNotes[m    [2m│[m
-[2m├───┼────────────────┼───────────────────────┼──────────┤[m
-[2m│[m [32m✓[m [2m│[m docker         [2m│[m [32m/usr/local/bin/docker[m [2m│[m          [2m│[m
-[2m│[m [32m✓[m [2m│[m docker compose [2m│[m [32m/usr/local/bin/docker[m [2m│[m          [2m│[m
-[2m│[m [32m✓[m [2m│[m git            [2m│[m [32m/usr/local/bin/git[m    [2m│[m          [2m│[m
-[2m│[m [32m✓[m [2m│[m bats           [2m│[m [32m/usr/local/bin/bats[m   [2m│[m [32moptional[m [2m│[m
-[2m╰───┴────────────────┴───────────────────────┴──────────╯[m
+[2m╭───┬────────────────┬───────────────────────╮[m
+[2m│[m [1m[m  [2m│[m [1mTool[m           [2m│[m [1mLocation[m              [2m│[m
+[2m├───┼────────────────┼───────────────────────┤[m
+[2m│[m [32m✓[m [2m│[m docker         [2m│[m [32m/usr/local/bin/docker[m [2m│[m
+[2m│[m [32m✓[m [2m│[m docker compose [2m│[m [32m/usr/local/bin/docker[m [2m│[m
+[2m│[m [32m✓[m [2m│[m git            [2m│[m [32m/usr/local/bin/git[m    [2m│[m
+[2m╰───┴────────────────┴───────────────────────╯[m
 
 [32m✓[m Every tool that the project needs was found

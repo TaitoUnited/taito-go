@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/TaitoUnited/taito-go/internal/fsutil"
 	"github.com/TaitoUnited/taito-go/internal/migration"
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -92,36 +94,25 @@ func (app *App) checkWorkTree(ctx context.Context, directory string) error {
 }
 
 // hasLegacySection tells whether the taito.yaml at path has a legacy
-// section, of a migration that kept the compatibility runtime.
+// section, which earlier previews wrote and this version refuses.
 func hasLegacySection(path string) bool {
-	file, err := project.LoadFile(path)
+	data, err := os.ReadFile(path)
 
 	if err != nil {
 		return false
 	}
 
-	config, err := file.ResolveBase("")
+	var sections map[string]yaml.Node
 
-	return err == nil && config.Legacy != nil
+	return yaml.Unmarshal(data, &sections) == nil && sections["legacy"].Kind != 0
 }
 
 // bashLeftovers warns about what is left of the Bash version in a
-// project with a taito.yaml: a legacy section, which only the
-// compatibility runtime reads, and taito-config.sh, which nothing reads
-// once the migration is checked.
+// project with a taito.yaml: taito-config.sh, which nothing reads.
 func bashLeftovers(file project.File) []string {
 	var warnings []string
 
 	directory := filepath.Dir(file.Path)
-
-	if hasLegacySection(file.Path) {
-		warnings = append(warnings, fmt.Sprintf(
-			"%s has a legacy section, which only the commands of Taito CLI (Bash) read: "+
-				"run '%s config migrate --write --force' to replace it with variables, tasks and "+
-				"deployments (%s)",
-			project.ConfigName, rootName, project.MigrationGuide,
-		))
-	}
 
 	if _, err := os.Stat(filepath.Join(directory, project.LegacyConfigName)); err == nil {
 		warnings = append(warnings, fmt.Sprintf(
@@ -268,8 +259,8 @@ func (app *App) migrateProject(
 
 	if options.write && exists && !options.force && hasLegacySection(target) {
 		return fmt.Errorf(
-			"%s has a legacy section, of a migration that kept the compatibility runtime; "+
-				"use --force to replace it",
+			"%s has a legacy section, which this version does not support; "+
+				"use --force to replace the file",
 			target,
 		)
 	}
@@ -774,12 +765,12 @@ func cleanMigrationReport(result migrationResult, tree, verbose bool) []ui.Block
 		)
 	}
 
-	if fields, _ := noteFields(migrated, project.NoteMapped, verbose); !fields.Empty() {
+	if fields := noteFields(migrated, project.NoteMapped, verbose); !fields.Empty() {
 		blocks = append(blocks, ui.Text(""),
 			ui.Heading(fmt.Sprintf("Mapped to sections (%d)", counts[project.NoteMapped])), fields)
 	}
 
-	if fields, _ := noteFields(migrated, project.NoteDropped, verbose); !fields.Empty() {
+	if fields := noteFields(migrated, project.NoteDropped, verbose); !fields.Empty() {
 		blocks = append(blocks, ui.Text(""),
 			ui.Heading(fmt.Sprintf("Left out (%d)", counts[project.NoteDropped])), fields)
 	}

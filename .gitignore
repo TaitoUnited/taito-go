@@ -13,6 +13,4 @@ taitoflag_*
 *.backup
 *.tgz
 /bin/taito-go
-/bin/taito-go-linux
-/docker/runtime/
 coverage.out

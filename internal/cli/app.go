@@ -573,24 +573,15 @@ func isGroup(cmd *cobra.Command) bool {
 // because the Bash CLI has no command of that name.
 const annotationContainerHelp = "taito/container-help"
 
-// container groups native commands under a name that also exists in the
-// Bash CLI. Unknown subcommands go to Bash, and so does the bare name unless
-// bareHelp is set. NAME --help shows the native actions.
-func container(use, short string, bareHelp bool, children ...*cobra.Command) *cobra.Command {
+// container groups commands under a name without a command of its own:
+// the bare name and NAME --help show the actions.
+func container(use, short string, children ...*cobra.Command) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   use + " ACTION",
-		Short: short,
-		Long: "Other " + use + " commands are Taito CLI 1.x commands that the compatibility runtime runs.\n" +
-			"Run " + rootName + " --legacy-help for their reference.",
+		Use:                   use + " ACTION",
+		Short:                 short,
 		Hidden:                true,
 		DisableFlagsInUseLine: true,
-		Annotations:           map[string]string{},
-	}
-
-	if bareHelp {
-		cmd.Annotations[annotationContainerHelp] = "true"
-	} else {
-		cmd.Long = "Without an action, " + use + " is a Taito CLI 1.x command.\n" + cmd.Long
+		Annotations:           map[string]string{annotationContainerHelp: "true"},
 	}
 
 	cmd.AddCommand(children...)

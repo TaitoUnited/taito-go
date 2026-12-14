@@ -52,32 +52,8 @@ jobs:
       - name: Check for known vulnerabilities
         run: make vuln
 
-      - name: Smoke and preview tests
+      - name: Preview tests
         run: make test-smoke
-
-      - name: Check the legacy command catalogue
-        run: make catalogue-check
-
-  providers:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-
-      - name: Install Bats
-        run: sudo apt-get update && sudo apt-get install --yes bats
-
-      - name: Bats provider suite
-        run: make test-bats
 
   # Real tools against backends in local containers: databases, a k3s
   # cluster, Terraform with local state and Docker Compose. It reaches no

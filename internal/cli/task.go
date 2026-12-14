@@ -341,9 +341,9 @@ func (app *App) taskFor(config project.Effective, args []string) (taskPlan, erro
 		return plan, err
 	}
 
-	plan.composeVariables, err = app.composeVariables(config)
+	plan.composeVariables = ops.ComposeEnvironment(config)
 
-	return plan, err
+	return plan, nil
 }
 
 func planTask(config project.Effective, args []string) (taskPlan, error) {

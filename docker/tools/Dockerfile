@@ -41,8 +41,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
       -ldflags="-s -w -X github.com/TaitoUnited/taito-go/internal/cli.runtimeVersion=${TAITO_VERSION} -X github.com/TaitoUnited/taito-go/internal/cli.runtimeRevision=${TAITO_REVISION}" \
-      -o /out/taito-go ./cmd/taito && \
-    ln -s taito-go /out/taito
+      -o /out/taito-go ./cmd/taito
 
 # The MySQL client of Oracle, which has the --ssl-mode option that taito
 # uses. Oracle has Debian packages for amd64 only, so the programs come from

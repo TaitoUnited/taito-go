@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -967,62 +965,8 @@ func shortTask(name, target string, config project.Effective) []string {
 	}
 }
 
-// usesRuntime reports whether the commands that are not Go commands go to
-// the compatibility runtime in the working directory: it has no
-// taito.yaml, or one with a legacy section, or a taito-config.sh next to
-// taito.yaml or nearer than it. Elsewhere such a command is unknown.
-func (app *App) usesRuntime() bool {
-	directory, err := app.workDir()
-
-	if err != nil {
-		return true
-	}
-
-	if directory, err = filepath.Abs(directory); err != nil {
-		return true
-	}
-
-	file, err := app.load()
-
-	if errors.Is(err, project.ErrConfigNotFound) {
-		return true
-	}
-
-	top := ""
-
-	if err == nil {
-		top = filepath.Dir(file.Path)
-
-		base, err := file.Resolve("")
-
-		if err != nil && file.IsZone() {
-			base, err = file.ResolveBase(project.ZoneEnvironment)
-		}
-
-		if err == nil && base.Legacy != nil {
-			return true
-		}
-	}
-
-	// A taito-config.sh next to taito.yaml, or nearer than it, is the
-	// configuration of a project that the compatibility runtime runs.
-	for {
-		if _, err := os.Stat(filepath.Join(directory, project.LegacyConfigName)); err == nil {
-			return true
-		}
-
-		parent := filepath.Dir(directory)
-
-		if directory == top || parent == directory {
-			return false
-		}
-
-		directory = parent
-	}
-}
-
 // unknownCommand is the error of a command that is neither a command nor
-// a short form, in a project that the compatibility runtime does not run.
+// a short form.
 // It names the closest commands and short forms.
 func (app *App) unknownCommand(root *cobra.Command, args []string) error {
 	if _, err := app.load(); err != nil {
@@ -1221,7 +1165,7 @@ func (app *App) shortOpen(root *cobra.Command, args []string) []string {
 	rest := withoutGlobals(root, args)
 	globals := args[:len(args)-len(rest)]
 
-	if len(rest) != 2 || rest[0] != "open" || app.legacyOpen(args) {
+	if len(rest) != 2 || rest[0] != "open" {
 		return args
 	}
 

@@ -25,13 +25,9 @@ type processPlan struct {
 	ToolsVariant       string `json:"toolsVariant,omitempty"`
 	ToolsVariantReason string `json:"toolsVariantReason,omitempty"`
 	// InheritedVariables names the variables that the steps get without
-	// the plan printing their values, such as the settings of taito.yaml
-	// that Docker Compose gets for a project with a legacy section.
+	// the plan printing their values: the variables section and the
+	// TAITO_* values that Docker Compose gets.
 	InheritedVariables []string `json:"inheritedVariables,omitempty"`
-	// UserConfig is the taito-user-config.sh whose assignments are among
-	// InheritedVariables, for the local compose commands of a project with
-	// a legacy section.
-	UserConfig string `json:"userConfig,omitempty"`
 	// Proxy tells whether a database command starts the proxy of its
 	// database around the steps, which do not show it.
 	Proxy string `json:"proxy,omitempty"`
@@ -218,10 +214,6 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 	// plan names them.
 	if names := plan.InheritedVariables; len(names) > 0 {
 		source := project.ConfigName
-
-		if plan.UserConfig != "" {
-			source += " and " + project.LegacyUserConfigName
-		}
 
 		// "more" when the command lines below show other variables.
 		count := strconv.Itoa(len(names))

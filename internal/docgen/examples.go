@@ -429,17 +429,14 @@ zone:
   region: europe-west1
   location: europe-west1-b
   stateBucket: my-zone-state
-legacy:
-  plugins: [terraform:-local, gcp:-local, kubectl:-local, helm:-local]
-`,
-	"legacy": `version: 1
-legacy:
-  project: my-project
-  organization: example
-  plugins: [docker, gcp-db:-local, kubectl:-local, sentry]
-  variables:
-    taito_vc_repository: my-project
-    taito_default_domain: my-project.example.com
+deployments:
+  terraform:
+    zone: {directory: terraform}
+  workflows:
+    provision:
+      - terraform: zone
+  lifecycle:
+    apply: provision
 `,
 }
 

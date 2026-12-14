@@ -16,15 +16,15 @@ type Link struct {
 	URL string `yaml:"url" json:"url" schema:"required,format=uri"`
 	// Description is shown next to the URL by `taito-go links`.
 	Description string `yaml:"description,omitempty" json:"description,omitempty"`
-	// Label names the link in the output of the link commands of the
-	// Taito CLI 1.x compatibility runtime instead of its name. The Go
-	// commands do not use it.
+	// Label is the label that the link had in `link_urls` of the Bash
+	// version of Taito CLI, which `config migrate` keeps. The commands do
+	// not use it.
 	Label string `yaml:"label,omitempty" json:"label,omitempty" schema:"pattern=label"`
-	// EnvSuffix is how the help and completion of the Taito CLI 1.x
-	// compatibility runtime list the link: `optional` as `NAME[:ENV]`,
-	// `required` as `NAME:ENV` (not for local), and without it as `NAME`.
+	// EnvSuffix tells whether the link has a URL in every environment.
 	// With `required`, `taito-go open` needs `--env` with an environment
-	// other than local, which has no URL for the link.
+	// other than local, which has no URL for the link. `optional` is kept
+	// from `link_urls` of the Bash version of Taito CLI and changes
+	// nothing.
 	EnvSuffix string `yaml:"envSuffix,omitempty" json:"envSuffix,omitempty" schema:"enum=optional|required"`
 }
 
@@ -140,7 +140,7 @@ func ParseLinkURLs(text string) []LinkEntry {
 
 // linkURLs writes links as link_urls, an entry a line in name order. It
 // leaves out a link whose URL or description contains *, which separates
-// the entries: validation rejects one only with a legacy section.
+// the entries.
 func linkURLs(links map[string]Link) string {
 	lines := make([]string, 0, len(links))
 

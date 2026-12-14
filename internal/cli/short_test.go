@@ -56,22 +56,18 @@ environments:
         server: demo-server
 `
 
-// shortApp returns an app in a project with config and the other files.
-func shortApp(t *testing.T, config string, files ...string) *App {
+// shortApp returns an app in a project with config.
+func shortApp(t *testing.T, config string) *App {
 	t.Helper()
 
 	directory := t.TempDir()
 
-	for _, name := range append(files, "taito.yaml") {
-		content := ""
-
-		if name == "taito.yaml" {
-			content = config
-		}
-
-		if err := os.WriteFile(filepath.Join(directory, name), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
 	}
 
 	return &App{Dir: directory}
@@ -665,49 +661,6 @@ func TestShortCommandsLeaveTheRest(t *testing.T) {
 	}
 }
 
-// A project with a legacy section or a taito-config.sh gets the short
-// forms that expand, and keeps the compatibility runtime for the rest.
-func TestShortCommandsWithTheRuntime(t *testing.T) {
-	nested := shortApp(t, shortConfig)
-	directory := filepath.Join(nested.Dir, "nested")
-
-	if err := os.MkdirAll(directory, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.WriteFile(filepath.Join(directory, "taito-config.sh"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	nested.Dir = directory
-
-	for name, test := range map[string]struct {
-		app     *App
-		runtime bool
-	}{
-		"a Go project":             {shortApp(t, shortConfig), false},
-		"a legacy section":         {shortApp(t, shortConfig+"legacy:\n  plugins: [docker-compose]\n"), true},
-		"a taito-config.sh":        {shortApp(t, shortConfig, "taito-config.sh"), true},
-		"a nearer taito-config.sh": {nested, true},
-		"no taito.yaml":            {&App{Dir: t.TempDir()}, true},
-		"a broken taito.yaml":      {shortApp(t, "version: 1\nnope: true\n"), false},
-		"broken, taito-config.sh":  {shortApp(t, "version: 1\nnope: true\n", "taito-config.sh"), true},
-		"a zone":                   {shortApp(t, "version: 1\nzone: {name: acme, provider: gcp}\n"), false},
-		"a zone with 1.x plugins":  {shortApp(t, "version: 1\nzone: {name: acme, provider: gcp}\nlegacy: {plugins: [terraform-zone]}\n"), true},
-	} {
-		if got := test.app.usesRuntime(); got != test.runtime {
-			t.Errorf("%s: usesRuntime = %v", name, got)
-		}
-	}
-
-	app := shortApp(t, shortConfig+"legacy:\n  plugins: [docker-compose]\n")
-	got, translated, err := app.shortCommand(newRoot(app), []string{"db", "connect:dev"})
-
-	if !translated || err != nil || strings.Join(got, " ") != "database connect --env dev main" {
-		t.Errorf("db connect:dev with a legacy section: %q, %v, %v", got, translated, err)
-	}
-}
-
 // In a project without a legacy section, a command that nobody knows fails
 // with a usage error that names the closest command, and never reaches
 // the compatibility runtime. The runtime would run through the runner of
@@ -1016,7 +969,7 @@ func TestPreferOwnLauncher(t *testing.T) {
 	root := t.TempDir()
 	directory := filepath.Join(root, "bin")
 	binary := filepath.Join(directory, rootName)
-	runtime := filepath.Join(root, "legacy", "src", "taito")
+	licence := filepath.Join(root, "LICENSE")
 	path := "/usr/bin" + string(os.PathListSeparator) + "/bin"
 
 	run := func(binary, initial string) string {
@@ -1029,7 +982,7 @@ func TestPreferOwnLauncher(t *testing.T) {
 		return initial
 	}
 
-	for _, file := range []string{binary, filepath.Join(directory, "other"), runtime} {
+	for _, file := range []string{binary, filepath.Join(directory, "other"), licence} {
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -1068,68 +1021,17 @@ func TestPreferOwnLauncher(t *testing.T) {
 	}
 
 	// A binary of another name, such as one that go run builds, or one
-	// without the compatibility runtime beside it, leaves PATH alone.
+	// that is not in the bin directory of a release, leaves PATH alone.
 	if got := run(filepath.Join(directory, "other"), path); got != path {
 		t.Errorf("another name: %s", got)
 	}
 
-	if err := os.Remove(runtime); err != nil {
+	if err := os.Remove(licence); err != nil {
 		t.Fatal(err)
 	}
 
 	if got := run(binary, path); got != path {
-		t.Errorf("without the runtime: %s", got)
-	}
-}
-
-// In a project with a legacy section, what is no Go command and no short
-// form that expands still goes to the compatibility runtime, and a short
-// form that expands runs its Go command.
-func TestRuntimeFallbackWithALegacySection(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", ".."))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// The runtime changes the working directory of the process to that of
-	// the project; the test puts it back.
-	t.Chdir(root)
-	t.Setenv("TAITO_LEGACY_ROOT", root)
-	t.Setenv("TAITO_GO_CONTAINER_RUNNER", "")
-
-	legacy := shortConfig + "legacy:\n  plugins: [docker-compose]\n"
-
-	for _, args := range [][]string{
-		{"xyzzy"},
-		{"artifact", "release:server:dev", "1.0.0"},
-		// Short forms that do not expand: a task that the project lacks,
-		// a target that the environment lacks, and a retired name.
-		{"init"},
-		{"restart:nope:dev"},
-		{"trouble"},
-		{"env", "merge:dev"},
-	} {
-		out := invoke(t, legacy, args...)
-
-		var usage UsageError
-
-		// The runtime starts by reading its configuration with Bash, which
-		// the runner of the test records instead of running.
-		if errors.As(out.err, &usage) || len(out.runner.Calls) == 0 ||
-			!strings.Contains(
-				strings.Join(out.runner.Calls[0].Arguments, " "),
-				filepath.Join("legacy", "src")+string(filepath.Separator),
-			) {
-			t.Errorf("%v: %v, calls %+v", args, out.err, out.runner.Calls)
-		}
-	}
-
-	out := invoke(t, legacy, "--plan", "db", "connect:dev")
-
-	if out.err != nil || !strings.Contains(out.stdout, "psql -h 127.0.0.1") ||
-		len(out.runner.Calls) != 0 {
-		t.Errorf("db connect:dev: %v\n%s", out.err, out.stdout)
+		t.Errorf("outside a release: %s", got)
 	}
 }
 

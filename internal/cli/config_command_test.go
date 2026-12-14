@@ -3,162 +3,16 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
-	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
-
-// migrateProject runs config migrate on a taito-config.sh that sets up
-// pr-* environments by name, whose taito_domain domain makes from the name
-// of the environment.
-func migrateProject(
-	t *testing.T,
-	domain func(environment string) string,
-) (string, func(args ...string) result) {
-	t.Helper()
-
-	directory := t.TempDir()
-	config := filepath.Join(directory, "taito-config.sh")
-
-	if err := os.WriteFile(
-		config,
-		[]byte("if [[ ${taito_target_env} == \"pr-\"* ]]; then taito_env=dev; fi\n"),
-		0o600,
-	); err != nil {
-		t.Fatal(err)
-	}
-
-	runner := &processtest.Runner{}
-	runner.On("env", "-i").Respond = func(command process.Command) string {
-		environment := ""
-
-		for _, argument := range command.Arguments {
-			if value, found := strings.CutPrefix(argument, "taito_env="); found {
-				environment = value
-			}
-		}
-
-		settings := "taito_project=orders\x00taito_environments=dev prod\x00taito_domain=" + domain(
-			environment,
-		) + "\x00"
-
-		return "PWD=/\x00\x00PWD=/\x00\x00" + settings + "\x00" + config + "\x00\x00"
-	}
-
-	return filepath.Join(directory, "taito.yaml"), func(args ...string) result {
-		var stdout, stderr bytes.Buffer
-
-		app := &App{
-			Stdin:  strings.NewReader(""),
-			Stdout: &stdout,
-			Stderr: &stderr,
-			Runner: runner,
-			Dir:    directory,
-		}
-		err := run(
-			t.Context(),
-			app,
-			append([]string{"config", "migrate", "--legacy-section", "--no-user-config"}, args...),
-		)
-
-		return result{stdout.String(), stderr.String(), err, runner}
-	}
-}
 
 // flat joins the lines of a report, which wrap, with single spaces, and
 // leaves out the bullets that start its entries.
 func flat(report string) string {
 	return strings.ReplaceAll(strings.Join(strings.Fields(report), " "), "• ", "")
-}
-
-// TestMigrateWritesEnvironmentPatterns writes the pr-* environments of
-// taito-config.sh as a pattern, and needs --force only to replace an
-// existing taito.yaml.
-func TestMigrateWritesEnvironmentPatterns(t *testing.T) {
-	target, migrate := migrateProject(
-		t,
-		func(environment string) string { return "orders-" + environment + ".example.com" },
-	)
-	out := migrate("--write")
-
-	if out.err != nil ||
-		!strings.Contains(out.stderr, "environments.pr-*  from pr-8642, checked against pr-73") ||
-		strings.Contains(out.stderr, "Warning:") {
-		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
-	}
-
-	if data, err := os.ReadFile(
-		target,
-	); err != nil ||
-		!strings.Contains(string(data), "taito_domain: orders-${env.name}.example.com") {
-		t.Fatalf("taito.yaml: %v\n%s", err, data)
-	}
-
-	if out := migrate(
-		"--write",
-		"--accept-lost-environments",
-	); out.err == nil ||
-		!strings.Contains(out.err.Error(), "use --force to replace it") {
-		t.Fatalf("replace without --force: %v", out.err)
-	}
-
-	if out := migrate("--write", "--force"); out.err != nil {
-		t.Fatalf("migrate --write --force: %v\n%s", out.err, out.stderr)
-	}
-}
-
-// TestMigrateRefusesLostEnvironments does not write taito.yaml without
-// --accept-lost-environments when the pr-* environments of taito-config.sh
-// cannot be written as a pattern, here because the domain has the length
-// of the name; --force does not accept the loss.
-func TestMigrateRefusesLostEnvironments(t *testing.T) {
-	target, migrate := migrateProject(
-		t,
-		func(environment string) string { return strconv.Itoa(len(environment)) + ".example.com" },
-	)
-	out := migrate("--write", "--force")
-
-	if report := flat(out.stderr); out.err == nil ||
-		!strings.Contains(out.err.Error(), "--accept-lost-environments") ||
-		!strings.Contains(report, "Warning: environments set up by name would stop working") ||
-		!strings.Contains(
-			report,
-			"taito-config.sh set up environments by name that the migration could not convert",
-		) ||
-		!strings.Contains(
-			report,
-			"environments.pr-* Not converted to a pattern: the settings of pr-8642 and pr-73 differ "+
-				"in more than the name",
-		) {
-		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
-	}
-
-	if _, err := os.Stat(target); !os.IsNotExist(err) {
-		t.Fatalf("taito.yaml was written: %v", err)
-	}
-
-	if out := migrate(); out.err != nil || !strings.Contains(out.stdout, "version: 1") {
-		t.Fatalf("print: %v\n%s", out.err, out.stderr)
-	}
-
-	out = migrate("--write", "--accept-lost-environments")
-
-	if out.err != nil ||
-		!strings.Contains(
-			flat(out.stderr),
-			"Taito CLI 1.x and the taito-cli CI images still read taito-config.sh",
-		) {
-		t.Fatalf("migrate --write --accept-lost-environments: %v\n%s", out.err, out.stderr)
-	}
-
-	if _, err := os.Stat(target); err != nil {
-		t.Fatal(err)
-	}
 }
 
 // TestUntraced leaves the evaluation script out of --verbose.

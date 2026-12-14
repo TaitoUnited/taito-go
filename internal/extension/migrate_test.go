@@ -33,7 +33,7 @@ func legacyPlugin(t *testing.T) Plugin {
 
 func TestMigrationApplyMovesHandlersAndWritesTheManifest(t *testing.T) {
 	plugin := legacyPlugin(t)
-	migration, err := Migrate(plugin, func(string) []Anchor { return nil })
+	migration, err := Migrate(plugin, nil)
 
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func TestMigrationApplyMovesHandlersAndWritesTheManifest(t *testing.T) {
 
 func TestMigrationApplyRollsBackAFailedMove(t *testing.T) {
 	plugin := legacyPlugin(t)
-	migration, err := Migrate(plugin, func(string) []Anchor { return nil })
+	migration, err := Migrate(plugin, nil)
 
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestMigrationApplyRollsBackAFailedMove(t *testing.T) {
 
 func TestMigrationApplyRefusesToReplaceFiles(t *testing.T) {
 	plugin := legacyPlugin(t)
-	migration, err := Migrate(plugin, func(string) []Anchor { return nil })
+	migration, err := Migrate(plugin, nil)
 
 	if err != nil {
 		t.Fatal(err)
@@ -124,9 +124,9 @@ func TestMigrationApplyRefusesToReplaceFiles(t *testing.T) {
 func TestMigrateNotesALowercasedName(t *testing.T) {
 	plugin := legacyPlugin(t)
 
-	for name, notes := range map[string]int{"legacy": 0, "Legacy": 1} {
+	for name, notes := range map[string]int{"legacy": 1, "Legacy": 2} {
 		plugin.Name = name
-		migration, err := Migrate(plugin, func(string) []Anchor { return nil })
+		migration, err := Migrate(plugin, nil)
 
 		if err != nil || migration.Manifest.Name != "legacy" || len(migration.Notes) != notes {
 			t.Fatalf(
@@ -140,10 +140,10 @@ func TestMigrateNotesALowercasedName(t *testing.T) {
 	}
 
 	plugin.Name = "Legacy"
-	migration, _ := Migrate(plugin, func(string) []Anchor { return nil })
+	migration, _ := Migrate(plugin, nil)
 
-	if want := "the manifest is named legacy: steps of other extensions anchored to Legacy/STEP must use legacy/STEP"; migration.Notes[0] != want {
-		t.Fatalf("note %q", migration.Notes[0])
+	if want := "the manifest is named legacy: steps of other plugins anchored to Legacy/STEP must use legacy/STEP"; migration.Notes[1] != want {
+		t.Fatalf("note %q", migration.Notes[1])
 	}
 }
 
@@ -167,7 +167,7 @@ func TestMigrationApplyRefusesAnInvalidDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	migration, err := Migrate(plugin, func(string) []Anchor { return nil })
+	migration, err := Migrate(plugin, nil)
 
 	if err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -13,7 +14,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/style"
@@ -29,19 +29,14 @@ func (app *App) extensionCommand() *cobra.Command {
 	return app.group("extension", "Fetch, migrate and test plugins",
 		app.command(spec{
 			use:   "fetch",
-			short: "Download the remote plugins and extensions of the project",
+			short: "Download the remote plugins of the project",
 			long: "Fetch downloads the git and archive plugins of taito.yaml that are not in the plugin cache,\n" +
 				"~/.taito/plugins. Commands fetch a missing plugin when they need it; fetch does it ahead of time,\n" +
-				"such as in a CI/CD image or before going offline.\n\n" +
-				"It also downloads the git and archive extensions of Taito CLI 1.x that taito_extensions and\n" +
-				"taito_global_extensions enable, in taito-config.sh, ~/.taito/taito-config.sh and the legacy\n" +
-				"section of taito.yaml, into ~/.taito/extensions, where the compatibility runtime finds them: the\n" +
-				"default branch of git@HOST:ORG/REPO.git[/FOLDER] into REPO, and the top-level directory NAME of\n" +
-				"NAME=https://HOST/PATH.tar.gz. Their specs have no pin, so fetch prints the commit or sha256 that it\n" +
-				"got. No other command downloads them. Nothing that fetch downloads runs while it fetches.\n\n" +
+				"such as in a CI/CD image or before going offline. Nothing that fetch downloads runs while it\n" +
+				"fetches.\n\n" +
 				"--update fetches plugins pinned to a branch, tag or abbreviated commit again, which moves them to\n" +
 				"the commit that the pin names now. Plugins pinned to a full commit or a sha256 checksum cannot\n" +
-				"change and stay as cached. It also downloads the extensions of Taito CLI 1.x again.",
+				"change and stay as cached.",
 			example: examples(
 				rootName+" extension fetch",
 				"# Move branch and tag pins to their current commits",
@@ -53,16 +48,19 @@ func (app *App) extensionCommand() *cobra.Command {
 					&update,
 					"update",
 					false,
-					"fetch plugins pinned to a branch, tag or abbreviated commit, and 1.x extensions, again",
+					"fetch plugins pinned to a branch, tag or abbreviated commit again",
 				)
 			},
 			run: func(cmd *cobra.Command, _ []string) error { return app.fetchPlugins(cmd.Context(), update) },
 		}),
 		app.command(spec{
 			use:   "migrate DIR",
-			short: "Draft version 2 manifests for the Taito CLI 1.x plugins of an extension",
-			long: "Migrate reads a Taito CLI 1.x extension directory and prints a version 2 taito-plugin.yaml for\n" +
-				"each plugin that has handler files, with a list of what it could not convert and needs a person.\n" +
+			short: "Draft plugin manifests for the plugins of an extension of the Bash version",
+			long: "Migrate reads an extension directory of the Bash version of Taito CLI and prints a\n" +
+				"taito-plugin.yaml for each plugin that has handler files, with a list of what it could not\n" +
+				"convert and needs a person. The drafts are a start, not working plugins: the scripts read the\n" +
+				"taito_* variables and the Bash library of the Bash version, which the Go version does not have,\n" +
+				"and a handler of a built-in command becomes a step that you place in a workflow yourself.\n" +
 				"--write writes the manifests into the plugin directories and moves the handler files under bin/.\n" +
 				"Review the printed drafts before using --write.",
 			example: examples(
@@ -114,11 +112,6 @@ func (app *App) migrateExtension(directory string, write bool) error {
 		return err
 	}
 
-	builtins := builtinPlugins()
-	builtin := func(command string) []extension.Anchor {
-		anchors, _ := bridge.BuiltinAnchors(builtins, command)
-		return anchors
-	}
 	migrated := 0
 
 	for _, plugin := range plugins {
@@ -127,7 +120,7 @@ func (app *App) migrateExtension(directory string, write bool) error {
 		}
 
 		migrated++
-		migration, err := extension.Migrate(plugin, builtin)
+		migration, err := extension.Migrate(plugin, app.takenCommand)
 
 		if err != nil {
 			return err
@@ -384,6 +377,14 @@ func (app *App) extCommand() *cobra.Command {
 		}),
 		app.extSecretCommand(),
 		app.extDatabaseCommand(),
-		app.extRunOnHostCommand(),
 	)
+}
+
+// takenCommand tells whether a command of a plugin of the Bash version,
+// such as db-deploy, is a command of Taito, which a plugin cannot add.
+func (app *App) takenCommand(command string) bool {
+	words := strings.Fields(strings.ReplaceAll(command, "-", " "))
+
+	return len(words) > 0 &&
+		reservedCommand(newRoot(&App{Stdout: io.Discard, Stderr: io.Discard}), words[0])
 }

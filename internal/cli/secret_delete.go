@@ -14,8 +14,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
-// deleteOptions are the options of secret remove. Its name leaves "secret
-// delete" to the 1.x command that deletes certificate secrets for renewal.
+// deleteOptions are the options of secret remove.
 type deleteOptions struct {
 	all, yes bool
 }

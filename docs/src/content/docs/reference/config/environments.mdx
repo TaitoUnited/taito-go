@@ -46,14 +46,6 @@ Plugin settings for the environment, by plugin name. They are merged onto the se
 - `${env.suffix}` is only set in the settings of a pattern.
 - An environment can give settings only to the plugins of `plugins`.
 
-## Exports to plugins
-
-The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
-
-| Setting | Variables |
-| --- | --- |
-| `environments` | `taito_environments` |
-
 ## Example
 
 ```yaml

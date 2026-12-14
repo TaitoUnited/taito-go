@@ -47,7 +47,6 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 - `maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.
 - `mysqlTLS` requires `ca`.
 - A Kubernetes proxy must name a target of `kubernetes.targets`.
-- With a `legacy` section, the name of a `databases` entry cannot contain `-` or `.`; without one, the Taito CLI 1.x commands do not get such a database.
 
 ## databases.NAME.postgresTLS
 
@@ -202,43 +201,6 @@ Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `m
 | `proxy` | boolean | - | - | Turns TLS on for connections through the database proxy. |
 | `clientCert` | boolean | - | - | Makes clients present a client certificate. |
 | `serverCert` | boolean | - | - | Makes clients verify the server certificate. |
-
-## Exports to plugins
-
-The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
-
-| Setting | Variables |
-| --- | --- |
-| `databases` | `taito_databases` |
-| `databases.NAME.dialect` | `db_NAME_port`, `db_NAME_type` |
-| `databases.NAME.host` | `db_NAME_host` |
-| `databases.NAME.port` | `db_NAME_port` |
-| `databases.NAME.name` | `db_NAME_name` |
-| `databases.NAME.user` | `db_NAME_default_username`, `db_NAME_username` |
-| `databases.NAME.proxy.local.port` | `db_NAME_external_port` |
-| `databases.NAME.instance` | `db_NAME_instance` |
-| `databases.NAME.create` | `db_NAME_create` |
-| `databases.NAME.realHost` | `db_NAME_real_host` |
-| `databases.NAME.realPort` | `db_NAME_real_port` |
-| `databases.NAME.masterUser` | `db_NAME_master_username` |
-| `databases.NAME.masterPasswordHint` | `db_NAME_master_password_hint` |
-| `databases.NAME.userSuffix` | `db_NAME_username_suffix` |
-| `databases.NAME.roles.app.user` | `db_NAME_app_username` |
-| `databases.NAME.roles.app.secret` | `db_NAME_app_secret` |
-| `databases.NAME.roles.app.suffix` | `db_NAME_app_user_suffix` |
-| `databases.NAME.roles.manager.user` | `db_NAME_mgr_username` |
-| `databases.NAME.roles.manager.secret` | `db_NAME_mgr_secret` |
-| `databases.NAME.roles.manager.suffix` | `db_NAME_mgr_user_suffix` |
-| `databases.NAME.roles.viewer.user` | `db_NAME_viewer_username` |
-| `databases.NAME.roles.viewer.secret` | `db_NAME_viewer_secret` |
-| `databases.NAME.roles.viewer.suffix` | `db_NAME_viewer_user_suffix` |
-| `databases.NAME.roles.default.user` | `db_NAME_default_username` |
-| `databases.NAME.roles.default.secret` | `db_NAME_default_secret` |
-| `databases.NAME.roles.default.suffix` | `db_NAME_default_user_suffix` |
-| `databases.NAME.ssl.enabled` | `db_NAME_ssl_enabled` |
-| `databases.NAME.ssl.proxy` | `db_NAME_proxy_ssl_enabled` |
-| `databases.NAME.ssl.clientCert` | `db_NAME_ssl_client_cert_enabled` |
-| `databases.NAME.ssl.serverCert` | `db_NAME_ssl_server_cert_enabled` |
 
 ## Example
 

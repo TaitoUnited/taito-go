@@ -1,14 +1,14 @@
 # Release notes
 
-The notable changes of each release of Taito CLI, the Go version. `taito-go version --notes` prints this file. The release notes of Taito CLI 1.x, the Bash version, are in [`legacy/CHANGELOG.md`](legacy/CHANGELOG.md) and in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli).
+The notable changes of each release of Taito CLI, the Go version. `taito-go version --notes` prints this file. The release notes of Taito CLI 1.x, the Bash version, are in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli).
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
 ## 1.0.0-preview.1
 
-The first preview release of the Go version, a rewrite of Taito CLI 1.x. It still runs the 1.x commands of existing projects through its compatibility runtime, so projects can move over one step at a time; see [Migrate to the Go version](https://taitounited.github.io/taito-go/legacy/migrate/).
+The first preview release of the Go version, a rewrite of Taito CLI 1.x. It does not run the commands, plugins or `taito-config.sh` of Taito CLI 1.x: `taito-go config migrate` converts a project once, and the project then runs on the Go version only; see [Migrate to the Go version](https://taitounited.github.io/taito-go/legacy/migrate/).
 
-The command is `taito-go`, so that it can be installed next to Taito CLI 1.x, which stays `taito`, and each project can use either one; see [Use both versions side by side](https://taitounited.github.io/taito-go/legacy/migrate/#use-both-versions-side-by-side). It becomes `taito` when Taito CLI 1.x is retired.
+The command is `taito-go`, so that it can be installed next to Taito CLI 1.x, which stays `taito`: a project that has not migrated keeps using `taito`.
 
 ### Configuration
 
@@ -37,7 +37,7 @@ The command is `taito-go`, so that it can be installed next to Taito CLI 1.x, wh
 - `databases.NAME.migrate` names a task for each `taito-go database migrate` command, for projects that migrate with a tool other than Sqitch. The task gets the connection as `TAITO_DATABASE_*` variables, with the proxy of a remote database running. `database migrate status` and `verify` are new. Migrations connect as the manager of the database when `roles.manager` has a password setting.
 - `taito-go zone apply`, `destroy`, `init`, `status` and `doctor` run the workflows of an infrastructure zone.
 - Terraform state and `backendConfigs` paths are relative to the project root, and `--image-tag` reaches Terraform modules and Docker Bake through `imageTagVariable`.
-- The 1.x command names keep working: a command that is not a Go command runs in the compatibility runtime, and in a project without `taito-config.sh` or a `legacy` section the most used short names, such as `taito-go start`, run their Go commands. In the Go commands `-o` is `--output`, not the 1.x organization option.
+- The short forms of Taito CLI 1.x, such as `taito-go start`, `taito-go restart:server:dev` and `taito-go db connect:dev`, run their Go commands; `taito-go --help` lists them. A command that is neither a Go command nor a short form is an unknown command, and a directory with only a `taito-config.sh` stops with the command that migrates it. In the Go commands `-o` is `--output`, not the 1.x organization option.
 
 ### Tools
 
@@ -47,5 +47,5 @@ The command is `taito-go`, so that it can be installed next to Taito CLI 1.x, wh
 ### Plugins and extensions
 
 - Version 2 plugins are manifests (`taito-plugin.yaml`) with steps, hooks, tasks and typed settings, written in any language, instead of Bash handler files and `taito::call_next`. Remote plugins are pinned to a tag, commit or checksum. `taito-go extension migrate` drafts a version 2 plugin from a Bash extension.
-- Plugins add commands, hooks around the Go commands, steps in the `deploy`, `environment` and `zone` workflows, and secret stores. `taito-go extension fetch` downloads remote plugins and the git and archive extensions of 1.x projects.
+- Plugins add commands, hooks around the Go commands, steps in the `deploy`, `environment` and `zone` workflows, and secret stores. `taito-go extension fetch` downloads remote plugins, and `taito-go extension migrate` drafts a plugin manifest from the handler files of a 1.x extension.
 - The Go module path of the extension SDK is `github.com/TaitoUnited/taito-go`: extensions that import `pkg/ext` change their imports from `github.com/TaitoUnited/taito-cli/pkg/ext` to `github.com/TaitoUnited/taito-go/pkg/ext`.

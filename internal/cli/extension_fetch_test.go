@@ -129,9 +129,14 @@ func TestRemotePluginCommands(t *testing.T) {
 		Dir:    directory,
 	}
 
-	if err := run(context.Background(), app, []string{"config", "validate"}); err == nil ||
-		!strings.HasPrefix(err.Error(), manifest+`: steps[0]: no step "secrets.genrate"`) {
-		t.Fatalf("validate = %v; want the anchor error of %s", err, manifest)
+	stderr.Reset()
+
+	if err := run(context.Background(), app, []string{"config", "validate"}); err != nil ||
+		!strings.Contains(
+			stderr.String(),
+			manifest+`: steps[0]: "env apply" is not a command that runs`,
+		) {
+		t.Fatalf("validate = %v, %s; want the warning of %s", err, stderr.String(), manifest)
 	}
 
 	stdout.Reset()
@@ -148,8 +153,8 @@ func TestRemotePluginCommands(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"Remote plugin          " + archive + ": sha256 " + source.Checksum + " verified, cached",
-		"Remote plugin          " + missing + ": missing; commands fetch it when they need it, or run 'taito-go extension fetch'",
+		"Remote plugin  " + archive + ": sha256 " + source.Checksum + " verified, cached",
+		"Remote plugin  " + missing + ": missing; commands fetch it when they need it, or run 'taito-go extension fetch'",
 	} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("doctor lacks %q:\n%s", want, stdout.String())

@@ -9,8 +9,7 @@ Follow this page to cut a release, or to try a change to the packaging. A
 Taito CLI release consists of two kinds of artifacts:
 
 - **Release archives** for macOS and Linux, built by `release/package-preview`.
-  Each holds the host binary, both Linux runtimes and the Bash compatibility
-  runtime.
+  Each holds the binary, the completion files and the release notes.
 - **The tools image** (`taito-tools`), built from `docker/tools`, which holds
   `taito-go` and the tools that its commands run.
 
@@ -47,19 +46,14 @@ it, and each release archive carries a copy.
 - **Breaking changes** say what users must change, as in the line about the
   Go module path of `pkg/ext`.
 
-`legacy/CHANGELOG.md` holds the release notes of Taito CLI 1.x. The
-compatibility runtime prints its first version as its own version, so add a
-line there only when the runtime changes what a 1.x command does, under a new
-1.x version.
-
 ## The pinned compiler
 
 [release/go-version](https://github.com/TaitoUnited/taito-go/blob/main/release/go-version)
 names the exact Go version of release builds, such as `go1.27.5`.
-`release/build-runtime` sets `GOTOOLCHAIN=local` and refuses to build with any
+`release/build-binaries` sets `GOTOOLCHAIN=local` and refuses to build with any
 other version, so install that version first.
 
-`release/build-runtime OUTPUT_DIRECTORY OS_ARCH...` builds one binary per
+`release/build-binaries OUTPUT_DIRECTORY OS_ARCH...` builds one binary per
 platform (`darwin_arm64`, `darwin_amd64`, `linux_arm64`, `linux_amd64`) with
 `CGO_ENABLED=0`, `-trimpath` and stripped symbols.
 
@@ -84,9 +78,8 @@ the packaging.
 
    The script exports the committed tree of `HEAD` with `git archive`, so
    uncommitted changes are not included. It writes, for each platform:
-   - `taito-go_VERSION_OS_ARCH.tar.gz`, containing `bin/taito-go` (the host
-     binary), `bin/taito-go-linux-amd64` and `bin/taito-go-linux-arm64` (the
-     container runtimes), `legacy/`, the Bash and Zsh completion files under
+   - `taito-go_VERSION_OS_ARCH.tar.gz`, containing `bin/taito-go`, the
+     Bash and Zsh completion files under
      `support/`, `activate-preview`, `LICENSE`, `CHANGELOG.md`,
      `WORDLIST-LICENSE`, `VERSION` and `SOURCE` (the commit). `bin/` has no
      `taito`, so that Taito CLI 1.x keeps that name on `PATH`;
@@ -104,8 +97,8 @@ the packaging.
    It builds two versions with `release/package-preview` into a temporary
    directory, checks their checksums, and activates, upgrades and rolls back
    in a temporary directory. It also checks `taito-go --version`, the bundled
-   completion files and release notes, and that the activated release mounts
-   its own compatibility runtime into the tools container.
+   completion files and release notes, and that `bin/` holds only
+   `taito-go`.
 
 </Steps>
 
@@ -128,9 +121,7 @@ It refuses to replace a file or a symlink that does not point into another
 release bundle. A symlink left dangling by a deleted bundle (its target ends
 in `/bin/taito-go`) is replaced.
 
-To roll back, activate the previous extracted directory again. Installed
-releases mount their own compatibility runtime into the tools container, so
-the host binary and the container runtime always match.
+To roll back, activate the previous extracted directory again.
 
 ## Publish a release
 
@@ -358,8 +349,7 @@ image need access that a public repository would not:
 `action.yml` is a composite action. `action/install` downloads the archive of
 the runner and the checksum file from
 `https://github.com/TaitoUnited/taito-go/releases/download/vVERSION/`, checks
-the archive, extracts the whole bundle and adds its `bin/` to `PATH`, so that
-`taito-go` finds the compatibility runtime beside its binary. `action/run` runs
+the archive, extracts the whole bundle and adds its `bin/` to `PATH`. `action/run` runs
 the `args` input. A release therefore needs:
 
 - **The archive and checksum names of `release/package-preview`.** When they
@@ -387,12 +377,11 @@ the checkout against them on Linux and macOS.
 
 ## The taito-tools image
 
-`docker/tools` builds the image: `taito-go` and the tools that its commands run,
-without the Taito CLI 1.x runtime.
+`docker/tools` builds the image: `taito-go` and the tools that its commands
+run. It has no `taito` command.
 
-It replaces the `taito-cli` images of Taito CLI 1.x, which are still published
-from the taito-cli repository. The `docker/Dockerfile-*` files here build
-those images with the Go runtime, and no workflow publishes them.
+The `taito-cli` images of Taito CLI 1.x are still published from the
+taito-cli repository, for projects that have not migrated.
 
 ```sh
 make tools-image                       # taito-tools:base

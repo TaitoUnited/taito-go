@@ -281,6 +281,28 @@ func parseConfig(data []byte) (File, error) {
 	return parse(ConfigName, data, LoadOptions{})
 }
 
+// parseDraft parses a draft of config migrate, which may have a legacy
+// section with the settings of taito-config.sh.
+func parseDraft(data []byte) (File, error) {
+	return parse(ConfigName, data, LoadOptions{draft: true})
+}
+
+// loadDraft reads a draft of config migrate.
+func loadDraft(path string) (File, error) {
+	return LoadFileWith(path, LoadOptions{draft: true})
+}
+
+// checkDraft validates a draft of config migrate.
+func checkDraft(config string) error {
+	file, err := parseDraft([]byte(config))
+
+	if err != nil {
+		return err
+	}
+
+	return file.Validate()
+}
+
 func writeProject(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()

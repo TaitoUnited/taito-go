@@ -335,11 +335,7 @@ func (app *App) runComposeCommand(
 		request.Service = ops.ComposeService(config, request.Service)
 	}
 
-	variables, err := app.composeVariables(config)
-
-	if err != nil {
-		return err
-	}
+	variables := ops.ComposeEnvironment(config)
 
 	if options.prod {
 		variables.Production()
@@ -357,7 +353,7 @@ func (app *App) runComposeCommand(
 
 	if app.plan {
 		plan := newProcessPlan(config, app.planToolsImage(commands), commands)
-		plan.UserConfig, plan.Registry = variables.UserConfig, composeRegistryNote(preflights)
+		plan.Registry = composeRegistryNote(preflights)
 
 		return app.writePlan(plan)
 	}
@@ -485,27 +481,6 @@ func remoteDockerEngine(host string) string {
 	}
 
 	return ""
-}
-
-// composeVariables returns the variables of Docker Compose for config, and
-// warns about the lines of taito-user-config.sh that it did not read.
-// Compose files read the variables section and the TAITO_* values, such
-// as ${TAITO_ENV}, on every command, and those of a project with a legacy
-// section its settings, such as ${taito_env} and ${db_database_name}.
-func (app *App) composeVariables(config project.Effective) (ops.ComposeVariables, error) {
-	file, err := app.load()
-
-	if err != nil {
-		return ops.ComposeVariables{}, err
-	}
-
-	variables, err := ops.ComposeEnvironment(config, file.Environments())
-
-	if err == nil {
-		app.writeUserConfigNotes(variables)
-	}
-
-	return variables, err
 }
 
 func (app *App) cloudRunCommand() *cobra.Command {

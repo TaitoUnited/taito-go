@@ -102,7 +102,7 @@ if env -i PATH="${bin}:/usr/bin:/bin" bash -c 'command -v taito'; then
   exit 1
 fi
 
-# taito-go finds the compatibility runtime of the bundle beside its binary.
+# doctor checks the tools of the project with the installed binary.
 mkdir "${fixture}/project"
 printf 'version: 1\ntools:\n  versions:\n    git: "2"\n' > "${fixture}/project/taito.yaml"
 (
@@ -110,7 +110,6 @@ printf 'version: 1\ntools:\n  versions:\n    git: "2"\n' > "${fixture}/project/t
   env -i HOME="${fixture}/home" PATH="${bin}:/usr/bin:/bin" TAITO_TOOLS=host taito_mode=ci \
     taito-go doctor --strict --output json > "${fixture}/doctor.json"
 )
-grep -Fq "$(dirname -- "${bin}")/legacy/src/taito" "${fixture}/doctor.json"
 grep -Fq '"required":"2"' <(tr -d ' \n' < "${fixture}/doctor.json")
 
 # A v prefix, and the tag that the action was used at.

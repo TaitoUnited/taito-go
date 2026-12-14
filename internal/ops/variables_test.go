@@ -295,54 +295,6 @@ func TestHelmGetsRenderedValues(t *testing.T) {
 	}
 }
 
-func TestComposeEnvironmentPrefersVariablesOverLegacySettings(t *testing.T) {
-	config := variablesProject(t, nil)
-	config.Environment = project.LocalEnvironment
-	config.Variables = map[string]string{
-		"DOMAIN":           "localhost",
-		"db_database_name": "from_variables",
-	}
-	config.Legacy = &project.LegacyConfig{
-		Project: "shop",
-		Variables: map[string]string{
-			"db_database_name": "from_legacy",
-			"taito_domain":     "legacy.localhost",
-		},
-	}
-
-	variables, err := ComposeEnvironment(config, nil)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, entry := range []string{
-		"DOMAIN=localhost", "db_database_name=from_variables", "taito_domain=legacy.localhost",
-		"TAITO_ENV=local", "TAITO_PROJECT=shop",
-	} {
-		if !slices.Contains(variables.Inherited, entry) {
-			t.Errorf("inherited lacks %s", entry)
-		}
-	}
-
-	if slices.Contains(variables.Inherited, "db_database_name=from_legacy") {
-		t.Error("the legacy value of a name that variables defines is passed too")
-	}
-
-	if !slices.Contains(variables.Shown, "taito_env=local") {
-		t.Errorf("shown %q", variables.Shown)
-	}
-
-	// Without a legacy section only the variables and the TAITO_* values.
-	config.Legacy = nil
-	variables, err = ComposeEnvironment(config, nil)
-
-	if err != nil || variables.Shown != nil ||
-		!slices.Equal(variables.Inherited, ProjectEnvironment(config, "")) {
-		t.Errorf("variables %+v, %v", variables, err)
-	}
-}
-
 func TestWorkflowPassesTheImageTagAsATaitoValue(t *testing.T) {
 	config := variablesProject(t, map[string]string{"infra/main.tf": ""})
 	config.Compose = &project.Compose{Host: "ssh://deploy@server"}

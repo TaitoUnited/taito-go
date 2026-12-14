@@ -373,10 +373,6 @@ func (scope Scope) PodNames(ctx context.Context, target Target) ([]string, error
 	return names, nil
 }
 
-func (scope Scope) DeleteReleasePods(ctx context.Context, release string) error {
-	return scope.stream(ctx, "delete", "pods", "-l", "release="+release)
-}
-
 // PortForwardCommand selects a pod for target and returns the long-running
 // port-forward command for it.
 func (scope Scope) PortForwardCommand(

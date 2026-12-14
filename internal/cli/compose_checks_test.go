@@ -3,7 +3,6 @@ package cli
 import (
 	"encoding/base64"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -176,66 +175,6 @@ func TestComposeRegistry(t *testing.T) {
 			"registry.example.com as deploy, password from secret api-key (value not shown)",
 		) || leaksSecret(out) {
 		t.Errorf("plan: %v\n%s", out.err, out.stdout)
-	}
-}
-
-// A taito-user-config.sh overrides the settings of taito.yaml for the
-// local compose commands; lines that Taito cannot read without running
-// them get a warning.
-func TestComposeUserConfig(t *testing.T) {
-	directory := t.TempDir()
-
-	for name, content := range map[string]string{
-		"taito.yaml":           legacyComposeConfig,
-		"taito-user-config.sh": "db_database_name=mine\nif true; then\n  late=1\nfi\n",
-	} {
-		if err := os.WriteFile(filepath.Join(directory, name), []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	var stdout, stderr strings.Builder
-
-	runner := &processtest.Runner{}
-	app := &App{
-		Stdin:  strings.NewReader(""),
-		Stdout: io.Discard,
-		Stderr: &stderr,
-		Runner: runner,
-		Dir:    directory,
-	}
-
-	if err := run(
-		t.Context(),
-		app,
-		[]string{"compose", "start", "--detach"},
-	); err != nil || len(runner.Calls) != 2 ||
-		!slices.Contains(runner.Calls[1].Inherited, "db_database_name=mine") ||
-		slices.Contains(runner.Calls[1].Inherited, "late=1") {
-		t.Fatalf("start: %v\n%s", err, runner.Text())
-	}
-
-	if !strings.Contains(
-		stderr.String(),
-		"taito-user-config.sh line 2: not an assignment; the lines from here on are not read",
-	) {
-		t.Errorf("warning: %s", stderr.String())
-	}
-
-	app = &App{
-		Stdin:  strings.NewReader(""),
-		Stdout: &stdout,
-		Stderr: io.Discard,
-		Runner: &processtest.Runner{},
-		Dir:    directory,
-	}
-
-	if err := run(t.Context(), app, []string{"compose", "start", "--plan"}); err != nil ||
-		!strings.Contains(
-			stdout.String(),
-			"from taito.yaml and taito-user-config.sh, values not shown",
-		) || strings.Contains(stdout.String(), "mine") {
-		t.Errorf("plan: %v\n%s", err, stdout.String())
 	}
 }
 

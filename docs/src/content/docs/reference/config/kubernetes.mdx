@@ -32,14 +32,6 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `container` | string | - | the default container of the pod | The container of the pod that commands run in. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `controller` | string | - | - | The controller of the pods, which `taito-go kubernetes show`, `edit`, `scale` and `wait` address. Format: `deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`. |
 
-## Exports to plugins
-
-The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
-
-| Setting | Variables |
-| --- | --- |
-| `kubernetes.namespace` | `taito_namespace` |
-
 ## Example
 
 ```yaml

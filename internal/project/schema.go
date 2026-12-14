@@ -44,8 +44,6 @@ func Patterns() map[string]*regexp.Regexp {
 		"registryServer":  compose.RegistryServerPattern,
 		"secretGroup":     compose.SecretGroupPattern,
 		"zone":            zoneName,
-		"legacyPlugin":    legacyPlugin,
-		"legacyVariable":  legacySetting,
 		"sshDestination":  sshDestination,
 		"pluginStore":     pluginStorePattern,
 	}

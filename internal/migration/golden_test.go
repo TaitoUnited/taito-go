@@ -198,7 +198,7 @@ func TestGoldenMigrations(t *testing.T) {
 			root := fixture(t, name)
 			migrated := migrate(t, root)
 
-			if migrated.Hybrid || strings.Contains(string(migrated.YAML), "\nlegacy:") {
+			if strings.Contains(string(migrated.YAML), "\nlegacy:") {
 				t.Fatalf("the migration has a legacy section:\n%s", migrated.YAML)
 			}
 

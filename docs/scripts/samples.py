@@ -92,7 +92,7 @@ def main():
         for name, args in SAMPLES:
             run = subprocess.run([str(TAITO), *args], cwd=project, env=env, capture_output=True, text=True)
             text = run.stdout + run.stderr
-            text = text.replace(str(project), "/home/me/shop").replace(str(REPO / "legacy"), "/usr/local/lib/taito")
+            text = text.replace(str(project), "/home/me/shop")
             directories = sorted({d.rstrip("/") for d in os.environ.get("PATH", "").split(os.pathsep) if d.startswith("/")}, key=len, reverse=True)
             text = re.sub("(?:" + "|".join(map(re.escape, directories)) + ")/", "/usr/local/bin/", text)
             text = re.sub(r"\b[0-9a-f]{40}\b", "0000000", text)

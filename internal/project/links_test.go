@@ -85,77 +85,15 @@ func TestLinksFromURLs(t *testing.T) {
 
 func TestLinkValidation(t *testing.T) {
 	for config, want := range map[string]string{
-		"links: {a: {url: 'https://a.example', envSuffix: always}}":                "set envSuffix to optional or required",
-		"links: {a: {url: 'https://a.example', label: 'two words'}}":               "use a label without whitespace",
-		"links: {a: {url: 'https://a.example/x y'}}":                               "absolute HTTP or HTTPS URL",
-		"links: {a: {url: 'https://a.example', description: 'a * b'}}":             "",
-		"links: {a: {url: 'https://a.example', description: 'a * b'}}\nlegacy: {}": "cannot contain *",
+		"links: {a: {url: 'https://a.example', envSuffix: always}}":    "set envSuffix to optional or required",
+		"links: {a: {url: 'https://a.example', label: 'two words'}}":   "use a label without whitespace",
+		"links: {a: {url: 'https://a.example/x y'}}":                   "absolute HTTP or HTTPS URL",
+		"links: {a: {url: 'https://a.example', description: 'a * b'}}": "",
 	} {
 		err := check("version: 1\n" + config)
 
 		if (want == "") != (err == nil) || err != nil && !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: error %v, want %q", config, err, want)
-		}
-	}
-}
-
-// TestBashVariablesOfDatabasesAndLinks exports the optional database
-// settings only when they are set, and the links as link_urls in place of
-// legacy.variables.
-func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
-	enabled := true
-	config := Effective{
-		Version: 1,
-		Legacy: &LegacyConfig{
-			Variables: map[string]string{
-				"link_urls":           "* old=https://old.example",
-				"db_main_ssl_enabled": "yes",
-			},
-		},
-		Databases: map[string]Database{
-			"main": {Dialect: "postgres", Host: "h", Name: "n", User: "u"},
-			"roles": {
-				Dialect:            "mysql",
-				Host:               "h",
-				Port:               3307,
-				Name:               "r",
-				RealHost:           "10.0.0.3",
-				RealPort:           3306,
-				MasterPasswordHint: "${hint}",
-				Create:             &enabled,
-				Roles: DatabaseRoles{
-					Default: DatabaseRole{User: "d", Secret: "r-db-mgr.password"},
-					Viewer:  DatabaseRole{Suffix: "_v"},
-				},
-				SSL: DatabaseSSL{Proxy: &enabled},
-			},
-		},
-		Links: map[string]Link{
-			"b": {URL: "https://b.example", Description: "B\n  link", EnvSuffix: "required"},
-			"a": {URL: "https://a.example", Label: "A"},
-		},
-	}
-	variables, err := config.BashVariables(nil)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for name, want := range map[string]string{
-		"db_main_type": "pg", "db_main_port": "5432", "db_main_username": "u", "db_main_default_username": "u", "db_main_ssl_enabled": "yes",
-		"db_roles_type": "mysql", "db_roles_port": "3307", "db_roles_real_host": "10.0.0.3", "db_roles_real_port": "3306",
-		"db_roles_master_password_hint": "${hint}", "db_roles_create": "true", "db_roles_default_username": "d",
-		"db_roles_default_secret": "r-db-mgr.password", "db_roles_viewer_user_suffix": "_v", "db_roles_proxy_ssl_enabled": "true",
-		"taito_databases": "main roles", "link_urls": "* a#A=https://a.example\n* b:ENV=https://b.example B link",
-	} {
-		if variables[name] != want {
-			t.Errorf("%s = %q, want %q", name, variables[name], want)
-		}
-	}
-
-	for _, name := range []string{"db_roles_username", "db_roles_ssl_enabled", "db_roles_app_username", "db_main_instance", "db_roles_external_port"} {
-		if value, found := variables[name]; found {
-			t.Errorf("%s = %q is exported", name, value)
 		}
 	}
 }
@@ -188,13 +126,88 @@ func TestDatabaseValidation(t *testing.T) {
 	}
 }
 
+// TestLinkURLsLeaveOutStars leaves the links that link_urls cannot hold
+// out of it; taito.yaml without a legacy section may have them.
+func TestLinkURLsLeaveOutStars(t *testing.T) {
+	links := map[string]Link{
+		"a": {URL: "https://a.example", Description: "a * b"},
+		"b": {URL: "https://b.example/*"},
+		"c": {URL: "https://c.example"},
+	}
+
+	if got := linkURLs(links); got != "* c=https://c.example" {
+		t.Errorf("link_urls %q", got)
+	}
+}
+
+// TestBashVariablesOfDatabasesAndLinks exports the optional database
+// settings only when they are set, and the links as link_urls in place of
+// legacy.variables.
+func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
+	enabled := true
+	config := Effective{
+		Version: 1,
+		bash: &bashSettings{
+			Variables: map[string]string{
+				"link_urls":           "* old=https://old.example",
+				"db_main_ssl_enabled": "yes",
+			},
+		},
+		Databases: map[string]Database{
+			"main": {Dialect: "postgres", Host: "h", Name: "n", User: "u"},
+			"roles": {
+				Dialect:            "mysql",
+				Host:               "h",
+				Port:               3307,
+				Name:               "r",
+				RealHost:           "10.0.0.3",
+				RealPort:           3306,
+				MasterPasswordHint: "${hint}",
+				Create:             &enabled,
+				Roles: DatabaseRoles{
+					Default: DatabaseRole{User: "d", Secret: "r-db-mgr.password"},
+					Viewer:  DatabaseRole{Suffix: "_v"},
+				},
+				SSL: DatabaseSSL{Proxy: &enabled},
+			},
+		},
+		Links: map[string]Link{
+			"b": {URL: "https://b.example", Description: "B\n  link", EnvSuffix: "required"},
+			"a": {URL: "https://a.example", Label: "A"},
+		},
+	}
+	variables, err := config.bashVariables(nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, want := range map[string]string{
+		"db_main_type": "pg", "db_main_port": "5432", "db_main_username": "u", "db_main_default_username": "u", "db_main_ssl_enabled": "yes",
+		"db_roles_type": "mysql", "db_roles_port": "3307", "db_roles_real_host": "10.0.0.3", "db_roles_real_port": "3306",
+		"db_roles_master_password_hint": "${hint}", "db_roles_create": "true", "db_roles_default_username": "d",
+		"db_roles_default_secret": "r-db-mgr.password", "db_roles_viewer_user_suffix": "_v", "db_roles_proxy_ssl_enabled": "true",
+		"taito_databases": "main roles", "link_urls": "* a#A=https://a.example\n* b:ENV=https://b.example B link",
+	} {
+		if variables[name] != want {
+			t.Errorf("%s = %q, want %q", name, variables[name], want)
+		}
+	}
+
+	for _, name := range []string{"db_roles_username", "db_roles_ssl_enabled", "db_roles_app_username", "db_main_instance", "db_roles_external_port"} {
+		if value, found := variables[name]; found {
+			t.Errorf("%s = %q is exported", name, value)
+		}
+	}
+}
+
 // TestDatabaseAliasesOfBash rejects a database alias that no db_ALIAS_
 // setting can name with a legacy section, and leaves the database out of
 // the settings of the Bash runtime without one.
 func TestDatabaseAliasesOfBash(t *testing.T) {
 	databases := "databases:\n  main-db: {dialect: postgres, host: h, name: n}\n  main: {dialect: postgres, host: h, name: m}\n"
 
-	if err := check(
+	if err := checkDraft(
 		"version: 1\nlegacy: {}\n" + databases,
 	); err == nil ||
 		!strings.Contains(
@@ -216,8 +229,7 @@ func TestDatabaseAliasesOfBash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	config.Legacy = &LegacyConfig{}
-	variables, err := config.BashVariables(nil)
+	variables, err := config.bashVariables(nil)
 
 	if err != nil {
 		t.Fatal(err)
@@ -225,19 +237,5 @@ func TestDatabaseAliasesOfBash(t *testing.T) {
 
 	if variables["taito_databases"] != "main" || variables["db_main_name"] != "m" {
 		t.Errorf("variables %v", variables)
-	}
-}
-
-// TestLinkURLsLeaveOutStars leaves the links that link_urls cannot hold
-// out of it; taito.yaml without a legacy section may have them.
-func TestLinkURLsLeaveOutStars(t *testing.T) {
-	links := map[string]Link{
-		"a": {URL: "https://a.example", Description: "a * b"},
-		"b": {URL: "https://b.example/*"},
-		"c": {URL: "https://c.example"},
-	}
-
-	if got := linkURLs(links); got != "* c=https://c.example" {
-		t.Errorf("link_urls %q", got)
 	}
 }

@@ -2,11 +2,8 @@ package cli
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -27,9 +24,7 @@ var zoneLifecycle = map[string]string{
 
 // zoneHelp ends the help of the zone actions.
 const zoneHelp = "A zone directory has no environments: the zone commands take no --env, and run with the settings\n" +
-	"of taito.yaml as they are, in the environment zone, where ${env.name} is zone. In a zone that sets\n" +
-	"no deployments.lifecycle entry for the action but lists Taito CLI 1.x zone plugins in\n" +
-	"legacy.plugins, the command is the 1.x command of the compatibility runtime instead."
+	"of taito.yaml as they are, in the environment zone, where ${env.name} is zone."
 
 func (app *App) zoneCommands() []*cobra.Command {
 	action := func(name, short, long string, destructive bool, example string) *cobra.Command {
@@ -213,52 +208,6 @@ func (app *App) resolveZone(cmd *cobra.Command) (project.Effective, error) {
 	app.zone = &config
 
 	return config, nil
-}
-
-// legacyZone reports whether args, after the global options, are a zone
-// action that the zone of the working directory runs with the Taito CLI
-// 1.x zone plugins: it sets no deployments.lifecycle entry for the action
-// and lists plugins in legacy.plugins, or it has only taito-config.sh.
-// Help and the zone doctor stay Go commands.
-func (app *App) legacyZone(root *cobra.Command, args []string) bool {
-	words := withoutGlobals(root, args)
-
-	if len(words) < 2 || words[0] != "zone" ||
-		slices.ContainsFunc(
-			words[1:],
-			func(word string) bool { return word == "-h" || word == "--help" },
-		) {
-		return false
-	}
-
-	key, found := zoneLifecycle[words[1]]
-
-	if !found {
-		return false
-	}
-
-	file, err := app.load()
-
-	if errors.Is(err, project.ErrConfigNotFound) {
-		directory, err := app.workDir()
-
-		if err != nil {
-			return false
-		}
-
-		_, err = os.Stat(filepath.Join(directory, project.LegacyConfigName))
-
-		return err == nil
-	}
-
-	if err != nil || !file.IsZone() {
-		return false
-	}
-
-	config, err := file.ResolveBase(project.ZoneEnvironment)
-
-	return err == nil && config.Deployments.Lifecycle[key] == "" && config.Legacy != nil &&
-		len(config.Legacy.Plugins) > 0
 }
 
 // zoneDirectoryError is the error of an environment command in a zone

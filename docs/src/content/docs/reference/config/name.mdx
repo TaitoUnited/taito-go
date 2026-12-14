@@ -19,14 +19,6 @@ Only the base configuration sets `name`; environments cannot override it.
 | --- | --- | --- | --- | --- |
 | `name` | string | - | - | The name of the project, such as `shop`. Settings can use it as `${project.name}`, which lets the organization defaults name resources after the project, and tasks get it in `TAITO_PROJECT`. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 
-## Exports to plugins
-
-The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
-
-| Setting | Variables |
-| --- | --- |
-| `name` | `taito_project` |
-
 ## Example
 
 ```yaml

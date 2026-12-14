@@ -21,23 +21,6 @@ type StatusOptions struct {
 	AllNamespaces     bool
 }
 
-func ParseStatusOptions(args []string) (StatusOptions, error) {
-	var options StatusOptions
-
-	for _, arg := range args {
-		switch arg {
-		case "--all":
-			options.All = true
-		case "--all-namespaces":
-			options.AllNamespaces = true
-		default:
-			return StatusOptions{}, fmt.Errorf("unknown Kubernetes status option %q", arg)
-		}
-	}
-
-	return options, nil
-}
-
 // statusTable is one table of the status report.
 type statusTable struct {
 	title, marker string

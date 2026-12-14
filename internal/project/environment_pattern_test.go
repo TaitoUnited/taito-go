@@ -27,7 +27,7 @@ environments:
 `
 
 func TestResolvePatternEnvironment(t *testing.T) {
-	file, err := parseConfig([]byte(patternConfig))
+	file, err := parseDraft([]byte(patternConfig))
 
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestResolvePatternEnvironment(t *testing.T) {
 		t.Errorf("link %q", url)
 	}
 
-	variables, err := config.BashVariables(file.Environments())
+	variables, err := config.bashVariables(file.Environments())
 
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestResolvePatternEnvironment(t *testing.T) {
 }
 
 func TestPatternEnvironmentErrors(t *testing.T) {
-	file, err := parseConfig([]byte(patternConfig))
+	file, err := parseDraft([]byte(patternConfig))
 
 	if err != nil {
 		t.Fatal(err)
@@ -146,18 +146,19 @@ func TestPatternEnvironmentErrors(t *testing.T) {
 	}
 
 	tests := map[string]string{
-		"version: 1\nenvironments: {'pr-*': {}, 'pr-x-*': {}}":                           `patterns "pr-*" and "pr-x-*" both match names such as "pr-x-1"`,
-		"version: 1\nenvironments: {'*': {}}":                                            `invalid environment pattern "*"`,
-		"version: 1\nenvironments: {'pr*x': {}}":                                         "invalid environment name",
-		"version: 1\nenvironments: {'pr-*': {extends: qa}}":                              `environment "pr-*" extends "qa", which is not defined`,
-		"version: 1\nenvironments: {'pr-*': {}, 'f-*': {extends: 'pr-*'}}":               `extends "pr-*", a pattern`,
-		"version: 1\nenvironments: {a: {extends: b}, b: {extends: a}}":                   `extends itself`,
-		"version: 1\nenvironments: {a: {extends: [b]}}":                                  "extends must name an environment",
-		"version: 1\nlegacy: {variables: {x_y: '${env.suffix}'}}":                        "${env.suffix} is only set in the settings of an environment pattern",
-		"version: 1\nlegacy: {variables: {x_y: '${env.nope}'}}":                          "unknown variable ${env.nope}",
-		"version: 1\nlegacy: {variables: {x_y: '${env.name'}}":                           "without a closing }",
-		"version: 1\nenvironments: {dev: {legacy: {variables: {x_y: '${env.suffix}'}}}}": `taito.yaml:2:48: environment "dev": ${env.suffix} is only set`,
-		"version: 1\nlegacy: {environment: 'bad name'}":                                  `invalid environment name "bad name"`,
+		"version: 1\nenvironments: {'pr-*': {}, 'pr-x-*': {}}":                 `patterns "pr-*" and "pr-x-*" both match names such as "pr-x-1"`,
+		"version: 1\nenvironments: {'*': {}}":                                  `invalid environment pattern "*"`,
+		"version: 1\nenvironments: {'pr*x': {}}":                               "invalid environment name",
+		"version: 1\nenvironments: {'pr-*': {extends: qa}}":                    `environment "pr-*" extends "qa", which is not defined`,
+		"version: 1\nenvironments: {'pr-*': {}, 'f-*': {extends: 'pr-*'}}":     `extends "pr-*", a pattern`,
+		"version: 1\nenvironments: {a: {extends: b}, b: {extends: a}}":         `extends itself`,
+		"version: 1\nenvironments: {a: {extends: [b]}}":                        "extends must name an environment",
+		"version: 1\nvariables: {x_y: '${env.suffix}'}":                        "${env.suffix} is only set in the settings of an environment pattern",
+		"version: 1\nvariables: {x_y: '${env.nope}'}":                          "unknown variable ${env.nope}",
+		"version: 1\nvariables: {x_y: '${env.name'}":                           "without a closing }",
+		"version: 1\nenvironments: {dev: {variables: {x_y: '${env.suffix}'}}}": `taito.yaml:2:39: environment "dev": ${env.suffix} is only set`,
+		"version: 1\nlegacy: {variables: {x_y: z}}":                            "the legacy section is not supported",
+		"version: 1\nenvironments: {dev: {legacy: {variables: {x_y: z}}}}":     "the legacy section is not supported",
 	}
 
 	for config, want := range tests {

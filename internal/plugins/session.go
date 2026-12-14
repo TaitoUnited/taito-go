@@ -70,10 +70,6 @@ func (session *Session) Invocation(
 		command.Environment = append(command.Environment, "TAITO_SERVICE=true")
 	}
 
-	if item.Executable.LegacyEnvironment {
-		command.Inherited = session.legacyVariables(manifest)
-	}
-
 	// Like tasks and Docker Compose, executables get the variables section
 	// of the environment and the TAITO_* values.
 	provided := config.ProjectValues(session.ImageTag)
@@ -176,50 +172,6 @@ func Databases(config project.Effective) []ext.Database {
 	}
 
 	return databases
-}
-
-// legacyVariables are the taito_* variables that an executable with
-// legacyEnvironment gets in a Go command: those that taito.yaml gives,
-// without the Bash library, which only the compatibility runtime has.
-func (session *Session) legacyVariables(manifest *extension.Manifest) []string {
-	config := session.Config
-	variables := map[string]string{}
-
-	if config.Legacy != nil {
-		maps.Copy(variables, config.Legacy.Variables)
-		variables["taito_project"] = config.Legacy.Project
-		variables["taito_organization"] = config.Legacy.Organization
-	}
-
-	// As the runtime gets it: legacy.project, or else name.
-	if variables["taito_project"] == "" && config.Name != "" {
-		variables["taito_project"] = config.Name
-	}
-
-	env := config.Environment
-
-	if config.Legacy != nil && config.Legacy.Environment != "" {
-		env = config.Legacy.Environment
-	}
-
-	variables["taito_env"], variables["taito_target_env"] = env, config.Environment
-	variables["taito_project_path"] = config.Directory
-	variables["taito_command"] = extension.CommandName(session.Command)
-	variables["taito_plugin_path"] = manifest.Directory
-	variables["taito_verbose"] = strconv.FormatBool(session.Verbose)
-	variables["taito_quiet"] = "false"
-
-	if session.CI {
-		variables["taito_mode"] = "ci"
-	}
-
-	entries := make([]string, 0, len(variables))
-
-	for _, name := range slices.Sorted(maps.Keys(variables)) {
-		entries = append(entries, name+"="+variables[name])
-	}
-
-	return entries
 }
 
 // secretValues reads the secrets of the secretEnv of an executable.

@@ -1,6 +1,6 @@
 ---
 title: "taito-go extension"
-description: "Fetch remote plugins, convert Taito CLI 1.x plugins to version 2 manifests and test plugin steps."
+description: "Fetch remote plugins, draft manifests for Taito CLI 1.x plugins and test plugin steps."
 sidebar:
   order: 24
 ---
@@ -11,31 +11,29 @@ Use `fetch` to fill the plugin cache ahead of time, such as in a CI/CD image, an
 
 | Command | What it does | Supports |
 | --- | --- | --- |
-| [`taito-go extension fetch`](#taito-go-extension-fetch) | Download the remote plugins and extensions of the project. | - |
-| [`taito-go extension migrate`](#taito-go-extension-migrate) | Draft version 2 manifests for the Taito CLI 1.x plugins of an extension. | - |
+| [`taito-go extension fetch`](#taito-go-extension-fetch) | Download the remote plugins of the project. | - |
+| [`taito-go extension migrate`](#taito-go-extension-migrate) | Draft plugin manifests for the plugins of an extension of the Bash version. | - |
 | [`taito-go extension run`](#taito-go-extension-run) | Run one step of a plugin manifest, to test it. | JSON |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
 ## taito-go extension fetch
 
-Download the remote plugins and extensions of the project.
+Download the remote plugins of the project.
 
 ```sh
 taito-go extension fetch
 ```
 
-Fetch downloads the git and archive plugins of `taito.yaml` that are not in the plugin cache, `~/.taito/plugins`. Commands fetch a missing plugin when they need it; fetch does it ahead of time, such as in a CI/CD image or before going offline.
+Fetch downloads the git and archive plugins of `taito.yaml` that are not in the plugin cache, `~/.taito/plugins`. Commands fetch a missing plugin when they need it; fetch does it ahead of time, such as in a CI/CD image or before going offline. Nothing that fetch downloads runs while it fetches.
 
-It also downloads the git and archive extensions of Taito CLI 1.x that `taito_extensions` and `taito_global_extensions` enable, in `taito-config.sh`, `~/.taito/taito-config.sh` and the legacy section of `taito.yaml`, into `~/.taito/extensions`, where the compatibility runtime finds them: the default branch of git@HOST:ORG/REPO.git[/FOLDER] into REPO, and the top-level directory NAME of NAME=https://HOST/PATH.tar.gz. Their specs have no pin, so fetch prints the commit or sha256 that it got. No other command downloads them. Nothing that fetch downloads runs while it fetches.
-
-`--update` fetches plugins pinned to a branch, tag or abbreviated commit again, which moves them to the commit that the pin names now. Plugins pinned to a full commit or a sha256 checksum cannot change and stay as cached. It also downloads the extensions of Taito CLI 1.x again.
+`--update` fetches plugins pinned to a branch, tag or abbreviated commit again, which moves them to the commit that the pin names now. Plugins pinned to a full commit or a sha256 checksum cannot change and stay as cached.
 
 **Options**
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
-| `--update` | - | boolean | - | Fetch plugins pinned to a branch, tag or abbreviated commit, and 1.x extensions, again. |
+| `--update` | - | boolean | - | Fetch plugins pinned to a branch, tag or abbreviated commit again. |
 
 **Examples**
 
@@ -47,13 +45,13 @@ taito-go extension fetch --update
 
 ## taito-go extension migrate
 
-Draft version 2 manifests for the Taito CLI 1.x plugins of an extension.
+Draft plugin manifests for the plugins of an extension of the Bash version.
 
 ```sh
 taito-go extension migrate DIR
 ```
 
-Migrate reads a Taito CLI 1.x extension directory and prints a version 2 `taito-plugin.yaml` for each plugin that has handler files, with a list of what it could not convert and needs a person. `--write` writes the manifests into the plugin directories and moves the handler files under bin/. Review the printed drafts before using `--write`.
+Migrate reads an extension directory of the Bash version of Taito CLI and prints a `taito-plugin.yaml` for each plugin that has handler files, with a list of what it could not convert and needs a person. The drafts are a start, not working plugins: the scripts read the taito\_\* variables and the Bash library of the Bash version, which the Go version does not have, and a handler of a built-in command becomes a step that you place in a workflow yourself. `--write` writes the manifests into the plugin directories and moves the handler files under bin/. Review the printed drafts before using `--write`.
 
 **Arguments**
 

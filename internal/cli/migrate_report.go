@@ -27,114 +27,6 @@ type migrationResult struct {
 	checklist    string
 }
 
-// migrationReport describes a migration in the order that its reader
-// acts on it: a header, the notes to review, where the other settings
-// went, and the next steps. tree draws the header as a tree, for a
-// terminal. verbose lists the settings that a counted note stands for,
-// and shows the whole message of a note that the report shortens.
-func migrationReport(result migrationResult, tree, verbose bool) []ui.Block {
-	migration := result.migration
-	counts := map[string]int{}
-
-	for _, note := range migration.Notes {
-		counts[note.Kind] += max(len(note.Names), 1)
-	}
-
-	header := &ui.Fields{Tree: tree, Wrap: true}
-	header.Heading("Migrated " + project.LegacyConfigName)
-	header.Add("Source", result.source)
-
-	switch {
-	case result.written:
-		header.Toned(ui.Good, project.ConfigName, result.target)
-		header.Add(
-			"Read by",
-			"the Go version and its compatibility runtime; Taito CLI 1.x and the "+
-				"taito-cli CI images still read "+project.LegacyConfigName,
-		)
-	case !result.options.write:
-		header.Add(project.ConfigName, "not written: printed to stdout; pass --write to write it")
-	case migration.Problem != nil:
-		header.Toned(
-			ui.Bad,
-			project.ConfigName,
-			"not written: the converted configuration does not load",
-		)
-	default:
-		header.Toned(
-			ui.Warn,
-			project.ConfigName,
-			"not written: environments set up by name would stop working",
-		)
-	}
-
-	header.Add("Environments", strings.Join(migration.Environments, ", "))
-
-	if len(migration.Patterns) > 0 {
-		header.Add("Patterns", strings.Join(migration.Patterns, ", "))
-	}
-
-	header.Add("Settings", fmt.Sprintf("%d mapped, %d kept, %d dropped, %d to review",
-		counts[project.NoteMapped], counts[project.NoteKept], counts[project.NoteDropped],
-		counts[project.NoteReview]))
-	header.Add("legacy.variables", fmt.Sprintf("%d settings", migration.Variables))
-
-	blocks := []ui.Block{header}
-
-	if migration.Problem != nil {
-		blocks = append(blocks, ui.Text(""), ui.Entries{Tone: ui.Bad, Items: []ui.Entry{{
-			Title: "Error: the converted configuration does not load",
-			Body:  []ui.Paragraph{{Text: migration.Problem.Error()}},
-		}}})
-	}
-
-	if len(migration.Lost) > 0 {
-		blocks = append(blocks, ui.Text(""), ui.Entries{Tone: ui.Warn, Items: []ui.Entry{{
-			Title: "Warning: environments set up by name would stop working",
-			Body: []ui.Paragraph{{Text: strings.Join(migration.Lost, ", ") +
-				" set up environments by name that the migration could not convert to patterns; " +
-				"see the review notes."}},
-		}}})
-	}
-
-	if review := reviewEntries(migration.Notes, verbose); len(review) > 0 {
-		blocks = append(blocks,
-			ui.Text(""),
-			ui.Heading(fmt.Sprintf("Review (%d)", counts[project.NoteReview])),
-			ui.Entries{Tone: ui.Warn, Items: review},
-		)
-	}
-
-	titles := []struct{ kind, title string }{
-		{project.NoteMapped, "Mapped to typed sections"},
-		{project.NoteKept, "Kept in legacy.variables"},
-		{project.NoteDropped, "Dropped"},
-	}
-
-	for _, kind := range titles {
-		fields, counted := noteFields(migration, kind.kind, verbose)
-
-		if fields.Empty() {
-			continue
-		}
-
-		blocks = append(blocks,
-			ui.Text(""),
-			ui.Heading(fmt.Sprintf("%s (%d)", kind.title, counts[kind.kind])),
-			fields,
-		)
-
-		if counted && !verbose {
-			blocks = append(blocks, ui.Paragraph{
-				Text: "--verbose lists the settings behind each count.",
-				Tone: ui.Muted,
-			})
-		}
-	}
-
-	return append(blocks, ui.Text(""), ui.Heading("Next steps"), migrationSteps(result))
-}
-
 // reviewEntries are the review notes, each with its environments in the
 // title, its summary or message, and the section of the guide that
 // explains it. verbose shows the message of a summarized note instead.
@@ -207,12 +99,9 @@ type noteVariant struct {
 
 // noteFields lists the notes of a kind of a migration by subject, with the notes that
 // say the same in different environments on one line and the subjects
-// whose notes say the same on one line. It also tells whether a line
-// counts settings, which verbose lists.
-func noteFields(migration project.Migration, kind string, verbose bool) (*ui.Fields, bool) {
+// whose notes say the same on one line.
+func noteFields(migration project.Migration, kind string, verbose bool) *ui.Fields {
 	var rows []*noteRow
-
-	counted := false
 
 	for _, note := range migration.Notes {
 		if note.Kind != kind {
@@ -225,8 +114,6 @@ func noteFields(migration project.Migration, kind string, verbose bool) (*ui.Fie
 			index = slices.IndexFunc(rows, func(row *noteRow) bool {
 				return row.names == nil && row.subjects[0] == note.Subject
 			})
-		} else {
-			counted = true
 		}
 
 		if index < 0 {
@@ -265,7 +152,7 @@ func noteFields(migration project.Migration, kind string, verbose bool) (*ui.Fie
 		fields.Add(strings.Join(row.subjects, ", "), strings.Join(lines, "\n"))
 	}
 
-	return fields, counted
+	return fields
 }
 
 // add adds what note says to the row, of a migration of environments.
@@ -332,71 +219,6 @@ func inEnvironments(environments []string, text string) string {
 	}
 
 	return strings.Join(environments, ", ") + ": " + text
-}
-
-// migrationSteps are the next steps after a migration: review the notes,
-// write or check taito.yaml, and the section of the guide to go on with.
-func migrationSteps(result migrationResult) ui.Block {
-	migration := result.migration
-
-	var steps []string
-
-	if slices.ContainsFunc(migration.Notes, func(note project.MigrationNote) bool {
-		return note.Kind == project.NoteReview
-	}) {
-		steps = append(steps, "Work through the review notes above.")
-	}
-
-	environment := project.LocalEnvironment
-
-	for _, name := range migration.Environments {
-		if name != project.LocalEnvironment {
-			environment = name
-			break
-		}
-	}
-
-	check := fmt.Sprintf("%s config validate, then %s config explain --env %s",
-		rootName, rootName, environment)
-
-	switch {
-	case migration.Problem != nil:
-		steps = append(
-			steps,
-			"Fix what the error above names, in "+project.LegacyConfigName+
-				" or in the draft on stdout.",
-			"Read the guide: "+project.MigrationGuide+"#troubleshooting",
-		)
-	case result.lost:
-		steps = append(
-			steps,
-			"Write the patterns by hand, or write "+project.ConfigName+" anyway: "+
-				migrateCommandLine(result.options, "--accept-lost-environments"),
-			"Read the guide: "+project.MigrationGuide+"#environments-set-up-by-name",
-		)
-	case result.written:
-		steps = append(
-			steps,
-			"Check "+project.ConfigName+": "+check,
-			"Check that the 1.x commands still work: "+project.MigrationGuide+
-				"#the-hybrid-state",
-		)
-	default:
-		write := migrateCommandLine(result.options)
-
-		if len(migration.Lost) > 0 {
-			write = migrateCommandLine(result.options, "--accept-lost-environments")
-		}
-
-		steps = append(
-			steps,
-			"Write "+project.ConfigName+": "+write,
-			"Check it: "+check,
-			"Read the guide: "+project.MigrationGuide+"#troubleshooting",
-		)
-	}
-
-	return ui.Numbered(steps...)
 }
 
 // migrateCommandLine is the config migrate command that writes taito.yaml

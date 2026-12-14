@@ -1,12 +1,13 @@
 package cli
 
 import (
-	"github.com/TaitoUnited/taito-go/internal/compose"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/compose"
 
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )

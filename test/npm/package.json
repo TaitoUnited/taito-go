@@ -1,6 +1,0 @@
-{
-  "scripts": {
-    "custom": "echo 'Custom npm command OK'",
-    "db-connect:dev": "echo 'Overridden taito-cli command OK'"
-  }
-}

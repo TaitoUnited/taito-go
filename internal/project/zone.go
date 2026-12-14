@@ -11,9 +11,7 @@ import (
 // account, Kubernetes cluster and databases that many projects deploy into. In
 // a zone directory, `taito-go zone apply`, `destroy`, `init` and `status` run the
 // workflows that `deployments.lifecycle` names, with the settings at the root
-// of the file: a zone has no environments. A zone without those workflows runs
-// the Taito CLI 1.x zone commands through the plugins that `legacy.plugins`
-// lists.
+// of the file: a zone has no environments.
 type Zone struct {
 	// Name identifies the zone, for example the Google Cloud project ID.
 	Name string `yaml:"name" schema:"required,pattern=zone"`
@@ -64,14 +62,12 @@ func (data config) validateZone() error {
 
 	var problems []error
 
-	if (data.Legacy == nil || len(data.Legacy.Plugins) == 0) &&
-		len(data.Deployments.Lifecycle) == 0 {
+	if len(data.Deployments.Lifecycle) == 0 {
 		problems = append(
 			problems,
 			entry(
 				errors.New(
-					"a zone requires deployments.lifecycle, the workflows of the zone commands, "+
-						"or legacy.plugins, the Taito CLI 1.x zone plugins",
+					"a zone requires deployments.lifecycle, the workflows of the zone commands",
 				),
 				"zone",
 			),
@@ -83,15 +79,6 @@ func (data config) validateZone() error {
 			problems,
 			entry(errors.New("a zone cannot also configure cloudRun"), "zone"),
 		)
-	}
-
-	if data.Legacy != nil {
-		for _, name := range zoneSettings {
-			if _, found := data.Legacy.Variables[name]; found {
-				problem := fmt.Errorf("set %s in the zone section instead", name)
-				problems = append(problems, entry(problem, "legacy", "variables", name))
-			}
-		}
 	}
 
 	return errors.Join(problems...)

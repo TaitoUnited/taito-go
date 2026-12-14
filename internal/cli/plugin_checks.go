@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/plugins"
@@ -109,7 +108,6 @@ func checkGoPlugins(configs []project.Effective) (pluginProblems, error) {
 
 	root := newRoot(&App{Stdout: io.Discard, Stderr: io.Discard})
 	commands := hookedCommands(root)
-	legacy := bridge.BuiltinCommands()
 
 	reported := map[string]bool{}
 	report := func(add func(string, ...any), format string, args ...any) {
@@ -150,18 +148,42 @@ func checkGoPlugins(configs []project.Effective) (pluginProblems, error) {
 		for _, plugin := range loaded {
 			for index, hook := range plugin.Manifest.Hooks {
 				for _, name := range hook.Commands {
-					if !slices.Contains(known, name) &&
-						!slices.Contains(legacy, extension.CommandName(name)) &&
-						config.Legacy == nil {
+					if !slices.Contains(known, name) {
 						report(
 							problems.warn,
-							"%s: hooks[%d]: %q is not a Go command or a command of a plugin, so the hook never runs; see %s --help",
+							"%s: hooks[%d]: %q is not a command of Taito or of a plugin, so the hook never runs; see %s --help",
 							plugin.Manifest.Path,
 							index,
 							name,
 							rootName,
 						)
 					}
+				}
+			}
+		}
+
+		// A step joins the workflow of a workflow command, or the steps of
+		// a command that a plugin adds.
+		for _, plugin := range loaded {
+			for index, step := range plugin.Manifest.Steps {
+				name := strings.Join(
+					strings.Fields(strings.ReplaceAll(step.Workflow, "-", " ")),
+					" ",
+				)
+
+				if !slices.Contains(workflowCommands, name) && !slices.ContainsFunc(
+					known[len(commands):],
+					func(command string) bool { return extension.CommandName(command) == extension.CommandName(name) },
+				) {
+					report(
+						problems.warn,
+						"%s: steps[%d]: %q is not a command that runs a workflow, nor a command of a plugin, "+
+							"so the step never runs; the workflow commands are %s",
+						plugin.Manifest.Path,
+						index,
+						step.Workflow,
+						strings.Join(workflowCommands, ", "),
+					)
 				}
 			}
 		}

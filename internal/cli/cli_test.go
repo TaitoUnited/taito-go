@@ -93,7 +93,7 @@ func TestRootHelpListsEveryNativeCommand(t *testing.T) {
 		}
 	}
 
-	for _, want := range []string{"task run NAME [ARG ...]", "kubernetes exec TARGET [INDEX] COMMAND [ARG ...]", "--plan", "--legacy-help"} {
+	for _, want := range []string{"task run NAME [ARG ...]", "kubernetes exec TARGET [INDEX] COMMAND [ARG ...]", "--plan"} {
 		if !strings.Contains(out.stdout, want) {
 			t.Errorf("help lacks %q", want)
 		}
@@ -114,8 +114,9 @@ func TestRouting(t *testing.T) {
 		{[]string{"terraform", "module", "plan", "app"}, true},
 		{[]string{"secret", "read", "x"}, true},
 		{[]string{"database", "migrate", "deploy", "db"}, true},
-		// Names that also exist in the Bash CLI stay there.
-		{[]string{"config"}, false},
+		// The bare name of a group shows its help.
+		{[]string{"config"}, true},
+		// Commands of the Bash version are not commands.
 		{[]string{"config", "show"}, false},
 		{[]string{"terraform", "apply"}, false},
 		{[]string{"secret", "show:dev"}, false},
@@ -135,18 +136,17 @@ func TestRouting(t *testing.T) {
 		{[]string{"-ve"}, false},
 		{[]string{"-vd", "links"}, false},
 		{[]string{"--env", "dev", "status:dev"}, false},
-		{[]string{"--env", "dev", "config"}, false},
+		{[]string{"--env", "dev", "config"}, true},
 		{[]string{"--env"}, false},
 		{[]string{"--env", "dev"}, false},
-		// Options of the Bash launcher end the global options.
+		// An unknown option ends the global options.
 		{[]string{"-d", "links"}, false},
 		{[]string{"--env", "dev", "-c", "links"}, false},
-		// Groups that share their name with Bash commands show Go help.
+		// Groups show their help, with --help and by the bare name.
 		{[]string{"config", "--help"}, true},
 		{[]string{"secret", "-h"}, true},
 		{[]string{"terraform", "--help"}, true},
 		{[]string{"--env", "dev", "secret", "--help"}, true},
-		// The bare name too, where the Bash CLI has no such command.
 		{[]string{"secret"}, true},
 		{[]string{"terraform"}, true},
 	} {
@@ -156,13 +156,13 @@ func TestRouting(t *testing.T) {
 	}
 }
 
-func TestSharedGroupsShowNativeHelp(t *testing.T) {
+func TestGroupsShowHelp(t *testing.T) {
 	for _, test := range []struct {
 		args []string
 		want []string
 	}{
-		{[]string{"config", "--help"}, []string{"Usage: taito-go config ACTION", "validate", "explain", "migrate", "Without an action"}},
-		{[]string{"secret", "-h"}, []string{"Usage: taito-go secret ACTION", "read", "write", "--legacy-help"}},
+		{[]string{"config", "--help"}, []string{"Usage: taito-go config ACTION", "validate", "explain", "migrate"}},
+		{[]string{"secret", "-h"}, []string{"Usage: taito-go secret ACTION", "read", "write"}},
 		{[]string{"secret"}, []string{"Usage: taito-go secret ACTION"}},
 		{[]string{"--env", "dev", "terraform"}, []string{"Usage: taito-go terraform ACTION", "module"}},
 	} {
@@ -1476,10 +1476,7 @@ func TestPluginTasksFollowEnvironments(t *testing.T) {
 	}
 }
 
-func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
-	// The test binary is not in a checkout's bin/, and this names no runtime.
-	t.Setenv("TAITO_LEGACY_ROOT", filepath.Join(t.TempDir(), "missing"))
-
+func TestVersionAndExtensionMigrate(t *testing.T) {
 	if out := invoke(
 		t, "", "version", "--notes",
 	); out.err != nil || !strings.HasPrefix(out.stdout, "# Release notes") {
@@ -1514,67 +1511,31 @@ func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
 
 	out = invoke(t, "", "extension", "migrate", filepath.Dir(plugin))
 
-	// The anchors come from the Go steps of the built-in plugins, which
-	// need no runtime.
+	// A handler of a command of Taito is a step for a person to place.
 	if out.err != nil || !strings.Contains(out.stdout, "name: acme") ||
-		!strings.Contains(out.stdout, "after: generate-secrets/secrets.generate") {
+		!strings.Contains(out.stdout, "- workflow: env apply\n      name: env-apply-25\n") ||
+		!strings.Contains(
+			out.stdout,
+			`"env apply" is a command of Taito, so the handler is a step`,
+		) {
 		t.Errorf("migrate %q %q: %v", out.stdout, out.stderr, out.err)
 	}
 }
 
-const legacyComposeConfig = `version: 1
+const composeOnlyConfig = `version: 1
 compose:
   files: [docker-compose.yaml]
-legacy:
-  project: demo
-  variables:
-    taito_default_password: local-default-pw
-    db_database_name: demo_dev
+variables:
+  DATABASE_NAME: demo_dev
 environments:
   dev: {}
   local:
-    legacy:
-      variables:
-        db_database_name: demo_local
+    variables:
+      DATABASE_NAME: demo_local
 `
 
-func TestComposeGetsLegacyVariables(t *testing.T) {
-	out := invoke(t, legacyComposeConfig, "compose", "start", "--detach", "--env", "local")
-
-	// The check of the variables gets the same variables as up.
-	if out.err != nil || len(out.runner.Calls) != 2 ||
-		out.runner.Calls[0].Label != "docker compose config" ||
-		!slices.Equal(out.runner.Calls[0].Inherited, out.runner.Calls[1].Inherited) {
-		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
-	}
-
-	call := out.runner.Calls[1]
-
-	for _, want := range []string{"taito_project=demo", "db_database_name=demo_local", "taito_default_password=local-default-pw"} {
-		if !slices.Contains(call.Inherited, want) {
-			t.Errorf("compose lacks %q: %q", want, call.Inherited)
-		}
-	}
-
-	for _, want := range []string{"taito_env=local", "taito_target_env=local", "dockerfile=Dockerfile"} {
-		if !slices.Contains(call.Environment, want) {
-			t.Errorf("compose lacks %q: %q", want, call.Environment)
-		}
-	}
-
-	// Every action gets the same variables: Compose interpolates the file
-	// on each. Without --env they are those of local.
-	out = invoke(t, legacyComposeConfig, "compose", "logs", "web")
-
-	if out.err != nil || len(out.runner.Calls) != 1 ||
-		!slices.Contains(out.runner.Calls[0].Inherited, "db_database_name=demo_local") ||
-		!slices.Contains(out.runner.Calls[0].Environment, "taito_env=local") {
-		t.Fatalf("error %v, calls %+v", out.err, out.runner.Calls)
-	}
-}
-
 // TestComposeRunsInLocalOrOnAServer checks that an environment without
-// compose.host is refused: dev of legacyComposeConfig sets none.
+// compose.host is refused: dev of composeOnlyConfig sets none.
 func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 	actions := [][]string{
 		{
@@ -1603,7 +1564,7 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 				args = append(args, "--plan")
 			}
 
-			out := invoke(t, legacyComposeConfig, append(args, action[1:]...)...)
+			out := invoke(t, composeOnlyConfig, append(args, action[1:]...)...)
 
 			var usage UsageError
 
@@ -1626,60 +1587,11 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 	for _, args := range [][]string{{"compose", "status"}, {"compose", "status", "--env", "local"}} {
 		if out := invoke(
 			t,
-			legacyComposeConfig,
+			composeOnlyConfig,
 			args...); out.err != nil ||
 			len(out.runner.Calls) != 1 {
 			t.Errorf("%q: error %v, calls %s", args, out.err, out.runner.Text())
 		}
-	}
-}
-
-func TestComposePlanHidesLegacyVariables(t *testing.T) {
-	out := invoke(t, legacyComposeConfig, "compose", "start", "--plan", "--env", "local")
-
-	if out.err != nil || len(out.runner.Calls) != 0 {
-		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
-	}
-
-	for _, want := range []string{"# Variables", "more from taito.yaml, values not shown", "taito_env=local taito_target_env=local dockerfile=Dockerfile"} {
-		if !strings.Contains(out.stdout, want) {
-			t.Errorf("plan lacks %q:\n%s", want, out.stdout)
-		}
-	}
-
-	out = invoke(
-		t,
-		legacyComposeConfig,
-		"compose",
-		"start",
-		"--plan",
-		"--env",
-		"local",
-		"--output",
-		"json",
-	)
-
-	var plan struct {
-		InheritedVariables []string `json:"inheritedVariables"`
-
-		Steps []struct {
-			Environment []string `json:"environment"`
-		} `json:"steps"`
-	}
-
-	if err := json.Unmarshal([]byte(out.stdout), &plan); err != nil || len(plan.Steps) != 1 {
-		t.Fatalf("json plan %q: %v", out.stdout, err)
-	}
-
-	if !slices.Contains(plan.InheritedVariables, "taito_default_password") ||
-		!slices.Contains(plan.InheritedVariables, "db_database_name") ||
-		!slices.Contains(plan.Steps[0].Environment, "taito_env=local") {
-		t.Errorf("json plan %+v", plan)
-	}
-
-	if strings.Contains(out.stdout, "local-default-pw") ||
-		strings.Contains(out.stdout, "demo_local") {
-		t.Errorf("json plan prints values of taito.yaml:\n%s", out.stdout)
 	}
 }
 

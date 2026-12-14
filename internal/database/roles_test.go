@@ -266,52 +266,6 @@ func TestRolesRejectUnsafeNames(t *testing.T) {
 	}
 }
 
-// The managed users and the compatibility scripts create MySQL users and
-// grant privileges with the same statements.
-func TestRolesMatchTheMySQLProvisioning(t *testing.T) {
-	roles := testRoles("mysql")
-	roles.Manager.Password = "manager-password-of-20'\\"
-	provision := MySQLProvision{
-		Connection:  roles.Admin,
-		Manager:     roles.Manager,
-		Application: roles.Application,
-		Viewer:      roles.Viewer,
-	}
-	users, err := roles.Users(true)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	create, err := roles.Create()
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	provisioned := provision.defaultSQL(
-		roles.managed(),
-		"create-users",
-	) + provision.defaultSQL(
-		roles.managed(),
-		"create",
-	)
-	statements := strings.Split(input(t, users), "\n")
-	statements = append(
-		statements,
-		strings.Split(create.Arguments[len(create.Arguments)-1], "; ")...)
-
-	for _, statement := range statements {
-		if statement = strings.TrimSuffix(
-			statement,
-			";",
-		); statement != "" &&
-			!strings.Contains(provisioned, statement+";\n") {
-			t.Errorf("the provisioning lacks %q:\n%s", statement, provisioned)
-		}
-	}
-}
-
 // TestRolesQuoteTheNamesOfAPatternEnvironment creates the users and the
 // database of names that ${env.name} gives a pattern environment, such as
 // pr-a.b-c9: dots and dashes stay inside quoted identifiers and literals.

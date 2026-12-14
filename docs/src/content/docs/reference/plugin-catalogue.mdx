@@ -5,6 +5,13 @@ description: The built-in Taito CLI 1.x plugins of the Go version, the commands 
 
 import { Aside } from '@astrojs/starlight/components';
 
+<Aside type="caution" title="These plugins are not part of the Go version">
+  This page describes the plugins of Taito CLI 1.x. The Go version does not run
+  them, or any command of Taito CLI 1.x: `taito-go config migrate` converts
+  their settings to the sections of `taito.yaml`. See [Migrate to the Go
+  version](/legacy/migrate/).
+</Aside>
+
 The built-in plugins implement the Taito CLI 1.x commands, such as
 `taito-go env apply:dev` or `taito-go db connect:dev`, that the Go version runs in
 its compatibility runtime. Each plugin adds named **steps** to the workflows
@@ -59,8 +66,6 @@ legacy:
 - An unqualified `google-global` is moved to the front of the list.
 - A name that matches neither a built-in plugin nor a directory of a Bash
   extension adds nothing.
-
-See [`legacy`](/reference/config/legacy/) for the other fields of the section.
 
 ## Steps and anchors
 
@@ -837,4 +842,3 @@ about them, unless an extension of the project has a plugin of that name:
 - [Providers and plugins](/concepts/providers-and-plugins/)
 - [Writing a plugin](/extend/plugins/)
 - [Migrate to the Go version](/legacy/migrate/)
-- [`legacy` in taito.yaml](/reference/config/legacy/)

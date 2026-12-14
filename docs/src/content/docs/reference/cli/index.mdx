@@ -38,7 +38,6 @@ Validate and explain taito.yaml, and convert a Taito CLI 1.x taito-config.sh to 
 | [`taito-go config validate`](/reference/cli/config/#taito-go-config-validate) | Validate taito.yaml, every environment and the plugin manifests. | JSON |
 | [`taito-go config explain`](/reference/cli/config/#taito-go-config-explain) | Show the configuration that commands use in an environment. | JSON |
 | [`taito-go config migrate`](/reference/cli/config/#taito-go-config-migrate) | Migrate a project of Taito CLI (Bash) to taito.yaml. | - |
-| [`taito-go config import`](/reference/cli/config/#taito-go-config-import) | Draft taito.yaml from a taito-config.sh without running it. | - |
 
 ## [taito-go task](/reference/cli/task/)
 
@@ -207,12 +206,12 @@ Generate random values, and print the project README and the version of Taito CL
 
 ## [taito-go extension](/reference/cli/extension/)
 
-Fetch remote plugins, convert Taito CLI 1.x plugins to version 2 manifests and test plugin steps.
+Fetch remote plugins, draft manifests for Taito CLI 1.x plugins and test plugin steps.
 
 | Command | Description | Supports |
 | --- | --- | --- |
-| [`taito-go extension fetch`](/reference/cli/extension/#taito-go-extension-fetch) | Download the remote plugins and extensions of the project. | - |
-| [`taito-go extension migrate`](/reference/cli/extension/#taito-go-extension-migrate) | Draft version 2 manifests for the Taito CLI 1.x plugins of an extension. | - |
+| [`taito-go extension fetch`](/reference/cli/extension/#taito-go-extension-fetch) | Download the remote plugins of the project. | - |
+| [`taito-go extension migrate`](/reference/cli/extension/#taito-go-extension-migrate) | Draft plugin manifests for the plugins of an extension of the Bash version. | - |
 | [`taito-go extension run`](/reference/cli/extension/#taito-go-extension-run) | Run one step of a plugin manifest, to test it. | JSON |
 
 ## [taito-go ext](/reference/cli/ext/)
@@ -228,13 +227,12 @@ Helper commands that plugin steps call to print messages, ask questions, read se
 | [`taito-go ext secret get`](/reference/cli/ext/#taito-go-ext-secret-get) | Print the value of a secret of the step. | - |
 | [`taito-go ext secret set`](/reference/cli/ext/#taito-go-ext-secret-set) | Set a secret of the project to the value on stdin. | - |
 | [`taito-go ext database env`](/reference/cli/ext/#taito-go-ext-database-env) | Print the connection settings of a database as shell exports. | JSON |
-| [`taito-go ext run-on-host`](/reference/cli/ext/#taito-go-ext-run-on-host) | Run a command on the host from the tools container. | - |
 
 ## [Short forms](/reference/cli/short-forms/)
 
 Most commands have a short form with the target and the environment in the command, such as `taito-go restart:server:dev` or `taito-go db connect:dev`. See [Short forms](/reference/cli/short-forms/) for every form and the command that it runs.
 
-## Taito CLI 1.x commands
+## Unknown commands
 
-In a project with a `legacy` section in `taito.yaml` or a `taito-config.sh`, a command that is neither a command of these pages nor a short form that expands goes to the compatibility runtime, which runs the Taito CLI 1.x command. In other projects such a command fails with exit status 2 and names the closest command. See [Taito CLI 1.x](/legacy/taito-cli-1/).
+A command that is neither a command of these pages, a short form nor a command of a plugin fails with exit status 2 and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI 1.x, every command that needs the configuration stops and names `taito-go config migrate`: see [Migrate from Taito CLI 1.x](/legacy/migrate/).
 

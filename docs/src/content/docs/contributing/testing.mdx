@@ -12,23 +12,19 @@ mocked tools: none of them needs cloud credentials, a cluster or a database.
 make verify
 ```
 
-`make verify` runs `make lint`, `make test`, `make test-smoke` and
-`make catalogue-check`, and then `make test-bats` if `bats` is installed (it
-prints a skip message otherwise).
+`make verify` runs `make lint`, `make test` and `make test-smoke`.
 
 ## What CI runs
 
 The GitHub Actions workflow `.github/workflows/ci.yaml` runs the same Make
-targets on every pull request and push to `main`, in five jobs:
+targets on every pull request and push to `main`, in four jobs:
 
-1. `make lint`, `make coverage`, `make vuln`, `make test-smoke` and
-   `make catalogue-check`
-2. `make test-bats`
-3. `make tools-image` and `make test-integration`
-4. on Linux and macOS: the release archives with `release/package-preview`,
+1. `make lint`, `make coverage`, `make vuln` and `make test-smoke`
+2. `make tools-image` and `make test-integration`
+3. on Linux and macOS: the release archives with `release/package-preview`,
    `./test/github-action` against them, and the GitHub Action of the checkout
    (`uses: ./`), which installs them and runs `taito-go doctor --strict`
-5. the [documentation checks](#documentation-checks)
+4. the [documentation checks](#documentation-checks)
 
 ## Go tests
 
@@ -41,22 +37,23 @@ go test ./internal/project/...
 - Table tests of commands that run tools use the recording runner of
   `internal/process/processtest` instead of real executables, and compare the
   recorded commands.
-- Configuration fixtures live in `internal/project/testdata`, `examples/`
+- Configuration fixtures live in `internal/project/testdata` and `examples/`
   (for example `examples/go-operations/taito.yaml` and
-  `examples/go-tasks/taito.yaml`) and `legacy/examples`.
+  `examples/go-tasks/taito.yaml`). `internal/project/testdata/bash-project`
+  and the directories under `internal/migration/testdata` are projects of
+  Taito CLI 1.x for the tests of `taito-go config migrate`.
 - `--plan` and `--output=json` must work for every Go command that runs tools,
   so a new command's test usually checks its plan.
 
-## Smoke and preview tests
+## Preview tests
 
 | Script                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./test/all smoke`           | Builds the binary and copies `legacy/examples/project-and-extension` into a sandbox. Checks host completion and descriptions, help, project extension dispatch through the container entry point, and Git staging.                                                                                                                                                                                                   |
-| `./test/go-preview`          | Compares the launchers with mocked executables (a fake `docker` records its arguments). Covers extension precedence, hook ordering, continuation, overrides, failure propagation, version 2 extensions and how the GitHub Action splits its `args` input (`action/run`).                                                                                                                                             |
+| `./test/go-preview`          | Runs the binary with mocked executables (a fake `docker` records its arguments). Covers how the GitHub Action splits its `args` input (`action/run`), `taito-go config migrate` on a project of Taito CLI 1.x, tasks, the `compose` commands, and a plugin with hooks, steps, a command and a secret store (which needs `jq`).                                                                                       |
+| `./test/go-native-providers` | Run by `go-preview`: configuration, planning and execution in a project path with spaces.                                                                                                                                                                                                                                                                                                                            |
 | `./test/github-action`       | Installs real release archives with `action/install`, the script of the GitHub Action: the version rule, the latest release from a local server, a checksum mismatch and a missing checksum that must fail closed, and what the action hands to later steps. Builds the archives with `release/package-preview` (which needs the Go of `release/go-version`), or takes `DIRECTORY VERSION` of archives built before. |
-| `./test/go-native-providers` | Run by `go-preview`: native configuration, planning and execution in a project path with spaces.                                                                                                                                                                                                                                                                                                                     |
 
-`make test-smoke` runs `./test/all smoke` and `./test/go-preview`. `./test/github-action` runs only in CI and by hand, because it needs the Go version of releases. Each script
+`make test-smoke` runs `./test/go-preview`. `./test/github-action` runs only in CI and by hand, because it needs the Go version of releases. Each script
 runs in a temporary directory with an isolated `HOME` and `PATH`, so your own
 configuration and credentials stay out of the fixture.
 
@@ -121,55 +118,12 @@ and `make verify` skip them, while `make lint` checks them.
 
 These are not part of `make verify`:
 
-- `./test/compose-preview` runs both launchers against real Docker Compose with
-  two services and networking disabled. Run `make build` first (see
-  [Development setup](/contributing/development-setup/)) and have
-  `ghcr.io/taitounited/taito-cli:cli` cached locally.
 - `./test/package-preview` builds release archives with the pinned compiler,
   verifies their checksums, and checks installation, upgrade and rollback in an
-  isolated directory. See [Release process](/contributing/release-process/).
-- `./test/all SUITE` runs a legacy integration suite (`basic`, `ci`, `db`,
-  `env`, `git`, `npm`, `operation`, `zone`). It needs the suite names: without
-  them it lists the suites and exits.
-
-<Aside type="caution">
-  The legacy integration suites use the installed Taito CLI 1.x `taito`, and
-  some of them can deploy or destroy real resources. Read a suite's `suite`
-  script and `taito-config.sh` before running it.
-</Aside>
-
-## Bats provider suites
-
-The remaining Bash-era regression tests are Bats files next to the plugins
-they test, under `legacy/plugins/*/` (currently `aws-secrets`, `gcp-zone`,
-`helm-zone`, `kubectl-zone` and `terraform-zone`). Install Bats and jq first:
-
-```sh
-brew install bats-core jq
-make test-bats
-```
-
-`make test-bats` runs `./test/verify`, which builds the binary into a
-temporary directory and runs:
-
-```sh
-TAITO_GO_CHAIN_PLANNER=/path/to/taito-go taito_cli_path="$PWD/legacy" \
-  bats --recursive legacy/plugins
-```
-
-To run one file, use the same environment with its path, for example
-`bats legacy/plugins/helm-zone`.
-
-## Command catalogue
-
-`./test/catalogue` regenerates
-[docs/migration-status.md](https://github.com/TaitoUnited/taito-go/blob/main/docs/migration-status.md):
-every legacy dispatch entry (command handlers and hooks), its plugin handler,
-whether it runs in Go, and the Bats tests that cover it.
-
-Run it after changing built-in steps or legacy handlers, and commit the
-result. `./test/catalogue --check` (`make catalogue-check`) fails when the
-committed file is stale.
+  isolated directory. It packages the last commit, not the work tree. See
+  [Release process](/contributing/release-process/).
+- `make test-e2e-gcp` runs the end-to-end suite of `test/e2e` against a
+  Google Cloud sandbox project. It needs the credentials of that project.
 
 ## Documentation checks
 
@@ -180,7 +134,7 @@ from the code. Go tests keep them in step:
 | Test                                               | Fails when                                                                                                    |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `TestReferenceIsCurrent` (`internal/cli`)          | A committed reference page or schema differs from what the command tree and configuration types generate.     |
-| `TestExamplesUseExistingCommands` (`internal/cli`) | A command has no examples, or an example runs a `taito-go` command that is not native.                        |
+| `TestExamplesUseExistingCommands` (`internal/cli`) | A command has no examples, or an example runs a `taito-go` command that does not exist.                       |
 | `internal/docgen/gencomments` test                 | `internal/docgen/comments_gen.go`, the copy of the configuration types' doc comments, is stale.               |
 | `internal/docgen` tests                            | An example is not a valid configuration, the schema disagrees with the loader, or a field has no doc comment. |
 

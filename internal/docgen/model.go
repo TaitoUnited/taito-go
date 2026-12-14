@@ -99,7 +99,8 @@ func fieldsOf(t reflect.Type) []field {
 		name, options, _ := strings.Cut(structField.Tag.Get("yaml"), ",")
 
 		switch {
-		case !structField.IsExported() || name == "-":
+		case !structField.IsExported() || name == "-",
+			structField.Tag.Get("schema") == "internal":
 		case strings.Contains(options, "inline"):
 			required := parseRules(structField).require
 

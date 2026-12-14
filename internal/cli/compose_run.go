@@ -200,28 +200,6 @@ func (app *App) checkComposeVariables(
 	return nil
 }
 
-// writeUserConfigNotes warns about the lines of taito-user-config.sh that
-// the compose commands did not read.
-func (app *App) writeUserConfigNotes(variables ops.ComposeVariables) {
-	for _, note := range variables.Notes {
-		where := fmt.Sprintf("%s line %d", variables.UserConfig, note.Line)
-
-		if note.Name != "" {
-			where += " (" + note.Name + ")"
-		}
-
-		writeNote(
-			app.Stderr,
-			ui.Warn,
-			"%s: %s; Docker Compose gets only literal assignments of this file, NAME=value; "+
-				"move the setting into %s, or set it in your shell",
-			where,
-			note.Problem,
-			project.ConfigName,
-		)
-	}
-}
-
 // composeRegistryNote describes compose.registry for a plan.
 func composeRegistryNote(preflights []ops.ComposePreflight) string {
 	for _, preflight := range preflights {

@@ -11,15 +11,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/TaitoUnited/taito-go/internal/fsutil"
-	"github.com/TaitoUnited/taito-go/internal/render"
 	"github.com/TaitoUnited/taito-go/internal/secret"
 )
 
@@ -191,70 +188,4 @@ func Htpasswd(input []byte, plain bool) ([]byte, error) {
 	}
 
 	return []byte(output.String()), nil
-}
-
-func WriteHtpasswd(path, name string, password []byte, plain bool) error {
-	entry, err := HtpasswdLine(name, password, plain)
-
-	if err != nil {
-		return err
-	}
-
-	data, err := os.ReadFile(path)
-
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-
-	entries := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
-
-	var output strings.Builder
-
-	for _, line := range entries {
-		if line != "" && !strings.HasPrefix(line, name+":") {
-			output.WriteString(line + "\n")
-		}
-	}
-
-	output.WriteString(entry + "\n")
-
-	return fsutil.WriteAtomic(path, 0o600, func(out io.Writer) error {
-		_, err := io.WriteString(out, output.String())
-		return err
-	})
-}
-
-func WriteTemplate(
-	sourceDirectory, destinationDirectory, name string,
-	lookup func(string) string,
-) (string, error) {
-	root, err := os.OpenRoot(sourceDirectory)
-
-	if err != nil {
-		return "", fmt.Errorf("open secret templates: %w", err)
-	}
-
-	defer root.Close()
-
-	data, err := root.ReadFile(name)
-
-	if err != nil {
-		return "", fmt.Errorf("read secret template: %w", err)
-	}
-
-	value := render.Expand(string(data), lookup, false)
-	folder, err := tempDirectory(destinationDirectory)
-
-	if err != nil {
-		return "", err
-	}
-
-	if err := secret.WriteFile(folder, "value", func(out io.Writer) error {
-		_, err := io.WriteString(out, value)
-		return err
-	}); err != nil {
-		return "", errors.Join(err, os.RemoveAll(folder))
-	}
-
-	return filepath.Join(folder, "value"), nil
 }

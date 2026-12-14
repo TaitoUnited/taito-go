@@ -109,10 +109,10 @@ background service, such as a proxy, that runs while they do. See
 
 ### Legacy block
 
-The `legacy` section of `taito.yaml`. It holds the project name, the Taito CLI
-1.x plugins and the 1.x settings that have no typed section, for the commands
-of the compatibility runtime. See [`legacy`](/reference/config/legacy/) and
-[Migrate to the Go version](/legacy/migrate/).
+The `legacy` section that earlier previews of the Go version wrote to
+`taito.yaml` for the commands of Taito CLI 1.x. This version does not run
+those commands and refuses a `taito.yaml` that has the section. Convert the
+project again; see [Migrate to the Go version](/legacy/migrate/).
 
 ### Link
 

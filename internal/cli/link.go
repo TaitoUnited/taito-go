@@ -1,13 +1,10 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -16,38 +13,6 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
-
-// legacyOpen preserves the space-separated legacy alias, open NAME[:ENV],
-// for projects with a legacy block, whose links the runtime exports as
-// link_urls, and for YAML projects without links. Explicit native options
-// use Cobra.
-func (app *App) legacyOpen(args []string) bool {
-	if len(args) < 2 || args[0] != "open" ||
-		slices.ContainsFunc(
-			args[1:],
-			func(arg string) bool { return strings.HasPrefix(arg, "-") },
-		) {
-		return false
-	}
-
-	config, err := app.resolve()
-
-	if err != nil {
-		return errors.Is(err, project.ErrConfigNotFound)
-	}
-
-	if config.Legacy != nil {
-		return true
-	}
-
-	if config.Links != nil {
-		return false
-	}
-
-	_, err = os.Stat(filepath.Join(config.Directory, project.LegacyConfigName))
-
-	return err == nil
-}
 
 func (app *App) linksCommand() *cobra.Command {
 	return app.command(spec{
@@ -121,23 +86,10 @@ type linkList struct {
 	Links         map[string]project.Link `json:"links"`
 }
 
-// noteMissingLinks tells on stderr why links lists nothing: the links of a
-// migrated project may still be in legacy.variables.link_urls. Without
-// them, a terminal gets a short note and a pipe gets nothing, for scripts.
+// noteMissingLinks tells on stderr that links lists nothing: a terminal
+// gets a short note and a pipe gets nothing, for scripts.
 func (app *App) noteMissingLinks(config project.Effective, count int) {
 	if count > 0 {
-		return
-	}
-
-	if config.Legacy != nil && strings.TrimSpace(config.Legacy.Variables["link_urls"]) != "" {
-		writeNote(
-			app.Stderr,
-			ui.Warn,
-			"the links of this project are in legacy.variables.link_urls of %s, which only Taito CLI 1.x "+
-				"commands read.\nOpen one with '"+rootName+" open NAME:ENV', or move them under links to list them here.",
-			filepath.Base(config.Path),
-		)
-
 		return
 	}
 
@@ -162,9 +114,7 @@ func (app *App) openCommand() *cobra.Command {
 		args:  cobra.ExactArgs(1),
 		long: "Open opens the URL of a link of taito.yaml in the default browser, as the selected environment\n" +
 			"overrides it.\n\n" +
-			"A link with envSuffix: required has no local URL, so it needs --env with another environment.\n\n" +
-			"In a project with a legacy section, or with a taito-config.sh and no links, '" + rootName + " open' without\n" +
-			"options goes to the Taito CLI 1.x compatibility runtime instead, as in '" + rootName + " open app:dev'.",
+			"A link with envSuffix: required has no local URL, so it needs --env with another environment.",
 		example: examples(
 			rootName+" open --env dev app",
 			"# Print the browser command instead of running it",

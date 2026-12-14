@@ -16,15 +16,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
-// Anchor is a built-in step that migrated steps can be anchored to.
-type Anchor struct {
-	// Ref is PLUGIN/NAME, such as kubectl/secrets.save or
-	// terraform/env-apply-25.
-	Ref   string
-	Order int
-}
-
-// Migration is the version 2 manifest drafted for a legacy plugin.
+// Migration is the manifest drafted for a plugin of the Bash version.
 type Migration struct {
 	Plugin   Plugin
 	Manifest Manifest
@@ -48,17 +40,16 @@ func (migration Migration) YAML() ([]byte, error) {
 	return yaml.Marshal(draft)
 }
 
-// Migrate drafts a version 2 manifest for a legacy plugin. builtin returns
-// the main steps of a built-in command in workflow order, or nothing for a
-// command that only extensions implement.
+// Migrate drafts a manifest for a plugin of the Bash version of Taito CLI.
+// taken tells whether a command, such as db-deploy, is a command of Taito
+// itself.
 //
-// A handler of a built-in command becomes a step anchored after the
-// built-in step with the nearest lower number, keeping its number as the
-// order to use when that step is not in a project's workflow. Handlers of
-// other commands become a command and its steps. Hooks become hooks with
-// their numbers. Every executable keeps the legacy environment, so the
-// scripts run unchanged.
-func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, error) {
+// A handler of a command of Taito becomes a step of the workflow of that
+// name, which a person places with after or before: the built-in steps of
+// the Bash version, by which its handlers were ordered, do not exist in the
+// Go version. A handler of another command becomes a command and its
+// steps. Hooks become hooks with their numbers.
+func Migrate(plugin Plugin, taken func(command string) bool) (Migration, error) {
 	name := strings.ToLower(plugin.Name)
 
 	if !namePattern.MatchString(name) {
@@ -72,12 +63,17 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 		Plugin:   plugin,
 		Manifest: Manifest{Version: 2, Name: name},
 		Moves:    map[string]string{},
+		Notes: []string{
+			"the scripts read the taito_* variables of the Bash version, which the Go version " +
+				"does not set: read the TAITO_* values, the variables of taito.yaml and the " +
+				"JSON context of the step instead",
+		},
 	}
 
 	if name != plugin.Name {
-		// The planner labels and anchors extension steps by manifest name.
+		// Steps are labelled and anchored by manifest name.
 		migration.Notes = append(migration.Notes, fmt.Sprintf(
-			"the manifest is named %s: steps of other extensions anchored to %s/STEP must use %s/STEP",
+			"the manifest is named %s: steps of other plugins anchored to %s/STEP must use %s/STEP",
 			name,
 			plugin.Name,
 			name,
@@ -96,7 +92,7 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 		}
 
 		migration.Moves[handler.Path] = moved
-		run := Executable{Run: []string{"./bin/" + filepath.Base(moved)}, LegacyEnvironment: true}
+		run := Executable{Run: []string{"./bin/" + filepath.Base(moved)}}
 		order := handler.Order
 		report, err := inspectScript(handler.Path)
 
@@ -127,49 +123,39 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 		}
 
 		workflow := strings.ReplaceAll(handler.Command, "-", " ")
-		anchors := builtin(handler.Command)
 
 		if !commandPattern.MatchString(workflow) {
 			migration.Notes = append(migration.Notes, invalidCommand(handler).Error())
 		}
 
-		if len(anchors) == 0 {
-			if _, _, exists := migration.Manifest.CommandOf(handler.Command); !exists {
-				if migration.Manifest.Commands == nil {
-					migration.Manifest.Commands = map[string]Command{}
-				}
-
-				migration.Manifest.Commands[workflow] = Command{Executable: run}
-
-				continue
-			}
-
+		if taken != nil && taken(handler.Command) {
+			migration.Notes = append(migration.Notes, fmt.Sprintf(
+				"%s: %q is a command of Taito, so the handler is a step: name the workflow "+
+					"command that it joins, such as \"environment apply\" or \"deploy\", and "+
+					"place it with after or before",
+				handler.Name(), workflow))
 			migration.Manifest.Steps = append(
 				migration.Manifest.Steps,
-				Step{Workflow: workflow, Name: handler.Name(), Executable: run},
+				Step{Workflow: workflow, Name: handler.Name(), Order: &order, Executable: run},
 			)
 
 			continue
 		}
 
-		step := Step{Workflow: workflow, Name: handler.Name(), Order: &order, Executable: run}
-		// The handler ran after every built-in step with the same or a
-		// lower number.
-		before := slices.IndexFunc(
-			anchors,
-			func(anchor Anchor) bool { return anchor.Order > order },
-		)
+		if _, _, exists := migration.Manifest.CommandOf(handler.Command); !exists {
+			if migration.Manifest.Commands == nil {
+				migration.Manifest.Commands = map[string]Command{}
+			}
 
-		switch before {
-		case 0:
-			step.Before = anchors[0].Ref
-		case -1:
-			step.After = anchors[len(anchors)-1].Ref
-		default:
-			step.After = anchors[before-1].Ref
+			migration.Manifest.Commands[workflow] = Command{Executable: run}
+
+			continue
 		}
 
-		migration.Manifest.Steps = append(migration.Manifest.Steps, step)
+		migration.Manifest.Steps = append(
+			migration.Manifest.Steps,
+			Step{Workflow: workflow, Name: handler.Name(), Executable: run},
+		)
 	}
 
 	return migration, nil
@@ -304,8 +290,8 @@ var helperEquivalents = map[string]string{ //nolint:gosec // command names, not 
 	"taito::print_plugin_title":  cliname.Command + " ext title",
 	"taito::open_browser":        cliname.Command + " ext open",
 	"taito::skip_if_not":         "",
-	"taito::execute_on_host":     cliname.Command + " ext run-on-host --background",
-	"taito::execute_on_host_fg":  cliname.Command + " ext run-on-host",
+	"taito::execute_on_host":     "",
+	"taito::execute_on_host_fg":  "",
 	"taito::print_plugin_footer": "",
 	// Secrets and databases: declare the secrets in secretEnv.
 	"taito::expose_secret_by_name":      cliname.Command + " ext secret get",
@@ -399,7 +385,10 @@ func (report scriptReport) notes() []string {
 
 	for _, helper := range report.helpers {
 		if replacement, known := helperEquivalents[helper]; !known {
-			notes = append(notes, "uses "+helper+", which only legacyEnvironment provides")
+			notes = append(
+				notes,
+				"uses "+helper+" of the Bash library, which the Go version does not have",
+			)
 		} else if replacement != "" {
 			notes = append(notes, "uses "+helper+"; '"+replacement+"' replaces it")
 		}

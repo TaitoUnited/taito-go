@@ -48,9 +48,6 @@ type migrateOptions struct {
 	allowDirty bool
 	// checklist is the checklist file, instead of the one under .taito.
 	checklist string
-	// hybrid writes a taito.yaml with a legacy section for the
-	// compatibility runtime, and edits no project file.
-	hybrid bool
 }
 
 // legacyConfig returns path, or the nearest taito-config.sh from the
@@ -73,42 +70,6 @@ func (app *App) legacyConfig(path string) (string, error) {
 	}
 
 	return path, err
-}
-
-func (app *App) importConfig(args []string) error {
-	path, err := app.legacyConfig(strings.Join(args, ""))
-
-	if err != nil {
-		return err
-	}
-
-	data, notes, err := project.ImportLegacy(path)
-
-	if err != nil {
-		return err
-	}
-
-	var report strings.Builder
-
-	for _, note := range notes {
-		fmt.Fprintf(&report, "%s:%d: ", path, note.Line)
-
-		if note.Name != "" {
-			fmt.Fprint(&report, note.Name, ": ")
-		}
-
-		fmt.Fprintln(&report, note.Problem)
-	}
-
-	if report.Len() > 0 {
-		if _, err := io.WriteString(app.Stderr, report.String()); err != nil {
-			return err
-		}
-	}
-
-	_, err = app.Stdout.Write(data)
-
-	return err
 }
 
 func (app *App) explainConfig(config project.Effective) error {
@@ -562,9 +523,11 @@ func (app *App) validateConfig(fetch bool) error {
 			); err == nil {
 				report.Warnings = append(
 					report.Warnings,
-					fmt.Sprintf("%s is read only by the compose commands in local and by the "+
-						"Taito CLI 1.x commands; move your settings to %s, which every command reads for local",
-						project.LegacyUserConfigName, project.UserOverridesName),
+					fmt.Sprintf(
+						"%s is not read; move your settings to %s, which every command reads for local",
+						project.LegacyUserConfigName,
+						project.UserOverridesName,
+					),
 				)
 			}
 
@@ -871,10 +834,6 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 
 	target := filepath.Join(filepath.Dir(path), project.ConfigName)
 
-	if _, err := os.Stat(target); options.hybrid && options.write && !options.force && err == nil {
-		return fmt.Errorf("%s exists; use --force to replace it", target)
-	}
-
 	home, err := legacyHome()
 
 	if err != nil {
@@ -892,61 +851,7 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 	evaluator := project.LegacyEvaluator{File: path, Home: home, UserConfig: !options.alone,
 		Path: os.Getenv("PATH"), Runner: runner, Timeout: time.Minute}
 
-	if !options.hybrid {
-		return app.migrateProject(ctx, options, evaluator, path, target)
-	}
-
-	migration, err := project.MigrateLegacy(ctx, evaluator, project.MigrateOptions{
-		Environments:     options.environments,
-		TemplatePatterns: options.templatePatterns,
-		Hybrid:           true,
-	})
-
-	if err != nil {
-		return err
-	}
-
-	// Environments set up by name, such as pr-123, that no pattern covers
-	// would stop working.
-	lost := len(migration.Lost) > 0 && !options.acceptLost
-	result := migrationResult{
-		source:    path,
-		target:    target,
-		migration: migration,
-		options:   options,
-		lost:      options.write && lost && migration.Problem == nil,
-	}
-
-	if options.write && migration.Problem == nil && !lost {
-		err = fsutil.WriteAtomic(target, 0644, func(out io.Writer) error {
-			_, err := out.Write(migration.YAML)
-			return err
-		})
-		result.written = err == nil
-	} else {
-		_, err = app.Stdout.Write(migration.YAML)
-	}
-
-	report := migrationReport(result, ui.Terminal(app.Stderr), app.verbose)
-
-	if writeErr := ui.Write(app.Stderr, report...); err == nil {
-		err = writeErr
-	}
-
-	switch {
-	case err != nil:
-	case migration.Problem != nil:
-		err = errors.New("the converted configuration needs review")
-	case options.write && lost:
-		err = fmt.Errorf(
-			"%s not written: the environments that %s set up by name would stop working; "+
-				"pass --accept-lost-environments to write it anyway",
-			target,
-			strings.Join(migration.Lost, ", "),
-		)
-	}
-
-	return err
+	return app.migrateProject(ctx, options, evaluator, path, target)
 }
 
 // debugOutput tells whether TAITO_DEBUG or taito_debug asks for debug output.

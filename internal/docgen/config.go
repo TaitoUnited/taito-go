@@ -2,7 +2,6 @@ package docgen
 
 import (
 	"fmt"
-	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -169,14 +168,6 @@ func sectionPage(section field, order int) (string, error) {
 		writeTaitoValues(&p)
 	}
 
-	exports, err := exportsOf(section)
-
-	if err != nil {
-		return "", err
-	}
-
-	writeExports(&p, exports)
-
 	example, found := sectionExamples[section.name]
 
 	if !found {
@@ -284,7 +275,6 @@ func environmentsPage(order int) string {
 	p.paragraph(environmentPluginsDoc)
 	p.table(fieldHeader, fieldRows(project.EnvironmentPluginType()))
 	p.bullets(rulesOf("section.environments"))
-	writeExports(&p, []export{{"environments", []string{"taito_environments"}}})
 	p.heading("Example")
 	p.code("yaml", sectionExamples["environments"])
 	p.related(guide.related)
@@ -510,197 +500,6 @@ func constraints(f field) string {
 	return strings.Join(parts, " ")
 }
 
-// export is a field and the Bash variables it sets.
-type export struct {
-	path      string
-	variables []string
-}
-
-func writeExports(p *page, exports []export) {
-	if len(exports) == 0 {
-		return
-	}
-
-	p.heading("Exports to plugins")
-	p.paragraph(
-		"The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, " +
-			"unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.",
-	)
-
-	var rows [][]string
-
-	for _, item := range exports {
-		names := make([]string, len(item.variables))
-
-		for index, name := range item.variables {
-			names[index] = "`" + name + "`"
-		}
-
-		rows = append(rows, []string{codeCell(item.path), cell(strings.Join(names, ", "))})
-	}
-
-	p.table([]string{"Setting", "Variables"}, rows)
-}
-
-// exportsOf finds the Bash variables of the fields of a section by setting
-// each field in turn and comparing the variables that BashVariables
-// exports with those of the empty section.
-func exportsOf(section field) ([]export, error) {
-	target, found := reflect.TypeFor[project.Effective]().FieldByName(section.goName)
-
-	if !found || target.Type != section.typ {
-		return nil, nil
-	}
-
-	variables := func(set string) (map[string]string, error) {
-		config := project.Effective{Legacy: &project.LegacyConfig{}}
-		value := reflect.ValueOf(&config).Elem().FieldByIndex(target.Index)
-		value.Set(skeleton(section.typ, section.name, set, section.rules))
-
-		return config.BashVariables(nil)
-	}
-
-	base, err := variables("")
-
-	if err != nil {
-		return nil, err
-	}
-
-	var exports []export
-
-	attributed := map[string]bool{}
-
-	for _, leaf := range leaves(section.typ, section.name) {
-		changed, err := variables(leaf)
-
-		if err != nil {
-			return nil, err
-		}
-
-		var names []string
-
-		for _, name := range slices.Sorted(maps.Keys(changed)) {
-			if value, found := base[name]; (!found || value != changed[name]) &&
-				!strings.HasPrefix(name, "TAITO_GO_") {
-				names, attributed[name] = append(names, name), true
-			}
-		}
-
-		if len(names) > 0 {
-			exports = append(exports, export{leaf, names})
-		}
-	}
-
-	empty, err := project.Effective{Legacy: &project.LegacyConfig{}}.BashVariables(nil)
-
-	if err != nil {
-		return nil, err
-	}
-
-	var whole []string
-
-	for _, name := range slices.Sorted(maps.Keys(base)) {
-		if _, found := empty[name]; !found && !attributed[name] &&
-			!strings.HasPrefix(name, "TAITO_GO_") {
-			whole = append(whole, name)
-		}
-	}
-
-	if len(whole) > 0 {
-		exports = append([]export{{section.name, whole}}, exports...)
-	}
-
-	return exports, nil
-}
-
-// leaves lists the paths of the values under t, with NAME for map keys.
-func leaves(t reflect.Type, path string) []string {
-	t = elem(t)
-
-	switch {
-	case t.Kind() == reflect.Struct:
-		var list []string
-
-		for _, f := range fieldsOf(t) {
-			list = append(list, leaves(f.typ, path+"."+f.name)...)
-		}
-
-		return list
-	case t.Kind() == reflect.Map && elem(t.Elem()).Kind() == reflect.Struct:
-		return leaves(t.Elem(), path+".NAME")
-	case t.Kind() == reflect.Slice || t.Kind() == reflect.Map:
-		if inner, _ := container(t, ""); inner.Kind() == reflect.Struct {
-			return nil
-		}
-
-		return []string{path}
-	default:
-		return []string{path}
-	}
-}
-
-// skeleton builds a value of t with every struct allocated and a NAME entry
-// in every map of structs, and with the leaf at set given a value.
-func skeleton(t reflect.Type, path, set string, r rules) reflect.Value {
-	value := reflect.New(t).Elem()
-
-	switch t.Kind() {
-	case reflect.Pointer:
-		value.Set(skeleton(t.Elem(), path, set, r).Addr())
-	case reflect.Struct:
-		for _, f := range fieldsOf(t) {
-			// FieldByName also finds the fields of inline structs.
-			value.FieldByName(f.goName).Set(skeleton(f.typ, path+"."+f.name, set, f.rules))
-		}
-	case reflect.Map:
-		if elem(t.Elem()).Kind() == reflect.Struct {
-			value.Set(reflect.MakeMap(t))
-			value.SetMapIndex(
-				reflect.ValueOf("NAME"),
-				skeleton(t.Elem(), path+".NAME", set, rules{}),
-			)
-		} else if path == set {
-			value.Set(reflect.MakeMap(t))
-			value.SetMapIndex(reflect.ValueOf("NAME"), marker(t.Elem(), r))
-		}
-	default:
-		if path == set {
-			value.Set(marker(t, r))
-		}
-	}
-
-	return value
-}
-
-// marker is a value that the exports can be told by.
-func marker(t reflect.Type, r rules) reflect.Value {
-	switch t.Kind() {
-	case reflect.Pointer:
-		value := reflect.New(t.Elem())
-		value.Elem().Set(marker(t.Elem(), r))
-
-		return value
-	case reflect.String:
-		if r.enum != nil {
-			return reflect.ValueOf(r.enum[len(r.enum)-1])
-		}
-
-		return reflect.ValueOf("marker")
-	case reflect.Int:
-		return reflect.ValueOf(4242)
-	case reflect.Bool:
-		return reflect.ValueOf(true)
-	case reflect.Slice:
-		if t.Elem().Kind() == reflect.String {
-			return reflect.ValueOf([]string{"marker"}).Convert(t)
-		}
-
-		return reflect.Zero(t)
-	default:
-		return reflect.Zero(t)
-	}
-}
-
 func manifestPage() string {
 	var p page
 
@@ -912,21 +711,10 @@ var sectionGuides = map[string]sectionGuide{
 			{"Containers and tools", "concepts/containers-and-tools/"},
 		},
 	},
-	"legacy": {
-		intro: "Only projects that still use Taito CLI 1.x plugins need this section. The commands that are not Go commands run in " +
-			"the Taito CLI 1.x compatibility runtime, which gets the settings of `taito.yaml` as Bash variables, unless the project " +
-			"still has a `taito-config.sh` and no `legacy` section. This section adds the plugins and other settings of that runtime.",
-		related: []link{
-			{"Taito CLI 1.x", "legacy/taito-cli-1/"},
-			{"Migrate from Taito CLI 1.x", "legacy/migrate/"},
-			{"Plugin catalogue", "reference/plugin-catalogue/"},
-		},
-	},
 	"zone": {
 		intro: "A zone is the shared infrastructure that projects deploy into, such as a cloud project with a Kubernetes " +
 			"cluster and database servers. A `taito.yaml` with a `zone` section describes a zone, not a project. " +
-			"[`" + rootName + " zone`](" + SiteBase + "reference/cli/zone/) runs the workflows of its `deployments.lifecycle`, " +
-			"or the Taito CLI 1.x zone commands of the plugins in `legacy.plugins`; a zone needs one of them.",
+			"[`" + rootName + " zone`](" + SiteBase + "reference/cli/zone/) runs the workflows of its `deployments.lifecycle`.",
 		related: []link{
 			{"Infrastructure zones", "concepts/zones/"},
 			{rootName + " zone", "reference/cli/zone/"},
@@ -964,7 +752,6 @@ var validationRules = map[string][]string{
 		"`maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.",
 		"`mysqlTLS` requires `ca`.",
 		"A Kubernetes proxy must name a target of `kubernetes.targets`.",
-		"With a `legacy` section, the name of a `databases` entry cannot contain `-` or `.`; without one, the Taito CLI 1.x commands do not get such a database.",
 	},
 	"project.DatabaseProxy": {
 		"Set exactly one of `cloudSQL`, `kubernetes`, `local` and `ssh`.",
@@ -1006,9 +793,6 @@ var validationRules = map[string][]string{
 		"`secretRefs` must name secrets of `secrets`.",
 		"A project task cannot have the name of a plugin task.",
 	},
-	"project.Link": {
-		"With a `legacy` section, `url` and `description` cannot contain `*`; without one, the Taito CLI 1.x commands do not get a link that contains it.",
-	},
 	"project.PluginEntry": {
 		"Local manifests are relative to the project root; remote sources must be pinned to a ref or checksum.",
 		"`environments` must name environments of `environments`.",
@@ -1016,8 +800,7 @@ var validationRules = map[string][]string{
 		"Two plugins cannot have the same name.",
 	},
 	"section.zone": {
-		"A zone requires `legacy.plugins`, which lists its zone plugins, and cannot configure `cloudRun`.",
-		"`legacy.variables` cannot set the settings of the zone section: `taito_type`, `taito_zone`, `taito_provider`, `taito_provider_region`, `taito_provider_zone` and `taito_state_bucket`.",
+		"A zone requires `deployments.lifecycle`, the workflows of the zone commands, and cannot configure `cloudRun`.",
 	},
 	"section.environments": {
 		"Environment names: " + projectPatternTexts["name"] + "; a pattern is a prefix that ends in `-`, `.` or `_`, and a trailing `*`.",
@@ -1031,7 +814,7 @@ var validationRules = map[string][]string{
 	"extension.Step":     {"Set `after` or `before`, not both."},
 	"extension.Hook": {
 		"Set `run` or `service`, not both.",
-		"A service runs for the whole command: it has no `phase`, `plan`, `secretEnv` or `legacyEnvironment`.",
+		"A service runs for the whole command: it has no `phase`, `plan` or `secretEnv`.",
 		"`ready` requires `service`.",
 	},
 	"extension.Setting": {

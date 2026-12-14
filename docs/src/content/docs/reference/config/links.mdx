@@ -19,21 +19,8 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | --- | --- | --- | --- | --- |
 | `url` | string | yes | - | An absolute HTTP or HTTPS URL without user information. |
 | `description` | string | - | - | Shown next to the URL by `taito-go links`. |
-| `label` | string | - | - | Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it. Format: no whitespace, `*`, `=` or `#`. |
-| `envSuffix` | string | - | - | How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. One of `optional`, `required`. |
-
-- With a `legacy` section, `url` and `description` cannot contain `*`; without one, the Taito CLI 1.x commands do not get a link that contains it.
-
-## Exports to plugins
-
-The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
-
-| Setting | Variables |
-| --- | --- |
-| `links.NAME.url` | `link_urls` |
-| `links.NAME.description` | `link_urls` |
-| `links.NAME.label` | `link_urls` |
-| `links.NAME.envSuffix` | `link_urls` |
+| `label` | string | - | - | The label that the link had in `link_urls` of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it. Format: no whitespace, `*`, `=` or `#`. |
+| `envSuffix` | string | - | - | Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. `optional` is kept from `link_urls` of the Bash version of Taito CLI and changes nothing. One of `optional`, `required`. |
 
 ## Example
 

@@ -3,12 +3,8 @@ package ops
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/compose"
@@ -20,22 +16,12 @@ import (
 // environment of Docker Compose, which interpolates the Compose files with
 // them on every command.
 type ComposeVariables struct {
-	// Shown are the variables that the command computes for a project
-	// with a legacy section, such as taito_env. Plans print them.
+	// Shown are the variables that the command computes, such as
+	// dockerfile of start --prod. Plans print them.
 	Shown []string
 	// Inherited are the variables section of the environment and the
-	// TAITO_* values, and for a project with a legacy section the settings
-	// that the compatibility runtime exports, with those of
-	// taito-user-config.sh over them in local. Plans list their names and
-	// leave their values out: legacy.variables may hold a local default
-	// password.
+	// TAITO_* values. Plans list their names and leave their values out.
 	Inherited []string
-	// UserConfig is the taito-user-config.sh whose assignments Inherited
-	// holds, or "" when none applies, and UserVariables their names.
-	UserConfig    string
-	UserVariables []string
-	// Notes are the lines of UserConfig that were not read, for a warning.
-	Notes []project.ImportNote
 }
 
 // Production sets dockerfile to Dockerfile.build, as start --prod of the
@@ -50,113 +36,9 @@ func (variables *ComposeVariables) Production() {
 
 // ComposeEnvironment returns the variables that Docker Compose gets for
 // config: the variables section of the environment and the TAITO_* values
-// (ProjectEnvironment), and for a taito.yaml that still has a legacy
-// section those of LegacyComposeVariables under them, so that a name that
-// both define has the value of the variables section.
-func ComposeEnvironment(
-	config project.Effective,
-	environments []string,
-) (ComposeVariables, error) {
-	variables, err := LegacyComposeVariables(config, environments)
-
-	if err != nil {
-		return ComposeVariables{}, err
-	}
-
-	entries := ProjectEnvironment(config, "")
-	defined := make(map[string]bool, len(entries))
-
-	for _, entry := range entries {
-		name, _, _ := strings.Cut(entry, "=")
-		defined[name] = true
-	}
-
-	overridden := func(entry string) bool {
-		name, _, _ := strings.Cut(entry, "=")
-		return defined[name]
-	}
-
-	variables.Shown = slices.DeleteFunc(variables.Shown, overridden)
-	variables.Inherited = append(slices.DeleteFunc(variables.Inherited, overridden), entries...)
-
-	return variables, nil
-}
-
-// LegacyComposeVariables returns the variables that Taito CLI 1.x gave Docker
-// Compose, for a taito.yaml with a legacy section: the settings that the
-// compatibility runtime exports for the environment (legacy.variables and the
-// typed sections under their 1.x names), and taito_env, taito_target_env,
-// the host user and dockerfile, which 1.x computed. Without a legacy section
-// it returns none. environments are those that taito.yaml defines.
-//
-// The variables are those of the environment that the command resolved,
-// local without --env, as in the compatibility runtime. In local, the
-// literal assignments of the taito-user-config.sh of the project override
-// them, as that file did in 1.x; on a server they do not apply, so that a
-// deployment does not depend on the files of one developer.
-func LegacyComposeVariables(
-	config project.Effective,
-	environments []string,
-) (ComposeVariables, error) {
-	if config.Legacy == nil {
-		return ComposeVariables{}, nil
-	}
-
-	settings, err := config.BashVariables(environments)
-
-	if err != nil {
-		return ComposeVariables{}, err
-	}
-
-	var variables ComposeVariables
-
-	if config.Environment == project.LocalEnvironment {
-		path := filepath.Join(config.Directory, project.LegacyUserConfigName)
-		user, err := project.ReadLegacyUserConfig(path)
-
-		if err != nil {
-			return ComposeVariables{}, err
-		}
-
-		for _, entry := range user.Variables {
-			name, value, _ := strings.Cut(entry, "=")
-			settings[name] = value
-			variables.UserVariables = append(variables.UserVariables, name)
-		}
-
-		if len(user.Variables) > 0 || len(user.Notes) > 0 {
-			variables.UserConfig, variables.Notes = path, user.Notes
-		}
-
-		slices.Sort(variables.UserVariables)
-		variables.UserVariables = slices.Compact(variables.UserVariables)
-	}
-
-	for _, name := range slices.Sorted(maps.Keys(settings)) {
-		variables.Inherited = append(variables.Inherited, name+"="+settings[name])
-	}
-
-	// The docker-compose plugin of 1.x set dockerfile for start, and
-	// Dockerfile.build with --prod, which the compose commands do not have.
-	// Compose interpolates it on every command. legacy.variables cannot set
-	// it: the name has no underscore.
-	variables.Shown = []string{
-		"taito_env=" + config.Environment,
-		"taito_target_env=" + config.Environment,
-		"dockerfile=Dockerfile",
-	}
-
-	// The 1.x launcher exported the host user, which Compose files pass to
-	// builds as USER_UID. Windows has no user IDs.
-	if uid, gid := os.Getuid(), os.Getgid(); uid >= 0 && gid >= 0 {
-		variables.Shown = append(variables.Shown,
-			"taito_host_user="+strconv.Itoa(uid)+":"+strconv.Itoa(gid),
-			"taito_host_user_uid="+strconv.Itoa(uid),
-			"taito_host_user_gid="+strconv.Itoa(gid),
-		)
-	}
-
-	return variables, nil
+// (ProjectEnvironment).
+func ComposeEnvironment(config project.Effective) ComposeVariables {
+	return ComposeVariables{Inherited: ProjectEnvironment(config, "")}
 }
 
 // ComposeProject returns the Compose project of config, on the Docker

@@ -28,17 +28,15 @@ type Manifest struct {
 	Name string `yaml:"name" schema:"required,pattern=name"`
 	// Commands adds new commands, by command name such as `vault login`,
 	// which runs as `taito-go vault login`. Built-in commands win: a command
-	// whose first word is a built-in command or a short form is an error. In
-	// Taito CLI 1.x commands it runs with the address, as
-	// `taito-go vault login:dev`.
+	// whose first word is a built-in command or a short form is an error.
 	Commands map[string]Command `yaml:"commands" schema:"keys=command"`
-	// Steps adds steps to the deployment workflows of `deploy` and the
-	// `environment` commands, and to the workflows of the Taito CLI 1.x
-	// commands, such as `env apply`.
+	// Steps adds steps to the deployment workflows of `deploy`, the
+	// `environment` commands and the `zone` commands, and to the commands
+	// that plugins add.
 	Steps []Step `yaml:"steps"`
 	// Hooks are commands that run before or after commands, or services
-	// that run while they do: the Go commands whose reference page says so,
-	// the commands of plugins, and the Taito CLI 1.x commands.
+	// that run while they do: the commands whose reference page says so,
+	// and the commands of plugins.
 	Hooks []Hook `yaml:"hooks"`
 	// Providers are implementations of built-in interfaces, such as secret
 	// stores.
@@ -69,11 +67,6 @@ type Executable struct {
 	// `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the
 	// project configuration.
 	SecretEnv []string `yaml:"secretEnv,omitempty" schema:"items=secretEnv"`
-	// LegacyEnvironment gives the executable the `taito_*` variables of
-	// Taito CLI 1.x, for scripts migrated from handler files: in the Go
-	// commands those that taito.yaml gives, in 1.x commands all of them and
-	// the Bash library.
-	LegacyEnvironment bool `yaml:"legacyEnvironment,omitempty"`
 }
 
 // Command is a new top-level command.
@@ -89,25 +82,21 @@ type Step struct {
 	// `environment apply`, `environment down`, `environment destroy`,
 	// `environment init`, `environment output` or `environment info` in a project, `zone
 	// apply`, `zone destroy`, `zone init` or `zone status` in a zone, or
-	// a Taito CLI 1.x command such as `env apply` or `env-apply`.
+	// a command that a plugin adds, such as `vault login`.
 	Workflow string `yaml:"workflow" schema:"required,pattern=command"`
 	// Name names the step in plans; it defaults to the executable.
 	Name string `yaml:"name,omitempty" schema:"pattern=stepName" default:"the file name of the executable"`
-	// After anchors the step after a step of the workflow: in the Go
-	// commands a step of the deployment workflow by `KIND.NAME`
-	// (`helm.web`) or kind (`helm`), in 1.x commands a built-in step by its
-	// name (`secrets.generate`) or plugin and name
-	// (`kubectl/secrets.generate`), and in both the step of a plugin by
-	// `NAME` or `PLUGIN/NAME`. Without an anchor the step runs at the end
-	// of the workflow (in 1.x commands, after the other main steps).
+	// After anchors the step after a step of the workflow: a step of the
+	// deployment workflow by `KIND.NAME` (`helm.web`) or kind (`helm`), or
+	// the step of a plugin by `NAME` or `PLUGIN/NAME`. Without an anchor
+	// the step runs at the end of the workflow.
 	After string `yaml:"after,omitempty"`
 	// Before anchors the step before a built-in step, by name like `after`.
 	// Set `after` or `before`, not both.
 	Before string `yaml:"before,omitempty"`
-	// Order is the number of a migrated handler file. In Taito CLI 1.x
-	// commands it places the step among the built-in steps by their former
-	// numbers when there is no anchor or the anchor is not in the workflow,
-	// as handler files were. The Go commands ignore it.
+	// Order is the number of a handler file of the Bash version of Taito
+	// CLI, which `extension migrate` records so that a person can place the
+	// step. The commands ignore it.
 	Order *int `yaml:"order,omitempty" schema:"min=0,max=99"`
 	// When limits the step to some environments.
 	When       Condition `yaml:"when,omitempty"`
@@ -118,9 +107,7 @@ type Step struct {
 // after`), `service` in the background until the command ends.
 type Hook struct {
 	// Commands limits the hook to commands by name, such as `deploy` or
-	// `environment apply`; empty means every command. A Go command and a
-	// 1.x command match only by their own names: `env apply` is not
-	// `environment apply`.
+	// `environment apply`; empty means every command.
 	Commands []string `yaml:"commands,omitempty" schema:"items=command"`
 	// Phase runs the hook before or after the command.
 	Phase string `yaml:"phase,omitempty" schema:"enum=before|after" default:"before"`
@@ -360,8 +347,8 @@ func (hook Hook) check() []error {
 			add("a service runs for the whole command and has no phase")
 		}
 
-		if len(hook.Plan) > 0 || len(hook.SecretEnv) > 0 || hook.LegacyEnvironment {
-			add("a service takes no plan, secretEnv or legacyEnvironment")
+		if len(hook.Plan) > 0 || len(hook.SecretEnv) > 0 {
+			add("a service takes no plan or secretEnv")
 		}
 	}
 

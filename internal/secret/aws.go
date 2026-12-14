@@ -366,8 +366,7 @@ func (client AWS) Delete(ctx context.Context, key string) error {
 }
 
 // DeleteWithMethod removes key and the KEY.METHOD parameter that Write
-// stores beside a parameter of SSM Parameter Store, for the store of the
-// compatibility runtime, which wrote both.
+// stores beside a parameter of SSM Parameter Store.
 func (client AWS) DeleteWithMethod(ctx context.Context, key string) error {
 	if client.SSM {
 		return client.delete(ctx, key, key+methodSuffix)

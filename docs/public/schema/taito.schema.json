@@ -1768,17 +1768,6 @@
           ],
           "description": "Selects the cluster, namespace and workloads of the `taito-go kubernetes` commands, Helm releases and Kubernetes secrets."
         },
-        "legacy": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/LegacyConfigOverlay"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Enables the Taito CLI 1.x compatibility runtime and its Bash plugins for the project."
-        },
         "links": {
           "anyOf": [
             {
@@ -2638,126 +2627,6 @@
       },
       "type": "object"
     },
-    "LegacyConfig": {
-      "additionalProperties": false,
-      "description": "LegacyConfig enables the Bash compatibility layer for a YAML project.",
-      "properties": {
-        "environment": {
-          "description": "Taito_env of the Bash runtime when it differs from the name of the environment, such as `dev` for PR environments that share the resources of dev, as 1.x projects set up in taito-config.sh. taito_target_env stays the name given with --env.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
-        "organization": {
-          "description": "The organization of the project, taito_organization of the Bash runtime.",
-          "type": "string"
-        },
-        "plugins": {
-          "description": "Lists the Bash plugins of the project in the order that they run, such as `docker` or `gcp-db:-local`.",
-          "items": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "project": {
-          "description": "The project name, taito_project of the Bash runtime.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
-        "variables": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Other settings of the Bash runtime and its plugins, such as `taito_vc_repository`, by variable name.",
-          "propertyNames": {
-            "pattern": "^[a-z][a-z0-9_]*_[a-zA-Z0-9_]+$"
-          },
-          "type": "object"
-        }
-      },
-      "type": "object"
-    },
-    "LegacyConfigOverlay": {
-      "additionalProperties": false,
-      "description": "LegacyConfig enables the Bash compatibility layer for a YAML project.",
-      "properties": {
-        "environment": {
-          "anyOf": [
-            {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Taito_env of the Bash runtime when it differs from the name of the environment, such as `dev` for PR environments that share the resources of dev, as 1.x projects set up in taito-config.sh. taito_target_env stays the name given with --env."
-        },
-        "organization": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The organization of the project, taito_organization of the Bash runtime."
-        },
-        "plugins": {
-          "anyOf": [
-            {
-              "items": {
-                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Lists the Bash plugins of the project in the order that they run, such as `docker` or `gcp-db:-local`."
-        },
-        "project": {
-          "anyOf": [
-            {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The project name, taito_project of the Bash runtime."
-        },
-        "variables": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "propertyNames": {
-                "pattern": "^[a-z][a-z0-9_]*_[a-zA-Z0-9_]+$"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Other settings of the Bash runtime and its plugins, such as `taito_vc_repository`, by variable name."
-        }
-      },
-      "type": "object"
-    },
     "Link": {
       "additionalProperties": false,
       "description": "Link is a URL of the project that `taito-go links` lists and `taito-go open` opens.",
@@ -2767,7 +2636,7 @@
           "type": "string"
         },
         "envSuffix": {
-          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link.",
+          "description": "Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. `optional` is kept from `link_urls` of the Bash version of Taito CLI and changes nothing.",
           "enum": [
             "optional",
             "required"
@@ -2775,7 +2644,7 @@
           "type": "string"
         },
         "label": {
-          "description": "Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it.",
+          "description": "The label that the link had in `link_urls` of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it.",
           "pattern": "(?:^[^\\s*=#]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
@@ -2825,7 +2694,7 @@
               "type": "null"
             }
           ],
-          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link."
+          "description": "Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. `optional` is kept from `link_urls` of the Bash version of Taito CLI and changes nothing."
         },
         "label": {
           "anyOf": [
@@ -2837,7 +2706,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it."
+          "description": "The label that the link had in `link_urls` of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it."
         },
         "url": {
           "anyOf": [
@@ -4294,7 +4163,7 @@
     },
     "Zone": {
       "additionalProperties": false,
-      "description": "Zone configures a directory of shared infrastructure: the cloud project or account, Kubernetes cluster and databases that many projects deploy into. In a zone directory, `taito-go zone apply`, `destroy`, `init` and `status` run the workflows that `deployments.lifecycle` names, with the settings at the root of the file: a zone has no environments. A zone without those workflows runs the Taito CLI 1.x zone commands through the plugins that `legacy.plugins` lists.",
+      "description": "Zone configures a directory of shared infrastructure: the cloud project or account, Kubernetes cluster and databases that many projects deploy into. In a zone directory, `taito-go zone apply`, `destroy`, `init` and `status` run the workflows that `deployments.lifecycle` names, with the settings at the root of the file: a zone has no environments.",
       "properties": {
         "location": {
           "description": "The availability zone of the provider.",
@@ -4398,10 +4267,6 @@
     "kubernetes": {
       "$ref": "#/$defs/Kubernetes",
       "description": "Selects the cluster, namespace and workloads of the `taito-go kubernetes` commands, Helm releases and Kubernetes secrets."
-    },
-    "legacy": {
-      "$ref": "#/$defs/LegacyConfig",
-      "description": "Enables the Taito CLI 1.x compatibility runtime and its Bash plugins for the project."
     },
     "links": {
       "additionalProperties": {

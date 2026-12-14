@@ -344,7 +344,7 @@ func TestPluginCommandClashesWithABuiltinCommand(t *testing.T) {
 }
 
 func TestConfigValidateWarnsAboutPluginsThatDoNotRun(t *testing.T) {
-	directory := pluginProject(t, pluginConfig+"legacy:\n  plugins: [docker-compose, gitlab-ci]\n")
+	directory := pluginProject(t, pluginConfig)
 	manifest := filepath.Join(directory, "plugin", "taito-plugin.yaml")
 	data, err := os.ReadFile(manifest)
 
@@ -378,46 +378,13 @@ func TestConfigValidateWarnsAboutPluginsThatDoNotRun(t *testing.T) {
 		t.Fatalf("config validate: %v\n%s", err, stderr.String())
 	}
 
-	// With a legacy section a hook may name a command of a 1.x extension.
 	for _, want := range []string{
-		`plugin "gitlab-ci" adds no steps`,
 		`steps[0]: "helm.app" matches no step of the workflows that "deploy" runs`,
+		`hooks[0]: "deplyo" is not a command of Taito or of a plugin`,
 	} {
 		if !strings.Contains(stderr.String(), want) {
 			t.Errorf("no %q in:\n%s", want, stderr.String())
 		}
-	}
-
-	if strings.Contains(stderr.String(), "docker-compose") ||
-		strings.Contains(stderr.String(), "deplyo") {
-		t.Errorf("unexpected warnings:\n%s", stderr.String())
-	}
-
-	if err := os.WriteFile(
-		filepath.Join(directory, "taito.yaml"),
-		[]byte(pluginConfig),
-		0o600,
-	); err != nil {
-		t.Fatal(err)
-	}
-
-	stderr.Reset()
-
-	app = &App{
-		Stdin:  strings.NewReader(""),
-		Stdout: &stdout,
-		Stderr: &stderr,
-		Runner: &processtest.Runner{},
-		Dir:    directory,
-	}
-
-	if err := run(
-		context.Background(),
-		app,
-		[]string{"config", "validate"},
-	); err != nil ||
-		!strings.Contains(stderr.String(), `hooks[0]: "deplyo" is not a Go command`) {
-		t.Errorf("config validate: %v\n%s", err, stderr.String())
 	}
 }
 

@@ -42,11 +42,7 @@ func composeVariableWarnings(file project.File) []string {
 			continue
 		}
 
-		variables, err := ops.ComposeEnvironment(config, file.Environments())
-
-		if err != nil {
-			continue
-		}
+		variables := ops.ComposeEnvironment(config)
 
 		defined := map[string]bool{project.TaitoImageTag: true}
 

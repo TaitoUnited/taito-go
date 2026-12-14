@@ -18,7 +18,6 @@ The steps of plugins call these commands from their scripts, in any language. `t
 | [`taito-go ext secret get`](#taito-go-ext-secret-get) | Print the value of a secret of the step. | - |
 | [`taito-go ext secret set`](#taito-go-ext-secret-set) | Set a secret of the project to the value on stdin. | - |
 | [`taito-go ext database env`](#taito-go-ext-database-env) | Print the connection settings of a database as shell exports. | JSON |
-| [`taito-go ext run-on-host`](#taito-go-ext-run-on-host) | Run a command on the host from the tools container. | - |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -194,39 +193,6 @@ eval "$(taito-go ext database env)"
 # The manager user and its password, for migrations
 eval "$(taito-go ext database env --role manager --password database)"
 taito-go ext database env --output json
-```
-
-## taito-go ext run-on-host
-
-Run a command on the host from the tools container.
-
-```sh
-taito-go ext run-on-host COMMAND [ARG ...]
-```
-
-Run-on-host lets a step that runs in the Taito CLI tools container run a command on your computer, such as `docker` or a browser. In the tools container the command runs on the host after Taito exits successfully, in the terminal, or at once in a background shell with `--background`. On the host and in CI/CD it runs at once. Docker commands of remote environments with `taito_host` run at once on that host over ssh, in `taito_host_dir`.
-
-Put taito-go options, such as `--env`, before `COMMAND`: Taito stops reading options there and passes the arguments after `COMMAND` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `COMMAND`.
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `COMMAND` | yes | The executable to run on the host. |
-| `[ARG ...]` | no | Arguments of the executable. |
-
-**Options**
-
-| Option | Short | Type | Default | Description |
-| --- | --- | --- | --- | --- |
-| `--background` | - | boolean | - | Run at once in a background shell on the host. |
-
-**Examples**
-
-```sh
-taito-go ext run-on-host docker compose up --detach
-# Options of run-on-host go before COMMAND
-taito-go ext run-on-host --background open http://localhost:8080
 ```
 
 ## Related

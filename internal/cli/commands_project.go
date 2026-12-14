@@ -211,9 +211,6 @@ func (app *App) configCommands() []*cobra.Command {
 					"",
 					"write the checklist to this file (default: "+project.ChecklistName+" in the project)",
 				)
-				flags.BoolVar(&migrate.hybrid, "legacy-section", false,
-					"write a taito.yaml with a legacy section for the compatibility runtime")
-				_ = flags.MarkHidden("legacy-section")
 				flags.BoolVar(&migrate.alone, "no-user-config", false,
 					"do not source ~/.taito/taito-config.sh first")
 				flags.BoolVar(
@@ -225,22 +222,6 @@ func (app *App) configCommands() []*cobra.Command {
 			},
 			run: func(cmd *cobra.Command, _ []string) error {
 				return app.migrateConfig(cmd.Context(), migrate)
-			},
-		}),
-		app.command(spec{
-			use:   "import [FILE]",
-			short: "Draft taito.yaml from a taito-config.sh without running it",
-			long: "Import reads the literal assignments of a Taito CLI 1.x taito-config.sh and prints a draft\n" +
-				"taito.yaml to stdout, with diagnostics on stderr; review both before using the draft. It never\n" +
-				"runs the script, so it stops at the first command or variable expansion. To evaluate the script\n" +
-				"for each environment instead, use '" + rootName + " config migrate'.",
-			example: examples(
-				rootName+" config import > taito.yaml",
-				rootName+" config import scripts/taito-config.sh",
-			),
-			args: cobra.MaximumNArgs(1),
-			run: func(_ *cobra.Command, args []string) error {
-				return app.importConfig(args)
 			},
 		}),
 	}

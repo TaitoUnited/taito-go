@@ -14,8 +14,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/TaitoUnited/taito-go/internal/bridge"
-	"github.com/TaitoUnited/taito-go/internal/bridge/address"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
@@ -46,11 +44,11 @@ func Main() {
 
 // preferOwnLauncher puts the directory of this binary first on PATH when
 // it is the bin directory of a release bundle or a checkout: the binary is
-// named rootName there, and the compatibility runtime is in ../legacy. The
-// commands that taito-go starts, such as the scripts, tasks and plugin
-// steps of a project, then reach this version when they call taito-go,
-// and not another one that comes later on PATH. Neither directory holds a
-// taito, so a call of taito still reaches Taito CLI 1.x, if installed.
+// named rootName there, in a directory bin beside the LICENSE of the
+// bundle. The commands that taito-go starts, such as the scripts, tasks
+// and plugin steps of a project, then reach this version when they call
+// taito-go, and not another one that comes later on PATH. A binary that is
+// installed among other programs, as in /usr/local/bin, changes nothing.
 func preferOwnLauncher(
 	executable func() (string, error),
 	getenv func(string) string,
@@ -68,8 +66,8 @@ func preferOwnLauncher(
 
 	directory := filepath.Dir(path)
 
-	if filepath.Base(path) != rootName ||
-		!executableFile(bridge.LegacyRuntime(filepath.Dir(directory))) {
+	if filepath.Base(path) != rootName || filepath.Base(directory) != "bin" ||
+		!regularFile(filepath.Join(filepath.Dir(directory), "LICENSE")) {
 		return
 	}
 
@@ -85,11 +83,11 @@ func preferOwnLauncher(
 	)
 }
 
-// executableFile tells whether path is a file that its owner may run.
-func executableFile(path string) bool {
+// regularFile tells whether path is a file.
+func regularFile(path string) bool {
 	info, err := os.Stat(path)
 
-	return err == nil && info.Mode().IsRegular() && info.Mode()&0o100 != 0
+	return err == nil && info.Mode().IsRegular()
 }
 
 // interruption adds the signal that cancelled ctx to err, so that a
@@ -181,38 +179,12 @@ func exitStatus(err error) (int, string) {
 }
 
 func run(ctx context.Context, app *App, args []string) error {
-	if len(args) > 0 {
-		switch args[0] {
-		case bridge.ResolveCommand:
-			return address.WriteResolved(app.Stdout, args[1:])
-		case bridge.ContractVersionCommand:
-			_, err := fmt.Fprintln(app.Stdout, bridge.ContractVersion)
-			return err
-		case bridge.ProjectDirectoryCommand:
-			return bridge.WriteProjectDirectory(app.Stdout)
-		case bridge.ProjectEnvironmentCommand:
-			return bridge.WriteProjectEnvironment(app.Stdout, args[1:])
-		case bridge.HostActionCommand:
-			return bridge.RunHostAction(ctx, app.Runner, app.streams(), args[1:])
-		case bridge.ProviderCommand:
-			return bridge.RunProvider(app.streams(), args[1:])
-		case bridge.RuntimeCommand:
-			// Extension steps call the helper commands as 'taito ext' in the
-			// tools container too, where taito is the compatibility launcher.
-			if helper := withoutQuiet(args[1:]); len(helper) > 0 && helper[0] == "ext" {
-				return run(ctx, app, helper)
-			}
-
-			return bridge.RunRuntime(ctx, app.Runner, app.streams(), args[1:])
-		case bridge.ChainNextCommand:
-			return bridge.RunChain(ctx, app.Runner, app.streams(), os.LookupEnv, args[1:])
-		}
-	}
-
 	root := newRoot(app)
 
 	// Completion reads the configuration only: it fetches no plugins.
-	if _, _, discover := discovery(args); discover {
+	mode, prefix, discover := discovery(args)
+
+	if discover {
 		app.cachedPlugins = true
 	}
 
@@ -237,9 +209,7 @@ func run(ctx context.Context, app *App, args []string) error {
 		return writeVersion(app.Stdout)
 	case len(native) == 0 || len(native) == 1 && (native[0] == "-h" || native[0] == "--help" || native[0] == "help"):
 		return writeRootHelp(app.Stdout, root)
-	// legacyOpen sees the global options too: with them, open is native.
-	case isNative(root, native) && !app.legacyOpen(native) && !app.legacyZone(root, native) &&
-		!app.legacySecretExport(native):
+	case isNative(root, native):
 		root.SetArgs(native)
 		return root.ExecuteContext(ctx)
 	}
@@ -251,23 +221,18 @@ func run(ctx context.Context, app *App, args []string) error {
 		return root.ExecuteContext(ctx)
 	}
 
-	// A project that the compatibility runtime still runs gets the short
-	// forms that expand, and the runtime for the rest. Elsewhere a short
-	// form that does not expand, and a command that nobody knows, fail.
-	runtime := app.usesRuntime()
-	mode, prefix, discover := discovery(args)
+	// A short form expands to a command. One that does not expand, and a
+	// command that nobody knows, fail.
+	if !discover {
+		if short, translated, err := app.shortCommand(root, native); translated {
+			if err != nil {
+				return err
+			}
 
-	if short, translated, err := app.shortCommand(
-		root,
-		native,
-	); !discover && translated && (err == nil || !runtime) {
-		if err != nil {
-			return err
+			root.SetArgs(short)
+
+			return root.ExecuteContext(ctx)
 		}
-
-		root.SetArgs(short)
-
-		return root.ExecuteContext(ctx)
 	}
 
 	if discover {
@@ -279,51 +244,19 @@ func run(ctx context.Context, app *App, args []string) error {
 			return err
 		}
 
-		if err := writeNativeSuggestions(app.Stdout, root, mode, prefix); err != nil {
-			return err
-		}
+		return writeNativeSuggestions(app.Stdout, root, mode, prefix)
 	}
 
-	if !runtime {
-		if discover {
-			return nil
-		}
+	// The bare name of a group shows its actions.
+	if cmd, rest, err := root.Find(
+		withoutGlobals(root, native),
+	); err == nil && cmd != root && cmd.HasSubCommands() && len(rest) == 0 {
+		root.SetArgs(append(slices.Clone(native), "--help"))
 
-		// The bare name of a group shows its actions.
-		if cmd, rest, err := root.Find(
-			withoutGlobals(root, native),
-		); err == nil && cmd != root && cmd.HasSubCommands() && len(rest) == 0 {
-			root.SetArgs(append(slices.Clone(native), "--help"))
-
-			return root.ExecuteContext(ctx)
-		}
-
-		return app.unknownCommand(root, native)
+		return root.ExecuteContext(ctx)
 	}
 
-	if len(args) == 1 && args[0] == "--legacy-help" {
-		args = []string{"--help"}
-	}
-
-	if runner := containerRunner(); runner != "" {
-		if discover {
-			args = append([]string{"-q"}, args...)
-		}
-
-		return bridge.LaunchContainer(runner, args)
-	}
-
-	checkout, err := bridge.FindLegacyRoot()
-
-	if err != nil {
-		if discover {
-			return nil
-		}
-
-		return err
-	}
-
-	return bridge.RunHost(ctx, app.Runner, app.streams(), checkout, args)
+	return app.unknownCommand(root, native)
 }
 
 // quotedCommand refuses a command word that holds whitespace, such as

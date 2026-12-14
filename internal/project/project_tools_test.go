@@ -79,10 +79,6 @@ func TestToolsVariantOfProject(t *testing.T) {
 			config:  "kubernetes: {context: 'arn:aws:eks:eu-west-1:1:cluster/c', namespace: ns}\n",
 			variant: ToolsAWS, uses: []CloudUse{{ToolsAWS, []string{"kubernetes.context"}}},
 		},
-		"1.x azure": {
-			config:  "legacy:\n  plugins: [docker, 'azure-db:-local']\n  variables: {taito_provider: azure}\n",
-			variant: ToolsAzure, uses: []CloudUse{{ToolsAzure, []string{"legacy.plugins", "legacy.variables.taito_provider"}}},
-		},
 		"two clouds": {
 			config: "cloudRun: {project: p, region: r}\nenvironments:\n  aws:\n" +
 				"    kubernetes: {context: 'arn:aws:eks:eu-west-1:1:cluster/c', namespace: ns}\n",

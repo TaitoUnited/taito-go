@@ -174,18 +174,6 @@ func TestTasksGetTheProjectName(t *testing.T) {
 	}
 }
 
-func TestMigrateWritesTheProjectName(t *testing.T) {
-	_, migrate := migrateProject(
-		t,
-		func(environment string) string { return "orders-" + environment + ".example.com" },
-	)
-	out := migrate()
-
-	if out.err != nil || !strings.Contains(out.stdout, "\nname: orders\n") {
-		t.Fatalf("%v\n%s", out.err, out.stdout)
-	}
-}
-
 // TestMigrateUserDefaultsReadsTaitoHome reads the 1.x user configuration
 // where the runtime reads it: in TAITO_HOME, not in HOME.
 func TestMigrateUserDefaultsReadsTaitoHome(t *testing.T) {

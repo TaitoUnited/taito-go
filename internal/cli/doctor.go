@@ -1,21 +1,17 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -43,12 +39,12 @@ type doctorReport struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	Platform      string `json:"platform"`
 	Directory     string `json:"directory"`
-	NativeConfig  string `json:"nativeConfig,omitempty"`
+	NativeConfig  string `json:"config,omitempty"`
 	ConfigError   string `json:"configError,omitempty"`
 	Environment   string `json:"environment,omitempty"`
-	ProjectConfig string `json:"projectConfig,omitempty"`
-	Runtime       string `json:"legacyRuntime,omitempty"`
-	RuntimeError  string `json:"legacyRuntimeError,omitempty"`
+	// BashConfig is a taito-config.sh of the Bash version of Taito CLI,
+	// which config migrate converts.
+	BashConfig string `json:"bashConfig,omitempty"`
 	// ToolsMode is "host" or "container"; in container mode ToolsImage and
 	// ToolsNetwork tell where the tools of the image run.
 	ToolsMode    string `json:"toolsMode"`
@@ -63,12 +59,10 @@ type doctorReport struct {
 	ToolsVariantReason string      `json:"toolsVariantReason,omitempty"`
 	ToolsError         string      `json:"toolsError,omitempty"`
 	Tools              []toolCheck `json:"tools"`
-	// Extensions are informational: legacy layouts still run.
-	Extensions []extensionCheck `json:"extensions,omitempty"`
-	// ExtensionSteps are steps of version 2 extensions that do not run
-	// where their manifests place them; errors are problems.
-	ExtensionSteps []bridge.AnchorProblem `json:"extensionSteps,omitempty"`
-	ExtensionError string                 `json:"extensionError,omitempty"`
+	// PluginProblems are what the plugins of taito.yaml do not do where
+	// their manifests place it; errors are problems.
+	PluginProblems []pluginProblem `json:"pluginProblems,omitempty"`
+	PluginError    string          `json:"pluginError,omitempty"`
 	// RemotePlugins are the git and archive plugins of taito.yaml; missing
 	// ones are fetched when a command needs them.
 	RemotePlugins []remotePlugin `json:"remotePlugins,omitempty"`
@@ -83,7 +77,6 @@ type versionCheck struct {
 }
 
 var versionChecks = map[string]versionCheck{
-	"bats":            {"bats", []string{"--version"}, 0},
 	"cloud-sql-proxy": {"cloud-sql-proxy", []string{"--version"}, 0},
 	"docker":          {"docker", []string{"version", "--format", "{{.Client.Version}}"}, 0},
 	"docker compose":  {"docker", []string{"compose", "version", "--short"}, 2},
@@ -155,16 +148,8 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		return err
 	}
 
-	// The Bash CLI needs bash and runs its tools in a Docker container.
-	legacy := report.ProjectConfig != "" || report.NativeConfig == ""
 	tools := []string{"git"}
 
-	if legacy {
-		tools = append(tools, "bash", "docker")
-	}
-
-	var legacySettings []*project.LegacyConfig
-	var manifests []string
 	var required map[string]string
 	var cloudRun bool
 
@@ -181,16 +166,8 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 			if config.Tools != nil {
 				required = config.Tools.Versions
 			}
-
-			if config.Legacy != nil {
-				legacySettings = append(legacySettings, config.Legacy)
-			}
-
-			manifests = appendManifests(manifests, config.Plugins)
 		}
 	}
-
-	report.inspectExtensions(legacySettings, manifests)
 
 	if report.ConfigError == "" && (report.NativeConfig != "" || app.env != "") {
 		report.checkGoPlugins(app)
@@ -252,22 +229,18 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		report.Tools = append(report.Tools, tool)
 	}
 
-	bats := app.checkTool(ctx, "bats", "", strict, inImage)
-	bats.Optional = true
-	report.Tools = append(report.Tools, bats)
-
 	if err := app.write(report, report.writeText); err != nil || !strict {
 		return err
 	}
 
-	if problems := report.problems(legacy); problems > 0 {
+	if problems := report.problems(); problems > 0 {
 		return fmt.Errorf("doctor found %d problem(s)", problems)
 	}
 
 	return nil
 }
 
-// discover finds the project configuration and the compatibility runtime.
+// discover finds the configuration of the project.
 func (app *App) discover() (doctorReport, error) {
 	directory, err := app.workDir()
 
@@ -275,7 +248,7 @@ func (app *App) discover() (doctorReport, error) {
 		return doctorReport{}, err
 	}
 
-	legacyConfig, err := project.Find(directory, project.LegacyConfigName)
+	bashConfig, err := project.Find(directory, project.LegacyConfigName)
 
 	if err != nil {
 		return doctorReport{}, err
@@ -287,65 +260,16 @@ func (app *App) discover() (doctorReport, error) {
 		return doctorReport{}, err
 	}
 
-	report := doctorReport{
+	return doctorReport{
 		SchemaVersion: 1,
 		Platform:      runtime.GOOS + "/" + runtime.GOARCH,
 		Directory:     directory,
 		NativeConfig:  nativeConfig,
-		ProjectConfig: legacyConfig,
-	}
-
-	if runner := containerRunner(); runner != "" {
-		report.Runtime = runner
-		_, err = os.Stat(runner)
-	} else {
-		var root string
-
-		if root, err = bridge.FindLegacyRoot(); err == nil {
-			report.Runtime = bridge.LegacyRuntime(root)
-		}
-	}
-
-	if err != nil {
-		report.RuntimeError = err.Error()
-	}
-
-	return report, nil
+		BashConfig:    bashConfig,
+	}, nil
 }
 
-// inspectExtensions finds the enabled extensions and checks the steps of
-// those with version 2 manifests and of the plugins of taito.yaml.
-func (report *doctorReport) inspectExtensions(legacy []*project.LegacyConfig, manifests []string) {
-	home, err := os.UserHomeDir()
-
-	if err != nil {
-		return
-	}
-
-	projectDir := report.Directory
-
-	if config := cmp.Or(report.ProjectConfig, report.NativeConfig); config != "" {
-		projectDir = filepath.Dir(config)
-	}
-
-	sources := settingSources(report.ProjectConfig, home, report.NativeConfig, legacy)
-	report.Extensions = enabledExtensions(sources, home, projectDir)
-
-	if report.ExtensionSteps, err = checkAnchors(
-		sources,
-		report.Extensions,
-		manifests,
-	); err != nil {
-		report.ExtensionError = err.Error()
-	}
-
-	report.ExtensionSteps = append(
-		report.ExtensionSteps,
-		steplessPlugins(sources, report.Extensions)...)
-}
-
-// checkGoPlugins adds the problems of the plugins of taito.yaml with the Go
-// commands to the extension steps.
+// checkGoPlugins adds the problems of the plugins of taito.yaml.
 func (report *doctorReport) checkGoPlugins(app *App) {
 	config, err := app.resolve()
 
@@ -356,23 +280,32 @@ func (report *doctorReport) checkGoPlugins(app *App) {
 	problems, err := checkGoPlugins([]project.Effective{config})
 
 	if err != nil {
-		report.ExtensionError = err.Error()
+		report.PluginError = err.Error()
 		return
 	}
 
 	for _, message := range problems.errors {
-		report.ExtensionSteps = append(
-			report.ExtensionSteps,
-			bridge.AnchorProblem{Step: -1, Error: true, Message: message},
-		)
+		report.PluginProblems = append(report.PluginProblems, pluginProblem{true, message})
 	}
 
 	for _, message := range problems.warnings {
-		report.ExtensionSteps = append(
-			report.ExtensionSteps,
-			bridge.AnchorProblem{Step: -1, Message: message},
-		)
+		report.PluginProblems = append(report.PluginProblems, pluginProblem{false, message})
 	}
+}
+
+// pluginProblem is a problem of a plugin of taito.yaml: an error, or a
+// warning about what does not run.
+type pluginProblem struct {
+	Error   bool   `json:"error,omitempty"`
+	Message string `json:"message"`
+}
+
+func (problem pluginProblem) String() string {
+	if problem.Error {
+		return "error: " + problem.Message
+	}
+
+	return "warning: " + problem.Message
 }
 
 // toolsImagePath stands for the path of a tool that runs in the tools
@@ -575,8 +508,8 @@ func (app *App) gcloudComponentsNote(ctx context.Context) string {
 }
 
 // problems counts what makes the checkout unusable: a broken configuration,
-// a missing Bash CLI when it is needed, and missing or outdated tools.
-func (report doctorReport) problems(legacy bool) int {
+// a plugin that cannot run, and missing or outdated tools.
+func (report doctorReport) problems() int {
 	count := 0
 
 	if report.ConfigError != "" {
@@ -587,11 +520,11 @@ func (report doctorReport) problems(legacy bool) int {
 		count++
 	}
 
-	if report.ExtensionError != "" {
+	if report.PluginError != "" {
 		count++
 	}
 
-	for _, problem := range report.ExtensionSteps {
+	for _, problem := range report.PluginProblems {
 		if problem.Error {
 			count++
 		}
@@ -601,10 +534,6 @@ func (report doctorReport) problems(legacy bool) int {
 		if plugin.Problem != "" {
 			count++
 		}
-	}
-
-	if legacy && report.RuntimeError != "" {
-		count++
 	}
 
 	for _, tool := range report.Tools {
@@ -774,20 +703,22 @@ func toolsStatus(wrong int) ui.Status {
 	}
 }
 
-// general adds what the report says about the project and the runtime.
+// general adds what the report says about the project.
 func (report doctorReport) general(text *ui.Fields) {
 	text.Heading("Taito CLI")
 	text.Add("Platform", report.Platform)
 	text.Add("Directory", report.Directory)
 
-	if report.ProjectConfig != "" {
-		text.Add("Config", report.ProjectConfig)
+	if report.NativeConfig != "" {
+		text.Add("Config", report.NativeConfig)
 	} else {
-		text.Add("Config", "no taito-config.sh found")
+		text.Add("Config", "no "+project.ConfigName+" found")
 	}
 
-	if report.NativeConfig != "" {
-		text.Add("Go config", report.NativeConfig)
+	if report.BashConfig != "" && report.NativeConfig == "" {
+		text.Toned(ui.Warn, "Bash version", report.BashConfig+
+			" is the configuration of the Bash version of Taito CLI; convert it with '"+
+			rootName+" config migrate'")
 	}
 
 	if report.Environment != "" {
@@ -796,12 +727,6 @@ func (report doctorReport) general(text *ui.Fields) {
 
 	if report.ConfigError != "" {
 		text.Toned(ui.Bad, "Config", report.ConfigError)
-	}
-
-	if report.RuntimeError == "" {
-		text.Add("Compatibility runtime", report.Runtime)
-	} else {
-		text.Toned(ui.Bad, "Compatibility runtime", report.RuntimeError)
 	}
 
 	switch {
@@ -826,17 +751,15 @@ func (report doctorReport) general(text *ui.Fields) {
 	}
 }
 
-// extensions adds the extensions and remote plugins of the project.
+// extensions adds the plugins of the project.
 func (report doctorReport) extensions(text *ui.Fields) {
-	for _, check := range report.Extensions {
-		text.Add("Extension", check.summary())
+	if report.PluginError != "" {
+		text.Toned(ui.Bad, "Plugin", "error: "+report.PluginError)
 	}
 
-	if report.ExtensionError != "" {
-		text.Toned(ui.Bad, "Extension", "error: "+report.ExtensionError)
+	for _, problem := range report.PluginProblems {
+		text.Add("Plugin", problem.String())
 	}
-
-	writeAnchorProblems(text, report.ExtensionSteps)
 
 	for _, plugin := range report.RemotePlugins {
 		text.Add("Remote plugin", plugin.summary())

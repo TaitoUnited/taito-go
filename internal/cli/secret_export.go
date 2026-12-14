@@ -27,34 +27,6 @@ type exportOptions struct {
 	all       bool
 }
 
-// legacySecretExport keeps the secret export of the Bash version, which
-// has no --dir and writes under tmp/secrets, for the projects that the
-// compatibility runtime runs: those with a legacy section or a
-// taito-config.sh. It goes with the runtime.
-func (app *App) legacySecretExport(args []string) bool {
-	if len(args) < 2 || args[0] != "secret" || args[1] != "export" ||
-		slices.ContainsFunc(
-			args[2:],
-			func(arg string) bool { return strings.HasPrefix(arg, "-") },
-		) {
-		return false
-	}
-
-	config, err := app.resolve()
-
-	if err != nil {
-		return errors.Is(err, project.ErrConfigNotFound)
-	}
-
-	if config.Legacy != nil {
-		return true
-	}
-
-	_, err = os.Stat(filepath.Join(config.Directory, project.LegacyConfigName))
-
-	return err == nil
-}
-
 func (app *App) secretExportCommand() *cobra.Command {
 	var options exportOptions
 

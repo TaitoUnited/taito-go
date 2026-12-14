@@ -113,18 +113,9 @@ func TestLinksJSON(t *testing.T) {
 	}
 }
 
-func TestLinksNoteWhereTheLinksAre(t *testing.T) {
-	legacy := "version: 1\nlegacy:\n  variables:\n    link_urls: '* docs=https://example.com/docs Docs'\n"
-	out := invoke(t, legacy, "links")
-
-	if out.err != nil || out.stdout != "" ||
-		!strings.Contains(out.stderr, "legacy.variables.link_urls") ||
-		!strings.Contains(out.stderr, "taito-go open NAME:ENV") {
-		t.Fatalf("legacy links: %v, %q, %q", out.err, out.stdout, out.stderr)
-	}
-
+func TestListsNoteThatTheyAreEmpty(t *testing.T) {
 	// Without links, a pipe gets nothing and a terminal a note.
-	out = invoke(t, "version: 1\n", "links")
+	out := invoke(t, "version: 1\n", "links")
 
 	if out.err != nil || out.stdout != "" || out.stderr != "" {
 		t.Fatalf("piped: %v, %q, %q", out.err, out.stdout, out.stderr)

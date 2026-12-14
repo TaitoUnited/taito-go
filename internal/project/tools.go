@@ -178,22 +178,6 @@ func (config Effective) Clouds() []CloudUse {
 		add(zone.Provider, "zone.provider")
 	}
 
-	if legacy := config.Legacy; legacy != nil {
-		if provider := legacy.Variables["taito_provider"]; slices.Contains(clouds, provider) {
-			add(provider, "legacy.variables.taito_provider")
-		}
-
-		for _, plugin := range legacy.Plugins {
-			name, _, _ := strings.Cut(plugin, ":")
-
-			for _, cloud := range clouds {
-				if name == cloud || strings.HasPrefix(name, cloud+"-") {
-					add(cloud, "legacy.plugins")
-				}
-			}
-		}
-	}
-
 	var uses []CloudUse
 
 	for _, cloud := range clouds {

@@ -8,7 +8,7 @@ fi
 
 release=$(cd -- "$1" && pwd -P)
 launcher="${release}/bin/taito-go"
-if [[ ! -x ${launcher} || ! -x "${release}/legacy/src/taito" || ! -f "${release}/VERSION" ]]; then
+if [[ ! -x ${launcher} || ! -f "${release}/LICENSE" || ! -f "${release}/VERSION" ]]; then
   echo "Expected an extracted Taito Go preview bundle." >&2
   exit 1
 fi

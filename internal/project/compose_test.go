@@ -1,9 +1,6 @@
 package project
 
 import (
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -83,43 +80,5 @@ environments:
 			"environments.dev.compose has no effect without compose.host",
 		) {
 		t.Errorf("warnings %q", warnings)
-	}
-}
-
-func TestReadLegacyUserConfig(t *testing.T) {
-	path := filepath.Join(t.TempDir(), LegacyUserConfigName)
-
-	if config, err := ReadLegacyUserConfig(
-		path,
-	); err != nil || config.Variables != nil ||
-		config.Notes != nil {
-		t.Fatalf("missing file: %+v %v", config, err)
-	}
-
-	content := "#!/bin/bash\n: \"${taito_env:?}\"\n\ndb_port=5433 # mine\nexport name=\"two words\"\nempty=\npath=$HOME/x\ndb_port='6000'\n" +
-		"source other.sh\nlate=1\n"
-
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	config, err := ReadLegacyUserConfig(path)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !slices.Equal(
-		config.Variables,
-		[]string{"db_port=5433", "name=two words", "empty=", "db_port=6000"},
-	) {
-		t.Errorf("variables %q", config.Variables)
-	}
-
-	if len(config.Notes) != 2 ||
-		config.Notes[0] != (ImportNote{Line: 7, Name: "path", Problem: "expands a variable; skipped"}) ||
-		config.Notes[1].Line != 9 ||
-		!strings.Contains(config.Notes[1].Problem, "not read") {
-		t.Errorf("notes %+v", config.Notes)
 	}
 }

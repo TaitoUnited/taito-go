@@ -1,7 +1,6 @@
-// Package plugins runs what version 2 plugin manifests add to the Go
-// commands: commands, hooks around commands, steps in the deployment
-// workflows and secret stores. The compatibility runtime (internal/bridge)
-// runs the same manifests in the workflows of Taito CLI 1.x commands.
+// Package plugins runs what plugin manifests add to the commands:
+// commands, hooks around commands, steps in the deployment workflows and
+// secret stores.
 package plugins
 
 import (

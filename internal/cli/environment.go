@@ -283,11 +283,7 @@ func (app *App) runWorkflow(
 		return usageErrorf(cmd, "invalid deployment image tag %q", options.imageTag)
 	}
 
-	variables, err := app.composeVariables(config)
-
-	if err != nil {
-		return err
-	}
+	variables := ops.ComposeEnvironment(config)
 
 	plan, err := ops.WorkflowWith(
 		config,
@@ -499,9 +495,7 @@ func (app *App) runWorkflow(
 		processes := newProcessPlan(config, app.planToolsImage(all), all)
 		processes.Before, processes.Workflow = before, name
 		processes.Secrets = planSecrets(secrets, 0)
-		processes.UserConfig, processes.Registry = variables.UserConfig, composeRegistryNote(
-			preflights,
-		)
+		processes.Registry = composeRegistryNote(preflights)
 		processes.Plugins = planned
 		processes.Tasks = workflowTasks(tasks)
 

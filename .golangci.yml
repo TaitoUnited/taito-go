@@ -9,7 +9,6 @@ run:
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
   enable:
-    - depguard
     - errorlint
     - forbidigo
     - gocritic
@@ -32,19 +31,6 @@ linters:
       disable:
         - err
         - decl
-    depguard:
-      rules:
-        # The Bash bridge is temporary; only the entry point may route to it.
-        bridge:
-          files:
-            - "$all"
-            - "!**/internal/cli/**"
-            - "!**/internal/bridge/**"
-            # The migration catalogue reports which handlers the bridge implements.
-            - "!**/test/catalogue.go"
-          deny:
-            - pkg: github.com/TaitoUnited/taito-go/internal/bridge
-              desc: only internal/cli may depend on the Bash bridge
     errcheck:
       # Output policy: build a report in a strings.Builder (whose Fprint*
       # writes cannot fail) and check the single write to the real output.

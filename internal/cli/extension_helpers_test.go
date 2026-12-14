@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -185,75 +184,5 @@ func TestExtDatabaseEnv(t *testing.T) {
 
 	if got := invoke(t, "", "ext", "database", "env", "other"); got.err == nil {
 		t.Fatal("printed an unknown database")
-	}
-}
-
-func TestExtRunOnHost(t *testing.T) {
-	t.Setenv(ext.ContextVariable, "")
-	t.Setenv("taito_mode", "")
-
-	directory := t.TempDir()
-	foreground, background := filepath.Join(directory, "fg"), filepath.Join(directory, "bg")
-	writeFile(t, foreground, "")
-	writeFile(t, background, "")
-	t.Setenv("taito_run_fg", foreground)
-	t.Setenv("taito_run", background)
-
-	got := invoke(t, "", "ext", "run-on-host", "echo", "a b", "--flag")
-
-	if got.err != nil || len(got.runner.Calls) != 0 {
-		t.Fatalf("foreground %v, calls %v", got.err, got.runner.Calls)
-	}
-
-	if got := invoke(t, "", "ext", "run-on-host", "--background", "open", "it's"); got.err != nil {
-		t.Fatal(got.err)
-	}
-
-	if got := invoke(
-		t, "", "ext", "run-on-host", "--background", "notify", "it's\ndone\\",
-	); got.err != nil {
-		t.Fatal(got.err)
-	}
-
-	for file, want := range map[string]string{
-		foreground: "(echo 'a b' --flag)\n",
-		background: "open 'it'\\''s'\nnotify $'it\\'s\\ndone\\\\'\n",
-	} {
-		if data, _ := os.ReadFile(file); string(data) != want {
-			t.Errorf("queue %s: %q", filepath.Base(file), data)
-		}
-	}
-
-	// Docker commands of remote environments with a host run there over ssh at once.
-	t.Setenv("HOME", t.TempDir())
-
-	for name, value := range map[string]string{"taito_host": "app.example", "taito_host_dir": "/srv/app", "taito_env": "dev", "taito_command": "start"} {
-		t.Setenv(name, value)
-	}
-
-	if got := invoke(
-		t, "", "ext", "run-on-host", "--background", "docker", "ps",
-	); got.err != nil ||
-		len(got.runner.Calls) != 1 ||
-		!slices.Equal(got.runner.Calls[0].Arguments[:3], []string{"ssh", "-t", "app.example"}) {
-		t.Fatalf("remote %v, calls %v", got.err, got.runner.Calls)
-	}
-
-	if data, _ := os.ReadFile(background); strings.Contains(string(data), "docker") {
-		t.Fatalf("queued a remote command: %q", data)
-	}
-
-	t.Setenv("taito_host", "")
-
-	// On the host, without the queues of the launcher, and in CI/CD the command runs at once.
-	for _, env := range [][2]string{{"taito_run_fg", ""}, {"taito_mode", "ci"}} {
-		t.Setenv(env[0], env[1])
-
-		got := invoke(t, "", "ext", "run-on-host", "echo", "a b")
-
-		if got.err != nil || len(got.runner.Calls) != 1 ||
-			!slices.Equal(got.runner.Calls[0].Arguments, []string{"echo", "a b"}) {
-			t.Fatalf("%s=%s: %v, calls %v", env[0], env[1], got.err, got.runner.Calls)
-		}
 	}
 }

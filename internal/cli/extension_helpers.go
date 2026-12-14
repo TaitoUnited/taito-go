@@ -4,13 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
-	"github.com/TaitoUnited/taito-go/internal/bridge"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/pkg/ext"
 )
@@ -195,79 +193,4 @@ func (app *App) extDatabaseCommand() *cobra.Command {
 			},
 		}),
 	)
-}
-
-// quoteOneLine quotes args for Bash like process.QuoteArgs, but writes the
-// line breaks of an argument as $'...' escapes, so that the command stays
-// on one line.
-func quoteOneLine(args []string) string {
-	quoted := make([]string, len(args))
-
-	for index, arg := range args {
-		if !strings.ContainsAny(arg, "\n\r") {
-			quoted[index] = process.Quote(arg)
-			continue
-		}
-
-		escaped := strings.NewReplacer(`\`, `\\`, `'`, `\'`, "\n", `\n`, "\r", `\r`).Replace(arg)
-		quoted[index] = "$'" + escaped + "'"
-	}
-
-	return strings.Join(quoted, " ")
-}
-
-func (app *App) extRunOnHostCommand() *cobra.Command {
-	var background bool
-
-	return app.command(spec{
-		use:   "run-on-host COMMAND [ARG ...]",
-		short: "Run a command on the host from the tools container",
-		long: "Run-on-host lets a step that runs in the Taito CLI tools container run a command on your computer,\n" +
-			"such as docker or a browser. In the tools container the command runs on the host after Taito exits\n" +
-			"successfully, in the terminal, or at once in a background shell with --background. On the host and\n" +
-			"in CI/CD it runs at once. Docker commands of remote environments with taito_host run at once on\n" +
-			"that host over ssh, in taito_host_dir.",
-		example: examples(
-			rootName+" ext run-on-host docker compose up --detach",
-			"# Options of run-on-host go before COMMAND",
-			rootName+" ext run-on-host --background open http://localhost:8080",
-		),
-		args:        cobra.MinimumNArgs(1),
-		passthrough: true,
-		flags: func(flags *pflag.FlagSet) {
-			flags.BoolVar(&background, "background", false,
-				"run at once in a background shell on the host")
-		},
-		run: func(cmd *cobra.Command, args []string) error {
-			queue, line := os.Getenv("taito_run_fg"), "("+process.QuoteArgs(args)+")"
-
-			if background {
-				// The background shell reads one request per line.
-				queue, line = os.Getenv("taito_run"), quoteOneLine(args)
-			}
-
-			streams := process.IO{Stdin: app.Stdin, Stdout: app.Stdout, Stderr: app.Stderr}
-			remote, onRemote, err := bridge.RemoteHostCommand(os.Getenv, args)
-
-			switch {
-			case err != nil:
-				return err
-			case onRemote:
-				return app.Runner.Run(cmd.Context(), remote, streams)
-			case queue == "" || ciMode():
-				return app.Runner.Run(cmd.Context(), process.New("", args...), streams)
-			}
-
-			// The launcher creates the queues; a missing one is an error.
-			file, err := os.OpenFile(queue, os.O_WRONLY|os.O_APPEND, 0)
-
-			if err != nil {
-				return fmt.Errorf("queue the host command: %w", err)
-			}
-
-			_, err = fmt.Fprintln(file, line)
-
-			return errors.Join(err, file.Close())
-		},
-	})
 }

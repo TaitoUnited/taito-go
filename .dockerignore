@@ -1,8 +1,6 @@
-# The build context of docker/tools/Dockerfile and of the docker/Dockerfile-*
-# images. The tools image builds the binary from go.mod, go.sum, changelog.go
-# with the CHANGELOG.md that it embeds, cmd, internal and pkg, and copies
-# files from docker/tools. The Dockerfile-* images copy the whole context and
-# need legacy and docker (install-runtime and the runtimes in docker/runtime).
+# The build context of docker/tools/Dockerfile. The tools image builds the
+# binary from go.mod, go.sum, changelog.go with the CHANGELOG.md that it
+# embeds, cmd, internal and pkg, and copies files from docker/tools.
 .git
 .github
 **/node_modules

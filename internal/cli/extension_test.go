@@ -52,8 +52,10 @@ func TestExtensionMigrate(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"commands:\n    vault login:\n        run:\n            - ./bin/vault-login-10\n        legacyEnvironment: true",
-		"    - workflow: env apply\n      name: env-apply-25\n      after: ",
+		"commands:\n    vault login:\n        run:\n            - ./bin/vault-login-10\n",
+		"    - workflow: env apply\n      name: env-apply-25\n      order: 25",
+		`# TODO env-apply-25: "env apply" is a command of Taito, so the handler is a step`,
+		"# TODO the scripts read the taito_* variables of the Bash version",
 		"      order: 25\n      run:\n        - ./bin/env-apply-25",
 		"    - workflow: vault login\n      name: vault-login-20\n      run:\n        - ./bin/vault-login-20",
 		"hooks:\n    - order: 30\n      run:\n        - ./bin/pre-hook-30",

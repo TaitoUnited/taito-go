@@ -268,12 +268,8 @@ tar -xzf "${download}/${asset}" -C "${install}" --no-same-owner
 rm -rf -- "${download}"
 bundle="${install}/${name}"
 
-# The bundle holds bin/taito-go, the Linux binaries for the tools container,
-# and legacy/, the compatibility runtime that taito-go finds beside its
-# binary.
-for file in bin/taito-go legacy/src/taito; do
-  [[ -x ${bundle}/${file} ]] || fail "the release archive ${asset} has no ${file}"
-done
+# The bundle holds bin/taito-go.
+[[ -x ${bundle}/bin/taito-go ]] || fail "the release archive ${asset} has no bin/taito-go"
 
 bin="${bundle}/bin"
 

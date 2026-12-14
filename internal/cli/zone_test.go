@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -232,62 +231,6 @@ func TestZoneDoctorChecksTheToolsOfTheZone(t *testing.T) {
 		t, environmentFixture, "zone", "doctor",
 	); out.err == nil || !strings.Contains(out.err.Error(), "is not a zone") {
 		t.Errorf("project: %v", out.err)
-	}
-}
-
-// TestZoneCommandsOfA1xZoneGoToTheRuntime routes the zone actions of a
-// zone that has no lifecycle workflow for them but lists 1.x zone plugins,
-// and of a directory with only taito-config.sh, to the compatibility
-// runtime, and keeps help, the zone doctor and Go zones native.
-func TestZoneCommandsOfA1xZoneGoToTheRuntime(t *testing.T) {
-	legacyZone := "version: 1\nzone: {name: acme-dev, provider: gcp}\nlegacy: {plugins: [terraform-zone, kubectl-zone]}\n"
-	mixed := legacyZone + "deployments:\n  terraform: {zone: {directory: terraform}}\n  workflows: {status: [{terraform: zone, action: output}]}\n" +
-		"  lifecycle: {info: status}\n"
-
-	for _, test := range []struct {
-		config, legacyConfig string
-		args                 []string
-		legacy               bool
-	}{
-		{legacyZone, "", []string{"zone", "apply"}, true},
-		{legacyZone, "", []string{"-v", "zone", "destroy"}, true},
-		{legacyZone, "", []string{"zone", "apply", "continue"}, true},
-		{legacyZone, "", []string{"zone", "apply", "--help"}, false},
-		{legacyZone, "", []string{"zone", "doctor"}, false},
-		{mixed, "", []string{"zone", "status"}, false},
-		{mixed, "", []string{"zone", "apply"}, true},
-		{zoneFixture, "", []string{"zone", "apply"}, false},
-		{"", "taito_type=zone\n", []string{"zone", "apply"}, true},
-		{"", "", []string{"zone", "apply"}, false},
-		{environmentFixture, "", []string{"zone", "apply"}, false},
-	} {
-		directory := t.TempDir()
-
-		if test.config != "" {
-			writeFile(t, filepath.Join(directory, "taito.yaml"), test.config)
-		}
-
-		if test.legacyConfig != "" {
-			if err := os.WriteFile(
-				filepath.Join(directory, "taito-config.sh"),
-				[]byte(test.legacyConfig),
-				0o600,
-			); err != nil {
-				t.Fatal(err)
-			}
-		}
-
-		app := &App{
-			Stdin:  strings.NewReader(""),
-			Stdout: &bytes.Buffer{},
-			Stderr: &bytes.Buffer{},
-			Runner: &processtest.Runner{},
-			Dir:    directory,
-		}
-
-		if got := app.legacyZone(newRoot(app), test.args); got != test.legacy {
-			t.Errorf("%q in %q: 1.x runtime %v, want %v", test.args, test.config, got, test.legacy)
-		}
 	}
 }
 

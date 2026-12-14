@@ -135,13 +135,16 @@ func TestPlanStepDimsTheDirectory(t *testing.T) {
 	}
 }
 
+var stylePattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func stripStyles(text string) string { return stylePattern.ReplaceAllString(text, "") }
+
 func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 	t.Parallel()
 
 	report := doctorReport{
 		Platform:  "darwin/arm64",
 		Directory: "/home/me/shop",
-		Runtime:   "/opt/taito/legacy/src/taito",
 		ToolsMode: "host",
 		Tools: []toolCheck{
 			{Name: "git", Path: "/usr/bin/git"},
@@ -152,9 +155,7 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 				Problem: "the project requires version 4",
 			},
 			{Name: "psql", Install: "brew install libpq", Required: "18"},
-			{Name: "bats", Optional: true},
 		},
-		Extensions: []extensionCheck{},
 	}
 
 	var plain, terminal bytes.Buffer
@@ -167,15 +168,13 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 	}
 
 	wantPlain := "Taito CLI\n" +
-		"Platform               darwin/arm64\n" +
-		"Directory              /home/me/shop\n" +
-		"Config                 no taito-config.sh found\n" +
-		"Compatibility runtime  /opt/taito/legacy/src/taito\n" +
-		"Tools                  host\n" +
-		"git                    /usr/bin/git\n" +
-		"helm                   /usr/bin/helm (v3.1.0): the project requires version 4\n" +
-		"psql                   not found on PATH; install: brew install libpq (the project requires 18)\n" +
-		"bats                   not found on PATH (optional)\n"
+		"Platform   darwin/arm64\n" +
+		"Directory  /home/me/shop\n" +
+		"Config     no taito.yaml found\n" +
+		"Tools      host\n" +
+		"git        /usr/bin/git\n" +
+		"helm       /usr/bin/helm (v3.1.0): the project requires version 4\n" +
+		"psql       not found on PATH; install: brew install libpq (the project requires 18)\n"
 
 	if got := plain.String(); got != wantPlain {
 		t.Errorf("plain report:\n%s\nwant:\n%s", got, wantPlain)
@@ -188,17 +187,15 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 		"│ ✓ │ git  │ /usr/bin/git      │         │                                                      │\n" +
 		"│ ✗ │ helm │ /usr/bin/helm     │ v3.1.0  │ the project requires version 4                       │\n" +
 		"│ ✗ │ psql │ not found on PATH │         │ install: brew install libpq; the project requires 18 │\n" +
-		"│ ▲ │ bats │ not found on PATH │         │ optional                                             │\n" +
 		"╰───┴──────┴───────────────────┴─────────┴──────────────────────────────────────────────────────╯\n" +
 		"\n" +
 		"✗ 2 tools that the project needs are missing or wrong\n"
 
 	wantProject := "Taito CLI\n" +
-		"├── Platform               darwin/arm64\n" +
-		"├── Directory              /home/me/shop\n" +
-		"├── Config                 no taito-config.sh found\n" +
-		"├── Compatibility runtime  /opt/taito/legacy/src/taito\n" +
-		"╰── Tools                  host\n"
+		"├── Platform   darwin/arm64\n" +
+		"├── Directory  /home/me/shop\n" +
+		"├── Config     no taito.yaml found\n" +
+		"╰── Tools      host\n"
 
 	if got, want := stripStyles(terminal.String()), wantProject+"\n"+wantTable; got != want {
 		t.Errorf("terminal report:\n%s\nwant:\n%s", got, want)
@@ -208,7 +205,3 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 		t.Errorf("a missing tool is not red:\n%q", terminal.String())
 	}
 }
-
-var stylePattern = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-
-func stripStyles(text string) string { return stylePattern.ReplaceAllString(text, "") }

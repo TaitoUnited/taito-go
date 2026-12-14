@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/extension/remote"
 )
 
@@ -85,11 +86,11 @@ type config struct {
 	// and dashboards, that `taito-go links` lists and `taito-go open` opens, by
 	// name.
 	Links map[string]Link `yaml:"links" schema:"keys=name"`
-	// Legacy enables the Taito CLI 1.x compatibility runtime and its Bash
-	// plugins for the project.
-	Legacy *LegacyConfig `yaml:"legacy"`
 	// Zone makes the directory an infrastructure zone instead of a project.
 	Zone *Zone `yaml:"zone"`
+	// Bash holds the settings of taito-config.sh in the draft with which
+	// config migrate checks its conversion. A taito.yaml cannot set it.
+	Bash *bashSettings `yaml:"legacy" schema:"internal"`
 }
 
 // rootOnly lists the keys an environment cannot override. An environment
@@ -204,6 +205,9 @@ type LoadOptions struct {
 	RequireUserDefaults bool
 	// UserOverrides reads taito.user.yaml next to taito.yaml for local.
 	UserOverrides bool
+	// draft allows the legacy section, with which config migrate checks
+	// its conversion.
+	draft bool
 }
 
 // Effective is the configuration for one environment. Each Resolve call
@@ -255,8 +259,9 @@ type Effective struct {
 	Plugins []Plugin
 	Links   map[string]Link
 	Tools   *Tools
-	Legacy  *LegacyConfig
 	Zone    *Zone
+	// bash is set only in the drafts of config migrate.
+	bash *bashSettings
 }
 
 type ResolvedTask struct {
@@ -276,6 +281,22 @@ func LoadFromWith(directory string, options LoadOptions) (File, error) {
 
 	if err != nil {
 		return File{}, err
+	}
+
+	// A taito-config.sh nearer than any taito.yaml is a project of the Bash
+	// version, which no command runs before it is migrated.
+	bash, err := Find(directory, LegacyConfigName)
+
+	if err != nil {
+		return File{}, err
+	}
+
+	if bash != "" && (path == "" || len(filepath.Dir(bash)) > len(filepath.Dir(path))) {
+		return File{}, fmt.Errorf(
+			"%w from %s: %s is the configuration of the Bash version of Taito CLI, which this "+
+				"version does not read. Convert it with '%s config migrate' (%s)",
+			ErrConfigNotFound, directory, bash, cliname.Command, MigrationGuide,
+		)
 	}
 
 	if path == "" {
@@ -621,9 +642,9 @@ func (file File) Resolve(name string) (Effective, error) {
 }
 
 // ResolveBase resolves the base configuration, without the overrides of
-// any environment, for the compatibility runtime, which runs a command
-// for an environment that taito.yaml does not define, such as zone, with
-// it. name is what ${env.name} stands for, local when it is empty. Its
+// any environment, for a command that runs for an environment that
+// taito.yaml does not define, such as zone. name is what ${env.name}
+// stands for, local when it is empty. Its
 // Environment is empty.
 func (file File) ResolveBase(name string) (Effective, error) {
 	config, err := file.resolve(cmp.Or(name, LocalEnvironment), "")
@@ -751,8 +772,8 @@ func (file File) resolve(name, key string) (Effective, error) {
 		Plugins:         plugins,
 		Links:           data.Links,
 		Tools:           data.Tools,
-		Legacy:          data.Legacy,
 		Zone:            data.Zone,
+		bash:            data.Bash,
 	}, nil
 }
 
@@ -815,8 +836,7 @@ func (file File) undefinedEnvironment(name string) error {
 }
 
 // UndefinedEnvironment reports that name is not one of the environments
-// that taito.yaml defines, with the closest one and the defined ones. The
-// Go commands and the compatibility runtime report it the same way.
+// that taito.yaml defines, with the closest one and the defined ones.
 func UndefinedEnvironment(name string, environments []string) error {
 	if len(environments) == 0 {
 		return fmt.Errorf(
@@ -841,6 +861,14 @@ func UndefinedEnvironment(name string, environments []string) error {
 // returns node with secretDefaults applied, which the problems of the
 // configuration are located in.
 func (file File) decode(environment string, node *yaml.Node) (config, *yaml.Node, error) {
+	if index := keyIndex(node, "legacy"); index >= 0 && !file.options.draft {
+		return config{}, node, file.report(
+			environment,
+			node,
+			positioned(node.Content[index], errLegacySection),
+		)
+	}
+
 	if err := errors.Join(checkFields(node, reflect.TypeFor[config]())...); err != nil {
 		return config{}, node, file.report(environment, node, err)
 	}
@@ -881,10 +909,10 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		data.CloudRun.validate(),
 		data.Compose.validate(),
 		data.validateComposeEnvironment(environment),
-		data.Legacy.validate(),
+		data.Bash.validate(),
 		data.Zone.validate(),
 		data.validateZone(),
-		validateLinks(data.Links, data.Legacy != nil),
+		validateLinks(data.Links, data.Bash != nil),
 		data.validateLegacyDatabases(),
 		data.Kubernetes.validate(),
 		validateSecrets(data.Secrets, data.SecretDefaults),

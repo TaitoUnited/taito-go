@@ -2,7 +2,6 @@
 package gcloud
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -42,111 +41,6 @@ type Auth struct {
 	BeforeInit  func() error
 	// Command is the command that the reset hint names; taito by default.
 	Command string
-}
-
-func (client Client) Authenticate(ctx context.Context, auth Auth) error {
-	if !namePattern.MatchString(auth.Project) {
-		return fmt.Errorf("invalid Google Cloud project %q", auth.Project)
-	}
-
-	cluster := auth.Cluster != "" &&
-		(auth.Mode == "" || auth.Mode == "cluster" || auth.Mode == "reset")
-
-	if cluster &&
-		(!namePattern.MatchString(auth.Cluster) || !namePattern.MatchString(auth.Location)) {
-		return errors.New("configure the Google Kubernetes cluster name and location")
-	}
-
-	gcloud, streams := client.Tool(), client.Streams
-
-	if auth.Mode == "reset" {
-		fmt.Fprintln(streams.Stdout, "Revoking old gcloud credentials")
-
-		for _, args := range [][]string{
-			{"auth", "application-default", "revoke"},
-			{"auth", "revoke", "--all"},
-		} {
-			if err := gcloud.Run(ctx, args...); process.IsInterrupted(ctx, err) {
-				return err
-			}
-		}
-	}
-
-	account, err := client.Account(ctx, "--project", auth.Project)
-
-	if process.IsInterrupted(ctx, err) {
-		return err
-	}
-
-	if err != nil || account == "" {
-		if auth.BeforeInit != nil {
-			if err := auth.BeforeInit(); err != nil {
-				return err
-			}
-		}
-
-		fmt.Fprintln(streams.Stdout, "Running gcloud init")
-
-		if err := gcloud.Run(
-			ctx, "init", "--no-launch-browser", "--project", auth.Project,
-		); err != nil {
-			return err
-		}
-	} else {
-		fmt.Fprintf(streams.Stdout, "gcloud already initialized for account %s.\n", account)
-		fmt.Fprintf(
-			streams.Stdout,
-			"To reset it, run '%s auth:%s --reset'.\n\n",
-			cmp.Or(auth.Command, "taito"),
-			auth.Environment,
-		)
-	}
-
-	for _, scope := range [][]string{{"auth"}, {"auth", "application-default"}} {
-		_, err := gcloud.Output(
-			ctx,
-			slices.Concat(scope, []string{"print-access-token", "--project", auth.Project})...)
-
-		if process.IsInterrupted(ctx, err) {
-			return err
-		}
-
-		if err != nil {
-			fmt.Fprintln(streams.Stdout, "Running gcloud", strings.Join(scope, " "), "login")
-
-			if err := gcloud.Run(
-				ctx,
-				slices.Concat(
-					scope,
-					[]string{"login", "--no-launch-browser", "--project", auth.Project},
-				)...); err != nil {
-				return err
-			}
-		}
-	}
-
-	fmt.Fprintln(streams.Stdout, "Setting the application default quota project to", auth.Project)
-
-	if err := gcloud.Run(
-		ctx, "auth", "application-default", "set-quota-project", auth.Project,
-	); process.IsInterrupted(ctx, err) {
-		return err
-	}
-
-	if cluster {
-		if err := client.ClusterCredentials(ctx, auth); err != nil {
-			if process.IsInterrupted(ctx, err) {
-				return err
-			}
-
-			fmt.Fprintln(
-				streams.Stderr,
-				"WARNING: Kubernetes authentication failed. The cluster may not exist yet.",
-			)
-		}
-	}
-
-	return nil
 }
 
 // Account returns the active gcloud account, or "" when none is set. Args

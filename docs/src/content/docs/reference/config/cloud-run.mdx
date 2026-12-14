@@ -19,16 +19,6 @@ Environments can override the section; see [environments](/reference/config/envi
 | `region` | string | yes | - | The region of the services. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `targets` | map of strings | - | - | Maps target names to Cloud Run service names. `taito-go cloud-run status` and `restart` without a target use every service. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 
-## Exports to plugins
-
-The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.
-
-| Setting | Variables |
-| --- | --- |
-| `cloudRun.project` | `taito_resource_namespace_id`, `taito_zone` |
-| `cloudRun.region` | `taito_provider_region` |
-| `cloudRun.targets` | `gcp_run_service_NAME` |
-
 ## Example
 
 ```yaml

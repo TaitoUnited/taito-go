@@ -39,6 +39,7 @@
 package process
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"os/exec"
@@ -90,6 +91,10 @@ type Command struct {
 	Unset []string `json:"-"`
 	// Stdin overrides the input stream given to the runner.
 	Stdin io.Reader `json:"-"`
+	// sensitive are inputs of the command that hold secret values, which
+	// are removed from the diagnostics of the command wherever it repeats
+	// them. See WithSecretInput.
+	sensitive [][]byte
 	// Label names the command in step summaries, such as "kubectl get
 	// pods". Without it, summaries use the program and its leading words.
 	Label string `json:"-"`
@@ -109,6 +114,14 @@ type File struct {
 	// Parents is the number of directories above the file that are
 	// removed with it when they are empty.
 	Parents int
+	// Root is the directory that the file must be in once symbolic links
+	// are followed, such as the project directory. Without it, the path
+	// is taken as it is.
+	Root string
+	// Exclusive tells that the path is one that the project chose, so
+	// that a file which is there already is not Taito's to replace or
+	// remove: the write is refused.
+	Exclusive bool
 }
 
 // New returns a command for argv in directory.
@@ -342,4 +355,72 @@ func needsQuoting(r rune) bool {
 		strings.ContainsRune("-_./:=@%+,", r)
 
 	return !safe
+}
+
+// WithSecretInput gives the command data on stdin and marks it as secret:
+// a diagnostic of the command that repeats the data, or a part of it, is
+// printed and reported with that part replaced.
+func (command Command) WithSecretInput(data []byte) Command {
+	command.Stdin = bytes.NewReader(data)
+	command.sensitive = append(slices.Clone(command.sensitive), data)
+
+	return command
+}
+
+// redacted is the text of redaction in place of a secret value.
+const redacted = "[secret]"
+
+// minimumRedacted is the length from which a part of a secret input is
+// removed by itself: shorter parts are words such as a key of a JSON
+// document.
+const minimumRedacted = 8
+
+// redact removes the secret inputs of the command from text: each input
+// as a whole, and each of its parts between quotes or whitespace, so that
+// a value inside a document is removed when the tool repeats it alone.
+func (command Command) redact(text []byte) []byte {
+	if len(command.sensitive) == 0 || len(text) == 0 {
+		return text
+	}
+
+	var parts [][]byte
+
+	for _, input := range command.sensitive {
+		if whole := bytes.TrimSpace(input); len(whole) > 0 {
+			parts = append(parts, whole)
+		}
+
+		for _, separators := range []string{"\"", " \t\r\n"} {
+			for _, part := range bytes.FieldsFunc(input, func(r rune) bool {
+				return strings.ContainsRune(separators, r)
+			}) {
+				if len(part) >= minimumRedacted {
+					parts = append(parts, part)
+				}
+			}
+		}
+	}
+
+	// The longest first, so that a part does not break up a whole.
+	slices.SortFunc(parts, func(a, b []byte) int { return len(b) - len(a) })
+
+	for _, part := range parts {
+		text = bytes.ReplaceAll(text, part, []byte(redacted))
+	}
+
+	return text
+}
+
+// redactingWriter writes to out with the secret inputs of command removed.
+type redactingWriter struct {
+	out     io.Writer
+	command Command
+}
+
+func (writer redactingWriter) Write(data []byte) (int, error) {
+	if _, err := writer.out.Write(writer.command.redact(slices.Clone(data))); err != nil {
+		return 0, err
+	}
+
+	return len(data), nil
 }

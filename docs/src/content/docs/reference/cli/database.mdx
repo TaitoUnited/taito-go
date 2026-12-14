@@ -491,6 +491,12 @@ Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading opti
 | `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
 | `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
 
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | - | boolean | - | Run the task of `migrate.revert` in a remote environment without asking. |
+
 **Examples**
 
 ```sh
@@ -522,6 +528,12 @@ Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading opti
 | --- | --- | --- |
 | `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
 | `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | - | boolean | - | Run the task of `migrate.rebase` in a remote environment without asking. |
 
 **Examples**
 

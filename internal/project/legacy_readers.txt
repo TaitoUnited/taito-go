@@ -188,6 +188,7 @@ env_orig
 env_var_name
 external_port
 find_secret_name
+first_deployed
 folder_name
 for_each
 force_add
@@ -213,6 +214,7 @@ kubernetes_id
 kubernetes_name
 kubernetes_regional
 kubernetes_user
+last_deployed
 link_global_urls
 link_urls
 mark_found

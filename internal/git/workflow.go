@@ -51,3 +51,11 @@ func (repo Repository) Ignored(ctx context.Context, path string) (ignored, known
 		return false, false
 	}
 }
+
+// InWorkTree reports whether the directory of the repository is inside a
+// Git working tree. It is false when Git is not installed.
+func (repo Repository) InWorkTree(ctx context.Context) bool {
+	inside, err := repo.output(ctx, "rev-parse", "--is-inside-work-tree")
+
+	return err == nil && inside == "true"
+}

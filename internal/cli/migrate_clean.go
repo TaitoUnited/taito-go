@@ -198,9 +198,35 @@ func withoutSettled(target string, items []project.ChecklistItem) []project.Chec
 	})
 }
 
-// writeChecklist writes the checklist file.
+// checklistHeading starts a checklist file, by which one is known.
+const checklistHeading = "# Migration checklist"
+
+// writeChecklist writes the checklist file. It replaces a checklist only:
+// another file at the path, such as taito.yaml given by mistake to
+// --checklist, is refused. So is a path that leaves its directory through
+// a symbolic link, such as a .taito that links elsewhere.
 func writeChecklist(path string, items []project.ChecklistItem) error {
-	return fsutil.WriteAtomic(path, 0o644, func(out io.Writer) error {
+	if existing, err := os.ReadFile(path); err == nil &&
+		!strings.HasPrefix(string(existing), checklistHeading) {
+		return fmt.Errorf(
+			"%s exists and is not a migration checklist; give --checklist another file", path)
+	}
+
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%s is a symbolic link; give --checklist a file", path)
+	}
+
+	directory := filepath.Dir(path)
+
+	if info, err := os.Lstat(directory); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf(
+			"%s is a symbolic link, so the checklist would be written elsewhere; "+
+				"give --checklist a file",
+			directory,
+		)
+	}
+
+	return fsutil.WriteAtomic(path, 0o600, func(out io.Writer) error {
 		_, err := out.Write(project.ChecklistMarkdown(items))
 		return err
 	})
@@ -344,7 +370,22 @@ func (app *App) checkMigration(
 
 	var skipped []string
 
-	for _, sample := range file.Samples("") {
+	samples := file.Samples("")
+
+	// Local is an environment without an entry too: then it is the base.
+	if !slices.ContainsFunc(samples, func(sample project.Sample) bool {
+		return sample.Name == project.LocalEnvironment
+	}) {
+		samples = append([]project.Sample{
+			{Name: project.LocalEnvironment, Entry: project.LocalEnvironment},
+		}, samples...)
+	}
+
+	// The environments of taito-config.sh, to find the ones that
+	// taito.yaml does not have.
+	var before []string
+
+	for _, sample := range samples {
 		if len(options.environments) > 0 && !slices.Contains(options.environments, sample.Entry) &&
 			sample.Entry != project.LocalEnvironment {
 			continue
@@ -369,6 +410,27 @@ func (app *App) checkMigration(
 		}
 
 		migration.Environment(&result, config, run.Variables)
+
+		if before == nil {
+			before = strings.Fields(run.Variables["taito_environments"])
+		}
+	}
+
+	for _, name := range before {
+		if name == project.LocalEnvironment || file.Defines(name) ||
+			len(options.environments) > 0 && !slices.Contains(options.environments, name) {
+			continue
+		}
+
+		migration.MissingEnvironment(&result, name)
+	}
+
+	// A check that compared nothing has not found that nothing differs.
+	if result.Compared == 0 {
+		return fmt.Errorf(
+			"the check compared no value of %s with %s, so it cannot tell that they agree",
+			target, project.LegacyConfigName,
+		)
 	}
 
 	result.Sort()
@@ -542,7 +604,7 @@ func checklistEntries(items []project.ChecklistItem, full bool) ui.Block {
 			text := fmt.Sprintf("%s:%d", use.File, use.Line)
 
 			if use.Text != "" {
-				text += "  " + shortText(use.Text, 100)
+				text += "  " + shortText(project.MaskCredentials(use.Text), 100)
 			}
 
 			entry.Body = append(entry.Body, ui.Paragraph{Text: text, Tone: ui.Muted})
@@ -738,10 +800,13 @@ func cleanMigrationReport(result migrationResult, tree, verbose bool) []ui.Block
 				lines = append(lines, fmt.Sprintf("%s:%d", edit.File, edit.Line))
 
 				if edit.Old != "" {
-					lines = append(lines, "  - "+strings.TrimSpace(edit.Old))
+					lines = append(
+						lines,
+						"  - "+project.MaskCredentials(strings.TrimSpace(edit.Old)),
+					)
 				}
 
-				lines = append(lines, "  + "+strings.TrimSpace(edit.New))
+				lines = append(lines, "  + "+project.MaskCredentials(strings.TrimSpace(edit.New)))
 			}
 
 			blocks = append(blocks, ui.Text(strings.Join(lines, "\n")))

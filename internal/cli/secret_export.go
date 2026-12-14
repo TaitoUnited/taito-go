@@ -189,7 +189,9 @@ func (app *App) exportSecrets(cmd *cobra.Command, aliases []string, options expo
 		})
 	}
 
-	if err := app.checkSecretDirectory(cmd.Context(), directory); err != nil {
+	if err := app.checkSecretDirectory(
+		cmd.Context(), directory, slices.Sorted(maps.Keys(files)),
+	); err != nil {
 		return err
 	}
 
@@ -220,10 +222,14 @@ func countNoun(count int, noun string) string {
 	return fmt.Sprintf("%d %ss", count, noun)
 }
 
-// checkSecretDirectory refuses a directory for secret files that Git
-// would commit, or that other users can read. A directory that does not
+// checkSecretDirectory refuses a directory for the secret files with the
+// names that Git would commit, or that other users can read. A directory that does not
 // exist is checked by the nearest directory above it that does.
-func (app *App) checkSecretDirectory(ctx context.Context, directory string) error {
+func (app *App) checkSecretDirectory(
+	ctx context.Context,
+	directory string,
+	names []string,
+) error {
 	info, err := os.Lstat(directory)
 
 	switch {
@@ -252,17 +258,29 @@ func (app *App) checkSecretDirectory(ctx context.Context, directory string) erro
 
 	repository := git.Repository{Directory: existing, Runner: app.Runner}
 
-	// Git tells for a file in the directory: a pattern such as /tmp/
-	// ignores what is inside.
-	if ignored, known := repository.Ignored(
-		ctx,
-		filepath.Join(directory, "secret"),
-	); known && !ignored {
-		return fmt.Errorf(
-			"%s is in a Git working tree, and Git does not ignore it, so the secret files could be committed; "+
-				"add the directory to .gitignore, or name one outside the repository, such as one that mktemp -d makes",
-			directory,
-		)
+	// Git tells for each file that is written: a pattern may ignore one
+	// name in the directory and not another.
+	for _, name := range names {
+		ignored, known := repository.Ignored(ctx, filepath.Join(directory, name))
+
+		switch {
+		case known && ignored:
+			continue
+		case known:
+			return fmt.Errorf(
+				"%s is in a Git working tree, and Git does not ignore %s in it, so the secret file could be committed; "+
+					"add the directory to .gitignore, or name one outside the repository, such as one that mktemp -d makes",
+				directory,
+				name,
+			)
+		case repository.InWorkTree(ctx):
+			return fmt.Errorf(
+				"%s is in a Git working tree, and Git could not tell whether it ignores %s; "+
+					"name a directory outside the repository, such as one that mktemp -d makes",
+				directory,
+				name,
+			)
+		}
 	}
 
 	return nil
@@ -302,10 +320,28 @@ func (app *App) writeSecretFiles(
 			}
 
 			if !found {
-				if err := ui.Write(
-					app.Stderr,
-					ui.Text(fmt.Sprintf("Left out secret %q, which has no value.", alias)),
-				); err != nil {
+				note := fmt.Sprintf("Left out secret %q, which has no value.", alias)
+
+				// A file of an earlier export, such as that of another
+				// environment, must not stand in for the missing value.
+				stale := filepath.Join(directory, name)
+
+				if _, err := os.Lstat(stale); err == nil {
+					if err := os.Remove(stale); err != nil {
+						return nil, fmt.Errorf(
+							"remove the earlier file of secret %q: %w",
+							alias,
+							err,
+						)
+					}
+
+					note = fmt.Sprintf(
+						"Left out secret %q, which has no value, and removed its earlier file %s.",
+						alias, stale,
+					)
+				}
+
+				if err := ui.Write(app.Stderr, ui.Text(note)); err != nil {
 					return nil, err
 				}
 

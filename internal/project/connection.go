@@ -852,6 +852,17 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		return fmt.Errorf("databases entry %q requires host and name", alias)
 	}
 
+	// A client reads a name with = or a URI scheme as connection settings,
+	// which would select another server than host.
+	if strings.Contains(db.Name, "=") || strings.Contains(db.Name, "://") ||
+		strings.ContainsFunc(db.Name, isSpace) || strings.ContainsRune(db.Name, 0) {
+		return fmt.Errorf(
+			"databases entry %q needs a name without whitespace, = or ://: "+
+				"the name of the database, not a connection string",
+			alias,
+		)
+	}
+
 	for _, port := range []int{db.Port, db.RealPort} {
 		if port < 0 || port > workload.MaxTCPPort {
 			return fmt.Errorf(

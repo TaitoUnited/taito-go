@@ -104,6 +104,17 @@ func (module TerraformModule) validateVariables(name string) error {
 			)
 		}
 
+		// The settings become arguments of terraform init, which a plan
+		// prints and other users of the computer can read.
+		if backendCredential.MatchString(setting) {
+			return fmt.Errorf(
+				"deployments.terraform entry %q: backend.%s is a credential, which an argument "+
+					"of terraform would show; give it with the environment variable of the backend",
+				name,
+				setting,
+			)
+		}
+
 		if _, err := scalarText(module.Backend[setting]); err != nil {
 			return fmt.Errorf(
 				"deployments.terraform entry %q: backend.%s must be a string, a number or a boolean; "+
@@ -116,6 +127,13 @@ func (module TerraformModule) validateVariables(name string) error {
 
 	return nil
 }
+
+// backendCredential matches the names of backend settings that hold a
+// credential, such as password, access_key, secret_key, sas_token and
+// client_secret.
+var backendCredential = regexp.MustCompile(
+	`(?i)(password|secret|token|access_key|credentials|encryption_key|client_certificate)`,
+)
 
 func terraformVariableName(name string) error {
 	switch {

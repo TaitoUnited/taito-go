@@ -108,7 +108,7 @@ func readLayer(path, kind string, origins map[*yaml.Node]string) (*yaml.Node, er
 	document, err := readDocument(bytes.NewReader(data))
 
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, source{path: path}.report(err)
 	}
 
 	src := source{path: path}

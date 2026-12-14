@@ -1,7 +1,6 @@
 package secret
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -34,8 +33,7 @@ func (store ExtensionStore) call(
 		return extprotocol.SecretResponse{}, err
 	}
 
-	command := store.Command.With(operation)
-	command.Stdin = bytes.NewReader(input)
+	command := store.Command.With(operation).WithSecretInput(input)
 	output, err := process.Use(store.Runner).Output(ctx, command, nil)
 
 	if err != nil {

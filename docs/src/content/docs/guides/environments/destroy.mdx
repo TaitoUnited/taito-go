@@ -224,6 +224,9 @@ taito-go deploy --env dev destroy-infra
 
 - **`use --plan to preview workflow "teardown" with a teardown step`**
   `--dry-run` cannot simulate teardown steps. Use `--plan`.
+  With a destroy workflow that has no teardown step, `--dry-run` runs, and
+  only names the databases and secrets that `--databases` and `--secrets`
+  would remove.
 - **`configure deployments.lifecycle.destroy in …/taito.yaml`** Add the
   `destroy` key and a teardown workflow.
 - **Secrets remain.** Destroy keeps the secrets unless you pass `--secrets`,

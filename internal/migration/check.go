@@ -142,6 +142,17 @@ func Environment(result *Result, config project.Effective, bash map[string]strin
 	compare.helm(config, bash)
 }
 
+// MissingEnvironment adds the difference of an environment that
+// taito-config.sh has and taito.yaml does not: neither by name nor by a
+// pattern.
+func MissingEnvironment(result *Result, name string) {
+	result.Compared++
+	result.Differences = append(result.Differences, Difference{
+		Environment: name, Area: "environments", Name: name,
+		Bash: "an environment of taito_environments", BashSet: true,
+	})
+}
+
 // composeReference is a ${NAME}, ${NAME:-default} or $NAME reference of a
 // Compose file; the second group is the operator of a default or an
 // error, with which an unset variable is not a problem of the migration.
@@ -288,6 +299,20 @@ func (compare comparison) sections(config project.Effective, bash map[string]str
 		case name == "taito_environments":
 		default:
 			compare.value("sections", name, bashValue, bashSet, settings[name], true)
+		}
+	}
+
+	// A database of taito-config.sh that taito.yaml does not have at all:
+	// its settings are not among those of taito.yaml, so the loop above
+	// does not meet them.
+	for _, name := range slices.Sorted(maps.Keys(bash)) {
+		if !strings.HasPrefix(name, "db_") || !strings.HasSuffix(name, "_name") ||
+			bash[name] == "" {
+			continue
+		}
+
+		if _, found := settings[name]; !found {
+			compare.value("databases", name, bash[name], true, "", false)
 		}
 	}
 }

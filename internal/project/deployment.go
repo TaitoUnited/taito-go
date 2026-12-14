@@ -294,6 +294,17 @@ func (module TerraformModule) validate(name string) error {
 			)
 		}
 
+		// A destroy is a step with action destroy, which asks first and
+		// shows in a plan as what it is.
+		if strings.TrimLeft(flag, "-") == "destroy" {
+			return fmt.Errorf(
+				"deployments.terraform entry %q has the option %s; "+
+					"destroy with a workflow step that has action: destroy",
+				name,
+				flag,
+			)
+		}
+
 		if strings.ContainsRune(option, 0) {
 			return fmt.Errorf(
 				"deployments.terraform entry %q has an option containing a null byte",

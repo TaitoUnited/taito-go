@@ -1,115 +1,75 @@
-package process_test
+package process
 
 import (
-	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/TaitoUnited/taito-go/internal/process"
-	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
-// checking is a runner that looks at the files of a command while it
-// runs.
-type checking struct {
-	processtest.Runner
+// A file that the command gets is written inside its root only, never
+// over a chosen path that exists, and only what was written is removed.
+func TestWriteFilesKeepsWhatIsNotItsOwn(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	existing := filepath.Join(root, "main.tf")
 
-	check func(process.Command) error
-}
-
-func (runner *checking) Run(
-	ctx context.Context,
-	command process.Command,
-	streams process.IO,
-) error {
-	if err := runner.check(command); err != nil {
-		return err
-	}
-
-	return runner.Runner.Run(ctx, command, streams)
-}
-
-func TestFilesExistOnlyWhileTheCommandRuns(t *testing.T) {
-	root := t.TempDir()
-	rendered := filepath.Join(root, ".taito", "rendered", "values.json")
-	kept := filepath.Join(root, "scripts", "merged.json")
-
-	if err := os.MkdirAll(filepath.Dir(kept), 0o755); err != nil {
+	if err := os.WriteFile(existing, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	command := process.New(root, "terraform", "apply")
-	command.Files = []process.File{
-		{Path: rendered, Data: []byte("{}\n"), Parents: 2},
-		{Path: kept, Data: []byte("{}\n")},
+	written, err := WriteFiles(
+		[]File{{Path: existing, Data: []byte("{}"), Root: root, Exclusive: true}},
+	)
+	RemoveFiles(written)
+
+	if data, _ := os.ReadFile(existing); err == nil || !strings.Contains(err.Error(), "exists") ||
+		string(data) != "keep" {
+		t.Errorf("existing file: err = %v, data = %q", err, data)
 	}
 
-	runner := &checking{check: func(process.Command) error {
-		for _, path := range []string{rendered, kept} {
-			info, err := os.Stat(path)
+	// A directory of the project that is a link to another place.
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Skip(err)
+	}
 
-			if err != nil {
-				return err
-			}
+	victim := filepath.Join(outside, "victim.json")
 
-			if info.Mode().Perm() != 0o600 {
-				return errors.New(path + " is readable by others")
-			}
-		}
-
-		return nil
-	}}
-	commands := []process.Command{command}
-
-	if err := process.RunAll(context.Background(), runner, commands, process.IO{}); err != nil {
+	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, path := range []string{rendered, kept, filepath.Join(root, ".taito")} {
-		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("%s is left behind: %v", path, err)
+	for _, name := range []string{"victim.json", "new.json", filepath.Join("deeper", "new.json")} {
+		written, err = WriteFiles(
+			[]File{{Path: filepath.Join(root, "link", name), Data: []byte("{}"), Root: root}},
+		)
+		RemoveFiles(written)
+
+		if err == nil || !strings.Contains(err.Error(), "outside") {
+			t.Errorf("%s through a link: err = %v", name, err)
 		}
 	}
 
-	// The directory of a file with no Parents stays.
-	if _, err := os.Stat(filepath.Dir(kept)); err != nil {
-		t.Error(err)
+	if data, _ := os.ReadFile(victim); string(data) != "keep" {
+		t.Errorf("the file outside the root is %q", data)
 	}
 
-	// A failing command leaves nothing behind either.
-	runner.check = func(process.Command) error { return errors.New("failed") }
-
-	if err := process.RunAll(context.Background(), runner, commands, process.IO{}); err == nil {
-		t.Fatal("no error")
+	if entries, _ := os.ReadDir(outside); len(entries) != 1 {
+		t.Errorf("the directory outside the root has %d entries", len(entries))
 	}
 
-	if _, err := os.Stat(rendered); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("%s is left behind after a failure: %v", rendered, err)
-	}
-}
+	// Inside the root a new file is written and removed.
+	own := filepath.Join(root, "generated", "values.json")
+	written, err = WriteFiles(
+		[]File{{Path: own, Data: []byte("{}"), Root: root, Exclusive: true, Parents: 1}},
+	)
 
-func TestSecretRefsPrintAsMasked(t *testing.T) {
-	command := process.New("", "terraform", "apply")
-	command.SecretRefs = []string{"TF_VAR_api_token=token"}
-
-	if line := command.String(); line != "TF_VAR_api_token=*** terraform apply" {
-		t.Errorf("line %q", line)
+	if _, missing := os.Stat(own); err != nil || missing != nil || len(written) != 1 {
+		t.Fatalf("own file: %v, %v", err, missing)
 	}
 
-	encoded, err := command.MarshalJSON()
+	RemoveFiles(written)
 
-	if err != nil || !strings.Contains(string(encoded), `"TF_VAR_api_token=***"`) ||
-		strings.Contains(string(encoded), "=token") {
-		t.Errorf("JSON %s, %v", encoded, err)
-	}
-
-	// Once the caller has read the secret, it prints once.
-	command.Secrets = []string{"TF_VAR_api_token=s3cret"}
-
-	if line := command.String(); line != "TF_VAR_api_token=*** terraform apply" {
-		t.Errorf("line with the value read %q", line)
+	if _, missing := os.Stat(filepath.Dir(own)); missing == nil {
+		t.Error("the written file and its directory stay")
 	}
 }

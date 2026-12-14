@@ -49,7 +49,10 @@ func newRoot(app *App) *cobra.Command {
 	root.SetFlagErrorFunc(asUsageError)
 
 	flags := root.PersistentFlags()
-	flags.StringVarP(&app.env, "env", "e", "", "select a configured environment; without it, local")
+	flags.VarP(
+		&onceValue{target: &app.env, option: "--env"}, "env", "e",
+		"select a configured environment; without it, local",
+	)
 	flags.StringVarP(&app.output, "output", "o", "text", "output format: text or json")
 	flags.BoolVarP(&app.plan, "plan", "n", false, "show the commands without running them")
 	flags.BoolVarP(&app.verbose, "verbose", "v", false,
@@ -353,3 +356,35 @@ Options
 Global options
 {{.InheritedFlags.FlagUsages | trimTrailingWhitespaces}}{{end}}
 `
+
+// onceValue is a string option that may be given once. A second, different
+// value is refused instead of replacing the first: a command must not run
+// in another environment than the one that the reader sees first.
+type onceValue struct {
+	target *string
+	option string
+	set    bool
+}
+
+func (value *onceValue) String() string {
+	if value.target == nil {
+		return ""
+	}
+
+	return *value.target
+}
+
+func (value *onceValue) Type() string { return "string" }
+
+func (value *onceValue) Set(text string) error {
+	if value.set && *value.target != text {
+		return fmt.Errorf(
+			"%s is given twice, with %q and %q; select one",
+			value.option, *value.target, text,
+		)
+	}
+
+	*value.target, value.set = text, true
+
+	return nil
+}

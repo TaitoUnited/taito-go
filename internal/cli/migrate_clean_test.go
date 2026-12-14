@@ -237,6 +237,26 @@ func TestMigrateCleanProject(t *testing.T) {
 		t.Fatalf("check with --accept: %v\n%s", out.err, out.stdout)
 	}
 
+	// A taito.yaml that lost its environments and its database differs: the
+	// check compares what taito-config.sh had, not only what is left.
+	if err := os.WriteFile(target, []byte("version: 1\nname: other\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out = taito("config", "migrate", "--no-user-config", "--check")
+
+	if report := flat(out.stdout); !errors.As(out.err, &status1) || status1 != 1 ||
+		!strings.Contains(report, "prod/environments/prod") ||
+		!strings.Contains(report, "dev/environments/dev") ||
+		!strings.Contains(report, "local/databases/db_database_name") ||
+		!strings.Contains(report, "local/project/name") {
+		t.Fatalf("check of an emptied taito.yaml: %v\n%s", out.err, out.stdout)
+	}
+
+	if err := os.WriteFile(target, []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	// Marking a decision as done takes it off the list; an item about a
 	// file stays until the file is fixed.
 	marked := strings.Replace(

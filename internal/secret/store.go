@@ -256,7 +256,7 @@ func (store AWSStore) Delete(ctx context.Context, namespace, name string) error 
 		return err
 	}
 
-	return store.Client.Delete(ctx, key)
+	return store.Client.DeleteWithMethod(ctx, key)
 }
 
 // FileStore keeps the values of an environment as files in

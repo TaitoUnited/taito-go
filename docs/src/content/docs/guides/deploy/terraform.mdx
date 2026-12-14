@@ -263,6 +263,15 @@ after the files of `backendConfigs`. Values are strings, numbers or booleans.
 A relative path, such as the `path` of a `local` backend, is relative to the
 module directory, as Terraform reads it.
 
+A credential does not go in `backend`: the settings are arguments of
+`terraform init`, which a plan prints. Taito refuses settings such as
+`password`, `access_key` and `sas_token`. Give them with the environment
+variables of the backend, such as `AWS_SECRET_ACCESS_KEY` or `ARM_ACCESS_KEY`.
+
+With a backend, a step with `action: output` runs `terraform init` first, so
+that it reads the outputs of the selected environment and not those of the
+environment that was initialized last.
+
 ## Render a variables file
 
 A module with many settings can keep them in YAML files that read the
@@ -314,6 +323,10 @@ render:
   files: [scripts/terraform.yaml]
   output: scripts/terraform-merged.json.tmp
 ```
+
+The path must not exist: Taito writes the file for the command and removes it
+afterwards, so it refuses to replace a file that is there. The path stays
+inside the project, also through symbolic links.
 
 ```hcl
 locals {

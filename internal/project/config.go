@@ -308,7 +308,7 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 	document, err := readDocument(bytes.NewReader(data))
 
 	if err != nil {
-		return File{}, fmt.Errorf("%s: %w", path, err)
+		return File{}, source{path: path}.report(err)
 	}
 
 	file := File{
@@ -1108,6 +1108,20 @@ func (task Task) validate(name string) error {
 		if seen[variable] {
 			return fmt.Errorf("task %q lists %s in both secretEnv and secretRefs", name, variable)
 		}
+
+		seen[variable] = true
+	}
+
+	// A secret must not replace a value that Taito gives the task, such as
+	// TAITO_ENV or the connection settings of a database.
+	for _, variable := range slices.Sorted(maps.Keys(seen)) {
+		if strings.HasPrefix(strings.ToUpper(variable), TaitoPrefix) {
+			return fmt.Errorf(
+				"task %q: the variable %s of secretEnv or secretRefs starts with %s, "+
+					"which is reserved for the values that Taito provides",
+				name, variable, TaitoPrefix,
+			)
+		}
 	}
 
 	if task.WorkingDirectory != "" &&
@@ -1168,7 +1182,68 @@ func readDocument(input io.Reader) (*yaml.Node, error) {
 		return nil, errors.New("expected a single YAML document")
 	}
 
+	if err := checkDocument(&document, nil, 0); err != nil {
+		return nil, err
+	}
+
 	return dereference(document.Content[0]), nil
+}
+
+// documentDepth is how deep a configuration may nest, aliases followed.
+const documentDepth = 100
+
+// checkDocument refuses what the readers of a document must not meet: an
+// alias that contains itself, which they would follow without end, and a
+// mapping with a key twice, of which a merge would silently keep the last.
+// It runs on every document, before anything merges or reads it.
+func checkDocument(node *yaml.Node, visiting []*yaml.Node, depth int) error {
+	if node == nil {
+		return nil
+	}
+
+	if depth > documentDepth {
+		return positioned(
+			node, fmt.Errorf("the configuration nests deeper than %d levels", documentDepth),
+		)
+	}
+
+	if node.Kind == yaml.AliasNode {
+		if slices.Contains(visiting, node.Alias) {
+			return positioned(node, fmt.Errorf("the alias *%s contains itself", node.Value))
+		}
+
+		return checkDocument(node.Alias, visiting, depth+1)
+	}
+
+	if node.Kind == yaml.MappingNode {
+		lines := map[string]int{}
+
+		for index := 0; index+1 < len(node.Content); index += 2 {
+			key := node.Content[index]
+
+			if key.Kind != yaml.ScalarNode || key.Value == "<<" {
+				continue
+			}
+
+			if first, found := lines[key.Value]; found {
+				return positioned(
+					key, fmt.Errorf("mapping key %q already defined at line %d", key.Value, first),
+				)
+			}
+
+			lines[key.Value] = key.Line
+		}
+	}
+
+	visiting = append(visiting, node)
+
+	for _, child := range node.Content {
+		if err := checkDocument(child, visiting, depth+1); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // Directory returns the nearest directory from dir up with a project

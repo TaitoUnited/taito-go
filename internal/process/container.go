@@ -659,6 +659,8 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		wrapped.Label = label(command.Arguments[0], command.Arguments[1:])
 	}
 
+	wrapped.sensitive = command.sensitive
+
 	return wrapped, nil
 }
 

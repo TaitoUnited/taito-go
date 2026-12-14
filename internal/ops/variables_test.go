@@ -167,11 +167,14 @@ func TestTerraformGetsVariablesBackendAndRenderedValues(t *testing.T) {
 		}
 	}
 
-	// output reads the state only: no variables, no rendered file.
+	// output reads the state only: no variables, no rendered file. With a
+	// backend it selects the backend of the environment first.
 	commands, err = Terraform(config, "main", "output", "")
 
-	if err != nil || len(commands) != 1 || commands[0].Environment != nil ||
-		commands[0].Inherited != nil || commands[0].Files != nil {
+	if err != nil || len(commands) != 2 ||
+		!strings.Contains(commands[0].String(), "terraform init -reconfigure") ||
+		!strings.Contains(commands[0].String(), "-backend-config=prefix=shop/dev") ||
+		commands[1].Environment != nil || commands[1].Inherited != nil || commands[1].Files != nil {
 		t.Errorf("output %+v, %v", commands, err)
 	}
 

@@ -56,6 +56,11 @@ func (app *App) databaseCommand() *cobra.Command {
 				// The client options of connect come after --, which Cobra
 				// removed: Parse takes them after it.
 				before, options, dashed := splitAtDash(cmd, args)
+
+				if len(before) == 0 {
+					return asUsageError(cmd, fmt.Errorf("name the database before --"))
+				}
+
 				rest := slices.Clone(before[1:])
 
 				if dashed {
@@ -390,8 +395,23 @@ func (app *App) throughProxy(
 	address := net.JoinHostPort(host, port)
 
 	if db.RemoteProxy() == "" || !onThisComputer(host) ||
-		os.Getenv(database.ProxyActive) == "true" ||
-		listening(address) {
+		os.Getenv(database.ProxyActive) == "true" {
+		return run(ctx)
+	}
+
+	// An open port is taken as the proxy of the database, as that of
+	// 'database proxy' in another terminal is. Taito cannot tell where it
+	// leads, so it says that it did not start it: a proxy of another
+	// environment that was left running on the same port leads there.
+	if listening(address) {
+		if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: fmt.Sprintf(
+			"Port %s is open already: using what listens there as the proxy of database %q (%s). "+
+				"Stop it first if it is the proxy of another environment.",
+			address, alias, config.Environment,
+		)}); err != nil {
+			return err
+		}
+
 		return run(ctx)
 	}
 
@@ -514,6 +534,13 @@ func waitForPort(ctx context.Context, address string) error {
 
 func (app *App) migrateCommand() *cobra.Command {
 	action := func(use, short, example string) *cobra.Command {
+		var yes bool
+
+		// Revert and rebase remove changes, so they ask first when a task
+		// runs them in a remote environment. Sqitch asks by itself.
+		name, _, _ := strings.Cut(use, " ")
+		removes := name == "revert" || name == "rebase"
+
 		return app.command(spec{
 			use:         use,
 			short:       short,
@@ -521,6 +548,12 @@ func (app *App) migrateCommand() *cobra.Command {
 			args:        cobra.MinimumNArgs(1),
 			passthrough: true,
 			plan:        true,
+			flags: func(flags *pflag.FlagSet) {
+				if removes {
+					flags.BoolVar(&yes, "yes", false,
+						"run the task of migrate."+name+" in a remote environment without asking")
+				}
+			},
 			targets: targetsWhere(
 				func(config project.Effective) map[string]project.Database { return config.Databases },
 				func(db project.Database) bool {
@@ -528,7 +561,7 @@ func (app *App) migrateCommand() *cobra.Command {
 				},
 			),
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
-				return app.runMigration(cmd, config, args[0], args[1:])
+				return app.runMigration(cmd, config, args[0], args[1:], !removes || yes)
 			},
 		})
 	}
@@ -633,6 +666,7 @@ func (app *App) runMigration(
 	config project.Effective,
 	alias string,
 	options []string,
+	confirmed bool,
 ) error {
 	operation := cmd.Name()
 	db, ok := config.Databases[alias]
@@ -642,6 +676,15 @@ func (app *App) runMigration(
 	}
 
 	if task := db.Migrate[operation]; task != "" {
+		if !confirmed && !app.plan && config.Environment != project.LocalEnvironment {
+			if err := app.confirmChange(cmd, fmt.Sprintf(
+				"Run task %q, the %s of the migrations of database %q (%s)",
+				task, operation, db.Name, config.Environment,
+			)); err != nil {
+				return err
+			}
+		}
+
 		return app.runMigrationTask(cmd, config, alias, task, options)
 	}
 

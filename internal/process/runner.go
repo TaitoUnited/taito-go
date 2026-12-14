@@ -137,11 +137,14 @@ func RunEach(
 }
 
 // runWithFiles runs command with its Files in place: it writes them
-// first and removes them afterwards, also when the command fails.
+// first and removes those that it wrote afterwards, also when the command
+// fails. A file that it did not write stays.
 func runWithFiles(ctx context.Context, runner Runner, command Command, streams IO) error {
-	defer RemoveFiles(command.Files)
+	written, err := WriteFiles(command.Files)
 
-	if err := WriteFiles(command.Files); err != nil {
+	defer RemoveFiles(written)
+
+	if err != nil {
 		return err
 	}
 
@@ -149,11 +152,24 @@ func runWithFiles(ctx context.Context, runner Runner, command Command, streams I
 }
 
 // WriteFiles writes files, each readable by the user only, with the
-// directories that they need.
-func WriteFiles(files []File) error {
+// directories that they need, and returns the ones that it wrote, also
+// with an error. It refuses a file outside its Root, and an Exclusive
+// file that exists.
+func WriteFiles(files []File) ([]File, error) {
+	var written []File
+
 	for _, file := range files {
+		if err := file.check(); err != nil {
+			return written, err
+		}
+
 		if err := os.MkdirAll(filepath.Dir(file.Path), 0o700); err != nil {
-			return fmt.Errorf("prepare the directory of %s: %w", file.Path, err)
+			return written, fmt.Errorf("prepare the directory of %s: %w", file.Path, err)
+		}
+
+		// The directories may have been links that were not there before.
+		if err := file.check(); err != nil {
+			return written, err
 		}
 
 		err := fsutil.WriteAtomic(file.Path, 0o600, func(out io.Writer) error {
@@ -162,8 +178,60 @@ func WriteFiles(files []File) error {
 		})
 
 		if err != nil {
-			return fmt.Errorf("write %s: %w", file.Path, err)
+			return written, fmt.Errorf("write %s: %w", file.Path, err)
 		}
+
+		written = append(written, file)
+	}
+
+	return written, nil
+}
+
+// check refuses a file that is outside its Root once symbolic links are
+// followed, and an Exclusive file that exists.
+func (file File) check() error {
+	if file.Exclusive {
+		if _, err := os.Lstat(file.Path); err == nil {
+			return fmt.Errorf(
+				"%s exists: Taito writes this file for the command and removes it afterwards, "+
+					"so it does not replace a file that is there; remove it or choose another path",
+				file.Path,
+			)
+		}
+	}
+
+	if file.Root == "" {
+		return nil
+	}
+
+	root, err := filepath.EvalSymlinks(file.Root)
+
+	if err != nil {
+		return fmt.Errorf("resolve %s: %w", file.Root, err)
+	}
+
+	// The deepest directory above the file that exists.
+	directory := filepath.Dir(file.Path)
+
+	for {
+		resolved, err := filepath.EvalSymlinks(directory)
+
+		if err == nil {
+			directory = resolved
+			break
+		}
+
+		parent := filepath.Dir(directory)
+
+		if parent == directory {
+			return fmt.Errorf("resolve the directory of %s: %w", file.Path, err)
+		}
+
+		directory = parent
+	}
+
+	if relative, err := filepath.Rel(root, directory); err != nil || !filepath.IsLocal(relative) {
+		return fmt.Errorf("%s is outside %s once symbolic links are followed", file.Path, file.Root)
 	}
 
 	return nil
@@ -360,6 +428,10 @@ func (runner Exec) Run(ctx context.Context, command Command, streams IO) error {
 
 	cmd.Stdout, cmd.Stderr = streams.Stdout, streams.Stderr
 
+	if len(command.sensitive) > 0 && streams.Stderr != nil {
+		cmd.Stderr = redactingWriter{streams.Stderr, command}
+	}
+
 	return runner.supervise(ctx, command, cmd, nil)
 }
 
@@ -372,6 +444,10 @@ func (runner Exec) Output(ctx context.Context, command Command, stderr io.Writer
 
 	if stderr != nil {
 		cmd.Stderr = stderr
+
+		if len(command.sensitive) > 0 {
+			cmd.Stderr = redactingWriter{stderr, command}
+		}
 	} else {
 		cmd.Stderr = &captured
 	}
@@ -555,7 +631,7 @@ func (child *supervised) result(
 		failure := &Error{Command: command, Err: err}
 
 		if captured != nil {
-			failure.Stderr = captured.Bytes()
+			failure.Stderr = command.redact(captured.Bytes())
 		}
 
 		if child.received != nil {

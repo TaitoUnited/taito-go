@@ -197,6 +197,11 @@ start, and the command connects to `host` directly:
 # Proxy          none: host acme-database is not this computer, so a Cloud SQL proxy does not start
 ```
 
+When the port is open already, the command uses what listens there and says
+so on stderr. Taito cannot tell where an open port leads: stop a proxy of
+another environment before you run a command against this one, or give each
+environment a port of its own in `databases.NAME.port`.
+
 Run `taito-go database proxy --plan app` to see the proxy command itself.
 
 ## Keep a proxy open

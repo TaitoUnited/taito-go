@@ -175,7 +175,19 @@ func TestAWSDeleteRemovesValueAndMethod(t *testing.T) {
 	runner.On("aws", "--region", "r", "ssm", "delete-parameter", "--name", "/l/n/a.b.METHOD").
 		Fails(254, "ParameterNotFound")
 
-	if err := awsStore(runner, true).Delete(ctx, "/l/n/a.b"); err != nil || len(runner.Calls) != 2 {
+	// The store of the compatibility runtime wrote both parameters.
+	if err := awsStore(runner, true).DeleteWithMethod(ctx, "/l/n/a.b"); err != nil ||
+		len(runner.Calls) != 2 {
 		t.Fatalf("delete: %v, %q", err, runner.Lines())
+	}
+
+	// A native secret is one parameter: another name is not its own.
+	runner = &processtest.Runner{}
+
+	if err := awsStore(runner, true).Delete(ctx, "/l/n/a.b"); err != nil ||
+		!slices.Equal(
+			runner.Lines(), []string{"aws --region r ssm delete-parameter --name /l/n/a.b"},
+		) {
+		t.Fatalf("native delete: %v, %q", err, runner.Lines())
 	}
 }

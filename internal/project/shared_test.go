@@ -200,3 +200,95 @@ environments:
 		}
 	}
 }
+
+func markedConfig(t *testing.T, text, environment string) Effective {
+	t.Helper()
+
+	file, err := parseConfig([]byte(text))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := file.Resolve(environment)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	file.MarkShared(&config)
+
+	return config
+}
+
+// An override of the user leaves local on the database of the base.
+func TestMarkSharedReadsACredentialOverrideAsInherited(t *testing.T) {
+	config := markedConfig(t, `version: 1
+databases:
+  app: {dialect: postgres, host: prod.example, name: demo}
+environments:
+  prod: {}
+  local:
+    databases:
+      app: {user: localuser}
+`, "local")
+
+	if db := config.Databases["app"]; !db.Inherited || db.SharedWith != "prod" {
+		t.Errorf("inherited %t, shared with %q", db.Inherited, db.SharedWith)
+	}
+
+	config = markedConfig(t, `version: 1
+databases:
+  app: {dialect: postgres, host: prod.example, name: demo}
+environments:
+  prod: {}
+  local:
+    databases:
+      app: {host: localhost}
+`, "local")
+
+	if db := config.Databases["app"]; db.Inherited || db.SharedWith != "" {
+		t.Errorf("own host: inherited %t, shared with %q", db.Inherited, db.SharedWith)
+	}
+}
+
+// Two names of one secret or database are one secret or database.
+func TestMarkSharedComparesLocationsAcrossAliases(t *testing.T) {
+	config := markedConfig(t, `version: 1
+environments:
+  dev:
+    secrets:
+      old: {file: {path: shared}}
+    databases:
+      one: {dialect: postgres, host: db.example, name: shop}
+  prod:
+    secrets:
+      live: {file: {path: shared}}
+    databases:
+      two: {dialect: postgres, host: db.example, name: shop}
+`, "dev")
+
+	if ref := config.Secrets["old"]; ref.SharedWith != "prod" {
+		t.Errorf("secret shared with %q", ref.SharedWith)
+	}
+
+	if db := config.Databases["one"]; db.SharedWith != "prod" {
+		t.Errorf("database shared with %q", db.SharedWith)
+	}
+}
+
+// A pattern has a sample although environments by name take its first ones.
+func TestSamplesPassNamedEnvironments(t *testing.T) {
+	config := markedConfig(t, `version: 1
+environments:
+  pr-1: {}
+  pr-2: {}
+  pr-*:
+    secrets:
+      token: {file: {path: shared}}
+`, "pr-3")
+
+	if ref := config.Secrets["token"]; ref.SharedWith != "pr-*" {
+		t.Errorf("shared with %q", ref.SharedWith)
+	}
+}

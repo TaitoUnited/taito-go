@@ -131,8 +131,8 @@ func (client Client) LoginToRegistry(ctx context.Context, host string) error {
 		Runner:    client.Runner,
 		Streams:   client.Streams,
 	}
-	login := docker.Command("login", "--username", "AWS", "--password-stdin", host)
-	login.Stdin = strings.NewReader(password + "\n")
+	login := docker.Command("login", "--username", "AWS", "--password-stdin", host).
+		WithSecretInput([]byte(password + "\n"))
 
 	return docker.RunCommand(ctx, login)
 }

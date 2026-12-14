@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -482,6 +483,15 @@ func (app *App) runWorkflow(
 			preflights,
 		)
 		processes.Plugins = planned
+		processes.Tasks = workflowTasks(tasks)
+
+		// A secret in a file is deleted without a process.
+		for _, item := range deleted {
+			if ref := config.Secrets[item.alias]; ref.File != nil {
+				processes.After = append(processes.After, fmt.Sprintf(
+					"delete the file %s of secret %q", ref.File.Path, item.alias))
+			}
+		}
 
 		for _, item := range unplaced {
 			processes.Plugins = append(processes.Plugins, planPlugin{
@@ -498,6 +508,28 @@ func (app *App) runWorkflow(
 		}
 
 		return app.writePlan(processes)
+	}
+
+	// A dry run drops no database and deletes no secret: it names them.
+	if options.dryRun && (len(dropped) > 0 || len(deleted) > 0) {
+		var would []string
+
+		if len(dropped) > 0 {
+			would = append(would, "drop the databases "+quotedNames(config, dropped))
+		}
+
+		if len(deleted) > 0 {
+			would = append(would, "delete the secrets "+quotedAliases(deleted))
+		}
+
+		if err := ui.Write(app.Stderr, ui.Status{
+			Tone: ui.Warn,
+			Text: "Dry run: would " + strings.Join(would, " and ") + ".",
+		}); err != nil {
+			return err
+		}
+
+		dropped, deleted = nil, nil
 	}
 
 	if app.jsonOutput() {
@@ -546,7 +578,10 @@ func (app *App) runWorkflow(
 			cmd,
 			config,
 			commands,
-			workflowRun{tasks, secrets, steps, preflights, deleted, dropped, options.databaseUsers},
+			workflowRun{
+				tasks, secrets, steps, preflights, deleted, dropped,
+				options.databaseUsers, options.dryRun,
+			},
 		)
 	}))
 }
@@ -565,6 +600,9 @@ type workflowRun struct {
 	// which may hold their passwords, and dropUsers drops their users too.
 	dropped   []string
 	dropUsers bool
+	// dryRun tells that the run changes nothing, so it drops and deletes
+	// nothing whatever the lists hold.
+	dryRun bool
 }
 
 // hookedRun runs the services and before hooks of the command, then run,
@@ -701,6 +739,10 @@ func (app *App) runWorkflowSteps(
 
 	if err != nil {
 		return err
+	}
+
+	if run.dryRun {
+		return nil
 	}
 
 	if err := app.dropDatabases(cmd.Context(), config, run.dropped, run.dropUsers); err != nil {

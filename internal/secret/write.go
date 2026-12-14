@@ -1,7 +1,6 @@
 package secret
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,8 +46,7 @@ func (client Kubernetes) patch(ctx context.Context, name string, data any) error
 		return err
 	}
 
-	patch := client.PatchCommand(name)
-	patch.Stdin = bytes.NewReader(payload)
+	patch := client.PatchCommand(name).WithSecretInput(payload)
 	_, err = client.tool().OutputCommand(ctx, patch)
 
 	return err
@@ -89,8 +87,7 @@ func (client Kubernetes) create(ctx context.Context, name string, values map[str
 		return err
 	}
 
-	create := tool.Command("create", "--filename=-")
-	create.Stdin = bytes.NewReader(payload)
+	create := tool.Command("create", "--filename=-").WithSecretInput(payload)
 	_, err = tool.OutputCommand(ctx, create)
 
 	switch {
@@ -196,8 +193,7 @@ func (client Google) Write(ctx context.Context, id string, data []byte, create b
 
 	tool := client.tool()
 	run := func(args ...string) error {
-		command := tool.Command(args...)
-		command.Stdin = bytes.NewReader(data)
+		command := tool.Command(args...).WithSecretInput(data)
 		_, err := tool.OutputCommand(ctx, command)
 
 		return err

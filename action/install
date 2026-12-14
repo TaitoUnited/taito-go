@@ -88,10 +88,13 @@ fi
 
 # github_cli runs gh against github.com with the token, and with no other
 # configuration of gh that the runner may have.
-github_cli() {
-  env -u GH_HOST -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN GH_TOKEN="${token}" GH_PROMPT_DISABLED=1 \
-    GH_NO_UPDATE_NOTIFIER=1 gh "$@"
-}
+# The token goes to gh in its environment, set by the shell itself: as an
+# argument of env it would show in the process list.
+github_cli() (
+  unset GH_HOST GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
+  export GH_TOKEN="${token}" GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1
+  gh "$@"
+)
 curl_options=(--fail --silent --show-error --location --retry 3 --connect-timeout 30)
 
 case ${base_url} in

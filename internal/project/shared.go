@@ -60,16 +60,28 @@ func (file File) MarkShared(config *Effective) {
 			continue
 		}
 
+		// By location, whatever the other environment calls it: two
+		// names of one secret or database are one secret or database.
+		theirSecrets := map[string]bool{}
+
+		for _, theirs := range other.Secrets {
+			theirSecrets[secretLocation(other, theirs)] = true
+		}
+
 		for alias, ref := range config.Secrets {
-			if theirs, found := other.Secrets[alias]; found &&
-				secretLocation(*config, ref) == secretLocation(other, theirs) {
+			if location := secretLocation(*config, ref); location != "" && theirSecrets[location] {
 				secrets[alias] = append(secrets[alias], sample.Entry)
 			}
 		}
 
+		theirDatabases := map[string]bool{}
+
+		for _, theirs := range other.Databases {
+			theirDatabases[databaseLocation(other, theirs)] = true
+		}
+
 		for alias, db := range config.Databases {
-			if theirs, found := other.Databases[alias]; found &&
-				databaseLocation(*config, db) == databaseLocation(other, theirs) {
+			if theirDatabases[databaseLocation(*config, db)] {
 				databases[alias] = append(databases[alias], sample.Entry)
 			}
 		}
@@ -87,11 +99,25 @@ func (file File) MarkShared(config *Effective) {
 	}
 
 	for alias, db := range config.Databases {
-		key, complete := walk(overlay, []string{"databases", alias})
-		db.Inherited = !complete || key == nil
+		db.Inherited = !setsDatabaseLocation(overlay, alias)
 		db.SharedWith = strings.Join(databases[alias], ", ")
 		config.Databases[alias] = db
 	}
+}
+
+// setsDatabaseLocation tells whether overlay, the overrides of an
+// environment, sets where the database with the alias is: its host, port,
+// name, dialect or proxy. An override of another setting, such as the
+// user, leaves the environment on the database of the base.
+func setsDatabaseLocation(overlay *yaml.Node, alias string) bool {
+	for _, field := range []string{"host", "port", "name", "dialect", "proxy"} {
+		if key, complete := walk(overlay, []string{"databases", alias, field}); complete &&
+			key != nil {
+			return true
+		}
+	}
+
+	return false
 }
 
 // setsSecretDefaults tells whether overlay, the overrides of an

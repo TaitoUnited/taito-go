@@ -1,7 +1,6 @@
 package secret
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -43,8 +42,8 @@ func (client AWS) input(ctx context.Context, parameters any, args ...string) err
 	}
 
 	tool := client.Client.Tool()
-	command := tool.Command(append(args, "--cli-input-json", "file:///dev/stdin")...)
-	command.Stdin = bytes.NewReader(data)
+	command := tool.Command(append(args, "--cli-input-json", "file:///dev/stdin")...).
+		WithSecretInput(data)
 	_, err = tool.OutputCommand(ctx, command)
 
 	return err
@@ -358,12 +357,28 @@ func (client AWS) DeleteCommand(key string) process.Command {
 	return client.Client.Tool().Command("secretsmanager", "delete-secret", "--secret-id", key)
 }
 
-// Delete removes key and its method. A Secrets Manager secret is kept for
-// the default recovery window, so that a destroyed environment can be
-// recovered; Write restores it when the environment is applied again.
+// Delete removes key, and nothing else: a parameter of another name is
+// not this secret's. A Secrets Manager secret is kept for the default
+// recovery window, so that a destroyed environment can be recovered; Write
+// restores it when the environment is applied again.
 func (client AWS) Delete(ctx context.Context, key string) error {
+	return client.delete(ctx, key)
+}
+
+// DeleteWithMethod removes key and the KEY.METHOD parameter that Write
+// stores beside a parameter of SSM Parameter Store, for the store of the
+// compatibility runtime, which wrote both.
+func (client AWS) DeleteWithMethod(ctx context.Context, key string) error {
 	if client.SSM {
-		for _, name := range []string{key, key + methodSuffix} {
+		return client.delete(ctx, key, key+methodSuffix)
+	}
+
+	return client.delete(ctx, key)
+}
+
+func (client AWS) delete(ctx context.Context, keys ...string) error {
+	if client.SSM {
+		for _, name := range keys {
 			if _, err := client.output(
 				ctx, "ssm", "delete-parameter", "--name", name,
 			); err != nil && !notFound(err) {
@@ -373,6 +388,8 @@ func (client AWS) Delete(ctx context.Context, key string) error {
 
 		return nil
 	}
+
+	key := keys[0]
 
 	if _, err := client.output(
 		ctx, "secretsmanager", "delete-secret", "--secret-id", key,

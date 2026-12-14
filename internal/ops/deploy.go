@@ -91,7 +91,24 @@ func Terraform(
 
 		command, err := request.Action(operation, options)
 
-		return []process.Command{command}, err
+		if err != nil || len(backend) == 0 || files.State != "" {
+			return []process.Command{command}, err
+		}
+
+		// With a backend the outputs are those of the backend of the last
+		// init, which may be another environment's: the directory is one
+		// for all of them. So the backend of this environment is selected
+		// first, as before an apply.
+		commands, err := request.Initialize(true, false)
+
+		if err != nil {
+			return nil, err
+		}
+
+		// As for a dry run: the init of a read must not migrate state.
+		commands[0].Environment = []string{"TF_CLI_ARGS=", "TF_CLI_ARGS_init="}
+
+		return append(commands, command), nil
 	}
 
 	environment, err := terraformVariables(config, alias, module, imageTag)
@@ -119,6 +136,8 @@ func Terraform(
 			return nil, fmt.Errorf("deployments.terraform.%s.render: %w", alias, err)
 		}
 
+		// A path that the project chose is not replaced when it exists.
+		file.Exclusive = settings.Output != ""
 		rendered = []process.File{file}
 	}
 

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -60,6 +61,12 @@ type processPlan struct {
 	Before   []planBefore      `json:"before,omitempty"`
 	Workflow string            `json:"workflow,omitempty"`
 	Steps    []process.Command `json:"steps"`
+	// Tasks are the secrets that the task steps of a workflow get: names
+	// and file names, never values.
+	Tasks []workflowTask `json:"tasks,omitempty"`
+	// After is what the command does after the steps without a process,
+	// such as deleting the file of a secret.
+	After []string `json:"after,omitempty"`
 	// Command is the command whose hooks the plugins are, for the text
 	// plan.
 	Command string `json:"-"`
@@ -76,6 +83,39 @@ func newProcessPlan(
 		InheritedVariables: inheritedVariables(steps), DockerHost: dockerHost(steps), Steps: steps,
 		Rendered: renderedFiles(steps),
 	}
+}
+
+// workflowTask is what a task step of a workflow gets of secrets: the
+// variables of secretEnv, the references of secretRefs by variable, and
+// the files of secretFiles by file name.
+type workflowTask struct {
+	// Step is the index of the step of the task, from 0.
+	Step        int               `json:"step"`
+	Task        string            `json:"task"`
+	SecretEnv   []string          `json:"secretEnv,omitempty"`
+	SecretRefs  map[string]string `json:"secretRefs,omitempty"`
+	SecretFiles map[string]string `json:"secretFiles,omitempty"`
+}
+
+// workflowTasks lists the secrets of the tasks of a workflow, in the order of
+// their steps. A task without secrets is left out.
+func workflowTasks(tasks map[int]taskPlan) []workflowTask {
+	var planned []workflowTask
+
+	for _, index := range slices.Sorted(maps.Keys(tasks)) {
+		task := tasks[index]
+
+		if len(task.secretEnv) == 0 && len(task.secretRefs) == 0 && len(task.secretFiles) == 0 {
+			continue
+		}
+
+		planned = append(planned, workflowTask{
+			Step: index, Task: task.name, SecretEnv: task.secretEnv,
+			SecretRefs: task.secretRefs, SecretFiles: task.secretFiles,
+		})
+	}
+
+	return planned
 }
 
 // planRendered is a values file that a plan renders: where it is written
@@ -244,6 +284,22 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 		)
 	}
 
+	for _, task := range plan.Tasks {
+		label := fmt.Sprintf("# Task %s (step %d)", task.Task, task.Step+1)
+
+		for _, name := range task.SecretEnv {
+			header.line(label, "secret variable "+name+" (value not shown)")
+		}
+
+		for _, name := range sortedKeys(task.SecretRefs) {
+			header.line(label, "secret ref "+name+" → "+task.SecretRefs[name])
+		}
+
+		for _, name := range sortedKeys(task.SecretFiles) {
+			header.line(label, "secret file "+name+" ← "+task.SecretFiles[name])
+		}
+	}
+
 	if err := header.flush(); err != nil {
 		return err
 	}
@@ -254,6 +310,15 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 
 	for _, step := range plan.Steps {
 		if err := writePlanStep(out, step); err != nil {
+			return err
+		}
+	}
+
+	for _, after := range plan.After {
+		text := newReport(out)
+		text.text("# After the steps: " + after)
+
+		if err := text.flush(); err != nil {
 			return err
 		}
 	}

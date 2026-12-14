@@ -5,6 +5,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -283,6 +284,9 @@ type Sample struct {
 	Name, Entry string
 }
 
+// sampleAttempts is how many names Samples tries for a pattern.
+const sampleAttempts = 1000
+
 // Samples lists the environments that taito.yaml defines by name, sorted,
 // then a sample name for each pattern, such as pr-1 for pr-*, so that
 // what enumerates the environments of a project covers the pattern
@@ -298,8 +302,12 @@ func (file File) Samples(avoid string) []Sample {
 	for _, pattern := range file.Patterns() {
 		prefix := strings.TrimSuffix(pattern, "*")
 
-		for _, suffix := range []string{"1", "2"} {
-			if name := prefix + suffix; name != avoid && file.PatternOf(name) == pattern {
+		// The first name that the pattern itself resolves: an environment
+		// defined by name, such as pr-1, does not stand for the pattern.
+		for suffix := 1; suffix <= sampleAttempts; suffix++ {
+			name := prefix + strconv.Itoa(suffix)
+
+			if name != avoid && file.PatternOf(name) == pattern {
 				samples = append(samples, Sample{Name: name, Entry: pattern})
 				break
 			}

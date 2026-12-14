@@ -4,6 +4,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -413,11 +416,20 @@ func (app *App) confirmCompose(
 	config project.Effective,
 	request compose.Request,
 ) error {
-	if config.Compose == nil || config.Compose.Host == "" {
+	where := ""
+
+	switch engine := remoteDockerEngine(os.Getenv("DOCKER_HOST")); {
+	case config.Compose != nil && config.Compose.Host != "":
+		where = config.Environment + " on " + config.Compose.Host
+	case engine != "":
+		// A local command on the engine of another computer, which the
+		// shell selected: it is asked about like a server.
+		where = fmt.Sprintf("%s on the Docker engine %s, which DOCKER_HOST selects",
+			config.Environment, engine)
+	default:
 		return nil
 	}
 
-	where := config.Environment + " on " + config.Compose.Host
 	change := ""
 
 	switch {
@@ -444,6 +456,35 @@ func (app *App) confirmCompose(
 	}
 
 	return app.confirmChange(cmd, change)
+}
+
+// remoteDockerEngine returns host when it is the Docker engine of another
+// computer: an ssh:// address, or a tcp:// address that is not this
+// computer. A socket, and an engine on a loopback address, are local.
+func remoteDockerEngine(host string) string {
+	address, err := url.Parse(host)
+
+	if err != nil || host == "" {
+		return ""
+	}
+
+	switch address.Scheme {
+	case "ssh":
+		return host
+	case "tcp", "http", "https":
+		name := address.Hostname()
+
+		if ip := net.ParseIP(
+			name,
+		); name == "localhost" || name == "" ||
+			ip != nil && ip.IsLoopback() {
+			return ""
+		}
+
+		return host
+	}
+
+	return ""
 }
 
 // composeVariables returns the variables of Docker Compose for config, and

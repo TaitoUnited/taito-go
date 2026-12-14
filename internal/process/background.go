@@ -97,37 +97,50 @@ func (background *Background) Err() error {
 }
 
 // Stop sends SIGTERM to the command's process group, then SIGKILL when the
-// command has not exited after grace, and waits until it has exited.
+// group has not exited after grace, and waits until the command has exited.
+// The group is more than the command: a helper that the command started
+// and that outlives it, such as a proxy behind a wrapper script, is
+// stopped too, also when the command had exited already.
 func (background *Background) Stop(grace time.Duration) {
-	select {
-	case <-background.done:
-		return
-	default:
-	}
-
 	group := -background.cmd.Process.Pid
-	_ = syscall.Kill(group, syscall.SIGTERM)
-	timer := time.NewTimer(grace)
+	deadline := time.Now().Add(grace)
 
-	defer timer.Stop()
-
-	select {
-	case <-background.done:
-	case <-timer.C:
-		_ = syscall.Kill(group, syscall.SIGKILL)
-
+	if !groupAlive(group) {
 		<-background.done
-
-		// Killing a docker client leaves its container running.
-		if name := background.command.containerName; name != "" {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-
-			defer cancel()
-
-			_ = exec.CommandContext(ctx, background.command.Arguments[0], "rm", "--force", name).
-				Run()
-		}
+		return
 	}
+
+	_ = syscall.Kill(group, syscall.SIGTERM)
+
+	for groupAlive(group) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	if !groupAlive(group) {
+		<-background.done
+		return
+	}
+
+	_ = syscall.Kill(group, syscall.SIGKILL)
+
+	<-background.done
+
+	// Killing a docker client leaves its container running.
+	if name := background.command.containerName; name != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+
+		defer cancel()
+
+		_ = exec.CommandContext(ctx, background.command.Arguments[0], "rm", "--force", name).
+			Run()
+	}
+}
+
+// groupAlive reports whether the process group still has a process. The
+// command is reaped once it exits, so a group that is left consists of
+// what the command started.
+func groupAlive(group int) bool {
+	return syscall.Kill(group, 0) == nil
 }
 
 // Marker is a writer that watches the output of a command for a text,

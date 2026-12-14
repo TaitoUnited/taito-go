@@ -177,7 +177,9 @@ func renderedFile(
 		return process.File{}, err
 	}
 
-	return process.File{Path: path, Data: data, Sources: read, Parents: parents}, nil
+	return process.File{
+		Path: path, Data: data, Sources: read, Parents: parents, Root: config.Directory,
+	}, nil
 }
 
 // renderedPath is where the rendered values of the module or release

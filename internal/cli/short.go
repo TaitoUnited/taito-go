@@ -361,12 +361,24 @@ func (request *shortRequest) readings(address []string, targets targetLister) ([
 	first, second := address[0], address[1]
 
 	switch firstEnv, secondEnv := file.Defines(first), file.Defines(second); {
-	case firstEnv && secondEnv && request.known(targets, first, second):
-		return []reading{{target: first, env: second}}, nil
-	case firstEnv && secondEnv && request.known(targets, second, first):
-		return []reading{{target: second, env: first}}, nil
 	case firstEnv && secondEnv:
-		return nil, errors.New("the address names two environments; use " + shortform.Grammar)
+		// Both parts name an environment, so each may be the target of
+		// the other. Two readings are refused by the caller.
+		var both []reading
+
+		if request.known(targets, first, second) {
+			both = append(both, reading{target: first, env: second})
+		}
+
+		if first != second && request.known(targets, second, first) {
+			both = append(both, reading{target: second, env: first})
+		}
+
+		if len(both) == 0 {
+			return nil, errors.New("the address names two environments; use " + shortform.Grammar)
+		}
+
+		return both, nil
 	case secondEnv:
 		return []reading{{target: first, env: second}}, nil
 	case firstEnv:

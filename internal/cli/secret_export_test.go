@@ -72,6 +72,20 @@ func TestSecretExportWritesPrivateFiles(t *testing.T) {
 		!strings.Contains(out.stderr, `Left out secret "missing"`) {
 		t.Errorf("--all: %v, %d files\n%s", out.err, len(entries), out.stderr)
 	}
+
+	// A file of an earlier export does not stand in for the missing value.
+	stale := filepath.Join(other, "missing")
+
+	if err := os.WriteFile(stale, []byte("from another environment"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out = generateRun(t, directory, "secret", "export", "--dir", other, "--all")
+
+	if _, err := os.Stat(stale); out.err != nil || err == nil ||
+		!strings.Contains(out.stderr, "removed its earlier file") {
+		t.Errorf("stale file: %v, exists: %v\n%s", out.err, err == nil, out.stderr)
+	}
 }
 
 func TestSecretExportRefusesUnsafeDirectories(t *testing.T) {
@@ -96,7 +110,7 @@ func TestSecretExportRefusesUnsafeDirectories(t *testing.T) {
 		runner.On("git", "check-ignore").Fails(1, "")
 	}, "secret", "export", "--dir", tracked, "token")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "Git does not ignore it") {
+	if out.err == nil || !strings.Contains(out.err.Error(), "Git does not ignore token") {
 		t.Errorf("tracked directory: %v", out.err)
 	}
 

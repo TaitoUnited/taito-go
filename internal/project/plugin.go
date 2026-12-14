@@ -248,7 +248,7 @@ func PluginSources(path string) ([]remote.Source, error) {
 	document, err := readDocument(bytes.NewReader(data))
 
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, source{path: path}.report(err)
 	}
 
 	src := source{path: path, root: document}

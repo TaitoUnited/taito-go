@@ -192,7 +192,13 @@ func ChecklistMarkdown(items []ChecklistItem) []byte {
 		fmt.Fprintf(&text, "- [%s] %d. %s <!-- %s -->\n", mark, number, item.Title, item.ID)
 
 		for _, use := range item.Uses {
-			fmt.Fprintf(&text, "  - `%s:%d` `%s`\n", use.File, use.Line, shorten(use.Text, 120))
+			fmt.Fprintf(
+				&text,
+				"  - `%s:%d` `%s`\n",
+				use.File,
+				use.Line,
+				shorten(MaskCredentials(use.Text), 120),
+			)
 		}
 
 		if item.Why != "" {

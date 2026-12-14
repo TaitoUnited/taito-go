@@ -43,6 +43,9 @@ func (app *App) writeWorkflowResults(
 	plan ops.WorkflowPlan,
 ) error {
 	type query struct {
+		// before are the commands that prepare the query, such as the
+		// terraform init that selects the backend of the environment.
+		before  []process.Command
 		command process.Command
 		clean   func([]byte) (json.RawMessage, error)
 	}
@@ -52,10 +55,13 @@ func (app *App) writeWorkflowResults(
 	// Check every step before any of them runs.
 	for index, step := range plan.Steps {
 		switch {
-		case step.Terraform != "" && step.Action == "output" && len(step.Commands) == 1:
-			queries[index] = query{step.Commands[0].With("-json"), terraformOutputs}
+		case step.Terraform != "" && step.Action == "output" && len(step.Commands) >= 1:
+			last := len(step.Commands) - 1
+			queries[index] = query{
+				step.Commands[:last], step.Commands[last].With("-json"), terraformOutputs,
+			}
 		case step.Helm != "" && step.Action == "status" && len(step.Commands) == 1:
-			queries[index] = query{step.Commands[0].With("--output", "json"), helmStatus}
+			queries[index] = query{nil, step.Commands[0].With("--output", "json"), helmStatus}
 		default:
 			return usageErrorf(
 				cmd,
@@ -74,6 +80,15 @@ func (app *App) writeWorkflowResults(
 	}
 
 	for index, step := range plan.Steps {
+		// What prepares the query prints to stderr: stdout is one document.
+		for _, before := range queries[index].before {
+			if err := app.Runner.Run(
+				cmd.Context(), before, process.IO{Stdout: app.Stderr, Stderr: app.Stderr},
+			); err != nil {
+				return err
+			}
+		}
+
 		output, err := app.Runner.Output(cmd.Context(), queries[index].command, app.Stderr)
 
 		if err != nil {
@@ -113,8 +128,8 @@ func terraformOutputs(data []byte) (json.RawMessage, error) {
 }
 
 // helmStatus returns the fields of "helm status --output json" that its
-// text form shows. The values, manifest and hooks of the release are left
-// out: they can hold secrets.
+// text form shows. The values, manifest, hooks and notes of the release
+// are left out: they can hold secrets.
 func helmStatus(data []byte) (json.RawMessage, error) {
 	var release map[string]json.RawMessage
 
@@ -124,9 +139,27 @@ func helmStatus(data []byte) (json.RawMessage, error) {
 
 	status := map[string]json.RawMessage{}
 
-	for _, field := range []string{"name", "namespace", "version", "info"} {
+	for _, field := range []string{"name", "namespace", "version"} {
 		if value, found := release[field]; found {
 			status[field] = value
+		}
+	}
+
+	// Of info only the fields that say how the release is: its notes and
+	// descriptions are free text of the chart, which can hold a password.
+	var info map[string]json.RawMessage
+
+	if raw, found := release["info"]; found && json.Unmarshal(raw, &info) == nil {
+		kept := map[string]json.RawMessage{}
+
+		for _, field := range []string{"first_deployed", "last_deployed", "deleted", "status"} {
+			if value, found := info[field]; found {
+				kept[field] = value
+			}
+		}
+
+		if encoded, err := json.Marshal(kept); err == nil {
+			status["info"] = encoded
 		}
 	}
 

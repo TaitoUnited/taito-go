@@ -129,6 +129,14 @@ latest change locally:
 taito-go database migrate rebase app --onto @HEAD^ -y
 ```
 
+When a task of `migrate` runs `revert` or `rebase`, Taito asks before it runs
+the task in a remote environment, because Sqitch is not there to ask. Pass
+`--yes` before the target to confirm in CI/CD:
+
+```bash
+taito-go database migrate revert --env dev --yes app
+```
+
 <Aside type="caution">
   A revert runs the revert scripts of the changes, which usually drop tables and
   their data. Check `--env` and the change that `--to` names before you pass

@@ -143,7 +143,7 @@ func TestShortCommands(t *testing.T) {
 		{"--env dev env info", "--env dev environment info"},
 		{"deploy:dev", "deploy --env dev app"},
 		{"deploy:dev 1.2.3", "deploy --env dev --image-tag 1.2.3 app"},
-		{"deploy:dev --dry-run 1.2.3", "deploy --env dev --image-tag 1.2.3 app --dry-run"},
+		{"deploy:dev --dry-run 1.2.3", "deploy --env dev --dry-run --image-tag 1.2.3 app"},
 		{"deploy:dev --image-tag 1.2.3", "deploy --env dev app --image-tag 1.2.3"},
 		{"deploy:app:dev", "deploy --env dev app"},
 		{"deployment deploy:dev", "deploy --env dev app"},
@@ -180,6 +180,13 @@ func TestShortCommands(t *testing.T) {
 		{"seed:dev https://example.com/a?b=c:d", "task run --env dev seed https://example.com/a?b=c:d"},
 		{"db import:dev C:\\dump.sql", "database import --env dev main C:\\dump.sql"},
 		{"exec:server:dev grep -e dev file", "kubernetes exec --env dev server grep -e dev file"},
+		// The switches of taito that directly follow the words go before the
+		// target, where a command that passes its arguments on reads them.
+		{"db deploy:dev --plan", "database migrate deploy --env dev --plan main"},
+		{"test:server:dev --plan suite", "task run --env dev --plan test-server suite"},
+		{"test:server suite --plan", "task run test-server suite --plan"},
+		{"test:server -- --plan", "task run test-server -- --plan"},
+		{"exec:server --unknown", "compose exec server --unknown"},
 	} {
 		app := shortApp(t, shortConfig)
 		got, translated, err := app.shortCommand(newRoot(app), strings.Fields(test.args))

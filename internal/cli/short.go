@@ -484,13 +484,13 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 		}
 	}
 
-	args := request.args
+	switches, args := leadingSwitches(cmd, request.args)
 
 	if form.Arguments == "SECRET" && len(args) == 0 {
 		return nil, request.usage("%w", nameTheSecret(form, read.env, config))
 	}
 
-	words := slices.Concat(run.Words(), run.Options, option)
+	words := slices.Concat(run.Words(), run.Options, option, switches)
 
 	// The first arguments that are not options become the options of the
 	// command that take them, unless the option is among the arguments.
@@ -515,6 +515,29 @@ func (request *shortRequest) form(form shortform.Form, read reading) ([]string, 
 	}
 
 	return slices.Concat(words, args), nil
+}
+
+// leadingSwitches splits off the options at the start of args that are
+// switches of cmd, such as --plan and --dry-run. They directly follow the
+// words of a short form, so they are meant for taito and go before the
+// target, where a command that passes its arguments on still reads them.
+// An option with a value, an option that cmd does not have, and anything
+// from -- on stay where they are.
+func leadingSwitches(cmd *cobra.Command, args []string) (switches, rest []string) {
+	if cmd == nil {
+		return nil, args
+	}
+
+	for index, argument := range args {
+		name, long := strings.CutPrefix(argument, "--")
+		flag := cmd.Flag(name)
+
+		if !long || name == "" || flag == nil || flag.Value.Type() != "bool" {
+			return args[:index], args[index:]
+		}
+	}
+
+	return args, nil
 }
 
 // The use of a target by a command: its first argument.
@@ -854,9 +877,18 @@ func (request *shortRequest) task(rest []string, base project.Effective) ([]stri
 				)
 			}
 
-			// The environment goes before the name of the task, since what
-			// follows the name is passed on to the task.
-			return slices.Concat(slices.Insert(words, 2, option...), request.args), nil
+			// The environment and the switches of taito go before the name
+			// of the task, since what follows the name is passed on to the
+			// task.
+			switches, args := leadingSwitches(
+				findCommand(request.root, []string{"task", "run"}),
+				request.args,
+			)
+
+			return slices.Concat(
+				slices.Insert(words, 2, slices.Concat(option, switches)...),
+				args,
+			), nil
 		},
 	)
 }

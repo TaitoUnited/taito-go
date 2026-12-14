@@ -646,7 +646,9 @@ func (providers Providers) databaseRoles(
 
 // DatabaseLifecycle returns the commands that create, drop or recreate the
 // database with the given alias, or end its sessions, or with operation
-// "users" create its users and grant their privileges. For a database with
+// "users" create its users and grant their privileges, or with operation
+// "exists" print 1 when the database exists. Create and recreate end with
+// the SQL file of initFile, when the database has one. For a database with
 // managed users, create also creates the users and grants them their
 // privileges, and the other operations run as the manager for PostgreSQL
 // and as the administrator for MySQL. Otherwise they run as the
@@ -709,7 +711,42 @@ func (providers Providers) DatabaseLifecycle(
 		return request.Commands(connection)
 	}
 
+	// The SQL file of initFile runs in a new database as the user that
+	// created it, so that what it creates has the privileges of the roles.
+	initialized := func(steps []process.Command, err error) ([]process.Command, error) {
+		if err != nil || db.InitFile == "" || operation != "create" && operation != "recreate" {
+			return steps, err
+		}
+
+		request, err := database.Parse(
+			[]string{db.Dialect, "import", filepath.Join(config.Directory, db.InitFile)},
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		owner := connection
+
+		if managed && db.Dialect == "postgres" {
+			owner.Credentials = roles.Manager
+		} else if managed {
+			owner.Credentials = roles.Admin.Credentials
+		}
+
+		return append(steps, request.Command(owner)), nil
+	}
+
 	if !managed {
+		return initialized(lifecycle(operation))
+	}
+
+	// Whether the database exists is asked as the administrator, who can
+	// connect before the manager is created.
+	if operation == "exists" {
+		connection.Credentials = roles.Admin.Credentials
+		connection.PasswordConfigured = roles.Admin.PasswordConfigured
+
 		return lifecycle(operation)
 	}
 
@@ -736,7 +773,7 @@ func (providers Providers) DatabaseLifecycle(
 
 		return []process.Command{users, grants}, err
 	case operation != "create" && (operation != "recreate" || db.Dialect == "mysql"):
-		return lifecycle(operation)
+		return initialized(lifecycle(operation))
 	}
 
 	var steps []process.Command
@@ -755,7 +792,7 @@ func (providers Providers) DatabaseLifecycle(
 
 	create, err := roles.Create()
 
-	return append(steps, create), err
+	return initialized(append(steps, create), err)
 }
 
 // DatabaseProxy returns the command that forwards the database with the

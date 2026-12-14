@@ -101,9 +101,14 @@ type Task struct {
 	// WorkingDirectory is where the task runs, relative to the project
 	// root.
 	WorkingDirectory string `yaml:"workingDirectory" default:"the project root"`
+	// Compose runs the task in a service of a Compose file, with docker
+	// compose run or exec on the Docker engine of this computer, instead of
+	// on the host. It cannot be combined with `image`.
+	Compose *TaskCompose `yaml:"compose,omitempty"`
 	// Command is the executable and its arguments, as a list. Arguments
-	// given to `taito-go task run` are appended.
-	Command []string `yaml:"command" schema:"required,minItems=1"`
+	// given to `taito-go task run` are appended. A task with `compose` may
+	// leave it out, to run the command of the service.
+	Command []string `yaml:"command" schema:"minItems=1"`
 	// SecretEnv lists environment variables that must be set when the task
 	// runs; their values are passed on to it, and the task fails to start
 	// without them.
@@ -111,7 +116,38 @@ type Task struct {
 	// SecretRefs maps environment variables of the task to names of
 	// secrets, whose values Taito reads from their store when the task runs.
 	SecretRefs map[string]string `yaml:"secretRefs" schema:"keys=variable,values=name"`
+	// SecretFiles maps file names, of letters, digits, `.`, `_` and `-`,
+	// to names of secrets. Before the task
+	// starts, Taito reads the secrets from their stores and writes each to
+	// its file, with mode 0600, in a temporary directory that only you can
+	// read, and removes the directory when the task ends. The task finds
+	// the directory in the environment variable `TAITO_SECRET_FILES`,
+	// which a Compose file of a `compose` task can read too, such as in
+	// `file: ${TAITO_SECRET_FILES}/database-password` of a secret. In a
+	// container of `image`, the directory is mounted read-only.
+	SecretFiles map[string]string `yaml:"secretFiles,omitempty" schema:"keys=name,values=name"`
 }
+
+// TaskCompose tells how a task runs in a service of a Compose file.
+type TaskCompose struct {
+	// Service is the Compose service that the task runs in.
+	Service string `yaml:"service" schema:"required,pattern=noSpace"`
+	// Files are the Compose files, relative to the project root, such as
+	// one for the test runners of CI/CD.
+	Files []string `yaml:"files,omitempty" schema:"items=relativePath" default:"compose.files of the environment"`
+	// ProjectName is the Compose project name.
+	ProjectName string `yaml:"projectName,omitempty" schema:"pattern=composeProject" default:"compose.projectName with the files of the environment; otherwise chosen by Docker Compose: COMPOSE_PROJECT_NAME or the directory name"`
+	// Exec runs the command in the running container of the service, with
+	// docker compose exec, and needs a `command`. Without it, the task runs
+	// in a new container, with docker compose run --rm, which starts the
+	// services that the service depends on and removes the container
+	// afterwards.
+	Exec bool `yaml:"exec,omitempty"`
+}
+
+// SecretFilesVariable is the environment variable that tells a task the
+// directory of its secretFiles.
+const SecretFilesVariable = "TAITO_SECRET_FILES"
 
 // File is a project configuration whose base settings are valid. Environments
 // are validated when they are resolved, or all at once by Validate.
@@ -901,6 +937,28 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		}
 	}
 
+	for _, alias := range slices.Sorted(maps.Keys(data.Databases)) {
+		migrate := data.Databases[alias].Migrate
+
+		for _, operation := range slices.Sorted(maps.Keys(migrate)) {
+			_, local := data.Tasks[migrate[operation]]
+			_, plugin := file.tasks[migrate[operation]]
+
+			// A plugin that is not fetched may have the task.
+			if local || plugin ||
+				len(file.unfetched) > 0 && strings.Contains(migrate[operation], ".") {
+				continue
+			}
+
+			problem := fmt.Errorf(
+				"migrate.%s refers to unknown task %q",
+				operation,
+				migrate[operation],
+			)
+			problems = append(problems, entry(problem, "databases", alias))
+		}
+	}
+
 	return file.report(label, node, errors.Join(problems...))
 }
 
@@ -950,8 +1008,49 @@ func validateTasks(tasks map[string]Task) error {
 }
 
 func (task Task) validate(name string) error {
-	if len(task.Command) == 0 || strings.TrimSpace(task.Command[0]) == "" {
+	service := task.Compose != nil && !task.Compose.Exec
+
+	if len(task.Command) == 0 && !service ||
+		len(task.Command) > 0 && strings.TrimSpace(task.Command[0]) == "" {
 		return fmt.Errorf("task %q needs a command with an executable as its first item", name)
+	}
+
+	if compose := task.Compose; compose != nil {
+		if task.Image != "" {
+			return fmt.Errorf("task %q sets both image and compose; choose one", name)
+		}
+
+		if compose.Service == "" || strings.HasPrefix(compose.Service, "-") ||
+			strings.ContainsFunc(
+				compose.Service,
+				isSpace,
+			) || strings.ContainsRune(compose.Service, 0) {
+			return fmt.Errorf("task %q needs a Compose service name in compose.service", name)
+		}
+
+		if compose.ProjectName != "" && !composeProjectName.MatchString(compose.ProjectName) {
+			return fmt.Errorf("task %q has an invalid compose.projectName", name)
+		}
+
+		for _, file := range compose.Files {
+			if !localPath(file) {
+				return fmt.Errorf(
+					"task %q needs Compose files relative to the project root, not %q",
+					name,
+					file,
+				)
+			}
+		}
+	}
+
+	for _, file := range slices.Sorted(maps.Keys(task.SecretFiles)) {
+		if !ValidName(file) || !ValidName(task.SecretFiles[file]) {
+			return fmt.Errorf(
+				"task %q needs a plain file name and a secret name in secretFiles entry %q",
+				name,
+				file,
+			)
+		}
 	}
 
 	if task.Image != "" && !validImageReference(task.Image) {
@@ -1002,6 +1101,16 @@ func (task Task) validate(name string) error {
 
 func (task Task) validateSecretRefs(name string, secrets map[string]Secret) error {
 	var problems []error
+
+	for _, file := range slices.Sorted(maps.Keys(task.SecretFiles)) {
+		alias := task.SecretFiles[file]
+
+		if _, ok := secrets[alias]; !ok {
+			problem := fmt.Errorf("task %q references unknown secret %q for the file %s",
+				name, alias, file)
+			problems = append(problems, entry(problem, "tasks", name, "secretFiles", file))
+		}
+	}
 
 	for _, variable := range slices.Sorted(maps.Keys(task.SecretRefs)) {
 		alias := task.SecretRefs[variable]

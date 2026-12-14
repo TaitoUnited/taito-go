@@ -32,19 +32,7 @@ func typesRun(t *testing.T, directory, stdin string, args ...string) result {
 	t.Helper()
 	t.Chdir(directory)
 
-	var stdout, stderr bytes.Buffer
-
-	runner := &processtest.Runner{}
-	app := &App{
-		Stdin:  strings.NewReader(stdin),
-		Stdout: &stdout,
-		Stderr: &stderr,
-		Runner: runner,
-		Dir:    directory,
-	}
-	err := run(context.Background(), app, args)
-
-	return result{stdout.String(), stderr.String(), err, runner}
+	return runIn(t, directory, stdin, nil, args...)
 }
 
 // runIn runs taito with args and stdin in the project of directory, with

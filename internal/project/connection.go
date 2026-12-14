@@ -57,6 +57,18 @@ type Database struct {
 	// MigrationsDirectory is the Sqitch project of the `taito-go database
 	// migrate` commands, relative to the project root.
 	MigrationsDirectory string `yaml:"migrationsDirectory,omitempty" schema:"pattern=relativePath"`
+	// Migrate names the tasks that run the `taito-go database migrate`
+	// commands with the migration tool of the project, such as Drizzle,
+	// Prisma, Flyway or golang-migrate, by command: `deploy`, `revert`,
+	// `status`, `verify`, `rebase`, `log` and `add`. A command with a task
+	// runs it instead of Sqitch, with the connection settings of the
+	// database in `TAITO_DATABASE_*` environment variables and the proxy
+	// of the database running.
+	Migrate map[string]string `yaml:"migrate,omitempty" schema:"keyenum=deploy|revert|status|verify|rebase|log|add"`
+	// InitFile is an SQL file, relative to the project root, that
+	// `taito-go database create` and `recreate` run in the new database,
+	// such as one that creates extensions.
+	InitFile string `yaml:"initFile,omitempty" schema:"pattern=relativePath"`
 	// MaintenanceDatabase is the PostgreSQL database that `taito-go database
 	// create`, `drop`, `recreate` and `kill` connect to, because a database
 	// cannot be created or dropped while connected to it.
@@ -81,7 +93,9 @@ type Database struct {
 
 	// Instance is the database server of a zone.
 	Instance string `yaml:"instance,omitempty" schema:"pattern=noSpace"`
-	// Create tells whether environment creation creates the database.
+	// Create tells `taito-go environment apply` to create the database when
+	// it does not exist, and to create or update its managed users, before
+	// the workflow runs; `taito-go environment destroy --databases` drops it.
 	Create *bool `yaml:"create,omitempty"`
 	// RealHost is the address of the database itself, for the Taito CLI 1.x
 	// plugins, when `host` is the local end of a proxy.
@@ -795,9 +809,43 @@ func validateDatabases(databases map[string]Database, secrets map[string]Secret)
 	)
 }
 
+// MigrateOperations are the commands of `taito-go database migrate`, the
+// keys of databases.NAME.migrate. The keyenum of the schema tag repeats
+// them.
+var MigrateOperations = []string{"deploy", "revert", "status", "verify", "rebase", "log", "add"}
+
+// Created tells whether environment apply creates the database.
+func (db Database) Created() bool { return db.Create != nil && *db.Create }
+
 func (db Database) validate(alias string, secrets map[string]Secret) error {
 	if !slices.Contains(databaseDialects, db.Dialect) {
 		return fmt.Errorf("databases entry %q needs a dialect of postgres or mysql", alias)
+	}
+
+	for _, operation := range slices.Sorted(maps.Keys(db.Migrate)) {
+		if !slices.Contains(MigrateOperations, operation) {
+			return fmt.Errorf(
+				"databases entry %q has an unknown migrate command %q; the commands are %s",
+				alias,
+				operation,
+				strings.Join(MigrateOperations, ", "),
+			)
+		}
+
+		if !ValidName(db.Migrate[operation]) {
+			return fmt.Errorf(
+				"databases entry %q needs the name of a task in migrate.%s",
+				alias,
+				operation,
+			)
+		}
+	}
+
+	if db.InitFile != "" && !localPath(db.InitFile) {
+		return fmt.Errorf(
+			"databases entry %q needs an initFile relative to the project root",
+			alias,
+		)
 	}
 
 	if strings.TrimSpace(db.Host) == "" || strings.TrimSpace(db.Name) == "" {

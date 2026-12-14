@@ -273,12 +273,16 @@
       "description": "Task is a project command that `taito-go task run` runs.",
       "properties": {
         "command": {
-          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended.",
+          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended. A task with `compose` may leave it out, to run the command of the service.",
           "items": {
             "type": "string"
           },
           "minItems": 1,
           "type": "array"
+        },
+        "compose": {
+          "$ref": "#/$defs/TaskCompose",
+          "description": "Runs the task in a service of a Compose file, with docker compose run or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`."
         },
         "description": {
           "description": "Shown by `taito-go task list`.",
@@ -298,6 +302,17 @@
           "type": "array",
           "uniqueItems": true
         },
+        "secretFiles": {
+          "additionalProperties": {
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+            "type": "string"
+          },
+          "description": "Maps file names, of letters, digits, `.`, `_` and `-`, to names of secrets. Before the task starts, Taito reads the secrets from their stores and writes each to its file, with mode 0600, in a temporary directory that only you can read, and removes the directory when the task ends. The task finds the directory in the environment variable `TAITO_SECRET_FILES`, which a Compose file of a `compose` task can read too, such as in `file: ${TAITO_SECRET_FILES}/database-password` of a secret. In a container of `image`, the directory is mounted read-only.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        },
         "secretRefs": {
           "additionalProperties": {
             "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
@@ -314,8 +329,37 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "TaskCompose": {
+      "additionalProperties": false,
+      "description": "TaskCompose tells how a task runs in a service of a Compose file.",
+      "properties": {
+        "exec": {
+          "description": "Runs the command in the running container of the service, with docker compose exec, and needs a `command`. Without it, the task runs in a new container, with docker compose run --rm, which starts the services that the service depends on and removes the container afterwards.",
+          "type": "boolean"
+        },
+        "files": {
+          "description": "The Compose files, relative to the project root, such as one for the test runners of CI/CD.",
+          "items": {
+            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "projectName": {
+          "description": "The Compose project name.",
+          "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "service": {
+          "description": "The Compose service that the task runs in.",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        }
+      },
       "required": [
-        "command"
+        "service"
       ],
       "type": "object"
     }

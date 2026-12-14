@@ -295,7 +295,7 @@ func (app *App) runWorkflow(
 			continue
 		}
 
-		task, err := planTask(config, []string{step.Task})
+		task, err := app.taskFor(config, []string{step.Task})
 
 		if err != nil {
 			return err
@@ -446,6 +446,16 @@ func (app *App) runWorkflowSteps(
 
 	streams, hint := app.hintedStreams(commands)
 
+	// removals remove the secret files of the tasks, once the workflow has
+	// ended.
+	var removals []func()
+
+	defer func() {
+		for _, remove := range removals {
+			remove()
+		}
+	}()
+
 	// pending is the plugin step that ran last, whose outputs apply before
 	// the next step.
 	var pending *plugins.Pending
@@ -502,21 +512,19 @@ func (app *App) runWorkflowSteps(
 					return app.secretInput(cmd.Context(), config, secrets, index, command)
 				}
 
-				values, err := app.resolveTaskSecrets(cmd.Context(), task)
+				prepared, remove, err := app.prepareTask(
+					cmd.Context(),
+					task,
+					process.Interactive(app.Stdout),
+				)
+
+				removals = append(removals, remove)
 
 				if err != nil {
 					return err
 				}
 
-				secrets := make([]string, 0, len(values))
-
-				for _, name := range sortedKeys(values) {
-					secrets = append(secrets, name+"="+values[name])
-				}
-
-				command.Secrets = append(
-					command.Secrets[:len(command.Secrets):len(command.Secrets)],
-					secrets...)
+				*command = prepared
 
 				return nil
 			},

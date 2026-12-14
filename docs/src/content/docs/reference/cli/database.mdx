@@ -26,6 +26,8 @@ sidebar:
 | [`taito-go database migrate revert`](#taito-go-database-migrate-revert) | Revert migrations. | plan |
 | [`taito-go database migrate rebase`](#taito-go-database-migrate-rebase) | Revert and redeploy migrations. | plan |
 | [`taito-go database migrate log`](#taito-go-database-migrate-log) | Show the migration history of a database. | plan |
+| [`taito-go database migrate status`](#taito-go-database-migrate-status) | Show the deployed and the pending migrations. | plan |
+| [`taito-go database migrate verify`](#taito-go-database-migrate-verify) | Check the deployed migrations. | plan |
 | [`taito-go database proxy`](#taito-go-database-proxy) | Make a remote database reachable on a local port. | plan, JSON |
 
 Every command also takes the [global options](/reference/cli/global-options/).
@@ -377,10 +379,10 @@ taito-go database users --env dev --plan database
 Add a migration.
 
 ```sh
-taito-go database migrate add TARGET [SQITCH OPTION ...]
+taito-go database migrate add TARGET [ARG ...]
 ```
 
-Add creates the deploy, revert and verify scripts of a new change in the `migrationsDirectory` of a database, and adds the change to the Sqitch plan, with `sqitch add`. It does not connect to the database.
+Add creates the deploy, revert and verify scripts of a new change in the `migrationsDirectory` of a database, and adds the change to the Sqitch plan, with `sqitch add`, or runs the task of `migrate.add`. It does not connect to the database.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -392,8 +394,8 @@ Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading opti
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `TARGET` | yes | A database of `databases` with a `migrationsDirectory`. |
-| `[SQITCH OPTION ...]` | no | Options and arguments that are passed on to the sqitch command. |
+| `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
+| `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
 
 **Examples**
 
@@ -407,10 +409,10 @@ taito-go database migrate add database users -n 'Add users table'
 Apply the pending migrations.
 
 ```sh
-taito-go database migrate deploy TARGET [SQITCH OPTION ...]
+taito-go database migrate deploy TARGET [ARG ...]
 ```
 
-Deploy applies the changes of the Sqitch plan that the database does not have yet, with `sqitch deploy`. Use `--to` to stop at a change.
+Deploy applies the changes that the database does not have yet: with `sqitch deploy` those of the Sqitch plan, where `--to` stops at a change, or with the task of `migrate.deploy`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -422,16 +424,16 @@ Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading opti
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `TARGET` | yes | A database of `databases` with a `migrationsDirectory`. |
-| `[SQITCH OPTION ...]` | no | Options and arguments that are passed on to the sqitch command. |
+| `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
+| `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
 
 **Examples**
 
 ```sh
 taito-go database migrate deploy database
-# Put taito-go options before TARGET; the rest goes to sqitch
+# Put taito-go options before TARGET; the rest goes to sqitch or the task
 taito-go database migrate deploy --env dev database --to users
-# Show the sqitch command without running it
+# Show the command without running it
 taito-go database migrate deploy --env dev --plan database
 ```
 
@@ -440,10 +442,10 @@ taito-go database migrate deploy --env dev --plan database
 Revert migrations.
 
 ```sh
-taito-go database migrate revert TARGET [SQITCH OPTION ...]
+taito-go database migrate revert TARGET [ARG ...]
 ```
 
-Revert reverts deployed changes with `sqitch revert`: all of them, or those after the change that `--to` names. Sqitch asks for confirmation unless `-y` is given.
+Revert reverts deployed changes with `sqitch revert`: all of them, or those after the change that `--to` names. Sqitch asks for confirmation unless `-y` is given. With a task of `migrate.revert`, it runs the task.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -455,8 +457,8 @@ Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading opti
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `TARGET` | yes | A database of `databases` with a `migrationsDirectory`. |
-| `[SQITCH OPTION ...]` | no | Options and arguments that are passed on to the sqitch command. |
+| `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
+| `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
 
 **Examples**
 
@@ -470,10 +472,10 @@ taito-go database migrate revert --env dev database --to @HEAD^ -y
 Revert and redeploy migrations.
 
 ```sh
-taito-go database migrate rebase TARGET [SQITCH OPTION ...]
+taito-go database migrate rebase TARGET [ARG ...]
 ```
 
-Rebase reverts changes and deploys them again with `sqitch rebase`, such as after editing a change that only your local database has.
+Rebase reverts changes and deploys them again with `sqitch rebase`, such as after editing a change that only your local database has, or runs the task of `migrate.rebase`.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -485,8 +487,8 @@ Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading opti
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `TARGET` | yes | A database of `databases` with a `migrationsDirectory`. |
-| `[SQITCH OPTION ...]` | no | Options and arguments that are passed on to the sqitch command. |
+| `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
+| `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
 
 **Examples**
 
@@ -500,10 +502,10 @@ taito-go database migrate rebase database --onto @HEAD^ -y
 Show the migration history of a database.
 
 ```sh
-taito-go database migrate log TARGET [SQITCH OPTION ...]
+taito-go database migrate log TARGET [ARG ...]
 ```
 
-Log prints the deployment history of a database with `sqitch log`. It changes nothing.
+Log prints the deployment history of a database with `sqitch log`, or runs the task of `migrate.log`. It changes nothing.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -515,13 +517,71 @@ Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading opti
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `TARGET` | yes | A database of `databases` with a `migrationsDirectory`. |
-| `[SQITCH OPTION ...]` | no | Options and arguments that are passed on to the sqitch command. |
+| `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
+| `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
 
 **Examples**
 
 ```sh
 taito-go database migrate log --env dev database
+```
+
+## taito-go database migrate status
+
+Show the deployed and the pending migrations.
+
+```sh
+taito-go database migrate status TARGET [ARG ...]
+```
+
+Status tells which changes the database has and which are pending, with sqitch status, or runs the task of `migrate.status`. It changes nothing.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `database migrate status`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading options there and passes the arguments after `TARGET` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `TARGET`.
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
+| `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
+
+**Examples**
+
+```sh
+taito-go database migrate status --env dev database
+```
+
+## taito-go database migrate verify
+
+Check the deployed migrations.
+
+```sh
+taito-go database migrate verify TARGET [ARG ...]
+```
+
+Verify checks that the deployed changes are in place, with the verify scripts of sqitch verify, or runs the task of `migrate.verify`. It changes nothing.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `database migrate verify`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+Put taito-go options, such as `--env`, before `TARGET`: Taito stops reading options there and passes the arguments after `TARGET` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2; to pass them on anyway, put `--` before `TARGET`.
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `TARGET` | yes | A database of `databases` with a `migrationsDirectory` or a `migrate` setting. |
+| `[ARG ...]` | no | Options and arguments that are passed on to the sqitch command, or to the task of `migrate`. |
+
+**Examples**
+
+```sh
+taito-go database migrate verify --env dev database
 ```
 
 ## taito-go database proxy

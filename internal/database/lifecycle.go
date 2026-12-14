@@ -12,7 +12,9 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
-// Lifecycle creates, drops or recreates a database, or ends its sessions.
+// Lifecycle creates, drops or recreates a database, or ends its sessions,
+// or with the operation "exists" prints 1 when the database exists and
+// nothing when it does not.
 type Lifecycle struct {
 	Operation           string
 	Dialect             string
@@ -152,6 +154,11 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 		kill := terminateSessions(name)
 
 		switch request.Operation {
+		case "exists":
+			return command.With(
+				"--tuples-only", "--no-align",
+				"-c", "SELECT 1 FROM pg_database WHERE datname = "+postgresLiteral(name),
+			), nil
 		case "create":
 			return command.With("-c", create), nil
 		case "drop":
@@ -179,6 +186,26 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 		}
 
 		connection.Name = "mysql"
+
+		// The name is a string literal of a session without backslash
+		// escapes.
+		if request.Operation == "exists" {
+			return clientCommand(
+					"mysql",
+					"",
+					"",
+					nil,
+					connection,
+				).With(
+					"--protocol=TCP", "--batch", "--skip-column-names", "--execute",
+					mysqlNoBackslashEscapes+"; SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = "+
+						mysqlLiteral(
+							name,
+						),
+				),
+				nil
+		}
+
 		identifier := mysqlIdentifier(name)
 		create := "CREATE DATABASE " + identifier
 		drop := "DROP DATABASE IF EXISTS " + identifier

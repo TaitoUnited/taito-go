@@ -556,7 +556,7 @@
       "description": "Database is a database target: how the database commands and the legacy database plugins reach one database.",
       "properties": {
         "create": {
-          "description": "Tells whether environment creation creates the database.",
+          "description": "Tells `taito-go environment apply` to create the database when it does not exist, and to create or update its managed users, before the workflow runs; `taito-go environment destroy --databases` drops it.",
           "type": "boolean"
         },
         "dialect": {
@@ -569,6 +569,11 @@
         },
         "host": {
           "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel.",
+          "type": "string"
+        },
+        "initFile": {
+          "description": "An SQL file, relative to the project root, that `taito-go database create` and `recreate` run in the new database, such as one that creates extensions.",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "instance": {
@@ -597,6 +602,24 @@
           "description": "The administrator of the database server. `taito-go database create` creates the users of `roles` as this user, and otherwise as the user of the database commands.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
+        },
+        "migrate": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Names the tasks that run the `taito-go database migrate` commands with the migration tool of the project, such as Drizzle, Prisma, Flyway or golang-migrate, by command: `deploy`, `revert`, `status`, `verify`, `rebase`, `log` and `add`. A command with a task runs it instead of Sqitch, with the connection settings of the database in `TAITO_DATABASE_*` environment variables and the proxy of the database running.",
+          "propertyNames": {
+            "enum": [
+              "deploy",
+              "revert",
+              "status",
+              "verify",
+              "rebase",
+              "log",
+              "add"
+            ]
+          },
+          "type": "object"
         },
         "migrationsDirectory": {
           "description": "The Sqitch project of the `taito-go database migrate` commands, relative to the project root.",
@@ -684,7 +707,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells whether environment creation creates the database."
+          "description": "Tells `taito-go environment apply` to create the database when it does not exist, and to create or update its managed users, before the workflow runs; `taito-go environment destroy --databases` drops it."
         },
         "dialect": {
           "anyOf": [
@@ -711,6 +734,18 @@
             }
           ],
           "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel."
+        },
+        "initFile": {
+          "anyOf": [
+            {
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An SQL file, relative to the project root, that `taito-go database create` and `recreate` run in the new database, such as one that creates extensions."
         },
         "instance": {
           "anyOf": [
@@ -780,6 +815,38 @@
             }
           ],
           "description": "The administrator of the database server. `taito-go database create` creates the users of `roles` as this user, and otherwise as the user of the database commands."
+        },
+        "migrate": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "enum": [
+                  "deploy",
+                  "revert",
+                  "status",
+                  "verify",
+                  "rebase",
+                  "log",
+                  "add"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names the tasks that run the `taito-go database migrate` commands with the migration tool of the project, such as Drizzle, Prisma, Flyway or golang-migrate, by command: `deploy`, `revert`, `status`, `verify`, `rebase`, `log` and `add`. A command with a task runs it instead of Sqitch, with the connection settings of the database in `TAITO_DATABASE_*` environment variables and the proxy of the database running."
         },
         "migrationsDirectory": {
           "anyOf": [
@@ -3361,12 +3428,16 @@
       "description": "Task is a project command that `taito-go task run` runs.",
       "properties": {
         "command": {
-          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended.",
+          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended. A task with `compose` may leave it out, to run the command of the service.",
           "items": {
             "type": "string"
           },
           "minItems": 1,
           "type": "array"
+        },
+        "compose": {
+          "$ref": "#/$defs/TaskCompose",
+          "description": "Runs the task in a service of a Compose file, with docker compose run or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`."
         },
         "description": {
           "description": "Shown by `taito-go task list`.",
@@ -3386,6 +3457,17 @@
           "type": "array",
           "uniqueItems": true
         },
+        "secretFiles": {
+          "additionalProperties": {
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+            "type": "string"
+          },
+          "description": "Maps file names, of letters, digits, `.`, `_` and `-`, to names of secrets. Before the task starts, Taito reads the secrets from their stores and writes each to its file, with mode 0600, in a temporary directory that only you can read, and removes the directory when the task ends. The task finds the directory in the environment variable `TAITO_SECRET_FILES`, which a Compose file of a `compose` task can read too, such as in `file: ${TAITO_SECRET_FILES}/database-password` of a secret. In a container of `image`, the directory is mounted read-only.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+          },
+          "type": "object"
+        },
         "secretRefs": {
           "additionalProperties": {
             "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
@@ -3402,9 +3484,95 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "TaskCompose": {
+      "additionalProperties": false,
+      "description": "TaskCompose tells how a task runs in a service of a Compose file.",
+      "properties": {
+        "exec": {
+          "description": "Runs the command in the running container of the service, with docker compose exec, and needs a `command`. Without it, the task runs in a new container, with docker compose run --rm, which starts the services that the service depends on and removes the container afterwards.",
+          "type": "boolean"
+        },
+        "files": {
+          "description": "The Compose files, relative to the project root, such as one for the test runners of CI/CD.",
+          "items": {
+            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "projectName": {
+          "description": "The Compose project name.",
+          "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "service": {
+          "description": "The Compose service that the task runs in.",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        }
+      },
       "required": [
-        "command"
+        "service"
       ],
+      "type": "object"
+    },
+    "TaskComposeOverlay": {
+      "additionalProperties": false,
+      "description": "TaskCompose tells how a task runs in a service of a Compose file.",
+      "properties": {
+        "exec": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Runs the command in the running container of the service, with docker compose exec, and needs a `command`. Without it, the task runs in a new container, with docker compose run --rm, which starts the services that the service depends on and removes the container afterwards."
+        },
+        "files": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Compose files, relative to the project root, such as one for the test runners of CI/CD."
+        },
+        "projectName": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Compose project name."
+        },
+        "service": {
+          "anyOf": [
+            {
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Compose service that the task runs in."
+        }
+      },
       "type": "object"
     },
     "TaskOverlay": {
@@ -3424,7 +3592,18 @@
               "type": "null"
             }
           ],
-          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended."
+          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended. A task with `compose` may leave it out, to run the command of the service."
+        },
+        "compose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskComposeOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Runs the task in a service of a Compose file, with docker compose run or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`."
         },
         "description": {
           "anyOf": [
@@ -3464,6 +3643,31 @@
             }
           ],
           "description": "Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them."
+        },
+        "secretFiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps file names, of letters, digits, `.`, `_` and `-`, to names of secrets. Before the task starts, Taito reads the secrets from their stores and writes each to its file, with mode 0600, in a temporary directory that only you can read, and removes the directory when the task ends. The task finds the directory in the environment variable `TAITO_SECRET_FILES`, which a Compose file of a `compose` task can read too, such as in `file: ${TAITO_SECRET_FILES}/database-password` of a secret. In a container of `image`, the directory is mounted read-only."
         },
         "secretRefs": {
           "anyOf": [

@@ -44,15 +44,7 @@ type config struct {
 	Defaults *DefaultsSettings `yaml:"defaults"`
 	// Variables are values of the project that its files read and that
 	// taito.yaml has no setting for, such as a domain name, by name. A
-	// value is a string, a number or a boolean. Docker Compose, tasks and
-	// the executables of plugins get them as environment variables, next
-	// to the `TAITO_*` values that Taito provides; Terraform modules get
-	// those that `projectVariables` selects, and rendered values files
-	// read them as `${NAME}`. String settings of taito.yaml, the values of
-	// other variables included, read one as `${var.NAME}`. A name has
-	// letters, digits and `_`, does not start with a digit or with
-	// `TAITO_` in any case, and is not a variable that the tools read
-	// themselves, such as `PATH` or `COMPOSE_FILE`. Never put a credential
+	// value is a string, a number or a boolean. Never put a credential
 	// here: use `secrets`.
 	Variables map[string]any `yaml:"variables" schema:"keys=projectVariable"`
 	// Plugins lists the plugins of the project: manifest paths relative to

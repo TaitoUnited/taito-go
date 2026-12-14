@@ -173,7 +173,7 @@ func (app *App) checkComposeVariables(
 	}
 
 	fix := fmt.Sprintf(
-		"set them in %s, such as under legacy.variables, or in the environment of taito, or give each a default "+
+		"set them under variables in %s or in the environment of taito, or give each a default "+
 			"in the Compose files, such as ${%s:-}",
 		project.ConfigName,
 		unset[0],

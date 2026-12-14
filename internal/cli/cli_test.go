@@ -1700,7 +1700,7 @@ func TestComposeWithoutLegacySectionGetsNoLegacyVariables(t *testing.T) {
 
 	out = invoke(t, fixtureConfig, "compose", "start", "--plan")
 
-	if !strings.Contains(out.stdout, "# Variables      3 more from taito.yaml") ||
+	if !strings.Contains(out.stdout, "# Variables      3 from taito.yaml") ||
 		strings.Contains(out.stdout, "taito_env") {
 		t.Errorf("plan:\n%s", out.stdout)
 	}

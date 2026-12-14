@@ -338,7 +338,7 @@ func TestComposeUnsetVariables(t *testing.T) {
 			!strings.Contains(
 				out.err.Error(),
 				"the Compose files read variables that are not set: API_URL; "+
-					"Compose would start the containers on ssh://deploy@app1.example.com:2222 with blank values; set them in taito.yaml",
+					"Compose would start the containers on ssh://deploy@app1.example.com:2222 with blank values; set them under variables in taito.yaml",
 			) {
 			t.Errorf("%q: %v\n%s", args, out.err, out.runner.Text())
 		}

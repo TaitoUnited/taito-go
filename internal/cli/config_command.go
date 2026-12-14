@@ -536,6 +536,7 @@ func (app *App) validateConfig(fetch bool) error {
 			report.Warnings = append(app.unignoredSecretFiles(file), file.ComposeWarnings()...)
 			report.Warnings = append(report.Warnings, file.LongNameProblems()...)
 			report.Warnings = append(report.Warnings, file.VariableWarnings()...)
+			report.Warnings = append(report.Warnings, composeVariableWarnings(file)...)
 			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
 
 			if _, err := os.Stat(

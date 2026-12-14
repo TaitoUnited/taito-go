@@ -427,3 +427,36 @@ func TestTerraformRunReadsSecretsAndRendersValues(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigValidateWarnsAboutComposeVariablesThatNothingSets(t *testing.T) {
+	directory := variablesProject(t)
+	compose := "services:\n  web:\n    image: app:${IMAGE_TAG:-latest}\n    environment:\n" +
+		"      A: ${DOMAIN}\n      B: ${TAITO_ENV}\n      C: ${NOT_SET}\n      D: ${DOCKER_HOST}\n" +
+		"      E: ${TAITO_DATABASE_MAIN_HOST}\n      F: $ALSO_NOT_SET\n"
+
+	if err := os.WriteFile(
+		filepath.Join(directory, "docker-compose.yaml"),
+		[]byte(compose),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+
+	app := &App{
+		Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr,
+		Runner: &processtest.Runner{}, Dir: directory,
+	}
+
+	if err := run(context.Background(), app, []string{"config", "validate"}); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "docker-compose.yaml reads ALSO_NOT_SET, NOT_SET, which taito.yaml does not set for local: " +
+		"define each under variables, or give it a default in the file, such as ${ALSO_NOT_SET:-}"
+
+	if !strings.Contains(stderr.String(), want) {
+		t.Errorf("stderr %q", stderr.String())
+	}
+}

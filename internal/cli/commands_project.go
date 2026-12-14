@@ -96,11 +96,15 @@ func (app *App) configCommands() []*cobra.Command {
 				"Cloud Run services, Kubernetes targets, Terraform modules, Helm releases, workflows, lifecycle\n" +
 				"commands, images and databases. Use it to check what an environment override changes, or what a\n" +
 				"target name points to. It changes nothing.\n\n" +
+				"It prints each variable of the environment with the place that set it, and the TAITO_* values\n" +
+				"that Taito provides to Compose files, tasks, plugins, Terraform modules and rendered values\n" +
+				"files. Their values are printed, so keep credentials under secrets.\n\n" +
 				"It also lists the files merged with taito.yaml, from ~/.taito/defaults.yaml to taito.user.yaml,\n" +
 				"and the settings that each one set.\n\n" +
 				"With --output json it prints the resolved sections under 'config', with the field names of\n" +
 				"taito.yaml, the files under 'layers' and the file of each setting that a defaults file set under\n" +
-				"'origins'. The plugins, legacy and zone sections are left out.",
+				"'origins'. The plugins, legacy and zone sections are left out. Each variable is under\n" +
+				"'variables' with its value and source, and the values of Taito are under 'taitoValues'.",
 			example: examples(
 				rootName+" config explain",
 				rootName+" config explain --env dev --output json",

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -173,11 +174,20 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 			source += " and " + project.LegacyUserConfigName
 		}
 
+		// "more" when the command lines below show other variables.
+		count := strconv.Itoa(len(names))
+
+		if slices.ContainsFunc(plan.Steps, func(step process.Command) bool {
+			return len(step.Environment) > 0 || len(step.SecretRefs) > 0
+		}) {
+			count += " more"
+		}
+
 		header.line(
 			"# Variables",
 			fmt.Sprintf(
-				"%d more from %s, values not shown (names with --output json, values with config explain)",
-				len(names),
+				"%s from %s, values not shown (names with --output json, values with config explain)",
+				count,
 				source,
 			),
 		)

@@ -39,7 +39,7 @@ const (
 var TaitoValues = []TaitoValue{
 	{
 		TaitoProject, "`name`",
-		"The name of the project. Set when taito.yaml has a `name`.",
+		"The name of the project. Set when `taito.yaml` has a `name`.",
 	},
 	{
 		TaitoEnv, "`--env`",
@@ -63,7 +63,7 @@ var TaitoValues = []TaitoValue{
 	{
 		taitoDatabasePrefix + "<DATABASE>_HOST",
 		"`databases.DATABASE.host`",
-		"The host of a database, as taito.yaml gives it: with a `local` proxy the address inside the " +
+		"The host of a database, as `taito.yaml` gives it: with a `local` proxy the address inside the " +
 			"network of the database, such as a Compose service name.",
 	},
 	{

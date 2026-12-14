@@ -150,7 +150,10 @@ jobs:
 
       # zstd at level 19, the best that BuildKit has: 30 % smaller than
       # gzip and faster to unpack. force-compression recompresses the layers
-      # of the Debian image too, which come gzipped.
+      # of the Debian image too, which come gzipped. The labels of the
+      # Dockerfile are in the image of each platform; GitHub reads the source,
+      # description and licence of a multi-platform image from the
+      # annotations of its index, which link the package to this repository.
       - name: Build and push
         uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6.10.0
         env:
@@ -167,3 +170,7 @@ jobs:
           set: |
             *.platform=linux/amd64,linux/arm64
             *.output=type=registry,compression=zstd,compression-level=19,force-compression=true,oci-mediatypes=true
+            *.annotations=index,manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            *.annotations=index,manifest:org.opencontainers.image.description=Taito CLI and the tools that its commands run
+            *.annotations=index,manifest:org.opencontainers.image.licenses=MIT
+            *.annotations=index,manifest:org.opencontainers.image.version=${{ steps.settings.outputs.version }}

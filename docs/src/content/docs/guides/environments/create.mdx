@@ -85,7 +85,7 @@ environments:
 
 A step without `action` applies a Terraform module (`terraform apply`) or
 installs or upgrades a Helm release (`helm upgrade`). `lifecycle` accepts the
-keys `init`, `apply`, `output`, `info` and `destroy`.
+keys `init`, `apply`, `down`, `output`, `info` and `destroy`.
 
 Validate the configuration, including every environment:
 
@@ -147,28 +147,82 @@ Taito runs the steps in order and stops at the first one that fails, with
 that command's exit status. Terraform asks for its own approval before
 applying unless the module's `applyOptions` include `-auto-approve`.
 
-## Store the secrets and create the database
+## Secrets and databases
 
-`environment apply` only runs its workflow. It does not store secrets or
-create databases, unless a step of the workflow does. Before the first
-deployment, store a value for each secret of the environment that has a
-`generate` setting and no value yet:
+Before its workflow, `environment apply` prepares what the workflow and the
+deployments need, in this order:
 
-```bash
-taito-go secret generate --env dev --all
+1. **Secrets.** It stores a value for each secret that has a `generate`
+   setting and no value yet, like `taito-go secret generate --env dev --all`.
+   It never changes a value that exists.
+2. **Databases.** For each database with `create: true`, it creates the
+   database when the server does not have it, like
+   `taito-go database create`, and runs the SQL file of `initFile` in it.
+   When the database exists, it creates or updates the users of `roles`
+   with a password setting, like `taito-go database users`.
+
+The secrets come first, because the database users get their passwords from
+them:
+
+```yaml title="taito.yaml" {4,7,14-15}
+secrets:
+  manager-db-password:
+    google: { project: acme-dev, name: acme-dev-manager-db-password }
+    generate: { type: string, length: 32 }
+  app-db-password:
+    google: { project: acme-dev, name: acme-dev-app-db-password }
+    generate: { type: string, length: 32 }
+
+databases:
+  database:
+    dialect: postgres
+    host: db.acme.example
+    name: acme_dev
+    create: true
+    initFile: database/init.sql
+    masterUser: postgres
+    masterPasswordSecret: master-db-password
+    roles:
+      manager: { user: acme_dev, passwordSecret: manager-db-password }
+      app: { user: acme_dev_app, passwordSecret: app-db-password }
 ```
 
-It leaves the secrets that have a value alone, so you can run it again after
-adding a secret. Then create the database, and with managed users, those of
-`roles` with a password setting:
+`--plan` lists the steps in order, with the option that leaves each out:
 
-```bash
-taito-go database create --env dev database
+```text
+# Before the workflow, 1: generate the values of the secrets that have none; the others are left alone (leave out with --skip-secrets)
+#   app-db-password      string of 32 characters  Google Secret Manager
+#   manager-db-password  string of 32 characters  Google Secret Manager
+# Before the workflow, 2: create database "acme_dev" unless it exists, and create or update its users (leave out with --skip-databases)
+# the check, which prints 1 when the database exists
+psql … --tuples-only --no-align -c 'SELECT 1 FROM pg_database WHERE …'
+# when it does not exist
+psql … -c 'CREATE DATABASE "acme_dev"' …
+psql … -f /home/me/acme/database/init.sql
+# when it exists
+psql … -c 'GRANT ALL PRIVILEGES ON DATABASE "acme_dev" TO …' …
+# Workflow apply
+terraform -chdir=infra/app apply …
 ```
 
-`taito-go database users --env dev database` creates the users of a database
-that exists, or gives them new passwords after you rotate their secrets.
-Outside `local` a password of a managed user needs at least 20 characters.
+Applying again is safe: secrets with a value and databases that exist are
+left as they are. In a terminal, apply asks before it generates secrets and
+before it creates a database, unless you pass `--yes`. Without a terminal,
+and in CI/CD, it goes on without asking. `--dry-run` tells what it would
+generate and create, and changes nothing.
+
+- **`--skip-secrets`** leaves the secrets out, for example when Terraform
+  creates them.
+- **`--skip-databases`** leaves the databases out, for example when you
+  cannot reach the database server from where you apply.
+- A secret that you type, with `generate: { type: manual }`, needs a
+  terminal. Elsewhere apply fails before it stores anything; store the value
+  with `taito-go secret write` first, or pass `--skip-secrets`.
+- A database without `create: true` is not touched. Outside `local`, the
+  password of a user that Taito creates needs at least 20 characters.
+- A secret or database that `local` shares with the environment through the
+  base settings is left out, with a note.
+
 See [Generate and rotate secrets](/guides/secrets/generated-secrets/) and
 [Users and roles](/guides/databases/users-and-roles/).
 

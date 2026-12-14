@@ -238,7 +238,8 @@ func run(ctx context.Context, app *App, args []string) error {
 	case len(native) == 0 || len(native) == 1 && (native[0] == "-h" || native[0] == "--help" || native[0] == "help"):
 		return writeRootHelp(app.Stdout, root)
 	// legacyOpen sees the global options too: with them, open is native.
-	case isNative(root, native) && !app.legacyOpen(native) && !app.legacyZone(root, native):
+	case isNative(root, native) && !app.legacyOpen(native) && !app.legacyZone(root, native) &&
+		!app.legacySecretExport(native):
 		root.SetArgs(native)
 		return root.ExecuteContext(ctx)
 	}

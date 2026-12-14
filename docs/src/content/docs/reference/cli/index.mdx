@@ -120,6 +120,8 @@ Connect to, dump, import, create, drop, migrate and proxy the databases of taito
 | [`taito-go database migrate revert`](/reference/cli/database/#taito-go-database-migrate-revert) | Revert migrations. | plan |
 | [`taito-go database migrate rebase`](/reference/cli/database/#taito-go-database-migrate-rebase) | Revert and redeploy migrations. | plan |
 | [`taito-go database migrate log`](/reference/cli/database/#taito-go-database-migrate-log) | Show the migration history of a database. | plan |
+| [`taito-go database migrate status`](/reference/cli/database/#taito-go-database-migrate-status) | Show the deployed and the pending migrations. | plan |
+| [`taito-go database migrate verify`](/reference/cli/database/#taito-go-database-migrate-verify) | Check the deployed migrations. | plan |
 | [`taito-go database proxy`](/reference/cli/database/#taito-go-database-proxy) | Make a remote database reachable on a local port. | plan, JSON |
 
 ## [taito-go secret](/reference/cli/secret/)
@@ -132,6 +134,7 @@ Read and write the secrets of taito.yaml directly in Google Secret Manager or Ku
 | [`taito-go secret write`](/reference/cli/secret/#taito-go-secret-write) | Store a new value of a secret. | plan |
 | [`taito-go secret generate`](/reference/cli/secret/#taito-go-secret-generate) | Store new values of secrets. | plan |
 | [`taito-go secret remove`](/reference/cli/secret/#taito-go-secret-remove) | Delete secrets from their stores. | plan |
+| [`taito-go secret export`](/reference/cli/secret/#taito-go-secret-export) | Write secrets to files in a directory. | plan |
 
 ## [taito-go image](/reference/cli/image/)
 
@@ -163,6 +166,7 @@ Create, inspect and remove environments with the workflows that deployments.life
 | Command | Description | Supports |
 | --- | --- | --- |
 | [`taito-go environment apply`](/reference/cli/environment/#taito-go-environment-apply) | Create or update an environment. | plan |
+| [`taito-go environment down`](/reference/cli/environment/#taito-go-environment-down) | Remove what is deployed of an environment. | plan |
 | [`taito-go environment destroy`](/reference/cli/environment/#taito-go-environment-destroy) | Remove an environment. | plan |
 | [`taito-go environment init`](/reference/cli/environment/#taito-go-environment-init) | Prepare an environment. | plan |
 | [`taito-go environment output`](/reference/cli/environment/#taito-go-environment-output) | Print the outputs of an environment. | plan, JSON |

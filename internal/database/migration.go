@@ -31,7 +31,7 @@ func (migration Migration) Run(ctx context.Context, operation string, options []
 // Command returns the sqitch command of an operation with options.
 func (migration Migration) Command(operation string, options []string) (process.Command, error) {
 	switch operation {
-	case "add", "deploy", "revert", "rebase", "log":
+	case "add", "deploy", "revert", "rebase", "log", "status", "verify":
 	default:
 		return process.Command{}, fmt.Errorf("unknown Sqitch operation %q", operation)
 	}

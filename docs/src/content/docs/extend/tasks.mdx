@@ -90,14 +90,16 @@ command line with its directory.
 
 ## Task fields
 
-| Field              | Meaning                                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------ |
-| `command`          | The executable and its arguments, as a list. Required.                                                 |
-| `description`      | Shown by `taito-go task list`.                                                                         |
-| `workingDirectory` | A project-relative directory to run in. Defaults to the project root.                                  |
-| `image`            | Run with `docker run` in this image instead of on the host, with the project mounted at `/project`.    |
-| `secretEnv`        | Environment variables that must be set when the task runs; their values are passed on to it.           |
-| `secretRefs`       | Environment variables bound to secrets of the `secrets` section, which Taito reads when the task runs. |
+| Field              | Meaning                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| `command`          | The executable and its arguments, as a list. Required, except with `compose`.                           |
+| `description`      | Shown by `taito-go task list`.                                                                          |
+| `workingDirectory` | A project-relative directory to run in. Defaults to the project root.                                   |
+| `image`            | Run with `docker run` in this image instead of on the host, with the project mounted at `/project`.     |
+| `secretEnv`        | Environment variables that must be set when the task runs; their values are passed on to it.            |
+| `compose`          | Run in a service of a Compose file, with `docker compose run` or `exec`, instead of on the host.        |
+| `secretRefs`       | Environment variables bound to secrets of the `secrets` section, which Taito reads when the task runs.  |
+| `secretFiles`      | Files that Taito writes from secrets for the time the task runs, in the directory `TAITO_SECRET_FILES`. |
 
 The full field reference, with validation rules, is
 [tasks](/reference/config/tasks/).
@@ -200,6 +202,111 @@ fails before it starts when the variable is missing:
 ```text
 taito-go: task "check-token" requires environment variable API_TOKEN
 ```
+
+## Give a task a secret as a file
+
+Some tools read a secret from a file: a service account key, a `.npmrc`, a
+Compose `secrets` entry. `secretFiles` maps file names to secrets. Before the
+task starts, Taito reads the secrets and writes each to its file in a new
+temporary directory, and removes the directory when the task ends, also
+when it fails or you interrupt it:
+
+```yaml title="taito.yaml" {5-6}
+tasks:
+  upload:
+    description: Upload the report to the bucket
+    command:
+      [
+        /bin/sh,
+        -c,
+        'gcloud auth activate-service-account --key-file "$TAITO_SECRET_FILES/key.json" && ./upload.sh',
+      ]
+    secretFiles:
+      key.json: uploader-key
+```
+
+- The task finds the directory in `TAITO_SECRET_FILES`. Only you can read
+  the directory (mode 0700) and its files (mode 0600).
+- The values never appear in arguments, plans or logs. `--plan` shows
+  `# Secret file  $TAITO_SECRET_FILES/key.json ← uploader-key` and writes
+  nothing.
+- In a container of `image`, the directory is mounted read-only at
+  `/run/secrets/taito`, and `TAITO_SECRET_FILES` names that path.
+- If Taito is killed with `kill -9`, the directory stays in the temporary
+  directory of your user. Remove `taito-secrets-*` there.
+
+To write secrets to files outside a task, for a tool that Taito does not
+start, see
+[Give a job secrets as files](/guides/ci-cd/secrets-and-registries/#give-a-job-secrets-as-files).
+
+## Run a task in a Compose service
+
+With `compose`, the task runs in a service of a Compose file, with the
+image, network, volumes and environment that the service has there. Use it
+for tools that live in a service, such as the migration tool of a server, and
+for test suites that need the other services of the file.
+
+```yaml title="taito.yaml" {4-5,9-12}
+tasks:
+  db-migrate:
+    description: Apply the database migrations
+    compose: { service: server }
+    command: [npm, run, db:migrate]
+  test-server:
+    description: Run the integration tests of the server
+    compose:
+      service: server-test
+      files: [docker-compose-test.yaml]
+      projectName: acme-test
+    secretFiles:
+      api-key: test-api-key
+```
+
+```bash
+taito-go task run db-migrate
+taito-go task run --env dev test-server --grep checkout
+```
+
+| `compose` field | Meaning                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `service`       | The service to run in. Required.                                                                                                                    |
+| `files`         | The Compose files, relative to the project root. Defaults to the files of the `compose` section of the environment.                                 |
+| `projectName`   | The Compose project name. Defaults to that of the `compose` section; give a task with its own `files` its own name.                                 |
+| `exec`          | `true` runs the command in the running container of the service, with `docker compose exec`. It needs a `command`, and the service must be running. |
+
+- Without `exec`, the task runs in a new container, with
+  `docker compose run --rm`: Compose starts the services that the service
+  depends on, and removes the container afterwards. Without a `command`, the
+  container runs the command of the service.
+- The arguments after the task name are appended to the command.
+- The container gets `TAITO_ENV`, `TAITO_PROJECT` and the variables of
+  `secretRefs` by name. The Compose file can read them too, as in
+  `BASE_URL: https://acme-${TAITO_ENV}.example.com`.
+- With `secretFiles`, the Compose file reads the directory from
+  `TAITO_SECRET_FILES`, for example in a `secrets` entry:
+
+  ```yaml title="docker-compose-test.yaml"
+  services:
+    server-test:
+      build: ./server
+      command: [npm, run, test:integration]
+      secrets: [api-key]
+  secrets:
+    api-key:
+      file: ${TAITO_SECRET_FILES}/api-key
+  ```
+
+- The exit status of the command is that of `taito-go task run`, so a failing
+  test suite fails the CI job.
+- `--plan` shows the `docker compose` command line without running it.
+
+A task named `test-TARGET` also runs as `taito-go test:TARGET` and
+`taito-go test:TARGET:ENV`.
+
+A `compose` task runs on the Docker engine of this computer, also with
+`--env` of an environment that is deployed to a server with `compose.host`.
+To run a command in a service on the server, use
+[`taito-go compose run --env ENV`](/guides/deploy/compose-server/).
 
 ## Run a task in a container
 

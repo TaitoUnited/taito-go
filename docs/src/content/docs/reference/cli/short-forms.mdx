@@ -35,6 +35,7 @@ An address part that names both an environment and a target is refused with exit
 | `taito-go start[:TARGET][:ENV]` | `taito-go compose start --env ENV TARGET` | Docker Compose | [`taito-go compose start`](/reference/cli/compose/#taito-go-compose-start) |
 | `taito-go stop[:TARGET][:ENV]` | `taito-go compose stop --env ENV TARGET` | Docker Compose | [`taito-go compose stop`](/reference/cli/compose/#taito-go-compose-stop) |
 | `taito-go down[:ENV]` | `taito-go compose down --env ENV` | Docker Compose | [`taito-go compose down`](/reference/cli/compose/#taito-go-compose-down) |
+| `taito-go down[:ENV]` | `taito-go environment down --env ENV` | an environment without compose.host | [`taito-go environment down`](/reference/cli/environment/#taito-go-environment-down) |
 | `taito-go restart[:TARGET][:ENV] [INDEX]` | `taito-go compose restart --env ENV TARGET [INDEX]` | Docker Compose | [`taito-go compose restart`](/reference/cli/compose/#taito-go-compose-restart) |
 | `taito-go restart[:TARGET][:ENV] [INDEX]` | `taito-go kubernetes restart --env ENV TARGET [INDEX]` | Kubernetes | [`taito-go kubernetes restart`](/reference/cli/kubernetes/#taito-go-kubernetes-restart) |
 | `taito-go restart[:TARGET][:ENV] [INDEX]` | `taito-go cloud-run restart --env ENV TARGET [INDEX]` | Cloud Run | [`taito-go cloud-run restart`](/reference/cli/cloud-run/#taito-go-cloud-run-restart) |
@@ -105,6 +106,7 @@ The workflow of `deploy` may be left out when `deployments.workflows` has one. `
 | `taito-go secret show[:ENV] SECRET` | `taito-go secret read --env ENV SECRET` | - | [`taito-go secret read`](/reference/cli/secret/#taito-go-secret-read) |
 | `taito-go secret update[:ENV] SECRET` | `taito-go secret write --env ENV SECRET` | - | [`taito-go secret write`](/reference/cli/secret/#taito-go-secret-write) |
 | `taito-go secret rotate[:ENV] SECRET` | `taito-go secret generate --replace --env ENV SECRET` | - | [`taito-go secret generate`](/reference/cli/secret/#taito-go-secret-generate) |
+| `taito-go secret export[:ENV] [SECRET ...]` | `taito-go secret export --env ENV [SECRET ...]` | - | [`taito-go secret export`](/reference/cli/secret/#taito-go-secret-export) |
 
 The secret forms take the name of a secret as their argument.
 
@@ -126,15 +128,6 @@ The secret forms take the name of a secret as their argument.
 
 A command wins over a short form of the same name, and a short form over a task: run a task that a short form hides with [`taito-go task run`](/reference/cli/task/#taito-go-task-run).
 
-## Not available yet
-
-These forms have no command yet.
-
-| Short form | Where |
-| --- | --- |
-| `taito-go down[:ENV]` | an environment without compose.host |
-| `taito-go secret export[:ENV] [SECRET ...]` | every environment |
-
 ## Commands of Taito CLI (Bash) that are gone
 
 These commands of the Bash version have no command in this version. They fail with what to do instead, unless the project has a task of that name.
@@ -142,7 +135,6 @@ These commands of the Bash version have no command in this version. They fail wi
 | Command | Instead |
 | --- | --- |
 | `taito-go auth` | Taito does not sign in for you. Sign in with the tool of the provider, such as gcloud auth login, aws sso login, az login or docker login, and check the tools with taito-go doctor. |
-| `taito-go secret export` | Read a secret into a file with taito-go secret read --env ENV NAME \> FILE. |
 | `taito-go secret copy` | Copy a secret with taito-go secret read --env SOURCE NAME \| taito-go secret write --env TARGET NAME. |
 | `taito-go env merge` | Merge the branch of one environment into the next with git, such as git switch test && git merge dev. |
 | `taito-go trouble` | Run taito-go doctor, which checks the tools, the configuration and the plugins. |

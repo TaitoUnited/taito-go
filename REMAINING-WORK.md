@@ -44,14 +44,14 @@ From fluxio-itp (read-only; its `package.json`, `.github/workflows`, `scripts/`,
 
 Must have before a project can leave the Bash version:
 
-- **Terraform variables and backends.** The Go `deploy` and `environment` workflows give a Terraform module no `TF_VAR_` variables (only the runtime does, `terraform.LegacyEnvironment`), render no `scripts/terraform*.yaml`, and take the backend only from `backendConfigs`. fluxio-itp's two modules read 30+ `taito_*` variables and a merged JSON file that the Bash plugin rendered with `envsubst`.
-- **Values for Compose files.** Compose interpolation gets variables only from `legacy.variables` (`ops.LegacyComposeVariables`). fluxio-itp's Compose files use 15+ such names (`${taito_project}`, `${db_database_name}`, `${taito_default_password}`, `${dockerfile}`, `${taito_host_user_uid}`, four `google_*` values).
-- **Database migration by a project command.** `db deploy` maps to `database migrate deploy`, which is Sqitch only. fluxio-itp migrates with Drizzle (locally `docker exec … npm run db:migrate`, remotely a Cloud Run job). Needed: a database setting that names a task for `migrate deploy`, or the address `db deploy` falling back to a task `db-deploy`.
-- **Secrets:** the methods `file`, `htpasswd`, `htpasswd-plain`, `csrkey`, `template`, `copy/` and `read/` have no `generate` type; `environment apply` generates no secrets (decision 10); CI jobs need secrets as files (the Bash version exported `taito_cicd_secrets` and `taito_testing_secrets` to `tmp/secrets/ENV/`, which `docker-compose-cicd.yaml` mounts): a task setting such as `secretFiles` that writes them to a private temporary directory and passes its path, instead of `secret export`.
-- **Databases in `environment apply`:** create the database and its users and apply an init SQL file (`database/db.sql`), as `env apply` did (decision 10).
-- **Test suites in CI:** the Bash `util test` ran `TARGET/test-suites` with `docker compose run` against `docker-compose-cicd.yaml`. Tasks can do it if a task can run in a Compose service (`compose run`) with the variables of decision 1 and the secret files above.
-- **Remote `down`:** `down:pr-N` destroyed the deployment module. Map the address `down:ENV` to a `down` workflow (or the `destroy` action of the deployment workflow) for a remote environment.
-- **Address forms CI and scripts use:** `db-deploy:ENV`, `deployment-deploy:ENV TAG` and `deployment deploy:ENV TAG` (to `deploy --env ENV --image-tag TAG`) expand now (Phase C). `test:TARGET:ENV` in a remote environment expands to the task `test-TARGET`, which needs the Compose tasks of Phase B.
+- **Terraform variables and backends.** Built in Phase A: `variables`, `secretVariables`, `projectVariables`, an inline `backend` and `render` of a Terraform deployment. fluxio-itp's two modules read 30+ `taito_*` variables and a merged JSON file that the Bash plugin rendered with `envsubst`; they are converted in Phase D and tried in Phase E.
+- **Values for Compose files.** Built in Phase A: the `variables` section and the `TAITO_*` values. fluxio-itp's `docker-compose.yaml` needs 12 values, of which 4 are `TAITO_*` values and 8 become variables (Phase D).
+- **Database migration by a project command.** Built in Phase B: `databases.NAME.migrate` names a task for each `database migrate` command. fluxio-itp migrates with Drizzle (locally `docker exec … npm run db:migrate`, remotely a Cloud Run job); its tasks are written in Phase D and tried in Phase E.
+- **Secrets:** built in Phase B: the `generate` types `file`, `htpasswd`, `htpasswd-plain` and `csrkey`, secrets in `environment apply`, `secretFiles` of tasks and `secret export --dir` for CI jobs (the Bash version exported `taito_cicd_secrets` and `taito_testing_secrets` to `tmp/secrets/ENV/`, which `docker-compose-cicd.yaml` mounts). `template` and `copy/` have no type; see Phase B.
+- **Databases in `environment apply`:** built in Phase B, with `initFile` for `database/db.sql`.
+- **Test suites in CI:** the Bash `util test` ran `TARGET/test-suites` with `docker compose run` against `docker-compose-cicd.yaml`. Built in Phase B: a task with `compose` runs in a Compose service, with `secretFiles`; it needs the variables of decision 1 (Phase A) for the Compose file.
+- **Remote `down`:** built in Phase B as `environment down` and `deployments.lifecycle.down`, with the short form `down:ENV` (Phase C).
+- **Short forms CI and scripts use:** built in Phase C: `db-deploy:ENV`, `deployment-deploy:ENV TAG` and `deployment deploy:ENV TAG` (to `deploy --env ENV --image-tag TAG`), and `test:TARGET:ENV`, which runs the task `test-TARGET`.
 - **Tasks from `package.json`:** the `taito-*` and `taito-host-*` scripts and the `install-*` hooks become tasks, so that `init`, `install`, `lint`, `unit`, `test` and custom commands keep working as addresses.
 
 Nice to have: `curl:TARGET:ENV`, `develop` (a task in the migrated project), `clean`, `db details`, `db copy between`, `deployment start/cancel/verify`, `ci run` and `artifact` forms for projects whose CI built images through Taito, `dash`, `kill`.
@@ -109,15 +109,12 @@ Left in this phase:
 
 #### Phase B: command gaps
 
-- Secret `generate` types for `file` (value from a file on write), `htpasswd`, `htpasswd-plain`, `csrkey`; decide `template`, `copy/` and `read/` (the Bash implementations are in `internal/bridge/native_generate_secrets.go`; port the logic, not the chain).
-- `environment apply` runs `secret generate --all` and `database create`/`users` (decision 10), with an init SQL file setting for `create`.
-- `databases.NAME.migrate` naming a task, used by `database migrate deploy` and the `db deploy` address.
-- Tasks: run in a Compose service (`compose: SERVICE`, with `--rm`, the Compose files of the environment), and `secretFiles` (secrets written to a private temporary directory, removed afterwards, path in an environment variable).
-- Remote `down` (a `down` workflow or the destroy action of the deploy workflow).
-- Unblocks D and E (CI of fluxio-itp).
-- Size L: five independent pieces, each with tests and docs.
-- Risks: secret files left behind when killed (as with the Docker configuration of `compose.registry`).
-- Verify: unit tests with the recording runner, the integration suite for `environment apply` with secrets and databases, a Compose task.
+Done, except what is listed here. What was built: the `generate` types `file`, `htpasswd`, `htpasswd-plain` and `csrkey`; `secret export`; `environment apply` with secrets and databases (`--skip-secrets`, `--skip-databases`), `initFile`, `environment destroy --databases [--database-users]`, `database users --drop`; `databases.NAME.migrate`; tasks with `compose` and `secretFiles`; `environment down` with `deployments.lifecycle.down`.
+
+- **Join with Phase A:** tasks and Compose tasks get `TAITO_ENV`, `TAITO_PROJECT`, `TAITO_SECRET_FILES` and, from `database migrate`, `TAITO_DATABASE_*`. The Compose files of a `compose` task are interpolated with what `app.composeVariables` gives (`internal/cli/task.go`, `taskFor`), today the `legacy.variables`; when Phase A adds `variables` and the `TAITO_*` set there and to `taskVariables`, tasks have them without more work. Check that the names of Phase A do not collide with `TAITO_DATABASE_*` and `TAITO_SECRET_FILES`.
+- **Join with Phase C:** map `down:ENV` to `environment down --env ENV`, `db-deploy:ENV` and `db deploy:ENV` to `database migrate deploy --env ENV database`, `db-recreate:ENV` to `database recreate`, `db drop:ENV` to `database drop`, and keep `test:TARGET:ENV` on `task run --env ENV test-TARGET`. `secret export` without options still goes to the runtime in a project that has one (`legacySecretExport` in `internal/cli/secret_export.go`); remove that gate and its exception in `collision_test.go` in Phase F.
+- **`template`, `copy/` and `read/` have no `generate` type (decided here, owner may change):** `read/` and `provided` map to a secret without `generate`; `template-NAME` and `copy/NAMESPACE` stay on the review note of `config migrate`, with what to do instead (a task that renders the file and `secret write`; the same store entry named in both environments).
+- **Not verified in a real project:** everything in this phase ran in unit tests and in the integration suite (PostgreSQL, MySQL, Docker Compose, real git) only. On managed database servers the checks and `DROP ROLE` of apply and destroy are untried. Phase E tries them on the fluxio-itp copy.
 
 #### Phase C: the address form as a first-class feature
 
@@ -499,7 +496,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   `composePrepare` in `internal/cli/compose_run.go`.
 - **Fix:** remove stale `taito-docker-*` directories at start, or pass the
   credentials through a credential helper of Taito instead. The secret
-  files of tasks (Phase B) need the same care.
+  files of tasks have the same limit; see "Secrets".
 
 #### The SSH tunnel of a database does not default to `compose.host` (decided against)
 
@@ -571,20 +568,34 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Secrets
 
-#### `environment apply` generates no secrets (gap, Phase B)
+#### `secret generate --all --replace` leaves out shared secrets (decision to confirm)
 
-- **Symptom:** `taito-go secret generate --all` stores the missing secrets of
-  an environment by their `generate` settings, but `environment apply` does
-  not run it, as the Bash `env apply` did. The Bash methods `file`,
-  `csrkey`, `htpasswd`, `htpasswd-plain`, `template`, `copy/` and `read/`
-  have no `generate` type (fluxio-itp uses `file` and `htpasswd-plain`), and
-  there is no way to give a CI job secrets as files. `secret generate --all
-  --replace` leaves out the secrets that another environment or pattern
-  shares, also for `dev`, whose secrets a `pr-*` that extends it shares
-  (decision to confirm: rotating them from `dev` takes their names).
-- **Where:** `internal/cli/secret_generate.go`;
-  `internal/project/legacy_secrets.go`.
-- **Fix:** Phase B and decision 10.
+- **Symptom:** `secret generate --all --replace` leaves out the secrets that
+  another environment or pattern shares, also for `dev`, whose secrets a
+  `pr-*` that extends it shares: rotating them from `dev` takes their
+  names. `environment apply` never replaces a value, so it is not affected.
+- **Where:** `internal/cli/secret_generate.go`.
+- **Fix:** confirm or change the rule.
+
+#### The Bash secret methods `template` and `copy/` have no `generate` type (decided against, owner may change)
+
+- **Decision:** `config migrate` lists them for review. A `template-NAME`
+  secret was a file rendered from other secrets: a task renders it and
+  stores it with `secret write`, or the deployment renders it. A
+  `copy/NAMESPACE` secret is the same store entry in two places: name the
+  entry in both environments, or let the environment `extends` the other.
+- **Where:** `legacyGenerate` in `internal/project/legacy_secrets.go`.
+
+#### The secret files of a task stay if Taito is killed (known limit)
+
+- **Symptom:** `secretFiles` writes the secrets to a `taito-secrets-*`
+  directory (0700, files 0600) in the temporary directory of the user and
+  removes it when the task ends, also after an interrupt. A `kill -9` or a
+  crash leaves it, like the Docker configuration of `compose.registry`.
+  `secret export --dir` leaves its files on purpose; the command prints the
+  `rm -rf` line, and a CI job should run it in an `always` step.
+- **Where:** `prepareTask` in `internal/cli/task.go`; `secret_export.go`.
+- **Fix:** remove stale `taito-secrets-*` directories at start.
 
 #### Secret stores beyond Google, AWS, Kubernetes and files (gap)
 
@@ -604,35 +615,60 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Databases
 
-#### Managed database users are not dropped, nor created by `environment apply` (gap, Phase B)
+#### Managed database users on managed servers, and what `config migrate` writes (gap)
 
-- **Symptom:** `taito-go database create` and `taito-go database users` create or
-  update the manager, app and viewer of `roles` and grant their privileges.
-  No command drops a user that a role no longer names, `environment apply`
-  creates no databases or users, and the collation and `db.sql` of the Bash
-  version are not applied. `config migrate` writes `passwordSecret` of the
-  database for the role that the commands connect as, and
-  `connectPasswordSecret` for the other roles with a mapped secret; it gives
-  no role a `passwordSecret`, as the users of a Bash project exist, so
-  `database users` creates nothing in a migrated project until one is
-  added. Tried against local PostgreSQL and MySQL only: on managed servers
-  (Cloud SQL, RDS, Azure) the administrator may lack what the statements
-  need, such as granting `pg_signal_backend`. MySQL passwords are sent as
-  clear SQL (no client-side hash that works with `caching_sha2_password`).
+- **Symptom:** `environment apply` creates the databases with `create`
+  and their users, and `environment destroy --databases
+  [--database-users]` and `database users --drop` drop them. No command
+  finds a user that a role no longer names. The collation of the Bash
+  version is not applied (`initFile` covers `db.sql`). `config migrate`
+  writes `passwordSecret` of the database for the role that the commands
+  connect as, and `connectPasswordSecret` for the other roles with a
+  mapped secret; it gives no role a `passwordSecret`, as the users of a
+  Bash project exist, but it writes `create: true` where the Bash
+  configuration had it. So in a migrated project apply checks for the
+  database as the manager, creates it as the manager when it is missing,
+  and creates no users: in a new environment, where the manager does not
+  exist yet, the check fails and apply stops with a message that names
+  `--skip-databases` (seen in the plan of the fluxio-itp copy; Phase D
+  decides whether migrate writes `masterUser` and managed roles for the
+  environments that apply creates, such as `pr-*`). `environment apply` of
+  a migrated project also asks for, or in CI/CD fails on, each `manual` or
+  `file` secret that has no value yet; `--skip-secrets` leaves them out. Tried against local PostgreSQL and MySQL only: on
+  managed servers (Cloud SQL, RDS, Azure) the administrator may lack what
+  the statements need, such as granting `pg_signal_backend` or dropping a
+  role that owns objects elsewhere. MySQL passwords are sent as clear SQL
+  (no client-side hash that works with `caching_sha2_password`).
 - **Where:** `Roles` in `internal/database/roles.go`; `DatabaseLifecycle`
-  in `internal/ops/providers.go`; `internal/project/legacy_migrate.go`.
-- **Fix:** Phase B and decision 10; add `database users --drop` if needed;
-  verify on each managed service.
+  in `internal/ops/providers.go`; `internal/cli/environment_prepare.go`;
+  `internal/project/legacy_migrate.go`.
+- **Fix:** verify on each managed service; Phase D for the migration.
 
-#### Database migrations run only with Sqitch (gap, Phase B)
+#### A task in a container cannot reach the proxy of a remote database (known limit)
 
-- **Symptom:** `database migrate` and the `db deploy` address run Sqitch.
-  Projects that migrate with their own tool (fluxio-itp: Drizzle, locally
-  through `docker exec`, remotely as a Cloud Run job) overrode `db deploy`
-  with a `taito-host-db-deploy` script of `package.json`, which the Go
-  version does not read.
-- **Where:** `internal/database`, the `db` rows of `internal/shortform/shortform.go`.
-- **Fix:** a database setting that names a task for `migrate deploy`.
+- **Symptom:** `database migrate` starts the `cloudSQL`, `kubernetes` or
+  `ssh` proxy on this computer and gives the task `TAITO_DATABASE_HOST`
+  127.0.0.1 with the port of the proxy. A task with `image` or `compose`
+  runs in a container, where that address is the container itself, so it
+  migrates a remote database only when the container shares the network of
+  the host (Linux `network_mode: host`) or the task is a host command. A
+  database with a `local` proxy is given as its `host` and `port`, which
+  the Compose network resolves.
+- **Where:** `databaseVariables` in `internal/cli/commands_data.go`.
+- **Fix:** bind the proxy to an address that containers reach
+  (`host.docker.internal`) when the task runs in a container, or run the
+  proxy as a sidecar; decide when a project needs it.
+
+#### Tasks with `compose` run on the Docker engine of this computer only (known limit)
+
+- **Symptom:** a `compose` task runs `docker compose run` or `exec` on the
+  local Docker engine also with `--env` of an environment with
+  `compose.host`; it does not run in a service on the server. With `files`
+  it uses its own Compose files and project name, as a test suite does.
+  `taito-go compose run --env ENV` and `compose exec --env ENV` reach the
+  server.
+- **Where:** `composeInvocation` in `internal/cli/task_container.go`.
+- **Fix:** a `compose.remote` setting of the task if a project needs it.
 
 #### No Systems Manager or Azure Bastion proxy (gap)
 

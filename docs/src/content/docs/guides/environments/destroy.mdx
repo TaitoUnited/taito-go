@@ -118,9 +118,59 @@ that its pattern environments use:
 Kept secret "registry-token", which dev, pr-* has in the same store.
 ```
 
-The confirmation names the secrets that it deletes. `--secrets` does not drop
-databases; run `taito-go database drop --env pr-123 database` for a database of
-its own that the workflow does not remove.
+The confirmation names the secrets that it deletes.
+
+## Drop the databases too
+
+Destroy leaves the databases as well. `--databases` drops the databases with
+`create: true`, the ones that `taito-go environment apply` creates, once the
+workflow has succeeded and before the secrets are deleted:
+
+```bash
+taito-go environment destroy --env pr-123 --databases --secrets --plan
+```
+
+<Aside type="danger">
+  Dropping a database deletes its data. Take a dump first if you may need it;
+  see [Dump, import and restore](/guides/databases/dump-import-restore/).
+</Aside>
+
+It keeps a database that another environment reaches too, and says so. The
+confirmation names the databases that it drops.
+
+`--database-users` also drops the users of `roles` that Taito created, those
+with a `passwordEnv` or `passwordSecret`. PostgreSQL refuses to drop a user
+that owns objects or has privileges in another database, so leave the option
+out when environments share their users.
+
+## Take the deployment down, and keep the environment
+
+To remove what is deployed without destroying the environment, map `down` to
+a workflow that removes only the deployment, and run
+`taito-go environment down`:
+
+```yaml title="taito.yaml" {4-5,8}
+deployments:
+  workflows:
+    # …
+    down:
+      - { helm: app, action: uninstall }
+  lifecycle:
+    apply: apply
+    down: down
+    destroy: destroy
+```
+
+```bash
+taito-go environment down --env pr-123
+```
+
+The infrastructure, the secrets and the databases stay, so
+`taito-go deploy --env pr-123` brings the environment up again. For a Cloud
+Run service, the workflow destroys the Terraform module of the service; for
+a Compose server, it runs a `compose` step with `action: down`. `down`
+always asks for confirmation unless you pass `--yes`, and without a terminal
+`--yes` is required.
 
 ## Destroy from CI/CD and scripts
 

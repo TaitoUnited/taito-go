@@ -18,8 +18,14 @@ import (
 type workflowOptions struct {
 	dryRun, yes bool
 	imageTag    string
-	// secrets deletes the secrets of the environment after a destroy.
-	secrets bool
+	// secrets deletes the secrets of the environment after a destroy, and
+	// databases drops its databases with create, with databaseUsers also
+	// their managed users.
+	secrets, databases, databaseUsers bool
+	// prepare makes the workflow that of environment apply, which first
+	// generates the missing secrets and creates the databases with create,
+	// unless skipSecrets and skipDatabases leave them out.
+	prepare, skipSecrets, skipDatabases bool
 	// target is what a confirmation names, the environment when empty.
 	target string
 }
@@ -47,10 +53,23 @@ func (app *App) environmentCommand() *cobra.Command {
 		// preview or deploy.
 		reads := name == "output" || name == "info"
 		flags, help := options.bind, workflowHelp
+		options.prepare = name == "apply"
 
 		switch {
 		case reads:
 			flags, help = options.bindRead, readWorkflowHelp
+		case name == "apply":
+			help = applyWorkflowHelp + "\n\n" + workflowHelp
+			flags = func(set *pflag.FlagSet) {
+				options.bind(set)
+				set.Lookup("yes").Usage = "confirm generating secrets, creating databases and a workflow that destroys resources"
+				set.BoolVar(&options.skipSecrets, "skip-secrets", false,
+					"do not generate the values of the secrets that have none")
+				set.BoolVar(&options.skipDatabases, "skip-databases", false,
+					"do not create the databases with create, nor their users")
+			}
+		case name == "down":
+			help = downWorkflowHelp
 		case destructive:
 			help = destroyWorkflowHelp
 			flags = func(set *pflag.FlagSet) {
@@ -60,6 +79,18 @@ func (app *App) environmentCommand() *cobra.Command {
 					"secrets",
 					false,
 					"also delete the secrets of the environment that no other environment shares, after the workflow",
+				)
+				set.BoolVar(
+					&options.databases,
+					"databases",
+					false,
+					"also drop the databases with create that no other environment reaches, after the workflow",
+				)
+				set.BoolVar(
+					&options.databaseUsers,
+					"database-users",
+					false,
+					"with --databases, also drop the users of roles that Taito created",
 				)
 			}
 		}
@@ -90,6 +121,10 @@ func (app *App) environmentCommand() *cobra.Command {
 					return fmt.Errorf("configure deployments.lifecycle.%s in %s", name, config.Path)
 				}
 
+				if options.databaseUsers && !options.databases {
+					return usageErrorf(cmd, "--database-users needs --databases")
+				}
+
 				return app.runWorkflow(cmd, config, workflow, options, destructive)
 			},
 		})
@@ -106,6 +141,27 @@ func (app *App) environmentCommand() *cobra.Command {
 				rootName+" environment apply --env dev",
 				"# Preview the changes without applying them",
 				rootName+" environment apply --env dev --dry-run",
+				"# Show what apply would generate, create and run",
+				rootName+" environment apply --env dev --plan",
+				"# Only run the workflow",
+				rootName+" environment apply --env dev --skip-secrets --skip-databases",
+			),
+		),
+		action(
+			"down",
+			"Remove what is deployed of an environment",
+			"Down runs the workflow that deployments.lifecycle.down names: steps that remove what a deployment\n"+
+				"put in the environment, such as helm uninstall for a release, terraform destroy for the module of\n"+
+				"a Cloud Run service, compose down on a server, or a task. The environment itself stays, with its\n"+
+				"infrastructure, secrets and databases, so that '"+rootName+" deploy' brings it up again; to remove it all,\n"+
+				"use '"+rootName+" environment destroy'.",
+			true,
+			examples(
+				rootName+" environment down --env pr-12",
+				"# Confirm without a prompt, such as in the CI/CD job of a closed pull request",
+				rootName+" environment down --env pr-12 --yes",
+				"# Show the commands of the workflow",
+				rootName+" environment down --env pr-12 --plan",
 			),
 		),
 		action(
@@ -118,8 +174,8 @@ func (app *App) environmentCommand() *cobra.Command {
 				rootName+" environment destroy --env dev",
 				"# Confirm without a prompt, such as in CI/CD",
 				rootName+" environment destroy --env dev --yes",
-				"# Delete the secrets of the environment too",
-				rootName+" environment destroy --env pr-12 --secrets",
+				"# Delete the secrets of the environment and drop its databases too",
+				rootName+" environment destroy --env pr-12 --secrets --databases",
 			),
 		),
 		action(
@@ -160,6 +216,31 @@ func (app *App) environmentCommand() *cobra.Command {
 	)
 }
 
+// applyWorkflowHelp describes what environment apply does before its
+// workflow.
+const applyWorkflowHelp = "Before the workflow, apply prepares what the workflow and the deployments need, in this order:\n\n" +
+	"  1. Secrets. It generates a value for each secret with a generate setting that has none, like\n" +
+	"     '" + rootName + " secret generate --all', and never changes a value that exists. A secret that needs an\n" +
+	"     answer, such as a manual one, is asked for in a terminal; without one, and in CI/CD, apply fails\n" +
+	"     before it stores anything, and tells how to store the value. --skip-secrets leaves the step out.\n" +
+	"  2. Databases. For each database with 'create: true', it creates the database when its server does\n" +
+	"     not have it, like '" + rootName + " database create', which also runs its initFile, and otherwise creates or\n" +
+	"     updates its users, like '" + rootName + " database users', when roles.manager has a password setting. The\n" +
+	"     secrets come first because the users get their passwords from them. --skip-databases leaves the\n" +
+	"     step out.\n\n" +
+	"Both run again safely: what exists is left as it is. In a terminal, apply asks before it generates\n" +
+	"secrets and before it creates a database, unless --yes is given; without a terminal and in CI/CD it\n" +
+	"goes on without asking. --plan lists the secrets with their methods and prints the database\n" +
+	"commands, and --dry-run tells what it would generate and create, and changes nothing."
+
+// downWorkflowHelp describes the options of environment down.
+const downWorkflowHelp = "It always asks for confirmation first, whatever steps the workflow has, unless --yes is given;\n" +
+	"without a terminal, --yes is required. Terraform itself asks before it destroys resources unless the\n" +
+	"destroyOptions of the module include -auto-approve. --image-tag passes an image tag to the\n" +
+	"Terraform steps whose module sets imageTagVariable, which a module may need to plan its destroy.\n\n" +
+	"--dry-run cannot preview a destroy or uninstall step and refuses a workflow that has one; --plan\n" +
+	"prints the commands instead."
+
 // destroyWorkflowHelp describes the options of environment destroy.
 const destroyWorkflowHelp = "It always asks for confirmation first, whatever steps the workflow has, unless --yes is given;\n" +
 	"without a terminal, --yes is required. Terraform itself asks before it destroys resources unless the\n" +
@@ -171,7 +252,13 @@ const destroyWorkflowHelp = "It always asks for confirmation first, whatever ste
 	"again finds them. --secrets deletes them too, once the workflow has succeeded, like\n" +
 	"'" + rootName + " secret remove --all': every secret of the environment except those that another\n" +
 	"environment has in the same store, such as the secrets of dev that pr-123 uses when pr-* extends\n" +
-	"dev. The confirmation names the secrets that it deletes, and a note those that it keeps."
+	"dev. The confirmation names the secrets that it deletes, and a note those that it keeps.\n\n" +
+	"Destroy leaves the databases too. --databases drops the databases with 'create: true', the ones\n" +
+	"that '" + rootName + " environment apply' creates, once the workflow has succeeded and before the secrets go,\n" +
+	"like '" + rootName + " database drop': the data is lost. It keeps a database that another environment reaches\n" +
+	"too, and says so. --database-users also drops the users of roles that Taito created, those with a\n" +
+	"passwordEnv or passwordSecret; PostgreSQL refuses to drop a user that another database still uses,\n" +
+	"so leave it out when environments share their users."
 
 // readWorkflowHelp describes the options of the workflows that only read.
 const readWorkflowHelp = "A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless\n" +
@@ -300,7 +387,7 @@ func (app *App) runWorkflow(
 			continue
 		}
 
-		task, err := planTask(config, []string{step.Task})
+		task, err := app.taskFor(config, []string{step.Task})
 
 		if err != nil {
 			return err
@@ -324,8 +411,27 @@ func (app *App) runWorkflow(
 		commands = append(commands, task.process(arguments))
 	}
 
-	// The secrets that destroy --secrets deletes after the workflow.
-	var deleted []secretMethod
+	// What apply does before the workflow.
+	var prepared preparation
+
+	if options.prepare {
+		if prepared, err = app.environmentPreparation(config, options); err != nil {
+			return err
+		}
+	}
+
+	// The databases that destroy --databases drops, and the secrets that
+	// destroy --secrets deletes, after the workflow.
+	var (
+		dropped []string
+		deleted []secretMethod
+	)
+
+	if options.databases {
+		if dropped, err = app.droppedDatabases(config); err != nil {
+			return err
+		}
+	}
 
 	if options.secrets {
 		if deleted, err = app.environmentSecrets(config); err != nil {
@@ -334,14 +440,33 @@ func (app *App) runWorkflow(
 	}
 
 	if app.plan {
+		before, err := app.planPreparation(cmd.Context(), config, prepared)
+
+		if err != nil {
+			return err
+		}
+
+		all := slices.Clone(commands)
+
+		for _, alias := range dropped {
+			drops, err := app.dropSteps(cmd.Context(), config, alias, options.databaseUsers, false)
+
+			if err != nil {
+				return err
+			}
+
+			all = append(all, drops...)
+		}
+
 		deletions, err := app.secretDeleteSteps(config, deleted)
 
 		if err != nil {
 			return err
 		}
 
-		all := append(slices.Clone(commands), deletions...)
+		all = append(all, deletions...)
 		processes := newProcessPlan(config, app.planToolsImage(all), all)
+		processes.Before, processes.Workflow = before, name
 		processes.Secrets = planSecrets(secrets, 0)
 		processes.UserConfig, processes.Registry = variables.UserConfig, composeRegistryNote(
 			preflights,
@@ -381,6 +506,14 @@ func (app *App) runWorkflow(
 			cmp.Or(options.target, config.Environment),
 		)
 
+		if len(dropped) > 0 {
+			prompt += ", drop its databases " + quotedNames(config, dropped)
+
+			if options.databaseUsers {
+				prompt += " with their users"
+			}
+		}
+
 		if len(deleted) > 0 {
 			prompt += " and delete its secrets " + quotedAliases(deleted)
 		}
@@ -393,25 +526,35 @@ func (app *App) runWorkflow(
 	// The hooks run after the confirmation, so that a declined teardown
 	// runs nothing.
 	return stopped(app.hookedRun(cmd, func() error {
+		if !prepared.empty() {
+			if err := app.prepareEnvironment(cmd, config, prepared, options); err != nil {
+				return err
+			}
+		}
+
 		return app.runWorkflowSteps(
 			cmd,
 			config,
 			commands,
-			workflowRun{tasks, secrets, steps, preflights, deleted},
+			workflowRun{tasks, secrets, steps, preflights, deleted, dropped, options.databaseUsers},
 		)
 	}))
 }
 
 // workflowRun is what runWorkflowSteps runs with the commands of a
 // workflow: the task, the secrets read on stdin and the plugin step of a
-// command by its index, the checks of the compose steps, and the secrets
-// to delete afterwards.
+// command by its index, the checks of the compose steps, and the
+// databases to drop and the secrets to delete afterwards.
 type workflowRun struct {
 	tasks      map[int]taskPlan
 	secrets    map[int][]ops.SecretInput
 	steps      map[int]plugins.Item
 	preflights []ops.ComposePreflight
 	deleted    []secretMethod
+	// dropped are the databases to drop afterwards, before the secrets,
+	// which may hold their passwords, and dropUsers drops their users too.
+	dropped   []string
+	dropUsers bool
 }
 
 // hookedRun runs the services and before hooks of the command, then run,
@@ -452,6 +595,16 @@ func (app *App) runWorkflowSteps(
 	}
 
 	streams, hint := app.hintedStreams(commands)
+
+	// removals remove the secret files of the tasks, once the workflow has
+	// ended.
+	var removals []func()
+
+	defer func() {
+		for _, remove := range removals {
+			remove()
+		}
+	}()
 
 	// pending is the plugin step that ran last, whose outputs apply before
 	// the next step.
@@ -513,21 +666,19 @@ func (app *App) runWorkflowSteps(
 					return app.secretInput(cmd.Context(), config, secrets, index, command)
 				}
 
-				values, err := app.resolveTaskSecrets(cmd.Context(), task)
+				prepared, remove, err := app.prepareTask(
+					cmd.Context(),
+					task,
+					process.Interactive(app.Stdout),
+				)
+
+				removals = append(removals, remove)
 
 				if err != nil {
 					return err
 				}
 
-				secrets := make([]string, 0, len(values))
-
-				for _, name := range sortedKeys(values) {
-					secrets = append(secrets, name+"="+values[name])
-				}
-
-				command.Secrets = append(
-					command.Secrets[:len(command.Secrets):len(command.Secrets)],
-					secrets...)
+				*command = prepared
 
 				return nil
 			},
@@ -538,8 +689,16 @@ func (app *App) runWorkflowSteps(
 		err = finish()
 	}
 
-	if err != nil || len(deleted) == 0 {
+	if err != nil {
 		return err
+	}
+
+	if err := app.dropDatabases(cmd.Context(), config, run.dropped, run.dropUsers); err != nil {
+		return err
+	}
+
+	if len(deleted) == 0 {
+		return nil
 	}
 
 	return app.removeSecrets(cmd.Context(), config, deleted)

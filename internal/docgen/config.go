@@ -816,7 +816,7 @@ var sectionGuides = map[string]sectionGuide{
 			{"Connect and proxy", "guides/databases/connect/"},
 			{"TLS and database proxies", "guides/databases/tls-and-proxies/"},
 			{"Database users and roles", "guides/databases/users-and-roles/"},
-			{"Schema migrations with Sqitch", "guides/databases/migrations/"},
+			{"Schema migrations", "guides/databases/migrations/"},
 		},
 	},
 	"secrets": {

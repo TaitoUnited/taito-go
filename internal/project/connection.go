@@ -57,6 +57,18 @@ type Database struct {
 	// MigrationsDirectory is the Sqitch project of the `taito-go database
 	// migrate` commands, relative to the project root.
 	MigrationsDirectory string `yaml:"migrationsDirectory,omitempty" schema:"pattern=relativePath"`
+	// Migrate names the tasks that run the `taito-go database migrate`
+	// commands with the migration tool of the project, such as Drizzle,
+	// Prisma, Flyway or golang-migrate, by command: `deploy`, `revert`,
+	// `status`, `verify`, `rebase`, `log` and `add`. A command with a task
+	// runs it instead of Sqitch, with the connection settings of the
+	// database in `TAITO_DATABASE_*` environment variables and the proxy
+	// of the database running.
+	Migrate map[string]string `yaml:"migrate,omitempty" schema:"keyenum=deploy|revert|status|verify|rebase|log|add"`
+	// InitFile is an SQL file, relative to the project root, that
+	// `taito-go database create` and `recreate` run in the new database,
+	// such as one that creates extensions.
+	InitFile string `yaml:"initFile,omitempty" schema:"pattern=relativePath"`
 	// MaintenanceDatabase is the PostgreSQL database that `taito-go database
 	// create`, `drop`, `recreate` and `kill` connect to, because a database
 	// cannot be created or dropped while connected to it.
@@ -81,7 +93,9 @@ type Database struct {
 
 	// Instance is the database server of a zone.
 	Instance string `yaml:"instance,omitempty" schema:"pattern=noSpace"`
-	// Create tells whether environment creation creates the database.
+	// Create tells `taito-go environment apply` to create the database when
+	// it does not exist, and to create or update its managed users, before
+	// the workflow runs; `taito-go environment destroy --databases` drops it.
 	Create *bool `yaml:"create,omitempty"`
 	// RealHost is the address of the database itself, for the Taito CLI 1.x
 	// plugins, when `host` is the local end of a proxy.
@@ -526,21 +540,53 @@ type Secret struct {
 // secret.
 type SecretGenerate struct {
 	// Type is the kind of value: `string`, letters and digits with one
-	// symbol; `words`, words joined with hyphens; `uuid`; or `manual`, a
-	// value that you type twice, without echo, in a terminal.
-	Type string `yaml:"type" schema:"required,enum=string|words|uuid|manual"`
+	// symbol; `words`, words joined with hyphens; `uuid`; `manual`, a
+	// value that you type twice, without echo, in a terminal; `file`, the
+	// contents of a file that you name, such as a service account key;
+	// `htpasswd`, user names with bcrypt hashes of their passwords, one
+	// per line, as web servers read them for basic authentication;
+	// `htpasswd-plain`, the same with the passwords as they are, marked
+	// `{PLAIN}`; or `csrkey`, a new RSA private key, with its certificate
+	// signing request written to a file for the certificate authority.
+	Type string `yaml:"type" schema:"required,enum=string|words|uuid|manual|file|htpasswd|htpasswd-plain|csrkey"`
 	// Length is the number of characters of a string, from 1 to 4096, the
 	// number of words, from 1 to 256, or the shortest value that you may
-	// type for manual. A UUID takes none.
+	// type for manual. The other types take none.
 	Length int `yaml:"length,omitempty" schema:"min=0,max=4096" default:"40 characters, 6 words, 8 characters for manual"`
+	// Domain is the domain name of the certificate signing request of a
+	// `csrkey` secret, such as `www.example.com` or `*.example.com`.
+	// Without it, `taito-go secret generate` asks for it in a terminal.
+	Domain string `yaml:"domain,omitempty" schema:"pattern=noSpace"`
+	// Subject holds the other fields of the subject of the certificate
+	// signing request of a `csrkey` secret: `country`, `province`,
+	// `locality`, `organization`, `organizationalUnit` and `email`.
+	Subject map[string]string `yaml:"subject,omitempty" schema:"keyenum=country|province|locality|organization|organizationalUnit|email"`
 }
 
 // The kinds of generated values. The enum of the schema tag repeats them.
-var secretGenerateTypes = []string{"string", "words", "uuid", "manual"}
+var secretGenerateTypes = []string{
+	"string", "words", "uuid", "manual", "file", "htpasswd", "htpasswd-plain", "csrkey",
+}
+
+// SecretSubjectFields are the keys of generate.subject.
+var SecretSubjectFields = []string{
+	"country", "province", "locality", "organization", "organizationalUnit", "email",
+}
 
 // Manual tells whether the value is typed by hand.
 func (generate *SecretGenerate) Manual() bool {
 	return generate != nil && generate.Type == "manual"
+}
+
+// Random tells whether Taito makes the value itself, without a person or
+// a file: a string, words or a UUID.
+func (generate *SecretGenerate) Random() bool {
+	return generate == nil || slices.Contains([]string{"string", "words", "uuid"}, generate.Type)
+}
+
+// Htpasswd tells whether the value is a list of users and passwords.
+func (generate *SecretGenerate) Htpasswd() bool {
+	return generate != nil && (generate.Type == "htpasswd" || generate.Type == "htpasswd-plain")
 }
 
 // ManualLength is the shortest value that may be typed for a manual secret.
@@ -568,6 +614,18 @@ func (generate *SecretGenerate) Method() string {
 		return "UUID"
 	case "manual":
 		return fmt.Sprintf("typed by hand, at least %d characters", generate.ManualLength())
+	case "file":
+		return "contents of a file"
+	case "htpasswd":
+		return "users and passwords, hashed with bcrypt"
+	case "htpasswd-plain":
+		return "users and passwords, in plain text"
+	case "csrkey":
+		if generate.Domain != "" {
+			return "private key and certificate request for " + generate.Domain
+		}
+
+		return "private key and certificate request"
 	default:
 		return fmt.Sprintf("string of %d characters", cmp.Or(length, 40))
 	}
@@ -751,9 +809,43 @@ func validateDatabases(databases map[string]Database, secrets map[string]Secret)
 	)
 }
 
+// MigrateOperations are the commands of `taito-go database migrate`, the
+// keys of databases.NAME.migrate. The keyenum of the schema tag repeats
+// them.
+var MigrateOperations = []string{"deploy", "revert", "status", "verify", "rebase", "log", "add"}
+
+// Created tells whether environment apply creates the database.
+func (db Database) Created() bool { return db.Create != nil && *db.Create }
+
 func (db Database) validate(alias string, secrets map[string]Secret) error {
 	if !slices.Contains(databaseDialects, db.Dialect) {
 		return fmt.Errorf("databases entry %q needs a dialect of postgres or mysql", alias)
+	}
+
+	for _, operation := range slices.Sorted(maps.Keys(db.Migrate)) {
+		if !slices.Contains(MigrateOperations, operation) {
+			return fmt.Errorf(
+				"databases entry %q has an unknown migrate command %q; the commands are %s",
+				alias,
+				operation,
+				strings.Join(MigrateOperations, ", "),
+			)
+		}
+
+		if !ValidName(db.Migrate[operation]) {
+			return fmt.Errorf(
+				"databases entry %q needs the name of a task in migrate.%s",
+				alias,
+				operation,
+			)
+		}
+	}
+
+	if db.InitFile != "" && !localPath(db.InitFile) {
+		return fmt.Errorf(
+			"databases entry %q needs an initFile relative to the project root",
+			alias,
+		)
 	}
 
 	if strings.TrimSpace(db.Host) == "" || strings.TrimSpace(db.Name) == "" {
@@ -1082,20 +1174,47 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 	if generate := ref.Generate; generate != nil {
 		if !slices.Contains(secretGenerateTypes, generate.Type) {
 			return fmt.Errorf(
-				"secrets entry %q needs a generate type of string, words, uuid or manual",
+				"secrets entry %q needs a generate type of %s",
 				alias,
+				strings.Join(secretGenerateTypes, ", "),
 			)
 		}
 
-		limit := map[string]int{"string": 4096, "words": 256, "uuid": 0, "manual": 4096}[generate.Type]
+		limit := map[string]int{"string": 4096, "words": 256, "manual": 4096}[generate.Type]
 
 		if generate.Length < 0 || generate.Length > limit {
+			if limit == 0 {
+				return fmt.Errorf(
+					"secrets entry %q: generate type %s takes no length",
+					alias,
+					generate.Type,
+				)
+			}
+
 			return fmt.Errorf(
 				"secrets entry %q needs a generate length from 1 to %d for %s, or none",
 				alias,
 				limit,
 				generate.Type,
 			)
+		}
+
+		if generate.Type != "csrkey" && (generate.Domain != "" || len(generate.Subject) > 0) {
+			return fmt.Errorf(
+				"secrets entry %q: generate.domain and generate.subject are for the type csrkey",
+				alias,
+			)
+		}
+
+		for _, field := range slices.Sorted(maps.Keys(generate.Subject)) {
+			if !slices.Contains(SecretSubjectFields, field) {
+				return fmt.Errorf(
+					"secrets entry %q has an unknown generate.subject field %q; the fields are %s",
+					alias,
+					field,
+					strings.Join(SecretSubjectFields, ", "),
+				)
+			}
 		}
 	}
 

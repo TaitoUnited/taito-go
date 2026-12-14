@@ -187,15 +187,15 @@ type Deployments struct {
 	// `taito-go environment` commands run, by name. A workflow stops at the
 	// first step that fails.
 	Workflows map[string][]DeploymentStep `yaml:"workflows" schema:"keys=name,minItems=1"`
-	// Lifecycle maps the `taito-go environment` commands (`apply`, `destroy`,
-	// `init`, `output` and `info`) to the workflows they run.
-	Lifecycle map[string]string `yaml:"lifecycle" schema:"keyenum=apply|destroy|init|output|info"`
+	// Lifecycle maps the `taito-go environment` commands (`apply`, `down`,
+	// `destroy`, `init`, `output` and `info`) to the workflows they run.
+	Lifecycle map[string]string `yaml:"lifecycle" schema:"keyenum=apply|down|destroy|init|output|info"`
 }
 
 // The actions of deployments.lifecycle and of workflow steps. The enum
 // and keyenum lists of the schema tags repeat them; a test compares them.
 var (
-	lifecycleActions = []string{"apply", "destroy", "init", "output", "info"}
+	lifecycleActions = []string{"apply", "down", "destroy", "init", "output", "info"}
 	terraformActions = []string{"apply", "plan", "destroy", "output"}
 	helmActions      = []string{"upgrade", "uninstall", "status"}
 	composeActions   = []string{"up", "down", "status"}

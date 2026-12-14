@@ -180,9 +180,11 @@ func (m *migrator) secrets(
 			continue
 		}
 
+		// A provided or read/NAMESPACE secret is only read: something else
+		// stores its value, so it has no generate setting.
 		if generate := legacyGenerate(secret.method); generate != nil {
 			entry["generate"] = generate
-		} else {
+		} else if secret.method != "provided" && !strings.HasPrefix(secret.method, "read/") {
 			methods = append(methods, secret.method)
 		}
 
@@ -233,7 +235,8 @@ func (m *migrator) secrets(
 			NoteMapped,
 			"secrets.NAME.generate",
 			"from the methods of taito_secrets: random as a string of 48 characters, "+
-				"random-N, random-words-N, random-uuid, and manual or manual-N as a value that you type; "+cliname.Command+" secret generate "+
+				"random-N, random-words-N, random-uuid, manual or manual-N as a value that you type, and file, "+
+				"htpasswd, htpasswd-plain and csrkey as they are; "+cliname.Command+" secret generate "+
 				"makes a random value in local too, where 1.x used taito_default_password",
 			environment,
 		)
@@ -250,7 +253,10 @@ func (m *migrator) secrets(
 			"secrets.NAME.generate",
 			fmt.Sprintf(
 				"taito_secrets uses the methods %s, which "+cliname.Command+" secret generate "+
-					"does not have: the secrets have no generate setting, so write their values with "+cliname.Command+" secret write",
+					"does not have: the secrets have no generate setting. Render the file of a template-NAME secret "+
+					"yourself and store it with "+cliname.Command+" secret write --file; for a copy/NAMESPACE secret, store the "+
+					"value with "+cliname.Command+" secret write, or point the store settings of the secret at the secret "+
+					"that it copies, so that both names read one value",
 				strings.Join(methods, ", "),
 			),
 			environment,
@@ -305,12 +311,19 @@ func literalMethod(method string) bool {
 		strings.HasPrefix(method, "manual")
 }
 
-// legacyGenerate returns the generate setting of a 1.x secret method, or
-// nil for a method that Taito does not have, such as file or htpasswd:
-// random, a string of 48 characters as in 1.x; random-N; random-words and
-// random-words-N; random-uuid; and manual or manual-N, a value that you
-// type, at least 8 or N characters long.
+// legacyGenerate returns the generate setting of a secret method of the
+// Bash version, or nil for a method that Taito does not have: random, a
+// string of 48 characters as in the Bash version; random-N; random-words
+// and random-words-N; random-uuid; manual or manual-N, a value that you
+// type, at least 8 or N characters long; and file, htpasswd,
+// htpasswd-plain and csrkey as they are. A template-NAME, copy/NAMESPACE
+// or read/NAMESPACE method has none: see unportedMethod.
 func legacyGenerate(method string) map[string]any {
+	switch method {
+	case "file", "htpasswd", "htpasswd-plain", "csrkey":
+		return map[string]any{"type": method}
+	}
+
 	kind, rest, _ := strings.Cut(method, "-")
 	length := 0
 

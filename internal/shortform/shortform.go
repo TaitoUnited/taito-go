@@ -216,7 +216,7 @@ var Forms = []Form{
 			{On: Compose, Command: "compose down"},
 			// The teardown of a remote environment that is not a Compose
 			// server. Name the command here when it exists.
-			{On: Remote, Command: "environment down", Pending: true},
+			{On: Remote, Command: "environment down"},
 		},
 	},
 	containers(
@@ -298,7 +298,7 @@ var Forms = []Form{
 	secret("rotate", Run{Command: "secret generate", Options: []string{"--replace"}}),
 	{
 		Name: "secret export", Group: "Secrets", Arguments: "[SECRET ...]",
-		Runs: []Run{{Command: "secret export", Pending: true}},
+		Runs: []Run{{Command: "secret export"}},
 	},
 
 	{

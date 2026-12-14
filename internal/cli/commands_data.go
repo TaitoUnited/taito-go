@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -225,7 +226,11 @@ func (app *App) databaseCommand() *cobra.Command {
 				"or passwordSecret, or gives existing ones their passwords, and grants them their privileges on the\n"+
 				"database again, as create does, without creating the database. Run it after rotating a password,\n"+
 				"or after adding a role to a database that exists. The privileges reach the tables, sequences and\n"+
-				"functions that exist, and those that the manager creates later. It drops no users. "+confirmHelp,
+				"functions that exist, and those that the manager creates later.\n\n"+
+				"--drop drops the users instead, as masterUser, or as the user of the target without one: run it\n"+
+				"after '"+rootName+" database drop', when no other database uses the users. PostgreSQL refuses to drop\n"+
+				"a user that still owns objects or has privileges in another database. Users that a role no longer\n"+
+				"names are not Taito's to find: drop them with the SQL client. "+confirmHelp,
 			app.databaseLifecycleCommand(
 				"users TARGET",
 				"Create or update the users of a database",
@@ -234,6 +239,8 @@ func (app *App) databaseCommand() *cobra.Command {
 					rootName+" database users --env dev database",
 					"# Show the commands without running them",
 					rootName+" database users --env dev --plan database",
+					"# Drop the users of a database that is dropped",
+					rootName+" database users --env pr-12 --drop database",
 				),
 			),
 		),
@@ -516,7 +523,9 @@ func (app *App) migrateCommand() *cobra.Command {
 			plan:        true,
 			targets: targetsWhere(
 				func(config project.Effective) map[string]project.Database { return config.Databases },
-				func(db project.Database) bool { return db.MigrationsDirectory != "" },
+				func(db project.Database) bool {
+					return db.MigrationsDirectory != "" || len(db.Migrate) > 0
+				},
 			),
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				return app.runMigration(cmd, config, args[0], args[1:])
@@ -524,52 +533,95 @@ func (app *App) migrateCommand() *cobra.Command {
 		})
 	}
 
-	return app.group(
-		"migrate",
-		"Manage Sqitch migrations for a configured database",
-		described(
-			"Add creates the deploy, revert and verify scripts of a new change in the migrationsDirectory of\n"+
-				"a database, and adds the change to the Sqitch plan, with sqitch add. It does not connect to the\n"+
-				"database.",
-			action("add TARGET [SQITCH OPTION ...]", "Add a migration", examples(
-				"# Add deploy, revert and verify scripts for a change called users",
-				rootName+" database migrate add database users -n 'Add users table'",
-			)),
-		),
-		described(
-			"Deploy applies the changes of the Sqitch plan that the database does not have yet, with sqitch\n"+
-				"deploy. Use --to to stop at a change.",
-			action("deploy TARGET [SQITCH OPTION ...]", "Apply the pending migrations", examples(
-				rootName+" database migrate deploy database",
-				"# Put "+rootName+" options before TARGET; the rest goes to sqitch",
-				rootName+" database migrate deploy --env dev database --to users",
-				"# Show the sqitch command without running it",
-				rootName+" database migrate deploy --env dev --plan database",
-			)),
-		),
-		described(
-			"Revert reverts deployed changes with sqitch revert: all of them, or those after the change that\n"+
-				"--to names. Sqitch asks for confirmation unless -y is given.",
-			action("revert TARGET [SQITCH OPTION ...]", "Revert migrations", examples(
-				"# Revert the latest change",
-				rootName+" database migrate revert --env dev database --to @HEAD^ -y",
-			)),
-		),
-		described(
-			"Rebase reverts changes and deploys them again with sqitch rebase, such as after editing a change\n"+
-				"that only your local database has.",
-			action("rebase TARGET [SQITCH OPTION ...]", "Revert and redeploy migrations", examples(
-				"# Revert and redeploy the latest change",
-				rootName+" database migrate rebase database --onto @HEAD^ -y",
-			)),
-		),
-		described(
-			"Log prints the deployment history of a database with sqitch log. It changes nothing.",
-			action(
-				"log TARGET [SQITCH OPTION ...]",
-				"Show the migration history of a database",
-				examples(
-					rootName+" database migrate log --env dev database",
+	return described(
+		"Migrate runs the migrations of a database with Sqitch, in the migrationsDirectory of the database,\n"+
+			"or with the migration tool of the project. For a project that migrates with another tool, such\n"+
+			"as Drizzle, Prisma, Flyway or golang-migrate, the migrate setting of the database names a task for\n"+
+			"each command that the tool has, as in 'migrate: {deploy: db-migrate, status: db-status}'. A command\n"+
+			"with a task runs the task instead of Sqitch, with the arguments after TARGET appended to its\n"+
+			"command.\n\n"+
+			"Migrations connect as the manager, the owner of the database, when roles.manager names a user\n"+
+			"with a password setting, and otherwise as the user of the other database commands.\n\n"+
+			"The task gets the connection settings of the database in its environment:\n"+
+			"TAITO_DATABASE_DIALECT, TAITO_DATABASE_HOST, TAITO_DATABASE_PORT, TAITO_DATABASE_NAME and\n"+
+			"TAITO_DATABASE_USER, and when that user has a passwordEnv or passwordSecret also\n"+
+			"TAITO_DATABASE_PASSWORD and TAITO_DATABASE_URL, a connection URL such as\n"+
+			"postgres://USER:PASSWORD@HOST:PORT/NAME. The password is never an argument, and plans and traces\n"+
+			"do not show it. Like the other database commands, migrate starts the cloudSQL, kubernetes or ssh\n"+
+			"proxy of the database for the time the task runs, and the host and port are those of the proxy.\n"+
+			"A task that runs in a Compose service gets the host and port of a database with a local proxy\n"+
+			"as the containers reach it, its host and port settings. The exit status is that of the task.",
+		app.group(
+			"migrate",
+			"Run the migrations of a configured database",
+			described(
+				"Add creates the deploy, revert and verify scripts of a new change in the migrationsDirectory of\n"+
+					"a database, and adds the change to the Sqitch plan, with sqitch add, or runs the task of\n"+
+					"migrate.add. It does not connect to the database.",
+				action("add TARGET [ARG ...]", "Add a migration", examples(
+					"# Add deploy, revert and verify scripts for a change called users",
+					rootName+" database migrate add database users -n 'Add users table'",
+				)),
+			),
+			described(
+				"Deploy applies the changes that the database does not have yet: with sqitch deploy those of the\n"+
+					"Sqitch plan, where --to stops at a change, or with the task of migrate.deploy.",
+				action("deploy TARGET [ARG ...]", "Apply the pending migrations", examples(
+					rootName+" database migrate deploy database",
+					"# Put "+rootName+" options before TARGET; the rest goes to sqitch or the task",
+					rootName+" database migrate deploy --env dev database --to users",
+					"# Show the command without running it",
+					rootName+" database migrate deploy --env dev --plan database",
+				)),
+			),
+			described(
+				"Revert reverts deployed changes with sqitch revert: all of them, or those after the change that\n"+
+					"--to names. Sqitch asks for confirmation unless -y is given. With a task of migrate.revert, it\n"+
+					"runs the task.",
+				action("revert TARGET [ARG ...]", "Revert migrations", examples(
+					"# Revert the latest change",
+					rootName+" database migrate revert --env dev database --to @HEAD^ -y",
+				)),
+			),
+			described(
+				"Rebase reverts changes and deploys them again with sqitch rebase, such as after editing a change\n"+
+					"that only your local database has, or runs the task of migrate.rebase.",
+				action("rebase TARGET [ARG ...]", "Revert and redeploy migrations", examples(
+					"# Revert and redeploy the latest change",
+					rootName+" database migrate rebase database --onto @HEAD^ -y",
+				)),
+			),
+			described(
+				"Log prints the deployment history of a database with sqitch log, or runs the task of\n"+
+					"migrate.log. It changes nothing.",
+				action(
+					"log TARGET [ARG ...]",
+					"Show the migration history of a database",
+					examples(
+						rootName+" database migrate log --env dev database",
+					),
+				),
+			),
+			described(
+				"Status tells which changes the database has and which are pending, with sqitch status, or runs\n"+
+					"the task of migrate.status. It changes nothing.",
+				action(
+					"status TARGET [ARG ...]",
+					"Show the deployed and the pending migrations",
+					examples(
+						rootName+" database migrate status --env dev database",
+					),
+				),
+			),
+			described(
+				"Verify checks that the deployed changes are in place, with the verify scripts of sqitch verify,\n"+
+					"or runs the task of migrate.verify. It changes nothing.",
+				action(
+					"verify TARGET [ARG ...]",
+					"Check the deployed migrations",
+					examples(
+						rootName+" database migrate verify --env dev database",
+					),
 				),
 			),
 		),
@@ -585,9 +637,19 @@ func (app *App) runMigration(
 	operation := cmd.Name()
 	db, ok := config.Databases[alias]
 
-	if !ok || db.MigrationsDirectory == "" {
+	if !ok {
+		return fmt.Errorf("configure database target %q in %s", alias, config.Path)
+	}
+
+	if task := db.Migrate[operation]; task != "" {
+		return app.runMigrationTask(cmd, config, alias, task, options)
+	}
+
+	if db.MigrationsDirectory == "" {
 		return fmt.Errorf(
-			"configure migrationsDirectory for database target %q in %s",
+			"configure migrate.%s, the task that runs the command, or migrationsDirectory, for Sqitch, "+
+				"for database target %q in %s",
+			operation,
 			alias,
 			config.Path,
 		)
@@ -599,8 +661,7 @@ func (app *App) runMigration(
 	if operation != "add" {
 		var err error
 
-		if connection, err = app.providers().
-			DatabaseConnection(cmd.Context(), config, alias, !app.plan); err != nil {
+		if connection, err = app.migrationConnection(cmd.Context(), config, alias); err != nil {
 			return err
 		}
 	}
@@ -634,6 +695,130 @@ func (app *App) runMigration(
 	return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
 		return migration.Run(ctx, operation, options)
 	})
+}
+
+// migrationConnection returns the connection of the migrations of a
+// database: as the manager, the owner of the database, when roles.manager
+// names a user with a password setting, and otherwise as the user of the
+// other database commands. A plan needs no password: it never prints one.
+func (app *App) migrationConnection(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+) (database.Connection, error) {
+	manager := config.Databases[alias].Roles.Manager
+	user := ""
+
+	if env, secret := manager.Password(); manager.User != "" && (env != "" || secret != "") {
+		user = manager.User
+	}
+
+	return app.providers().DatabaseConnectionAs(ctx, config, alias, user, !app.plan)
+}
+
+// runMigrationTask runs the task that migrate names for a command of
+// database migrate, with the connection settings of the database in its
+// environment and the proxy of the database running.
+func (app *App) runMigrationTask(
+	cmd *cobra.Command,
+	config project.Effective,
+	alias, task string,
+	options []string,
+) error {
+	plan, err := app.taskFor(config, append([]string{task}, options...))
+
+	if err != nil {
+		return fmt.Errorf("migrate.%s of database target %q: %w", cmd.Name(), alias, err)
+	}
+
+	// Add writes files only, and connects to no database.
+	if cmd.Name() == "add" {
+		if app.plan {
+			return app.writeTaskPlan(plan)
+		}
+
+		return app.runTask(cmd.Context(), plan)
+	}
+
+	connection, err := app.migrationConnection(cmd.Context(), config, alias)
+
+	if err != nil {
+		return err
+	}
+
+	db := config.Databases[alias]
+	plan.variables, plan.secrets, plan.secretNames = databaseVariables(
+		db,
+		connection,
+		plan.compose != nil,
+	)
+
+	if app.plan {
+		plan.proxy = proxyPlan(db)
+
+		return app.writeTaskPlan(plan)
+	}
+
+	return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
+		return app.runTask(ctx, plan)
+	})
+}
+
+// The variables that tell a task the connection settings of a database.
+const (
+	databaseDialectVariable  = "TAITO_DATABASE_DIALECT"
+	databaseHostVariable     = "TAITO_DATABASE_HOST"
+	databasePortVariable     = "TAITO_DATABASE_PORT"
+	databaseNameVariable     = "TAITO_DATABASE_NAME"
+	databaseUserVariable     = "TAITO_DATABASE_USER"
+	databasePasswordVariable = "TAITO_DATABASE_PASSWORD" //nolint:gosec // the name of a variable
+	databaseURLVariable      = "TAITO_DATABASE_URL"
+)
+
+// databaseVariables returns what a task gets to connect to db as
+// connection: the settings as NAME=VALUE entries, with the TLS settings
+// of the PostgreSQL client, and the password and the connection URL as
+// secrets, which are never printed. names are the names of the secrets,
+// for a plan, which has no password. A task in a Compose service reaches a
+// database with a local proxy at its host and port settings, inside the
+// network of the containers, rather than at the published port.
+func databaseVariables(
+	db project.Database,
+	connection database.Connection,
+	service bool,
+) (variables, secrets, names []string) {
+	host, port := connection.Host, connection.Port
+
+	if service && db.Proxy != nil && db.Proxy.Local != nil {
+		host, port = db.Host, strconv.Itoa(db.TCPPort())
+	}
+
+	variables = []string{
+		databaseDialectVariable + "=" + db.Dialect,
+		databaseHostVariable + "=" + host,
+		databasePortVariable + "=" + port,
+		databaseNameVariable + "=" + connection.Name,
+		databaseUserVariable + "=" + connection.User,
+	}
+	variables = append(variables, connection.Environment...)
+
+	if !connection.PasswordConfigured {
+		return variables, nil, nil
+	}
+
+	address := url.URL{
+		Scheme: db.Dialect,
+		User:   url.UserPassword(connection.User, connection.Password),
+		Host:   net.JoinHostPort(host, port),
+		Path:   "/" + connection.Name,
+	}
+
+	return variables,
+		[]string{
+			databasePasswordVariable + "=" + connection.Password,
+			databaseURLVariable + "=" + address.String(),
+		},
+		[]string{databasePasswordVariable, databaseURLVariable}
 }
 
 func (app *App) databaseProxyCommand() *cobra.Command {
@@ -943,6 +1128,17 @@ func (app *App) secretCommands() []*cobra.Command {
 				"you type twice, without echo, which needs a terminal. A secret without one gets a random string of\n" +
 				"40 characters; --type and --length override the setting for the secrets that you name. Generate\n" +
 				"creates a secret in its store when it is missing, like '" + rootName + " secret write --create'.\n\n" +
+				"Four types take their value from you rather than from a random source. file stores the contents\n" +
+				"of a file, such as a service account key: generate asks for its path, or reads the file of\n" +
+				"--from-file. htpasswd and htpasswd-plain store user names and passwords, one user per line, as web\n" +
+				"servers read them for basic authentication, with bcrypt hashes or, for htpasswd-plain, the passwords\n" +
+				"as they are after {PLAIN}: generate asks for each user and its password until an empty user name,\n" +
+				"or reads USER:PASSWORD lines from the file of --from-file, or from stdin with '--from-file -'.\n" +
+				"csrkey stores a new RSA private key of 2048 bits, and writes the certificate signing request of\n" +
+				"the key to TARGET.csr in the current directory, for the certificate authority; the domain and the\n" +
+				"subject come from generate.domain and generate.subject, and generate asks for them without a domain.\n" +
+				"Without a terminal and in CI/CD, a secret that needs an answer fails the command before anything is\n" +
+				"asked or stored. No value is ever shown.\n\n" +
 				"A secret that has a value is left alone: with --all generate goes on with the others, and a secret\n" +
 				"that you name fails the command before anything is stored. --replace stores new values in their\n" +
 				"place, to rotate the secrets; then restart or redeploy what reads the old values. With --all,\n" +
@@ -963,12 +1159,26 @@ func (app *App) secretCommands() []*cobra.Command {
 				rootName+" secret generate --env dev --replace session-key api-token",
 				"# A passphrase of 8 words",
 				rootName+" secret generate --env dev --type words --length 8 backup-passphrase",
+				"# Store a service account key from a file",
+				rootName+" secret generate --env dev --from-file key.json service-account",
+				"# Store the users of basic authentication from USER:PASSWORD lines on stdin",
+				rootName+" secret generate --env dev --type htpasswd --from-file - basic-auth < users.txt",
 				"# List the secrets and their methods without storing anything",
 				rootName+" secret generate --env dev --all --plan",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&generating.kind, "type", "string",
-					"the kind of value for the named secrets: string, words, uuid or manual")
+				flags.StringVar(
+					&generating.kind,
+					"type",
+					"string",
+					"the kind of value for the named secrets: string, words, uuid, manual, file, htpasswd, htpasswd-plain or csrkey",
+				)
+				flags.StringVar(
+					&generating.fromFile,
+					"from-file",
+					"",
+					"read the value of a file secret, or the USER:PASSWORD lines of an htpasswd secret, from this file, or from stdin with -",
+				)
 				flags.IntVar(
 					&generating.length,
 					"length",
@@ -1014,6 +1224,7 @@ func (app *App) secretCommands() []*cobra.Command {
 				return app.deleteSecrets(cmd, args, deleting)
 			},
 		}),
+		app.secretExportCommand(),
 	}
 }
 

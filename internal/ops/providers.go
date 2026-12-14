@@ -486,7 +486,8 @@ var mysqlOptionFile = database.MySQLOptionFile
 // the database commands when user is empty. A user other than that one
 // connects with the password setting of the role in roles whose user it
 // is, or without a password, which the client then asks for: the password
-// settings of the database are those of its own user.
+// settings of the database are those of its own user, who without them
+// has those of its role too.
 func (providers Providers) DatabaseConnectionAs(
 	ctx context.Context,
 	config project.Effective,
@@ -494,15 +495,18 @@ func (providers Providers) DatabaseConnectionAs(
 	credentials bool,
 ) (database.Connection, error) {
 	db := config.Databases[alias]
-	own := user == "" || user == db.ConnectionUser()
+	role, _ := db.Role(user)
+	env, secretName := role.Password()
+	// The user of the database commands has the password settings of the
+	// database, and without them those of its role.
+	own := user == "" || user == db.ConnectionUser() &&
+		(db.PasswordEnv != "" || db.PasswordSecret != "" || env == "" && secretName == "")
 	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && own)
 
 	if err != nil || own {
 		return connection, err
 	}
 
-	role, _ := db.Role(user)
-	env, secretName := role.Password()
 	connection.Credentials = database.Credentials{User: user}
 	connection.PasswordConfigured = env != "" || secretName != ""
 
@@ -646,7 +650,10 @@ func (providers Providers) databaseRoles(
 
 // DatabaseLifecycle returns the commands that create, drop or recreate the
 // database with the given alias, or end its sessions, or with operation
-// "users" create its users and grant their privileges. For a database with
+// "users" create its users and grant their privileges, or with operation
+// "exists" print 1 when the database exists, or with operation
+// "drop-users" drop its managed users. Create and recreate end with the
+// SQL file of initFile, when the database has one. For a database with
 // managed users, create also creates the users and grants them their
 // privileges, and the other operations run as the manager for PostgreSQL
 // and as the administrator for MySQL. Otherwise they run as the
@@ -668,12 +675,18 @@ func (providers Providers) DatabaseLifecycle(
 
 	db := config.Databases[alias]
 
-	if operation == "users" && !managed {
+	if (operation == "users" || operation == "drop-users") && !managed {
 		return nil, fmt.Errorf(
 			"database target %q has no users for Taito to create; give roles.manager a passwordEnv or passwordSecret in %s",
 			alias,
 			config.Path,
 		)
+	}
+
+	if operation == "drop-users" {
+		drop, err := roles.DropUsers()
+
+		return []process.Command{drop}, err
 	}
 
 	user := db.ConnectionUser()
@@ -709,7 +722,50 @@ func (providers Providers) DatabaseLifecycle(
 		return request.Commands(connection)
 	}
 
+	// The SQL file of initFile runs in a new database as the user that
+	// created it, so that what it creates has the privileges of the roles.
+	initialized := func(steps []process.Command, err error) ([]process.Command, error) {
+		if err != nil || db.InitFile == "" || operation != "create" && operation != "recreate" {
+			return steps, err
+		}
+
+		request, err := database.Parse(
+			[]string{db.Dialect, "import", filepath.Join(config.Directory, db.InitFile)},
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		owner := connection
+
+		if managed && db.Dialect == "postgres" {
+			owner.Credentials = roles.Manager
+		} else if managed {
+			owner.Credentials = roles.Admin.Credentials
+		}
+
+		step := request.Command(owner)
+
+		// The MySQL client reads the file on stdin, as database import
+		// gives it.
+		if db.Dialect == "mysql" {
+			step.Stdin = &lazyFile{path: request.File}
+		}
+
+		return append(steps, step), nil
+	}
+
 	if !managed {
+		return initialized(lifecycle(operation))
+	}
+
+	// Whether the database exists is asked as the administrator, who can
+	// connect before the manager is created.
+	if operation == "exists" {
+		connection.Credentials = roles.Admin.Credentials
+		connection.PasswordConfigured = roles.Admin.PasswordConfigured
+
 		return lifecycle(operation)
 	}
 
@@ -736,7 +792,7 @@ func (providers Providers) DatabaseLifecycle(
 
 		return []process.Command{users, grants}, err
 	case operation != "create" && (operation != "recreate" || db.Dialect == "mysql"):
-		return lifecycle(operation)
+		return initialized(lifecycle(operation))
 	}
 
 	var steps []process.Command
@@ -755,7 +811,7 @@ func (providers Providers) DatabaseLifecycle(
 
 	create, err := roles.Create()
 
-	return append(steps, create), err
+	return initialized(append(steps, create), err)
 }
 
 // DatabaseProxy returns the command that forwards the database with the
@@ -874,4 +930,31 @@ func (providers Providers) kubernetesProxy(
 	}
 
 	return scope, workload, port + ":" + strconv.Itoa(settings.Port), nil
+}
+
+// lazyFile reads a file that it opens at the first read, so that a
+// command that never runs opens nothing.
+type lazyFile struct {
+	path string
+	file *os.File
+}
+
+func (lazy *lazyFile) Read(buffer []byte) (int, error) {
+	if lazy.file == nil {
+		file, err := os.Open(lazy.path)
+
+		if err != nil {
+			return 0, fmt.Errorf("open the SQL file of initFile: %w", err)
+		}
+
+		lazy.file = file
+	}
+
+	count, err := lazy.file.Read(buffer)
+
+	if err != nil {
+		_ = lazy.file.Close()
+	}
+
+	return count, err
 }

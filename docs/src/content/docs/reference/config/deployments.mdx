@@ -18,7 +18,7 @@ Environments can override the section; see [environments](/reference/config/envi
 | `terraform` | map of objects | - | - | Configures Terraform modules by name. |
 | `helm` | map of objects | - | - | Configures Helm releases by name. |
 | `workflows` | map of lists of objects | - | - | Ordered lists of steps that `taito-go deploy` and the `taito-go environment` commands run, by name. A workflow stops at the first step that fails. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Each list has at least 1 item. |
-| `lifecycle` | map of strings | - | - | Maps the `taito-go environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run. Names: `apply`, `destroy`, `init`, `output`, `info`. |
+| `lifecycle` | map of strings | - | - | Maps the `taito-go environment` commands (`apply`, `down`, `destroy`, `init`, `output` and `info`) to the workflows they run. Names: `apply`, `down`, `destroy`, `init`, `output`, `info`. |
 
 - Each workflow of `lifecycle` must be defined in `workflows`.
 - `helm` requires the `kubernetes` section.

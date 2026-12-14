@@ -1,24 +1,30 @@
 ---
-title: Schema migrations with Sqitch
-description: Add, deploy, revert, rebase and inspect the Sqitch schema migrations of a database.
+title: Schema migrations
+description: Deploy, revert and inspect the schema migrations of a database with Sqitch or with the migration tool of your project.
 ---
 
 import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 
 Deploy the same schema migrations to your local database and to every
 environment. `taito-go database migrate` runs [Sqitch](https://sqitch.org/) in
-the migrations directory of a database, with the connection settings of
-`taito.yaml`.
+the migrations directory of a database, or the migration tool of your
+project, such as Drizzle, Prisma, Flyway or golang-migrate, as a
+[task](#migrate-with-your-own-tool). Either way it uses the connection
+settings of `taito.yaml`, and starts the proxy of a remote database.
 
 ## Before you start
 
-- In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
-  have `sqitch` with the driver of your database (PostgreSQL or MySQL).
+- To migrate with Sqitch in
+  [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
+  have `sqitch` with the driver of your database (PostgreSQL or MySQL). To
+  migrate with another tool, see
+  [Migrate with your own tool](#migrate-with-your-own-tool).
 - You can connect to the database; see
   [Connect and proxy](/guides/databases/connect/). For a remote database,
-  `deploy`, `revert`, `rebase` and `log` start its proxy themselves, and need
+  `deploy`, `revert`, `rebase`, `log`, `status` and `verify` start its proxy
+  themselves, and need
   `--env`. `add` never connects, so it needs no proxy and no `--env`.
-- The migrations directory is a Sqitch project: it has a `sqitch.conf` and a
+- For Sqitch, the migrations directory is a Sqitch project: it has a `sqitch.conf` and a
   `sqitch.plan`. Create one with `sqitch init`, for example
   `sqitch init example --engine pg` in the directory.
 
@@ -129,6 +135,103 @@ taito-go database migrate rebase app --onto @HEAD^ -y
   `-y`.
 </Aside>
 
+## Migrate with your own tool
+
+`migrate` names a task for each `database migrate` command that your tool
+has. A command with a task runs the task instead of Sqitch:
+
+```yaml title="taito.yaml" {7-9,12-17}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    roles: { manager: { user: example, passwordSecret: manager-db-password } }
+    migrate:
+      deploy: db-migrate
+      status: db-status
+
+tasks:
+  db-migrate:
+    description: Apply the pending migrations
+    command: [npx, drizzle-kit, migrate]
+  db-status:
+    description: List the applied migrations
+    command: [npx, drizzle-kit, check]
+```
+
+```bash
+taito-go database migrate deploy app
+taito-go database migrate deploy --env dev app
+taito-go database migrate status --env dev app
+```
+
+The keys are `add`, `deploy`, `revert`, `rebase`, `log`, `status` and
+`verify`. A command without a task runs Sqitch when the database has a
+`migrationsDirectory`, and otherwise fails and names the setting.
+
+The task gets the connection in its environment, so the same task works
+locally and in every environment:
+
+| Variable                  | Value                                                               |
+| ------------------------- | ------------------------------------------------------------------- |
+| `TAITO_DATABASE_DIALECT`  | `postgres` or `mysql`                                               |
+| `TAITO_DATABASE_HOST`     | The host to connect to: for a database with a proxy, this computer  |
+| `TAITO_DATABASE_PORT`     | The port, for a database with a proxy that of the proxy             |
+| `TAITO_DATABASE_NAME`     | The name of the database                                            |
+| `TAITO_DATABASE_USER`     | The user                                                            |
+| `TAITO_DATABASE_PASSWORD` | The password, when the user has a `passwordEnv` or `passwordSecret` |
+| `TAITO_DATABASE_URL`      | A connection URL, such as `postgres://USER:PASSWORD@HOST:PORT/NAME` |
+| `TAITO_ENV`               | The selected environment                                            |
+
+With `postgresTLS`, the task also gets `PGSSLMODE` and the related
+variables. Point your tool at them, for example in `drizzle.config.ts`:
+
+```ts title="drizzle.config.ts"
+export default defineConfig({
+  dialect: 'postgresql',
+  dbCredentials: { url: process.env.TAITO_DATABASE_URL! },
+});
+```
+
+- **The password** is never an argument, and plans and traces do not show
+  it. `--plan` reads no password, and shows the task, the variables and the
+  proxy.
+- **The proxy.** For a remote database, `migrate` starts its `cloudSQL`,
+  `kubernetes` or `ssh` proxy for the time the task runs, and stops it
+  afterwards.
+- **Arguments** after the target are appended to the command of the task.
+- **The exit status** is that of the task.
+- **`add`** connects to no database, so its task gets no connection.
+
+A task that runs in a Compose service, with
+[`compose`](/extend/tasks/#run-a-task-in-a-compose-service), gets the `host`
+and `port` settings of a database with a `local` proxy, the address of the
+database inside the network of the containers, instead of the published
+port on this computer:
+
+```yaml title="taito.yaml"
+tasks:
+  db-migrate:
+    compose: { service: server }
+    command: [npm, run, db:migrate]
+```
+
+<Aside>
+  A task in a container cannot reach the proxy of a remote database, which
+  listens on this computer. Run the migrations of a remote database with a task
+  that runs on the host.
+</Aside>
+
+## Which user runs the migrations
+
+Migrations connect as the manager, the owner of the database, when
+`roles.manager` names a user with a password setting (`passwordSecret`,
+`passwordEnv`, `connectPasswordSecret` or `connectPasswordEnv`). Otherwise they connect as the user
+of the other database commands. So the application can connect as a user
+that may not change the schema; see
+[Database users and roles](/guides/databases/users-and-roles/).
+
 ## Put options in the right place
 
 Put Taito options, such as `--env`, before the target. Everything after the
@@ -201,8 +304,9 @@ inherit `--env`, so name the environment in the command, or read it from
 
 ## Troubleshooting
 
-- **`configure migrationsDirectory for database target "app" in …/taito.yaml`**
-  Add `migrationsDirectory` to the database.
+- **`configure migrate.deploy, the task that runs the command, or
+migrationsDirectory, for Sqitch, for database target "app" in …/taito.yaml`**
+  Add `migrationsDirectory` to the database, or name a task under `migrate`.
 - **`inspect Sqitch configuration: … no such file or directory`**
   The directory has no `sqitch.conf`. Run `sqitch init` there.
 - **`--env is passed on to the command, not used by taito-go`**

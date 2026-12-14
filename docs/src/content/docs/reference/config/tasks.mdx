@@ -20,13 +20,26 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `image` | string | - | - | Runs the task with `docker run` in a container of this image, with the project mounted at `/project`, instead of on the host. Format: an image reference without whitespace, not starting with `-`. |
 | `description` | string | - | - | Shown by `taito-go task list`. |
 | `workingDirectory` | string | - | the project root | Where the task runs, relative to the project root. |
-| `command` | list of strings | yes | - | The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended. At least 1 item. |
+| `compose` | object | - | - | Runs the task in a service of a Compose file, with `docker compose run` or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`. |
+| `command` | list of strings | - | - | The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended. A task with `compose` may leave it out, to run the command of the service. At least 1 item. |
 | `secretEnv` | list of strings | - | - | Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them. Items: an environment variable name: letters, digits and `_`, not starting with a digit. No duplicates. |
 | `secretRefs` | map of strings | - | - | Maps environment variables of the task to names of secrets, whose values Taito reads from their store when the task runs. Names: an environment variable name: letters, digits and `_`, not starting with a digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `secretFiles` | map of strings | - | - | Maps file names, of letters, digits, `.`, `_` and `-`, to names of secrets. Before the task starts, Taito reads the secrets from their stores and writes each to its file, with mode 0600, in a temporary directory that only you can read, and removes the directory when the task ends. The task finds the directory in the environment variable `TAITO_SECRET_FILES`, which a Compose file of a `compose` task can read too, such as in `file: ${TAITO_SECRET_FILES}/database-password` of a secret. In a container of `image`, the directory is mounted read-only. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 
 - `secretEnv` and `secretRefs` cannot name the same variable.
 - `secretRefs` must name secrets of `secrets`.
 - A project task cannot have the name of a plugin task.
+
+## tasks.NAME.compose
+
+Runs the task in a service of a Compose file, with `docker compose run` or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `service` | string | yes | - | The Compose service that the task runs in. Format: no whitespace. |
+| `files` | list of strings | - | compose.files of the environment | The Compose files, relative to the project root, such as one for the test runners of CI/CD. Items: a path relative to the project root, without `..`. |
+| `projectName` | string | - | compose.projectName with the files of the environment; otherwise chosen by Docker Compose: COMPOSE\_PROJECT\_NAME or the directory name | The Compose project name. Format: lowercase letters, digits, `_` and `-`, starting with a letter or digit. |
+| `exec` | boolean | - | - | Runs the command in the running container of the service, with `docker compose exec`, and needs a `command`. Without it, the task runs in a new container, with `docker compose run` `--rm`, which starts the services that the service depends on and removes the container afterwards. |
 
 ## Example
 

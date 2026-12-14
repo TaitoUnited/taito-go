@@ -249,7 +249,7 @@ func (app *App) taskCommand() *cobra.Command {
 			plan:        true,
 			targets:     taskTargets,
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
-				plan, err := planTask(config, args)
+				plan, err := app.taskFor(config, args)
 
 				if err != nil {
 					return err

@@ -266,6 +266,25 @@ Until the restart, running workloads keep their open connections, but new
 connections with the old password fail. The command does not drop users that
 a role no longer names.
 
+`taito-go environment apply` runs the same step for each database with
+`create: true` that exists; see
+[Secrets and databases](/guides/environments/create/#secrets-and-databases).
+
+### Drop the users
+
+After `taito-go database drop`, the users stay on the server. Drop them with
+`--drop`, as `masterUser`:
+
+```bash
+taito-go database users --env pr-123 --drop --plan app
+taito-go database users --env pr-123 --drop app
+```
+
+PostgreSQL refuses to drop a user that owns objects or has privileges in
+another database, so drop the users only when no other database uses them.
+`taito-go environment destroy --databases --database-users` drops the
+databases of an environment and then their users.
+
 ### What each role may do
 
 | Role      | Meaning                                         | Privileges in PostgreSQL                                   | Privileges in MySQL |
@@ -308,8 +327,9 @@ The command also sets limits and one extra privilege:
   the other users. A server that does not let `masterUser` grant it prints an
   error, and the command goes on.
 
-Unlike Taito CLI 1.x, the command does not set the collation of the database
-or run `db.sql`.
+Unlike Taito CLI 1.x, the command does not set the collation of the
+database. It runs the SQL file that `initFile` names; see
+[Start a new database from an SQL file](/guides/databases/create-drop-recreate/#start-a-new-database-from-an-sql-file).
 
 ### Drop, recreate and migrate with managed users
 

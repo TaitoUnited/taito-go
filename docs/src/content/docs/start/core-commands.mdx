@@ -95,12 +95,13 @@ proxy needs `--env`.
   database.
 - `taito-go database status`, `kill`: list or end the sessions of a PostgreSQL
   database.
-- `taito-go database migrate add`, `deploy`, `revert`, `rebase`, `log`: add,
-  apply and revert migrations, and show their history.
+- `taito-go database migrate add`, `deploy`, `revert`, `rebase`, `log`,
+  `status`, `verify`: add, apply and revert migrations, and show their
+  history, with Sqitch or with the migration tool of the project.
 
 Reference: [`taito-go database`](/reference/cli/database/). Guides:
 [Connect and proxy](/guides/databases/connect/) and
-[Schema migrations with Sqitch](/guides/databases/migrations/).
+[Schema migrations](/guides/databases/migrations/).
 
 ## Secrets
 
@@ -113,6 +114,8 @@ Google Secret Manager or Kubernetes needs `--env`; one in a file does not.
 - `taito-go secret generate`: store a random value, or with `--all` one for every
   secret with a `generate` setting.
 - `taito-go secret remove`: delete a secret from its store.
+- `taito-go secret export`: write secrets to files in a private directory, for
+  a CI/CD job.
 
 Reference: [`taito-go secret`](/reference/cli/secret/). Guide:
 [Read and write secrets](/guides/secrets/read-and-write/).
@@ -154,7 +157,10 @@ The `environment` commands run the workflows that `deployments.lifecycle`
 names, to create, inspect and remove a whole environment. They need `--env`.
 
 - `taito-go environment init`: prepare an environment.
-- `taito-go environment apply`: create or update an environment.
+- `taito-go environment apply`: create or update an environment: generate
+  its missing secrets, create its databases, and run its workflow.
+- `taito-go environment down`: remove what is deployed, and keep the
+  environment.
 - `taito-go environment output`, `info`: print the outputs of an environment, or
   show its state.
 - `taito-go environment destroy`: remove an environment.

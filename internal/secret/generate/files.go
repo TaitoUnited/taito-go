@@ -31,23 +31,25 @@ type CSR struct {
 
 var dnsLabel = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 
-func (request CSR) Write(directory string) (string, error) {
+// Generate makes a new RSA private key and the certificate signing request
+// of the domain for it, both PEM-encoded.
+func (request CSR) Generate() (key, csr []byte, err error) {
 	domain := strings.TrimPrefix(request.Domain, "*.")
 
 	if len(domain) > 253 {
-		return "", errors.New("certificate request domain is too long")
+		return nil, nil, errors.New("certificate request domain is too long")
 	}
 
 	for _, label := range strings.Split(domain, ".") {
 		if !dnsLabel.MatchString(label) {
-			return "", fmt.Errorf("invalid certificate request domain %q", request.Domain)
+			return nil, nil, fmt.Errorf("invalid certificate request domain %q", request.Domain)
 		}
 	}
 
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	private, err := rsa.GenerateKey(rand.Reader, 2048)
 
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
 
 	request.Subject.CommonName = request.Domain
@@ -60,13 +62,24 @@ func (request CSR) Write(directory string) (string, error) {
 		template.EmailAddresses = []string{request.Email}
 	}
 
-	csr, err := x509.CreateCertificateRequest(rand.Reader, template, key)
+	der, err := x509.CreateCertificateRequest(rand.Reader, template, private)
 
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
 
-	encodedKey, err := x509.MarshalPKCS8PrivateKey(key)
+	encodedKey, err := x509.MarshalPKCS8PrivateKey(private)
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encodedKey}),
+		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}), nil
+}
+
+func (request CSR) Write(directory string) (string, error) {
+	key, csr, err := request.Generate()
 
 	if err != nil {
 		return "", err
@@ -79,14 +92,15 @@ func (request CSR) Write(directory string) (string, error) {
 	}
 
 	for _, file := range []struct {
-		name, block string
-		value       []byte
+		name  string
+		value []byte
 	}{
-		{"request.csr", "CERTIFICATE REQUEST", csr},
-		{"private.key", "PRIVATE KEY", encodedKey},
+		{"request.csr", csr},
+		{"private.key", key},
 	} {
 		err := secret.WriteFile(folder, file.name, func(out io.Writer) error {
-			return pem.Encode(out, &pem.Block{Type: file.block, Bytes: file.value})
+			_, err := out.Write(file.value)
+			return err
 		})
 
 		if err != nil {
@@ -105,28 +119,85 @@ func tempDirectory(directory string) (string, error) {
 	return os.MkdirTemp(directory, "taito-secret-")
 }
 
-func WriteHtpasswd(path, name string, password []byte, plain bool) error {
+// HtpasswdLine returns the line of a user of an htpasswd file: the name
+// and the bcrypt hash of the password, or with plain the password itself
+// after {PLAIN}.
+func HtpasswdLine(name string, password []byte, plain bool) (string, error) {
 	if name == "" || strings.TrimSpace(name) != name || strings.ContainsRune(name, ':') ||
 		strings.IndexFunc(name, unicode.IsControl) >= 0 {
-		return errors.New("invalid htpasswd username")
+		return "", errors.New("invalid htpasswd username")
 	}
 
 	if bytes.ContainsAny(password, "\r\n\x00") {
-		return errors.New("password contains an unsupported control character")
+		return "", errors.New("password contains an unsupported control character")
 	}
 
-	var hash string
-
 	if plain {
-		hash = "{PLAIN}" + string(password)
-	} else {
-		encoded, err := bcrypt.GenerateFromPassword(password, bcrypt.DefaultCost)
+		return name + ":{PLAIN}" + string(password), nil
+	}
 
-		if err != nil {
-			return fmt.Errorf("hash htpasswd password: %w", err)
+	// bcrypt reads at most 72 bytes, and refuses more.
+	encoded, err := bcrypt.GenerateFromPassword(password, bcrypt.DefaultCost)
+
+	if err != nil {
+		return "", fmt.Errorf("hash htpasswd password: %w", err)
+	}
+
+	return name + ":" + string(encoded), nil
+}
+
+// Htpasswd returns an htpasswd file of the users in input, which has one
+// USER:PASSWORD per line, with the passwords as they are. Empty lines are
+// left out, and a user that is listed again replaces the earlier one. It
+// never repeats a password in an error.
+func Htpasswd(input []byte, plain bool) ([]byte, error) {
+	var (
+		names []string
+		lines = map[string]string{}
+	)
+
+	for number, entry := range strings.Split(strings.ReplaceAll(string(input), "\r\n", "\n"), "\n") {
+		if strings.TrimSpace(entry) == "" {
+			continue
 		}
 
-		hash = string(encoded)
+		name, password, found := strings.Cut(entry, ":")
+
+		if !found {
+			return nil, fmt.Errorf("line %d: write each user as USER:PASSWORD", number+1)
+		}
+
+		line, err := HtpasswdLine(name, []byte(password), plain)
+
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %w", number+1, err)
+		}
+
+		if _, listed := lines[name]; !listed {
+			names = append(names, name)
+		}
+
+		lines[name] = line
+	}
+
+	if len(names) == 0 {
+		return nil, errors.New("no users: write each user as USER:PASSWORD on a line of its own")
+	}
+
+	var output strings.Builder
+
+	for _, name := range names {
+		output.WriteString(lines[name] + "\n")
+	}
+
+	return []byte(output.String()), nil
+}
+
+func WriteHtpasswd(path, name string, password []byte, plain bool) error {
+	entry, err := HtpasswdLine(name, password, plain)
+
+	if err != nil {
+		return err
 	}
 
 	data, err := os.ReadFile(path)
@@ -145,7 +216,7 @@ func WriteHtpasswd(path, name string, password []byte, plain bool) error {
 		}
 	}
 
-	output.WriteString(name + ":" + hash + "\n")
+	output.WriteString(entry + "\n")
 
 	return fsutil.WriteAtomic(path, 0o600, func(out io.Writer) error {
 		_, err := io.WriteString(out, output.String())

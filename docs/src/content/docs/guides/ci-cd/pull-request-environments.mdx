@@ -145,25 +145,56 @@ environments:
         name: acme_pr_${env.suffix}
 ```
 
-Create it before the first deployment, and drop it when the pull request
-closes. `database create` fails when the database exists, so the workflow
-creates it only when the pull request is opened:
+With `create: true`, `taito-go environment apply` creates the database
+before its workflow when the server does not have it, and leaves it alone
+when it does, so the same step runs on every update of the pull request.
+`environment destroy --databases` drops it when the pull request closes:
+
+```yaml title="taito.yaml" {7}
+environments:
+  'pr-*':
+    extends: dev
+    databases:
+      app:
+        name: acme_pr_${env.suffix}
+        create: true
+```
+
+Map `apply` to the deployment workflow too, with
+`lifecycle: { apply: app, destroy: teardown }`, and deploy with
+`environment apply` in place of `taito-go deploy`:
+
+```yaml title=".github/workflows/pull-request.yaml"
+- if: github.event.action != 'closed'
+  run: |
+    taito-go environment apply --env "$ENV" --image-tag "$GITHUB_SHA"
+    taito-go database migrate deploy --env "$ENV" app
+- if: github.event.action == 'closed'
+  run: taito-go environment destroy --env "$ENV" --databases --yes
+```
+
+Apply connects as the user of `dev`, which needs the privilege to create
+databases. With managed users, `roles` with a `passwordSecret` named after
+the environment, it also creates the users of the pull request, and updates
+them on every apply; `--database-users` of destroy drops them. See
+[Users and roles](/guides/databases/users-and-roles/). Outside `local` their
+passwords need at least 20 characters.
+
+In a workflow that keeps `taito-go deploy`, which runs only its workflow,
+create and drop the database yourself.
+`database create` fails when the database exists, so create it only when the
+pull request is opened:
 
 ```yaml title=".github/workflows/pull-request.yaml"
 - if: github.event.action == 'opened'
   run: taito-go database create --env "$ENV" --yes app
-- if: github.event.action != 'closed'
-  run: taito-go database migrate deploy --env "$ENV" app
 - if: github.event.action == 'closed'
   run: taito-go database drop --env "$ENV" --yes app
 ```
 
-`database create` connects as the user of `dev`, which needs the privilege
-to create databases. With managed users, `roles` with a `passwordSecret`
-named after the environment, it also creates the users of the pull request,
-and `taito-go database users --env "$ENV" app` gives them new passwords later;
-see [Users and roles](/guides/databases/users-and-roles/). Outside `local`
-their passwords need at least 20 characters.
+To keep the environment and only remove what is deployed, for example for a
+pull request that is set back to draft, run `taito-go environment down`; see
+[Take the deployment down](/guides/environments/destroy/#take-the-deployment-down-and-keep-the-environment).
 
 ## Give each environment its own secrets
 
@@ -185,9 +216,10 @@ environments:
           length: 48
 ```
 
-The deployment step then stores a value for each secret of the environment
-that has none, and leaves the others alone, so it is safe to run on every
-update:
+`taito-go environment apply` then stores a value for each secret of the
+environment that has none, before it creates the databases, and leaves the
+others alone, so it is safe to run on every update. In a workflow without
+`environment apply`, run the step by itself:
 
 ```yaml title=".github/workflows/pull-request.yaml"
 - if: github.event.action != 'closed'

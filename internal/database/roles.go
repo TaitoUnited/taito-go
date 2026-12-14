@@ -3,6 +3,7 @@ package database
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -219,6 +220,47 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 
 	if passwords {
 		command.Stdin = strings.NewReader(sql.String())
+	}
+
+	return command, nil
+}
+
+// DropUsers returns the command that drops the users, as Admin, for a
+// database that is dropped already. A user that does not exist is skipped.
+// PostgreSQL refuses to drop a user that owns objects or has privileges in
+// another database, such as one that two environments share, and the
+// command fails at that user.
+func (roles Roles) DropUsers() (process.Command, error) {
+	if err := roles.validate(false); err != nil {
+		return process.Command{}, err
+	}
+
+	admin, err := roles.maintenance(roles.Admin)
+
+	if err != nil {
+		return process.Command{}, err
+	}
+
+	managed := roles.managed()
+	slices.Reverse(managed)
+
+	if roles.Dialect == "mysql" {
+		accounts := make([]string, len(managed))
+
+		for i, role := range managed {
+			accounts[i] = mysqlAccount(role.User)
+		}
+
+		return clientCommand("mysql", "", "", nil, admin).With(
+			"--protocol=TCP", "--execute",
+			mysqlNoBackslashEscapes+"; DROP USER IF EXISTS "+strings.Join(accounts, ", "),
+		), nil
+	}
+
+	command := postgresScript(admin)
+
+	for _, role := range managed {
+		command = command.With("-c", "DROP ROLE IF EXISTS "+postgresIdentifier(role.User))
 	}
 
 	return command, nil

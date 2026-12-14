@@ -179,8 +179,8 @@ A task step names a task of `tasks`, or a plugin task such as
 
 ## Run workflows with the environment commands
 
-Map `environment apply`, `destroy`, `init`, `output` and `info` to workflows
-with `deployments.lifecycle`:
+Map `environment apply`, `down`, `destroy`, `init`, `output` and `info` to
+workflows with `deployments.lifecycle`:
 
 ```yaml title="taito.yaml" {16-20}
 deployments:
@@ -213,6 +213,13 @@ taito-go environment output --env dev
 taito-go environment destroy --env dev --plan
 ```
 
+`environment apply` first generates the missing secrets and creates the
+databases with `create: true`; see
+[Secrets and databases](/guides/environments/create/#secrets-and-databases).
+`environment down` runs a workflow that removes what is deployed and keeps
+the environment; see
+[Take the deployment down](/guides/environments/destroy/#take-the-deployment-down-and-keep-the-environment).
+
 A lifecycle entry must name an existing workflow. An environment command
 without an entry fails with `configure deployments.lifecycle.init in …`. See
 [Create an environment](/guides/environments/create/) and
@@ -221,8 +228,8 @@ without an entry fails with `configure deployments.lifecycle.init in …`. See
 ## Confirm a teardown
 
 A workflow with a `destroy`, `uninstall` or `compose: down` step asks before
-it runs. So does
-`environment destroy`, with any workflow:
+it runs. So do `environment destroy` and `environment down`, with any
+workflow:
 
 ```text
 Run teardown workflow "teardown" for dev? [y/N]

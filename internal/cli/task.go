@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -111,6 +112,12 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 		}
 	}
 
+	for _, name := range sortedKeys(plan.secretFiles) {
+		if err := ops.CheckSecret(plan.config, plan.secretFiles[name]); err != nil {
+			return fmt.Errorf("resolve the file %s for task %q: %w", name, plan.name, err)
+		}
+	}
+
 	report := taskReport{
 		SchemaVersion: 1,
 		ConfigPath:    plan.config.Path,
@@ -119,9 +126,15 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 		Directory:     plan.directory,
 		Image:         plan.image,
 		Arguments:     invocation,
-		SecretEnv:     plan.secretEnv,
+		SecretEnv:     append(slices.Clone(plan.secretEnv), plan.secretNames...),
 		SecretRefs:    plan.secretRefs,
 		Variables:     plan.variableNames(),
+		SecretFiles:   plan.secretFiles,
+		Proxy:         plan.proxy,
+	}
+
+	if plan.compose != nil {
+		report.Service = plan.compose.Service
 	}
 
 	return app.write(report, func(out io.Writer) error {
@@ -132,6 +145,21 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 
 		if len(report.Variables) > 0 {
 			text.line("# Variables", strings.Join(report.Variables, ", "))
+		}
+
+		if report.Service != "" {
+			text.line("# Compose service", report.Service)
+		}
+
+		if report.Proxy != "" {
+			text.line("# Proxy", report.Proxy)
+		}
+
+		for _, name := range sortedKeys(report.SecretFiles) {
+			text.line(
+				"# Secret file",
+				"$"+project.SecretFilesVariable+"/"+name+" ← "+report.SecretFiles[name],
+			)
 		}
 
 		if len(report.SecretEnv) > 0 {
@@ -166,6 +194,14 @@ type taskReport struct {
 	// that the task gets, other than TAITO_ENV and TAITO_PROJECT, which
 	// the plan prints.
 	Variables []string `json:"variables,omitempty"`
+	// SecretFiles are the files of secretFiles, by name, with the secret
+	// of each.
+	SecretFiles map[string]string `json:"secretFiles,omitempty"`
+	// Service is the Compose service of a task that runs in one.
+	Service string `json:"service,omitempty"`
+	// Proxy tells whether the command starts the proxy of a database for
+	// the task, as in the plans of the database commands.
+	Proxy string `json:"proxy,omitempty"`
 }
 
 // taskPlan is a task invocation in the configuration it was planned for.
@@ -180,7 +216,30 @@ type taskPlan struct {
 	// imageTag is the --image-tag of the workflow that runs the task, which
 	// the task gets in TAITO_IMAGE_TAG.
 	imageTag string
+	// compose is the Compose service that the task runs in, and
+	// composeVariables what Docker Compose gets for its files.
+	compose          *project.TaskCompose
+	composeVariables ops.ComposeVariables
+	// secretFiles maps file names to secrets, and secretDirectory is the
+	// directory that holds them once the task is prepared.
+	secretFiles     map[string]string
+	secretDirectory string
+	// variables are NAME=VALUE entries that the caller gives the task, such
+	// as the connection settings of a database, secrets those that are
+	// never printed, and secretNames the names of secrets for a plan.
+	variables   []string
+	secrets     []string
+	secretNames []string
+	// proxy is the proxy note of a plan.
+	proxy string
 }
+
+// secretFilesMount is where a container task finds its secretFiles.
+const secretFilesMount = "/run/secrets/taito"
+
+// secretFilesPlaceholder stands for the directory of secretFiles in a
+// plan, which creates none.
+const secretFilesPlaceholder = "TEMPORARY_DIRECTORY"
 
 // taskEnvironmentVariable is the variable that tells a task the selected
 // environment: local without --env. taskProjectVariable tells it the name
@@ -198,6 +257,18 @@ func (plan taskPlan) taskVariables() []string {
 
 	if plan.config.Name != "" {
 		variables = append(variables, taskProjectVariable+"="+plan.config.Name)
+	}
+
+	variables = append(variables, plan.variables...)
+
+	if len(plan.secretFiles) > 0 {
+		directory := cmp.Or(plan.secretDirectory, secretFilesPlaceholder)
+
+		if plan.image != "" {
+			directory = secretFilesMount
+		}
+
+		variables = append(variables, project.SecretFilesVariable+"="+directory)
 	}
 
 	return variables
@@ -230,16 +301,49 @@ func (plan taskPlan) variableNames() []string {
 // process returns the command that runs invocation as a step. A container
 // task gets the selected environment through its docker arguments, and
 // the other variables through the environment of docker, which passes on
-// those that --env names.
+// those that --env names, as it does the secrets of the caller. A Compose
+// task gets them through Docker Compose, which also reads the variables
+// of its files.
 func (plan taskPlan) process(invocation []string) process.Command {
 	command := process.New(plan.directory, invocation...)
 	command.Inherited = plan.projectVariables()
+	command.Secrets = slices.Clone(plan.secrets)
 
 	if plan.image == "" {
 		command.Environment = plan.taskVariables()
 	}
 
+	if plan.compose != nil {
+		command.Label = "docker compose " + map[bool]string{false: "run", true: "exec"}[plan.compose.Exec]
+		command.Environment = append(
+			slices.Clone(plan.composeVariables.Shown),
+			command.Environment...)
+		command.Inherited = plan.composeVariables.Inherited
+	}
+
 	return command
+}
+
+// replaces reports whether taito can replace itself with the task: the
+// task leaves nothing for taito to clean up, and runs no Docker Compose,
+// which taito gives variables that are not printed.
+func (plan taskPlan) replaces() bool {
+	return plan.compose == nil && len(plan.secretFiles) == 0 && len(plan.variables) == 0 &&
+		len(plan.secrets) == 0
+}
+
+// taskFor is planTask with what the App adds: the variables that Docker
+// Compose gets for a task that runs in a service.
+func (app *App) taskFor(config project.Effective, args []string) (taskPlan, error) {
+	plan, err := planTask(config, args)
+
+	if err != nil || plan.compose == nil {
+		return plan, err
+	}
+
+	plan.composeVariables, err = app.composeVariables(config)
+
+	return plan, err
 }
 
 func planTask(config project.Effective, args []string) (taskPlan, error) {
@@ -296,18 +400,120 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 	}
 
 	return taskPlan{
-		name:       name,
-		image:      task.Image,
-		directory:  task.Directory(config.Directory),
-		command:    command,
-		secretEnv:  task.SecretEnv,
-		secretRefs: task.SecretRefs,
-		config:     config,
+		name:        name,
+		image:       task.Image,
+		directory:   task.Directory(config.Directory),
+		command:     command,
+		secretEnv:   task.SecretEnv,
+		secretRefs:  task.SecretRefs,
+		secretFiles: task.SecretFiles,
+		compose:     task.Compose,
+		config:      config,
 	}, nil
 }
 
-// execTask replaces taito with the task's process.
+// prepareTask makes the task ready to run as a step: it checks the
+// variables of secretEnv, reads the secrets of secretRefs, and writes the
+// files of secretFiles to a new directory that only the user can read. It
+// returns the command of the task, and a function that removes the
+// directory, to call once the task has ended.
+func (app *App) prepareTask(
+	ctx context.Context,
+	plan taskPlan,
+	tty bool,
+) (process.Command, func(), error) {
+	cleanup := func() {}
+
+	if err := plan.checkEnvironment(); err != nil {
+		return process.Command{}, cleanup, err
+	}
+
+	secrets, err := app.resolveTaskSecrets(ctx, plan)
+
+	if err != nil {
+		return process.Command{}, cleanup, err
+	}
+
+	if len(plan.secretFiles) > 0 {
+		// MkdirTemp gives the directory mode 0700.
+		directory, err := os.MkdirTemp("", "taito-secrets-")
+
+		if err != nil {
+			return process.Command{}, cleanup, fmt.Errorf(
+				"create the directory of the secret files of task %q: %w",
+				plan.name,
+				err,
+			)
+		}
+
+		cleanup = func() {
+			if err := os.RemoveAll(directory); err != nil {
+				writeNote(app.Stderr, ui.Warn,
+					"could not remove the secret files of task %q in %s: %v; remove the directory",
+					plan.name, directory, err)
+			}
+		}
+
+		// Docker Desktop shares the real path, not a link to it, such as
+		// /var on macOS.
+		if resolved, err := filepath.EvalSymlinks(directory); err == nil {
+			directory = resolved
+		}
+
+		plan.secretDirectory = directory
+
+		if _, err := app.writeSecretFiles(
+			ctx,
+			plan.config,
+			directory,
+			plan.secretFiles,
+			false,
+		); err != nil {
+			return process.Command{}, cleanup, fmt.Errorf(
+				"write the secret files of task %q: %w",
+				plan.name,
+				err,
+			)
+		}
+	}
+
+	invocation, err := plan.invocation(tty)
+
+	if err != nil {
+		return process.Command{}, cleanup, err
+	}
+
+	command := plan.process(invocation)
+
+	for _, name := range sortedKeys(secrets) {
+		command.Secrets = append(command.Secrets, name+"="+secrets[name])
+	}
+
+	return command, cleanup, nil
+}
+
+// runTask runs the task as a child of taito, which removes its secret
+// files when it ends, also when taito is interrupted. The error is the
+// exit status of the task.
+func (app *App) runTask(ctx context.Context, plan taskPlan) error {
+	command, cleanup, err := app.prepareTask(ctx, plan, process.Interactive(app.Stdout))
+
+	defer cleanup()
+
+	if err != nil {
+		return err
+	}
+
+	return process.StatusOf(process.Use(app.Runner).Run(ctx, command, app.streams()))
+}
+
+// execTask replaces taito with the task's process, or runs the task as a
+// child when taito has something to remove after it: see replaces.
 func (app *App) execTask(ctx context.Context, plan taskPlan) error {
+	if !plan.replaces() {
+		return app.runTask(ctx, plan)
+	}
+
 	if err := plan.checkEnvironment(); err != nil {
 		return err
 	}

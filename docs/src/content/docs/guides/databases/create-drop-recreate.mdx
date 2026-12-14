@@ -93,6 +93,45 @@ create users and grant privileges only for a database whose `roles.manager`
 has `passwordEnv` or `passwordSecret`; see
 [Create the users with the database](/guides/databases/users-and-roles/#create-the-users-with-the-database).
 
+## Start a new database from an SQL file
+
+`initFile` names an SQL file that `create` and `recreate` run in the new
+database, as the user that owns it, for what must exist before the first
+migration: extensions, schemas, or a baseline:
+
+```yaml title="taito.yaml" {6}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    initFile: database/init.sql
+```
+
+The file runs once, when the database is created. A failing statement stops
+the command, and the new database stays; drop it before you try again.
+
+## Let `environment apply` create the database
+
+With `create: true`, `taito-go environment apply --env ENV` creates the
+database before its workflow when the server does not have it, with its
+users and its `initFile`, and `taito-go environment destroy --databases`
+drops it:
+
+```yaml title="taito.yaml" {6}
+databases:
+  app:
+    dialect: postgres
+    host: 127.0.0.1
+    name: example
+    create: true
+```
+
+Apply leaves a database that exists as it is, apart from creating or
+updating the users of `roles` with a password setting. See
+[Secrets and databases](/guides/environments/create/#secrets-and-databases)
+and [Drop the databases too](/guides/environments/destroy/#drop-the-databases-too).
+
 ## Confirm in scripts and CI/CD
 
 `create`, `drop`, `recreate` and `kill` ask for confirmation. Without a
@@ -159,7 +198,7 @@ owner of thread`.** Ending the sessions of other users needs the
 
 - [Dump, import and restore](/guides/databases/dump-import-restore/): save
   the data before you drop a database, and load it back.
-- [Schema migrations with Sqitch](/guides/databases/migrations/): deploy the
+- [Schema migrations](/guides/databases/migrations/): deploy the
   schema to the new database.
 - [Database users and roles](/guides/databases/users-and-roles/): let
   `create` make the users of the database too.

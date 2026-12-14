@@ -308,10 +308,11 @@ project needs.
 and push to `main`.
 
 `.github/workflows/deploy-docs.yml` deploys it to
-`https://taitounited.github.io/taito-go/` on GitHub Pages. It runs only when
-you start it by hand, and it deploys only from `main` and only when the
-repository variable `PUBLISH_DOCS` is `true`. Without the variable a run only
-builds the site.
+`https://taitounited.github.io/taito-go/` on GitHub Pages on every push to
+`main` that changes `docs/` or the workflow itself. The deploy job runs only
+after the build succeeds, so a broken build leaves the published site as it
+was. You can also start the workflow by hand: on `main` it deploys, on any
+other branch it only builds the site.
 
 ### Hidden or open to search engines
 
@@ -355,29 +356,25 @@ DOCS_INDEXING=on npm run build    # open to search engines
 
 ### Publish the site
 
-<Steps>
+GitHub Pages must be set up once: under Settings, Pages, set the source to
+**GitHub Actions**. After that, every push to `main` that changes the docs
+publishes them. Leave the repository variable `DOCS_INDEXING` unset, so that
+the site stays hidden from search engines.
 
-1. Under Settings, Pages, set the source to **GitHub Actions**.
-
-2. Under Settings, Secrets and variables, Actions, Variables, add the
-   repository variable `PUBLISH_DOCS` with the value `true`. Leave
-   `DOCS_INDEXING` unset, so that the site is hidden.
-
-3. Under Actions, run **deploy docs** on `main`.
-
-4. Open `https://taitounited.github.io/taito-go/` and check that the source of
-   a page has the `robots` meta tag.
-
-</Steps>
-
-The site changes only when you run the workflow again.
+After the first deployment, open `https://taitounited.github.io/taito-go/` and
+check that the source of a page has the `robots` meta tag.
 
 To open the site to search engines, set the repository variable
-`DOCS_INDEXING` to `on` and run the workflow again. Then submit
+`DOCS_INDEXING` to `on` (Settings, Secrets and variables, Actions, Variables)
+and run **deploy docs** on `main`, since changing a variable does not start
+the workflow. Then submit
 `https://taitounited.github.io/taito-go/sitemap-index.xml` in Google Search
 Console and Bing Webmaster Tools: search engines do not find it through the
-`robots.txt` under `/taito-go/`. To take the site down, delete the variable
-`PUBLISH_DOCS` and unpublish the site under Settings, Pages.
+`robots.txt` under `/taito-go/`.
+
+To take the site down, unpublish it under Settings, Pages, and disable the
+**deploy docs** workflow under Actions, so that the next push does not publish
+it again.
 
 Run `make docs` before the release so the generated reference matches the
 code; see [Writing documentation](/contributing/writing-documentation/).

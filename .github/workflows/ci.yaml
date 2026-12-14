@@ -166,7 +166,7 @@ jobs:
           args: config validate --help
 
   # Builds the docs site, which validates its links. Nothing is published:
-  # deploy-docs.yml does that, and it is switched off.
+  # deploy-docs.yml does that on every push to main that changes the docs.
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15

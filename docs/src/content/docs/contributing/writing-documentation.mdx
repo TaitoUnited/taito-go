@@ -413,8 +413,8 @@ DOCS_SITE=https://docs.example.com DOCS_BASE=/ npm run build
 ```
 
 `.github/workflows/ci.yaml` lints, checks and builds the site on every pull
-request. Deployment to GitHub Pages, in `deploy-docs.yml`, is switched off for
-now; see
+request. `deploy-docs.yml` deploys it to GitHub Pages on every push to `main`
+that changes the docs; see
 [Release process](/contributing/release-process/#documentation-site).
 
 ## Related

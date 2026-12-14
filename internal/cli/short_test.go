@@ -1101,7 +1101,7 @@ func TestRuntimeFallbackWithALegacySection(t *testing.T) {
 		{"init"},
 		{"restart:nope:dev"},
 		{"trouble"},
-		{"secret", "export:dev"},
+		{"env", "merge:dev"},
 	} {
 		out := invoke(t, legacy, args...)
 

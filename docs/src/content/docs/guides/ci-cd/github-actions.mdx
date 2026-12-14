@@ -116,12 +116,12 @@ another one:
     version: 1.1.0-preview.1
 ```
 
-| You use the action at            | It installs                                                                |
-| -------------------------------- | -------------------------------------------------------------------------- |
-| A release tag, such as `@v1.0.0` | That release.                                                              |
+| You use the action at            | It installs                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| A release tag, such as `@v1.0.0` | That release.                                                                  |
 | A major tag, such as `@v1`       | The latest release, which must have major version 1; otherwise the step fails. |
-| A commit SHA or a branch         | The latest release.                                                        |
-| Any ref, with `version: 1.0.0`   | 1.0.0. `version: latest` installs the latest release.                      |
+| A commit SHA or a branch         | The latest release.                                                            |
+| Any ref, with `version: 1.0.0`   | 1.0.0. `version: latest` installs the latest release.                          |
 
 The latest release is the newest one that is not a pre-release. A
 pre-release, such as `1.0.0-preview.1`, is installed only when `version`
@@ -142,6 +142,51 @@ Taito CLI version stays pinned too:
 
 The action has no Windows release: run the job on a Linux or macOS runner,
 on x64 or arm64.
+
+## Install a release of a private repository
+
+While the `TaitoUnited/taito-go` repository is private, a workflow of another
+repository cannot download its releases or pull its tools image with the
+`github.token` of its own repository. Give the action a token that can read
+`TaitoUnited/taito-go`, from a secret:
+
+```yaml
+- uses: TaitoUnited/taito-go@v1.0.0-preview.1
+  with:
+    token: ${{ secrets.TAITO_GO_TOKEN }}
+```
+
+- **The token** is a fine-grained personal access token or a GitHub App token
+  with read access to the contents of `TaitoUnited/taito-go`; the organization
+  may have to approve a fine-grained token first. With it the
+  action downloads the release with `gh` through the GitHub API, which GitHub's
+  runners have. When `token` is empty, the action uses `GH_TOKEN` of the step.
+  The action never prints the token.
+- **The action itself** works only in repositories of the TaitoUnited
+  organization, and only after a maintainer has allowed it under Settings,
+  Actions, General, Access of `TaitoUnited/taito-go`.
+- **The tools image** at `ghcr.io/taitounited/taito-tools` is private too. A
+  job container needs credentials for it: the `github.token` of your
+  repository works when a maintainer has added your repository under Manage
+  Actions access of the package, and otherwise a personal access token
+  (classic) with the `read:packages` scope:
+
+  ```yaml
+  permissions:
+    contents: read
+    packages: read
+  jobs:
+    deploy:
+      runs-on: ubuntu-latest
+      container:
+        image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.1
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+  ```
+
+  With `tools: container`, sign in before the first `taito-go` command, such
+  as with `docker/login-action` and the same credentials.
 
 ## Run one command with `args`
 

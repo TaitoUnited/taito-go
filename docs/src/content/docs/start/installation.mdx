@@ -61,6 +61,16 @@ run the ones installed on your computer instead, choose host mode. See
        and `linux_amd64`. Replace `VERSION` and the platform in the commands
        below with yours.
 
+       While the repository is private, the releases page and its download
+       links work only when you are signed in to GitHub with access to it.
+       In a terminal, download with the [GitHub CLI](https://cli.github.com/)
+       instead:
+
+       ```sh
+       gh release download vVERSION --repo TaitoUnited/taito-go \
+         --pattern 'taito-go_VERSION_SHA256SUMS' --pattern 'taito-go_VERSION_darwin_arm64.tar.gz'
+       ```
+
     2. Verify the checksum and extract the archive. On Linux, use
        `sha256sum --ignore-missing -c` instead of `shasum`:
 
@@ -178,6 +188,19 @@ completion of Taito CLI 1.x, which completes `taito`.
 
 The commands listed by `taito-go --help` run their tools in the `taito-tools`
 image.
+
+While the `TaitoUnited/taito-go` repository is private, so is the image at
+`ghcr.io/taitounited/taito-tools`, and Docker pulls it only after you sign in
+to `ghcr.io` with a token that has the `read:packages` scope. With the GitHub
+CLI:
+
+```sh
+gh auth refresh --scopes read:packages
+gh auth token | docker login ghcr.io --username "$(gh api user --jq .login)" --password-stdin
+```
+
+Without it, the first command that runs a tool fails with an error such as
+`tools image "ghcr.io/taitounited/taito-tools:base-VERSION" is not available: … denied`.
 
 Commands of Taito CLI 1.x, which projects with a `taito-config.sh` still use,
 run through the compatibility runtime in the

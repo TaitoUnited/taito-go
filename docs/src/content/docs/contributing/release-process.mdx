@@ -34,8 +34,16 @@ it, and each release archive carries a copy.
   headings such as `Configuration`, `Commands` and `Plugins and extensions`,
   and write them in the present tense, as the docs are.
 - **At a release,** rename `## Unreleased` to the version without the `v`,
-  such as `## 2.0.0`, and start a new empty `## Unreleased` above it when the
-  next change lands. The first release of the Go version is 2.0.0.
+  such as `## 1.0.0` or `## 1.0.0-preview.1`, before you tag it, and start a
+  new empty `## Unreleased` above it when the next change lands. The release
+  workflow takes the notes of the draft release from that section
+  (`release/release-notes VERSION`) and fails when the section is missing.
+- **Version numbers.** The Go version has version numbers of its own,
+  starting from 1.0.0, and follows [Semantic Versioning](https://semver.org/).
+  They do not continue the 0.x numbers of the Bash version (its last release
+  is 0.321.0), and nothing in Taito compares the two. A preview is a
+  pre-release of the next version, such as `1.0.0-preview.1`; each preview
+  section lists what changed since the previous preview.
 - **Breaking changes** say what users must change, as in the line about the
   Go module path of `pkg/ext`.
 
@@ -126,36 +134,213 @@ the host binary and the container runtime always match.
 
 ## Publish a release
 
-`.github/workflows/release.yaml` runs on `v*` tags:
+Two workflows run on a `v*` tag:
 
-- It first runs the checks of `ci.yaml`.
-- It then runs `./test/package-preview` and builds the archives with
-  `release/package-preview`, both with the Go version of
-  `release/go-version`.
-- It attaches the archives with their checksums to a **draft** GitHub
-  release. A maintainer reviews the draft and publishes it by hand.
+- **`release.yaml`** runs the checks of `ci.yaml`, reads the notes of the
+  version from `CHANGELOG.md`, runs `./test/package-preview`, builds the
+  archives with `release/package-preview` with the Go version of
+  `release/go-version`, uploads them as a workflow artifact and attaches them
+  with their checksums to a **draft** GitHub release, which you review and
+  publish by hand. A tag with a pre-release part, such as
+  `v1.0.0-preview.1`, makes a pre-release.
+- **`tools-image.yaml`** builds the five variants of the tools image for
+  `linux/amd64` and prints the versions of their tools. When the repository
+  variable `PUBLISH_TOOLS_IMAGE` is `true`, it also runs the checks of
+  `ci.yaml` and then publishes the variants for `linux/amd64` and
+  `linux/arm64`; see [Build and publish the image in
+  CI](#build-and-publish-the-image-in-ci).
 
-A tag with a pre-release part, such as `v2.0.0-preview.1`, is marked as a
-pre-release.
+To try the packaging without a tag, run **release** by hand from the Actions
+tab: it uploads the archives as a workflow artifact and creates no release.
+
+### Before the tag
 
 <Steps>
 
-1. Update `CHANGELOG.md` and merge it to `main`.
-
-2. Tag the commit and push the tag:
+1. Check that `main` is green in the Actions tab and that your checkout is at
+   the commit that you release:
 
    ```sh
-   git tag -a v2.0.0-preview.1 -m v2.0.0-preview.1
-   git push origin v2.0.0-preview.1
+   git switch main
+   git pull --ff-only
+   git status --short   # prints nothing
    ```
 
-3. When the workflow has finished, open the draft under Releases on GitHub,
-   check the archives and the notes, and publish it.
+2. Check that `CHANGELOG.md` has the section of the version, and that the
+   release notes read well:
+
+   ```sh
+   release/release-notes 1.0.0-preview.1
+   ```
+
+3. Run the checks of [Testing](/contributing/testing/), and build and try
+   the archives as in [Build and package](#build-and-package), with the
+   version of the tag:
+
+   ```sh
+   release/package-preview 1.0.0-preview.1 /tmp/taito-release
+   ./test/package-preview
+   ./test/github-action /tmp/taito-release 1.0.0-preview.1
+   ```
+
+4. To publish the tools image with the release, set the repository variable
+   `PUBLISH_TOOLS_IMAGE` to `true` under Settings, Secrets and variables,
+   Actions, Variables, or with the GitHub CLI:
+
+   ```sh
+   gh variable set PUBLISH_TOOLS_IMAGE --repo TaitoUnited/taito-go --body true
+   ```
+
+   The workflow reads the variable when the tag is pushed, so set it first.
+   A release without the image leaves `taito-go` without the image of its
+   own version: container mode then fails until you set `tools.image` or
+   `TAITO_TOOLS_IMAGE`.
 
 </Steps>
 
-To try the packaging without a tag, run the workflow by hand from the Actions
-tab: it uploads the archives as a workflow artifact and creates no release.
+### Tag the release
+
+Tag the commit with an annotated tag and push only the tag:
+
+```sh
+git tag -a v1.0.0-preview.1 -m "Taito CLI 1.0.0-preview.1"
+git push origin v1.0.0-preview.1
+```
+
+Follow the runs of **release** and **tools image** in the Actions tab, or:
+
+```sh
+gh run list --repo TaitoUnited/taito-go --branch v1.0.0-preview.1
+gh run watch --repo TaitoUnited/taito-go RUN_ID
+```
+
+The checks take about as long as on `main`. The publish job of the image
+builds the `arm64` variants under emulation, which can take much longer than
+the `amd64` build; its time limit is 3 hours.
+
+### Check the results
+
+<Steps>
+
+1. Check the draft release, and download and try an archive of it:
+
+   ```sh
+   gh release view v1.0.0-preview.1 --repo TaitoUnited/taito-go
+   mkdir /tmp/taito-check && cd /tmp/taito-check
+   gh release download v1.0.0-preview.1 --repo TaitoUnited/taito-go
+   shasum -a 256 -c taito-go_1.0.0-preview.1_SHA256SUMS
+   tar -xzf taito-go_1.0.0-preview.1_darwin_arm64.tar.gz
+   ./taito-go_1.0.0-preview.1_darwin_arm64/bin/taito-go version
+   ```
+
+   The release has four archives, one for each platform of macOS and
+   Linux, and the checksum file. `taito-go version` prints
+   `1.0.0-preview.1`.
+
+2. Check the image of each variant and architecture:
+
+   ```sh
+   for variant in base gcp aws azure all; do
+     docker buildx imagetools inspect "ghcr.io/taitounited/taito-tools:${variant}-1.0.0-preview.1"
+   done
+   docker run --rm --platform linux/amd64 ghcr.io/taitounited/taito-tools:base-1.0.0-preview.1 taito-go version
+   docker run --rm ghcr.io/taitounited/taito-tools:all-1.0.0-preview.1 taito-tools-versions
+   ```
+
+   Each index lists `linux/amd64` and `linux/arm64`. A pre-release gets no
+   moving tag, such as `base`.
+
+3. Run the archive in container mode in a project, without
+   `TAITO_TOOLS_IMAGE`: it uses the image of its own version.
+
+   ```sh
+   TAITO_TOOLS=container ./taito-go_1.0.0-preview.1_darwin_arm64/bin/taito-go doctor
+   ```
+
+</Steps>
+
+### Publish the release
+
+When the draft is right, publish it. The archives keep their names, so links
+to them stay valid:
+
+```sh
+gh release edit v1.0.0-preview.1 --repo TaitoUnited/taito-go --draft=false
+```
+
+A pre-release stays out of `/releases/latest`, so the action installs it only
+where `version` names it or at its own tag. GitHub links the image to the
+repository from the annotations of its index, and the package inherits the
+access of the repository; see [A private repository](#a-private-repository)
+for who can pull it.
+
+Set `PUBLISH_TOOLS_IMAGE` back, if you do not want the next tag to publish:
+
+```sh
+gh variable delete PUBLISH_TOOLS_IMAGE --repo TaitoUnited/taito-go
+```
+
+### Roll back a bad release
+
+A release that is wrong is replaced by the next one, such as
+`1.0.0-preview.2`: never move a published tag, because the action and users
+who downloaded it rely on it. Before you publish the draft, you can still
+remove it all and tag again:
+
+<Steps>
+
+1. Delete the release and the tag, on GitHub and in your checkout:
+
+   ```sh
+   gh release delete v1.0.0-preview.1 --repo TaitoUnited/taito-go --cleanup-tag --yes
+   git tag --delete v1.0.0-preview.1
+   ```
+
+2. Delete the versions of the image that the tag published: under the
+   organization's Packages, open `taito-tools`, Package settings, and delete
+   each version tagged `VARIANT-1.0.0-preview.1`, or list and delete them
+   with the API (needs a token with `delete:packages`):
+
+   ```sh
+   gh api --paginate /orgs/TaitoUnited/packages/container/taito-tools/versions \
+     --jq '.[] | select(any(.metadata.container.tags[]; endswith("-1.0.0-preview.1"))) | .id'
+   gh api --method DELETE /orgs/TaitoUnited/packages/container/taito-tools/versions/VERSION_ID
+   ```
+
+   The untagged versions of the same index, one for each platform, can go
+   too. Deleting the last version deletes the package and its settings.
+
+3. Fix the problem on `main` and tag again.
+
+</Steps>
+
+## A private repository
+
+While `TaitoUnited/taito-go` is private, its releases, its action and its
+image need access that a public repository would not:
+
+- **Release archives.** `https://github.com/TaitoUnited/taito-go/releases/download/…`
+  answers 404 without a GitHub session, so `curl` and the install steps fail
+  outside the browser. Members download with `gh release download`; see
+  [Installation](/start/installation/).
+- **The action.** Other repositories can use it only when Settings, Actions,
+  General, Access allows the repositories of the organization. It downloads
+  the release with its `token` input or `GH_TOKEN`: the `github.token` of
+  another repository cannot read this one, so projects need a fine-grained
+  personal access token or a GitHub App token with read access to its
+  contents. See
+  [Install a release of a private repository](/guides/ci-cd/github-actions/#install-a-release-of-a-private-repository).
+- **The tools image.** The publish job creates the package with the
+  `GITHUB_TOKEN` of the workflow, which links it to this repository. A new
+  package is private and inherits the access of the repository, so members
+  who can read the repository pull it after `docker login ghcr.io` with a
+  personal access token (classic) or `gh auth token` with `read:packages`.
+  For the workflows of other repositories, add them under Manage Actions
+  access of the package, or change its visibility to internal or public in
+  Package settings, Danger zone.
+- **The docs site.** GitHub Pages of a private repository is public; only
+  GitHub Enterprise Cloud has private Pages. See
+  [Hidden or open to search engines](#hidden-or-open-to-search-engines).
 
 ## The GitHub Action
 
@@ -170,15 +355,16 @@ the `args` input. A release therefore needs:
   change, such as when the binary is renamed to `taito`, change
   `action/install` in the same commit.
 - **A published release.** The action cannot see a draft. At a tag such as
-  `v2.0.0`, the action installs the release of that tag; at any other ref it
-  asks where `/releases/latest` redirects to, which skips pre-releases.
+  `v1.0.0`, the action installs the release of that tag; at any other ref it
+  asks where `/releases/latest` redirects to, which skips pre-releases. With
+  a token it asks the GitHub API instead, with `gh`.
 - **A major tag, optionally.** After you publish a release that is not a
-  pre-release, you can move the major tag, such as `v2`, to it, for users who
-  pin the action at `@v2`:
+  pre-release, you can move the major tag, such as `v1`, to it, for users who
+  pin the action at `@v1`:
 
   ```sh
-  git tag -fa v2 -m v2 v2.0.0^{}
-  git push --force origin v2
+  git tag -fa v1 -m v1 v1.0.0^{}
+  git push --force origin v1
   ```
 
   At a major tag the action installs the latest release, and fails when that
@@ -277,7 +463,7 @@ a tool of the image does not run.
 When a `v*` tag is pushed, the workflow also runs the checks of `ci.yaml`.
 When they and the build have passed, it publishes the variants for
 `linux/amd64` and `linux/arm64` to `ghcr.io/taitounited/taito-tools`, tagged
-`VARIANT-VERSION` (such as `base-2.0.0`), and for a version without a
+`VARIANT-VERSION` (such as `base-1.0.0`), and for a version without a
 pre-release part also as the moving tag `VARIANT`. The variants come from one
 build there too, so the registry stores each shared layer once.
 
@@ -297,10 +483,14 @@ publishes.
   tag only builds the images for `linux/amd64`.
 </Aside>
 
-After the first image is published, set `defaultToolsRepository` in
-`internal/cli/tools.go` to `ghcr.io/taitounited/taito-tools`. Taito then uses
-the tag `VARIANT-VERSION` of its own version, with the variant that the
-project needs.
+`defaultToolsRepository` in `internal/cli/tools.go` is
+`ghcr.io/taitounited/taito-tools`: a release build uses the tag
+`VARIANT-VERSION` of its own version, with the variant that the project
+needs. Only versions such as `1.0.0` and `1.0.0-preview.1` get the default; a
+development build (`development`) and the `0.0.0-…` versions of packaging
+tests have none, so they never pull a tag that the workflow did not publish.
+The tags of the image and of the release therefore come from the same tag:
+publish the image with each release.
 
 ## Documentation site
 

@@ -286,9 +286,15 @@ The tools image is the first of these that is set:
 2. `tools.image` of the project.
 3. `tools.image` of your settings file.
 4. The `taito-tools` image of your Taito version, tagged `VARIANT-VERSION`,
-   such as `gcp-1.0.0`.
+   such as `gcp-1.0.0` or `gcp-1.0.0-preview.1`.
 
 In each, `{variant}` stands for the variant that the project needs.
+
+A build from a source checkout has the version `development` and no image of
+its own, so without one of the first three it runs the tools from `PATH`, and
+`TAITO_TOOLS=container` fails with an error that says so. To try container
+mode with it, build the image with `make tools-image` and set
+`TAITO_TOOLS_IMAGE=taito-tools:{variant}`.
 
 In the `taito-tools` image itself, `TAITO_TOOLS` is `host`, so a CI job that
 runs in the image uses its tools directly.

@@ -3,6 +3,10 @@
 // (Fonts.astro), the favicon that matches the theme of the operating
 // system (src/pages/favicon-[theme].svg.ts) in place of the single default
 // one, and a link to the Markdown version of the page.
+//
+// While DOCS_INDEXING is off (src/plugins/indexing.mjs), every page also gets
+// a noindex robots meta tag and loses the tags that advertise its address: the
+// canonical link, og:url and the sitemap link.
 import Default from '@astrojs/starlight/components/Head.astro';
 
 import Fonts from './Fonts.astro';
@@ -32,6 +36,25 @@ head.splice(
   favicon('light'),
   favicon('dark')
 );
+
+const hidden = import.meta.env.DOCS_INDEXING !== 'on';
+
+if (hidden) {
+  const advertises = ({ tag, attrs }: (typeof head)[number]) =>
+    (tag === 'link' &&
+      (attrs?.rel === 'canonical' || attrs?.rel === 'sitemap')) ||
+    (tag === 'meta' && attrs?.property === 'og:url');
+
+  for (let i = head.length - 1; i >= 0; i--) {
+    if (advertises(head[i]!)) head.splice(i, 1);
+  }
+
+  head.unshift({
+    tag: 'meta',
+    attrs: { name: 'robots', content: 'noindex, nofollow, noarchive' },
+    content: '',
+  });
+}
 ---
 
 <Default />

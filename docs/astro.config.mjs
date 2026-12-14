@@ -8,6 +8,11 @@ import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
 import starlightSidebarTopics from 'starlight-sidebar-topics';
 
+import {
+  docsIndexing,
+  indexingIntegration,
+  noSitemap,
+} from './src/plugins/indexing.mjs';
 import remarkBaseLinks from './src/plugins/remark-base-links.mjs';
 
 // The site can be hosted anywhere: set DOCS_SITE and DOCS_BASE at build time.
@@ -16,6 +21,11 @@ const base = process.env.DOCS_BASE ?? '/taito-go';
 
 // Absolute URL of the docs root, for the links in llms.txt.
 const docsUrl = `${site.replace(/\/$/, '')}${base.replace(/\/$/, '')}/`;
+
+// DOCS_INDEXING=on lets search engines index the site and builds a sitemap.
+// It is off by default: every page then carries a noindex robots meta tag and
+// there is no sitemap. See src/plugins/indexing.mjs.
+const indexing = docsIndexing(process.env.DOCS_INDEXING);
 
 const description =
   'Taito CLI is an extensible toolkit for DevOps and NoOps: one set of commands for local development, environments, databases, secrets and deployments across cloud providers.';
@@ -84,6 +94,8 @@ export default defineConfig({
   },
 
   integrations: [
+    // Before Starlight, which adds @astrojs/sitemap unless it is already there.
+    ...(indexing ? [] : [noSitemap()]),
     starlight({
       title: 'Taito CLI',
       description,
@@ -412,5 +424,7 @@ export default defineConfig({
         ),
       ],
     }),
+    // After Starlight, so that it checks the pages and the sitemap last.
+    indexingIntegration({ indexing, siteUrl: docsUrl }),
   ],
 });

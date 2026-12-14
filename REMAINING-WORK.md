@@ -8,18 +8,18 @@ Until the work in section 1 is done, the compatibility runtime (`internal/bridge
 
 ## 0. Decisions for the owner
 
-Each has a recommendation. The plan in section 1 assumes the recommendations; mark a decision here when it is made.
+The owner decided 1, 2, 4, 5, 6 and 10 on 2026-12-14; they are marked **Decided**. The others have a recommendation that the plan in section 1 assumes; mark a decision here when it is made.
 
-1. **Values that project files need (replaces `legacy.variables`).** Compose files, Terraform modules, Helm values and scripts read values such as `${taito_project}`, `${db_database_name}` and project-specific ones (`google_redirect_uri` in fluxio-itp). Options: (a) only typed sections, (b) typed sections plus a generic `variables:` section. **Recommendation: (b).** A `variables` map in `taito.yaml`, overridable per environment like every section, usable in `taito.yaml` as `${var.NAME}`, and given to Compose (as interpolation variables), tasks, plugin steps and Terraform (as `TF_VAR_NAME` for the variables a module declares). Next to it a fixed, documented set of `TAITO_*` variables from the typed sections (`TAITO_PROJECT`, `TAITO_ENV`, the image tag, …). No `taito_*` names. fluxio-itp has at least 10 project-specific values that no typed section can hold.
-2. **Does `config migrate` edit project files?** **Recommendation: yes, with `--write` only, in a Git working tree without uncommitted changes, and only the edits it can make mechanically** (variable names in Compose files, `package.json` scripts that become tasks, Terraform YAML placeholders, the image and commands of CI workflow files). Without `--write` it prints the diff. Everything else goes to a checklist with file and line. Review in Git is the safety net.
+1. **Values that project files need (replaces `legacy.variables`).** **Decided:** typed sections plus a generic `variables` section, with a fixed set of `TAITO_*` values. Compose, tasks, plugin steps and Terraform (`TF_VAR_`) get them, so project files migrate without a rewrite of their logic.
+2. **Does `config migrate` edit project files?** **Decided:** yes, with `--write` only, in a Git working tree without uncommitted changes, and only the edits it can make mechanically (variable names in Compose files, `package.json` scripts that become tasks, Terraform YAML placeholders, the image and commands of CI workflows). Everything else goes on a checklist that the report prints.
 3. **Is `taito-config.sh` read after the migration?** **Recommendation: no.** Only `config migrate` and `config import` read it (they need Bash for that). Every other command in a directory with `taito-config.sh` and no `taito.yaml` stops with a message that names `config migrate`. The same for `taito-user-config.sh` (migrate converts it to `taito.user.yaml`) and `~/.taito/taito-config.sh` (`config migrate --user-defaults`).
-4. **When does `taito-go` become `taito`?** There is no command-level coexistence any more, but developers with projects on both versions still need both commands on one machine. **Recommendation: keep `taito-go` for the previews and rename to `taito` in the first non-preview release.** From then on, the Bash version is installed under another name by those who still need it, and `taito` in a project that has only `taito-config.sh` says that the project uses the Bash version and how to migrate it. The rename checklist is under "The command is `taito-go` until the first non-preview release" in section 6.
-5. **Version number and naming.** **Recommendation: keep 1.0.0 for the Go version** and call the Bash version "Taito CLI (Bash)" everywhere (its versions are 0.x). The release title "Taito CLI VERSION" is then unambiguous.
-6. **The first preview tag.** `v1.0.0-preview.1` is prepared but advertises the compatibility runtime that is about to go. **Recommendation: tag it after a small Phase 0** (a deprecation notice when a command goes to the runtime, a banner in the migration guide and in the release notes saying that the next preview removes the runtime and that a project should run on the Go commands), while the repository is still private. Feedback on the Go commands, container mode, the tools image and the action does not depend on the runtime, and the audience is internal. Do not open the docs site to search engines until Phase G. If no tester is lined up, skip preview.1 and tag preview.2 after Phase F instead.
+4. **When does `taito-go` become `taito`?** **Decided:** the command stays `taito-go` until the owner asks for the rename. Both versions may run side by side for a long time, and some projects may never migrate. No phase or release depends on the rename; "To rename `taito-go` to `taito`" under section 6 says what it involves.
+5. **Version number and naming.** **Decided:** the Go version keeps 1.0.0, and the Bash version is called "Taito CLI (Bash)" everywhere (its versions are 0.x). The naming sweep is part of Phase G.
+6. **The first preview tag.** **Decided:** no `v1.0.0-preview.1`. The first preview is tagged after Phase F, when the runtime is gone, so no release advertises the compatibility runtime. The release preparation (CHANGELOG section, release notes from it, the default image, the action's `token` input, the runbook) stays and is reused; the CHANGELOG section is rewritten for that preview.
 7. **Zones and infrastructure templates of the Bash version.** **Recommendation: no support.** The Go zone commands run only the `deployments.lifecycle` workflows of a zone's `taito.yaml`. Zones made from Bash templates stay with the Bash version until their templates are rewritten (Phase H). `zone create`, `zone maintenance` and `pool drain` become tasks of the new templates or are dropped. Removal of the runtime does not wait for the templates.
 8. **Bash plugins and extensions.** **Recommendation: drop them entirely, including the extension adapter (A6) and the frozen Bash library.** Only version 2 plugins remain. Keep `extension migrate`, which drafts version 2 manifests from Bash handler files, as part of the migration tooling. Drop `legacyEnvironment` of plugin executables (decide whether steps get the `TAITO_*` variables of decision 1 by default).
-9. **The `taito` link in the `taito-tools` image.** It exists because scripts in the runtime's container call `taito`. **Recommendation: remove it in Phase F and add it back with the rename.**
-10. **`environment apply` and the 1.x side effects of `env apply`.** **Recommendation: `environment apply` runs `secret generate --all` (missing secrets only) and `database create` and `database users` for the databases that have a `create` setting, before the workflow, each shown in the plan and skippable with a flag.** A project that leaves 1.x expects that; today it must run them separately.
+9. **The `taito` link in the `taito-tools` image.** It exists because scripts in the runtime's container call `taito`. **Recommendation: remove it in Phase F and add it back if the owner asks for the rename (decision 4).**
+10. **`environment apply` and the 1.x side effects of `env apply`.** **Decided:** `environment apply` runs `secret generate --all` (missing secrets only) and `database create` and `database users` for the databases that have a `create` setting, before the workflow, each shown in the plan and skippable with a flag.
 11. **Branch names that map to environments** (the Bash version mapped `master` to `prod`, and CI passes branch names). **Recommendation: no aliases in `taito.yaml`.** The migration rewrites the CI workflow to pass the environment name.
 12. **Secret names with a `.PROPERTY` suffix** (`db-app.password`). They were kept because the runtime reads them. **Recommendation: still keep them by default** (the store names come from `secretDefaults` templates, so renaming changes every store name); offer `config migrate --rename-secrets` later if projects ask.
 
@@ -78,9 +78,8 @@ Deliberately dropped: `auth` (sign in with the provider's tool), `upgrade` (the 
 
 | Phase | Scope | Size | Depends on | Parallel with |
 | --- | --- | --- | --- | --- |
-| 0 | Deprecation notice, preview.1 framing | S | decision 6 | everything |
-| A | Values for project files: `variables`, `TAITO_*`, Terraform variables and backends, rendered values files | L | decision 1 | B, C |
-| B | Command gaps: secrets, `environment apply`, database migration by task, task `compose`/`secretFiles`, remote `down` | L | decision 10 | A, C |
+| A | Values for project files: `variables`, `TAITO_*`, Terraform variables and backends, rendered values files | L | — | B, C |
+| B | Command gaps: secrets, `environment apply`, database migration by task, task `compose`/`secretFiles`, remote `down` | L | — | A, C |
 | C | The address form as a first-class feature | M | — | A, B |
 | D | Complete `config migrate`: no `legacy` section, project file rewrites, checklist, verification | XL | A; B for secrets and tasks | H |
 | E | Prove it on a copy of fluxio-itp | M | D | G (naming) |
@@ -88,14 +87,7 @@ Deliberately dropped: `auth` (sign in with the provider's tool), `upgrade` (the 
 | G | Docs | L | F for the final state | F |
 | H | Project and infrastructure templates on `taito.yaml` | L–XL | A, B | D, E |
 
-Before the first preview: Phase 0 only (decision 6). Before preview.2: A to F. Before the first non-preview release: G, H for the main templates, the rename (decision 4) and section 2.
-
-#### Phase 0: say that the runtime is going
-
-- A one-line deprecation notice on stderr when a command goes to the compatibility runtime, naming `config migrate`.
-- A banner in `legacy/migrate.mdx` and in the release notes of preview.1: the next preview removes the runtime; use the Go commands.
-- Verify: `./test/go-preview` and the smoke suite with the notice.
-- Size S: two messages and two paragraphs.
+Before the first preview: A to F (decision 6). Before the first non-preview release: G, H for the main templates, and section 2. The rename to `taito` is not part of any phase (decision 4).
 
 #### Phase A: values for project files
 
@@ -232,7 +224,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 - Make `release/package-preview` the normal release. After Phase F the archive holds only `bin/taito-go`, the completion files, `LICENSE` and `CHANGELOG.md`; no `legacy/` and no Linux companion binaries. The command stays `taito-go` until decision 4.
 - **Private preview:** while the repository is private, release downloads need a GitHub session (`gh release download`), the action needs Settings, Actions, General, Access set to the organization and a `token` (a fine-grained PAT or a GitHub App token with contents read; the `github.token` of another repository cannot read this one), and the ghcr package inherits the repository's access, so pulls need `docker login ghcr.io` with `read:packages`, or the package made internal or public, or other repositories added under its Manage Actions access. The docs say so on the installation page, in the GitHub Actions guide and in `release-process.mdx`; remove those parts when the repository becomes public.
-- **First preview, `v1.0.0-preview.1`:** see decision 6 and Phase 0. The tree is ready (CHANGELOG section, release notes from it, the default image, the action's `token` input) and the steps are under "Publish a release" in `contributing/release-process.mdx`: set `PUBLISH_TOOLS_IMAGE=true`, push the tag, check and publish the draft. Proven locally: the archives and their contents, installing one, `./test/package-preview`, `./test/github-action` with the preview version, the build job for amd64 and arm64 with `check-layers` and `taito-tools-versions`, and the publish step itself (both platforms, zstd, index annotations, no moving tags) into a local `registry:2`, from which both architectures pulled and ran in container mode. Not proven until the tag: the workflows on GitHub (the reusable `ci.yaml` from a tag, `gh release create --verify-tag` and its notes, the ghcr login and the first push that creates the package, the gha cache), how long QEMU takes for the arm64 variants on GitHub's amd64 runners (the job allows 3 hours), and that GitHub links the package to the repository from the index annotations.
+- **First preview:** not tagged until the runtime is removed (decision 6). The tree was made ready for `v1.0.0-preview.1` (CHANGELOG section, release notes from it, the default image, the action's `token` input) and the steps are under "Publish a release" in `contributing/release-process.mdx`: set `PUBLISH_TOOLS_IMAGE=true`, push the tag, check and publish the draft. Proven locally: the archives and their contents, installing one, `./test/package-preview`, `./test/github-action` with the preview version, the build job for amd64 and arm64 with `check-layers` and `taito-tools-versions`, and the publish step itself (both platforms, zstd, index annotations, no moving tags) into a local `registry:2`, from which both architectures pulled and ran in container mode. Not proven until the tag: the workflows on GitHub (the reusable `ci.yaml` from a tag, `gh release create --verify-tag` and its notes, the ghcr login and the first push that creates the package, the gha cache), how long QEMU takes for the arm64 variants on GitHub's amd64 runners (the job allows 3 hours), and that GitHub links the package to the repository from the index annotations.
 - **Preview.2:** the first without the runtime, after Phase F. Its release notes say what was removed and point to the migration guide.
 - Releases: sign the archives (and the image: provenance attestations are BuildKit's default `mode=min` only; no signatures or SBOMs). `CHANGELOG.md` holds the Go release notes; each release renames `## Unreleased` to its version before the tag, and `release.yaml` fails when the section is missing.
 
@@ -693,7 +685,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Release
 
-#### The command is `taito-go` until the first non-preview release (decision 4)
+#### The command is `taito-go` until the owner asks for the rename (decision 4)
 
 - **Today:** the Go version is installed and run as `taito-go`. The release
   bundle, the checkout, the GitHub Action and the completion files put

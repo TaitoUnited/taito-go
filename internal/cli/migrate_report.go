@@ -20,6 +20,11 @@ type migrationResult struct {
 	// lost tells that --write refused to lose the environments that
 	// taito-config.sh sets up by name.
 	lost bool
+	// edited tells that the edits of the project files were made, kept
+	// that an existing taito.yaml was left as it is, and checklist where
+	// the checklist file is.
+	edited, kept bool
+	checklist    string
 }
 
 // migrationReport describes a migration in the order that its reader

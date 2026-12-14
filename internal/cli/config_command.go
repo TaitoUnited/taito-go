@@ -40,6 +40,17 @@ type migrateOptions struct {
 	// userDefaults migrates ~/.taito/taito-config.sh to
 	// ~/.taito/defaults.yaml instead of a project.
 	userDefaults bool
+	// check compares the migrated project with taito-config.sh instead of
+	// migrating, and accept are the differences that are meant.
+	check  bool
+	accept []string
+	// allowDirty writes project files outside a clean Git work tree.
+	allowDirty bool
+	// checklist is the checklist file, instead of the one under .taito.
+	checklist string
+	// hybrid writes a taito.yaml with a legacy section for the
+	// compatibility runtime, and edits no project file.
+	hybrid bool
 }
 
 // legacyConfig returns path, or the nearest taito-config.sh from the
@@ -544,6 +555,7 @@ func (app *App) validateConfig(fetch bool) error {
 			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
 			report.Warnings = append(report.Warnings, shortFormWarnings(newRoot(&App{}), file)...)
 			report.Warnings = append(report.Warnings, addressWarnings(file)...)
+			report.Warnings = append(report.Warnings, bashLeftovers(file)...)
 
 			if _, err := os.Stat(
 				filepath.Join(filepath.Dir(file.Path), project.LegacyUserConfigName),
@@ -859,7 +871,7 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 
 	target := filepath.Join(filepath.Dir(path), project.ConfigName)
 
-	if _, err := os.Stat(target); options.write && !options.force && err == nil {
+	if _, err := os.Stat(target); options.hybrid && options.write && !options.force && err == nil {
 		return fmt.Errorf("%s exists; use --force to replace it", target)
 	}
 
@@ -879,9 +891,15 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 
 	evaluator := project.LegacyEvaluator{File: path, Home: home, UserConfig: !options.alone,
 		Path: os.Getenv("PATH"), Runner: runner, Timeout: time.Minute}
+
+	if !options.hybrid {
+		return app.migrateProject(ctx, options, evaluator, path, target)
+	}
+
 	migration, err := project.MigrateLegacy(ctx, evaluator, project.MigrateOptions{
 		Environments:     options.environments,
 		TemplatePatterns: options.templatePatterns,
+		Hybrid:           true,
 	})
 
 	if err != nil {

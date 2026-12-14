@@ -1,0 +1,13 @@
+global:
+  domain: ${taito_domain}
+  project: ${taito_project}
+  env: ${taito_env}
+  targetEnv: ${taito_target_env}
+  registry: ${taito_container_registry}
+server:
+  replicas: ${kubernetes_replicas}
+  env:
+    DATABASE_HOST: ${db_database_real_host}
+    DATABASE_NAME: ${db_database_name}
+  secrets:
+    DATABASE_PASSWORD: ${db_database_app_secret}

@@ -1,0 +1,14 @@
+# The services that 'taito util test' ran against a remote environment.
+services:
+  orders-server-cicd:
+    image: orders-server-tester:latest
+    environment:
+      TEST_ENV: ${taito_target_env}
+      TEST_URL: https://${taito_domain}
+      DATABASE_NAME: ${db_database_name}
+    secrets:
+      - DATABASE_PASSWORD
+
+secrets:
+  DATABASE_PASSWORD:
+    file: ${DOCKER_HOST_PATH}/tmp/secrets/${taito_env}/${db_database_mgr_secret}

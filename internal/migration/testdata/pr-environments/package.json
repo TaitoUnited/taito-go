@@ -1,0 +1,9 @@
+{
+  "name": "billing",
+  "scripts": {
+    "taito-host-db-deploy": "if [ ${taito_env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh; fi",
+    "db-deploy:local": "docker exec ${taito_project}-server npm run migrate",
+    "test:server": "taito ${taito_options} util test:server:${taito_target_env}",
+    "taito-host-pr-cleanup": "taito down:pr-${PR_NUMBER} && taito db drop:pr-${PR_NUMBER}"
+  }
+}

@@ -1,0 +1,220 @@
+version: 1
+name: orders
+
+variables:
+  company: acme
+  container_registry: europe-west1-docker.pkg.dev/acme-zone/orders
+  db_database_app_secret: orders-dev-db-app.password
+  db_database_app_username: orders_dev_app
+  db_database_mgr_secret: orders-dev-db-mgr.password
+  db_database_real_host: 10.0.0.3
+  default_password: secret1234
+  dockerfile: Dockerfile
+  domain: orders-dev.example.com
+  kubernetes_replicas: "1"
+
+databases:
+  database:
+    dialect: postgres
+    host: 127.0.0.1
+    instance: common-postgres
+    name: orders_dev
+    port: 5001
+    proxy:
+      cloudSQL:
+        instance: common-postgres
+        project: acme-zone
+        region: europe-west1
+    realHost: 10.0.0.3
+    realPort: 5432
+    roles:
+      app:
+        secret: orders-dev-db-app.password
+        user: orders_dev_app
+      manager:
+        secret: orders-dev-db-mgr.password
+        user: orders_dev
+
+deployments:
+  helm:
+    app:
+      chart: scripts/helm
+      imageTagValue: build.imageTag
+      install: true
+      name: orders-${env.name}
+      render:
+        files:
+          - scripts/helm.yaml
+          - scripts/helm-${env.name}.yaml
+  lifecycle:
+    destroy: destroy
+    down: down
+  workflows:
+    deploy:
+      - helm: app
+    destroy:
+      - action: uninstall
+        helm: app
+    down:
+      - action: uninstall
+        helm: app
+
+kubernetes:
+  context: gke_acme-zone_europe-west1_common-kube
+  namespace: orders-dev
+
+tasks:
+  init:
+    command:
+      - npm
+      - run
+      - taito-host-init
+      - --
+    description: Runs the package.json script taito-host-init
+  install:
+    command:
+      - sh
+      - -c
+      - npm install && if [ "${CI:-}" = true ] || [ "${taito_mode:-}" = ci ]; then npm run install-ci; else npm run install-dev; fi
+    description: Installs the libraries of the project on this computer
+  lint:
+    command:
+      - npm
+      - run
+      - lint
+      - --
+    description: Runs the package.json script lint
+  lint-server:
+    command:
+      - npm
+      - run
+      - lint:server
+      - --
+    description: Runs the package.json script lint:server
+  release-prod:
+    command:
+      - npm
+      - run
+      - taito-host-release:prod
+      - --
+    description: Runs the package.json script taito-host-release:prod
+  test-server:
+    command:
+      - sh
+      - -c
+      - sleep 5; filter="${1:-}"; for suite in unit api; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
+      - test
+    compose:
+      files:
+        - docker-compose-cicd.yaml
+      service: orders-server-cicd
+    description: Runs the test suites of server/test-suites
+  unit-server:
+    command:
+      - npm
+      - run
+      - unit:server
+      - --
+    description: Runs the package.json script unit:server
+
+links:
+  app:
+    description: Application
+    envSuffix: optional
+    url: https://orders-dev.example.com
+  git:
+    description: Git repository
+    url: https://github.com/acme/orders
+
+environments:
+  dev: {}
+
+  local:
+    deployments: null # local does not use the base deployments; replace null with local settings to run it locally
+    kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally
+    variables:
+      db_database_app_secret: orders-local-db-app.password
+      db_database_app_username: orders_local_app
+      db_database_mgr_secret: orders-local-db-mgr.password
+      domain: orders-local.example.com
+    databases:
+      database:
+        host: orders-database
+        name: orders_local
+        passwordSecret: db-mgr.password
+        port: 5432
+        proxy: null
+        roles:
+          app:
+            connectPasswordSecret: db-app.password
+            secret: orders-local-db-app.password
+            user: orders_local_app
+          manager:
+            secret: orders-local-db-mgr.password
+            user: orders_local
+    secrets:
+      db-app.password:
+        file:
+          path: secrets/local/orders-local-db-app.password
+        generate:
+          length: 48
+          type: string
+      db-mgr.password:
+        file:
+          path: secrets/local/orders-local-db-mgr.password
+        generate:
+          length: 48
+          type: string
+      session.secret:
+        file:
+          path: secrets/local/orders-local-session.secret
+        generate:
+          length: 48
+          type: string
+    compose:
+      files:
+        - docker-compose.yaml
+      targets:
+        client: orders-client
+        server: orders-server
+    tasks:
+      test-server:
+        command:
+          - sh
+          - -c
+          - filter="${1:-}"; for suite in unit api; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
+          - test
+        compose:
+          exec: true
+          files: null
+          service: orders-server
+    links:
+      app:
+        url: https://orders-local.example.com
+
+  prod:
+    variables:
+      db_database_app_secret: orders-prod-db-app.password
+      db_database_app_username: orders_prod_app
+      db_database_mgr_secret: orders-prod-db-mgr.password
+      domain: orders.example.com
+      kubernetes_replicas: "2"
+    databases:
+      database:
+        name: orders_prod
+        proxy:
+          cloudSQL:
+            project: acme-prod
+        roles:
+          app:
+            secret: orders-prod-db-app.password
+            user: orders_prod_app
+          manager:
+            secret: orders-prod-db-mgr.password
+            user: orders_prod
+    kubernetes:
+      context: gke_acme-prod_europe-west1_common-kube
+      namespace: orders-prod
+    links:
+      app:
+        url: https://orders.example.com

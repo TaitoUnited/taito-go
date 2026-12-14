@@ -1,0 +1,22 @@
+services:
+  billing-server:
+    build:
+      context: ./server
+    environment:
+      COMMON_ENV: ${taito_env}
+      COMMON_URL: https://${taito_domain}
+      DATABASE_HOST: ${db_database_host}
+      DATABASE_NAME: ${db_database_name}
+      DATABASE_USER: ${db_database_app_username}
+    secrets:
+      - DATABASE_PASSWORD
+
+  billing-database:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${db_database_name}
+      POSTGRES_PASSWORD: ${taito_default_password}
+
+secrets:
+  DATABASE_PASSWORD:
+    file: ./secrets/${taito_env}/${db_database_app_secret}

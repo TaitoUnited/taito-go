@@ -1,0 +1,341 @@
+package cli
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+)
+
+// bashProject copies a project of Taito CLI (Bash) from the fixtures of
+// internal/migration to a new Git repository with one commit, and returns
+// its directory and a function that runs taito-go in it with real Bash
+// and Git.
+func bashProject(t *testing.T, name string) (string, func(args ...string) result) {
+	t.Helper()
+
+	for _, tool := range []string{"bash", "git"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool + " is not installed")
+		}
+	}
+
+	directory, err := filepath.EvalSymlinks(t.TempDir())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	source := filepath.Join("..", "migration", "testdata", name)
+
+	if err := os.CopyFS(directory, os.DirFS(source)); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, rename := range [][2]string{{"gitignore", ".gitignore"}, {"github", ".github"}} {
+		if err := os.Rename(
+			filepath.Join(directory, rename[0]), filepath.Join(directory, rename[1]),
+		); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+
+	if err := os.RemoveAll(filepath.Join(directory, "golden")); err != nil {
+		t.Fatal(err)
+	}
+
+	home := t.TempDir()
+	t.Setenv("TAITO_HOME", home)
+	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+	git := func(args ...string) {
+		t.Helper()
+
+		words := append(
+			[]string{"git", "-c", "user.name=Test", "-c", "user.email=test@example.com"},
+			args...,
+		)
+		command := process.New(directory, words...)
+
+		if output, err := (process.Exec{}).Output(t.Context(), command, nil); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, output)
+		}
+	}
+
+	git("init", "--quiet")
+	git("add", "--all")
+	git("commit", "--quiet", "--message", "base")
+
+	return directory, func(args ...string) result {
+		var stdout, stderr bytes.Buffer
+
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: process.Exec{},
+			Dir:    directory,
+		}
+		err := run(t.Context(), app, args)
+
+		return result{stdout.String(), stderr.String(), err, nil}
+	}
+}
+
+// TestMigrateCleanProject follows the migration as the guide tells it: a
+// dry run that changes nothing, a write that needs a clean work tree, the
+// check, and a second run that keeps the taito.yaml and has nothing left
+// to edit.
+func TestMigrateCleanProject(t *testing.T) {
+	directory, taito := bashProject(t, "pr-environments")
+	target := filepath.Join(directory, project.ConfigName)
+	list := filepath.Join(directory, filepath.FromSlash(project.ChecklistName))
+
+	out := taito("config", "migrate", "--no-user-config")
+
+	if report := flat(out.stderr); out.err != nil ||
+		!strings.HasPrefix(out.stdout, "version: 1\nname: billing\n") ||
+		strings.Contains(out.stdout, "legacy:") ||
+		!strings.Contains(
+			report,
+			"taito.yaml not written: printed to stdout; pass --write to write it",
+		) ||
+		!strings.Contains(report, "File edits that --write makes (34)") ||
+		!strings.Contains(
+			report,
+			"docker-compose-cicd.yaml:14 - file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/"+
+				"${taito_env}/${db_database_mgr_secret} + file: ${TAITO_SECRET_FILES}/db-mgr.password",
+		) ||
+		!strings.Contains(report, "Checklist (5)") {
+		t.Fatalf("dry run: %v\n%s", out.err, out.stderr)
+	}
+
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("the dry run wrote taito.yaml: %v", err)
+	}
+
+	// A change that is not committed stops the write.
+	note := filepath.Join(directory, "NOTE")
+
+	if err := os.WriteFile(note, []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if out := taito("config", "migrate", "--no-user-config", "--write"); out.err == nil ||
+		!strings.Contains(out.err.Error(), "the work tree has changes that are not committed") ||
+		!strings.Contains(out.err.Error(), "--allow-dirty") {
+		t.Fatalf("dirty work tree: %v", out.err)
+	}
+
+	if err := os.Remove(note); err != nil {
+		t.Fatal(err)
+	}
+
+	out = taito("config", "migrate", "--no-user-config", "--write")
+
+	if report := flat(out.stderr); out.err != nil || out.stdout != "" ||
+		!strings.Contains(report, "File edits 34 lines in 6 files; review them with git diff") ||
+		!strings.Contains(
+			report,
+			"Compare with the Bash version: taito-go config migrate --check",
+		) {
+		t.Fatalf("write: %v\n%s", out.err, out.stderr)
+	}
+
+	compose, err := os.ReadFile(filepath.Join(directory, "docker-compose.yaml"))
+
+	if err != nil ||
+		!strings.Contains(string(compose), "POSTGRES_DB: ${TAITO_DATABASE_DATABASE_NAME}") ||
+		strings.Contains(string(compose), "taito_") {
+		t.Fatalf("docker-compose.yaml: %v\n%s", err, compose)
+	}
+
+	checklist, err := os.ReadFile(list)
+
+	if err != nil || !strings.Contains(string(checklist), "5 of 5 items are open") ||
+		!strings.Contains(string(checklist), "git rm -r scripts/taito") {
+		t.Fatalf("checklist: %v\n%s", err, checklist)
+	}
+
+	// The checklist is not committed: .gitignore has /.taito/.
+	status := process.New(directory, "git", "status", "--porcelain")
+
+	if output, err := (process.Exec{}).Output(t.Context(), status, nil); err != nil ||
+		strings.Contains(string(output), ".taito") {
+		t.Fatalf("git status: %v\n%s", err, output)
+	}
+
+	if out := taito("config", "validate"); out.err != nil ||
+		!strings.Contains(
+			out.stderr,
+			"taito-config.sh, the configuration of Taito CLI (Bash), is still here",
+		) {
+		t.Fatalf("validate: %v\n%s", out.err, out.stderr)
+	}
+
+	out = taito("config", "migrate", "--no-user-config", "--check")
+
+	if report := flat(out.stdout); out.err != nil ||
+		!strings.Contains(report, "Environments dev, local, prod, pr-1") ||
+		!strings.Contains(report, "Differences none") ||
+		!strings.Contains(report, "No differences. 5 checklist items are open.") {
+		t.Fatalf("check: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+
+	// A value that taito.yaml changes is a difference, until it is accepted.
+	data, err := os.ReadFile(target)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	changed := strings.Replace(
+		string(data),
+		"default_password: secret1234",
+		"default_password: other",
+		1,
+	)
+	changed = strings.Replace(
+		changed,
+		"domain: billing.example.com",
+		"domain: billing.example.org",
+		1,
+	)
+
+	if err := os.WriteFile(target, []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out = taito("config", "migrate", "--no-user-config", "--check")
+
+	var status1 process.ExitStatus
+
+	if report := flat(out.stdout); !errors.As(out.err, &status1) || status1 != 1 ||
+		!strings.Contains(report, "prod/compose:docker-compose-cicd.yaml/domain") ||
+		!strings.Contains(report, "billing.example.com") ||
+		!strings.Contains(
+			report,
+			"prod/terraform:gcp/values.settings.services.server.env.COMMON_URL",
+		) ||
+		!strings.Contains(report, "local/compose:docker-compose.yaml/default_password") ||
+		strings.Contains(report, "secret1234") {
+		t.Fatalf("check with differences: %v\n%s", out.err, out.stdout)
+	}
+
+	if out := taito(
+		"config", "migrate", "--no-user-config", "--check",
+		"--accept", "*/default_password", "--accept", "prod/*",
+	); out.err != nil || !strings.Contains(flat(out.stdout), "Differences none, and") {
+		t.Fatalf("check with --accept: %v\n%s", out.err, out.stdout)
+	}
+
+	// Marking a decision as done takes it off the list; an item about a
+	// file stays until the file is fixed.
+	marked := strings.Replace(
+		string(checklist),
+		"- [ ] 2. Run the test tasks",
+		"- [x] 2. Run the test tasks",
+		1,
+	)
+	marked = strings.Replace(
+		marked,
+		"- [ ] 1. Replace the command",
+		"- [x] 1. Replace the command",
+		1,
+	)
+
+	if err := os.WriteFile(list, []byte(marked), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// The second write keeps the taito.yaml that was changed by hand.
+	out = taito("config", "migrate", "--no-user-config", "--write", "--allow-dirty")
+
+	if report := flat(out.stderr); out.err != nil ||
+		!strings.Contains(report, "kept as it is; --force writes it again") ||
+		!strings.Contains(report, "File edits none") ||
+		!strings.Contains(report, "Checklist 4 items for you") {
+		t.Fatalf("second write: %v\n%s", out.err, out.stderr)
+	}
+
+	if kept, err := os.ReadFile(target); err != nil || string(kept) != changed {
+		t.Fatalf("the second write changed taito.yaml: %v", err)
+	}
+
+	if again, err := os.ReadFile(list); err != nil ||
+		!strings.Contains(string(again), "- [x] ") ||
+		!strings.Contains(string(again), "4 of 5 items are open") {
+		t.Fatalf("checklist after marks: %v\n%s", err, again)
+	}
+
+	// Deleting the Bash configuration ends the migration.
+	for _, name := range []string{"taito-config.sh", "scripts/taito"} {
+		if err := os.RemoveAll(filepath.Join(directory, filepath.FromSlash(name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if out := taito("config", "validate"); out.err != nil ||
+		strings.Contains(out.stderr, "Taito CLI (Bash)") {
+		t.Fatalf("validate after the migration: %v\n%s", out.err, out.stderr)
+	}
+
+	if out := taito("config", "migrate", "--check"); out.err == nil ||
+		!strings.Contains(out.err.Error(), "taito-config.sh") {
+		t.Fatalf("check without taito-config.sh: %v", out.err)
+	}
+}
+
+// TestMigrateOutsideGit refuses to edit project files where Git cannot
+// undo the edits.
+func TestMigrateOutsideGit(t *testing.T) {
+	directory, taito := bashProject(t, "fullstack")
+
+	if err := os.RemoveAll(filepath.Join(directory, ".git")); err != nil {
+		t.Fatal(err)
+	}
+
+	if out := taito("config", "migrate", "--no-user-config", "--write"); out.err == nil ||
+		!strings.Contains(out.err.Error(), "is not in a Git work tree") {
+		t.Fatalf("outside Git: %v", out.err)
+	}
+
+	if _, err := os.Stat(filepath.Join(directory, project.ConfigName)); !os.IsNotExist(err) {
+		t.Fatalf("taito.yaml was written: %v", err)
+	}
+
+	out := taito("config", "migrate", "--no-user-config", "--write", "--allow-dirty",
+		"--checklist", filepath.Join(directory, "TODO.md"))
+
+	if out.err != nil {
+		t.Fatalf("--allow-dirty: %v\n%s", out.err, out.stderr)
+	}
+
+	if data, err := os.ReadFile(filepath.Join(directory, "TODO.md")); err != nil ||
+		!strings.Contains(string(data), "Add the secrets of dev under secrets") {
+		t.Fatalf("--checklist: %v\n%s", err, data)
+	}
+}
+
+// TestDeployShortFormSkipsLifecycleWorkflows runs the one workflow that
+// is not the apply, down or destroy of the environment, as the deploy of
+// the Bash version did.
+func TestDeployShortFormSkipsLifecycleWorkflows(t *testing.T) {
+	config := "version: 1\nname: orders\nkubernetes: {context: kube, namespace: orders}\n" +
+		"deployments:\n  helm:\n    app: {chart: chart, name: orders, imageTagValue: tag}\n" +
+		"  lifecycle: {down: down}\n  workflows:\n    deploy:\n      - helm: app\n" +
+		"    down:\n      - helm: app\n        action: uninstall\nenvironments:\n  dev: {}\n"
+
+	if out := invoke(t, config, "deployment-deploy:dev", "abc", "--plan"); out.err != nil ||
+		!strings.Contains(out.stderr, "deploy --env dev --image-tag abc deploy --plan") {
+		t.Fatalf("deploy: %v\n%s", out.err, out.stderr)
+	}
+}

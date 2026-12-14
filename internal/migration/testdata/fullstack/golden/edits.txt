@@ -1,0 +1,86 @@
+docker-compose-cicd.yaml:6
+  - TEST_ENV: ${taito_target_env}
+  + TEST_ENV: ${TAITO_ENV}
+docker-compose-cicd.yaml:7
+  - TEST_URL: https://${taito_domain}
+  + TEST_URL: https://${domain}
+docker-compose-cicd.yaml:8
+  - DATABASE_NAME: ${db_database_name}
+  + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
+docker-compose-cicd.yaml:14
+  - file: ${DOCKER_HOST_PATH}/tmp/secrets/${taito_env}/${db_database_mgr_secret}
+  + file: ${DOCKER_HOST_PATH}/tmp/secrets/${TAITO_ENV}/${db_database_mgr_secret}
+docker-compose.yaml:16
+  - COMMON_PROJECT: ${taito_project}
+  + COMMON_PROJECT: ${TAITO_PROJECT}
+docker-compose.yaml:17
+  - COMMON_ENV: ${taito_env}
+  + COMMON_ENV: ${TAITO_ENV}
+docker-compose.yaml:18
+  - COMMON_DOMAIN: ${taito_domain}
+  + COMMON_DOMAIN: ${domain}
+docker-compose.yaml:19
+  - DATABASE_HOST: ${db_database_host}
+  + DATABASE_HOST: ${TAITO_DATABASE_DATABASE_HOST}
+docker-compose.yaml:20
+  - DATABASE_PORT: ${db_database_port}
+  + DATABASE_PORT: ${TAITO_DATABASE_DATABASE_PORT}
+docker-compose.yaml:21
+  - DATABASE_NAME: ${db_database_name}
+  + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
+docker-compose.yaml:24
+  - SESSION_KEY: ${taito_default_password}
+  + SESSION_KEY: ${default_password}
+docker-compose.yaml:31
+  - POSTGRES_DB: ${db_database_name}
+  + POSTGRES_DB: ${TAITO_DATABASE_DATABASE_NAME}
+docker-compose.yaml:32
+  - POSTGRES_PASSWORD: ${taito_default_password}
+  + POSTGRES_PASSWORD: ${default_password}
+docker-compose.yaml:36
+  - file: ./secrets/${taito_env}/${db_database_app_secret}
+  + file: ./secrets/${TAITO_ENV}/${db_database_app_secret}
+package.json:6
+  - "taito-host-init": "taito -z ${taito_options} init:${taito_env} && npm run import-db-data",
+  + "taito-host-init": "taito -z ${taito_options} init:${TAITO_ENV} && npm run import-db-data",
+package.json:7
+  - "import-db-data": "if [ -f ./database/data/${taito_env}.sql ]; then taito ${taito_options} db import:${taito_env} ./database/data/${taito_env}.sql; fi",
+  + "import-db-data": "if [ -f ./database/data/${TAITO_ENV}.sql ]; then taito-go db import:${TAITO_ENV} ./database/data/${TAITO_ENV}.sql; fi",
+package.json:8
+  - "info:local": "taito db connect:local",
+  + "info:local": "taito-go db connect:local",
+package.json:11
+  - "unit:server": "docker exec ${taito_project}-server npm run unit",
+  + "unit:server": "docker exec ${TAITO_PROJECT}-server npm run unit",
+package.json:12
+  - "test:server": "taito ${taito_options} util test:server:${taito_target_env}",
+  + "test:server": "taito-go test:server:${TAITO_ENV}",
+scripts/deploy-notify.sh:4
+  - env=${taito_target_env:?}
+  + env=${TAITO_ENV:?}
+scripts/deploy-notify.sh:5
+  - message="Deployed ${taito_project} to ${env} (${taito_domain})"
+  + message="Deployed ${TAITO_PROJECT} to ${env} (${domain})"
+scripts/deploy-notify.sh:8
+  - taito -q open app:"${env}"
+  + taito-go open app:"${env}"
+scripts/helm.yaml:2
+  - domain: ${taito_domain}
+  + domain: ${domain}
+scripts/helm.yaml:3
+  - project: ${taito_project}
+  + project: ${TAITO_PROJECT}
+scripts/helm.yaml:4
+  - env: ${taito_env}
+  + env: ${TAITO_ENV}
+scripts/helm.yaml:5
+  - targetEnv: ${taito_target_env}
+  + targetEnv: ${TAITO_ENV}
+scripts/helm.yaml:6
+  - registry: ${taito_container_registry}
+  + registry: ${container_registry}
+scripts/helm.yaml:11
+  - DATABASE_NAME: ${db_database_name}
+  + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
+.gitignore:4
+  + /.taito/

@@ -13,7 +13,7 @@ sidebar:
 | --- | --- | --- |
 | [`taito-go config validate`](#taito-go-config-validate) | Validate taito.yaml, every environment and the plugin manifests. | JSON |
 | [`taito-go config explain`](#taito-go-config-explain) | Show the configuration that commands use in an environment. | JSON |
-| [`taito-go config migrate`](#taito-go-config-migrate) | Convert a Taito CLI 1.x taito-config.sh to taito.yaml. | - |
+| [`taito-go config migrate`](#taito-go-config-migrate) | Migrate a project of Taito CLI (Bash) to taito.yaml. | - |
 | [`taito-go config import`](#taito-go-config-import) | Draft taito.yaml from a taito-config.sh without running it. | - |
 
 Every command also takes the [global options](/reference/cli/global-options/).
@@ -88,43 +88,51 @@ taito-go config explain --env dev
 
 ## taito-go config migrate
 
-Convert a Taito CLI 1.x taito-config.sh to taito.yaml.
+Migrate a project of Taito CLI (Bash) to taito.yaml.
 
 ```sh
 taito-go config migrate
 ```
 
-Migrate runs `taito-config.sh` with Bash, as Taito CLI 1.x does, once for each environment, and turns the results into one `taito.yaml`: the first environment becomes the base configuration and the others keep only their differences. `~/.taito/taito-config.sh` is read first, unless `--no-user-config` is given.
+Migrate converts a project of Taito CLI (Bash) to the Go version. It runs `taito-config.sh` with Bash, as the Bash version does, once for each environment, and writes one `taito.yaml` that the Go version reads alone: the first environment becomes the base configuration and the others keep only their differences. It also edits the project files that read the configuration, and lists what is left for you as a checklist. The guide has every step: https://taitounited.github.io/taito-go/legacy/migrate/
 
-Databases, with the Cloud SQL proxies that the gcp plugin starts, Cloud Run services, zone settings and version 2 plugins get their own sections, and local gets the `docker-compose.yaml` and services that the `docker`-compose plugin ran. Credentials, values that look like secrets, host settings and settings that are empty in every environment are left out; `--verbose` lists them. With `--verbose` and `TAITO_DEBUG=1` it also prints the commands that evaluate `taito-config.sh`.
+`taito.yaml` gets databases, secrets, links, the Compose project of local, Kubernetes, images, the Terraform modules and the Helm release with their workflows, and tasks for the `package.json` scripts that the Bash version ran as commands. A setting that a project file reads becomes a variable, without the taito\_ prefix, or one of the TAITO\_\* values that Taito provides. Settings that nothing reads are left out and listed, as are credentials and values that look like secrets; `--verbose` names them. Environments that `taito-config.sh` sets up by name, such as pr-123, become patterns, such as pr-\*.
 
-Environments that `taito-config.sh` sets up by name, such as pr-123 for pull requests, become patterns, such as pr-\*, when the migration finds the logic and `taito.yaml` reproduces what `taito-config.sh` exports for two sample names; the report lists the rest. Patterns that only the generic files of the 1.x project template set up, as environments of their own, such as the f-\* and h-\* branch environments of full-stack-template, are left out unless `--include-template-patterns` is given.
+Without `--write`, migrate changes nothing: it prints `taito.yaml` to stdout and a report to stderr, with every edit as file:line and the checklist. `--write` writes `taito.yaml` next to `taito-config.sh`, edits the Compose files, values files, shell scripts, `package.json` and GitHub workflows that read settings or run the taito command of the Bash version, adds `/.taito`/ to .gitignore, and writes the checklist to .taito/migration-checklist.md. It needs a Git work tree without uncommitted changes, so that `git diff` shows what it did and `git checkout` undoes it; `--allow-dirty` writes anyway. An existing `taito.yaml` is kept, with your changes to it, unless `--force` is given; the edits and the checklist are redone on every run. `taito-config.sh` is never changed or deleted: the checklist tells when to delete it.
 
-Migrate prints `taito.yaml` to stdout and a report to stderr. `--write` writes `taito.yaml` next to `taito-config.sh` instead. It refuses to replace an existing file without `--force`, and to write one that loses environments set up by name, which it could not convert, without `--accept-lost-environments`. To draft `taito.yaml` without running the script, use `taito-go config import`.
+`--check` compares the migrated project with `taito-config.sh`, for every environment and one name of every pattern, without running a tool: the variables that the Compose files read, the secrets and their stores, the database settings, links, Kubernetes namespaces, and the input variables, backend and rendered values of the Terraform modules and Helm releases. It prints a table of the differences and the open checklist items, and exits with 1 when a difference is not accepted with `--accept`. Run it after each fix until both lists are empty.
 
-With `--user-defaults` it runs `~/.taito/taito-config.sh` instead and drafts `~/.taito/defaults.yaml`, the user defaults of the Go version, listing what becomes of each setting; `--write` writes it. Without `--user-defaults` it never writes outside the project.
+`~/.taito/taito-config.sh` is read first, unless `--no-user-config` is given. With `--user-defaults` migrate runs that file instead and drafts `~/.taito/defaults.yaml`, the user defaults of the Go version; `--write` writes it. Without `--user-defaults` it never writes outside the project. To draft `taito.yaml` without running the script, use `taito-go config import`.
 
 **Options**
 
 | Option | Short | Type | Default | Description |
 | --- | --- | --- | --- | --- |
+| `--accept` | - | stringArray | - | With `--check`, accept the differences that match ENV/AREA/NAME, where \* matches any text. |
 | `--accept-lost-environments` | - | boolean | - | With `--write`, write `taito.yaml` although environments that `taito-config.sh` sets up by name stop working. |
+| `--allow-dirty` | - | boolean | - | With `--write`, change project files although the Git work tree has uncommitted changes. |
+| `--check` | - | boolean | - | Compare the migrated project with `taito-config.sh` instead of migrating. |
+| `--checklist` | - | string | - | Write the checklist to this file (default: .taito/migration-checklist.md in the project). |
 | `--env` | `-e` | list of strings, comma-separated | - | Migrate only these environments (comma-separated). |
 | `--file` | - | string | - | The `taito-config.sh` to migrate (default: the nearest one). |
-| `--force` | - | boolean | - | With `--write`, replace an existing `taito.yaml`. |
+| `--force` | - | boolean | - | With `--write`, replace an existing `taito.yaml` instead of keeping it. |
 | `--include-template-patterns` | - | boolean | - | Also convert the environment patterns that only the 1.x project template sets up, such as f-\* and h-\*. |
 | `--no-user-config` | - | boolean | - | Do not source `~/.taito/taito-config.sh` first. |
 | `--user-defaults` | - | boolean | - | Draft `~/.taito/defaults.yaml` from `~/.taito/taito-config.sh` instead of migrating a project. |
-| `--write` | - | boolean | - | Write `taito.yaml` instead of printing it. |
+| `--write` | - | boolean | - | Write `taito.yaml`, edit the project files and write the checklist. |
 
 **Examples**
 
 ```sh
-# Print taito.yaml and review the report on stderr
-taito-go config migrate
-# Migrate only dev and prod, and write taito.yaml
-taito-go config migrate --env dev,prod --write
-taito-go config migrate --file legacy/taito-config.sh --no-user-config
+# See what the migration would do: taito.yaml on stdout, the report on stderr
+taito-go config migrate > /dev/null
+# Write taito.yaml, edit the project files and write the checklist
+taito-go config migrate --write
+# Compare the migrated project with taito-config.sh
+taito-go config migrate --check
+taito-go config migrate --check --accept 'local/compose:*/DEBUG'
+# Write taito.yaml again after changing taito-config.sh
+taito-go config migrate --write --force
 # Draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh
 taito-go config migrate --user-defaults
 ```

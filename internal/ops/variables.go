@@ -189,3 +189,38 @@ func renderedPath(config project.Effective, kind, alias, extension string) strin
 		kind+"-"+alias+"-"+config.Environment+extension,
 	)
 }
+
+// TerraformVariableValues returns the input variables that the commands
+// of the Terraform module alias get for config, by variable name, with
+// *** for the value of a secret: what terraformVariables passes as TF_VAR_
+// variables.
+func TerraformVariableValues(
+	config project.Effective,
+	alias string,
+	module project.TerraformModule,
+	imageTag string,
+) (map[string]string, error) {
+	environment, err := terraformVariables(config, alias, module, imageTag)
+
+	if err != nil {
+		return nil, err
+	}
+
+	values := map[string]string{}
+
+	for _, entry := range slices.Concat(environment.inherited, environment.shown) {
+		if name, value, found := strings.Cut(entry, "="); found {
+			if variable, passed := strings.CutPrefix(name, "TF_VAR_"); passed {
+				values[variable] = value
+			}
+		}
+	}
+
+	for _, entry := range environment.secrets {
+		if name, _, found := strings.Cut(entry, "="); found {
+			values[strings.TrimPrefix(name, "TF_VAR_")] = "***"
+		}
+	}
+
+	return values, nil
+}

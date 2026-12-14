@@ -153,7 +153,7 @@ func TestMigrationTidiesLists(t *testing.T) {
 	runs["prod"].Variables["taito_containers"] = "\n  client server\n"
 	runs["local"].Variables["taito_containers"] = " client server database "
 
-	migration, err := convertWithPatterns(
+	migration, _, err := convertWithPatterns(
 		migrator{directory: t.TempDir(), listed: []string{"dev", "prod"}},
 		runs,
 	)

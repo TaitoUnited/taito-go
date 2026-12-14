@@ -1,0 +1,16 @@
+{
+  "name": "orders",
+  "scripts": {
+    "install-dev": "echo install-dev",
+    "install-ci": "echo install-ci",
+    "taito-host-init": "taito -z ${taito_options} init:${taito_env} && npm run import-db-data",
+    "import-db-data": "if [ -f ./database/data/${taito_env}.sql ]; then taito ${taito_options} db import:${taito_env} ./database/data/${taito_env}.sql; fi",
+    "info:local": "taito db connect:local",
+    "lint": "echo lint",
+    "lint:server": "cd server && echo lint",
+    "unit:server": "docker exec ${taito_project}-server npm run unit",
+    "test:server": "taito ${taito_options} util test:server:${taito_target_env}",
+    "taito-host-release:prod": "echo release",
+    "clean:all": "taito clean && echo cleaned"
+  }
+}

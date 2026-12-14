@@ -254,7 +254,7 @@ func TestConvertLegacy(t *testing.T) {
 	runs["local"].Variables["taito_plugins"] = "docker-compose"
 	runs["local"].Variables["taito_zone"] = ""
 
-	migration, err := convertWithPatterns(
+	migration, _, err := convertWithPatterns(
 		migrator{directory: root, listed: []string{"dev", "prod"}},
 		runs,
 	)
@@ -301,7 +301,7 @@ func TestLocalTurnsOffRemoteSections(t *testing.T) {
 	convert := func(runs map[string]LegacyRun, listed ...string) Migration {
 		t.Helper()
 
-		migration, err := convertWithPatterns(
+		migration, _, err := convertWithPatterns(
 			migrator{directory: t.TempDir(), listed: listed},
 			runs,
 		)
@@ -414,7 +414,7 @@ func TestMigrateLegacyProject(t *testing.T) {
 		Path:       os.Getenv("PATH"),
 		Timeout:    time.Minute,
 	}
-	migration, err := MigrateLegacy(context.Background(), evaluator, MigrateOptions{})
+	migration, err := MigrateLegacy(context.Background(), evaluator, MigrateOptions{Hybrid: true})
 
 	if err != nil || migration.Problem != nil {
 		t.Fatalf("migrate: %v, %v\n%s", err, migration.Problem, migration.YAML)
@@ -982,7 +982,7 @@ func TestLinkPlaceholders(t *testing.T) {
 		}
 	}
 
-	migration, err := convertWithPatterns(
+	migration, _, err := convertWithPatterns(
 		migrator{directory: t.TempDir(), listed: []string{"dev"}},
 		runs,
 	)
@@ -1064,7 +1064,7 @@ func TestCloudSQLProxy(t *testing.T) {
 	runs["local"].Variables["db_database_external_port"] = "6000"
 	runs["prod"].Variables["db_database_external_port"] = "6001"
 
-	migration, err := convertWithPatterns(
+	migration, _, err := convertWithPatterns(
 		migrator{directory: root, listed: []string{"dev", "prod"}},
 		runs,
 	)
@@ -1158,7 +1158,7 @@ func TestMigrateNotesPluginsWithoutSteps(t *testing.T) {
 			},
 		},
 	}
-	migration, err := convertWithPatterns(migrator{directory: t.TempDir()}, runs)
+	migration, _, err := convertWithPatterns(migrator{directory: t.TempDir()}, runs)
 
 	if err != nil || migration.Problem != nil {
 		t.Fatalf("convert: %v, %v", err, migration.Problem)

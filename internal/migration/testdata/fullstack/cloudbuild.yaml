@@ -1,0 +1,4 @@
+steps:
+  - id: build
+    name: taitounited/taito-cli:ci-gcp
+    args: ["taito", "ci-run:$BRANCH_NAME", "$COMMIT_SHA"]

@@ -151,7 +151,7 @@ func patternRuns(value func(name string) string) (map[string]LegacyRun, environm
 
 func TestMigratePatternEnvironments(t *testing.T) {
 	runs, logic := patternRuns(func(name string) string { return name + ".dev.example.com" })
-	migration, err := convertWithPatterns(
+	migration, _, err := convertWithPatterns(
 		migrator{directory: t.TempDir(), listed: []string{"dev", "prod"}, logic: logic},
 		runs,
 	)
@@ -182,7 +182,7 @@ func TestMigratePatternEnvironments(t *testing.T) {
 	runs, logic = patternRuns(
 		func(name string) string { return strconv.Itoa(len(name)) + ".dev.example.com" },
 	)
-	migration, err = convertWithPatterns(
+	migration, _, err = convertWithPatterns(
 		migrator{directory: t.TempDir(), listed: []string{"dev", "prod"}, logic: logic},
 		runs,
 	)
@@ -283,7 +283,7 @@ func TestMigrateLeavesOutTemplatePatterns(t *testing.T) {
 		run.Variables["db_database_name"] = "orders_" + strings.ReplaceAll(name, "-", "_")
 	}
 
-	migration, err := convertWithPatterns(
+	migration, _, err := convertWithPatterns(
 		migrator{directory: t.TempDir(), listed: []string{"dev", "prod"}, logic: logic},
 		runs,
 	)
@@ -314,7 +314,7 @@ func TestMigrateLeavesOutTemplatePatterns(t *testing.T) {
 		t.Errorf("notes %+v", migration.Notes)
 	}
 
-	migration, err = convertWithPatterns(
+	migration, _, err = convertWithPatterns(
 		migrator{
 			directory:        t.TempDir(),
 			listed:           []string{"dev", "prod"},

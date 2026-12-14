@@ -68,6 +68,17 @@ type Migration struct {
 	// such as f-*, which the migration leaves out on purpose: they are not
 	// lost.
 	LeftOut []string
+	// Hybrid tells that the taito.yaml has a legacy section, for the
+	// compatibility runtime.
+	Hybrid bool
+	// Edits are the mechanical edits of project files that go with the
+	// taito.yaml, which ApplyEdits makes.
+	Edits []FileEdit
+	// Checklist is what a person must still do, in order.
+	Checklist []ChecklistItem
+	// Dropped are the settings that the taito.yaml leaves out because
+	// neither a project file nor a section reads them.
+	Dropped []string
 }
 
 // MigrateOptions select what MigrateLegacy converts.
@@ -78,6 +89,17 @@ type MigrateOptions struct {
 	// generic files of the 1.x project template set up, such as f-* and
 	// h-*, which are left out by default.
 	TemplatePatterns bool
+	// Hybrid writes the settings that no section has to a legacy section,
+	// which the compatibility runtime reads, instead of the variables,
+	// images, deployments and tasks of a project that runs on the Go
+	// version alone. It goes with the runtime.
+	Hybrid bool
+	// KnownCommand tells whether the Go version has the command of the
+	// words, such as database import, for the commands that scripts run.
+	KnownCommand func(words []string) bool
+	// ToolsVersion is the version of the taito-tools image that replaces
+	// the images of the Bash version in CI workflows.
+	ToolsVersion string
 }
 
 // MigrateLegacy evaluates taito-config.sh for local, the environment of
@@ -144,6 +166,9 @@ func MigrateLegacy(
 		listed:           listed,
 		templatePatterns: options.TemplatePatterns,
 	}
+	m.knownCommand = options.KnownCommand
+	m.toolsVersion = cmp.Or(options.ToolsVersion, "1.0.0")
+	m.sources = slices.Sorted(maps.Keys(sources))
 
 	// The sources have their links resolved, and so must the files.
 	references := scanProject(ctx, evaluator.Runner, realPath(directory), sources)
@@ -161,20 +186,41 @@ func MigrateLegacy(
 		)
 	}
 
-	return convertWithPatterns(m, runs)
+	// The conversion with a legacy section tells which patterns reproduce
+	// what taito-config.sh exports; the one without it then writes those.
+	migration, rejected, err := convertWithPatterns(m, runs)
+
+	if err != nil || options.Hybrid {
+		migration.Hybrid = true
+		return migration, err
+	}
+
+	names := func(name string) bool { return LegacyVariable(name) || commandState[name] != "" }
+	usage := scanUsage(ctx, evaluator.Runner, realPath(directory), sources, names)
+	m.usage = &usage
+	m.cleanMode = true
+	m.rejected = rejected
+	migration, _, err = convertWithPatterns(m, runs)
+
+	return migration, err
 }
 
 // convertWithPatterns converts the environments with every pattern whose
 // samples were evaluated, and again without the patterns that the check
 // of the result rejects, until it rejects none.
-func convertWithPatterns(m migrator, runs map[string]LegacyRun) (Migration, error) {
-	m.rejected = map[string]string{}
+func convertWithPatterns(
+	m migrator,
+	runs map[string]LegacyRun,
+) (Migration, map[string]string, error) {
+	if m.rejected == nil {
+		m.rejected = map[string]string{}
+	}
 
 	for {
 		migration, rejected, err := convertLegacy(m, runs)
 
 		if err != nil || len(rejected) == 0 {
-			return migration, err
+			return migration, m.rejected, err
 		}
 
 		maps.Copy(m.rejected, rejected)
@@ -239,6 +285,12 @@ type migrator struct {
 	// that kubernetes is not one of them.
 	localOff        []string
 	localKubernetes bool
+	// sources are the files that the configuration sourced.
+	sources []string
+	// cleanMode writes a taito.yaml without a legacy section, with what
+	// cleanState collects.
+	cleanMode bool
+	cleanState
 }
 
 // section is a part of a document that is kept or overridden as a whole,
@@ -317,11 +369,29 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	// setting that only they set is not dropped as empty.
 	all := maps.Clone(kept)
 	maps.Copy(all, samples)
+
+	if m.cleanMode {
+		sampled := maps.Clone(runs)
+
+		for _, sample := range candidates {
+			maps.Copy(sampled, sample.runs)
+		}
+
+		m.full = make(map[string]map[string]string, len(all))
+
+		for name, variables := range all {
+			m.full[name] = m.fullSettings(name, variables, sampled[name])
+		}
+
+		m.prepareClean(sampled)
+	}
+
+	m.internal, m.empty = nil, nil
 	m.prune(all)
 
 	// The loader exports the sorted environments of taito.yaml, local
 	// included, unless legacy.variables sets taito_environments.
-	if len(m.listed) > 0 && !slices.Equal(m.listed, environments) {
+	if len(m.listed) > 0 && !slices.Equal(m.listed, environments) && !m.cleanMode {
 		for _, variables := range all {
 			variables["taito_environments"] = strings.Join(m.listed, " ")
 		}
@@ -338,7 +408,16 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		}
 	}
 
-	if m.noZone = len(zones) > 1; m.noZone {
+	if m.noZone = len(zones) > 1; m.noZone && m.cleanMode {
+		m.checklist.add(ChecklistItem{
+			ID:    "zone",
+			Kind:  ItemDecide,
+			Title: "Write the zone section by hand",
+			Why:   "the zone settings differ between environments, and taito.yaml has one zone section",
+			Do:    "Add zone with name, provider, region and stateBucket, or split the zones into directories.",
+			Guide: MigrationGuide,
+		})
+	} else if m.noZone {
 		m.note(
 			NoteReview,
 			"zone",
@@ -402,6 +481,21 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	if local, found := overrides[LocalEnvironment].(map[string]any); found &&
 		environments[reference] != LocalEnvironment {
 		m.offLocal(local, kept[LocalEnvironment])
+
+		// Without the runtime, a section that the base does not have needs
+		// no null.
+		if m.cleanMode {
+			for _, name := range remoteSections {
+				if value, set := local[name]; set && value == nil && base[name] == nil {
+					delete(local, name)
+
+					m.localOff = slices.DeleteFunc(
+						m.localOff,
+						func(off string) bool { return off == name },
+					)
+				}
+			}
+		}
 	}
 
 	sections := map[string]any{"version": 1}
@@ -409,6 +503,10 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	// The project of 1.x names the project, when no environment changes it.
 	if name := migratedName(base, overrides); name != "" {
 		sections["name"] = name
+	}
+
+	if m.cleanMode && m.names.to["taito_project"] == TaitoProject {
+		sections["name"] = m.full[environments[reference]]["taito_project"]
 	}
 
 	// taito.yaml replaces ${env.name} and ${env.suffix} in every string
@@ -440,6 +538,8 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		return Migration{}, nil, err
 	}
 
+	data = bytes.ReplaceAll(data, []byte(envName), []byte(NameVariable))
+
 	// The secrets of each environment that follow one pattern take their
 	// store settings from secretDefaults, when taito.yaml resolves them to
 	// the same stores.
@@ -459,7 +559,9 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		)
 	}
 
-	if len(m.listed) == 0 {
+	data = bytes.ReplaceAll(data, []byte(envName), []byte(NameVariable))
+
+	if len(m.listed) == 0 && !m.cleanMode {
 		m.note(
 			NoteReview,
 			"taito_environments",
@@ -527,7 +629,12 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		"Taito refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), "+
 		"other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in"+localOff, "")
 	m.noteEnvironmentLogic(written, m.rejected)
-	scaffold := m.noteSections(kept, environments[reference])
+
+	scaffold := ""
+
+	if !m.cleanMode {
+		scaffold = m.noteSections(kept, environments[reference])
+	}
 
 	// The drafts are comments, so the configuration that verify loaded is
 	// what the commands read.
@@ -545,6 +652,22 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		Lost:         m.logic.unconverted(append(slices.Clone(written), m.leftOut()...)),
 		LeftOut:      m.leftOut(),
 	}
+
+	if m.cleanMode {
+		migration.Edits = m.edits
+		migration.Checklist = m.checklist.sorted()
+		migration.Dropped = m.droppedSettings()
+
+		for _, name := range migration.Dropped {
+			m.note(
+				NoteDropped,
+				name,
+				"read by no project file, and in no section of taito.yaml",
+				"",
+			)
+		}
+	}
+
 	migration.Notes = m.collect(environments)
 
 	if legacy, ok := base["legacy"].(map[string]any); ok {
@@ -608,7 +731,7 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 		case name == defaultPassword && !secretValue(value) && literalSetting(run.Sources, name, value):
 			m.noteWith(
 				noteDetail{
-					summary: "Kept in legacy.variables for every environment, and committed with taito.yaml: " +
+					summary: "Kept " + m.keptWhere() + " for every environment, and committed with taito.yaml: " +
 						"make sure that it is not a real password.",
 					guide: guideDefaultPassword,
 				},
@@ -889,7 +1012,7 @@ func (m *migrator) document(
 		legacy["organization"] = organization
 	}
 
-	if env := take("taito_env"); env != "" {
+	if env := take("taito_env"); env != "" && !m.cleanMode {
 		legacy["environment"] = env
 
 		m.note(
@@ -987,7 +1110,7 @@ func (m *migrator) document(
 		document["links"] = links
 	}
 
-	if variables["taito_namespace"] != "" &&
+	if !m.cleanMode && variables["taito_namespace"] != "" &&
 		(variables["kubernetes_name"] != "" || hasPlugin(plugins, "kubectl") || hasPlugin(plugins, "helm")) {
 		m.kubernetes = true
 		m.noteWith(
@@ -1002,6 +1125,12 @@ func (m *migrator) document(
 				"To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace",
 			environment,
 		)
+	}
+
+	if m.cleanMode {
+		m.cleanDocument(environment, document, variables, pluginList(kept))
+
+		return document
 	}
 
 	if len(variables) > 0 {
@@ -1359,7 +1488,7 @@ func (m *migrator) links(environment string, variables map[string]string) map[st
 
 	links, problem := convertLinks(text)
 
-	if problem == "" && m.references != nil {
+	if problem == "" && m.references != nil && !m.cleanMode {
 		if file := m.references.file("link_urls"); file != "" {
 			problem = file + " reads it"
 
@@ -1632,6 +1761,10 @@ func (m *migrator) verify(
 
 	if err := file.Validate(); err != nil {
 		return rejected, err
+	}
+
+	if m.cleanMode {
+		return rejected, nil
 	}
 
 	removed := map[string][]string{}

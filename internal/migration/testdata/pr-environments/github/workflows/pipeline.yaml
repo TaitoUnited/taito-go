@@ -1,0 +1,30 @@
+name: Pipeline
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+env:
+  taito_image: ghcr.io/taitounited/taito-cli:ci-gcp
+  DEPLOY_ENV: ${{ github.event.number && format('pr-{0}', github.event.number) || 'dev' }}
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/taitounited/taito-cli:ci-gcp
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the environment
+        run: |
+          if [[ ${DEPLOY_ENV} == pr-* ]]; then
+            taito "env-apply:${DEPLOY_ENV}"
+            taito "db-recreate:${DEPLOY_ENV}"
+          fi
+          taito "db-deploy:${DEPLOY_ENV}"
+          taito "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
+      - name: Test
+        run: taito "test:server:${DEPLOY_ENV}"
+      - name: Verify
+        run: taito deployment-verify:${DEPLOY_ENV}

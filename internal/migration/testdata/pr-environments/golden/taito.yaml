@@ -1,0 +1,272 @@
+version: 1
+name: billing
+
+variables:
+  container_registry: europe-north1-docker.pkg.dev/acme-dev/billing
+  db_database_app_secret: billing-dev-db-app.password
+  db_database_app_username: billing_dev_app
+  db_database_mgr_secret: billing-dev-db-mgr.password
+  default_password: secret1234
+  domain: billing-dev.dev.example.com
+  env: dev
+  resource_namespace_id: acme-dev
+
+databases:
+  database:
+    create: true
+    dialect: postgres
+    host: 127.0.0.1
+    instance: billing-dev
+    migrate:
+      deploy: db-deploy
+    name: billing_dev
+    passwordSecret: db-mgr.password
+    port: 5001
+    proxy:
+      cloudSQL:
+        instance: billing-dev
+        project: acme-dev
+        region: europe-north1
+    realHost: 127.0.0.1
+    realPort: 5432
+    roles:
+      app:
+        connectPasswordSecret: db-app.password
+        secret: billing-dev-db-app.password
+        user: billing_dev_app
+      manager:
+        secret: billing-dev-db-mgr.password
+        user: billing_dev
+
+secretDefaults:
+  store: google
+  google:
+    name: billing-${env.name}_billing-${env.name}-${secret.group}_${secret.property}
+    project: acme-dev
+
+secrets:
+  api-key.secret:
+    generate:
+      type: manual
+  db-app.password:
+    generate:
+      length: 48
+      type: string
+  db-mgr.password:
+    generate:
+      length: 48
+      type: string
+  session.secret:
+    generate:
+      length: 48
+      type: string
+
+images:
+  server:
+    bakeFile: docker-bake.hcl
+    bakeTarget: server
+    imageTagVariable: IMAGE_TAG
+
+deployments:
+  lifecycle:
+    apply: apply
+    destroy: destroy
+    down: down
+  terraform:
+    gcp:
+      backend:
+        bucket: acme-dev-terraform
+        prefix: state/billing/dev/gcp
+      directory: scripts/terraform/gcp
+      render:
+        files:
+          - scripts/terraform.yaml
+          - scripts/terraform-${env.name}.yaml
+        output: scripts/terraform-merged.json.tmp
+      variables:
+        taito_env: ${var.env}
+        taito_provider_region: europe-north1
+        taito_target_env: dev
+        taito_zone: acme-dev
+    gcp-deploy:
+      backend:
+        bucket: acme-dev-terraform
+        prefix: state/billing/dev/gcp-deploy
+      directory: scripts/terraform/gcp-deploy
+      imageTagVariable: taito_build_image_tag
+      variables:
+        taito_container_registry: ${var.container_registry}
+        taito_target_env: dev
+        taito_zone: acme-dev
+  workflows:
+    apply:
+      - terraform: gcp
+    deploy:
+      - terraform: gcp-deploy
+    destroy:
+      - action: destroy
+        terraform: gcp-deploy
+      - action: destroy
+        terraform: gcp
+    down:
+      - action: destroy
+        terraform: gcp-deploy
+
+tasks:
+  db-deploy:
+    command:
+      - npm
+      - run
+      - taito-host-db-deploy
+      - --
+    description: Runs the package.json script taito-host-db-deploy
+  pr-cleanup:
+    command:
+      - npm
+      - run
+      - taito-host-pr-cleanup
+      - --
+    description: Runs the package.json script taito-host-pr-cleanup
+  test-server:
+    command:
+      - sh
+      - -c
+      - sleep 5; filter="${1:-}"; for suite in integration; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
+      - test
+    compose:
+      files:
+        - docker-compose-cicd.yaml
+      service: billing-server-cicd
+    description: Runs the test suites of server/test-suites
+    secretFiles:
+      db-mgr.password: db-mgr.password
+      session.secret: session.secret
+
+links:
+  app:
+    description: Application
+    envSuffix: optional
+    url: https://billing-dev.dev.example.com
+
+environments:
+  dev: {}
+
+  local:
+    deployments: null # local does not use the base deployments; replace null with local settings to run it locally
+    variables:
+      db_database_app_secret: billing-local-db-app.password
+      db_database_app_username: billing_local_app
+      db_database_mgr_secret: billing-local-db-mgr.password
+      domain: billing-local.dev.example.com
+      env: local
+    databases:
+      database:
+        host: billing-database
+        instance: billing-local
+        name: billing_local
+        port: 5432
+        proxy: null
+        roles:
+          app:
+            secret: billing-local-db-app.password
+            user: billing_local_app
+          manager:
+            secret: billing-local-db-mgr.password
+            user: billing_local
+    secretDefaults:
+      store: file
+      file:
+        path: secrets/local/billing-local-${secret.name}
+      google: null
+    compose:
+      files:
+        - docker-compose.yaml
+      targets:
+        server: billing-server
+    tasks:
+      test-server:
+        command:
+          - sh
+          - -c
+          - filter="${1:-}"; for suite in integration; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
+          - test
+        compose:
+          exec: true
+          files: null
+          service: billing-server
+        secretFiles: null
+    links:
+      app:
+        url: https://billing-local.dev.example.com
+
+  pr-*:
+    variables:
+      domain: billing-${env.name}.dev.example.com
+    databases:
+      database:
+        name: billing_pr_${env.suffix}
+    secretDefaults:
+      google:
+        name: billing-dev_billing-dev-${secret.group}_${secret.property}
+    deployments:
+      terraform:
+        gcp:
+          backend:
+            prefix: state/billing/${env.name}/gcp
+          variables:
+            taito_target_env: ${env.name}
+        gcp-deploy:
+          backend:
+            prefix: state/billing/${env.name}/gcp-deploy
+          variables:
+            taito_target_env: ${env.name}
+    links:
+      app:
+        url: https://billing-${env.name}.dev.example.com
+
+  prod:
+    variables:
+      container_registry: europe-north1-docker.pkg.dev/acme-prod/billing
+      db_database_app_secret: billing-prod-db-app.password
+      db_database_app_username: billing_prod_app
+      db_database_mgr_secret: billing-prod-db-mgr.password
+      domain: billing.example.com
+      env: prod
+      resource_namespace_id: acme-prod
+    databases:
+      database:
+        instance: billing-prod
+        name: billing_prod
+        proxy:
+          cloudSQL:
+            instance: billing-prod
+            project: acme-prod
+        roles:
+          app:
+            secret: billing-prod-db-app.password
+            user: billing_prod_app
+          manager:
+            secret: billing-prod-db-mgr.password
+            user: billing_prod
+    secretDefaults:
+      google:
+        project: acme-prod
+    deployments:
+      terraform:
+        gcp:
+          backend:
+            bucket: acme-prod-terraform
+            prefix: state/billing/prod/gcp
+          variables:
+            taito_target_env: prod
+            taito_zone: acme-prod
+        gcp-deploy:
+          backend:
+            bucket: acme-prod-terraform
+            prefix: state/billing/prod/gcp-deploy
+          variables:
+            taito_target_env: prod
+            taito_zone: acme-prod
+    links:
+      app:
+        url: https://billing.example.com

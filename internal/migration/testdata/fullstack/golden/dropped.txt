@@ -1,0 +1,5 @@
+taito_provider
+taito_provider_region
+taito_provider_zone
+taito_resource_namespace_id
+taito_zone

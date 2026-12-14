@@ -1,0 +1,3 @@
+server:
+  env:
+    LOG_LEVEL: warn

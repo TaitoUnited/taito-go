@@ -1,0 +1,751 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/TaitoUnited/taito-go/internal/fsutil"
+	"github.com/TaitoUnited/taito-go/internal/migration"
+	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/ui"
+)
+
+// toolsImageVersion is the version of the taito-tools image that a
+// migration writes to CI workflows: that of this release, or of the first
+// release for a build that is not one.
+func toolsImageVersion() string {
+	if releaseVersionPattern.MatchString(runtimeVersion) {
+		return runtimeVersion
+	}
+
+	return "1.0.0"
+}
+
+// knownCommand tells whether the words name a command of the long form,
+// such as database import.
+func knownCommand(words []string) bool {
+	command, rest, err := newRoot(&App{}).Find(words)
+
+	return err == nil && len(rest) == 0 && command.Name() == words[len(words)-1]
+}
+
+// workTree tells whether directory is in a Git work tree, and lists the
+// files with changes that are not committed, as git status prints them.
+func (app *App) workTree(ctx context.Context, directory string) (bool, []string) {
+	command := process.New(directory, "git", "status", "--porcelain", "--untracked-files=normal")
+	command.Label = "git status"
+	output, err := untraced(app.Runner).Output(ctx, command, nil)
+
+	if err != nil {
+		return false, nil
+	}
+
+	var changed []string
+
+	for line := range strings.Lines(string(output)) {
+		if line = strings.TrimRight(line, "\r\n"); line != "" {
+			changed = append(changed, line)
+		}
+	}
+
+	return true, changed
+}
+
+// checkWorkTree refuses to change project files outside a Git work tree,
+// or in one with changes that are not committed: the commit before the
+// migration is how it is undone, and its diff is how it is reviewed.
+func (app *App) checkWorkTree(ctx context.Context, directory string) error {
+	tree, changed := app.workTree(ctx, directory)
+
+	switch {
+	case !tree:
+		return fmt.Errorf(
+			"%s is not in a Git work tree: --write changes project files, and Git is how you review "+
+				"and undo the changes. Run 'git init' and commit the project first, or pass "+
+				"--allow-dirty to write anyway",
+			directory,
+		)
+	case len(changed) > 0:
+		shown := changed
+
+		if len(shown) > 5 {
+			shown = append(slices.Clone(shown[:5]), fmt.Sprintf("and %d more", len(changed)-5))
+		}
+
+		return fmt.Errorf(
+			"the work tree has changes that are not committed:\n  %s\n--write changes project files, "+
+				"and a clean work tree is how you review and undo the changes. Commit or stash them "+
+				"first, or pass --allow-dirty to write anyway",
+			strings.Join(shown, "\n  "),
+		)
+	}
+
+	return nil
+}
+
+// hasLegacySection tells whether the taito.yaml at path has a legacy
+// section, of a migration that kept the compatibility runtime.
+func hasLegacySection(path string) bool {
+	file, err := project.LoadFile(path)
+
+	if err != nil {
+		return false
+	}
+
+	config, err := file.ResolveBase("")
+
+	return err == nil && config.Legacy != nil
+}
+
+// bashLeftovers warns about what is left of the Bash version in a
+// project with a taito.yaml: a legacy section, which only the
+// compatibility runtime reads, and taito-config.sh, which nothing reads
+// once the migration is checked.
+func bashLeftovers(file project.File) []string {
+	var warnings []string
+
+	directory := filepath.Dir(file.Path)
+
+	if hasLegacySection(file.Path) {
+		warnings = append(warnings, fmt.Sprintf(
+			"%s has a legacy section, which only the commands of Taito CLI (Bash) read: "+
+				"run '%s config migrate --write --force' to replace it with variables, tasks and "+
+				"deployments (%s)",
+			project.ConfigName, rootName, project.MigrationGuide,
+		))
+	}
+
+	if _, err := os.Stat(filepath.Join(directory, project.LegacyConfigName)); err == nil {
+		warnings = append(warnings, fmt.Sprintf(
+			"%s, the configuration of Taito CLI (Bash), is still here and nothing reads it: finish the "+
+				"migration with '%s config migrate --check', then delete it as the checklist tells (%s)",
+			project.LegacyConfigName,
+			rootName,
+			project.MigrationGuide+"#delete-the-configuration-of-the-bash-version",
+		))
+	}
+
+	return warnings
+}
+
+// checklistPath is where the checklist of the project in directory goes.
+func checklistPath(directory string, options migrateOptions) string {
+	if options.checklist != "" {
+		return options.checklist
+	}
+
+	return filepath.Join(directory, filepath.FromSlash(project.ChecklistName))
+}
+
+// markDone marks the items that the checklist file at path marks as done.
+func markDone(path string, items []project.ChecklistItem) []project.ChecklistItem {
+	data, err := os.ReadFile(path)
+
+	if err != nil {
+		return items
+	}
+
+	done := project.DoneItems(data)
+
+	for index, item := range items {
+		items[index].Done = !item.Auto() && done[item.ID]
+	}
+
+	return items
+}
+
+// writeChecklist writes the checklist file.
+func writeChecklist(path string, items []project.ChecklistItem) error {
+	return fsutil.WriteAtomic(path, 0o644, func(out io.Writer) error {
+		_, err := out.Write(project.ChecklistMarkdown(items))
+		return err
+	})
+}
+
+// migrateProject converts the project of the taito-config.sh at path to a
+// taito.yaml that the Go version reads alone, edits the project files that
+// it can, and reports the rest as a checklist.
+func (app *App) migrateProject(
+	ctx context.Context,
+	options migrateOptions,
+	evaluator project.LegacyEvaluator,
+	path, target string,
+) error {
+	directory := filepath.Dir(path)
+	_, statErr := os.Stat(target)
+	exists := statErr == nil
+
+	if options.write && !options.allowDirty && !options.check {
+		if err := app.checkWorkTree(ctx, directory); err != nil {
+			return err
+		}
+	}
+
+	if options.write && exists && !options.force && hasLegacySection(target) {
+		return fmt.Errorf(
+			"%s has a legacy section, of a migration that kept the compatibility runtime; "+
+				"use --force to replace it",
+			target,
+		)
+	}
+
+	migrated, err := project.MigrateLegacy(ctx, evaluator, project.MigrateOptions{
+		Environments:     options.environments,
+		TemplatePatterns: options.templatePatterns,
+		KnownCommand:     knownCommand,
+		ToolsVersion:     toolsImageVersion(),
+	})
+
+	if err != nil {
+		return err
+	}
+
+	list := checklistPath(directory, options)
+	migrated.Checklist = markDone(list, migrated.Checklist)
+
+	if options.check {
+		return app.checkMigration(ctx, options, evaluator, migrated, target, list)
+	}
+
+	lost := len(migrated.Lost) > 0 && !options.acceptLost
+	result := migrationResult{
+		source:    path,
+		target:    target,
+		migration: migrated,
+		options:   options,
+		lost:      options.write && lost && migrated.Problem == nil,
+		checklist: list,
+		kept:      exists && !options.force,
+	}
+
+	switch {
+	case !options.write:
+		if !exists {
+			_, err = app.Stdout.Write(migrated.YAML)
+		}
+	case migrated.Problem != nil || lost:
+	default:
+		if !result.kept {
+			err = fsutil.WriteAtomic(target, 0o644, func(out io.Writer) error {
+				_, err := out.Write(migrated.YAML)
+				return err
+			})
+			result.written = err == nil
+		}
+
+		if err == nil {
+			err = project.ApplyEdits(directory, migrated.Edits)
+			result.edited = err == nil
+		}
+
+		if err == nil {
+			err = writeChecklist(list, migrated.Checklist)
+		}
+	}
+
+	report := cleanMigrationReport(result, ui.Terminal(app.Stderr), app.verbose)
+
+	if writeErr := ui.Write(app.Stderr, report...); err == nil {
+		err = writeErr
+	}
+
+	switch {
+	case err != nil:
+	case migrated.Problem != nil:
+		err = errors.New("the converted configuration needs review")
+	case options.write && lost:
+		err = fmt.Errorf(
+			"%s not written: the environments that %s set up by name would stop working; "+
+				"pass --accept-lost-environments to write it anyway",
+			target,
+			strings.Join(migrated.Lost, ", "),
+		)
+	}
+
+	return err
+}
+
+// checkMigration compares what the taito.yaml at target gives the
+// readers of the project with what taito-config.sh gave them, for every
+// environment and a sample of every pattern, prints the differences and
+// the open checklist items, and writes the checklist file.
+func (app *App) checkMigration(
+	ctx context.Context,
+	options migrateOptions,
+	evaluator project.LegacyEvaluator,
+	migrated project.Migration,
+	target, list string,
+) error {
+	file, err := project.LoadFile(target)
+
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%s does not exist yet: run '%s' first", target,
+				migrateCommandLine(options))
+		}
+
+		return err
+	}
+
+	if err := file.Validate(); err != nil {
+		return err
+	}
+
+	result := migration.Result{}
+
+	var skipped []string
+
+	for _, sample := range file.Samples("") {
+		if len(options.environments) > 0 && !slices.Contains(options.environments, sample.Entry) &&
+			sample.Entry != project.LocalEnvironment {
+			continue
+		}
+
+		// One sample of a pattern is enough.
+		if sample.Name != sample.Entry && strings.HasSuffix(sample.Name, "2") {
+			continue
+		}
+
+		config, err := file.Resolve(sample.Name)
+
+		if err != nil {
+			return err
+		}
+
+		run, err := evaluator.Evaluate(ctx, sample.Name)
+
+		if err != nil {
+			skipped = append(skipped, sample.Name+": "+firstLine(err.Error()))
+			continue
+		}
+
+		migration.Environment(&result, config, run.Variables)
+	}
+
+	result.Sort()
+	result.Accept(options.accept)
+
+	if err := writeChecklist(list, migrated.Checklist); err != nil {
+		return err
+	}
+
+	blocks := checkReport(result, migrated, list, skipped, len(migrated.Edits), app.verbose)
+
+	if err := ui.Write(app.Stdout, blocks...); err != nil {
+		return err
+	}
+
+	if len(result.Open()) > 0 || len(skipped) > 0 {
+		return process.ExitStatus(1)
+	}
+
+	return nil
+}
+
+func firstLine(text string) string {
+	line, _, _ := strings.Cut(text, "\n")
+	return line
+}
+
+// checkReport describes a check: the differences as a table, the edits
+// that are left, and the open items of the checklist.
+func checkReport(
+	result migration.Result,
+	migrated project.Migration,
+	list string,
+	skipped []string,
+	edits int,
+	verbose bool,
+) []ui.Block {
+	open := result.Open()
+	header := &ui.Fields{Wrap: true}
+	header.Heading("Checked the migration against " + project.LegacyConfigName)
+	header.Add("Environments", strings.Join(result.Environments, ", "))
+	header.Add("Compared", fmt.Sprintf("%d values", result.Compared))
+
+	switch {
+	case len(open) > 0:
+		header.Toned(ui.Bad, "Differences", fmt.Sprintf("%d, and %d accepted",
+			len(open), len(result.Differences)-len(open)))
+	case len(result.Differences) > 0:
+		header.Toned(
+			ui.Good,
+			"Differences",
+			fmt.Sprintf("none, and %d accepted", len(result.Differences)),
+		)
+	default:
+		header.Toned(ui.Good, "Differences", "none")
+	}
+
+	items := project.OpenItems(migrated.Checklist)
+	tone := ui.Good
+
+	if len(items) > 0 {
+		tone = ui.Warn
+	}
+
+	header.Toned(
+		tone,
+		"Checklist",
+		fmt.Sprintf("%d open of %d: %s", len(items), len(migrated.Checklist), list),
+	)
+
+	if edits > 0 {
+		header.Toned(ui.Warn, "Edits", fmt.Sprintf(
+			"%d lines of project files still have names of the Bash version: run '%s config migrate --write'",
+			edits,
+			rootName,
+		))
+	}
+
+	blocks := []ui.Block{header}
+
+	for _, name := range skipped {
+		blocks = append(blocks, ui.Text(""), ui.Entries{Tone: ui.Bad, Items: []ui.Entry{{
+			Title: "Error: " + project.LegacyConfigName + " does not evaluate for an environment",
+			Body:  []ui.Paragraph{{Text: name}},
+		}}})
+	}
+
+	if shown := result.Differences; len(shown) > 0 {
+		if !verbose {
+			shown = open
+		}
+
+		table := &ui.Table{
+			Header: []string{"ENV/AREA/NAME", "TAITO-CONFIG.SH", "TAITO.YAML"},
+			Border: true,
+		}
+
+		for _, difference := range shown {
+			key := difference.Key()
+
+			if difference.Accepted {
+				key += " (accepted)"
+			}
+
+			table.Row(key, shownValue(difference.Bash, difference.BashSet),
+				shownValue(difference.Go, difference.GoSet))
+		}
+
+		if len(shown) > 0 {
+			blocks = append(blocks, ui.Text(""), ui.Heading("Differences"), table, ui.Paragraph{
+				Text: "Fix each in taito.yaml or in the file that reads the value, or accept one that you " +
+					"mean with --accept 'ENV/AREA/NAME'; * matches any text, as in --accept '*/compose:*/DEBUG'.",
+				Tone: ui.Muted,
+			})
+		}
+	}
+
+	if len(items) > 0 {
+		blocks = append(blocks, ui.Text(""),
+			ui.Heading(fmt.Sprintf("Checklist (%d open)", len(items))),
+			checklistEntries(items, false))
+	}
+
+	status := ui.Status{
+		Tone: ui.Good,
+		Text: "The migrated project reads what the Bash version read.",
+	}
+
+	switch {
+	case len(open) > 0:
+		status = ui.Status{
+			Tone: ui.Bad,
+			Text: fmt.Sprintf("%d differences to fix or accept.", len(open)),
+		}
+	case len(items) > 0:
+		status = ui.Status{Tone: ui.Warn, Text: fmt.Sprintf(
+			"No differences. %d checklist items are open.", len(items))}
+	}
+
+	return append(blocks, ui.Text(""), status)
+}
+
+// shownValue is a value in the table of differences.
+func shownValue(value string, set bool) string {
+	switch {
+	case !set:
+		return "(not set)"
+	case value == "":
+		return `""`
+	case len(value) > 60:
+		return value[:57] + "..."
+	}
+
+	return value
+}
+
+// checklistEntries lists the items of a checklist, numbered. full adds
+// why the migration could not do each and the section of the guide.
+func checklistEntries(items []project.ChecklistItem, full bool) ui.Block {
+	entries := make([]ui.Entry, 0, len(items))
+
+	for index, item := range items {
+		entry := ui.Entry{Title: fmt.Sprintf("%d. %s", index+1, item.Title)}
+		shown := item.Uses
+
+		if len(shown) > 6 {
+			shown = shown[:6]
+		}
+
+		for _, use := range shown {
+			text := fmt.Sprintf("%s:%d", use.File, use.Line)
+
+			if use.Text != "" {
+				text += "  " + shortText(use.Text, 100)
+			}
+
+			entry.Body = append(entry.Body, ui.Paragraph{Text: text, Tone: ui.Muted})
+		}
+
+		if hidden := len(item.Uses) - len(shown); hidden > 0 {
+			entry.Body = append(entry.Body, ui.Paragraph{
+				Text: fmt.Sprintf("and %d more places, in the checklist file", hidden),
+				Tone: ui.Muted,
+			})
+		}
+
+		if item.Why != "" {
+			entry.Body = append(entry.Body, ui.Paragraph{Text: "Why: " + sentence(item.Why)})
+		}
+
+		if item.Do != "" {
+			entry.Body = append(entry.Body, ui.Paragraph{Text: "Do: " + item.Do})
+		}
+
+		if item.Guide != "" && full {
+			entry.Body = append(entry.Body, ui.Paragraph{Text: item.Guide, Tone: ui.Muted})
+		}
+
+		entries = append(entries, entry)
+	}
+
+	return ui.Entries{Tone: ui.Warn, Items: entries}
+}
+
+func shortText(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+
+	return text[:limit-3] + "..."
+}
+
+// cleanMigrationReport describes a migration to a taito.yaml without a
+// legacy section, in the order that its reader acts on it: a header, the
+// problems, the notes to review, where the settings went, the edits of the
+// project files, the checklist and the next steps.
+func cleanMigrationReport(result migrationResult, tree, verbose bool) []ui.Block {
+	migrated := result.migration
+	counts := map[string]int{}
+
+	for _, note := range migrated.Notes {
+		counts[note.Kind] += max(len(note.Names), 1)
+	}
+
+	open := project.OpenItems(migrated.Checklist)
+	header := &ui.Fields{Tree: tree, Wrap: true}
+	header.Heading("Migrated " + project.LegacyConfigName)
+	header.Add("Source", result.source)
+
+	switch {
+	case result.written:
+		header.Toned(ui.Good, project.ConfigName, result.target)
+	case result.kept && result.options.write:
+		header.Add(project.ConfigName, result.target+
+			" kept as it is; --force writes it again and discards your changes to it")
+	case result.kept:
+		header.Add(project.ConfigName, result.target+" exists; this run changes nothing")
+	case !result.options.write:
+		header.Add(project.ConfigName, "not written: printed to stdout; pass --write to write it")
+	case migrated.Problem != nil:
+		header.Toned(
+			ui.Bad,
+			project.ConfigName,
+			"not written: the converted configuration does not load",
+		)
+	default:
+		header.Toned(ui.Warn, project.ConfigName,
+			"not written: environments set up by name would stop working")
+	}
+
+	header.Add("Environments", strings.Join(migrated.Environments, ", "))
+
+	if len(migrated.Patterns) > 0 {
+		header.Add("Patterns", strings.Join(migrated.Patterns, ", "))
+	}
+
+	header.Add(
+		"Settings",
+		fmt.Sprintf("%d kinds mapped to sections, %d left out, %d notes to review",
+			counts[project.NoteMapped], counts[project.NoteDropped], counts[project.NoteReview]),
+	)
+
+	files := map[string]int{}
+
+	for _, edit := range migrated.Edits {
+		files[edit.File]++
+	}
+
+	switch {
+	case len(migrated.Edits) == 0:
+		header.Add("File edits", "none")
+	case result.edited:
+		header.Toned(
+			ui.Good,
+			"File edits",
+			fmt.Sprintf("%d lines in %d files; review them with git diff",
+				len(migrated.Edits), len(files)),
+		)
+	default:
+		header.Add(
+			"File edits",
+			fmt.Sprintf("%d lines in %d files, with --write", len(migrated.Edits), len(files)),
+		)
+	}
+
+	tone := ui.Good
+
+	if len(open) > 0 {
+		tone = ui.Warn
+	}
+
+	where := result.checklist
+
+	if !result.options.write {
+		where = "below; --write also writes it to " + result.checklist
+	}
+
+	header.Toned(tone, "Checklist", fmt.Sprintf("%d items for you: %s", len(open), where))
+
+	blocks := []ui.Block{header}
+
+	if migrated.Problem != nil {
+		blocks = append(blocks, ui.Text(""), ui.Entries{Tone: ui.Bad, Items: []ui.Entry{{
+			Title: "Error: the converted configuration does not load",
+			Body:  []ui.Paragraph{{Text: migrated.Problem.Error()}},
+		}}})
+	}
+
+	if len(migrated.Lost) > 0 {
+		blocks = append(blocks, ui.Text(""), ui.Entries{Tone: ui.Warn, Items: []ui.Entry{{
+			Title: "Warning: environments set up by name would stop working",
+			Body: []ui.Paragraph{{Text: strings.Join(migrated.Lost, ", ") +
+				" set up environments by name that the migration could not convert to patterns; " +
+				"see the review notes."}},
+		}}})
+	}
+
+	if review := reviewEntries(migrated.Notes, verbose); len(review) > 0 {
+		blocks = append(blocks,
+			ui.Text(""),
+			ui.Heading(fmt.Sprintf("Review (%d)", counts[project.NoteReview])),
+			ui.Entries{Tone: ui.Warn, Items: review},
+		)
+	}
+
+	if fields, _ := noteFields(migrated, project.NoteMapped, verbose); !fields.Empty() {
+		blocks = append(blocks, ui.Text(""),
+			ui.Heading(fmt.Sprintf("Mapped to sections (%d)", counts[project.NoteMapped])), fields)
+	}
+
+	if fields, _ := noteFields(migrated, project.NoteDropped, verbose); !fields.Empty() {
+		blocks = append(blocks, ui.Text(""),
+			ui.Heading(fmt.Sprintf("Left out (%d)", counts[project.NoteDropped])), fields)
+	}
+
+	if counts[project.NoteDropped] > 0 && !verbose {
+		blocks = append(blocks, ui.Paragraph{Text: "--verbose names them.", Tone: ui.Muted})
+	}
+
+	if len(migrated.Edits) > 0 {
+		title := "File edits that --write makes"
+
+		if result.edited {
+			title = "File edits made"
+		}
+
+		blocks = append(
+			blocks,
+			ui.Text(""),
+			ui.Heading(fmt.Sprintf("%s (%d)", title, len(migrated.Edits))),
+		)
+
+		if result.edited && !verbose {
+			table := &ui.Table{Indent: "  "}
+
+			for _, file := range slices.Sorted(maps.Keys(files)) {
+				table.Row(file, fmt.Sprintf("%d lines", files[file]))
+			}
+
+			blocks = append(blocks, table, ui.Paragraph{
+				Text: "git diff shows each line; --verbose lists them here.", Tone: ui.Muted,
+			})
+		} else {
+			lines := make([]string, 0, 3*len(migrated.Edits))
+
+			for _, edit := range migrated.Edits {
+				lines = append(lines, fmt.Sprintf("%s:%d", edit.File, edit.Line))
+
+				if edit.Old != "" {
+					lines = append(lines, "  - "+strings.TrimSpace(edit.Old))
+				}
+
+				lines = append(lines, "  + "+strings.TrimSpace(edit.New))
+			}
+
+			blocks = append(blocks, ui.Text(strings.Join(lines, "\n")))
+		}
+	}
+
+	if len(open) > 0 {
+		blocks = append(blocks, ui.Text(""),
+			ui.Heading(fmt.Sprintf("Checklist (%d)", len(open))),
+			checklistEntries(open, true))
+	}
+
+	return append(blocks, ui.Text(""), ui.Heading("Next steps"), cleanMigrationSteps(result))
+}
+
+// cleanMigrationSteps are the next steps after a migration.
+func cleanMigrationSteps(result migrationResult) ui.Block {
+	migrated := result.migration
+	check := rootName + " config migrate --check"
+
+	switch {
+	case migrated.Problem != nil:
+		return ui.Numbered(
+			"Fix what the error above names, in "+project.LegacyConfigName+".",
+			"Read the guide: "+project.MigrationGuide+"#troubleshooting",
+		)
+	case result.lost:
+		return ui.Numbered(
+			"Write the patterns by hand, or write "+project.ConfigName+" anyway: "+
+				migrateCommandLine(result.options, "--accept-lost-environments"),
+			"Read the guide: "+project.MigrationGuide+"#environments-set-up-by-name",
+		)
+	case result.options.write:
+		return ui.Numbered(
+			"Review the changes: git status, git diff",
+			"Check the configuration: "+rootName+" config validate",
+			"Compare with the Bash version: "+check,
+			"Commit, then work through the checklist and run the check again until both are empty.",
+			"Follow the guide from step 4: "+project.MigrationGuide+"#4-check-the-result",
+		)
+	}
+
+	return ui.Numbered(
+		"Read this report: it changes nothing yet.",
+		"Commit your work, then write the migration: "+migrateCommandLine(result.options),
+		"Follow the guide: "+project.MigrationGuide,
+	)
+}

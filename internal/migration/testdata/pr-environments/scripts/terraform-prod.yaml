@@ -1,0 +1,4 @@
+settings:
+  services:
+    server:
+      minInstances: 2

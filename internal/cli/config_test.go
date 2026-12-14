@@ -250,7 +250,11 @@ func TestMigrateLegacyConfig(t *testing.T) {
 			Runner: runner,
 			Dir:    directory,
 		}
-		err := run(t.Context(), app, append([]string{"config", "migrate"}, args...))
+		err := run(
+			t.Context(),
+			app,
+			append([]string{"config", "migrate", "--legacy-section"}, args...),
+		)
 
 		return result{stdout.String(), stderr.String(), err, runner}
 	}

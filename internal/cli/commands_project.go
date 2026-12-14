@@ -123,36 +123,49 @@ func (app *App) configCommands() []*cobra.Command {
 		}),
 		app.command(spec{
 			use:   "migrate",
-			short: "Convert a Taito CLI 1.x taito-config.sh to taito.yaml",
-			long: "Migrate runs taito-config.sh with Bash, as Taito CLI 1.x does, once for each environment, and\n" +
-				"turns the results into one taito.yaml: the first environment becomes the base configuration and\n" +
-				"the others keep only their differences. ~/.taito/taito-config.sh is read first, unless\n" +
-				"--no-user-config is given.\n\n" +
-				"Databases, with the Cloud SQL proxies that the gcp plugin starts, Cloud Run services, zone settings\n" +
-				"and version 2 plugins get their own sections, and local gets the docker-compose.yaml and services\n" +
-				"that the docker-compose plugin ran. Credentials, values that look like secrets, host\n" +
-				"settings and settings that are empty in every environment are left out; --verbose lists them.\n" +
-				"With --verbose and TAITO_DEBUG=1 it also prints the commands that evaluate taito-config.sh.\n\n" +
-				"Environments that taito-config.sh sets up by name, such as pr-123 for pull requests, become\n" +
-				"patterns, such as pr-*, when the migration finds the logic and taito.yaml reproduces what\n" +
-				"taito-config.sh exports for two sample names; the report lists the rest. Patterns that only\n" +
-				"the generic files of the 1.x project template set up, as environments of their own, such as\n" +
-				"the f-* and h-* branch environments of full-stack-template, are left out unless\n" +
-				"--include-template-patterns is given.\n\n" +
-				"Migrate prints taito.yaml to stdout and a report to stderr. --write writes taito.yaml next to\n" +
-				"taito-config.sh instead. It refuses to replace an existing file without --force, and to write\n" +
-				"one that loses environments set up by name, which it could not convert, without\n" +
-				"--accept-lost-environments. To draft taito.yaml without running the script, use\n" +
-				"'" + rootName + " config import'.\n\n" +
-				"With --user-defaults it runs ~/.taito/taito-config.sh instead and drafts ~/.taito/defaults.yaml,\n" +
-				"the user defaults of the Go version, listing what becomes of each setting; --write writes it.\n" +
-				"Without --user-defaults it never writes outside the project.",
+			short: "Migrate a project of Taito CLI (Bash) to taito.yaml",
+			long: "Migrate converts a project of Taito CLI (Bash) to the Go version. It runs taito-config.sh with\n" +
+				"Bash, as the Bash version does, once for each environment, and writes one taito.yaml that the\n" +
+				"Go version reads alone: the first environment becomes the base configuration and the others\n" +
+				"keep only their differences. It also edits the project files that read the configuration, and\n" +
+				"lists what is left for you as a checklist. The guide has every step:\n" +
+				project.MigrationGuide + "\n\n" +
+				"taito.yaml gets databases, secrets, links, the Compose project of local, Kubernetes, images,\n" +
+				"the Terraform modules and the Helm release with their workflows, and tasks for the package.json\n" +
+				"scripts that the Bash version ran as commands. A setting that a project file reads becomes a\n" +
+				"variable, without the taito_ prefix, or one of the TAITO_* values that Taito provides. Settings\n" +
+				"that nothing reads are left out and listed, as are credentials and values that look like\n" +
+				"secrets; --verbose names them. Environments that taito-config.sh sets up by name, such as\n" +
+				"pr-123, become patterns, such as pr-*.\n\n" +
+				"Without --write, migrate changes nothing: it prints taito.yaml to stdout and a report to stderr,\n" +
+				"with every edit as file:line and the checklist. --write writes taito.yaml next to\n" +
+				"taito-config.sh, edits the Compose files, values files, shell scripts, package.json and GitHub\n" +
+				"workflows that read settings or run the taito command of the Bash version, adds /.taito/ to\n" +
+				".gitignore, and writes the checklist to " + project.ChecklistName + ". It needs a Git work tree\n" +
+				"without uncommitted changes, so that 'git diff' shows what it did and 'git checkout' undoes it;\n" +
+				"--allow-dirty writes anyway. An existing taito.yaml is kept, with your changes to it, unless\n" +
+				"--force is given; the edits and the checklist are redone on every run. taito-config.sh is never\n" +
+				"changed or deleted: the checklist tells when to delete it.\n\n" +
+				"--check compares the migrated project with taito-config.sh, for every environment and one\n" +
+				"name of every pattern, without running a tool: the variables that the Compose files read, the\n" +
+				"secrets and their stores, the database settings, links, Kubernetes namespaces, and the input\n" +
+				"variables, backend and rendered values of the Terraform modules and Helm releases. It prints a\n" +
+				"table of the differences and the open checklist items, and exits with 1 when a difference is\n" +
+				"not accepted with --accept. Run it after each fix until both lists are empty.\n\n" +
+				"~/.taito/taito-config.sh is read first, unless --no-user-config is given. With --user-defaults\n" +
+				"migrate runs that file instead and drafts ~/.taito/defaults.yaml, the user defaults of the Go\n" +
+				"version; --write writes it. Without --user-defaults it never writes outside the project. To\n" +
+				"draft taito.yaml without running the script, use '" + rootName + " config import'.",
 			example: examples(
-				"# Print taito.yaml and review the report on stderr",
-				rootName+" config migrate",
-				"# Migrate only dev and prod, and write taito.yaml",
-				rootName+" config migrate --env dev,prod --write",
-				rootName+" config migrate --file legacy/taito-config.sh --no-user-config",
+				"# See what the migration would do: taito.yaml on stdout, the report on stderr",
+				rootName+" config migrate > /dev/null",
+				"# Write taito.yaml, edit the project files and write the checklist",
+				rootName+" config migrate --write",
+				"# Compare the migrated project with taito-config.sh",
+				rootName+" config migrate --check",
+				rootName+" config migrate --check --accept 'local/compose:*/DEBUG'",
+				"# Write taito.yaml again after changing taito-config.sh",
+				rootName+" config migrate --write --force",
 				"# Draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh",
 				rootName+" config migrate --user-defaults",
 			),
@@ -163,9 +176,9 @@ func (app *App) configCommands() []*cobra.Command {
 				flags.StringSliceVarP(&migrate.environments, "env", "e", nil,
 					"migrate only these environments (comma-separated)")
 				flags.BoolVar(&migrate.write, "write", false,
-					"write taito.yaml instead of printing it")
+					"write taito.yaml, edit the project files and write the checklist")
 				flags.BoolVar(&migrate.force, "force", false,
-					"with --write, replace an existing taito.yaml")
+					"with --write, replace an existing taito.yaml instead of keeping it")
 				flags.BoolVar(
 					&migrate.acceptLost,
 					"accept-lost-environments",
@@ -178,6 +191,29 @@ func (app *App) configCommands() []*cobra.Command {
 					false,
 					"also convert the environment patterns that only the 1.x project template sets up, such as f-* and h-*",
 				)
+				flags.BoolVar(&migrate.check, "check", false,
+					"compare the migrated project with taito-config.sh instead of migrating")
+				flags.StringArrayVar(
+					&migrate.accept,
+					"accept",
+					nil,
+					"with --check, accept the differences that match ENV/AREA/NAME, where * matches any text",
+				)
+				flags.BoolVar(
+					&migrate.allowDirty,
+					"allow-dirty",
+					false,
+					"with --write, change project files although the Git work tree has uncommitted changes",
+				)
+				flags.StringVar(
+					&migrate.checklist,
+					"checklist",
+					"",
+					"write the checklist to this file (default: "+project.ChecklistName+" in the project)",
+				)
+				flags.BoolVar(&migrate.hybrid, "legacy-section", false,
+					"write a taito.yaml with a legacy section for the compatibility runtime")
+				_ = flags.MarkHidden("legacy-section")
 				flags.BoolVar(&migrate.alone, "no-user-config", false,
 					"do not source ~/.taito/taito-config.sh first")
 				flags.BoolVar(

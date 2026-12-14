@@ -1,0 +1,16 @@
+services:
+  billing-server-cicd:
+    image: ${taito_container_registry}/server:${IMAGE_TAG}
+    environment:
+      TEST_ENV: ${taito_target_env}
+      TEST_URL: https://${taito_domain}
+      DATABASE_NAME: ${db_database_name}
+    secrets:
+      - DATABASE_PASSWORD
+      - SESSION_KEY
+
+secrets:
+  DATABASE_PASSWORD:
+    file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/${taito_env}/${db_database_mgr_secret}
+  SESSION_KEY:
+    file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/${taito_env}/${taito_project}-${taito_env}-session.secret

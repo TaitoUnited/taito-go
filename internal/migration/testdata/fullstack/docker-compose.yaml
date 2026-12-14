@@ -1,0 +1,36 @@
+services:
+  orders-client:
+    build:
+      context: ./client
+      dockerfile: ${dockerfile}
+      args:
+        USER_UID: ${taito_host_user_uid}
+    ports:
+      - "127.0.0.1:9999:8080"
+
+  orders-server:
+    build:
+      context: ./server
+      dockerfile: ${dockerfile}
+    environment:
+      COMMON_PROJECT: ${taito_project}
+      COMMON_ENV: ${taito_env}
+      COMMON_DOMAIN: ${taito_domain}
+      DATABASE_HOST: ${db_database_host}
+      DATABASE_PORT: ${db_database_port}
+      DATABASE_NAME: ${db_database_name}
+      DATABASE_USER: ${db_database_app_username}
+      # A literal dollar for the container: $${taito_env}
+      SESSION_KEY: ${taito_default_password}
+    secrets:
+      - DATABASE_PASSWORD
+
+  orders-database:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${db_database_name}
+      POSTGRES_PASSWORD: ${taito_default_password}
+
+secrets:
+  DATABASE_PASSWORD:
+    file: ./secrets/${taito_env}/${db_database_app_secret}

@@ -1,0 +1,102 @@
+.github/workflows/pipeline.yaml:8
+  - taito_image: ghcr.io/taitounited/taito-cli:ci-gcp
+  + taito_image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+.github/workflows/pipeline.yaml:16
+  - image: ghcr.io/taitounited/taito-cli:ci-gcp
+  + image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+.github/workflows/pipeline.yaml:22
+  - taito "env-apply:${DEPLOY_ENV}"
+  + taito-go "env-apply:${DEPLOY_ENV}"
+.github/workflows/pipeline.yaml:23
+  - taito "db-recreate:${DEPLOY_ENV}"
+  + taito-go "db-recreate:${DEPLOY_ENV}"
+.github/workflows/pipeline.yaml:25
+  - taito "db-deploy:${DEPLOY_ENV}"
+  + taito-go "db-deploy:${DEPLOY_ENV}"
+.github/workflows/pipeline.yaml:26
+  - taito "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
+  + taito-go "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
+.github/workflows/pipeline.yaml:28
+  - run: taito "test:server:${DEPLOY_ENV}"
+  + run: taito-go "test:server:${DEPLOY_ENV}"
+docker-compose-cicd.yaml:3
+  - image: ${taito_container_registry}/server:${IMAGE_TAG}
+  + image: ${container_registry}/server:${IMAGE_TAG}
+docker-compose-cicd.yaml:5
+  - TEST_ENV: ${taito_target_env}
+  + TEST_ENV: ${TAITO_ENV}
+docker-compose-cicd.yaml:6
+  - TEST_URL: https://${taito_domain}
+  + TEST_URL: https://${domain}
+docker-compose-cicd.yaml:7
+  - DATABASE_NAME: ${db_database_name}
+  + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
+docker-compose-cicd.yaml:14
+  - file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/${taito_env}/${db_database_mgr_secret}
+  + file: ${TAITO_SECRET_FILES}/db-mgr.password
+docker-compose-cicd.yaml:16
+  - file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/${taito_env}/${taito_project}-${taito_env}-session.secret
+  + file: ${TAITO_SECRET_FILES}/session.secret
+docker-compose.yaml:6
+  - COMMON_ENV: ${taito_env}
+  + COMMON_ENV: ${env}
+docker-compose.yaml:7
+  - COMMON_URL: https://${taito_domain}
+  + COMMON_URL: https://${domain}
+docker-compose.yaml:8
+  - DATABASE_HOST: ${db_database_host}
+  + DATABASE_HOST: ${TAITO_DATABASE_DATABASE_HOST}
+docker-compose.yaml:9
+  - DATABASE_NAME: ${db_database_name}
+  + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
+docker-compose.yaml:17
+  - POSTGRES_DB: ${db_database_name}
+  + POSTGRES_DB: ${TAITO_DATABASE_DATABASE_NAME}
+docker-compose.yaml:18
+  - POSTGRES_PASSWORD: ${taito_default_password}
+  + POSTGRES_PASSWORD: ${default_password}
+docker-compose.yaml:22
+  - file: ./secrets/${taito_env}/${db_database_app_secret}
+  + file: ./secrets/${env}/${db_database_app_secret}
+package.json:4
+  - "taito-host-db-deploy": "if [ ${taito_env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh; fi",
+  + "taito-host-db-deploy": "if [ ${env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh; fi",
+package.json:5
+  - "db-deploy:local": "docker exec ${taito_project}-server npm run migrate",
+  + "db-deploy:local": "docker exec ${TAITO_PROJECT}-server npm run migrate",
+package.json:6
+  - "test:server": "taito ${taito_options} util test:server:${taito_target_env}",
+  + "test:server": "taito-go test:server:${TAITO_ENV}",
+package.json:7
+  - "taito-host-pr-cleanup": "taito down:pr-${PR_NUMBER} && taito db drop:pr-${PR_NUMBER}"
+  + "taito-host-pr-cleanup": "taito-go down:pr-${PR_NUMBER} && taito-go db drop:pr-${PR_NUMBER}"
+scripts/migrate-job.sh:4
+  - project=${taito_resource_namespace_id:?}
+  + project=${resource_namespace_id:?}
+scripts/migrate-job.sh:5
+  - target_env=${taito_target_env:?}
+  + target_env=${TAITO_ENV:?}
+scripts/migrate-job.sh:6
+  - job="${taito_project}-${target_env}-migrate"
+  + job="${TAITO_PROJECT}-${target_env}-migrate"
+scripts/migrate-job.sh:10
+  - echo "database ${db_database_name:?} of ${taito_env:?}"
+  + echo "database ${TAITO_DATABASE_DATABASE_NAME:?} of ${env:?}"
+scripts/terraform.yaml:4
+  - name: ${taito_project}-${taito_target_env}-server
+  + name: ${TAITO_PROJECT}-${TAITO_ENV}-server
+scripts/terraform.yaml:5
+  - image: ${taito_container_registry}/server
+  + image: ${container_registry}/server
+scripts/terraform.yaml:7
+  - COMMON_ENV: ${taito_target_env}
+  + COMMON_ENV: ${TAITO_ENV}
+scripts/terraform.yaml:8
+  - COMMON_URL: https://${taito_domain}
+  + COMMON_URL: https://${domain}
+scripts/terraform.yaml:9
+  - DATABASE_NAME: ${db_database_name}
+  + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
+scripts/terraform.yaml:11
+  - SESSION_KEY: ${taito_project}-${taito_env}-session.secret
+  + SESSION_KEY: ${TAITO_PROJECT}-${env}-session.secret

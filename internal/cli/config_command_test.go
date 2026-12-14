@@ -63,7 +63,7 @@ func migrateProject(
 		err := run(
 			t.Context(),
 			app,
-			append([]string{"config", "migrate", "--no-user-config"}, args...),
+			append([]string{"config", "migrate", "--legacy-section", "--no-user-config"}, args...),
 		)
 
 		return result{stdout.String(), stderr.String(), err, runner}

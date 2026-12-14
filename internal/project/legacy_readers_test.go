@@ -87,8 +87,9 @@ func migrationFile(file string) bool {
 			"legacy_user_defaults.go",
 		},
 		filepath.Base(file),
-	) &&
-		filepath.Base(filepath.Dir(file)) == "project"
+	) && filepath.Base(filepath.Dir(file)) == "project" ||
+		strings.HasPrefix(filepath.Base(file), "migrate_") ||
+		filepath.Base(filepath.Dir(file)) == "migration"
 }
 
 func walkFiles(directory string, visit func(string, []byte)) error {

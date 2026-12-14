@@ -17,8 +17,10 @@ type Block interface {
 }
 
 // Write prints blocks to out one after another, with their styles where
-// out is a terminal that shows them and without them otherwise. Nothing
-// reaches out before every block is rendered.
+// out is a terminal that shows them and without them otherwise. Blocks
+// that wrap their text wrap it to the width of the terminal, at most
+// MaxWidth, or to MaxWidth where out is not a terminal. Nothing reaches
+// out before every block is rendered.
 //
 // The first output of the program to a terminal starts with an empty
 // line, which sets it apart from the command line above it.
@@ -31,8 +33,10 @@ func Write(out io.Writer, blocks ...Block) error {
 		started.Do(func() { text.WriteString("\n") })
 	}
 
+	width := outputWidth(out)
+
 	for _, block := range blocks {
-		text.WriteString(block.Render(terminal))
+		text.WriteString(renderBlock(block, terminal, width))
 	}
 
 	_, err := io.WriteString(Writer(out), text.String())

@@ -12,6 +12,11 @@ type Fields struct {
 	// Tree draws the fields as the branches of the heading above them,
 	// with the labels in the accent colour, for reading in a terminal.
 	Tree bool
+	// Wrap wraps the values to the width of the output, each line at the
+	// column of the values; a line break in a value starts a new line. A
+	// label wider than two fifths of the width does not widen the column:
+	// it gets lines of its own, with its value below it.
+	Wrap bool
 
 	rows []field
 }
@@ -58,7 +63,13 @@ func arrows(terminal bool, tone Tone, value string) string {
 // Empty reports whether nothing was added.
 func (fields *Fields) Empty() bool { return len(fields.rows) == 0 }
 
-func (fields *Fields) Render(terminal bool) string {
+func (fields *Fields) Render(terminal bool) string { return fields.fit(terminal, MaxWidth) }
+
+// labelShare is the share of the width, in fifths, that the labels of
+// Fields with Wrap take at most; a wider label gets lines of its own.
+const labelShare = 2
+
+func (fields *Fields) fit(terminal bool, width int) string {
 	var text strings.Builder
 
 	rows := fields.rows
@@ -72,42 +83,111 @@ func (fields *Fields) Render(terminal bool) string {
 			continue
 		}
 
-		end, width := start, 0
+		end, column := start, 0
 
 		for ; end < len(rows) && !rows[end].heading; end++ {
-			width = max(width, Width(rows[end].label))
+			if label := Width(rows[end].label); !fields.Wrap || label <= width*labelShare/5 {
+				column = max(column, label)
+			}
 		}
 
+		column += columnGap
+
 		for index, row := range rows[start:end] {
-			label := Pad(row.label, width+columnGap)
+			last := index == end-start-1
 
-			if fields.Tree {
-				line := branchLine(index == end-start-1)
-
-				text.WriteString(
-					Muted.Render(
-						line,
-					) + " " + Pad(
-						Accent.Render(row.label),
-						width+columnGap,
-					) + row.tone.Render(
-						arrows(terminal, row.tone, row.value),
-					) + "\n",
-				)
-
-				continue
-			}
-
-			if strings.HasPrefix(row.label, commentMark) {
-				text.WriteString(Muted.Render(label+row.value) + "\n")
+			if fields.Wrap {
+				text.WriteString(fields.wrapped(terminal, width, column, last, row))
 			} else {
-				text.WriteString(
-					label + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n",
-				)
+				text.WriteString(fields.line(terminal, column, last, row))
 			}
 		}
 
 		start = end
+	}
+
+	return text.String()
+}
+
+// line renders a field on one line, with its value at column.
+func (fields *Fields) line(terminal bool, column int, last bool, row field) string {
+	if fields.Tree {
+		return Muted.Render(branchLine(last)) + " " + Pad(Accent.Render(row.label), column) +
+			row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n"
+	}
+
+	label := Pad(row.label, column)
+
+	if strings.HasPrefix(row.label, commentMark) {
+		return Muted.Render(label+row.value) + "\n"
+	}
+
+	return label + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n"
+}
+
+// wrapped renders a field of Fields with Wrap: its value wrapped at
+// column, or below its label if the label is wider than the column.
+func (fields *Fields) wrapped(terminal bool, width, column int, last bool, row field) string {
+	// first starts the first line of the field, and next the others.
+	first, next := "", ""
+
+	if fields.Tree {
+		first = Muted.Render(branchLine(last)) + " "
+		next = Muted.Render(symbol("│", "|")) + "   "
+
+		if last {
+			next = "    "
+		}
+	}
+
+	label, value := Plain, row.tone
+
+	switch {
+	case fields.Tree:
+		label = Accent
+	case strings.HasPrefix(row.label, commentMark):
+		label, value = Muted, Muted
+	}
+
+	var lines []string
+
+	labels := []string{row.label}
+
+	if Width(row.label) >= column {
+		labels = wrap(row.label, max(width-Width(first), 1))
+	}
+
+	for index, line := range labels {
+		if index < len(labels)-1 || Width(row.label) >= column {
+			lines = append(lines, label.Render(line))
+		} else {
+			lines = append(lines, Pad(label.Render(line), column))
+		}
+	}
+
+	values := wrap(row.value, max(width-Width(first)-column, 1))
+	indent := strings.Repeat(" ", column)
+
+	for index, line := range values {
+		line = value.Render(arrows(terminal, row.tone, line))
+
+		if index == 0 && Width(row.label) < column {
+			lines[len(lines)-1] += line
+		} else {
+			lines = append(lines, indent+line)
+		}
+	}
+
+	var text strings.Builder
+
+	for index, line := range lines {
+		prefix := next
+
+		if index == 0 {
+			prefix = first
+		}
+
+		text.WriteString(strings.TrimRight(prefix+line, " ") + "\n")
 	}
 
 	return text.String()

@@ -19,11 +19,21 @@ build: ## Build bin/taito-go, and bin/taito-go-linux for the tools container
 	go build -o bin/taito-go ./cmd/taito
 	GOOS=linux GOARCH=$(RUNTIME_ARCH) CGO_ENABLED=0 go build -o bin/taito-go-linux ./cmd/taito
 
-fmt: ## Format Go code, including spacing between statement groups
-	$(GOLANGCI_LINT) run --enable-only wsl_v5 --fix ./...
-	$(GOLANGCI_LINT) fmt ./...
+# golines wraps a long condition one operator per pass, so fmt repeats the
+# formatters until they change nothing. It runs them before wsl_v5, whose
+# blank-line rules depend on where golines wraps, and once more after it.
+FORMAT_UNTIL_SETTLED = for pass in 1 2 3 4 5 6 7 8 9 10; do \
+		$(GOLANGCI_LINT) fmt --diff ./... > /dev/null && exit 0; \
+		$(GOLANGCI_LINT) fmt ./... || exit 1; \
+	done; \
+	echo "golangci-lint fmt did not settle after 10 passes" >&2; exit 1
 
-lint: ## Run golangci-lint (includes gofmt, vet and staticcheck)
+fmt: ## Format Go code: gofmt, golines at 100 columns, and spacing between statement groups
+	@$(FORMAT_UNTIL_SETTLED)
+	$(GOLANGCI_LINT) run --enable-only wsl_v5 --fix ./...
+	@$(FORMAT_UNTIL_SETTLED)
+
+lint: ## Run golangci-lint (includes gofmt, golines, vet and staticcheck)
 	$(GOLANGCI_LINT) run ./...
 
 test: ## Run Go tests with the race detector and coverage

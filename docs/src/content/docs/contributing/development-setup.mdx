@@ -67,7 +67,7 @@ Run `make help` for the list.
 | Target                 | What it does                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------ |
 | `make build`           | Build `bin/taito-go` and `bin/taito-go-linux`.                                             |
-| `make fmt`             | Format Go code with golangci-lint (gofmt and the `wsl_v5` blank-line rules).               |
+| `make fmt`             | Format Go code with golangci-lint: gofmt, golines and the `wsl_v5` blank-line rules.       |
 | `make lint`            | Run golangci-lint with `.golangci.yml`.                                                    |
 | `make test`            | Run the Go tests with the race detector and coverage.                                      |
 | `make coverage`        | Run the Go tests and fail when total coverage drops below 50%.                             |
@@ -85,8 +85,11 @@ Run `make help` for the list.
   `.golangci.yml`, or run `make lint` before committing. Its `depguard` rule
   allows only `internal/cli` (and `test/catalogue.go`) to import
   `internal/bridge`.
-- Format with `make fmt`, which also applies the blank-line rules that gofmt
-  does not.
+- Format with `make fmt`. Besides gofmt, it wraps lines longer than 100
+  columns with golines, counting a tab as four columns, and applies the
+  blank-line rules of `wsl_v5`. `make lint` fails on code that `make fmt`
+  would change. Long string literals, comments and struct tags may stay
+  longer.
 - Add the schema header to a test `taito.yaml` to get completion and
   validation in editors with the YAML language server:
 

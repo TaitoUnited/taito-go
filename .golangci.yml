@@ -110,6 +110,20 @@ linters:
 formatters:
   enable:
     - gofmt
+    - golines
   settings:
     gofmt:
       simplify: true
+    golines:
+      # Wrap long lines at 100 columns, counting a tab as 4.
+      max-len: 100
+      tab-len: 4
+      # Leave comments and struct tags as written; gofmt aligns the tags.
+      shorten-comments: false
+      reformat-tags: false
+      # Split method chains at the dots, one call per line.
+      chain-split-dots: true
+  exclusions:
+    # Skip files with the standard "Code generated ... DO NOT EDIT." header,
+    # such as internal/docgen/comments_gen.go.
+    generated: strict

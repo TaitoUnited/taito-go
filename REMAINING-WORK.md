@@ -425,15 +425,15 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Symptom:** in a terminal, `internal/ui` styles doctor, plans (with
   `# removes data` after destructive steps, from `process.Destructive`),
   `config validate`, `links`, `task list`, the secret plans, questions,
-  `--verbose` traces and the `taito-go:` notes. Symbols, tables and trees
-  fall back to ASCII outside UTF-8. Still plain: the `config explain` and
-  `config migrate` reports (aligned text of their own; Phase D rewrites the
-  migration report). `process.Destructive` reads only the arguments, so a
-  `DROP` read from stdin or a file is not marked. Checked by unit tests
-  only, not by eye in a real terminal. The styling of the runtime's output
-  goes with it in Phase F.
-- **Fix:** low priority; put the migration report on `internal/ui` blocks
-  in Phase D.
+  `--verbose` traces, the `taito-go:` notes and the `config migrate`
+  report, which wraps to the terminal (`Paragraph`, `Entries`, `Fields`
+  with `Wrap`). Symbols, tables and trees fall back to ASCII outside UTF-8.
+  Still plain: the `config explain` report (aligned text of its own).
+  `process.Destructive` reads only the arguments, so a `DROP` read from
+  stdin or a file is not marked. Checked by unit tests and pty captures,
+  not by eye in a real terminal. The styling of the runtime's output goes
+  with it in Phase F.
+- **Fix:** low priority; put `config explain` on `internal/ui` blocks.
 
 #### `local` with a remote database or secret of its own is not refused (known limit)
 

@@ -170,9 +170,10 @@ It prints the file to stdout and a report to stderr.
   the [`legacy`](/reference/config/legacy/) block.
 - **Dropped settings.** Credentials and settings that nothing reads are
   dropped.
-- **Notes to review.** The report lists what the migration could not carry
-  over, such as [environments set up by name](#environments-set-up-by-name)
-  and the [sections to add by hand](#add-the-other-sections-by-hand).
+- **Notes to review.** [The report](#the-report) starts with what the
+  migration could not carry over, such as
+  [environments set up by name](#environments-set-up-by-name) and the
+  [sections to add by hand](#add-the-other-sections-by-hand).
 
 ### Options of config migrate
 
@@ -187,9 +188,9 @@ It prints the file to stdout and a report to stderr.
   `taito-config.sh` sets up
   [environments by name](#environments-set-up-by-name) that the migration
   could not convert to patterns, and that stop working with it.
-- `--verbose` lists every name that a summary note of the report stands for.
-  With `TAITO_DEBUG=1`, it also prints the commands that evaluate
-  `taito-config.sh`.
+- `--verbose` shows each note of [the report](#the-report) in full, and lists
+  the settings behind each count. With `TAITO_DEBUG=1`, it also prints the
+  commands that evaluate `taito-config.sh`.
 
 See [`taito-go config migrate`](/reference/cli/config/#taito-go-config-migrate).
 
@@ -418,44 +419,92 @@ plugins".
 
 </details>
 
-<details>
-<summary>The report and the self-check</summary>
+### The report
 
-The report starts with a summary line, then groups the notes under **Mapped
-to typed sections**, **Kept in legacy.variables**, **Dropped** and
-**Review**. A note that applies to some environments only names them in
-parentheses.
+`config migrate` prints its report to stderr, in the order that you work
+through it:
+
+1. **The header:** the file that it read, where `taito.yaml` went, the
+   environments and patterns, and the counts of the notes.
+2. **Review:** what you must check or finish by hand. Each note names a
+   setting or a topic, and the environments that it applies to if not all,
+   says what to do, and links to the section of this page that explains it.
+3. **Mapped to typed sections**, **Kept in legacy.variables** and
+   **Dropped:** where each setting went, one line for each setting or group
+   of settings. When a setting maps differently by environment, the line
+   names the environments.
+4. **Next steps:** the commands to run next.
+
+The report wraps to the width of the terminal, up to 100 columns. In a pipe
+or a file it has no colours and wraps at 100 columns. `--verbose` shows each
+note in full, and lists the settings behind each count, such as
+`2 settings`.
 
 ```text
-Migrated /work/example/taito-config.sh for dev, local, prod: 20 settings in legacy.variables; 5 mapped, 2 kept, 6 dropped, 6 to review.
-Mapped to typed sections:
-  compose: files from the docker-compose plugin of 1.x, which runs docker-compose.yaml, and targets from taito_containers, which it runs as the services PROJECT-TARGET of that file; the Go compose commands give Docker Compose the legacy.variables of the environment, as 1.x did: https://taitounited.github.io/taito-go/providers/docker-compose/#give-compose-its-variables (local)
-  databases.database: from taito_databases and the db_database_ settings that are set
-  environments.pr-*: from the evaluation of pr-8642, checked against pr-73: taito.yaml gives both the settings of taito-config.sh, with ${env.name} and ${env.suffix} in place of the name
-  links: from link_urls (the help lists them in name order)
-  plugins: scripts/extension/audit/taito-plugin.yaml (version 2 extension plugin)
-Kept in legacy.variables:
-  2 settings: only project files refer to them, such as scripts/helm.yaml
-    (--verbose lists them)
-Dropped:
-  2 settings: empty in every environment, which plugins read as unset (db_ 1, taito_ 1)
-    (--verbose lists them)
-  2 settings: only the sourced configuration reads them (default_ 2)
-    (--verbose lists them)
-  bucket: not plugin settings (local variables or invocation state)
-  taito_host_uname: describes the host, not the project
-Review:
-  environments: the base configuration is that of dev, and a command without --env runs in local, the base configuration with the overrides of environments.local; taito-go refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in; environments.local sets cloudRun, deployments and kubernetes to null, so that what you add to the base configuration later does not reach a remote provider even with --env local: replace a null with local settings if the project runs that locally
-  kubernetes: taito_namespace stays in legacy.variables, so taito-go keeps creating the kube context named after it. To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace
-  environments: left out f-*, h-*: only the generic files of the 1.x project template (scripts/taito/config/main.sh) set them up, as environments of their own that taito_environments does not list, and the project has no settings of its own for them; add them with --include-template-patterns
-  sections: the Go commands read typed sections that the migration does not write; add images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand. local inherits what you add to the base configuration, that of dev, other than the sections that environments.local sets to null. A remote secret or database that you add to the base, which dev shares, is one that local refuses, even with --env local, so that local never uses those of dev: give local its own under environments.local, such as a file entry for a secret. A command without --env never reaches a remote provider: it asks for --env instead. Override under environments.local what local has of its own, such as a local database. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
-  taito_default_password: kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default password of local services and generated local secrets, which the runtime and Compose files read. taito-config.sh sets it to a literal, and taito.yaml is committed, so it must never be a real password
-  taito_state_path: made relative to the project directory; check that the plugins that read it run there
-```
+$ taito-go config migrate --write
+Migrated taito-config.sh
+Source            /work/example/taito-config.sh
+taito.yaml        /work/example/taito.yaml
+Read by           the Go version and its compatibility runtime; Taito CLI 1.x and the taito-cli CI
+                  images still read taito-config.sh
+Environments      dev, local, prod
+Patterns          pr-*
+Settings          15 mapped, 2 kept, 6 dropped, 5 to review
+legacy.variables  22 settings
 
-Other review notes cover settings that the script unsets, output that the
-script prints, extensions outside the project and plugins that require
-settings.
+Review (5)
+• environments
+  The base configuration is that of dev; a command without --env runs in local, with the overrides
+  of environments.local, which set cloudRun, deployments and kubernetes to null. Check local with
+  taito-go config explain.
+  https://taitounited.github.io/taito-go/legacy/migrate/#the-environments-note
+• kubernetes
+  taito_namespace stays in legacy.variables. To use an existing kube context, add kubernetes.context
+  and kubernetes.namespace.
+  https://taitounited.github.io/taito-go/legacy/migrate/#add-the-other-sections-by-hand
+• sections
+  Add images, deployments and kubernetes by hand. Give local its own secrets and databases under
+  environments.local.
+  https://taitounited.github.io/taito-go/legacy/migrate/#add-the-other-sections-by-hand
+• taito_default_password
+  Kept in legacy.variables for every environment, and committed with taito.yaml: make sure that it
+  is not a real password.
+  https://taitounited.github.io/taito-go/legacy/migrate/#the-taito_default_password-note
+• taito_state_path
+  Made relative to the project directory; check that the plugins that read it run there.
+
+Mapped to typed sections (15)
+compose                            local: files and targets from the docker-compose plugin
+databases.database                 from taito_databases and the db_database_ settings that are set
+databases.database.passwordSecret  secret db-mgr.password
+databases.database.roles.app.connectPasswordSecret
+                                   secret db-app.password
+environments.pr-*                  from pr-8642, checked against pr-73
+links                              from link_urls (the help lists them in name order)
+plugins                            scripts/extension/audit/taito-plugin.yaml (version 2 extension
+                                   plugin)
+secretDefaults                     the store and settings that the secrets of an environment share
+secrets                            dev, prod: Google Secret Manager
+                                   local: files under secrets/local
+secrets.NAME.generate              from the methods of taito_secrets
+
+Kept in legacy.variables (2)
+2 settings  only project files refer to them, such as scripts/helm.yaml
+--verbose lists the settings behind each count.
+
+Dropped (6)
+2 settings        empty in every environment, which plugins read as unset
+2 settings        only the sourced configuration reads them
+bucket            not plugin settings (local variables or invocation state)
+taito_host_uname  describes the host, not the project
+--verbose lists the settings behind each count.
+
+Next steps
+1. Work through the review notes above.
+2. Check taito.yaml: taito-go config validate, then taito-go config explain --env dev
+3. Check that the 1.x commands still work:
+   https://taitounited.github.io/taito-go/legacy/migrate/#phase-2-check-the-taito-cli-1x-commands
+```
 
 Before it prints anything, `config migrate` loads and validates the result,
 resolves every environment and compares the variables that `taito.yaml`
@@ -467,7 +516,39 @@ refuses `--write` without `--accept-lost-environments` when `taito-config.sh`
 sets up [environments by name](#environments-set-up-by-name) that it could
 not convert to patterns.
 
-</details>
+Other review notes cover settings that the script unsets, output that the
+script prints, extensions outside the project and plugins that require
+settings.
+
+#### The `environments` note
+
+The settings of the first environment of `taito_environments` other than
+`local`, usually `dev`, become the base configuration, and the other
+environments keep only their differences under `environments`. A command
+without `--env` runs in `local`: the base configuration with the overrides
+of `environments.local`. So check with `taito-go config explain` that `local`
+gets the settings that 1.x gave it, and not those of `dev`.
+
+- Taito refuses an environment that `taito.yaml` neither defines nor matches
+  with a pattern, such as `pr-*` for `pr-123`, other than `local`. The 1.x
+  commands also accept `zone`, which a zone project (`taito_type zone`) runs
+  them in.
+- `environments.local` sets `cloudRun`, `deployments` and `kubernetes` to
+  `null`, so that what you add to the base configuration later does not
+  reach a remote provider, not even with `--env local`. Replace a `null` with
+  local settings if the project runs that locally; see
+  [Add the other sections by hand](#add-the-other-sections-by-hand).
+
+#### The `taito_default_password` note
+
+1.x projects use `taito_default_password` as the password of local databases
+and services, and of generated local secrets, and Compose files and the
+runtime read it. When `taito-config.sh` sets it to a literal value that does
+not look like a secret, the migration keeps it in `legacy.variables`. There it
+applies to every environment, as in 1.x, and it is committed with
+`taito.yaml`. Check that it is not a real password. `taito-go secret generate`
+makes random values for local secrets too, so new local secrets do not need
+it.
 
 ### Environments set up by name
 

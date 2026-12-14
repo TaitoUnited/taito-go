@@ -355,7 +355,14 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 	left := m.leftOut()
 
 	if len(left) > 0 {
-		m.note(
+		m.noteWith(
+			noteDetail{
+				summary: "Left out " + joinAnd(
+					left,
+				) + ", which only the 1.x project template sets up. " +
+					"Add --include-template-patterns if the project uses them.",
+				guide: guideTemplate,
+			},
 			NoteReview,
 			"environments",
 			fmt.Sprintf(
@@ -374,7 +381,11 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 		case slices.Contains(left, sample.pattern):
 			continue
 		case slices.Contains(converted, sample.pattern):
-			m.note(
+			m.noteWith(
+				noteDetail{
+					summary: "from " + sample.name + ", checked against " + sample.check,
+					guide:   guideNamedEnvs,
+				},
 				NoteMapped,
 				"environments."+sample.pattern,
 				fmt.Sprintf("from the evaluation of %s, checked against %s: "+
@@ -399,7 +410,8 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 				)
 			}
 
-			m.note(
+			m.noteWith(
+				noteDetail{guide: guideNamedEnvs},
 				NoteReview,
 				"environments."+sample.pattern,
 				"not converted to a pattern: "+reason+"; "+sample.name+" "+differs,
@@ -419,7 +431,8 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 				"the migration converts at most %d patterns",
 				maxPatterns,
 			)
-			m.note(
+			m.noteWith(
+				noteDetail{guide: guideNamedEnvs},
 				NoteReview,
 				"environments."+pattern,
 				"not converted to a pattern: "+reasons[pattern],
@@ -433,7 +446,12 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 
 	for _, file := range m.logic.files {
 		if slices.Contains(unconverted, file) {
-			m.note(
+			m.noteWith(
+				noteDetail{
+					summary: "No migrated environment or converted pattern sources this file, so its " +
+						"environments stop working; --write needs --accept-lost-environments.",
+					guide: guideNamedEnvs,
+				},
 				NoteReview,
 				file,
 				"neither a migrated environment nor a converted pattern sources this environment file, so "+
@@ -450,7 +468,14 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 		)
 
 		if len(lost) > 0 {
-			m.note(
+			m.noteWith(
+				noteDetail{
+					summary: "Tests the environment against " + joinAnd(
+						lost,
+					) + ", which no pattern " +
+						"covers, so those environments stop working; --write needs --accept-lost-environments.",
+					guide: guideNamedEnvs,
+				},
 				NoteReview,
 				file,
 				"tests taito_env or taito_target_env against "+strings.Join(lost, ", ")+

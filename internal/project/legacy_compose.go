@@ -31,7 +31,8 @@ func (m *migrator) compose(variables map[string]string) section {
 	}
 
 	if strings.TrimSpace(variables["docker_compose_local_services"]) != "" {
-		m.note(
+		m.noteWith(
+			noteDetail{guide: guideCompose},
 			NoteReview,
 			"compose",
 			"docker_compose_local_services makes the docker-compose plugin of 1.x run a copy of "+
@@ -53,7 +54,8 @@ func (m *migrator) compose(variables map[string]string) section {
 	}
 
 	if err != nil || len(document.Services) == 0 {
-		m.note(
+		m.noteWith(
+			noteDetail{guide: guideCompose},
 			NoteReview,
 			"compose",
 			"the docker-compose plugin of 1.x runs "+legacyComposeFile+", which is missing or has no services; "+
@@ -88,7 +90,11 @@ func (m *migrator) compose(variables map[string]string) section {
 		}
 	}
 
-	m.note(
+	m.noteWith(
+		noteDetail{
+			summary: "files and targets from the docker-compose plugin",
+			guide:   guideCompose,
+		},
 		NoteMapped,
 		"compose",
 		"files from the docker-compose plugin of 1.x, which runs "+legacyComposeFile+
@@ -99,7 +105,8 @@ func (m *migrator) compose(variables map[string]string) section {
 
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		m.note(
+		m.noteWith(
+			noteDetail{guide: guideCompose},
 			NoteReview,
 			"compose.targets",
 			"taito_containers lists "+joinAnd(missing)+", whose services "+legacyComposeFile+
@@ -110,7 +117,8 @@ func (m *migrator) compose(variables map[string]string) section {
 
 	if strings.TrimSpace(variables["taito_containers"]) == "" &&
 		strings.TrimSpace(variables["taito_targets"]) != "" {
-		m.note(
+		m.noteWith(
+			noteDetail{guide: guideCompose},
 			NoteReview,
 			"compose.targets",
 			"taito_containers is empty, so the migration wrote no targets; map the container "+

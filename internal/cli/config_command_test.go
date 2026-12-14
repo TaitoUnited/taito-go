@@ -70,6 +70,12 @@ func migrateProject(
 	}
 }
 
+// flat joins the lines of a report, which wrap, with single spaces, and
+// leaves out the bullets that start its entries.
+func flat(report string) string {
+	return strings.ReplaceAll(strings.Join(strings.Fields(report), " "), "• ", "")
+}
+
 // TestMigrateWritesEnvironmentPatterns writes the pr-* environments of
 // taito-config.sh as a pattern, and needs --force only to replace an
 // existing taito.yaml.
@@ -81,10 +87,7 @@ func TestMigrateWritesEnvironmentPatterns(t *testing.T) {
 	out := migrate("--write")
 
 	if out.err != nil ||
-		!strings.Contains(
-			out.stderr,
-			"environments.pr-*: from the evaluation of pr-8642, checked against pr-73",
-		) ||
+		!strings.Contains(out.stderr, "environments.pr-*  from pr-8642, checked against pr-73") ||
 		strings.Contains(out.stderr, "Warning:") {
 		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
 	}
@@ -120,14 +123,17 @@ func TestMigrateRefusesLostEnvironments(t *testing.T) {
 	)
 	out := migrate("--write", "--force")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "--accept-lost-environments") ||
+	if report := flat(out.stderr); out.err == nil ||
+		!strings.Contains(out.err.Error(), "--accept-lost-environments") ||
+		!strings.Contains(report, "Warning: environments set up by name would stop working") ||
 		!strings.Contains(
-			out.stderr,
-			"Warning: taito-config.sh set up environments by name that the migration could not convert",
+			report,
+			"taito-config.sh set up environments by name that the migration could not convert",
 		) ||
 		!strings.Contains(
-			out.stderr,
-			"environments.pr-*: not converted to a pattern: the settings of pr-8642 and pr-73 differ in more than the name",
+			report,
+			"environments.pr-* Not converted to a pattern: the settings of pr-8642 and pr-73 differ "+
+				"in more than the name",
 		) {
 		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
 	}
@@ -144,7 +150,7 @@ func TestMigrateRefusesLostEnvironments(t *testing.T) {
 
 	if out.err != nil ||
 		!strings.Contains(
-			out.stderr,
+			flat(out.stderr),
 			"Taito CLI 1.x and the taito-cli CI images still read taito-config.sh",
 		) {
 		t.Fatalf("migrate --write --accept-lost-environments: %v\n%s", out.err, out.stderr)

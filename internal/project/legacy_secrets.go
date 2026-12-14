@@ -193,10 +193,12 @@ func (m *migrator) secrets(
 	switch {
 	case len(mapping.sections) == 0:
 	case files:
-		m.note(NoteMapped, "secrets", "from taito_secrets: files under secrets/"+environment+
-			", where the docker-compose plugin of 1.x keeps them, so that both versions read the same files", environment)
+		m.noteWith(noteDetail{summary: "files under secrets/" + environment, guide: guideSecrets},
+			NoteMapped, "secrets", "from taito_secrets: files under secrets/"+environment+
+				", where the docker-compose plugin of 1.x keeps them, so that both versions read the same files", environment)
 	case google:
-		m.note(
+		m.noteWith(
+			noteDetail{summary: "Google Secret Manager", guide: guideSecrets},
 			NoteMapped,
 			"secrets",
 			"from taito_secrets and taito_provider_secrets_location: Google Secret Manager, "+
@@ -204,7 +206,8 @@ func (m *migrator) secrets(
 			environment,
 		)
 	case ssm:
-		m.note(
+		m.noteWith(
+			noteDetail{summary: "SSM Parameter Store", guide: guideSecrets},
 			NoteMapped,
 			"secrets",
 			"from taito_secrets, taito_provider_secrets_location and taito_provider_region: "+
@@ -213,7 +216,8 @@ func (m *migrator) secrets(
 			environment,
 		)
 	default:
-		m.note(
+		m.noteWith(
+			noteDetail{summary: "AWS Secrets Manager", guide: guideSecrets},
 			NoteMapped,
 			"secrets",
 			"from taito_secrets, taito_provider_secrets_location and taito_provider_region: "+
@@ -224,7 +228,8 @@ func (m *migrator) secrets(
 	}
 
 	if len(mapping.sections) > 0 {
-		m.note(
+		m.noteWith(
+			noteDetail{summary: "from the methods of taito_secrets", guide: guideSecrets},
 			NoteMapped,
 			"secrets.NAME.generate",
 			"from the methods of taito_secrets: random as a string of 48 characters, "+
@@ -235,7 +240,12 @@ func (m *migrator) secrets(
 	}
 
 	if methods = slices.Compact(slices.Sorted(slices.Values(methods))); len(methods) > 0 {
-		m.note(
+		m.noteWith(
+			noteDetail{
+				summary: cliname.Command + " secret generate has no method " + joinAnd(methods) +
+					": write these secrets with " + cliname.Command + " secret write.",
+				guide: guideSecrets,
+			},
 			NoteReview,
 			"secrets.NAME.generate",
 			fmt.Sprintf(
@@ -249,7 +259,14 @@ func (m *migrator) secrets(
 
 	if len(encoded) > 0 {
 		m.unmappedSecrets = true
-		m.note(
+		m.noteWith(
+			noteDetail{
+				summary: "1.x stores " + joinAnd(
+					encoded,
+				) + " in base64. Add them under secrets by hand " +
+					"once their values are stored as they are.",
+				guide: guideSecrets,
+			},
 			NoteReview,
 			"secrets",
 			fmt.Sprintf(
@@ -263,7 +280,12 @@ func (m *migrator) secrets(
 
 	if len(unmapped) > 0 {
 		m.unmappedSecrets = true
-		m.note(
+		m.noteWith(
+			noteDetail{
+				summary: "The migration cannot tell the store of " + joinAnd(unmapped) +
+					": add them under secrets by hand.",
+				guide: guideSecrets,
+			},
 			NoteReview,
 			"secrets",
 			fmt.Sprintf("taito_secrets lists %s, whose store the migration cannot tell (only the "+
@@ -363,7 +385,8 @@ func (m *migrator) passwordSecrets(
 				connected = true
 				db.PasswordSecret = secret
 
-				m.note(
+				m.noteWith(
+					noteDetail{summary: "secret " + secret},
 					NoteMapped,
 					"databases."+alias+".passwordSecret",
 					fmt.Sprintf("secret %s, which holds the password of %s, "+
@@ -373,7 +396,8 @@ func (m *migrator) passwordSecrets(
 			case role.role.User != user && !role.role.HasPassword():
 				role.role.ConnectPasswordSecret = secret
 
-				m.note(
+				m.noteWith(
+					noteDetail{summary: "secret " + secret},
 					NoteMapped,
 					"databases."+alias+".roles."+role.name+".connectPasswordSecret",
 					fmt.Sprintf("secret %s, "+

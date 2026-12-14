@@ -740,43 +740,30 @@ func (app *App) migrateUserDefaults(ctx context.Context, options migrateOptions)
 
 	draft, groups := project.MigrateUserDefaults(run.Variables)
 
-	var report strings.Builder
-
-	fmt.Fprintf(
-		&report,
-		"Migrated %s: %d settings, none of which has a setting of the user defaults.\n",
-		legacy,
-		len(run.Variables),
-	)
-
-	for _, group := range groups {
-		fmt.Fprintf(&report, "  %s: %s\n", strings.Join(group.Names, ", "), group.Reason)
-	}
-
 	if options.write {
 		err = fsutil.WriteAtomic(target, 0o644, func(out io.Writer) error {
 			_, err := out.Write(draft)
 			return err
 		})
-
-		if err == nil {
-			fmt.Fprintf(
-				&report,
-				"Wrote %s. Add the settings that every project of yours shares, and check it with "+
-					"'"+rootName+" config validate --defaults %s'.\n",
-				target,
-				target,
-			)
-		}
 	} else {
 		_, err = app.Stdout.Write(draft)
 	}
 
-	if _, writeErr := io.WriteString(app.Stderr, report.String()); err == nil {
-		err = writeErr
+	if err != nil {
+		return err
 	}
 
-	return err
+	return ui.Write(
+		app.Stderr,
+		userDefaultsReport(
+			legacy,
+			target,
+			len(run.Variables),
+			groups,
+			options.write,
+			ui.Terminal(app.Stderr),
+		)...,
+	)
 }
 
 // migrateConfig evaluates taito-config.sh for each environment and prints
@@ -823,24 +810,15 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		return err
 	}
 
-	report := migrationReport(path, migration, app.verbose)
-
-	if migration.Problem != nil {
-		report += fmt.Sprintf(
-			"error: the converted configuration does not load:\n%v\n",
-			migration.Problem,
-		)
-	}
-
 	// Environments set up by name, such as pr-123, that no pattern covers
 	// would stop working.
 	lost := len(migration.Lost) > 0 && !options.acceptLost
-
-	if len(migration.Lost) > 0 {
-		report += fmt.Sprintf(
-			"Warning: %s set up environments by name that the migration could not convert to patterns; see the review notes.\n",
-			strings.Join(migration.Lost, ", "),
-		)
+	result := migrationResult{
+		source:    path,
+		target:    target,
+		migration: migration,
+		options:   options,
+		lost:      options.write && lost && migration.Problem == nil,
 	}
 
 	if options.write && migration.Problem == nil && !lost {
@@ -848,21 +826,14 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 			_, err := out.Write(migration.YAML)
 			return err
 		})
-
-		if err == nil {
-			report += fmt.Sprintf(
-				"Wrote %s. The Go version of Taito CLI and its compatibility runtime now read it instead of %s, "+
-					"while Taito CLI 1.x and the taito-cli CI images still read %s. Review it and the notes above.\n",
-				target,
-				project.LegacyConfigName,
-				project.LegacyConfigName,
-			)
-		}
+		result.written = err == nil
 	} else {
 		_, err = app.Stdout.Write(migration.YAML)
 	}
 
-	if _, writeErr := io.WriteString(app.Stderr, report); err == nil {
+	report := migrationReport(result, ui.Terminal(app.Stderr), app.verbose)
+
+	if writeErr := ui.Write(app.Stderr, report...); err == nil {
 		err = writeErr
 	}
 
@@ -906,83 +877,6 @@ func untraced(runner process.Runner) process.Runner {
 	}
 
 	return runner
-}
-
-// migrationReport summarizes the notes of a migration by kind, counts first
-// and review last, with the notes of the same message on one line. verbose
-// lists the settings that a summary note stands for.
-func migrationReport(path string, migration project.Migration, verbose bool) string {
-	type line struct {
-		message         string
-		subjects, names []string
-	}
-
-	kinds := []string{project.NoteMapped, project.NoteKept, project.NoteDropped, project.NoteReview}
-	titles := map[string]string{
-		project.NoteMapped:  "Mapped to typed sections",
-		project.NoteKept:    "Kept in legacy.variables",
-		project.NoteDropped: "Dropped",
-		project.NoteReview:  "Review",
-	}
-	counts := map[string]int{}
-	lines := map[string][]*line{}
-
-	for _, note := range migration.Notes {
-		message := note.Message
-
-		if len(note.Environments) > 0 {
-			message += " (" + strings.Join(note.Environments, ", ") + ")"
-		}
-
-		index := slices.IndexFunc(
-			lines[note.Kind],
-			func(entry *line) bool { return entry.message == message },
-		)
-
-		if index < 0 {
-			index = len(lines[note.Kind])
-			lines[note.Kind] = append(lines[note.Kind], &line{message: message})
-		}
-
-		entry := lines[note.Kind][index]
-		entry.subjects = append(entry.subjects, note.Subject)
-		entry.names = append(entry.names, note.Names...)
-		counts[note.Kind] += max(len(note.Names), 1)
-	}
-
-	var report strings.Builder
-
-	fmt.Fprintf(
-		&report,
-		"Migrated %s for %s: %d settings in legacy.variables; %d mapped, %d kept, %d dropped, %d to review.\n",
-		path,
-		strings.Join(migration.Environments, ", "),
-		migration.Variables,
-		counts[project.NoteMapped],
-		counts[project.NoteKept],
-		counts[project.NoteDropped],
-		counts[project.NoteReview],
-	)
-
-	for _, kind := range kinds {
-		if len(lines[kind]) > 0 {
-			fmt.Fprintf(&report, "%s:\n", titles[kind])
-		}
-
-		for _, entry := range lines[kind] {
-			fmt.Fprintf(&report, "  %s: %s\n", strings.Join(entry.subjects, ", "), entry.message)
-
-			switch {
-			case len(entry.names) == 0:
-			case verbose:
-				fmt.Fprintf(&report, "    %s\n", strings.Join(entry.names, " "))
-			default:
-				report.WriteString("    (--verbose lists them)\n")
-			}
-		}
-	}
-
-	return report.String()
 }
 
 // unignoredSecretFiles warns about the secret files of every environment

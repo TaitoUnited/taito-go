@@ -86,7 +86,8 @@ cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-proj
   # The project sets up pr-* environments by name, which become a pattern,
   # and local runs the Compose file of the docker-compose plugin.
   "${isolated[@]}" "${sandbox}/taito-go" config migrate --write 2> "${sandbox}/migrate-report"
-  grep -Fq 'environments.pr-*: from the evaluation of pr-8642, checked against pr-73' "${sandbox}/migrate-report"
+  grep -Fxq 'Settings          15 mapped, 2 kept, 6 dropped, 5 to review' "${sandbox}/migrate-report"
+  grep -Eq '^environments\.pr-\* +from pr-8642, checked against pr-73$' "${sandbox}/migrate-report"
   grep -Fxq '        taito_domain: orders-${env.name}.example.com' taito.yaml
   grep -Fxq '        server: orders-server' taito.yaml
   "${sandbox}/taito-go" config validate > /dev/null
@@ -102,8 +103,9 @@ cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-proj
   grep -Fq 'pass --accept-lost-environments to write it anyway' "${sandbox}/migrate-refused"
   "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force --accept-lost-environments 2> /dev/null
   rm scripts/taito/env-stag.sh
-  grep -Fq '  taito_default_password: kept in legacy.variables, so it applies to every environment' "${sandbox}/migrate-report"
-  grep -Fq 'only the sourced configuration reads them (default_ 2)' "${sandbox}/migrate-report"
+  grep -Eq '^(•|[*]) taito_default_password$' "${sandbox}/migrate-report"
+  grep -Fq 'Kept in legacy.variables for every environment' "${sandbox}/migrate-report"
+  grep -Eq '^2 settings +only the sourced configuration reads them$' "${sandbox}/migrate-report"
   grep -Fxq '  - scripts/extension/audit/taito-plugin.yaml' taito.yaml
   grep -Fq 'taito_default_password: secret1234' taito.yaml
   # local reads the secret files of 1.x without --env, through the

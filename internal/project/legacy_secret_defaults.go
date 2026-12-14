@@ -187,7 +187,11 @@ func (m *migrator) compactSecrets(
 		}
 	}
 
-	m.note(
+	m.noteWith(
+		noteDetail{
+			summary: "the store and settings that the secrets of an environment share",
+			guide:   guideSecrets,
+		},
 		NoteMapped,
 		"secretDefaults",
 		"the store and the settings that the secrets of an environment share, with ${secret.name}, ${secret.group} "+

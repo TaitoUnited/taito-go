@@ -258,7 +258,7 @@ func TestMigrateLegacyConfig(t *testing.T) {
 	// local is migrated too: a command without --env runs in it.
 	out := migrate("--env", "dev,prod", "--write", "--no-user-config")
 
-	if out.err != nil || !strings.Contains(out.stderr, "for dev, local, prod:") ||
+	if out.err != nil || !strings.Contains(out.stderr, "Environments      dev, local, prod\n") ||
 		out.stdout != "" {
 		t.Fatalf("migrate: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}

@@ -17,6 +17,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/extension"
 )
 
@@ -38,6 +39,12 @@ type MigrationNote struct {
 	Environments []string
 	// Names are the settings that a summary note stands for.
 	Names []string
+	// Summary says the note in a few words, for a report with little
+	// room, or is empty when Message is short already.
+	Summary string
+	// Guide is the address of the section of the migration guide that
+	// explains the note, if there is one.
+	Guide string
 }
 
 // Migration is a taito.yaml converted from an evaluated taito-config.sh.
@@ -192,6 +199,8 @@ type migrator struct {
 	// listed is taito_environments without an environment.
 	listed []string
 	notes  map[[3]string]map[string]bool
+	// details are the summaries and guide sections of notes, by note.
+	details map[[3]string]noteDetail
 	// noZone keeps zone settings in legacy.variables.
 	noZone bool
 	// plugins are the version 2 plugins of local extensions by name, as
@@ -244,6 +253,23 @@ func (m *migrator) note(kind, subject, message, environment string) {
 	}
 
 	m.notes[key][environment] = true
+}
+
+// noteDetail is what a note says besides its message: see
+// MigrationNote.Summary and MigrationNote.Guide.
+type noteDetail struct {
+	summary, guide string
+}
+
+// noteWith adds a note, as note does, with its summary and guide section.
+func (m *migrator) noteWith(detail noteDetail, kind, subject, message, environment string) {
+	m.note(kind, subject, message, environment)
+
+	if m.details == nil {
+		m.details = map[[3]string]noteDetail{}
+	}
+
+	m.details[[3]string{kind, subject, message}] = detail
 }
 
 // candidates are the samples of the patterns that may be written: both
@@ -424,7 +450,8 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	); compact != nil {
 		data = compact
 	} else if reason != "" {
-		m.note(
+		m.noteWith(
+			noteDetail{guide: guideSecrets},
 			NoteReview,
 			"secretDefaults",
 			"not written, so every secret names its store: "+reason,
@@ -451,7 +478,12 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	}
 
 	if m.localKubernetes {
-		m.note(
+		m.noteWith(
+			noteDetail{
+				summary: "The kubectl or helm plugin applies to local, so environments.local keeps kubernetes. " +
+					"Give local its own context and namespace before you add kubernetes to the base.",
+				guide: guideSections,
+			},
 			NoteReview,
 			"kubernetes",
 			"the kubectl or helm plugin applies to local, so environments.local does not set kubernetes to null: "+
@@ -479,7 +511,18 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		return Migration{}, rejected, nil
 	}
 
-	m.note(NoteReview, "environments", "the base configuration is that of "+environments[reference]+
+	localNull := ""
+
+	if len(m.localOff) > 0 {
+		localNull = ", which set " + joinAnd(m.localOff) + " to null"
+	}
+
+	m.noteWith(noteDetail{
+		summary: "The base configuration is that of " + environments[reference] + "; a command without --env " +
+			"runs in local, with the overrides of environments.local" + localNull + ". Check local with " +
+			cliname.Command + " config explain.",
+		guide: guideEnvironments,
+	}, NoteReview, "environments", "the base configuration is that of "+environments[reference]+
 		", and a command without --env runs in local, the base configuration with the overrides of environments.local; "+
 		"Taito refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), "+
 		"other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in"+localOff, "")
@@ -563,7 +606,12 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 				environment,
 			)
 		case name == defaultPassword && !secretValue(value) && literalSetting(run.Sources, name, value):
-			m.note(
+			m.noteWith(
+				noteDetail{
+					summary: "Kept in legacy.variables for every environment, and committed with taito.yaml: " +
+						"make sure that it is not a real password.",
+					guide: guideDefaultPassword,
+				},
 				NoteReview,
 				name,
 				"kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default "+
@@ -942,7 +990,12 @@ func (m *migrator) document(
 	if variables["taito_namespace"] != "" &&
 		(variables["kubernetes_name"] != "" || hasPlugin(plugins, "kubectl") || hasPlugin(plugins, "helm")) {
 		m.kubernetes = true
-		m.note(
+		m.noteWith(
+			noteDetail{
+				summary: "taito_namespace stays in legacy.variables. To use an existing kube context, " +
+					"add kubernetes.context and kubernetes.namespace.",
+				guide: guideSections,
+			},
 			NoteReview,
 			"kubernetes",
 			"taito_namespace stays in legacy.variables, so Taito keeps creating the kube context named after it. "+
@@ -1200,7 +1253,8 @@ func (m *migrator) cloudSQL(
 		return nil
 	}
 
-	m.note(
+	m.noteWith(
+		noteDetail{summary: "from taito_zone, taito_provider_region and db_" + alias + "_instance"},
 		NoteMapped,
 		"databases."+alias+".proxy.cloudSQL",
 		"from taito_zone, taito_provider_region and db_"+alias+
@@ -1722,9 +1776,24 @@ func exportProblems(
 	return problems
 }
 
-// guidePhase is the phase of the migration guide that adds the sections
-// that the Go commands read.
-const guidePhase = "https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands"
+// MigrationGuide is the migration guide, which the notes of a migration
+// and the report of config migrate link to by the anchors of its
+// sections.
+const MigrationGuide = "https://taitounited.github.io/taito-go/legacy/migrate/"
+
+// The sections of the migration guide that notes link to.
+const (
+	// guidePhase is the phase that adds the sections that the Go commands
+	// read.
+	guidePhase           = MigrationGuide + "#phase-3-switch-to-the-go-commands"
+	guideEnvironments    = MigrationGuide + "#the-environments-note"
+	guideNamedEnvs       = MigrationGuide + "#environments-set-up-by-name"
+	guideTemplate        = MigrationGuide + "#patterns-of-the-project-template"
+	guideSections        = MigrationGuide + "#add-the-other-sections-by-hand"
+	guideSecrets         = MigrationGuide + "#the-secrets-section"
+	guideCompose         = MigrationGuide + "#the-compose-section"
+	guideDefaultPassword = MigrationGuide + "#the-taito_default_password-note"
+)
 
 // guideComposeVariables is the guide to the variables that the compose
 // commands give Docker Compose in a project with a legacy section.
@@ -1818,7 +1887,8 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 			"A command without --env never reaches a remote provider: it asks for --env instead. "
 	}
 
-	m.note(
+	m.noteWith(
+		noteDetail{summary: sectionsSummary(sections, scaffold, base), guide: guideSections},
 		NoteReview,
 		"sections",
 		"the Go commands read typed sections that the migration does not write; add "+
@@ -1828,6 +1898,40 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	)
 
 	return scaffold
+}
+
+// sectionsSummary is the sections note in short: the sections to add,
+// such as "images (docker plugin)", those that scaffold drafts, and what
+// local needs when the base configuration is that of
+// another environment.
+func sectionsSummary(sections []string, scaffold, base string) string {
+	names := make([]string, len(sections))
+
+	for index, entry := range sections {
+		names[index], _, _ = strings.Cut(entry, " (")
+	}
+
+	summary := "Add " + joinAnd(names) + " by hand"
+
+	var drafted []string
+
+	for _, name := range names {
+		if strings.Contains(scaffold, "\n# "+name+":\n") {
+			drafted = append(drafted, name)
+		}
+	}
+
+	if len(drafted) > 0 {
+		summary += "; taito.yaml ends with drafts of " + joinAnd(drafted) + " as comments"
+	}
+
+	summary += "."
+
+	if base != LocalEnvironment {
+		summary += " Give local its own secrets and databases under environments.local."
+	}
+
+	return summary
 }
 
 // joinAnd lists names as in "a, b and c".
@@ -1872,7 +1976,8 @@ func (m *migrator) collect(environments []string) []MigrationNote {
 				Message: "only the sourced configuration reads them (" + prefixes(
 					m.internal,
 				) + ")",
-				Names: m.internal,
+				Names:   m.internal,
+				Summary: "only the sourced configuration reads them",
 			},
 		)
 	}
@@ -1886,7 +1991,8 @@ func (m *migrator) collect(environments []string) []MigrationNote {
 				Message: "empty in every environment, which plugins read as unset (" + prefixes(
 					m.empty,
 				) + ")",
-				Names: m.empty,
+				Names:   m.empty,
+				Summary: "empty in every environment, which plugins read as unset",
 			},
 		)
 	}
@@ -1908,7 +2014,9 @@ func (m *migrator) collect(environments []string) []MigrationNote {
 	}
 
 	for key, applies := range m.notes {
-		note := MigrationNote{Kind: key[0], Subject: key[1], Message: key[2]}
+		detail := m.details[key]
+		note := MigrationNote{Kind: key[0], Subject: key[1], Message: key[2],
+			Summary: detail.summary, Guide: detail.guide}
 
 		if !applies[""] && len(applies) < len(environments) {
 			note.Environments = slices.Sorted(maps.Keys(applies))

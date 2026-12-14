@@ -14,17 +14,22 @@ import (
 type UserDefaultsGroup struct {
 	// Reason tells what becomes of the settings of the group.
 	Reason string
+	// Title names the group in a few words, and Action says what to do
+	// with its settings, for the report.
+	Title, Action string
 	// Names are the settings, sorted.
 	Names []string
 }
 
 // The groups of MigrateUserDefaults, in the order of the report.
 var userDefaultsReasons = []struct {
-	reason string
-	match  func(string) bool
+	reason, title, action string
+	match                 func(string) bool
 }{
 	{
 		"settings of the Taito CLI 1.x runtime; the 1.x commands still read them from ~/.taito/taito-config.sh, so leave them there",
+		"Settings of the Taito CLI 1.x runtime",
+		"The 1.x commands still read them from ~/.taito/taito-config.sh: leave them there.",
 		func(name string) bool {
 			return slices.Contains(
 				[]string{
@@ -42,14 +47,20 @@ var userDefaultsReasons = []struct {
 	},
 	{
 		"defaults of the Taito CLI 1.x project templates (taito project create); taito.yaml has no such settings",
+		"Defaults of the 1.x project templates",
+		"taito.yaml has no such settings.",
 		func(name string) bool { return strings.HasPrefix(name, "template_") },
 	},
 	{
 		"settings of one project or environment; set them in that project's taito.yaml, or in shared organization defaults",
+		"Settings of one project or environment",
+		"Set them in that project's taito.yaml, or in shared organization defaults.",
 		func(name string) bool { return strings.HasPrefix(name, "taito_") },
 	},
 	{
 		"other variables, which taito.yaml has no settings for; export them in your shell profile if your tools need them",
+		"Other variables",
+		"taito.yaml has no settings for them: export them in your shell profile if your tools need them.",
 		func(string) bool { return true },
 	},
 }
@@ -90,6 +101,8 @@ func MigrateUserDefaults(variables map[string]string) ([]byte, []UserDefaultsGro
 		}
 
 		group.Reason = userDefaultsReasons[index].reason
+		group.Title = userDefaultsReasons[index].title
+		group.Action = userDefaultsReasons[index].action
 		result = append(result, group)
 
 		fmt.Fprintf(&draft, "\n# Not mapped: %s:\n", group.Reason)

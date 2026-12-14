@@ -359,7 +359,7 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 			noteDetail{
 				summary: "Left out " + joinAnd(
 					left,
-				) + ", which only the 1.x project template sets up. " +
+				) + ", which only the project template of the Bash version sets up. " +
 					"Add --include-template-patterns if the project uses them.",
 				guide: guideTemplate,
 			},

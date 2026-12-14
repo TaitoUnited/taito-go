@@ -162,6 +162,42 @@ func markDone(path string, items []project.ChecklistItem) []project.ChecklistIte
 	return items
 }
 
+// withoutSettled leaves out the items that the taito.yaml at target has
+// settled since the migration wrote it: an input variable of a Terraform
+// module that every environment with the module now sets.
+func withoutSettled(target string, items []project.ChecklistItem) []project.ChecklistItem {
+	file, err := project.LoadFile(target)
+
+	if err != nil || file.Validate() != nil {
+		return items
+	}
+
+	return slices.DeleteFunc(slices.Clone(items), func(item project.ChecklistItem) bool {
+		rest, found := strings.CutPrefix(item.ID, "terraform-input:")
+		module, variable, valid := strings.Cut(rest, ":")
+
+		if !found || !valid {
+			return false
+		}
+
+		for _, sample := range file.Samples("") {
+			config, err := file.Resolve(sample.Name)
+
+			if err != nil {
+				return false
+			}
+
+			if settings, has := config.Deployments.Terraform[module]; has {
+				if _, set := settings.Variables[variable]; !set {
+					return false
+				}
+			}
+		}
+
+		return true
+	})
+}
+
 // writeChecklist writes the checklist file.
 func writeChecklist(path string, items []project.ChecklistItem) error {
 	return fsutil.WriteAtomic(path, 0o644, func(out io.Writer) error {
@@ -209,6 +245,11 @@ func (app *App) migrateProject(
 	}
 
 	list := checklistPath(directory, options)
+
+	if exists && !(options.write && options.force) {
+		migrated.Checklist = withoutSettled(target, migrated.Checklist)
+	}
+
 	migrated.Checklist = markDone(list, migrated.Checklist)
 
 	if options.check {

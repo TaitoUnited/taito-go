@@ -317,6 +317,12 @@ func (compare comparison) terraform(config project.Effective, bash map[string]st
 			bashValue, bashSet := passed[variable]
 			value, set := values[variable]
 
+			// What the Bash version set only while a command ran, such as
+			// taito_branch, has no value to compare with.
+			if !bashSet && project.CommandState(variable) {
+				continue
+			}
+
 			compare.value(
 				area,
 				"var."+variable,

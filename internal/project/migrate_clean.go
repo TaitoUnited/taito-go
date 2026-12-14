@@ -571,12 +571,21 @@ var bashWord = regexp.MustCompile(`taitounited/taito-cli|(?:^|[\s"'\[,])taito(?:
 // checkCI puts the CI/CD of the project on the checklist: the workflows
 // of GitHub Actions that the migration edited, which only a run can
 // check, and the files of other systems, which it does not edit.
+// imageRunner matches a line of an action that runs the Taito image with
+// docker itself.
+var imageRunner = regexp.MustCompile(`taito_image\b.*\}|--entrypoint\b`)
+
 func (m *migrator) checkCI() {
 	var uses []Use
 
 	for _, file := range m.usage.paths(kindWorkflow) {
 		for index, line := range m.usage.files[file].lines {
-			if taitoImage.MatchString(line) || strings.Contains(line, "taitounited/taito-tools") {
+			// An action of the project that starts the image itself names it
+			// through a variable, and often sets the entry point.
+			own := !strings.HasPrefix(file, ".github/workflows/") && imageRunner.MatchString(line)
+
+			if own || taitoImage.MatchString(line) ||
+				strings.Contains(line, "taitounited/taito-tools") {
 				uses = append(uses, Use{File: file, Line: index + 1, Text: strings.TrimSpace(line)})
 			}
 		}
@@ -592,7 +601,8 @@ func (m *migrator) checkCI() {
 				"renames the commands, but only a run shows that the workflow works. The taito-tools " +
 				"image has " + cliname.Command + " and the tools of its commands, and not Node.js, " +
 				"which the images of the Bash version had: a task that runs a package.json script " +
-				"needs npm where " + cliname.Command + " runs",
+				"needs npm where " + cliname.Command + " runs. An action of the project that starts " +
+				"the image with docker run is not edited",
 			Do: "Run each command of the workflow with --plan on your computer, then push a branch " +
 				"and watch the run. If a step needs npm, run " + cliname.Command + " on the runner " +
 				"with the GitHub Action (uses: TaitoUnited/taito-go@v" + m.toolsVersion +
@@ -733,6 +743,32 @@ func (m *migrator) cleanDocument(
 
 	if kubernetes := m.kubernetesSection(environment, full, plugins); kubernetes != nil {
 		document["kubernetes"] = kubernetes
+	}
+
+	// The container commands of a remote environment need the section of
+	// the platform that runs its containers.
+	containers := strings.Fields(full["taito_containers"])
+	_, kubernetes := document["kubernetes"]
+	_, cloudRun := document["cloudRun"]
+	_, compose := document["compose"]
+
+	if environment != LocalEnvironment && len(containers) > 0 && !kubernetes && !cloudRun &&
+		!compose {
+		m.checklist.add(ChecklistItem{
+			ID:   "remote-containers",
+			Kind: ItemDecide,
+			Title: "Add the section of the platform that runs the containers of the remote " +
+				"environments",
+			Why: "status, logs, shell, exec and restart of a remote environment, as in " +
+				cliname.Command + " logs:" + containers[0] + ":" + environment +
+				", read a kubernetes or cloudRun section, or compose with a host, and the " +
+				"migration found the settings of none: " + environment +
+				" has no kubectl, helm or gcp-run plugin and no Compose server",
+			Do: "If you use those commands, add the section: for Cloud Run, cloudRun with the " +
+				"project, the region and a service for each target. If you do not, mark this as " +
+				"done.",
+			Guide: guideContainers,
+		})
 	}
 
 	if images := m.imagesSection(environment, full, plugins); len(images) > 0 {
@@ -1189,8 +1225,9 @@ func (m *migrator) moduleSection(
 				Why: "the Bash version passed it to the module while a command ran, and the Go version " +
 					"does not: it was " + commandState[variable],
 				Do: "Add it under deployments.terraform." + module.name + ".variables in taito.yaml, " +
-					"for each environment that needs another value, or give the variable a default " +
-					"in the module.",
+					"with another value under each environment that needs one. The item goes when " +
+					"every environment with the module sets it; mark it as done if you give the " +
+					"variable a default in the module instead.",
 				Guide: guideTerraform,
 			})
 		case !set || m.arrives(variable):

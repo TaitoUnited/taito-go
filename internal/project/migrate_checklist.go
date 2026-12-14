@@ -70,6 +70,7 @@ const (
 	guideTests      = MigrationGuide + "#test-suites"
 	guidePlugins    = MigrationGuide + "#bash-plugins-and-extensions"
 	guideDocs       = MigrationGuide + "#documentation"
+	guideContainers = MigrationGuide + "#containers-of-remote-environments"
 )
 
 // checklist collects the items of a migration by ID.

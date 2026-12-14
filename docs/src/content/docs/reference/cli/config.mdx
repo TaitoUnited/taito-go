@@ -116,7 +116,7 @@ Without `--write`, migrate changes nothing: it prints `taito.yaml` to stdout and
 | `--env` | `-e` | list of strings, comma-separated | - | Migrate only these environments (comma-separated). |
 | `--file` | - | string | - | The `taito-config.sh` to migrate (default: the nearest one). |
 | `--force` | - | boolean | - | With `--write`, replace an existing `taito.yaml` instead of keeping it. |
-| `--include-template-patterns` | - | boolean | - | Also convert the environment patterns that only the 1.x project template sets up, such as f-\* and h-\*. |
+| `--include-template-patterns` | - | boolean | - | Also convert the environment patterns that only the project template of the Bash version sets up, such as f-\* and h-\*. |
 | `--no-user-config` | - | boolean | - | Do not source `~/.taito/taito-config.sh` first. |
 | `--user-defaults` | - | boolean | - | Draft `~/.taito/defaults.yaml` from `~/.taito/taito-config.sh` instead of migrating a project. |
 | `--write` | - | boolean | - | Write `taito.yaml`, edit the project files and write the checklist. |

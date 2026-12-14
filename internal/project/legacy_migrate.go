@@ -721,6 +721,8 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 		case slices.Contains(hostSettings, name):
 			m.note(NoteDropped, name, "describes the host, not the project", environment)
 		case bashState.MatchString(name) || name == "taito_environments":
+		case m.cleanMode && m.needed[name] != "":
+			// A variable of the migrated project.
 		case !LegacyVariable(name) && !slices.Contains([]string{"taito_project", "taito_organization", "taito_plugins", "taito_version"}, name):
 			m.note(
 				NoteDropped,

@@ -175,7 +175,12 @@ Valid configuration: /home/me/orders/taito.yaml
 
 - The credential warning names a variable such as `default_password`. Read
   [the `taito_default_password` note](#the-taito_default_password-note) and
-  make sure that the value is not a real password.
+  make sure that the value is not a real password. A variable such as
+  `db_database_app_secret` holds the name of a secret, not its value, so its
+  warning needs nothing.
+- `task db-deploy has the name of the short form db deploy, which wins` is
+  what you want when `databases.NAME.migrate` names that task:
+  `taito-go db deploy` runs it.
 - The `taito-config.sh` warning stays until
   [step 7](#7-finish-the-migration).
 
@@ -370,28 +375,40 @@ call that it left alone, because the Go version has no such command or the
 command does something else. The item says what the old command did. Find the
 replacement in the [command mapping](#command-mapping). The common ones:
 
-| Command of the Bash version           | Replace it with                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `taito init`, `init --clean`          | What it did for the project: `taito-go db recreate` or `taito-go db create`, then `taito-go db deploy` |
-| `taito clean`                         | `taito-go down`, and remove images and `node_modules` in the script                                    |
-| `taito deployment verify`, `wait`     | `taito-go kubernetes wait --env ENV TARGET`, or the check of your own                                  |
-| `taito ci …`, `artifact …`, `build …` | The steps written out; see [Switch the CI workflow](#switch-the-ci-workflow)                           |
-| `taito auth:ENV`                      | Sign in with the tool of the provider: `gcloud auth login`, `aws sso login`, `az login`                |
-| `taito env merge`                     | `git switch test && git merge dev`                                                                     |
+| Command of the Bash version           | Replace it with                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `taito init`, `init --clean`          | What it did for the project: `taito-go db recreate` or `taito-go db create`, then `taito-go db deploy`   |
+| `taito clean`                         | `taito-go down`, and remove images and `node_modules` in the script                                      |
+| `taito deployment verify`, `wait`     | `taito-go kubernetes wait --env ENV TARGET`, or the check of your own                                    |
+| `taito ci …`, `artifact …`, `build …` | The steps written out; see [Switch the CI workflow](#switch-the-ci-workflow)                             |
+| `taito util test:TARGET:ENV`          | `taito-go test:TARGET:ENV`, when the project has the task `test-TARGET`; see [Test suites](#test-suites) |
+| `taito auth:ENV`                      | Sign in with the tool of the provider: `gcloud auth login`, `aws sso login`, `az login`                  |
+| `taito env merge`                     | `git switch test && git merge dev`                                                                       |
 
-When the item is about a `package.json` script that a task of the same name
-runs, such as `"taito-host-init": "taito -z init:${TAITO_ENV} && …"`, the
-script would call itself through the task. Write the commands out instead:
+When the item says that **the script is what the task runs**, a
+`package.json` script calls the command that now runs that script, such as
+`"test:playwright": "… taito util test:playwright:${TAITO_ENV}"` behind the
+task `test-playwright`. Left alone it would call itself. Write out what
+should run there, or remove that branch of the script.
+
+The scripts `taito-host-init` and `taito-host-init:clean` of the project
+template call `taito init` to prepare the database. Write the database
+commands out, and leave out a command that the script already runs:
 
 ```diff
 -    "taito-host-init": "taito -z ${taito_options} init:${TAITO_ENV} && npm run import-db-data",
-+    "taito-host-init": "taito-go db recreate:${TAITO_ENV} && taito-go db deploy:${TAITO_ENV} && npm run import-db-data",
++    "taito-host-init": "taito-go db deploy && npm run import-db-data",
+-    "taito-host-init:clean": "taito -z ${taito_options} init:${TAITO_ENV} --clean && npm run import-db-data",
++    "taito-host-init:clean": "taito-go db recreate && taito-go db deploy && npm run import-db-data",
 ```
 
-Check a rewritten command with `--plan`, which prints what it would run:
+Check a rewritten command with `--plan`, which prints what it would run and
+runs nothing. `--plan` goes after the command or right after `taito-go`;
+with `open NAME:ENV` put it first:
 
 ```sh
 taito-go db deploy:dev --plan
+taito-go --plan open app:dev
 ```
 
 ### Tasks from package.json
@@ -613,9 +630,28 @@ The items:
   write `backend`.
 - **"Set the input variable NAME of the Terraform module M"**: the module
   declares a variable that the Bash version set while a command ran, such as
-  `taito_branch`. Give it a value under `deployments.terraform.M.variables`,
-  in the base configuration or under each environment, or give the variable a
-  `default` in the module.
+  `taito_branch`, the Git branch of the environment. Give it a value under
+  `deployments.terraform.M.variables`, and another under each environment
+  that needs one. The item goes when every environment with the module sets
+  it. If you give the variable a `default` in the module instead, mark the
+  item done.
+
+  ```yaml title="taito.yaml"
+  deployments:
+    terraform:
+      gcp:
+        variables:
+          taito_branch: dev
+
+  environments:
+    prod:
+      deployments:
+        terraform:
+          gcp:
+            variables:
+              taito_branch: master
+  ```
+
 - **"Add the Terraform modules … to a workflow, or leave them out"**: the
   directory has modules that the Bash version did not run for this project.
 
@@ -677,6 +713,37 @@ release under `deployments.helm`, with `scripts/helm.yaml` and
   ```
 
 See [Kubernetes](/guides/deploy/kubernetes/) and [Helm](/guides/deploy/helm/).
+
+### Containers of remote environments
+
+`taito-go status:dev`, `logs:server:dev`, `shell`, `exec` and `restart` of a
+remote environment read the section of the platform that runs its
+containers: `kubernetes`, `cloudRun`, or `compose` with a `host`. The
+migration writes `kubernetes` from the `kubectl` and `helm` plugins and
+`cloudRun` from the `gcp-run` plugin.
+
+**"Add the section of the platform that runs the containers of the remote
+environments"**: the project has containers and none of those plugins, for
+example because Terraform deploys them to Cloud Run. If the team uses those
+commands, add the section; if not, mark the item done. For Cloud Run:
+
+```yaml title="taito.yaml"
+cloudRun:
+  project: acme-dev
+  region: europe-north1
+  targets:
+    server: orders-dev-server
+
+environments:
+  prod:
+    cloudRun:
+      project: acme-prod
+      targets:
+        server: orders-prod-server
+```
+
+See [Cloud Run](/guides/deploy/cloud-run/). Without a section the commands
+fail with `the environment dev … has no kubernetes or cloudRun section`.
 
 ### Images
 
@@ -831,8 +898,13 @@ did that the new one does not:
   cluster credentials in its own steps (`taito auth`, `ci-prepare`). Use the
   action of the provider, such as `google-github-actions/auth` and
   `get-gke-credentials`.
-- **Composite actions and scripts of your own** that set the entry point or
-  the name of the old image. The checklist lists the lines that it found.
+- **An action of your own that starts the image with `docker run`**, as in
+  `.github/actions/NAME/action.yaml`. The migration does not edit it; the
+  item lists its lines that name the image or set the entry point. Check
+  what it runs in the image: the `taito-tools` image has Bash, Git, Docker
+  and the tools of the providers, and `taito-go` in place of `taito`. A job
+  that uses the Docker engine of the runner from inside the image cannot
+  mount the secret files of a task; run `taito-go` on the runner instead.
 - **`ci_exec_*` settings**, which told the Bash version which steps to run in
   an environment, have no counterpart: the workflow decides.
 
@@ -1443,15 +1515,17 @@ settings go to `environments`, and logic to [tasks](/extend/tasks/).
   of `taito-config.sh` or `scripts/taito/` that sets the old one. A value
   built from the command that was running, such as the image tag, differs by
   design; accept it.
+- **`the environment dev … has no kubernetes or cloudRun section`** See
+  [Containers of remote environments](#containers-of-remote-environments).
 - **An item under "Edit" does not leave the checklist.** The line still
   reads the old name or runs `taito`. Run `taito-go config migrate --check`
   again after the fix; the item names the exact line.
 - **`environment "pr-123" is not defined`** Taito accepts only the
   environments of `taito.yaml` and the names that a pattern matches. Add a
   pattern such as `"pr-*"` under `environments`.
-- **A command without `--env` fails with a missing section.** It runs in
-  `local`, where `deployments` and `kubernetes` are `null`. Name the
-  environment: `taito-go status:dev`.
+- **A command without an environment fails with a missing section.** It
+  runs in `local`, where `deployments` and `kubernetes` are `null`. Name the
+  environment: `taito-go deploy:dev TAG`.
 - **`unknown command`** for a command of the Bash version. Find it in the
   [command mapping](#command-mapping), or write a [task](/extend/tasks/).
 

@@ -49,6 +49,10 @@ var commandState = map[string]string{
 	"taito_mode":       "ci in the CI/CD images of the Bash version; read CI, which CI systems set to true",
 }
 
+// CommandState tells whether the Bash version set name only while a
+// command ran, so that taito-config.sh has no value for it.
+func CommandState(name string) bool { return commandState[name] != "" }
+
 // renames are the new names of the settings that project files read.
 type renames struct {
 	// to is the new name of a setting, by its name in the Bash version.

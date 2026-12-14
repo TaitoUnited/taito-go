@@ -878,6 +878,78 @@ tasks:
 		}
 	})
 
+	// The values of the release come from files that Taito renders with
+	// the variables of taito.yaml and its own values.
+	t.Run("rendered values", func(t *testing.T) {
+		const namespace = "rendered"
+
+		rendered := strings.Replace(
+			config,
+			"      values: [values.yaml]\n",
+			"      render:\n        files: [scripts/helm.yaml, \"scripts/helm-${env.name}.yaml\"]\n",
+			1,
+		)
+		rendered = strings.Replace(
+			rendered,
+			"version: 1\n",
+			"version: 1\nvariables:\n  REPLICAS: 1\n  RELEASE: from-variables\n",
+			1,
+		)
+
+		p := newProject(t, strings.Replace(rendered, "__NAMESPACE__", namespace, 1))
+
+		for name, content := range chartFiles {
+			p.write(name, content)
+		}
+
+		p.write("scripts/helm.yaml", "replicas: 3\nimage:\n  tag: ${RELEASE}-${TAITO_NAMESPACE}\n")
+		p.write("scripts/helm-local.yaml", "replicas: ${REPLICAS}\n")
+		p.write("kubeconfig", access)
+		p.setenv("KUBECONFIG", filepath.Join(p.root, "kubeconfig"))
+		p.tool("kubectl", kubectlImage, network, "KUBECONFIG")
+		p.tool("helm", helmImage, network, "KUBECONFIG")
+		inCluster("create", "namespace", namespace)
+
+		plan := p.ok("", "helm", "upgrade", "--env", "local", "--plan", "app")
+
+		if !strings.Contains(
+			plan,
+			"--values "+filepath.Join(p.root, ".taito", "rendered", "helm-app-local.yaml"),
+		) {
+			t.Fatalf("plan: %s", plan)
+		}
+
+		p.ok("", "helm", "upgrade", "--env", "local", "app")
+
+		if _, err := os.Stat(filepath.Join(p.root, ".taito")); !os.IsNotExist(err) {
+			t.Fatalf("the rendered values are left behind: %v", err)
+		}
+
+		got := strings.TrimSpace(
+			p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"),
+		)
+
+		if got != "from-variables-rendered" {
+			t.Fatalf("RELEASE_TAG in the pod: %q", got)
+		}
+
+		replicas := inCluster(
+			"get",
+			"deployment",
+			"demo",
+			"--namespace",
+			namespace,
+			"--output",
+			"jsonpath={.spec.replicas}",
+		)
+
+		if replicas != "1" {
+			t.Fatalf("replicas from the rendered values: %q", replicas)
+		}
+
+		p.ok("", "environment", "destroy", "--env", "local", "--yes")
+	})
+
 	// Helm 3 patches the release from the client, so it has no field
 	// owners, no conflicts and no --force-conflicts option.
 	t.Run("Helm 3", func(t *testing.T) {

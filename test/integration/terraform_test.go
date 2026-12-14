@@ -147,7 +147,7 @@ deployments:
 			t.Fatalf("module plan: %s", out)
 		}
 
-		p.ok("", "terraform", "module", "apply", "--env", "local", "app")
+		p.ok("", "environment", "apply", "--env", "local")
 
 		// Without --image-tag the variable has its default again.
 		if _, result := outputs(
@@ -461,5 +461,145 @@ deployments:
 
 	if _, held := stats(); held != 0 {
 		t.Fatalf("%d locks held after destroy", held)
+	}
+}
+
+// The module declares what taito.yaml passes: plain, list and map
+// variables, a project variable, values of Taito, a secret and the
+// settings of a rendered values file. Its state is in a local backend
+// that taito.yaml configures.
+const variablesModule = `terraform {
+  backend "local" {}
+}
+
+variable "domain" { type = string }
+variable "zones" { type = list(string) }
+variable "labels" { type = map(string) }
+variable "REPLICAS" { type = number }
+variable "taito_env" { type = string }
+variable "taito_project" { type = string }
+variable "settings" { type = any }
+
+variable "api_token" {
+  type      = string
+  sensitive = true
+}
+
+resource "terraform_data" "release" {
+  input = var.domain
+}
+
+output "summary" {
+  value = join(" ", [
+    var.taito_project, var.taito_env, var.domain, join(",", var.zones), var.labels["team"],
+    tostring(var.REPLICAS + 1), var.settings.url, tostring(var.settings.replicas + 1), var.settings.literal,
+    var.settings.only,
+  ])
+}
+
+output "token_length" {
+  value = nonsensitive(length(var.api_token))
+}
+`
+
+func TestTerraformVariablesBackendAndRenderedValues(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t, `version: 1
+name: shop
+variables:
+  DOMAIN: example.com
+  REPLICAS: 2
+secrets:
+  token:
+    file: {path: secrets/token}
+deployments:
+  terraform:
+    app:
+      directory: infra
+      backend:
+        path: ../states/${env.name}.tfstate
+      applyOptions: [-auto-approve, -input=false]
+      variables:
+        domain: ${var.DOMAIN}
+        zones: [a, b]
+        labels: {team: web}
+      projectVariables: [REPLICAS]
+      secretVariables:
+        api_token: token
+      render:
+        files: [scripts/terraform.yaml, "scripts/terraform-${env.name}.yaml"]
+  workflows:
+    provision:
+      - terraform: app
+    inspect:
+      - terraform: app
+        action: output
+  lifecycle:
+    apply: provision
+    output: inspect
+environments:
+  dev:
+    variables:
+      DOMAIN: dev.example.com
+`)
+	p.write("infra/main.tf", variablesModule)
+	p.write("secrets/token", "integration-token")
+	p.write(
+		"scripts/terraform.yaml",
+		"settings:\n  url: https://${DOMAIN}\n  replicas: ${REPLICAS}\n  literal: $${keep}\n  only: base\n",
+	)
+	p.write("scripts/terraform-dev.yaml", "settings:\n  only: ${TAITO_ENV}\n")
+	p.tool(
+		"terraform", terraformImage, "none",
+		"TF_VAR_domain", "TF_VAR_zones", "TF_VAR_labels", "TF_VAR_REPLICAS", "TF_VAR_taito_env",
+		"TF_VAR_taito_project", "TF_VAR_api_token",
+	)
+
+	plan := p.ok("", "terraform", "module", "apply", "--env", "dev", "--plan", "app")
+
+	if !strings.Contains(plan, "-backend-config=path=../states/dev.tfstate") ||
+		!strings.Contains(
+			plan,
+			"TF_VAR_api_token=***",
+		) || strings.Contains(plan, "integration-token") {
+		t.Fatalf("plan: %s", plan)
+	}
+
+	out := p.taito("", "terraform", "module", "apply", "--env", "dev", "app")
+
+	if out.code != 0 {
+		t.Fatalf("apply: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
+	}
+
+	if strings.Contains(out.stdout+out.stderr, "integration-token") {
+		t.Fatalf("apply prints the secret: %s\n%s", out.stdout, out.stderr)
+	}
+
+	// The backend settings of taito.yaml place the state.
+	if _, err := os.Stat(filepath.Join(p.root, "states", "dev.tfstate")); err != nil {
+		t.Fatalf("no state where backend.path says: %v", err)
+	}
+
+	// The rendered values file is gone after the command.
+	if _, err := os.Stat(filepath.Join(p.root, ".taito")); !os.IsNotExist(err) {
+		t.Fatalf("the rendered values are left behind: %v", err)
+	}
+
+	text := p.ok("", "environment", "output", "--env", "dev")
+	summary := `summary = "shop dev dev.example.com a,b web 3 https://dev.example.com 3 ${keep} dev"`
+
+	if !strings.Contains(text, summary) || !strings.Contains(text, "token_length = 17") {
+		t.Fatalf("output: %s", text)
+	}
+
+	// Another environment has a state and values of its own.
+	p.ok("", "environment", "apply", "--env", "local")
+
+	text = p.ok("", "environment", "output", "--env", "local")
+	summary = `summary = "shop local example.com a,b web 3 https://example.com 3 ${keep} base"`
+
+	if !strings.Contains(text, summary) {
+		t.Fatalf("output of local: %s", text)
 	}
 }

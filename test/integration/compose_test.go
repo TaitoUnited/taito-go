@@ -285,3 +285,106 @@ secrets:
 		}
 	})
 }
+
+// The Compose file reads variables of taito.yaml and values of Taito, one
+// of them in a name that Compose needs before it starts anything.
+const variablesComposeFile = `services:
+  app:
+    image: busybox:1.37
+    command: [sleep, infinity]
+    container_name: ${TAITO_COMPOSE_PROJECT}-${TAITO_ENV}-app
+    environment:
+      GREETING: ${GREETING} from ${TAITO_PROJECT}
+      PUBLIC_URL: ${PUBLIC_URL}
+      REPLICAS: "${REPLICAS}"
+    network_mode: none
+    stop_signal: SIGKILL
+`
+
+func TestComposeInterpolatesVariables(t *testing.T) {
+	t.Parallel()
+
+	name := fmt.Sprintf("taito-integration-variables-%d", os.Getpid())
+	p := newProject(t, `version: 1
+name: shop
+variables:
+  DOMAIN: example.com
+  GREETING: hello
+  PUBLIC_URL: https://${var.DOMAIN}
+  REPLICAS: 2
+compose:
+  projectName: `+name+`
+tasks:
+  show:
+    command: [sh, -c, 'echo "$GREETING $PUBLIC_URL $TAITO_ENV $TAITO_PROJECT"']
+  boxed:
+    image: busybox:1.37
+    command: [sh, -c, 'echo "$GREETING $PUBLIC_URL $TAITO_ENV $TAITO_PROJECT"']
+environments:
+  local:
+    variables:
+      DOMAIN: localhost
+`)
+	p.write("compose.yaml", variablesComposeFile)
+	p.dockerClient()
+
+	t.Cleanup(func() {
+		_ = exec.Command("docker", "compose", "--project-name", name, "down", "--volumes", "--timeout", "0").
+			Run()
+	})
+
+	// A variable that taito.yaml sets is not unset for Compose: no warning
+	// before the command.
+	out := p.taito("", "compose", "start", "--detach")
+
+	if out.code != 0 || strings.Contains(out.stderr, "not set") {
+		t.Fatalf("start: exit status %d\n%s", out.code, out.stderr)
+	}
+
+	if status := p.ok("", "compose", "status"); !strings.Contains(status, name+"-local-app") {
+		t.Fatalf("status: %s", status)
+	}
+
+	got := p.ok("", "compose", "exec", "app", "sh", "-c", `echo "$GREETING|$PUBLIC_URL|$REPLICAS"`)
+
+	if strings.TrimSpace(got) != "hello from shop|https://localhost|2" {
+		t.Fatalf("environment of the container: %q", got)
+	}
+
+	// Tasks get the same values, on the host and in a container.
+	for _, task := range []string{"show", "boxed"} {
+		if got := strings.TrimSpace(
+			p.ok("", "task", "run", task),
+		); got != "hello https://localhost local shop" {
+			t.Fatalf("task %s: %q", task, got)
+		}
+	}
+
+	// A variable that nothing sets is still reported.
+	p.write("compose.yaml", strings.Replace(variablesComposeFile, "${GREETING}", "${NOT_SET}", 1))
+
+	if out := p.taito(
+		"",
+		"compose",
+		"start",
+		"--detach",
+	); !strings.Contains(
+		out.stderr,
+		"NOT_SET",
+	) {
+		t.Fatalf("start with an unset variable: %s", out.stderr)
+	}
+
+	if out := p.taito(
+		"",
+		"config",
+		"validate",
+	); !strings.Contains(
+		out.stderr,
+		"compose.yaml reads NOT_SET",
+	) {
+		t.Fatalf("validate: %s", out.stderr)
+	}
+
+	p.ok("", "compose", "down")
+}

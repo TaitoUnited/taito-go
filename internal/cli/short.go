@@ -118,6 +118,39 @@ func (app *App) shortCommand(
 	return slices.Concat(globals, words), true, nil
 }
 
+// addressedCommand translates a command of the long form whose last word
+// has an address, such as database connect:main:dev, which its group would
+// refuse as an unknown action. Other arguments are returned as they are.
+func (app *App) addressedCommand(root *cobra.Command, args []string) ([]string, error) {
+	rest := withoutGlobals(root, args)
+	globals := args[:len(args)-len(rest)]
+
+	// Other commands run without the configuration being read here.
+	if _, _, found := addressed(root, rest); !found {
+		return args, nil
+	}
+
+	file, err := app.load()
+
+	if err != nil {
+		return args, nil //nolint:nilerr // the command that runs reports the configuration
+	}
+
+	request := shortRequest{app: app, root: root, file: file}
+	request.selected, request.global = globalEnvironment(root, globals)
+
+	words, err := request.command(rest)
+
+	if err != nil || words == nil {
+		return args, err
+	}
+
+	app.shortFor = strings.Join(rest[:len(rest)-len(request.args)], " ")
+	app.longForm = slices.Concat([]string{rootName}, words)
+
+	return slices.Concat(globals, words), nil
+}
+
 // expand returns the words of the command that rest stands for, or nil
 // when rest is no short form.
 func (request *shortRequest) expand(rest []string) ([]string, error) {
@@ -694,10 +727,9 @@ func nameTheSecret(form shortform.Form, env string, config project.Effective) er
 // maxCommandWords is more than the words of any command of the long form.
 const maxCommandWords = 4
 
-// command builds the command of a command of the long form with an
-// address, such as database connect:main:dev: the target is its first
-// argument. It returns nil for other arguments.
-func (request *shortRequest) command(rest []string) ([]string, error) {
+// addressed finds the command of the long form that rest starts with,
+// when its last word has an address, as in database connect:main:dev.
+func addressed(root *cobra.Command, rest []string) (shortform.Parsed, *cobra.Command, bool) {
 	for count := min(maxCommandWords, len(rest)); count >= 1; count-- {
 		parsed, err := shortform.Parse(rest, count)
 
@@ -705,47 +737,56 @@ func (request *shortRequest) command(rest []string) ([]string, error) {
 			continue
 		}
 
-		cmd := findCommand(request.root, parsed.Words)
-
-		if cmd == nil {
-			continue
+		if cmd := findCommand(root, parsed.Words); cmd != nil {
+			return parsed, cmd, true
 		}
-
-		request.typed, request.args = strings.Join(rest[:count], " "), rest[count:]
-		words := parsed.Words
-
-		// The targets of the command are those that it completes.
-		return request.resolve(
-			parsed.Address,
-			"a target",
-			request.app.targets[cmd],
-			func(read reading) ([]string, error) {
-				_, option, err := request.environment(read)
-
-				if err != nil {
-					return nil, err
-				}
-
-				if read.target != "" && targetUse(cmd) == targetNone {
-					return nil, request.usage(
-						"%s takes no target; use %s",
-						strings.Join(words, " "),
-						strings.Join(words, " ")+"[:ENV]",
-					)
-				}
-
-				long := slices.Concat(words, option)
-
-				if read.target != "" {
-					long = append(long, read.target)
-				}
-
-				return slices.Concat(long, request.args), nil
-			},
-		)
 	}
 
-	return nil, nil
+	return shortform.Parsed{}, nil, false
+}
+
+// command builds the command of a command of the long form with an
+// address, such as database connect:main:dev: the target is its first
+// argument. It returns nil for other arguments.
+func (request *shortRequest) command(rest []string) ([]string, error) {
+	parsed, cmd, found := addressed(request.root, rest)
+
+	if !found {
+		return nil, nil
+	}
+
+	request.typed, request.args = strings.Join(rest[:parsed.Used], " "), rest[parsed.Used:]
+	words := parsed.Words
+
+	// The targets of the command are those that it completes.
+	return request.resolve(
+		parsed.Address,
+		"a target",
+		request.app.targets[cmd],
+		func(read reading) ([]string, error) {
+			_, option, err := request.environment(read)
+
+			if err != nil {
+				return nil, err
+			}
+
+			if read.target != "" && targetUse(cmd) == targetNone {
+				return nil, request.usage(
+					"%s takes no target; use %s",
+					strings.Join(words, " "),
+					strings.Join(words, " ")+"[:ENV]",
+				)
+			}
+
+			long := slices.Concat(words, option)
+
+			if read.target != "" {
+				long = append(long, read.target)
+			}
+
+			return slices.Concat(long, request.args), nil
+		},
+	)
 }
 
 // task builds the command of a task of the project that rest names:
@@ -961,12 +1002,12 @@ func (app *App) unknownCommand(root *cobra.Command, args []string) error {
 }
 
 // nearest returns the candidate that name is most likely a typing error
-// of, or an empty string: at most two edits away for a name of four
+// of, or an empty string: at most two edits away for a name of five
 // characters or more, and one for a shorter name.
 func nearest(name string, candidates []string) string {
 	best, limit := "", 1
 
-	if len(name) >= 4 {
+	if len(name) >= 5 {
 		limit = 2
 	}
 

@@ -794,6 +794,30 @@ func TestShortCommandRuns(t *testing.T) {
 		t.Fatalf("secret show:dev: %v\n%s", out.err, out.stdout)
 	}
 
+	// A command of the long form with an address, whose group would
+	// otherwise refuse it as an unknown action.
+	if out = invoke(
+		t, shortConfig, "--plan", "database", "connect:main:dev",
+	); out.err != nil || !strings.Contains(out.stdout, "# Environment    dev") ||
+		!strings.Contains(
+			out.stderr,
+			"database connect:main:dev is short for taito-go database connect --env dev main",
+		) {
+		t.Fatalf("database connect:main:dev: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+
+	if out = invoke(
+		t, shortConfig, "--plan", "kubernetes", "forward", "--env", "dev", "server", "9000:8080",
+	); out.err != nil || out.stderr != "" || !strings.Contains(out.stdout, "9000:8080") {
+		t.Fatalf("kubernetes forward: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+
+	if out = invoke(
+		t, shortConfig, "database", "connect:main:dev", "--env", "prod",
+	); out.err == nil || !strings.Contains(out.err.Error(), "both select an environment") {
+		t.Fatalf("database connect:main:dev --env prod: %v", out.err)
+	}
+
 	// The output without --plan or --verbose has no note.
 	if out = invoke(t, shortConfig, "config:dev", "--output", "json"); out.err != nil ||
 		out.stderr != "" || !strings.Contains(out.stdout, `"environment":"dev"`) {

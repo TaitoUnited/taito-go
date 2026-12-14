@@ -211,11 +211,26 @@ func run(ctx context.Context, app *App, args []string) error {
 
 	root := newRoot(app)
 
+	// Completion reads the configuration only: it fetches no plugins.
+	if _, _, discover := discovery(args); discover {
+		app.cachedPlugins = true
+	}
+
 	if err := quotedCommand(root, withoutQuiet(args)); err != nil {
 		return err
 	}
 
 	native := app.shortOpen(root, withoutQuiet(args))
+
+	if isNative(root, native) {
+		addressed, err := app.addressedCommand(root, native)
+
+		if err != nil {
+			return err
+		}
+
+		native = addressed
+	}
 
 	switch {
 	case len(native) == 1 && native[0] == "--version":

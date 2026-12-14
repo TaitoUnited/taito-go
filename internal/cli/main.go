@@ -235,7 +235,16 @@ func run(ctx context.Context, app *App, args []string) error {
 		return root.ExecuteContext(ctx)
 	}
 
-	if short, translated, err := app.shortCommand(root, native); translated {
+	// A project that the compatibility runtime still runs gets the short
+	// forms that expand, and the runtime for the rest. Elsewhere a short
+	// form that does not expand, and a command that nobody knows, fail.
+	runtime := app.usesRuntime()
+	mode, prefix, discover := discovery(args)
+
+	if short, translated, err := app.shortCommand(
+		root,
+		native,
+	); !discover && translated && (err == nil || !runtime) {
 		if err != nil {
 			return err
 		}
@@ -244,8 +253,6 @@ func run(ctx context.Context, app *App, args []string) error {
 
 		return root.ExecuteContext(ctx)
 	}
-
-	mode, prefix, discover := discovery(args)
 
 	if discover {
 		if err := app.writeShortSuggestions(root, mode, prefix); err != nil {
@@ -259,6 +266,23 @@ func run(ctx context.Context, app *App, args []string) error {
 		if err := writeNativeSuggestions(app.Stdout, root, mode, prefix); err != nil {
 			return err
 		}
+	}
+
+	if !runtime {
+		if discover {
+			return nil
+		}
+
+		// The bare name of a group shows its actions.
+		if cmd, rest, err := root.Find(
+			withoutGlobals(root, native),
+		); err == nil && cmd != root && cmd.HasSubCommands() && len(rest) == 0 {
+			root.SetArgs(append(slices.Clone(native), "--help"))
+
+			return root.ExecuteContext(ctx)
+		}
+
+		return app.unknownCommand(root, native)
 	}
 
 	if len(args) == 1 && args[0] == "--legacy-help" {

@@ -38,6 +38,8 @@ A workflow with a destroy, uninstall or compose down step asks for confirmation 
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go deploy[:WORKFLOW]:ENV [TAG]`, `taito-go deployment deploy[:WORKFLOW]:ENV [TAG]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `deploy`, and the plugin steps with `workflow: deploy` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).

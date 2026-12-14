@@ -425,14 +425,22 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 		index.table([]string{"Command", "Description", "Supports"}, rows)
 	}
 
+	index.heading(fmt.Sprintf("[Short forms](%sreference/cli/%s/)", SiteBase, shortFormsPage))
+	index.markdown(
+		"Most commands have a short form with the target and the environment in the command, such as `" + rootName +
+			" restart:server:dev` or `" + rootName + " db connect:dev`. " +
+			"See [Short forms](" + SiteBase + "reference/cli/" + shortFormsPage + "/) for every form and the command that it runs.",
+	)
 	index.heading("Taito CLI 1.x commands")
 	index.markdown(
-		"Other commands, such as `" + rootName + " env apply:dev`, are Taito CLI 1.x commands. Taito passes them to its " +
-			"compatibility runtime, which runs them for projects with a `legacy` section in `taito.yaml` or a `taito-config.sh`. " +
+		"In a project with a `legacy` section in `taito.yaml` or a `taito-config.sh`, a command that is neither a command " +
+			"of these pages nor a short form that expands goes to the compatibility runtime, which runs the Taito CLI 1.x command. " +
+			"In other projects such a command fails with exit status 2 and names the closest command. " +
 			"See [Taito CLI 1.x](" + SiteBase + "legacy/taito-cli-1/).",
 	)
 	pages["index.mdx"] = index.String()
 	pages["global-options.mdx"] = globalOptions(root)
+	pages[shortFormsPage+".mdx"] = shortForms(root)
 
 	return pages, nil
 }
@@ -461,6 +469,22 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 
 	for _, paragraph := range paragraphs(cmd.Long) {
 		p.markdown(helpText(paragraph, argumentNames(cmd)))
+	}
+
+	if short := cmd.Annotations[AnnotationShort]; short != "" {
+		forms := strings.Split(short, "\n")
+
+		for index, form := range forms {
+			forms[index] = "`" + form + "`"
+		}
+
+		p.markdown(
+			"Short form: " + strings.Join(
+				forms,
+				", ",
+			) + ". See [Short forms](" + SiteBase + "reference/cli/" +
+				shortFormsPage + "/).",
+		)
 	}
 
 	switch {
@@ -763,7 +787,7 @@ func globalOptions(root *cobra.Command) string {
 	p.paragraph(
 		"Put global options after the command words, as in `" + rootName + " links --env dev` or " +
 			"`" + rootName + " database connect --env dev database`. They also work before the command words, as in " +
-			"`" + rootName + " --env dev links`; any other option there sends the command to the Taito CLI 1.x compatibility runtime.",
+			"`" + rootName + " --env dev links`. An option of a command does not work there.",
 	)
 	p.paragraph(
 		"`--env` selects an environment of the `environments` section of taito.yaml. Without it, commands run in " +
@@ -803,7 +827,7 @@ func globalOptions(root *cobra.Command) string {
 	p.paragraph(
 		"`--plan` works with the commands that support it, and `--output json` with the commands that have a JSON form; " +
 			"the [command reference](" + SiteBase + "reference/cli/) says which. Other commands reject them with exit status 2. " +
-			"In a Taito CLI 1.x command, `--plan` goes before the command, as in `" + rootName + " --plan env apply:dev`.",
+			"In a Taito CLI 1.x command of the compatibility runtime, `--plan` goes before the command.",
 	)
 	p.heading("Environment variables")
 

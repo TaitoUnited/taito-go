@@ -30,6 +30,8 @@ Status prints whether each service of `cloudRun.targets`, or one target, is read
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go status[:TARGET][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `cloud-run status`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -59,6 +61,8 @@ taito-go cloud-run restart [TARGET]
 Restart creates a new revision of a service, or of every service of `cloudRun.targets`, with the image digest that the service serves now, so that its instances restart without a new deployment. It sets the `TAITO_RESTART_NONCE` environment variable of the service to a new value to force the revision. Every service must be ready, have one container and send all traffic to its latest revision; otherwise restart fails before it changes any service. It does not ask for confirmation.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go restart[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -90,6 +94,8 @@ Logs follows the logs of one service with `gcloud` until Ctrl-C.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go logs[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `cloud-run logs`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -117,6 +123,8 @@ taito-go cloud-run shell TARGET
 Shell opens an SSH session to the revision that serves a service, with `gcloud`. The service must have Cloud Run SSH enabled and serve all traffic from one second-generation, single-container revision.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go shell[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

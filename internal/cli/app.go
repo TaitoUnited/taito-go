@@ -42,6 +42,11 @@ type App struct {
 	plan    bool
 	verbose bool
 
+	// shortFor is the short form that the command line was, and longForm
+	// the command that it stands for and that runs.
+	shortFor string
+	longForm []string
+
 	// targets lists completion candidates for each command that takes a
 	// configured target.
 	targets map[*cobra.Command]func(project.Effective) []string

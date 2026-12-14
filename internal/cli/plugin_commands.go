@@ -11,17 +11,20 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/plugins"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/shortform"
 )
 
 // reservedCommand reports whether the first word of a plugin command is
 // taken by Taito: a Go command, a command group of the Go commands and of
-// Taito CLI 1.x, such as secret, or a short command. Built-in commands
+// Taito CLI 1.x, such as secret, or a short form. Built-in commands
 // win, so such a plugin command is refused.
 func reservedCommand(root *cobra.Command, name string) bool {
 	first, _, _ := strings.Cut(name, " ")
 
-	if _, workload := shortWorkloads[first]; workload || shortGroups[first] != nil ||
-		slices.Contains(shortTasks, first) {
+	if slices.Contains(shortTasks, first) || slices.ContainsFunc(
+		shortform.Forms,
+		func(form shortform.Form) bool { return form.Words()[0] == first },
+	) {
 		return true
 	}
 

@@ -15,7 +15,11 @@ import (
 
 // secretStep is a step that reads the process environment, which the
 // secret steps update, and restores the environment after the test.
-func secretStep(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func secretStep(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
 
 	saved := os.Environ()
@@ -65,15 +69,30 @@ func TestKubernetesStoreUsesTheStoredMethod(t *testing.T) {
 
 	store := step.secretStore("kubectl")
 
-	if value, err := store.read("acme-dev", "app_db.password", ""); err != nil || value != "hunter2" {
+	if value, err := store.read(
+		"acme-dev",
+		"app_db.password",
+		"",
+	); err != nil ||
+		value != "hunter2" {
 		t.Fatalf("literal = %q, %v", value, err)
 	}
 
-	if value, err := store.read("acme-dev", "app-db.cert", ""); err != nil || value != base64.StdEncoding.EncodeToString([]byte("PEM")) {
+	if value, err := store.read(
+		"acme-dev",
+		"app-db.cert",
+		"",
+	); err != nil ||
+		value != base64.StdEncoding.EncodeToString([]byte("PEM")) {
 		t.Fatalf("file = %q, %v", value, err)
 	}
 
-	if value, err := store.read("acme-dev", "app-db.password.METHOD", "manual"); err != nil || value != "manual" {
+	if value, err := store.read(
+		"acme-dev",
+		"app-db.password.METHOD",
+		"manual",
+	); err != nil ||
+		value != "manual" {
 		t.Fatalf("method = %q, %v", value, err)
 	}
 
@@ -117,35 +136,64 @@ func TestGoogleStoreCommands(t *testing.T) {
 		t.Fatalf("file = %q, %v", value, err)
 	}
 
-	if value, err := store.read("dev", "app.cert.METHOD", "manual"); err != nil || value != "" || len(runner.Calls) != 1 {
+	if value, err := store.read(
+		"dev",
+		"app.cert.METHOD",
+		"manual",
+	); err != nil || value != "" ||
+		len(runner.Calls) != 1 {
 		t.Fatalf("method = %q, %v, %q", value, err, runner.Lines())
 	}
 
-	if err := store.delete("dev", "app.cert"); err != nil || runner.Lines()[1] != "gcloud --project=acme secrets delete dev_app_cert --quiet" {
+	if err := store.delete(
+		"dev",
+		"app.cert",
+	); err != nil ||
+		runner.Lines()[1] != "gcloud --project=acme secrets delete dev_app_cert --quiet" {
 		t.Fatalf("delete: %v, %q", err, runner.Lines())
 	}
 
-	step, _, runner = secretStep(t, map[string]string{"taito_provider_secrets_location": "acme", "taito_provider_secrets_mode": "backup"})
+	step, _, runner = secretStep(
+		t,
+		map[string]string{
+			"taito_provider_secrets_location": "acme",
+			"taito_provider_secrets_mode":     "backup",
+		},
+	)
 
-	if err := step.secretStore("gcp").write("dev", "app.password", "random", []byte("x")); err != nil || len(runner.Calls) != 0 {
+	if err := step.secretStore("gcp").
+		write("dev", "app.password", "random", []byte("x")); err != nil ||
+		len(runner.Calls) != 0 {
 		t.Fatalf("backup of a random value: %v, %q", err, runner.Lines())
 	}
 }
 
 func TestAWSStoreFallsBackToDevopsInCI(t *testing.T) {
-	step, _, runner := secretStep(t, map[string]string{"taito_provider_secrets_location": "acme", "taito_mode": "ci", "taito_provider_region": "eu-west-1"})
+	step, _, runner := secretStep(
+		t,
+		map[string]string{
+			"taito_provider_secrets_location": "acme",
+			"taito_mode":                      "ci",
+			"taito_provider_region":           "eu-west-1",
+		},
+	)
 	runner.On("aws", "--region", "eu-west-1", "--profile", "default", "secretsmanager", "get-secret-value", "--secret-id", "/acme/devops/app.token").
 		Returns(`{"SecretString": "shared"}`)
 	runner.On("aws").Fails(254, "ResourceNotFoundException")
 
-	if value, err := step.secretStore("aws-secrets").read("dev", "app.token", ""); err != nil || value != "shared" {
+	if value, err := step.secretStore("aws-secrets").
+		read("dev", "app.token", ""); err != nil ||
+		value != "shared" {
 		t.Fatalf("value = %q, %v, %q", value, err, runner.Lines())
 	}
 }
 
 func TestComposeStoreFiles(t *testing.T) {
 	project := t.TempDir()
-	step, _, _ := secretStep(t, map[string]string{"taito_project_path": project, "taito_env": "local"})
+	step, _, _ := secretStep(
+		t,
+		map[string]string{"taito_project_path": project, "taito_env": "local"},
+	)
 	store := step.secretStore("docker-compose")
 
 	if err := store.write("ns", "app_db.password", "manual", []byte("secret-value")); err != nil {
@@ -153,16 +201,29 @@ func TestComposeStoreFiles(t *testing.T) {
 	}
 
 	for _, path := range []string{"secrets/local/app-db.password", "secrets/changed/local/app-db.password"} {
-		if data, err := os.ReadFile(filepath.Join(project, path)); err != nil || string(data) != "secret-value" {
+		if data, err := os.ReadFile(
+			filepath.Join(project, path),
+		); err != nil ||
+			string(data) != "secret-value" {
 			t.Fatalf("%s = %q, %v", path, data, err)
 		}
 	}
 
-	if value, err := store.read("ns", "app-db.password", "manual"); err != nil || value != "secret-value" {
+	if value, err := store.read(
+		"ns",
+		"app-db.password",
+		"manual",
+	); err != nil ||
+		value != "secret-value" {
 		t.Fatalf("literal = %q, %v", value, err)
 	}
 
-	if value, err := store.read("ns", "app-db.password", "file"); err != nil || value != base64.StdEncoding.EncodeToString([]byte("secret-value")) {
+	if value, err := store.read(
+		"ns",
+		"app-db.password",
+		"file",
+	); err != nil ||
+		value != base64.StdEncoding.EncodeToString([]byte("secret-value")) {
 		t.Fatalf("file = %q, %v", value, err)
 	}
 
@@ -170,7 +231,11 @@ func TestComposeStoreFiles(t *testing.T) {
 		t.Fatalf("missing = %q, %v", value, err)
 	}
 
-	if err := store.delete("ns", "app-db.password"); err != nil || fileExists(filepath.Join(project, "secrets/local/app-db.password")) {
+	if err := store.delete(
+		"ns",
+		"app-db.password",
+	); err != nil ||
+		fileExists(filepath.Join(project, "secrets/local/app-db.password")) {
 		t.Fatalf("delete: %v", err)
 	}
 
@@ -190,16 +255,29 @@ func TestSaveSecretsWritesChangedValues(t *testing.T) {
 	step, output, runner := secretStep(t, map[string]string{
 		"taito_namespace":    "acme-dev",
 		"taito_secret_names": " app.password app.key unchanged.password other.password shared_x.password",
-		"secret_name_0":      "app.password", "secret_namespace_0": "acme-dev", "secret_method_0": "manual",
-		"secret_value_0": "long-enough", "secret_changed_0": "true",
-		"secret_name_1": "app.key", "secret_namespace_1": "acme-dev", "secret_method_1": "file",
-		"secret_value_1": "secret_file:" + file, "secret_changed_1": "true",
-		"secret_name_2": "unchanged.password", "secret_namespace_2": "acme-dev", "secret_method_2": "manual",
-		"secret_value_2": "long-enough",
-		"secret_name_3":  "other.password", "secret_namespace_3": "common", "secret_method_3": "read/common",
-		"secret_changed_3": "true", "secret_value_3": "x",
-		"secret_name_4": "shared_x.password", "secret_namespace_4": "acme-dev", "secret_method_4": "copy/devops",
-		"secret_changed_4": "true",
+		"secret_name_0":      "app.password",
+		"secret_namespace_0": "acme-dev",
+		"secret_method_0":    "manual",
+		"secret_value_0":     "long-enough",
+		"secret_changed_0":   "true",
+		"secret_name_1":      "app.key",
+		"secret_namespace_1": "acme-dev",
+		"secret_method_1":    "file",
+		"secret_value_1":     "secret_file:" + file,
+		"secret_changed_1":   "true",
+		"secret_name_2":      "unchanged.password",
+		"secret_namespace_2": "acme-dev",
+		"secret_method_2":    "manual",
+		"secret_value_2":     "long-enough",
+		"secret_name_3":      "other.password",
+		"secret_namespace_3": "common",
+		"secret_method_3":    "read/common",
+		"secret_changed_3":   "true",
+		"secret_value_3":     "x",
+		"secret_name_4":      "shared_x.password",
+		"secret_namespace_4": "acme-dev",
+		"secret_method_4":    "copy/devops",
+		"secret_changed_4":   "true",
 	})
 	runner.On("kubectl", "--context", "acme-dev", "--namespace", "devops", "get", "secret").
 		Returns(kubeSecretJSON(map[string]string{"password": "copied-value", "password.METHOD": "random"}))
@@ -218,12 +296,19 @@ func TestSaveSecretsWritesChangedValues(t *testing.T) {
 
 	encoded := base64.StdEncoding.EncodeToString
 
-	if all := strings.Join(writes, "\n"); len(writes) != 3 || !strings.Contains(all, encoded([]byte("long-enough"))) ||
-		!strings.Contains(all, encoded([]byte("{}"))) || !strings.Contains(all, `"password":"`+encoded([]byte("copied-value"))) {
+	if all := strings.Join(
+		writes,
+		"\n",
+	); len(writes) != 3 || !strings.Contains(all, encoded([]byte("long-enough"))) ||
+		!strings.Contains(all, encoded([]byte("{}"))) ||
+		!strings.Contains(all, `"password":"`+encoded([]byte("copied-value"))) {
 		t.Fatalf("writes %q", writes)
 	}
 
-	if !strings.Contains(output.String(), "Secret name 'shared_x.password' contains an underscore") {
+	if !strings.Contains(
+		output.String(),
+		"Secret name 'shared_x.password' contains an underscore",
+	) {
 		t.Fatalf("output %q", output.String())
 	}
 
@@ -232,7 +317,13 @@ func TestSaveSecretsWritesChangedValues(t *testing.T) {
 		"secret_method_0": "manual", "secret_value_0": "1234567",
 	})
 
-	if err := step.saveSecrets(step.secretStore("kubectl"), false); !errors.Is(err, ExitStatus(1)) ||
+	if err := step.saveSecrets(
+		step.secretStore("kubectl"),
+		false,
+	); !errors.Is(
+		err,
+		ExitStatus(1),
+	) ||
 		output.String() != "ERROR: secret dev/short too short or not set\n" {
 		t.Fatalf("short: %v, %q", err, output.String())
 	}
@@ -247,17 +338,29 @@ func TestExportSecretsSetsAndSavesValues(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := os.WriteFile(filepath.Join(project, "secrets", "dev", name), []byte(value), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(project, "secrets", "dev", name),
+			[]byte(value),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	step, output, _ := secretStep(t, map[string]string{
-		"taito_project_path": project, "taito_env": "dev", "taito_tmp_secrets_dir": secrets, "taito_mode": "ci",
-		"taito_secret_names": "app.password app.ca app.missing",
-		"secret_name_0":      "app.password", "secret_namespace_0": "dev", "secret_method_0": "manual",
-		"secret_name_1": "app.ca", "secret_namespace_1": "dev",
-		"secret_name_2": "app.missing", "secret_namespace_2": "dev", "secret_method_2": "manual",
+		"taito_project_path":    project,
+		"taito_env":             "dev",
+		"taito_tmp_secrets_dir": secrets,
+		"taito_mode":            "ci",
+		"taito_secret_names":    "app.password app.ca app.missing",
+		"secret_name_0":         "app.password",
+		"secret_namespace_0":    "dev",
+		"secret_method_0":       "manual",
+		"secret_name_1":         "app.ca",
+		"secret_namespace_1":    "dev",
+		"secret_name_2":         "app.missing",
+		"secret_namespace_2":    "dev",
+		"secret_method_2":       "manual",
 	})
 
 	var errorOutput bytes.Buffer
@@ -265,7 +368,12 @@ func TestExportSecretsSetsAndSavesValues(t *testing.T) {
 	step.streams.Stderr = &errorOutput
 	set := map[string]string{}
 
-	if err := step.exportSecrets(step.secretStore("docker-compose"), true, "app", func(name, value string) { set[name] = value }); err != nil {
+	if err := step.exportSecrets(
+		step.secretStore("docker-compose"),
+		true,
+		"app",
+		func(name, value string) { set[name] = value },
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -291,7 +399,10 @@ func TestExportSecretsSetsAndSavesValues(t *testing.T) {
 		t.Fatalf("ca file %q, %v", data, err)
 	}
 
-	if !strings.Contains(errorOutput.String(), "Secret method not set for app.ca. Using 'file' as method.") ||
+	if !strings.Contains(
+		errorOutput.String(),
+		"Secret method not set for app.ca. Using 'file' as method.",
+	) ||
 		!strings.Contains(output.String(), "Saving secret to "+caFile) {
 		t.Fatalf("stdout %q stderr %q", output.String(), errorOutput.String())
 	}
@@ -341,24 +452,41 @@ func TestFetchSecretsSetsTheValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(project, "secrets", "dev", "app-db.password"), []byte("it's secret"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(project, "secrets", "dev", "app-db.password"),
+		[]byte("it's secret"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Chdir(project)
 	step, out, _ := secretStep(t, map[string]string{
-		"taito_project_path": project, "taito_env": "dev", "taito_mode": "local", "taito_command": "db-details",
-		"taito_command_requires_secrets": "true", "taito_tmp_secrets_dir": filepath.Join(project, "tmp", "secrets", "dev"),
-		"taito_quiet": "true", "taito_secret_names": "app-db.password",
-		"secret_name_0": "app-db.password", "secret_namespace_0": "dev", "secret_method_0": "manual",
+		"taito_project_path":             project,
+		"taito_env":                      "dev",
+		"taito_mode":                     "local",
+		"taito_command":                  "db-details",
+		"taito_command_requires_secrets": "true",
+		"taito_tmp_secrets_dir":          filepath.Join(project, "tmp", "secrets", "dev"),
+		"taito_quiet":                    "true",
+		"taito_secret_names":             "app-db.password",
+		"secret_name_0":                  "app-db.password",
+		"secret_namespace_0":             "dev",
+		"secret_method_0":                "manual",
 	})
 	values := map[string]string{}
 
-	if err := step.fetchSecrets("docker-compose", false, false, func(name, value string) { values[name] = value }); err != nil {
+	if err := step.fetchSecrets(
+		"docker-compose",
+		false,
+		false,
+		func(name, value string) { values[name] = value },
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if values["secret_value_app_db_password"] != "it's secret" || values["taito_secrets_retrieved"] != "true" ||
+	if values["secret_value_app_db_password"] != "it's secret" ||
+		values["taito_secrets_retrieved"] != "true" ||
 		!strings.Contains(out.String(), "Getting secrets from ./secrets/dev for database access") {
 		t.Fatalf("values %q, output %q", values, out.String())
 	}
@@ -373,7 +501,16 @@ func TestComposeHookRemovesCopiesAfterTheCommand(t *testing.T) {
 		}
 	}
 
-	step, _, _ := secretStep(t, map[string]string{"taito_project_path": project, "taito_env": "dev", "taito_mode": "local", "taito_command": "status"}, "arg")
+	step, _, _ := secretStep(
+		t,
+		map[string]string{
+			"taito_project_path": project,
+			"taito_env":          "dev",
+			"taito_mode":         "local",
+			"taito_command":      "status",
+		},
+		"arg",
+	)
 
 	var nextArgs []string
 
@@ -391,7 +528,8 @@ func TestComposeHookRemovesCopiesAfterTheCommand(t *testing.T) {
 		t.Fatalf("hook: %v, %q", err, nextArgs)
 	}
 
-	if fileExists(filepath.Join(project, "secrets/dev")) || fileExists(filepath.Join(project, "secrets/changed/dev")) {
+	if fileExists(filepath.Join(project, "secrets/dev")) ||
+		fileExists(filepath.Join(project, "secrets/changed/dev")) {
 		t.Fatal("kept the secret copies")
 	}
 }
@@ -399,7 +537,9 @@ func TestComposeHookRemovesCopiesAfterTheCommand(t *testing.T) {
 func TestExportStepUsesUpItsArguments(t *testing.T) {
 	project := t.TempDir()
 	step, output, _ := secretStep(t, map[string]string{
-		"taito_project_path": project, "taito_env": "dev", "taito_tmp_secrets_dir": filepath.Join(project, "tmp"),
+		"taito_project_path":    project,
+		"taito_env":             "dev",
+		"taito_tmp_secrets_dir": filepath.Join(project, "tmp"),
 	}, "db", "api")
 	called := false
 	step.next = func(args []string) error {
@@ -407,7 +547,13 @@ func TestExportStepUsesUpItsArguments(t *testing.T) {
 		return nil
 	}
 
-	if err := exportSecretsStep("docker-compose", 0)(step); !errors.Is(err, errStopChain) || !called {
+	if err := exportSecretsStep(
+		"docker-compose",
+		0,
+	)(
+		step,
+	); !errors.Is(err, errStopChain) ||
+		!called {
 		t.Fatalf("export: %v, %v", err, called)
 	}
 
@@ -417,9 +563,21 @@ func TestExportStepUsesUpItsArguments(t *testing.T) {
 }
 
 func TestSecretStepsFollowTheConfiguration(t *testing.T) {
-	step, _, _ := secretStep(t, map[string]string{"taito_provider_secrets_location": "acme", "taito_provider_secrets_mode": "backup"})
+	step, _, _ := secretStep(
+		t,
+		map[string]string{
+			"taito_provider_secrets_location": "acme",
+			"taito_provider_secrets_mode":     "backup",
+		},
+	)
 
-	if deleteStep("gcp-secrets", "gcp", 60, "Delete ${taito_namespace}", secretsLocated|secretsPrimary).Applies(step) {
+	if deleteStep(
+		"gcp-secrets",
+		"gcp",
+		60,
+		"Delete ${taito_namespace}",
+		secretsLocated|secretsPrimary,
+	).Applies(step) {
 		t.Fatal("deletes from a backup store")
 	}
 
@@ -436,14 +594,33 @@ func TestSecretStepsFollowTheConfiguration(t *testing.T) {
 	step, _, runner := secretStep(t, map[string]string{"taito_secret_names": "a"})
 	runner.On("/bin/bash").Fails(1, "")
 
-	if err := deleteSecretsStep("docker-compose", "Delete ${taito_namespace}", 0)(step); !errors.Is(err, ExitStatus(1)) {
+	if err := deleteSecretsStep(
+		"docker-compose",
+		"Delete ${taito_namespace}",
+		0,
+	)(
+		step,
+	); !errors.Is(
+		err,
+		ExitStatus(1),
+	) {
 		t.Fatalf("missing namespace: %v", err)
 	}
 
-	step, _, runner = secretStep(t, map[string]string{"taito_namespace": "dev", "taito_secret_names": "a"})
+	step, _, runner = secretStep(
+		t,
+		map[string]string{"taito_namespace": "dev", "taito_secret_names": "a"},
+	)
 	runner.On("/bin/bash").Fails(1, "")
 
-	if err := deleteSecretsStep("docker-compose", "Delete ${taito_namespace}", 0)(step); err != nil || len(runner.Calls) != 1 ||
+	if err := deleteSecretsStep(
+		"docker-compose",
+		"Delete ${taito_namespace}",
+		0,
+	)(
+		step,
+	); err != nil ||
+		len(runner.Calls) != 1 ||
 		runner.Calls[0].Arguments[4] != "Delete dev" {
 		t.Fatalf("declined: %v, %q", err, runner.Lines())
 	}
@@ -456,20 +633,32 @@ func TestShowSecretsPrintsOrSavesValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(project, "secrets", "local", "app.password"), []byte("local-secret"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(project, "secrets", "local", "app.password"),
+		[]byte("local-secret"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Chdir(project)
 
-	if err := os.WriteFile("docker-compose.yaml", []byte("services:\n  DB_PASSWORD: x\n  image: y\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		"docker-compose.yaml",
+		[]byte("services:\n  DB_PASSWORD: x\n  image: y\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	env := map[string]string{
-		"taito_project_path": project, "taito_env": "local", "taito_secret_names": "app.password",
+		"taito_project_path":    project,
+		"taito_env":             "local",
+		"taito_secret_names":    "app.password",
 		"taito_tmp_secrets_dir": filepath.Join(project, "tmp", "secrets", "local"),
-		"secret_name_0":         "app.password", "secret_namespace_0": "local", "secret_method_0": "manual",
+		"secret_name_0":         "app.password",
+		"secret_namespace_0":    "local",
+		"secret_method_0":       "manual",
 	}
 	step, output, _ := secretStep(t, env)
 

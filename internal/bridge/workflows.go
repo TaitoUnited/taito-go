@@ -23,8 +23,16 @@ type commandStep struct {
 }
 
 // newStep is a main step of command.
-func newStep(command, plugin, name string, order int, description string, run nativeHandler) commandStep {
-	return commandStep{command, goStep{Plugin: plugin, Name: name, Order: order, Description: description, Run: run}}
+func newStep(
+	command, plugin, name string,
+	order int,
+	description string,
+	run nativeHandler,
+) commandStep {
+	return commandStep{
+		command,
+		goStep{Plugin: plugin, Name: name, Order: order, Description: description, Run: run},
+	}
 }
 
 // when makes the step apply only when applies reports true.

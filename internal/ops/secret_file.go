@@ -30,9 +30,18 @@ func SecretFile(config project.Effective, alias string) (path string, ok bool, e
 // secretFilePath resolves the file of a file store against the project
 // root, and fails when it, or the part of it that exists, leads outside
 // the root through a symbolic link.
-func secretFilePath(config project.Effective, alias string, file *project.FileSecret) (string, error) {
+func secretFilePath(
+	config project.Effective,
+	alias string,
+	file *project.FileSecret,
+) (string, error) {
 	path := filepath.Join(config.Directory, filepath.FromSlash(file.Path))
-	outside := fmt.Errorf("secret %q: file %s is outside the project %s", alias, file.Path, config.Directory)
+	outside := fmt.Errorf(
+		"secret %q: file %s is outside the project %s",
+		alias,
+		file.Path,
+		config.Directory,
+	)
 
 	if !filepath.IsLocal(filepath.FromSlash(file.Path)) {
 		return "", outside
@@ -92,7 +101,11 @@ func relativeSecretFile(config project.Effective, path string) string {
 
 // readSecretFile reads the file of a file store; found is false when the
 // file does not exist.
-func (providers Providers) readSecretFile(config project.Effective, alias string, file *project.FileSecret) ([]byte, bool, error) {
+func (providers Providers) readSecretFile(
+	config project.Effective,
+	alias string,
+	file *project.FileSecret,
+) ([]byte, bool, error) {
 	path, err := secretFilePath(config, alias, file)
 
 	if err != nil {
@@ -116,7 +129,13 @@ func (providers Providers) readSecretFile(config project.Effective, alias string
 // writeSecretFile replaces the file of a file store, readable by the user
 // only, in a directory that only the user may enter when Taito creates it.
 // Without create the file must exist.
-func (providers Providers) writeSecretFile(config project.Effective, alias string, file *project.FileSecret, value []byte, create bool) error {
+func (providers Providers) writeSecretFile(
+	config project.Effective,
+	alias string,
+	file *project.FileSecret,
+	value []byte,
+	create bool,
+) error {
 	path, err := secretFilePath(config, alias, file)
 
 	if err != nil {
@@ -125,7 +144,11 @@ func (providers Providers) writeSecretFile(config project.Effective, alias strin
 
 	if !create {
 		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("secret %q has no file at %s; pass --create to create it", alias, relativeSecretFile(config, path))
+			return fmt.Errorf(
+				"secret %q has no file at %s; pass --create to create it",
+				alias,
+				relativeSecretFile(config, path),
+			)
 		}
 	}
 

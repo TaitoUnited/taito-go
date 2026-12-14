@@ -49,8 +49,15 @@ func testContainer(t *testing.T, runner Runner) (Container, string, string) {
 		Network:    func() string { return HostNetwork },
 		RunOptions: []string{"--memory", "1g"},
 		Home:       home,
-		Environ:    []string{"KUBECONFIG=/k", "PGPASSWORD=p", "PATH=/bin", "EDITOR=vi", "TF_VAR_a=1"},
-		UID:        501, GID: 20,
+		Environ: []string{
+			"KUBECONFIG=/k",
+			"PGPASSWORD=p",
+			"PATH=/bin",
+			"EDITOR=vi",
+			"TF_VAR_a=1",
+		},
+		UID: 501,
+		GID: 20,
 	}, home, project
 }
 
@@ -68,14 +75,47 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 	}
 
 	want := []string{
-		"docker", "run", "--rm", "--init", "--pull", "never", "--interactive", "--tty", "--user", "501:20",
-		"--env", "HOME=" + home, "--tmpfs", home + ":exec,mode=1777",
-		"--volume", filepath.Join(home, ".config/gcloud") + ":" + filepath.Join(home, ".config/gcloud"),
-		"--volume", filepath.Join(home, ".kube") + ":" + filepath.Join(home, ".kube"),
-		"--volume", project + ":" + project,
-		"--env", "KUBECONFIG", "--env", "PGPASSWORD", "--env", "TF_DATA_DIR", "--env", "TF_VAR_a", "--env", "TOKEN",
-		"--network", "host", "--memory", "1g",
-		"--workdir", filepath.Join(project, "infra"), "--entrypoint", "terraform", "tools:1", "plan", "-input=false",
+		"docker",
+		"run",
+		"--rm",
+		"--init",
+		"--pull",
+		"never",
+		"--interactive",
+		"--tty",
+		"--user",
+		"501:20",
+		"--env",
+		"HOME=" + home,
+		"--tmpfs",
+		home + ":exec,mode=1777",
+		"--volume",
+		filepath.Join(home, ".config/gcloud") + ":" + filepath.Join(home, ".config/gcloud"),
+		"--volume",
+		filepath.Join(home, ".kube") + ":" + filepath.Join(home, ".kube"),
+		"--volume",
+		project + ":" + project,
+		"--env",
+		"KUBECONFIG",
+		"--env",
+		"PGPASSWORD",
+		"--env",
+		"TF_DATA_DIR",
+		"--env",
+		"TF_VAR_a",
+		"--env",
+		"TOKEN",
+		"--network",
+		"host",
+		"--memory",
+		"1g",
+		"--workdir",
+		filepath.Join(project, "infra"),
+		"--entrypoint",
+		"terraform",
+		"tools:1",
+		"plan",
+		"-input=false",
 	}
 
 	if !slices.Equal(wrapped.Arguments, want) {
@@ -84,8 +124,11 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 
 	// The values stay in the environment of the docker client, and the
 	// summary still names the tool.
-	if !slices.Equal(wrapped.Secrets, command.Secrets) || !slices.Equal(wrapped.Environment, command.Environment) ||
-		wrapped.Directory != command.Directory || Summary(wrapped) != "terraform plan" || strings.Contains(wrapped.String(), "secret") {
+	if !slices.Equal(wrapped.Secrets, command.Secrets) ||
+		!slices.Equal(wrapped.Environment, command.Environment) ||
+		wrapped.Directory != command.Directory ||
+		Summary(wrapped) != "terraform plan" ||
+		strings.Contains(wrapped.String(), "secret") {
 		t.Errorf("wrapped command: %+v", wrapped)
 	}
 
@@ -94,8 +137,10 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 	elsewhere := t.TempDir()
 	wrapped, err = container.Wrap(New(elsewhere, "psql", "-c", "select 1"), false, false)
 
-	if err != nil || slices.Contains(wrapped.Arguments, "--interactive") || slices.Contains(wrapped.Arguments, "--tty") ||
-		!slices.Contains(wrapped.Arguments, elsewhere+":"+elsewhere) || !slices.Contains(wrapped.Arguments, project+":"+project) {
+	if err != nil || slices.Contains(wrapped.Arguments, "--interactive") ||
+		slices.Contains(wrapped.Arguments, "--tty") ||
+		!slices.Contains(wrapped.Arguments, elsewhere+":"+elsewhere) ||
+		!slices.Contains(wrapped.Arguments, project+":"+project) {
 		t.Errorf("psql outside the project: %v, %q", err, wrapped.Arguments)
 	}
 }
@@ -122,19 +167,32 @@ func TestContainerSequenceGivesInputToTheLastCommand(t *testing.T) {
 	container, _, _ := testContainer(t, record)
 	commands := []Command{New("", "terraform", "init"), New("", "terraform", "apply")}
 
-	if err := RunAll(t.Context(), container, commands, IO{Stdin: strings.NewReader("yes\n"), Stdout: io.Discard}); err != nil {
+	if err := RunAll(
+		t.Context(),
+		container,
+		commands,
+		IO{Stdin: strings.NewReader("yes\n"), Stdout: io.Discard},
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if len(record.commands) != 2 || slices.Contains(record.commands[0].Arguments, "--interactive") ||
-		!slices.Contains(record.commands[1].Arguments, "--interactive") || !slices.Equal(record.input, []bool{false, true}) {
+	if len(record.commands) != 2 ||
+		slices.Contains(record.commands[0].Arguments, "--interactive") ||
+		!slices.Contains(record.commands[1].Arguments, "--interactive") ||
+		!slices.Equal(record.input, []bool{false, true}) {
 		t.Errorf("commands: %q, input %v", record.commands, record.input)
 	}
 
 	// On the host every command inherits the input, as before.
 	record = &recorder{}
 
-	if err := RunAll(t.Context(), record, commands, IO{Stdin: strings.NewReader("yes\n")}); err != nil || !slices.Equal(record.input, []bool{true, true}) {
+	if err := RunAll(
+		t.Context(),
+		record,
+		commands,
+		IO{Stdin: strings.NewReader("yes\n")},
+	); err != nil ||
+		!slices.Equal(record.input, []bool{true, true}) {
 		t.Errorf("host sequence: %v, input %v", err, record.input)
 	}
 }
@@ -155,7 +213,14 @@ func volumes(command Command) []string {
 func TestContainerMountsTheFilesOfACommand(t *testing.T) {
 	container, home, project := testContainer(t, nil)
 	outside := t.TempDir()
-	dump, kubeconfig := filepath.Join(outside, "dumps", "old.sql"), filepath.Join(outside, "kubeconfig")
+	dump, kubeconfig := filepath.Join(
+		outside,
+		"dumps",
+		"old.sql",
+	), filepath.Join(
+		outside,
+		"kubeconfig",
+	)
 
 	for _, path := range []string{dump, kubeconfig, filepath.Join(project, "in.sql"), filepath.Join(home, ".kube", "config")} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -167,12 +232,37 @@ func TestContainerMountsTheFilesOfACommand(t *testing.T) {
 		}
 	}
 
-	container.Environ = []string{"KUBECONFIG=" + kubeconfig + string(os.PathListSeparator) + filepath.Join(home, ".kube", "config"), "PGSSLROOTCERT=/missing/ca.pem"}
+	container.Environ = []string{
+		"KUBECONFIG=" + kubeconfig + string(
+			os.PathListSeparator,
+		) + filepath.Join(
+			home,
+			".kube",
+			"config",
+		),
+		"PGSSLROOTCERT=/missing/ca.pem",
+	}
 	container.Passwd = filepath.Join(outside, "passwd")
 	target := filepath.Join(outside, "new", "out.sql")
 
-	wrapped, err := container.Wrap(New(project, "psql", "--file", dump, "--output="+filepath.Join(outside, "dumps", "new.sql"), "-f", "in.sql",
-		"--log-file", target, "/bin/sh", "/", "https://example.com/a"), false, false)
+	wrapped, err := container.Wrap(
+		New(
+			project,
+			"psql",
+			"--file",
+			dump,
+			"--output="+filepath.Join(outside, "dumps", "new.sql"),
+			"-f",
+			"in.sql",
+			"--log-file",
+			target,
+			"/bin/sh",
+			"/",
+			"https://example.com/a",
+		),
+		false,
+		false,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +287,11 @@ func TestContainerMountsTheFilesOfACommand(t *testing.T) {
 	}
 
 	// What follows -- of kubectl is a command for the pod.
-	wrapped, err = container.Wrap(New(project, "kubectl", "exec", "web", "--", "cat", dump), false, false)
+	wrapped, err = container.Wrap(
+		New(project, "kubectl", "exec", "web", "--", "cat", dump),
+		false,
+		false,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -271,7 +365,16 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 	container.Network = func() string { return "bridge" }
 	container.Environ = []string{"PGHOST=localhost", "NO_PROXY=localhost,127.0.0.1"}
 
-	command := New(project, "psql", "--host", "127.0.0.1", "--port=5432", "postgres://app@localhost:6000/db", "--command", "SELECT 'localhost'")
+	command := New(
+		project,
+		"psql",
+		"--host",
+		"127.0.0.1",
+		"--port=5432",
+		"postgres://app@localhost:6000/db",
+		"--command",
+		"SELECT 'localhost'",
+	)
 	command.Environment = []string{"MYSQL_HOST=127.0.0.1"}
 	command.Secrets = []string{"DATABASE_URL=postgres://app:secret@127.0.0.1/db"}
 
@@ -296,8 +399,10 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 	// The changed settings reach the docker client as secrets, after those
 	// of the command, and never show.
 	secrets := []string{
-		"DATABASE_URL=postgres://app:secret@127.0.0.1/db", "DATABASE_URL=postgres://app:secret@host.docker.internal/db",
-		"MYSQL_HOST=host.docker.internal", "PGHOST=host.docker.internal",
+		"DATABASE_URL=postgres://app:secret@127.0.0.1/db",
+		"DATABASE_URL=postgres://app:secret@host.docker.internal/db",
+		"MYSQL_HOST=host.docker.internal",
+		"PGHOST=host.docker.internal",
 	}
 
 	if !slices.Equal(wrapped.Secrets, secrets) || strings.Contains(wrapped.String(), "secret@") {
@@ -327,7 +432,9 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := strings.Join(wrapped.Arguments, " "); !strings.HasSuffix(got, test.want) || !strings.Contains(got, " --name taito-") {
+		got := strings.Join(wrapped.Arguments, " ")
+
+		if !strings.HasSuffix(got, test.want) || !strings.Contains(got, " --name taito-") {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, test.want)
 		}
 	}
@@ -341,7 +448,11 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := strings.Join(wrapped.Arguments, " "); strings.Contains(got, HostAlias) || !strings.Contains(got, "--host 127.0.0.1") {
+	if got := strings.Join(
+		wrapped.Arguments,
+		" ",
+	); strings.Contains(got, HostAlias) ||
+		!strings.Contains(got, "--host 127.0.0.1") {
 		t.Errorf("the host network: %s", got)
 	}
 }
@@ -352,7 +463,10 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 func TestContainerPassesBridgedSettingsByName(t *testing.T) {
 	container, _, project := testContainer(t, nil)
 	container.Network = func() string { return "bridge" }
-	container.Environ = []string{"HTTPS_PROXY=http://user:pw@127.0.0.1:3128", "TF_VAR_database_url=postgres://app:stale@localhost/db"}
+	container.Environ = []string{
+		"HTTPS_PROXY=http://user:pw@127.0.0.1:3128",
+		"TF_VAR_database_url=postgres://app:stale@localhost/db",
+	}
 
 	command := New(project, "terraform", "plan")
 	command.Secrets = []string{"TF_VAR_database_url=postgres://app:fresh@localhost/db"}
@@ -366,8 +480,14 @@ func TestContainerPassesBridgedSettingsByName(t *testing.T) {
 
 	got := strings.Join(wrapped.Arguments, " ")
 
-	if !strings.Contains(got, "--env HTTPS_PROXY --env TF_VAR_cache --env TF_VAR_database_url --network bridge ") ||
-		strings.Contains(got, "pw@") || strings.Contains(got, "stale") || strings.Contains(got, "fresh") || strings.Contains(wrapped.String(), "pw@") {
+	if !strings.Contains(
+		got,
+		"--env HTTPS_PROXY --env TF_VAR_cache --env TF_VAR_database_url --network bridge ",
+	) ||
+		strings.Contains(got, "pw@") ||
+		strings.Contains(got, "stale") ||
+		strings.Contains(got, "fresh") ||
+		strings.Contains(wrapped.String(), "pw@") {
 		t.Errorf("arguments: %s\ncommand: %s", got, wrapped.String())
 	}
 
@@ -421,7 +541,10 @@ func TestContainerKeepsTheLoopbackHostsOfOtherComputers(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := wrapped.Arguments[slices.Index(wrapped.Arguments, "tools:1")+1:]; !slices.Equal(got, test.want) {
+		if got := wrapped.Arguments[slices.Index(wrapped.Arguments, "tools:1")+1:]; !slices.Equal(
+			got,
+			test.want,
+		) {
 			t.Errorf("%q:\n got %q\nwant %q", test.argv, got, test.want)
 		}
 	}
@@ -437,7 +560,8 @@ func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
 		found := 0
 
 		for index, argument := range command.Arguments {
-			if (argument == "--tmpfs" || argument == "--volume") && strings.HasPrefix(command.Arguments[index+1], target+":") {
+			if (argument == "--tmpfs" || argument == "--volume") &&
+				strings.HasPrefix(command.Arguments[index+1], target+":") {
 				found++
 			}
 		}
@@ -449,7 +573,10 @@ func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
 	wrapped, err := container.Wrap(New(home, "psql", "-f", "in.sql"), false, false)
 
 	if err != nil || count(wrapped, home) != 1 || slices.Contains(wrapped.Arguments, "--tmpfs") ||
-		!slices.Contains(wrapped.Arguments, home+":"+home) || !slices.Contains(wrapped.Arguments, "HOME="+home) {
+		!slices.Contains(
+			wrapped.Arguments,
+			home+":"+home,
+		) || !slices.Contains(wrapped.Arguments, "HOME="+home) {
 		t.Errorf("in the home directory: %v, %q", err, wrapped.Arguments)
 	}
 
@@ -476,10 +603,18 @@ func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wrapped, err = container.Wrap(New(elsewhere, "pg_dump", "-f", existing, filepath.Join(home, "dumps", "new.sql")), false, false)
+	wrapped, err = container.Wrap(
+		New(elsewhere, "pg_dump", "-f", existing, filepath.Join(home, "dumps", "new.sql")),
+		false,
+		false,
+	)
 
-	if err != nil || count(wrapped, home) != 1 || !slices.Contains(wrapped.Arguments, existing+":"+existing) ||
-		!slices.Contains(wrapped.Arguments, filepath.Join(home, "dumps")+":"+filepath.Join(home, "dumps")) {
+	if err != nil || count(wrapped, home) != 1 ||
+		!slices.Contains(wrapped.Arguments, existing+":"+existing) ||
+		!slices.Contains(
+			wrapped.Arguments,
+			filepath.Join(home, "dumps")+":"+filepath.Join(home, "dumps"),
+		) {
 		t.Errorf("files in the home directory: %v, %q", err, wrapped.Arguments)
 	}
 }
@@ -498,7 +633,9 @@ func TestContainerMountsTheCredentialsOfEachTool(t *testing.T) {
 	path := func(name string) string { return filepath.Join(home, name) + ":" + filepath.Join(home, name) }
 
 	// With --gcloud-auth the proxy runs gcloud, which writes its directory.
-	if got := credentialsOf([]string{"cloud-sql-proxy", "--gcloud-auth", "p:r:i"}); len(got) != 1 || got[0] != (credential{".config/gcloud", false}) {
+	got := credentialsOf([]string{"cloud-sql-proxy", "--gcloud-auth", "p:r:i"})
+
+	if len(got) != 1 || got[0] != (credential{".config/gcloud", false}) {
 		t.Errorf("proxy with --gcloud-auth: %v", got)
 	}
 
@@ -524,7 +661,12 @@ func TestContainerMountsTheCredentialsOfEachTool(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := slices.DeleteFunc(volumes(wrapped), func(volume string) bool { return !strings.HasPrefix(volume, home+"/") }); !slices.Equal(got, want) {
+		got := slices.DeleteFunc(
+			volumes(wrapped),
+			func(volume string) bool { return !strings.HasPrefix(volume, home+"/") },
+		)
+
+		if !slices.Equal(got, want) {
 			t.Errorf("%s:\n got %q\nwant %q", program, got, want)
 		}
 
@@ -541,7 +683,10 @@ func TestContainerMountsTheCredentialsOfEachTool(t *testing.T) {
 		}
 	}
 
-	if got := credentialsOf([]string{"other"}); len(got) != len(credentialDirectories) || slices.ContainsFunc(got, func(c credential) bool { return c.readOnly }) {
+	if got := credentialsOf(
+		[]string{"other"},
+	); len(got) != len(credentialDirectories) ||
+		slices.ContainsFunc(got, func(c credential) bool { return c.readOnly }) {
 		t.Errorf("credentials of another program: %v", got)
 	}
 }
@@ -560,7 +705,8 @@ func TestContainerNamesAProxy(t *testing.T) {
 
 		index := slices.Index(wrapped.Arguments, "--name")
 
-		if index < 0 || !strings.HasPrefix(wrapped.Arguments[index+1], "taito-"+argv[0]+"-") || wrapped.containerName != wrapped.Arguments[index+1] {
+		if index < 0 || !strings.HasPrefix(wrapped.Arguments[index+1], "taito-"+argv[0]+"-") ||
+			wrapped.containerName != wrapped.Arguments[index+1] {
 			t.Errorf("%q: %q", argv, wrapped.Arguments)
 		}
 
@@ -572,7 +718,12 @@ func TestContainerNamesAProxy(t *testing.T) {
 		}
 	}
 
-	if wrapped, err := container.Wrap(New(project, "psql", "-c", "select 1"), false, false); err != nil || slices.Contains(wrapped.Arguments, "--name") {
+	if wrapped, err := container.Wrap(
+		New(project, "psql", "-c", "select 1"),
+		false,
+		false,
+	); err != nil ||
+		slices.Contains(wrapped.Arguments, "--name") {
 		t.Errorf("psql: %v, %q", err, wrapped.Arguments)
 	}
 }
@@ -592,11 +743,21 @@ func TestContainerPreparesTheImage(t *testing.T) {
 		return nil
 	}
 
-	if err := container.Run(t.Context(), New(project, "git", "status"), IO{}); err != nil || len(prepared) != 0 {
+	if err := container.Run(
+		t.Context(),
+		New(project, "git", "status"),
+		IO{},
+	); err != nil ||
+		len(prepared) != 0 {
 		t.Fatalf("host command: %v, prepared %q", err, prepared)
 	}
 
-	if _, err := container.Output(t.Context(), New(project, "psql", "-c", "select 1"), nil); err != nil || !slices.Equal(prepared, []string{"tools:1"}) {
+	if _, err := container.Output(
+		t.Context(),
+		New(project, "psql", "-c", "select 1"),
+		nil,
+	); err != nil ||
+		!slices.Equal(prepared, []string{"tools:1"}) {
 		t.Fatalf("psql: %v, prepared %q", err, prepared)
 	}
 
@@ -606,7 +767,12 @@ func TestContainerPreparesTheImage(t *testing.T) {
 		t.Errorf("run: %v", err)
 	}
 
-	if _, err := container.Background(New(project, "cloud-sql-proxy", "--port", "5001", "p:r:i")); !errors.Is(err, failure) {
+	if _, err := container.Background(
+		New(project, "cloud-sql-proxy", "--port", "5001", "p:r:i"),
+	); !errors.Is(
+		err,
+		failure,
+	) {
 		t.Errorf("background: %v", err)
 	}
 
@@ -628,7 +794,12 @@ func TestContainerRefusesAnImageThatIsAnOption(t *testing.T) {
 			return nil
 		}
 
-		if _, err := container.Wrap(New(project, "psql"), false, false); err == nil || !strings.Contains(err.Error(), "invalid tools image") {
+		if _, err := container.Wrap(
+			New(project, "psql"),
+			false,
+			false,
+		); err == nil ||
+			!strings.Contains(err.Error(), "invalid tools image") {
 			t.Errorf("image %q: Wrap error %v", image, err)
 		}
 

@@ -51,7 +51,13 @@ func invokeBake(t *testing.T, args ...string) result {
 	var stdout, stderr bytes.Buffer
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -64,13 +70,15 @@ func TestImageBakePassesTheTagInTheBakeVariable(t *testing.T) {
 		t.Fatal(out.err)
 	}
 
-	if len(out.runner.Calls) != 1 || !slices.Contains(out.runner.Calls[0].Environment, "TAG=1.4.2") {
+	if len(out.runner.Calls) != 1 ||
+		!slices.Contains(out.runner.Calls[0].Environment, "TAG=1.4.2") {
 		t.Fatalf("calls: %v", out.runner.Calls)
 	}
 
 	plan := invokeBake(t, "image", "bake", "--plan", "--image-tag", "1.4.2", "web")
 
-	if plan.err != nil || len(plan.runner.Calls) != 0 || !strings.Contains(plan.stdout, "TAG=1.4.2 docker buildx bake -f ") {
+	if plan.err != nil || len(plan.runner.Calls) != 0 ||
+		!strings.Contains(plan.stdout, "TAG=1.4.2 docker buildx bake -f ") {
 		t.Fatalf("plan: %v\n%s", plan.err, plan.stdout)
 	}
 
@@ -90,8 +98,15 @@ func TestImageBakeRefusesATagThatBakeWouldIgnore(t *testing.T) {
 	} {
 		out := invokeBake(t, "image", "bake", "--image-tag", test.tag, test.target)
 
-		if out.err == nil || !strings.Contains(out.err.Error(), test.want) || len(out.runner.Calls) != 0 {
-			t.Errorf("%s: err %v, calls %v; want %q", test.target, out.err, out.runner.Lines(), test.want)
+		if out.err == nil || !strings.Contains(out.err.Error(), test.want) ||
+			len(out.runner.Calls) != 0 {
+			t.Errorf(
+				"%s: err %v, calls %v; want %q",
+				test.target,
+				out.err,
+				out.runner.Lines(),
+				test.want,
+			)
 		}
 	}
 }

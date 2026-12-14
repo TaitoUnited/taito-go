@@ -55,7 +55,11 @@ type processPlan struct {
 	Command string `json:"-"`
 }
 
-func newProcessPlan(config project.Effective, image toolsImageChoice, steps []process.Command) processPlan {
+func newProcessPlan(
+	config project.Effective,
+	image toolsImageChoice,
+	steps []process.Command,
+) processPlan {
 	return processPlan{
 		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
 		ToolsImage: image.Image, ToolsVariant: image.Variant, ToolsVariantReason: image.Reason,
@@ -67,7 +71,8 @@ func newProcessPlan(config project.Effective, image toolsImageChoice, steps []pr
 // --host, or "" when they use that of this computer.
 func dockerHost(steps []process.Command) string {
 	for _, step := range steps {
-		if len(step.Arguments) > 2 && step.Arguments[0] == "docker" && step.Arguments[1] == "--host" {
+		if len(step.Arguments) > 2 && step.Arguments[0] == "docker" &&
+			step.Arguments[1] == "--host" {
 			return step.Arguments[2]
 		}
 	}
@@ -123,7 +128,10 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 	header.line("# Environment", plan.Environment)
 
 	if plan.ToolsImage != "" {
-		header.line("# Tools image", variantNote(plan.ToolsImage, plan.ToolsVariant, plan.ToolsVariantReason))
+		header.line(
+			"# Tools image",
+			variantNote(plan.ToolsImage, plan.ToolsVariant, plan.ToolsVariantReason),
+		)
 	}
 
 	// The values may hold a password: the plan counts them, and the JSON
@@ -135,7 +143,14 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 			source += " and " + project.LegacyUserConfigName
 		}
 
-		header.line("# Variables", fmt.Sprintf("%d more from %s, values not shown (names with --output json)", len(names), source))
+		header.line(
+			"# Variables",
+			fmt.Sprintf(
+				"%d more from %s, values not shown (names with --output json)",
+				len(names),
+				source,
+			),
+		)
 	}
 
 	if plan.Proxy != "" {
@@ -160,7 +175,15 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 
 	// The values are read when the steps run, and never shown.
 	for _, secret := range plan.Secrets {
-		header.line("# Secret", fmt.Sprintf("%s → %s (step %d, value not shown)", secret.Name, secret.Path, secret.Step+1))
+		header.line(
+			"# Secret",
+			fmt.Sprintf(
+				"%s → %s (step %d, value not shown)",
+				secret.Name,
+				secret.Path,
+				secret.Step+1,
+			),
+		)
 	}
 
 	if err := header.flush(); err != nil {

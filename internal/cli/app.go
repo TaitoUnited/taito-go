@@ -166,7 +166,11 @@ func (app *App) resolve() (project.Effective, error) {
 }
 
 // execute runs commands in order, or prints them in plan mode.
-func (app *App) execute(ctx context.Context, config project.Effective, commands []process.Command) error {
+func (app *App) execute(
+	ctx context.Context,
+	config project.Effective,
+	commands []process.Command,
+) error {
 	if app.plan {
 		return app.writePlan(newProcessPlan(config, app.planToolsImage(commands), commands))
 	}
@@ -329,7 +333,10 @@ func (app *App) runner(s spec) func(*cobra.Command, []string) error {
 				return err
 			}
 
-			return app.withPlugins(cmd, func() error { return app.execute(cmd.Context(), config, commands) })
+			return app.withPlugins(
+				cmd,
+				func() error { return app.execute(cmd.Context(), config, commands) },
+			)
 		}
 	case s.runConfig != nil:
 		run = func(cmd *cobra.Command, args []string) error {
@@ -395,7 +402,10 @@ func (app *App) envExample(cmd *cobra.Command, args []string) string {
 	example := "dev"
 
 	if file, err := app.load(); err == nil {
-		names := slices.DeleteFunc(file.Environments(), func(name string) bool { return name == project.LocalEnvironment })
+		names := slices.DeleteFunc(
+			file.Environments(),
+			func(name string) bool { return name == project.LocalEnvironment },
+		)
 
 		if len(names) > 0 && !slices.Contains(names, example) {
 			example = names[0]
@@ -495,8 +505,17 @@ func unknownAction(cmd *cobra.Command, action string) error {
 		hint = fmt.Sprintf("; did you mean %q?", best)
 	}
 
-	return usageErrorf(cmd, "unknown %s action %q%s\nActions: %s",
-		strings.TrimPrefix(cmd.CommandPath(), rootName+" "), action, hint, strings.Join(names, ", "))
+	return usageErrorf(
+		cmd,
+		"unknown %s action %q%s\nActions: %s",
+		strings.TrimPrefix(
+			cmd.CommandPath(),
+			rootName+" ",
+		),
+		action,
+		hint,
+		strings.Join(names, ", "),
+	)
 }
 
 // isGroup reports whether cmd is a native command whose actions are
@@ -624,12 +643,33 @@ func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
 		case name == "--plan" || (name == "--env" || name == "-e") && app.isEnvironment(value):
 			at := i + 1
 			path := strings.Fields(strings.TrimPrefix(cmd.CommandPath(), rootName+" "))
-			corrected := slices.Concat([]string{rootName}, path, givenOptions(cmd), args[at:at+size], args[:at], args[at+size:])
+			corrected := slices.Concat(
+				[]string{rootName},
+				path,
+				givenOptions(cmd),
+				args[at:at+size],
+				args[:at],
+				args[at+size:],
+			)
 
-			return usageErrorf(cmd, "%s is passed on to the command, not used by taito; put it before %s:\n  %s\n"+
-				"To pass it on to the command, put -- before %s.", name, args[0], process.QuoteArgs(corrected), args[0])
+			return usageErrorf(
+				cmd,
+				"%s is passed on to the command, not used by taito; put it before %s:\n  %s\n"+
+					"To pass it on to the command, put -- before %s.",
+				name,
+				args[0],
+				process.QuoteArgs(corrected),
+				args[0],
+			)
 		case name == "--env" || name == "--output":
-			writeNote(app.Stderr, ui.Warn, "%s is passed on to the command; put it before %s to use it as a %s option", name, args[0], rootName)
+			writeNote(
+				app.Stderr,
+				ui.Warn,
+				"%s is passed on to the command; put it before %s to use it as a %s option",
+				name,
+				args[0],
+				rootName,
+			)
 		}
 	}
 

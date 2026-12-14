@@ -37,16 +37,31 @@ hooks:
 func invokeZonePlugins(t *testing.T, runner *processtest.Runner, args ...string) result {
 	t.Helper()
 
-	config := strings.Replace(zoneFixture, "zone:\n", "plugins:\n  - plugin/taito-plugin.yaml\nzone:\n", 1)
+	config := strings.Replace(
+		zoneFixture,
+		"zone:\n",
+		"plugins:\n  - plugin/taito-plugin.yaml\nzone:\n",
+		1,
+	)
 	directory := pluginProject(t, config)
 
-	if err := os.WriteFile(filepath.Join(directory, "plugin", "taito-plugin.yaml"), []byte(zonePluginManifest), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "plugin", "taito-plugin.yaml"),
+		[]byte(zonePluginManifest),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -70,7 +85,9 @@ func TestZoneCommandsRunPluginHooksAndSteps(t *testing.T) {
 	// terminal it refuses, and no hook runs.
 	runner = &processtest.Runner{}
 
-	if out = invokeZonePlugins(t, runner, "zone", "destroy"); out.err == nil || len(runner.Calls) > 0 {
+	if out = invokeZonePlugins(
+		t, runner, "zone", "destroy",
+	); out.err == nil || len(runner.Calls) > 0 {
 		t.Errorf("zone destroy without --yes: %v, ran %v", out.err, programs(runner))
 	}
 }
@@ -92,7 +109,9 @@ func TestZonePlanAndDryRunWithPluginSteps(t *testing.T) {
 	runner = &processtest.Runner{}
 	out = invokeZonePlugins(t, runner, "zone", "apply", "--dry-run")
 
-	if got := programs(runner); out.err != nil || slices.Contains(got, "step") || slices.Contains(got, "hook before") {
+	got := programs(runner)
+
+	if out.err != nil || slices.Contains(got, "step") || slices.Contains(got, "hook before") {
 		t.Errorf("zone apply --dry-run: %v, ran %v\n%s", out.err, got, out.stderr)
 	}
 
@@ -102,12 +121,27 @@ func TestZonePlanAndDryRunWithPluginSteps(t *testing.T) {
 
 	// A plugin step has no JSON output, so status refuses it, as
 	// environment info does; the plan has a JSON form.
-	if out = invokeZonePlugins(t, &processtest.Runner{}, "zone", "status", "--output", "json"); out.err == nil ||
+	if out = invokeZonePlugins(
+		t,
+		&processtest.Runner{},
+		"zone",
+		"status",
+		"--output",
+		"json",
+	); out.err == nil ||
 		!strings.Contains(out.err.Error(), "has plugin steps, which have no JSON output") {
 		t.Errorf("zone status --output json: %v", out.err)
 	}
 
-	if out = invokeZonePlugins(t, &processtest.Runner{}, "zone", "status", "--plan", "--output", "json"); out.err != nil ||
+	if out = invokeZonePlugins(
+		t,
+		&processtest.Runner{},
+		"zone",
+		"status",
+		"--plan",
+		"--output",
+		"json",
+	); out.err != nil ||
 		!strings.Contains(out.stdout, `"fixture.report"`) {
 		t.Errorf("zone status --plan --output json: %v\n%s", out.err, out.stdout)
 	}

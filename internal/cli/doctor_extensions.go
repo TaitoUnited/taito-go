@@ -39,7 +39,10 @@ type settingSource struct {
 
 // settingSources lists the environment, the literal settings of the project
 // and global taito-config.sh files, and the legacy sections of taito.yaml.
-func settingSources(projectConfig, home, nativeConfig string, legacy []*project.LegacyConfig) []settingSource {
+func settingSources(
+	projectConfig, home, nativeConfig string,
+	legacy []*project.LegacyConfig,
+) []settingSource {
 	sources := []settingSource{{"environment", os.Getenv}}
 	// A missing global configuration enables nothing: LegacySetting finds
 	// no value in a file it cannot read.
@@ -86,7 +89,10 @@ func enabledExtensions(sources []settingSource, home, projectDir string) []exten
 				}
 
 				seen[spec] = true
-				checks = append(checks, inspectExtension(spec, variable, from.name, home, projectDir))
+				checks = append(
+					checks,
+					inspectExtension(spec, variable, from.name, home, projectDir),
+				)
 			}
 		}
 	}
@@ -98,11 +104,17 @@ func enabledExtensions(sources []settingSource, home, projectDir string) []exten
 // sources enable, like the planner places them: in the plugins of
 // taito_plugins and taito_global_plugins of the extensions found locally,
 // then the plugins of taito.yaml by manifest.
-func checkAnchors(sources []settingSource, extensions []extensionCheck, manifests []string) ([]bridge.AnchorProblem, error) {
+func checkAnchors(
+	sources []settingSource,
+	extensions []extensionCheck,
+	manifests []string,
+) ([]bridge.AnchorProblem, error) {
 	var plugins, roots []string
 
 	for _, from := range sources {
-		plugins = append(plugins, strings.Fields(from.lookup("taito_plugins")+" "+from.lookup("taito_global_plugins"))...)
+		plugins = append(
+			plugins,
+			strings.Fields(from.lookup("taito_plugins")+" "+from.lookup("taito_global_plugins"))...)
 	}
 
 	for _, check := range extensions {
@@ -115,7 +127,12 @@ func checkAnchors(sources []settingSource, extensions []extensionCheck, manifest
 		return nil, nil
 	}
 
-	return bridge.CheckAnchorsWith(append(plugins, "basic"), append(roots, builtinPlugins()), manifests, workflowCommands)
+	return bridge.CheckAnchorsWith(
+		append(plugins, "basic"),
+		append(roots, builtinPlugins()),
+		manifests,
+		workflowCommands,
+	)
 }
 
 // steplessPlugins warns about the plugins of taito_plugins,
@@ -130,13 +147,19 @@ func steplessPlugins(sources []settingSource, extensions []extensionCheck) []bri
 		for _, spec := range strings.Fields(from.lookup("taito_plugins") + " " + from.lookup("taito_global_plugins")) {
 			name, _, _ := strings.Cut(spec, ":")
 
-			if seen[name] || !slices.Contains(extension.PluginsWithoutSteps, name) || providedByExtension(extensions, name) {
+			if seen[name] || !slices.Contains(extension.PluginsWithoutSteps, name) ||
+				providedByExtension(extensions, name) {
 				continue
 			}
 
 			seen[name] = true
-			problems = append(problems, bridge.AnchorProblem{Manifest: from.name, Step: -1, Message: fmt.Sprintf(
-				"plugin %q adds no steps: Taito CLI 1.x had no implementation of it, so it does nothing; remove it", name)})
+			problems = append(
+				problems,
+				bridge.AnchorProblem{Manifest: from.name, Step: -1, Message: fmt.Sprintf(
+					"plugin %q adds no steps: Taito CLI 1.x had no implementation of it, so it does nothing; remove it",
+					name,
+				)},
+			)
 		}
 	}
 
@@ -146,7 +169,10 @@ func steplessPlugins(sources []settingSource, extensions []extensionCheck) []bri
 // providedByExtension reports whether an enabled extension has the plugin.
 func providedByExtension(extensions []extensionCheck, name string) bool {
 	return slices.ContainsFunc(extensions, func(check extensionCheck) bool {
-		return slices.ContainsFunc(check.Plugins, func(plugin extensionPlugin) bool { return plugin.Name == name })
+		return slices.ContainsFunc(
+			check.Plugins,
+			func(plugin extensionPlugin) bool { return plugin.Name == name },
+		)
 	})
 }
 
@@ -246,7 +272,9 @@ func (app *App) validateExtensions(file project.File) error {
 	for _, problem := range problems {
 		if problem.Error {
 			errs = append(errs, errors.New(problem.String()))
-		} else if _, err := fmt.Fprintln(app.Stderr, severity(problem)+problem.String()); err != nil {
+		} else if _, err := fmt.Fprintln(
+			app.Stderr, severity(problem)+problem.String(),
+		); err != nil {
 			return err
 		}
 	}
@@ -276,7 +304,11 @@ func appendManifests(manifests []string, plugins []project.Plugin) []string {
 }
 
 func inspectExtension(spec, variable, source, home, projectDir string) extensionCheck {
-	check := extensionCheck{Spec: spec, Source: source, Directory: extension.Directory(spec, home, projectDir)}
+	check := extensionCheck{
+		Spec:      spec,
+		Source:    source,
+		Directory: extension.Directory(spec, home, projectDir),
+	}
 	plugins, err := extension.Inspect(check.Directory)
 
 	if err != nil {
@@ -305,7 +337,10 @@ func missingExtension(spec, _, home string, err error) string {
 		return err.Error()
 	}
 
-	return fmt.Sprintf("not found in %s; run '"+rootName+" extension fetch' to download it", extension.Directory(spec, home, ""))
+	return fmt.Sprintf(
+		"not found in %s; run '"+rootName+" extension fetch' to download it",
+		extension.Directory(spec, home, ""),
+	)
 }
 
 // legacyHandlers counts the handler files of the extension.
@@ -330,14 +365,28 @@ func (check extensionCheck) summary() string {
 		names = append(names, plugin.Name)
 	}
 
-	text := fmt.Sprintf("%s (%s): plugins %s", check.Spec, check.Directory, strings.Join(names, ", "))
+	text := fmt.Sprintf(
+		"%s (%s): plugins %s",
+		check.Spec,
+		check.Directory,
+		strings.Join(names, ", "),
+	)
 
 	if len(names) == 0 {
-		text = fmt.Sprintf("%s (%s): no plugins with handler files or a %s", check.Spec, check.Directory, extension.ManifestName)
+		text = fmt.Sprintf(
+			"%s (%s): no plugins with handler files or a %s",
+			check.Spec,
+			check.Directory,
+			extension.ManifestName,
+		)
 	}
 
 	if count := check.legacyHandlers(); count > 0 {
-		text += fmt.Sprintf("; %d legacy handler files, convert with '"+rootName+" extension migrate %s'", count, check.Directory)
+		text += fmt.Sprintf(
+			"; %d legacy handler files, convert with '"+rootName+" extension migrate %s'",
+			count,
+			check.Directory,
+		)
 	}
 
 	return text

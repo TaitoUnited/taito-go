@@ -16,7 +16,11 @@ func TestAWSPutStoresAValueWithoutAMethod(t *testing.T) {
 	runner := &processtest.Runner{}
 	notFound(runner, "aws", "--region", "r", "secretsmanager", "describe-secret")
 
-	if err := awsStore(runner, false).Put(ctx, "/shop/dev/key", "v", false); err == nil || !strings.Contains(err.Error(), "pass --create") {
+	if err := awsStore(
+		runner,
+		false,
+	).Put(ctx, "/shop/dev/key", "v", false); err == nil ||
+		!strings.Contains(err.Error(), "pass --create") {
 		t.Fatalf("missing: %v", err)
 	}
 
@@ -37,7 +41,8 @@ func TestAWSPutStoresAValueWithoutAMethod(t *testing.T) {
 
 	// An existing secret gets a new version; a deleted one is restored.
 	runner = &processtest.Runner{}
-	runner.On("aws", "--region", "r", "secretsmanager", "describe-secret").Returns(`{"DeletedDate": 1700000000}`)
+	runner.On("aws", "--region", "r", "secretsmanager", "describe-secret").
+		Returns(`{"DeletedDate": 1700000000}`)
 
 	if err := awsStore(runner, false).Put(ctx, "/shop/dev/key", "s3cret", false); err != nil {
 		t.Fatal(err)
@@ -66,7 +71,11 @@ func TestAWSPutStoresAValueWithoutAMethod(t *testing.T) {
 	runner = &processtest.Runner{}
 	notFound(runner, "aws", "--region", "r", "ssm", "get-parameter")
 
-	if err := awsStore(runner, true).Put(ctx, "/shop/dev/key", "v", false); err == nil || !strings.Contains(err.Error(), "SSM Parameter Store has no secret") {
+	if err := awsStore(
+		runner,
+		true,
+	).Put(ctx, "/shop/dev/key", "v", false); err == nil ||
+		!strings.Contains(err.Error(), "SSM Parameter Store has no secret") {
 		t.Errorf("missing parameter: %v", err)
 	}
 }

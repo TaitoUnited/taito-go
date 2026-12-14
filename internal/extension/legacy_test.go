@@ -46,7 +46,13 @@ func TestInspect(t *testing.T) {
 		names = append(names, handler.Name())
 	}
 
-	if want := []string{"env-apply-25", "hooks/post-10", "hooks/pre-50"}; !slices.Equal(names, want) {
+	want := []string{
+		"env-apply-25",
+		"hooks/post-10",
+		"hooks/pre-50",
+	}
+
+	if !slices.Equal(names, want) {
 		t.Fatalf("handlers %q, want %q", names, want)
 	}
 

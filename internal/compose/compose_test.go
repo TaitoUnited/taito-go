@@ -10,7 +10,11 @@ import (
 )
 
 func TestPlan(t *testing.T) {
-	project := Project{Directory: "/app", Name: "demo", Files: []string{"compose.yaml", "/abs/extra.yaml"}}
+	project := Project{
+		Directory: "/app",
+		Name:      "demo",
+		Files:     []string{"compose.yaml", "/abs/extra.yaml"},
+	}
 	base := "docker compose --project-name demo -f /app/compose.yaml -f /abs/extra.yaml "
 
 	for _, test := range []struct {
@@ -79,7 +83,12 @@ func TestRunStopsAfterFailedStep(t *testing.T) {
 }
 
 func TestPlanLabelsSteps(t *testing.T) {
-	plan, err := Request{Action: "restart", Project: Project{Name: "app", Files: []string{"a.yaml"}}}.Plan(false)
+	plan, err := Request{
+		Action:  "restart",
+		Project: Project{Name: "app", Files: []string{"a.yaml"}},
+	}.Plan(
+		false,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +117,13 @@ func TestPlanEnvironment(t *testing.T) {
 // leave Inherited out.
 func TestPlanVariables(t *testing.T) {
 	variables := []string{"taito_env=local"}
-	request := Request{Action: "clean", Service: "api", Dockerfile: "Dockerfile", Variables: variables, Inherited: []string{"taito_default_password=x"}}
+	request := Request{
+		Action:     "clean",
+		Service:    "api",
+		Dockerfile: "Dockerfile",
+		Variables:  variables,
+		Inherited:  []string{"taito_default_password=x"},
+	}
 	plan, err := request.Plan(false)
 
 	if err != nil || len(plan) != 4 {
@@ -116,8 +131,11 @@ func TestPlanVariables(t *testing.T) {
 	}
 
 	for _, command := range plan {
-		if got := strings.Join(command.Environment, " "); got != "taito_env=local dockerfile=Dockerfile" ||
-			len(command.Inherited) != 1 || strings.Contains(command.String(), "taito_default_password") {
+		got := strings.Join(command.Environment, " ")
+
+		if got != "taito_env=local dockerfile=Dockerfile" ||
+			len(command.Inherited) != 1 ||
+			strings.Contains(command.String(), "taito_default_password") {
 			t.Errorf("command %s, inherited %q", command, command.Inherited)
 		}
 	}
@@ -160,8 +178,11 @@ func TestCheck(t *testing.T) {
 		}
 
 		// The check sees the files and variables of the commands.
-		if got := process.QuoteArgs(check.Arguments); got != "docker compose --project-name demo -f /app/compose.yaml config --quiet" ||
-			strings.Join(check.Environment, " ") != "taito_env=local" || len(check.Inherited) != 1 {
+		got := process.QuoteArgs(check.Arguments)
+
+		if got != "docker compose --project-name demo -f /app/compose.yaml config --quiet" ||
+			strings.Join(check.Environment, " ") != "taito_env=local" ||
+			len(check.Inherited) != 1 {
 			t.Errorf("%s: %s %q", test.request.Action, got, check.Environment)
 		}
 	}

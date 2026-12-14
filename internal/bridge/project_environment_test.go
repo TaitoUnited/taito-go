@@ -15,14 +15,22 @@ func TestProjectEnvironmentRefusesUndefinedEnvironments(t *testing.T) {
 	config := "version: 1\nlegacy: {project: orders, variables: {db_database_name: orders_dev}}\n" +
 		"environments: {dev: {}, prod: {legacy: {variables: {db_database_name: orders_prod}}}}\n"
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	for _, environment := range []string{"dev", "prod", "local", ""} {
 		var out strings.Builder
 
-		if err := WriteProjectEnvironment(&out, []string{directory, environment}); err != nil || !strings.HasSuffix(out.String(), "ok\x00") {
+		if err := WriteProjectEnvironment(
+			&out,
+			[]string{directory, environment},
+		); err != nil ||
+			!strings.HasSuffix(out.String(), "ok\x00") {
 			t.Errorf("%q: %q, %v", environment, out.String(), err)
 		}
 	}
@@ -32,15 +40,21 @@ func TestProjectEnvironmentRefusesUndefinedEnvironments(t *testing.T) {
 
 		err := WriteProjectEnvironment(&out, []string{directory, environment})
 
-		if err == nil || !strings.Contains(err.Error(), `environment "`+environment+`" is not defined`) ||
-			!strings.Contains(err.Error(), "defined environments: dev, prod;") || out.Len() != 0 {
+		if err == nil ||
+			!strings.Contains(err.Error(), `environment "`+environment+`" is not defined`) ||
+			!strings.Contains(err.Error(), "defined environments: dev, prod;") ||
+			out.Len() != 0 {
 			t.Errorf("%q: %q, %v", environment, out.String(), err)
 		}
 	}
 
 	// taito-config.sh configures the 1.x commands until taito.yaml has a
 	// legacy section, whatever the environment.
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte("version: 1\nenvironments: {dev: {}}\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte("version: 1\nenvironments: {dev: {}}\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -50,7 +64,11 @@ func TestProjectEnvironmentRefusesUndefinedEnvironments(t *testing.T) {
 
 	var out strings.Builder
 
-	if err := WriteProjectEnvironment(&out, []string{directory, "pr-123"}); err != nil || out.String() != "bash\x00ok\x00" {
+	if err := WriteProjectEnvironment(
+		&out,
+		[]string{directory, "pr-123"},
+	); err != nil ||
+		out.String() != "bash\x00ok\x00" {
 		t.Errorf("bash source: %q, %v", out.String(), err)
 	}
 }
@@ -70,7 +88,11 @@ func TestProjectEnvironmentAcceptsZoneOnlyInAZone(t *testing.T) {
 	} {
 		directory := t.TempDir()
 
-		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 
@@ -82,7 +104,8 @@ func TestProjectEnvironmentAcceptsZoneOnlyInAZone(t *testing.T) {
 			t.Errorf("%s: %q, %v", config, out.String(), err)
 		}
 
-		if !accepted && (err == nil || !strings.Contains(err.Error(), "zone section") || out.Len() != 0) {
+		if !accepted &&
+			(err == nil || !strings.Contains(err.Error(), "zone section") || out.Len() != 0) {
 			t.Errorf("%s: accepted zone: %q, %v", config, out.String(), err)
 		}
 	}
@@ -96,7 +119,11 @@ func TestProjectEnvironmentWithoutEnvironmentIsLocal(t *testing.T) {
 	config := "version: 1\nzone: {name: acme, provider: gcp}\nlegacy: {plugins: [terraform-zone], variables: {db_database_name: orders_dev}}\n" +
 		"environments: {dev: {}, local: {legacy: {variables: {db_database_name: orders_local}}}}\n"
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,7 +139,8 @@ func TestProjectEnvironmentWithoutEnvironmentIsLocal(t *testing.T) {
 		exported[environment] = out.String()
 	}
 
-	if exported[""] != exported["local"] || !strings.Contains(exported[""], "\x00db_database_name=orders_local\x00") {
+	if exported[""] != exported["local"] ||
+		!strings.Contains(exported[""], "\x00db_database_name=orders_local\x00") {
 		t.Errorf("without an environment %q, local %q", exported[""], exported["local"])
 	}
 
@@ -130,7 +158,11 @@ func TestProjectEnvironmentResolvesPatterns(t *testing.T) {
 		"environments:\n  dev: {}\n  'pr-*':\n    legacy:\n      environment: dev\n" +
 		"      variables: {db_database_name: 'orders_pr_${env.suffix}', taito_domain: 'orders-${env.name}.example.com'}\n"
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -149,7 +181,11 @@ func TestProjectEnvironmentResolvesPatterns(t *testing.T) {
 
 	out.Reset()
 
-	if err := WriteProjectEnvironment(&out, []string{directory, "dev"}); err != nil || strings.Contains(out.String(), "taito_env=") {
+	if err := WriteProjectEnvironment(
+		&out,
+		[]string{directory, "dev"},
+	); err != nil ||
+		strings.Contains(out.String(), "taito_env=") {
 		t.Errorf("dev: %q, %v", out.String(), err)
 	}
 

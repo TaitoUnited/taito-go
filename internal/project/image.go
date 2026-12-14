@@ -53,13 +53,21 @@ func (image Image) validate(alias string) error {
 		}
 	}
 
-	if image.ImageTagVariable != "" && (image.BakeFile == "" || !environmentVariableName.MatchString(image.ImageTagVariable)) {
-		return fmt.Errorf("images entry %q needs a bakeFile and an environment variable name for imageTagVariable", alias)
+	if image.ImageTagVariable != "" &&
+		(image.BakeFile == "" || !environmentVariableName.MatchString(image.ImageTagVariable)) {
+		return fmt.Errorf(
+			"images entry %q needs a bakeFile and an environment variable name for imageTagVariable",
+			alias,
+		)
 	}
 
 	if promotion := image.Promote; promotion != nil {
-		if !validImageReference(promotion.From) || !validImageReference(promotion.To) || promotion.From == promotion.To {
-			return fmt.Errorf("images entry %q needs distinct source and destination image references", alias)
+		if !validImageReference(promotion.From) || !validImageReference(promotion.To) ||
+			promotion.From == promotion.To {
+			return fmt.Errorf(
+				"images entry %q needs distinct source and destination image references",
+				alias,
+			)
 		}
 	}
 
@@ -67,5 +75,6 @@ func (image Image) validate(alias string) error {
 }
 
 func validImageReference(image string) bool {
-	return image != "" && !strings.HasPrefix(image, "-") && !strings.ContainsAny(image, " \t\r\n\x00")
+	return image != "" && !strings.HasPrefix(image, "-") &&
+		!strings.ContainsAny(image, " \t\r\n\x00")
 }

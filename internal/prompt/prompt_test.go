@@ -26,7 +26,13 @@ func TestConfirm(t *testing.T) {
 	} {
 		var out bytes.Buffer
 
-		got, err := Confirm(context.Background(), strings.NewReader(test.input), &out, "Go? ", test.def)
+		got, err := Confirm(
+			context.Background(),
+			strings.NewReader(test.input),
+			&out,
+			"Go? ",
+			test.def,
+		)
 
 		if err != nil || got != test.want || out.String() != "Go? " {
 			t.Errorf("Confirm(%q, %v) = %v, %v (%q)", test.input, test.def, got, err, out.String())

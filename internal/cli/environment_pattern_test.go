@@ -19,7 +19,8 @@ const patternFixture = fixtureConfig + `  "pr-*":
 func TestPatternEnvironmentCommands(t *testing.T) {
 	out := invoke(t, patternFixture, "config", "explain", "--env", "pr-42")
 
-	if out.err != nil || !strings.Contains(out.stdout, "pr-42\n") || !strings.Contains(out.stdout, "Pattern              pr-*\n") ||
+	if out.err != nil || !strings.Contains(out.stdout, "pr-42\n") ||
+		!strings.Contains(out.stdout, "Pattern              pr-*\n") ||
 		!strings.Contains(out.stdout, "dev-ctx (ns-pr-42)") {
 		t.Errorf("explain: %v\n%s", out.err, out.stdout)
 	}
@@ -28,13 +29,18 @@ func TestPatternEnvironmentCommands(t *testing.T) {
 
 	var report explanation
 
-	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil || report.Pattern != "pr-*" || report.Environment != "pr-42" {
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&report,
+	); err != nil || report.Pattern != "pr-*" ||
+		report.Environment != "pr-42" {
 		t.Errorf("explain json: %v, %+v\n%s", err, report, out.stdout)
 	}
 
 	out = invoke(t, patternFixture, "--plan", "kubernetes", "scale", "--env", "pr-42", "web", "2")
 
-	if out.err != nil || !strings.Contains(out.stdout, `"--context" "dev-ctx" "--namespace" "ns-pr-42"`) {
+	if out.err != nil ||
+		!strings.Contains(out.stdout, `"--context" "dev-ctx" "--namespace" "ns-pr-42"`) {
 		t.Errorf("plan: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}
 

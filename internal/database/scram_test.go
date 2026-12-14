@@ -18,7 +18,8 @@ func TestSCRAMVerifierMatchesRFC7677(t *testing.T) {
 	header, keys, found := strings.Cut(verifier, "$")
 	header2, keys, found2 := strings.Cut(keys, "$")
 
-	if !found || !found2 || header != "SCRAM-SHA-256" || header2 != "4096:W22ZaJ0SNY7soEsUEjb6gQ==" {
+	if !found || !found2 || header != "SCRAM-SHA-256" ||
+		header2 != "4096:W22ZaJ0SNY7soEsUEjb6gQ==" {
 		t.Fatalf("verifier = %q", verifier)
 	}
 
@@ -48,7 +49,9 @@ func TestSCRAMVerifierMatchesRFC7677(t *testing.T) {
 		t.Fatal("the stored key does not verify the client proof of RFC 7677")
 	}
 
-	if got := base64.StdEncoding.EncodeToString(mac(server)); got != "6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=" {
+	got := base64.StdEncoding.EncodeToString(mac(server))
+
+	if got != "6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=" {
 		t.Fatalf("server signature = %s", got)
 	}
 }

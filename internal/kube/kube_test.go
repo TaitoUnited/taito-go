@@ -24,8 +24,15 @@ const podList = `{"items": [
 ]}`
 
 func testScope(runner *processtest.Runner) Scope {
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods", "-o", "json").Returns(podList)
-	return Scope{Context: "ctx", Namespace: "ns", Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner}
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods", "-o", "json").
+		Returns(podList)
+
+	return Scope{
+		Context:   "ctx",
+		Namespace: "ns",
+		Streams:   process.IO{Stdout: &bytes.Buffer{}},
+		Runner:    runner,
+	}
 }
 
 func serverTarget() Target {
@@ -53,14 +60,26 @@ func TestSelectPodOrdering(t *testing.T) {
 		{"restart", 2, true, "app-server-a"},
 	} {
 		scope := testScope(&processtest.Runner{})
-		pod, err := scope.selectPod(context.Background(), serverTarget(), test.operation, test.index, test.indexSet)
+		pod, err := scope.selectPod(
+			context.Background(),
+			serverTarget(),
+			test.operation,
+			test.index,
+			test.indexSet,
+		)
 
 		if err != nil {
 			t.Fatalf("%s %d: %v", test.operation, test.index, err)
 		}
 
 		if pod.Metadata.Name != test.want {
-			t.Errorf("%s %d selected %s, want %s", test.operation, test.index, pod.Metadata.Name, test.want)
+			t.Errorf(
+				"%s %d selected %s, want %s",
+				test.operation,
+				test.index,
+				pod.Metadata.Name,
+				test.want,
+			)
 		}
 	}
 }
@@ -94,7 +113,12 @@ func TestRunCommands(t *testing.T) {
 			t.Fatalf("%s: %v", test.operation, err)
 		}
 
-		if err := scope.Run(context.Background(), serverTarget(), request, "127.0.0.1"); err != nil {
+		if err := scope.Run(
+			context.Background(),
+			serverTarget(),
+			request,
+			"127.0.0.1",
+		); err != nil {
 			t.Fatalf("%s: %v", test.operation, err)
 		}
 
@@ -138,9 +162,12 @@ func TestStatusReportsFailedTablesAfterPrintingTheRest(t *testing.T) {
 
 	scope.Streams.Stdout = &out
 
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "cronjobs").Fails(1, "forbidden")
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").Returns("NAME READY\napp-server-b 1/1\nother 1/1\n")
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "top", "pod").Fails(1, "metrics not available")
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "cronjobs").
+		Fails(1, "forbidden")
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").
+		Returns("NAME READY\napp-server-b 1/1\nother 1/1\n")
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "top", "pod").
+		Fails(1, "metrics not available")
 
 	err := scope.Status(context.Background(), StatusOptions{PodMarker: "app-"})
 

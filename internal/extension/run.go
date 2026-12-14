@@ -58,8 +58,11 @@ func Prepare(invocation Invocation) (Prepared, error) {
 	}
 
 	prepared.Command = invocation.Command
-	prepared.Command.Environment = append(slices.Clone(prepared.Command.Environment),
-		ext.ContextVariable+"="+prepared.contextFile(), ext.OutputVariable+"="+prepared.outputFile())
+	prepared.Command.Environment = append(
+		slices.Clone(prepared.Command.Environment),
+		ext.ContextVariable+"="+prepared.contextFile(),
+		ext.OutputVariable+"="+prepared.outputFile(),
+	)
 
 	return prepared, nil
 }
@@ -95,7 +98,12 @@ func (prepared Prepared) Close() error {
 }
 
 // Run runs the invocation and returns the outputs of the step.
-func Run(ctx context.Context, runner process.Runner, streams process.IO, invocation Invocation) ([]ext.Output, error) {
+func Run(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	invocation Invocation,
+) ([]ext.Output, error) {
 	prepared, err := Prepare(invocation)
 
 	if err != nil {
@@ -113,7 +121,12 @@ func Run(ctx context.Context, runner process.Runner, streams process.IO, invocat
 
 // Describe returns the one-line plan of an executable: the first line that
 // its plan command prints, or its command line.
-func Describe(ctx context.Context, runner process.Runner, invocation Invocation, plan []string) string {
+func Describe(
+	ctx context.Context,
+	runner process.Runner,
+	invocation Invocation,
+	plan []string,
+) string {
 	if len(plan) == 0 {
 		return "Run " + process.QuoteArgs(invocation.Command.Arguments)
 	}

@@ -12,7 +12,12 @@ import (
 
 func testMySQLProvision() MySQLProvision {
 	return MySQLProvision{
-		Connection:  Connection{Host: "db", Port: "3306", Name: "demo_app", Credentials: Credentials{User: "root"}},
+		Connection: Connection{
+			Host:        "db",
+			Port:        "3306",
+			Name:        "demo_app",
+			Credentials: Credentials{User: "root"},
+		},
 		Application: Credentials{User: "app", Password: "application-password-20'\\!!"},
 		Viewer:      Credentials{User: "viewer", Password: "view-only-password-20!!"},
 		Manager:     Credentials{User: "manager", Password: "manager-password-20!!"},
@@ -75,7 +80,8 @@ func TestMySQLProvisionUsesProjectScript(t *testing.T) {
 
 	sql := runner.Inputs[0]
 
-	if !strings.Contains(sql, "SET @passwordapp=CONVERT(X'") || !strings.Contains(sql, "-- use @passwordapp in project SQL") ||
+	if !strings.Contains(sql, "SET @passwordapp=CONVERT(X'") ||
+		!strings.Contains(sql, "-- use @passwordapp in project SQL") ||
 		strings.Contains(sql, request.Application.Password) {
 		t.Fatal("the script did not receive the compatibility variables safely")
 	}

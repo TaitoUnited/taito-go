@@ -89,7 +89,13 @@ func (request MySQLProvision) Run(ctx context.Context, action string) error {
 }
 
 func mysqlScript(connection Connection, sql string, binary bool) process.Command {
-	command := clientCommand("mysql", "", "", nil, connection).With("--protocol=TCP", "--batch", "--skip-force")
+	command := clientCommand(
+		"mysql",
+		"",
+		"",
+		nil,
+		connection,
+	).With("--protocol=TCP", "--batch", "--skip-force")
 
 	if binary {
 		command = command.With("--binary-mode")
@@ -101,7 +107,8 @@ func mysqlScript(connection Connection, sql string, binary bool) process.Command
 }
 
 func validMySQLDatabase(name string) bool {
-	return validIdentifier(name) && utf8.RuneCountInString(name) <= 64 && !strings.ContainsAny(name, "\\/.")
+	return validIdentifier(name) && utf8.RuneCountInString(name) <= 64 &&
+		!strings.ContainsAny(name, "\\/.")
 }
 
 func mysqlIdentifier(name string) string {
@@ -176,7 +183,12 @@ func (role mysqlRole) grant(database string) string {
 // with --log-raw, and an audit plugin or a proxy in between may see it.
 func writeMySQLUser(sql *strings.Builder, credentials Credentials) {
 	account, password := mysqlAccount(credentials.User), mysqlLiteral(credentials.Password)
-	fmt.Fprintf(sql, "CREATE USER IF NOT EXISTS %s IDENTIFIED BY %s WITH MAX_USER_CONNECTIONS 40;\n", account, password)
+	fmt.Fprintf(
+		sql,
+		"CREATE USER IF NOT EXISTS %s IDENTIFIED BY %s WITH MAX_USER_CONNECTIONS 40;\n",
+		account,
+		password,
+	)
 	fmt.Fprintf(sql, "ALTER USER %s IDENTIFIED BY %s;\n", account, password)
 }
 
@@ -184,14 +196,19 @@ func validateMySQLRoles(roles []mysqlRole, admin string, passwords bool) error {
 	seen := map[string]bool{admin: true}
 
 	for _, role := range roles {
-		if !validIdentifier(role.User) || utf8.RuneCountInString(role.User) > 32 || seen[role.User] {
+		if !validIdentifier(role.User) || utf8.RuneCountInString(role.User) > 32 ||
+			seen[role.User] {
 			return fmt.Errorf("invalid managed MySQL user %q", role.User)
 		}
 
 		seen[role.User] = true
 
-		if passwords && (len(role.Password) < 20 || strings.ContainsRune(role.Password, 0) || !utf8.ValidString(role.Password)) {
-			return fmt.Errorf("configure a valid password of at least 20 characters for MySQL user %q", role.User)
+		if passwords &&
+			(len(role.Password) < 20 || strings.ContainsRune(role.Password, 0) || !utf8.ValidString(role.Password)) {
+			return fmt.Errorf(
+				"configure a valid password of at least 20 characters for MySQL user %q",
+				role.User,
+			)
 		}
 	}
 
@@ -213,7 +230,12 @@ func (request MySQLProvision) defaultSQL(roles []mysqlRole, action string) strin
 			sql.WriteString(role.grant(request.Name) + ";\n")
 		}
 	case "drop":
-		fmt.Fprintf(&sql, "DROP DATABASE IF EXISTS %s;\nDROP DATABASE IF EXISTS %s;\n", database, mysqlIdentifier(request.Name+"old"))
+		fmt.Fprintf(
+			&sql,
+			"DROP DATABASE IF EXISTS %s;\nDROP DATABASE IF EXISTS %s;\n",
+			database,
+			mysqlIdentifier(request.Name+"old"),
+		)
 	case "create-users":
 		for _, role := range roles {
 			writeMySQLUser(&sql, role.Credentials)

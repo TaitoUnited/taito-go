@@ -65,7 +65,11 @@ type Migration struct {
 // limits the environments; local is always one of them, as a command
 // without --env runs in local and must not get the base configuration,
 // that of another environment.
-func MigrateLegacy(ctx context.Context, evaluator LegacyEvaluator, environments []string) (Migration, error) {
+func MigrateLegacy(
+	ctx context.Context,
+	evaluator LegacyEvaluator,
+	environments []string,
+) (Migration, error) {
 	base, err := evaluator.Evaluate(ctx, "local")
 
 	if err != nil {
@@ -242,7 +246,10 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	for _, sample := range candidates {
 		for _, name := range sample.names() {
-			samples[name] = quiet(&m, func() map[string]string { return m.clean(name, sample.runs[name]) })
+			samples[name] = quiet(
+				&m,
+				func() map[string]string { return m.clean(name, sample.runs[name]) },
+			)
 		}
 	}
 
@@ -272,7 +279,12 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	}
 
 	if m.noZone = len(zones) > 1; m.noZone {
-		m.note(NoteReview, "zone", "the zone settings differ between environments; they stay in legacy.variables", "")
+		m.note(
+			NoteReview,
+			"zone",
+			"the zone settings differ between environments; they stay in legacy.variables",
+			"",
+		)
 	}
 
 	documents := make([]map[string]any, len(environments))
@@ -293,7 +305,14 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	patterns := map[string]map[string]any{}
 
 	for _, sample := range candidates {
-		override, reason := m.patternOverride(sample, samples, environments, documents, reference, converted)
+		override, reason := m.patternOverride(
+			sample,
+			samples,
+			environments,
+			documents,
+			reference,
+			converted,
+		)
 
 		if reason != "" {
 			rejected[sample.pattern] = reason
@@ -333,7 +352,8 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	// The base configuration is that of a remote environment, so local
 	// turns off its remote sections: what the user adds to the base later
 	// must not reach a remote provider with --env local.
-	if local, found := overrides[LocalEnvironment].(map[string]any); found && environments[reference] != LocalEnvironment {
+	if local, found := overrides[LocalEnvironment].(map[string]any); found &&
+		environments[reference] != LocalEnvironment {
 		m.offLocal(local, kept[LocalEnvironment])
 	}
 
@@ -384,20 +404,32 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	}
 
 	if len(m.listed) == 0 {
-		m.note(NoteReview, "taito_environments", "taito-config.sh lists no environments; select them with --env", "")
+		m.note(
+			NoteReview,
+			"taito_environments",
+			"taito-config.sh lists no environments; select them with --env",
+			"",
+		)
 	}
 
 	localOff := ""
 
 	if len(m.localOff) > 0 {
-		localOff = "; environments.local sets " + joinAnd(m.localOff) + " to null, so that what you add to the base configuration " +
+		localOff = "; environments.local sets " + joinAnd(
+			m.localOff,
+		) + " to null, so that what you add to the base configuration " +
 			"later does not reach a remote provider even with --env local: replace a null with local settings if the project runs that locally"
 	}
 
 	if m.localKubernetes {
-		m.note(NoteReview, "kubernetes", "the kubectl or helm plugin applies to local, so environments.local does not set kubernetes to null: "+
-			"give it its own kubernetes.context and kubernetes.namespace before you add kubernetes to the base configuration, "+
-			"or --env local reaches the cluster of "+environments[reference], LocalEnvironment)
+		m.note(
+			NoteReview,
+			"kubernetes",
+			"the kubectl or helm plugin applies to local, so environments.local does not set kubernetes to null: "+
+				"give it its own kubernetes.context and kubernetes.namespace before you add kubernetes to the base configuration, "+
+				"or --env local reaches the cluster of "+environments[reference],
+			LocalEnvironment,
+		)
 	}
 
 	written := slices.Sorted(maps.Keys(patterns))
@@ -427,8 +459,13 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	// The drafts are comments, so the configuration that verify loaded is
 	// what the commands read.
-	migration := Migration{Environments: environments, YAML: append(data.Bytes(), scaffold...), Problem: problem, Patterns: written,
-		Lost: m.logic.unconverted(written)}
+	migration := Migration{
+		Environments: environments,
+		YAML:         append(data.Bytes(), scaffold...),
+		Problem:      problem,
+		Patterns:     written,
+		Lost:         m.logic.unconverted(written),
+	}
 	migration.Notes = m.collect(environments)
 
 	if legacy, ok := base["legacy"].(map[string]any); ok {
@@ -443,7 +480,9 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 var hostSettings = []string{"taito_host_uname", "taito_host_os"}
 
 // bashState are variables that bash itself sets while it runs a script.
-var bashState = regexp.MustCompile(`^(?:BASH[A-Z0-9_]*|EPOCH[A-Z]+|FUNCNAME|LINENO|OLDPWD|OPTARG|OPTIND|PIPESTATUS|PWD|RANDOM|REPLY|SECONDS|SRANDOM|_)$`)
+var bashState = regexp.MustCompile(
+	`^(?:BASH[A-Z0-9_]*|EPOCH[A-Z]+|FUNCNAME|LINENO|OLDPWD|OPTARG|OPTIND|PIPESTATUS|PWD|RANDOM|REPLY|SECONDS|SRANDOM|_)$`,
+)
 
 // clean drops the settings that do not belong in taito.yaml and makes
 // project paths relative.
@@ -455,7 +494,12 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 			continue
 		}
 
-		m.note(NoteReview, name, "taito-config.sh unsets this setting of the user configuration", environment)
+		m.note(
+			NoteReview,
+			name,
+			"taito-config.sh unsets this setting of the user configuration",
+			environment,
+		)
 	}
 
 	if line, _, _ := strings.Cut(strings.TrimSpace(run.Stderr), "\n"); line != "" {
@@ -476,19 +520,39 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 			m.note(NoteDropped, name, "describes the host, not the project", environment)
 		case bashState.MatchString(name) || name == "taito_environments":
 		case !LegacyVariable(name) && !slices.Contains([]string{"taito_project", "taito_organization", "taito_plugins", "taito_version"}, name):
-			m.note(NoteDropped, name, "not plugin settings (local variables or invocation state)", environment)
+			m.note(
+				NoteDropped,
+				name,
+				"not plugin settings (local variables or invocation state)",
+				environment,
+			)
 		case name == defaultPassword && !secretValue(value) && literalSetting(run.Sources, name, value):
-			m.note(NoteReview, name, "kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default "+
-				"password of local services and generated local secrets, which the runtime and Compose files read. "+
-				"taito-config.sh sets it to a literal, and taito.yaml is committed, so it must never be a real password", environment)
+			m.note(
+				NoteReview,
+				name,
+				"kept in legacy.variables, so it applies to every environment, as in 1.x: it is the default "+
+					"password of local services and generated local secrets, which the runtime and Compose files read. "+
+					"taito-config.sh sets it to a literal, and taito.yaml is committed, so it must never be a real password",
+				environment,
+			)
 
 			if value, ok := m.portable(name, value, environment); ok {
 				kept[name] = value
 			}
 		case credentialSetting(name):
-			m.note(NoteDropped, name, "credential setting; keep the value in a secret store", environment)
+			m.note(
+				NoteDropped,
+				name,
+				"credential setting; keep the value in a secret store",
+				environment,
+			)
 		case secretValue(value):
-			m.note(NoteDropped, name, "the value looks like a secret; keep it in a secret store", environment)
+			m.note(
+				NoteDropped,
+				name,
+				"the value looks like a secret; keep it in a secret store",
+				environment,
+			)
 		default:
 			if value, ok := m.portable(name, value, environment); ok {
 				kept[name] = value
@@ -515,8 +579,15 @@ func literalSetting(sources []string, name, value string) bool {
 
 // configSettings are read by the migration itself or by the runtime
 // before plugins run.
-var configSettings = []string{"taito_project", "taito_organization", "taito_plugins", "taito_version", "taito_extensions", "taito_environments",
-	"taito_env"}
+var configSettings = []string{
+	"taito_project",
+	"taito_organization",
+	"taito_plugins",
+	"taito_version",
+	"taito_extensions",
+	"taito_environments",
+	"taito_env",
+}
 
 // prune drops the settings that nothing outside the sourced configuration
 // reads (neither a plugin, the runtime nor another project file), and those
@@ -579,11 +650,21 @@ func (m *migrator) portable(name, value, environment string) (string, bool) {
 
 		return strings.TrimPrefix(value, m.directory+string(filepath.Separator)), true
 	case strings.Contains(value, m.directory):
-		m.note(NoteDropped, name, "the value contains the project path; rewrite it relative to the project", environment)
+		m.note(
+			NoteDropped,
+			name,
+			"the value contains the project path; rewrite it relative to the project",
+			environment,
+		)
 
 		return "", false
 	case len(m.home) > 1 && strings.Contains(value, m.home):
-		m.note(NoteDropped, name, "the value contains the home directory; set it in ~/.taito/taito-config.sh instead", environment)
+		m.note(
+			NoteDropped,
+			name,
+			"the value contains the home directory; set it in ~/.taito/taito-config.sh instead",
+			environment,
+		)
 
 		return "", false
 	}
@@ -591,9 +672,11 @@ func (m *migrator) portable(name, value, environment string) (string, bool) {
 	return value, true
 }
 
-var secretPatterns = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\b(?:ghp|gho|ghs|ghu)_[0-9A-Za-z]{30,}|` +
-	`github_pat_[0-9A-Za-z_]{30,}|glpat-[0-9A-Za-z_-]{20,}|xox[abposr]-[0-9A-Za-z-]{10,}|\b[rs]k_live_[0-9A-Za-z]{10,}|` +
-	`\bAIza[0-9A-Za-z_-]{35}\b|hooks\.slack\.com/services/|\beyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}\.|://[^/\s:@]+:[^/\s@]+@`)
+var secretPatterns = regexp.MustCompile(
+	`-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\b(?:ghp|gho|ghs|ghu)_[0-9A-Za-z]{30,}|` +
+		`github_pat_[0-9A-Za-z_]{30,}|glpat-[0-9A-Za-z_-]{20,}|xox[abposr]-[0-9A-Za-z-]{10,}|\b[rs]k_live_[0-9A-Za-z]{10,}|` +
+		`\bAIza[0-9A-Za-z_-]{35}\b|hooks\.slack\.com/services/|\beyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}\.|://[^/\s:@]+:[^/\s@]+@`,
+)
 
 var randomToken = regexp.MustCompile(`^[0-9A-Za-z+=_-]{32,}$`)
 
@@ -605,7 +688,10 @@ func secretValue(value string) bool {
 	}
 
 	return randomToken.MatchString(value) && strings.ContainsAny(value, "0123456789") &&
-		strings.ContainsAny(value, "abcdefghijklmnopqrstuvwxyz") && strings.ContainsAny(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+		strings.ContainsAny(
+			value,
+			"abcdefghijklmnopqrstuvwxyz",
+		) && strings.ContainsAny(value, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 }
 
 // extensionPlugins finds the version 2 plugins of the local extensions
@@ -621,10 +707,20 @@ func (m *migrator) extensionPlugins(runs map[string]LegacyRun) map[string]string
 			}
 
 			seen[spec] = true
-			relative, err := filepath.Rel(m.directory, extension.Directory(spec, m.home, m.directory))
+			relative, err := filepath.Rel(
+				m.directory,
+				extension.Directory(spec, m.home, m.directory),
+			)
 
-			if strings.HasPrefix(spec, "git@") || strings.HasSuffix(spec, "gz") || err != nil || !filepath.IsLocal(relative) {
-				m.note(NoteReview, spec, "the extension is outside the project; list its version 2 plugins under plugins: as pinned remote sources", "")
+			if strings.HasPrefix(spec, "git@") || strings.HasSuffix(spec, "gz") || err != nil ||
+				!filepath.IsLocal(relative) {
+				m.note(
+					NoteReview,
+					spec,
+					"the extension is outside the project; list its version 2 plugins under plugins: as pinned remote sources",
+					"",
+				)
+
 				continue
 			}
 
@@ -645,16 +741,33 @@ func (m *migrator) extensionPlugins(runs map[string]LegacyRun) map[string]string
 				switch {
 				case plugin.Manifest == "":
 				case plugin.Legacy():
-					m.note(NoteReview, plugin.Name, "the plugin has both a manifest and legacy handler files; it stays in legacy.plugins", "")
+					m.note(
+						NoteReview,
+						plugin.Name,
+						"the plugin has both a manifest and legacy handler files; it stays in legacy.plugins",
+						"",
+					)
 				default:
-					if manifest, err := extension.ReadManifest(plugin.Manifest); err == nil && len(manifest.RequiredSettings()) > 0 {
-						m.note(NoteReview, plugin.Name, fmt.Sprintf("the plugin requires settings %s; add it under plugins: with path: and settings:",
-							strings.Join(manifest.RequiredSettings(), ", ")), "")
+					if manifest, err := extension.ReadManifest(
+						plugin.Manifest,
+					); err == nil &&
+						len(manifest.RequiredSettings()) > 0 {
+						m.note(
+							NoteReview,
+							plugin.Name,
+							fmt.Sprintf(
+								"the plugin requires settings %s; add it under plugins: with path: and settings:",
+								strings.Join(manifest.RequiredSettings(), ", "),
+							),
+							"",
+						)
 
 						continue
 					}
 
-					plugins[plugin.Name] = filepath.ToSlash(filepath.Join(relative, plugin.Name, extension.ManifestName))
+					plugins[plugin.Name] = filepath.ToSlash(
+						filepath.Join(relative, plugin.Name, extension.ManifestName),
+					)
 				}
 			}
 		}
@@ -666,7 +779,11 @@ func (m *migrator) extensionPlugins(runs map[string]LegacyRun) map[string]string
 // document converts the settings of an environment to taito.yaml
 // sections. converted collects the environments of the plugins that move
 // from legacy.plugins to plugins:.
-func (m *migrator) document(environment string, kept map[string]string, converted map[string][]string) map[string]any {
+func (m *migrator) document(
+	environment string,
+	kept map[string]string,
+	converted map[string][]string,
+) map[string]any {
 	variables := maps.Clone(kept)
 	document := map[string]any{}
 	legacy := map[string]any{}
@@ -691,11 +808,21 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 	if env := take("taito_env"); env != "" {
 		legacy["environment"] = env
 
-		m.note(NoteMapped, "legacy.environment", "from taito_env, which taito-config.sh sets to "+env, environment)
+		m.note(
+			NoteMapped,
+			"legacy.environment",
+			"from taito_env, which taito-config.sh sets to "+env,
+			environment,
+		)
 	}
 
 	if version := take("taito_version"); version != "" && version != "1" {
-		m.note(NoteReview, "taito_version", "taito.yaml is version 1; review the differences of version "+version, environment)
+		m.note(
+			NoteReview,
+			"taito_version",
+			"taito.yaml is version 1; review the differences of version "+version,
+			environment,
+		)
 	}
 
 	var plugins []any
@@ -709,12 +836,22 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 		case path != "" && qualifier == "":
 			converted[path] = append(converted[path], environment)
 		case path != "":
-			m.note(NoteReview, plugin, "the qualifier of this version 2 plugin cannot be converted; it stays in legacy.plugins", environment)
+			m.note(
+				NoteReview,
+				plugin,
+				"the qualifier of this version 2 plugin cannot be converted; it stays in legacy.plugins",
+				environment,
+			)
 
 			plugins = append(plugins, plugin)
 		case slices.Contains(extension.PluginsWithoutSteps, name) && !m.provided[name]:
-			m.note(NoteReview, plugin, "Taito CLI 1.x had no implementation of this plugin, so it does nothing; "+
-				"it stays in legacy.plugins, remove it there", environment)
+			m.note(
+				NoteReview,
+				plugin,
+				"Taito CLI 1.x had no implementation of this plugin, so it does nothing; "+
+					"it stays in legacy.plugins, remove it there",
+				environment,
+			)
 
 			plugins = append(plugins, plugin)
 		default:
@@ -733,10 +870,17 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 			m.note(NoteReview, "zone", err.Error(), environment)
 		}
 
-		document["zone"] = section(compact(map[string]any{"name": zone.Name, "provider": zone.Provider,
-			"region": zone.Region, "location": zone.Location, "stateBucket": zone.StateBucket}))
+		document["zone"] = section(
+			compact(map[string]any{"name": zone.Name, "provider": zone.Provider,
+				"region": zone.Region, "location": zone.Location, "stateBucket": zone.StateBucket}),
+		)
 
-		m.note(NoteMapped, "zone", "from taito_type, taito_zone, taito_provider, taito_provider_region, taito_provider_zone and taito_state_bucket", environment)
+		m.note(
+			NoteMapped,
+			"zone",
+			"from taito_type, taito_zone, taito_provider, taito_provider_region, taito_provider_zone and taito_state_bucket",
+			environment,
+		)
 	}
 
 	if cloudRun := m.cloudRun(environment, variables, plugins); cloudRun != nil {
@@ -749,7 +893,9 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 		document["secrets"] = secrets.sections
 	}
 
-	if databases := m.databases(environment, variables, kept, plugins, secrets); len(databases) > 0 {
+	if databases := m.databases(
+		environment, variables, kept, plugins, secrets,
+	); len(databases) > 0 {
 		document["databases"] = databases
 	}
 
@@ -757,10 +903,16 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 		document["links"] = links
 	}
 
-	if variables["taito_namespace"] != "" && (variables["kubernetes_name"] != "" || hasPlugin(plugins, "kubectl") || hasPlugin(plugins, "helm")) {
+	if variables["taito_namespace"] != "" &&
+		(variables["kubernetes_name"] != "" || hasPlugin(plugins, "kubectl") || hasPlugin(plugins, "helm")) {
 		m.kubernetes = true
-		m.note(NoteReview, "kubernetes", "taito_namespace stays in legacy.variables, so Taito keeps creating the kube context named after it. "+
-			"To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace", environment)
+		m.note(
+			NoteReview,
+			"kubernetes",
+			"taito_namespace stays in legacy.variables, so Taito keeps creating the kube context named after it. "+
+				"To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace",
+			environment,
+		)
 	}
 
 	if len(variables) > 0 {
@@ -817,7 +969,11 @@ func compact(fields map[string]any) map[string]any {
 
 // cloudRun converts the settings of the gcp-run plugin, which the
 // cloudRun section exports.
-func (m *migrator) cloudRun(environment string, variables map[string]string, plugins []any) section {
+func (m *migrator) cloudRun(
+	environment string,
+	variables map[string]string,
+	plugins []any,
+) section {
 	if !hasPlugin(plugins, "gcp-run") || variables["taito_type"] == "zone" {
 		return nil
 	}
@@ -831,10 +987,19 @@ func (m *migrator) cloudRun(environment string, variables map[string]string, plu
 		}
 	}
 
-	if !ValidName(project) || !ValidName(region) || cmp.Or(variables["taito_resource_namespace_id"], project) != project ||
-		slices.ContainsFunc(slices.Collect(maps.Keys(targets)), func(target string) bool { return !ValidName(target) || !ValidName(targets[target].(string)) }) {
-		m.note(NoteReview, "cloudRun", "taito_zone, taito_resource_namespace_id, taito_provider_region and gcp_run_service_* "+
-			"cannot form a cloudRun section; they stay in legacy.variables", environment)
+	if !ValidName(project) || !ValidName(region) ||
+		cmp.Or(variables["taito_resource_namespace_id"], project) != project ||
+		slices.ContainsFunc(
+			slices.Collect(maps.Keys(targets)),
+			func(target string) bool { return !ValidName(target) || !ValidName(targets[target].(string)) },
+		) {
+		m.note(
+			NoteReview,
+			"cloudRun",
+			"taito_zone, taito_resource_namespace_id, taito_provider_region and gcp_run_service_* "+
+				"cannot form a cloudRun section; they stay in legacy.variables",
+			environment,
+		)
 
 		return nil
 	}
@@ -847,9 +1012,22 @@ func (m *migrator) cloudRun(environment string, variables map[string]string, plu
 		delete(variables, CloudRunServiceVariable(target))
 	}
 
-	m.note(NoteMapped, "cloudRun", "from taito_zone, taito_provider_region and gcp_run_service_*", environment)
+	m.note(
+		NoteMapped,
+		"cloudRun",
+		"from taito_zone, taito_provider_region and gcp_run_service_*",
+		environment,
+	)
 
-	return section(compact(map[string]any{"project": project, "region": region, "targets": map[string]any(compact(targets))}))
+	return section(
+		compact(
+			map[string]any{
+				"project": project,
+				"region":  region,
+				"targets": map[string]any(compact(targets)),
+			},
+		),
+	)
 }
 
 // databases converts the databases of taito_databases, if every one of
@@ -857,7 +1035,12 @@ func (m *migrator) cloudRun(environment string, variables map[string]string, plu
 // settings as taito-config.sh: the section replaces taito_databases.
 // settings are all the settings of the environment, and plugins its
 // legacy plugins, which tell whether 1.x starts the Cloud SQL proxy.
-func (m *migrator) databases(environment string, variables, settings map[string]string, plugins []any, secrets secretMapping) map[string]any {
+func (m *migrator) databases(
+	environment string,
+	variables, settings map[string]string,
+	plugins []any,
+	secrets secretMapping,
+) map[string]any {
 	aliases := strings.Fields(variables["taito_databases"])
 	databases := map[string]Database{}
 
@@ -865,7 +1048,13 @@ func (m *migrator) databases(environment string, variables, settings map[string]
 		database, problem := databaseSection(alias, variables)
 
 		if problem != "" {
-			m.note(NoteKept, "databases", fmt.Sprintf("databases.%s: %s", alias, problem), environment)
+			m.note(
+				NoteKept,
+				"databases",
+				fmt.Sprintf("databases.%s: %s", alias, problem),
+				environment,
+			)
+
 			return nil
 		}
 
@@ -888,14 +1077,24 @@ func (m *migrator) databases(environment string, variables, settings map[string]
 	for _, name := range slices.Sorted(maps.Keys(exported)) {
 		value, found := variables[name]
 
-		if name == "taito_databases" && slices.Equal(strings.Fields(value), strings.Fields(exported[name])) || found && value == exported[name] {
+		if name == "taito_databases" &&
+			slices.Equal(strings.Fields(value), strings.Fields(exported[name])) ||
+			found && value == exported[name] {
 			continue
 		}
 
-		problem := fmt.Sprintf("the section would set %s to %q, which taito-config.sh sets to %q", name, exported[name], value)
+		problem := fmt.Sprintf(
+			"the section would set %s to %q, which taito-config.sh sets to %q",
+			name,
+			exported[name],
+			value,
+		)
 
 		if !found {
-			problem = fmt.Sprintf("the section would also export %s, which taito-config.sh leaves unset", name)
+			problem = fmt.Sprintf(
+				"the section would also export %s, which taito-config.sh leaves unset",
+				name,
+			)
 		}
 
 		m.note(NoteKept, "databases", problem, environment)
@@ -910,7 +1109,12 @@ func (m *migrator) databases(environment string, variables, settings map[string]
 	for alias, database := range databases {
 		sections[alias] = databaseYAML(database)
 
-		m.note(NoteMapped, "databases."+alias, "from taito_databases and the db_"+alias+"_ settings that are set", environment)
+		m.note(
+			NoteMapped,
+			"databases."+alias,
+			"from taito_databases and the db_"+alias+"_ settings that are set",
+			environment,
+		)
 	}
 
 	for name := range exported {
@@ -926,26 +1130,47 @@ func (m *migrator) databases(environment string, variables, settings map[string]
 // off, the database is not a container and it has an instance. It replaces
 // a local proxy, whose db_ALIAS_external_port then stays in
 // legacy.variables.
-func (m *migrator) cloudSQL(environment, alias string, settings map[string]string, plugins []any) *CloudSQLProxy {
+func (m *migrator) cloudSQL(
+	environment, alias string,
+	settings map[string]string,
+	plugins []any,
+) *CloudSQLProxy {
 	instance := settings["db_"+alias+"_instance"]
 
-	if environment == "local" || settings["taito_provider"] != "gcp" || !pluginEnabled(plugins, "gcp", environment) ||
-		settings["gcp_db_proxy_enabled"] == "false" || settings["kubernetes_db_proxy_enabled"] == "true" ||
-		slices.Contains(strings.Fields(settings["taito_containers"]), alias) || instance == "" {
+	if environment == "local" || settings["taito_provider"] != "gcp" ||
+		!pluginEnabled(plugins, "gcp", environment) ||
+		settings["gcp_db_proxy_enabled"] == "false" ||
+		settings["kubernetes_db_proxy_enabled"] == "true" ||
+		slices.Contains(strings.Fields(settings["taito_containers"]), alias) ||
+		instance == "" {
 		return nil
 	}
 
-	proxy := &CloudSQLProxy{Project: settings["taito_zone"], Region: settings["taito_provider_region"], Instance: instance}
+	proxy := &CloudSQLProxy{
+		Project:  settings["taito_zone"],
+		Region:   settings["taito_provider_region"],
+		Instance: instance,
+	}
 
 	if !ValidName(proxy.Project) || !ValidName(proxy.Region) || !ValidName(proxy.Instance) {
-		m.note(NoteReview, "databases."+alias, "taito_zone, taito_provider_region and db_"+alias+"_instance "+
-			"are not valid names for a Cloud SQL proxy; add proxy.cloudSQL by hand", environment)
+		m.note(
+			NoteReview,
+			"databases."+alias,
+			"taito_zone, taito_provider_region and db_"+alias+"_instance "+
+				"are not valid names for a Cloud SQL proxy; add proxy.cloudSQL by hand",
+			environment,
+		)
 
 		return nil
 	}
 
-	m.note(NoteMapped, "databases."+alias+".proxy.cloudSQL", "from taito_zone, taito_provider_region and db_"+alias+
-		"_instance, as the gcp plugin starts the Cloud SQL proxy", environment)
+	m.note(
+		NoteMapped,
+		"databases."+alias+".proxy.cloudSQL",
+		"from taito_zone, taito_provider_region and db_"+alias+
+			"_instance, as the gcp plugin starts the Cloud SQL proxy",
+		environment,
+	)
 
 	return proxy
 }
@@ -989,14 +1214,23 @@ func databaseSection(alias string, variables map[string]string) (Database, strin
 		return Database{}, "host and name are required"
 	}
 
-	database := Database{Dialect: dialects[value("type")], Host: value("host"), Port: ports["port"], Name: value("name"), RealPort: ports["real_port"]}
+	database := Database{
+		Dialect:  dialects[value("type")],
+		Host:     value("host"),
+		Port:     ports["port"],
+		Name:     value("name"),
+		RealPort: ports["real_port"],
+	}
 
 	for name, field := range databaseText {
 		*field(&database) = value(name)
 	}
 
 	for name, field := range databaseFlags {
-		if flag, err := strconv.ParseBool(value(name)); err == nil && strconv.FormatBool(flag) == value(name) {
+		if flag, err := strconv.ParseBool(
+			value(name),
+		); err == nil &&
+			strconv.FormatBool(flag) == value(name) {
 			*field(&database) = &flag
 		}
 	}
@@ -1109,7 +1343,11 @@ func commentProxies(root *yaml.Node) {
 		for _, database := range mappingValues(mappingValue(environment, "databases")) {
 			proxy := mappingValue(database, "proxy")
 
-			if cloudSQL := mappingValue(proxy, "cloudSQL"); cloudSQL != nil && cloudSQL.Tag == "!!null" {
+			if cloudSQL := mappingValue(
+				proxy,
+				"cloudSQL",
+			); cloudSQL != nil &&
+				cloudSQL.Tag == "!!null" {
 				cloudSQL.LineComment = "# turns off the Cloud SQL proxy of the base configuration"
 
 				if mappingValue(proxy, "local") != nil {
@@ -1137,7 +1375,8 @@ func (m *migrator) offLocal(local map[string]any, variables map[string]string) {
 		plugins = append(plugins, plugin)
 	}
 
-	m.localKubernetes = pluginEnabled(plugins, "kubectl", LocalEnvironment) || pluginEnabled(plugins, "helm", LocalEnvironment)
+	m.localKubernetes = pluginEnabled(plugins, "kubectl", LocalEnvironment) ||
+		pluginEnabled(plugins, "helm", LocalEnvironment)
 
 	for _, name := range remoteSections {
 		value, found := local[name]
@@ -1289,7 +1528,11 @@ func mapping(value any) (map[string]any, bool) {
 // returns why the configuration does not load, and the patterns whose
 // samples, by name in samples, get other settings than taito-config.sh
 // gives them, with the reason.
-func (m *migrator) verify(data []byte, kept, samples map[string]map[string]string, converted map[string][]string) (map[string]string, error) {
+func (m *migrator) verify(
+	data []byte,
+	kept, samples map[string]map[string]string,
+	converted map[string][]string,
+) (map[string]string, error) {
 	rejected := map[string]string{}
 	file, err := parse(filepath.Join(m.directory, ConfigName), data, LoadOptions{})
 
@@ -1328,9 +1571,17 @@ func (m *migrator) verify(data []byte, kept, samples map[string]map[string]strin
 			return rejected, err
 		}
 
-		if listed := strings.Fields(exported["taito_environments"]); len(m.listed) > 0 && !slices.Equal(listed, m.listed) {
-			m.note(NoteReview, "taito_environments", fmt.Sprintf("taito.yaml exports %q instead of %q",
-				strings.Join(listed, " "), strings.Join(m.listed, " ")), environment)
+		if listed := strings.Fields(
+			exported["taito_environments"],
+		); len(m.listed) > 0 &&
+			!slices.Equal(listed, m.listed) {
+			m.note(
+				NoteReview,
+				"taito_environments",
+				fmt.Sprintf("taito.yaml exports %q instead of %q",
+					strings.Join(listed, " "), strings.Join(m.listed, " ")),
+				environment,
+			)
 		}
 
 		for _, found := range exportProblems(exported, kept[environment], removed[environment], m.tidied) {
@@ -1349,7 +1600,9 @@ func (m *migrator) verify(data []byte, kept, samples map[string]map[string]strin
 				break
 			}
 
-			if found := exportProblems(exported, samples[name], removed[sample.pattern], m.tidied); len(found) > 0 {
+			if found := exportProblems(
+				exported, samples[name], removed[sample.pattern], m.tidied,
+			); len(found) > 0 {
 				names := make([]string, len(found))
 
 				for index, problem := range found {
@@ -1357,7 +1610,10 @@ func (m *migrator) verify(data []byte, kept, samples map[string]map[string]strin
 				}
 
 				rejected[sample.pattern] = "taito.yaml would export other settings than taito-config.sh for " + name + ": " +
-					strings.Join(slices.Compact(names), ", ")
+					strings.Join(
+						slices.Compact(names),
+						", ",
+					)
 
 				break
 			}
@@ -1373,7 +1629,11 @@ func (m *migrator) verify(data []byte, kept, samples map[string]map[string]strin
 // legacy.plugins to plugins, and tidied tells which word lists the
 // migration wrote without the layout of taito-config.sh: they need only
 // split into the same words.
-func exportProblems(exported, want map[string]string, removed []string, tidied func(string) bool) [][2]string {
+func exportProblems(
+	exported, want map[string]string,
+	removed []string,
+	tidied func(string) bool,
+) [][2]string {
 	var problems [][2]string
 
 	lists := []string{"taito_plugins", "taito_databases"}
@@ -1383,10 +1643,16 @@ func exportProblems(exported, want map[string]string, removed []string, tidied f
 
 		switch {
 		case name == "taito_plugins":
-			plugins := slices.DeleteFunc(strings.Fields(want[name]), func(plugin string) bool { return slices.Contains(removed, plugin) })
+			plugins := slices.DeleteFunc(
+				strings.Fields(want[name]),
+				func(plugin string) bool { return slices.Contains(removed, plugin) },
+			)
 
 			if !slices.Equal(plugins, strings.Fields(value)) {
-				problems = append(problems, [2]string{name, "taito.yaml exports a different plugin list"})
+				problems = append(
+					problems,
+					[2]string{name, "taito.yaml exports a different plugin list"},
+				)
 			}
 		case (slices.Contains(lists, name) || tidied(name) && found) && slices.Equal(strings.Fields(want[name]), strings.Fields(value)):
 		case !found && want[name] == "":
@@ -1394,13 +1660,26 @@ func exportProblems(exported, want map[string]string, removed []string, tidied f
 			problems = append(problems, [2]string{name, "taito.yaml does not export this setting"})
 		case name == "link_urls" && sameLinkURLs(value, want[name]):
 		case value != want[name]:
-			problems = append(problems, [2]string{name, "taito.yaml exports a different value than taito-config.sh"})
+			problems = append(
+				problems,
+				[2]string{name, "taito.yaml exports a different value than taito-config.sh"},
+			)
 		}
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(exported)) {
-		if _, found := want[name]; !found && !slices.Contains([]string{"taito_version", "taito_environments", "taito_plugins"}, name) {
-			problems = append(problems, [2]string{name, "taito.yaml also exports this setting, which taito-config.sh leaves unset"})
+		if _, found := want[name]; !found &&
+			!slices.Contains(
+				[]string{"taito_version", "taito_environments", "taito_plugins"},
+				name,
+			) {
+			problems = append(
+				problems,
+				[2]string{
+					name,
+					"taito.yaml also exports this setting, which taito-config.sh leaves unset",
+				},
+			)
 		}
 	}
 
@@ -1440,9 +1719,12 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	var sections []string
 
 	if plugins["docker-compose"] && !m.composeWritten {
-		sections = append(sections, "compose (docker-compose plugin; the Go compose commands run in local, or on a server in an "+
-			"environment that sets compose.host, and give Docker Compose the legacy.variables of the environment, as 1.x did: "+
-			guideComposeVariables+")")
+		sections = append(
+			sections,
+			"compose (docker-compose plugin; the Go compose commands run in local, or on a server in an "+
+				"environment that sets compose.host, and give Docker Compose the legacy.variables of the environment, as 1.x did: "+
+				guideComposeVariables+")",
+		)
 	}
 
 	scaffold := sectionScaffold(m.directory, kept[base], plugins)
@@ -1455,17 +1737,31 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 	}
 
 	if plugins["docker"] || bake {
-		sections = append(sections, "images (docker plugin or docker-bake.hcl"+drafted("images")+")")
+		sections = append(
+			sections,
+			"images (docker plugin or docker-bake.hcl"+drafted("images")+")",
+		)
 	}
 
 	if plugins["terraform"] || plugins["helm"] {
-		sections = append(sections, "deployments (terraform or helm plugin"+drafted("deployments")+")")
+		sections = append(
+			sections,
+			"deployments (terraform or helm plugin"+drafted("deployments")+")",
+		)
 	}
 
 	// The migration maps the secrets whose store it can tell; see the
 	// secrets notes for the rest.
-	if m.unmappedSecrets || !secrets && slices.ContainsFunc(slices.Collect(maps.Keys(plugins)), func(name string) bool { return strings.HasSuffix(name, "-secrets") }) {
-		sections = append(sections, "secrets (see the secrets notes; the password settings of the databases refer to them)")
+	if m.unmappedSecrets ||
+		!secrets &&
+			slices.ContainsFunc(
+				slices.Collect(maps.Keys(plugins)),
+				func(name string) bool { return strings.HasSuffix(name, "-secrets") },
+			) {
+		sections = append(
+			sections,
+			"secrets (see the secrets notes; the password settings of the databases refer to them)",
+		)
 	}
 
 	if m.kubernetes {
@@ -1486,9 +1782,14 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 			"A command without --env never reaches a remote provider: it asks for --env instead. "
 	}
 
-	m.note(NoteReview, "sections", "the Go commands read typed sections that the migration does not write; add "+
-		strings.Join(sections, ", ")+" by hand. "+inherits+
-		"Override under environments.local what local has of its own, such as a local database. See "+guidePhase, "")
+	m.note(
+		NoteReview,
+		"sections",
+		"the Go commands read typed sections that the migration does not write; add "+
+			strings.Join(sections, ", ")+" by hand. "+inherits+
+			"Override under environments.local what local has of its own, such as a local database. See "+guidePhase,
+		"",
+	)
 
 	return scaffold
 }
@@ -1527,18 +1828,40 @@ func (m *migrator) collect(environments []string) []MigrationNote {
 	notes := make([]MigrationNote, 0, len(m.notes)+2)
 
 	if len(m.internal) > 0 {
-		notes = append(notes, MigrationNote{Kind: NoteDropped, Subject: fmt.Sprintf("%d settings", len(m.internal)),
-			Message: "only the sourced configuration reads them (" + prefixes(m.internal) + ")", Names: m.internal})
+		notes = append(
+			notes,
+			MigrationNote{
+				Kind:    NoteDropped,
+				Subject: fmt.Sprintf("%d settings", len(m.internal)),
+				Message: "only the sourced configuration reads them (" + prefixes(
+					m.internal,
+				) + ")",
+				Names: m.internal,
+			},
+		)
 	}
 
 	if len(m.empty) > 0 {
-		notes = append(notes, MigrationNote{Kind: NoteDropped, Subject: fmt.Sprintf("%d settings", len(m.empty)),
-			Message: "empty in every environment, which plugins read as unset (" + prefixes(m.empty) + ")", Names: m.empty})
+		notes = append(
+			notes,
+			MigrationNote{
+				Kind:    NoteDropped,
+				Subject: fmt.Sprintf("%d settings", len(m.empty)),
+				Message: "empty in every environment, which plugins read as unset (" + prefixes(
+					m.empty,
+				) + ")",
+				Names: m.empty,
+			},
+		)
 	}
 
 	for file, names := range m.referenced {
 		file = m.references.describe(file)
-		note := MigrationNote{Kind: NoteKept, Subject: names[0], Message: "only project files refer to it, such as " + file}
+		note := MigrationNote{
+			Kind:    NoteKept,
+			Subject: names[0],
+			Message: "only project files refer to it, such as " + file,
+		}
 
 		if len(names) > 1 {
 			note = MigrationNote{Kind: NoteKept, Subject: fmt.Sprintf("%d settings", len(names)),

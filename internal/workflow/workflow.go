@@ -123,7 +123,8 @@ func (registry *Registry[R]) Add(command string, steps ...Step[R]) {
 	}
 
 	for _, step := range steps {
-		if step.Plugin == "" || step.Name == "" || strings.ContainsAny(step.Plugin+step.Name, " \t\n/") {
+		if step.Plugin == "" || step.Name == "" ||
+			strings.ContainsAny(step.Plugin+step.Name, " \t\n/") {
 			panic(fmt.Sprintf("workflow: invalid step %q of plugin %q", step.Name, step.Plugin))
 		}
 
@@ -220,7 +221,13 @@ func (entry Entry[R]) Ref() string {
 
 // Go plans a Go step.
 func Go[R any](step Step[R], key string) Entry[R] {
-	return Entry[R]{Step: &step, Plugin: step.Plugin, Phase: step.Phase, Order: step.Order, Key: key}
+	return Entry[R]{
+		Step:   &step,
+		Plugin: step.Plugin,
+		Phase:  step.Phase,
+		Order:  step.Order,
+		Key:    key,
+	}
 }
 
 // External plans an external handler.
@@ -303,7 +310,13 @@ func (executor *Executor[R]) Run(ctx context.Context, entries []Entry[R], args [
 			return context.Cause(ctx)
 		}
 
-		call := &Call[R]{Context: ctx, Entry: entry, Rest: entries[index+1:], Args: args, executor: executor}
+		call := &Call[R]{
+			Context:  ctx,
+			Entry:    entry,
+			Rest:     entries[index+1:],
+			Args:     args,
+			executor: executor,
+		}
 
 		var err error
 

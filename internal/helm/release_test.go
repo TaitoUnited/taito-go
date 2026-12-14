@@ -85,7 +85,10 @@ func TestUpgradeFetchesDeclaredDependencies(t *testing.T) {
 	upgrade := func(args ...string) string {
 		t.Helper()
 
-		commands, err := (Release{Context: "ctx", Namespace: "ns", Directory: directory}).Commands("upgrade", append(args, "app", "chart"))
+		commands, err := (Release{Context: "ctx", Namespace: "ns", Directory: directory}).Commands(
+			"upgrade",
+			append(args, "app", "chart"),
+		)
 
 		if err != nil {
 			t.Fatal(err)
@@ -106,7 +109,10 @@ func TestUpgradeFetchesDeclaredDependencies(t *testing.T) {
 		t.Errorf("no dependencies: %q", got)
 	}
 
-	write("Chart.yaml", "apiVersion: v2\nname: app\ndependencies:\n  - name: redis\n    version: 1.0.0\n")
+	write(
+		"Chart.yaml",
+		"apiVersion: v2\nname: app\ndependencies:\n  - name: redis\n    version: 1.0.0\n",
+	)
 
 	if got := upgrade(); got != "helm dependency update chart" {
 		t.Errorf("unlocked: %q", got)

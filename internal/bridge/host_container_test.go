@@ -68,16 +68,23 @@ func TestImageRuntimeMustKnowThePlanOption(t *testing.T) {
 
 		runner := &processtest.Runner{}
 		runner.On("docker", "run", "--rm", "--entrypoint", "taito").Returns(test.contract)
-		launch := &host{ctx: context.Background(), runner: runner, streams: process.IO{Stderr: &stderr}}
+		launch := &host{
+			ctx:     context.Background(),
+			runner:  runner,
+			streams: process.IO{Stderr: &stderr},
+		}
 		launch.options, launch.entrypoint = test.options, test.entrypoint
 
 		err := launch.checkImageRuntime()
 
-		if test.fails != (err != nil) || test.fails && !strings.Contains(stderr.String(), "docker pull ghcr.io/example/taito:cli") {
+		if test.fails != (err != nil) ||
+			test.fails &&
+				!strings.Contains(stderr.String(), "docker pull ghcr.io/example/taito:cli") {
 			t.Errorf("%+v: %v, %q", test, err, stderr.String())
 		}
 
-		if wants := slices.Contains(test.options, "--plan") && test.entrypoint == "taito"; wants != (len(runner.Calls) == 1) {
+		if wants := slices.Contains(test.options, "--plan") &&
+			test.entrypoint == "taito"; wants != (len(runner.Calls) == 1) {
 			t.Errorf("%+v: ran %q", test, runner.Text())
 		}
 	}

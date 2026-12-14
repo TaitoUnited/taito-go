@@ -14,7 +14,8 @@ func TestImageTagVariableNeedsABakeFileAndAVariableName(t *testing.T) {
 	} {
 		err := check(config)
 
-		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+		if want == "" && err != nil ||
+			want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Errorf("%s: error = %v; want %q", config, err, want)
 		}
 	}

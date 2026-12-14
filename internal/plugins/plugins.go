@@ -131,11 +131,19 @@ func Hooks(plugins []Plugin, command, environment string) (before, after, servic
 				continue
 			}
 
-			item := Item{Plugin: plugin, Kind: KindHook, Index: index, Executable: hook.Executable, Phase: "before"}
+			item := Item{
+				Plugin:     plugin,
+				Kind:       KindHook,
+				Index:      index,
+				Executable: hook.Executable,
+				Phase:      "before",
+			}
 
 			switch {
 			case len(hook.Service) > 0:
-				item.Kind, item.Name, item.Phase = KindService, "service."+filepath.Base(hook.Service[0]), ""
+				item.Kind, item.Name, item.Phase = KindService, "service."+filepath.Base(
+					hook.Service[0],
+				), ""
 				item.Service, item.Ready = hook.Service, hook.Ready
 				services = append(services, item)
 			case hook.Phase == "after":
@@ -189,9 +197,17 @@ func Command(plugins []Plugin, args []string) (Item, int, bool) {
 		for _, name := range slices.Sorted(maps.Keys(plugin.Manifest.Commands)) {
 			words := strings.Fields(name)
 
-			if len(words) > size && len(words) <= len(args) && slices.Equal(words, args[:len(words)]) {
+			if len(words) > size && len(words) <= len(args) &&
+				slices.Equal(words, args[:len(words)]) {
 				command := plugin.Manifest.Commands[name]
-				found, size = Item{Plugin: plugin, Kind: KindCommand, Name: name, Executable: command.Executable}, len(words)
+				found, size = Item{
+					Plugin:     plugin,
+					Kind:       KindCommand,
+					Name:       name,
+					Executable: command.Executable,
+				}, len(
+					words,
+				)
 			}
 		}
 	}
@@ -210,11 +226,25 @@ func Commands(plugins []Plugin) (map[string]Item, error) {
 	for _, plugin := range plugins {
 		for _, name := range slices.Sorted(maps.Keys(plugin.Manifest.Commands)) {
 			if previous, found := commands[name]; found {
-				problems = append(problems, fmt.Errorf("%s: command %q is already declared by %s", plugin.Manifest.Path, name, previous.Plugin.Manifest.Path))
+				problems = append(
+					problems,
+					fmt.Errorf(
+						"%s: command %q is already declared by %s",
+						plugin.Manifest.Path,
+						name,
+						previous.Plugin.Manifest.Path,
+					),
+				)
+
 				continue
 			}
 
-			commands[name] = Item{Plugin: plugin, Kind: KindCommand, Name: name, Executable: plugin.Manifest.Commands[name].Executable}
+			commands[name] = Item{
+				Plugin:     plugin,
+				Kind:       KindCommand,
+				Name:       name,
+				Executable: plugin.Manifest.Commands[name].Executable,
+			}
 		}
 	}
 

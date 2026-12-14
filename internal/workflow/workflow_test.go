@@ -17,15 +17,22 @@ type run struct {
 }
 
 func step(name string, phase Phase, order int, body func(run) error) Step[run] {
-	return Step[run]{Plugin: "p", Name: name, Phase: phase, Order: order, Description: "Step " + name, Run: func(r run) error {
-		*r.log = append(*r.log, name+":"+strings.Join(r.call.Args, ","))
+	return Step[run]{
+		Plugin:      "p",
+		Name:        name,
+		Phase:       phase,
+		Order:       order,
+		Description: "Step " + name,
+		Run: func(r run) error {
+			*r.log = append(*r.log, name+":"+strings.Join(r.call.Args, ","))
 
-		if body != nil {
-			return body(r)
-		}
+			if body != nil {
+				return body(r)
+			}
 
-		return nil
-	}}
+			return nil
+		},
+	}
 }
 
 func executor(log *[]string) *Executor[run] {
@@ -53,7 +60,13 @@ func TestSortKeepsPhasesOrderNumbersAndKeys(t *testing.T) {
 	}
 	Sort(entries)
 	got := Refs(entries)
-	want := []string{"/x/hooks/pre-90", "go:/p/generate", "go:/p/save", "/x/b/env-apply-28", "go:/p/after"}
+	want := []string{
+		"/x/hooks/pre-90",
+		"go:/p/generate",
+		"go:/p/save",
+		"/x/b/env-apply-28",
+		"go:/p/after",
+	}
 
 	if !slices.Equal(got, want) {
 		t.Fatalf("order %q, want %q", got, want)
@@ -93,17 +106,31 @@ func TestRunContinuesStopsAndHandsOver(t *testing.T) {
 	}
 
 	log = nil
-	entries = []Entry[run]{entries[0], entries[1], Go(step("stop", Main, 15, func(run) error { return ErrStop }), ""), Go(step("never", Main, 16, nil), "")}
+	entries = []Entry[run]{
+		entries[0],
+		entries[1],
+		Go(step("stop", Main, 15, func(run) error { return ErrStop }), ""),
+		Go(step("never", Main, 16, nil), ""),
+	}
 
-	if err := executor(&log).Run(t.Context(), entries, nil); err != nil || !slices.Equal(log, []string{"first:", "cleanup:", "stop:changed", "cleaned"}) {
+	if err := executor(
+		&log,
+	).Run(t.Context(), entries, nil); err != nil ||
+		!slices.Equal(log, []string{"first:", "cleanup:", "stop:changed", "cleaned"}) {
 		t.Fatalf("stop: %v, ran %q", err, log)
 	}
 
 	log = nil
 	failure := errors.New("failed")
-	entries = []Entry[run]{Go(step("fail", Main, 1, func(run) error { return failure }), ""), Go(step("never", Main, 2, nil), "")}
+	entries = []Entry[run]{
+		Go(step("fail", Main, 1, func(run) error { return failure }), ""),
+		Go(step("never", Main, 2, nil), ""),
+	}
 
-	if err := executor(&log).Run(t.Context(), entries, nil); !errors.Is(err, failure) || len(log) != 1 {
+	if err := executor(
+		&log,
+	).Run(t.Context(), entries, nil); !errors.Is(err, failure) ||
+		len(log) != 1 {
 		t.Fatalf("failure: %v, ran %q", err, log)
 	}
 }
@@ -127,7 +154,8 @@ func TestRegistry(t *testing.T) {
 		t.Fatalf("steps %+v", got)
 	}
 
-	if !registry.Has("p") || registry.Has("q") || !slices.Equal(registry.Commands(), []string{"env-apply", "secret-rotate"}) {
+	if !registry.Has("p") || registry.Has("q") ||
+		!slices.Equal(registry.Commands(), []string{"env-apply", "secret-rotate"}) {
 		t.Fatal("plugins or commands")
 	}
 
@@ -143,7 +171,10 @@ func TestRegistry(t *testing.T) {
 func TestWritePlan(t *testing.T) {
 	var out bytes.Buffer
 
-	entries := []Entry[run]{Go(step("save", Main, 28, nil), ""), External[run]("/ext/x/env-apply-30", "x", Main, 30)}
+	entries := []Entry[run]{
+		Go(step("save", Main, 28, nil), ""),
+		External[run]("/ext/x/env-apply-30", "x", Main, 30),
+	}
 
 	if err := WritePlan(&out, "env-apply", entries); err != nil {
 		t.Fatal(err)
@@ -159,7 +190,10 @@ func TestWritePlan(t *testing.T) {
 func TestWritePlanStylesATerminal(t *testing.T) {
 	var out bytes.Buffer
 
-	entries := []Entry[run]{Go(step("save", Main, 28, nil), ""), External[run]("/ext/x/env-apply-30", "x", Main, 30)}
+	entries := []Entry[run]{
+		Go(step("save", Main, 28, nil), ""),
+		External[run]("/ext/x/env-apply-30", "x", Main, 30),
+	}
 
 	if err := WritePlan(ui.Colours(&out), "env-apply", entries); err != nil {
 		t.Fatal(err)
@@ -183,7 +217,12 @@ func TestRunSkipsStepsThatDoNotApply(t *testing.T) {
 	x := executor(&log)
 	x.Start = func(call *Call[run], _ run) { log = append(log, "start:"+call.Entry.Step.Name) }
 
-	if err := x.Run(t.Context(), entries, []string{"a"}); err != nil || !slices.Equal(log, []string{"start:main", "main:a"}) {
+	if err := x.Run(
+		t.Context(),
+		entries,
+		[]string{"a"},
+	); err != nil ||
+		!slices.Equal(log, []string{"start:main", "main:a"}) {
 		t.Fatalf("ran %q, %v", log, err)
 	}
 

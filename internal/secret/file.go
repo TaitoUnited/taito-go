@@ -26,7 +26,8 @@ func WriteFile(directory, name string, write func(io.Writer) error) error {
 // checkFileName fails for a name of a local secret file that is not a
 // plain file name, such as one with a path in it.
 func checkFileName(name string) error {
-	if name == "" || name == "." || name == ".." || filepath.Base(name) != name || strings.ContainsRune(name, 0) {
+	if name == "" || name == "." || name == ".." || filepath.Base(name) != name ||
+		strings.ContainsRune(name, 0) {
 		return fmt.Errorf("invalid local secret file name %q", name)
 	}
 

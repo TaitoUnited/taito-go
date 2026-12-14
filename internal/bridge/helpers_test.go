@@ -21,15 +21,26 @@ import (
 )
 
 func TestSplitLauncherArgsStopsAtTheCommand(t *testing.T) {
-	options, command := splitLauncherArgs([]string{"-v", "-o", "acme", "upgrade", "--project", "x", "status", "-v"},
-		func(word string) bool { return word == "upgrade" })
-	want := []launcherOption{{name: "-v"}, {name: "-o", value: "acme"}, {name: "upgrade"}, {name: "--project", value: "x"}}
+	options, command := splitLauncherArgs(
+		[]string{"-v", "-o", "acme", "upgrade", "--project", "x", "status", "-v"},
+		func(word string) bool { return word == "upgrade" },
+	)
+	want := []launcherOption{
+		{name: "-v"},
+		{name: "-o", value: "acme"},
+		{name: "upgrade"},
+		{name: "--project", value: "x"},
+	}
 
 	if !slices.Equal(options, want) || !slices.Equal(command, []string{"status", "-v"}) {
 		t.Fatalf("options %v, command %q", options, command)
 	}
 
-	if options, command := splitLauncherArgs([]string{"-p"}, nil); len(options) != 1 || command != nil {
+	if options, command := splitLauncherArgs(
+		[]string{"-p"},
+		nil,
+	); len(options) != 1 ||
+		command != nil {
 		t.Fatalf("a value option without a value: %v, %q", options, command)
 	}
 }
@@ -74,11 +85,23 @@ func TestExportMergeFollowsTheEnvironmentOrder(t *testing.T) {
 
 		var output strings.Builder
 
-		run := &runtime{ctx: t.Context(), runner: &processtest.Runner{}, streams: process.IO{Stdout: &output, Stderr: &output}, params: test.params}
+		run := &runtime{
+			ctx:     t.Context(),
+			runner:  &processtest.Runner{},
+			streams: process.IO{Stdout: &output, Stderr: &output},
+			params:  test.params,
+		}
 		err := run.exportMerge()
 
 		if (err == nil) != test.ok || test.ok && os.Getenv("taito_env_merge_dest") != test.dest {
-			t.Errorf("merge from %s %q: %v, destination %q, output %q", test.source, test.params, err, os.Getenv("taito_env_merge_dest"), output.String())
+			t.Errorf(
+				"merge from %s %q: %v, destination %q, output %q",
+				test.source,
+				test.params,
+				err,
+				os.Getenv("taito_env_merge_dest"),
+				output.String(),
+			)
 		}
 	}
 
@@ -88,7 +111,10 @@ func TestExportMergeFollowsTheEnvironmentOrder(t *testing.T) {
 }
 
 func TestParseSecretSpecs(t *testing.T) {
-	secrets, err := parseSecretSpecs("random:db.password db.ssl.ca:copy/other cert:file:shared/ns x:yyyyy:zz mysecret", "app")
+	secrets, err := parseSecretSpecs(
+		"random:db.password db.ssl.ca:copy/other cert:file:shared/ns x:yyyyy:zz mysecret",
+		"app",
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +127,13 @@ func TestParseSecretSpecs(t *testing.T) {
 	}
 
 	// The method is the shorter part.
-	want := []string{"random db.password app", "db.ssl.ca copy other", "cert:file shared ns", "zz:x yyyyy app", "mysecret mysecret app"}
+	want := []string{
+		"random db.password app",
+		"db.ssl.ca copy other",
+		"cert:file shared ns",
+		"zz:x yyyyy app",
+		"mysecret mysecret app",
+	}
 
 	if !slices.Equal(got, want) {
 		t.Fatalf("secrets %q", got)
@@ -125,7 +157,12 @@ func TestStatusOfKeepsTheExitCode(t *testing.T) {
 }
 
 func TestCtrlCAtAConfirmationIsNotADecline(t *testing.T) {
-	if err := statusOf(errors.Join(process.Interrupted{Signal: syscall.SIGINT}, ExitStatus(130))); !errors.As(err, new(process.Interrupted)) {
+	if err := statusOf(
+		errors.Join(process.Interrupted{Signal: syscall.SIGINT}, ExitStatus(130)),
+	); !errors.As(
+		err,
+		new(process.Interrupted),
+	) {
 		t.Fatalf("statusOf lost the interrupt: %v", err)
 	}
 
@@ -144,7 +181,11 @@ func TestCtrlCAtAConfirmationIsNotADecline(t *testing.T) {
 	step, _, runner = testStep(t, nil)
 	runner.On("/bin/bash").Interrupts()
 
-	if ok, err := step.confirmDatabaseChange("Delete database", defaultNo); ok || !errors.As(err, new(process.Interrupted)) {
+	if ok, err := step.confirmDatabaseChange(
+		"Delete database",
+		defaultNo,
+	); ok ||
+		!errors.As(err, new(process.Interrupted)) {
 		t.Fatalf("interrupted: %v, %v", ok, err)
 	}
 }
@@ -163,7 +204,11 @@ func TestExtensionEntryRejectsMalformedItems(t *testing.T) {
 		}
 	}
 
-	if entry, err := extensionEntry(manifest, "steps/0"); err != nil || entry.Step.Name != "vault.show" {
+	if entry, err := extensionEntry(
+		manifest,
+		"steps/0",
+	); err != nil ||
+		entry.Step.Name != "vault.show" {
 		t.Fatalf("steps/0: %v, %+v", err, entry)
 	}
 }
@@ -186,21 +231,42 @@ func TestWaitForPortStopsWithTheContext(t *testing.T) {
 
 	defer cancel()
 
-	if err := waitForPort(ctx, &extension.Ready{Port: port, Timeout: 30}, nil); !errors.Is(err, context.DeadlineExceeded) {
+	if err := waitForPort(
+		ctx,
+		&extension.Ready{Port: port, Timeout: 30},
+		nil,
+	); !errors.Is(
+		err,
+		context.DeadlineExceeded,
+	) {
 		t.Fatalf("closed port: %v", err)
 	}
 
 	interrupted, interrupt := context.WithCancelCause(t.Context())
 	interrupt(process.Interrupted{Signal: syscall.SIGINT})
 
-	if err := waitForPort(interrupted, &extension.Ready{Port: port, Timeout: 30}, nil); !errors.As(err, new(process.Interrupted)) {
+	if err := waitForPort(
+		interrupted,
+		&extension.Ready{Port: port, Timeout: 30},
+		nil,
+	); !errors.As(
+		err,
+		new(process.Interrupted),
+	) {
 		t.Fatalf("interrupted: %v", err)
 	}
 
 	exited := make(chan struct{})
 	close(exited)
 
-	if err := waitForPort(t.Context(), &extension.Ready{Port: port, Timeout: 30}, exited); !errors.Is(err, errServiceExited) {
+	if err := waitForPort(
+		t.Context(),
+		&extension.Ready{Port: port, Timeout: 30},
+		exited,
+	); !errors.Is(
+		err,
+		errServiceExited,
+	) {
 		t.Fatalf("exited service: %v", err)
 	}
 }
@@ -214,7 +280,8 @@ func TestWithSSHAgentOnlyWithoutAnAgent(t *testing.T) {
 
 	wrapped, ok := withSSHAgent(func(string) string { return "" }, command)
 
-	if ok != fileExistsInPath("ssh-agent") || ok && !strings.HasSuffix(wrapped.Arguments[0], "ssh-agent") {
+	if ok != fileExistsInPath("ssh-agent") ||
+		ok && !strings.HasSuffix(wrapped.Arguments[0], "ssh-agent") {
 		t.Fatalf("wrapped %q, %v", wrapped.Arguments, ok)
 	}
 }
@@ -243,10 +310,14 @@ func TestEnsureNamespaceCreatesAMissingOne(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"kubectl get namespace app", "kubectl create namespace app",
-		"kubectl patch serviceaccount default -p 'automountServiceAccountToken: false' --namespace app"}
+	want := []string{
+		"kubectl get namespace app",
+		"kubectl create namespace app",
+		"kubectl patch serviceaccount default -p 'automountServiceAccountToken: false' --namespace app",
+	}
 
-	if !slices.Equal(runner.Lines(), want) || !strings.Contains(output.String(), "Namespace app created") {
+	if !slices.Equal(runner.Lines(), want) ||
+		!strings.Contains(output.String(), "Namespace app created") {
 		t.Fatalf("ran %q, output %q", runner.Lines(), output.String())
 	}
 
@@ -259,7 +330,8 @@ func TestEnsureNamespaceCreatesAMissingOne(t *testing.T) {
 	}
 
 	step, _, runner = testStep(t, nil)
-	runner.On("kubectl", "get", "namespace").Fails(1, "error: You must be logged in to the server (Unauthorized)")
+	runner.On("kubectl", "get", "namespace").
+		Fails(1, "error: You must be logged in to the server (Unauthorized)")
 
 	if err := step.ensureNamespace("app", true); err == nil || len(runner.Calls) != 1 {
 		t.Fatalf("took an auth error for a missing namespace: %v, ran %q", err, runner.Lines())
@@ -268,8 +340,10 @@ func TestEnsureNamespaceCreatesAMissingOne(t *testing.T) {
 
 func TestRunCIQuotesTheHostScript(t *testing.T) {
 	step, _, runner := testStep(t, map[string]string{
-		"taito_branch": "dev", "taito_vc_repository_url": "github.com/acme/app", "taito_target_env": "dev",
-		"taito_options": "-c -v",
+		"taito_branch":            "dev",
+		"taito_vc_repository_url": "github.com/acme/app",
+		"taito_target_env":        "dev",
+		"taito_options":           "-c -v",
 	}, "tag; rm -rf /")
 	step.streams.Stdin = strings.NewReader("y\n")
 
@@ -290,7 +364,11 @@ func TestRunCIQuotesTheHostScript(t *testing.T) {
 func TestDoctlTokenReadsTheYAML(t *testing.T) {
 	config := filepath.Join(t.TempDir(), "config.yaml")
 
-	if err := os.WriteFile(config, []byte("# access-token: old\naccess-token: secret\ncontext: default\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		config,
+		[]byte("# access-token: old\naccess-token: secret\ncontext: default\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -302,11 +380,18 @@ func TestDoctlTokenReadsTheYAML(t *testing.T) {
 func TestKubeconfigHasUserReadsKUBECONFIG(t *testing.T) {
 	config := filepath.Join(t.TempDir(), "config")
 
-	if err := os.WriteFile(config, []byte("users:\n  - name: \"clusterUser_acme\"\n    user: {}\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		config,
+		[]byte("users:\n  - name: \"clusterUser_acme\"\n    user: {}\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	step, _, _ := testStep(t, map[string]string{"KUBECONFIG": config + string(filepath.ListSeparator) + "/other"})
+	step, _, _ := testStep(
+		t,
+		map[string]string{"KUBECONFIG": config + string(filepath.ListSeparator) + "/other"},
+	)
 
 	if !step.kubeconfigHasUser("clusteruser_acme") || step.kubeconfigHasUser("other") {
 		t.Fatal("did not read the users of KUBECONFIG")
@@ -314,13 +399,21 @@ func TestKubeconfigHasUserReadsKUBECONFIG(t *testing.T) {
 }
 
 func TestGoogleConsoleURLEscapesTheAccount(t *testing.T) {
-	got := googleConsoleURL(env(map[string]string{"taito_google_authuser": "a+b@example.com"}), "sql/instances", "acme")
+	got := googleConsoleURL(
+		env(map[string]string{"taito_google_authuser": "a+b@example.com"}),
+		"sql/instances",
+		"acme",
+	)
 
 	if got != "https://console.cloud.google.com/sql/instances?authuser=a%2Bb%40example.com&project=acme" {
 		t.Fatalf("url %q", got)
 	}
 
-	if got := googleConsoleURL(func(string) string { return "" }, "x", "p"); got != "https://console.cloud.google.com/x?project=p" {
+	if got := googleConsoleURL(
+		func(string) string { return "" },
+		"x",
+		"p",
+	); got != "https://console.cloud.google.com/x?project=p" {
 		t.Fatalf("url %q", got)
 	}
 }
@@ -343,7 +436,12 @@ func TestDownloadReportsFailuresAndKeepsTheOldFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := download(t.Context(), server.URL+"/missing", destination); err == nil || !strings.Contains(err.Error(), "404") {
+	if err := download(
+		t.Context(),
+		server.URL+"/missing",
+		destination,
+	); err == nil ||
+		!strings.Contains(err.Error(), "404") {
 		t.Fatalf("missing: %v", err)
 	}
 

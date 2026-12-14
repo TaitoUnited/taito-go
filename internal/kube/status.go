@@ -77,11 +77,19 @@ func (scope Scope) Status(ctx context.Context, options StatusOptions) error {
 			add("Nodes", "", true, "top", "nodes")
 		}
 
-		add("Ingress", options.ResourceMarker, false, append([]string{"get", "ingress"}, flags...)...)
+		add(
+			"Ingress",
+			options.ResourceMarker,
+			false,
+			append([]string{"get", "ingress"}, flags...)...)
 		add("Jobs", options.ResourceMarker, false, append([]string{"get", "jobs"}, flags...)...)
 	}
 
-	add("Cron jobs", options.ResourceMarker, false, append([]string{"get", "cronjobs"}, flags...)...)
+	add(
+		"Cron jobs",
+		options.ResourceMarker,
+		false,
+		append([]string{"get", "cronjobs"}, flags...)...)
 	podArgs := append([]string{"get", "pods"}, flags...)
 
 	if all {
@@ -90,7 +98,12 @@ func (scope Scope) Status(ctx context.Context, options StatusOptions) error {
 
 	pods := add("Pods", options.PodMarker, false, podArgs...)
 	// The usage table follows the pod details in the report.
-	usage := &statusTable{title: "Resource usage", marker: options.PodMarker, optional: true, args: append([]string{"top", "pod"}, flags...)}
+	usage := &statusTable{
+		title:    "Resource usage",
+		marker:   options.PodMarker,
+		optional: true,
+		args:     append([]string{"top", "pod"}, flags...),
+	}
 
 	var unready, images []string
 	var detailsErr error
@@ -102,7 +115,12 @@ func (scope Scope) Status(ctx context.Context, options StatusOptions) error {
 
 	if options.IncludePodDetails {
 		group.Go(func() {
-			unready, images, detailsErr = scope.podStatusDetails(ctx, flags, allNamespaces, options.PodMarker)
+			unready, images, detailsErr = scope.podStatusDetails(
+				ctx,
+				flags,
+				allNamespaces,
+				options.PodMarker,
+			)
 		})
 	}
 
@@ -125,7 +143,10 @@ func (scope Scope) Status(ctx context.Context, options StatusOptions) error {
 		report.WriteString(table.text)
 
 		if table.err != nil && !table.optional && table != pods {
-			failures = append(failures, fmt.Errorf("list Kubernetes %s: %w", strings.ToLower(table.title), table.err))
+			failures = append(
+				failures,
+				fmt.Errorf("list Kubernetes %s: %w", strings.ToLower(table.title), table.err),
+			)
 		}
 	}
 
@@ -171,7 +192,11 @@ func (scope Scope) Status(ctx context.Context, options StatusOptions) error {
 // renderTable runs the table's kubectl call and formats its output, keeping
 // only the header and the rows whose name contains the table's marker.
 // Failures carry kubectl's stderr instead of writing it concurrently.
-func (scope Scope) renderTable(ctx context.Context, table *statusTable, allNamespaces bool) (string, error) {
+func (scope Scope) renderTable(
+	ctx context.Context,
+	table *statusTable,
+	allNamespaces bool,
+) (string, error) {
 	output, err := scope.Tool().Output(ctx, table.args...)
 
 	if err != nil {
@@ -195,7 +220,8 @@ func (scope Scope) renderTable(ctx context.Context, table *statusTable, allNames
 	for line := range strings.SplitSeq(strings.TrimRight(string(output), "\n"), "\n") {
 		fields := strings.Fields(line)
 
-		if len(fields) > nameColumn && (fields[nameColumn] == "NAME" || strings.Contains(fields[nameColumn], table.marker)) {
+		if len(fields) > nameColumn &&
+			(fields[nameColumn] == "NAME" || strings.Contains(fields[nameColumn], table.marker)) {
 			rows.WriteString(line + "\n")
 		}
 	}
@@ -203,7 +229,12 @@ func (scope Scope) renderTable(ctx context.Context, table *statusTable, allNames
 	return text + rows.String(), nil
 }
 
-func (scope Scope) podStatusDetails(ctx context.Context, flags []string, allNamespaces bool, marker string) (unready, images []string, err error) {
+func (scope Scope) podStatusDetails(
+	ctx context.Context,
+	flags []string,
+	allNamespaces bool,
+	marker string,
+) (unready, images []string, err error) {
 	items, err := scope.pods(ctx, flags...)
 
 	if err != nil {

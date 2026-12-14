@@ -14,13 +14,15 @@ func TestLegacyTarget(t *testing.T) {
 
 	target, address, _, git, err := legacyTarget("git@github.com:org/tools.git/global", root)
 
-	if err != nil || !git || address != "git@github.com:org/tools.git" || target != filepath.Join(root, "tools") {
+	if err != nil || !git || address != "git@github.com:org/tools.git" ||
+		target != filepath.Join(root, "tools") {
 		t.Errorf("git spec: %q %q %v %v", target, address, git, err)
 	}
 
 	target, address, folder, git, err := legacyTarget("acme=https://example.com/acme.tar.gz", root)
 
-	if err != nil || git || address != "https://example.com/acme.tar.gz" || folder != "acme" || target != filepath.Join(root, "acme") {
+	if err != nil || git || address != "https://example.com/acme.tar.gz" || folder != "acme" ||
+		target != filepath.Join(root, "acme") {
 		t.Errorf("archive spec: %q %q %q %v %v", target, address, folder, git, err)
 	}
 
@@ -32,16 +34,25 @@ func TestLegacyTarget(t *testing.T) {
 		"../acme=https://example.com/a.tar.gz": "write archive extensions as",
 		"https://example.com/acme.tar.gz":      "write archive extensions as",
 	} {
-		if _, _, _, _, err := legacyTarget(spec, root); err == nil || !strings.Contains(err.Error(), want) {
+		if _, _, _, _, err := legacyTarget(
+			spec,
+			root,
+		); err == nil ||
+			!strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v; want %q", spec, err, want)
 		}
 	}
 }
 
 func TestFetchLegacyArchive(t *testing.T) {
-	data, sum := tarball(t,
+	data, sum := tarball(
+		t,
 		entry{name: "acme/", kind: tar.TypeDir},
-		entry{name: "acme/deploy/env-apply-25", kind: tar.TypeReg, content: "#!/bin/sh\ntouch ran\n"},
+		entry{
+			name:    "acme/deploy/env-apply-25",
+			kind:    tar.TypeReg,
+			content: "#!/bin/sh\ntouch ran\n",
+		},
 		entry{name: "other/README", kind: tar.TypeReg, content: "ignored"},
 	)
 	server := serve(t, data)
@@ -52,7 +63,8 @@ func TestFetchLegacyArchive(t *testing.T) {
 
 	fetched, err := cache.FetchLegacyExtension(context.Background(), spec, root, false)
 
-	if err != nil || !fetched.Fetched || fetched.Checksum != sum || fetched.Directory != filepath.Join(root, "acme") {
+	if err != nil || !fetched.Fetched || fetched.Checksum != sum ||
+		fetched.Directory != filepath.Join(root, "acme") {
 		t.Fatalf("FetchLegacyExtension = %+v, %v", fetched, err)
 	}
 
@@ -76,7 +88,13 @@ func TestFetchLegacyArchive(t *testing.T) {
 		t.Errorf("second fetch = %+v, %v", again, err)
 	}
 
-	if again, err := cache.FetchLegacyExtension(context.Background(), spec, root, true); err != nil || !again.Fetched {
+	if again, err := cache.FetchLegacyExtension(
+		context.Background(),
+		spec,
+		root,
+		true,
+	); err != nil ||
+		!again.Fetched {
 		t.Errorf("update = %+v, %v", again, err)
 	}
 }
@@ -98,7 +116,12 @@ func TestFetchLegacyArchiveRejects(t *testing.T) {
 			server := serve(t, data)
 			root := filepath.Join(t.TempDir(), ".taito", "extensions")
 			cache := Cache{Client: server.Client()}
-			_, err := cache.FetchLegacyExtension(context.Background(), "acme="+server.URL+"/acme.tar.gz", root, false)
+			_, err := cache.FetchLegacyExtension(
+				context.Background(),
+				"acme="+server.URL+"/acme.tar.gz",
+				root,
+				false,
+			)
 
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("FetchLegacyExtension = %v; want %q", err, test.want)

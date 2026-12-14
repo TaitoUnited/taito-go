@@ -43,8 +43,14 @@ var shortDatabase = map[string][]string{
 // shortEnvironments maps the short environment commands, taito env NAME,
 // to their commands.
 var shortEnvironments = map[string][]string{
-	"apply": {"environment", "apply"}, "destroy": {"environment", "destroy"}, "init": {"environment", "init"},
-	"output": {"environment", "output"}, "info": {"environment", "info"},
+	"apply": {
+		"environment",
+		"apply",
+	},
+	"destroy": {"environment", "destroy"},
+	"init":    {"environment", "init"},
+	"output":  {"environment", "output"},
+	"info":    {"environment", "info"},
 }
 
 // shortSecrets maps the short secret commands, taito secret NAME, to their
@@ -56,7 +62,11 @@ var shortSecrets = map[string][]string{
 }
 
 // shortGroups are the short commands of two words, by the first.
-var shortGroups = map[string]map[string][]string{"db": shortDatabase, "env": shortEnvironments, "secret": shortSecrets}
+var shortGroups = map[string]map[string][]string{
+	"db":     shortDatabase,
+	"env":    shortEnvironments,
+	"secret": shortSecrets,
+}
 
 // shortRetired are the names of Taito CLI 1.x that have no Go command, with
 // what to do instead. In a project without a legacy section or a
@@ -108,7 +118,10 @@ const shortCommandHelp = `Short commands, in a project without a legacy section 
 // is false for other arguments, and in a project that still has a legacy
 // section or a taito-config.sh, where the compatibility runtime runs the
 // command with the plugins of the project.
-func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []string, translated bool, err error) {
+func (app *App) shortCommand(
+	root *cobra.Command,
+	args []string,
+) (rewritten []string, translated bool, err error) {
 	rest := withoutGlobals(root, args)
 	globals := args[:len(args)-len(rest)]
 
@@ -147,20 +160,28 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 	}
 
 	fail := func(format string, values ...any) ([]string, bool, error) {
-		return nil, true, UsageError{Command: rootName + " " + name, Err: fmt.Errorf(format, values...)}
+		return nil, true, UsageError{
+			Command: rootName + " " + name,
+			Err:     fmt.Errorf(format, values...),
+		}
 	}
 
 	// A 1.x name without a Go command fails with what replaces it, unless
 	// the project has a task of that name.
 	if _, defined := base.Tasks[name]; retired && !defined {
-		return nil, true, fmt.Errorf("%s is a command of Taito CLI 1.x that the Go commands do not have; %s", name, replacement)
+		return nil, true, fmt.Errorf(
+			"%s is a command of Taito CLI 1.x that the Go commands do not have; %s",
+			name,
+			replacement,
+		)
 	}
 
 	target, env, err := shortAddress(address, file)
 
 	// A name that is no task of the project is a command of the other
 	// route, whatever its address looks like.
-	if _, defined := base.Tasks[name]; task && err != nil && !defined && name != "auth" && !slices.Contains(shortTasks, name) {
+	if _, defined := base.Tasks[name]; task && err != nil && !defined && name != "auth" &&
+		!slices.Contains(shortTasks, name) {
 		return nil, false, nil
 	}
 
@@ -192,11 +213,19 @@ func (app *App) shortCommand(root *cobra.Command, args []string) (rewritten []st
 		if words = shortTask(name, target, config); words == nil {
 			switch {
 			case name == "auth":
-				err = fmt.Errorf("there is no auth in the Go commands, which do not sign in for you: sign in with "+
-					"the tool of the provider, such as gcloud auth login, aws sso login, az login or docker login, "+
-					"and check the tools with %s doctor", rootName)
+				err = fmt.Errorf(
+					"there is no auth in the Go commands, which do not sign in for you: sign in with "+
+						"the tool of the provider, such as gcloud auth login, aws sso login, az login or docker login, "+
+						"and check the tools with %s doctor",
+					rootName,
+				)
 			case slices.Contains(shortTasks, name):
-				err = fmt.Errorf("%s has no task %s; define it under tasks, and see %s task list", config.Path, name, rootName)
+				err = fmt.Errorf(
+					"%s has no task %s; define it under tasks, and see %s task list",
+					config.Path,
+					name,
+					rootName,
+				)
 			default:
 				return nil, false, nil
 			}
@@ -293,7 +322,9 @@ func (app *App) writeShortSuggestions(root *cobra.Command, mode string, prefix [
 			continue
 		}
 
-		if err := writeSuggestion(app.Stdout, mode, suggestion[0], "Short for "+rootName+" "+suggestion[1]); err != nil {
+		if err := writeSuggestion(
+			app.Stdout, mode, suggestion[0], "Short for "+rootName+" "+suggestion[1],
+		); err != nil {
 			return err
 		}
 	}
@@ -350,7 +381,9 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 				continue
 			}
 
-			if words, err := shortWorkload(name, "", env, configs[env]); err == nil && (name == "status" || name == "restart" && words[0] == "cloud-run") {
+			if words, err := shortWorkload(
+				name, "", env, configs[env],
+			); err == nil && (name == "status" || name == "restart" && words[0] == "cloud-run") {
 				add(name+":"+env, strings.Join(words, " "))
 			}
 
@@ -424,7 +457,8 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 		}
 
 		for _, task := range taskTargets(config) {
-			if !isNative(root, []string{task}) && shortGroups[task] == nil && !strings.Contains(task, ":") {
+			if !isNative(root, []string{task}) && shortGroups[task] == nil &&
+				!strings.Contains(task, ":") {
 				if _, workload := shortWorkloads[task]; !workload {
 					add(task+suffix, "task run "+task)
 				}
@@ -438,7 +472,11 @@ func shortSuggestions(root *cobra.Command, file project.File, base project.Effec
 // shortGrouped checks a short environment or secret command, whose address
 // is an environment alone: the secret commands need the name of a secret,
 // which the commands of Taito CLI 1.x did not.
-func shortGrouped(kind, name, target, env string, arguments []string, config project.Effective) error {
+func shortGrouped(
+	kind, name, target, env string,
+	arguments []string,
+	config project.Effective,
+) error {
 	if target != "" {
 		return fmt.Errorf("%s takes an environment and no target: %s %s:ENV", name, rootName, name)
 	}
@@ -459,7 +497,13 @@ func shortGrouped(kind, name, target, env string, arguments []string, config pro
 		return fmt.Errorf("%s has no secrets", config.Path)
 	}
 
-	return fmt.Errorf("name the secret, as in %s %s %s; the secrets are %s", rootName, address, names[0], strings.Join(names, ", "))
+	return fmt.Errorf(
+		"name the secret, as in %s %s %s; the secrets are %s",
+		rootName,
+		address,
+		names[0],
+		strings.Join(names, ", "),
+	)
 }
 
 // shortOpen translates open LINK:ENV, the address of Taito CLI 1.x, to
@@ -547,15 +591,23 @@ func shortAddress(address string, file project.File) (target, env string, err er
 			return "", "", errors.New("the address has an empty part; use NAME[:TARGET][:ENV]")
 		case file.Defines(part):
 			if env != "" || local {
-				return "", "", fmt.Errorf("the address names two environments; use NAME[:TARGET][:ENV]")
+				return "", "", fmt.Errorf(
+					"the address names two environments; use NAME[:TARGET][:ENV]",
+				)
 			}
 
 			if local = part == "local"; !local {
 				env = part
 			}
 		case target != "":
-			return "", "", fmt.Errorf("%q is not an environment of the project (%s); use NAME[:TARGET][:ENV]",
-				part, strings.Join(slices.Concat([]string{"local"}, file.Environments(), file.Patterns()), ", "))
+			return "", "", fmt.Errorf(
+				"%q is not an environment of the project (%s); use NAME[:TARGET][:ENV]",
+				part,
+				strings.Join(
+					slices.Concat([]string{"local"}, file.Environments(), file.Patterns()),
+					", ",
+				),
+			)
 		default:
 			target = part
 		}
@@ -580,8 +632,11 @@ func shortWorkload(name, target, env string, config project.Effective) ([]string
 	}
 
 	if command.local {
-		return nil, fmt.Errorf("%s runs the local Compose project, or that of an environment with compose.host, "+
-			"and takes no other environment", name)
+		return nil, fmt.Errorf(
+			"%s runs the local Compose project, or that of an environment with compose.host, "+
+				"and takes no other environment",
+			name,
+		)
 	}
 
 	kubernetes := config.Kubernetes != nil
@@ -599,17 +654,35 @@ func shortWorkload(name, target, env string, config project.Effective) ([]string
 
 	switch {
 	case kubernetes && name == "status" && target != "":
-		return nil, fmt.Errorf("the status of Kubernetes is that of the environment; use %s status:%s", rootName, env)
+		return nil, fmt.Errorf(
+			"the status of Kubernetes is that of the environment; use %s status:%s",
+			rootName,
+			env,
+		)
 	case kubernetes:
 		return []string{"kubernetes", name}, nil
 	case cloudRun && name == "exec":
-		return nil, fmt.Errorf("there is no exec for Cloud Run; open a shell with %s shell:%s:%s", rootName, target, env)
+		return nil, fmt.Errorf(
+			"there is no exec for Cloud Run; open a shell with %s shell:%s:%s",
+			rootName,
+			target,
+			env,
+		)
 	case cloudRun:
 		return []string{"cloud-run", name}, nil
 	case target != "":
-		return nil, fmt.Errorf("%q is not a target of kubernetes or cloudRun in the environment %s of %s", target, env, config.Path)
+		return nil, fmt.Errorf(
+			"%q is not a target of kubernetes or cloudRun in the environment %s of %s",
+			target,
+			env,
+			config.Path,
+		)
 	default:
-		return nil, fmt.Errorf("the environment %s of %s has no kubernetes or cloudRun section", env, config.Path)
+		return nil, fmt.Errorf(
+			"the environment %s of %s has no kubernetes or cloudRun section",
+			env,
+			config.Path,
+		)
 	}
 }
 
@@ -631,7 +704,13 @@ func onlyDatabase(name, env string, config project.Effective) (string, error) {
 		address += ":" + env
 	}
 
-	return "", fmt.Errorf("the project has the databases %s; name one, as in %s %s:%s", strings.Join(names, ", "), rootName, name, address)
+	return "", fmt.Errorf(
+		"the project has the databases %s; name one, as in %s %s:%s",
+		strings.Join(names, ", "),
+		rootName,
+		name,
+		address,
+	)
 }
 
 // globalEnvironment returns the environment that the global options

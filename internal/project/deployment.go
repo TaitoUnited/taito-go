@@ -127,18 +127,39 @@ var (
 
 func (config Deployments) validate() error {
 	problems := []error{
-		validateEach(config.Terraform, "Terraform module", []string{"deployments", "terraform"}, TerraformModule.validate),
-		validateEach(config.Helm, "Helm release", []string{"deployments", "helm"}, HelmRelease.validate),
-		validateEach(config.Workflows, "workflow", []string{"deployments", "workflows"}, config.validateWorkflow),
+		validateEach(
+			config.Terraform,
+			"Terraform module",
+			[]string{"deployments", "terraform"},
+			TerraformModule.validate,
+		),
+		validateEach(
+			config.Helm,
+			"Helm release",
+			[]string{"deployments", "helm"},
+			HelmRelease.validate,
+		),
+		validateEach(
+			config.Workflows,
+			"workflow",
+			[]string{"deployments", "workflows"},
+			config.validateWorkflow,
+		),
 	}
 
 	for _, action := range slices.Sorted(maps.Keys(config.Lifecycle)) {
 		path := []string{"deployments", "lifecycle", action}
 
 		if !slices.Contains(lifecycleActions, action) {
-			problems = append(problems, entry(fmt.Errorf("unknown environment action %q", action), path...))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("unknown environment action %q", action), path...),
+			)
 		} else if _, found := config.Workflows[config.Lifecycle[action]]; !found {
-			problems = append(problems, entry(fmt.Errorf("unknown workflow %q", config.Lifecycle[action]), path...))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("unknown workflow %q", config.Lifecycle[action]), path...),
+			)
 		}
 	}
 
@@ -147,16 +168,24 @@ func (config Deployments) validate() error {
 
 func (module TerraformModule) validate(name string) error {
 	if !localPath(module.Directory) || module.State != "" && !localPath(module.State) {
-		return fmt.Errorf("deployments.terraform entry %q needs a relative directory, and a relative state path if it sets one", name)
+		return fmt.Errorf(
+			"deployments.terraform entry %q needs a relative directory, and a relative state path if it sets one",
+			name,
+		)
 	}
 
 	for _, path := range module.BackendConfigs {
 		if !localPath(path) {
-			return fmt.Errorf("deployments.terraform entry %q has an invalid backend config path %q", name, path)
+			return fmt.Errorf(
+				"deployments.terraform entry %q has an invalid backend config path %q",
+				name,
+				path,
+			)
 		}
 	}
 
-	if module.ImageTagVariable != "" && !environmentVariableName.MatchString(module.ImageTagVariable) {
+	if module.ImageTagVariable != "" &&
+		!environmentVariableName.MatchString(module.ImageTagVariable) {
 		return fmt.Errorf("deployments.terraform entry %q has an invalid imageTagVariable", name)
 	}
 
@@ -165,11 +194,18 @@ func (module TerraformModule) validate(name string) error {
 
 		switch strings.TrimLeft(flag, "-") {
 		case "", "chdir", "state", "state-out", "backend-config":
-			return fmt.Errorf("deployments.terraform entry %q uses a flag managed by Taito: %s", name, flag)
+			return fmt.Errorf(
+				"deployments.terraform entry %q uses a flag managed by Taito: %s",
+				name,
+				flag,
+			)
 		}
 
 		if strings.ContainsRune(option, 0) {
-			return fmt.Errorf("deployments.terraform entry %q has an option containing a null byte", name)
+			return fmt.Errorf(
+				"deployments.terraform entry %q has an option containing a null byte",
+				name,
+			)
 		}
 	}
 
@@ -182,7 +218,10 @@ func (release HelmRelease) validate(name string) error {
 	}
 
 	if !validDNSLabel(release.Name, 53) {
-		return fmt.Errorf("deployments.helm entry %q needs a release name that is a lowercase DNS label of up to 53 characters", name)
+		return fmt.Errorf(
+			"deployments.helm entry %q needs a release name that is a lowercase DNS label of up to 53 characters",
+			name,
+		)
 	}
 
 	for _, path := range release.Values {
@@ -194,7 +233,10 @@ func (release HelmRelease) validate(name string) error {
 	if release.ImageTagValue != "" {
 		for key := range strings.SplitSeq(release.ImageTagValue, ".") {
 			if !ValidName(key) {
-				return fmt.Errorf("deployments.helm entry %q needs a dot-separated imageTagValue", name)
+				return fmt.Errorf(
+					"deployments.helm entry %q needs a dot-separated imageTagValue",
+					name,
+				)
 			}
 		}
 	}
@@ -217,46 +259,91 @@ func (config Deployments) validateWorkflow(steps []DeploymentStep, name string) 
 		}
 
 		if selected != 1 {
-			return fmt.Errorf("deployments.workflows entry %q step %d must select one Terraform module, Helm release, Compose action or task", name, index+1)
+			return fmt.Errorf(
+				"deployments.workflows entry %q step %d must select one Terraform module, Helm release, Compose action or task",
+				name,
+				index+1,
+			)
 		}
 
 		if len(step.Services) > 0 && step.Compose != "up" {
-			return fmt.Errorf("deployments.workflows entry %q step %d lists services, which only a compose: up step takes", name, index+1)
+			return fmt.Errorf(
+				"deployments.workflows entry %q step %d lists services, which only a compose: up step takes",
+				name,
+				index+1,
+			)
 		}
 
 		for position, service := range step.Services {
 			if !ValidName(service) || slices.Index(step.Services, service) != position {
-				return fmt.Errorf("deployments.workflows entry %q step %d needs unique service names of letters, digits, dots, underscores, or hyphens", name, index+1)
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d needs unique service names of letters, digits, dots, underscores, or hyphens",
+					name,
+					index+1,
+				)
 			}
 		}
 
 		switch {
 		case step.Terraform != "":
 			if _, ok := config.Terraform[step.Terraform]; !ok {
-				return fmt.Errorf("deployments.workflows entry %q step %d refers to unknown Terraform module %q", name, index+1, step.Terraform)
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d refers to unknown Terraform module %q",
+					name,
+					index+1,
+					step.Terraform,
+				)
 			}
 
 			if step.Action != "" && !slices.Contains(terraformActions, step.Action) {
-				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Terraform action %q", name, index+1, step.Action)
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d has invalid Terraform action %q",
+					name,
+					index+1,
+					step.Action,
+				)
 			}
 		case step.Helm != "":
 			if _, ok := config.Helm[step.Helm]; !ok {
-				return fmt.Errorf("deployments.workflows entry %q step %d refers to unknown Helm release %q", name, index+1, step.Helm)
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d refers to unknown Helm release %q",
+					name,
+					index+1,
+					step.Helm,
+				)
 			}
 
 			if step.Action != "" && !slices.Contains(helmActions, step.Action) {
-				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Helm action %q", name, index+1, step.Action)
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d has invalid Helm action %q",
+					name,
+					index+1,
+					step.Action,
+				)
 			}
 		case step.Compose != "":
 			if !slices.Contains(composeActions, step.Compose) {
-				return fmt.Errorf("deployments.workflows entry %q step %d has invalid Compose action %q (use up, down or status)", name, index+1, step.Compose)
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d has invalid Compose action %q (use up, down or status)",
+					name,
+					index+1,
+					step.Compose,
+				)
 			}
 
 			if step.Action != "" {
-				return fmt.Errorf("deployments.workflows entry %q step %d sets action for a Compose step, which names its action in compose", name, index+1)
+				return fmt.Errorf(
+					"deployments.workflows entry %q step %d sets action for a Compose step, which names its action in compose",
+					name,
+					index+1,
+				)
 			}
 		case step.Action != "":
-			return fmt.Errorf("deployments.workflows entry %q step %d configures an action for a task", name, index+1)
+			return fmt.Errorf(
+				"deployments.workflows entry %q step %d configures an action for a task",
+				name,
+				index+1,
+			)
 		}
 	}
 
@@ -291,9 +378,17 @@ func (module TerraformModule) Files(projectDir, alias string) TerraformFiles {
 			return fromRoot
 		}
 
-		files.Notes = append(files.Notes, fmt.Sprintf("deployments.terraform.%s: %s %s is read relative to the module directory, "+
-			"which is deprecated; write it relative to the project root, as %s", alias, setting, path,
-			filepath.ToSlash(filepath.Join(module.Directory, path))))
+		files.Notes = append(
+			files.Notes,
+			fmt.Sprintf(
+				"deployments.terraform.%s: %s %s is read relative to the module directory, "+
+					"which is deprecated; write it relative to the project root, as %s",
+				alias,
+				setting,
+				path,
+				filepath.ToSlash(filepath.Join(module.Directory, path)),
+			),
+		)
 
 		return fromModule
 	}

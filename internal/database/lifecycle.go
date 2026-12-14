@@ -42,10 +42,22 @@ func (request Lifecycle) Commands(connection Connection) ([]process.Command, err
 
 	connection.Name = "mysql"
 	// The name is a string literal of a session without backslash escapes.
-	list := clientCommand("mysql", "", "", nil, connection).With("--protocol=TCP", "--batch", "--skip-column-names",
+	list := clientCommand(
+		"mysql",
+		"",
+		"",
+		nil,
+		connection,
+	).With("--protocol=TCP", "--batch", "--skip-column-names",
 		"--execute", mysqlNoBackslashEscapes+"; SELECT ID FROM information_schema.PROCESSLIST WHERE DB = "+mysqlLiteral(name)+" ORDER BY ID")
 	// --force goes on when a session has ended since it was listed.
-	kill := clientCommand("mysql", "", "", nil, connection).With("--protocol=TCP", "--force", "--execute", MySQLSessionsPlaceholder)
+	kill := clientCommand(
+		"mysql",
+		"",
+		"",
+		nil,
+		connection,
+	).With("--protocol=TCP", "--force", "--execute", MySQLSessionsPlaceholder)
 
 	return []process.Command{list, kill}, nil
 }
@@ -60,7 +72,12 @@ const MySQLSessionsPlaceholder = "KILL CONNECTION SESSION_ID"
 // list prints the ID of each session, and kill gets a KILL statement for
 // each in place of MySQLSessionsPlaceholder. Without sessions it runs only
 // list.
-func RunMySQLKill(ctx context.Context, runner process.Runner, streams process.IO, list, kill process.Command) error {
+func RunMySQLKill(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	list, kill process.Command,
+) error {
 	output, err := process.Use(runner).Output(ctx, list, streams.Stderr)
 
 	if err != nil {
@@ -115,11 +132,17 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 
 		if !validIdentifier(admin) || strings.Contains(admin, "=") ||
 			strings.HasPrefix(admin, "postgresql://") || strings.HasPrefix(admin, "postgres://") {
-			return process.Command{}, fmt.Errorf("invalid PostgreSQL maintenance database %q", admin)
+			return process.Command{}, fmt.Errorf(
+				"invalid PostgreSQL maintenance database %q",
+				admin,
+			)
 		}
 
 		if admin == name && request.Operation != "kill" {
-			return process.Command{}, fmt.Errorf("choose a maintenance database other than %q", name)
+			return process.Command{}, fmt.Errorf(
+				"choose a maintenance database other than %q",
+				name,
+			)
 		}
 
 		connection.Name = admin
@@ -150,7 +173,9 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 		}
 
 		if request.MaintenanceDatabase != "" {
-			return process.Command{}, fmt.Errorf("a maintenance database is only supported for PostgreSQL")
+			return process.Command{}, fmt.Errorf(
+				"a maintenance database is only supported for PostgreSQL",
+			)
 		}
 
 		connection.Name = "mysql"
@@ -163,10 +188,21 @@ func (request Lifecycle) Command(connection Connection) (process.Command, error)
 			break
 		}
 
-		return clientCommand("mysql", "", "", nil, connection).With("--protocol=TCP", "--execute", query), nil
+		return clientCommand(
+				"mysql",
+				"",
+				"",
+				nil,
+				connection,
+			).With("--protocol=TCP", "--execute", query),
+			nil
 	}
 
-	return process.Command{}, fmt.Errorf("database %s is unsupported for %s", request.Operation, request.Dialect)
+	return process.Command{}, fmt.Errorf(
+		"database %s is unsupported for %s",
+		request.Operation,
+		request.Dialect,
+	)
 }
 
 func validIdentifier(name string) bool {

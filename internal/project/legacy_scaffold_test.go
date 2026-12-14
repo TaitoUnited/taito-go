@@ -29,8 +29,15 @@ func TestSectionScaffoldIsCommentedAndValidWhenUncommented(t *testing.T) {
 		}
 	}
 
-	variables := map[string]string{"taito_project": "orders", "taito_containers": "server admin database"}
-	scaffold := sectionScaffold(root, variables, map[string]bool{"docker": true, "helm": true, "terraform": true})
+	variables := map[string]string{
+		"taito_project":    "orders",
+		"taito_containers": "server admin database",
+	}
+	scaffold := sectionScaffold(
+		root,
+		variables,
+		map[string]bool{"docker": true, "helm": true, "terraform": true},
+	)
 
 	for _, line := range strings.Split(strings.TrimSuffix(scaffold, "\n"), "\n") {
 		if !strings.HasPrefix(line, "#") {
@@ -45,7 +52,10 @@ func TestSectionScaffoldIsCommentedAndValidWhenUncommented(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if config, err := file.Resolve(""); err != nil || len(config.Images) > 0 || len(config.Deployments.Helm) > 0 {
+	if config, err := file.Resolve(
+		"",
+	); err != nil || len(config.Images) > 0 ||
+		len(config.Deployments.Helm) > 0 {
 		t.Fatalf("commented drafts were read: %v, %+v", err, config)
 	}
 
@@ -53,13 +63,21 @@ func TestSectionScaffoldIsCommentedAndValidWhenUncommented(t *testing.T) {
 	var uncommented strings.Builder
 
 	for _, line := range strings.Split(scaffold, "\n") {
-		if text := strings.TrimPrefix(line, "# "); text != line && !strings.HasPrefix(strings.TrimSpace(text), "#") && strings.HasPrefix(text, " ") ||
+		if text := strings.TrimPrefix(
+			line,
+			"# ",
+		); text != line && !strings.HasPrefix(strings.TrimSpace(text), "#") &&
+			strings.HasPrefix(text, " ") ||
 			strings.HasSuffix(text, ":") && !strings.Contains(text, " ") {
 			uncommented.WriteString(text + "\n")
 		}
 	}
 
-	file, err = parseConfig([]byte("version: 1\nkubernetes: {context: ctx, namespace: orders}\n" + uncommented.String()))
+	file, err = parseConfig(
+		[]byte(
+			"version: 1\nkubernetes: {context: ctx, namespace: orders}\n" + uncommented.String(),
+		),
+	)
 
 	if err != nil {
 		t.Fatalf("%v\n%s", err, uncommented.String())
@@ -71,16 +89,20 @@ func TestSectionScaffoldIsCommentedAndValidWhenUncommented(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if config.Images["server"].BakeTarget != "server" || config.Images["admin"].ImageTagVariable != "TAG" || len(config.Images) != 2 {
+	if config.Images["server"].BakeTarget != "server" ||
+		config.Images["admin"].ImageTagVariable != "TAG" ||
+		len(config.Images) != 2 {
 		t.Errorf("images: %+v", config.Images)
 	}
 
-	if release := config.Deployments.Helm["app"]; release.Name != "orders-local" || release.Chart != "scripts/helm" ||
+	if release := config.Deployments.Helm["app"]; release.Name != "orders-local" ||
+		release.Chart != "scripts/helm" ||
 		strings.Join(release.Values, " ") != "scripts/helm.yaml scripts/helm-local.yaml" {
 		t.Errorf("helm: %+v", release)
 	}
 
-	if modules := config.Deployments.Terraform; len(modules) != 1 || modules["gcp"].Directory != "scripts/terraform/gcp" {
+	if modules := config.Deployments.Terraform; len(modules) != 1 ||
+		modules["gcp"].Directory != "scripts/terraform/gcp" {
 		t.Errorf("terraform: %+v", modules)
 	}
 

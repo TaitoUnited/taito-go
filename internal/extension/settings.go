@@ -77,7 +77,11 @@ func (setting Setting) Convert(value any) (any, error) {
 	}
 
 	if !ok {
-		return nil, fmt.Errorf("want a %s, got %s", settingDescription(setting.Type), describeValue(value))
+		return nil, fmt.Errorf(
+			"want a %s, got %s",
+			settingDescription(setting.Type),
+			describeValue(value),
+		)
 	}
 
 	return value, nil

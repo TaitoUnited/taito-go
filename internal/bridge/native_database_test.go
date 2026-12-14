@@ -23,16 +23,33 @@ const (
 
 // databaseStep is a step of the remote PostgreSQL database app, whose proxy
 // has no TLS, with the manager and app passwords in the secrets.
-func databaseStep(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func databaseStep(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
 
 	values := map[string]string{
-		"taito_env": "dev", "taito_target_env": "dev", "taito_version": "1",
-		"taito_plugin_path": filepath.Join("..", "..", "legacy", "plugins", "postgres-db"),
-		"database_name":     "app", "database_host": "127.0.0.1", "database_port": "5001", "database_instance": "common",
-		"taito_command_requires_db_proxy": "true", "database_proxy_ssl_enabled": "false",
-		"taito_secret_names": "app-db-mgr.password app-db-app.password",
-		"secret_value_0":     managerPassword, "secret_value_1": appPassword,
+		"taito_env":        "dev",
+		"taito_target_env": "dev",
+		"taito_version":    "1",
+		"taito_plugin_path": filepath.Join(
+			"..",
+			"..",
+			"legacy",
+			"plugins",
+			"postgres-db",
+		),
+		"database_name":                   "app",
+		"database_host":                   "127.0.0.1",
+		"database_port":                   "5001",
+		"database_instance":               "common",
+		"taito_command_requires_db_proxy": "true",
+		"database_proxy_ssl_enabled":      "false",
+		"taito_secret_names":              "app-db-mgr.password app-db-app.password",
+		"secret_value_0":                  managerPassword,
+		"secret_value_1":                  appPassword,
 	}
 	maps.Copy(values, env)
 
@@ -56,7 +73,8 @@ func assertCommands(t *testing.T, runner *processtest.Runner, want ...string) {
 		t.Fatalf("ran\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
 	}
 
-	if text := runner.Text(); strings.Contains(text, managerPassword) || strings.Contains(text, appPassword) {
+	if text := runner.Text(); strings.Contains(text, managerPassword) ||
+		strings.Contains(text, appPassword) {
 		t.Fatalf("a password is in the arguments: %s", text)
 	}
 }
@@ -101,7 +119,9 @@ func TestDatabaseCredentialsPreferenceOrder(t *testing.T) {
 			map[string]string{"taito_env": "local", "database_build_username": "b", "database_build_password": "bp"},
 			database.Credentials{User: "app_fallback"}},
 	} {
-		if got := databaseCredentials(env(test.values), test.request, "app_fallback"); got != test.want {
+		got := databaseCredentials(env(test.values), test.request, "app_fallback")
+
+		if got != test.want {
 			t.Errorf("%s: %+v, want %+v", test.name, got, test.want)
 		}
 	}
@@ -109,10 +129,16 @@ func TestDatabaseCredentialsPreferenceOrder(t *testing.T) {
 
 func TestForDatabaseExportsTheSettingsOfTheTarget(t *testing.T) {
 	step, _, _ := testStep(t, map[string]string{
-		"database_name": "main", "db_report_name": "report", "db_report_type": "mysql", "db_database_port": "5000",
-		"db_report_app_username": "report_app@server", "db_report_username": "admin",
-		"db_report_real_host": "10.0.0.1", "db_report_host": "127.0.0.1",
-		"taito_command_requires_database": "true", "taito_command_requires_db_proxy": "false",
+		"database_name":                   "main",
+		"db_report_name":                  "report",
+		"db_report_type":                  "mysql",
+		"db_database_port":                "5000",
+		"db_report_app_username":          "report_app@server",
+		"db_report_username":              "admin",
+		"db_report_real_host":             "10.0.0.1",
+		"db_report_host":                  "127.0.0.1",
+		"taito_command_requires_database": "true",
+		"taito_command_requires_db_proxy": "false",
 	})
 	db := step.forDatabase("report")
 
@@ -134,7 +160,9 @@ func TestForDatabaseExportsTheSettingsOfTheTarget(t *testing.T) {
 
 func TestExposeDatabaseUsersReadsTheSecrets(t *testing.T) {
 	step, output, _ := databaseStep(t, map[string]string{
-		"secret_changed_1": "true", "database_viewer_username": "viewer", "database_viewer_secret": "viewer.password",
+		"secret_changed_1":         "true",
+		"database_viewer_username": "viewer",
+		"database_viewer_secret":   "viewer.password",
 	})
 	users := step.exposeDatabaseUsers()
 
@@ -152,9 +180,13 @@ func TestExposeDatabaseUsersReadsTheSecrets(t *testing.T) {
 		t.Errorf("printed %q", output)
 	}
 
-	legacy, _, _ := databaseStep(t, map[string]string{"taito_version": "", "taito_secret_names": "db.app.build"})
+	legacy, _, _ := databaseStep(
+		t,
+		map[string]string{"taito_version": "", "taito_secret_names": "db.app.build"},
+	)
 
-	if got := legacy.exposeDatabaseUsers().getenv("database_build_password"); got != managerPassword {
+	if got := legacy.exposeDatabaseUsers().
+		getenv("database_build_password"); got != managerPassword {
 		t.Errorf("legacy secret name: %q", got)
 	}
 
@@ -175,7 +207,10 @@ func TestDatabaseManagerUser(t *testing.T) {
 		{map[string]string{"database_name": "app"}, "app", "db.app.build"},
 		{map[string]string{"database_name": "app", "taito_version": "1", "database_mgr_username": "owner", "database_mgr_secret": "owner.password"}, "owner", "owner.password"},
 	} {
-		if user, secret := databaseManagerUser(func(name string) string { return test.env[name] }); user != test.user || secret != test.secret {
+		if user, secret := databaseManagerUser(
+			func(name string) string { return test.env[name] },
+		); user != test.user ||
+			secret != test.secret {
 			t.Errorf("%v: %s, %s", test.env, user, secret)
 		}
 	}
@@ -190,7 +225,9 @@ func TestDatabaseClientsKeepThePasswordInTheEnvironment(t *testing.T) {
 
 	command := runner.Calls[0]
 
-	if line := process.QuoteArgs(command.Arguments[:9]); line != "psql -h 127.0.0.1 -p 5001 -d app -U app" {
+	if line := process.QuoteArgs(
+		command.Arguments[:9],
+	); line != "psql -h 127.0.0.1 -p 5001 -d app -U app" {
 		t.Errorf("ran %s", line)
 	}
 
@@ -209,7 +246,10 @@ func TestDatabaseClientsKeepThePasswordInTheEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if command := runner.Calls[0]; !slices.Equal(command.Arguments[len(command.Arguments)-4:], []string{"-U", "someone", "-c", "SELECT 1"}) ||
+	if command := runner.Calls[0]; !slices.Equal(
+		command.Arguments[len(command.Arguments)-4:],
+		[]string{"-U", "someone", "-c", "SELECT 1"},
+	) ||
 		command.Secrets != nil {
 		t.Errorf("ran %s with %d secrets", command, len(command.Secrets))
 	}
@@ -217,12 +257,20 @@ func TestDatabaseClientsKeepThePasswordInTheEnvironment(t *testing.T) {
 	// status takes only a username.
 	step, output, runner := databaseStep(t, nil, "someone", "extra")
 
-	if err := postgresDialect.client("status")(step); !errors.Is(err, ExitStatus(2)) || len(runner.Calls) != 0 ||
+	if err := postgresDialect.client(
+		"status",
+	)(
+		step,
+	); !errors.Is(err, ExitStatus(2)) ||
+		len(runner.Calls) != 0 ||
 		output.String() != "ERROR: Unexpected arguments: extra\nUsage: taito db status[:TARGET][:ENV] [USERNAME]\n" {
 		t.Errorf("%v, ran %q, printed %q", err, runner.Lines(), output)
 	}
 
-	step, _, runner = databaseStep(t, map[string]string{"database_type": "mysql", "database_proxy_ssl_enabled": ""})
+	step, _, runner = databaseStep(
+		t,
+		map[string]string{"database_type": "mysql", "database_proxy_ssl_enabled": ""},
+	)
 
 	if err := mysqlDialect.client("connect")(step); err != nil {
 		t.Fatal(err)
@@ -263,8 +311,10 @@ func TestPostgresClientsRequireTLSWithTheInstanceCertificates(t *testing.T) {
 	step, _, runner := databaseStep(t, map[string]string{
 		"database_proxy_ssl_enabled": "",
 		"taito_secret_names":         "common-db-ssl.ca common-db-ssl.cert common-db-ssl.key app-db-mgr.password",
-		"secret_value_0":             "secret_file:/ca", "secret_value_1": "secret_file:/cert", "secret_value_2": "secret_file:/key",
-		"secret_value_3": managerPassword,
+		"secret_value_0":             "secret_file:/ca",
+		"secret_value_1":             "secret_file:/cert",
+		"secret_value_2":             "secret_file:/key",
+		"secret_value_3":             managerPassword,
 	}, "dump.sql", "--", "--schema=x")
 	runner.On("pg_dump").Respond = func(command process.Command) string {
 		_ = os.WriteFile(command.Arguments[len(command.Arguments)-1], []byte("dump"), 0o600)
@@ -278,7 +328,8 @@ func TestPostgresClientsRequireTLSWithTheInstanceCertificates(t *testing.T) {
 	command := runner.Calls[0]
 	want := []string{"PGSSLMODE=require", "PGSSLROOTCERT=/ca", "PGSSLCERT=/cert", "PGSSLKEY=/key"}
 
-	if !slices.Equal(command.Environment, want) || !slices.Contains(command.Arguments, "--schema=x") {
+	if !slices.Equal(command.Environment, want) ||
+		!slices.Contains(command.Arguments, "--schema=x") {
 		t.Errorf("ran %s with %q", command, command.Environment)
 	}
 
@@ -290,12 +341,23 @@ func TestPostgresClientsRequireTLSWithTheInstanceCertificates(t *testing.T) {
 func TestPostgresChangesNeedConfirmation(t *testing.T) {
 	drop := postgresChange("Delete", "drop")
 	dropCommand := "psql -h 127.0.0.1 -p 5001 -d postgres -U app -X -v ON_ERROR_STOP=1 -v database=app -v databaseold=app_old -f " +
-		filepath.Join("..", "..", "legacy", "plugins", "postgres-db", "resources", "drop.sql")
+		filepath.Join(
+			"..",
+			"..",
+			"legacy",
+			"plugins",
+			"postgres-db",
+			"resources",
+			"drop.sql",
+		)
 
 	// Without a terminal, only --yes confirms.
 	step, output, runner := databaseStep(t, map[string]string{"taito_mode": "ci"})
 
-	if err := drop(step); !errors.Is(err, ExitStatus(2)) || len(runner.Calls) != 0 || !strings.Contains(output.String(), "Pass --yes") {
+	if err := drop(
+		step,
+	); !errors.Is(err, ExitStatus(2)) || len(runner.Calls) != 0 ||
+		!strings.Contains(output.String(), "Pass --yes") {
 		t.Fatalf("%v, ran %q, printed %q", err, runner.Lines(), output)
 	}
 
@@ -343,13 +405,23 @@ func interactive(t *testing.T) {
 // twoDatabases configures the PostgreSQL database app and the MySQL
 // database shop, whose secrets are in the step.
 var twoDatabases = map[string]string{
-	"taito_databases": "app shop",
-	"db_app_name":     "app", "db_app_type": "pg", "db_app_host": "127.0.0.1", "db_app_port": "5001",
-	"db_app_master_username": "admin", "db_app_master_password_hint": "See the vault",
-	"db_shop_name": "shop", "db_shop_type": "mysql", "db_shop_host": "127.0.0.1", "db_shop_port": "6001",
-	"taito_secret_names": "app-db-mgr.password app-db-app.password shop-db-mgr.password shop-db-app.password shop-db-viewer.password",
-	"secret_value_2":     managerPassword, "secret_value_3": appPassword, "secret_value_4": "viewer-password-0123456789",
-	"db_shop_viewer_username": "shopv", "db_shop_viewer_secret": "shop-db-viewer.password",
+	"taito_databases":               "app shop",
+	"db_app_name":                   "app",
+	"db_app_type":                   "pg",
+	"db_app_host":                   "127.0.0.1",
+	"db_app_port":                   "5001",
+	"db_app_master_username":        "admin",
+	"db_app_master_password_hint":   "See the vault",
+	"db_shop_name":                  "shop",
+	"db_shop_type":                  "mysql",
+	"db_shop_host":                  "127.0.0.1",
+	"db_shop_port":                  "6001",
+	"taito_secret_names":            "app-db-mgr.password app-db-app.password shop-db-mgr.password shop-db-app.password shop-db-viewer.password",
+	"secret_value_2":                managerPassword,
+	"secret_value_3":                appPassword,
+	"secret_value_4":                "viewer-password-0123456789",
+	"db_shop_viewer_username":       "shopv",
+	"db_shop_viewer_secret":         "shop-db-viewer.password",
 	"db_database_proxy_ssl_enabled": "false",
 }
 
@@ -396,7 +468,8 @@ func TestEnvironmentHooksManageTheDatabasesOfTheirDialect(t *testing.T) {
 			assertCommands(t, runner, test.want...)
 
 			for _, command := range runner.Calls {
-				if command.Arguments[0] == "mysql" && !slices.Equal(command.Secrets, []string{"MYSQL_PWD=root-password"}) {
+				if command.Arguments[0] == "mysql" &&
+					!slices.Equal(command.Secrets, []string{"MYSQL_PWD=root-password"}) {
 					t.Errorf("secrets %q", command.Secrets)
 				}
 			}
@@ -405,7 +478,10 @@ func TestEnvironmentHooksManageTheDatabasesOfTheirDialect(t *testing.T) {
 				t.Errorf("printed %q", output)
 			}
 
-			if asked := prompts(runner); len(asked) != 1 || !strings.Contains(asked[0], test.dialect.name+" database ") {
+			if asked := prompts(
+				runner,
+			); len(asked) != 1 ||
+				!strings.Contains(asked[0], test.dialect.name+" database ") {
 				t.Errorf("asked %q", asked)
 			}
 		})
@@ -424,7 +500,8 @@ func TestEnvironmentHooksSkipLocalAndUnmanagedDatabases(t *testing.T) {
 		}
 	}
 
-	if len(runner.Calls) != 0 || output.String() != "Skipping database create for local environment\nSkipping database recreate for local environment\n" {
+	if len(runner.Calls) != 0 ||
+		output.String() != "Skipping database create for local environment\nSkipping database recreate for local environment\n" {
 		t.Errorf("ran %q, printed %q", runner.Lines(), output)
 	}
 
@@ -442,7 +519,10 @@ func TestEnvironmentHooksSkipLocalAndUnmanagedDatabases(t *testing.T) {
 	step, _, runner = databaseStep(t, maps.Clone(twoDatabases))
 	runner.On("/bin/bash", "-c", confirmScript).Fails(130, "")
 
-	if err := mysqlDialect.createDatabases(step); err != nil || len(prompts(runner)) != 1 || len(runner.Calls) != 1 {
+	if err := mysqlDialect.createDatabases(
+		step,
+	); err != nil || len(prompts(runner)) != 1 ||
+		len(runner.Calls) != 1 {
 		t.Errorf("%v, ran %q", err, runner.Lines())
 	}
 }
@@ -454,21 +534,30 @@ func TestEnvironmentHooksConfirmLikeTheDatabaseCommands(t *testing.T) {
 	// Creating defaults to yes, also in CI/CD.
 	step, _, runner := databaseStep(t, values)
 
-	if err := mysqlDialect.createDatabases(step); err != nil || len(runner.Calls) != 2 || len(prompts(runner)) != 0 {
+	if err := mysqlDialect.createDatabases(
+		step,
+	); err != nil || len(runner.Calls) != 2 ||
+		len(prompts(runner)) != 0 {
 		t.Errorf("create: %v, ran %q", err, runner.Lines())
 	}
 
 	// Deleting requires --yes in CI/CD.
 	step, output, runner := databaseStep(t, values)
 
-	if err := mysqlDialect.deleteDatabases(step); !errors.Is(err, ExitStatus(2)) || len(runner.Calls) != 0 ||
+	if err := mysqlDialect.deleteDatabases(
+		step,
+	); !errors.Is(err, ExitStatus(2)) ||
+		len(runner.Calls) != 0 ||
 		!strings.Contains(output.String(), "Pass --yes") {
 		t.Errorf("delete: %v, ran %q", err, runner.Lines())
 	}
 
 	step, _, runner = databaseStep(t, values, "--yes")
 
-	if err := mysqlDialect.deleteDatabases(step); err != nil || len(runner.Calls) != 2 || len(prompts(runner)) != 0 {
+	if err := mysqlDialect.deleteDatabases(
+		step,
+	); err != nil || len(runner.Calls) != 2 ||
+		len(prompts(runner)) != 0 {
 		t.Errorf("delete --yes: %v, ran %q", err, runner.Lines())
 	}
 
@@ -527,7 +616,10 @@ func TestSecretRotateSetsChangedPasswords(t *testing.T) {
 	values := maps.Clone(twoDatabases)
 	step, output, runner := databaseStep(t, values)
 
-	if err := mysqlDialect.rotatePasswords(step); err != nil || len(runner.Calls) != 0 || output.Len() != 0 {
+	if err := mysqlDialect.rotatePasswords(
+		step,
+	); err != nil || len(runner.Calls) != 0 ||
+		output.Len() != 0 {
 		t.Fatalf("unchanged passwords: %v, ran %q, printed %q", err, runner.Lines(), output)
 	}
 
@@ -539,10 +631,15 @@ func TestSecretRotateSetsChangedPasswords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assertCommands(t, runner, "mysql -h 127.0.0.1 -P 6001 -D mysql -u root --protocol=TCP --batch --skip-force --binary-mode")
+	assertCommands(
+		t,
+		runner,
+		"mysql -h 127.0.0.1 -P 6001 -D mysql -u root --protocol=TCP --batch --skip-force --binary-mode",
+	)
 	command := runner.Calls[len(runner.Calls)-1]
 
-	if !slices.Equal(command.Secrets, []string{"MYSQL_PWD=root-password"}) || !strings.Contains(runner.Inputs[len(runner.Calls)-1], appPassword) {
+	if !slices.Equal(command.Secrets, []string{"MYSQL_PWD=root-password"}) ||
+		!strings.Contains(runner.Inputs[len(runner.Calls)-1], appPassword) {
 		t.Errorf("secrets %q, input %v", command.Secrets, runner.Inputs)
 	}
 
@@ -550,7 +647,12 @@ func TestSecretRotateSetsChangedPasswords(t *testing.T) {
 		t.Errorf("printed %q", output)
 	}
 
-	if asked := prompts(runner); !slices.Equal(asked, []string{"Set new passwords for mysql database shop"}) {
+	if asked := prompts(
+		runner,
+	); !slices.Equal(
+		asked,
+		[]string{"Set new passwords for mysql database shop"},
+	) {
 		t.Errorf("asked %q", asked)
 	}
 }
@@ -576,7 +678,10 @@ func TestMySQLRecreateConfirmsEachDatabase(t *testing.T) {
 
 	step, _, runner = databaseStep(t, values)
 
-	if err := mysqlDialect.recreateDatabases(step); !errors.Is(err, ExitStatus(2)) || len(runner.Calls) != 0 {
+	if err := mysqlDialect.recreateDatabases(
+		step,
+	); !errors.Is(err, ExitStatus(2)) ||
+		len(runner.Calls) != 0 {
 		t.Errorf("noninteractive: %v, ran %q", err, runner.Lines())
 	}
 }
@@ -588,8 +693,14 @@ func TestKillPostgresSessionsUsesTheFirstUser(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assertCommands(t, runner, "psql -h 127.0.0.1 -p 5001 -d postgres -U someone -X -v ON_ERROR_STOP=1 -c "+
-		process.Quote("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = E'app'"))
+	assertCommands(
+		t,
+		runner,
+		"psql -h 127.0.0.1 -p 5001 -d postgres -U someone -X -v ON_ERROR_STOP=1 -c "+
+			process.Quote(
+				"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = E'app'",
+			),
+	)
 }
 
 func TestDatabaseStepsApplyToTheirDialect(t *testing.T) {
@@ -604,12 +715,16 @@ func TestDatabaseStepsApplyToTheirDialect(t *testing.T) {
 		{"db-recreate", "local", "pg", []string{"mysql-db"}},
 		{"db-status", "dev", "mysql", nil},
 	} {
-		step, _, _ := testStep(t, map[string]string{"taito_env": test.env, "database_type": test.kind})
+		step, _, _ := testStep(
+			t,
+			map[string]string{"taito_env": test.env, "database_type": test.kind},
+		)
 
 		var plugins []string
 
 		builtinSteps.Each(func(command string, added goStep) {
-			if command == test.command && added.Applies(step) && (added.Plugin == "postgres-db" || added.Plugin == "mysql-db") {
+			if command == test.command && added.Applies(step) &&
+				(added.Plugin == "postgres-db" || added.Plugin == "mysql-db") {
 				plugins = append(plugins, added.Plugin)
 			}
 		})

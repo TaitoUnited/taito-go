@@ -48,15 +48,25 @@ type kubePlan struct {
 
 func newWorkloadPlan(config project.Effective, provider, action, target string) workloadPlan {
 	return workloadPlan{
-		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Directory: config.Directory,
-		Provider: provider, Action: action, Target: target,
+		SchemaVersion: 1,
+		ConfigPath:    config.Path,
+		Environment:   config.Environment,
+		Directory:     config.Directory,
+		Provider:      provider,
+		Action:        action,
+		Target:        target,
 	}
 }
 
 // writeKubernetesPlan prints what a Kubernetes action would do in scope.
 // details holds the action's settings; the scope fills in its context and
 // namespace.
-func (app *App) writeKubernetesPlan(config project.Effective, scope kube.Scope, action, target string, details kubePlan) error {
+func (app *App) writeKubernetesPlan(
+	config project.Effective,
+	scope kube.Scope,
+	action, target string,
+	details kubePlan,
+) error {
 	details.Context, details.Namespace = scope.Context, scope.Namespace
 	plan := newWorkloadPlan(config, "kubernetes", action, target)
 	plan.Kubernetes = &details
@@ -66,7 +76,11 @@ func (app *App) writeKubernetesPlan(config project.Effective, scope kube.Scope, 
 }
 
 // writeCloudRunPlan prints what a Cloud Run action would do.
-func (app *App) writeCloudRunPlan(config project.Effective, action, target string, details cloudRunPlan) error {
+func (app *App) writeCloudRunPlan(
+	config project.Effective,
+	action, target string,
+	details cloudRunPlan,
+) error {
 	plan := newWorkloadPlan(config, "cloud-run", action, target)
 	plan.CloudRun = &details
 	plan.setToolsImage(app.planToolsImage([]process.Command{process.New("", "gcloud")}))
@@ -86,7 +100,10 @@ func (plan workloadPlan) writeText(out io.Writer) error {
 	text.line("Action", plan.Provider+" "+plan.Action)
 
 	if plan.ToolsImage != "" {
-		text.line("Tools image", variantNote(plan.ToolsImage, plan.ToolsVariant, plan.ToolsVariantReason))
+		text.line(
+			"Tools image",
+			variantNote(plan.ToolsImage, plan.ToolsVariant, plan.ToolsVariantReason),
+		)
 	}
 
 	if plan.Target != "" {

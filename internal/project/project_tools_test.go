@@ -38,12 +38,17 @@ func TestToolsValidation(t *testing.T) {
 // TestToolsVariantValidation rejects a variant that the image does not
 // have.
 func TestToolsVariantValidation(t *testing.T) {
-	if err := check("version: 1\ntools:\n  image: example.com/tools:{variant}-1\n  variant: gcp\n"); err != nil {
+	if err := check(
+		"version: 1\ntools:\n  image: example.com/tools:{variant}-1\n  variant: gcp\n",
+	); err != nil {
 		t.Errorf("gcp: %v", err)
 	}
 
 	if err := check("version: 1\ntools:\n  variant: google\n"); err == nil ||
-		!strings.Contains(err.Error(), `taito.yaml:3:3: tools.variant must be one of base, gcp, aws, azure, all, not "google"`) {
+		!strings.Contains(
+			err.Error(),
+			`taito.yaml:3:3: tools.variant must be one of base, gcp, aws, azure, all, not "google"`,
+		) {
 		t.Errorf("google: %v", err)
 	}
 }

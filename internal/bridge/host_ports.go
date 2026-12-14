@@ -41,7 +41,9 @@ func (launch *host) publishPorts(pipeToLess bool) error {
 			return launch.fail("ERROR: Database proxy ports must be between 1 and 65535.")
 		}
 
-		containerPort, err := workload.ParseTCPPort(cmp.Or(port, os.Getenv("database_port"), proxyPort))
+		containerPort, err := workload.ParseTCPPort(
+			cmp.Or(port, os.Getenv("database_port"), proxyPort),
+		)
 
 		if err != nil {
 			return launch.fail("ERROR: Database proxy ports must be between 1 and 65535.")

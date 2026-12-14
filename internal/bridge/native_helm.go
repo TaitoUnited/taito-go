@@ -24,33 +24,61 @@ const helmChart = "./scripts/helm"
 
 func helmSteps() []commandStep {
 	return []commandStep{
-		newStep("deployment-deploy", "helm", "release.deploy", 50, "Deploy the Helm chart, or render it with --dry-run", (nativeStep).helmDeployment),
-		newStep("deployment-patch", "helm", "kubernetes.context", 50, "Set the Kubernetes context", (nativeStep).useKubeContext),
-		newStep("deployment-revert", "helm", "release.rollback", 50, "Roll the Helm release back to a revision, by default to the previous one", (nativeStep).helmRevert),
-		newStep("deployment-revisions", "helm", "release.history", 50, "List the revisions of the Helm release", func(step nativeStep) error {
-			return step.helmRelease("history", step.helmReleaseName())
-		}),
-		newStep("down", "helm", "release.delete", 50, "Delete the Helm release", (nativeStep).helmDown),
-		newStep("env-destroy", "helm", "release.delete", 20, "Delete the Helm release", (nativeStep).helmDestroy),
-		newStep("start", "helm", "release.deploy", 50, "Deploy the Helm chart", func(step nativeStep) error {
-			// The other start options, such as --clean, are not images.
-			image := step.first()
+		newStep("deployment-deploy", "helm", "release.deploy", 50,
+			"Deploy the Helm chart, or render it with --dry-run", (nativeStep).helmDeployment),
+		newStep("deployment-patch", "helm", "kubernetes.context", 50,
+			"Set the Kubernetes context", (nativeStep).useKubeContext),
+		newStep("deployment-revert", "helm", "release.rollback", 50,
+			"Roll the Helm release back to a revision, by default to the previous one",
+			(nativeStep).helmRevert),
+		newStep(
+			"deployment-revisions",
+			"helm",
+			"release.history",
+			50,
+			"List the revisions of the Helm release",
+			func(step nativeStep) error {
+				return step.helmRelease("history", step.helmReleaseName())
+			},
+		),
+		newStep("down", "helm", "release.delete", 50,
+			"Delete the Helm release", (nativeStep).helmDown),
+		newStep("env-destroy", "helm", "release.delete", 20,
+			"Delete the Helm release", (nativeStep).helmDestroy),
+		newStep(
+			"start",
+			"helm",
+			"release.deploy",
+			50,
+			"Deploy the Helm chart",
+			func(step nativeStep) error {
+				// The other start options, such as --clean, are not images.
+				image := step.first()
 
-			if strings.HasPrefix(image, "-") {
-				image = ""
-			}
+				if strings.HasPrefix(image, "-") {
+					image = ""
+				}
 
-			return step.helmDeployImage(image, nil)
-		}),
-		newStep("status", "helm", "releases.list", 80, "List the Helm releases with --all", func(step nativeStep) error {
-			if !step.hasArg("--all") {
-				step.println("See helm releases with '--all'")
-				return nil
-			}
+				return step.helmDeployImage(image, nil)
+			},
+		),
+		newStep(
+			"status",
+			"helm",
+			"releases.list",
+			80,
+			"List the Helm releases with --all",
+			func(step nativeStep) error {
+				if !step.hasArg("--all") {
+					step.println("See helm releases with '--all'")
+					return nil
+				}
 
-			return step.helmRelease("list")
-		}),
-		newStep("stop", "helm", "release.scale", 50, "Scale the workloads of the Helm release to zero", (nativeStep).helmStop),
+				return step.helmRelease("list")
+			},
+		),
+		newStep("stop", "helm", "release.scale", 50,
+			"Scale the workloads of the Helm release to zero", (nativeStep).helmStop),
 	}
 }
 
@@ -98,7 +126,10 @@ func (step nativeStep) helmRevert() error {
 	revision := cmp.Or(step.first(), "0")
 
 	if _, err := strconv.ParseUint(revision, 10, 32); err != nil || len(step.args) > 1 {
-		return step.usageError("deployment revert[:ENV] [REVISION]  (REVISION 0, the default, is the previous revision)", step.args)
+		return step.usageError(
+			"deployment revert[:ENV] [REVISION]  (REVISION 0, the default, is the previous revision)",
+			step.args,
+		)
 	}
 
 	return step.helmRelease("rollback", step.helmReleaseName(), revision)
@@ -119,7 +150,9 @@ func (step nativeStep) helmStop() error {
 
 	scope := kube.Scope{Context: kubeContext, Namespace: namespace}
 
-	return step.run(scope.Tool().Command("scale", "deployment,statefulset", "--selector", "release="+release, "--replicas=0"))
+	return step.run(scope.Tool().Command(
+		"scale", "deployment,statefulset", "--selector", "release="+release, "--replicas=0",
+	))
 }
 
 // helmDown deletes the release after confirmation, which CI/CD gives
@@ -130,7 +163,10 @@ func (step nativeStep) helmDown() error {
 	}
 
 	release := step.helmReleaseName()
-	step.println("Deleting "+release+" helm app. This may also delete data that", "has been stored on a persistent volume.")
+	step.println(
+		"Deleting "+release+" helm app. This may also delete data that",
+		"has been stored on a persistent volume.",
+	)
 
 	if !step.ci() && !step.confirmed("Do you really want to delete the helm app?", defaultNo) {
 		return nil
@@ -160,7 +196,9 @@ func (step nativeStep) helmDestroy() error {
 	found, err := step.helmUninstall()
 
 	if err == nil && !found {
-		step.println("WARNING: Helm release " + step.helmReleaseName() + " not found. Have you ever deployed?")
+		step.println(
+			"WARNING: Helm release " + step.helmReleaseName() + " not found. Have you ever deployed?",
+		)
 	}
 
 	return err
@@ -249,7 +287,13 @@ func (step nativeStep) helmDeploy(image string, labels []string) error {
 	}
 
 	if !directoryExists(helmChart) {
-		step.println("No Helm chart in " + strings.TrimPrefix(helmChart, "./") + ". Skipping the Helm deployment.")
+		step.println(
+			"No Helm chart in " + strings.TrimPrefix(
+				helmChart,
+				"./",
+			) + ". Skipping the Helm deployment.",
+		)
+
 		return nil
 	}
 
@@ -310,7 +354,8 @@ func (step nativeStep) helmDryRunSupported() error {
 	for _, option := range strings.Fields(step.getenv("helm_deploy_options")) {
 		name, _, _ := strings.Cut(option, "=")
 
-		if option == "--" || slices.Contains([]string{"--dry-run", "--hide-secret", "--debug"}, name) {
+		if option == "--" ||
+			slices.Contains([]string{"--dry-run", "--hide-secret", "--debug"}, name) {
 			return step.fail("helm_deploy_options conflicts with Helm dry-run: " + option)
 		}
 	}
@@ -336,7 +381,8 @@ func (step nativeStep) helmValueFiles(labels []string) []string {
 
 	for _, name := range names {
 		// A label may name the values file of the environment or prefix.
-		if file := "scripts/helm-" + name + ".yaml"; fileExists(file) && !slices.Contains(files, file) {
+		if file := "scripts/helm-" + name + ".yaml"; fileExists(file) &&
+			!slices.Contains(files, file) {
 			files = append(files, file)
 		}
 	}
@@ -373,8 +419,16 @@ func (step nativeStep) renderHelmValues(source, destination string) error {
 
 	defer done()
 
-	_, _ = fmt.Fprintf(vout, "\nHelm does not support environment variables\n-> Substituting all environment variables in %s\n", source)
-	err := render.Template(source, destination, render.TemplateOptions{EscapeDollar: true, Lookup: environLookup(step.environ())})
+	_, _ = fmt.Fprintf(
+		vout,
+		"\nHelm does not support environment variables\n-> Substituting all environment variables in %s\n",
+		source,
+	)
+	err := render.Template(
+		source,
+		destination,
+		render.TemplateOptions{EscapeDollar: true, Lookup: environLookup(step.environ())},
+	)
 
 	if err != nil {
 		return err
@@ -393,7 +447,10 @@ func (step nativeStep) helmSettings(image string) []string {
 	values := [][2]string{
 		{"env", step.getenv("taito_target_env")},
 		{"zone.name", step.getenv("taito_zone")},
-		{"zone.provider", cmp.Or(step.getenv("taito_orig_provider"), step.getenv("taito_provider"))},
+		{
+			"zone.provider",
+			cmp.Or(step.getenv("taito_orig_provider"), step.getenv("taito_provider")),
+		},
 		{"zone.providerRegion", step.getenv("taito_provider_region")},
 		{"zone.providerZone", step.getenv("taito_provider_zone")},
 		{"zone.namespace", step.getenv("taito_namespace")},
@@ -412,7 +469,11 @@ func (step nativeStep) helmSettings(image string) []string {
 
 	for _, prefix := range []string{"global.", ""} {
 		for _, value := range values {
-			args = append(args, "--set-string", prefix+value[0]+"="+helmSetEscaper.Replace(value[1]))
+			args = append(
+				args,
+				"--set-string",
+				prefix+value[0]+"="+helmSetEscaper.Replace(value[1]),
+			)
 		}
 	}
 

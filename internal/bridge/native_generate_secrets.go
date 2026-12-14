@@ -17,13 +17,22 @@ const hintLine = "--------------------------------------------------------------
 
 // generateEnvironmentSecrets generates the secrets of env apply.
 func (step nativeStep) generateEnvironmentSecrets() error {
-	step.println("Secrets are confidential values that must be kept secret. For example a database password is a secret.", "")
+	step.println(
+		"Secrets are confidential values that must be kept secret. For example a database password is a secret.",
+		"",
+	)
 
 	if step.getenv("taito_env") == "local" {
-		step.println("Dev environment secrets are used as default values for local secrets during secret generation, if you have authenticated in dev environment.", "")
+		step.println(
+			"Dev environment secrets are used as default values for local secrets during secret generation, if you have authenticated in dev environment.",
+			"",
+		)
 	}
 
-	if !step.confirmed("Generate secrets for "+step.getenv("taito_env")+" environment", defaultYes) {
+	if !step.confirmed(
+		"Generate secrets for "+step.getenv("taito_env")+" environment",
+		defaultYes,
+	) {
 		return nil
 	}
 
@@ -87,7 +96,8 @@ func (step nativeStep) generateSecrets(skipConfirm bool, filter string) error {
 			step.println(hint)
 		}
 
-		if !skipConfirm && !step.confirmed("Update value for '"+title+"' with method "+s.origMethod, defaultYes) {
+		if !skipConfirm &&
+			!step.confirmed("Update value for '"+title+"' with method "+s.origMethod, defaultYes) {
 			continue
 		}
 
@@ -130,10 +140,12 @@ func (step nativeStep) secretHint(name string) string {
 
 // generateSecret returns a new value for a secret by its method.
 func (step nativeStep) generateSecret(s chainSecret, title string) (string, error) {
+	question := "Default value exists. Use the default value for " + step.getenv("taito_env") +
+		" environment?"
+
 	if s.defaultValue != "" && !strings.HasPrefix(s.method, "random") && !s.copied() &&
 		!strings.HasPrefix(s.origMethod, "read/") && s.method != "provided" &&
-		!strings.Contains(s.name, "serviceaccount") &&
-		step.confirmed("Default value exists. Use the default value for "+step.getenv("taito_env")+" environment?", defaultYes) {
+		!strings.Contains(s.name, "serviceaccount") && step.confirmed(question, defaultYes) {
 		return s.defaultValue, nil
 	}
 
@@ -271,7 +283,9 @@ func (step nativeStep) manualSecret(s chainSecret, title string) (string, error)
 		if value != again {
 			step.eprintln("Values did not match. Try again.")
 		} else {
-			step.eprintln(fmt.Sprintf("The value must be at least %d characters. Try again.", minimum))
+			step.eprintln(
+				fmt.Sprintf("The value must be at least %d characters. Try again.", minimum),
+			)
 		}
 	}
 }
@@ -289,37 +303,68 @@ func (step nativeStep) printManualSecretHints(name, title string) {
 	if strings.Contains(name, "storage") {
 		switch step.getenv("taito_provider") {
 		case "azure":
-			lines := []string{"You most likely can find the security credentials from one of the following webpages."}
-
-			if strings.Contains(name, "accessKey") {
-				lines = append(lines, "Use the storage account name as the secret value. Most likely it is '"+account+"'.")
-			} else if strings.Contains(name, "secretKey") {
-				lines = append(lines, "There are at least two secret keys on that page. You can use any of them as the secret value.")
+			lines := []string{
+				"You most likely can find the security credentials from one of the following webpages.",
 			}
 
-			base := "https://portal.azure.com/#@" + step.getenv("taito_provider_org_id") + "/resource/subscriptions/" +
-				step.getenv("taito_provider_billing_account_id") + "/resourceGroups/" + step.getenv("taito_resource_namespace_id") +
+			if strings.Contains(name, "accessKey") {
+				lines = append(
+					lines,
+					"Use the storage account name as the secret value. Most likely it is '"+account+"'.",
+				)
+			} else if strings.Contains(name, "secretKey") {
+				lines = append(
+					lines,
+					"There are at least two secret keys on that page. You can use any of them as the secret value.",
+				)
+			}
+
+			base := "https://portal.azure.com/#@" + step.getenv(
+				"taito_provider_org_id",
+			) + "/resource/subscriptions/" +
+				step.getenv(
+					"taito_provider_billing_account_id",
+				) + "/resourceGroups/" + step.getenv(
+				"taito_resource_namespace_id",
+			) +
 				"/providers/Microsoft.Storage/storageAccounts"
 			lines = append(lines, "", base+"/"+account+"/keys",
 				base+"/"+strings.ReplaceAll(step.getenv("st_bucket_name"), "-", "")+"/keys", base)
 			step.hint(title, lines...)
 		case "aws":
-			step.hint(title, "You most likely can find the security credentials from the following webpage.",
-				"Look for a user named: "+project+"-"+env+"-application", "",
-				"https://console.aws.amazon.com/iam/home?region="+step.getenv("taito_provider_region")+"#/users")
+			step.hint(
+				title,
+				"You most likely can find the security credentials from the following webpage.",
+				"Look for a user named: "+project+"-"+env+"-application",
+				"",
+				"https://console.aws.amazon.com/iam/home?region="+step.getenv(
+					"taito_provider_region",
+				)+"#/users",
+			)
 		case "gcp":
-			step.hint(title, "You most likely can find the security credentials from the following webpage.",
+			step.hint(
+				title,
+				"You most likely can find the security credentials from the following webpage.",
 				"Look for 'Access keys for service accounts' and create access keys for an",
-				"appropriate service account.", "",
-				"https://console.cloud.google.com/storage/settings;tab=interoperability?project="+step.getenv("taito_resource_namespace_id"))
+				"appropriate service account.",
+				"",
+				"https://console.cloud.google.com/storage/settings;tab=interoperability?project="+step.getenv(
+					"taito_resource_namespace_id",
+				),
+			)
 		}
 	}
 
 	if strings.Contains(name, "version-control-buildbot") {
-		step.hint(title, "This is most likely a secret token used for tagging git repository and",
+		step.hint(
+			title,
+			"This is most likely a secret token used for tagging git repository and",
 			"publishing release notes during production release. You can find it from",
-			"your version control provider ("+step.getenv("taito_vc_provider")+") web user interface.",
-			"Note that the secret token is optional (you can enter anything).")
+			"your version control provider ("+step.getenv(
+				"taito_vc_provider",
+			)+") web user interface.",
+			"Note that the secret token is optional (you can enter anything).",
+		)
 	}
 }
 
@@ -413,7 +458,9 @@ func (step nativeStep) certificateRequestSecret(s chainSecret) (string, error) {
 
 	key := filepath.Join(directory, "private.key")
 	step.rememberGeneratedFile(s, key)
-	step.println("Send '" + filepath.Join(directory, "request.csr") + "' to the certificate authority.")
+	step.println(
+		"Send '" + filepath.Join(directory, "request.csr") + "' to the certificate authority.",
+	)
 
 	return "secret_file:" + key, nil
 }
@@ -469,7 +516,9 @@ func (step nativeStep) htpasswdSecret(s chainSecret) (string, error) {
 				return "", err
 			}
 
-			step.eprintln("ERROR: User " + username + " was not added: " + err.Error() + ". Try again.")
+			step.eprintln(
+				"ERROR: User " + username + " was not added: " + err.Error() + ". Try again.",
+			)
 		}
 	}
 
@@ -500,7 +549,12 @@ func (step nativeStep) deleteGeneratedFiles(quiet bool) {
 			continue
 		}
 
-		if directory := filepath.Dir(file); strings.HasPrefix(filepath.Base(directory), "taito-secret-") {
+		if directory := filepath.Dir(
+			file,
+		); strings.HasPrefix(
+			filepath.Base(directory),
+			"taito-secret-",
+		) {
 			_ = os.Remove(directory)
 		}
 	}

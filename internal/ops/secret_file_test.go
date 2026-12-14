@@ -16,8 +16,11 @@ func fileSecretConfig(t *testing.T, path string) project.Effective {
 	t.Helper()
 
 	return project.Effective{
-		Path: "taito.yaml", Directory: t.TempDir(), Environment: project.LocalEnvironment, Implicit: true,
-		Secrets: map[string]project.Secret{"token": {File: &project.FileSecret{Path: path}}},
+		Path:        "taito.yaml",
+		Directory:   t.TempDir(),
+		Environment: project.LocalEnvironment,
+		Implicit:    true,
+		Secrets:     map[string]project.Secret{"token": {File: &project.FileSecret{Path: path}}},
 	}
 }
 
@@ -32,7 +35,10 @@ func TestFileSecretStore(t *testing.T) {
 
 	// A missing file says how to store a value.
 	if _, err := providers.ReadSecret(ctx, config, "token"); err == nil ||
-		!strings.Contains(err.Error(), "secrets/local/demo-local-token.secret") || !strings.Contains(err.Error(), "taito-go secret write --create token") {
+		!strings.Contains(
+			err.Error(),
+			"secrets/local/demo-local-token.secret",
+		) || !strings.Contains(err.Error(), "taito-go secret write --create token") {
 		t.Fatalf("missing file: %v", err)
 	}
 
@@ -41,7 +47,14 @@ func TestFileSecretStore(t *testing.T) {
 	}
 
 	// Writing needs --create for a missing file.
-	if err := providers.WriteSecret(ctx, config, "token", []byte("value"), false); err == nil || !strings.Contains(err.Error(), "--create") {
+	if err := providers.WriteSecret(
+		ctx,
+		config,
+		"token",
+		[]byte("value"),
+		false,
+	); err == nil ||
+		!strings.Contains(err.Error(), "--create") {
 		t.Fatalf("write without create: %v", err)
 	}
 
@@ -65,12 +78,18 @@ func TestFileSecretStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if value, err := providers.ReadSecret(ctx, config, "token"); err != nil || string(value) != "new\n" {
+	if value, err := providers.ReadSecret(
+		ctx,
+		config,
+		"token",
+	); err != nil ||
+		string(value) != "new\n" {
 		t.Fatalf("read %q: %v", value, err)
 	}
 
 	// The trace names the file, never the value.
-	if text := trace.String(); !strings.Contains(text, file) || strings.Contains(text, "value\n") || strings.Contains(text, "new\n") {
+	if text := trace.String(); !strings.Contains(text, file) || strings.Contains(text, "value\n") ||
+		strings.Contains(text, "new\n") {
 		t.Errorf("trace %q", text)
 	}
 
@@ -86,7 +105,14 @@ func TestFileSecretStaysInsideTheProject(t *testing.T) {
 	for _, path := range []string{"../outside.secret", "/etc/passwd"} {
 		config := fileSecretConfig(t, path)
 
-		if err := (Providers{}).WriteSecret(ctx, config, "token", []byte("x"), true); err == nil || !strings.Contains(err.Error(), "outside the project") {
+		if err := (Providers{}).WriteSecret(
+			ctx,
+			config,
+			"token",
+			[]byte("x"),
+			true,
+		); err == nil ||
+			!strings.Contains(err.Error(), "outside the project") {
 			t.Errorf("%s: %v", path, err)
 		}
 	}
@@ -100,11 +126,23 @@ func TestFileSecretStaysInsideTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := (Providers{}).WriteSecret(ctx, config, "token", []byte("x"), true); err == nil || !strings.Contains(err.Error(), "outside the project") {
+	if err := (Providers{}).WriteSecret(
+		ctx,
+		config,
+		"token",
+		[]byte("x"),
+		true,
+	); err == nil ||
+		!strings.Contains(err.Error(), "outside the project") {
 		t.Errorf("link outside: %v", err)
 	}
 
-	if _, err := os.Stat(filepath.Join(outside, "local", "token.secret")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(
+		filepath.Join(outside, "local", "token.secret"),
+	); !errors.Is(
+		err,
+		os.ErrNotExist,
+	) {
 		t.Errorf("wrote outside the project: %v", err)
 	}
 
@@ -126,15 +164,24 @@ func TestFileSecretStaysInsideTheProject(t *testing.T) {
 func TestRemoteStoresNeedAnEnvironment(t *testing.T) {
 	ctx := context.Background()
 	config := project.Effective{
-		Path: "taito.yaml", Directory: t.TempDir(), Environment: project.LocalEnvironment, Implicit: true,
+		Path:        "taito.yaml",
+		Directory:   t.TempDir(),
+		Environment: project.LocalEnvironment,
+		Implicit:    true,
 		Secrets: map[string]project.Secret{
 			"google": {Google: &project.GoogleSecret{Project: "demo", Name: "token"}},
 			"kube":   {Kubernetes: &project.KubernetesSecret{Name: "demo", Key: "TOKEN"}},
 		},
 		Kubernetes: &project.Kubernetes{Context: "ctx", Namespace: "ns"},
 		Databases: map[string]project.Database{
-			"cloud": {Dialect: "postgres", Host: "127.0.0.1", Name: "demo",
-				Proxy: &project.DatabaseProxy{CloudSQL: &project.CloudSQLProxy{Project: "p", Region: "r", Instance: "i"}}},
+			"cloud": {
+				Dialect: "postgres",
+				Host:    "127.0.0.1",
+				Name:    "demo",
+				Proxy: &project.DatabaseProxy{
+					CloudSQL: &project.CloudSQLProxy{Project: "p", Region: "r", Instance: "i"},
+				},
+			},
 		},
 	}
 

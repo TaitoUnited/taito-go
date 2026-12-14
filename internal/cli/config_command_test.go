@@ -16,13 +16,20 @@ import (
 // migrateProject runs config migrate on a taito-config.sh that sets up
 // pr-* environments by name, whose taito_domain domain makes from the name
 // of the environment.
-func migrateProject(t *testing.T, domain func(environment string) string) (string, func(args ...string) result) {
+func migrateProject(
+	t *testing.T,
+	domain func(environment string) string,
+) (string, func(args ...string) result) {
 	t.Helper()
 
 	directory := t.TempDir()
 	config := filepath.Join(directory, "taito-config.sh")
 
-	if err := os.WriteFile(config, []byte("if [[ ${taito_target_env} == \"pr-\"* ]]; then taito_env=dev; fi\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		config,
+		[]byte("if [[ ${taito_target_env} == \"pr-\"* ]]; then taito_env=dev; fi\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -36,7 +43,9 @@ func migrateProject(t *testing.T, domain func(environment string) string) (strin
 			}
 		}
 
-		settings := "taito_project=orders\x00taito_environments=dev prod\x00taito_domain=" + domain(environment) + "\x00"
+		settings := "taito_project=orders\x00taito_environments=dev prod\x00taito_domain=" + domain(
+			environment,
+		) + "\x00"
 
 		return "PWD=/\x00\x00PWD=/\x00\x00" + settings + "\x00" + config + "\x00\x00"
 	}
@@ -44,8 +53,18 @@ func migrateProject(t *testing.T, domain func(environment string) string) (strin
 	return filepath.Join(directory, "taito.yaml"), func(args ...string) result {
 		var stdout, stderr bytes.Buffer
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
-		err := run(t.Context(), app, append([]string{"config", "migrate", "--no-user-config"}, args...))
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: runner,
+			Dir:    directory,
+		}
+		err := run(
+			t.Context(),
+			app,
+			append([]string{"config", "migrate", "--no-user-config"}, args...),
+		)
 
 		return result{stdout.String(), stderr.String(), err, runner}
 	}
@@ -55,19 +74,33 @@ func migrateProject(t *testing.T, domain func(environment string) string) (strin
 // taito-config.sh as a pattern, and needs --force only to replace an
 // existing taito.yaml.
 func TestMigrateWritesEnvironmentPatterns(t *testing.T) {
-	target, migrate := migrateProject(t, func(environment string) string { return "orders-" + environment + ".example.com" })
+	target, migrate := migrateProject(
+		t,
+		func(environment string) string { return "orders-" + environment + ".example.com" },
+	)
 	out := migrate("--write")
 
-	if out.err != nil || !strings.Contains(out.stderr, "environments.pr-*: from the evaluation of pr-8642, checked against pr-73") ||
+	if out.err != nil ||
+		!strings.Contains(
+			out.stderr,
+			"environments.pr-*: from the evaluation of pr-8642, checked against pr-73",
+		) ||
 		strings.Contains(out.stderr, "Warning:") {
 		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
 	}
 
-	if data, err := os.ReadFile(target); err != nil || !strings.Contains(string(data), "taito_domain: orders-${env.name}.example.com") {
+	if data, err := os.ReadFile(
+		target,
+	); err != nil ||
+		!strings.Contains(string(data), "taito_domain: orders-${env.name}.example.com") {
 		t.Fatalf("taito.yaml: %v\n%s", err, data)
 	}
 
-	if out := migrate("--write", "--accept-lost-environments"); out.err == nil || !strings.Contains(out.err.Error(), "use --force to replace it") {
+	if out := migrate(
+		"--write",
+		"--accept-lost-environments",
+	); out.err == nil ||
+		!strings.Contains(out.err.Error(), "use --force to replace it") {
 		t.Fatalf("replace without --force: %v", out.err)
 	}
 
@@ -81,12 +114,21 @@ func TestMigrateWritesEnvironmentPatterns(t *testing.T) {
 // cannot be written as a pattern, here because the domain has the length
 // of the name; --force does not accept the loss.
 func TestMigrateRefusesLostEnvironments(t *testing.T) {
-	target, migrate := migrateProject(t, func(environment string) string { return strconv.Itoa(len(environment)) + ".example.com" })
+	target, migrate := migrateProject(
+		t,
+		func(environment string) string { return strconv.Itoa(len(environment)) + ".example.com" },
+	)
 	out := migrate("--write", "--force")
 
 	if out.err == nil || !strings.Contains(out.err.Error(), "--accept-lost-environments") ||
-		!strings.Contains(out.stderr, "Warning: taito-config.sh set up environments by name that the migration could not convert") ||
-		!strings.Contains(out.stderr, "environments.pr-*: not converted to a pattern: the settings of pr-8642 and pr-73 differ in more than the name") {
+		!strings.Contains(
+			out.stderr,
+			"Warning: taito-config.sh set up environments by name that the migration could not convert",
+		) ||
+		!strings.Contains(
+			out.stderr,
+			"environments.pr-*: not converted to a pattern: the settings of pr-8642 and pr-73 differ in more than the name",
+		) {
 		t.Fatalf("migrate --write: %v\n%s", out.err, out.stderr)
 	}
 
@@ -100,7 +142,11 @@ func TestMigrateRefusesLostEnvironments(t *testing.T) {
 
 	out = migrate("--write", "--accept-lost-environments")
 
-	if out.err != nil || !strings.Contains(out.stderr, "Taito CLI 1.x and the taito-cli CI images still read taito-config.sh") {
+	if out.err != nil ||
+		!strings.Contains(
+			out.stderr,
+			"Taito CLI 1.x and the taito-cli CI images still read taito-config.sh",
+		) {
 		t.Fatalf("migrate --write --accept-lost-environments: %v\n%s", out.err, out.stderr)
 	}
 
@@ -113,13 +159,15 @@ func TestMigrateRefusesLostEnvironments(t *testing.T) {
 func TestUntraced(t *testing.T) {
 	var trace bytes.Buffer
 
-	if runner, ok := untraced(process.Traced(process.Exec{}, &trace)).(process.Exec); !ok || runner.Trace != nil {
+	if runner, ok := untraced(process.Traced(process.Exec{}, &trace)).(process.Exec); !ok ||
+		runner.Trace != nil {
 		t.Errorf("exec runner: %+v", runner)
 	}
 
 	container := process.Container{Runner: process.Exec{Trace: &trace}}
 
-	if runner, ok := untraced(container).(process.Container); !ok || runner.Runner.(process.Exec).Trace != nil {
+	if runner, ok := untraced(container).(process.Container); !ok ||
+		runner.Runner.(process.Exec).Trace != nil {
 		t.Errorf("container runner: %+v", runner)
 	}
 
@@ -154,7 +202,8 @@ environments:
 
 	out := invoke(t, config, "config", "explain", "--env", "local")
 
-	if out.err != nil || !strings.Contains(out.stdout, "demo-database:5432/demo") || !strings.Contains(out.stdout, "Proxy") ||
+	if out.err != nil || !strings.Contains(out.stdout, "demo-database:5432/demo") ||
+		!strings.Contains(out.stdout, "Proxy") ||
 		!strings.Contains(out.stdout, "local 127.0.0.1:7680") {
 		t.Fatalf("explain: %v\n%s", out.err, out.stdout)
 	}
@@ -165,14 +214,19 @@ environments:
 		LocalProxies map[string]string `json:"localProxies"`
 	}
 
-	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil || report.LocalProxies["main"] != "127.0.0.1:7680" {
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&report,
+	); err != nil ||
+		report.LocalProxies["main"] != "127.0.0.1:7680" {
 		t.Fatalf("explain json %q: %v", out.stdout, err)
 	}
 
 	// Without --env, explain shows local.
 	plain := invoke(t, config, "config", "explain", "--output", "json")
 
-	if plain.err != nil || !strings.Contains(plain.stdout, `"environment":"local"`) || !strings.Contains(plain.stdout, `"localProxies":{"main":"127.0.0.1:7680"}`) {
+	if plain.err != nil || !strings.Contains(plain.stdout, `"environment":"local"`) ||
+		!strings.Contains(plain.stdout, `"localProxies":{"main":"127.0.0.1:7680"}`) {
 		t.Fatalf("explain without --env %q: %v", plain.stdout, plain.err)
 	}
 

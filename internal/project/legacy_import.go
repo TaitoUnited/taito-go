@@ -10,7 +10,10 @@ import (
 )
 
 var legacyAssignment = regexp.MustCompile(`^[ \t]*(?:export[ \t]+)?([a-zA-Z_][a-zA-Z0-9_]*)=`)
-var environmentGuard = regexp.MustCompile(`^:[ \t]+"\$\{[a-zA-Z_][a-zA-Z0-9_]*:\?\}"[ \t]*(?:#.*)?$`)
+
+var environmentGuard = regexp.MustCompile(
+	`^:[ \t]+"\$\{[a-zA-Z_][a-zA-Z0-9_]*:\?\}"[ \t]*(?:#.*)?$`,
+)
 
 type ImportNote struct {
 	Line    int
@@ -43,13 +46,21 @@ func ImportLegacy(path string) ([]byte, []ImportNote, error) {
 		trimmed := strings.TrimSpace(statement)
 		match := legacyAssignment.FindStringSubmatchIndex(statement)
 
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || environmentGuard.MatchString(trimmed) {
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") ||
+			environmentGuard.MatchString(trimmed) {
 			input, line = rest, line+1
 			continue
 		}
 
 		if match == nil {
-			notes = append(notes, ImportNote{Line: line, Problem: "review this command and the remainder of the file manually"})
+			notes = append(
+				notes,
+				ImportNote{
+					Line:    line,
+					Problem: "review this command and the remainder of the file manually",
+				},
+			)
+
 			break
 		}
 
@@ -57,7 +68,15 @@ func ImportLegacy(path string) ([]byte, []ImportNote, error) {
 		value, next, expanded := legacyLiteral(input[match[1]:])
 
 		if next < 0 {
-			notes = append(notes, ImportNote{Line: line, Name: name, Problem: "review this assignment and the remainder of the file manually"})
+			notes = append(
+				notes,
+				ImportNote{
+					Line:    line,
+					Name:    name,
+					Problem: "review this assignment and the remainder of the file manually",
+				},
+			)
+
 			break
 		}
 
@@ -77,7 +96,14 @@ func ImportLegacy(path string) ([]byte, []ImportNote, error) {
 				delete(draft.Legacy.Variables, name)
 			}
 
-			notes = append(notes, ImportNote{Line: start, Name: name, Problem: "translate the variable expansion to an environment override or task"})
+			notes = append(
+				notes,
+				ImportNote{
+					Line:    start,
+					Name:    name,
+					Problem: "translate the variable expansion to an environment override or task",
+				},
+			)
 
 			continue
 		}
@@ -87,7 +113,10 @@ func ImportLegacy(path string) ([]byte, []ImportNote, error) {
 			if value == "" || ValidName(value) {
 				draft.Legacy.Project = value
 			} else {
-				notes = append(notes, ImportNote{Line: start, Name: name, Problem: "invalid project name"})
+				notes = append(
+					notes,
+					ImportNote{Line: start, Name: name, Problem: "invalid project name"},
+				)
 			}
 		case "taito_organization":
 			draft.Legacy.Organization = value
@@ -98,18 +127,35 @@ func ImportLegacy(path string) ([]byte, []ImportNote, error) {
 				if legacyPlugin.MatchString(plugin) {
 					draft.Legacy.Plugins = append(draft.Legacy.Plugins, plugin)
 				} else {
-					notes = append(notes, ImportNote{Line: start, Name: name, Problem: "review unsupported plugin entries"})
+					notes = append(
+						notes,
+						ImportNote{
+							Line:    start,
+							Name:    name,
+							Problem: "review unsupported plugin entries",
+						},
+					)
 				}
 			}
 		case "taito_version":
 			if value != "1" {
-				notes = append(notes, ImportNote{Line: start, Name: name, Problem: "review legacy version differences"})
+				notes = append(
+					notes,
+					ImportNote{
+						Line:    start,
+						Name:    name,
+						Problem: "review legacy version differences",
+					},
+				)
 			}
 		default:
 			if LegacyVariable(name) && !strings.ContainsRune(value, 0) && !credentialSetting(name) {
 				draft.Legacy.Variables[name] = value
 			} else {
-				notes = append(notes, ImportNote{Line: start, Name: name, Problem: "review this setting manually"})
+				notes = append(
+					notes,
+					ImportNote{Line: start, Name: name, Problem: "review this setting manually"},
+				)
 			}
 		}
 	}
@@ -121,11 +167,13 @@ func ImportLegacy(path string) ([]byte, []ImportNote, error) {
 }
 
 func credentialSetting(name string) bool {
-	if strings.HasSuffix(name, "_hint") || strings.HasSuffix(name, "_file") || strings.HasSuffix(name, "_env") {
+	if strings.HasSuffix(name, "_hint") || strings.HasSuffix(name, "_file") ||
+		strings.HasSuffix(name, "_env") {
 		return false
 	}
 
-	return strings.Contains(name, "_password") || strings.HasSuffix(name, "_token") || strings.HasSuffix(name, "_private_key")
+	return strings.Contains(name, "_password") || strings.HasSuffix(name, "_token") ||
+		strings.HasSuffix(name, "_private_key")
 }
 
 var simpleExpansion = regexp.MustCompile(`^\$(?:[a-zA-Z_][a-zA-Z0-9_]*|\{[a-zA-Z_][a-zA-Z0-9_]*\})`)

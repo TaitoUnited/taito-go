@@ -61,7 +61,8 @@ var (
 // IsRemote reports whether raw is written as a remote source, so that a
 // malformed remote source is not mistaken for a local path.
 func IsRemote(raw string) bool {
-	return strings.HasPrefix(raw, "git+") || strings.HasPrefix(raw, "git@") || strings.Contains(raw, "://")
+	return strings.HasPrefix(raw, "git+") || strings.HasPrefix(raw, "git@") ||
+		strings.Contains(raw, "://")
 }
 
 // Parse parses a plugin source. Remote sources must be pinned: git ones to
@@ -81,12 +82,21 @@ func Parse(raw string) (Source, error) {
 		source.Kind, source.URL = Git, strings.TrimPrefix(address, "git+")
 		return source, source.parseGit(fragment)
 	case strings.HasPrefix(address, "http://"):
-		return Source{}, fmt.Errorf("plugin source %q: plain http is not allowed; use %s", raw, archiveForm)
+		return Source{}, fmt.Errorf(
+			"plugin source %q: plain http is not allowed; use %s",
+			raw,
+			archiveForm,
+		)
 	case strings.HasPrefix(address, "https://") && (strings.HasSuffix(address, ".tar.gz") || strings.HasSuffix(address, ".tgz")):
 		source.Kind, source.URL = Archive, address
 		return source, source.parseArchive(fragment)
 	default:
-		return Source{}, fmt.Errorf("plugin source %q: use a local path, %s, or %s", raw, gitForm, archiveForm)
+		return Source{}, fmt.Errorf(
+			"plugin source %q: use a local path, %s, or %s",
+			raw,
+			gitForm,
+			archiveForm,
+		)
 	}
 }
 
@@ -104,8 +114,12 @@ func (source *Source) parseGit(fragment string) error {
 
 	// An ssh source names its user, such as git@; any other user, or a
 	// password, would be a credential.
-	if _, password := parsed.User.Password(); password || (parsed.User != nil && parsed.Scheme != "ssh") {
-		return fmt.Errorf("plugin source %q: do not put credentials in taito.yaml; git uses your credential helper or ssh agent", source.Raw)
+	if _, password := parsed.User.Password(); password ||
+		(parsed.User != nil && parsed.Scheme != "ssh") {
+		return fmt.Errorf(
+			"plugin source %q: do not put credentials in taito.yaml; git uses your credential helper or ssh agent",
+			source.Raw,
+		)
 	}
 
 	source.Ref, source.Subdir, _ = strings.Cut(fragment, ":")
@@ -138,7 +152,11 @@ func (source *Source) parseArchive(fragment string) error {
 	source.Checksum, source.Subdir = strings.ToLower(checksum), subdir
 
 	if !found || !checksumPattern.MatchString(source.Checksum) {
-		return fmt.Errorf("plugin source %q: pin the archive with its sha256 checksum: %s", source.Raw, archiveForm)
+		return fmt.Errorf(
+			"plugin source %q: pin the archive with its sha256 checksum: %s",
+			source.Raw,
+			archiveForm,
+		)
 	}
 
 	return source.checkSubdir()
@@ -151,8 +169,12 @@ func (source *Source) checkSubdir() error {
 
 	clean := path.Clean(source.Subdir)
 
-	if path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || strings.ContainsRune(clean, 0) {
-		return fmt.Errorf("plugin source %q: SUBDIR must be a path inside the fetched files", source.Raw)
+	if path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") ||
+		strings.ContainsRune(clean, 0) {
+		return fmt.Errorf(
+			"plugin source %q: SUBDIR must be a path inside the fetched files",
+			source.Raw,
+		)
 	}
 
 	source.Subdir = clean
@@ -194,7 +216,9 @@ func (source Source) Name() string {
 	}
 
 	name = strings.Map(func(r rune) rune {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' || r == '.' {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' ||
+			r == '_' ||
+			r == '.' {
 			return r
 		}
 

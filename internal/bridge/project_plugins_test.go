@@ -30,16 +30,31 @@ func TestProjectPluginsFromCache(t *testing.T) {
 
 	zipped := gzip.NewWriter(&buffer)
 	writer := tar.NewWriter(zipped)
-	_ = writer.WriteHeader(&tar.Header{Name: "taito-plugin.yaml", Mode: 0o644, Size: int64(len(manifest)), Typeflag: tar.TypeReg})
+	_ = writer.WriteHeader(
+		&tar.Header{
+			Name:     "taito-plugin.yaml",
+			Mode:     0o644,
+			Size:     int64(len(manifest)),
+			Typeflag: tar.TypeReg,
+		},
+	)
 	_, _ = writer.Write([]byte(manifest))
 	_ = writer.Close()
 	_ = zipped.Close()
 
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(buffer.Bytes()) }))
+	server := httptest.NewTLSServer(
+		http.HandlerFunc(
+			func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(buffer.Bytes()) },
+		),
+	)
 	sum := sha256.Sum256(buffer.Bytes())
 	raw := server.URL + "/acme.tar.gz#sha256=" + hex.EncodeToString(sum[:])
 
-	if err := os.WriteFile(filepath.Join(project, "taito.yaml"), []byte("version: 1\nplugins: ["+raw+"]\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(project, "taito.yaml"),
+		[]byte("version: 1\nplugins: ["+raw+"]\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +74,8 @@ func TestProjectPluginsFromCache(t *testing.T) {
 
 	plugins, err := projectPlugins(project, "")
 
-	if err != nil || len(plugins) != 1 || !strings.Contains(plugins[0].Manifest, filepath.Join(".taito", "plugins", source.Key())) {
+	if err != nil || len(plugins) != 1 ||
+		!strings.Contains(plugins[0].Manifest, filepath.Join(".taito", "plugins", source.Key())) {
 		t.Fatalf("projectPlugins = %+v, %v", plugins, err)
 	}
 

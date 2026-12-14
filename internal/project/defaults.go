@@ -114,7 +114,9 @@ func readLayer(path, kind string, origins map[*yaml.Node]string) (*yaml.Node, er
 	src := source{path: path}
 
 	if document.Kind != yaml.MappingNode {
-		return nil, src.report(positioned(document, errors.New("the file must be a mapping of taito.yaml settings")))
+		return nil, src.report(
+			positioned(document, errors.New("the file must be a mapping of taito.yaml settings")),
+		)
 	}
 
 	var problems []error
@@ -125,21 +127,38 @@ func readLayer(path, kind string, origins map[*yaml.Node]string) (*yaml.Node, er
 	// commands and the 1.x commands get, as taito-user-config.sh did, but
 	// not enable the compatibility runtime.
 	if kind == LayerOverrides {
-		forbidden = append(slices.DeleteFunc(slices.Clone(layerOnly), func(key string) bool { return key == "legacy" }), "plugins")
+		forbidden = append(
+			slices.DeleteFunc(
+				slices.Clone(layerOnly),
+				func(key string) bool { return key == "legacy" },
+			),
+			"plugins",
+		)
 
 		if index := keyIndex(document, "legacy"); index >= 0 {
 			legacy := dereference(document.Content[index+1])
 
 			for field := 0; legacy.Kind == yaml.MappingNode && field+1 < len(legacy.Content); field += 2 {
 				if key := legacy.Content[field]; key.Value != "variables" {
-					problems = append(problems, positioned(key, fmt.Errorf("legacy.%s cannot be set in %s; only legacy.variables can",
-						key.Value, UserOverridesName)))
+					problems = append(
+						problems,
+						positioned(
+							key,
+							fmt.Errorf("legacy.%s cannot be set in %s; only legacy.variables can",
+								key.Value, UserOverridesName),
+						),
+					)
 				}
 			}
 		}
 	}
 
-	settings := &yaml.Node{Kind: yaml.MappingNode, Tag: document.Tag, Line: document.Line, Column: document.Column}
+	settings := &yaml.Node{
+		Kind:   yaml.MappingNode,
+		Tag:    document.Tag,
+		Line:   document.Line,
+		Column: document.Column,
+	}
 	version := false
 
 	for index := 0; index+1 < len(document.Content); index += 2 {
@@ -155,18 +174,33 @@ func readLayer(path, kind string, origins map[*yaml.Node]string) (*yaml.Node, er
 		case kind == LayerUser && key.Value == "plugins":
 			// The user defaults are not read in CI/CD, and their hooks and
 			// steps would change what deploy does on one computer only.
-			problems = append(problems, positioned(key, fmt.Errorf("plugins cannot be set in the user defaults, which CI/CD does not read; "+
-				"list the plugin in %s or in the organization defaults", ConfigName)))
+			problems = append(
+				problems,
+				positioned(
+					key,
+					fmt.Errorf(
+						"plugins cannot be set in the user defaults, which CI/CD does not read; "+
+							"list the plugin in %s or in the organization defaults",
+						ConfigName,
+					),
+				),
+			)
 		case slices.Contains(forbidden, key.Value):
-			problems = append(problems, positioned(key, fmt.Errorf("%s cannot be set in the %s; set it in %s", key.Value,
-				Layer{Kind: kind}.Description(), ConfigName)))
+			problems = append(
+				problems,
+				positioned(key, fmt.Errorf("%s cannot be set in the %s; set it in %s", key.Value,
+					Layer{Kind: kind}.Description(), ConfigName)),
+			)
 		default:
 			settings.Content = append(settings.Content, key, value)
 		}
 	}
 
 	if !version {
-		problems = append(problems, positioned(document, errors.New("set version: 1 at the top of the file")))
+		problems = append(
+			problems,
+			positioned(document, errors.New("set version: 1 at the top of the file")),
+		)
 	}
 
 	if err := errors.Join(problems...); err != nil {
@@ -198,7 +232,11 @@ func record(node *yaml.Node, path string, origins map[*yaml.Node]string) {
 // loadLayers reads the defaults that taito.yaml and options select, in
 // the order of precedence, and merges them under root, the base settings
 // of the project. It sets file.layers, file.origins and file.overrides.
-func (file *File) loadLayers(root *yaml.Node, settings *DefaultsSettings, settingsNode *yaml.Node) (*yaml.Node, error) {
+func (file *File) loadLayers(
+	root *yaml.Node,
+	settings *DefaultsSettings,
+	settingsNode *yaml.Node,
+) (*yaml.Node, error) {
 	file.origins = map[*yaml.Node]string{}
 	file.layerNodes = map[string]*yaml.Node{}
 
@@ -286,15 +324,29 @@ func (file *File) organizationLayer(name string, node *yaml.Node) (Layer, error)
 
 	if !origin.Remote() {
 		if !localPath(name) {
-			return Layer{}, at(fmt.Errorf("defaults.organization %q must be a path relative to the project root, or a remote source", name))
+			return Layer{}, at(
+				fmt.Errorf(
+					"defaults.organization %q must be a path relative to the project root, or a remote source",
+					name,
+				),
+			)
 		}
 
-		return Layer{Kind: LayerOrganization, Path: filepath.Join(filepath.Dir(file.Path), name)}, nil
+		return Layer{
+			Kind: LayerOrganization,
+			Path: filepath.Join(filepath.Dir(file.Path), name),
+		}, nil
 	}
 
-	if origin.Subdir == "" || !strings.HasSuffix(origin.Subdir, ".yaml") && !strings.HasSuffix(origin.Subdir, ".yml") {
-		return Layer{}, at(fmt.Errorf("defaults.organization %q must name the defaults file after its colon, such as %s#v1:defaults.yaml",
-			name, strings.SplitN(name, "#", 2)[0]))
+	if origin.Subdir == "" ||
+		!strings.HasSuffix(origin.Subdir, ".yaml") && !strings.HasSuffix(origin.Subdir, ".yml") {
+		return Layer{}, at(
+			fmt.Errorf(
+				"defaults.organization %q must name the defaults file after its colon, such as %s#v1:defaults.yaml",
+				name,
+				strings.SplitN(name, "#", 2)[0],
+			),
+		)
 	}
 
 	locate := file.options.Defaults
@@ -330,7 +382,12 @@ func ValidateDefaults(path string) error {
 	}
 
 	src := source{path: path, root: node}
-	substituted, problems := environmentName{name: LocalEnvironment, project: "project"}.substitute(node)
+	substituted, problems := environmentName{
+		name:    LocalEnvironment,
+		project: "project",
+	}.substitute(
+		node,
+	)
 
 	if err := errors.Join(problems...); err != nil {
 		return src.report(err)
@@ -370,7 +427,13 @@ func (file File) checkLocalLayers(data, projectOnly config) error {
 			reach = "host " + db.Host
 		}
 
-		problems = append(problems, file.layerProblem([]string{"databases", alias}, fmt.Sprintf("database %q of local is remote (%s)", alias, reach)))
+		problems = append(
+			problems,
+			file.layerProblem(
+				[]string{"databases", alias},
+				fmt.Sprintf("database %q of local is remote (%s)", alias, reach),
+			),
+		)
 	}
 
 	for _, alias := range slices.Sorted(maps.Keys(data.Secrets)) {
@@ -381,7 +444,13 @@ func (file File) checkLocalLayers(data, projectOnly config) error {
 			continue
 		}
 
-		problems = append(problems, file.layerProblem([]string{"secrets", alias}, fmt.Sprintf("secret %q of local is in %s", alias, ref.RemoteStore())))
+		problems = append(
+			problems,
+			file.layerProblem(
+				[]string{"secrets", alias},
+				fmt.Sprintf("secret %q of local is in %s", alias, ref.RemoteStore()),
+			),
+		)
 	}
 
 	return errors.Join(problems...)
@@ -390,13 +459,23 @@ func (file File) checkLocalLayers(data, projectOnly config) error {
 // layerProblem reports that the defaults or overrides that set path make
 // local remote, as problem describes.
 func (file File) layerProblem(path []string, problem string) error {
-	err := fmt.Errorf("%s, which the %s set; defaults and %s never make local reach another computer: "+
-		"set %s for local in %s, or use --env with an environment that has it", problem, file.layerOf(path), UserOverridesName,
-		strings.Join(path, "."), ConfigName)
+	err := fmt.Errorf(
+		"%s, which the %s set; defaults and %s never make local reach another computer: "+
+			"set %s for local in %s, or use --env with an environment that has it",
+		problem,
+		file.layerOf(path),
+		UserOverridesName,
+		strings.Join(path, "."),
+		ConfigName,
+	)
 
 	// The entry of the file with the highest precedence that sets it.
 	for _, layer := range slices.Backward(file.layers) {
-		if key, complete := walk(file.layerNodes[layer.Path], path); layer.Kind != LayerProject && complete && key != nil {
+		if key, complete := walk(
+			file.layerNodes[layer.Path],
+			path,
+		); layer.Kind != LayerProject && complete &&
+			key != nil {
 			return positioned(key, err)
 		}
 	}
@@ -409,7 +488,11 @@ func (file File) layerOf(path []string) string {
 	var names []string
 
 	for _, layer := range file.layers {
-		if key, complete := walk(file.layerNodes[layer.Path], path); layer.Kind != LayerProject && complete && key != nil {
+		if key, complete := walk(
+			file.layerNodes[layer.Path],
+			path,
+		); layer.Kind != LayerProject && complete &&
+			key != nil {
 			names = append(names, layer.Description())
 		}
 	}

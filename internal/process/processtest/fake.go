@@ -90,7 +90,11 @@ func (runner *Runner) Run(_ context.Context, command process.Command, streams pr
 	return result(command, response, false)
 }
 
-func (runner *Runner) Output(_ context.Context, command process.Command, stderr io.Writer) ([]byte, error) {
+func (runner *Runner) Output(
+	_ context.Context,
+	command process.Command,
+	stderr io.Writer,
+) ([]byte, error) {
 	response := runner.record(command)
 
 	if stderr != nil && response.Stderr != "" {

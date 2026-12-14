@@ -29,7 +29,9 @@ func (plan taskPlan) invocation(tty bool) ([]string, error) {
 
 	writer := csv.NewWriter(&mount)
 
-	if err := writer.Write([]string{"type=bind", "source=" + plan.config.Directory, "target=/project"}); err != nil {
+	if err := writer.Write(
+		[]string{"type=bind", "source=" + plan.config.Directory, "target=/project"},
+	); err != nil {
 		return nil, fmt.Errorf("encode project mount: %w", err)
 	}
 

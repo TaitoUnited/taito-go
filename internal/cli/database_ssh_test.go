@@ -50,7 +50,8 @@ func fakeSSH(t *testing.T, fail bool) (started, stopped string) {
 		script = "#!/bin/sh\necho 'deploy@app1.example.com: Permission denied (publickey).' >&2\nexit 255\n"
 	}
 
-	if err := os.WriteFile(filepath.Join(tools, "ssh"), []byte(script), 0o755); err != nil { //nolint:gosec // an executable
+	//nolint:gosec // an executable
+	if err := os.WriteFile(filepath.Join(tools, "ssh"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,11 +92,15 @@ func TestDatabaseCommandsOpenTheirSSHTunnel(t *testing.T) {
 		t.Errorf("ssh %q, want %q", forwarded, sshTunnelArguments)
 	}
 
-	if calls := out.runner.Lines(); len(calls) != 1 || !strings.HasPrefix(calls[0], "psql ") || !strings.Contains(calls[0], "-h 127.0.0.1 -p 6432") {
+	if calls := out.runner.Lines(); len(calls) != 1 || !strings.HasPrefix(calls[0], "psql ") ||
+		!strings.Contains(calls[0], "-h 127.0.0.1 -p 6432") {
 		t.Errorf("commands: %q", calls)
 	}
 
-	if !strings.Contains(out.stderr, `Opening an SSH tunnel to database "app" through deploy@app1.example.com on 127.0.0.1:6432.`) {
+	if !strings.Contains(
+		out.stderr,
+		`Opening an SSH tunnel to database "app" through deploy@app1.example.com on 127.0.0.1:6432.`,
+	) {
 		t.Errorf("stderr: %q", out.stderr)
 	}
 
@@ -137,8 +142,10 @@ func TestSSHTunnelFailureIsReported(t *testing.T) {
 
 	out := invoke(t, sshProxyConfig, "database", "connect", "--env", "prod", "app")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "database proxy exited before it was ready") ||
-		!strings.Contains(out.err.Error(), "Permission denied (publickey)") || len(out.runner.Calls) != 0 {
+	if out.err == nil ||
+		!strings.Contains(out.err.Error(), "database proxy exited before it was ready") ||
+		!strings.Contains(out.err.Error(), "Permission denied (publickey)") ||
+		len(out.runner.Calls) != 0 {
 		t.Fatalf("error %v, ran %q", out.err, out.runner.Text())
 	}
 }
@@ -160,7 +167,19 @@ func TestSSHTunnelPlans(t *testing.T) {
 
 	var plan processPlan
 
-	out = invoke(t, sshProxyConfig, "database", "dump", "--env", "prod", "--plan", "--output", "json", "app", "out.sql")
+	out = invoke(
+		t,
+		sshProxyConfig,
+		"database",
+		"dump",
+		"--env",
+		"prod",
+		"--plan",
+		"--output",
+		"json",
+		"app",
+		"out.sql",
+	)
 
 	if err := json.Unmarshal([]byte(out.stdout), &plan); err != nil || plan.Proxy != proxy {
 		t.Errorf("json plan: %v: %s", err, out.stdout)
@@ -168,7 +187,12 @@ func TestSSHTunnelPlans(t *testing.T) {
 
 	out = invoke(t, sshProxyConfig, "database", "proxy", "--env", "prod", "--plan", "app", "7000")
 
-	if want := "ssh " + strings.ReplaceAll(sshTunnelArguments, "6432", "7000"); out.err != nil || !strings.Contains(out.stdout, want) {
+	if want := "ssh " + strings.ReplaceAll(
+		sshTunnelArguments,
+		"6432",
+		"7000",
+	); out.err != nil ||
+		!strings.Contains(out.stdout, want) {
 		t.Errorf("proxy plan: %v\n%s\nwant %s", out.err, out.stdout, want)
 	}
 
@@ -183,7 +207,10 @@ func TestConfigExplainShowsTheSSHTunnel(t *testing.T) {
 	out := invoke(t, sshProxyConfig, "config", "explain", "--env", "prod")
 
 	if out.err != nil || !strings.Contains(out.stdout, "app (postgres, 127.0.0.1:5432/demo)") ||
-		!strings.Contains(out.stdout, "SSH tunnel through deploy@app1.example.com on 127.0.0.1:6432") {
+		!strings.Contains(
+			out.stdout,
+			"SSH tunnel through deploy@app1.example.com on 127.0.0.1:6432",
+		) {
 		t.Errorf("explain: %v\n%s", out.err, out.stdout)
 	}
 }
@@ -222,7 +249,13 @@ func TestDatabaseProxyHoldsTheSSHTunnel(t *testing.T) {
 
 	ctx, cancel := context.WithCancelCause(context.Background())
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	done := make(chan error, 1)
 
 	go func() { done <- run(ctx, app, []string{"database", "proxy", "--env", "prod", "app"}) }()
@@ -241,7 +274,10 @@ func TestDatabaseProxyHoldsTheSSHTunnel(t *testing.T) {
 		}
 	}
 
-	if !strings.Contains(stderr.String(), "Opening an SSH tunnel through deploy@app1.example.com to 127.0.0.1:5432.") {
+	if !strings.Contains(
+		stderr.String(),
+		"Opening an SSH tunnel through deploy@app1.example.com to 127.0.0.1:5432.",
+	) {
 		t.Errorf("stderr: %q", stderr.String())
 	}
 
@@ -269,18 +305,34 @@ func TestDoctorListsSSHOnThisComputer(t *testing.T) {
 	t.Setenv(toolsModeVariable, "container")
 	t.Setenv(toolsNetworkVariable, "host")
 
-	config := strings.Replace(sshProxyConfig, "version: 1\n", "version: 1\ntools:\n  image: example.com/tools:1\n", 1)
+	config := strings.Replace(
+		sshProxyConfig,
+		"version: 1\n",
+		"version: 1\ntools:\n  image: example.com/tools:1\n",
+		1,
+	)
 	runner := &processtest.Runner{}
-	runner.On("docker", "run", "--rm", "--pull", "never", "--entrypoint", "sh", "example.com/tools:1").Returns("pg_dump\npg_restore\npsql\n")
+	runner.On("docker", "run", "--rm", "--pull", "never", "--entrypoint", "sh", "example.com/tools:1").
+		Returns("pg_dump\npg_restore\npsql\n")
 
 	directory := t.TempDir()
 	writeFile(t, filepath.Join(directory, "taito.yaml"), config)
 
 	var stdout strings.Builder
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &strings.Builder{}, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &strings.Builder{},
+		Runner: runner,
+		Dir:    directory,
+	}
 
-	if err := run(t.Context(), app, []string{"doctor", "--env", "prod", "--output", "json"}); err != nil {
+	if err := run(
+		t.Context(),
+		app,
+		[]string{"doctor", "--env", "prod", "--output", "json"},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -292,7 +344,8 @@ func TestDoctorListsSSHOnThisComputer(t *testing.T) {
 
 	index := slices.IndexFunc(report.Tools, func(tool toolCheck) bool { return tool.Name == "ssh" })
 
-	if index < 0 || report.Tools[index].Image != "" || filepath.Base(report.Tools[index].Path) != "ssh" {
+	if index < 0 || report.Tools[index].Image != "" ||
+		filepath.Base(report.Tools[index].Path) != "ssh" {
 		t.Fatalf("tools: %+v", report.Tools)
 	}
 

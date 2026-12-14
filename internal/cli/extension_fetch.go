@@ -30,7 +30,10 @@ type remotePlugin struct {
 func remoteSources(path string) ([]remote.Source, error) {
 	sources, err := project.PluginSources(path)
 
-	return slices.DeleteFunc(sources, func(source remote.Source) bool { return !source.Remote() }), err
+	return slices.DeleteFunc(
+		sources,
+		func(source remote.Source) bool { return !source.Remote() },
+	), err
 }
 
 // fetchPlugins fetches the remote plugins of taito.yaml. With update it
@@ -105,7 +108,11 @@ func (app *App) fetchPlugins(ctx context.Context, update bool) error {
 	}
 
 	if len(sources) == 0 && fetchedExtensions == 0 {
-		_, err = fmt.Fprintln(app.Stdout, "No remote plugins or extensions in", cmp.Or(path, legacyConfig))
+		_, err = fmt.Fprintln(
+			app.Stdout,
+			"No remote plugins or extensions in",
+			cmp.Or(path, legacyConfig),
+		)
 	}
 
 	return err
@@ -115,7 +122,11 @@ func (app *App) fetchPlugins(ctx context.Context, update bool) error {
 // that taito_extensions and taito_global_extensions enable, in
 // taito-config.sh, ~/.taito/taito-config.sh and the legacy sections of
 // taito.yaml, into ~/.taito/extensions. It returns how many it found.
-func (app *App) fetchExtensions(ctx context.Context, path, legacyConfig string, update bool) (int, error) {
+func (app *App) fetchExtensions(
+	ctx context.Context,
+	path, legacyConfig string,
+	update bool,
+) (int, error) {
 	home, err := os.UserHomeDir()
 
 	if err != nil {
@@ -164,7 +175,13 @@ func (app *App) fetchExtensions(ctx context.Context, path, legacyConfig string, 
 			description = "fetched an archive with sha256 " + fetched.Checksum + ", which the spec does not pin"
 		}
 
-		if _, err := fmt.Fprintf(app.Stdout, "%s: %s (%s)\n", check.Spec, description, fetched.Directory); err != nil {
+		if _, err := fmt.Fprintf(
+			app.Stdout,
+			"%s: %s (%s)\n",
+			check.Spec,
+			description,
+			fetched.Directory,
+		); err != nil {
 			return count, err
 		}
 	}
@@ -227,7 +244,12 @@ func (plugin remotePlugin) summary() string {
 	case !plugin.Cached:
 		return plugin.Source + ": missing; commands fetch it when they need it, or run '" + rootName + " extension fetch'"
 	case plugin.Commit != "":
-		return fmt.Sprintf("%s: ref %s at commit %s, cached", plugin.Source, plugin.Pin, plugin.Commit)
+		return fmt.Sprintf(
+			"%s: ref %s at commit %s, cached",
+			plugin.Source,
+			plugin.Pin,
+			plugin.Commit,
+		)
 	default:
 		return fmt.Sprintf("%s: sha256 %s verified, cached", plugin.Source, plugin.Checksum)
 	}

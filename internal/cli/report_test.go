@@ -119,7 +119,10 @@ func TestPlanStepDimsTheDirectory(t *testing.T) {
 
 	step := process.New("/home/me/acme", "docker", "compose", "up")
 
-	if err := errors.Join(writePlanStep(&plain, step), writePlanStep(ui.Colours(&styled), step)); err != nil {
+	if err := errors.Join(
+		writePlanStep(&plain, step),
+		writePlanStep(ui.Colours(&styled), step),
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -136,10 +139,18 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 	t.Parallel()
 
 	report := doctorReport{
-		Platform: "darwin/arm64", Directory: "/home/me/shop", Runtime: "/opt/taito/legacy/src/taito", ToolsMode: "host",
+		Platform:  "darwin/arm64",
+		Directory: "/home/me/shop",
+		Runtime:   "/opt/taito/legacy/src/taito",
+		ToolsMode: "host",
 		Tools: []toolCheck{
 			{Name: "git", Path: "/usr/bin/git"},
-			{Name: "helm", Path: "/usr/bin/helm", Version: "v3.1.0", Problem: "the project requires version 4"},
+			{
+				Name:    "helm",
+				Path:    "/usr/bin/helm",
+				Version: "v3.1.0",
+				Problem: "the project requires version 4",
+			},
 			{Name: "psql", Install: "brew install libpq", Required: "18"},
 			{Name: "bats", Optional: true},
 		},
@@ -148,7 +159,10 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 
 	var plain, terminal bytes.Buffer
 
-	if err := errors.Join(report.writeText(&plain), report.writeText(ui.Colours(&terminal))); err != nil {
+	if err := errors.Join(
+		report.writeText(&plain),
+		report.writeText(ui.Colours(&terminal)),
+	); err != nil {
 		t.Fatal(err)
 	}
 

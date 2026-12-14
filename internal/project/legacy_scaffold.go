@@ -19,7 +19,11 @@ import (
 // Terraform gets neither the TF_VAR_ settings nor the backend that 1.x
 // chose. Nothing of it deploys until the user uncomments it. variables are
 // those of the base configuration, plugins the enabled plugins.
-func sectionScaffold(directory string, variables map[string]string, plugins map[string]bool) string {
+func sectionScaffold(
+	directory string,
+	variables map[string]string,
+	plugins map[string]bool,
+) string {
 	var lines []string
 
 	if plugins["docker"] {
@@ -86,14 +90,16 @@ func imageScaffold(directory string, variables map[string]string) []string {
 			continue
 		}
 
-		lines = append(lines,
+		lines = append(
+			lines,
 			"  "+container+":",
 			"    # 1.x built ./"+container+" with "+dockerfile+" and pushed it to taito_container_registry.",
 			"    # Write a docker-bake.hcl target "+container+" that does the same, with the tag in a",
 			"    # variable such as TAG; imageTagVariable lets '"+cliname.Command+" image bake --image-tag' set it.",
 			"    bakeFile: docker-bake.hcl",
 			"    bakeTarget: "+container,
-			"    imageTagVariable: TAG")
+			"    imageTagVariable: TAG",
+		)
 	}
 
 	if len(lines) == 0 {
@@ -157,11 +163,16 @@ func terraformScaffold(directory string) []string {
 	var lines []string
 
 	for _, entry := range entries {
-		if !entry.IsDir() || !ValidName(entry.Name()) || !hasTerraformFiles(filepath.Join(root, entry.Name())) {
+		if !entry.IsDir() || !ValidName(entry.Name()) ||
+			!hasTerraformFiles(filepath.Join(root, entry.Name())) {
 			continue
 		}
 
-		lines = append(lines, fmt.Sprintf("    %s:", entry.Name()), fmt.Sprintf("      directory: scripts/terraform/%s", entry.Name()))
+		lines = append(
+			lines,
+			fmt.Sprintf("    %s:", entry.Name()),
+			fmt.Sprintf("      directory: scripts/terraform/%s", entry.Name()),
+		)
 	}
 
 	if len(lines) == 0 {

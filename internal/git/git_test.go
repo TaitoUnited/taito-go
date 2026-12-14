@@ -21,7 +21,10 @@ func TestCheckoutCreatesBranchAfterConfirmation(t *testing.T) {
 
 	var out bytes.Buffer
 
-	repo := Repository{Runner: runner, Streams: process.IO{Stdin: strings.NewReader("\nn\n"), Stdout: &out}}
+	repo := Repository{
+		Runner:  runner,
+		Streams: process.IO{Stdin: strings.NewReader("\nn\n"), Stdout: &out},
+	}
 
 	if err := repo.Checkout(ctx, Branch{Source: "dev", Destination: "feat/x"}); err != nil {
 		t.Fatal(err)
@@ -51,7 +54,10 @@ func TestCheckoutCancelled(t *testing.T) {
 	runner.On("git", "check-ref-format", "--branch", "feat/x").Returns("feat/x")
 	runner.On("git", "check-ref-format", "--branch", "dev").Returns("dev")
 	runner.On("git", "show-ref").Fails(1, "")
-	repo := Repository{Runner: runner, Streams: process.IO{Stdin: strings.NewReader("n\n"), Stdout: &bytes.Buffer{}}}
+	repo := Repository{
+		Runner:  runner,
+		Streams: process.IO{Stdin: strings.NewReader("n\n"), Stdout: &bytes.Buffer{}},
+	}
 	err := repo.Checkout(ctx, Branch{Source: "dev", Destination: "feat/x"})
 
 	if !errors.As(err, new(aborted)) {
@@ -67,9 +73,16 @@ func TestCheckoutStopsWhenTheBranchLookupFails(t *testing.T) {
 
 	var out bytes.Buffer
 
-	repo := Repository{Runner: runner, Streams: process.IO{Stdin: strings.NewReader("y\n"), Stdout: &out}}
+	repo := Repository{
+		Runner:  runner,
+		Streams: process.IO{Stdin: strings.NewReader("y\n"), Stdout: &out},
+	}
 
-	if err := repo.Checkout(ctx, Branch{Source: "dev", Destination: "feat/x"}); err == nil || out.Len() != 0 {
+	if err := repo.Checkout(
+		ctx,
+		Branch{Source: "dev", Destination: "feat/x"},
+	); err == nil ||
+		out.Len() != 0 {
 		t.Fatalf("error = %v, asked %q", err, out.String())
 	}
 }

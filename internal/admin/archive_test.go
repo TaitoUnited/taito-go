@@ -59,11 +59,18 @@ func TestArchiveRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if restored, err := os.ReadFile(config); err != nil || string(restored) != "isolated admin fixture\n" {
+	if restored, err := os.ReadFile(
+		config,
+	); err != nil ||
+		string(restored) != "isolated admin fixture\n" {
 		t.Fatalf("restored %q: %v", restored, err)
 	}
 
-	if leftovers, _ := filepath.Glob(filepath.Join(home, ".taito", ".admin-restore-*")); len(leftovers) > 0 {
+	if leftovers, _ := filepath.Glob(
+		filepath.Join(home, ".taito", ".admin-restore-*"),
+	); len(
+		leftovers,
+	) > 0 {
 		t.Fatalf("leftovers %v", leftovers)
 	}
 }

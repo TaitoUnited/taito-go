@@ -100,7 +100,14 @@ func (request Request) Run(ctx context.Context, connection Connection) error {
 			fmt.Fprintf(request.Streams.Stderr, "Dumping database to %s\n", request.File)
 		}
 
-		return writeDatabaseDump(ctx, runner, request.Streams, request.File, command, request.Dialect)
+		return writeDatabaseDump(
+			ctx,
+			runner,
+			request.Streams,
+			request.File,
+			command,
+			request.Dialect,
+		)
 	case "import":
 		if request.Dialect == "mysql" {
 			file, err := os.Open(request.File)
@@ -205,7 +212,11 @@ func (request Request) client(connection Connection) process.Command {
 // clientCommand returns the database client command of an operation, such
 // as psql or mysqldump, on connection. An empty operation runs the plain
 // client, which reads SQL on stdin.
-func clientCommand(dialect, operation, file string, options []string, connection Connection) process.Command {
+func clientCommand(
+	dialect, operation, file string,
+	options []string,
+	connection Connection,
+) process.Command {
 	database, host, port := connection.Name, connection.Host, connection.Port
 
 	var argv []string

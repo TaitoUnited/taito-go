@@ -26,7 +26,10 @@ const annotationHooks = docgen.AnnotationHooks
 // workflows plugin steps join.
 func markWorkflowCommands(root *cobra.Command) {
 	for _, name := range workflowCommands {
-		if cmd, _, err := root.Find(strings.Fields(name)); err == nil && cmd.Annotations[annotationHooks] != "" {
+		if cmd, _, err := root.Find(
+			strings.Fields(name),
+		); err == nil &&
+			cmd.Annotations[annotationHooks] != "" {
 			cmd.Annotations[annotationHooks] = "workflow"
 		}
 	}
@@ -35,8 +38,16 @@ func markWorkflowCommands(root *cobra.Command) {
 // workflowCommands are the Go commands that run a deployment workflow,
 // which plugin steps join by the name of the command.
 var workflowCommands = []string{
-	"deploy", "environment apply", "environment destroy", "environment init", "environment output", "environment info",
-	"zone apply", "zone destroy", "zone init", "zone status",
+	"deploy",
+	"environment apply",
+	"environment destroy",
+	"environment init",
+	"environment output",
+	"environment info",
+	"zone apply",
+	"zone destroy",
+	"zone init",
+	"zone status",
 }
 
 // commandPlugins are the plugin hooks of the Go command that runs, and the
@@ -60,7 +71,11 @@ func hookName(cmd *cobra.Command) string {
 
 // commandPlugins reads the plugins of the environment and finds the hooks
 // of cmd. A command that has a --dry-run option set runs no hooks.
-func (app *App) commandPlugins(cmd *cobra.Command, args []string, config project.Effective) (*commandPlugins, error) {
+func (app *App) commandPlugins(
+	cmd *cobra.Command,
+	args []string,
+	config project.Effective,
+) (*commandPlugins, error) {
 	loaded, err := plugins.Load(config)
 
 	if err != nil {
@@ -88,7 +103,14 @@ func (app *App) commandPlugins(cmd *cobra.Command, args []string, config project
 		},
 	}
 
-	hooks := &commandPlugins{session: session, loaded: loaded, before: before, after: after, services: services, stop: func() {}}
+	hooks := &commandPlugins{
+		session:  session,
+		loaded:   loaded,
+		before:   before,
+		after:    after,
+		services: services,
+		stop:     func() {},
+	}
 
 	if flag := cmd.Flags().Lookup("dry-run"); flag != nil && flag.Value.String() == "true" {
 		hooks.dryRun = true
@@ -151,7 +173,13 @@ func (hooks *commandPlugins) finish(ctx context.Context, stderr io.Writer) error
 
 func (hooks *commandPlugins) skip(stderr io.Writer, items []plugins.Item) {
 	for _, item := range items {
-		writeNote(stderr, ui.Warn, "skipping plugin %s %s: plugin hooks and steps do not run in a dry run", item.Plugin.Name(), item.Name)
+		writeNote(
+			stderr,
+			ui.Warn,
+			"skipping plugin %s %s: plugin hooks and steps do not run in a dry run",
+			item.Plugin.Name(),
+			item.Name,
+		)
 	}
 }
 
@@ -182,7 +210,10 @@ func (app *App) withPlugins(cmd *cobra.Command, run func() error) error {
 
 	if hooks.any() {
 		original := app.Runner
-		app.Runner = &hookedRunner{Runner: process.Use(original), begin: func(ctx context.Context) error { return hooks.begin(ctx, app.Stderr) }}
+		app.Runner = &hookedRunner{
+			Runner: process.Use(original),
+			begin:  func(ctx context.Context) error { return hooks.begin(ctx, app.Stderr) },
+		}
 
 		defer func() { app.Runner = original }()
 	}
@@ -206,7 +237,11 @@ type hookedRunner struct {
 	begin func(context.Context) error
 }
 
-func (runner *hookedRunner) Run(ctx context.Context, command process.Command, streams process.IO) error {
+func (runner *hookedRunner) Run(
+	ctx context.Context,
+	command process.Command,
+	streams process.IO,
+) error {
 	if err := runner.begin(ctx); err != nil {
 		return err
 	}
@@ -214,7 +249,11 @@ func (runner *hookedRunner) Run(ctx context.Context, command process.Command, st
 	return runner.Runner.Run(ctx, command, streams)
 }
 
-func (runner *hookedRunner) Output(ctx context.Context, command process.Command, stderr io.Writer) ([]byte, error) {
+func (runner *hookedRunner) Output(
+	ctx context.Context,
+	command process.Command,
+	stderr io.Writer,
+) ([]byte, error) {
 	if err := runner.begin(ctx); err != nil {
 		return nil, err
 	}
@@ -264,7 +303,12 @@ type planPlugin struct {
 	Description string `json:"description,omitempty"`
 }
 
-func (app *App) planPlugin(ctx context.Context, session *plugins.Session, step int, item plugins.Item) planPlugin {
+func (app *App) planPlugin(
+	ctx context.Context,
+	session *plugins.Session,
+	step int,
+	item plugins.Item,
+) planPlugin {
 	placement := item.Phase
 
 	if item.Kind == plugins.KindStep {
@@ -272,7 +316,11 @@ func (app *App) planPlugin(ctx context.Context, session *plugins.Session, step i
 	}
 
 	return planPlugin{
-		Step: step, Plugin: item.Plugin.Name(), Kind: string(item.Kind), Name: item.Name, Placement: placement,
+		Step:        step,
+		Plugin:      item.Plugin.Name(),
+		Kind:        string(item.Kind),
+		Name:        item.Name,
+		Placement:   placement,
 		Description: session.Describe(ctx, item),
 	}
 }
@@ -285,7 +333,12 @@ func (entry planPlugin) line(command string) string {
 	case plugins.KindHook:
 		text = fmt.Sprintf("%s hook %s, %s %s", entry.Plugin, entry.Name, entry.Placement, command)
 	case plugins.KindService:
-		text = fmt.Sprintf("%s %s, runs in the background until %s ends", entry.Plugin, entry.Name, command)
+		text = fmt.Sprintf(
+			"%s %s, runs in the background until %s ends",
+			entry.Plugin,
+			entry.Name,
+			command,
+		)
 	case plugins.KindCommand:
 		text = fmt.Sprintf("%s command %s", entry.Plugin, entry.Name)
 	default:
@@ -309,7 +362,10 @@ func (entry planPlugin) line(command string) string {
 
 // hookCommands returns the commands of the services and before hooks, and
 // of the after hooks, with their plan entries, numbered from first.
-func (app *App) hookCommands(ctx context.Context, first int) (before, after []process.Command, entries []planPlugin, err error) {
+func (app *App) hookCommands(
+	ctx context.Context,
+	first int,
+) (before, after []process.Command, entries []planPlugin, err error) {
 	hooks := app.hooks
 
 	if !hooks.any() {
@@ -324,7 +380,10 @@ func (app *App) hookCommands(ctx context.Context, first int) (before, after []pr
 				return err
 			}
 
-			entries = append(entries, app.planPlugin(ctx, hooks.session, offset+len(*commands), item))
+			entries = append(
+				entries,
+				app.planPlugin(ctx, hooks.session, offset+len(*commands), item),
+			)
 			*commands = append(*commands, command)
 		}
 

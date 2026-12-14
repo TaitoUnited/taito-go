@@ -42,7 +42,10 @@ func (step nativeStep) zoneDrainPool() error {
 
 	if step.confirmed("Drain pool "+pool+"?", defaultYes) {
 		// --delete-emptydir-data replaced --delete-local-data in kubectl 1.20.
-		if err := step.forEachPoolNode(pool, "drain", "--force", "--ignore-daemonsets", "--delete-emptydir-data", "--grace-period=10"); err != nil {
+		if err := step.forEachPoolNode(
+			pool, "drain", "--force", "--ignore-daemonsets", "--delete-emptydir-data",
+			"--grace-period=10",
+		); err != nil {
 			return err
 		}
 	}
@@ -53,7 +56,13 @@ func (step nativeStep) zoneDrainPool() error {
 // forEachPoolNode runs kubectl with args and the name of each node of a
 // node pool.
 func (step nativeStep) forEachPoolNode(pool string, args ...string) error {
-	output, err := step.kubectlOutput("get", "nodes", "-l", "cloud.google.com/gke-nodepool="+pool, "-o=name")
+	output, err := step.kubectlOutput(
+		"get",
+		"nodes",
+		"-l",
+		"cloud.google.com/gke-nodepool="+pool,
+		"-o=name",
+	)
 
 	if err != nil {
 		return err
@@ -86,7 +95,10 @@ func (step nativeStep) ensureNamespace(namespace string, restrictToken bool) err
 		return step.kubectl("create", "namespace", namespace)
 	}
 
-	if _, err := step.output(process.New("", "kubectl", "create", "namespace", namespace), step.stderr()); err != nil {
+	if _, err := step.output(
+		process.New("", "kubectl", "create", "namespace", namespace),
+		step.stderr(),
+	); err != nil {
 		return err
 	}
 
@@ -123,8 +135,10 @@ func (step nativeStep) zoneCreateDummyCertificate() error {
 		_ = os.Remove(certificate)
 	}()
 
-	err := step.run(process.New("", "openssl", "req", "-x509", "-nodes", "-days", "365", "-newkey", "rsa:2048",
-		"-keyout", key, "-out", certificate, "-subj", "/CN=default.invalid"))
+	err := step.run(
+		process.New("", "openssl", "req", "-x509", "-nodes", "-days", "365", "-newkey", "rsa:2048",
+			"-keyout", key, "-out", certificate, "-subj", "/CN=default.invalid"),
+	)
 
 	if err != nil {
 		return err
@@ -147,7 +161,11 @@ func (step nativeStep) zoneCreateDummyCertificate() error {
 func (step nativeStep) zoneCreateRegistrySecret() error {
 	host := step.getenv("taito_container_registry_host")
 
-	if host == "" || !step.confirmed("Create common container-registry-dockerconfigjson secret for pulling images from registry", defaultYes) {
+	if host == "" ||
+		!step.confirmed(
+			"Create common container-registry-dockerconfigjson secret for pulling images from registry",
+			defaultYes,
+		) {
 		return nil
 	}
 
@@ -187,8 +205,16 @@ func (step nativeStep) zoneCreateRegistrySecret() error {
 		return err
 	}
 
-	err = step.kubectl("create", "secret", "generic", "container-registry-dockerconfigjson",
-		"--namespace", "common", "--type=kubernetes.io/dockerconfigjson", "--from-file=.dockerconfigjson="+configFile)
+	err = step.kubectl(
+		"create",
+		"secret",
+		"generic",
+		"container-registry-dockerconfigjson",
+		"--namespace",
+		"common",
+		"--type=kubernetes.io/dockerconfigjson",
+		"--from-file=.dockerconfigjson="+configFile,
+	)
 
 	if err != nil {
 		return err
@@ -218,15 +244,25 @@ func (step nativeStep) zoneLabelSystemNamespace() error {
 // loadBalancerAddresses lists the Gateway addresses, or the load balancer
 // addresses of services when there are no Gateways.
 func (step nativeStep) loadBalancerAddresses() string {
-	gateways, _ := step.kubectlOutput("get", "gateway", "-A", "-o", `jsonpath={range .items[*]}{.status.addresses[0].value}{"\n"}{end}`)
+	gateways, _ := step.kubectlOutput(
+		"get",
+		"gateway",
+		"-A",
+		"-o",
+		`jsonpath={range .items[*]}{.status.addresses[0].value}{"\n"}{end}`,
+	)
 
 	if addresses := strings.TrimRight(gateways, "\n"); addresses != "" {
 		return addresses
 	}
 
-	services, _ := step.kubectlOutput("get", "services",
+	services, _ := step.kubectlOutput(
+		"get",
+		"services",
 		"-o=custom-columns=LOAD_BALANCER_IP:.status.loadBalancer.ingress[0].ip,LOAD_BALANCER_AP:.status.loadBalancer.ingress[0].hostname",
-		"--no-headers", "--all-namespaces")
+		"--no-headers",
+		"--all-namespaces",
+	)
 
 	var addresses []string
 
@@ -273,12 +309,16 @@ func (step nativeStep) zoneConfigureDNS() error {
 		step.printDNSInstructions(addresses)
 		step.println("", "Press enter once you have configured DNS.")
 	} else {
-		step.println("Your Kubernetes cluster does not seem to contain any Gateway or load balancer",
+		step.println(
+			"Your Kubernetes cluster does not seem to contain any Gateway or load balancer",
 			"IP addresses. If you already installed the ingress controller a moment ago,",
 			"wait for a couple of minutes and then run '"+commandName()+" zone status' to see if",
 			"your Kubernetes cluster has received a load balancer IP. Then configure",
 			"DNS for the load balancer IP according to instructions given by",
-			"'"+commandName()+" zone status' )", "", "Press enter to continue")
+			"'"+commandName()+" zone status' )",
+			"",
+			"Press enter to continue",
+		)
 	}
 
 	step.readLine()
@@ -321,7 +361,13 @@ func (step nativeStep) zoneKubeStatus() error {
 	}
 
 	step.printTitle("Pods not ready")
-	pods, err := step.kubectlOutput("get", "pods", "--all-namespaces", "-o", "go-template="+notReadyPods)
+	pods, err := step.kubectlOutput(
+		"get",
+		"pods",
+		"--all-namespaces",
+		"-o",
+		"go-template="+notReadyPods,
+	)
 
 	if err != nil {
 		return err
@@ -405,7 +451,12 @@ func (step nativeStep) startZoneProxies() error {
 	var proxies []process.Command
 
 	add := func(target string, settings func(name string) string) {
-		if command, ok := step.zoneDatabaseForward(target, settings("instance"), settings("port"), settings("real_port")); ok {
+		if command, ok := step.zoneDatabaseForward(
+			target,
+			settings("instance"),
+			settings("port"),
+			settings("real_port"),
+		); ok {
 			proxies = append(proxies, command)
 		}
 	}
@@ -418,12 +469,18 @@ func (step nativeStep) startZoneProxies() error {
 			return err
 		}
 
-		add(cmp.Or(step.getenv("taito_target"), "database"), func(name string) string { return step.getenv("database_" + name) })
+		add(
+			cmp.Or(step.getenv("taito_target"), "database"),
+			func(name string) string { return step.getenv("database_" + name) },
+		)
 	}
 
 	if commandIs(step, "zone-apply") {
 		step.title()
-		step.println("Starting database proxies", "NOTE: You can ignore errors if infrastructure does not yet exist.")
+		step.println(
+			"Starting database proxies",
+			"NOTE: You can ignore errors if infrastructure does not yet exist.",
+		)
 
 		if err := step.useKubeContext(); err != nil {
 			return err

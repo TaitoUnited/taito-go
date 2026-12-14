@@ -31,7 +31,10 @@ func TestSchemaEnumsMatchValidation(t *testing.T) {
 		return nil
 	}
 
-	suffixes := slices.DeleteFunc(slices.Collect(maps.Keys(linkSuffixes)), func(suffix string) bool { return suffix == "" })
+	suffixes := slices.DeleteFunc(
+		slices.Collect(maps.Keys(linkSuffixes)),
+		func(suffix string) bool { return suffix == "" },
+	)
 
 	for _, test := range []struct {
 		name      string
@@ -46,7 +49,10 @@ func TestSchemaEnumsMatchValidation(t *testing.T) {
 		{"postgresTLS.mode", tag(reflect.TypeFor[PostgresTLS](), "Mode", "enum"), postgresTLSModes},
 		{"links envSuffix", tag(reflect.TypeFor[Link](), "EnvSuffix", "enum"), suffixes},
 	} {
-		if !slices.Equal(slices.Sorted(slices.Values(test.tag)), slices.Sorted(slices.Values(test.want))) {
+		if !slices.Equal(
+			slices.Sorted(slices.Values(test.tag)),
+			slices.Sorted(slices.Values(test.want)),
+		) {
 			t.Errorf("%s: the schema tag lists %v, validation %v", test.name, test.tag, test.want)
 		}
 	}

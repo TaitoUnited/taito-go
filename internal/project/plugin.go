@@ -66,7 +66,12 @@ func (entry *PluginEntry) UnmarshalYAML(node *yaml.Node) error {
 			entry.settings = node.Content[index+1]
 		}
 	default:
-		return positioned(node, errors.New("a plugin is a manifest path or a mapping with path, settings and environments"))
+		return positioned(
+			node,
+			errors.New(
+				"a plugin is a manifest path or a mapping with path, settings and environments",
+			),
+		)
 	}
 
 	entry.node = node
@@ -133,13 +138,28 @@ func (file *File) loadPlugins(entries []PluginEntry) error {
 		}
 
 		if !origin.Remote() && !localPath(entry.Path) {
-			return src.report(positioned(entry.node, fmt.Errorf("plugin path %q must be relative to the project root", entry.Path)))
+			return src.report(
+				positioned(
+					entry.node,
+					fmt.Errorf("plugin path %q must be relative to the project root", entry.Path),
+				),
+			)
 		}
 
 		// local needs no entry under environments.
 		for _, name := range entry.Environments {
 			if name != LocalEnvironment && !slices.Contains(environments, name) {
-				return src.report(positioned(entry.node, fmt.Errorf("plugin %s: environment %q is not defined%s", entry.Path, name, suggestion(name, environments))))
+				return src.report(
+					positioned(
+						entry.node,
+						fmt.Errorf(
+							"plugin %s: environment %q is not defined%s",
+							entry.Path,
+							name,
+							suggestion(name, environments),
+						),
+					),
+				)
 			}
 		}
 
@@ -165,20 +185,38 @@ func (file *File) loadPlugins(entries []PluginEntry) error {
 		}
 
 		if previous, found := names[plugin.Name]; found {
-			return fmt.Errorf("%s: plugin %q is already registered by %s", path, plugin.Name, previous)
+			return fmt.Errorf(
+				"%s: plugin %q is already registered by %s",
+				path,
+				plugin.Name,
+				previous,
+			)
 		}
 
 		names[plugin.Name] = path
-		file.plugins = append(file.plugins, projectPlugin{entry, plugin.Name, path, plugin.settings})
+		file.plugins = append(
+			file.plugins,
+			projectPlugin{entry, plugin.Name, path, plugin.settings},
+		)
 
 		for _, name := range slices.Sorted(maps.Keys(plugin.Tasks)) {
 			qualified := plugin.Name + "." + name
 
 			if previous, found := file.tasks[qualified]; found {
-				return fmt.Errorf("%s: plugin task %q is already registered by %s", path, qualified, previous.manifest)
+				return fmt.Errorf(
+					"%s: plugin task %q is already registered by %s",
+					path,
+					qualified,
+					previous.manifest,
+				)
 			}
 
-			file.tasks[qualified] = pluginTask{plugin.Tasks[name], path, plugin.Name, entry.Environments}
+			file.tasks[qualified] = pluginTask{
+				plugin.Tasks[name],
+				path,
+				plugin.Name,
+				entry.Environments,
+			}
 		}
 	}
 
@@ -259,8 +297,14 @@ func (file *File) checkOverrides(plugins []string) error {
 
 		for index := 0; overlay != nil && index+1 < len(overlay.Content); index += 2 {
 			if key := overlay.Content[index]; !slices.Contains(plugins, key.Value) {
-				problems = append(problems, positioned(key, fmt.Errorf("environment %q: plugins.%s: no plugin %q in plugins%s",
-					environment, key.Value, key.Value, suggestion(key.Value, plugins))))
+				problems = append(
+					problems,
+					positioned(
+						key,
+						fmt.Errorf("environment %q: plugins.%s: no plugin %q in plugins%s",
+							environment, key.Value, key.Value, suggestion(key.Value, plugins)),
+					),
+				)
 			}
 		}
 	}
@@ -272,7 +316,11 @@ func (file *File) checkOverrides(plugins []string) error {
 // settings of the entries of chain, the environments section entries of
 // the environment, merged onto those of the entry. vars are what the
 // variables of the settings of the entry stand for.
-func (file File) resolvePlugins(environment string, chain []string, vars environmentName) ([]Plugin, error) {
+func (file File) resolvePlugins(
+	environment string,
+	chain []string,
+	vars environmentName,
+) ([]Plugin, error) {
 	var resolved []Plugin
 	var problems []error
 
@@ -301,7 +349,10 @@ func (file File) resolvePlugins(environment string, chain []string, vars environ
 			}
 		}
 
-		resolved = append(resolved, Plugin{Name: plugin.name, Manifest: plugin.manifest, Settings: settings})
+		resolved = append(
+			resolved,
+			Plugin{Name: plugin.name, Manifest: plugin.manifest, Settings: settings},
+		)
 	}
 
 	return resolved, errors.Join(problems...)
@@ -317,13 +368,37 @@ func checkPluginOverrides(environment string, plugins *yaml.Node) []error {
 		name, override := plugins.Content[index].Value, dereference(plugins.Content[index+1])
 
 		if !isNull(override) && override.Kind != yaml.MappingNode {
-			problems = append(problems, positioned(override, fmt.Errorf("environment %q: plugins.%s must be a mapping with settings", environment, name)))
+			problems = append(
+				problems,
+				positioned(
+					override,
+					fmt.Errorf(
+						"environment %q: plugins.%s must be a mapping with settings",
+						environment,
+						name,
+					),
+				),
+			)
+
 			continue
 		}
 
 		if index := keyIndex(override, "settings"); index >= 0 {
-			if settings := dereference(override.Content[index+1]); !isNull(settings) && settings.Kind != yaml.MappingNode {
-				problems = append(problems, positioned(settings, fmt.Errorf("environment %q: plugins.%s.settings must map setting names to values", environment, name)))
+			if settings := dereference(
+				override.Content[index+1],
+			); !isNull(settings) &&
+				settings.Kind != yaml.MappingNode {
+				problems = append(
+					problems,
+					positioned(
+						settings,
+						fmt.Errorf(
+							"environment %q: plugins.%s.settings must map setting names to values",
+							environment,
+							name,
+						),
+					),
+				)
 			}
 		}
 	}
@@ -353,7 +428,10 @@ func (file File) settingsOverride(environment, name string) *yaml.Node {
 
 // resolveSettings checks the settings of a plugin against its manifest and
 // adds the defaults.
-func (plugin projectPlugin) resolveSettings(node *yaml.Node, environment string) (map[string]any, error) {
+func (plugin projectPlugin) resolveSettings(
+	node *yaml.Node,
+	environment string,
+) (map[string]any, error) {
 	settings := map[string]any{}
 	names := slices.Sorted(maps.Keys(plugin.declared))
 	node = dereference(node)
@@ -365,7 +443,14 @@ func (plugin projectPlugin) resolveSettings(node *yaml.Node, environment string)
 		setting, found := plugin.declared[key.Value]
 
 		if !found {
-			problems = append(problems, positioned(key, fmt.Errorf("unknown setting %q%s", key.Value, suggestion(key.Value, names))))
+			problems = append(
+				problems,
+				positioned(
+					key,
+					fmt.Errorf("unknown setting %q%s", key.Value, suggestion(key.Value, names)),
+				),
+			)
+
 			continue
 		}
 
@@ -378,7 +463,10 @@ func (plugin projectPlugin) resolveSettings(node *yaml.Node, environment string)
 		}
 
 		if err != nil {
-			problems = append(problems, positioned(value, fmt.Errorf("setting %s: %w", key.Value, err)))
+			problems = append(
+				problems,
+				positioned(value, fmt.Errorf("setting %s: %w", key.Value, err)),
+			)
 		}
 	}
 
@@ -394,9 +482,14 @@ func (plugin projectPlugin) resolveSettings(node *yaml.Node, environment string)
 			settings[name], _ = setting.Convert(setting.Default)
 		case setting.Required && environment == "":
 			problems = append(problems, positioned(plugin.node, fmt.Errorf(
-				"set required setting %q; limit the plugin with environments to set it per environment only", name)))
+				"set required setting %q; limit the plugin with environments to set it per environment only",
+				name,
+			)))
 		case setting.Required:
-			problems = append(problems, positioned(plugin.node, fmt.Errorf("set required setting %q", name)))
+			problems = append(
+				problems,
+				positioned(plugin.node, fmt.Errorf("set required setting %q", name)),
+			)
 		}
 	}
 
@@ -432,10 +525,16 @@ func readPlugin(path string) (pluginManifest, error) {
 	var settings map[string]extension.Setting
 
 	if document.Kind != yaml.MappingNode {
-		return pluginManifest{}, src.report(positioned(document, errors.New("the plugin manifest must be a mapping")))
+		return pluginManifest{}, src.report(
+			positioned(document, errors.New("the plugin manifest must be a mapping")),
+		)
 	}
 
-	if index := keyIndex(document, "version"); index >= 0 && document.Content[index+1].Value == "2" {
+	if index := keyIndex(
+		document,
+		"version",
+	); index >= 0 &&
+		document.Content[index+1].Value == "2" {
 		// The extension package validates what version 2 adds; tasks are
 		// checked here with the rest of the configuration.
 		manifest, err := extension.ParseManifest(data)
@@ -459,11 +558,15 @@ func readPlugin(path string) (pluginManifest, error) {
 	}
 
 	if plugin.Version != 1 && plugin.Version != 2 {
-		return pluginManifest{}, src.report(entry(errors.New("set plugin version to 1 or 2"), "version"))
+		return pluginManifest{}, src.report(
+			entry(errors.New("set plugin version to 1 or 2"), "version"),
+		)
 	}
 
 	if !ValidName(plugin.Name) {
-		return pluginManifest{}, src.report(entry(fmt.Errorf("invalid plugin name %q", plugin.Name), "name"))
+		return pluginManifest{}, src.report(
+			entry(fmt.Errorf("invalid plugin name %q", plugin.Name), "name"),
+		)
 	}
 
 	if err := validateTasks(plugin.Tasks); err != nil {

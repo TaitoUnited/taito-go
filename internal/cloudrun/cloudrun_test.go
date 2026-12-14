@@ -28,15 +28,19 @@ func serviceJSON(revision string, env map[string]string) string {
 	service := map[string]any{
 		"metadata": map[string]any{"generation": 2},
 		"spec": map[string]any{
-			"template": map[string]any{"spec": map[string]any{"containers": []any{map[string]any{"env": variables}}}},
-			"traffic":  []any{map[string]any{"latestRevision": true, "percent": 100}},
+			"template": map[string]any{
+				"spec": map[string]any{"containers": []any{map[string]any{"env": variables}}},
+			},
+			"traffic": []any{map[string]any{"latestRevision": true, "percent": 100}},
 		},
 		"status": map[string]any{
 			"conditions":                []any{map[string]any{"type": "Ready", "status": "True"}},
 			"latestReadyRevisionName":   revision,
 			"latestCreatedRevisionName": revision,
 			"observedGeneration":        2,
-			"traffic":                   []any{map[string]any{"revisionName": revision, "percent": 100}},
+			"traffic": []any{
+				map[string]any{"revisionName": revision, "percent": 100},
+			},
 		},
 	}
 	data, _ := json.Marshal(service)
@@ -82,7 +86,11 @@ func TestRestartRollsOutPinnedImage(t *testing.T) {
 
 	var out bytes.Buffer
 
-	client := Client{Client: gcloud.Client{Streams: process.IO{Stdout: &out}, Runner: runner}, Project: "p", Region: "r"}
+	client := Client{
+		Client:  gcloud.Client{Streams: process.IO{Stdout: &out}, Runner: runner},
+		Project: "p",
+		Region:  "r",
+	}
 
 	if err := client.Run(ctx, "restart", []string{"api"}); err != nil {
 		t.Fatalf("restart: %v\n%s", err, runner.Text())
@@ -96,7 +104,8 @@ func TestRestartRollsOutPinnedImage(t *testing.T) {
 		}
 	}
 
-	if !strings.Contains(update, "--image "+digest+" --revision-suffix r") || !strings.Contains(update, "--project p --region r") {
+	if !strings.Contains(update, "--image "+digest+" --revision-suffix r") ||
+		!strings.Contains(update, "--project p --region r") {
 		t.Fatalf("update = %s", update)
 	}
 
@@ -125,7 +134,15 @@ func TestRestartRejectsUnpinnedOrSplitServices(t *testing.T) {
 		runner := &processtest.Runner{}
 		runner.On("gcloud", "run", "services", "describe").Returns(string(data))
 		runner.On("gcloud", "run", "revisions", "describe").Returns(revisionJSON)
-		err := Client{Client: gcloud.Client{Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner}, Project: "p", Region: "r"}.Run(ctx, "restart", []string{"api"})
+		err := Client{
+			Client:  gcloud.Client{Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner},
+			Project: "p",
+			Region:  "r",
+		}.Run(
+			ctx,
+			"restart",
+			[]string{"api"},
+		)
 
 		if err == nil || !strings.Contains(err.Error(), "no services updated") {
 			t.Errorf("%s: error = %v", name, err)
@@ -138,12 +155,25 @@ func TestRestartRejectsUnpinnedOrSplitServices(t *testing.T) {
 }
 
 func TestRestartStopsWhenServiceChangesMidway(t *testing.T) {
-	deployed := strings.Replace(serviceJSON("api-00001", nil), `"generation":2`, `"generation":3`, 1)
+	deployed := strings.Replace(
+		serviceJSON("api-00001", nil),
+		`"generation":2`,
+		`"generation":3`,
+		1,
+	)
 	runner := &processtest.Runner{}
 	runner.On("gcloud", "run", "services", "describe").Once().Returns(serviceJSON("api-00001", nil))
 	runner.On("gcloud", "run", "services", "describe").Returns(deployed)
 	runner.On("gcloud", "run", "revisions", "describe").Returns(revisionJSON)
-	err := Client{Client: gcloud.Client{Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner}, Project: "p", Region: "r"}.Run(ctx, "restart", []string{"api"})
+	err := Client{
+		Client:  gcloud.Client{Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner},
+		Project: "p",
+		Region:  "r",
+	}.Run(
+		ctx,
+		"restart",
+		[]string{"api"},
+	)
 
 	if err == nil || !strings.Contains(err.Error(), "api changed during restart") {
 		t.Fatalf("error = %v", err)
@@ -159,11 +189,25 @@ func TestRestartIgnoresStatusChangesMidway(t *testing.T) {
 	(&fakeService{revision: "api-00001"}).install(runner)
 	// The status changes between the preflight and the update, as when
 	// Cloud Run refreshes the conditions.
-	refreshed := strings.Replace(serviceJSON("api-00001", nil), `"status":"True"`, `"status":"True","lastTransitionTime":"now"`, 1)
-	runner.Responses = append([]*processtest.Response{(&processtest.Response{Prefix: []string{"gcloud", "run", "services", "describe"}, Stdout: refreshed}).Once()},
+	refreshed := strings.Replace(
+		serviceJSON("api-00001", nil),
+		`"status":"True"`,
+		`"status":"True","lastTransitionTime":"now"`,
+		1,
+	)
+	runner.Responses = append(
+		[]*processtest.Response{
+			(&processtest.Response{Prefix: []string{"gcloud", "run", "services", "describe"}, Stdout: refreshed}).Once(),
+		},
 		runner.Responses...)
 
-	if err := (Client{Client: gcloud.Client{Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner}, Project: "p", Region: "r"}).Run(ctx, "restart", []string{"api"}); err != nil {
+	client := Client{
+		Client:  gcloud.Client{Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner},
+		Project: "p",
+		Region:  "r",
+	}
+
+	if err := client.Run(ctx, "restart", []string{"api"}); err != nil {
 		t.Fatalf("restart: %v\n%s", err, runner.Text())
 	}
 }
@@ -175,7 +219,15 @@ func TestStatus(t *testing.T) {
 
 	var out bytes.Buffer
 
-	err := Client{Client: gcloud.Client{Streams: process.IO{Stdout: &out}, Runner: runner}, Project: "p", Region: "r"}.Run(ctx, "status", []string{"api", "worker"})
+	err := Client{
+		Client:  gcloud.Client{Streams: process.IO{Stdout: &out}, Runner: runner},
+		Project: "p",
+		Region:  "r",
+	}.Run(
+		ctx,
+		"status",
+		[]string{"api", "worker"},
+	)
 
 	if err == nil {
 		t.Fatal("status ignored a failed service")

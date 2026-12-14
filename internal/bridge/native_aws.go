@@ -12,7 +12,12 @@ import (
 const iamUsersConsole = "https://console.aws.amazon.com/iam/home?#users"
 
 func (step nativeStep) awsClient() aws.Client {
-	client := aws.Client{Runner: step.runner, Streams: step.interactiveStreams(), Inherited: step.variables(), Region: step.getenv("taito_provider_region")}
+	client := aws.Client{
+		Runner:    step.runner,
+		Streams:   step.interactiveStreams(),
+		Inherited: step.variables(),
+		Region:    step.getenv("taito_provider_region"),
+	}
 
 	client.Profile, _ = aws.Profile(step.getenv)
 
@@ -26,12 +31,21 @@ func (step nativeStep) awsAuthenticate() error {
 	_, profile := aws.Profile(step.getenv)
 
 	if !client.Configured(step.ctx) || step.hasArg("--reset") {
-		if err := step.guideBrowser(iamUsersConsole, "Authenticating with profile name '"+profile+"'.", "",
+		if err := step.guideBrowser(
+			iamUsersConsole,
+			"Authenticating with profile name '"+profile+"'.",
+			"",
 			"Provide access keys with proper access rights. Instructions:",
-			"https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-configure.html#cli-quick-configuration", "",
-			"Recommended settings:", "- Access type: Programmatic access", "- Policies: AdministratorAccess",
-			"- Default region: "+client.Region, "- Default output format: text", "",
-			"Press enter to open the AWS IAM console for retrieving the access keys"); err != nil {
+			"https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-configure.html#cli-quick-configuration",
+			"",
+			"Recommended settings:",
+			"- Access type: Programmatic access",
+			"- Policies: AdministratorAccess",
+			"- Default region: "+client.Region,
+			"- Default output format: text",
+			"",
+			"Press enter to open the AWS IAM console for retrieving the access keys",
+		); err != nil {
 			return err
 		}
 
@@ -74,7 +88,10 @@ func (step nativeStep) awsDefaults() error {
 	}
 
 	if step.getenv("AWS_ACCESS_KEY_ID") == "" {
-		return exportTool("AWS_PROFILE", cmp.Or(step.getenv("taito_provider_user_profile"), step.getenv("taito_organization")))
+		return exportTool(
+			"AWS_PROFILE",
+			cmp.Or(step.getenv("taito_provider_user_profile"), step.getenv("taito_organization")),
+		)
 	}
 
 	return nil
@@ -98,16 +115,23 @@ func (step nativeStep) awsPrepare() error {
 	if step.getenv("taito_ci_provider") != "aws" {
 		for _, name := range []string{"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"} {
 			if step.getenv(name) == "" {
-				return step.missingCIVariable("ERROR: "+name+" environment variable not set.", "Configure "+name+" in your CI/CD settings.")
+				return step.missingCIVariable(
+					"ERROR: "+name+" environment variable not set.",
+					"Configure "+name+" in your CI/CD settings.",
+				)
 			}
 		}
 	}
 
 	if step.getenv("taito_container_registry_provider") == "aws" {
-		err := step.fetchCredentials("container_registry", "Elastic Container Registry", func() error {
-			host, _, _ := strings.Cut(step.getenv("taito_container_registry"), "/")
-			return step.awsClient().LoginToRegistry(step.ctx, host)
-		})
+		err := step.fetchCredentials(
+			"container_registry",
+			"Elastic Container Registry",
+			func() error {
+				host, _, _ := strings.Cut(step.getenv("taito_container_registry"), "/")
+				return step.awsClient().LoginToRegistry(step.ctx, host)
+			},
+		)
 
 		if err != nil {
 			return err
@@ -151,10 +175,16 @@ func (step nativeStep) awsZoneDNS() error {
 		return err
 	}
 
-	if err := step.guideBrowser("https://console.aws.amazon.com/route53/home?region="+step.getenv("taito_provider_region")+"#hosted-zones:", "If you want to manage your "+domain+" DNS settings in AWS,",
+	region := step.getenv("taito_provider_region")
+
+	if err := step.guideBrowser(
+		"https://console.aws.amazon.com/route53/home?region="+region+"#hosted-zones:",
+		"If you want to manage your "+domain+" DNS settings in AWS,",
 		"you may need to add NS records for the main domain. You can check",
-		domain+" hosted zone NS records from AWS console.", "",
-		"Press enter to open hosted zones on AWS console"); err != nil {
+		domain+" hosted zone NS records from AWS console.",
+		"",
+		"Press enter to open hosted zones on AWS console",
+	); err != nil {
 		return err
 	}
 
@@ -208,10 +238,17 @@ func (step nativeStep) awsPublishAssets() error {
 		}
 
 		source = filepath.Join("tmp", target+".zip")
-		base = "s3://" + step.getenv("taito_functions_bucket") + "/" + step.getenv("taito_functions_path")
+		base = "s3://" + step.getenv(
+			"taito_functions_bucket",
+		) + "/" + step.getenv(
+			"taito_functions_path",
+		)
 		name = target + ".zip"
 	case !step.targetOfType("container") || cdn != "" && cdn != "-":
-		if err := step.require("taito_static_assets_bucket", "taito_static_assets_path"); err != nil {
+		if err := step.require(
+			"taito_static_assets_bucket",
+			"taito_static_assets_path",
+		); err != nil {
 			return err
 		}
 
@@ -222,7 +259,11 @@ func (step nativeStep) awsPublishAssets() error {
 		}
 
 		source, recursive = service, true
-		base = "s3://" + step.getenv("taito_static_assets_bucket") + "/" + step.getenv("taito_static_assets_path")
+		base = "s3://" + step.getenv(
+			"taito_static_assets_bucket",
+		) + "/" + step.getenv(
+			"taito_static_assets_path",
+		)
 		name = target
 	default:
 		step.println("No need for copying assets to storage bucket")
@@ -257,7 +298,9 @@ func stageIndex(service string) error {
 		return nil //nolint:nilerr // Without an index there is nothing to stage.
 	}
 
-	return os.WriteFile(stage, []byte(strings.ReplaceAll(string(data), `<base href="/`, `<base href="/stage/`)), 0o644) //nolint:gosec // Published web content.
+	staged := strings.ReplaceAll(string(data), `<base href="/`, `<base href="/stage/`)
+
+	return os.WriteFile(stage, []byte(staged), 0o644) //nolint:gosec // Published web content.
 }
 
 // awsDistribution finds the CloudFront distribution of the CDN domain, or
@@ -320,11 +363,16 @@ func (step nativeStep) awsGuideCICredentials() error {
 		return err
 	}
 
-	if step.getenv("taito_ci_provider") == "aws" || !step.confirmed("Configure AWS credentials for CI/CD pipeline", defaultYes) {
+	if step.getenv("taito_ci_provider") == "aws" ||
+		!step.confirmed("Configure AWS credentials for CI/CD pipeline", defaultYes) {
 		return nil
 	}
 
-	if err := step.guideBrowser(iamUsersConsole, "", "Press enter to open the AWS IAM console for retrieving the access keys", "of the CI/CD user."); err != nil {
+	if err := step.guideBrowser(
+		iamUsersConsole, "",
+		"Press enter to open the AWS IAM console for retrieving the access keys",
+		"of the CI/CD user.",
+	); err != nil {
 		return err
 	}
 
@@ -344,7 +392,11 @@ func (step nativeStep) awsGuideCICredentials() error {
 // awsFunctionRestartTip explains how to restart functions, which Taito
 // cannot do.
 func (step nativeStep) awsFunctionRestartTip() error {
-	step.println("TIP: Change function environment variables to force a restart of AWS functions.", "")
+	step.println(
+		"TIP: Change function environment variables to force a restart of AWS functions.",
+		"",
+	)
+
 	return nil
 }
 
@@ -358,8 +410,16 @@ func (step nativeStep) awsFunctionLogs() error {
 	}
 
 	region := step.getenv("taito_provider_region")
-	group := step.getenv("taito_project") + "-" + step.getenv("taito_target") + "-" + step.getenv("taito_target_env")
+	group := step.getenv(
+		"taito_project",
+	) + "-" + step.getenv(
+		"taito_target",
+	) + "-" + step.getenv(
+		"taito_target_env",
+	)
 
-	return step.openBrowser("https://" + region + ".console.aws.amazon.com/cloudwatch/home?region=" + region +
-		"#logsV2:log-groups$3FlogGroupNameFilter$3D" + group)
+	return step.openBrowser(
+		"https://" + region + ".console.aws.amazon.com/cloudwatch/home?region=" + region +
+			"#logsV2:log-groups$3FlogGroupNameFilter$3D" + group,
+	)
 }

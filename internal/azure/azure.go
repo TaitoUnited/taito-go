@@ -20,7 +20,12 @@ type Client struct {
 
 // tool returns a program that uses the credentials of az.
 func (client Client) tool(name string) process.Tool {
-	return process.Tool{Name: name, Inherited: client.Inherited, Runner: client.Runner, Streams: client.Streams}
+	return process.Tool{
+		Name:      name,
+		Inherited: client.Inherited,
+		Runner:    client.Runner,
+		Streams:   client.Streams,
+	}
 }
 
 func (client Client) az() process.Tool {
@@ -43,7 +48,10 @@ func (client Client) Login(ctx context.Context, tenant, subscription string) err
 
 // ServicePrincipalLogin logs in a CI/CD service principal with a federated
 // token, or else with a client secret, and selects subscription.
-func (client Client) ServicePrincipalLogin(ctx context.Context, id, secret, token, tenant, subscription string) error {
+func (client Client) ServicePrincipalLogin(
+	ctx context.Context,
+	id, secret, token, tenant, subscription string,
+) error {
 	args := []string{"login", "-u", id}
 
 	if token != "" {
@@ -98,7 +106,8 @@ func (client Client) ClusterCredentials(ctx context.Context, cluster Cluster, lo
 	}
 
 	az := client.az()
-	command := az.Command(append(args, "--name", cluster.Name, "--resource-group", cluster.ResourceGroup)...)
+	command := az.Command(
+		append(args, "--name", cluster.Name, "--resource-group", cluster.ResourceGroup)...)
 	// Decline every overwrite question.
 	command.Stdin = strings.NewReader(strings.Repeat("n\n", 20))
 
@@ -116,8 +125,12 @@ func (client Client) ClusterCredentials(ctx context.Context, cluster Cluster, lo
 }
 
 // EnsureResourceGroup creates a resource group unless it exists.
-func (client Client) EnsureResourceGroup(ctx context.Context, name, region, subscription string) (bool, error) {
-	exists, err := client.az().Output(ctx, "group", "exists", "--name", name, "--subscription", subscription)
+func (client Client) EnsureResourceGroup(
+	ctx context.Context,
+	name, region, subscription string,
+) (bool, error) {
+	exists, err := client.az().
+		Output(ctx, "group", "exists", "--name", name, "--subscription", subscription)
 
 	if err != nil {
 		return false, err
@@ -127,7 +140,10 @@ func (client Client) EnsureResourceGroup(ctx context.Context, name, region, subs
 		return false, nil
 	}
 
-	return true, client.az().Run(ctx, "group", "create", "--name", name, "--location", region, "--subscription", subscription)
+	return true, client.az().Run(
+		ctx, "group", "create", "--name", name, "--location", region, "--subscription",
+		subscription,
+	)
 }
 
 // RegisterProvider registers a resource provider namespace.
@@ -137,14 +153,19 @@ func (client Client) RegisterProvider(ctx context.Context, namespace string) err
 
 // PrivateAPIServer returns the private IP address and DNS name of the API
 // server of a private AKS cluster.
-func (client Client) PrivateAPIServer(ctx context.Context, zone, cluster string) (address, fqdn string, err error) {
+func (client Client) PrivateAPIServer(
+	ctx context.Context,
+	zone, cluster string,
+) (address, fqdn string, err error) {
 	var nics []struct {
 		IPConfigurations []struct {
 			PrivateIPAddress string `json:"privateIpAddress"`
 		} `json:"ipConfigurations"`
 	}
 
-	if err := client.az().Decode(ctx, &nics, "network", "nic", "list", "--resource-group", zone+"-"+cluster); err != nil {
+	if err := client.az().Decode(
+		ctx, &nics, "network", "nic", "list", "--resource-group", zone+"-"+cluster,
+	); err != nil {
 		return "", "", err
 	}
 
@@ -156,7 +177,8 @@ func (client Client) PrivateAPIServer(ctx context.Context, zone, cluster string)
 		PrivateFQDN string `json:"privateFqdn"`
 	}
 
-	if err := client.az().Decode(ctx, &aks, "aks", "show", "--resource-group", zone, "--name", cluster); err != nil {
+	if err := client.az().
+		Decode(ctx, &aks, "aks", "show", "--resource-group", zone, "--name", cluster); err != nil {
 		return "", "", err
 	}
 
@@ -168,7 +190,9 @@ func (client Client) PrivateAPIServer(ctx context.Context, zone, cluster string)
 func (client Client) DatabaseAccessToken(ctx context.Context) (string, error) {
 	var token struct{ AccessToken string }
 
-	if err := client.az().Decode(ctx, &token, "account", "get-access-token", "--resource-type", "oss-rdbms"); err != nil {
+	if err := client.az().Decode(
+		ctx, &token, "account", "get-access-token", "--resource-type", "oss-rdbms",
+	); err != nil {
 		return "", err
 	}
 

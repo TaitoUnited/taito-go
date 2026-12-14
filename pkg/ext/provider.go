@@ -76,7 +76,13 @@ func lastArgument(args []string) string {
 }
 
 // handleSecretStore answers one provider request.
-func handleSecretStore(ctx context.Context, store SecretStore, operation string, input io.Reader, output io.Writer) error {
+func handleSecretStore(
+	ctx context.Context,
+	store SecretStore,
+	operation string,
+	input io.Reader,
+	output io.Writer,
+) error {
 	var message extprotocol.SecretRequest
 
 	if err := json.NewDecoder(input).Decode(&message); err != nil {
@@ -84,7 +90,11 @@ func handleSecretStore(ctx context.Context, store SecretStore, operation string,
 	}
 
 	if message.Protocol > ProtocolVersion {
-		return fmt.Errorf("request protocol %d is newer than this SDK (%d)", message.Protocol, ProtocolVersion)
+		return fmt.Errorf(
+			"request protocol %d is newer than this SDK (%d)",
+			message.Protocol,
+			ProtocolVersion,
+		)
 	}
 
 	request := SecretRequest{

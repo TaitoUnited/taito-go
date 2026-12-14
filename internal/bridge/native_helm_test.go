@@ -17,15 +17,26 @@ import (
 // values files and an empty TMPDIR, and returns a step of the dev
 // environment in CI/CD mode. It records the values files of each upgrade
 // with their rendered contents.
-func helmProject(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner, *[]string) {
+func helmProject(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner, *[]string) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("TMPDIR", t.TempDir())
 
 	values := map[string]string{
-		"taito_project": "preview", "taito_namespace": "fixture-namespace", "taito_zone": "fixture-zone",
-		"taito_provider": "gcp", "kubernetes_cluster": "fixture-cluster", "ci_exec_build": "true",
-		"taito_mode": "ci", "taito_env": "dev", "taito_target_env": "dev", "taito_project_path": ".",
+		"taito_project":      "preview",
+		"taito_namespace":    "fixture-namespace",
+		"taito_zone":         "fixture-zone",
+		"taito_provider":     "gcp",
+		"kubernetes_cluster": "fixture-cluster",
+		"ci_exec_build":      "true",
+		"taito_mode":         "ci",
+		"taito_env":          "dev",
+		"taito_target_env":   "dev",
+		"taito_project_path": ".",
 	}
 	maps.Copy(values, env)
 
@@ -33,8 +44,18 @@ func helmProject(t *testing.T, env map[string]string, args ...string) (nativeSte
 		t.Setenv(name, value)
 	}
 
-	writeFile(t, "scripts/helm.yaml", "token: fixture-secret\nimage: ${taito_build_image_tag}\nversion: ${taito_build_version}\nliteral: $$HOME\n", 0o600)
-	writeFile(t, "scripts/helm/Chart.yaml", "apiVersion: v2\nname: preview\ndependencies:\n  - name: common\n", 0o600)
+	writeFile(
+		t,
+		"scripts/helm.yaml",
+		"token: fixture-secret\nimage: ${taito_build_image_tag}\nversion: ${taito_build_version}\nliteral: $$HOME\n",
+		0o600,
+	)
+	writeFile(
+		t,
+		"scripts/helm/Chart.yaml",
+		"apiVersion: v2\nname: preview\ndependencies:\n  - name: common\n",
+		0o600,
+	)
 
 	for _, name := range []string{"dev", "pr", "release-label"} {
 		writeFile(t, "scripts/helm-"+name+".yaml", "", 0o600)
@@ -54,7 +75,10 @@ func helmProject(t *testing.T, env map[string]string, args ...string) (nativeSte
 					t.Error(err)
 				}
 
-				rendered = append(rendered, filepath.Base(command.Arguments[index+1])+": "+string(data))
+				rendered = append(
+					rendered,
+					filepath.Base(command.Arguments[index+1])+": "+string(data),
+				)
 			}
 		}
 
@@ -76,13 +100,20 @@ func helmStep(command string) commandStep {
 
 // helmLines are the helm and kubectl calls without the prompts.
 func helmLines(runner *processtest.Runner) []string {
-	return slices.DeleteFunc(runner.Lines(), func(line string) bool { return strings.HasPrefix(line, "/bin/bash ") })
+	return slices.DeleteFunc(
+		runner.Lines(),
+		func(line string) bool { return strings.HasPrefix(line, "/bin/bash ") },
+	)
 }
 
 // failFirst makes the commands starting with prefix fail with code, ahead of
 // the recording response of helmProject.
 func failFirst(runner *processtest.Runner, code int, prefix ...string) {
-	runner.Responses = slices.Insert(runner.Responses, 0, &processtest.Response{Prefix: prefix, ExitCode: code})
+	runner.Responses = slices.Insert(
+		runner.Responses,
+		0,
+		&processtest.Response{Prefix: prefix, ExitCode: code},
+	)
 }
 
 // tempDirIsEmpty fails when the step left rendered values behind.
@@ -105,8 +136,17 @@ const helmSettingsFor = "--set-string global.env=pr-17 --set-string global.zone.
 	"--set-string build.version=1.2.3 --set-string build.commit=0123abc"
 
 func TestHelmDeployScopesThePRReleaseAndPreservesTheValuesOrder(t *testing.T) {
-	step, output, runner, rendered := helmProject(t, map[string]string{"taito_target_env": "pr-17", "helm_deploy_options": "--atomic --timeout 5m"},
-		"0123abc", "Release  Label", "dev", "PR")
+	step, output, runner, rendered := helmProject(
+		t,
+		map[string]string{
+			"taito_target_env":    "pr-17",
+			"helm_deploy_options": "--atomic --timeout 5m",
+		},
+		"0123abc",
+		"Release  Label",
+		"dev",
+		"PR",
+	)
 	writeFile(t, "taitoflag_version", "1.2.3\n", 0o600)
 
 	if err := helmStep("deployment-deploy").step.Run(step); err != nil {
@@ -120,8 +160,16 @@ func TestHelmDeployScopesThePRReleaseAndPreservesTheValuesOrder(t *testing.T) {
 		"kubectl config use-context fixture-namespace",
 		"helm dependency update ./scripts/helm",
 		"helm --kube-context fixture-namespace --namespace fixture-namespace upgrade --install --skip-crds " + helmSettingsFor +
-			" --atomic --timeout 5m -f " + values("helm.yaml") + " -f " + values("helm-dev.yaml") + " -f " + values("helm-pr.yaml") +
-			" -f " + values("helm-release-label.yaml") + " preview-pr-17 ./scripts/helm",
+			" --atomic --timeout 5m -f " + values(
+			"helm.yaml",
+		) + " -f " + values(
+			"helm-dev.yaml",
+		) + " -f " + values(
+			"helm-pr.yaml",
+		) +
+			" -f " + values(
+			"helm-release-label.yaml",
+		) + " preview-pr-17 ./scripts/helm",
 	}
 
 	if len(got) != len(want) {
@@ -136,14 +184,19 @@ func TestHelmDeployScopesThePRReleaseAndPreservesTheValuesOrder(t *testing.T) {
 
 	wantValues := []string{
 		"helm.yaml.tmp: token: fixture-secret\nimage: 0123abc-untested\nversion: 1.2.3\nliteral: $HOME\n",
-		"helm-dev.yaml.tmp: ", "helm-pr.yaml.tmp: ", "helm-release-label.yaml.tmp: ",
+		"helm-dev.yaml.tmp: ",
+		"helm-pr.yaml.tmp: ",
+		"helm-release-label.yaml.tmp: ",
 	}
 
 	if !slices.Equal(*rendered, wantValues) {
 		t.Fatalf("rendered %q", *rendered)
 	}
 
-	if !strings.Contains(output.String(), "Deploying 0123abc-untested of preview-pr-17 using Helm\n\n") {
+	if !strings.Contains(
+		output.String(),
+		"Deploying 0123abc-untested of preview-pr-17 using Helm\n\n",
+	) {
 		t.Fatalf("printed %q", output)
 	}
 
@@ -151,7 +204,11 @@ func TestHelmDeployScopesThePRReleaseAndPreservesTheValuesOrder(t *testing.T) {
 }
 
 func TestHelmSettingsAreEscapedStrings(t *testing.T) {
-	step, _, runner, _ := helmProject(t, map[string]string{"taito_company": `Acme, Inc {x}\`, "taito_suffix": "true"}, "0123abc")
+	step, _, runner, _ := helmProject(
+		t,
+		map[string]string{"taito_company": `Acme, Inc {x}\`, "taito_suffix": "true"},
+		"0123abc",
+	)
 
 	if err := helmStep("deployment-deploy").step.Run(step); err != nil {
 		t.Fatal(err)
@@ -179,7 +236,10 @@ func TestHelmDebugsOnlyInVerboseMode(t *testing.T) {
 	step, _, runner, _ := helmProject(t, map[string]string{"taito_verbose": "true"}, "0123abc")
 
 	if err := helmStep("deployment-deploy").step.Run(step); err != nil ||
-		!strings.Contains(runner.Text(), "helm --kube-context fixture-namespace --namespace fixture-namespace --debug upgrade --install ") {
+		!strings.Contains(
+			runner.Text(),
+			"helm --kube-context fixture-namespace --namespace fixture-namespace --debug upgrade --install ",
+		) {
 		t.Fatalf("%v, ran\n%s", err, runner.Text())
 	}
 
@@ -187,13 +247,22 @@ func TestHelmDebugsOnlyInVerboseMode(t *testing.T) {
 	step, _, runner, _ = helmProject(t, map[string]string{"taito_verbose": "true"}, "--dry-run")
 	runner.On("helm", "upgrade", "--help").Returns("--dry-run string\n--hide-secret\n")
 
-	if err := helmStep("deployment-deploy").step.Run(step); err != nil || strings.Contains(runner.Text(), "--debug") {
+	if err := helmStep(
+		"deployment-deploy",
+	).step.Run(
+		step,
+	); err != nil ||
+		strings.Contains(runner.Text(), "--debug") {
 		t.Fatalf("%v, ran\n%s", err, runner.Text())
 	}
 }
 
 func TestHelmDeployDryRunRendersOnTheClientWithoutTheKubeContext(t *testing.T) {
-	step, output, runner, _ := helmProject(t, map[string]string{"taito_target_image": "1.2.3"}, "--dry-run")
+	step, output, runner, _ := helmProject(
+		t,
+		map[string]string{"taito_target_image": "1.2.3"},
+		"--dry-run",
+	)
 	runner.On("helm", "upgrade", "--help").Returns("--dry-run string\n--hide-secret\n")
 
 	if err := helmStep("deployment-deploy").step.Run(step); err != nil {
@@ -203,7 +272,10 @@ func TestHelmDeployDryRunRendersOnTheClientWithoutTheKubeContext(t *testing.T) {
 	got := helmLines(runner)
 
 	if len(got) != 2 || got[0] != "helm upgrade --help" ||
-		!strings.HasPrefix(got[1], "helm --kube-context fixture-namespace --namespace fixture-namespace upgrade --dry-run=client --hide-secret --install --skip-crds ") ||
+		!strings.HasPrefix(
+			got[1],
+			"helm --kube-context fixture-namespace --namespace fixture-namespace upgrade --dry-run=client --hide-secret --install --skip-crds ",
+		) ||
 		!strings.Contains(got[1], "--set-string build.imageTag=1.2.3 ") {
 		t.Fatalf("ran\n%s", strings.Join(got, "\n"))
 	}
@@ -218,7 +290,12 @@ func TestHelmDeployDryRunRendersOnTheClientWithoutTheKubeContext(t *testing.T) {
 	step, _, runner, _ = helmProject(t, nil, "--dry-run")
 	runner.On("helm", "upgrade", "--help").Returns("--dry-run string\n--hide-secret\n")
 
-	if err := helmStep("deployment-deploy").step.Run(step); err != nil || !strings.Contains(runner.Text(), "--set-string build.imageTag=DRY_RUN ") {
+	if err := helmStep(
+		"deployment-deploy",
+	).step.Run(
+		step,
+	); err != nil ||
+		!strings.Contains(runner.Text(), "--set-string build.imageTag=DRY_RUN ") {
 		t.Fatalf("%v, ran\n%s", err, runner.Text())
 	}
 }
@@ -230,7 +307,11 @@ func TestHelmDeployDryRunRejectsUnsupportedHelmAndConflictingOptions(t *testing.
 		{"--dry-run string\n--hide-secret\n", "--debug", "conflicts with Helm dry-run: --debug"},
 		{"--dry-run string\n--hide-secret\n", "-- extra", "conflicts with Helm dry-run: --"},
 	} {
-		step, output, runner, _ := helmProject(t, map[string]string{"helm_deploy_options": test.options}, "--dry-run")
+		step, output, runner, _ := helmProject(
+			t,
+			map[string]string{"helm_deploy_options": test.options},
+			"--dry-run",
+		)
 		runner.On("helm", "upgrade", "--help").Returns(test.help)
 
 		err := helmStep("deployment-deploy").step.Run(step)
@@ -260,7 +341,12 @@ func TestHelmDeployForwardsFailures(t *testing.T) {
 	step, output, runner, _ := helmProject(t, nil, "tested-commit")
 	failFirst(runner, 46, "helm", "--kube-context")
 
-	if err := helmStep("deployment-deploy").step.Run(step); exitCode(err) != 46 || strings.Contains(output.String(), "fixture-secret") {
+	if err := helmStep(
+		"deployment-deploy",
+	).step.Run(
+		step,
+	); exitCode(err) != 46 ||
+		strings.Contains(output.String(), "fixture-secret") {
 		t.Fatalf("%v, printed %q", err, output)
 	}
 
@@ -273,7 +359,12 @@ func TestHelmDeployForwardsFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := helmStep("deployment-deploy").step.Run(step); err == nil || strings.Contains(runner.Text(), "helm ") {
+	if err := helmStep(
+		"deployment-deploy",
+	).step.Run(
+		step,
+	); err == nil ||
+		strings.Contains(runner.Text(), "helm ") {
 		t.Fatalf("%v, ran\n%s", err, runner.Text())
 	}
 
@@ -284,7 +375,12 @@ func TestHelmStartFollowsTheDeployRules(t *testing.T) {
 	for _, command := range []string{"start", "deployment-deploy"} {
 		step, output, runner, _ := helmProject(t, nil)
 
-		if err := helmStep(command).step.Run(step); exitCode(err) != 1 || output.String() != "ERROR: image tag not given\n" ||
+		if err := helmStep(
+			command,
+		).step.Run(
+			step,
+		); exitCode(err) != 1 ||
+			output.String() != "ERROR: image tag not given\n" ||
 			strings.Contains(runner.Text(), "helm") {
 			t.Fatalf("%s: %v, printed %q, ran\n%s", command, err, output, runner.Text())
 		}
@@ -292,22 +388,45 @@ func TestHelmStartFollowsTheDeployRules(t *testing.T) {
 		// CI/CD only sets the context when it does not deploy.
 		step, _, runner, _ = helmProject(t, map[string]string{"ci_exec_deploy": "false"}, "0123abc")
 
-		if err := helmStep(command).step.Run(step); err != nil || strings.Contains(runner.Text(), "helm") {
+		if err := helmStep(
+			command,
+		).step.Run(
+			step,
+		); err != nil ||
+			strings.Contains(runner.Text(), "helm") {
 			t.Fatalf("%s: %v, ran\n%s", command, err, runner.Text())
 		}
 
 		// The image of the argument comes before taito_target_image.
-		step, _, runner, _ = helmProject(t, map[string]string{"taito_mode": "", "taito_target_image": "target"}, "0123abc")
+		step, _, runner, _ = helmProject(
+			t,
+			map[string]string{"taito_mode": "", "taito_target_image": "target"},
+			"0123abc",
+		)
 
-		if err := helmStep(command).step.Run(step); err != nil || !strings.Contains(runner.Text(), "--set-string build.imageTag=0123abc ") {
+		if err := helmStep(
+			command,
+		).step.Run(
+			step,
+		); err != nil ||
+			!strings.Contains(runner.Text(), "--set-string build.imageTag=0123abc ") {
 			t.Fatalf("%s: %v, ran\n%s", command, err, runner.Text())
 		}
 	}
 
 	// start takes taito_target_image over its options.
-	step, _, runner, _ := helmProject(t, map[string]string{"taito_mode": "", "taito_target_image": "target"}, "--clean")
+	step, _, runner, _ := helmProject(
+		t,
+		map[string]string{"taito_mode": "", "taito_target_image": "target"},
+		"--clean",
+	)
 
-	if err := helmStep("start").step.Run(step); err != nil || !strings.Contains(runner.Text(), "--set-string build.imageTag=target ") {
+	if err := helmStep(
+		"start",
+	).step.Run(
+		step,
+	); err != nil ||
+		!strings.Contains(runner.Text(), "--set-string build.imageTag=target ") {
 		t.Fatalf("%v, ran\n%s", err, runner.Text())
 	}
 }
@@ -315,7 +434,12 @@ func TestHelmStartFollowsTheDeployRules(t *testing.T) {
 func TestHelmDeployNeedsAnImageAndSkipsWithoutAChart(t *testing.T) {
 	step, output, _, _ := helmProject(t, nil)
 
-	if err := helmStep("start").step.Run(step); exitCode(err) != 1 || !strings.Contains(output.String(), "ERROR: image tag not given") {
+	if err := helmStep(
+		"start",
+	).step.Run(
+		step,
+	); exitCode(err) != 1 ||
+		!strings.Contains(output.String(), "ERROR: image tag not given") {
 		t.Fatalf("%v, printed %q", err, output)
 	}
 
@@ -326,7 +450,12 @@ func TestHelmDeployNeedsAnImageAndSkipsWithoutAChart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := helmStep("deployment-deploy").step.Run(step); err != nil || strings.Contains(runner.Text(), "helm") ||
+	if err := helmStep(
+		"deployment-deploy",
+	).step.Run(
+		step,
+	); err != nil ||
+		strings.Contains(runner.Text(), "helm") ||
 		output.String() != "No Helm chart in scripts/helm. Skipping the Helm deployment.\n" {
 		t.Fatalf("%v, printed %q, ran\n%s", err, output, runner.Text())
 	}
@@ -341,7 +470,16 @@ func TestHelmReleaseCommandsScopeTheRelease(t *testing.T) {
 
 	step.args = []string{"8"}
 
-	failFirst(runner, 47, "helm", "--kube-context", "fixture-namespace", "--namespace", "fixture-namespace", "rollback")
+	failFirst(
+		runner,
+		47,
+		"helm",
+		"--kube-context",
+		"fixture-namespace",
+		"--namespace",
+		"fixture-namespace",
+		"rollback",
+	)
 
 	if err := helmStep("deployment-revert").step.Run(step); exitCode(err) != 47 {
 		t.Fatal(err)
@@ -358,7 +496,11 @@ func TestHelmReleaseCommandsScopeTheRelease(t *testing.T) {
 		"helm --kube-context fixture-namespace --namespace fixture-namespace list",
 	}
 
-	if got := slices.DeleteFunc(helmLines(runner), func(line string) bool { return strings.HasPrefix(line, "kubectl ") }); !slices.Equal(got, want) {
+	got := slices.DeleteFunc(
+		helmLines(runner), func(line string) bool { return strings.HasPrefix(line, "kubectl ") },
+	)
+
+	if !slices.Equal(got, want) {
 		t.Fatalf("ran %q", got)
 	}
 }
@@ -367,8 +509,16 @@ func TestHelmRevertRejectsInvalidRevisions(t *testing.T) {
 	for _, args := range [][]string{{"-1"}, {"abc"}, {"1.5"}, {"3", "4"}} {
 		step, output, runner, _ := helmProject(t, nil, args...)
 
-		if err := helmStep("deployment-revert").step.Run(step); exitCode(err) != 2 || len(runner.Calls) != 0 ||
-			!strings.Contains(output.String(), "Usage: taito deployment revert[:ENV] [REVISION]  (REVISION 0, the default, is the previous revision)") {
+		if err := helmStep(
+			"deployment-revert",
+		).step.Run(
+			step,
+		); exitCode(err) != 2 ||
+			len(runner.Calls) != 0 ||
+			!strings.Contains(
+				output.String(),
+				"Usage: taito deployment revert[:ENV] [REVISION]  (REVISION 0, the default, is the previous revision)",
+			) {
 			t.Fatalf("%q: %v, printed %q, ran\n%s", args, err, output, runner.Text())
 		}
 	}
@@ -427,7 +577,12 @@ func TestHelmDownDeletesWithoutPromptingInCI(t *testing.T) {
 	failFirst(runner, 1, "helm", "--kube-context")
 	runner.Responses[0].Stderr = helmNotFound
 
-	if err := helmStep("down").step.Run(step); err != nil || !strings.HasSuffix(output.String(), "Helm release preview-dev does not exist.\n") {
+	if err := helmStep(
+		"down",
+	).step.Run(
+		step,
+	); err != nil ||
+		!strings.HasSuffix(output.String(), "Helm release preview-dev does not exist.\n") {
 		t.Fatalf("%v, printed %q", err, output)
 	}
 
@@ -436,7 +591,12 @@ func TestHelmDownDeletesWithoutPromptingInCI(t *testing.T) {
 	failFirst(runner, 1, "helm", "--kube-context")
 	runner.Responses[0].Stderr = "Error: Kubernetes cluster unreachable\n"
 
-	if err := helmStep("down").step.Run(step); exitCode(err) != 1 || !strings.HasSuffix(output.String(), "Error: Kubernetes cluster unreachable\n") {
+	if err := helmStep(
+		"down",
+	).step.Run(
+		step,
+	); exitCode(err) != 1 ||
+		!strings.HasSuffix(output.String(), "Error: Kubernetes cluster unreachable\n") {
 		t.Fatalf("%v, printed %q", err, output)
 	}
 }
@@ -445,7 +605,12 @@ func TestHelmDownDefaultsToNoLocally(t *testing.T) {
 	step, _, runner, _ := helmProject(t, map[string]string{"taito_mode": ""})
 	runner.On("/bin/bash").Fails(130, "")
 
-	if err := helmStep("down").step.Run(step); err != nil || strings.Contains(runner.Text(), "helm --") ||
+	if err := helmStep(
+		"down",
+	).step.Run(
+		step,
+	); err != nil ||
+		strings.Contains(runner.Text(), "helm --") ||
 		!strings.HasSuffix(runner.Text(), `'Do you really want to delete the helm app?' no`) {
 		t.Fatalf("%v, ran\n%s", err, runner.Text())
 	}
@@ -460,8 +625,14 @@ func TestHelmDestroyWarnsOnlyWhenTheReleaseIsMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(runner.Text(), "'Delete and purge helm release preview-dev'\nkubectl config") ||
-		!strings.HasSuffix(runner.Text(), "\nhelm --kube-context fixture-namespace --namespace fixture-namespace uninstall preview-dev") ||
+	if !strings.Contains(
+		runner.Text(),
+		"'Delete and purge helm release preview-dev'\nkubectl config",
+	) ||
+		!strings.HasSuffix(
+			runner.Text(),
+			"\nhelm --kube-context fixture-namespace --namespace fixture-namespace uninstall preview-dev",
+		) ||
 		output.String() != "WARNING: Helm release preview-dev not found. Have you ever deployed?\n" {
 		t.Fatalf("ran\n%s\nprinted %q", runner.Text(), output)
 	}
@@ -470,7 +641,12 @@ func TestHelmDestroyWarnsOnlyWhenTheReleaseIsMissing(t *testing.T) {
 	step, output, runner, _ = helmProject(t, nil)
 	failFirst(runner, 5, "helm", "--kube-context")
 
-	if err := helmStep("env-destroy").step.Run(step); exitCode(err) != 5 || strings.Contains(output.String(), "WARNING") {
+	if err := helmStep(
+		"env-destroy",
+	).step.Run(
+		step,
+	); exitCode(err) != 5 ||
+		strings.Contains(output.String(), "WARNING") {
 		t.Fatalf("%v, printed %q", err, output)
 	}
 

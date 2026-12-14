@@ -100,8 +100,15 @@ func (cache Cache) Lookup(source Source) (Entry, error) {
 
 	var entry Entry
 
-	if err := json.Unmarshal(data, &entry); err != nil || !strings.HasPrefix(entry.Files, "files-") || !filepath.IsLocal(entry.Files) {
-		return Entry{}, fmt.Errorf("read %s: invalid cache entry; fetch it again with "+cliname.Command+" extension fetch --update", directory)
+	if err := json.Unmarshal(
+		data,
+		&entry,
+	); err != nil || !strings.HasPrefix(entry.Files, "files-") ||
+		!filepath.IsLocal(entry.Files) {
+		return Entry{}, fmt.Errorf(
+			"read %s: invalid cache entry; fetch it again with "+cliname.Command+" extension fetch --update",
+			directory,
+		)
 	}
 
 	entry.Dir = filepath.Join(directory, entry.Files)
@@ -208,9 +215,13 @@ func (cache Cache) install(source Source, entry Entry, update bool) (Entry, erro
 		return existing, os.RemoveAll(entry.Dir)
 	}
 
-	err = fsutil.WriteAtomic(filepath.Join(directory, metadataName), 0o644, func(out io.Writer) error {
-		return json.NewEncoder(out).Encode(entry)
-	})
+	err = fsutil.WriteAtomic(
+		filepath.Join(directory, metadataName),
+		0o644,
+		func(out io.Writer) error {
+			return json.NewEncoder(out).Encode(entry)
+		},
+	)
 
 	if err != nil {
 		return Entry{}, errors.Join(err, os.RemoveAll(entry.Dir))
@@ -228,7 +239,8 @@ func (cache Cache) install(source Source, entry Entry, update bool) (Entry, erro
 	for _, item := range items {
 		info, err := item.Info()
 
-		if err == nil && item.IsDir() && item.Name() != entry.Files && time.Since(info.ModTime()) > staleAge {
+		if err == nil && item.IsDir() && item.Name() != entry.Files &&
+			time.Since(info.ModTime()) > staleAge {
 			_ = os.RemoveAll(filepath.Join(directory, item.Name()))
 		}
 	}
@@ -257,7 +269,11 @@ func (entry Entry) Manifest(source Source) (string, error) {
 	resolved, err := filepath.EvalSymlinks(target)
 
 	if err != nil || !inside(root, resolved) {
-		return "", fmt.Errorf("plugin %s has no %s", source, cmp.Or(source.Subdir, extension.ManifestName))
+		return "", fmt.Errorf(
+			"plugin %s has no %s",
+			source,
+			cmp.Or(source.Subdir, extension.ManifestName),
+		)
 	}
 
 	if info, err := os.Stat(resolved); err == nil && info.IsDir() {
@@ -301,7 +317,11 @@ func checkSymlinks(root string) error {
 		target, err := filepath.EvalSymlinks(path)
 
 		if err != nil {
-			return fmt.Errorf("symbolic link %s to %s does not resolve", filepath.ToSlash(relative), link)
+			return fmt.Errorf(
+				"symbolic link %s to %s does not resolve",
+				filepath.ToSlash(relative),
+				link,
+			)
 		}
 
 		if !inside(resolved, target) {
@@ -317,7 +337,11 @@ func outsideLink(name string) error {
 }
 
 func absoluteLink(name, target string) error {
-	return fmt.Errorf("symbolic link %s points to the absolute path %s; plugins may contain only relative links", name, target)
+	return fmt.Errorf(
+		"symbolic link %s points to the absolute path %s; plugins may contain only relative links",
+		name,
+		target,
+	)
 }
 
 // inside reports whether path is root or below it.

@@ -37,8 +37,17 @@ func retiredCommand(command string) string {
 		return "The util random aliases were retired. Run '" + commandName() + " random string', 'random words' or 'random uuid'."
 	case "util-browser":
 		return "util browser was retired. Configure a link and run '" + commandName() + " open NAME'."
-	case "pull", "push", "stage", "unstage", "commit", "commit-revert", "commit-undo", "commit-erase",
-		"commit-empty", "tag", "untag":
+	case "pull",
+		"push",
+		"stage",
+		"unstage",
+		"commit",
+		"commit-revert",
+		"commit-undo",
+		"commit-erase",
+		"commit-empty",
+		"tag",
+		"untag":
 		equivalent := map[string]string{"stage": "add .", "unstage": "reset"}[command]
 
 		if equivalent == "" {
@@ -63,19 +72,38 @@ func retiredCommand(command string) string {
 // rejected, with the lines it printed.
 func removedCommands() map[string][]string {
 	return map[string][]string{
-		"kaboom":       {"", "'" + commandName() + " kaboom' has been removed. Run '" + commandName() + " develop' instead."},
+		"kaboom": {
+			"",
+			"'" + commandName() + " kaboom' has been removed. Run '" + commandName() + " develop' instead.",
+		},
 		"project-docs": {"", "'" + commandName() + " project docs' has been removed."},
-		"__upgrade":    {"", "NOTE: '" + commandName() + " --upgrade' is no longer. Run '" + commandName() + " upgrade'."},
-		"__auth":       {"", "NOTE: '" + commandName() + " --auth' is no longer. Run '" + commandName() + " auth:ENV'."},
-		"secrets":      {"", "NOTE: '" + commandName() + " secrets' is no longer. Run '" + commandName() + " secret show:ENV'."},
-		"env-rotate":   {"", "NOTE: 'env rotate' is no longer. Run '" + commandName() + " secret rotate:ENV'."},
+		"__upgrade": {
+			"",
+			"NOTE: '" + commandName() + " --upgrade' is no longer. Run '" + commandName() + " upgrade'.",
+		},
+		"__auth": {
+			"",
+			"NOTE: '" + commandName() + " --auth' is no longer. Run '" + commandName() + " auth:ENV'.",
+		},
+		"secrets": {
+			"",
+			"NOTE: '" + commandName() + " secrets' is no longer. Run '" + commandName() + " secret show:ENV'.",
+		},
+		"env-rotate": {
+			"",
+			"NOTE: 'env rotate' is no longer. Run '" + commandName() + " secret rotate:ENV'.",
+		},
 	}
 }
 
 // removedCommand returns the lines that explain a removed command.
 func removedCommand(command string) ([]string, bool) {
 	if strings.HasPrefix(command, "vc-") {
-		return []string{"", "NOTE: '" + commandName() + " vc' commands have been removed. See help:", "$ " + commandName() + " env -h"}, true
+		return []string{
+			"",
+			"NOTE: '" + commandName() + " vc' commands have been removed. See help:",
+			"$ " + commandName() + " env -h",
+		}, true
 	}
 
 	lines, ok := removedCommands()[command]

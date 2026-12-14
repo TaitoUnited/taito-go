@@ -27,7 +27,9 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 	}
 
 	// The image is checked once, before the first tool.
-	if got := strings.Join(out.runner.Calls[0].Arguments, " "); got != "docker image inspect --format {{.Id}} example.com/tools:1" ||
+	got := strings.Join(out.runner.Calls[0].Arguments, " ")
+
+	if got != "docker image inspect --format {{.Id}} example.com/tools:1" ||
 		strings.Count(out.runner.Text(), "docker image inspect") != 1 {
 		t.Errorf("image check: %s", out.runner.Text())
 	}
@@ -36,15 +38,24 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 		args := call.Arguments
 		image := slices.Index(args, "example.com/tools:1")
 
-		if image < 0 || !slices.Equal(args[:6], []string{"docker", "run", "--rm", "--init", "--pull", "never"}) || args[image+1] != "--context" ||
-			!slices.Equal(args[image-2:image], []string{"--entrypoint", "kubectl"}) || !slices.Contains(args, "host") {
+		if image < 0 ||
+			!slices.Equal(
+				args[:6],
+				[]string{"docker", "run", "--rm", "--init", "--pull", "never"},
+			) ||
+			args[image+1] != "--context" ||
+			!slices.Equal(args[image-2:image], []string{"--entrypoint", "kubectl"}) ||
+			!slices.Contains(args, "host") {
 			t.Errorf("not kubectl in the tools image: %q", args)
 		}
 	}
 
 	// A plan shows the tool commands, and names the image they run in.
-	if out := invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3", "--plan"); out.err != nil || len(out.runner.Calls) != 0 ||
-		!strings.Contains(out.stdout, "Tools image    example.com/tools:1\n") || !strings.Contains(out.stdout, `["kubectl" `) {
+	if out := invoke(
+		t, config, "kubernetes", "scale", "--env", "local", "web", "3", "--plan",
+	); out.err != nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.stdout, "Tools image    example.com/tools:1\n") ||
+		!strings.Contains(out.stdout, `["kubectl" `) {
 		t.Errorf("plan: %v\n%s", out.err, out.stdout)
 	}
 
@@ -53,7 +64,8 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 
 	out = invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3")
 
-	if out.err != nil || !strings.Contains(out.runner.Text(), "--entrypoint kubectl local/tools:dev ") {
+	if out.err != nil ||
+		!strings.Contains(out.runner.Text(), "--entrypoint kubectl local/tools:dev ") {
 		t.Fatalf("scale with %s: %v\n%s", toolsImageVariable, out.err, out.runner.Text())
 	}
 
@@ -81,7 +93,12 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 
 	t.Setenv(toolsModeVariable, "docker")
 
-	if out := invoke(t, config, "version"); out.err == nil || !strings.Contains(out.err.Error(), "TAITO_TOOLS must be host or container") {
+	if out := invoke(
+		t,
+		config,
+		"version",
+	); out.err == nil ||
+		!strings.Contains(out.err.Error(), "TAITO_TOOLS must be host or container") {
 		t.Errorf("unknown mode: %v", out.err)
 	}
 }
@@ -100,7 +117,10 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 	connect := func(command process.Command) string {
 		script := command.Arguments[len(command.Arguments)-1]
 
-		if connection, err := net.Dial("tcp", "127.0.0.1:"+script[strings.LastIndex(script, "/")+1:]); err == nil {
+		if connection, err := net.Dial(
+			"tcp",
+			"127.0.0.1:"+script[strings.LastIndex(script, "/")+1:],
+		); err == nil {
 			_ = connection.Close()
 		}
 
@@ -117,7 +137,8 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 	}
 
 	// The check never pulls the image.
-	if len(reachable.Calls) != 1 || !strings.Contains(reachable.Text(), "--pull=never --entrypoint bash tools:1 -c ") {
+	if len(reachable.Calls) != 1 ||
+		!strings.Contains(reachable.Text(), "--pull=never --entrypoint bash tools:1 -c ") {
 		t.Errorf("checks: %s", reachable.Text())
 	}
 
@@ -144,7 +165,10 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 	// The answer for the first endpoint is still remembered.
 	t.Setenv("DOCKER_HOST", "unix:///test.sock")
 
-	if network := app.toolsNetwork(reachable); network != process.HostNetwork || len(reachable.Calls) != 1 {
+	if network := app.toolsNetwork(
+		reachable,
+	); network != process.HostNetwork ||
+		len(reachable.Calls) != 1 {
 		t.Errorf("network = %q, checks: %s", network, reachable.Text())
 	}
 
@@ -167,7 +191,10 @@ func TestToolsNetworkIsCheckedOnce(t *testing.T) {
 	// An explicit network needs no check.
 	t.Setenv(toolsNetworkVariable, "project_default")
 
-	if network := app.toolsNetwork(missing); network != "project_default" || len(missing.Calls) != 2 {
+	if network := app.toolsNetwork(
+		missing,
+	); network != "project_default" ||
+		len(missing.Calls) != 2 {
 		t.Errorf("network = %q, checks: %s", network, missing.Text())
 	}
 }
@@ -186,7 +213,11 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := os.WriteFile(filepath.Join(home, ".taito", "settings.yaml"), []byte(content), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(home, ".taito", "settings.yaml"),
+			[]byte(content),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -201,14 +232,22 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 		}
 
 		// The check of the image comes before the first tool.
-		calls := slices.DeleteFunc(out.runner.Lines(), func(line string) bool { return strings.HasPrefix(line, "docker image inspect ") })
+		calls := slices.DeleteFunc(
+			out.runner.Lines(),
+			func(line string) bool { return strings.HasPrefix(line, "docker image inspect ") },
+		)
 
 		return calls[0]
 	}
 
 	withImage := fixtureConfig + "tools:\n  image: example.com/tools:1\n"
 
-	if got := first(withImage); !strings.Contains(got, "--entrypoint kubectl example.com/tools:1 ") {
+	if got := first(
+		withImage,
+	); !strings.Contains(
+		got,
+		"--entrypoint kubectl example.com/tools:1 ",
+	) {
 		t.Errorf("a project with an image: %s", got)
 	}
 
@@ -224,7 +263,8 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 
 	lookPath = found
 
-	if out.err != nil || out.runner.Calls[0].Arguments[0] != "kubectl" || !strings.Contains(out.stderr, "Docker is not installed") {
+	if out.err != nil || out.runner.Calls[0].Arguments[0] != "kubectl" ||
+		!strings.Contains(out.stderr, "Docker is not installed") {
 		t.Errorf("without Docker: %v, %s\n%s", out.err, out.runner.Text(), out.stderr)
 	}
 
@@ -238,11 +278,19 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 	t.Setenv(toolsNetworkVariable, "")
 	settings("tools:\n  image: example.com/mine:2\n  network: mine\n")
 
-	if got := first(fixtureConfig); !strings.Contains(got, "--network mine ") || !strings.Contains(got, "--entrypoint kubectl example.com/mine:2 ") {
+	got := first(fixtureConfig)
+
+	if !strings.Contains(got, "--network mine ") ||
+		!strings.Contains(got, "--entrypoint kubectl example.com/mine:2 ") {
 		t.Errorf("the image of the user settings: %s", got)
 	}
 
-	if got := first(withImage); !strings.Contains(got, "--entrypoint kubectl example.com/tools:1 ") {
+	if got := first(
+		withImage,
+	); !strings.Contains(
+		got,
+		"--entrypoint kubectl example.com/tools:1 ",
+	) {
 		t.Errorf("the image of the project comes first: %s", got)
 	}
 
@@ -269,7 +317,9 @@ func TestToolsModeDefaultsToTheImage(t *testing.T) {
 	} {
 		settings(content)
 
-		if out := invoke(t, fixtureConfig, "version"); out.err == nil || !strings.Contains(out.err.Error(), message) {
+		out := invoke(t, fixtureConfig, "version")
+
+		if out.err == nil || !strings.Contains(out.err.Error(), message) {
 			t.Errorf("settings %q: %v", content, out.err)
 		}
 	}
@@ -291,32 +341,44 @@ func TestContainerModePullsAMissingImage(t *testing.T) {
 
 		var stdout, stderr strings.Builder
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(t.Context(), app, []string{"kubernetes", "scale", "--env", "local", "web", "3"})
 
 		return result{stdout.String(), stderr.String(), err, runner}
 	}
 
 	missing := &processtest.Runner{}
-	missing.On("docker", "image", "inspect").Fails(1, "Error response from daemon: No such image: example.com/tools:1")
+	missing.On("docker", "image", "inspect").
+		Fails(1, "Error response from daemon: No such image: example.com/tools:1")
 	missing.On("docker", "pull").Returns("1: Pulling from tools\n")
 
 	out := scale(missing)
 	lines := out.runner.Lines()
 
-	if out.err != nil || len(lines) < 3 || lines[1] != "docker pull example.com/tools:1" || !strings.HasPrefix(lines[2], "docker run ") ||
+	if out.err != nil || len(lines) < 3 || lines[1] != "docker pull example.com/tools:1" ||
+		!strings.HasPrefix(lines[2], "docker run ") ||
 		strings.Count(out.runner.Text(), "docker pull") != 1 {
 		t.Fatalf("pull: %v\n%s", out.err, out.runner.Text())
 	}
 
-	if !strings.Contains(out.stderr, "taito-go: Pulling the tools image example.com/tools:1, which is not on this computer.\n1: Pulling from tools\n") {
+	if !strings.Contains(
+		out.stderr,
+		"taito-go: Pulling the tools image example.com/tools:1, which is not on this computer.\n1: Pulling from tools\n",
+	) {
 		t.Errorf("stderr: %q", out.stderr)
 	}
 
 	// A failed pull names the image and the way out, and no tool runs.
 	unknown := &processtest.Runner{}
 	unknown.On("docker", "image", "inspect").Fails(1, "Error: No such image: example.com/tools:1")
-	unknown.On("docker", "pull").Fails(1, "Error response from daemon: pull access denied for example.com/tools\n")
+	unknown.On("docker", "pull").
+		Fails(1, "Error response from daemon: pull access denied for example.com/tools\n")
 
 	out = scale(unknown)
 	want := `tools image "example.com/tools:1" is not available: Error response from daemon: pull access denied for example.com/tools; ` +
@@ -330,7 +392,10 @@ func TestContainerModePullsAMissingImage(t *testing.T) {
 	down := &processtest.Runner{}
 	down.On("docker", "image", "inspect").Fails(1, "Cannot connect to the Docker daemon")
 
-	if out := scale(down); out.err == nil || !strings.Contains(out.err.Error(), `check the tools image "example.com/tools:1"`) || len(out.runner.Calls) != 1 {
+	if out := scale(
+		down,
+	); out.err == nil || !strings.Contains(out.err.Error(), `check the tools image "example.com/tools:1"`) ||
+		len(out.runner.Calls) != 1 {
 		t.Errorf("Docker not running: %v\n%s", out.err, out.runner.Text())
 	}
 
@@ -339,7 +404,9 @@ func TestContainerModePullsAMissingImage(t *testing.T) {
 		t.Fatal(out.err)
 	}
 
-	if out := invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3", "--plan"); out.err != nil || len(out.runner.Calls) != 0 {
+	if out := invoke(
+		t, config, "kubernetes", "scale", "--env", "local", "web", "3", "--plan",
+	); out.err != nil || len(out.runner.Calls) != 0 {
 		t.Errorf("plan: %v, %s", out.err, out.runner.Text())
 	}
 }
@@ -360,7 +427,13 @@ func TestDoctorChecksTheToolsImage(t *testing.T) {
 
 		var stdout strings.Builder
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &strings.Builder{}, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &strings.Builder{},
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(t.Context(), app, append([]string{"doctor"}, args...))
 
 		var report doctorReport
@@ -386,17 +459,20 @@ func TestDoctorChecksTheToolsImage(t *testing.T) {
 
 	// The image is there, with psql and pg_dump in it, and no pg_restore.
 	present := &processtest.Runner{}
-	present.On("docker", "run", "--rm", "--pull", "never", "--entrypoint", "sh", "example.com/tools:1").Returns("pg_dump\npsql\n")
+	present.On("docker", "run", "--rm", "--pull", "never", "--entrypoint", "sh", "example.com/tools:1").
+		Returns("pg_dump\npsql\n")
 
 	report, _, err := doctor(present, "--output", "json")
 	found := tools(report)
 
-	if err != nil || report.ToolsError != "" || report.ToolsImage != "example.com/tools:1" || report.ToolsNetwork != "host" {
+	if err != nil || report.ToolsError != "" || report.ToolsImage != "example.com/tools:1" ||
+		report.ToolsNetwork != "host" {
 		t.Fatalf("doctor: %v, %+v", err, report)
 	}
 
 	for name, path := range map[string]string{"psql": toolsImagePath, "pg_dump": toolsImagePath, "pg_restore": ""} {
-		if tool := found[name]; tool.Path != path || tool.Image != "example.com/tools:1" || tool.Install != "" {
+		if tool := found[name]; tool.Path != path || tool.Image != "example.com/tools:1" ||
+			tool.Install != "" {
 			t.Errorf("%s: %+v", name, tool)
 		}
 	}
@@ -410,29 +486,43 @@ func TestDoctorChecksTheToolsImage(t *testing.T) {
 		t.Errorf("commands:\n%s", strings.Join(got, "\n"))
 	}
 
-	if _, text, _ := doctor(present); !regexp.MustCompile(`pg_restore +not in the tools image\n`).MatchString(text) ||
+	if _, text, _ := doctor(
+		present,
+	); !regexp.MustCompile(`pg_restore +not in the tools image\n`).
+		MatchString(text) ||
 		!regexp.MustCompile(`psql +in the tools image\n`).MatchString(text) {
 		t.Errorf("text:\n%s", text)
 	}
 
 	// Without the image nothing is pulled, and doctor tells what to do.
 	missing := &processtest.Runner{}
-	missing.On("docker", "image", "inspect").Fails(1, "Error response from daemon: No such image: example.com/tools:1")
+	missing.On("docker", "image", "inspect").
+		Fails(1, "Error response from daemon: No such image: example.com/tools:1")
 
 	report, _, err = doctor(missing, "--strict", "--output", "json")
 
-	if err == nil || !strings.Contains(report.ToolsError, `tools image "example.com/tools:1" is not on this computer`) ||
-		!strings.Contains(report.ToolsError, `run "docker pull example.com/tools:1" now`) || strings.Contains(missing.Text(), "docker pull") ||
+	if err == nil ||
+		!strings.Contains(
+			report.ToolsError,
+			`tools image "example.com/tools:1" is not on this computer`,
+		) ||
+		!strings.Contains(report.ToolsError, `run "docker pull example.com/tools:1" now`) ||
+		strings.Contains(missing.Text(), "docker pull") ||
 		strings.Contains(missing.Text(), "docker run") {
 		t.Errorf("missing image: %v, %+v\n%s", err, report, missing.Text())
 	}
 
-	if tool := tools(report)["psql"]; tool.Path != "" || tool.Problem != "the tools image is not on this computer" {
+	if tool := tools(report)["psql"]; tool.Path != "" ||
+		tool.Problem != "the tools image is not on this computer" {
 		t.Errorf("psql without the image: %+v", tool)
 	}
 
-	if _, text, _ := doctor(missing); !regexp.MustCompile(`psql +in the tools image, not checked: the tools image is not on this computer\n`).MatchString(text) ||
-		!regexp.MustCompile(`Tools +container: tools image "example.com/tools:1" is not on this computer`).MatchString(text) {
+	if _, text, _ := doctor(
+		missing,
+	); !regexp.MustCompile(`psql +in the tools image, not checked: the tools image is not on this computer\n`).
+		MatchString(text) ||
+		!regexp.MustCompile(`Tools +container: tools image "example.com/tools:1" is not on this computer`).
+			MatchString(text) {
 		t.Errorf("text:\n%s", text)
 	}
 }
@@ -456,31 +546,45 @@ func TestToolsImageVariant(t *testing.T) {
 	// is that of the whole project.
 	out := invoke(t, config, scale...)
 
-	if out.err != nil || !strings.Contains(out.runner.Text(), "--entrypoint kubectl example.com/tools:gcp-1 ") {
+	if out.err != nil ||
+		!strings.Contains(out.runner.Text(), "--entrypoint kubectl example.com/tools:gcp-1 ") {
 		t.Fatalf("scale: %v\n%s", out.err, out.runner.Text())
 	}
 
 	want := "example.com/tools:gcp-1 (variant gcp: the project uses Google Cloud in kubernetes.context)"
 
-	if out := invoke(t, config, append(scale, "--plan")...); out.err != nil || !strings.Contains(out.stdout, "Tools image    "+want+"\n") {
+	if out := invoke(
+		t,
+		config,
+		append(scale, "--plan")...); out.err != nil ||
+		!strings.Contains(out.stdout, "Tools image    "+want+"\n") {
 		t.Errorf("plan: %v\n%s", out.err, out.stdout)
 	}
 
 	if out := invoke(t, config, append(scale, "--plan", "--output", "json")...); out.err != nil ||
-		!strings.Contains(out.stdout, `"toolsImage":"example.com/tools:gcp-1","toolsVariant":"gcp"`) {
+		!strings.Contains(
+			out.stdout,
+			`"toolsImage":"example.com/tools:gcp-1","toolsVariant":"gcp"`,
+		) {
 		t.Errorf("JSON plan: %v\n%s", out.err, out.stdout)
 	}
 
-	if out := invoke(t, config, "config", "explain"); out.err != nil || !regexp.MustCompile(`Tools image +`+regexp.QuoteMeta(want)+`\n`).MatchString(out.stdout) {
+	if out := invoke(
+		t, config, "config", "explain",
+	); out.err != nil ||
+		!regexp.MustCompile(`Tools image +`+regexp.QuoteMeta(want)+`\n`).MatchString(out.stdout) {
 		t.Errorf("config explain: %v\n%s", out.err, out.stdout)
 	}
 
 	var explained explanation
 
-	if out := invoke(t, config, "config", "explain", "--output", "json"); out.err != nil || json.Unmarshal([]byte(out.stdout), &explained) != nil ||
-		explained.ToolsImage == nil || *explained.ToolsImage != (toolsImageChoice{
-		Image: "example.com/tools:gcp-1", Source: "tools.image of taito.yaml", Variant: "gcp", Reason: "the project uses Google Cloud in kubernetes.context",
-	}) {
+	if out := invoke(
+		t, config, "config", "explain", "--output", "json",
+	); out.err != nil || json.Unmarshal([]byte(out.stdout), &explained) != nil ||
+		explained.ToolsImage == nil ||
+		*explained.ToolsImage != (toolsImageChoice{
+			Image: "example.com/tools:gcp-1", Source: "tools.image of taito.yaml", Variant: "gcp", Reason: "the project uses Google Cloud in kubernetes.context",
+		}) {
 		t.Errorf("config explain JSON: %v\n%s", out.err, out.stdout)
 	}
 
@@ -491,7 +595,13 @@ func TestToolsImageVariant(t *testing.T) {
 	for _, args := range [][]string{{"doctor", "--output", "json"}, {"doctor"}} {
 		var stdout strings.Builder
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &strings.Builder{}, Runner: &processtest.Runner{}, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &strings.Builder{},
+			Runner: &processtest.Runner{},
+			Dir:    directory,
+		}
 
 		if err := run(t.Context(), app, args); err != nil {
 			t.Fatalf("doctor: %v", err)
@@ -501,7 +611,8 @@ func TestToolsImageVariant(t *testing.T) {
 
 		switch {
 		case len(args) == 1:
-			if !regexp.MustCompile(`Tools variant +gcp: the project uses Google Cloud in kubernetes.context\n`).MatchString(stdout.String()) {
+			if !regexp.MustCompile(`Tools variant +gcp: the project uses Google Cloud in kubernetes.context\n`).
+				MatchString(stdout.String()) {
 				t.Errorf("doctor:\n%s", stdout.String())
 			}
 		case json.Unmarshal([]byte(stdout.String()), &report) != nil || report.ToolsImage != "example.com/tools:gcp-1" ||
@@ -513,7 +624,11 @@ func TestToolsImageVariant(t *testing.T) {
 	// tools.variant overrides the choice.
 	out = invoke(t, config+"  variant: all\n", append(scale, "--plan")...)
 
-	if out.err != nil || !strings.Contains(out.stdout, "example.com/tools:all-1 (variant all: tools.variant of taito.yaml)\n") {
+	if out.err != nil ||
+		!strings.Contains(
+			out.stdout,
+			"example.com/tools:all-1 (variant all: tools.variant of taito.yaml)\n",
+		) {
 		t.Errorf("tools.variant: %v\n%s", out.err, out.stdout)
 	}
 
@@ -521,13 +636,21 @@ func TestToolsImageVariant(t *testing.T) {
 	// tools.variant or not.
 	t.Setenv(toolsImageVariable, "local/tools:{variant}")
 
-	if out := invoke(t, project, scale...); out.err != nil || !strings.Contains(out.runner.Text(), " local/tools:gcp ") {
+	if out := invoke(
+		t,
+		project,
+		scale...); out.err != nil ||
+		!strings.Contains(out.runner.Text(), " local/tools:gcp ") {
 		t.Errorf("TAITO_TOOLS_IMAGE with {variant}: %v\n%s", out.err, out.runner.Text())
 	}
 
 	t.Setenv(toolsImageVariable, "local/tools:dev")
 
-	if out := invoke(t, config+"  variant: aws\n", append(scale, "--plan")...); out.err != nil || !strings.Contains(out.stdout, "Tools image    local/tools:dev\n") {
+	if out := invoke(
+		t,
+		config+"  variant: aws\n",
+		append(scale, "--plan")...); out.err != nil ||
+		!strings.Contains(out.stdout, "Tools image    local/tools:dev\n") {
 		t.Errorf("TAITO_TOOLS_IMAGE as it is: %v\n%s", out.err, out.stdout)
 	}
 }
@@ -540,7 +663,8 @@ func TestToolsVariantWithoutProject(t *testing.T) {
 	app := &App{Stderr: &strings.Builder{}}
 	choice, err := app.chooseToolsImage()
 
-	if err != nil || choice != (toolsImageChoice{Image: "tools:base", Source: toolsImageVariable, Variant: "base", Reason: "no project configuration"}) {
+	if err != nil ||
+		choice != (toolsImageChoice{Image: "tools:base", Source: toolsImageVariable, Variant: "base", Reason: "no project configuration"}) {
 		t.Errorf("choice %+v, %v", choice, err)
 	}
 }

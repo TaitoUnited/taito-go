@@ -46,18 +46,23 @@ func (settings *LegacyConfig) validate() error {
 	}
 
 	if settings.Environment != "" && !ValidName(settings.Environment) {
-		problems = append(problems, entry(fmt.Errorf("invalid environment name %q", settings.Environment), "legacy", "environment"))
+		problem := fmt.Errorf("invalid environment name %q", settings.Environment)
+		problems = append(problems, entry(problem, "legacy", "environment"))
 	}
 
 	for _, plugin := range settings.Plugins {
 		if !legacyPlugin.MatchString(plugin) {
-			problems = append(problems, entry(fmt.Errorf("invalid legacy plugin %q", plugin), "legacy", "plugins"))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("invalid legacy plugin %q", plugin), "legacy", "plugins"),
+			)
 		}
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(settings.Variables)) {
 		if !LegacyVariable(name) || strings.ContainsRune(settings.Variables[name], 0) {
-			problems = append(problems, entry(fmt.Errorf("unsupported legacy variable %q", name), "legacy", "variables", name))
+			problem := fmt.Errorf("unsupported legacy variable %q", name)
+			problems = append(problems, entry(problem, "legacy", "variables", name))
 		}
 	}
 
@@ -145,7 +150,10 @@ func (config Effective) BashVariables(environments []string) (map[string]string,
 	// Validation rejects an alias that no db_ALIAS_ setting can name when
 	// taito.yaml has a legacy section. Without one the 1.x commands still
 	// get the databases whose aliases they can name.
-	databases := slices.DeleteFunc(slices.Sorted(maps.Keys(config.Databases)), func(alias string) bool { return !legacyDatabaseAlias(alias) })
+	databases := slices.DeleteFunc(
+		slices.Sorted(maps.Keys(config.Databases)),
+		func(alias string) bool { return !legacyDatabaseAlias(alias) },
+	)
 
 	for _, alias := range databases {
 		for name, value := range config.Databases[alias].legacySettings() {
@@ -188,8 +196,11 @@ func (data config) validateLegacyDatabases() error {
 
 	for _, alias := range slices.Sorted(maps.Keys(data.Databases)) {
 		if ValidName(alias) && !legacyDatabaseAlias(alias) {
-			problems = append(problems, entry(fmt.Errorf("database alias %q cannot contain - or . with a legacy section: "+
-				"the Bash runtime names its settings db_ALIAS_*", alias), "databases", alias))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("database alias %q cannot contain - or . with a legacy section: "+
+					"the Bash runtime names its settings db_ALIAS_*", alias), "databases", alias),
+			)
 		}
 	}
 
@@ -245,7 +256,12 @@ func (db Database) legacySettings() map[string]string {
 		dialect = "pg"
 	}
 
-	settings := map[string]string{"type": dialect, "host": db.Host, "port": strconv.Itoa(db.TCPPort()), "name": db.Name}
+	settings := map[string]string{
+		"type": dialect,
+		"host": db.Host,
+		"port": strconv.Itoa(db.TCPPort()),
+		"name": db.Name,
+	}
 
 	if user := cmp.Or(db.Roles.Default.User, db.User); user != "" {
 		settings["default_username"] = user

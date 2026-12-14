@@ -45,7 +45,10 @@ func runApplies(prefixes []string, suffix string) func(nativeStep) bool {
 			return true
 		}
 
-		return slices.ContainsFunc(prefixes, func(prefix string) bool { return len(step.runCommands(prefix)) > 0 })
+		return slices.ContainsFunc(
+			prefixes,
+			func(prefix string) bool { return len(step.runCommands(prefix)) > 0 },
+		)
 	}
 }
 
@@ -77,7 +80,9 @@ func (step nativeStep) runCommandScript(suffix string) error {
 	step.title()
 	step.println("Running script "+script+":", "")
 
-	return step.bash(`taito::execute_with_ssh_agent "$@"`, append([]string{script}, step.args...)...)
+	return step.bash(
+		`taito::execute_with_ssh_agent "$@"`,
+		append([]string{script}, step.args...)...)
 }
 
 // runBeforeCommand starts the run_bg_for_ commands, runs the run_for_
@@ -99,7 +104,11 @@ func (step nativeStep) runBeforeCommand() error {
 		run.Inherited = step.variables()
 		// Like a background job of a script, it does not read the terminal.
 		background.Go(func() {
-			_ = step.runner.Run(ctx, run, process.IO{Stdout: step.streams.Stdout, Stderr: step.stderr()})
+			_ = step.runner.Run(
+				ctx,
+				run,
+				process.IO{Stdout: step.streams.Stdout, Stderr: step.stderr()},
+			)
 		})
 	}
 

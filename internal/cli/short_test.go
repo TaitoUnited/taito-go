@@ -120,7 +120,14 @@ func TestShortCommands(t *testing.T) {
 		got, translated, err := app.shortCommand(newRoot(app), strings.Fields(test.args))
 
 		if err != nil || !translated || strings.Join(got, " ") != test.want {
-			t.Errorf("%q: %q, %v, %v; want %q", test.args, strings.Join(got, " "), translated, err, test.want)
+			t.Errorf(
+				"%q: %q, %v, %v; want %q",
+				test.args,
+				strings.Join(got, " "),
+				translated,
+				err,
+				test.want,
+			)
 		}
 	}
 }
@@ -156,10 +163,19 @@ func TestShortCommandErrors(t *testing.T) {
 	}
 
 	// Several databases need a name.
-	several := strings.Replace(shortConfig, "environments:", "  reports:\n    dialect: mysql\n    host: 127.0.0.1\n    name: reports\n    user: reports\nenvironments:", 1)
+	several := strings.Replace(
+		shortConfig,
+		"environments:",
+		"  reports:\n    dialect: mysql\n    host: 127.0.0.1\n    name: reports\n    user: reports\nenvironments:",
+		1,
+	)
 	app := shortApp(t, several)
 
-	if _, _, err := app.shortCommand(newRoot(app), []string{"db", "connect:dev"}); err == nil || !strings.Contains(err.Error(), "taito-go db connect:main:dev") {
+	if _, _, err := app.shortCommand(
+		newRoot(app),
+		[]string{"db", "connect:dev"},
+	); err == nil ||
+		!strings.Contains(err.Error(), "taito-go db connect:main:dev") {
 		t.Errorf("db connect with two databases: %v", err)
 	}
 }
@@ -170,7 +186,11 @@ func TestShortCommandsLeaveTheRest(t *testing.T) {
 	for _, args := range []string{"deploy:server", "db details", "db", "db:dev", "env", "zone:a:b", "open client", "compose start", "--help", ""} {
 		app := shortApp(t, shortConfig)
 
-		if got, translated, err := app.shortCommand(newRoot(app), strings.Fields(args)); translated || err != nil {
+		if got, translated, err := app.shortCommand(
+			newRoot(app),
+			strings.Fields(args),
+		); translated ||
+			err != nil {
 			t.Errorf("%q: %q, %v", args, got, err)
 		}
 	}
@@ -181,7 +201,11 @@ func TestShortCommandsLeaveTheRest(t *testing.T) {
 		"no taito.yaml":       {Dir: t.TempDir()},
 		"a broken taito.yaml": shortApp(t, "version: 1\nnope: true\n"),
 	} {
-		if got, translated, err := app.shortCommand(newRoot(app), []string{"start"}); translated || err != nil {
+		if got, translated, err := app.shortCommand(
+			newRoot(app),
+			[]string{"start"},
+		); translated ||
+			err != nil {
 			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
@@ -200,14 +224,26 @@ func TestShortCommandsLeaveTheRest(t *testing.T) {
 
 	app.Dir = nested
 
-	if got, translated, err := app.shortCommand(newRoot(app), []string{"start"}); translated || err != nil {
+	if got, translated, err := app.shortCommand(
+		newRoot(app),
+		[]string{"start"},
+	); translated ||
+		err != nil {
 		t.Errorf("a nearer taito-config.sh: %q, %v", got, err)
 	}
 }
 
 // A project task of a retired 1.x name runs as the task.
 func TestShortRetiredNameRunsATask(t *testing.T) {
-	app := shortApp(t, strings.Replace(shortConfig, "  seed:", "  trouble:\n    command: [./trouble.sh]\n  seed:", 1))
+	app := shortApp(
+		t,
+		strings.Replace(
+			shortConfig,
+			"  seed:",
+			"  trouble:\n    command: [./trouble.sh]\n  seed:",
+			1,
+		),
+	)
 	got, translated, err := app.shortCommand(newRoot(app), []string{"trouble"})
 
 	if !translated || err != nil || strings.Join(got, " ") != "task run trouble" {
@@ -224,24 +260,34 @@ func TestShortCommandRuns(t *testing.T) {
 
 	out = invoke(t, shortConfig, "--plan", "db", "connect:dev")
 
-	if out.err != nil || !strings.Contains(out.stdout, "# Environment    dev") || !strings.Contains(out.stdout, "psql -h 127.0.0.1") {
+	if out.err != nil || !strings.Contains(out.stdout, "# Environment    dev") ||
+		!strings.Contains(out.stdout, "psql -h 127.0.0.1") {
 		t.Fatalf("db connect:dev: %v\n%s", out.err, out.stdout)
 	}
 
-	if out = invoke(t, shortConfig, "--plan", "test:server", "--", "--bail"); out.err != nil || !strings.Contains(out.stdout, "npm run test:server -- --bail") {
+	if out = invoke(
+		t, shortConfig, "--plan", "test:server", "--", "--bail",
+	); out.err != nil || !strings.Contains(out.stdout, "npm run test:server -- --bail") {
 		t.Fatalf("test:server: %v\n%s", out.err, out.stdout)
 	}
 
-	if out = invoke(t, shortConfig, "--plan", "open", "app:dev"); out.err != nil || !strings.Contains(out.stdout, "http://localhost:8080") {
+	if out = invoke(
+		t, shortConfig, "--plan", "open", "app:dev",
+	); out.err != nil || !strings.Contains(out.stdout, "http://localhost:8080") {
 		t.Fatalf("open app:dev: %v\n%s", out.err, out.stdout)
 	}
 
-	if out = invoke(t, shortConfig, "--plan", "secret", "show:dev", "api-key"); out.err != nil || !strings.Contains(out.stdout, "secrets versions access latest --secret=api-key") {
+	if out = invoke(
+		t, shortConfig, "--plan", "secret", "show:dev", "api-key",
+	); out.err != nil ||
+		!strings.Contains(out.stdout, "secrets versions access latest --secret=api-key") {
 		t.Fatalf("secret show:dev: %v\n%s", out.err, out.stdout)
 	}
 
 	// The help of a short command is that of its Go command.
-	if out = invoke(t, shortConfig, "start", "--help"); out.err != nil || !strings.Contains(out.stdout, "Usage: taito-go compose start [SERVICE]") {
+	if out = invoke(
+		t, shortConfig, "start", "--help",
+	); out.err != nil || !strings.Contains(out.stdout, "Usage: taito-go compose start [SERVICE]") {
 		t.Fatalf("start --help: %v\n%s", out.err, out.stdout)
 	}
 
@@ -263,7 +309,9 @@ func TestShortOpen(t *testing.T) {
 	} {
 		app := shortApp(t, shortConfig)
 
-		if got := strings.Join(app.shortOpen(newRoot(app), strings.Fields(test.args)), " "); got != test.want {
+		got := strings.Join(app.shortOpen(newRoot(app), strings.Fields(test.args)), " ")
+
+		if got != test.want {
 			t.Errorf("%q: %q; want %q", test.args, got, test.want)
 		}
 	}
@@ -271,7 +319,9 @@ func TestShortOpen(t *testing.T) {
 	// The compatibility runtime opens the links of a project that it runs.
 	app := shortApp(t, shortConfig+"legacy:\n  plugins: [links-global]\n")
 
-	if got := strings.Join(app.shortOpen(newRoot(app), []string{"open", "app:dev"}), " "); got != "open app:dev" {
+	got := strings.Join(app.shortOpen(newRoot(app), []string{"open", "app:dev"}), " ")
+
+	if got != "open app:dev" {
 		t.Errorf("a legacy section: %q", got)
 	}
 }
@@ -306,12 +356,15 @@ func TestShortCompletion(t *testing.T) {
 
 	out := invoke(t, shortConfig, "-q", "descriptions", "restart")
 
-	if !strings.Contains(out.stdout, "restart:server:dev") || !strings.Contains(out.stdout, "# Short for taito-go kubernetes restart") {
+	if !strings.Contains(out.stdout, "restart:server:dev") ||
+		!strings.Contains(out.stdout, "# Short for taito-go kubernetes restart") {
 		t.Errorf("descriptions: %s", out.stdout)
 	}
 
 	// A project that the compatibility runtime runs gets its own.
-	if out = invoke(t, shortConfig+"legacy:\n  plugins: [docker-compose]\n", "-q", "autocomplete", "restart"); strings.Contains(out.stdout, "restart:server") {
+	if out = invoke(
+		t, shortConfig+"legacy:\n  plugins: [docker-compose]\n", "-q", "autocomplete", "restart",
+	); strings.Contains(out.stdout, "restart:server") {
 		t.Errorf("a legacy section: %s", out.stdout)
 	}
 }
@@ -339,7 +392,8 @@ func TestShortCompletionOfAComposeServer(t *testing.T) {
 
 	out = invoke(t, remoteComposeConfig, "-q", "descriptions", "down")
 
-	if !strings.Contains(out.stdout, "down:prod") || !strings.Contains(out.stdout, "# Short for taito-go compose down") {
+	if !strings.Contains(out.stdout, "down:prod") ||
+		!strings.Contains(out.stdout, "# Short for taito-go compose down") {
 		t.Errorf("descriptions: %s", out.stdout)
 	}
 }
@@ -354,8 +408,11 @@ func TestPreferOwnLauncher(t *testing.T) {
 	path := "/usr/bin" + string(os.PathListSeparator) + "/bin"
 
 	run := func(binary, initial string) string {
-		preferOwnLauncher(func() (string, error) { return binary, nil },
-			func(string) string { return initial }, func(_, value string) error { initial = value; return nil })
+		preferOwnLauncher(
+			func() (string, error) { return binary, nil },
+			func(string) string { return initial },
+			func(_, value string) error { initial = value; return nil },
+		)
 
 		return initial
 	}
@@ -365,7 +422,8 @@ func TestPreferOwnLauncher(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := os.WriteFile(file, nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
+		//nolint:gosec // an executable of the fixture
+		if err := os.WriteFile(file, nil, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}

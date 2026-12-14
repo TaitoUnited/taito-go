@@ -37,11 +37,24 @@ type taskEntry struct {
 }
 
 func (app *App) listTasks(config project.Effective) error {
-	list := taskList{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Tasks: []taskEntry{}}
+	list := taskList{
+		SchemaVersion: 1,
+		ConfigPath:    config.Path,
+		Environment:   config.Environment,
+		Tasks:         []taskEntry{},
+	}
 
 	for _, name := range sortedKeys(config.Tasks) {
 		task := config.Tasks[name]
-		list.Tasks = append(list.Tasks, taskEntry{Name: name, Description: task.Description, Image: task.Image, Sources: task.Sources})
+		list.Tasks = append(
+			list.Tasks,
+			taskEntry{
+				Name:        name,
+				Description: task.Description,
+				Image:       task.Image,
+				Sources:     task.Sources,
+			},
+		)
 	}
 
 	// A terminal tells why the list is empty; a pipe gets nothing.
@@ -194,12 +207,22 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 	task, found := config.Tasks[name]
 
 	if disabled, ok := config.DisabledTasks[name]; ok && !found {
-		return taskPlan{}, fmt.Errorf("task %q is from plugin %s, which is not enabled in %s; it is enabled in %s",
-			name, disabled.Plugin, config.Environment, strings.Join(disabled.Environments, ", "))
+		return taskPlan{}, fmt.Errorf(
+			"task %q is from plugin %s, which is not enabled in %s; it is enabled in %s",
+			name,
+			disabled.Plugin,
+			config.Environment,
+			strings.Join(disabled.Environments, ", "),
+		)
 	}
 
 	if !found {
-		return taskPlan{}, fmt.Errorf("task %q is not defined in %s for %s", name, config.Path, config.Environment)
+		return taskPlan{}, fmt.Errorf(
+			"task %q is not defined in %s for %s",
+			name,
+			config.Path,
+			config.Environment,
+		)
 	}
 
 	command := append(slices.Clone(task.Command), args[1:]...)
@@ -208,8 +231,12 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 		// A relative command stays in the plugin directory, which may be
 		// a fetched copy of the plugin, as the executables of manifests do.
 		if extension.OutsidePlugin(command[0]) {
-			return taskPlan{}, fmt.Errorf("the command %q of task %q is outside the directory of its plugin; ./ paths are relative to %s",
-				command[0], name, filepath.Dir(task.Manifest))
+			return taskPlan{}, fmt.Errorf(
+				"the command %q of task %q is outside the directory of its plugin; ./ paths are relative to %s",
+				command[0],
+				name,
+				filepath.Dir(task.Manifest),
+			)
 		}
 
 		command[0] = filepath.Join(filepath.Dir(task.Manifest), filepath.FromSlash(command[0]))
@@ -218,7 +245,10 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 			relative, err := filepath.Rel(config.Directory, command[0])
 
 			if err != nil || !filepath.IsLocal(relative) {
-				return taskPlan{}, fmt.Errorf("executable for container task %q must be within the project", name)
+				return taskPlan{}, fmt.Errorf(
+					"executable for container task %q must be within the project",
+					name,
+				)
 			}
 
 			command[0] = path.Join("/project", filepath.ToSlash(relative))
@@ -337,7 +367,9 @@ func (plan taskPlan) environment(resolved map[string]string) []string {
 	for _, entry := range base {
 		name, _, _ := strings.Cut(entry, "=")
 
-		if _, replaced := resolved[name]; !replaced && name != "PWD" && name != taskEnvironmentVariable && name != taskProjectVariable {
+		if _, replaced := resolved[name]; !replaced && name != "PWD" &&
+			name != taskEnvironmentVariable &&
+			name != taskProjectVariable {
 			environment = append(environment, entry)
 		}
 	}

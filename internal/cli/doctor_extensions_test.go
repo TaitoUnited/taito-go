@@ -36,7 +36,11 @@ func TestEnabledExtensions(t *testing.T) {
 
 	config := filepath.Join(projectDir, project.LegacyConfigName)
 
-	if err := os.WriteFile(config, []byte("taito_extensions=\"./ext ./missing\"\ntaito_global_extensions=\"${other}\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		config,
+		[]byte("taito_extensions=\"./ext ./missing\"\ntaito_global_extensions=\"${other}\"\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -46,7 +50,11 @@ func TestEnabledExtensions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(global, []byte("taito_global_extensions='~/home-ext ./ext'\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		global,
+		[]byte("taito_global_extensions='~/home-ext ./ext'\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -65,7 +73,10 @@ func TestEnabledExtensions(t *testing.T) {
 		t.Fatalf("legacy %+v", legacy)
 	}
 
-	if !strings.Contains(legacy.summary(), "taito-go extension migrate "+filepath.Join(projectDir, "ext")) {
+	if !strings.Contains(
+		legacy.summary(),
+		"taito-go extension migrate "+filepath.Join(projectDir, "ext"),
+	) {
 		t.Fatalf("summary %q", legacy.summary())
 	}
 
@@ -84,7 +95,15 @@ func TestEnabledExtensions(t *testing.T) {
 
 func TestDownloadedExtensions(t *testing.T) {
 	home := t.TempDir()
-	installed := filepath.Join(home, ".taito", "extensions", "taito-cli-private", "taito-global", "acme", "taito-plugin.yaml")
+	installed := filepath.Join(
+		home,
+		".taito",
+		"extensions",
+		"taito-cli-private",
+		"taito-global",
+		"acme",
+		"taito-plugin.yaml",
+	)
 
 	if err := os.MkdirAll(filepath.Dir(installed), 0o755); err != nil {
 		t.Fatal(err)
@@ -94,7 +113,13 @@ func TestDownloadedExtensions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found := inspectExtension("git@github.com:TaitoUnited/taito-cli-private.git/taito-global", "taito_global_extensions", "user", home, "")
+	found := inspectExtension(
+		"git@github.com:TaitoUnited/taito-cli-private.git/taito-global",
+		"taito_global_extensions",
+		"user",
+		home,
+		"",
+	)
 
 	if found.Problem != "" || len(found.Plugins) != 1 || found.Plugins[0].Name != "acme" {
 		t.Fatalf("found %+v", found)
@@ -110,9 +135,19 @@ func TestDownloadedExtensions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	empty := inspectExtension("git@github.com:acme/empty.git/folder", "taito_extensions", "user", home, "")
+	empty := inspectExtension(
+		"git@github.com:acme/empty.git/folder",
+		"taito_extensions",
+		"user",
+		home,
+		"",
+	)
 
-	if empty.Problem != "" || !strings.HasSuffix(empty.summary(), "): no plugins with handler files or a taito-plugin.yaml") {
+	if empty.Problem != "" ||
+		!strings.HasSuffix(
+			empty.summary(),
+			"): no plugins with handler files or a taito-plugin.yaml",
+		) {
 		t.Fatalf("empty %q", empty.summary())
 	}
 
@@ -126,7 +161,13 @@ func TestDownloadedExtensions(t *testing.T) {
 		{"ext-1.0=https://example.invalid/ext.tar.gz", "taito_extensions", "not found in " + filepath.Join(extensions, "ext-1.0") +
 			"; run 'taito-go extension fetch' to download it"},
 	} {
-		if got := inspectExtension(test.spec, test.variable, "user", home, "").Problem; got != test.want {
+		if got := inspectExtension(
+			test.spec,
+			test.variable,
+			"user",
+			home,
+			"",
+		).Problem; got != test.want {
 			t.Errorf("%s: problem = %q, want %q", test.spec, got, test.want)
 		}
 	}
@@ -189,10 +230,19 @@ func TestConfigValidateChecksExtensionAnchors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, []string{"config", "validate"})
 
-	if code, _ := exitStatus(err); code != 1 || err.Error() != manifest+": "+anchorError || stdout.Len() != 0 {
+	if code, _ := exitStatus(
+		err,
+	); code != 1 || err.Error() != manifest+": "+anchorError ||
+		stdout.Len() != 0 {
 		t.Fatalf("exit %d, error %v, stdout %q", code, err, stdout.String())
 	}
 
@@ -239,10 +289,17 @@ func TestConfigValidateChecksProjectPlugins(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, []string{"config", "validate"})
 
-	if want := manifest + `: steps[0]: no step "secrets.genrate" in the env-apply workflow; did you mean "secrets.generate"?`; err == nil || err.Error() != want {
+	if want := manifest + `: steps[0]: no step "secrets.genrate" in the env-apply workflow; did you mean "secrets.generate"?`; err == nil ||
+		err.Error() != want {
 		t.Fatalf("error %v, want %q", err, want)
 	}
 }
@@ -251,13 +308,23 @@ func TestConfigValidateReportsMissingSettings(t *testing.T) {
 	directory := anchorProject(t)
 	manifest := filepath.Join(directory, "ext", "acme", "taito-plugin.yaml")
 
-	if err := os.WriteFile(manifest, []byte("version: 2\nname: acme\nsettings: {region: {type: string, required: true}}\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		manifest,
+		[]byte("version: 2\nname: acme\nsettings: {region: {type: string, required: true}}\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, []string{"config", "validate"})
 	want := manifest + ": extension acme requires settings region, which taito_plugins cannot give; " +
 		"add it under plugins: in taito.yaml with path: and settings: instead"
@@ -266,7 +333,12 @@ func TestConfigValidateReportsMissingSettings(t *testing.T) {
 		t.Fatalf("error %v, want %q", err, want)
 	}
 
-	if err := run(context.Background(), app, []string{"doctor"}); err != nil || !strings.Contains(stdout.String(), "error: "+want) {
+	if err := run(
+		context.Background(),
+		app,
+		[]string{"doctor"},
+	); err != nil ||
+		!strings.Contains(stdout.String(), "error: "+want) {
 		t.Fatalf("doctor %v:\n%s", err, stdout.String())
 	}
 }

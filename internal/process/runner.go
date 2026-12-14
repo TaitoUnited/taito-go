@@ -79,7 +79,13 @@ func RunAll(ctx context.Context, runner Runner, commands []Command, streams IO) 
 // RunEach is RunAll with a hook that may complete each command just before
 // it runs, for example with secrets that are only resolved when needed. A
 // nil prepare leaves the commands unchanged.
-func RunEach(ctx context.Context, runner Runner, commands []Command, streams IO, prepare func(index int, command *Command) error) error {
+func RunEach(
+	ctx context.Context,
+	runner Runner,
+	commands []Command,
+	streams IO,
+	prepare func(index int, command *Command) error,
+) error {
 	for index, command := range commands {
 		if prepare != nil {
 			if err := prepare(index, &command); err != nil {
@@ -102,13 +108,20 @@ func RunEach(ctx context.Context, runner Runner, commands []Command, streams IO,
 		// A container reads its input eagerly, so only the last command
 		// of a sequence gets input that is not a terminal: an earlier one
 		// would use up what the last one is to read.
-		if container, eager := Use(runner).(Container); eager && index < len(commands)-1 && !IsTerminal(streams.Stdin) && container.Active() {
+		if container, eager := Use(runner).(Container); eager && index < len(commands)-1 &&
+			!IsTerminal(streams.Stdin) &&
+			container.Active() {
 			input.Stdin = nil
 		}
 
 		if err := Use(runner).Run(ctx, command, input); err != nil {
 			if len(commands) > 1 {
-				return &StepError{Index: index + 1, Total: len(commands), Command: command, Err: err}
+				return &StepError{
+					Index:   index + 1,
+					Total:   len(commands),
+					Command: command,
+					Err:     err,
+				}
 			}
 
 			return err
@@ -182,7 +195,13 @@ type StepError struct {
 }
 
 func (err *StepError) Error() string {
-	return fmt.Sprintf("step %d of %d failed (%s): %v", err.Index, err.Total, Summary(err.Command), err.Err)
+	return fmt.Sprintf(
+		"step %d of %d failed (%s): %v",
+		err.Index,
+		err.Total,
+		Summary(err.Command),
+		err.Err,
+	)
 }
 
 func (err *StepError) Unwrap() error { return err.Err }
@@ -312,7 +331,12 @@ func (runner Exec) Output(ctx context.Context, command Command, stderr io.Writer
 
 // supervise starts cmd and waits for it; see the package documentation
 // for how signals and cancellation reach the child.
-func (runner Exec) supervise(ctx context.Context, command Command, cmd *exec.Cmd, captured *bytes.Buffer) error {
+func (runner Exec) supervise(
+	ctx context.Context,
+	command Command,
+	cmd *exec.Cmd,
+	captured *bytes.Buffer,
+) error {
 	if runner.Trace != nil {
 		_ = ui.Write(runner.Trace, ui.Trace(command.String()))
 	}
@@ -463,7 +487,12 @@ func diedOf(err error, sig syscall.Signal) bool {
 }
 
 // result turns the exit of the child into the error of the command.
-func (child *supervised) result(ctx context.Context, command Command, err error, captured *bytes.Buffer) error {
+func (child *supervised) result(
+	ctx context.Context,
+	command Command,
+	err error,
+	captured *bytes.Buffer,
+) error {
 	// The child succeeded; only output that a grandchild wrote after it
 	// exited was cut off.
 	if errors.Is(err, exec.ErrWaitDelay) {

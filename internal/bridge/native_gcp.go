@@ -30,7 +30,10 @@ func (step nativeStep) cancelCloudBuilds() error {
 	}
 
 	zone := step.getenv("taito_zone")
-	step.println("Canceling all previous ongoing builds targeting branch "+step.getenv("taito_branch"), "")
+	step.println(
+		"Canceling all previous ongoing builds targeting branch "+step.getenv("taito_branch"),
+		"",
+	)
 	output, err := step.gcloudOutput("-q", "--project", zone, "builds", "list",
 		"--format=table[no-heading](id)", "--ongoing", "--filter="+step.buildFilter(""))
 
@@ -48,7 +51,10 @@ func (step nativeStep) cancelCloudBuilds() error {
 
 	if len(builds) > 0 {
 		// Builds that have finished meanwhile cannot be cancelled.
-		_, _ = step.output(process.New("", "gcloud", "--project", zone, "builds", "cancel").With(builds...), io.Discard)
+		_, _ = step.output(
+			process.New("", "gcloud", "--project", zone, "builds", "cancel").With(builds...),
+			io.Discard,
+		)
 	}
 
 	step.println("CANCELLED")
@@ -67,7 +73,9 @@ func (step nativeStep) selectBuiltImage() error {
 		return nil
 	}
 
-	step.println("Image tag was not specified. Trying to fetch latest image tag from build history.")
+	step.println(
+		"Image tag was not specified. Trying to fetch latest image tag from build history.",
+	)
 	output, err := step.gcloudOutput("-q", "--project", step.getenv("taito_zone"), "builds", "list",
 		"--sort-by=~createTime", "--format=value(substitutions.COMMIT_SHA)",
 		"--filter="+step.buildFilter("status:SUCCESS AND "))
@@ -97,19 +105,34 @@ func (step nativeStep) guideBuildTrigger() error {
 	}
 
 	provider := cmp.Or(step.getenv("taito_vc_provider"), "GitHub")
-	step.println("", "Connect to repository with these settings if not already connected:", "",
-		"- Source: "+provider, "- Repository: "+repository, "- Region: "+step.getenv("taito_provider_region"), "")
+	step.println(
+		"",
+		"Connect to repository with these settings if not already connected:",
+		"",
+		"- Source: "+provider,
+		"- Repository: "+repository,
+		"- Region: "+step.getenv("taito_provider_region"),
+		"",
+	)
 
 	if fileExists(filepath.Join("scripts", "terraform.yaml")) {
-		step.println("NOTE: Connect only to repository. Do not create trigger, as it will be created",
-			" automatically by Terraform.")
+		step.println(
+			"NOTE: Connect only to repository. Do not create trigger, as it will be created",
+			" automatically by Terraform.",
+		)
 	} else {
-		step.println("Create a new build trigger for the repository with these settings if one",
-			"does not exist already:", "- Name: "+project, "- Event: Push to branch",
-			"- Source repository: "+repository, "- Source branch - Most likely one of these depending on zone:",
-			"    ^(demo|dev|test|uat)$", "    ^(stag|canary|master)$",
+		step.println(
+			"Create a new build trigger for the repository with these settings if one",
+			"does not exist already:",
+			"- Name: "+project,
+			"- Event: Push to branch",
+			"- Source repository: "+repository,
+			"- Source branch - Most likely one of these depending on zone:",
+			"    ^(demo|dev|test|uat)$",
+			"    ^(stag|canary|master)$",
 			"- File type: Cloud Build configuration file (YAML or JSON)",
-			"- Cloud Build configuration file location: /cloudbuild.yaml")
+			"- Cloud Build configuration file location: /cloudbuild.yaml",
+		)
 	}
 
 	step.pause("", "Press enter to open build trigger management")
@@ -124,8 +147,15 @@ func (step nativeStep) guideBuildTrigger() error {
 		return nil
 	}
 
-	step.pause(slices.Concat([]string{""}, sectionHeader("OPTIONAL: Advanced configuration"),
-		[]string{"Note that these steps are optional!", ""}, branchProtectionTip(provider), []string{
+	step.pause(slices.Concat(
+		[]string{""},
+		sectionHeader("OPTIONAL: Advanced configuration"),
+		[]string{
+			"Note that these steps are optional!",
+			"",
+		},
+		branchProtectionTip(provider),
+		[]string{
 			"b) Deploy manually to staging, canary, and production environments", "",
 			"   Set trigger status to 'disabled' after you have created to build",
 			"   trigger for stag/canary/master branches.", "",
@@ -139,7 +169,8 @@ func (step nativeStep) guideBuildTrigger() error {
 			"   - Substitution variables: _TAITO_CI_PHASES=build",
 			"   - Branch (regex): dev", "",
 			"d) Execute CI/CD steps without Taito CLI", "",
-			ciWithoutTaito, "", "Press enter when ready"})...)
+			ciWithoutTaito, "", "Press enter when ready"},
+	)...)
 
 	return nil
 }
@@ -156,7 +187,10 @@ func (step nativeStep) guideBuildTriggerRemoval() error {
 		return nil
 	}
 
-	if !step.confirmed("Remove build trigger of "+step.getenv("taito_project")+" from "+step.getenv("taito_zone"), defaultYes) {
+	if !step.confirmed(
+		"Remove build trigger of "+step.getenv("taito_project")+" from "+step.getenv("taito_zone"),
+		defaultYes,
+	) {
 		return nil
 	}
 
@@ -174,7 +208,15 @@ func (step nativeStep) listMonitoringChannels() error {
 
 	step.println("Google Cloud monitoring channels:")
 
-	return step.gcloud("-q", "--project", step.getenv("taito_zone"), "beta", "monitoring", "channels", "list")
+	return step.gcloud(
+		"-q",
+		"--project",
+		step.getenv("taito_zone"),
+		"beta",
+		"monitoring",
+		"channels",
+		"list",
+	)
 }
 
 // mountBucket mounts the storage bucket with gcsfuse until interrupted.
@@ -199,5 +241,7 @@ func (step nativeStep) mountBucket() error {
 	step.note("NOTE: Press CTRL-C to unmount")
 	step.println("")
 	// The files are owned by root until gcsfuse maps them to the user.
-	return step.run(process.New("", "gcsfuse", "--dir-mode", "777", "--file-mode", "777", bucket, mount))
+	return step.run(
+		process.New("", "gcsfuse", "--dir-mode", "777", "--file-mode", "777", bucket, mount),
+	)
 }

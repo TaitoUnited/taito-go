@@ -30,7 +30,13 @@ type Project struct {
 // DOCKER_CONTEXT, but DOCKER_TLS_VERIFY, with any value but an empty one,
 // and DOCKER_TLS make docker read the certificates of DOCKER_CERT_PATH or
 // ~/.docker, and fail without them, also for an ssh:// host.
-var DockerEndpointVariables = []string{"DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"}
+var DockerEndpointVariables = []string{
+	"DOCKER_HOST",
+	"DOCKER_CONTEXT",
+	"DOCKER_TLS",
+	"DOCKER_TLS_VERIFY",
+	"DOCKER_CERT_PATH",
+}
 
 // Remote reports whether the project runs on the Docker engine of a
 // server.
@@ -73,7 +79,8 @@ func (request Request) validate() error {
 	case "start", "stop", "restart", "status", "down", "clean":
 	case "deploy":
 		for _, service := range request.Services {
-			if service == "" || strings.HasPrefix(service, "-") || strings.ContainsRune(service, 0) {
+			if service == "" || strings.HasPrefix(service, "-") ||
+				strings.ContainsRune(service, 0) {
 				return fmt.Errorf("invalid Compose service %q", service)
 			}
 		}
@@ -125,10 +132,13 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 	if request.Project.Remote() {
 		compose.Args = []string{"--host", request.Project.Host.URL, "compose"}
 		compose.Unset = DockerEndpointVariables
-		compose.Inherited = slices.DeleteFunc(slices.Clone(compose.Inherited), func(entry string) bool {
-			name, _, _ := strings.Cut(entry, "=")
-			return slices.Contains(DockerEndpointVariables, name)
-		})
+		compose.Inherited = slices.DeleteFunc(
+			slices.Clone(compose.Inherited),
+			func(entry string) bool {
+				name, _, _ := strings.Cut(entry, "=")
+				return slices.Contains(DockerEndpointVariables, name)
+			},
+		)
 	}
 
 	if request.Project.Name != "" {
@@ -183,7 +193,10 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 
 		return []process.Command{
 			invocation(append([]string{"pull"}, services...)...),
-			invocation(append([]string{"up", "--detach", "--remove-orphans", "--no-build"}, services...)...),
+			invocation(
+				append(
+					[]string{"up", "--detach", "--remove-orphans", "--no-build"},
+					services...)...),
 		}, nil
 	case "down":
 		if request.RemoveVolumes {
@@ -193,13 +206,21 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		return []process.Command{invocation("down")}, nil
 	case "clean":
 		if request.Service == "" {
-			return []process.Command{invocation("down", "--rmi", "local", "--volumes", "--remove-orphans")}, nil
+			return []process.Command{
+				invocation("down", "--rmi", "local", "--volumes", "--remove-orphans"),
+			}, nil
 		}
 
 		return []process.Command{
 			invocation("stop", request.Service),
 			invocation("rm", "--force", request.Service),
-			invocation("up", "--force-recreate", request.buildOption(true), "--no-start", request.Service),
+			invocation(
+				"up",
+				"--force-recreate",
+				request.buildOption(true),
+				"--no-start",
+				request.Service,
+			),
 			invocation("start", request.Service),
 		}, nil
 	case "run":
@@ -214,7 +235,13 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		}
 
 		// Compose parses --entrypoint as a shell word list.
-		args = append(args, "--entrypoint", process.Quote(request.Command[0]), "--", request.Service)
+		args = append(
+			args,
+			"--entrypoint",
+			process.Quote(request.Command[0]),
+			"--",
+			request.Service,
+		)
 
 		return []process.Command{invocation(append(args, request.Command[1:]...)...)}, nil
 	case "exec":
@@ -228,7 +255,12 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 
 		return []process.Command{invocation(append(args, request.Command...)...)}, nil
 	case "copy-to", "copy-from":
-		paths, err := workload.ContainerCopyArgs(request.Action, request.Service, request.Command, false)
+		paths, err := workload.ContainerCopyArgs(
+			request.Action,
+			request.Service,
+			request.Command,
+			false,
+		)
 
 		if err != nil {
 			return nil, err

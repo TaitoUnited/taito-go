@@ -26,14 +26,26 @@ esac
 		t.Fatal(err)
 	}
 
-	store := ExtensionStore{Command: process.New(dir, provider), Runner: process.Exec{}, Location: "vault/x", Project: "demo", Environment: "dev"}
+	store := ExtensionStore{
+		Command:     process.New(dir, provider),
+		Runner:      process.Exec{},
+		Location:    "vault/x",
+		Project:     "demo",
+		Environment: "dev",
+	}
 	value, err := store.Read(t.Context(), "demo-dev", "db.password", "manual")
 
 	if err != nil || value != "hello" {
 		t.Fatalf("read %q, %v", value, err)
 	}
 
-	if err := store.Write(t.Context(), "demo-dev", "tls.key", "file", []byte{0xff, 0x00}); err != nil {
+	if err := store.Write(
+		t.Context(),
+		"demo-dev",
+		"tls.key",
+		"file",
+		[]byte{0xff, 0x00},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -52,9 +64,18 @@ esac
 		}
 	}
 
-	failing := ExtensionStore{Command: process.New(dir, "/bin/sh", "-c", "echo nope"), Runner: process.Exec{}}
+	failing := ExtensionStore{
+		Command: process.New(dir, "/bin/sh", "-c", "echo nope"),
+		Runner:  process.Exec{},
+	}
 
-	if _, err := failing.Read(t.Context(), "", "a.b", ""); err == nil || !strings.Contains(err.Error(), "invalid response") {
+	if _, err := failing.Read(
+		t.Context(),
+		"",
+		"a.b",
+		"",
+	); err == nil ||
+		!strings.Contains(err.Error(), "invalid response") {
 		t.Fatalf("error %v", err)
 	}
 }

@@ -41,14 +41,25 @@ func queueHostAction(getenv func(string) string, action any) error {
 		return fmt.Errorf("open host request queue: %w", err)
 	}
 
-	_, writeErr := fmt.Fprintf(file, "%s %s '%s'\n", singleQuote(host), HostActionCommand, base64.StdEncoding.EncodeToString(payload))
+	_, writeErr := fmt.Fprintf(
+		file,
+		"%s %s '%s'\n",
+		singleQuote(host),
+		HostActionCommand,
+		base64.StdEncoding.EncodeToString(payload),
+	)
 
 	return errors.Join(writeErr, file.Close())
 }
 
 // RunHostAction implements HostActionCommand: it runs a request that the
 // tools container queued for the host.
-func RunHostAction(ctx context.Context, runner process.Runner, streams process.IO, args []string) error {
+func RunHostAction(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	args []string,
+) error {
 	if len(args) != 1 {
 		return errors.New("expected one encoded host request")
 	}

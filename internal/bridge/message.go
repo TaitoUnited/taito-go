@@ -28,7 +28,11 @@ var messagePrefixes = []struct {
 // is, so that they reach the output unchanged.
 func writeLine(out io.Writer, line string) {
 	for _, message := range messagePrefixes {
-		if rest, found := strings.CutPrefix(line, message.prefix+" "); found && !strings.Contains(line, "\x1b") {
+		if rest, found := strings.CutPrefix(
+			line,
+			message.prefix+" ",
+		); found &&
+			!strings.Contains(line, "\x1b") {
 			_ = ui.Write(out, ui.Note(message.tone, message.prefix, rest))
 			return
 		}

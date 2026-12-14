@@ -22,8 +22,13 @@ func lines(commands []process.Command) string {
 
 func TestPlanIsolatesInitFromCLIArgs(t *testing.T) {
 	deployment := Deployment{
-		Directory: t.TempDir(), State: "state.tfstate",
-		Backend: []string{"-backend-config=bucket=b"}, PlanOptions: []string{"-lock=false"}, ImportState: true,
+		Directory: t.TempDir(),
+		State:     "state.tfstate",
+		Backend: []string{
+			"-backend-config=bucket=b",
+		},
+		PlanOptions: []string{"-lock=false"},
+		ImportState: true,
 	}
 	commands, err := deployment.Commands("plan", []string{"-target=x"})
 
@@ -49,7 +54,12 @@ func TestApplyRunsStateImporter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deployment := Deployment{Directory: directory, State: "s", ApplyOptions: []string{"-auto-approve"}, ImportState: true}
+	deployment := Deployment{
+		Directory:    directory,
+		State:        "s",
+		ApplyOptions: []string{"-auto-approve"},
+		ImportState:  true,
+	}
 	commands, err := deployment.Commands("apply", nil)
 
 	if err != nil {
@@ -101,7 +111,11 @@ func TestDeclaresLocalBackend(t *testing.T) {
 	for content, want := range tests {
 		directory := t.TempDir()
 
-		if err := os.WriteFile(filepath.Join(directory, "main.tf"), []byte(content), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "main.tf"),
+			[]byte(content),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 

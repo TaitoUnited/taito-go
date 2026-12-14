@@ -26,7 +26,9 @@ func (step nativeStep) recreateDatabases() error {
 		service := composeService(step.getenv, database)
 
 		if step.composeNative("clean", nil) {
-			if err := step.runComposeAction(composeAction{Kind: "compose", Action: "clean", Service: service}); err != nil {
+			if err := step.runComposeAction(
+				composeAction{Kind: "compose", Action: "clean", Service: service},
+			); err != nil {
 				return err
 			}
 
@@ -61,7 +63,11 @@ func (step nativeStep) prepareDatabases() error {
 
 	for _, database := range databases {
 		if target := step.getenv("taito_target"); target == "" || database == target {
-			if host := step.databaseSetting(database, "host"); host != "" && !slices.Contains(hosts, host) {
+			if host := step.databaseSetting(
+				database,
+				"host",
+			); host != "" &&
+				!slices.Contains(hosts, host) {
 				hosts = append(hosts, host)
 			}
 		}

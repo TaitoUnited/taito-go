@@ -58,7 +58,9 @@ func TestRandomWords(t *testing.T) {
 
 func TestRandomUUID(t *testing.T) {
 	value, err := Random("uuid", nil)
-	valid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	valid := regexp.MustCompile(
+		`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`,
+	)
 
 	if err != nil || !valid.MatchString(value) {
 		t.Fatalf("UUID = %q, error %v", value, err)

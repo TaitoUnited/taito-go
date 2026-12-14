@@ -62,7 +62,13 @@ const kubeAuthWarning = "-------------------------------------------------------
 // is expected before the cluster exists.
 func (step nativeStep) warnKubeAuth(err error) {
 	if err != nil {
-		step.println("", kubeAuthWarning, "WARNING: Kubernetes authentication failed. Note that Kubernetes",
-			"authentication failure is OK if the Kubernetes cluster does", "not exist yet.", kubeAuthWarning)
+		step.println(
+			"",
+			kubeAuthWarning,
+			"WARNING: Kubernetes authentication failed. Note that Kubernetes",
+			"authentication failure is OK if the Kubernetes cluster does",
+			"not exist yet.",
+			kubeAuthWarning,
+		)
 	}
 }

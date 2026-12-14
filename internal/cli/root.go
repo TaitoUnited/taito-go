@@ -48,7 +48,8 @@ func newRoot(app *App) *cobra.Command {
 	flags.StringVarP(&app.env, "env", "e", "", "select a configured environment; without it, local")
 	flags.StringVarP(&app.output, "output", "o", "text", "output format: text or json")
 	flags.BoolVarP(&app.plan, "plan", "n", false, "show the commands without running them")
-	flags.BoolVarP(&app.verbose, "verbose", "v", false, "print each external command before it runs")
+	flags.BoolVarP(&app.verbose, "verbose", "v", false,
+		"print each external command before it runs")
 	flags.BoolP("quiet", "q", false, "accepted for compatibility with the Bash CLI")
 	_ = flags.MarkHidden("quiet")
 
@@ -56,7 +57,11 @@ func newRoot(app *App) *cobra.Command {
 		app.doctorCommand(),
 		app.extensionCommand(),
 		app.extCommand(),
-		container("config", "Validate, explain, import and migrate taito.yaml", false, app.configCommands()...),
+		container(
+			"config",
+			"Validate, explain, import and migrate taito.yaml",
+			false,
+			app.configCommands()...),
 		app.taskCommand(),
 		app.linksCommand(),
 		app.openCommand(),
@@ -65,12 +70,25 @@ func newRoot(app *App) *cobra.Command {
 		app.kubernetesCommand(),
 		app.deployCommand(),
 		app.environmentCommand(),
-		container("terraform", "Plan or apply a configured Terraform module", true, app.terraformCommand()),
+		container(
+			"terraform",
+			"Plan or apply a configured Terraform module",
+			true,
+			app.terraformCommand(),
+		),
 		app.helmCommand(),
 		app.imageCommand(),
 		app.databaseCommand(),
-		container("secret", "Read and write the secrets of taito.yaml", true, app.secretCommands()...),
-		container("zone", "Apply, check and destroy the shared infrastructure of a zone", true, app.zoneCommands()...),
+		container(
+			"secret",
+			"Read and write the secrets of taito.yaml",
+			true,
+			app.secretCommands()...),
+		container(
+			"zone",
+			"Apply, check and destroy the shared infrastructure of a zone",
+			true,
+			app.zoneCommands()...),
 		app.randomCommand(),
 		app.readmeCommand(),
 		app.versionCommand(),
@@ -127,7 +145,8 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 	}
 
 	// Plans have a JSON form; other output only where the command says so.
-	jsonOutput := cmd.Annotations[annotationJSON] != "" || app.plan && cmd.Annotations[annotationPlan] != ""
+	jsonOutput := cmd.Annotations[annotationJSON] != "" ||
+		app.plan && cmd.Annotations[annotationPlan] != ""
 
 	if app.jsonOutput() && !jsonOutput {
 		return usageErrorf(cmd, "%s does not support --output json", synopsis(cmd))
@@ -164,7 +183,8 @@ func hideUnsupported(root, cmd *cobra.Command) func() {
 	hidden := []bool{plan.Hidden, output.Hidden}
 
 	plan.Hidden = plan.Hidden || cmd.Annotations[annotationPlan] == ""
-	output.Hidden = output.Hidden || cmd.Annotations[annotationPlan] == "" && cmd.Annotations[annotationJSON] == ""
+	output.Hidden = output.Hidden ||
+		cmd.Annotations[annotationPlan] == "" && cmd.Annotations[annotationJSON] == ""
 
 	return func() { plan.Hidden, output.Hidden = hidden[0], hidden[1] }
 }
@@ -291,7 +311,12 @@ func writeRootHelp(out io.Writer, root *cobra.Command) error {
 	help.WriteString("\nExisting Taito commands are available through the Bash launcher.\n")
 	help.WriteString("Run " + rootName + " --legacy-help for the existing command reference.\n")
 
-	return ui.Write(out, ui.Banner{Word: brandWord, Plain: brandName}, ui.Text(""), ui.Help(help.String()))
+	return ui.Write(
+		out,
+		ui.Banner{Word: brandWord, Plain: brandName},
+		ui.Text(""),
+		ui.Help(help.String()),
+	)
 }
 
 // brandName is the name of the program, and brandWord what its banner

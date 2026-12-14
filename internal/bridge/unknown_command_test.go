@@ -46,7 +46,8 @@ func TestPlanOfAnUnknownCommandFails(t *testing.T) {
 		t.Fatalf("writePlan = %v, want exit 1", err)
 	}
 
-	if text := out.String(); !strings.Contains(text, "Unknown command: 'nosuchthing'.") || strings.Contains(text, "Workflow") {
+	if text := out.String(); !strings.Contains(text, "Unknown command: 'nosuchthing'.") ||
+		strings.Contains(text, "Workflow") {
 		t.Fatalf("plan:\n%s", text)
 	}
 
@@ -154,14 +155,16 @@ func TestPlanCountsOnlyLegacyHandlersThatImplementTheCommand(t *testing.T) {
 
 	var status ExitStatus
 
-	if err := run.writePlan(); !errors.As(err, &status) || !strings.Contains(out.String(), "Unknown command") {
+	if err := run.writePlan(); !errors.As(err, &status) ||
+		!strings.Contains(out.String(), "Unknown command") {
 		t.Fatalf("plan with a hook only = %v\n%s", err, out.String())
 	}
 
 	out.Reset()
 	t.Setenv("TAITO_GO_CALL_CHAIN", hook+"\n"+handler+"\ngo:/basic/command.finish")
 
-	if err := run.writePlan(); err != nil || !strings.Contains(out.String(), "legacy extension handler") {
+	if err := run.writePlan(); err != nil ||
+		!strings.Contains(out.String(), "legacy extension handler") {
 		t.Fatalf("plan with a handler = %v\n%s", err, out.String())
 	}
 }

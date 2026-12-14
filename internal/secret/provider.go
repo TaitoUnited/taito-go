@@ -28,10 +28,21 @@ func (client Kubernetes) tool() process.Tool {
 // failure describes a failed kubectl call on a Secret.
 func (client Kubernetes) failure(action, name string, err error) error {
 	if process.StderrContains(err, "(Forbidden)") {
-		return fmt.Errorf("%s Kubernetes Secret %q in namespace %q: permission denied", action, name, client.Scope.Namespace)
+		return fmt.Errorf(
+			"%s Kubernetes Secret %q in namespace %q: permission denied",
+			action,
+			name,
+			client.Scope.Namespace,
+		)
 	}
 
-	return fmt.Errorf("%s Kubernetes Secret %q in namespace %q: %w", action, name, client.Scope.Namespace, err)
+	return fmt.Errorf(
+		"%s Kubernetes Secret %q in namespace %q: %w",
+		action,
+		name,
+		client.Scope.Namespace,
+		err,
+	)
 }
 
 // Read returns the data of a Secret, and whether it exists.
@@ -52,7 +63,12 @@ func (client Kubernetes) Read(ctx context.Context, name string) (map[string][]by
 	}
 
 	if err := json.Unmarshal(output, &secret); err != nil {
-		return nil, false, fmt.Errorf("decode Kubernetes Secret %q in namespace %q: %w", name, client.Scope.Namespace, err)
+		return nil, false, fmt.Errorf(
+			"decode Kubernetes Secret %q in namespace %q: %w",
+			name,
+			client.Scope.Namespace,
+			err,
+		)
 	}
 
 	return secret.Data, true, nil
@@ -77,11 +93,27 @@ func (client Google) tool() process.Tool {
 func (client Google) failure(action, id string, err error) error {
 	switch {
 	case process.StderrContains(err, "PERMISSION_DENIED:"):
-		return fmt.Errorf("%s Secret Manager secret %q in project %q: permission denied", action, id, client.Project)
+		return fmt.Errorf(
+			"%s Secret Manager secret %q in project %q: permission denied",
+			action,
+			id,
+			client.Project,
+		)
 	case process.StderrContains(err, "NOT_FOUND:"):
-		return fmt.Errorf("%s Secret Manager secret %q in project %q: secret not found", action, id, client.Project)
+		return fmt.Errorf(
+			"%s Secret Manager secret %q in project %q: secret not found",
+			action,
+			id,
+			client.Project,
+		)
 	default:
-		return fmt.Errorf("%s Secret Manager secret %q in project %q: %w", action, id, client.Project, err)
+		return fmt.Errorf(
+			"%s Secret Manager secret %q in project %q: %w",
+			action,
+			id,
+			client.Project,
+			err,
+		)
 	}
 }
 
@@ -106,7 +138,12 @@ func (client Google) Read(ctx context.Context, id string) ([]byte, bool, error) 
 	value, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(encoded, "="))
 
 	if err != nil {
-		return nil, false, fmt.Errorf("decode Secret Manager secret %q in project %q: %w", id, client.Project, err)
+		return nil, false, fmt.Errorf(
+			"decode Secret Manager secret %q in project %q: %w",
+			id,
+			client.Project,
+			err,
+		)
 	}
 
 	return value, true, nil
@@ -114,5 +151,7 @@ func (client Google) Read(ctx context.Context, id string) ([]byte, bool, error) 
 
 // ReadCommand returns the gcloud command that Read runs.
 func (client Google) ReadCommand(id string) process.Command {
-	return client.tool().Command("secrets", "versions", "access", "latest", "--secret="+id, "--format=get(payload.data)")
+	return client.tool().Command(
+		"secrets", "versions", "access", "latest", "--secret="+id, "--format=get(payload.data)",
+	)
 }

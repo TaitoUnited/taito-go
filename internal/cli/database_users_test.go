@@ -18,13 +18,23 @@ func invokeWith(t *testing.T, runner *processtest.Runner, config string, args ..
 
 	directory := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -65,16 +75,23 @@ func TestDatabaseUsersCreatesTheUsersAndGrants(t *testing.T) {
 		t.Fatalf("users: %v: %s", out.err, out.runner.Text())
 	}
 
-	if lines := out.runner.Lines(); !strings.Contains(lines[0], "-U postgres") || !strings.Contains(lines[1], "-U demo ") ||
-		strings.Contains(lines[1], "CREATE DATABASE") || !strings.Contains(lines[1], "GRANT CONNECT, TEMPORARY ON DATABASE") {
+	if lines := out.runner.Lines(); !strings.Contains(lines[0], "-U postgres") ||
+		!strings.Contains(lines[1], "-U demo ") ||
+		strings.Contains(lines[1], "CREATE DATABASE") ||
+		!strings.Contains(lines[1], "GRANT CONNECT, TEMPORARY ON DATABASE") {
 		t.Errorf("commands: %s", out.runner.Text())
 	}
 
 	// Outside local a password needs 20 characters.
 	t.Setenv("TAITO_TEST_MANAGER_PASSWORD", "short")
 
-	if out := invoke(t, usersConfig, "database", "users", "--env", "dev", "--yes", "app"); out.err == nil ||
-		!strings.Contains(out.err.Error(), `the password of database user "demo" has 5 characters; give it at least 20`) {
+	if out := invoke(
+		t, usersConfig, "database", "users", "--env", "dev", "--yes", "app",
+	); out.err == nil ||
+		!strings.Contains(
+			out.err.Error(),
+			`the password of database user "demo" has 5 characters; give it at least 20`,
+		) {
 		t.Errorf("short password: %v", out.err)
 	}
 
@@ -84,7 +101,10 @@ func TestDatabaseUsersCreatesTheUsersAndGrants(t *testing.T) {
 	}
 
 	if out := invoke(t, usersConfig, "database", "users", "--yes", "plain"); out.err == nil ||
-		!strings.Contains(out.err.Error(), `database target "plain" has no users for Taito to create`) {
+		!strings.Contains(
+			out.err.Error(),
+			`database target "plain" has no users for Taito to create`,
+		) {
 		t.Errorf("unmanaged: %v", out.err)
 	}
 }
@@ -94,7 +114,18 @@ func TestDatabaseConnectAsAnotherUser(t *testing.T) {
 	t.Setenv("TAITO_TEST_VIEWER_PASSWORD", "viewer-password")
 
 	// The viewer exists already: its connect password applies.
-	out := invoke(t, usersConfig, "database", "connect", "--user", "demo_viewer", "app", "--", "-c", "SELECT 1")
+	out := invoke(
+		t,
+		usersConfig,
+		"database",
+		"connect",
+		"--user",
+		"demo_viewer",
+		"app",
+		"--",
+		"-c",
+		"SELECT 1",
+	)
 
 	if out.err != nil || len(out.runner.Calls) != 1 {
 		t.Fatalf("connect: %v", out.err)
@@ -110,7 +141,8 @@ func TestDatabaseConnectAsAnotherUser(t *testing.T) {
 	// A user without a role connects without a password.
 	out = invoke(t, usersConfig, "database", "connect", "--user", "someone", "app")
 
-	if out.err != nil || len(out.runner.Calls[0].Secrets) != 0 || !strings.Contains(out.runner.Lines()[0], "-U someone") {
+	if out.err != nil || len(out.runner.Calls[0].Secrets) != 0 ||
+		!strings.Contains(out.runner.Lines()[0], "-U someone") {
 		t.Errorf("other user: %v: %s %v", out.err, out.runner.Text(), out.runner.Calls[0].Secrets)
 	}
 
@@ -145,9 +177,13 @@ environments:
 	// In dev and in local the manager connects with its password; create
 	// creates no users.
 	for _, args := range [][]string{{"--env", "dev"}, nil} {
-		out := invoke(t, config, append(append([]string{"database", "create", "--yes"}, args...), "app")...)
+		out := invoke(
+			t,
+			config,
+			append(append([]string{"database", "create", "--yes"}, args...), "app")...)
 
-		if out.err != nil || len(out.runner.Calls) != 1 || !strings.Contains(out.runner.Lines()[0], "-U demo ") ||
+		if out.err != nil || len(out.runner.Calls) != 1 ||
+			!strings.Contains(out.runner.Lines()[0], "-U demo ") ||
 			!slices.Contains(out.runner.Calls[0].Secrets, "PGPASSWORD=manager-password") {
 			t.Errorf("%v: %v: %s", args, out.err, out.runner.Text())
 		}
@@ -165,9 +201,11 @@ environments:
 	for _, args := range [][]string{{"database", "connect", "app"}, {"database", "connect", "--env", "local", "app"}} {
 		out := invoke(t, config, args...)
 
-		if out.err == nil || len(out.runner.Calls) != 0 || !strings.Contains(out.err.Error(),
+		if out.err == nil || len(out.runner.Calls) != 0 || !strings.Contains(
+			out.err.Error(),
 			`database "app" at db.example.com:5432 is remote, which local inherits from the base settings like dev does; `+
-				`give local a database of its own under environments.local.databases, or pass --env dev to reach it`) {
+				`give local a database of its own under environments.local.databases, or pass --env dev to reach it`,
+		) {
 			t.Errorf("%q: %v", args, out.err)
 		}
 	}
@@ -192,13 +230,15 @@ func TestDatabaseKillAndStatusOnMySQL(t *testing.T) {
 
 	out := invokeWith(t, runner, usersConfig, "database", "kill", "--yes", "plain")
 
-	if out.err != nil || len(runner.Calls) != 2 || runner.Calls[1].Arguments[len(runner.Calls[1].Arguments)-1] != "KILL CONNECTION 7; KILL CONNECTION 9" {
+	if out.err != nil || len(runner.Calls) != 2 ||
+		runner.Calls[1].Arguments[len(runner.Calls[1].Arguments)-1] != "KILL CONNECTION 7; KILL CONNECTION 9" {
 		t.Fatalf("kill: %v: %s", out.err, runner.Text())
 	}
 
 	plan := invoke(t, usersConfig, "database", "kill", "--plan", "plain")
 
-	if plan.err != nil || !strings.Contains(plan.stdout, "information_schema.PROCESSLIST") || !strings.Contains(plan.stdout, "KILL CONNECTION SESSION_ID") {
+	if plan.err != nil || !strings.Contains(plan.stdout, "information_schema.PROCESSLIST") ||
+		!strings.Contains(plan.stdout, "KILL CONNECTION SESSION_ID") {
 		t.Errorf("plan: %v: %s", plan.err, plan.stdout)
 	}
 

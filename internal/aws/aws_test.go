@@ -31,7 +31,10 @@ func TestLoginToRegistryPassesThePasswordOnStdin(t *testing.T) {
 	runner := &processtest.Runner{}
 	runner.On("aws", "--region", "r", "ecr", "get-login-password").Returns("s3cret\n")
 
-	if err := (Client{Runner: runner, Region: "r"}).LoginToRegistry(context.Background(), "1.dkr.ecr"); err != nil {
+	if err := (Client{Runner: runner, Region: "r"}).LoginToRegistry(
+		context.Background(),
+		"1.dkr.ecr",
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -46,7 +49,8 @@ func TestLoginToRegistryPassesThePasswordOnStdin(t *testing.T) {
 
 func TestDistributionMatchesAliasesExactly(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("aws", "--region", "r", "--profile", "p", "--output", "json", "cloudfront", "list-distributions").Returns(`{"DistributionList": {"Items": [
+	runner.On("aws", "--region", "r", "--profile", "p", "--output", "json", "cloudfront", "list-distributions").
+		Returns(`{"DistributionList": {"Items": [
 		{"Id": "A", "Aliases": {"Items": ["www.example.com"]}},
 		{"Id": "B", "Aliases": {"Items": ["example.com", "cdn.example.com"]}}
 	]}}`)

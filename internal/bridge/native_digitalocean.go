@@ -31,15 +31,20 @@ func (step nativeStep) doAuthenticate(reset bool) error {
 	}
 
 	if _, err := step.toolOutput("doctl", "account", "get"); err != nil || reset {
-		if err := step.guideBrowser(doTokens, "Provide access keys with proper access rights. Instructions:",
+		if err := step.guideBrowser(
+			doTokens, "Provide access keys with proper access rights. Instructions:",
 			"https://www.digitalocean.com/docs/api/create-personal-access-token/", "",
-			"Press enter to open the Digital Ocean control panel for retrieving the access keys"); err != nil {
+			"Press enter to open the Digital Ocean control panel for retrieving the access keys",
+		); err != nil {
 			return err
 		}
 
 		step.println("", "Note: The inputted API key won't be shown in the terminal.", "")
 
-		if err := os.Remove(filepath.Join(config, "config.yaml")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := os.Remove(
+			filepath.Join(config, "config.yaml"),
+		); err != nil &&
+			!errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 
@@ -51,8 +56,13 @@ func (step nativeStep) doAuthenticate(reset bool) error {
 	}
 
 	if !fileExists(filepath.Join(config, "spaces_secret_key")) || reset {
-		step.println("", "Enter Spaces access and secret key. You can retrieve them from Digital Ocean",
-			"web user interface.", "", "Spaces access id:")
+		step.println(
+			"",
+			"Enter Spaces access and secret key. You can retrieve them from Digital Ocean",
+			"web user interface.",
+			"",
+			"Spaces access id:",
+		)
 		id := step.readLine()
 		step.println("Spaces secret key:")
 		secret := step.readHiddenLine()
@@ -62,12 +72,19 @@ func (step nativeStep) doAuthenticate(reset bool) error {
 		}
 
 		for _, file := range [][2]string{{"spaces_access_id", id}, {"spaces_secret_key", secret}} {
-			if err := os.WriteFile(filepath.Join(config, file[0]), []byte(file[1]+"\n"), 0o600); err != nil {
+			if err := os.WriteFile(
+				filepath.Join(config, file[0]),
+				[]byte(file[1]+"\n"),
+				0o600,
+			); err != nil {
 				return err
 			}
 		}
 	} else {
-		step.println("Spaces secret key already set.", "You can reset it with '"+commandName()+" auth --reset'.")
+		step.println(
+			"Spaces secret key already set.",
+			"You can reset it with '"+commandName()+" auth --reset'.",
+		)
 	}
 
 	if step.getenv("kubernetes_name") != "" {
@@ -78,12 +95,22 @@ func (step nativeStep) doAuthenticate(reset bool) error {
 }
 
 func (step nativeStep) doKubeconfig() error {
-	return step.toolTo("taito_vout", "doctl", "kubernetes", "cluster", "kubeconfig", "save", step.getenv("kubernetes_name"))
+	return step.toolTo(
+		"taito_vout",
+		"doctl",
+		"kubernetes",
+		"cluster",
+		"kubeconfig",
+		"save",
+		step.getenv("kubernetes_name"),
+	)
 }
 
 // doPrepare authenticates for env apply and CI/CD.
 func (step nativeStep) doPrepare() error {
-	if err := step.authenticateForEnvApply(func() error { return step.doAuthenticate(false) }); err != nil {
+	if err := step.authenticateForEnvApply(
+		func() error { return step.doAuthenticate(false) },
+	); err != nil {
 		return err
 	}
 
@@ -94,7 +121,10 @@ func (step nativeStep) doPrepare() error {
 	}
 
 	if key == "" {
-		return step.missingCIVariable("ERROR: DO_API_KEY environment variable not set.", "Configure DO_API_KEY in your CI/CD settings.")
+		return step.missingCIVariable(
+			"ERROR: DO_API_KEY environment variable not set.",
+			"Configure DO_API_KEY in your CI/CD settings.",
+		)
 	}
 
 	// doctl auth init saves the token of DIGITALOCEAN_ACCESS_TOKEN without
@@ -122,15 +152,20 @@ func (step nativeStep) doGuideCICredentials() error {
 		return nil
 	}
 
-	fallback := step.guideSetupDefault("NOTE: You most likely already have configured the DO credentials.")
+	fallback := step.guideSetupDefault(
+		"NOTE: You most likely already have configured the DO credentials.",
+	)
 
 	if !step.confirmed("Configure DO credentials for CI/CD pipeline", fallback) {
 		return nil
 	}
 
-	if err := step.guideBrowser(doTokens, "Your CI/CD requires DO access keys with read & write access.", "",
-		"If you have already configured a DO access token for your CI/CD, you can ignore", "this step.", "",
-		"Press enter to open the DO control panel for retrieving the access tokens"); err != nil {
+	if err := step.guideBrowser(
+		doTokens, "Your CI/CD requires DO access keys with read & write access.", "",
+		"If you have already configured a DO access token for your CI/CD, you can ignore",
+		"this step.", "",
+		"Press enter to open the DO control panel for retrieving the access tokens",
+	); err != nil {
 		return err
 	}
 
@@ -173,7 +208,10 @@ func (step nativeStep) doZonePrepare() error {
 			return err
 		}
 
-		values = append(values, [2]string{"taito_provider_" + name, strings.TrimRight(string(data), "\n")})
+		values = append(
+			values,
+			[2]string{"taito_provider_" + name, strings.TrimRight(string(data), "\n")},
+		)
 	}
 
 	for _, value := range values {
@@ -209,12 +247,15 @@ func (step nativeStep) doZoneClusterCredentials() error {
 const doRegistryConsole = "https://cloud.digitalocean.com/images/container-registry"
 
 func (step nativeStep) doZoneRegistry() error {
-	if step.getenv("kubernetes_name") == "" || !step.confirmed("Create container registry", defaultYes) {
+	if step.getenv("kubernetes_name") == "" ||
+		!step.confirmed("Create container registry", defaultYes) {
 		return nil
 	}
 
-	if err := step.guideBrowser(doRegistryConsole, "", "Create container registry with the Digital Ocean web UI.", "",
-		"Press enter to open the web console at:", doRegistryConsole); err != nil {
+	if err := step.guideBrowser(
+		doRegistryConsole, "", "Create container registry with the Digital Ocean web UI.", "",
+		"Press enter to open the web console at:", doRegistryConsole,
+	); err != nil {
 		return err
 	}
 
@@ -228,12 +269,16 @@ func (step nativeStep) doZoneRegistry() error {
 // doZoneRegistrySecret saves the registry credentials as the default image
 // pull secret.
 func (step nativeStep) doZoneRegistrySecret() error {
-	if step.getenv("kubernetes_name") == "" || !step.confirmed("Save container registry credentials to Kubernetes", defaultYes) {
+	if step.getenv("kubernetes_name") == "" ||
+		!step.confirmed("Save container registry credentials to Kubernetes", defaultYes) {
 		return nil
 	}
 
-	if err := step.guideBrowser(doRegistryConsole, "", "Download registry config for Digital Ocean web UI and save it to the zone",
-		"directory.", "", "Press enter to open the web console at:", doRegistryConsole); err != nil {
+	if err := step.guideBrowser(
+		doRegistryConsole, "",
+		"Download registry config for Digital Ocean web UI and save it to the zone", "directory.",
+		"", "Press enter to open the web console at:", doRegistryConsole,
+	); err != nil {
 		return err
 	}
 
@@ -252,29 +297,46 @@ func (step nativeStep) doZoneRegistrySecret() error {
 
 	step.println("", "Saving container registry credentials to Kubernetes")
 
-	if err := step.kubectl("create", "secret", "generic", "do-registry", "--from-file="+file, "--type=kubernetes.io/dockerconfigjson"); err != nil {
+	if err := step.kubectl(
+		"create", "secret", "generic", "do-registry", "--from-file="+file,
+		"--type=kubernetes.io/dockerconfigjson",
+	); err != nil {
 		return err
 	}
 
 	step.println("", "Setting default image pull secrets")
 
-	return step.kubectl("patch", "serviceaccount", "default", "-p", `{"imagePullSecrets": [{"name": "do-registry"}]}`)
+	return step.kubectl(
+		"patch",
+		"serviceaccount",
+		"default",
+		"-p",
+		`{"imagePullSecrets": [{"name": "do-registry"}]}`,
+	)
 }
 
 func (step nativeStep) doZoneTeamID() error {
-	if step.getenv("kubernetes_name") == "" || !step.confirmed("Set Digital Ocean team id", defaultYes) {
+	if step.getenv("kubernetes_name") == "" ||
+		!step.confirmed("Set Digital Ocean team id", defaultYes) {
 		return nil
 	}
 
 	const databases = "https://cloud.digitalocean.com/databases"
 
-	if err := step.guideBrowser(databases, "", "Press enter to open the web console at:", databases); err != nil {
+	if err := step.guideBrowser(
+		databases, "", "Press enter to open the web console at:", databases,
+	); err != nil {
 		return err
 	}
 
-	step.pause("", "See connection details of one of your databases. Set taito_provider_org_id",
-		"in taito-config.sh to the numeric value shown on the database host url", "(e.g. 123456).", "",
-		"Press enter when done")
+	step.pause(
+		"",
+		"See connection details of one of your databases. Set taito_provider_org_id",
+		"in taito-config.sh to the numeric value shown on the database host url",
+		"(e.g. 123456).",
+		"",
+		"Press enter when done",
+	)
 
 	return nil
 }

@@ -69,11 +69,21 @@ func (step nativeStep) switchEnvironmentBranch() error {
 		return err
 	}
 
-	branch := git.Branch{Source: branchOf(cmp.Or(step.first(), "dev")), Destination: step.getenv("taito_branch"), Environment: true}
+	branch := git.Branch{
+		Source:      branchOf(cmp.Or(step.first(), "dev")),
+		Destination: step.getenv("taito_branch"),
+		Environment: true,
+	}
 
 	switch {
 	case step.ci():
-		return git.Repository{Runner: step.runner, Streams: step.interactiveStreams()}.Checkout(step.ctx, branch)
+		return git.Repository{
+			Runner:  step.runner,
+			Streams: step.interactiveStreams(),
+		}.Checkout(
+			step.ctx,
+			branch,
+		)
 	case step.getenv("taito_go_host_executable") != "" && step.getenv("taito_run_fg") != "":
 		return queueHostAction(step.getenv, branchAction{Kind: "git-branch", Branch: branch})
 	}
@@ -105,7 +115,11 @@ fi
 // mergeEnvironmentBranches fast-forwards the environment branches from the
 // merge source up to the merge destination, along taito_env_merges.
 func (step nativeStep) mergeEnvironmentBranches() error {
-	if err := step.require("taito_env_merge_source", "taito_env_merge_dest", "taito_env_merges"); err != nil {
+	if err := step.require(
+		"taito_env_merge_source",
+		"taito_env_merge_dest",
+		"taito_env_merges",
+	); err != nil {
 		return err
 	}
 
@@ -138,7 +152,8 @@ func (step nativeStep) mergeEnvironmentBranches() error {
 }
 
 func (step nativeStep) mergeEnvironmentBranch(source, dest string, push []string) error {
-	if dest == "master" && !strings.HasSuffix(step.getenv("taito_project"), "-template") && unconfigured() {
+	if dest == "master" && !strings.HasSuffix(step.getenv("taito_project"), "-template") &&
+		unconfigured() {
 		step.println("",
 			"--------------------------------------------------------",
 			"WARNING: This project has not yet been fully configured.",
@@ -146,7 +161,9 @@ func (step nativeStep) mergeEnvironmentBranch(source, dest string, push []string
 			"--------------------------------------------------------")
 	}
 
-	script := "\n  echo -e " + process.Quote(step.getenv("H2s")+"Merging "+source+" -> "+dest+step.getenv("H2e")) + "\n"
+	script := "\n  echo -e " + process.Quote(
+		step.getenv("H2s")+"Merging "+source+" -> "+dest+step.getenv("H2e"),
+	) + "\n"
 
 	if !step.ci() {
 		script += `  (read -t 1 -n 1000 discard || :)
@@ -165,7 +182,17 @@ func (step nativeStep) mergeEnvironmentBranch(source, dest string, push []string
 
 	if step.getenv("taito_ci_provider") == "local" {
 		line := strings.Repeat("-", 70)
-		script += echoLines(line, "TIP: Run '"+commandName()+" ci run:"+strings.Replace(dest, "master", "prod", 1)+"' to execute CI/CD locally.", line, "")
+		script += echoLines(
+			line,
+			"TIP: Run '"+commandName()+" ci run:"+strings.Replace(
+				dest,
+				"master",
+				"prod",
+				1,
+			)+"' to execute CI/CD locally.",
+			line,
+			"",
+		)
 	}
 
 	return step.onHost(script)

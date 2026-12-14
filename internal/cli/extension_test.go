@@ -28,11 +28,22 @@ func TestExtensionMigrate(t *testing.T) {
 	t.Setenv("TAITO_LEGACY_ROOT", filepath.Join("..", ".."))
 	dir := t.TempDir()
 	plugin := filepath.Join(dir, "acme")
-	writeFile(t, filepath.Join(plugin, "env-apply-25"), "#!/bin/bash -e\nexport ACME_TOKEN=x\ntaito::export_database_config\ntaito::call_next \"$@\"\n")
+	writeFile(
+		t,
+		filepath.Join(plugin, "env-apply-25"),
+		"#!/bin/bash -e\nexport ACME_TOKEN=x\ntaito::export_database_config\ntaito::call_next \"$@\"\n",
+	)
 	writeFile(t, filepath.Join(plugin, "vault-login-10"), "#!/bin/bash -e\necho login\n")
-	writeFile(t, filepath.Join(plugin, "vault-login-20"), "#!/bin/bash -e\ntaito::call_next \"$@\"\necho after\n")
-	writeFile(t, filepath.Join(plugin, "hooks", "pre-30"),
-		"#!/bin/bash -e\nif [[ ${taito_command} == env-apply ]]; then taito::confirm; fi\ntaito::call_next \"$@\"\n")
+	writeFile(
+		t,
+		filepath.Join(plugin, "vault-login-20"),
+		"#!/bin/bash -e\ntaito::call_next \"$@\"\necho after\n",
+	)
+	writeFile(
+		t,
+		filepath.Join(plugin, "hooks", "pre-30"),
+		"#!/bin/bash -e\nif [[ ${taito_command} == env-apply ]]; then taito::confirm; fi\ntaito::call_next \"$@\"\n",
+	)
 
 	got := invoke(t, "", "extension", "migrate", dir)
 
@@ -86,55 +97,106 @@ func TestExtensionMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := invoke(t, "", "extension", "migrate", "--write", dir); got.err != nil || !strings.Contains(got.stdout, "no plugins with handler files") {
+	if got := invoke(
+		t, "", "extension", "migrate", "--write", dir,
+	); got.err != nil || !strings.Contains(got.stdout, "no plugins with handler files") {
 		t.Fatalf("second migration: %v\n%s", got.err, got.stdout)
 	}
 }
 
 func TestExtensionRun(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "taito-plugin.yaml"), "version: 2\nname: acme\nsteps:\n  - workflow: env apply\n    name: sync\n    run: [./sync, fixed]\n")
+	writeFile(
+		t,
+		filepath.Join(dir, "taito-plugin.yaml"),
+		"version: 2\nname: acme\nsteps:\n  - workflow: env apply\n    name: sync\n    run: [./sync, fixed]\n",
+	)
 	writeFile(t, filepath.Join(dir, "sync"), `#!/bin/sh
 grep -q '"environment":"dev"' "$TAITO_CONTEXT" || exit 3
 printf '{"type":"value","name":"args","value":"%s"}\n' "$*" >> "$TAITO_OUTPUT"
 `)
-	writeFile(t, filepath.Join(dir, "context.json"), `{"protocol":1,"command":"env-apply","environment":"dev","args":["ignored"]}`)
+	writeFile(
+		t,
+		filepath.Join(dir, "context.json"),
+		`{"protocol":1,"command":"env-apply","environment":"dev","args":["ignored"]}`,
+	)
 
 	// The outputs are JSON lines with or without --output json, as the
 	// help says.
 	for _, options := range [][]string{nil, {"--output", "json"}} {
 		var stdout, stderr bytes.Buffer
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: process.Exec{}, Dir: dir}
-		err := run(t.Context(), app, slices.Concat(options, []string{"extension", "run", "--context", filepath.Join(dir, "context.json"),
-			filepath.Join(dir, "taito-plugin.yaml"), "sync", "one", "--two"}))
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: process.Exec{},
+			Dir:    dir,
+		}
+		err := run(
+			t.Context(),
+			app,
+			slices.Concat(
+				options,
+				[]string{"extension", "run", "--context", filepath.Join(dir, "context.json"),
+					filepath.Join(dir, "taito-plugin.yaml"), "sync", "one", "--two"},
+			),
+		)
 
-		if err != nil || stdout.String() != `{"type":"value","name":"args","value":"fixed one --two"}`+"\n" {
+		if err != nil ||
+			stdout.String() != `{"type":"value","name":"args","value":"fixed one --two"}`+"\n" {
 			t.Fatalf("%q: outputs %q, %v\n%s", options, stdout.String(), err, stderr.String())
 		}
 	}
 
-	if help := invoke(t, "", "extension", "run", "--help"); !strings.Contains(help.stdout, "with or without --output json") {
+	if help := invoke(
+		t, "", "extension", "run", "--help",
+	); !strings.Contains(help.stdout, "with or without --output json") {
 		t.Errorf("help: %s", help.stdout)
 	}
 }
 
 func TestExtensionRunDeclaresTheSecretsOfTheStep(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "taito-plugin.yaml"), "version: 2\nname: acme\nsteps:\n  - workflow: env apply\n    name: sync\n"+
-		"    run: [./sync]\n    secretEnv: [DB_PASSWORD=db.password, TOKEN=api.token]\n")
+	writeFile(
+		t,
+		filepath.Join(dir, "taito-plugin.yaml"),
+		"version: 2\nname: acme\nsteps:\n  - workflow: env apply\n    name: sync\n"+
+			"    run: [./sync]\n    secretEnv: [DB_PASSWORD=db.password, TOKEN=api.token]\n",
+	)
 	writeFile(t, filepath.Join(dir, "sync"), `#!/bin/sh
 grep -q '"secrets":\[{"name":"api.token","variable":"FIXTURE_TOKEN"},{"name":"db.password","variable":"DB_PASSWORD"}\]' "$TAITO_CONTEXT" || exit 3
 printf '{"type":"value","name":"password","value":"%s"}\n' "$DB_PASSWORD" >> "$TAITO_OUTPUT"
 `)
 	// The fixture keeps the secrets that it lists.
-	writeFile(t, filepath.Join(dir, "context.json"), `{"protocol":1,"secrets":[{"name":"api.token","variable":"FIXTURE_TOKEN"}]}`)
+	writeFile(
+		t,
+		filepath.Join(dir, "context.json"),
+		`{"protocol":1,"secrets":[{"name":"api.token","variable":"FIXTURE_TOKEN"}]}`,
+	)
 	t.Setenv("DB_PASSWORD", "s3cret")
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: process.Exec{}, Dir: dir}
-	err := run(t.Context(), app, []string{"extension", "run", "--context", filepath.Join(dir, "context.json"), filepath.Join(dir, "taito-plugin.yaml"), "sync"})
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: process.Exec{},
+		Dir:    dir,
+	}
+	err := run(
+		t.Context(),
+		app,
+		[]string{
+			"extension",
+			"run",
+			"--context",
+			filepath.Join(dir, "context.json"),
+			filepath.Join(dir, "taito-plugin.yaml"),
+			"sync",
+		},
+	)
 
 	if err != nil || stdout.String() != `{"type":"value","name":"password","value":"s3cret"}`+"\n" {
 		t.Fatalf("outputs %q, %v\n%s", stdout.String(), err, stderr.String())
@@ -151,7 +213,9 @@ func TestExtHelpers(t *testing.T) {
 		t.Fatalf("title %q, %v", got.stdout, got.err)
 	}
 
-	if got := invoke(t, "", "ext", "confirm", "--default", "no", "Continue?"); got.err == nil || !strings.Contains(got.stderr, "Continue? [y/N]") {
+	got := invoke(t, "", "ext", "confirm", "--default", "no", "Continue?")
+
+	if got.err == nil || !strings.Contains(got.stderr, "Continue? [y/N]") {
 		t.Fatalf("confirm %v, %q", got.err, got.stderr)
 	}
 
@@ -161,7 +225,9 @@ func TestExtHelpers(t *testing.T) {
 
 	t.Setenv("taito_mode", "ci")
 
-	if got := invoke(t, "", "ext", "open", "https://example.com"); got.err != nil || got.stdout != "https://example.com\n" || len(got.runner.Calls) != 0 {
+	if got := invoke(
+		t, "", "ext", "open", "https://example.com",
+	); got.err != nil || got.stdout != "https://example.com\n" || len(got.runner.Calls) != 0 {
 		t.Fatalf("open in CI %q, %v", got.stdout, got.err)
 	}
 }

@@ -116,7 +116,14 @@ func placeExtension(stages *[3][]planEntry, command string, manifest *extension.
 		step := manifest.Steps[index]
 
 		if !insertAtAnchor(stages, entry, step.After, step.Before, step.Order) {
-			return fmt.Errorf("%s: steps[%d]: %s; see %s --plan %s", manifest.Path, index, missingAnchor(command, step.After+step.Before), commandName(), command)
+			return fmt.Errorf(
+				"%s: steps[%d]: %s; see %s --plan %s",
+				manifest.Path,
+				index,
+				missingAnchor(command, step.After+step.Before),
+				commandName(),
+				command,
+			)
 		}
 	}
 
@@ -124,7 +131,11 @@ func placeExtension(stages *[3][]planEntry, command string, manifest *extension.
 }
 
 // placeExtensionItems places the items of a manifest other than steps.
-func placeExtensionItems(stages *[3][]planEntry, command string, manifest *extension.Manifest) error {
+func placeExtensionItems(
+	stages *[3][]planEntry,
+	command string,
+	manifest *extension.Manifest,
+) error {
 	main := &stages[workflow.Main.Rank()]
 
 	for _, index := range manifest.HooksOf(command) {
@@ -157,7 +168,12 @@ func placeExtensionItems(stages *[3][]planEntry, command string, manifest *exten
 
 	if name, _, ok := manifest.CommandOf(command); ok {
 		if len(*main) > 0 {
-			return fmt.Errorf("%s: command %q is already implemented by %s", manifest.Path, name, (*main)[0].Ref())
+			return fmt.Errorf(
+				"%s: command %q is already implemented by %s",
+				manifest.Path,
+				name,
+				(*main)[0].Ref(),
+			)
 		}
 
 		entry, err := extensionEntry(manifest, "command")
@@ -188,12 +204,20 @@ func placeExtensionItems(stages *[3][]planEntry, command string, manifest *exten
 // their manifest order. Without the anchor in the workflow, a step with an
 // order is placed by it; other steps run after the main steps. It reports
 // false for a step whose anchor is missing and that has no order.
-func insertAtAnchor(stages *[3][]planEntry, entry planEntry, after, before string, order *int) bool {
+func insertAtAnchor(
+	stages *[3][]planEntry,
+	entry planEntry,
+	after, before string,
+	order *int,
+) bool {
 	anchor := after + before
 
 	for rank := range stages {
 		stage := &stages[rank]
-		matches := slices.IndexFunc(*stage, func(candidate planEntry) bool { return anchor != "" && anchorMatches(candidate, anchor) })
+		matches := slices.IndexFunc(
+			*stage,
+			func(candidate planEntry) bool { return anchor != "" && anchorMatches(candidate, anchor) },
+		)
 
 		if matches < 0 {
 			continue
@@ -236,9 +260,13 @@ func insertAtAnchor(stages *[3][]planEntry, entry planEntry, after, before strin
 // insertByOrder puts an entry after the entries of a sorted stage whose
 // order is the same or lower.
 func insertByOrder(stage *[]planEntry, entry planEntry) {
-	position, _ := slices.BinarySearchFunc(*stage, entry.Order, func(candidate planEntry, order int) int {
-		return cmp.Compare(candidate.Order, order+1)
-	})
+	position, _ := slices.BinarySearchFunc(
+		*stage,
+		entry.Order,
+		func(candidate planEntry, order int) int {
+			return cmp.Compare(candidate.Order, order+1)
+		},
+	)
 	*stage = slices.Insert(*stage, position, entry)
 }
 
@@ -255,7 +283,14 @@ func extensionEntry(manifest *extension.Manifest, item string) (planEntry, error
 		name, _, _ := strings.Cut(rest, "/")
 
 		for _, added := range extensionSecretSteps(manifest, name) {
-			if entry := providerEntry(manifest, name, added); entry.Path == extensionRef(manifest, item) {
+			if entry := providerEntry(
+				manifest,
+				name,
+				added,
+			); entry.Path == extensionRef(
+				manifest,
+				item,
+			) {
 				return entry, nil
 			}
 		}
@@ -288,7 +323,11 @@ func extensionEntry(manifest *extension.Manifest, item string) (planEntry, error
 			_, command, ok := manifest.CommandOf(run.getenv("taito_command"))
 
 			if !ok {
-				return fmt.Errorf("%s does not implement command %s", manifest.Path, run.getenv("taito_command"))
+				return fmt.Errorf(
+					"%s does not implement command %s",
+					manifest.Path,
+					run.getenv("taito_command"),
+				)
 			}
 
 			return run.runExtension(manifest, step.Name, command.Executable)
@@ -297,7 +336,10 @@ func extensionEntry(manifest *extension.Manifest, item string) (planEntry, error
 		spec := manifest.Steps[index]
 		step.Name, step.Order = spec.StepName(), unanchoredOrder
 		step.When = func(run nativeStep) bool { return spec.When.Applies(run.getenv("taito_env")) }
-		step.Plan = extensionPlan(manifest, func(nativeStep) extension.Executable { return spec.Executable })
+		step.Plan = extensionPlan(
+			manifest,
+			func(nativeStep) extension.Executable { return spec.Executable },
+		)
 		step.Run = func(run nativeStep) error { return run.runExtension(manifest, step.Name, spec.Executable) }
 	case kind == "hooks" && index >= 0 && index < len(manifest.Hooks):
 		hook := manifest.Hooks[index]
@@ -321,7 +363,10 @@ func extensionEntry(manifest *extension.Manifest, item string) (planEntry, error
 		}
 
 		step.Name = "hook." + filepath.Base(hook.Run[0])
-		step.Plan = extensionPlan(manifest, func(nativeStep) extension.Executable { return hook.Executable })
+		step.Plan = extensionPlan(
+			manifest,
+			func(nativeStep) extension.Executable { return hook.Executable },
+		)
 		step.Run = func(run nativeStep) error { return run.runExtension(manifest, step.Name, hook.Executable) }
 	default:
 		return planEntry{}, fmt.Errorf("unknown extension item %s of %s", item, manifest.Path)
@@ -329,7 +374,14 @@ func extensionEntry(manifest *extension.Manifest, item string) (planEntry, error
 
 	ref := extensionRef(manifest, item)
 
-	return planEntry{Step: &step, Path: ref, Plugin: plugin, Phase: step.Phase, Order: step.Order, Key: ref}, nil
+	return planEntry{
+		Step:   &step,
+		Path:   ref,
+		Plugin: plugin,
+		Phase:  step.Phase,
+		Order:  step.Order,
+		Key:    ref,
+	}, nil
 }
 
 // resolveExtension resolves a reference to an extension item.
@@ -400,7 +452,10 @@ func BuiltinAnchors(plugins, command string) ([]extension.Anchor, error) {
 	anchors := make([]extension.Anchor, len(entries))
 
 	for index, entry := range entries {
-		anchors[index] = extension.Anchor{Ref: entry.Plugin + "/" + entryName(entry), Order: entry.Order}
+		anchors[index] = extension.Anchor{
+			Ref:   entry.Plugin + "/" + entryName(entry),
+			Order: entry.Order,
+		}
 	}
 
 	return anchors, nil

@@ -47,7 +47,10 @@ type Session struct {
 
 // Invocation prepares an item. Without values, as for plans, the secrets
 // of secretEnv are variables without a value, which plans show as ***.
-func (session *Session) Invocation(item Item, values map[string]string) (extension.Invocation, error) {
+func (session *Session) Invocation(
+	item Item,
+	values map[string]string,
+) (extension.Invocation, error) {
 	config := session.Config
 	manifest := item.Plugin.Manifest
 	line := item.Executable.Run
@@ -69,11 +72,17 @@ func (session *Session) Invocation(item Item, values map[string]string) (extensi
 	}
 
 	invocation := ext.Invocation{
-		Extension: item.Plugin.Name(), Command: extension.CommandName(session.Command), Step: item.Name,
-		Args: slices.Clone(session.Args), Environment: config.Environment, ProjectRoot: config.Directory,
-		Options:  ext.Options{Verbose: session.Verbose, CI: session.CI},
-		Values:   maps.Clone(session.values),
-		Settings: item.Plugin.Settings,
+		Extension: item.Plugin.Name(),
+		Command:   extension.CommandName(session.Command),
+		Step:      item.Name,
+		Args: slices.Clone(
+			session.Args,
+		),
+		Environment: config.Environment,
+		ProjectRoot: config.Directory,
+		Options:     ext.Options{Verbose: session.Verbose, CI: session.CI},
+		Values:      maps.Clone(session.values),
+		Settings:    item.Plugin.Settings,
 	}
 
 	if invocation.Args == nil {
@@ -88,10 +97,18 @@ func (session *Session) Invocation(item Item, values map[string]string) (extensi
 
 	for _, pair := range item.Executable.SecretEnvPairs() {
 		variable, name := pair[0], pair[1]
-		index := slices.IndexFunc(invocation.Secrets, func(secret ext.Secret) bool { return secret.Name == name })
+		index := slices.IndexFunc(
+			invocation.Secrets,
+			func(secret ext.Secret) bool { return secret.Name == name },
+		)
 
 		if index < 0 {
-			return extension.Invocation{}, fmt.Errorf("%s: %s: %w", manifest.Path, item.Name, extprotocol.UnknownSecretError(name))
+			return extension.Invocation{}, fmt.Errorf(
+				"%s: %s: %w",
+				manifest.Path,
+				item.Name,
+				extprotocol.UnknownSecretError(name),
+			)
 		}
 
 		invocation.Secrets[index].Variable = cmp.Or(invocation.Secrets[index].Variable, variable)
@@ -135,8 +152,15 @@ func Databases(config project.Effective) []ext.Database {
 		}
 
 		databases = append(databases, ext.Database{
-			Target: alias, Type: db.Dialect, Name: db.Name, Host: host, Port: strconv.Itoa(port),
-			User: app, PasswordSecret: appSecret, ManagerUser: manager, ManagerPasswordSecret: managerSecret,
+			Target:                alias,
+			Type:                  db.Dialect,
+			Name:                  db.Name,
+			Host:                  host,
+			Port:                  strconv.Itoa(port),
+			User:                  app,
+			PasswordSecret:        appSecret,
+			ManagerUser:           manager,
+			ManagerPasswordSecret: managerSecret,
 		})
 	}
 
@@ -199,11 +223,22 @@ func (session *Session) secretValues(ctx context.Context, item Item) (map[string
 		}
 
 		if _, declared := session.Config.Secrets[name]; !declared {
-			return nil, fmt.Errorf("%s: %s: %w", item.Plugin.Manifest.Path, item.Name, extprotocol.UnknownSecretError(name))
+			return nil, fmt.Errorf(
+				"%s: %s: %w",
+				item.Plugin.Manifest.Path,
+				item.Name,
+				extprotocol.UnknownSecretError(name),
+			)
 		}
 
 		if session.ReadSecret == nil {
-			return nil, fmt.Errorf("%s: %s: secret %q: %w", item.Plugin.Manifest.Path, item.Name, name, ext.ErrSecretNotFetched)
+			return nil, fmt.Errorf(
+				"%s: %s: secret %q: %w",
+				item.Plugin.Manifest.Path,
+				item.Name,
+				name,
+				ext.ErrSecretNotFetched,
+			)
 		}
 
 		value, err := session.ReadSecret(ctx, name)
@@ -239,7 +274,12 @@ func (session *Session) Describe(ctx context.Context, item Item) string {
 		return err.Error()
 	}
 
-	return extension.Describe(ctx, session.Runner, invocation, append(item.Plugin.Manifest.Resolve(item.Executable.Plan), session.Args...))
+	return extension.Describe(
+		ctx,
+		session.Runner,
+		invocation,
+		append(item.Plugin.Manifest.Resolve(item.Executable.Plan), session.Args...),
+	)
 }
 
 // Pending is an item whose command is prepared to run in a sequence of
@@ -336,15 +376,32 @@ func (session *Session) apply(ctx context.Context, item Item, outputs []ext.Outp
 			session.values[item.Plugin.Name()+"."+output.Name] = output.Value
 		case ext.OutputSecret:
 			if _, declared := session.Config.Secrets[output.Name]; !declared {
-				return fmt.Errorf("%s: %s: %w", item.Plugin.Manifest.Path, item.Name, extprotocol.UnknownSecretError(output.Name))
+				return fmt.Errorf(
+					"%s: %s: %w",
+					item.Plugin.Manifest.Path,
+					item.Name,
+					extprotocol.UnknownSecretError(output.Name),
+				)
 			}
 
 			if session.WriteSecret == nil {
-				return fmt.Errorf("%s: %s: cannot store secret %q in %s", item.Plugin.Manifest.Path, item.Name, output.Name, session.Command)
+				return fmt.Errorf(
+					"%s: %s: cannot store secret %q in %s",
+					item.Plugin.Manifest.Path,
+					item.Name,
+					output.Name,
+					session.Command,
+				)
 			}
 
 			if err := session.WriteSecret(ctx, output.Name, []byte(output.Value)); err != nil {
-				return fmt.Errorf("%s: %s: store secret %q: %w", item.Plugin.Manifest.Path, item.Name, output.Name, err)
+				return fmt.Errorf(
+					"%s: %s: store secret %q: %w",
+					item.Plugin.Manifest.Path,
+					item.Name,
+					output.Name,
+					err,
+				)
 			}
 		case ext.OutputStop:
 			stop = true

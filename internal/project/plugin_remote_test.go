@@ -47,7 +47,8 @@ func TestRemotePlugins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if unfetched := file.Unfetched(); len(unfetched) != 2 || unfetched[0].Ref != "v1" || unfetched[1].Kind != remote.Archive {
+	if unfetched := file.Unfetched(); len(unfetched) != 2 || unfetched[0].Ref != "v1" ||
+		unfetched[1].Kind != remote.Archive {
 		t.Errorf("Unfetched() = %+v", unfetched)
 	}
 
@@ -76,7 +77,8 @@ func TestRemotePlugins(t *testing.T) {
 
 	want := map[string]any{"region": "eu", "replicas": 3, "debug": false, "zones": []string{"a"}}
 
-	if len(config.Plugins) != 2 || !reflect.DeepEqual(config.Plugins[0].Settings, want) || len(located) != 2 {
+	if len(config.Plugins) != 2 || !reflect.DeepEqual(config.Plugins[0].Settings, want) ||
+		len(located) != 2 {
 		t.Errorf("plugins %#v, located %v", config.Plugins, located)
 	}
 
@@ -89,7 +91,8 @@ func TestRemotePlugins(t *testing.T) {
 		return "", errors.New("fetch failed")
 	}})
 
-	if err == nil || !strings.Contains(err.Error(), "taito.yaml:3") || !strings.Contains(err.Error(), "fetch failed") {
+	if err == nil || !strings.Contains(err.Error(), "taito.yaml:3") ||
+		!strings.Contains(err.Error(), "fetch failed") {
 		t.Errorf("LoadFileWith = %v", err)
 	}
 }
@@ -98,18 +101,30 @@ func TestRemotePluginSources(t *testing.T) {
 	root := writeProject(t, map[string]string{ConfigName: remoteConfig})
 	sources, err := PluginSources(filepath.Join(root, ConfigName))
 
-	if err != nil || len(sources) != 2 || sources[0].Subdir != "acme" || sources[1].Kind != remote.Archive {
+	if err != nil || len(sources) != 2 || sources[0].Subdir != "acme" ||
+		sources[1].Kind != remote.Archive {
 		t.Fatalf("PluginSources = %+v, %v", sources, err)
 	}
 
-	root = writeProject(t, map[string]string{ConfigName: "version: 1\nplugins:\n  - git+https://example.com/org/p.git\n  - local.yaml\n"})
+	root = writeProject(
+		t,
+		map[string]string{
+			ConfigName: "version: 1\nplugins:\n  - git+https://example.com/org/p.git\n  - local.yaml\n",
+		},
+	)
 
-	if _, err := PluginSources(filepath.Join(root, ConfigName)); err == nil || !strings.Contains(err.Error(), "taito.yaml:3") ||
+	if _, err := PluginSources(
+		filepath.Join(root, ConfigName),
+	); err == nil ||
+		!strings.Contains(err.Error(), "taito.yaml:3") ||
 		!strings.Contains(err.Error(), "#REF[:SUBDIR]") {
 		t.Errorf("PluginSources of an unpinned source = %v", err)
 	}
 
-	if _, err := LoadFile(filepath.Join(root, ConfigName)); err == nil || !strings.Contains(err.Error(), "pin a tag, branch or commit") {
+	if _, err := LoadFile(
+		filepath.Join(root, ConfigName),
+	); err == nil ||
+		!strings.Contains(err.Error(), "pin a tag, branch or commit") {
 		t.Errorf("LoadFile of an unpinned source = %v", err)
 	}
 }

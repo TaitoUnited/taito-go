@@ -22,7 +22,9 @@ type CloudSQLProxy struct {
 
 func (proxy CloudSQLProxy) Command() (process.Command, error) {
 	if proxy.Project == "" || proxy.Region == "" || proxy.Instance == "" {
-		return process.Command{}, fmt.Errorf("configure a project, region, and instance for the Cloud SQL proxy")
+		return process.Command{}, fmt.Errorf(
+			"configure a project, region, and instance for the Cloud SQL proxy",
+		)
 	}
 
 	port, err := workload.ParseTCPPort(proxy.Port)

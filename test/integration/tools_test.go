@@ -104,7 +104,12 @@ const backendHost = "backend"
 //
 // Tools reach the backend over the network rather than through 127.0.0.1,
 // which the PostgreSQL image trusts without a password.
-func startBackend(t *testing.T, image string, options, command []string, ready ...string) (network, container string) {
+func startBackend(
+	t *testing.T,
+	image string,
+	options, command []string,
+	ready ...string,
+) (network, container string) {
 	t.Helper()
 
 	container = fmt.Sprintf("taito-integration-%d-%d", os.Getpid(), time.Now().UnixNano())
@@ -134,7 +139,12 @@ func startBackend(t *testing.T, image string, options, command []string, ready .
 		}
 
 		if time.Now().After(deadline) {
-			t.Fatalf("container %s (%s) is not ready:\n%s", container, image, docker(t, "logs", "--tail", "30", container))
+			t.Fatalf(
+				"container %s (%s) is not ready:\n%s",
+				container,
+				image,
+				docker(t, "logs", "--tail", "30", container),
+			)
 		}
 
 		time.Sleep(500 * time.Millisecond)
@@ -276,7 +286,12 @@ func (p *project) dockerClient() {
 		p.t.Fatal(err)
 	}
 
-	listed := docker(p.t, "info", "--format", `{{range .ClientInfo.Plugins}}{{.Name}}={{.Path}}{{"\n"}}{{end}}`)
+	listed := docker(
+		p.t,
+		"info",
+		"--format",
+		`{{range .ClientInfo.Plugins}}{{.Name}}={{.Path}}{{"\n"}}{{end}}`,
+	)
 
 	for _, line := range strings.Fields(listed) {
 		name, path, _ := strings.Cut(line, "=")
@@ -291,7 +306,12 @@ func (p *project) dockerClient() {
 	}
 
 	p.setenv("DOCKER_CONFIG", config)
-	p.setenv("DOCKER_HOST", strings.TrimSpace(docker(p.t, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")))
+	p.setenv(
+		"DOCKER_HOST",
+		strings.TrimSpace(
+			docker(p.t, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"),
+		),
+	)
 }
 
 type result struct {
@@ -333,7 +353,13 @@ func (p *project) taito(stdin string, args ...string) result {
 	}
 
 	// Tools such as Terraform colour their output even without a terminal.
-	out.stdout, out.stderr = ansi.ReplaceAllString(stdout.String(), ""), ansi.ReplaceAllString(stderr.String(), "")
+	out.stdout, out.stderr = ansi.ReplaceAllString(
+		stdout.String(),
+		"",
+	), ansi.ReplaceAllString(
+		stderr.String(),
+		"",
+	)
 
 	return out
 }
@@ -345,7 +371,13 @@ func (p *project) ok(stdin string, args ...string) string {
 	out := p.taito(stdin, args...)
 
 	if out.code != 0 {
-		p.t.Fatalf("taito %s: exit status %d\nstdout: %s\nstderr: %s", strings.Join(args, " "), out.code, out.stdout, out.stderr)
+		p.t.Fatalf(
+			"taito %s: exit status %d\nstdout: %s\nstderr: %s",
+			strings.Join(args, " "),
+			out.code,
+			out.stdout,
+			out.stderr,
+		)
 	}
 
 	return out.stdout
@@ -386,7 +418,12 @@ type running struct {
 func (p *project) start(args ...string) *running {
 	p.t.Helper()
 
-	r := &running{t: p.t, name: "taito " + strings.Join(args, " "), cmd: p.command(args...), done: make(chan struct{})}
+	r := &running{
+		t:    p.t,
+		name: "taito " + strings.Join(args, " "),
+		cmd:  p.command(args...),
+		done: make(chan struct{}),
+	}
 	r.cmd.Stdout, r.cmd.Stderr = &r.stdout, &r.stderr
 	r.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
@@ -447,7 +484,11 @@ func (r *running) interrupt() result {
 		r.t.Fatalf("%s did not stop after an interrupt\n%s", r.name, r.report())
 	}
 
-	return result{stdout: r.stdout.String(), stderr: r.stderr.String(), code: r.cmd.ProcessState.ExitCode()}
+	return result{
+		stdout: r.stdout.String(),
+		stderr: r.stderr.String(),
+		code:   r.cmd.ProcessState.ExitCode(),
+	}
 }
 
 // ownedByUser reports whether a file belongs to the user of the test.
@@ -462,7 +503,10 @@ func ownedByUser(info os.FileInfo) bool {
 func publishedPort(t *testing.T, container, port string) string {
 	t.Helper()
 
-	_, published, found := strings.Cut(strings.TrimSpace(strings.Split(docker(t, "port", container, port), "\n")[0]), ":")
+	_, published, found := strings.Cut(
+		strings.TrimSpace(strings.Split(docker(t, "port", container, port), "\n")[0]),
+		":",
+	)
 
 	if !found {
 		t.Fatalf("container %s publishes no port %s", container, port)

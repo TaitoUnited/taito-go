@@ -37,7 +37,11 @@ func TestStepsStopOnHangup(t *testing.T) {
 }
 
 func TestParseOutputs(t *testing.T) {
-	outputs, err := ParseOutputs(strings.NewReader("{\"type\":\"value\",\"name\":\"a\",\"value\":\"1\"}\n\n{\"type\":\"stop\",\"added\":1}"))
+	outputs, err := ParseOutputs(
+		strings.NewReader(
+			"{\"type\":\"value\",\"name\":\"a\",\"value\":\"1\"}\n\n{\"type\":\"stop\",\"added\":1}",
+		),
+	)
 
 	if err != nil || len(outputs) != 2 || outputs[0].Value != "1" || outputs[1].Type != OutputStop {
 		t.Fatalf("outputs %+v, %v", outputs, err)
@@ -53,7 +57,11 @@ func TestParseOutputs(t *testing.T) {
 func TestReadContext(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "context.json")
 
-	if err := os.WriteFile(path, []byte(`{"protocol":1,"command":"env-apply","args":["a"],"options":{"ci":true},"added":1}`), 0o600); err != nil {
+	if err := os.WriteFile(
+		path,
+		[]byte(`{"protocol":1,"command":"env-apply","args":["a"],"options":{"ci":true},"added":1}`),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -61,7 +69,8 @@ func TestReadContext(t *testing.T) {
 
 	invocation, err := ReadContext()
 
-	if err != nil || invocation.Command != "env-apply" || !invocation.Options.CI || invocation.Args[0] != "a" {
+	if err != nil || invocation.Command != "env-apply" || !invocation.Options.CI ||
+		invocation.Args[0] != "a" {
 		t.Fatalf("invocation %+v, %v", invocation, err)
 	}
 
@@ -76,9 +85,19 @@ func TestReadContext(t *testing.T) {
 
 func TestRunWritesAndClosesTheOutputFile(t *testing.T) {
 	directory := t.TempDir()
-	contextFile, outputFile := filepath.Join(directory, "context.json"), filepath.Join(directory, "output.jsonl")
+	contextFile, outputFile := filepath.Join(
+		directory,
+		"context.json",
+	), filepath.Join(
+		directory,
+		"output.jsonl",
+	)
 
-	if err := os.WriteFile(contextFile, []byte(`{"protocol":1,"environment":"dev"}`), 0o600); err != nil {
+	if err := os.WriteFile(
+		contextFile,
+		[]byte(`{"protocol":1,"environment":"dev"}`),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,16 +106,23 @@ func TestRunWritesAndClosesTheOutputFile(t *testing.T) {
 
 	var writer *Writer
 
-	err := run(context.Background(), func(_ context.Context, invocation *Invocation, out *Writer) error {
-		writer = out
-		return out.Value("env", invocation.Environment)
-	})
+	err := run(
+		context.Background(),
+		func(_ context.Context, invocation *Invocation, out *Writer) error {
+			writer = out
+			return out.Value("env", invocation.Environment)
+		},
+	)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if data, _ := os.ReadFile(outputFile); string(data) != `{"type":"value","name":"env","value":"dev"}`+"\n" {
+	if data, _ := os.ReadFile(
+		outputFile,
+	); string(
+		data,
+	) != `{"type":"value","name":"env","value":"dev"}`+"\n" {
 		t.Fatalf("output %q", data)
 	}
 
@@ -140,7 +166,13 @@ func TestSecretStoreProtocol(t *testing.T) {
 
 		var out bytes.Buffer
 
-		if err := handleSecretStore(context.Background(), store, operation, strings.NewReader(request), &out); err != nil {
+		if err := handleSecretStore(
+			context.Background(),
+			store,
+			operation,
+			strings.NewReader(request),
+			&out,
+		); err != nil {
 			t.Fatal(err)
 		}
 
@@ -159,11 +191,16 @@ func TestSecretStoreProtocol(t *testing.T) {
 		t.Fatalf("read: %s", got)
 	}
 
-	if got := call(OperationWrite, `{"name":"bin","value":"/w==","encoding":"base64"}`); got != `{"found":true}` || !bytes.Equal(store["bin"], []byte{0xff}) {
+	got := call(OperationWrite, `{"name":"bin","value":"/w==","encoding":"base64"}`)
+
+	if got != `{"found":true}` || !bytes.Equal(store["bin"], []byte{0xff}) {
 		t.Fatalf("write binary: %s, %q", got, store["bin"])
 	}
 
-	if got := call(OperationRead, `{"name":"bin"}`); got != `{"value":"/w==","encoding":"base64","found":true}` {
+	if got := call(
+		OperationRead,
+		`{"name":"bin"}`,
+	); got != `{"value":"/w==","encoding":"base64","found":true}` {
 		t.Fatalf("read binary: %s", got)
 	}
 
@@ -171,17 +208,35 @@ func TestSecretStoreProtocol(t *testing.T) {
 		t.Fatalf("delete: %s", got)
 	}
 
-	if err := handleSecretStore(context.Background(), store, "list", strings.NewReader(`{}`), &bytes.Buffer{}); err == nil {
+	if err := handleSecretStore(
+		context.Background(),
+		store,
+		"list",
+		strings.NewReader(`{}`),
+		&bytes.Buffer{},
+	); err == nil {
 		t.Fatal("accepted an unknown operation")
 	}
 
-	if err := handleSecretStore(context.Background(), store, OperationWrite, strings.NewReader(`{"value":"x","encoding":"rot13"}`), &bytes.Buffer{}); err == nil {
+	if err := handleSecretStore(
+		context.Background(),
+		store,
+		OperationWrite,
+		strings.NewReader(`{"value":"x","encoding":"rot13"}`),
+		&bytes.Buffer{},
+	); err == nil {
 		t.Fatal("accepted an unknown encoding")
 	}
 
 	failing := failingStore{}
 
-	if err := handleSecretStore(context.Background(), failing, OperationRead, strings.NewReader(`{}`), &bytes.Buffer{}); err == nil {
+	if err := handleSecretStore(
+		context.Background(),
+		failing,
+		OperationRead,
+		strings.NewReader(`{}`),
+		&bytes.Buffer{},
+	); err == nil {
 		t.Fatal("hid a store error")
 	}
 }
@@ -193,7 +248,9 @@ func (failingStore) Read(context.Context, SecretRequest) ([]byte, error) {
 }
 
 func TestLookupSecret(t *testing.T) {
-	invocation := Invocation{Secrets: []Secret{{Name: "db.password", Variable: "TEST_DB_PASSWORD"}, {Name: "api.key"}}}
+	invocation := Invocation{
+		Secrets: []Secret{{Name: "db.password", Variable: "TEST_DB_PASSWORD"}, {Name: "api.key"}},
+	}
 
 	t.Setenv("TEST_DB_PASSWORD", "s3cret")
 
@@ -227,7 +284,8 @@ func TestLookupSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := secret.Value(); !errors.Is(err, ErrSecretNotFetched) || !strings.Contains(err.Error(), "TEST_API_KEY") {
+	if _, err := secret.Value(); !errors.Is(err, ErrSecretNotFetched) ||
+		!strings.Contains(err.Error(), "TEST_API_KEY") {
 		t.Fatalf("value of a secret that was not fetched: %v", err)
 	}
 
@@ -237,7 +295,10 @@ func TestLookupSecret(t *testing.T) {
 }
 
 func TestLookupDatabase(t *testing.T) {
-	invocation := Invocation{Target: "report", Databases: []Database{{Target: "database", Name: "main"}, {Target: "report", Name: "rep"}}}
+	invocation := Invocation{
+		Target:    "report",
+		Databases: []Database{{Target: "database", Name: "main"}, {Target: "report", Name: "rep"}},
+	}
 
 	for target, want := range map[string]string{"": "rep", "database": "main"} {
 		if database, err := invocation.LookupDatabase(target); err != nil || database.Name != want {
@@ -281,15 +342,18 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("replicas %v %v", value, ok)
 	}
 
-	if invocation.StringSetting("region") != "eu" || invocation.StringSetting("replicas") != "" || invocation.StringSetting("x") != "" {
+	if invocation.StringSetting("region") != "eu" || invocation.StringSetting("replicas") != "" ||
+		invocation.StringSetting("x") != "" {
 		t.Fatal("string settings")
 	}
 
-	if !invocation.BoolSetting("verbose") || invocation.BoolSetting("region") || invocation.BoolSetting("x") {
+	if !invocation.BoolSetting("verbose") || invocation.BoolSetting("region") ||
+		invocation.BoolSetting("x") {
 		t.Fatal("boolean settings")
 	}
 
-	if invocation.NumberSetting("replicas") != 3 || invocation.NumberSetting("region") != 0 || invocation.NumberSetting("x") != 0 {
+	if invocation.NumberSetting("replicas") != 3 || invocation.NumberSetting("region") != 0 ||
+		invocation.NumberSetting("x") != 0 {
 		t.Fatal("number settings")
 	}
 

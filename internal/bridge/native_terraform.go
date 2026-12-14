@@ -17,53 +17,142 @@ import (
 func terraformSteps() []commandStep {
 	return []commandStep{
 		newStep("deployment-deploy", "terraform", "deployment.apply", 10,
-			"Apply the deployment modules, or plan them with --dry-run", (nativeStep).terraformDeploy),
-		newStep("down", "terraform", "deployment.destroy", 10, "Destroy the deployment module", func(step nativeStep) error {
-			if err := step.require("taito_target_env"); err != nil {
-				return err
-			}
+			"Apply the deployment modules, or plan them with --dry-run",
+			(nativeStep).terraformDeploy),
+		newStep(
+			"down",
+			"terraform",
+			"deployment.destroy",
+			10,
+			"Destroy the deployment module",
+			func(step nativeStep) error {
+				if err := step.require("taito_target_env"); err != nil {
+					return err
+				}
 
-			return step.runTerraformModules("destroy", step.getenv("taito_target_env"),
-				step.deploymentModule("taito_build_image_tag=destroy"))
-		}).when(terraformDeploys),
-		newStep("env-apply", "terraform", "providers.apply", 15, "Apply the cloud and auth provider modules", func(step nativeStep) error {
-			return step.terraformEnvironment("apply", step.providerModules()...)
-		}),
-		newStep("env-apply", "terraform", "modules.apply", 40, "Apply the environment, target and uptime modules", func(step nativeStep) error {
-			return step.terraformEnvironment("apply",
-				slices.Concat(prefixedModules("env"), step.targetModules(), step.optionalModule("taito_uptime_provider", "-uptime"))...)
-		}),
-		newStep("env-destroy", "terraform", "modules.destroy", 55, "Destroy the Terraform modules of the environment", func(step nativeStep) error {
-			return step.terraformEnvironment("destroy", slices.Concat(
-				[]terraformModule{step.deploymentModule("taito_build_image_tag=dummy")}, prefixedModules("deploy"),
-				step.optionalModule("taito_uptime_provider", "-uptime"), step.targetModules(), prefixedModules("env"),
-				step.optionalModule("taito_auth_provider", "-auth"), step.optionalModule("taito_provider", ""))...)
-		}),
-		newStep("env-init", "terraform", "provider.init", 15, "Initialize the cloud provider module", func(step nativeStep) error {
-			modules := step.optionalModule("taito_provider", "")
+				return step.runTerraformModules("destroy", step.getenv("taito_target_env"),
+					step.deploymentModule("taito_build_image_tag=destroy"))
+			},
+		).when(terraformDeploys),
+		newStep(
+			"env-apply",
+			"terraform",
+			"providers.apply",
+			15,
+			"Apply the cloud and auth provider modules",
+			func(step nativeStep) error {
+				return step.terraformEnvironment("apply", step.providerModules()...)
+			},
+		),
+		newStep(
+			"env-apply",
+			"terraform",
+			"modules.apply",
+			40,
+			"Apply the environment, target and uptime modules",
+			func(step nativeStep) error {
+				return step.terraformEnvironment(
+					"apply",
+					slices.Concat(
+						prefixedModules("env"),
+						step.targetModules(),
+						step.optionalModule("taito_uptime_provider", "-uptime"),
+					)...)
+			},
+		),
+		newStep(
+			"env-destroy",
+			"terraform",
+			"modules.destroy",
+			55,
+			"Destroy the Terraform modules of the environment",
+			func(step nativeStep) error {
+				return step.terraformEnvironment("destroy", slices.Concat(
+					[]terraformModule{
+						step.deploymentModule("taito_build_image_tag=dummy"),
+					},
+					prefixedModules("deploy"),
+					step.optionalModule(
+						"taito_uptime_provider",
+						"-uptime",
+					),
+					step.targetModules(),
+					prefixedModules("env"),
+					step.optionalModule(
+						"taito_auth_provider",
+						"-auth",
+					),
+					step.optionalModule("taito_provider", ""),
+				)...)
+			},
+		),
+		newStep(
+			"env-init",
+			"terraform",
+			"provider.init",
+			15,
+			"Initialize the cloud provider module",
+			func(step nativeStep) error {
+				modules := step.optionalModule("taito_provider", "")
 
-			for index := range modules {
-				modules[index].environment = []string{"terraform_init_options=" + step.getenv("terraform_init_options") + " -upgrade"}
-			}
+				for index := range modules {
+					modules[index].environment = []string{
+						"terraform_init_options=" + step.getenv(
+							"terraform_init_options",
+						) + " -upgrade",
+					}
+				}
 
-			return step.terraformEnvironment("", modules...)
-		}),
-		newStep("env-output", "terraform", "providers.output", 15, "Show the outputs of the cloud and auth provider modules", func(step nativeStep) error {
-			return step.terraformEnvironment("output", step.providerModules()...)
-		}),
-		newStep("project-apply", "terraform", "project.apply", 10, "Apply the project modules", func(step nativeStep) error {
-			return step.terraformEnvironment("apply", prefixedModules("project")...)
-		}),
-		newStep("project-destroy", "terraform", "project.destroy", 90, "Destroy the project modules", func(step nativeStep) error {
-			return step.terraformEnvironment("destroy", prefixedModules("project")...)
-		}),
-		newStep("stop", "terraform", "stop.unsupported", 10, "Explain that Terraform deployments are destroyed with down", func(step nativeStep) error {
-			env := step.getenv("taito_target_env")
-			step.println("NOTE: '"+commandName()+" stop:"+env+"' is not supported by terraform plugin.",
-				"Run '"+commandName()+" down:"+env+"' to destroy the deployments.", "")
+				return step.terraformEnvironment("", modules...)
+			},
+		),
+		newStep(
+			"env-output",
+			"terraform",
+			"providers.output",
+			15,
+			"Show the outputs of the cloud and auth provider modules",
+			func(step nativeStep) error {
+				return step.terraformEnvironment("output", step.providerModules()...)
+			},
+		),
+		newStep(
+			"project-apply",
+			"terraform",
+			"project.apply",
+			10,
+			"Apply the project modules",
+			func(step nativeStep) error {
+				return step.terraformEnvironment("apply", prefixedModules("project")...)
+			},
+		),
+		newStep(
+			"project-destroy",
+			"terraform",
+			"project.destroy",
+			90,
+			"Destroy the project modules",
+			func(step nativeStep) error {
+				return step.terraformEnvironment("destroy", prefixedModules("project")...)
+			},
+		),
+		newStep(
+			"stop",
+			"terraform",
+			"stop.unsupported",
+			10,
+			"Explain that Terraform deployments are destroyed with down",
+			func(step nativeStep) error {
+				env := step.getenv("taito_target_env")
+				step.println(
+					"NOTE: '"+commandName()+" stop:"+env+"' is not supported by terraform plugin.",
+					"Run '"+commandName()+" down:"+env+"' to destroy the deployments.",
+					"",
+				)
 
-			return nil
-		}).when(func(step nativeStep) bool {
+				return nil
+			},
+		).when(func(step nativeStep) bool {
 			return directoryExists(step.deploymentModule().directory) && terraformDeploys(step)
 		}),
 	}
@@ -85,7 +174,11 @@ type terraformModule struct {
 
 // projectModule is the module name in scripts/terraform.
 func projectModule(name string, environment ...string) terraformModule {
-	return terraformModule{name: name, directory: filepath.Join("scripts", "terraform", name), environment: environment}
+	return terraformModule{
+		name:        name,
+		directory:   filepath.Join("scripts", "terraform", name),
+		environment: environment,
+	}
 }
 
 // prefixedModules are the modules in scripts/terraform whose names start
@@ -120,7 +213,10 @@ func (step nativeStep) optionalModule(variable, suffix string) []terraformModule
 // providerModules are the modules of the cloud provider and the auth
 // provider.
 func (step nativeStep) providerModules() []terraformModule {
-	return slices.Concat(step.optionalModule("taito_provider", ""), step.optionalModule("taito_auth_provider", "-auth"))
+	return slices.Concat(
+		step.optionalModule("taito_provider", ""),
+		step.optionalModule("taito_auth_provider", "-auth"),
+	)
 }
 
 // targetModules are the modules in the terraform directory of each target.
@@ -128,7 +224,10 @@ func (step nativeStep) targetModules() []terraformModule {
 	var modules []terraformModule
 
 	for _, target := range strings.Fields(step.getenv("taito_targets")) {
-		modules = append(modules, terraformModule{name: target, directory: filepath.Join(target, "terraform")})
+		modules = append(
+			modules,
+			terraformModule{name: target, directory: filepath.Join(target, "terraform")},
+		)
 	}
 
 	return modules
@@ -145,7 +244,10 @@ func (step nativeStep) terraformEnvironment(operation string, modules ...terrafo
 
 // runTerraformModules runs operation in each module for env, with the
 // arguments of the step for output. It stops at the first failure.
-func (step nativeStep) runTerraformModules(operation, env string, modules ...terraformModule) error {
+func (step nativeStep) runTerraformModules(
+	operation, env string,
+	modules ...terraformModule,
+) error {
 	var args []string
 
 	if operation == "output" {
@@ -185,18 +287,32 @@ func (step nativeStep) terraformDeploy() error {
 			image = step.untestedImage(image)
 		}
 
-		err := step.runTerraform(operation, step.deploymentModule("taito_build_image_tag="+image), env)
+		err := step.runTerraform(
+			operation,
+			step.deploymentModule("taito_build_image_tag="+image),
+			env,
+		)
 
 		if err != nil {
 			if operation == "apply" && step.ci() {
 				line := "----------------------------------------------------------------------------"
-				step.note("", line,
+				step.note(
+					"",
+					line,
 					"Your CI/CD might not have necessary rights to execute all the changes that",
 					"were required this time. Try to execute the changes manually by running the",
 					"following command, and then retry the CI/CD build.",
 					"",
-					commandName()+" deployment deploy:"+step.getenv("taito_target_env")+" "+cmp.Or(step.first(), step.getenv("taito_target_image")),
-					"", line, "")
+					commandName()+" deployment deploy:"+step.getenv(
+						"taito_target_env",
+					)+" "+cmp.Or(
+						step.first(),
+						step.getenv("taito_target_image"),
+					),
+					"",
+					line,
+					"",
+				)
 			}
 
 			return err
@@ -211,9 +327,18 @@ func (step nativeStep) terraformDeploy() error {
 // variables of scripts/terraform.yaml and scripts/terraform-ENV.yaml are
 // rendered to scripts/terraform-merged.json.tmp for the module, and env
 // selects the local state and the backend settings.
-func (step nativeStep) runTerraform(operation string, module terraformModule, env string, args ...string) error {
+func (step nativeStep) runTerraform(
+	operation string,
+	module terraformModule,
+	env string,
+	args ...string,
+) error {
 	step = step.exporting(module.environment...)
-	initOptions, options := step.getenv("terraform_init_options"), step.getenv("terraform_apply_options")
+	initOptions, options := step.getenv(
+		"terraform_init_options",
+	), step.getenv(
+		"terraform_apply_options",
+	)
 
 	switch {
 	case operation == "plan":
@@ -222,7 +347,8 @@ func (step nativeStep) runTerraform(operation string, module terraformModule, en
 		options += " -auto-approve"
 	}
 
-	if !directoryExists(module.directory) || !step.confirmed("Run terraform scripts for "+module.name, defaultYes) {
+	if !directoryExists(module.directory) ||
+		!step.confirmed("Run terraform scripts for "+module.name, defaultYes) {
 		return nil
 	}
 
@@ -234,8 +360,11 @@ func (step nativeStep) runTerraform(operation string, module terraformModule, en
 
 	variables := step.terraformVariables(module.directory, "./"+env+"/terraform.log")
 	workspace := terraformWorkspace{
-		Directory: module.directory, ProjectRoot: root, Module: module.name, Provider: step.getenv("taito_provider"),
-		Lookup: environLookup(slices.Concat(step.environ(), variables)),
+		Directory:   module.directory,
+		ProjectRoot: root,
+		Module:      module.name,
+		Provider:    step.getenv("taito_provider"),
+		Lookup:      environLookup(slices.Concat(step.environ(), variables)),
 	}
 	lock, err := workspace.lock()
 
@@ -249,16 +378,24 @@ func (step nativeStep) runTerraform(operation string, module terraformModule, en
 
 	defer os.Remove(merged)
 
-	err = render.TerraformVariables(step.stderr(), workspace.Lookup, merged, filepath.Join("scripts", "terraform.yaml"),
-		filepath.Join("scripts", "terraform-"+step.getenv("taito_target_env")+".yaml"))
+	err = render.TerraformVariables(
+		step.stderr(),
+		workspace.Lookup,
+		merged,
+		filepath.Join("scripts", "terraform.yaml"),
+		filepath.Join("scripts", "terraform-"+step.getenv("taito_target_env")+".yaml"),
+	)
 
 	if err != nil {
 		return err
 	}
 
 	deployment := terraform.Deployment{
-		Directory: module.directory, State: env + "/terraform.tfstate", InitOptions: strings.Fields(initOptions),
-		PlanOptions: strings.Fields(options), ApplyOptions: strings.Fields(options),
+		Directory:    module.directory,
+		State:        env + "/terraform.tfstate",
+		InitOptions:  strings.Fields(initOptions),
+		PlanOptions:  strings.Fields(options),
+		ApplyOptions: strings.Fields(options),
 		// Only operations that change resources import existing ones.
 		ImportState: operation != "",
 	}
@@ -294,5 +431,8 @@ func (step nativeStep) runTerraform(operation string, module terraformModule, en
 // exporting TF_LOG_PATH as logPath.
 func (step nativeStep) terraformVariables(directory, logPath string) []string {
 	log := "TF_LOG_PATH=" + logPath
-	return append([]string{log}, terraform.LegacyEnvironment(append(step.environ(), log), directory)...)
+
+	return append(
+		[]string{log},
+		terraform.LegacyEnvironment(append(step.environ(), log), directory)...)
 }

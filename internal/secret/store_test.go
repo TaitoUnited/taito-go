@@ -45,13 +45,31 @@ func TestBackupsSkipRegenerableValues(t *testing.T) {
 	runner := &processtest.Runner{}
 	store := GoogleStore{Project: "p", Runner: runner, Backup: true}
 
-	if err := store.Write(context.Background(), "dev", "app.password", "random", []byte("x")); err != nil || len(runner.Calls) != 0 {
+	if err := store.Write(
+		context.Background(),
+		"dev",
+		"app.password",
+		"random",
+		[]byte("x"),
+	); err != nil ||
+		len(runner.Calls) != 0 {
 		t.Fatalf("backed up a random value: %v %q", err, runner.Lines())
 	}
 
-	awsStore := AWSStore{Location: "l", Client: AWS{Client: aws.Client{Runner: runner, Region: "r"}}, Backup: true}
+	awsStore := AWSStore{
+		Location: "l",
+		Client:   AWS{Client: aws.Client{Runner: runner, Region: "r"}},
+		Backup:   true,
+	}
 
-	if err := awsStore.Write(context.Background(), "dev", "app.password", "random-words", []byte("x")); err != nil || len(runner.Calls) != 0 {
+	if err := awsStore.Write(
+		context.Background(),
+		"dev",
+		"app.password",
+		"random-words",
+		[]byte("x"),
+	); err != nil ||
+		len(runner.Calls) != 0 {
 		t.Fatalf("backed up a random value: %v %q", err, runner.Lines())
 	}
 }
@@ -62,9 +80,19 @@ func TestAWSStoreFallsBackToTheSharedNamespace(t *testing.T) {
 		Fails(254, "An error occurred (ResourceNotFoundException)")
 	runner.On("aws", "--region", "r", "secretsmanager", "get-secret-value", "--secret-id", "/l/devops/app.token").
 		Returns(`{"SecretString": "shared"}`)
-	store := AWSStore{Location: "l", Client: AWS{Client: aws.Client{Runner: runner, Region: "r"}}, Fallback: "devops"}
+	store := AWSStore{
+		Location: "l",
+		Client:   AWS{Client: aws.Client{Runner: runner, Region: "r"}},
+		Fallback: "devops",
+	}
 
-	if value, err := store.Read(context.Background(), "dev", "app.token", ""); err != nil || value != "shared" {
+	if value, err := store.Read(
+		context.Background(),
+		"dev",
+		"app.token",
+		"",
+	); err != nil ||
+		value != "shared" {
 		t.Fatalf("value = %q, %v (%q)", value, err, runner.Lines())
 	}
 }
@@ -72,7 +100,11 @@ func TestAWSStoreFallsBackToTheSharedNamespace(t *testing.T) {
 func TestFileStore(t *testing.T) {
 	directory := t.TempDir()
 	fetched := ""
-	store := FileStore{Directory: directory, Env: "dev", Fetch: func(_ context.Context, name, _ string) error { fetched = name; return nil }}
+	store := FileStore{
+		Directory: directory,
+		Env:       "dev",
+		Fetch:     func(_ context.Context, name, _ string) error { fetched = name; return nil },
+	}
 	ctx := context.Background()
 
 	if err := store.Write(ctx, "", "app_db.cert", "file", []byte("PEM")); err != nil {
@@ -80,12 +112,17 @@ func TestFileStore(t *testing.T) {
 	}
 
 	for _, file := range []string{"dev/app-db.cert", "changed/dev/app-db.cert"} {
-		if data, err := os.ReadFile(filepath.Join(directory, file)); err != nil || string(data) != "PEM" {
+		if data, err := os.ReadFile(
+			filepath.Join(directory, file),
+		); err != nil ||
+			string(data) != "PEM" {
 			t.Fatalf("%s = %q, %v", file, data, err)
 		}
 	}
 
-	if value, err := store.Read(ctx, "", "app-db.cert", "file"); err != nil || value != "UEVN" || fetched != "app-db.cert" {
+	if value, err := store.Read(
+		ctx, "", "app-db.cert", "file",
+	); err != nil || value != "UEVN" || fetched != "app-db.cert" {
 		t.Fatalf("read %q, %v, fetched %q", value, err, fetched)
 	}
 
@@ -94,7 +131,12 @@ func TestFileStore(t *testing.T) {
 	}
 
 	// The copy for Docker Compose goes too.
-	if _, err := os.Stat(filepath.Join(directory, "changed", "dev", "app-db.cert")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(
+		filepath.Join(directory, "changed", "dev", "app-db.cert"),
+	); !errors.Is(
+		err,
+		os.ErrNotExist,
+	) {
 		t.Fatalf("the changed copy remains: %v", err)
 	}
 
@@ -144,7 +186,9 @@ func TestAzureStoreIsReadOnly(t *testing.T) {
 	store := AzureStore{Token: func(context.Context) (string, error) { return "token", nil }}
 	ctx := context.Background()
 
-	if value, err := store.Read(ctx, "", "azure-access-token.ossRdbms", ""); err != nil || value != "token" {
+	if value, err := store.Read(
+		ctx, "", "azure-access-token.ossRdbms", "",
+	); err != nil || value != "token" {
 		t.Fatalf("token = %q, %v", value, err)
 	}
 
@@ -178,7 +222,12 @@ func TestKubernetesStoreDeleteReportsFailures(t *testing.T) {
 	runner.On("kubectl").Fails(1, `Error from server (Forbidden): secrets "app" is forbidden`)
 	store.Runner = runner
 
-	if err := store.Delete(context.Background(), "ns", "app.token"); err == nil || !strings.Contains(err.Error(), "permission denied") {
+	if err := store.Delete(
+		context.Background(),
+		"ns",
+		"app.token",
+	); err == nil ||
+		!strings.Contains(err.Error(), "permission denied") {
 		t.Fatalf("a forbidden delete: %v", err)
 	}
 }

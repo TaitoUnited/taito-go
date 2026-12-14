@@ -21,13 +21,23 @@ const gcpRunKill = workflow.RefPrefix + "gcp-run/kill.unsupported"
 // taito_zone and taito_provider_region, named by gcpRunService.
 func gcpRunSteps() []commandStep {
 	return []commandStep{
-		newStep("kill", "gcp-run", "kill.unsupported", 40, "Explain that Cloud Run instances cannot be killed", (nativeStep).cloudRunKill),
-		newStep("logs", "gcp-run", "service.logs", 40, "Follow the logs of the Cloud Run service", cloudRunOperation("logs")),
-		newStep("restart", "gcp-run", "services.restart", 40,
+		newStep("kill", "gcp-run", "kill.unsupported", 40,
+			"Explain that Cloud Run instances cannot be killed", (nativeStep).cloudRunKill),
+		newStep("logs", "gcp-run", "service.logs", 40,
+			"Follow the logs of the Cloud Run service", cloudRunOperation("logs")),
+		newStep(
+			"restart",
+			"gcp-run",
+			"services.restart",
+			40,
 			"Replace the revisions of the Cloud Run services with the deployed images, setting a new TAITO_RESTART_NONCE",
-			cloudRunOperation("restart")),
-		newStep("shell", "gcp-run", "service.shell", 40, "Connect to the Cloud Run service with SSH", cloudRunOperation("shell")),
-		newStep("status", "gcp-run", "services.status", 40, "Show the readiness and revisions of the Cloud Run services", cloudRunOperation("status")),
+			cloudRunOperation("restart"),
+		),
+		newStep("shell", "gcp-run", "service.shell", 40,
+			"Connect to the Cloud Run service with SSH", cloudRunOperation("shell")),
+		newStep("status", "gcp-run", "services.status", 40,
+			"Show the readiness and revisions of the Cloud Run services",
+			cloudRunOperation("status")),
 	}
 }
 
@@ -60,7 +70,10 @@ func (step nativeStep) cloudRunKill() error {
 		}
 	}
 
-	step.note("NOTE: Cloud Run service instances cannot be killed.", "Use '"+restart+"' to replace the service revision instead.")
+	step.note(
+		"NOTE: Cloud Run service instances cannot be killed.",
+		"Use '"+restart+"' to replace the service revision instead.",
+	)
 
 	return nil
 }
@@ -74,17 +87,23 @@ func (step nativeStep) cloudRunServices(operation string) ([]string, error) {
 		return nil, err
 	}
 
-	if err := step.require("taito_zone", "taito_provider_region", "taito_project", "taito_target_env"); err != nil {
+	if err := step.require(
+		"taito_zone", "taito_provider_region", "taito_project", "taito_target_env",
+	); err != nil {
 		return nil, err
 	}
 
 	steps, _ := step.applicableHandlers()
 
-	if slices.ContainsFunc(steps, func(other goStep) bool { return other.Plugin == "kubectl" || other.Plugin == "docker-compose" }) {
+	if slices.ContainsFunc(
+		steps,
+		func(other goStep) bool { return other.Plugin == "kubectl" || other.Plugin == "docker-compose" },
+	) {
 		return nil, step.fail("Enable only one runtime plugin per environment.")
 	}
 
-	if target != "" && !step.targetOfType("container") && step.getenv(project.CloudRunServiceVariable(target)) == "" {
+	if target != "" && !step.targetOfType("container") &&
+		step.getenv(project.CloudRunServiceVariable(target)) == "" {
 		return nil, step.cloudRunTargetError(target)
 	}
 
@@ -106,7 +125,9 @@ func (step nativeStep) cloudRunServices(operation string) ([]string, error) {
 // and a missing target of logs and shell.
 func (step nativeStep) cloudRunArguments(operation, target string) error {
 	instances := map[string]string{
-		"logs": "the logs cover every instance", "restart": "it replaces every instance", "shell": "Cloud Run selects the instance",
+		"logs":    "the logs cover every instance",
+		"restart": "it replaces every instance",
+		"shell":   "Cloud Run selects the instance",
 	}
 
 	switch {
@@ -115,7 +136,9 @@ func (step nativeStep) cloudRunArguments(operation, target string) error {
 	case len(step.args) == 0:
 		return nil
 	case instances[operation] != "" && step.args[0] != "" && strings.Trim(step.args[0], "0123456789") == "":
-		return step.fail("Cloud Run " + operation + " does not support instance indexes; " + instances[operation] + ".")
+		return step.fail(
+			"Cloud Run " + operation + " does not support instance indexes; " + instances[operation] + ".",
+		)
 	default:
 		return step.fail("Cloud Run " + operation + " does not accept arguments.")
 	}
@@ -158,7 +181,12 @@ func (step nativeStep) cloudRunFailure(err error) error {
 	var hints []string
 
 	if errors.Is(err, cloudrun.ErrNotRestartable) {
-		hints = append(hints, "Check '"+commandName()+" status:"+step.getenv("taito_target_env")+"' and Cloud Run traffic settings.")
+		hints = append(
+			hints,
+			"Check '"+commandName()+" status:"+step.getenv(
+				"taito_target_env",
+			)+"' and Cloud Run traffic settings.",
+		)
 	}
 
 	code := ExitStatus(1)

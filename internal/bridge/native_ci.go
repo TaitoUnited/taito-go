@@ -24,9 +24,14 @@ func sectionHeader(title string) []string {
 // branchProtectionTip is the first advanced CI/CD tip, for the version
 // control provider.
 func branchProtectionTip(provider string) []string {
-	return []string{"a) Protect staging, canary, and production branches", "",
+	return []string{
+		"a) Protect staging, canary, and production branches",
+		"",
 		"   Use branch protection features of the version control provider (" + provider + ")",
-		"   to limit push access to staging (stag), canary (canary), and production", "   (master) branches.", ""}
+		"   to limit push access to staging (stag), canary (canary), and production",
+		"   (master) branches.",
+		"",
+	}
 }
 
 // ciProviderName names the CI/CD provider of a plugin.
@@ -53,7 +58,9 @@ func (step nativeStep) ciDeploymentNotSupported() error {
 
 	switch step.getenv("taito_command") {
 	case "deployment-start":
-		step.println("Taito cannot start " + provider + " builds. Start the build on the " + provider + " web console.")
+		step.println(
+			"Taito cannot start " + provider + " builds. Start the build on the " + provider + " web console.",
+		)
 	case "deployment-cancel":
 		step.println("Taito cannot cancel " + provider + " builds. Previous builds keep running.")
 	}
@@ -76,7 +83,11 @@ func (step nativeStep) guideSetupDefault(note string) reply {
 // githubOIDCToken requests the OpenID Connect token of a GitHub Actions job
 // for logging in to a cloud provider.
 func (step nativeStep) githubOIDCToken() error {
-	address, bearer := step.getenv("ACTIONS_ID_TOKEN_REQUEST_URL"), step.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+	address, bearer := step.getenv(
+		"ACTIONS_ID_TOKEN_REQUEST_URL",
+	), step.getenv(
+		"ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+	)
 	step.title()
 	step.println("", "Retrieving ID token from "+address)
 	target, err := url.Parse(address)
@@ -91,7 +102,12 @@ func (step nativeStep) githubOIDCToken() error {
 		target.RawQuery = query.Encode()
 	}
 
-	request, err := http.NewRequestWithContext(step.ctx, http.MethodGet, target.String(), http.NoBody)
+	request, err := http.NewRequestWithContext(
+		step.ctx,
+		http.MethodGet,
+		target.String(),
+		http.NoBody,
+	)
 
 	if err != nil {
 		return err
@@ -139,8 +155,13 @@ func (step nativeStep) guideGitHubSecrets() error {
 		return nil
 	}
 
-	if err := step.guideBrowser("https://"+step.getenv("taito_vc_repository_url")+"/settings/secrets/actions", "", "GitHub actions most likely requires some credentials for deploying the application.", "",
-		"Press enter to open GitHub Actions secrets on your web browser."); err != nil {
+	if err := step.guideBrowser(
+		"https://"+step.getenv("taito_vc_repository_url")+"/settings/secrets/actions",
+		"",
+		"GitHub actions most likely requires some credentials for deploying the application.",
+		"",
+		"Press enter to open GitHub Actions secrets on your web browser.",
+	); err != nil {
 		return err
 	}
 
@@ -156,7 +177,11 @@ func (step nativeStep) openBitbucketPipelines(intro ...string) error {
 
 	step.println(intro...)
 
-	if err := step.guideBrowser("https://"+step.getenv("taito_vc_repository_url")+"/admin/addon/admin/pipelines/settings", "", "Press enter to open BitBucket build pipeline management on your web browser."); err != nil {
+	if err := step.guideBrowser(
+		"https://"+step.getenv("taito_vc_repository_url")+"/admin/addon/admin/pipelines/settings",
+		"",
+		"Press enter to open BitBucket build pipeline management on your web browser.",
+	); err != nil {
 		return err
 	}
 
@@ -175,15 +200,30 @@ func (step nativeStep) guideBitbucketPipelines() error {
 	}
 
 	return step.openBitbucketPipelines(slices.Concat(
-		[]string{"Enable build pipelines and configure build notifications (e.g. Slack)", "in BitBucket web user interface.", ""},
+		[]string{
+			"Enable build pipelines and configure build notifications (e.g. Slack)",
+			"in BitBucket web user interface.",
+			"",
+		},
 		sectionHeader("OPTIONAL: Advanced configuration"),
-		[]string{"a) Protect staging, canary, and production branches", "",
+		[]string{
+			"a) Protect staging, canary, and production branches",
+			"",
 			"   Use BitBucket branch permissions to limit push access to staging (stag),",
-			"   canary (canary), and production (master) branches.", "",
-			"b) Phases: Build automatically, deploy manually", "",
-			"   Modify bitbucket-pipelines.yml:", "   - Remove all other branches but dev: '{dev}'",
-			"   - Enable all the 'export taito_ci_phases=build' lines", "   - Enable the custom section", "",
-			"c) Execute CI/CD steps without Taito CLI", "", ciWithoutTaito})...)
+			"   canary (canary), and production (master) branches.",
+			"",
+			"b) Phases: Build automatically, deploy manually",
+			"",
+			"   Modify bitbucket-pipelines.yml:",
+			"   - Remove all other branches but dev: '{dev}'",
+			"   - Enable all the 'export taito_ci_phases=build' lines",
+			"   - Enable the custom section",
+			"",
+			"c) Execute CI/CD steps without Taito CLI",
+			"",
+			ciWithoutTaito,
+		},
+	)...)
 }
 
 func (step nativeStep) guideBitbucketPipelinesRemoval() error {
@@ -195,8 +235,10 @@ func (step nativeStep) guideBitbucketPipelinesRemoval() error {
 		return nil
 	}
 
-	return step.openBitbucketPipelines("Disable build pipelines and build notifications (e.g. Slack)",
-		"in BitBucket web user interface.")
+	return step.openBitbucketPipelines(
+		"Disable build pipelines and build notifications (e.g. Slack)",
+		"in BitBucket web user interface.",
+	)
 }
 
 // startCodeBuildDocker starts the Docker daemon, which AWS CodeBuild
@@ -208,21 +250,35 @@ func (step nativeStep) startCodeBuildDocker() error {
 
 	step.println("Starting dockerd (required for Docker builds on AWS CodeBuild)")
 
-	return step.bash(`nohup /usr/bin/dockerd --host=unix:///var/run/docker.sock --host=tcp://127.0.0.1:2375 --storage-driver=overlay2 > /dev/null 2>&1 &`)
+	return step.bash(
+		`nohup /usr/bin/dockerd --host=unix:///var/run/docker.sock --host=tcp://127.0.0.1:2375 --storage-driver=overlay2 > /dev/null 2>&1 &`,
+	)
 }
 
 func (step nativeStep) codeBuildConsole() string {
-	return "https://console.aws.amazon.com/codesuite/codebuild/projects?region=" + step.getenv("taito_provider_region")
+	return "https://console.aws.amazon.com/codesuite/codebuild/projects?region=" + step.getenv(
+		"taito_provider_region",
+	)
 }
 
 // guideCodeBuildProject guides creating the CodeBuild project.
 func (step nativeStep) guideCodeBuildProject() error {
-	if err := step.require("taito_zone", "taito_provider_region", "taito_vc_repository", "taito_project", "taito_env"); err != nil {
+	if err := step.require(
+		"taito_zone", "taito_provider_region", "taito_vc_repository", "taito_project", "taito_env",
+	); err != nil {
 		return err
 	}
 
-	project, zone, env := step.getenv("taito_project"), step.getenv("taito_zone"), step.getenv("taito_env")
-	fallback := step.guideSetupDefault("NOTE: You most likely already have created the AWS CodeBuild build project.")
+	project, zone, env := step.getenv(
+		"taito_project",
+	), step.getenv(
+		"taito_zone",
+	), step.getenv(
+		"taito_env",
+	)
+	fallback := step.guideSetupDefault(
+		"NOTE: You most likely already have created the AWS CodeBuild build project.",
+	)
 
 	if !step.confirmed("Create a AWS CodeBuild build project for "+project+" in "+zone, fallback) {
 		return nil
@@ -233,38 +289,81 @@ func (step nativeStep) guideCodeBuildProject() error {
 	lines := []string{"", "Create a new AWS CodeBuild build project with the following settings",
 		"if one does not exist already.", ""}
 	lines = append(lines, sectionHeader("Basic configuration")...)
-	lines = append(lines, "Project", "- Project name: "+project, "",
-		"Source", "- Source provider: "+provider, "- Repository: "+step.getenv("taito_vc_repository"), "",
-		"Primary source webhook events", "- Rebuild every time a code change is pushed to this repository: yes")
+	lines = append(
+		lines,
+		"Project",
+		"- Project name: "+project,
+		"",
+		"Source",
+		"- Source provider: "+provider,
+		"- Repository: "+step.getenv("taito_vc_repository"),
+		"",
+		"Primary source webhook events",
+		"- Rebuild every time a code change is pushed to this repository: yes",
+	)
 
 	for _, branch := range []string{"demo", "dev", "test", "uat", "qa", "stag", "canary", "master"} {
-		lines = append(lines, "- Filter group for "+branch+" branch:", "  * Event type: PUSH", "  * HEAD_REF: refs/heads/"+branch)
+		lines = append(
+			lines,
+			"- Filter group for "+branch+" branch:",
+			"  * Event type: PUSH",
+			"  * HEAD_REF: refs/heads/"+branch,
+		)
 	}
 
-	lines = append(lines, "", "Environment", "- Environment image:", "  * Custom image", "  * Environment type: Linux",
-		"  * Other registry", "  * External registry URL: "+image,
+	lines = append(
+		lines,
+		"",
+		"Environment",
+		"- Environment image:",
+		"  * Custom image",
+		"  * Environment type: Linux",
+		"  * Other registry",
+		"  * External registry URL: "+image,
 		"- PRIVILEGED: TRUE  (we want to build, push, and pull Docker images)",
-		"- Service role: Existing service role", "- Role ARN: Role ARN of "+project+"-"+env+"-cicd role")
+		"- Service role: Existing service role",
+		"- Role ARN: Role ARN of "+project+"-"+env+"-cicd role",
+	)
 
 	if step.getenv("kubernetes_name") == "" {
-		lines = append(lines, "- VPC: Use virtual private cloud of "+zone+", for example", "  * VPC: "+zone+"-vpc",
-			"  * Subnets: "+zone+"-vpc-private-"+step.getenv("taito_provider_region")+"a", "  * Security groups: default")
+		lines = append(
+			lines,
+			"- VPC: Use virtual private cloud of "+zone+", for example",
+			"  * VPC: "+zone+"-vpc",
+			"  * Subnets: "+zone+"-vpc-private-"+step.getenv(
+				"taito_provider_region",
+			)+"a",
+			"  * Security groups: default",
+		)
 	}
 
 	lines = append(lines, "- Environment variables: taito_image="+image, "")
 	lines = append(lines, sectionHeader("OPTIONAL: Advanced configuration")...)
 	lines = append(lines, branchProtectionTip(provider)...)
-	lines = append(lines, "b) Deploy manually to staging, canary, and production environments", "",
-		"   Do not set source webhook events for stag/canary/master branches.", "",
-		"c) Phases: Build automatically, deploy manually", "",
-		"   Create another build project for the deploy phase:", "   - Project name: "+project+"-deploy",
+	lines = append(
+		lines,
+		"b) Deploy manually to staging, canary, and production environments",
+		"",
+		"   Do not set source webhook events for stag/canary/master branches.",
+		"",
+		"c) Phases: Build automatically, deploy manually",
+		"",
+		"   Create another build project for the deploy phase:",
+		"   - Project name: "+project+"-deploy",
 		"   - Environment variables: taito_ci_phases=deploy,test,release",
 		"   - No primary source webhook events (deploy is triggered manually)",
-		"   - Set all other settings as defined previously", "",
-		"   Modify the original build project:", "   - Environment variables: taito_ci_phases=build",
-		"   - Optional: remove all other webhook events but dev", "",
-		"d) Execute CI/CD steps without Taito CLI", "", ciWithoutTaito, "",
-		"Press enter to open build trigger management")
+		"   - Set all other settings as defined previously",
+		"",
+		"   Modify the original build project:",
+		"   - Environment variables: taito_ci_phases=build",
+		"   - Optional: remove all other webhook events but dev",
+		"",
+		"d) Execute CI/CD steps without Taito CLI",
+		"",
+		ciWithoutTaito,
+		"",
+		"Press enter to open build trigger management",
+	)
 
 	if err := step.guideBrowser(step.codeBuildConsole(), lines...); err != nil {
 		return err
@@ -280,7 +379,10 @@ func (step nativeStep) guideCodeBuildProjectRemoval() error {
 		return err
 	}
 
-	if !step.confirmed("Remove build trigger of "+step.getenv("taito_project")+" from "+step.getenv("taito_zone"), defaultYes) {
+	if !step.confirmed(
+		"Remove build trigger of "+step.getenv("taito_project")+" from "+step.getenv("taito_zone"),
+		defaultYes,
+	) {
 		return nil
 	}
 
@@ -290,26 +392,43 @@ func (step nativeStep) guideCodeBuildProjectRemoval() error {
 // guideAzureDevOpsProject guides creating the Azure DevOps project and
 // pipeline.
 func (step nativeStep) guideAzureDevOpsProject() error {
-	if err := step.require("taito_zone", "taito_provider_region", "taito_vc_repository", "taito_project", "taito_env"); err != nil {
+	if err := step.require(
+		"taito_zone", "taito_provider_region", "taito_vc_repository", "taito_project", "taito_env",
+	); err != nil {
 		return err
 	}
 
 	project := step.getenv("taito_project")
-	fallback := step.guideSetupDefault("NOTE: You most likely already have created the Azure DevOps project.")
+	fallback := step.guideSetupDefault(
+		"NOTE: You most likely already have created the Azure DevOps project.",
+	)
 
-	if !step.confirmed("Create Azure DevOps project for "+project+" in "+step.getenv("taito_zone"), fallback) {
+	if !step.confirmed(
+		"Create Azure DevOps project for "+project+" in "+step.getenv("taito_zone"),
+		fallback,
+	) {
 		return nil
 	}
 
 	provider := cmp.Or(step.getenv("taito_vc_provider"), "GitHub")
 	organization := cmp.Or(step.getenv("taito_ci_organization"), step.getenv("taito_organization"))
 
-	if err := step.guideBrowser("https://dev.azure.com/"+organization+"/", "", "Create a new Azure DevOps project with the following settings if one does not exist already.", "",
-		"- Project name: "+project, "- Visibility: Private", "",
-		"Then create a new pipeline for the project with the following settings if one does not exist already. Save it but do not run it yet.", "",
-		"- Source code location: "+provider, "- Repository: "+step.getenv("taito_vc_repository"),
-		"- Configuration: Existing Azure Pipelines YAML file (/azure-pipelines.yaml)", "",
-		"Press enter to open Azure DevOps management"); err != nil {
+	if err := step.guideBrowser(
+		"https://dev.azure.com/"+organization+"/",
+		"",
+		"Create a new Azure DevOps project with the following settings if one does not exist already.",
+		"",
+		"- Project name: "+project,
+		"- Visibility: Private",
+		"",
+		"Then create a new pipeline for the project with the following settings if one does not exist already. Save it but do not run it yet.",
+		"",
+		"- Source code location: "+provider,
+		"- Repository: "+step.getenv("taito_vc_repository"),
+		"- Configuration: Existing Azure Pipelines YAML file (/azure-pipelines.yaml)",
+		"",
+		"Press enter to open Azure DevOps management",
+	); err != nil {
 		return err
 	}
 
@@ -319,16 +438,36 @@ func (step nativeStep) guideAzureDevOpsProject() error {
 		return nil
 	}
 
-	step.pause(slices.Concat([]string{""}, sectionHeader("OPTIONAL: Advanced configuration"), branchProtectionTip(provider), []string{
-		"b) Deploy manually to staging, canary, and production environments", "",
-		"   Modify current pipeline on DevOps web console:", "   - Override YAML triggers: demo, dev, test, uat", "",
-		"   Deploy manually with '" + commandName() + " ci run:ENV' or create another pipeline with:", "   - Override YAML triggers: -", "",
-		"c) Phases: Always build automatically, and deploy manually", "",
-		"   Modify current pipeline on DevOps web console:", "   - Variables: TAITO_CI_PHASES=build", "",
-		"   Deploy manually with '" + commandName() + " ci run:ENV' or create another pipeline with:",
-		"   - Variables: TAITO_CI_PHASES=deploy,test,release", "   - Override YAML triggers: -", "",
-		"d) Execute CI/CD steps without Taito CLI", "", ciWithoutTaito, "",
-		"Press enter when ready"})...)
+	step.pause(
+		slices.Concat(
+			[]string{""},
+			sectionHeader("OPTIONAL: Advanced configuration"),
+			branchProtectionTip(provider),
+			[]string{
+				"b) Deploy manually to staging, canary, and production environments",
+				"",
+				"   Modify current pipeline on DevOps web console:",
+				"   - Override YAML triggers: demo, dev, test, uat",
+				"",
+				"   Deploy manually with '" + commandName() + " ci run:ENV' or create another pipeline with:",
+				"   - Override YAML triggers: -",
+				"",
+				"c) Phases: Always build automatically, and deploy manually",
+				"",
+				"   Modify current pipeline on DevOps web console:",
+				"   - Variables: TAITO_CI_PHASES=build",
+				"",
+				"   Deploy manually with '" + commandName() + " ci run:ENV' or create another pipeline with:",
+				"   - Variables: TAITO_CI_PHASES=deploy,test,release",
+				"   - Override YAML triggers: -",
+				"",
+				"d) Execute CI/CD steps without Taito CLI",
+				"",
+				ciWithoutTaito,
+				"",
+				"Press enter when ready",
+			},
+		)...)
 
 	return nil
 }

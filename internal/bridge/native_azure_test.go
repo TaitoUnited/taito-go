@@ -15,11 +15,18 @@ func TestAzurePrepareLogsInTheServicePrincipal(t *testing.T) {
 	t.Setenv("AAD_SERVICE_PRINCIPAL_CLIENT_SECRET", "")
 
 	env := map[string]string{
-		"taito_mode": "ci", "AZURE_CLIENT_ID": "app", "taito_auth_id_token": "oidc", "taito_provider_org_id": "tenant",
-		"taito_provider_billing_account_id": "sub", "taito_command_requires_container_registry": "true",
-		"taito_container_registry_provider": "azure", "taito_container_registry": "acme.azurecr.io/app",
-		"taito_command_requires_kubernetes": "true", "kubernetes_name": "kube", "kubernetes_user": "clusterUser",
-		"taito_zone": "acme",
+		"taito_mode":                                "ci",
+		"AZURE_CLIENT_ID":                           "app",
+		"taito_auth_id_token":                       "oidc",
+		"taito_provider_org_id":                     "tenant",
+		"taito_provider_billing_account_id":         "sub",
+		"taito_command_requires_container_registry": "true",
+		"taito_container_registry_provider":         "azure",
+		"taito_container_registry":                  "acme.azurecr.io/app",
+		"taito_command_requires_kubernetes":         "true",
+		"kubernetes_name":                           "kube",
+		"kubernetes_user":                           "clusterUser",
+		"taito_zone":                                "acme",
 	}
 	step, _, runner := testStep(t, env)
 	runner.On("az", "account", "show").Fails(1, "")
@@ -51,7 +58,8 @@ func TestAzurePrepareLogsInTheServicePrincipal(t *testing.T) {
 
 	var status ExitStatus
 
-	if err := step.azurePrepare(); !errors.As(err, &status) || !strings.Contains(output.String(), "AZURE_CLIENT_SECRET") {
+	if err := step.azurePrepare(); !errors.As(err, &status) ||
+		!strings.Contains(output.String(), "AZURE_CLIENT_SECRET") {
 		t.Fatalf("without a secret: %v, %q", err, output.String())
 	}
 }
@@ -64,11 +72,19 @@ func TestAzureClusterCredentialsSkipsAKnownUser(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(home, ".kube", "config"), []byte("users:\n- name: clusterAdmin_acme_kube\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(home, ".kube", "config"),
+		[]byte("users:\n- name: clusterAdmin_acme_kube\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	env := map[string]string{"kubernetes_name": "kube", "kubernetes_admin": "clusterAdmin_acme_kube", "taito_zone": "acme"}
+	env := map[string]string{
+		"kubernetes_name":  "kube",
+		"kubernetes_admin": "clusterAdmin_acme_kube",
+		"taito_zone":       "acme",
+	}
 	step, _, runner := testStep(t, env)
 
 	if err := step.azureClusterCredentials(false); err != nil || len(runner.Calls) != 0 {
@@ -85,8 +101,12 @@ func TestAzureClusterCredentialsSkipsAKnownUser(t *testing.T) {
 
 func TestAzureResourceGroupsCreatesMissingGroups(t *testing.T) {
 	env := map[string]string{
-		"taito_commands_only_chain": "/plugins/terraform/env-apply-50", "taito_provider": "azure", "taito_provider_org_id": "org",
-		"taito_resource_namespace_id": "acme-app", "taito_provider_region": "westeurope", "taito_provider_billing_account_id": "sub",
+		"taito_commands_only_chain":         "/plugins/terraform/env-apply-50",
+		"taito_provider":                    "azure",
+		"taito_provider_org_id":             "org",
+		"taito_resource_namespace_id":       "acme-app",
+		"taito_provider_region":             "westeurope",
+		"taito_provider_billing_account_id": "sub",
 	}
 	step, _, runner := testStep(t, env)
 	runner.On("az", "group", "exists").Returns("false\n")
@@ -108,9 +128,14 @@ func TestAzureResourceGroupsCreatesMissingGroups(t *testing.T) {
 }
 
 func TestAzureZonePrivateDNSShowsTheAPIServer(t *testing.T) {
-	env := map[string]string{"kubernetes_name": "kube", "taito_vpn_enabled": "true", "taito_zone": "acme"}
+	env := map[string]string{
+		"kubernetes_name":   "kube",
+		"taito_vpn_enabled": "true",
+		"taito_zone":        "acme",
+	}
 	step, output, runner := testStep(t, env)
-	runner.On("az", "network", "nic", "list").Returns(`[{"ipConfigurations": [{"privateIpAddress": "10.0.0.4"}]}]`)
+	runner.On("az", "network", "nic", "list").
+		Returns(`[{"ipConfigurations": [{"privateIpAddress": "10.0.0.4"}]}]`)
 	runner.On("az", "aks", "show").Returns(`{"privateFqdn": "kube.privatelink.example"}`)
 	runner.On("/bin/bash").Returns("")
 

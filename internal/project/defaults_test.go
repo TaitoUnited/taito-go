@@ -12,7 +12,11 @@ import (
 // defaultsProject writes taito.yaml and the other files of files, by path
 // relative to a new project directory, and loads it with options. The user
 // defaults are user.yaml in the directory when it is among the files.
-func defaultsProject(t *testing.T, files map[string]string, options LoadOptions) (File, string, error) {
+func defaultsProject(
+	t *testing.T,
+	files map[string]string,
+	options LoadOptions,
+) (File, string, error) {
 	t.Helper()
 
 	directory := t.TempDir()
@@ -72,7 +76,8 @@ environments:
 
 	// The organization defaults win over the user defaults, the project
 	// over both.
-	if versions["terraform"] != "1.9.8" || versions["helm"] != "3.15.0" || versions["kubectl"] != "1.31.0" {
+	if versions["terraform"] != "1.9.8" || versions["helm"] != "3.15.0" ||
+		versions["kubectl"] != "1.31.0" {
 		t.Fatalf("versions = %v", versions)
 	}
 
@@ -80,7 +85,8 @@ environments:
 		t.Fatalf("namespace = %q, name = %q", config.Kubernetes.Namespace, config.Name)
 	}
 
-	if _, found := config.Links["old"]; found || config.Links["handbook"].URL == "" || config.Links["app"].URL == "" {
+	if _, found := config.Links["old"]; found || config.Links["handbook"].URL == "" ||
+		config.Links["app"].URL == "" {
 		t.Fatalf("links = %v", config.Links)
 	}
 
@@ -94,9 +100,17 @@ environments:
 		t.Fatalf("layers = %v", config.Layers)
 	}
 
-	user, organization := filepath.Join(directory, "user.yaml"), filepath.Join(directory, "org", "defaults.yaml")
+	user, organization := filepath.Join(
+		directory,
+		"user.yaml",
+	), filepath.Join(
+		directory,
+		"org",
+		"defaults.yaml",
+	)
 
-	if config.Origins["tools.versions.helm"] != user || config.Origins["tools.versions.terraform"] != organization ||
+	if config.Origins["tools.versions.helm"] != user ||
+		config.Origins["tools.versions.terraform"] != organization ||
 		config.Origins["kubernetes.namespace"] != organization {
 		t.Fatalf("origins = %v", config.Origins)
 	}
@@ -158,7 +172,8 @@ environments:
 		t.Fatalf("local port %d, dev port %d", local.Databases["db"].Port, dev.Databases["db"].Port)
 	}
 
-	if len(dev.Layers) != 1 || local.Origins["databases.db.port"] != filepath.Join(directory, UserOverridesName) {
+	if len(dev.Layers) != 1 ||
+		local.Origins["databases.db.port"] != filepath.Join(directory, UserOverridesName) {
 		t.Fatalf("dev layers %v, local origins %v", dev.Layers, local.Origins)
 	}
 
@@ -241,12 +256,17 @@ func TestOverridesSetOnlyTheLegacyVariables(t *testing.T) {
 
 	local, err := file.Resolve("")
 
-	if err != nil || local.Legacy.Variables["db_database_port"] != "6001" || local.Legacy.Project != "shop" {
+	if err != nil || local.Legacy.Variables["db_database_port"] != "6001" ||
+		local.Legacy.Project != "shop" {
 		t.Fatalf("legacy = %+v, err = %v", local.Legacy, err)
 	}
 
 	for _, overrides := range []string{"version: 1\nlegacy: {plugins: [docker]}\n", "version: 1\nplugins: []\n"} {
-		_, _, err := defaultsProject(t, map[string]string{UserOverridesName: overrides, ConfigName: "version: 1\n"}, LoadOptions{UserOverrides: true})
+		_, _, err := defaultsProject(
+			t,
+			map[string]string{UserOverridesName: overrides, ConfigName: "version: 1\n"},
+			LoadOptions{UserOverrides: true},
+		)
 
 		if err == nil || !strings.Contains(err.Error(), "cannot be set in") {
 			t.Errorf("%q: err = %v", overrides, err)
@@ -266,7 +286,8 @@ func TestOverridesCannotSetComposeHost(t *testing.T) {
 
 	_, err = file.Resolve("")
 
-	if err == nil || !strings.Contains(err.Error(), filepath.Join(directory, UserOverridesName)+":2:") ||
+	if err == nil ||
+		!strings.Contains(err.Error(), filepath.Join(directory, UserOverridesName)+":2:") ||
 		!strings.Contains(err.Error(), "compose.host cannot be set for local") {
 		t.Fatalf("err = %v", err)
 	}
@@ -274,22 +295,41 @@ func TestOverridesCannotSetComposeHost(t *testing.T) {
 
 func TestDefaultsProblemsNameTheirFile(t *testing.T) {
 	tests := map[string]struct{ defaults, want string }{
-		"environments": {"version: 1\nenvironments: {dev: {}}\n", "user.yaml:2:1: environments cannot be set in the user defaults"},
-		"version":      {"tools: {versions: {helm: 3.15.0}}\n", "user.yaml:1:1: set version: 1"},
-		"unknown":      {"version: 1\ntools: {verions: {}}\n", "user.yaml:2:9"},
-		"variable":     {"version: 1\nlinks: {app: {url: \"https://${env.nme}.example.com\"}}\n", "unknown variable ${env.nme}"},
-		"base host":    {"version: 1\ncompose: {host: ssh://server}\n", "user.yaml:2:11: set compose.host under environments.ENV.compose"},
+		"environments": {
+			"version: 1\nenvironments: {dev: {}}\n",
+			"user.yaml:2:1: environments cannot be set in the user defaults",
+		},
+		"version": {"tools: {versions: {helm: 3.15.0}}\n", "user.yaml:1:1: set version: 1"},
+		"unknown": {"version: 1\ntools: {verions: {}}\n", "user.yaml:2:9"},
+		"variable": {
+			"version: 1\nlinks: {app: {url: \"https://${env.nme}.example.com\"}}\n",
+			"unknown variable ${env.nme}",
+		},
+		"base host": {
+			"version: 1\ncompose: {host: ssh://server}\n",
+			"user.yaml:2:11: set compose.host under environments.ENV.compose",
+		},
 	}
 
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, _, err := defaultsProject(t, map[string]string{"user.yaml": test.defaults, ConfigName: "version: 1\ncompose: {}\n"}, LoadOptions{})
+			_, _, err := defaultsProject(
+				t,
+				map[string]string{
+					"user.yaml": test.defaults,
+					ConfigName:  "version: 1\ncompose: {}\n",
+				},
+				LoadOptions{},
+			)
 
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("err = %v, want %q", err, test.want)
 			}
 
-			if err := ValidateDefaults(writeTemp(t, test.defaults)); name != "base host" && err == nil {
+			if err := ValidateDefaults(
+				writeTemp(t, test.defaults),
+			); name != "base host" &&
+				err == nil {
 				t.Fatal("ValidateDefaults accepted the file")
 			}
 		})
@@ -309,7 +349,10 @@ func writeTemp(t *testing.T, content string) string {
 }
 
 func TestValidateDefaultsAcceptsAValidFile(t *testing.T) {
-	path := writeTemp(t, "version: 1\nkubernetes: {context: c, namespace: \"${project.name}-${env.name}\"}\ntools: {versions: {helm: 3.15.0}}\n")
+	path := writeTemp(
+		t,
+		"version: 1\nkubernetes: {context: c, namespace: \"${project.name}-${env.name}\"}\ntools: {versions: {helm: 3.15.0}}\n",
+	)
 
 	if err := ValidateDefaults(path); err != nil {
 		t.Fatal(err)
@@ -319,11 +362,19 @@ func TestValidateDefaultsAcceptsAValidFile(t *testing.T) {
 func TestMissingUserDefaults(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "absent.yaml")
 
-	if _, _, err := defaultsProject(t, map[string]string{ConfigName: "version: 1\n"}, LoadOptions{UserDefaults: missing}); err != nil {
+	if _, _, err := defaultsProject(
+		t,
+		map[string]string{ConfigName: "version: 1\n"},
+		LoadOptions{UserDefaults: missing},
+	); err != nil {
 		t.Fatalf("a missing default file is an error: %v", err)
 	}
 
-	_, _, err := defaultsProject(t, map[string]string{ConfigName: "version: 1\n"}, LoadOptions{UserDefaults: missing, RequireUserDefaults: true})
+	_, _, err := defaultsProject(
+		t,
+		map[string]string{ConfigName: "version: 1\n"},
+		LoadOptions{UserDefaults: missing, RequireUserDefaults: true},
+	)
 
 	if err == nil || !strings.Contains(err.Error(), "absent.yaml") {
 		t.Fatalf("err = %v", err)
@@ -339,7 +390,11 @@ func TestRemoteOrganizationDefaults(t *testing.T) {
 	}}
 
 	source := "git+https://github.com/acme/taito-defaults.git#v3:defaults.yaml"
-	file, _, err := defaultsProject(t, map[string]string{ConfigName: "version: 1\ndefaults: {organization: \"" + source + "\"}\n"}, options)
+	file, _, err := defaultsProject(
+		t,
+		map[string]string{ConfigName: "version: 1\ndefaults: {organization: \"" + source + "\"}\n"},
+		options,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -347,19 +402,30 @@ func TestRemoteOrganizationDefaults(t *testing.T) {
 
 	config, err := file.Resolve("")
 
-	if err != nil || config.Tools.Versions["helm"] != "3.15.0" || located != source || config.Layers[0].Source != source {
+	if err != nil || config.Tools.Versions["helm"] != "3.15.0" || located != source ||
+		config.Layers[0].Source != source {
 		t.Fatalf("config %+v, located %q, err %v", config.Tools, located, err)
 	}
 
 	// A remote source must name the file.
-	_, _, err = defaultsProject(t, map[string]string{ConfigName: "version: 1\ndefaults: {organization: \"git+https://github.com/acme/d.git#v3\"}\n"}, options)
+	_, _, err = defaultsProject(
+		t,
+		map[string]string{
+			ConfigName: "version: 1\ndefaults: {organization: \"git+https://github.com/acme/d.git#v3\"}\n",
+		},
+		options,
+	)
 
 	if err == nil || !strings.Contains(err.Error(), "must name the defaults file after its colon") {
 		t.Fatalf("err = %v", err)
 	}
 
 	// A local path stays in the project.
-	_, _, err = defaultsProject(t, map[string]string{ConfigName: "version: 1\ndefaults: {organization: ../defaults.yaml}\n"}, options)
+	_, _, err = defaultsProject(
+		t,
+		map[string]string{ConfigName: "version: 1\ndefaults: {organization: ../defaults.yaml}\n"},
+		options,
+	)
 
 	if err == nil || !strings.Contains(err.Error(), "relative to the project root") {
 		t.Fatalf("err = %v", err)
@@ -367,7 +433,11 @@ func TestRemoteOrganizationDefaults(t *testing.T) {
 }
 
 func TestProjectVariable(t *testing.T) {
-	file, err := parseConfig([]byte("version: 1\nname: shop\nlinks: {app: {url: \"https://${project.name}.example.com/$${project.name}\"}}\n"))
+	file, err := parseConfig(
+		[]byte(
+			"version: 1\nname: shop\nlinks: {app: {url: \"https://${project.name}.example.com/$${project.name}\"}}\n",
+		),
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -379,7 +449,9 @@ func TestProjectVariable(t *testing.T) {
 		t.Fatalf("url = %q, err = %v", config.Links["app"].URL, err)
 	}
 
-	_, err = parseConfig([]byte("version: 1\nlinks: {app: {url: \"https://${project.name}.example.com\"}}\n"))
+	_, err = parseConfig(
+		[]byte("version: 1\nlinks: {app: {url: \"https://${project.name}.example.com\"}}\n"),
+	)
 
 	if err == nil || !strings.Contains(err.Error(), "set name in taito.yaml") {
 		t.Fatalf("err = %v", err)
@@ -391,7 +463,9 @@ func TestProjectVariable(t *testing.T) {
 		}
 	}
 
-	if got := EscapeVariables("${project.name} ${env.name}"); got != "$${project.name} $${env.name}" {
+	got := EscapeVariables("${project.name} ${env.name}")
+
+	if got != "$${project.name} $${env.name}" {
 		t.Fatalf("EscapeVariables = %q", got)
 	}
 }
@@ -439,7 +513,8 @@ func TestUserDefaultsCannotListPlugins(t *testing.T) {
 		ConfigName: "version: 1\ndefaults: {organization: org.yaml}\n",
 	}, LoadOptions{})
 
-	if err == nil || strings.Contains(err.Error(), "cannot be set") || !strings.Contains(err.Error(), "plugins/acme") {
+	if err == nil || strings.Contains(err.Error(), "cannot be set") ||
+		!strings.Contains(err.Error(), "plugins/acme") {
 		t.Errorf("organization plugins: err = %v", err)
 	}
 }

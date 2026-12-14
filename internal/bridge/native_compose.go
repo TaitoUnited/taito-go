@@ -24,7 +24,8 @@ import (
 func (step nativeStep) composeNative(operation string, args []string) bool {
 	if step.getenv("docker_compose_local_services") != "" ||
 		step.getenv("taito_host") != "" && step.getenv("taito_env") != "local" ||
-		!step.ci() && (step.getenv("taito_go_host_executable") == "" || step.getenv("taito_run_fg") == "") {
+		!step.ci() &&
+			(step.getenv("taito_go_host_executable") == "" || step.getenv("taito_run_fg") == "") {
 		return false
 	}
 
@@ -78,7 +79,12 @@ func (step nativeStep) runComposeAction(action composeAction) error {
 // compose runs operation with args through the Go Compose client, or runs
 // the host script that script returns for the Compose file, which is
 // prepared, or created when create is set.
-func (step nativeStep) compose(operation string, args []string, create bool, script func(file string) string) error {
+func (step nativeStep) compose(
+	operation string,
+	args []string,
+	create bool,
+	script func(file string) string,
+) error {
 	if step.composeNative(operation, args) {
 		action, err := composeActionFromEnv(step.getenv, append([]string{operation}, args...))
 
@@ -131,8 +137,12 @@ const podName = `"${pod:?container of the target is not running}"`
 // podLine sets pod to the name of the first container of service whose
 // name contains -index.
 func podLine(service, index string) string {
-	return `pod=$(docker container ls --format "table {{.Names}}" | grep -F -e ` + process.Quote(service) +
-		` | grep -F -e ` + process.Quote("-"+index) + ` | head -n1)`
+	return `pod=$(docker container ls --format "table {{.Names}}" | grep -F -e ` + process.Quote(
+		service,
+	) +
+		` | grep -F -e ` + process.Quote(
+		"-"+index,
+	) + ` | head -n1)`
 }
 
 // takeIndex splits a leading instance index from args, like the Bash
@@ -185,7 +195,8 @@ func (step nativeStep) composeFile(create bool) (string, error) {
 		}
 
 		lines = removeService(lines, name)
-		nginx = regexp.MustCompile(regexp.QuoteMeta(name)+":.*;").ReplaceAllLiteral(nginx, []byte("host.docker.internal:"+port+";"))
+		nginx = regexp.MustCompile(regexp.QuoteMeta(name)+":.*;").
+			ReplaceAllLiteral(nginx, []byte("host.docker.internal:"+port+";"))
 	}
 
 	write := func(path, content string) error {
@@ -228,7 +239,12 @@ func removeService(lines []string, name string) []string {
 
 // composeStart starts the containers, or the container of the target.
 func (step nativeStep) composeStart() error {
-	return step.compose("start", step.args, false, func(file string) string { return step.startScript(file, step.args) })
+	return step.compose(
+		"start",
+		step.args,
+		false,
+		func(file string) string { return step.startScript(file, step.args) },
+	)
 }
 
 // startScript is the host script that starts the containers.
@@ -247,10 +263,17 @@ func (step nativeStep) startScript(file string, args []string) string {
 	}
 
 	if strings.Contains(options, " --clean ") {
-		command = append(command, "--force-recreate", "--build", "--remove-orphans", "--renew-anon-volumes")
+		command = append(
+			command,
+			"--force-recreate",
+			"--build",
+			"--remove-orphans",
+			"--renew-anon-volumes",
+		)
 	}
 
-	if slices.Contains(args, "-b") || slices.Contains(args, "--background") || step.getenv("taito_target_env") != "local" {
+	if slices.Contains(args, "-b") || slices.Contains(args, "--background") ||
+		step.getenv("taito_target_env") != "local" {
 		command = append(command, "--detach")
 	}
 
@@ -260,7 +283,8 @@ func (step nativeStep) startScript(file string, args []string) string {
 		lines = append(lines, composeLine(file, "stop"))
 	}
 
-	if strings.Contains(options, " --init ") && listed(step.getenv("taito_containers"), "database") {
+	if strings.Contains(options, " --init ") &&
+		listed(step.getenv("taito_containers"), "database") {
 		// Run 'taito init' once the database container runs. It has no
 		// health check, hence the sleeps.
 		init := step.taitoCommand([]string{"-q"}, "init")
@@ -295,12 +319,20 @@ func (step nativeStep) composeRestart() error {
 
 	args := append(slices.Clone(step.args), "--restart")
 
-	return step.compose("restart", step.args, false, func(file string) string { return step.startScript(file, args) })
+	return step.compose(
+		"restart",
+		step.args,
+		false,
+		func(file string) string { return step.startScript(file, args) },
+	)
 }
 
 func (step nativeStep) composeStop() error {
 	if step.hasArg("--down") {
-		step.println("ERROR: '" + commandName() + " stop --down' is deprecated. Run '" + commandName() + " down' instead.")
+		step.println(
+			"ERROR: '" + commandName() + " stop --down' is deprecated. Run '" + commandName() + " down' instead.",
+		)
+
 		return ExitStatus(1)
 	}
 
@@ -314,11 +346,21 @@ func (step nativeStep) composeStop() error {
 }
 
 func (step nativeStep) composeStatus() error {
-	return step.compose("status", step.args, false, func(file string) string { return hostScript(composeLine(file, "ps")) })
+	return step.compose(
+		"status",
+		step.args,
+		false,
+		func(file string) string { return hostScript(composeLine(file, "ps")) },
+	)
 }
 
 func (step nativeStep) composeDown() error {
-	return step.compose("down", step.args, false, func(file string) string { return hostScript(composeLine(file, "down", "-v")) })
+	return step.compose(
+		"down",
+		step.args,
+		false,
+		func(file string) string { return hostScript(composeLine(file, "down", "-v")) },
+	)
 }
 
 // composeCleanApplies cleans all containers, or the container of a
@@ -340,7 +382,9 @@ func (step nativeStep) composeClean() error {
 	step.println("Docker will remove images and volumes after taito-cli has exited")
 
 	return step.compose("clean", step.args, false, func(file string) string {
-		return hostScript(composeLine(file, "down", "--rmi", "local", "--volumes", "--remove-orphans"))
+		return hostScript(
+			composeLine(file, "down", "--rmi", "local", "--volumes", "--remove-orphans"),
+		)
 	})
 }
 
@@ -387,7 +431,14 @@ func (step nativeStep) runIn(command []string) error {
 	}
 
 	if step.composeNative("run", nil) {
-		return step.runComposeAction(composeAction{Kind: "compose", Action: "run", Service: step.service(), Command: command})
+		return step.runComposeAction(
+			composeAction{
+				Kind:    "compose",
+				Action:  "run",
+				Service: step.service(),
+				Command: command,
+			},
+		)
 	}
 
 	file, err := step.composeFile(true)
@@ -396,7 +447,9 @@ func (step nativeStep) runIn(command []string) error {
 		return err
 	}
 
-	args := append([]string{"run", "--no-deps", "--entrypoint", command[0], step.service()}, command[1:]...)
+	args := append(
+		[]string{"run", "--no-deps", "--entrypoint", command[0], step.service()},
+		command[1:]...)
 
 	return step.onHost(hostScript(composeLine(file, args...)))
 }
@@ -404,7 +457,10 @@ func (step nativeStep) runIn(command []string) error {
 // composeLogs follows the logs of the container of the target.
 func (step nativeStep) composeLogs() error {
 	return step.compose("logs", step.args, false, func(string) string {
-		return hostScript(podLine(step.service(), step.first()), "docker logs -f --tail 400 "+podName)
+		return hostScript(
+			podLine(step.service(), step.first()),
+			"docker logs -f --tail 400 "+podName,
+		)
 	})
 }
 
@@ -455,8 +511,15 @@ func (step nativeStep) printEnvRestartTip() error {
 
 // printRestartTip tells how to restart the containers for new secrets.
 func (step nativeStep) printRestartTip() error {
-	step.println("", "You may need to restart at least some of the containers to deploy the",
-		"new secrets. For example:", "", "$ "+commandName()+" restart:server", "$ "+commandName()+" restart", "")
+	step.println(
+		"",
+		"You may need to restart at least some of the containers to deploy the",
+		"new secrets. For example:",
+		"",
+		"$ "+commandName()+" restart:server",
+		"$ "+commandName()+" restart",
+		"",
+	)
 
 	return nil
 }

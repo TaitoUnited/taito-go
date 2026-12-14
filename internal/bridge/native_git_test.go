@@ -13,7 +13,8 @@ import (
 func TestListEnvironmentBranches(t *testing.T) {
 	step, out, _ := testStep(t, map[string]string{"taito_environments": "dev preprod stag prod"})
 
-	if err := step.listEnvironmentBranches(); err != nil || out.String() != "dev preprod stag master\n" {
+	if err := step.listEnvironmentBranches(); err != nil ||
+		out.String() != "dev preprod stag master\n" {
 		t.Fatalf("%q, %v", out.String(), err)
 	}
 }
@@ -27,8 +28,14 @@ func TestPrintGitConventionsRunsOnTheHost(t *testing.T) {
 
 	script := runner.Calls[0].Arguments[4]
 
-	if !strings.HasPrefix(script, "\nif git rev-parse --is-inside-work-tree > /dev/null; then\n  echo 'Version control conventions'\n  echo\n") ||
-		!strings.Contains(script, "  echo '- Naming with feat/ prefix, for example: feat/delete-user.'\n") {
+	if !strings.HasPrefix(
+		script,
+		"\nif git rev-parse --is-inside-work-tree > /dev/null; then\n  echo 'Version control conventions'\n  echo\n",
+	) ||
+		!strings.Contains(
+			script,
+			"  echo '- Naming with feat/ prefix, for example: feat/delete-user.'\n",
+		) {
 		t.Fatalf("script %s", script)
 	}
 }
@@ -43,7 +50,12 @@ func TestSwitchEnvironmentBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := []string{"git switch -- master", "git branch --set-upstream-to=origin/master master"}; !slices.Equal(runner.Lines()[4:], want) {
+	want := []string{
+		"git switch -- master",
+		"git branch --set-upstream-to=origin/master master",
+	}
+
+	if !slices.Equal(runner.Lines()[4:], want) {
 		t.Fatalf("ran %q", runner.Lines())
 	}
 
@@ -62,7 +74,12 @@ func TestSwitchEnvironmentBranch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if data, _ := os.ReadFile(queue); !strings.HasPrefix(string(data), "'/bin/taito-go' "+HostActionCommand+" '") {
+	if data, _ := os.ReadFile(
+		queue,
+	); !strings.HasPrefix(
+		string(data),
+		"'/bin/taito-go' "+HostActionCommand+" '",
+	) {
 		t.Fatalf("queue %q", data)
 	}
 
@@ -96,8 +113,12 @@ func TestMergeEnvironmentBranches(t *testing.T) {
 	}
 
 	env := map[string]string{
-		"taito_env_merges": "dev->test test->stag stag->master", "taito_env_merge_source": "test",
-		"taito_env_merge_dest": "master", "taito_mode": "ci", "taito_ci_provider": "local", "taito_project": "acme",
+		"taito_env_merges":       "dev->test test->stag stag->master",
+		"taito_env_merge_source": "test",
+		"taito_env_merge_dest":   "master",
+		"taito_mode":             "ci",
+		"taito_ci_provider":      "local",
+		"taito_project":          "acme",
 	}
 	step, out, runner := testStep(t, env, "--force")
 
@@ -107,17 +128,24 @@ func TestMergeEnvironmentBranches(t *testing.T) {
 
 	first, last := runner.Calls[0].Arguments[4], runner.Calls[1].Arguments[4]
 
-	if !strings.Contains(first, "echo -e 'Merging test -> stag'\n") || !strings.Contains(first, "git fetch origin test:stag\n") ||
+	if !strings.Contains(first, "echo -e 'Merging test -> stag'\n") ||
+		!strings.Contains(first, "git fetch origin test:stag\n") ||
 		strings.Contains(first, "read -p") {
 		t.Fatalf("first merge %s", first)
 	}
 
 	if !strings.Contains(last, "git push --no-verify --force-with-lease origin master\n") ||
-		!strings.Contains(last, "echo 'TIP: Run '\\''taito-go ci run:prod'\\'' to execute CI/CD locally.'") {
+		!strings.Contains(
+			last,
+			"echo 'TIP: Run '\\''taito-go ci run:prod'\\'' to execute CI/CD locally.'",
+		) {
 		t.Fatalf("last merge %s", last)
 	}
 
-	if strings.Count(out.String(), "WARNING: This project has not yet been fully configured.") != 1 {
+	if strings.Count(
+		out.String(),
+		"WARNING: This project has not yet been fully configured.",
+	) != 1 {
 		t.Fatalf("output %q", out.String())
 	}
 
@@ -129,7 +157,10 @@ func TestMergeEnvironmentBranches(t *testing.T) {
 		t.Fatalf("%v, %q", err, runner.Lines())
 	}
 
-	if script := runner.Calls[0].Arguments[4]; !strings.Contains(script, `read -p "Do you want to continue? [Y/n] "`) ||
+	if script := runner.Calls[0].Arguments[4]; !strings.Contains(
+		script,
+		`read -p "Do you want to continue? [Y/n] "`,
+	) ||
 		!strings.Contains(script, "git push --no-verify origin stag\n") {
 		t.Fatalf("script %s", script)
 	}

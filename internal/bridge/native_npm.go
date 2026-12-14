@@ -54,7 +54,11 @@ type npmScript struct {
 // taito-COMMAND and taito-host-COMMAND override the command unless
 // overrides are skipped; COMMAND runs before the rest of the chain. Each
 // is tried with the environment and without.
-func findNPMScript(scripts map[string]string, command, target, env, options string, skipOverride bool) (npmScript, bool) {
+func findNPMScript(
+	scripts map[string]string,
+	command, target, env, options string,
+	skipOverride bool,
+) (npmScript, bool) {
 	var candidates []npmScript
 
 	if !skipOverride {
@@ -117,11 +121,19 @@ func (step nativeStep) npmCommandScript() (npmCommand, error) {
 		}
 	}
 
-	script, found := findNPMScript(scripts, command, target, env, options, step.getenv("taito_skip_override") == "true")
+	script, found := findNPMScript(
+		scripts,
+		command,
+		target,
+		env,
+		options,
+		step.getenv("taito_skip_override") == "true",
+	)
 	base, _, _ := strings.Cut(script.name, ":")
 	ciTest := step.ci() && (command == "test" || base == "test" || base == "taito-test")
 	// Releases are not npm scripts.
-	if strings.HasPrefix(command, "build-release") || strings.HasPrefix(command, "artifact-release") {
+	if strings.HasPrefix(command, "build-release") ||
+		strings.HasPrefix(command, "artifact-release") {
 		found = false
 	}
 
@@ -197,8 +209,14 @@ func (step nativeStep) npmCommandScripts() error {
 
 	if script.host {
 		// Bash ignored the exit status of host scripts.
-		script := "\n  export taito_command_root_context=" + process.Quote(step.getenv("taito_command_root_context")) +
-			"\n  export taito_command_context=" + process.Quote(context) + "\n  " + process.QuoteArgs(run) + "\n"
+		script := "\n  export taito_command_root_context=" + process.Quote(
+			step.getenv("taito_command_root_context"),
+		) +
+			"\n  export taito_command_context=" + process.Quote(
+			context,
+		) + "\n  " + process.QuoteArgs(
+			run,
+		) + "\n"
 
 		if err := step.tolerated(step.onHost(script)); err != nil {
 			return err
@@ -280,7 +298,10 @@ func (step nativeStep) npmInstall() error {
 	runPostinstall := postinstall != ""
 
 	if runPostinstall && ask && !ci {
-		runPostinstall = step.confirmed("Install all libraries on host for autocompletion purposes?", defaultYes)
+		runPostinstall = step.confirmed(
+			"Install all libraries on host for autocompletion purposes?",
+			defaultYes,
+		)
 	}
 
 	if step.hasArg("--clean") {

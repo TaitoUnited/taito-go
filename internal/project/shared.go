@@ -38,7 +38,13 @@ func (file File) MarkShared(config *Effective) {
 	}
 
 	slices.SortStableFunc(samples, func(a, b Sample) int {
-		return cmp.Or(cmp.Compare(boolOrder(IsEnvironmentPattern(a.Entry)), boolOrder(IsEnvironmentPattern(b.Entry))), cmp.Compare(a.Entry, b.Entry))
+		return cmp.Or(
+			cmp.Compare(
+				boolOrder(IsEnvironmentPattern(a.Entry)),
+				boolOrder(IsEnvironmentPattern(b.Entry)),
+			),
+			cmp.Compare(a.Entry, b.Entry),
+		)
 	})
 
 	for _, sample := range samples {
@@ -53,13 +59,15 @@ func (file File) MarkShared(config *Effective) {
 		}
 
 		for alias, ref := range config.Secrets {
-			if theirs, found := other.Secrets[alias]; found && secretLocation(*config, ref) == secretLocation(other, theirs) {
+			if theirs, found := other.Secrets[alias]; found &&
+				secretLocation(*config, ref) == secretLocation(other, theirs) {
 				secrets[alias] = append(secrets[alias], sample.Entry)
 			}
 		}
 
 		for alias, db := range config.Databases {
-			if theirs, found := other.Databases[alias]; found && databaseLocation(*config, db) == databaseLocation(other, theirs) {
+			if theirs, found := other.Databases[alias]; found &&
+				databaseLocation(*config, db) == databaseLocation(other, theirs) {
 				databases[alias] = append(databases[alias], sample.Entry)
 			}
 		}
@@ -99,7 +107,13 @@ func secretLocation(config Effective, ref Secret) string {
 
 		return "kubernetes " + scope + " " + ref.Kubernetes.Name + " " + ref.Kubernetes.Key
 	case ref.AWS != nil:
-		return fmt.Sprintf("aws %s %s %t %s", ref.AWS.Region, ref.AWS.Profile, ref.AWS.ParameterStore, ref.AWS.Name)
+		return fmt.Sprintf(
+			"aws %s %s %t %s",
+			ref.AWS.Region,
+			ref.AWS.Profile,
+			ref.AWS.ParameterStore,
+			ref.AWS.Name,
+		)
 	case ref.File != nil:
 		return "file " + ref.File.Path
 	case ref.Plugin != nil:
@@ -119,7 +133,13 @@ func databaseLocation(config Effective, db Database) string {
 	case proxy.CloudSQL != nil:
 		location += " cloudsql " + proxy.CloudSQL.Project + " " + proxy.CloudSQL.Region + " " + proxy.CloudSQL.Instance
 	case proxy.Kubernetes != nil && config.Kubernetes != nil:
-		location += fmt.Sprintf(" kubernetes %s %s %s %d", config.Kubernetes.Context, config.Kubernetes.Namespace, proxy.Kubernetes.Target, proxy.Kubernetes.Port)
+		location += fmt.Sprintf(
+			" kubernetes %s %s %s %d",
+			config.Kubernetes.Context,
+			config.Kubernetes.Namespace,
+			proxy.Kubernetes.Target,
+			proxy.Kubernetes.Port,
+		)
 	case proxy.SSH != nil:
 		location += " ssh " + proxy.SSH.Server
 	case proxy.Local != nil:

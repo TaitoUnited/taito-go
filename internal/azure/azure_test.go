@@ -18,11 +18,25 @@ func TestServicePrincipalLoginKeepsCredentialsOutOfTraces(t *testing.T) {
 
 	client := Client{Runner: process.Traced(runner, &trace)}
 
-	if err := client.ServicePrincipalLogin(context.Background(), "app", "s3cret", "", "tenant", "sub"); err != nil {
+	if err := client.ServicePrincipalLogin(
+		context.Background(),
+		"app",
+		"s3cret",
+		"",
+		"tenant",
+		"sub",
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := client.ServicePrincipalLogin(context.Background(), "app", "", "t0ken", "tenant", "sub"); err != nil {
+	if err := client.ServicePrincipalLogin(
+		context.Background(),
+		"app",
+		"",
+		"t0ken",
+		"tenant",
+		"sub",
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -30,7 +44,10 @@ func TestServicePrincipalLoginKeepsCredentialsOutOfTraces(t *testing.T) {
 		t.Fatalf("trace shows a credential:\n%s", trace.String())
 	}
 
-	if want := "az login -u app -p '***' --tenant tenant --service-principal"; !strings.Contains(trace.String(), want) {
+	if want := "az login -u app -p '***' --tenant tenant --service-principal"; !strings.Contains(
+		trace.String(),
+		want,
+	) {
 		t.Fatalf("trace:\n%s", trace.String())
 	}
 
@@ -41,7 +58,8 @@ func TestServicePrincipalLoginKeepsCredentialsOutOfTraces(t *testing.T) {
 
 func TestDatabaseAccessToken(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("az", "account", "get-access-token").Returns(`{"accessToken": "tok", "expiresOn": "x"}`)
+	runner.On("az", "account", "get-access-token").
+		Returns(`{"accessToken": "tok", "expiresOn": "x"}`)
 	token, err := Client{Runner: runner}.DatabaseAccessToken(context.Background())
 
 	if err != nil || token != "tok" {
@@ -51,9 +69,16 @@ func TestDatabaseAccessToken(t *testing.T) {
 
 func TestClusterCredentialsReportsDiagnosticsOfADiscardedLog(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("az", "aks", "get-credentials").Fails(1, "ERROR: (AuthorizationFailed) no access to resource group rg")
+	runner.On("az", "aks", "get-credentials").
+		Fails(1, "ERROR: (AuthorizationFailed) no access to resource group rg")
 
-	err := Client{Runner: runner}.ClusterCredentials(context.Background(), Cluster{Name: "c", ResourceGroup: "rg"}, io.Discard)
+	err := Client{
+		Runner: runner,
+	}.ClusterCredentials(
+		context.Background(),
+		Cluster{Name: "c", ResourceGroup: "rg"},
+		io.Discard,
+	)
 
 	if err == nil || !strings.Contains(err.Error(), "AuthorizationFailed") {
 		t.Fatalf("error = %v", err)

@@ -20,7 +20,12 @@ import (
 // Terraform, expanding the variables that lookup reads, or the process
 // environment when lookup is nil. Warnings about unset variables go to
 // warnings.
-func TerraformVariables(warnings io.Writer, lookup func(string) (string, bool), destination string, sources ...string) error {
+func TerraformVariables(
+	warnings io.Writer,
+	lookup func(string) (string, bool),
+	destination string,
+	sources ...string,
+) error {
 	merged := make(map[string]any)
 
 	for _, source := range sources {
@@ -45,7 +50,11 @@ func TerraformVariables(warnings io.Writer, lookup func(string) (string, bool), 
 	})
 }
 
-func variables(warnings io.Writer, lookup func(string) (string, bool), source string) (map[string]any, error) {
+func variables(
+	warnings io.Writer,
+	lookup func(string) (string, bool),
+	source string,
+) (map[string]any, error) {
 	data, err := os.ReadFile(source)
 
 	if errors.Is(err, os.ErrNotExist) {
@@ -67,7 +76,10 @@ func variables(warnings io.Writer, lookup func(string) (string, bool), source st
 	var extra yaml.Node
 
 	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("read Terraform variables in %s: expected a single YAML document", source)
+		return nil, fmt.Errorf(
+			"read Terraform variables in %s: expected a single YAML document",
+			source,
+		)
 	}
 
 	var missing []string
@@ -85,13 +97,22 @@ func variables(warnings io.Writer, lookup func(string) (string, bool), source st
 	})
 
 	if len(missing) > 0 && warnings != nil {
-		fmt.Fprintf(warnings, "Warning: %s refers to unset variables, which become empty: %s\n", source, strings.Join(missing, ", "))
+		fmt.Fprintf(
+			warnings,
+			"Warning: %s refers to unset variables, which become empty: %s\n",
+			source,
+			strings.Join(missing, ", "),
+		)
 	}
 
 	var document map[string]any
 
 	if err := root.Decode(&document); err != nil && root.Kind != 0 {
-		return nil, fmt.Errorf("read Terraform variables in %s: expected a YAML mapping: %w", source, err)
+		return nil, fmt.Errorf(
+			"read Terraform variables in %s: expected a YAML mapping: %w",
+			source,
+			err,
+		)
 	}
 
 	normalizeMapping(document)

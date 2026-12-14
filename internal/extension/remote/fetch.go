@@ -83,7 +83,10 @@ func (cache Cache) fetchGit(ctx context.Context, source Source, files string) (s
 			return "", err
 		}
 
-		if _, err := run("fetch", "-q", "--", source.URL, "+refs/heads/*:refs/remotes/origin/*", "+refs/tags/*:refs/tags/*"); err != nil {
+		if _, err := run(
+			"fetch", "-q", "--", source.URL, "+refs/heads/*:refs/remotes/origin/*",
+			"+refs/tags/*:refs/tags/*",
+		); err != nil {
 			return "", err
 		}
 
@@ -143,7 +146,11 @@ func (cache Cache) fetchArchive(ctx context.Context, source Source, files string
 	defer archive.Close()
 
 	if sum != source.Checksum {
-		return "", fmt.Errorf("checksum mismatch: the archive has sha256 %s, taito.yaml pins %s", sum, source.Checksum)
+		return "", fmt.Errorf(
+			"checksum mismatch: the archive has sha256 %s, taito.yaml pins %s",
+			sum,
+			source.Checksum,
+		)
 	}
 
 	return source.Checksum, extract(archive, files, cmp.Or(cache.MaxSize, defaultMaxSize))
@@ -152,7 +159,10 @@ func (cache Cache) fetchArchive(ctx context.Context, source Source, files string
 // download downloads an archive over https into a temporary file in
 // directory, at most MaxSize bytes, and returns the file, positioned at its
 // start, and its sha256. The caller closes and removes the file.
-func (cache Cache) download(ctx context.Context, address, directory string) (*os.File, string, error) {
+func (cache Cache) download(
+	ctx context.Context,
+	address, directory string,
+) (*os.File, string, error) {
 	limit := cmp.Or(cache.MaxSize, defaultMaxSize)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 
@@ -266,7 +276,10 @@ func extract(archive io.Reader, root string, limit int64) error {
 				err = os.Symlink(filepath.FromSlash(header.Linkname), target)
 			}
 		default:
-			return fmt.Errorf("archive entry %s: only files, directories and symbolic links are allowed", name)
+			return fmt.Errorf(
+				"archive entry %s: only files, directories and symbolic links are allowed",
+				name,
+			)
 		}
 
 		if err != nil {

@@ -21,7 +21,11 @@ type ExtensionStore struct {
 	Location, Project, Environment string
 }
 
-func (store ExtensionStore) call(ctx context.Context, operation string, request extprotocol.SecretRequest) (extprotocol.SecretResponse, error) {
+func (store ExtensionStore) call(
+	ctx context.Context,
+	operation string,
+	request extprotocol.SecretRequest,
+) (extprotocol.SecretResponse, error) {
 	request.Protocol = ext.ProtocolVersion
 	request.Location, request.Project, request.Environment = store.Location, store.Project, store.Environment
 	input, err := json.Marshal(request)
@@ -35,20 +39,37 @@ func (store ExtensionStore) call(ctx context.Context, operation string, request 
 	output, err := process.Use(store.Runner).Output(ctx, command, nil)
 
 	if err != nil {
-		return extprotocol.SecretResponse{}, fmt.Errorf("secret provider %s %s: %w", command.Arguments[0], operation, err)
+		return extprotocol.SecretResponse{}, fmt.Errorf(
+			"secret provider %s %s: %w",
+			command.Arguments[0],
+			operation,
+			err,
+		)
 	}
 
 	var response extprotocol.SecretResponse
 
 	if err := json.Unmarshal(output, &response); err != nil {
-		return extprotocol.SecretResponse{}, fmt.Errorf("secret provider %s %s: invalid response: %w", command.Arguments[0], operation, err)
+		return extprotocol.SecretResponse{}, fmt.Errorf(
+			"secret provider %s %s: invalid response: %w",
+			command.Arguments[0],
+			operation,
+			err,
+		)
 	}
 
 	return response, nil
 }
 
-func (store ExtensionStore) Read(ctx context.Context, namespace, name, method string) (string, error) {
-	response, err := store.call(ctx, ext.OperationRead, extprotocol.SecretRequest{Name: name, Namespace: namespace, Method: method})
+func (store ExtensionStore) Read(
+	ctx context.Context,
+	namespace, name, method string,
+) (string, error) {
+	response, err := store.call(
+		ctx,
+		ext.OperationRead,
+		extprotocol.SecretRequest{Name: name, Namespace: namespace, Method: method},
+	)
 
 	if err != nil || !response.Found {
 		return "", err
@@ -63,7 +84,11 @@ func (store ExtensionStore) Read(ctx context.Context, namespace, name, method st
 	return Encode(data, method), nil
 }
 
-func (store ExtensionStore) Write(ctx context.Context, namespace, name, method string, data []byte) error {
+func (store ExtensionStore) Write(
+	ctx context.Context,
+	namespace, name, method string,
+	data []byte,
+) error {
 	request := extprotocol.SecretRequest{Name: name, Namespace: namespace, Method: method}
 	request.Value, request.Encoding = extprotocol.EncodeValue(data)
 	_, err := store.call(ctx, ext.OperationWrite, request)
@@ -72,14 +97,26 @@ func (store ExtensionStore) Write(ctx context.Context, namespace, name, method s
 }
 
 func (store ExtensionStore) Delete(ctx context.Context, namespace, name string) error {
-	_, err := store.call(ctx, ext.OperationDelete, extprotocol.SecretRequest{Name: name, Namespace: namespace})
+	_, err := store.call(
+		ctx,
+		ext.OperationDelete,
+		extprotocol.SecretRequest{Name: name, Namespace: namespace},
+	)
+
 	return err
 }
 
 // Find reads a value as the store keeps it, and tells whether the store
 // has it. Unlike Read, it applies no method to the value.
-func (store ExtensionStore) Find(ctx context.Context, namespace, name string) ([]byte, bool, error) {
-	response, err := store.call(ctx, ext.OperationRead, extprotocol.SecretRequest{Name: name, Namespace: namespace})
+func (store ExtensionStore) Find(
+	ctx context.Context,
+	namespace, name string,
+) ([]byte, bool, error) {
+	response, err := store.call(
+		ctx,
+		ext.OperationRead,
+		extprotocol.SecretRequest{Name: name, Namespace: namespace},
+	)
 
 	if err != nil || !response.Found {
 		return nil, false, err

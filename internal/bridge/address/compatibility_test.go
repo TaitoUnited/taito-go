@@ -7,8 +7,14 @@ import (
 
 func TestNormalizedCommandKeepsArgumentsSeparate(t *testing.T) {
 	tests := []struct{ args, want []string }{
-		{[]string{"db", "copy", "between:dev:test", "snapshot"}, []string{"db-copy-between:dev:test", "snapshot"}},
-		{[]string{"exec:server", "/bin/sh", "-c", "one\ntwo", "", "*"}, []string{"exec:server", "/bin/sh", "-c", "one\ntwo", "", "*"}},
+		{
+			[]string{"db", "copy", "between:dev:test", "snapshot"},
+			[]string{"db-copy-between:dev:test", "snapshot"},
+		},
+		{
+			[]string{"exec:server", "/bin/sh", "-c", "one\ntwo", "", "*"},
+			[]string{"exec:server", "/bin/sh", "-c", "one\ntwo", "", "*"},
+		},
 		{[]string{"secret", "show:dev", "file"}, []string{"secret-show:dev", "file"}},
 		{[]string{"env", "merge:dev", "test"}, []string{"env-merge:dev", "test"}},
 		{[]string{"db-connect:pr-30", "user name"}, []string{"db-connect:pr-30", "user name"}},
@@ -42,7 +48,16 @@ func TestResolveSelectsLegacyAddressOnce(t *testing.T) {
 
 		if got.Name != test.name || got.Environment != test.env || got.Destination != test.dest ||
 			got.Target != test.target || got.Help != test.help {
-			t.Errorf("Resolve(%q) = %+v; want %q/%q/%q/%q help=%t", test.args, got, test.name, test.env, test.dest, test.target, test.help)
+			t.Errorf(
+				"Resolve(%q) = %+v; want %q/%q/%q/%q help=%t",
+				test.args,
+				got,
+				test.name,
+				test.env,
+				test.dest,
+				test.target,
+				test.help,
+			)
 		}
 	}
 }

@@ -25,9 +25,11 @@ type workflowOptions struct {
 }
 
 func (options *workflowOptions) bind(flags *pflag.FlagSet) {
-	flags.BoolVar(&options.dryRun, "dry-run", false, "plan Terraform changes and render Helm releases without applying them")
+	flags.BoolVar(&options.dryRun, "dry-run", false,
+		"plan Terraform changes and render Helm releases without applying them")
 	options.bindRead(flags)
-	flags.StringVar(&options.imageTag, "image-tag", "", "pass an image tag to steps with imageTagVariable or imageTagValue")
+	flags.StringVar(&options.imageTag, "image-tag", "",
+		"pass an image tag to steps with imageTagVariable or imageTagValue")
 }
 
 // bindRead binds the options of the workflows that only read, which have
@@ -53,18 +55,33 @@ func (app *App) environmentCommand() *cobra.Command {
 			help = destroyWorkflowHelp
 			flags = func(set *pflag.FlagSet) {
 				options.bind(set)
-				set.BoolVar(&options.secrets, "secrets", false,
-					"also delete the secrets of the environment that no other environment shares, after the workflow")
+				set.BoolVar(
+					&options.secrets,
+					"secrets",
+					false,
+					"also delete the secrets of the environment that no other environment shares, after the workflow",
+				)
 			}
 		}
 
 		return app.command(spec{
-			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags, remote: true, ownHooks: true,
-			long:    long + "\n\n" + help,
-			example: example,
+			use:      name,
+			short:    short,
+			args:     cobra.NoArgs,
+			plan:     true,
+			json:     reads,
+			flags:    flags,
+			remote:   true,
+			ownHooks: true,
+			long:     long + "\n\n" + help,
+			example:  example,
 			runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {
 				if config.Zone != nil {
-					return zoneDirectoryError(config, map[string]string{"info": "status", "output": "status"}[name], name)
+					return zoneDirectoryError(
+						config,
+						map[string]string{"info": "status", "output": "status"}[name],
+						name,
+					)
 				}
 
 				workflow := config.Deployments.Lifecycle[name]
@@ -79,42 +96,67 @@ func (app *App) environmentCommand() *cobra.Command {
 	}
 
 	return app.group("environment", "Run configured environment workflows",
-		action("apply", "Create or update an environment",
+		action(
+			"apply",
+			"Create or update an environment",
 			"Apply runs the workflow that deployments.lifecycle.apply names, usually Terraform modules and Helm\n"+
-				"releases that create or update the infrastructure and deployments of the environment.", false, examples(
+				"releases that create or update the infrastructure and deployments of the environment.",
+			false,
+			examples(
 				rootName+" environment apply --env dev",
 				"# Preview the changes without applying them",
 				rootName+" environment apply --env dev --dry-run",
-			)),
-		action("destroy", "Remove an environment",
+			),
+		),
+		action(
+			"destroy",
+			"Remove an environment",
 			"Destroy runs the workflow that deployments.lifecycle.destroy names, usually steps that uninstall\n"+
-				"Helm releases and destroy Terraform resources.", true, examples(
+				"Helm releases and destroy Terraform resources.",
+			true,
+			examples(
 				rootName+" environment destroy --env dev",
 				"# Confirm without a prompt, such as in CI/CD",
 				rootName+" environment destroy --env dev --yes",
 				"# Delete the secrets of the environment too",
 				rootName+" environment destroy --env pr-12 --secrets",
-			)),
-		action("init", "Prepare an environment",
+			),
+		),
+		action(
+			"init",
+			"Prepare an environment",
 			"Init runs the workflow that deployments.lifecycle.init names, for one-time setup that apply needs,\n"+
-				"such as a Terraform module that creates a state bucket.", false, examples(
+				"such as a Terraform module that creates a state bucket.",
+			false,
+			examples(
 				rootName+" environment init --env dev",
-			)),
-		action("output", "Print the outputs of an environment",
+			),
+		),
+		action(
+			"output",
+			"Print the outputs of an environment",
 			"Output runs the workflow that deployments.lifecycle.output names, usually Terraform output steps\n"+
-				"that print values such as URLs and resource names.\n\n"+workflowJSONHelp, false, examples(
+				"that print values such as URLs and resource names.\n\n"+workflowJSONHelp,
+			false,
+			examples(
 				rootName+" environment output --env dev",
 				"# One JSON document with the outputs of every step",
 				rootName+" environment output --env dev --output json",
-			)),
-		action("info", "Show the state of an environment",
+			),
+		),
+		action(
+			"info",
+			"Show the state of an environment",
 			"Info runs the workflow that deployments.lifecycle.info names, usually steps that change nothing,\n"+
-				"such as Terraform output and Helm status.\n\n"+workflowJSONHelp, false, examples(
+				"such as Terraform output and Helm status.\n\n"+workflowJSONHelp,
+			false,
+			examples(
 				rootName+" environment info --env prod",
 				rootName+" environment info --env prod --output json",
 				"# Show the commands of the workflow",
 				rootName+" environment info --env prod --plan",
-			)),
+			),
+		),
 	)
 }
 
@@ -137,7 +179,13 @@ const readWorkflowHelp = "A workflow with a destroy, uninstall or compose down s
 
 // runWorkflow runs the named deployment workflow. A destructive workflow,
 // or one whose steps destroy resources, needs confirmation.
-func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name string, options workflowOptions, destructive bool) error {
+func (app *App) runWorkflow(
+	cmd *cobra.Command,
+	config project.Effective,
+	name string,
+	options workflowOptions,
+	destructive bool,
+) error {
 	if options.imageTag != "" && !ops.ValidImageTag(options.imageTag) {
 		return usageErrorf(cmd, "invalid deployment image tag %q", options.imageTag)
 	}
@@ -148,7 +196,11 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		return err
 	}
 
-	plan, err := ops.WorkflowWith(config, name, ops.WorkflowOptions{DryRun: options.dryRun, ImageTag: options.imageTag, Compose: variables})
+	plan, err := ops.WorkflowWith(
+		config,
+		name,
+		ops.WorkflowOptions{DryRun: options.dryRun, ImageTag: options.imageTag, Compose: variables},
+	)
 
 	if err != nil {
 		return err
@@ -159,7 +211,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	}
 
 	for _, number := range plan.Skipped {
-		if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: fmt.Sprintf("Skipping step %d, compose up: Docker Compose does not run in a dry run.", number)}); err != nil {
+		text := fmt.Sprintf(
+			"Skipping step %d, compose up: Docker Compose does not run in a dry run.", number)
+
+		if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: text}); err != nil {
 			return err
 		}
 	}
@@ -201,7 +256,10 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 			}
 
 			if app.plan {
-				planned = append(planned, app.planPlugin(cmd.Context(), hooks.session, len(commands), entry.Item))
+				planned = append(
+					planned,
+					app.planPlugin(cmd.Context(), hooks.session, len(commands), entry.Item),
+				)
 			}
 
 			steps[len(commands)] = entry.Item
@@ -228,7 +286,9 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 
 		// A task has no dry-run form, so a dry run leaves it out.
 		if options.dryRun {
-			if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: fmt.Sprintf("Skipping task %q: tasks do not run in a dry run.", step.Task)}); err != nil {
+			text := fmt.Sprintf("Skipping task %q: tasks do not run in a dry run.", step.Task)
+
+			if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: text}); err != nil {
 				return err
 			}
 
@@ -276,13 +336,22 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 		all := append(slices.Clone(commands), deletions...)
 		processes := newProcessPlan(config, app.planToolsImage(all), all)
 		processes.Secrets = planSecrets(secrets, 0)
-		processes.UserConfig, processes.Registry = variables.UserConfig, composeRegistryNote(preflights)
+		processes.UserConfig, processes.Registry = variables.UserConfig, composeRegistryNote(
+			preflights,
+		)
 		processes.Plugins = planned
 
 		for _, item := range unplaced {
 			processes.Plugins = append(processes.Plugins, planPlugin{
-				Step: -1, Plugin: item.Plugin.Name(), Kind: string(item.Kind), Name: item.Name, Placement: item.Anchor(),
-				Description: fmt.Sprintf("no step of workflow %q matches, so it does not run", name),
+				Step:      -1,
+				Plugin:    item.Plugin.Name(),
+				Kind:      string(item.Kind),
+				Name:      item.Name,
+				Placement: item.Anchor(),
+				Description: fmt.Sprintf(
+					"no step of workflow %q matches, so it does not run",
+					name,
+				),
 			})
 		}
 
@@ -290,11 +359,20 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	}
 
 	if app.jsonOutput() {
-		return stopped(app.hookedRun(cmd, func() error { return app.writeWorkflowResults(cmd, config, name, plan) }))
+		return stopped(
+			app.hookedRun(
+				cmd,
+				func() error { return app.writeWorkflowResults(cmd, config, name, plan) },
+			),
+		)
 	}
 
 	if (plan.Destructive || destructive) && !options.yes {
-		prompt := fmt.Sprintf("Run teardown workflow %q for %s", name, cmp.Or(options.target, config.Environment))
+		prompt := fmt.Sprintf(
+			"Run teardown workflow %q for %s",
+			name,
+			cmp.Or(options.target, config.Environment),
+		)
 
 		if len(deleted) > 0 {
 			prompt += " and delete its secrets " + quotedAliases(deleted)
@@ -308,7 +386,12 @@ func (app *App) runWorkflow(cmd *cobra.Command, config project.Effective, name s
 	// The hooks run after the confirmation, so that a declined teardown
 	// runs nothing.
 	return stopped(app.hookedRun(cmd, func() error {
-		return app.runWorkflowSteps(cmd, config, commands, workflowRun{tasks, secrets, steps, preflights, deleted})
+		return app.runWorkflowSteps(
+			cmd,
+			config,
+			commands,
+			workflowRun{tasks, secrets, steps, preflights, deleted},
+		)
 	}))
 }
 
@@ -339,11 +422,21 @@ func (app *App) hookedRun(cmd *cobra.Command, run func() error) error {
 }
 
 // runWorkflowSteps runs the commands of a workflow in order.
-func (app *App) runWorkflowSteps(cmd *cobra.Command, config project.Effective, commands []process.Command, run workflowRun) error {
+func (app *App) runWorkflowSteps(
+	cmd *cobra.Command,
+	config project.Effective,
+	commands []process.Command,
+	run workflowRun,
+) error {
 	tasks, secrets, deleted := run.tasks, run.secrets, run.deleted
 
 	// The checks of the compose steps run before any step.
-	prepareCompose, cleanup, err := app.composePrepare(cmd.Context(), config, commands, run.preflights)
+	prepareCompose, cleanup, err := app.composePrepare(
+		cmd.Context(),
+		config,
+		commands,
+		run.preflights,
+	)
 
 	defer cleanup()
 
@@ -376,49 +469,59 @@ func (app *App) runWorkflowSteps(cmd *cobra.Command, config project.Effective, c
 
 	// Task secrets, and the secrets that compose steps copy to a server,
 	// are read just before their step runs.
-	err = hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, func(index int, command *process.Command) error {
-		if err := finish(); err != nil {
-			return err
-		}
+	err = hint(
+		process.RunEach(
+			cmd.Context(),
+			app.Runner,
+			commands,
+			streams,
+			func(index int, command *process.Command) error {
+				if err := finish(); err != nil {
+					return err
+				}
 
-		if item, found := run.steps[index]; found {
-			prepared, err := app.hooks.session.Prepare(cmd.Context(), item)
+				if item, found := run.steps[index]; found {
+					prepared, err := app.hooks.session.Prepare(cmd.Context(), item)
 
-			if err != nil {
-				return err
-			}
+					if err != nil {
+						return err
+					}
 
-			pending, *command = prepared, prepared.Command()
+					pending, *command = prepared, prepared.Command()
 
-			return nil
-		}
+					return nil
+				}
 
-		task, found := tasks[index]
+				task, found := tasks[index]
 
-		if !found {
-			if err := prepareCompose(index, command); err != nil {
-				return err
-			}
+				if !found {
+					if err := prepareCompose(index, command); err != nil {
+						return err
+					}
 
-			return app.secretInput(cmd.Context(), config, secrets, index, command)
-		}
+					return app.secretInput(cmd.Context(), config, secrets, index, command)
+				}
 
-		values, err := app.resolveTaskSecrets(cmd.Context(), task)
+				values, err := app.resolveTaskSecrets(cmd.Context(), task)
 
-		if err != nil {
-			return err
-		}
+				if err != nil {
+					return err
+				}
 
-		secrets := make([]string, 0, len(values))
+				secrets := make([]string, 0, len(values))
 
-		for _, name := range sortedKeys(values) {
-			secrets = append(secrets, name+"="+values[name])
-		}
+				for _, name := range sortedKeys(values) {
+					secrets = append(secrets, name+"="+values[name])
+				}
 
-		command.Secrets = append(command.Secrets[:len(command.Secrets):len(command.Secrets)], secrets...)
+				command.Secrets = append(
+					command.Secrets[:len(command.Secrets):len(command.Secrets)],
+					secrets...)
 
-		return nil
-	}))
+				return nil
+			},
+		),
+	)
 
 	if err == nil {
 		err = finish()

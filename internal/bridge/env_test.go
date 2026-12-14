@@ -21,7 +21,8 @@ func TestComposeActionFromEnvPrefixesServices(t *testing.T) {
 	} {
 		action, err := composeActionFromEnv(env(test.values), test.args)
 
-		if err != nil || action.Service != test.service || action.Detach != test.detach || action.Kind != "compose" {
+		if err != nil || action.Service != test.service || action.Detach != test.detach ||
+			action.Kind != "compose" {
 			t.Errorf("%v %q: %+v, %v", test.values, test.args, action, err)
 		}
 	}
@@ -32,18 +33,27 @@ func TestComposeActionFromEnvPrefixesServices(t *testing.T) {
 }
 
 func TestKubeContextOfFallsBackToZone(t *testing.T) {
-	if kubeContext, namespace := kubeContextOf(env(map[string]string{"taito_zone": "zone"})); kubeContext != "zone" || namespace != "kube-system" {
+	if kubeContext, namespace := kubeContextOf(
+		env(map[string]string{"taito_zone": "zone"}),
+	); kubeContext != "zone" ||
+		namespace != "kube-system" {
 		t.Fatalf("context %q, namespace %q", kubeContext, namespace)
 	}
 
-	if kubeContext, namespace := kubeContextOf(env(map[string]string{"taito_zone": "zone", "taito_namespace": "ns"})); kubeContext != "ns" || namespace != "ns" {
+	if kubeContext, namespace := kubeContextOf(
+		env(map[string]string{"taito_zone": "zone", "taito_namespace": "ns"}),
+	); kubeContext != "ns" ||
+		namespace != "ns" {
 		t.Fatalf("context %q, namespace %q", kubeContext, namespace)
 	}
 }
 
 func TestSecretValuesFromEnv(t *testing.T) {
 	entries := secretValues(env(map[string]string{
-		"taito_secret_names": "a.key b.key c.key", "secret_value_0": "va", "secret_name_1": "renamed.key", "secret_value_1": "vb",
+		"taito_secret_names": "a.key b.key c.key",
+		"secret_value_0":     "va",
+		"secret_name_1":      "renamed.key",
+		"secret_value_1":     "vb",
 	}), "key")
 
 	if len(entries) != 2 || entries[1].name != "renamed.key" {
@@ -56,7 +66,11 @@ func TestProjectEnvironmentExportsTheCloudRunServices(t *testing.T) {
 	config := "version: 1\ncloudRun: {project: acme, region: europe-north1, targets: {server: acme-api, admin-ui: acme-admin}}\n" +
 		"legacy: {plugins: [gcp-run]}\n"
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,7 +91,11 @@ func TestProjectEnvironmentExportsTheZone(t *testing.T) {
 	directory := t.TempDir()
 	config := "version: 1\nzone: {name: acme-zone, provider: gcp, region: europe-west1}\nlegacy: {plugins: [terraform-zone]}\n"
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -98,7 +116,11 @@ func TestProjectEnvironmentWithoutALegacySection(t *testing.T) {
 	directory := t.TempDir()
 	config := "version: 1\nenvironments: {dev: {}, prod: {}}\n"
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,7 +130,8 @@ func TestProjectEnvironmentWithoutALegacySection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := "taito_environments=dev prod\x00"; !strings.HasPrefix(out.String(), "yaml\x00") || !strings.Contains(out.String(), want) {
+	if want := "taito_environments=dev prod\x00"; !strings.HasPrefix(out.String(), "yaml\x00") ||
+		!strings.Contains(out.String(), want) {
 		t.Errorf("got %q, want the yaml source with %q", out.String(), want)
 	}
 

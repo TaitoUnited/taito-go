@@ -22,7 +22,11 @@ import (
 // link_urls, and for YAML projects without links. Explicit native options
 // use Cobra.
 func (app *App) legacyOpen(args []string) bool {
-	if len(args) < 2 || args[0] != "open" || slices.ContainsFunc(args[1:], func(arg string) bool { return strings.HasPrefix(arg, "-") }) {
+	if len(args) < 2 || args[0] != "open" ||
+		slices.ContainsFunc(
+			args[1:],
+			func(arg string) bool { return strings.HasPrefix(arg, "-") },
+		) {
 		return false
 	}
 
@@ -47,7 +51,10 @@ func (app *App) legacyOpen(args []string) bool {
 
 func (app *App) linksCommand() *cobra.Command {
 	return app.command(spec{
-		use: "links", short: "List the links of the project", args: cobra.NoArgs, json: true,
+		use:   "links",
+		short: "List the links of the project",
+		args:  cobra.NoArgs,
+		json:  true,
 		long: "Links prints the name, URL and description of each link of taito.yaml, as the selected\n" +
 			"environment overrides them. Open one with '" + rootName + " open'.",
 		example: examples(
@@ -63,14 +70,23 @@ func (app *App) linksCommand() *cobra.Command {
 
 			app.noteMissingLinks(config, len(links))
 
-			list := linkList{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Links: links}
+			list := linkList{
+				SchemaVersion: 1,
+				ConfigPath:    config.Path,
+				Environment:   config.Environment,
+				Links:         links,
+			}
 
 			return app.write(list, func(out io.Writer) error {
 				if ui.Terminal(out) {
 					table := &ui.Table{Tones: []ui.Tone{ui.Accent, ui.Muted}}
 
 					for _, name := range sortedKeys(links) {
-						table.Row(name, ui.Arrow(), describe(links[name].URL, links[name].Description))
+						table.Row(
+							name,
+							ui.Arrow(),
+							describe(links[name].URL, links[name].Description),
+						)
 					}
 
 					return ui.Write(out, table)
@@ -114,8 +130,13 @@ func (app *App) noteMissingLinks(config project.Effective, count int) {
 	}
 
 	if config.Legacy != nil && strings.TrimSpace(config.Legacy.Variables["link_urls"]) != "" {
-		writeNote(app.Stderr, ui.Warn, "the links of this project are in legacy.variables.link_urls of %s, which only Taito CLI 1.x "+
-			"commands read.\nOpen one with '"+rootName+" open NAME:ENV', or move them under links to list them here.", filepath.Base(config.Path))
+		writeNote(
+			app.Stderr,
+			ui.Warn,
+			"the links of this project are in legacy.variables.link_urls of %s, which only Taito CLI 1.x "+
+				"commands read.\nOpen one with '"+rootName+" open NAME:ENV', or move them under links to list them here.",
+			filepath.Base(config.Path),
+		)
 
 		return
 	}
@@ -136,7 +157,9 @@ func describe(text, description string) string {
 
 func (app *App) openCommand() *cobra.Command {
 	return app.command(spec{
-		use: "open LINK", short: "Open a link of the project in the browser", args: cobra.ExactArgs(1),
+		use:   "open LINK",
+		short: "Open a link of the project in the browser",
+		args:  cobra.ExactArgs(1),
 		long: "Open opens the URL of a link of taito.yaml in the default browser, as the selected environment\n" +
 			"overrides it.\n\n" +
 			"A link with envSuffix: required has no local URL, so it needs --env with another environment.\n\n" +
@@ -154,8 +177,13 @@ func (app *App) openCommand() *cobra.Command {
 			if name, env, address := strings.Cut(args[0], ":"); !found && address {
 				// The address of Taito CLI 1.x, open NAME:ENV.
 				if _, known := config.Links[name]; known {
-					return nil, fmt.Errorf("link %q is not configured in %s; select the environment with --env: "+rootName+" open --env %s %s",
-						args[0], config.Path, env, name)
+					return nil, fmt.Errorf(
+						"link %q is not configured in %s; select the environment with --env: "+rootName+" open --env %s %s",
+						args[0],
+						config.Path,
+						env,
+						name,
+					)
 				}
 			}
 
@@ -166,7 +194,11 @@ func (app *App) openCommand() *cobra.Command {
 			// Taito CLI 1.x required the environment of such a link, as in
 			// open logs:dev, and local has no URL for it.
 			if link.EnvSuffix == "required" && config.Environment == project.LocalEnvironment {
-				return nil, fmt.Errorf("link %s has no local URL; select another environment with --env, as in "+rootName+" open --env dev %s", args[0], args[0])
+				return nil, fmt.Errorf(
+					"link %s has no local URL; select another environment with --env, as in "+rootName+" open --env dev %s",
+					args[0],
+					args[0],
+				)
 			}
 
 			return []process.Command{browserCommand(link.URL)}, nil

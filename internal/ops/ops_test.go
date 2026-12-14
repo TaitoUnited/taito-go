@@ -15,19 +15,40 @@ import (
 
 func fixture() project.Effective {
 	return project.Effective{
-		Path: "/p/taito.yaml", Directory: "/p",
-		Kubernetes: &project.Kubernetes{Context: "ctx", Namespace: "ns", Targets: map[string]project.KubernetesTarget{
-			"db": {Selector: "app=db"},
-		}},
-		Deployments: project.Deployments{
-			Terraform: map[string]project.TerraformModule{"infra": {Directory: "tf", ImageTagVariable: "image_tag"}},
-			Helm:      map[string]project.HelmRelease{"app": {Name: "demo", Chart: "chart", Install: true, Values: []string{"v.yaml"}}},
-			Workflows: map[string][]project.DeploymentStep{"all": {{Terraform: "infra"}, {Helm: "app"}}},
+		Path:      "/p/taito.yaml",
+		Directory: "/p",
+		Kubernetes: &project.Kubernetes{
+			Context:   "ctx",
+			Namespace: "ns",
+			Targets: map[string]project.KubernetesTarget{
+				"db": {Selector: "app=db"},
+			},
 		},
-		Secrets: map[string]project.Secret{"token": {Kubernetes: &project.KubernetesSecret{Name: "s", Key: "k"}}},
+		Deployments: project.Deployments{
+			Terraform: map[string]project.TerraformModule{
+				"infra": {Directory: "tf", ImageTagVariable: "image_tag"},
+			},
+			Helm: map[string]project.HelmRelease{
+				"app": {Name: "demo", Chart: "chart", Install: true, Values: []string{"v.yaml"}},
+			},
+			Workflows: map[string][]project.DeploymentStep{
+				"all": {{Terraform: "infra"}, {Helm: "app"}},
+			},
+		},
+		Secrets: map[string]project.Secret{
+			"token": {Kubernetes: &project.KubernetesSecret{Name: "s", Key: "k"}},
+		},
 		Databases: map[string]project.Database{
-			"main": {Dialect: "postgres", Host: "h", Name: "n", User: "u", PasswordEnv: "DB_PASSWORD",
-				Proxy: &project.DatabaseProxy{Kubernetes: &project.KubernetesProxy{Target: "db", Port: 5432}}},
+			"main": {
+				Dialect:     "postgres",
+				Host:        "h",
+				Name:        "n",
+				User:        "u",
+				PasswordEnv: "DB_PASSWORD",
+				Proxy: &project.DatabaseProxy{
+					Kubernetes: &project.KubernetesProxy{Target: "db", Port: 5432},
+				},
+			},
 		},
 	}
 }
@@ -66,7 +87,9 @@ func TestWorkflowRejectsUnboundImageTag(t *testing.T) {
 	config := fixture()
 	config.Deployments.Workflows["helm"] = []project.DeploymentStep{{Helm: "app"}}
 
-	if _, err := Workflow(config, "helm", false, "v1"); err == nil || !strings.Contains(err.Error(), "imageTagValue") {
+	if _, err := Workflow(
+		config, "helm", false, "v1",
+	); err == nil || !strings.Contains(err.Error(), "imageTagValue") {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -82,28 +105,43 @@ func TestHelmRollbackValidatesRevision(t *testing.T) {
 
 	commands, err := HelmRollback(fixture(), "app", "3")
 
-	if err != nil || text(commands) != "cd /p && helm --kube-context ctx --namespace ns rollback demo 3" {
+	if err != nil ||
+		text(commands) != "cd /p && helm --kube-context ctx --namespace ns rollback demo 3" {
 		t.Fatalf("%s, %v", text(commands), err)
 	}
 }
 
 func TestDatabaseConnectionReadsPasswordVariable(t *testing.T) {
-	providers := Providers{LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" }}
+	providers := Providers{
+		LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" },
+	}
 	connection, err := providers.DatabaseConnection(context.Background(), fixture(), "main", true)
 
-	if err != nil || connection.Password != "secret" || connection.Port != "5432" || connection.Directory != "/p" {
+	if err != nil || connection.Password != "secret" || connection.Port != "5432" ||
+		connection.Directory != "/p" {
 		t.Fatalf("connection = %+v, %v", connection, err)
 	}
 
 	providers.LookupEnv = func(string) (string, bool) { return "", false }
 
-	if _, err := providers.DatabaseConnection(context.Background(), fixture(), "main", true); err == nil {
+	if _, err := providers.DatabaseConnection(
+		context.Background(),
+		fixture(),
+		"main",
+		true,
+	); err == nil {
 		t.Fatal("missing password variable accepted")
 	}
 
 	// A plan leaves the password out, but knows that one is configured.
-	if connection, err := providers.DatabaseConnection(context.Background(), fixture(), "main", false); err != nil ||
-		connection.Password != "" || !connection.PasswordConfigured {
+	if connection, err := providers.DatabaseConnection(
+		context.Background(),
+		fixture(),
+		"main",
+		false,
+	); err != nil ||
+		connection.Password != "" ||
+		!connection.PasswordConfigured {
 		t.Fatalf("plan connection = %+v, %v", connection, err)
 	}
 
@@ -112,7 +150,13 @@ func TestDatabaseConnectionReadsPasswordVariable(t *testing.T) {
 	db.PasswordEnv = ""
 	config.Databases["main"] = db
 
-	if connection, err := providers.DatabaseConnection(context.Background(), config, "main", true); err != nil || connection.PasswordConfigured {
+	if connection, err := providers.DatabaseConnection(
+		context.Background(),
+		config,
+		"main",
+		true,
+	); err != nil ||
+		connection.PasswordConfigured {
 		t.Fatalf("connection without a password = %+v, %v", connection, err)
 	}
 }
@@ -121,14 +165,27 @@ func TestDatabaseConnectionReadsPasswordVariable(t *testing.T) {
 // does not ask for one.
 func TestMySQLConnectPlanMatchesTheRun(t *testing.T) {
 	config := fixture()
-	config.Databases["shop"] = project.Database{Dialect: "mysql", Host: "h", Name: "shop", User: "u", PasswordEnv: "DB_PASSWORD"}
-	providers := Providers{LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" }}
+	config.Databases["shop"] = project.Database{
+		Dialect:     "mysql",
+		Host:        "h",
+		Name:        "shop",
+		User:        "u",
+		PasswordEnv: "DB_PASSWORD",
+	}
+	providers := Providers{
+		LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" },
+	}
 	request := database.Request{Dialect: "mysql", Operation: "connect"}
 
 	var lines []string
 
 	for _, credentials := range []bool{false, true} {
-		connection, err := providers.DatabaseConnection(context.Background(), config, "shop", credentials)
+		connection, err := providers.DatabaseConnection(
+			context.Background(),
+			config,
+			"shop",
+			credentials,
+		)
 
 		if err != nil {
 			t.Fatal(err)
@@ -148,15 +205,32 @@ func TestSecretsWithoutProvider(t *testing.T) {
 	config.Secrets["none"] = project.Secret{}
 	providers := Providers{Runner: &processtest.Runner{}}
 
-	if _, _, err := providers.FindSecret(context.Background(), config, "none"); err == nil || !strings.Contains(err.Error(), "has no provider") {
+	if _, _, err := providers.FindSecret(
+		context.Background(),
+		config,
+		"none",
+	); err == nil ||
+		!strings.Contains(err.Error(), "has no provider") {
 		t.Errorf("find: %v", err)
 	}
 
-	if err := providers.WriteSecret(context.Background(), config, "none", []byte("v"), true); err == nil || !strings.Contains(err.Error(), "has no provider") {
+	if err := providers.WriteSecret(
+		context.Background(),
+		config,
+		"none",
+		[]byte("v"),
+		true,
+	); err == nil ||
+		!strings.Contains(err.Error(), "has no provider") {
 		t.Errorf("write: %v", err)
 	}
 
-	if _, err := providers.SecretCommand(config, "none", false); err == nil || !strings.Contains(err.Error(), "has no provider") {
+	if _, err := providers.SecretCommand(
+		config,
+		"none",
+		false,
+	); err == nil ||
+		!strings.Contains(err.Error(), "has no provider") {
 		t.Errorf("command: %v", err)
 	}
 }
@@ -179,7 +253,13 @@ func TestDatabaseConnectionUser(t *testing.T) {
 		db.User, db.Roles = test.user, test.roles
 		config.Databases["main"] = db
 
-		if connection, err := (Providers{}).DatabaseConnection(context.Background(), config, "main", false); err != nil || connection.User != test.want {
+		if connection, err := (Providers{}).DatabaseConnection(
+			context.Background(),
+			config,
+			"main",
+			false,
+		); err != nil ||
+			connection.User != test.want {
 			t.Errorf("%+v: connection = %+v, %v", test, connection, err)
 		}
 	}
@@ -191,7 +271,9 @@ func TestDatabaseConnectionUser(t *testing.T) {
 // of the database belong to its user, so the manager gets none and psql
 // asks for it. MySQL keeps the user of the other commands.
 func TestDatabaseLifecycleUser(t *testing.T) {
-	providers := Providers{LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" }}
+	providers := Providers{
+		LookupEnv: func(name string) (string, bool) { return "secret", name == "DB_PASSWORD" },
+	}
 
 	for _, test := range []struct {
 		dialect, user string
@@ -215,7 +297,13 @@ func TestDatabaseLifecycleUser(t *testing.T) {
 			db.Dialect, db.User, db.Roles, db.Proxy = test.dialect, test.user, test.roles, nil
 			config.Databases["main"] = db
 
-			steps, err := providers.DatabaseLifecycle(context.Background(), config, "main", operation, true)
+			steps, err := providers.DatabaseLifecycle(
+				context.Background(),
+				config,
+				"main",
+				operation,
+				true,
+			)
 
 			if err != nil || len(steps) == 0 {
 				t.Fatalf("%s %+v: %v", operation, test, err)
@@ -255,7 +343,10 @@ func TestDatabaseLifecycleUser(t *testing.T) {
 // user it was created with. A managed manager still runs them.
 func TestDatabaseLifecycleUserInLocal(t *testing.T) {
 	providers := Providers{LookupEnv: func(name string) (string, bool) {
-		return map[string]string{"DB_PASSWORD": "app-secret", "MGR_PASSWORD": "mgr-secret"}[name], strings.HasSuffix(name, "_PASSWORD")
+		return map[string]string{"DB_PASSWORD": "app-secret", "MGR_PASSWORD": "mgr-secret"}[name], strings.HasSuffix(
+			name,
+			"_PASSWORD",
+		)
 	}}
 
 	for _, test := range []struct {
@@ -270,10 +361,19 @@ func TestDatabaseLifecycleUserInLocal(t *testing.T) {
 			config.Environment = project.LocalEnvironment
 			db := config.Databases["main"]
 			db.User, db.Proxy = "", &project.DatabaseProxy{Local: &project.LocalProxy{Port: 7680}}
-			db.Roles = project.DatabaseRoles{Default: project.DatabaseRole{User: "app"}, Manager: test.manager}
+			db.Roles = project.DatabaseRoles{
+				Default: project.DatabaseRole{User: "app"},
+				Manager: test.manager,
+			}
 			config.Databases["main"] = db
 
-			steps, err := providers.DatabaseLifecycle(context.Background(), config, "main", operation, true)
+			steps, err := providers.DatabaseLifecycle(
+				context.Background(),
+				config,
+				"main",
+				operation,
+				true,
+			)
 
 			if err != nil || len(steps) == 0 {
 				t.Fatalf("%s %+v: %v", operation, test.manager, err)
@@ -284,7 +384,12 @@ func TestDatabaseLifecycleUserInLocal(t *testing.T) {
 			// database.
 			step := steps[len(steps)-1]
 
-			if line := process.QuoteArgs(step.Arguments); !strings.Contains(line, "-U "+test.user+" ") ||
+			if line := process.QuoteArgs(
+				step.Arguments,
+			); !strings.Contains(
+				line,
+				"-U "+test.user+" ",
+			) ||
 				!slices.Contains(step.Secrets, "PGPASSWORD="+test.password) {
 				t.Errorf("%s %+v: %s, secrets %d", operation, test.manager, line, len(step.Secrets))
 			}
@@ -298,7 +403,12 @@ func TestSecretVariableRejectsNullBytes(t *testing.T) {
 	runner.On("kubectl").Returns(`{"data": {"k": "` + encoded + `"}}`)
 	providers := Providers{Runner: runner}
 
-	if _, err := providers.SecretVariable(context.Background(), fixture(), "token"); err == nil || !strings.Contains(err.Error(), "null byte") {
+	if _, err := providers.SecretVariable(
+		context.Background(),
+		fixture(),
+		"token",
+	); err == nil ||
+		!strings.Contains(err.Error(), "null byte") {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -311,8 +421,16 @@ func TestSecretVariableRejectsNullBytes(t *testing.T) {
 
 func TestDatabaseProxyForwardsKubernetesTarget(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").Returns(`{"items": [{"metadata": {"name": "db-0"}, "spec": {"containers": [{"name": "postgres"}]}, "status": {"phase": "Running"}}]}`)
-	command, ready, err := Providers{Runner: runner}.DatabaseProxy(context.Background(), fixture(), "main", "15432")
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").
+		Returns(`{"items": [{"metadata": {"name": "db-0"}, "spec": {"containers": [{"name": "postgres"}]}, "status": {"phase": "Running"}}]}`)
+	command, ready, err := Providers{
+		Runner: runner,
+	}.DatabaseProxy(
+		context.Background(),
+		fixture(),
+		"main",
+		"15432",
+	)
 
 	if err != nil {
 		t.Fatalf("%v (ran %s)", err, runner.Text())

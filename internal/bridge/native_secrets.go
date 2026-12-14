@@ -51,7 +51,8 @@ func saveSecretsStep(provider, question string, flags secretFlags) nativeHandler
 			return err
 		}
 
-		backup := flags&secretsBackedUp != 0 && step.getenv("taito_provider_secrets_mode") == "backup"
+		backup := flags&secretsBackedUp != 0 &&
+			step.getenv("taito_provider_secrets_mode") == "backup"
 
 		return step.saveSecrets(step.secretStore(provider), backup)
 	}
@@ -139,7 +140,12 @@ func showSecretsStep(provider string, flags secretFlags) nativeHandler {
 			}
 		}
 
-		if err := step.exportSecrets(step.secretStore(provider), saveToDisk, filter, step.set); err != nil {
+		if err := step.exportSecrets(
+			step.secretStore(provider),
+			saveToDisk,
+			filter,
+			step.set,
+		); err != nil {
 			return err
 		}
 
@@ -242,7 +248,8 @@ func (step nativeStep) rotateKubernetesSecrets() error {
 // saveZoneSecrets saves the zone secrets to Kubernetes when the zone has
 // secrets.
 func (step nativeStep) saveZoneSecrets() error {
-	if step.getenv("taito_secrets") == "" || !step.confirmed("Save secrets to Kubernetes", defaultYes) {
+	if step.getenv("taito_secrets") == "" ||
+		!step.confirmed("Save secrets to Kubernetes", defaultYes) {
 		return nil
 	}
 
@@ -266,7 +273,10 @@ func (step nativeStep) runSecretScript() error {
 		return err
 	}
 
-	script := strings.TrimSuffix(step.getenv("run_scripts_location"), "/") + "/taito-prehook-fetch-secrets.sh"
+	script := strings.TrimSuffix(
+		step.getenv("run_scripts_location"),
+		"/",
+	) + "/taito-prehook-fetch-secrets.sh"
 
 	if !fileExists(script) {
 		return nil

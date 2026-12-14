@@ -18,7 +18,13 @@ func (run *runtime) planChain(extensionSpecs string) error {
 	_ = os.Unsetenv("TAITO_GO_CALL_CHAIN")
 
 	// The configuration can replace the extension list.
-	if current := os.Getenv("taito_enabled_extensions"); current != strings.ReplaceAll(extensionSpecs, ";", " ") {
+	if current := os.Getenv(
+		"taito_enabled_extensions",
+	); current != strings.ReplaceAll(
+		extensionSpecs,
+		";",
+		" ",
+	) {
 		extensionSpecs = current
 	}
 
@@ -35,7 +41,9 @@ func (run *runtime) planChain(extensionSpecs string) error {
 
 	roots = append(roots, builtinPlugins())
 
-	plugins := strings.Fields(os.Getenv("taito_plugins") + " " + os.Getenv("taito_global_plugins") + " basic")
+	plugins := strings.Fields(
+		os.Getenv("taito_plugins") + " " + os.Getenv("taito_global_plugins") + " basic",
+	)
 	configured, err := projectPlugins(os.Getenv("taito_project_path"), run.env)
 
 	if err != nil {
@@ -90,7 +98,11 @@ func (run *runtime) planChain(extensionSpecs string) error {
 			})
 
 			if len(handlers) == 0 {
-				writeLine(run.streams.Stderr, "ERROR: deployment dry-run requires the built-in Terraform or Helm plugin.")
+				writeLine(
+					run.streams.Stderr,
+					"ERROR: deployment dry-run requires the built-in Terraform or Helm plugin.",
+				)
+
 				return ExitStatus(1)
 			}
 
@@ -150,7 +162,8 @@ func builtinPlugins() string {
 // legacyExtensionHandler reports whether a chain entry is a handler file
 // of an extension rather than a built-in step or handler.
 func legacyExtensionHandler(path string) bool {
-	return !strings.HasPrefix(path, workflow.RefPrefix) && !strings.HasPrefix(path, extensionPrefix) &&
+	return !strings.HasPrefix(path, workflow.RefPrefix) &&
+		!strings.HasPrefix(path, extensionPrefix) &&
 		!strings.HasPrefix(path, builtinPlugins()+string(filepath.Separator))
 }
 
@@ -177,9 +190,12 @@ func (run *runtime) noteLegacyExtensions(chain []string) {
 	setenv("TAITO_GO_EXTENSION_NOTICE", "shown")
 
 	for _, directory := range slices.Sorted(maps.Keys(directories)) {
-		_, _ = fmt.Fprintf(run.streams.Stderr,
+		_, _ = fmt.Fprintf(
+			run.streams.Stderr,
 			"NOTE: extension %s uses legacy handler files; convert it with '"+commandName()+" extension migrate %s'.\n",
-			directory, directory)
+			directory,
+			directory,
+		)
 	}
 }
 
@@ -192,7 +208,8 @@ func (run *runtime) writePlan() error {
 	hasArg := func(arg string) bool { return slices.Contains(run.params, arg) }
 	// A command is implemented by a handler, by a step that runs a project
 	// script for it, or by command.finish itself.
-	implemented := os.Getenv("taito_commands_only_chain") != "" || finishesWithoutHandler(run.command, hasArg)
+	implemented := os.Getenv("taito_commands_only_chain") != "" ||
+		finishesWithoutHandler(run.command, hasArg)
 
 	if chain := os.Getenv("TAITO_GO_CALL_CHAIN"); chain != "" {
 		resolved, err := resolveChain(run.command, strings.Split(chain, "\n"))
@@ -206,7 +223,8 @@ func (run *runtime) writePlan() error {
 			case entry.Step != nil && !entry.Step.Applies(planned):
 				continue
 			case entry.Step != nil:
-				implemented = implemented || slices.Contains(implementingSteps, entry.Step.Plugin+"/"+entry.Step.Name)
+				implemented = implemented ||
+					slices.Contains(implementingSteps, entry.Step.Plugin+"/"+entry.Step.Name)
 				step := *entry.Step
 				step.Description = step.Describe(planned)
 				entry.Step = &step
@@ -234,7 +252,12 @@ func (run *runtime) writePlan() error {
 // implementingSteps are the middleware steps, as PLUGIN/NAME, that can
 // implement a command that no handler implements, by running a project
 // script or command, or by opening a link.
-var implementingSteps = []string{"npm/script", "run/commands.before", "run/commands.after", "links-global/links.open"}
+var implementingSteps = []string{
+	"npm/script",
+	"run/commands.before",
+	"run/commands.after",
+	"links-global/links.open",
+}
 
 // exportRequirements tells the handlers which shared resources the chain
 // needs.
@@ -246,10 +269,16 @@ func (run *runtime) exportRequirements(mode string) {
 
 	database := usesDatabase(handlers)
 	setenv("taito_command_requires_database", fmt.Sprint(database))
-	setenv("taito_command_requires_db_proxy", fmt.Sprint(database && (mode != "ci" || os.Getenv("ci_disable_db_proxy") != "true")))
+	setenv(
+		"taito_command_requires_db_proxy",
+		fmt.Sprint(database && (mode != "ci" || os.Getenv("ci_disable_db_proxy") != "true")),
+	)
 
 	secrets := database || testingSecrets(command, env) ||
-		slices.Contains([]string{"db-proxy", "db-details", "build-prepare", "build-release"}, command)
+		slices.Contains(
+			[]string{"db-proxy", "db-details", "build-prepare", "build-release"},
+			command,
+		)
 	setenv("taito_command_requires_secrets", fmt.Sprint(secrets))
 
 	directory := "/tmp/secrets/" + cmp.Or(os.Getenv("taito_project"), "zone") + "/" + env
@@ -263,7 +292,11 @@ func (run *runtime) exportRequirements(mode string) {
 
 	kubernetes := strings.Contains(handlers, "kubectl/") || strings.Contains(handlers, "helm/") ||
 		secrets && strings.Contains(chain, "kubectl/") ||
-		os.Getenv("kubernetes_db_proxy_enabled") == "true" && strings.Contains(chain, "kubectl/") && database
+		os.Getenv("kubernetes_db_proxy_enabled") == "true" && strings.Contains(chain, "kubectl/") &&
+			database
 	setenv("taito_command_requires_kubernetes", fmt.Sprint(kubernetes))
-	setenv("taito_command_requires_container_registry", fmt.Sprint(strings.Contains(handlers, "docker/")))
+	setenv(
+		"taito_command_requires_container_registry",
+		fmt.Sprint(strings.Contains(handlers, "docker/")),
+	)
 }

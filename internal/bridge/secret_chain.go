@@ -235,7 +235,12 @@ func (step nativeStep) readSecretData(store secretStore, s chainSecret) ([]byte,
 // exportSecrets reads the secrets whose name contains filter and sets their
 // value and method variables, like taito::export_secrets. With saveToDisk it
 // also saves each value to taito_tmp_secrets_dir.
-func (step nativeStep) exportSecrets(store secretStore, saveToDisk bool, filter string, set func(name, value string)) error {
+func (step nativeStep) exportSecrets(
+	store secretStore,
+	saveToDisk bool,
+	filter string,
+	set func(name, value string),
+) error {
 	if err := step.require("taito_project_path", "taito_env"); err != nil {
 		return err
 	}
@@ -276,10 +281,20 @@ func (step nativeStep) exportSecrets(store secretStore, saveToDisk bool, filter 
 
 		if method == "" {
 			method = defaultSecretMethod(s.name)
-			step.eprintln("WARNING: Secret method not set for "+s.name+". Using '"+method+"' as method.", "")
+			step.eprintln(
+				"WARNING: Secret method not set for "+s.name+". Using '"+method+"' as method.",
+				"",
+			)
 		}
 
-		_, _ = fmt.Fprintf(log, "Secret details: %s %s %s %s\n", step.getenv("taito_zone"), s.sourceNamespace(), s.name, method)
+		_, _ = fmt.Fprintf(
+			log,
+			"Secret details: %s %s %s %s\n",
+			step.getenv("taito_zone"),
+			s.sourceNamespace(),
+			s.name,
+			method,
+		)
 		value, err := store.read(s.sourceNamespace(), s.name, method)
 
 		if err != nil {
@@ -323,7 +338,12 @@ func (step nativeStep) saveSecretFile(directory, name, value, method string) (st
 		done()
 	}
 
-	if err := writeSecretFile(directory, name, strings.NewReader(value), secret.IsLiteral(method)); err != nil {
+	if err := writeSecretFile(
+		directory,
+		name,
+		strings.NewReader(value),
+		secret.IsLiteral(method),
+	); err != nil {
 		return "", err
 	}
 
@@ -393,7 +413,8 @@ type secretRequest struct {
 
 // requiredSecrets decides which secrets a command needs.
 func (step nativeStep) requiredSecrets(refetch bool) secretRequest {
-	if step.getenv("taito_command_requires_secrets") != "true" || step.getenv("taito_secrets_retrieved") == "true" && !refetch {
+	if step.getenv("taito_command_requires_secrets") != "true" ||
+		step.getenv("taito_secrets_retrieved") == "true" && !refetch {
 		return secretRequest{}
 	}
 
@@ -426,7 +447,10 @@ func (step nativeStep) requiredSecrets(refetch bool) secretRequest {
 // usesDatabase reports whether the command handlers include a database
 // plugin, such as postgres-db.
 func usesDatabase(handlers string) bool {
-	return slices.ContainsFunc(chainPlugins(handlers), func(plugin string) bool { return pluginHasSuffix(plugin, "db") })
+	return slices.ContainsFunc(
+		chainPlugins(handlers),
+		func(plugin string) bool { return pluginHasSuffix(plugin, "db") },
+	)
 }
 
 // testingSecrets reports whether a test command reads the secrets for
@@ -447,7 +471,11 @@ func (step nativeStep) secretSource(provider string) string {
 
 // fetchSecrets exports the secrets that the command needs, and the proxy
 // secret for CI/CD tests when proxy is set.
-func (step nativeStep) fetchSecrets(provider string, refetch, proxy bool, set func(name, value string)) error {
+func (step nativeStep) fetchSecrets(
+	provider string,
+	refetch, proxy bool,
+	set func(name, value string),
+) error {
 	if err := step.require("taito_command", "taito_mode", "taito_env"); err != nil {
 		return err
 	}
@@ -456,7 +484,9 @@ func (step nativeStep) fetchSecrets(provider string, refetch, proxy bool, set fu
 
 	if request := step.requiredSecrets(refetch); request.fetch {
 		step.title()
-		step.println("Getting secrets from " + step.secretSource(provider) + " for " + request.purpose)
+		step.println(
+			"Getting secrets from " + step.secretSource(provider) + " for " + request.purpose,
+		)
 
 		if err := step.exportSecrets(store, request.saveToDisk, request.filter, set); err != nil {
 			return err
@@ -495,11 +525,18 @@ func (step nativeStep) saveProxySecret(store secretStore, set func(name, value s
 	}
 
 	if err != nil {
-		step.println("WARNING: Failed to get the proxy secret from " + secretProviderLabel(store.provider))
+		step.println(
+			"WARNING: Failed to get the proxy secret from " + secretProviderLabel(store.provider),
+		)
 	}
 
 	if info, statErr := os.Stat(file); statErr != nil || info.Size() == 0 {
-		step.println("WARNING: Proxy secret not set (" + namespace + "/" + strings.TrimSuffix(name, ".key") + ")")
+		step.println(
+			"WARNING: Proxy secret not set (" + namespace + "/" + strings.TrimSuffix(
+				name,
+				".key",
+			) + ")",
+		)
 	}
 
 	return nil

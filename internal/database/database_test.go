@@ -93,7 +93,13 @@ func TestMySQLPromptsForMissingPassword(t *testing.T) {
 		command := request.client(db)
 
 		if slices.Contains(command.Arguments, "-p") != test.prompt || len(command.Secrets) != 0 {
-			t.Errorf("%q, configured %v: arguments %q, secrets %q", test.args, test.configured, command.Arguments, command.Secrets)
+			t.Errorf(
+				"%q, configured %v: arguments %q, secrets %q",
+				test.args,
+				test.configured,
+				command.Arguments,
+				command.Secrets,
+			)
 		}
 	}
 
@@ -103,7 +109,8 @@ func TestMySQLPromptsForMissingPassword(t *testing.T) {
 
 	lifecycle, err := Lifecycle{Dialect: "mysql", Operation: "create"}.Command(admin)
 
-	if err != nil || slices.Contains(lifecycle.Arguments, "-p") || slices.Contains(mysqlScript(admin, "SELECT 1;", true).Arguments, "-p") {
+	if err != nil || slices.Contains(lifecycle.Arguments, "-p") ||
+		slices.Contains(mysqlScript(admin, "SELECT 1;", true).Arguments, "-p") {
 		t.Errorf("statements ask for a password: %v, %q", err, lifecycle.Arguments)
 	}
 }
@@ -143,7 +150,10 @@ func TestPostgresDumpReplacesFileOnlyOnSuccess(t *testing.T) {
 		t.Fatalf("existing dump was replaced: %q", data)
 	}
 
-	if !strings.Contains(runner.Text(), "pg_dump -h 127.0.0.1 -p 5432 -d app -U admin -f "+directory+"/.taito-dump-") {
+	if !strings.Contains(
+		runner.Text(),
+		"pg_dump -h 127.0.0.1 -p 5432 -d app -U admin -f "+directory+"/.taito-dump-",
+	) {
 		t.Fatalf("command = %s", runner.Text())
 	}
 }
@@ -156,7 +166,12 @@ func TestMigrationPassesPasswordAsSecret(t *testing.T) {
 	}
 
 	runner := &processtest.Runner{}
-	migration := Migration{Directory: directory, Dialect: "postgres", Connection: connection(), Runner: runner}
+	migration := Migration{
+		Directory:  directory,
+		Dialect:    "postgres",
+		Connection: connection(),
+		Runner:     runner,
+	}
 
 	if err := migration.Run(context.Background(), "deploy", []string{"--verify"}); err != nil {
 		t.Fatal(err)

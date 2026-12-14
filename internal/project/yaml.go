@@ -121,7 +121,18 @@ func checkFields(node *yaml.Node, target reflect.Type) []error {
 			// only see the first of them, so a repeat would silently lose
 			// settings. Report it with its position like any other problem.
 			if previous, found := seen[key.Value]; found {
-				problems = append(problems, positioned(key, fmt.Errorf("mapping key %q already defined at line %d", key.Value, previous.Line)))
+				problems = append(
+					problems,
+					positioned(
+						key,
+						fmt.Errorf(
+							"mapping key %q already defined at line %d",
+							key.Value,
+							previous.Line,
+						),
+					),
+				)
+
 				continue
 			}
 
@@ -132,7 +143,11 @@ func checkFields(node *yaml.Node, target reflect.Type) []error {
 				field, found := fields[key.Value]
 
 				if !found {
-					problems = append(problems, positioned(key, fmt.Errorf("field %s is not allowed here", key.Value)))
+					problems = append(
+						problems,
+						positioned(key, fmt.Errorf("field %s is not allowed here", key.Value)),
+					)
+
 					continue
 				}
 

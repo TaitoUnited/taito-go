@@ -102,8 +102,13 @@ func (client Client) UpdateKubeconfig(ctx context.Context, cluster string, log i
 		tool.Streams.Stdout = log
 	}
 
-	if err := tool.Run(ctx, "eks", "update-kubeconfig", "--name", cluster, "--alias", cluster); err != nil {
-		fmt.Fprintln(client.Streams.Stdout, "\nTIP: If you got 'NoneType object is not iterable' error, try deleting ~/.kube/config.")
+	if err := tool.Run(
+		ctx, "eks", "update-kubeconfig", "--name", cluster, "--alias", cluster,
+	); err != nil {
+		fmt.Fprintln(
+			client.Streams.Stdout,
+			"\nTIP: If you got 'NoneType object is not iterable' error, try deleting ~/.kube/config.",
+		)
 		fmt.Fprintln(client.Streams.Stdout, "More info: https://github.com/aws/aws-cli/issues/4843")
 
 		return err
@@ -120,7 +125,12 @@ func (client Client) LoginToRegistry(ctx context.Context, host string) error {
 		return err
 	}
 
-	docker := process.Tool{Name: "docker", Inherited: client.Inherited, Runner: client.Runner, Streams: client.Streams}
+	docker := process.Tool{
+		Name:      "docker",
+		Inherited: client.Inherited,
+		Runner:    client.Runner,
+		Streams:   client.Streams,
+	}
 	login := docker.Command("login", "--username", "AWS", "--password-stdin", host)
 	login.Stdin = strings.NewReader(password + "\n")
 
@@ -155,7 +165,8 @@ func (client Client) Distribution(ctx context.Context, alias string) (string, er
 		}
 	}
 
-	if err := client.Tool().Decode(ctx, &list, "--output", "json", "cloudfront", "list-distributions"); err != nil {
+	if err := client.Tool().
+		Decode(ctx, &list, "--output", "json", "cloudfront", "list-distributions"); err != nil {
 		return "", err
 	}
 
@@ -174,5 +185,9 @@ func (client Client) Invalidate(ctx context.Context, distribution string, paths 
 		return errors.New("specify the CDN paths to invalidate")
 	}
 
-	return client.Tool().Run(ctx, append([]string{"cloudfront", "create-invalidation", "--distribution-id", distribution, "--paths"}, paths...)...)
+	arguments := []string{
+		"cloudfront", "create-invalidation", "--distribution-id", distribution, "--paths",
+	}
+
+	return client.Tool().Run(ctx, append(arguments, paths...)...)
 }

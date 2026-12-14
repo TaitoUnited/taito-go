@@ -22,7 +22,13 @@ func linkHelp(getenv func(string) string) string {
 
 	for _, verb := range []string{"open", "link"} {
 		for _, l := range links {
-			fmt.Fprintf(&out, "  %s %s\n    %s\n\n", verb, strings.ReplaceAll(l.Prototype, "-", " "), l.Description)
+			fmt.Fprintf(
+				&out,
+				"  %s %s\n    %s\n\n",
+				verb,
+				strings.ReplaceAll(l.Prototype, "-", " "),
+				l.Description,
+			)
 		}
 	}
 
@@ -65,7 +71,9 @@ func (step nativeStep) help(filter string) string {
 
 	var examples strings.Builder
 
-	if data, err := os.ReadFile(filepath.Join(step.getenv("taito_cli_path"), "help.txt")); err == nil {
+	if data, err := os.ReadFile(
+		filepath.Join(step.getenv("taito_cli_path"), "help.txt"),
+	); err == nil {
 		inExamples := false
 
 		for line := range strings.Lines(string(data)) {
@@ -127,7 +135,9 @@ func (step nativeStep) printHelp() error {
 // finishCommand runs command aliases, reminds about continuation commands,
 // and handles commands that no plugin implemented.
 func (step nativeStep) finishCommand() error {
-	if err := step.require("taito_plugin_path", "taito_command", "taito_orig_command", "taito_env"); err != nil {
+	if err := step.require(
+		"taito_plugin_path", "taito_command", "taito_orig_command", "taito_env",
+	); err != nil {
 		return err
 	}
 
@@ -137,7 +147,8 @@ func (step nativeStep) finishCommand() error {
 	options := step.getenv("taito_options")
 	root := singleQuote(step.getenv("taito_command_root_context"))
 
-	executed := step.getenv("taito_hook_command_executed") == "true" || step.getenv("taito_commands_only_chain") != ""
+	executed := step.getenv("taito_hook_command_executed") == "true" ||
+		step.getenv("taito_commands_only_chain") != ""
 
 	// Aliases run additional commands after this one.
 	after := ""
@@ -177,7 +188,8 @@ func (step nativeStep) finishCommand() error {
 		h1s, h1e := step.getenv("H1Ps"), step.getenv("H1Pe")
 		// The host runs the script in a subshell, whose exit removes the
 		// dump, also after a failure.
-		after = fmt.Sprintf(`
+		after = fmt.Sprintf(
+			`
     trap %[10]s EXIT
     echo
     export taito_command_root_context=%[1]s
@@ -194,8 +206,21 @@ func (step nativeStep) finishCommand() error {
     export taito_command_context='db import'
     echo -e '%[2]sdb import%[3]s Importing database'
     %[11]s %[4]s %[9]s %[6]s %[7]s
-  `, root, h1s, h1e, options, process.Quote("db-dump:"+targetEnv), process.Quote(dump), process.QuoteArgs(step.args[:min(1, len(step.args))]),
-			process.Quote("db-recreate:"+destination), process.Quote("db-import:"+destination), process.Quote("rm -f "+process.Quote(dump)), process.Quote(commandName()))
+  `,
+			root,
+			h1s,
+			h1e,
+			options,
+			process.Quote("db-dump:"+targetEnv),
+			process.Quote(dump),
+			process.QuoteArgs(step.args[:min(1, len(step.args))]),
+			process.Quote(
+				"db-recreate:"+destination,
+			),
+			process.Quote("db-import:"+destination),
+			process.Quote("rm -f "+process.Quote(dump)),
+			process.Quote(commandName()),
+		)
 	}
 
 	// The script of db copy between ends with a line of its own, where the
@@ -217,10 +242,18 @@ func (step nativeStep) finishCommand() error {
 	switch {
 	case command == "env-apply" && env != "local":
 		step.title()
-		step.println(rule, "Run '"+commandName()+" env apply continue:"+targetEnv+"' to continue with database setup", rule)
+		step.println(
+			rule,
+			"Run '"+commandName()+" env apply continue:"+targetEnv+"' to continue with database setup",
+			rule,
+		)
 	case command == "zone-apply":
 		step.title()
-		step.println(rule, "Run '"+commandName()+" zone apply continue' to continue with zone setup", rule)
+		step.println(
+			rule,
+			"Run '"+commandName()+" zone apply continue' to continue with zone setup",
+			rule,
+		)
 	}
 
 	if executed {
@@ -288,8 +321,10 @@ func (step nativeStep) reportUnknown() error {
 
 	if strings.HasPrefix(original, "-") {
 		// An option in place of the command; never mangle it into words.
-		step.println("Unknown option: '"+original+"'. This Taito CLI runtime does not know it.",
-			"Put "+commandName()+" options before the command, and run '"+commandName()+" -h' to list them.")
+		step.println(
+			"Unknown option: '"+original+"'. This Taito CLI runtime does not know it.",
+			"Put "+commandName()+" options before the command, and run '"+commandName()+" -h' to list them.",
+		)
 
 		return ExitStatus(1)
 	}

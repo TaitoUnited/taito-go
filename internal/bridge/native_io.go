@@ -163,5 +163,8 @@ func (step nativeStep) guideBrowser(url string, intro ...string) error {
 // host script stops when the command fails.
 func (step nativeStep) onHostRun(args ...string) error {
 	line := process.QuoteArgs(args)
-	return step.onHost("\n  set -e\n  echo " + process.Quote("Running '"+line+"'") + "\n  " + line + "\n")
+
+	return step.onHost(
+		"\n  set -e\n  echo " + process.Quote("Running '"+line+"'") + "\n  " + line + "\n",
+	)
 }

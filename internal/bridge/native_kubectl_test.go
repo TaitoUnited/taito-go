@@ -25,13 +25,23 @@ const chatPods = `{"items":[
 
 // kubeStep is a step of the chat project in its dev namespace, whose pods
 // kubectl lists as chatPods.
-func kubeStep(t *testing.T, env map[string]string, args ...string) (nativeStep, *strings.Builder, *processtest.Runner) {
+func kubeStep(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *strings.Builder, *processtest.Runner) {
 	t.Helper()
 
 	values := map[string]string{
-		"taito_project": "chat", "taito_env": "dev", "taito_target_env": "dev", "taito_version": "1",
-		"taito_containers": "server server-worker", "kubernetes_cluster": "cluster", "taito_namespace": "chat-dev",
-		"taito_mode": "local", "taito_command": "status",
+		"taito_project":      "chat",
+		"taito_env":          "dev",
+		"taito_target_env":   "dev",
+		"taito_version":      "1",
+		"taito_containers":   "server server-worker",
+		"kubernetes_cluster": "cluster",
+		"taito_namespace":    "chat-dev",
+		"taito_mode":         "local",
+		"taito_command":      "status",
 	}
 
 	maps.Copy(values, env)
@@ -43,7 +53,8 @@ func kubeStep(t *testing.T, env map[string]string, args ...string) (nativeStep, 
 	step.streams = process.IO{Stdout: &output, Stderr: &output}
 	step.state = newChainState()
 
-	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "get", "pods", "-o", "json").Returns(chatPods)
+	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "get", "pods", "-o", "json").
+		Returns(chatPods)
 
 	return step, &output, runner
 }
@@ -52,7 +63,8 @@ func kubeStep(t *testing.T, env map[string]string, args ...string) (nativeStep, 
 // and list pods.
 func kubectlLines(runner *processtest.Runner) []string {
 	return slices.DeleteFunc(runner.Lines(), func(line string) bool {
-		return strings.HasPrefix(line, "kubectl config ") || strings.HasSuffix(line, " get pods -o json")
+		return strings.HasPrefix(line, "kubectl config ") ||
+			strings.HasSuffix(line, " get pods -o json")
 	})
 }
 
@@ -67,7 +79,12 @@ func TestKubeRestartDeletesTheReleaseOrTheSelectedPod(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := kubectlLines(runner); !slices.Equal(got, []string{"kubectl --context chat-dev --namespace chat-dev delete pods -l release=chat-dev"}) {
+	got := kubectlLines(runner)
+
+	if !slices.Equal(
+		got,
+		[]string{"kubectl --context chat-dev --namespace chat-dev delete pods -l release=chat-dev"},
+	) {
 		t.Fatalf("ran %q", got)
 	}
 
@@ -81,7 +98,14 @@ func TestKubeRestartDeletesTheReleaseOrTheSelectedPod(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := kubectlLines(runner); !slices.Equal(got, []string{"kubectl --context chat-dev --namespace chat-dev delete pod chat-dev-server-123-abc"}) {
+	if got := kubectlLines(
+		runner,
+	); !slices.Equal(
+		got,
+		[]string{
+			"kubectl --context chat-dev --namespace chat-dev delete pod chat-dev-server-123-abc",
+		},
+	) {
 		t.Fatalf("ran %q", got)
 	}
 
@@ -93,16 +117,34 @@ func TestKubeRestartDeletesTheReleaseOrTheSelectedPod(t *testing.T) {
 }
 
 func TestKubeExecPreservesTheArguments(t *testing.T) {
-	step, _, runner := kubeStep(t, map[string]string{"taito_target": "server", "TAITO_GO_KUBE_CONTEXT": "chat-dev"},
-		"0", "printf", `literal "quotes" and *`)
+	step, _, runner := kubeStep(
+		t,
+		map[string]string{"taito_target": "server", "TAITO_GO_KUBE_CONTEXT": "chat-dev"},
+		"0",
+		"printf",
+		`literal "quotes" and *`,
+	)
 
 	if err := kubeWorkload("exec")(step); err != nil {
 		t.Fatal(err)
 	}
 
 	last := runner.Calls[len(runner.Calls)-1].Arguments
-	want := []string{"kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "exec", "--stdin",
-		"chat-dev-server-123-abc", "--container", "chat-server", "--", "printf", `literal "quotes" and *`}
+	want := []string{
+		"kubectl",
+		"--context",
+		"chat-dev",
+		"--namespace",
+		"chat-dev",
+		"exec",
+		"--stdin",
+		"chat-dev-server-123-abc",
+		"--container",
+		"chat-server",
+		"--",
+		"printf",
+		`literal "quotes" and *`,
+	}
 
 	if !slices.Equal(last, want) || strings.Contains(runner.Text(), "kubectl config") {
 		t.Fatalf("ran %q", runner.Lines())
@@ -116,32 +158,60 @@ func TestKubeLogsPreferAFailedPod(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := kubectlLines(runner); got[len(got)-1] != "kubectl --context chat-dev --namespace chat-dev logs --follow --tail=100 chat-dev-server-555-def --container chat-server" {
+	got := kubectlLines(runner)
+
+	if got[len(got)-1] != "kubectl --context chat-dev --namespace chat-dev logs --follow --tail=100 chat-dev-server-555-def --container chat-server" {
 		t.Fatalf("ran %q", got)
 	}
 }
 
 func TestKubeCopyKeepsLiteralPaths(t *testing.T) {
-	step, _, runner := kubeStep(t, map[string]string{"taito_target": "server"}, "0", "literal name*.txt", "/var/tmp/remote name.txt")
+	step, _, runner := kubeStep(
+		t,
+		map[string]string{"taito_target": "server"},
+		"0",
+		"literal name*.txt",
+		"/var/tmp/remote name.txt",
+	)
 
 	if err := kubeWorkload("copy-to")(step); err != nil {
 		t.Fatal(err)
 	}
 
-	want := []string{"kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "cp", "--retries=5", "--container", "chat-server",
-		"--", "literal name*.txt", "chat-dev-server-123-abc:/var/tmp/remote name.txt"}
+	want := []string{
+		"kubectl",
+		"--context",
+		"chat-dev",
+		"--namespace",
+		"chat-dev",
+		"cp",
+		"--retries=5",
+		"--container",
+		"chat-server",
+		"--",
+		"literal name*.txt",
+		"chat-dev-server-123-abc:/var/tmp/remote name.txt",
+	}
 
 	if got := runner.Calls[len(runner.Calls)-1].Arguments; !slices.Equal(got, want) {
 		t.Fatalf("ran %q", got)
 	}
 
-	step, _, runner = kubeStep(t, map[string]string{"taito_target": "server"}, "/var/tmp/another file.txt", "local target.txt")
+	step, _, runner = kubeStep(
+		t,
+		map[string]string{"taito_target": "server"},
+		"/var/tmp/another file.txt",
+		"local target.txt",
+	)
 
 	if err := kubeWorkload("copy-from")(step); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := runner.Calls[len(runner.Calls)-1].Arguments; !slices.Equal(got[len(got)-2:], []string{"chat-dev-server-123-abc:/var/tmp/another file.txt", "local target.txt"}) {
+	if got := runner.Calls[len(runner.Calls)-1].Arguments; !slices.Equal(
+		got[len(got)-2:],
+		[]string{"chat-dev-server-123-abc:/var/tmp/another file.txt", "local target.txt"},
+	) {
 		t.Fatalf("ran %q", got)
 	}
 }
@@ -153,13 +223,21 @@ func TestKubeForwardBindsLoopbackOrAllInterfacesInDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := kubectlLines(runner); got[0] != "kubectl --context chat-dev --namespace chat-dev port-forward chat-dev-server-123-abc 6000:6379 --address 127.0.0.1" {
+	got := kubectlLines(runner)
+
+	if got[0] != "kubectl --context chat-dev --namespace chat-dev port-forward chat-dev-server-123-abc 6000:6379 --address 127.0.0.1" {
 		t.Fatalf("ran %q", got)
 	}
 
-	step, _, runner = kubeStep(t, map[string]string{"taito_target": "server", "taito_docker": "true"}, "1", "6379")
+	step, _, runner = kubeStep(
+		t,
+		map[string]string{"taito_target": "server", "taito_docker": "true"},
+		"1",
+		"6379",
+	)
 	runner.Responses = nil
-	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "get", "pods").Returns(`{"items":[
+	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "get", "pods").
+		Returns(`{"items":[
 	  {"metadata":{"name":"chat-dev-server-b"},"status":{"phase":"Running"}},
 	  {"metadata":{"name":"chat-dev-server-a"},"status":{"phase":"Running"}}]}`)
 
@@ -167,7 +245,9 @@ func TestKubeForwardBindsLoopbackOrAllInterfacesInDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := kubectlLines(runner); got[0] != "kubectl --context chat-dev --namespace chat-dev port-forward chat-dev-server-b 6379:6379 --address 0.0.0.0" {
+	if got := kubectlLines(
+		runner,
+	); got[0] != "kubectl --context chat-dev --namespace chat-dev port-forward chat-dev-server-b 6379:6379 --address 0.0.0.0" {
 		t.Fatalf("ran %q", got)
 	}
 }
@@ -189,7 +269,8 @@ func TestParseForwardPorts(t *testing.T) {
 		instance, local, remote, err := workload.ParseForward(test.args)
 
 		if test.error != "" {
-			if err == nil || !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(test.error)) {
+			if err == nil ||
+				!strings.Contains(strings.ToLower(err.Error()), strings.ToLower(test.error)) {
 				t.Errorf("%q: error %v", test.args, err)
 			}
 
@@ -205,7 +286,8 @@ func TestParseForwardPorts(t *testing.T) {
 func TestKubeStatusShowsTheEnvironmentAcrossNamespaces(t *testing.T) {
 	step, output, runner := kubeStep(t, nil, "--all", "--all-namespaces")
 	runner.Responses = nil
-	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "get", "pods", "-o", "json").Returns(`{"items":[
+	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "get", "pods", "-o", "json").
+		Returns(`{"items":[
 	  {"metadata":{"name":"chat-dev-server-a","namespace":"chat-dev"},
 	    "status":{"conditions":[{"type":"PodScheduled","status":"False"}]},
 	    "spec":{"containers":[{"image":"server:v2"},{"image":"proxy:v1"},{"image":"proxy:v1"}]}},
@@ -217,7 +299,8 @@ func TestKubeStatusShowsTheEnvironmentAcrossNamespaces(t *testing.T) {
 
 	text := output.String()
 
-	if !strings.Contains(text, "Pods not ready\nchat-dev/chat-dev-server-a\n") || !strings.Contains(text, "Images\nproxy:v1\nserver:v2\n") ||
+	if !strings.Contains(text, "Pods not ready\nchat-dev/chat-dev-server-a\n") ||
+		!strings.Contains(text, "Images\nproxy:v1\nserver:v2\n") ||
 		strings.Contains(text, "server:prod") {
 		t.Fatalf("output %q", text)
 	}
@@ -231,15 +314,20 @@ func TestKubeStatusShowsTheEnvironmentAcrossNamespaces(t *testing.T) {
 
 func TestKubeDatabaseProxyForwardsToTheWorkloadOrTheProxyInstance(t *testing.T) {
 	step, output, runner := kubeStep(t, map[string]string{
-		"taito_target": "server", "kubernetes_db_proxy_enabled": "true", "database_port": "6432", "database_real_port": "5432",
-		"database_name": "chat_dev",
+		"taito_target":                "server",
+		"kubernetes_db_proxy_enabled": "true",
+		"database_port":               "6432",
+		"database_real_port":          "5432",
+		"database_name":               "chat_dev",
 	}, "6643")
 
 	if err := step.kubeDatabaseProxy(); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := kubectlLines(runner); got[0] != "kubectl --context chat-dev --namespace chat-dev port-forward chat-dev-server-123-abc 6643:5432 --address 127.0.0.1" {
+	got := kubectlLines(runner)
+
+	if got[0] != "kubectl --context chat-dev --namespace chat-dev port-forward chat-dev-server-123-abc 6643:5432 --address 127.0.0.1" {
 		t.Fatalf("ran %q", got)
 	}
 
@@ -248,9 +336,13 @@ func TestKubeDatabaseProxyForwardsToTheWorkloadOrTheProxyInstance(t *testing.T) 
 	}
 
 	step, _, runner = kubeStep(t, map[string]string{
-		"kubernetes_db_proxy_enabled": "true", "database_port": "6432", "database_instance": "chat-db", "taito_docker": "true",
+		"kubernetes_db_proxy_enabled": "true",
+		"database_port":               "6432",
+		"database_instance":           "chat-db",
+		"taito_docker":                "true",
 	})
-	runner.On("kubectl", "--context", "chat-dev", "--namespace", "db-proxy", "get", "pods").Returns(`{"items":[
+	runner.On("kubectl", "--context", "chat-dev", "--namespace", "db-proxy", "get", "pods").
+		Returns(`{"items":[
 	  {"metadata":{"name":"other-chat-db-a"},"status":{"phase":"Running"}},
 	  {"metadata":{"name":"chat-db-a"},"status":{"phase":"Pending"}},
 	  {"metadata":{"name":"chat-db-b"},"status":{"phase":"Running"}}]}`)
@@ -273,7 +365,10 @@ func TestAroundProxiesStartsTheProxyWithTheRunnerOfTheStep(t *testing.T) {
 
 	step.runner = process.Exec{Trace: &trace}
 
-	if err := step.aroundProxies(kubeForwardReady, process.New("", "kubectl", "port-forward", "db", "6432:5432")); err != nil {
+	if err := step.aroundProxies(
+		kubeForwardReady,
+		process.New("", "kubectl", "port-forward", "db", "6432:5432"),
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -327,7 +422,10 @@ func TestKubeProxyRunsTheRestOfTheChain(t *testing.T) {
 
 		calls, _ := os.ReadFile(filepath.Join(state, "calls"))
 
-		if !strings.Contains(string(calls), "port-forward chat-dev-server-123-abc 6432:5432 --address 127.0.0.1") {
+		if !strings.Contains(
+			string(calls),
+			"port-forward chat-dev-server-123-abc 6432:5432 --address 127.0.0.1",
+		) {
 			t.Errorf("proxy calls %q", calls)
 		}
 
@@ -340,11 +438,21 @@ func TestKubeProxyRunsTheRestOfTheChain(t *testing.T) {
 
 	stopped, _ := filepath.Glob(filepath.Join(state, "*.stopped"))
 
-	if active, _ := step.state.lookup(database.ProxyActive); !slices.Equal(nextArgs, []string{"arg"}) || len(stopped) != 1 || active == "true" {
+	if active, _ := step.state.lookup(
+		database.ProxyActive,
+	); !slices.Equal(nextArgs, []string{"arg"}) || len(stopped) != 1 ||
+		active == "true" {
 		t.Fatalf("next %q, stopped %q", nextArgs, stopped)
 	}
 
-	step, _, _ = kubeStep(t, map[string]string{"kubernetes_db_proxy_enabled": "true", "taito_command_requires_db_proxy": "true", database.ProxyActive: "true"})
+	step, _, _ = kubeStep(
+		t,
+		map[string]string{
+			"kubernetes_db_proxy_enabled":     "true",
+			"taito_command_requires_db_proxy": "true",
+			database.ProxyActive:              "true",
+		},
+	)
 
 	if kubeProxyApplies(step) {
 		t.Fatal("started a second proxy")
@@ -361,7 +469,8 @@ func TestKubeKillDeletesEachPodInTurn(t *testing.T) {
 
 	t.Cleanup(func() { sleepFor = sleepContext })
 	step, output, runner := kubeStep(t, map[string]string{"taito_target": "server"})
-	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "delete", "pod", "chat-dev-server-123-abc").Fails(1, "gone")
+	runner.On("kubectl", "--context", "chat-dev", "--namespace", "chat-dev", "delete", "pod", "chat-dev-server-123-abc").
+		Fails(1, "gone")
 
 	// The other pods are deleted, but the failure is reported.
 	if err := step.killPods(); exitCode(err) != 1 {
@@ -373,7 +482,10 @@ func TestKubeKillDeletesEachPodInTurn(t *testing.T) {
 		"kubectl --context chat-dev --namespace chat-dev delete pod chat-dev-server-555-def",
 	}
 
-	if got := kubectlLines(runner); !slices.Equal(got, want) || !slices.Equal(slept, []time.Duration{30 * time.Second}) ||
+	got := kubectlLines(runner)
+
+	if !slices.Equal(got, want) ||
+		!slices.Equal(slept, []time.Duration{30 * time.Second}) ||
 		!strings.Contains(output.String(), "sleeping 30 seconds...") {
 		t.Fatalf("ran %q, slept %v", got, slept)
 	}
@@ -393,8 +505,9 @@ func TestKubeDownDeletesTheResourcesOfTheEnvironment(t *testing.T) {
 	// Neither other projects nor environments that only share the prefix,
 	// such as dev-eu and dev2, are touched.
 	step, output, runner := kubeStep(t, map[string]string{"taito_environments": "dev dev-eu dev2"})
-	runner.On("kubectl", "get", "Service").Returns("NAME  TYPE\nchat-dev-server ClusterIP\nother-dev-x ClusterIP\nchat-dev-web ClusterIP\n" +
-		"chat-dev-eu-server ClusterIP\nchat-dev2-server ClusterIP\nmychat-dev-server ClusterIP\nx ClusterIP chat-dev-label\nchat-dev ClusterIP\n")
+	runner.On("kubectl", "get", "Service").
+		Returns("NAME  TYPE\nchat-dev-server ClusterIP\nother-dev-x ClusterIP\nchat-dev-web ClusterIP\n" +
+			"chat-dev-eu-server ClusterIP\nchat-dev2-server ClusterIP\nmychat-dev-server ClusterIP\nx ClusterIP chat-dev-label\nchat-dev ClusterIP\n")
 	runner.On("kubectl", "get", "Secret").Returns("chat-dev-db Opaque\n")
 
 	if err := step.deleteProjectResources(); err != nil {
@@ -409,7 +522,12 @@ func TestKubeDownDeletesTheResourcesOfTheEnvironment(t *testing.T) {
 		}
 	}
 
-	if want := []string{"kubectl delete Service chat-dev-server chat-dev-web chat-dev", "kubectl delete Secret chat-dev-db"}; !slices.Equal(deletes, want) {
+	want := []string{
+		"kubectl delete Service chat-dev-server chat-dev-web chat-dev",
+		"kubectl delete Secret chat-dev-db",
+	}
+
+	if !slices.Equal(deletes, want) {
 		t.Fatalf("deleted %q", deletes)
 	}
 
@@ -441,7 +559,8 @@ func TestKubeWaitForPodsWaitsAndReportsFailures(t *testing.T) {
 		calls++
 		return answers[min(calls, len(answers))-1]
 	}
-	runner.On("kubectl", "get", "pods").Returns("chat-dev-server-1 1/1 Running\nother-prod-x 1/1 Running\n")
+	runner.On("kubectl", "get", "pods").
+		Returns("chat-dev-server-1 1/1 Running\nother-prod-x 1/1 Running\n")
 
 	if err := step.waitForPods(); err != nil {
 		t.Fatal(err)
@@ -466,7 +585,8 @@ func TestKubeWaitForPodsWaitsAndReportsFailures(t *testing.T) {
 		return "false Error chat-dev-server-1 ReplicaSet\n"
 	}
 
-	if err := step.waitForPods(); err == nil || !strings.Contains(output.String(), "ERROR: Some of the containers failed to start") ||
+	if err := step.waitForPods(); err == nil ||
+		!strings.Contains(output.String(), "ERROR: Some of the containers failed to start") ||
 		len(slept) != 9 {
 		t.Fatalf("err %v, slept %v, output %q", err, slept, output.String())
 	}
@@ -486,7 +606,8 @@ func TestKubeWaitForPodsFailsOnErrorsAndAfterTheTimeout(t *testing.T) {
 	step, _, runner := kubeStep(t, nil)
 	runner.On("kubectl", "get", "pods", "-o").Fails(1, "Unauthorized")
 
-	if err := step.waitForPods(); err == nil || !strings.Contains(err.Error(), "check the status of the pods") {
+	if err := step.waitForPods(); err == nil ||
+		!strings.Contains(err.Error(), "check the status of the pods") {
 		t.Fatalf("kubectl failure: %v", err)
 	}
 
@@ -502,9 +623,12 @@ func TestKubeWaitForPodsFailsOnErrorsAndAfterTheTimeout(t *testing.T) {
 
 func TestKubeTopSortsByUsage(t *testing.T) {
 	step, output, runner := kubeStep(t, nil, "mem", "server")
-	runner.On("kubectl", "get", "pods", "-o", "wide").Returns("chat-dev server-a 1/1 Running\nchat-dev server-b 0/1 Evicted\nchat-dev web-a 1/1 Running\nother server-c 1/1 Running\n")
-	runner.On("kubectl", "top", "pods", "--no-headers", "--namespace", "chat-dev").Returns("server-a 5m 100Mi\n")
-	runner.On("kubectl", "top", "pods", "--no-headers", "--namespace", "other").Returns("server-c 9m 300Mi\n")
+	runner.On("kubectl", "get", "pods", "-o", "wide").
+		Returns("chat-dev server-a 1/1 Running\nchat-dev server-b 0/1 Evicted\nchat-dev web-a 1/1 Running\nother server-c 1/1 Running\n")
+	runner.On("kubectl", "top", "pods", "--no-headers", "--namespace", "chat-dev").
+		Returns("server-a 5m 100Mi\n")
+	runner.On("kubectl", "top", "pods", "--no-headers", "--namespace", "other").
+		Returns("server-c 9m 300Mi\n")
 
 	if err := step.kubeTop(); err != nil {
 		t.Fatal(err)
@@ -514,7 +638,8 @@ func TestKubeTopSortsByUsage(t *testing.T) {
 		"server-c                                                     9m     300Mi \n" +
 		"server-a                                                     5m     100Mi \n"
 
-	if output.String() != want || !strings.Contains(runner.Text(), "kubectl get pods -o wide --no-headers -A") {
+	if output.String() != want ||
+		!strings.Contains(runner.Text(), "kubectl get pods -o wide --no-headers -A") {
 		t.Fatalf("output %q, ran %q", output.String(), runner.Lines())
 	}
 }
@@ -533,7 +658,9 @@ func TestKubeSecretDeleteBacksUpAndDeletesTheConfirmedCertificates(t *testing.T)
 	step, output, runner := kubeStep(t, nil, "--all-namespaces")
 	runner.On("kubectl", "get", "secret", "--all-namespaces").Returns(
 		"NAME NAMESPACE ISSUER ISSUER2\nweb-tls chat-dev letsencrypt-issuer <none>\nother-tls chat-dev selfsigned <none>\n")
-	runner.On("kubectl", "get", "secret", "web-tls", "--namespace", "chat-dev", "-o", "yaml").Once().Returns("kind: Secret\n")
+	runner.On("kubectl", "get", "secret", "web-tls", "--namespace", "chat-dev", "-o", "yaml").
+		Once().
+		Returns("kind: Secret\n")
 	runner.On("kubectl", "get", "secret", "web-tls").Fails(1, "not found")
 
 	if err := step.deleteCertificateSecrets(); err != nil {
@@ -547,8 +674,10 @@ func TestKubeSecretDeleteBacksUpAndDeletesTheConfirmedCertificates(t *testing.T)
 		t.Fatalf("backup %q, %v", backup, err)
 	}
 
-	if !strings.Contains(runner.Text(), "kubectl delete secret web-tls --namespace chat-dev") || strings.Contains(runner.Text(), "other-tls") ||
-		!strings.Contains(output.String(), "WARNING: Certificate was not renewed automatically") || !slices.Equal(slept, []time.Duration{3 * time.Second}) {
+	if !strings.Contains(runner.Text(), "kubectl delete secret web-tls --namespace chat-dev") ||
+		strings.Contains(runner.Text(), "other-tls") ||
+		!strings.Contains(output.String(), "WARNING: Certificate was not renewed automatically") ||
+		!slices.Equal(slept, []time.Duration{3 * time.Second}) {
 		t.Fatalf("ran %q, output %q", runner.Lines(), output.String())
 	}
 }
@@ -571,7 +700,10 @@ func TestKubeNamespaceSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if lines := runner.Lines(); lines[len(lines)-1] != "kubectl delete --all pods --namespace=chat-dev" || !strings.Contains(output.String(), "Restarting pods") {
+	lines := runner.Lines()
+
+	if lines[len(lines)-1] != "kubectl delete --all pods --namespace=chat-dev" ||
+		!strings.Contains(output.String(), "Restarting pods") {
 		t.Fatalf("ran %q", lines)
 	}
 
@@ -594,7 +726,14 @@ func TestKubeProxyCredentialsAreDeletedAfterCITests(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	step, _, _ := kubeStep(t, map[string]string{"taito_command": "test", "taito_mode": "ci", "taito_proxy_credentials_local_file": file})
+	step, _, _ := kubeStep(
+		t,
+		map[string]string{
+			"taito_command":                      "test",
+			"taito_mode":                         "ci",
+			"taito_proxy_credentials_local_file": file,
+		},
+	)
 
 	if !proxyCredentialsSaved(step) {
 		t.Fatal("the credentials are not deleted")

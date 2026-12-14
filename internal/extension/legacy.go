@@ -115,7 +115,11 @@ func inspectPlugin(name, directory string) (Plugin, error) {
 			}
 
 			order, _ := strconv.Atoi(match[2])
-			handler := Handler{Command: match[1], Order: order, Path: filepath.Join(directory, sub, entry.Name())}
+			handler := Handler{
+				Command: match[1],
+				Order:   order,
+				Path:    filepath.Join(directory, sub, entry.Name()),
+			}
 
 			if sub == "hooks" {
 				if match[1] != "pre" && match[1] != "post" {
@@ -129,7 +133,10 @@ func inspectPlugin(name, directory string) (Plugin, error) {
 		}
 	}
 
-	slices.SortFunc(plugin.Handlers, func(a, b Handler) int { return strings.Compare(a.Name(), b.Name()) })
+	slices.SortFunc(
+		plugin.Handlers,
+		func(a, b Handler) int { return strings.Compare(a.Name(), b.Name()) },
+	)
 
 	return plugin, nil
 }
@@ -140,8 +147,19 @@ func inspectPlugin(name, directory string) (Plugin, error) {
 // as their 1.x directories were empty or held only a README. config
 // validate, doctor and config migrate warn about them.
 var PluginsWithoutSteps = []string{
-	"aws-storage", "azure-monitoring", "azure-storage", "do-storage", "gcp-global", "gitlab-ci", "istio",
-	"jenkins-ci", "knative", "kube-secrets", "make", "tekton-ci", "vault-secrets",
+	"aws-storage",
+	"azure-monitoring",
+	"azure-storage",
+	"do-storage",
+	"gcp-global",
+	"gitlab-ci",
+	"istio",
+	"jenkins-ci",
+	"knative",
+	"kube-secrets",
+	"make",
+	"tekton-ci",
+	"vault-secrets",
 }
 
 // Directory returns the local directory of an extension spec as the
@@ -220,7 +238,11 @@ func ParseGitSpec(spec string) GitSpec {
 		name = name[:i]
 	}
 
-	return GitSpec{URL: spec[:end] + ".git", Name: name, Folder: strings.Trim(spec[end+len(".git"):], "/")}
+	return GitSpec{
+		URL:    spec[:end] + ".git",
+		Name:   name,
+		Folder: strings.Trim(spec[end+len(".git"):], "/"),
+	}
 }
 
 func fileExists(path string) bool {

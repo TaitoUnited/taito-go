@@ -40,7 +40,9 @@ func TestSSHTunnelCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := strings.Join(command.Arguments, " "); !strings.HasSuffix(got, test.want) || !strings.HasPrefix(got, "ssh -N ") {
+		got := strings.Join(command.Arguments, " ")
+
+		if !strings.HasSuffix(got, test.want) || !strings.HasPrefix(got, "ssh -N ") {
 			t.Errorf("%+v: %s", test.tunnel, got)
 		}
 
@@ -102,14 +104,16 @@ func TestProxyPortDoesNotOpen(t *testing.T) {
 	}
 	err := proxy.Run(context.Background(), []string{"--", "psql"})
 
-	if err == nil || !strings.Contains(err.Error(), "did not open 127.0.0.1:6432 within 300ms") || !strings.Contains(err.Error(), "connecting") {
+	if err == nil || !strings.Contains(err.Error(), "did not open 127.0.0.1:6432 within 300ms") ||
+		!strings.Contains(err.Error(), "connecting") {
 		t.Fatalf("error = %v", err)
 	}
 
 	proxy.Command = fakeProxy(`echo "deploy@app1: Permission denied (publickey)." >&2; exit 255`)
 	err = proxy.Run(context.Background(), []string{"--", "psql"})
 
-	if err == nil || !strings.Contains(err.Error(), "before it was ready") || !strings.Contains(err.Error(), "Permission denied") {
+	if err == nil || !strings.Contains(err.Error(), "before it was ready") ||
+		!strings.Contains(err.Error(), "Permission denied") {
 		t.Fatalf("error = %v", err)
 	}
 }

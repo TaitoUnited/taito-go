@@ -17,7 +17,9 @@ import (
 // buildVersion is the semantic version of the release that a release
 // step wrote to taitoflag_version, or "" without one.
 func (step nativeStep) buildVersion() (string, error) {
-	version, err := os.ReadFile(filepath.Join(step.getenv("taito_project_path"), "taitoflag_version"))
+	version, err := os.ReadFile(
+		filepath.Join(step.getenv("taito_project_path"), "taitoflag_version"),
+	)
 
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
@@ -34,7 +36,11 @@ func (step nativeStep) buildVersion() (string, error) {
 // containers only the builder image is pushed, and
 // nothing when their build was skipped.
 func (step nativeStep) dockerPush(args dockerArgs) error {
-	if err := step.require("taito_project_path", "taito_container_registry", "taito_target"); err != nil {
+	if err := step.require(
+		"taito_project_path",
+		"taito_container_registry",
+		"taito_target",
+	); err != nil {
 		return err
 	}
 
@@ -148,7 +154,10 @@ func (job dockerJob) pushBuilt(onlyBuilder bool) error {
 			images = append(images, job.builderTagged)
 		}
 
-		images = slices.DeleteFunc(images, func(image string) bool { return slices.Contains(pushed, image) })
+		images = slices.DeleteFunc(
+			images,
+			func(image string) bool { return slices.Contains(pushed, image) },
+		)
 	case !onlyBuilder:
 		images = append(images, job.untested)
 	}
@@ -174,7 +183,9 @@ func (job dockerJob) pushImage(reference string) error {
 	job.println("")
 
 	if !job.local() {
-		job.println("Pushing image " + reference + " to registry. This may take some time. Please be patient.")
+		job.println(
+			"Pushing image " + reference + " to registry. This may take some time. Please be patient.",
+		)
 
 		if !strings.HasSuffix(reference, ":latest") {
 			return job.docker("push", reference)
@@ -183,13 +194,17 @@ func (job dockerJob) pushImage(reference string) error {
 		pushed, err := job.dockerTolerant("push", reference)
 
 		if err == nil && !pushed {
-			job.println("WARNING: Pushing latest tag failed. Tag immutability enabled on image repository?")
+			job.println(
+				"WARNING: Pushing latest tag failed. Tag immutability enabled on image repository?",
+			)
 		}
 
 		return err
 	}
 
-	job.println("Pushing image " + reference + " to registry. This may take some time. Please be patient.")
+	job.println(
+		"Pushing image " + reference + " to registry. This may take some time. Please be patient.",
+	)
 
 	if err := job.require("taito_host"); err != nil {
 		return err
@@ -207,10 +222,18 @@ func (job dockerJob) pushImage(reference string) error {
 // tagOnHost tags an image of taito_host, where the local container registry
 // provider keeps the images, over ssh.
 func (job dockerJob) tagOnHost(source, destination string) error {
-	script := "set -e\n" + job.getenv("taito_setv") + "\ndocker tag " + process.Quote(source) + " " + process.Quote(destination)
+	script := "set -e\n" + job.getenv(
+		"taito_setv",
+	) + "\ndocker tag " + process.Quote(
+		source,
+	) + " " + process.Quote(
+		destination,
+	)
 	remote := strings.TrimSpace(job.getenv("LINUX_SUDO") + " bash -c " + process.Quote(script))
 
-	return job.tool("ssh", slices.Concat(sshOptions(), []string{job.getenv("taito_host"), remote})...)
+	return job.tool(
+		"ssh",
+		slices.Concat(sshOptions(), []string{job.getenv("taito_host"), remote})...)
 }
 
 // retag copies a pushed tag to a new tag in the registry, without moving
@@ -243,13 +266,19 @@ func (step nativeStep) dockerRelease() error {
 
 	switch {
 	case imagesExist():
-		job.println("Skipping artifact release. Image " + job.image + " already exists in registry.")
+		job.println(
+			"Skipping artifact release. Image " + job.image + " already exists in registry.",
+		)
+
 		return nil
 	case !job.included():
 		return step.fail("Artifact " + job.name + " not included in taito_targets.")
 	case !job.targetOfType("container"):
 		// Artifact prepare packaged the function or static content.
-		job.println("Nothing to release with Docker. Target " + job.name + " is not a container, so it has no image to release.")
+		job.println(
+			"Nothing to release with Docker. Target " + job.name + " is not a container, so it has no image to release.",
+		)
+
 		return nil
 	}
 
@@ -283,7 +312,11 @@ func (step nativeStep) dockerRelease() error {
 // function or static content to tmp/TARGET/service, fills in the base
 // path and the assets location, and zips it to tmp/TARGET.zip.
 func (step nativeStep) dockerPackage(args dockerArgs) error {
-	if err := step.require("taito_project_path", "taito_container_registry", "taito_target"); err != nil {
+	if err := step.require(
+		"taito_project_path",
+		"taito_container_registry",
+		"taito_target",
+	); err != nil {
 		return err
 	}
 
@@ -320,7 +353,10 @@ func (step nativeStep) dockerPackage(args dockerArgs) error {
 	if job.verbose() {
 		job.println("Docker image /service contents")
 
-		if err := job.docker("run", "--user", "0:0", "--entrypoint", "/bin/sh", job.untested, "-c", "ls -laF /service"); err != nil {
+		if err := job.docker(
+			"run", "--user", "0:0", "--entrypoint", "/bin/sh", job.untested, "-c",
+			"ls -laF /service",
+		); err != nil {
 			return err
 		}
 	}
@@ -337,12 +373,19 @@ func (step nativeStep) dockerPackage(args dockerArgs) error {
 		return err
 	}
 
-	hostPath := cmp.Or(job.getenv("DOCKER_HOST_PATH"), job.getenv("taito_host_project_path"), directory)
+	hostPath := cmp.Or(
+		job.getenv("DOCKER_HOST_PATH"),
+		job.getenv("taito_host_project_path"),
+		directory,
+	)
 
 	// The container removes the copy of the previous build, which it owns,
 	// so that files deleted since then are not deployed.
-	if err := job.docker("run", "--user", "0:0", "-v", hostPath+"/tmp/"+target+":/tmp/"+target, "--entrypoint", "/bin/sh",
-		job.untested, "-c", "rm -rf /tmp/"+target+"/service && cp -r /service /tmp/"+target); err != nil {
+	if err := job.docker(
+		"run", "--user", "0:0", "-v", hostPath+"/tmp/"+target+":/tmp/"+target, "--entrypoint",
+		"/bin/sh", job.untested, "-c",
+		"rm -rf /tmp/"+target+"/service && cp -r /service /tmp/"+target,
+	); err != nil {
 		return err
 	}
 
@@ -359,11 +402,19 @@ func (step nativeStep) dockerPackage(args dockerArgs) error {
 	if entries, err := os.ReadDir(service); err != nil {
 		return err
 	} else if len(entries) == 0 {
-		job.eprintln("WARNING: Image " + job.untested + " has no /service content. Nothing to package.")
+		job.eprintln(
+			"WARNING: Image " + job.untested + " has no /service content. Nothing to package.",
+		)
+
 		return nil
 	}
 
-	if err := fillAssetPaths(service, basePath, job.getenv("taito_cdn_domain"), assetsPath); err != nil {
+	if err := fillAssetPaths(
+		service,
+		basePath,
+		job.getenv("taito_cdn_domain"),
+		assetsPath,
+	); err != nil {
 		return err
 	}
 
@@ -406,7 +457,16 @@ func fillAssetPaths(directory, basePath, assetsDomain, assetsPath string) error 
 		switch {
 		case matchName("*.html", name):
 			// The last one is the double ASSETS_PATH quick fix.
-			replacements = []string{"BASE_PATH", basePath, "ASSETS_DOMAIN", assetsDomain, "ASSETS_PATH", assetsPath, "//assets", "/assets"}
+			replacements = []string{
+				"BASE_PATH",
+				basePath,
+				"ASSETS_DOMAIN",
+				assetsDomain,
+				"ASSETS_PATH",
+				assetsPath,
+				"//assets",
+				"/assets",
+			}
 		case matchName("runtime.*.js", name), name == "manifest.json":
 			replacements = []string{"ASSETS_PATH", assetsPath}
 		default:
@@ -427,7 +487,10 @@ func fillAssetPaths(directory, basePath, assetsDomain, assetsPath string) error 
 		}
 
 		if name == "manifest.json" {
-			lines := slices.DeleteFunc(strings.SplitAfter(text, "\n"), func(line string) bool { return strings.Contains(line, "start_url") })
+			lines := slices.DeleteFunc(
+				strings.SplitAfter(text, "\n"),
+				func(line string) bool { return strings.Contains(line, "start_url") },
+			)
 			text = strings.Join(lines, "")
 		}
 

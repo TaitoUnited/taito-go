@@ -62,22 +62,37 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 	name := strings.ToLower(plugin.Name)
 
 	if !namePattern.MatchString(name) {
-		return Migration{}, fmt.Errorf("plugin %q: the name must be lowercase letters, digits, - and _", plugin.Name)
+		return Migration{}, fmt.Errorf(
+			"plugin %q: the name must be lowercase letters, digits, - and _",
+			plugin.Name,
+		)
 	}
 
-	migration := Migration{Plugin: plugin, Manifest: Manifest{Version: 2, Name: name}, Moves: map[string]string{}}
+	migration := Migration{
+		Plugin:   plugin,
+		Manifest: Manifest{Version: 2, Name: name},
+		Moves:    map[string]string{},
+	}
 
 	if name != plugin.Name {
 		// The planner labels and anchors extension steps by manifest name.
 		migration.Notes = append(migration.Notes, fmt.Sprintf(
-			"the manifest is named %s: steps of other extensions anchored to %s/STEP must use %s/STEP", name, plugin.Name, name))
+			"the manifest is named %s: steps of other extensions anchored to %s/STEP must use %s/STEP",
+			name,
+			plugin.Name,
+			name,
+		))
 	}
 
 	for _, handler := range plugin.Handlers {
 		moved := filepath.Join(plugin.Directory, "bin", filepath.Base(handler.Path))
 
 		if handler.Hook != "" {
-			moved = filepath.Join(plugin.Directory, "bin", fmt.Sprintf("%s-hook-%02d", handler.Hook, handler.Order))
+			moved = filepath.Join(
+				plugin.Directory,
+				"bin",
+				fmt.Sprintf("%s-hook-%02d", handler.Hook, handler.Order),
+			)
 		}
 
 		migration.Moves[handler.Path] = moved
@@ -129,7 +144,10 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 				continue
 			}
 
-			migration.Manifest.Steps = append(migration.Manifest.Steps, Step{Workflow: workflow, Name: handler.Name(), Executable: run})
+			migration.Manifest.Steps = append(
+				migration.Manifest.Steps,
+				Step{Workflow: workflow, Name: handler.Name(), Executable: run},
+			)
 
 			continue
 		}
@@ -137,7 +155,10 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 		step := Step{Workflow: workflow, Name: handler.Name(), Order: &order, Executable: run}
 		// The handler ran after every built-in step with the same or a
 		// lower number.
-		before := slices.IndexFunc(anchors, func(anchor Anchor) bool { return anchor.Order > order })
+		before := slices.IndexFunc(
+			anchors,
+			func(anchor Anchor) bool { return anchor.Order > order },
+		)
 
 		switch before {
 		case 0:
@@ -157,8 +178,12 @@ func Migrate(plugin Plugin, builtin func(command string) []Anchor) (Migration, e
 // invalidCommand reports a handler whose command has no valid version 2
 // name, such as one with an underscore.
 func invalidCommand(handler Handler) error {
-	return fmt.Errorf("%s: the command %s is not a valid command name in version 2 (lowercase letters, digits and -); "+
-		"rename the handler file", handler.Name(), handler.Command)
+	return fmt.Errorf(
+		"%s: the command %s is not a valid command name in version 2 (lowercase letters, digits and -); "+
+			"rename the handler file",
+		handler.Name(),
+		handler.Command,
+	)
 }
 
 // Apply writes the manifest and moves the handler files under bin/. It
@@ -174,7 +199,8 @@ func (migration Migration) Apply() (err error) {
 	}
 
 	for _, handler := range migration.Plugin.Handlers {
-		if handler.Hook == "" && !commandPattern.MatchString(strings.ReplaceAll(handler.Command, "-", " ")) {
+		if handler.Hook == "" &&
+			!commandPattern.MatchString(strings.ReplaceAll(handler.Command, "-", " ")) {
 			return fmt.Errorf("plugin %s: %w", migration.Plugin.Name, invalidCommand(handler))
 		}
 	}
@@ -194,7 +220,11 @@ func (migration Migration) Apply() (err error) {
 	}
 
 	if _, err := ParseManifest(data); err != nil {
-		return fmt.Errorf("plugin %s: the drafted manifest is invalid: %w", migration.Plugin.Name, err)
+		return fmt.Errorf(
+			"plugin %s: the drafted manifest is invalid: %w",
+			migration.Plugin.Name,
+			err,
+		)
 	}
 
 	if err := os.MkdirAll(filepath.Join(migration.Plugin.Directory, "bin"), 0o755); err != nil {
@@ -312,11 +342,15 @@ func inspectScript(path string) (scriptReport, error) {
 			continue
 		}
 
-		if report.callsNext && !slices.Contains([]string{"fi", "}", "done", "esac", "exit", "exit 0"}, line) {
+		if report.callsNext &&
+			!slices.Contains([]string{"fi", "}", "done", "esac", "exit", "exit 0"}, line) {
 			report.wraps = true
 		}
 
-		if match := exportPattern.FindStringSubmatch(line); match != nil && !slices.Contains(report.exports, match[1]) {
+		if match := exportPattern.FindStringSubmatch(
+			line,
+		); match != nil &&
+			!slices.Contains(report.exports, match[1]) {
 			report.exports = append(report.exports, match[1])
 		}
 
@@ -340,15 +374,27 @@ func (report scriptReport) notes() []string {
 	var notes []string
 
 	if report.wraps {
-		notes = append(notes, "runs code after taito::call_next to wrap the rest of the command; make it a service hook")
+		notes = append(
+			notes,
+			"runs code after taito::call_next to wrap the rest of the command; make it a service hook",
+		)
 	}
 
 	if !report.callsNext {
-		notes = append(notes, "does not call taito::call_next, which ended the command; output {\"type\":\"stop\"} instead")
+		notes = append(
+			notes,
+			"does not call taito::call_next, which ended the command; output {\"type\":\"stop\"} instead",
+		)
 	}
 
 	if len(report.exports) > 0 {
-		notes = append(notes, "exports "+strings.Join(report.exports, ", ")+" for later steps; output them as values instead")
+		notes = append(
+			notes,
+			"exports "+strings.Join(
+				report.exports,
+				", ",
+			)+" for later steps; output them as values instead",
+		)
 	}
 
 	for _, helper := range report.helpers {

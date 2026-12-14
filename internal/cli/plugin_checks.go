@@ -150,9 +150,17 @@ func checkGoPlugins(configs []project.Effective) (pluginProblems, error) {
 		for _, plugin := range loaded {
 			for index, hook := range plugin.Manifest.Hooks {
 				for _, name := range hook.Commands {
-					if !slices.Contains(known, name) && !slices.Contains(legacy, extension.CommandName(name)) && config.Legacy == nil {
-						report(problems.warn, "%s: hooks[%d]: %q is not a Go command or a command of a plugin, so the hook never runs; see %s --help",
-							plugin.Manifest.Path, index, name, rootName)
+					if !slices.Contains(known, name) &&
+						!slices.Contains(legacy, extension.CommandName(name)) &&
+						config.Legacy == nil {
+						report(
+							problems.warn,
+							"%s: hooks[%d]: %q is not a Go command or a command of a plugin, so the hook never runs; see %s --help",
+							plugin.Manifest.Path,
+							index,
+							name,
+							rootName,
+						)
 					}
 				}
 			}
@@ -200,12 +208,23 @@ func checkGoPlugins(configs []project.Effective) (pluginProblems, error) {
 
 		switch {
 		case !joined[key]:
-			report(problems.warn, "%s: steps[%d]: no environment has a workflow that %q runs, so the step never runs",
-				item.Plugin.Manifest.Path, item.Index, item.Plugin.Manifest.Steps[item.Index].Workflow)
+			report(
+				problems.warn,
+				"%s: steps[%d]: no environment has a workflow that %q runs, so the step never runs",
+				item.Plugin.Manifest.Path,
+				item.Index,
+				item.Plugin.Manifest.Steps[item.Index].Workflow,
+			)
 		case !placed[key]:
-			report(problems.warn, "%s: steps[%d]: %q matches no step of the workflows that %q runs, so the step never runs; "+
-				"anchor it to terraform, helm, compose or task, or KIND.NAME such as helm.app",
-				item.Plugin.Manifest.Path, item.Index, item.After+item.Before, item.Plugin.Manifest.Steps[item.Index].Workflow)
+			report(
+				problems.warn,
+				"%s: steps[%d]: %q matches no step of the workflows that %q runs, so the step never runs; "+
+					"anchor it to terraform, helm, compose or task, or KIND.NAME such as helm.app",
+				item.Plugin.Manifest.Path,
+				item.Index,
+				item.After+item.Before,
+				item.Plugin.Manifest.Steps[item.Index].Workflow,
+			)
 		}
 	}
 

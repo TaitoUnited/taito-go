@@ -62,7 +62,13 @@ func scramVerifierWith(password string, salt []byte, iterations int) string {
 	stored := sha256.Sum256(mac(salted, "Client Key"))
 	encode := base64.StdEncoding.EncodeToString
 
-	return fmt.Sprintf("SCRAM-SHA-256$%d:%s$%s:%s", iterations, encode(salt), encode(stored[:]), encode(mac(salted, "Server Key")))
+	return fmt.Sprintf(
+		"SCRAM-SHA-256$%d:%s$%s:%s",
+		iterations,
+		encode(salt),
+		encode(stored[:]),
+		encode(mac(salted, "Server Key")),
+	)
 }
 
 // ascii reports whether value has only ASCII characters.

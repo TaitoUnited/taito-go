@@ -89,7 +89,13 @@ func TestCommandNameComesFromTheConstant(t *testing.T) {
 	for _, cmd := range append(entries(root), root) {
 		args := append(strings.Fields(strings.TrimPrefix(cmd.CommandPath(), rootName)), "--help")
 		out := invoke(t, "", args...)
-		texts := map[string]string{"help": out.stdout, "use": cmd.Use, "short": cmd.Short, "long": cmd.Long, "example": cmd.Example}
+		texts := map[string]string{
+			"help":    out.stdout,
+			"use":     cmd.Use,
+			"short":   cmd.Short,
+			"long":    cmd.Long,
+			"example": cmd.Example,
+		}
 
 		cmd.Flags().VisitAll(func(flag *pflag.Flag) { texts["option --"+flag.Name] = flag.Usage })
 

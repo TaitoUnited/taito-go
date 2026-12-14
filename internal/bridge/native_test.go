@@ -24,12 +24,19 @@ func TestNativeHandlersAreFoundOnlyInTheBuiltInPluginDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(plan.command, []string{"go:/basic/version"}) || plan.entries[len(plan.before)].Step == nil {
+	if !slices.Equal(plan.command, []string{"go:/basic/version"}) ||
+		plan.entries[len(plan.before)].Step == nil {
 		t.Fatalf("command handlers = %q", plan.command)
 	}
 
 	// An extension can still replace the built-in plugin.
-	plan, err = discoverChain("version", "local", []string{"basic"}, []string{extension, builtin}, nil)
+	plan, err = discoverChain(
+		"version",
+		"local",
+		[]string{"basic"},
+		[]string{extension, builtin},
+		nil,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +70,11 @@ func TestHelpFiltersExamplesAndCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	env := map[string]string{"taito_cli_path": cli, "taito_project_path": t.TempDir(), "link_urls": "* docs=https://x Docs"}
+	env := map[string]string{
+		"taito_cli_path":     cli,
+		"taito_project_path": t.TempDir(),
+		"link_urls":          "* docs=https://x Docs",
+	}
 	step, _, _ := testStep(t, env)
 	got := step.help("db-connect")
 	want := "\nQUICK EXAMPLES\n\n  db connect   # Connect\n\nCOMMANDS\n\n  db connect\n    Access database\n\n\n"
@@ -74,7 +85,10 @@ func TestHelpFiltersExamplesAndCommands(t *testing.T) {
 
 	full := step.help("")
 
-	if !strings.Contains(full, "PROJECT: LINKS\n\n  open docs\n    Docs\n\n  link docs\n    Docs\n\nPROJECT: DATABASE OPERATIONS") ||
+	if !strings.Contains(
+		full,
+		"PROJECT: LINKS\n\n  open docs\n    Docs\n\n  link docs\n    Docs\n\nPROJECT: DATABASE OPERATIONS",
+	) ||
 		strings.Contains(full, "---") {
 		t.Fatalf("full help = %q", full)
 	}
@@ -83,7 +97,11 @@ func TestHelpFiltersExamplesAndCommands(t *testing.T) {
 func TestFinishCommandHandlesUnimplementedCommands(t *testing.T) {
 	cli := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(cli, "help.txt"), []byte("QUICK EXAMPLES\n\nOPTIONS\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(cli, "help.txt"),
+		[]byte("QUICK EXAMPLES\n\nOPTIONS\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,7 +119,8 @@ func TestFinishCommandHandlesUnimplementedCommands(t *testing.T) {
 
 	step, output, _ := testStep(t, with("init"))
 
-	if err := step.finishCommand(); err != nil || output.String() != "\nbasic\nNothing to initialize\n" {
+	if err := step.finishCommand(); err != nil ||
+		output.String() != "\nbasic\nNothing to initialize\n" {
 		t.Fatalf("init: %v, %q", err, output.String())
 	}
 
@@ -110,13 +129,15 @@ func TestFinishCommandHandlesUnimplementedCommands(t *testing.T) {
 
 	var status ExitStatus
 
-	if !errors.As(err, &status) || status != 1 || !strings.Contains(output.String(), "Unknown command: 'missing command'.") {
+	if !errors.As(err, &status) || status != 1 ||
+		!strings.Contains(output.String(), "Unknown command: 'missing command'.") {
 		t.Fatalf("unknown: %v, %q", err, output.String())
 	}
 
 	step, output, _ = testStep(t, with("--plan"))
 
-	if err := step.finishCommand(); !errors.As(err, &status) || !strings.Contains(output.String(), "Unknown option: '--plan'.") ||
+	if err := step.finishCommand(); !errors.As(err, &status) ||
+		!strings.Contains(output.String(), "Unknown option: '--plan'.") ||
 		strings.Contains(output.String(), "Unknown command") {
 		t.Fatalf("option: %v, %q", err, output.String())
 	}
@@ -132,8 +153,13 @@ func TestFinishCommandHandlesUnimplementedCommands(t *testing.T) {
 
 func TestFinishCommandRunsAliasesOnTheHost(t *testing.T) {
 	env := map[string]string{
-		"taito_plugin_path": "/plugins/basic", "taito_command": "develop", "taito_orig_command": "develop",
-		"taito_env": "local", "taito_target_env": "local", "taito_options": "-c", "taito_command_root_context": "develop",
+		"taito_plugin_path":          "/plugins/basic",
+		"taito_command":              "develop",
+		"taito_orig_command":         "develop",
+		"taito_env":                  "local",
+		"taito_target_env":           "local",
+		"taito_options":              "-c",
+		"taito_command_root_context": "develop",
 	}
 	step, _, runner := testStep(t, env)
 
@@ -141,7 +167,11 @@ func TestFinishCommandRunsAliasesOnTheHost(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(runner.Calls) != 1 || !strings.Contains(runner.Calls[0].Arguments[4], "taito-go -c env-apply:local --clean --start --init") {
+	if len(runner.Calls) != 1 ||
+		!strings.Contains(
+			runner.Calls[0].Arguments[4],
+			"taito-go -c env-apply:local --clean --start --init",
+		) {
 		t.Fatalf("ran %v", runner.Lines())
 	}
 }
@@ -157,14 +187,17 @@ func TestBrowserCommand(t *testing.T) {
 		{map[string]string{"taito_host_os": "windows"}, "https://x", "start 'chrome' 'https://x'"},
 		{map[string]string{"taito_host_os": "linux"}, "ftp://x", ""},
 	} {
-		if got := browserCommand(func(name string) string { return test.env[name] }, test.url); got != test.want {
+		got := browserCommand(func(name string) string { return test.env[name] }, test.url)
+
+		if got != test.want {
 			t.Errorf("browserCommand(%v, %q) = %q", test.env, test.url, got)
 		}
 	}
 
 	linux := browserCommand(func(string) string { return "" }, "https://x")
 
-	if !strings.Contains(linux, "xdg-open 'https://x' ||") || !strings.Contains(linux, "if [ -z '' ]; then") {
+	if !strings.Contains(linux, "xdg-open 'https://x' ||") ||
+		!strings.Contains(linux, "if [ -z '' ]; then") {
 		t.Fatalf("linux command = %q", linux)
 	}
 }
@@ -172,13 +205,18 @@ func TestBrowserCommand(t *testing.T) {
 func TestVersionEndsTheChain(t *testing.T) {
 	checkout := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(checkout, "CHANGELOG.md"), []byte("# Changelog\n\n## 2.3.1 (2026)\n\n- Fix\n\n## 2.3.0\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(checkout, "CHANGELOG.md"),
+		[]byte("# Changelog\n\n## 2.3.1 (2026)\n\n- Fix\n\n## 2.3.0\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	step, output, _ := testStep(t, map[string]string{"taito_checkout_path": checkout})
 
-	if err := step.printVersion(); !errors.Is(err, errStopChain) || output.String() != "2.3.1 (2026)\n" {
+	if err := step.printVersion(); !errors.Is(err, errStopChain) ||
+		output.String() != "2.3.1 (2026)\n" {
 		t.Fatalf("version: %v, %q", err, output.String())
 	}
 
@@ -186,11 +224,18 @@ func TestVersionEndsTheChain(t *testing.T) {
 	// which are the release notes of the Go version.
 	runtime := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(runtime, "CHANGELOG.md"), []byte("# 1.x\n\n## 0.321.0\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(runtime, "CHANGELOG.md"),
+		[]byte("# 1.x\n\n## 0.321.0\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	step, output, _ = testStep(t, map[string]string{"taito_checkout_path": checkout, "taito_cli_path": runtime})
+	step, output, _ = testStep(
+		t,
+		map[string]string{"taito_checkout_path": checkout, "taito_cli_path": runtime},
+	)
 
 	if err := step.printVersion(); !errors.Is(err, errStopChain) || output.String() != "0.321.0\n" {
 		t.Fatalf("runtime version: %v, %q", err, output.String())
@@ -207,7 +252,8 @@ func TestEnvironmentApplyCleansOnlyWithTheOption(t *testing.T) {
 	env := map[string]string{"taito_project_path": project}
 	step, output, _ := testStep(t, env)
 
-	if err := step.cleanEnvironment(); err != nil || !fileExists(filepath.Join(project, "tmp")) || output.String() != "Not cleaning any files\n" {
+	if err := step.cleanEnvironment(); err != nil || !fileExists(filepath.Join(project, "tmp")) ||
+		output.String() != "Not cleaning any files\n" {
 		t.Fatalf("without --clean: %v, %q", err, output.String())
 	}
 
@@ -225,7 +271,16 @@ func TestDeploymentVerifyRevertsFailedTests(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	step, _, runner := testStep(t, map[string]string{"taito_env": "dev", "taito_mode": "ci", "ci_exec_test": "true", "ci_exec_revert": "true", "taito_options": "-c"})
+	step, _, runner := testStep(
+		t,
+		map[string]string{
+			"taito_env":      "dev",
+			"taito_mode":     "ci",
+			"ci_exec_test":   "true",
+			"ci_exec_revert": "true",
+			"taito_options":  "-c",
+		},
+	)
 	err := step.verifyDeployment()
 
 	var status ExitStatus
@@ -260,14 +315,19 @@ func TestOpenLinkShowsAndOpensConfiguredLinks(t *testing.T) {
 	step, output, runner := testStep(t, env("open-docs", true))
 
 	if err := step.openLink(); !errors.Is(err, errStopChain) || output.String() != "\n" ||
-		len(runner.Calls) != 1 || !slices.Contains(runner.Calls[0].Arguments, "open 'https://example.invalid/docs'") {
+		len(
+			runner.Calls,
+		) != 1 || !slices.Contains(runner.Calls[0].Arguments, "open 'https://example.invalid/docs'") {
 		t.Fatalf("open: %v, %q, %v", err, output.String(), runner.Lines())
 	}
 
 	step, output, runner = testStep(t, env("open-git", true))
 
 	if err := step.openLink(); !errors.Is(err, errStopChain) || len(runner.Calls) != 0 ||
-		!strings.Contains(output.String(), "Cannot open the link in a browser:\ngit@example.invalid:app") {
+		!strings.Contains(
+			output.String(),
+			"Cannot open the link in a browser:\ngit@example.invalid:app",
+		) {
 		t.Fatalf("open non-web link: %v, %q, %v", err, output.String(), runner.Lines())
 	}
 
@@ -302,8 +362,13 @@ func TestFinishCommandQuotesTheHostScript(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	env := map[string]string{
-		"taito_plugin_path": "/plugins/basic", "taito_command": "db-copy-between", "taito_orig_command": "db-copy-between",
-		"taito_env": "dev", "taito_target_env": "dev", "taito_dest_env": "test", "taito_options": "-c",
+		"taito_plugin_path":          "/plugins/basic",
+		"taito_command":              "db-copy-between",
+		"taito_orig_command":         "db-copy-between",
+		"taito_env":                  "dev",
+		"taito_target_env":           "dev",
+		"taito_dest_env":             "test",
+		"taito_options":              "-c",
 		"taito_command_root_context": "it's",
 	}
 	step, _, runner := testStep(t, env, "my db")
@@ -331,14 +396,19 @@ func TestFinishCommandQuotesTheHostScript(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if script := runner.Calls[0].Arguments[4]; !strings.Contains(script, "taito-go -c db-recreate:test \n") {
+	if script := runner.Calls[0].Arguments[4]; !strings.Contains(
+		script,
+		"taito-go -c db-recreate:test \n",
+	) {
 		t.Errorf("passes an empty argument: %q", script)
 	}
 }
 
 func TestManualSecretSaysWhyItAsksAgain(t *testing.T) {
 	step, output, _ := testStep(t, nil)
-	step.streams.Stdin = strings.NewReader("password1\npassword2\nshort\nshort\nlongenough\nlongenough\n")
+	step.streams.Stdin = strings.NewReader(
+		"password1\npassword2\nshort\nshort\nlongenough\nlongenough\n",
+	)
 
 	value, err := step.manualSecret(chainSecret{name: "api.key", method: "manual"}, "API key")
 
@@ -352,8 +422,13 @@ func TestManualSecretSaysWhyItAsksAgain(t *testing.T) {
 func TestPrintConfigurationMasksSecrets(t *testing.T) {
 	step, output, _ := testStep(t, nil)
 	step.environment = []string{
-		"taito_project=acme", "secret_value_1=hunter2", "default_secret_value_2=hunter3", "taito_auth_id_token=jwt",
-		"AWS_SECRET_ACCESS_KEY=aws-hunter4", "DO_API_KEY=do-hunter5", "secret_name_1=db.password",
+		"taito_project=acme",
+		"secret_value_1=hunter2",
+		"default_secret_value_2=hunter3",
+		"taito_auth_id_token=jwt",
+		"AWS_SECRET_ACCESS_KEY=aws-hunter4",
+		"DO_API_KEY=do-hunter5",
+		"secret_name_1=db.password",
 	}
 
 	if err := step.printConfiguration(); err != nil {
@@ -368,7 +443,8 @@ func TestPrintConfigurationMasksSecrets(t *testing.T) {
 		}
 	}
 
-	if !strings.Contains(output.String(), "\ntaito_project=acme\n") || !strings.Contains(output.String(), "\nsecret_value_1='***'\n") {
+	if !strings.Contains(output.String(), "\ntaito_project=acme\n") ||
+		!strings.Contains(output.String(), "\nsecret_value_1='***'\n") {
 		t.Fatalf("output %s", output)
 	}
 }

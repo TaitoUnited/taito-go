@@ -20,14 +20,25 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 	var yes bool
 
 	return app.command(spec{
-		use: use, short: short, example: example, args: cobra.ExactArgs(1), plan: true, targets: databaseTargets,
+		use:     use,
+		short:   short,
+		example: example,
+		args:    cobra.ExactArgs(1),
+		plan:    true,
+		targets: databaseTargets,
 		flags: func(flags *pflag.FlagSet) {
 			flags.BoolVar(&yes, "yes", false, "confirm the change without asking")
 		},
 		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 			alias := args[0]
 			providers := app.providers()
-			steps, err := providers.DatabaseLifecycle(cmd.Context(), config, alias, cmd.Name(), false)
+			steps, err := providers.DatabaseLifecycle(
+				cmd.Context(),
+				config,
+				alias,
+				cmd.Name(),
+				false,
+			)
 
 			if err != nil {
 				return err
@@ -47,7 +58,11 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				change := fmt.Sprintf("%s database %q at %s", cmd.Name(), db.Name, address)
 
 				if cmd.Name() == "users" {
-					change = fmt.Sprintf("create or update the users of database %q at %s", db.Name, address)
+					change = fmt.Sprintf(
+						"create or update the users of database %q at %s",
+						db.Name,
+						address,
+					)
 				}
 
 				if err := app.confirmChange(cmd, change); err != nil {

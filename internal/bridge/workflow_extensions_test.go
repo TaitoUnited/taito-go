@@ -25,12 +25,20 @@ func writeExtension(t *testing.T, manifest string, scripts map[string]string) st
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(plugin, "taito-plugin.yaml"), []byte(manifest), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(plugin, "taito-plugin.yaml"),
+		[]byte(manifest),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	for name, body := range scripts {
-		if err := os.WriteFile(filepath.Join(plugin, name), []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(plugin, name),
+			[]byte("#!/bin/sh\n"+body),
+			0o755,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,7 +73,13 @@ hooks:
 
 func TestExtensionStepsArePlacedByAnchor(t *testing.T) {
 	root := writeExtension(t, acmeManifest, nil)
-	plan, err := discoverChain("secret-show", "dev", []string{"kubectl", "acme"}, []string{root, filepath.Join(t.TempDir(), "plugins")}, nil)
+	plan, err := discoverChain(
+		"secret-show",
+		"dev",
+		[]string{"kubectl", "acme"},
+		[]string{root, filepath.Join(t.TempDir(), "plugins")},
+		nil,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -102,20 +116,30 @@ func TestExtensionStepsArePlacedByAnchor(t *testing.T) {
 	}
 
 	// The child process of a Bash handler resolves the references.
-	resolved, err := resolveChain("secret-show", slices.Concat(plan.before, plan.command, plan.after))
+	resolved, err := resolveChain(
+		"secret-show",
+		slices.Concat(plan.before, plan.command, plan.after),
+	)
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for index, entry := range resolved {
-		if entry.Ref() != plan.entries[index].Ref() || entry.Step.Name != plan.entries[index].Step.Name {
+		if entry.Ref() != plan.entries[index].Ref() ||
+			entry.Step.Name != plan.entries[index].Step.Name {
 			t.Fatalf("resolved %s as %s", plan.entries[index].Ref(), entry.Ref())
 		}
 	}
 
 	// Commands of extensions are workflows of their own.
-	plan, err = discoverChain("vault-login", "dev", []string{"acme"}, []string{root, filepath.Join(t.TempDir(), "plugins")}, nil)
+	plan, err = discoverChain(
+		"vault-login",
+		"dev",
+		[]string{"acme"},
+		[]string{root, filepath.Join(t.TempDir(), "plugins")},
+		nil,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -127,17 +151,37 @@ func TestExtensionStepsArePlacedByAnchor(t *testing.T) {
 }
 
 func TestExtensionAnchorErrors(t *testing.T) {
-	root := writeExtension(t, "version: 2\nname: acme\nsteps:\n  - workflow: secret show\n    after: nothing\n    run: [./x]\n", nil)
-	_, err := discoverChain("secret-show", "dev", []string{"kubectl", "acme"}, []string{root, filepath.Join(t.TempDir(), "plugins")}, nil)
+	root := writeExtension(
+		t,
+		"version: 2\nname: acme\nsteps:\n  - workflow: secret show\n    after: nothing\n    run: [./x]\n",
+		nil,
+	)
+	_, err := discoverChain(
+		"secret-show",
+		"dev",
+		[]string{"kubectl", "acme"},
+		[]string{root, filepath.Join(t.TempDir(), "plugins")},
+		nil,
+	)
 
 	if err == nil || !strings.Contains(err.Error(), `no step "nothing"`) {
 		t.Fatalf("error %v", err)
 	}
 
 	// A migrated step falls back to its former number.
-	root = writeExtension(t, "version: 2\nname: acme\nsteps:\n  - workflow: secret show\n    after: terraform/secret-show-10\n    order: 40\n    run: [./x]\n"+
-		"hooks:\n  - order: 55\n    run: [./h]\n", nil)
-	plan, err := discoverChain("secret-show", "dev", []string{"kubectl", "acme", "run"}, []string{root, filepath.Join(t.TempDir(), "plugins")}, nil)
+	root = writeExtension(
+		t,
+		"version: 2\nname: acme\nsteps:\n  - workflow: secret show\n    after: terraform/secret-show-10\n    order: 40\n    run: [./x]\n"+
+			"hooks:\n  - order: 55\n    run: [./h]\n",
+		nil,
+	)
+	plan, err := discoverChain(
+		"secret-show",
+		"dev",
+		[]string{"kubectl", "acme", "run"},
+		[]string{root, filepath.Join(t.TempDir(), "plugins")},
+		nil,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -149,15 +193,36 @@ func TestExtensionAnchorErrors(t *testing.T) {
 		names = append(names, entry.Plugin+"/"+entry.Step.Name)
 	}
 
-	want := []string{"kubectl/kubernetes.reset", "kubectl/namespace.ensure", "kubectl/secrets.fetch", "kubectl/db.proxy.start",
-		"run/secrets.script", "acme/hook.h", "run/commands.before", "acme/x", "kubectl/secrets.show", "kubectl/proxy-credentials.delete", "run/commands.after"}
+	want := []string{
+		"kubectl/kubernetes.reset",
+		"kubectl/namespace.ensure",
+		"kubectl/secrets.fetch",
+		"kubectl/db.proxy.start",
+		"run/secrets.script",
+		"acme/hook.h",
+		"run/commands.before",
+		"acme/x",
+		"kubectl/secrets.show",
+		"kubectl/proxy-credentials.delete",
+		"run/commands.after",
+	}
 
 	if !slices.Equal(names, want) {
 		t.Fatalf("workflow %q, want %q", names, want)
 	}
 
-	root = writeExtension(t, "version: 2\nname: acme\ncommands:\n  secret show:\n    run: [./x]\n", nil)
-	_, err = discoverChain("secret-show", "dev", []string{"kubectl", "acme"}, []string{root, filepath.Join(t.TempDir(), "plugins")}, nil)
+	root = writeExtension(
+		t,
+		"version: 2\nname: acme\ncommands:\n  secret show:\n    run: [./x]\n",
+		nil,
+	)
+	_, err = discoverChain(
+		"secret-show",
+		"dev",
+		[]string{"kubectl", "acme"},
+		[]string{root, filepath.Join(t.TempDir(), "plugins")},
+		nil,
+	)
 
 	if err == nil || !strings.Contains(err.Error(), "already implemented") {
 		t.Fatalf("error %v", err)
@@ -204,15 +269,31 @@ echo '{"type":"stop"}' >> "$TAITO_OUTPUT"
 	}
 
 	env := map[string]string{
-		"taito_command": "env-apply", "taito_env": "dev", "taito_project": "demo", "taito_quiet": "true",
-		"taito_project_path": project, "taito_secret_names": "db.password api.key empty.value",
-		"secret_value_0": "s3cret", "secret_value_2": "", "taito_mode": "ci", "taito_version": "1", "taito_databases": "database",
-		"db_database_type": "pg", "db_database_name": "demo", "db_database_host": "127.0.0.1", "db_database_port": "5001",
+		"taito_command":      "env-apply",
+		"taito_env":          "dev",
+		"taito_project":      "demo",
+		"taito_quiet":        "true",
+		"taito_project_path": project,
+		"taito_secret_names": "db.password api.key empty.value",
+		"secret_value_0":     "s3cret",
+		"secret_value_2":     "",
+		"taito_mode":         "ci",
+		"taito_version":      "1",
+		"taito_databases":    "database",
+		"db_database_type":   "pg",
+		"db_database_name":   "demo",
+		"db_database_host":   "127.0.0.1",
+		"db_database_port":   "5001",
 	}
 
 	var out bytes.Buffer
 
-	executor := chainExecutor(t.Context(), process.Exec{}, process.IO{Stdout: &out, Stderr: &out}, lookupIn(env))
+	executor := chainExecutor(
+		t.Context(),
+		process.Exec{},
+		process.IO{Stdout: &out, Stderr: &out},
+		lookupIn(env),
+	)
 	// A third step would fail: the second one stops the workflow.
 	entries := append(slices.Clone(plan.entries), externalEntry("/nonexistent/acme/env-apply-99"))
 
@@ -247,7 +328,10 @@ echo '{"type":"stop"}' >> "$TAITO_OUTPUT"
 
 	// An extension of taito_plugins gets the defaults of its settings.
 	if context.Protocol != 1 || context.Command != "env-apply" || context.Step != "first" ||
-		!slices.Equal(context.Args, []string{"--flag"}) || context.Environment != "dev" || !context.Options["ci"] ||
+		!slices.Equal(
+			context.Args,
+			[]string{"--flag"},
+		) || context.Environment != "dev" || !context.Options["ci"] ||
 		context.Settings["level"] != "info" {
 		t.Fatalf("context %s", data)
 	}
@@ -255,13 +339,27 @@ echo '{"type":"stop"}' >> "$TAITO_OUTPUT"
 	// Secret names and variables reach the step, values only through
 	// secretEnv, and only for the secrets that the command fetched.
 	wantDatabase := ext.Database{
-		Target: "database", Type: "pg", Name: "demo", Host: "127.0.0.1", Port: "5001", User: "demo_app", PasswordSecret: "demo-db-app.password",
-		ManagerUser: "demo", ManagerPasswordSecret: "demo-db-mgr.password",
+		Target:                "database",
+		Type:                  "pg",
+		Name:                  "demo",
+		Host:                  "127.0.0.1",
+		Port:                  "5001",
+		User:                  "demo_app",
+		PasswordSecret:        "demo-db-app.password",
+		ManagerUser:           "demo",
+		ManagerPasswordSecret: "demo-db-mgr.password",
 	}
-	wantSecrets := []ext.Secret{{Name: "db.password", Variable: "DB_PASSWORD"}, {Name: "api.key", Variable: "API_KEY"}, {Name: "empty.value", Variable: "EMPTY"}}
+	wantSecrets := []ext.Secret{
+		{Name: "db.password", Variable: "DB_PASSWORD"},
+		{Name: "api.key", Variable: "API_KEY"},
+		{Name: "empty.value", Variable: "EMPTY"},
+	}
 
 	if !slices.Equal(context.Secrets, wantSecrets) ||
-		!slices.Equal(context.Databases, []ext.Database{wantDatabase}) || strings.Contains(string(data), "s3cret") {
+		!slices.Equal(
+			context.Databases,
+			[]ext.Database{wantDatabase},
+		) || strings.Contains(string(data), "s3cret") {
 		t.Fatalf("context %s", data)
 	}
 
@@ -293,7 +391,10 @@ func TestExtensionOutputsUpdateSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := step.runExtensionOutputs(manifest, `{"type":"secret","name":"api.key","value":"v"}`); err != nil {
+	if err := step.runExtensionOutputs(
+		manifest,
+		`{"type":"secret","name":"api.key","value":"v"}`,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -305,7 +406,10 @@ func TestExtensionOutputsUpdateSecrets(t *testing.T) {
 		t.Fatalf("secret_changed_1 %q", changed)
 	}
 
-	if err := step.runExtensionOutputs(manifest, `{"type":"secret","name":"other","value":"v"}`); err == nil {
+	if err := step.runExtensionOutputs(
+		manifest,
+		`{"type":"secret","name":"other","value":"v"}`,
+	); err == nil {
 		t.Fatal("accepted an undeclared secret")
 	}
 }
@@ -321,11 +425,21 @@ func (step nativeStep) runExtensionOutputs(manifest *extension.Manifest, lines s
 }
 
 func TestExtensionSecretStore(t *testing.T) {
-	root := writeExtension(t, "version: 2\nname: acme\nproviders:\n  secretStore:\n    vault: [./vault]\n", map[string]string{
-		"vault": `cat > /dev/null; echo '{"value":"from-vault","found":true}'`,
-	})
+	root := writeExtension(
+		t,
+		"version: 2\nname: acme\nproviders:\n  secretStore:\n    vault: [./vault]\n",
+		map[string]string{
+			"vault": `cat > /dev/null; echo '{"value":"from-vault","found":true}'`,
+		},
+	)
 	builtin := filepath.Join(t.TempDir(), "plugins")
-	plan, err := discoverChain("secret-show", "dev", []string{"kubectl", "acme"}, []string{root, builtin}, nil)
+	plan, err := discoverChain(
+		"secret-show",
+		"dev",
+		[]string{"kubectl", "acme"},
+		[]string{root, builtin},
+		nil,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -337,9 +451,16 @@ func TestExtensionSecretStore(t *testing.T) {
 		names = append(names, entry.Phase.String()+" "+entry.Plugin+"/"+entry.Step.Name)
 	}
 
-	want := []string{"before kubectl/kubernetes.reset", "before kubectl/namespace.ensure", "before kubectl/secrets.fetch",
-		"before kubectl/db.proxy.start", "before acme/secrets.fetch", "main kubectl/secrets.show", "main acme/secrets.show",
-		"after kubectl/proxy-credentials.delete"}
+	want := []string{
+		"before kubectl/kubernetes.reset",
+		"before kubectl/namespace.ensure",
+		"before kubectl/secrets.fetch",
+		"before kubectl/db.proxy.start",
+		"before acme/secrets.fetch",
+		"main kubectl/secrets.show",
+		"main acme/secrets.show",
+		"after kubectl/proxy-credentials.delete",
+	}
 
 	if !slices.Equal(names, want) {
 		t.Fatalf("workflow %q, want %q", names, want)
@@ -347,13 +468,19 @@ func TestExtensionSecretStore(t *testing.T) {
 
 	resolved, err := resolveChain("secret-show", slices.Concat(plan.before, plan.command))
 
-	if err != nil || len(resolved) != 7 || resolved[6].Step.Description != "Show the secret values from secret store vault" {
+	if err != nil || len(resolved) != 7 ||
+		resolved[6].Step.Description != "Show the secret values from secret store vault" {
 		t.Fatalf("resolved %+v, %v", resolved, err)
 	}
 
 	manifest := filepath.Join(root, "acme", "taito-plugin.yaml")
-	step := nativeStep{ctx: t.Context(), runner: process.Exec{}, getenv: func(string) string { return "" }}
-	value, err := step.secretStore("ext:"+manifest+"#providers/secretStore/vault").read("ns", "db.password", "manual")
+	step := nativeStep{
+		ctx:    t.Context(),
+		runner: process.Exec{},
+		getenv: func(string) string { return "" },
+	}
+	value, err := step.secretStore("ext:"+manifest+"#providers/secretStore/vault").
+		read("ns", "db.password", "manual")
 
 	if err != nil || value != "from-vault" {
 		t.Fatalf("read %q, %v", value, err)
@@ -437,7 +564,12 @@ hooks:
 		names = append(names, entry.Phase.String()+" "+entry.Plugin+"/"+entry.Step.Name)
 	}
 
-	if want := []string{"before acme/hook.audit", "main acme/sync"}; !slices.Equal(names, want) || len(dev.plugins) != 0 {
+	want := []string{
+		"before acme/hook.audit",
+		"main acme/sync",
+	}
+
+	if !slices.Equal(names, want) || len(dev.plugins) != 0 {
 		t.Fatalf("workflow %q, plugins %q", names, dev.plugins)
 	}
 
@@ -458,11 +590,21 @@ hooks:
 		t.Fatal(err)
 	}
 
-	env := map[string]string{"taito_command": "env-apply", "taito_env": "dev", "taito_quiet": "true", "taito_project_path": project,
-		settingsVariable: settings}
+	env := map[string]string{
+		"taito_command":      "env-apply",
+		"taito_env":          "dev",
+		"taito_quiet":        "true",
+		"taito_project_path": project,
+		settingsVariable:     settings,
+	}
 	var out bytes.Buffer
 
-	if err := chainExecutor(t.Context(), process.Exec{}, process.IO{Stdout: &out, Stderr: &out}, lookupIn(env)).
+	if err := chainExecutor(
+		t.Context(),
+		process.Exec{},
+		process.IO{Stdout: &out, Stderr: &out},
+		lookupIn(env),
+	).
 		Run(t.Context(), dev.entries, nil); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
@@ -471,7 +613,11 @@ hooks:
 
 	var context ext.Invocation
 
-	if err := json.Unmarshal(data, &context); err != nil || context.StringSetting("region") != "eu" || context.Settings["replicas"] != 3.0 {
+	if err := json.Unmarshal(
+		data,
+		&context,
+	); err != nil || context.StringSetting("region") != "eu" ||
+		context.Settings["replicas"] != 3.0 {
 		t.Fatalf("context %s, %v", data, err)
 	}
 }

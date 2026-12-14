@@ -108,7 +108,10 @@ func LegacyEnvironment(environ []string, directory string) []string {
 
 		value := values[name]
 
-		if trimmed := strings.TrimSpace(value); lists && strings.HasSuffix(name, "s") && !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "[") {
+		if trimmed := strings.TrimSpace(
+			value,
+		); lists && strings.HasSuffix(name, "s") && !strings.HasPrefix(trimmed, "{") &&
+			!strings.HasPrefix(trimmed, "[") {
 			value = listValue(value)
 		}
 

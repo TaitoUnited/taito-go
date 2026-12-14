@@ -45,7 +45,8 @@ func SavedArchives(directory string, testersOnly bool) ([]string, error) {
 	var matches []string
 
 	for _, entry := range entries {
-		if !entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") && strings.HasSuffix(entry.Name(), suffix) {
+		if !entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") &&
+			strings.HasSuffix(entry.Name(), suffix) {
 			matches = append(matches, entry.Name())
 		}
 	}

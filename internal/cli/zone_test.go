@@ -99,14 +99,20 @@ func TestZonePlanShowsTheCommandsOfTheZone(t *testing.T) {
 		Steps       []struct{ Arguments []string }
 	}
 
-	if err := json.Unmarshal([]byte(out.stdout), &plan); err != nil || plan.Environment != "zone" || len(plan.Steps) != 3 ||
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&plan,
+	); err != nil || plan.Environment != "zone" ||
+		len(plan.Steps) != 3 ||
 		!slices.Contains(plan.Steps[2].Arguments, "infra-zone") {
 		t.Fatalf("plan %s: %v", out.stdout, err)
 	}
 
 	text := invoke(t, zoneFixture, "zone", "destroy", "--plan")
 
-	if text.err != nil || !strings.Contains(text.stdout, "zone") || !strings.Contains(text.stdout, "terraform destroy") || len(text.runner.Calls) != 0 {
+	if text.err != nil || !strings.Contains(text.stdout, "zone") ||
+		!strings.Contains(text.stdout, "terraform destroy") ||
+		len(text.runner.Calls) != 0 {
 		t.Fatalf("destroy plan %s, error %v", text.stdout, text.err)
 	}
 }
@@ -114,20 +120,24 @@ func TestZonePlanShowsTheCommandsOfTheZone(t *testing.T) {
 func TestZoneCommandsRefuseEnvAndProjects(t *testing.T) {
 	out := invoke(t, zoneFixture, "zone", "apply", "--env", "dev")
 
-	if usage := (UsageError{}); !errors.As(out.err, &usage) || !strings.Contains(out.err.Error(), "a zone has no environments") || len(out.runner.Calls) != 0 {
+	if usage := (UsageError{}); !errors.As(out.err, &usage) ||
+		!strings.Contains(out.err.Error(), "a zone has no environments") ||
+		len(out.runner.Calls) != 0 {
 		t.Errorf("--env: ran %q, error %v", out.runner.Lines(), out.err)
 	}
 
 	out = invoke(t, environmentFixture, "zone", "apply")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "is not a zone") || len(out.runner.Calls) != 0 {
+	if out.err == nil || !strings.Contains(out.err.Error(), "is not a zone") ||
+		len(out.runner.Calls) != 0 {
 		t.Errorf("project: ran %q, error %v", out.runner.Lines(), out.err)
 	}
 
 	missing := strings.Replace(zoneFixture, "    apply: provision\n", "", 1)
 	out = invoke(t, missing, "zone", "apply")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "configure deployments.lifecycle.apply") {
+	if out.err == nil ||
+		!strings.Contains(out.err.Error(), "configure deployments.lifecycle.apply") {
 		t.Errorf("no apply workflow: error %v", out.err)
 	}
 
@@ -136,7 +146,9 @@ func TestZoneCommandsRefuseEnvAndProjects(t *testing.T) {
 	for action, want := range map[string]string{"apply": "taito-go zone apply", "info": "taito-go zone status"} {
 		out = invoke(t, zoneFixture, "environment", action, "--env", "local")
 
-		if out.err == nil || !strings.Contains(out.err.Error(), "is a zone directory") || !strings.Contains(out.err.Error(), want) || len(out.runner.Calls) != 0 {
+		if out.err == nil || !strings.Contains(out.err.Error(), "is a zone directory") ||
+			!strings.Contains(out.err.Error(), want) ||
+			len(out.runner.Calls) != 0 {
 			t.Errorf("environment %s: ran %q, error %v", action, out.runner.Lines(), out.err)
 		}
 	}
@@ -162,9 +174,20 @@ func TestZoneDestroyConfirmsTheZone(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader("n\n"), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader("n\n"),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 
-	if err := run(context.Background(), app, []string{"zone", "destroy"}); !errors.Is(err, errCancelled) || len(runner.Calls) != 0 {
+	if err := run(
+		context.Background(),
+		app,
+		[]string{"zone", "destroy"},
+	); !errors.Is(err, errCancelled) ||
+		len(runner.Calls) != 0 {
 		t.Fatalf("declined: ran %q, error %v", runner.Lines(), err)
 	}
 
@@ -185,7 +208,11 @@ func TestZoneDoctorChecksTheToolsOfTheZone(t *testing.T) {
 		Tools       []struct{ Name string }
 	}
 
-	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil || report.Environment != "zone" {
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&report,
+	); err != nil ||
+		report.Environment != "zone" {
 		t.Fatalf("report %s: %v", out.stdout, err)
 	}
 
@@ -201,7 +228,9 @@ func TestZoneDoctorChecksTheToolsOfTheZone(t *testing.T) {
 		}
 	}
 
-	if out := invoke(t, environmentFixture, "zone", "doctor"); out.err == nil || !strings.Contains(out.err.Error(), "is not a zone") {
+	if out := invoke(
+		t, environmentFixture, "zone", "doctor",
+	); out.err == nil || !strings.Contains(out.err.Error(), "is not a zone") {
 		t.Errorf("project: %v", out.err)
 	}
 }
@@ -239,12 +268,22 @@ func TestZoneCommandsOfA1xZoneGoToTheRuntime(t *testing.T) {
 		}
 
 		if test.legacyConfig != "" {
-			if err := os.WriteFile(filepath.Join(directory, "taito-config.sh"), []byte(test.legacyConfig), 0o600); err != nil {
+			if err := os.WriteFile(
+				filepath.Join(directory, "taito-config.sh"),
+				[]byte(test.legacyConfig),
+				0o600,
+			); err != nil {
 				t.Fatal(err)
 			}
 		}
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Runner: &processtest.Runner{}, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &bytes.Buffer{},
+			Stderr: &bytes.Buffer{},
+			Runner: &processtest.Runner{},
+			Dir:    directory,
+		}
 
 		if got := app.legacyZone(newRoot(app), test.args); got != test.legacy {
 			t.Errorf("%q in %q: 1.x runtime %v, want %v", test.args, test.config, got, test.legacy)
@@ -258,11 +297,14 @@ func TestZoneCommandsOfA1xZoneGoToTheRuntime(t *testing.T) {
 func TestCommandsWithoutEnvSeeTheZone(t *testing.T) {
 	out := invoke(t, zoneFixture, "config", "explain", "--output", "json")
 
-	if out.err != nil || !strings.Contains(out.stdout, `"infra-zone"`) || strings.Contains(out.stdout, "infra-local") {
+	if out.err != nil || !strings.Contains(out.stdout, `"infra-zone"`) ||
+		strings.Contains(out.stdout, "infra-local") {
 		t.Fatalf("explain %s: %v", out.stdout, out.err)
 	}
 
-	if out := invoke(t, zoneFixture, "environment", "apply"); out.err == nil || !strings.Contains(out.err.Error(), "needs an environment") {
+	if out := invoke(
+		t, zoneFixture, "environment", "apply",
+	); out.err == nil || !strings.Contains(out.err.Error(), "needs an environment") {
 		t.Fatalf("environment apply without --env: %v", out.err)
 	}
 }

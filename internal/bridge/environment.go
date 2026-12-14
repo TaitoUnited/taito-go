@@ -31,7 +31,13 @@ func exportTool(name, value string) error {
 // legacy/src/config.bash, and replaces this process's environment with the
 // environment that the loader writes to the file given as its second
 // argument.
-func loadEnvironment(ctx context.Context, runner process.Runner, streams process.IO, loader, stage string, extra ...string) error {
+func loadEnvironment(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	loader, stage string,
+	extra ...string,
+) error {
 	snapshot, err := os.CreateTemp("", "taito-environment-*")
 
 	if err != nil {

@@ -42,14 +42,25 @@ type runtime struct {
 
 // RunRuntime implements RuntimeCommand. The caller has already resolved the
 // Taito CLI paths and exported them, see legacy/src/taito.
-func RunRuntime(ctx context.Context, runner process.Runner, streams process.IO, args []string) error {
+func RunRuntime(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	args []string,
+) error {
 	executable, err := chainPlanner()
 
 	if err != nil {
 		return err
 	}
 
-	run := &runtime{ctx: ctx, runner: process.Use(runner), streams: streams, executable: executable, defaultRunner: runner == nil}
+	run := &runtime{
+		ctx:           ctx,
+		runner:        process.Use(runner),
+		streams:       streams,
+		executable:    executable,
+		defaultRunner: runner == nil,
+	}
 
 	return run.main(args)
 }
@@ -74,7 +85,13 @@ func (run *runtime) fail(status int, lines ...string) error {
 // step returns a Go step that runs outside a chain, for the shared prompts
 // and notes.
 func (run *runtime) step() nativeStep {
-	return nativeStep{ctx: run.ctx, runner: run.runner, streams: run.streams, getenv: os.Getenv, lookup: os.LookupEnv}
+	return nativeStep{
+		ctx:     run.ctx,
+		runner:  run.runner,
+		streams: run.streams,
+		getenv:  os.Getenv,
+		lookup:  os.LookupEnv,
+	}
 }
 
 // main runs the command in phases: prepare the environment, resolve the
@@ -114,7 +131,10 @@ func (run *runtime) main(args []string) error {
 	}
 
 	// NOTE: ci-publish is deprecated
-	if slices.Contains([]string{"unit", "scan", "docs", "ci-publish", "artifact-publish"}, run.command) &&
+	if slices.Contains(
+		[]string{"unit", "scan", "docs", "ci-publish", "artifact-publish"},
+		run.command,
+	) &&
 		imagesExist() {
 		run.lines("", "Skipping "+run.command+". Image already exists.", "")
 		return nil
@@ -229,7 +249,14 @@ func (run *runtime) loadAndExecute(mode, extensionSpecs, projectPath string) err
 	switch run.command {
 	case "autocomplete", "descriptions":
 		script := filepath.Join(os.Getenv("taito_cli_path"), "plugins", run.command)
-		return statusOf(run.runner.Run(run.ctx, process.New("", script, strings.Join(run.params, " ")), run.streams))
+
+		return statusOf(
+			run.runner.Run(
+				run.ctx,
+				process.New("", script, strings.Join(run.params, " ")),
+				run.streams,
+			),
+		)
 	}
 
 	if err := run.checkCommand(mode); errors.Is(err, errSkipped) {
@@ -296,7 +323,8 @@ func (run *runtime) downloadConfigOverride(projectPath string) error {
 // download saves the body of url to destination, which keeps its old
 // content unless the download completes.
 func download(ctx context.Context, url, destination string) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) //nolint:gosec // The user configures the URL.
+	//nolint:gosec // The user configures the URL.
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 
 	if err != nil {
 		return err
@@ -428,7 +456,11 @@ func (run *runtime) prepareAdmin() error {
 		}
 
 		if !fileExists(filepath.Join(home, ".taito", "admin_creds.enc")) {
-			return run.fail(1, "", "ERROR: Admin credentials file missing. Authenticate as admin first.")
+			return run.fail(
+				1,
+				"",
+				"ERROR: Admin credentials file missing. Authenticate as admin first.",
+			)
 		}
 
 		if err := runAdmin(run.ctx, "restore"); err != nil {

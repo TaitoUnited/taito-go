@@ -11,8 +11,12 @@ import (
 func TestComposeRegistryAndGroupValidation(t *testing.T) {
 	base := "version: 1\nsecrets:\n  registry: {file: {path: secrets/registry}}\nenvironments:\n  prod:\n    compose:\n      host: ssh://deploy@my_server\n"
 
-	file, err := parseConfig([]byte(base + "      registry: {server: 'localhost:5000', username: deploy, passwordSecret: registry}\n" +
-		"      secrets: {directory: /srv/s, group: '1234'}\n"))
+	file, err := parseConfig(
+		[]byte(
+			base + "      registry: {server: 'localhost:5000', username: deploy, passwordSecret: registry}\n" +
+				"      secrets: {directory: /srv/s, group: '1234'}\n",
+		),
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -24,7 +28,8 @@ func TestComposeRegistryAndGroupValidation(t *testing.T) {
 
 	prod, err := file.Resolve("prod")
 
-	if err != nil || prod.Compose.Registry.Server != "localhost:5000" || prod.Compose.Secrets.Group != "1234" {
+	if err != nil || prod.Compose.Registry.Server != "localhost:5000" ||
+		prod.Compose.Secrets.Group != "1234" {
 		t.Fatalf("prod: %+v %v", prod.Compose, err)
 	}
 
@@ -72,7 +77,11 @@ environments:
 
 	warnings := file.ComposeWarnings()
 
-	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], "environments.dev.compose has no effect without compose.host") {
+	if len(warnings) != 1 ||
+		!strings.HasPrefix(
+			warnings[0],
+			"environments.dev.compose has no effect without compose.host",
+		) {
 		t.Errorf("warnings %q", warnings)
 	}
 }
@@ -80,7 +89,10 @@ environments:
 func TestReadLegacyUserConfig(t *testing.T) {
 	path := filepath.Join(t.TempDir(), LegacyUserConfigName)
 
-	if config, err := ReadLegacyUserConfig(path); err != nil || config.Variables != nil || config.Notes != nil {
+	if config, err := ReadLegacyUserConfig(
+		path,
+	); err != nil || config.Variables != nil ||
+		config.Notes != nil {
 		t.Fatalf("missing file: %+v %v", config, err)
 	}
 
@@ -97,12 +109,17 @@ func TestReadLegacyUserConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(config.Variables, []string{"db_port=5433", "name=two words", "empty=", "db_port=6000"}) {
+	if !slices.Equal(
+		config.Variables,
+		[]string{"db_port=5433", "name=two words", "empty=", "db_port=6000"},
+	) {
 		t.Errorf("variables %q", config.Variables)
 	}
 
-	if len(config.Notes) != 2 || config.Notes[0] != (ImportNote{Line: 7, Name: "path", Problem: "expands a variable; skipped"}) ||
-		config.Notes[1].Line != 9 || !strings.Contains(config.Notes[1].Problem, "not read") {
+	if len(config.Notes) != 2 ||
+		config.Notes[0] != (ImportNote{Line: 7, Name: "path", Problem: "expands a variable; skipped"}) ||
+		config.Notes[1].Line != 9 ||
+		!strings.Contains(config.Notes[1].Problem, "not read") {
 		t.Errorf("notes %+v", config.Notes)
 	}
 }

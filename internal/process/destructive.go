@@ -18,7 +18,10 @@ func Destructive(command Command) bool {
 
 	args := command.Arguments[1:]
 	has := func(words ...string) bool {
-		return slices.ContainsFunc(args, func(arg string) bool { return slices.Contains(words, arg) })
+		return slices.ContainsFunc(
+			args,
+			func(arg string) bool { return slices.Contains(words, arg) },
+		)
 	}
 
 	switch filepath.Base(command.Arguments[0]) {
@@ -29,11 +32,17 @@ func Destructive(command Command) bool {
 	case "kubectl", "oc", "gcloud", "az", "doctl":
 		return has("delete")
 	case "aws":
-		return slices.ContainsFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "delete-") })
+		return slices.ContainsFunc(
+			args,
+			func(arg string) bool { return strings.HasPrefix(arg, "delete-") },
+		)
 	case "docker":
 		return has("compose") && has("down") && has("--volumes", "-v", "--rmi")
 	case "psql", "mysql":
-		return slices.ContainsFunc(args, func(arg string) bool { return strings.Contains(strings.ToUpper(arg), "DROP ") })
+		return slices.ContainsFunc(
+			args,
+			func(arg string) bool { return strings.Contains(strings.ToUpper(arg), "DROP ") },
+		)
 	case "sqitch":
 		return has("revert")
 	case "rm":

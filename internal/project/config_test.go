@@ -72,7 +72,10 @@ images:
 		`taito.yaml:3:3: task "a" needs a command`,
 		`taito.yaml:4:37: task "b" references unknown secret "missing"`,
 	} {
-		if !slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, want) }) {
+		if !slices.ContainsFunc(
+			lines,
+			func(line string) bool { return strings.HasPrefix(line, want) },
+		) {
 			t.Errorf("errors lack %q:\n%s", want, err)
 		}
 	}
@@ -153,7 +156,8 @@ environments:
 
 	build := dev.Tasks["build"]
 
-	if !slices.Equal(build.Command, []string{"make", "fast"}) || build.Description != "compile" || build.WorkingDirectory != "src" {
+	if !slices.Equal(build.Command, []string{"make", "fast"}) || build.Description != "compile" ||
+		build.WorkingDirectory != "src" {
 		t.Errorf("build = %+v", build)
 	}
 
@@ -169,7 +173,9 @@ environments:
 		t.Errorf("inspect = %+v", dev.Tasks["inspect"])
 	}
 
-	if db := dev.Databases["main"]; db.Host != "dev-db" || db.Name != "app" || db.Dialect != "postgres" || db.Proxy != nil {
+	if db := dev.Databases["main"]; db.Host != "dev-db" || db.Name != "app" ||
+		db.Dialect != "postgres" ||
+		db.Proxy != nil {
 		t.Errorf("main = %+v", db)
 	}
 
@@ -183,8 +189,10 @@ environments:
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(base.Tasks["build"].Command, []string{"make", "default"}) || base.Databases["main"].Host != "localhost" ||
-		base.Databases["main"].Proxy == nil || len(base.Compose.Files) != 2 {
+	if !slices.Equal(base.Tasks["build"].Command, []string{"make", "default"}) ||
+		base.Databases["main"].Host != "localhost" ||
+		base.Databases["main"].Proxy == nil ||
+		len(base.Compose.Files) != 2 {
 		t.Fatalf("base changed: %+v", base)
 	}
 
@@ -215,13 +223,30 @@ func TestResolveWithoutEnvironmentIsLocal(t *testing.T) {
 		for _, environment := range []string{"", LocalEnvironment} {
 			config, err := file.Resolve(environment)
 
-			if err != nil || config.Environment != LocalEnvironment || config.Databases["main"].Name != test.database {
-				t.Errorf("%s, %q: environment %q, database %q, error %v", name, environment, config.Environment, config.Databases["main"].Name, err)
+			if err != nil || config.Environment != LocalEnvironment ||
+				config.Databases["main"].Name != test.database {
+				t.Errorf(
+					"%s, %q: environment %q, database %q, error %v",
+					name,
+					environment,
+					config.Environment,
+					config.Databases["main"].Name,
+					err,
+				)
 			}
 		}
 
-		if config, err := file.ResolveBase(""); err != nil || config.Environment != "" || config.Databases["main"].Name != "app_dev" {
-			t.Errorf("%s: base environment %q, database %q, error %v", name, config.Environment, config.Databases["main"].Name, err)
+		if config, err := file.ResolveBase(
+			"",
+		); err != nil || config.Environment != "" ||
+			config.Databases["main"].Name != "app_dev" {
+			t.Errorf(
+				"%s: base environment %q, database %q, error %v",
+				name,
+				config.Environment,
+				config.Databases["main"].Name,
+				err,
+			)
 		}
 	}
 }
@@ -273,10 +298,15 @@ func writeProject(t *testing.T, files map[string]string) string {
 func TestDuplicatePluginNamesFail(t *testing.T) {
 	manifest := "version: 1\nname: duplicate\ntasks: {show: {command: [pwd]}}\n"
 	root := writeProject(t, map[string]string{
-		ConfigName: "version: 1\nplugins: [one.yaml, two.yaml]\n", "one.yaml": manifest, "two.yaml": manifest,
+		ConfigName: "version: 1\nplugins: [one.yaml, two.yaml]\n",
+		"one.yaml": manifest,
+		"two.yaml": manifest,
 	})
 
-	if _, err := LoadFrom(root); err == nil || !strings.Contains(err.Error(), "already registered") {
+	if _, err := LoadFrom(
+		root,
+	); err == nil ||
+		!strings.Contains(err.Error(), "already registered") {
 		t.Fatalf("error = %v; want duplicate plugin error", err)
 	}
 }
@@ -307,7 +337,8 @@ environments:
 
 	_, err = file.Resolve("prod")
 
-	if err == nil || !strings.Contains(err.Error(), `environment "prod": plugin `) || !strings.Contains(err.Error(), `task "p.show" references unknown secret "token"`) {
+	if err == nil || !strings.Contains(err.Error(), `environment "prod": plugin `) ||
+		!strings.Contains(err.Error(), `task "p.show" references unknown secret "token"`) {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -320,7 +351,11 @@ func TestLegacySetting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if value, ok, err := LegacySetting(path, "taito_extensions"); err != nil || !ok || value != "./ext ~/more" {
+	if value, ok, err := LegacySetting(
+		path,
+		"taito_extensions",
+	); err != nil || !ok ||
+		value != "./ext ~/more" {
 		t.Fatalf("extensions = %q, %v, %v", value, ok, err)
 	}
 
@@ -351,7 +386,13 @@ func TestVersionTwoPluginTasks(t *testing.T) {
 		"version: 1\nname: p\ntasks: {show: {command: []}}\n":          "plugin.yaml:3:9: task \"show\" needs a command",
 		"version: 3\nname: p\n":                                        "plugin.yaml:1:1: set plugin version to 1 or 2",
 	} {
-		root := writeProject(t, map[string]string{ConfigName: "version: 1\nplugins: [plugin.yaml]\n", "plugin.yaml": manifest})
+		root := writeProject(
+			t,
+			map[string]string{
+				ConfigName:    "version: 1\nplugins: [plugin.yaml]\n",
+				"plugin.yaml": manifest,
+			},
+		)
 
 		if _, err := LoadFrom(root); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: error %v, want %q", manifest, err, want)

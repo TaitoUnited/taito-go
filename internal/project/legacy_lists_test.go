@@ -51,8 +51,14 @@ func TestTidyList(t *testing.T) {
 
 	// A project file that reads a list, or the copy of it that the runtime
 	// makes, keeps its layout.
-	references := projectReferences{words: map[string]string{"taito_cicd_secrets": "ci.sh", "taito_container_targets": "main.tf"},
-		patterns: map[string]string{}, untracked: map[string]bool{}}
+	references := projectReferences{
+		words: map[string]string{
+			"taito_cicd_secrets":      "ci.sh",
+			"taito_container_targets": "main.tf",
+		},
+		patterns:  map[string]string{},
+		untracked: map[string]bool{},
+	}
 	m.references = &references
 
 	for _, name := range []string{"taito_cicd_secrets", "taito_containers"} {
@@ -91,7 +97,11 @@ printf '\n'
 for word in client server database; do
   if taito::is_target_of_type container "${word}"; then printf '%s|' "${word}"; fi
 done`
-		output, err := process.Exec{}.Output(context.Background(), process.Bash(script, value), io.Discard)
+		output, err := process.Exec{}.Output(
+			context.Background(),
+			process.Bash(script, value),
+			io.Discard,
+		)
 
 		if err != nil {
 			t.Fatal(err)
@@ -111,7 +121,15 @@ done`
 		tidySplit, tidyMatched := words(tidy)
 
 		if split != tidySplit || matched != tidyMatched {
-			t.Errorf("%q: Bash splits %q and matches %q; tidy %q splits %q and matches %q", value, split, matched, tidy, tidySplit, tidyMatched)
+			t.Errorf(
+				"%q: Bash splits %q and matches %q; tidy %q splits %q and matches %q",
+				value,
+				split,
+				matched,
+				tidy,
+				tidySplit,
+				tidyMatched,
+			)
 		}
 	}
 }
@@ -124,7 +142,8 @@ func TestMigrationTidiesLists(t *testing.T) {
 
 	for _, environment := range []string{"dev", "prod", "local"} {
 		runs[environment] = LegacyRun{Variables: map[string]string{
-			"taito_project": "orders", "taito_plugins": "docker",
+			"taito_project":      "orders",
+			"taito_plugins":      "docker",
 			"taito_cicd_secrets": "\n    orders-" + environment + "-db-mgr.password\n    orders-" + environment + "-token.secret\n",
 			"taito_containers":   " client server ",
 			"taito_secret_hints": "\n  * token=API token\n",
@@ -134,7 +153,10 @@ func TestMigrationTidiesLists(t *testing.T) {
 	runs["prod"].Variables["taito_containers"] = "\n  client server\n"
 	runs["local"].Variables["taito_containers"] = " client server database "
 
-	migration, err := convertWithPatterns(migrator{directory: t.TempDir(), listed: []string{"dev", "prod"}}, runs)
+	migration, err := convertWithPatterns(
+		migrator{directory: t.TempDir(), listed: []string{"dev", "prod"}},
+		runs,
+	)
 
 	if err != nil || migration.Problem != nil {
 		t.Fatalf("convert: %v, %v\n%s", err, migration.Problem, migration.YAML)
@@ -161,7 +183,8 @@ func TestMigrationTidiesLists(t *testing.T) {
 	}
 
 	for _, note := range migration.Notes {
-		if note.Kind == NoteReview && strings.Contains(note.Message, "taito.yaml exports a different value") {
+		if note.Kind == NoteReview &&
+			strings.Contains(note.Message, "taito.yaml exports a different value") {
 			t.Errorf("unexpected note %+v", note)
 		}
 	}
@@ -169,14 +192,29 @@ func TestMigrationTidiesLists(t *testing.T) {
 
 func TestExportProblemsComparesWordsOfTidyLists(t *testing.T) {
 	tidied := func(name string) bool { return name == "taito_cicd_secrets" }
-	want := map[string]string{"taito_cicd_secrets": "\n  a\n  b\n", "taito_secret_hints": "\n  * a=A\n"}
+	want := map[string]string{
+		"taito_cicd_secrets": "\n  a\n  b\n",
+		"taito_secret_hints": "\n  * a=A\n",
+	}
 
-	if found := exportProblems(map[string]string{"taito_cicd_secrets": "a\nb\n", "taito_secret_hints": "\n  * a=A\n"}, want, nil, tidied); len(found) > 0 {
+	if found := exportProblems(
+		map[string]string{"taito_cicd_secrets": "a\nb\n", "taito_secret_hints": "\n  * a=A\n"},
+		want,
+		nil,
+		tidied,
+	); len(
+		found,
+	) > 0 {
 		t.Errorf("problems %v", found)
 	}
 
 	// Other settings must be the same text, and a tidy list the same words.
-	found := exportProblems(map[string]string{"taito_cicd_secrets": "b\na\n", "taito_secret_hints": "* a=A\n"}, want, nil, tidied)
+	found := exportProblems(
+		map[string]string{"taito_cicd_secrets": "b\na\n", "taito_secret_hints": "* a=A\n"},
+		want,
+		nil,
+		tidied,
+	)
 	names := make([]string, len(found))
 
 	for index, problem := range found {

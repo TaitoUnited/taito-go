@@ -11,7 +11,11 @@ import (
 func TestMigrateCompose(t *testing.T) {
 	directory := t.TempDir()
 	m := migrator{directory: directory, notes: map[[3]string]map[string]bool{}}
-	variables := map[string]string{"taito_project": "orders", "taito_plugins": "docker-compose:local docker", "taito_containers": "server admin orders-worker"}
+	variables := map[string]string{
+		"taito_project":    "orders",
+		"taito_plugins":    "docker-compose:local docker",
+		"taito_containers": "server admin orders-worker",
+	}
 	review := func(subject string) string {
 		for key := range m.notes {
 			if key[0] == NoteReview && key[1] == subject {
@@ -23,18 +27,32 @@ func TestMigrateCompose(t *testing.T) {
 	}
 
 	// Without the file of the plugin there is nothing to derive.
-	if compose := m.compose(variables); compose != nil || !strings.Contains(review("compose"), "missing or has no services") {
+	if compose := m.compose(
+		variables,
+	); compose != nil ||
+		!strings.Contains(review("compose"), "missing or has no services") {
 		t.Errorf("without a file: %v, %v", compose, m.notes)
 	}
 
-	if err := os.WriteFile(filepath.Join(directory, legacyComposeFile), []byte("services:\n  orders-server: {}\n  orders-worker: {}\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, legacyComposeFile),
+		[]byte("services:\n  orders-server: {}\n  orders-worker: {}\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	compose := m.compose(variables)
-	want := section{"files": []any{legacyComposeFile}, "targets": map[string]any{"server": "orders-server"}}
+	want := section{
+		"files":   []any{legacyComposeFile},
+		"targets": map[string]any{"server": "orders-server"},
+	}
 
-	if !reflect.DeepEqual(compose, want) || !strings.Contains(review("compose.targets"), "taito_containers lists admin, whose services") {
+	if !reflect.DeepEqual(compose, want) ||
+		!strings.Contains(
+			review("compose.targets"),
+			"taito_containers lists admin, whose services",
+		) {
 		t.Errorf("compose %v, notes %v", compose, m.notes)
 	}
 

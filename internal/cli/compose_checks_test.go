@@ -16,9 +16,13 @@ import (
 
 // registryComposeConfig adds compose.registry to the prod of
 // remoteComposeConfig.
-var registryComposeConfig = strings.Replace(remoteComposeConfig, "      secrets:\n        directory: /srv/acme/secrets\n",
+var registryComposeConfig = strings.Replace(
+	remoteComposeConfig,
+	"      secrets:\n        directory: /srv/acme/secrets\n",
 	"      secrets:\n        directory: /srv/acme/secrets\n"+
-		"      registry: {server: registry.example.com, username: deploy, passwordSecret: api-key}\n", 1)
+		"      registry: {server: registry.example.com, username: deploy, passwordSecret: api-key}\n",
+	1,
+)
 
 // invokeRegistryCompose runs taito in registryComposeConfig.
 func invokeRegistryCompose(t *testing.T, runner *processtest.Runner, args ...string) result {
@@ -44,7 +48,11 @@ func invokeRegistryCompose(t *testing.T, runner *processtest.Runner, args ...str
 	user := t.TempDir()
 	t.Setenv("DOCKER_CONFIG", user)
 
-	if err := os.WriteFile(filepath.Join(user, "config.json"), []byte(`{"credsStore": "desktop"}`), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(user, "config.json"),
+		[]byte(`{"credsStore": "desktop"}`),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -52,7 +60,13 @@ func invokeRegistryCompose(t *testing.T, runner *processtest.Runner, args ...str
 
 	var stdout, stderr strings.Builder
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(t.Context(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -105,7 +119,10 @@ func TestComposeRegistry(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if auth, _ := base64.StdEncoding.DecodeString(parsed.Auths["registry.example.com"].Auth); string(auth) != "deploy:"+apiKeyValue || parsed.CredsStore != "" {
+			if auth, _ := base64.StdEncoding.DecodeString(
+				parsed.Auths["registry.example.com"].Auth,
+			); string(auth) != "deploy:"+apiKeyValue ||
+				parsed.CredsStore != "" {
 				t.Errorf("%q: configuration %s", args, data)
 			}
 
@@ -117,7 +134,10 @@ func TestComposeRegistry(t *testing.T) {
 		// The checks and Taito's own ssh get none.
 		for _, call := range runner.Calls {
 			if call.Arguments[0] == "ssh" || call.Label == "docker compose config" {
-				if slices.ContainsFunc(call.Environment, func(entry string) bool { return strings.HasPrefix(entry, "DOCKER_CONFIG=") }) {
+				if slices.ContainsFunc(
+					call.Environment,
+					func(entry string) bool { return strings.HasPrefix(entry, "DOCKER_CONFIG=") },
+				) {
 					t.Errorf("%q: %s gets the registry", args, call.Label)
 				}
 			}
@@ -127,18 +147,34 @@ func TestComposeRegistry(t *testing.T) {
 	// Commands that start nothing on the server do not read the secret.
 	runner := &processtest.Runner{}
 
-	if out := invokeRegistryCompose(t, runner, "compose", "status", "--env", "prod"); out.err != nil ||
+	if out := invokeRegistryCompose(
+		t, runner, "compose", "status", "--env", "prod",
+	); out.err != nil ||
 		slices.ContainsFunc(runner.Calls, func(call process.Command) bool {
-			return slices.ContainsFunc(call.Environment, func(entry string) bool { return strings.HasPrefix(entry, "DOCKER_CONFIG=") })
+			return slices.ContainsFunc(
+				call.Environment,
+				func(entry string) bool { return strings.HasPrefix(entry, "DOCKER_CONFIG=") },
+			)
 		}) {
 		t.Errorf("status: %v\n%s", out.err, runner.Text())
 	}
 
 	// The plan names the registry, its user and secret, never the value.
-	out := invokeRegistryCompose(t, &processtest.Runner{}, "deploy", "--env", "prod", "--plan", "app")
+	out := invokeRegistryCompose(
+		t,
+		&processtest.Runner{},
+		"deploy",
+		"--env",
+		"prod",
+		"--plan",
+		"app",
+	)
 
 	if out.err != nil || !strings.Contains(out.stdout, "# Registry") ||
-		!strings.Contains(out.stdout, "registry.example.com as deploy, password from secret api-key (value not shown)") || leaksSecret(out) {
+		!strings.Contains(
+			out.stdout,
+			"registry.example.com as deploy, password from secret api-key (value not shown)",
+		) || leaksSecret(out) {
 		t.Errorf("plan: %v\n%s", out.err, out.stdout)
 	}
 }
@@ -161,29 +197,61 @@ func TestComposeUserConfig(t *testing.T) {
 	var stdout, stderr strings.Builder
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: io.Discard,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 
-	if err := run(t.Context(), app, []string{"compose", "start", "--detach"}); err != nil || len(runner.Calls) != 2 ||
-		!slices.Contains(runner.Calls[1].Inherited, "db_database_name=mine") || slices.Contains(runner.Calls[1].Inherited, "late=1") {
+	if err := run(
+		t.Context(),
+		app,
+		[]string{"compose", "start", "--detach"},
+	); err != nil || len(runner.Calls) != 2 ||
+		!slices.Contains(runner.Calls[1].Inherited, "db_database_name=mine") ||
+		slices.Contains(runner.Calls[1].Inherited, "late=1") {
 		t.Fatalf("start: %v\n%s", err, runner.Text())
 	}
 
-	if !strings.Contains(stderr.String(), "taito-user-config.sh line 2: not an assignment; the lines from here on are not read") {
+	if !strings.Contains(
+		stderr.String(),
+		"taito-user-config.sh line 2: not an assignment; the lines from here on are not read",
+	) {
 		t.Errorf("warning: %s", stderr.String())
 	}
 
-	app = &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: io.Discard, Runner: &processtest.Runner{}, Dir: directory}
+	app = &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: io.Discard,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 
 	if err := run(t.Context(), app, []string{"compose", "start", "--plan"}); err != nil ||
-		!strings.Contains(stdout.String(), "from taito.yaml and taito-user-config.sh, values not shown") || strings.Contains(stdout.String(), "mine") {
+		!strings.Contains(
+			stdout.String(),
+			"from taito.yaml and taito-user-config.sh, values not shown",
+		) || strings.Contains(stdout.String(), "mine") {
 		t.Errorf("plan: %v\n%s", err, stdout.String())
 	}
 }
 
 func TestValidateWarnsAboutComposeWithoutHost(t *testing.T) {
-	out := invoke(t, "version: 1\ncompose: {files: [compose.yaml]}\nenvironments:\n  dev:\n    compose: {files: [compose.dev.yaml]}\n", "config", "validate")
+	out := invoke(
+		t,
+		"version: 1\ncompose: {files: [compose.yaml]}\nenvironments:\n  dev:\n    compose: {files: [compose.dev.yaml]}\n",
+		"config",
+		"validate",
+	)
 
-	if out.err != nil || !strings.Contains(out.stderr, "environments.dev.compose has no effect without compose.host") {
+	if out.err != nil ||
+		!strings.Contains(
+			out.stderr,
+			"environments.dev.compose has no effect without compose.host",
+		) {
 		t.Errorf("validate: %v\n%s", out.err, out.stderr)
 	}
 }
@@ -193,11 +261,24 @@ func TestValidateWarnsAboutComposeWithoutHost(t *testing.T) {
 func TestComposeRecreateOnAServer(t *testing.T) {
 	out := invokeRemoteCompose(t, true, "n\n", "compose", "recreate", "--env", "prod", "web")
 
-	if !strings.Contains(out.stderr, "Replace the container of web in prod on ssh://deploy@app1.example.com:2222?") {
+	if !strings.Contains(
+		out.stderr,
+		"Replace the container of web in prod on ssh://deploy@app1.example.com:2222?",
+	) {
 		t.Errorf("question: %s", out.stderr)
 	}
 
-	out = invokeRemoteCompose(t, true, "n\n", "compose", "recreate", "--env", "prod", "--build", "web")
+	out = invokeRemoteCompose(
+		t,
+		true,
+		"n\n",
+		"compose",
+		"recreate",
+		"--env",
+		"prod",
+		"--build",
+		"web",
+	)
 
 	if !strings.Contains(out.stderr, "Rebuild and replace the container of web in prod") {
 		t.Errorf("question with --build: %s", out.stderr)
@@ -205,7 +286,8 @@ func TestComposeRecreateOnAServer(t *testing.T) {
 
 	out = invokeRemoteCompose(t, false, "", "compose", "recreate", "--env", "prod", "--yes", "web")
 
-	if lines := out.runner.Lines(); out.err != nil || len(lines) != 4 || !strings.HasSuffix(lines[2], "up --force-recreate --no-build --no-start app") {
+	if lines := out.runner.Lines(); out.err != nil || len(lines) != 4 ||
+		!strings.HasSuffix(lines[2], "up --force-recreate --no-build --no-start app") {
 		t.Errorf("recreate: %v\n%s", out.err, out.runner.Text())
 	}
 }

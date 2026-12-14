@@ -55,7 +55,8 @@ func TestRunDecodesSettings(t *testing.T) {
 			t.Errorf("paths = %#v; want []any", paths)
 		}
 
-		if invocation.NumberSetting("replicas") != 3 || !slices.Equal(invocation.ListSetting("paths"), []string{"a", "b"}) {
+		if invocation.NumberSetting("replicas") != 3 ||
+			!slices.Equal(invocation.ListSetting("paths"), []string{"a", "b"}) {
 			t.Error("typed settings")
 		}
 
@@ -63,7 +64,11 @@ func TestRunDecodesSettings(t *testing.T) {
 	}
 	settings := map[string]any{"replicas": 3, "paths": []string{"a", "b"}}
 
-	if _, err := exttest.Run(context.Background(), step, ext.Invocation{Settings: settings}); err != nil {
+	if _, err := exttest.Run(
+		context.Background(),
+		step,
+		ext.Invocation{Settings: settings},
+	); err != nil {
 		t.Fatal(err)
 	}
 }

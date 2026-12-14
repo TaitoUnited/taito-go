@@ -94,7 +94,10 @@ func (options Bake) cacheEntries(suffix string) (from, to []string) {
 		}
 
 		if options.CacheWrite {
-			to = append(to, prefix+options.Branch+suffix+",mode=max,image-manifest=true,oci-mediatypes=true")
+			to = append(
+				to,
+				prefix+options.Branch+suffix+",mode=max,image-manifest=true,oci-mediatypes=true",
+			)
 		}
 	case "gha":
 		cache := "type=gha,scope=" + options.CacheScope + suffix
@@ -121,8 +124,11 @@ func bakeOutput(output string) []string {
 
 // Run builds targets with a temporary Bake manifest.
 func (options Bake) Run(ctx context.Context, targets []string) error {
-	if options.Context == "" || options.Dockerfile == "" || options.BuilderImage == "" || len(targets) == 0 {
-		return errors.New("specify a context, Dockerfile, builder image, and build targets for Docker Bake")
+	if options.Context == "" || options.Dockerfile == "" || options.BuilderImage == "" ||
+		len(targets) == 0 {
+		return errors.New(
+			"specify a context, Dockerfile, builder image, and build targets for Docker Bake",
+		)
 	}
 
 	file, err := os.CreateTemp("", "taito-bake-*.json")
@@ -159,15 +165,28 @@ func BakeFile(directory, file, builder string, targets ...string) process.Comman
 
 func Promotion(directory, source, destination string) (process.Command, error) {
 	if source == "" || destination == "" || source[0] == '-' || destination[0] == '-' {
-		return process.Command{}, errors.New("specify valid source and destination image references for Docker promotion")
+		return process.Command{}, errors.New(
+			"specify valid source and destination image references for Docker promotion",
+		)
 	}
 
-	return process.New(directory, "docker", "buildx", "imagetools", "create", "--tag", destination, source), nil
+	return process.New(
+		directory,
+		"docker",
+		"buildx",
+		"imagetools",
+		"create",
+		"--tag",
+		destination,
+		source,
+	), nil
 }
 
 func Tag(directory, source, destination string) (process.Command, error) {
 	if source == "" || destination == "" || source[0] == '-' || destination[0] == '-' {
-		return process.Command{}, errors.New("specify valid source and destination image references for Docker tagging")
+		return process.Command{}, errors.New(
+			"specify valid source and destination image references for Docker tagging",
+		)
 	}
 
 	return process.New(directory, "docker", "image", "tag", source, destination), nil

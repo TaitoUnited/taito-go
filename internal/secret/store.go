@@ -80,10 +80,15 @@ type KubernetesStore struct {
 }
 
 func (store KubernetesStore) client(namespace string) Kubernetes {
-	return Kubernetes{Scope: kube.Scope{Context: store.Context, Namespace: namespace, Runner: store.Runner}}
+	return Kubernetes{
+		Scope: kube.Scope{Context: store.Context, Namespace: namespace, Runner: store.Runner},
+	}
 }
 
-func (store KubernetesStore) Read(ctx context.Context, namespace, name, method string) (string, error) {
+func (store KubernetesStore) Read(
+	ctx context.Context,
+	namespace, name, method string,
+) (string, error) {
 	group, property, err := SplitName(name)
 
 	if err != nil {
@@ -103,14 +108,19 @@ func (store KubernetesStore) Read(ctx context.Context, namespace, name, method s
 	return Encode(data[property], method), nil
 }
 
-func (store KubernetesStore) Write(ctx context.Context, namespace, name, method string, data []byte) error {
+func (store KubernetesStore) Write(
+	ctx context.Context,
+	namespace, name, method string,
+	data []byte,
+) error {
 	group, property, err := SplitName(name)
 
 	if err != nil {
 		return err
 	}
 
-	return store.client(namespace).Write(ctx, group, map[string][]byte{property: data, property + ".METHOD": []byte(method)}, true)
+	return store.client(namespace).
+		Write(ctx, group, map[string][]byte{property: data, property + ".METHOD": []byte(method)}, true)
 }
 
 func (store KubernetesStore) Delete(ctx context.Context, namespace, name string) error {
@@ -168,7 +178,11 @@ func (store GoogleStore) Read(ctx context.Context, namespace, name, method strin
 	return Encode(value, method), nil
 }
 
-func (store GoogleStore) Write(ctx context.Context, namespace, name, method string, data []byte) error {
+func (store GoogleStore) Write(
+	ctx context.Context,
+	namespace, name, method string,
+	data []byte,
+) error {
 	id, err := store.id(namespace, name)
 
 	if err != nil || store.Backup && regenerable(method) {
@@ -221,7 +235,11 @@ func (store AWSStore) Read(ctx context.Context, namespace, name, method string) 
 	return value, err
 }
 
-func (store AWSStore) Write(ctx context.Context, namespace, name, method string, data []byte) error {
+func (store AWSStore) Write(
+	ctx context.Context,
+	namespace, name, method string,
+	data []byte,
+) error {
 	key, err := store.key(namespace, name)
 
 	if err != nil || store.Backup && regenerable(method) {
@@ -303,7 +321,10 @@ func (store FileStore) Read(ctx context.Context, _, name, method string) (string
 // directories returns the directory of the values and that of the copies
 // of the changed ones.
 func (store FileStore) directories() []string {
-	return []string{filepath.Join(store.Directory, store.Env), filepath.Join(store.Directory, "changed", store.Env)}
+	return []string{
+		filepath.Join(store.Directory, store.Env),
+		filepath.Join(store.Directory, "changed", store.Env),
+	}
 }
 
 func (store FileStore) Write(_ context.Context, _, name, _ string, data []byte) error {
@@ -335,7 +356,10 @@ func (store FileStore) Delete(_ context.Context, _, name string) error {
 	}
 
 	for _, directory := range store.directories() {
-		if err := os.Remove(filepath.Join(directory, base)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := os.Remove(
+			filepath.Join(directory, base),
+		); err != nil &&
+			!errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}

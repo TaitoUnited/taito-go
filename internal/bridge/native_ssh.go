@@ -60,14 +60,22 @@ func (step nativeStep) sshDatabaseProxy() error {
 	defer os.RemoveAll(directory)
 
 	socket := filepath.Join(directory, "control")
-	args := append([]string{"-4", "-f", "-N", "-M", "-S", socket, "-o", "ExitOnForwardFailure=yes"}, forward...)
+	args := append(
+		[]string{"-4", "-f", "-N", "-M", "-S", socket, "-o", "ExitOnForwardFailure=yes"},
+		forward...)
 
 	if err := step.ssh(args...); err != nil {
 		return err
 	}
 
 	step.println("", "Database connection details:")
-	step.pause(append(step.dbProxyDetails(step.getenv("database_port")), "", "", "Press enter to shutdown proxy")...)
+	step.pause(
+		append(
+			step.dbProxyDetails(step.getenv("database_port")),
+			"",
+			"",
+			"Press enter to shutdown proxy",
+		)...)
 
 	// The tunnel runs in the background, so it is closed after Ctrl-C too.
 	err = step.cleanup().ssh("-S", socket, "-O", "exit", forward[len(forward)-1])
@@ -103,10 +111,19 @@ func (step nativeStep) sshForwardProxies() error {
 		step.title()
 		step.println("Starting db proxy")
 		forward := step.sshForward(step.getenv("ssh_forward_for_" + plugin))
-		args := append(append([]string{"-4", "-f", "-o", "ExitOnForwardFailure=yes"}, forward...), "sleep", "5000")
+		args := append(
+			append([]string{"-4", "-f", "-o", "ExitOnForwardFailure=yes"}, forward...),
+			"sleep",
+			"5000",
+		)
 
 		if step.ssh(args...) != nil {
-			step.println("WARN: SSH connection failed with options " + strings.Join(append(sshOptions(), forward...), " ") + ".")
+			step.println(
+				"WARN: SSH connection failed with options " + strings.Join(
+					append(sshOptions(), forward...),
+					" ",
+				) + ".",
+			)
 		}
 
 		step.set("ssh_proxy_running", "true")
@@ -124,7 +141,11 @@ func (step nativeStep) sshShell() error {
 		return err
 	}
 
-	return step.ssh("-t", step.getenv("taito_host"), "cd "+process.Quote(step.getenv("taito_host_dir"))+"; bash")
+	return step.ssh(
+		"-t",
+		step.getenv("taito_host"),
+		"cd "+process.Quote(step.getenv("taito_host_dir"))+"; bash",
+	)
 }
 
 func (step nativeStep) sshRun() error {
@@ -138,7 +159,8 @@ func (step nativeStep) sshRun() error {
 func RemoteHostCommand(getenv func(string) string, args []string) (process.Command, bool, error) {
 	line := process.QuoteArgs(args)
 
-	if getenv("taito_host") == "" || getenv("taito_env") == "local" || !strings.Contains(line, "docker") ||
+	if getenv("taito_host") == "" || getenv("taito_env") == "local" ||
+		!strings.Contains(line, "docker") ||
 		slices.Contains([]string{"util-test", "test", "auth"}, getenv("taito_command")) {
 		return process.Command{}, false, nil
 	}
@@ -146,11 +168,17 @@ func RemoteHostCommand(getenv func(string) string, args []string) (process.Comma
 	directory := getenv("taito_host_dir")
 
 	if directory == "" {
-		return process.Command{}, true, errors.New("taito_host_dir is not set: give the project directory on taito_host")
+		return process.Command{}, true, errors.New(
+			"taito_host_dir is not set: give the project directory on taito_host",
+		)
 	}
 
-	script := "cd " + process.Quote(directory) + " && if [ -f taito-config.sh ]; then . ./taito-config.sh; fi && " + line
-	remote := process.New("", "ssh", "-t").With(sshOptions()...).With(getenv("taito_host"), "bash -c "+process.Quote(script))
+	script := "cd " + process.Quote(
+		directory,
+	) + " && if [ -f taito-config.sh ]; then . ./taito-config.sh; fi && " + line
+	remote := process.New("", "ssh", "-t").
+		With(sshOptions()...).
+		With(getenv("taito_host"), "bash -c "+process.Quote(script))
 
 	return remote, true, nil
 }

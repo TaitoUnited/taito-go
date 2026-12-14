@@ -31,20 +31,26 @@ func (app *App) randomCommand() *cobra.Command {
 		})
 	}
 
-	return app.group("random", "Generate a random value",
-		described("String prints a random string of letters and digits with one symbol, from a cryptographically\n"+
-			"secure source, such as for a password.",
+	return app.group(
+		"random",
+		"Generate a random value",
+		described(
+			"String prints a random string of letters and digits with one symbol, from a cryptographically\n"+
+				"secure source, such as for a password.",
 			action("string [LENGTH]", "Print a random string", cobra.MaximumNArgs(1), examples(
 				"# 40 characters by default, at most 4096",
 				rootName+" random string",
 				rootName+" random string 64",
-			))),
-		described("Words prints random words joined with hyphens, such as for a passphrase that is easy to type.",
+			)),
+		),
+		described(
+			"Words prints random words joined with hyphens, such as for a passphrase that is easy to type.",
 			action("words [COUNT]", "Print a random passphrase", cobra.MaximumNArgs(1), examples(
 				"# 6 words by default, at most 256",
 				rootName+" random words",
 				rootName+" random words 8",
-			))),
+			)),
+		),
 		described("UUID prints a random version 4 UUID.",
 			action("uuid", "Print a random UUID", cobra.NoArgs, examples(
 				rootName+" random uuid",

@@ -69,12 +69,17 @@ func TestConnectPasswordSettings(t *testing.T) {
 		db.Roles = roles
 		err := db.validate("app", secrets)
 
-		if setting == "" && err != nil || setting != "" && (err == nil || !strings.Contains(err.Error(), setting)) {
+		if setting == "" && err != nil ||
+			setting != "" && (err == nil || !strings.Contains(err.Error(), setting)) {
 			t.Errorf("%+v: %v", roles, err)
 		}
 	}
 
-	role, found := Database{Roles: DatabaseRoles{Viewer: DatabaseRole{User: "v", ConnectPasswordEnv: "V"}}}.Role("v")
+	role, found := Database{
+		Roles: DatabaseRoles{Viewer: DatabaseRole{User: "v", ConnectPasswordEnv: "V"}},
+	}.Role(
+		"v",
+	)
 
 	if env, _ := role.Password(); !found || env != "V" {
 		t.Errorf("role: %+v %t", role, found)

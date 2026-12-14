@@ -19,8 +19,11 @@ import (
 // server of the environment.
 func (app *App) composeSecretsCommand() *cobra.Command {
 	return app.command(spec{
-		use: "copy-secrets", short: "Copy the secrets of an environment to its Compose server", args: cobra.NoArgs,
-		plan: true, remote: true,
+		use:    "copy-secrets",
+		short:  "Copy the secrets of an environment to its Compose server",
+		args:   cobra.NoArgs,
+		plan:   true,
+		remote: true,
 		long: "Copy-secrets reads each secret of compose.secrets from its store and writes it to\n" +
 			"compose.secrets.directory on the server of compose.host, over one SSH connection, as a file named\n" +
 			"after the secret, readable by the SSH user only, or also by compose.secrets.group. It removes the\n" +
@@ -40,7 +43,11 @@ func (app *App) composeSecretsCommand() *cobra.Command {
 			}
 
 			if config.Compose == nil || config.Compose.Secrets == nil {
-				return fmt.Errorf("configure environments.%s.compose.secrets in %s to copy secrets to the server", config.Environment, config.Path)
+				return fmt.Errorf(
+					"configure environments.%s.compose.secrets in %s to copy secrets to the server",
+					config.Environment,
+					config.Path,
+				)
 			}
 
 			commands, inputs, err := ops.ComposeSecrets(config)
@@ -56,9 +63,15 @@ func (app *App) composeSecretsCommand() *cobra.Command {
 				return app.writePlan(plan)
 			}
 
-			return process.RunEach(cmd.Context(), app.Runner, commands, app.streams(), func(index int, command *process.Command) error {
-				return app.secretInput(cmd.Context(), config, inputs, index, command)
-			})
+			return process.RunEach(
+				cmd.Context(),
+				app.Runner,
+				commands,
+				app.streams(),
+				func(index int, command *process.Command) error {
+					return app.secretInput(cmd.Context(), config, inputs, index, command)
+				},
+			)
 		},
 	})
 }
@@ -67,7 +80,13 @@ func (app *App) composeSecretsCommand() *cobra.Command {
 // for index, if any, on its stdin, as compose.SecretStream. The values are
 // read just before the command runs, and never reach its arguments or a
 // trace.
-func (app *App) secretInput(ctx context.Context, config project.Effective, inputs map[int][]ops.SecretInput, index int, command *process.Command) error {
+func (app *App) secretInput(
+	ctx context.Context,
+	config project.Effective,
+	inputs map[int][]ops.SecretInput,
+	index int,
+	command *process.Command,
+) error {
 	secrets, found := inputs[index]
 
 	if !found {
@@ -106,7 +125,10 @@ func planSecrets(inputs map[int][]ops.SecretInput, offset int) []planSecret {
 
 	for _, index := range slices.Sorted(maps.Keys(inputs)) {
 		for _, input := range inputs[index] {
-			secrets = append(secrets, planSecret{Name: input.Name, Path: input.Path, Step: offset + index})
+			secrets = append(
+				secrets,
+				planSecret{Name: input.Name, Path: input.Path, Step: offset + index},
+			)
 		}
 	}
 

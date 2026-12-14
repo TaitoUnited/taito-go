@@ -31,13 +31,18 @@ type Registry struct {
 
 // RegistryServerPattern is the server of a Registry: a host with an
 // optional port.
-var RegistryServerPattern = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$`)
+var RegistryServerPattern = regexp.MustCompile(
+	`^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$`,
+)
 
 // ValidateRegistryServer refuses a registry server that is not a host with
 // an optional port, such as a URL or a host with a path.
 func ValidateRegistryServer(server string) error {
 	if !RegistryServerPattern.MatchString(server) {
-		return fmt.Errorf("server %q must be the host of the registry, with its port if any, such as registry.example.com", server)
+		return fmt.Errorf(
+			"server %q must be the host of the registry, with its port if any, such as registry.example.com",
+			server,
+		)
 	}
 
 	return nil
@@ -46,7 +51,8 @@ func ValidateRegistryServer(server string) error {
 // ValidateRegistryUsername refuses a username that Docker could not store:
 // Docker joins the username and the password with a colon.
 func ValidateRegistryUsername(username string) error {
-	if username == "" || strings.ContainsAny(username, ": \t\r\n") || strings.ContainsRune(username, 0) {
+	if username == "" || strings.ContainsAny(username, ": \t\r\n") ||
+		strings.ContainsRune(username, 0) {
 		return fmt.Errorf("username %q must not be empty or hold a colon or whitespace", username)
 	}
 
@@ -78,7 +84,10 @@ func authKey(server string) string {
 // the credential store (credsStore) of the user, which would hide the
 // credentials of registry. Pass the directory to docker as DOCKER_CONFIG.
 func DockerConfig(registry Registry) (string, func(), error) {
-	if err := errors.Join(ValidateRegistryServer(registry.Server), ValidateRegistryUsername(registry.Username)); err != nil {
+	if err := errors.Join(
+		ValidateRegistryServer(registry.Server),
+		ValidateRegistryUsername(registry.Username),
+	); err != nil {
 		return "", nil, fmt.Errorf("registry %w", err)
 	}
 
@@ -91,9 +100,15 @@ func DockerConfig(registry Registry) (string, func(), error) {
 	key := authKey(registry.Server)
 	config := map[string]any{
 		"auths": map[string]any{
-			key: map[string]string{"auth": base64.StdEncoding.EncodeToString(append([]byte(registry.Username+":"), registry.Password...))},
+			key: map[string]string{
+				"auth": base64.StdEncoding.EncodeToString(
+					append([]byte(registry.Username+":"), registry.Password...),
+				),
+			},
 		},
-		"cliPluginsExtraDirs": append([]string{filepath.Join(user.directory, "cli-plugins")}, user.PluginDirectories...),
+		"cliPluginsExtraDirs": append(
+			[]string{filepath.Join(user.directory, "cli-plugins")},
+			user.PluginDirectories...),
 	}
 
 	helpers := map[string]string{}
@@ -164,7 +179,11 @@ func userDockerConfig() (userConfig, error) {
 	}
 
 	if err := json.Unmarshal(data, &config); err != nil {
-		return userConfig{}, fmt.Errorf("read the Docker configuration %s: %w", filepath.Join(directory, "config.json"), err)
+		return userConfig{}, fmt.Errorf(
+			"read the Docker configuration %s: %w",
+			filepath.Join(directory, "config.json"),
+			err,
+		)
 	}
 
 	config.directory = directory

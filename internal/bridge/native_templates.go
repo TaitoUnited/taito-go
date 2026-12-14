@@ -39,14 +39,18 @@ func (step nativeStep) zoneReadyTip() error {
 	data, err := os.ReadFile("taito-config.sh")
 
 	if err == nil && helmDisabled.Match(data) {
-		step.println("TIP: Perhaps now you should:", "",
+		step.println(
+			"TIP: Perhaps now you should:",
+			"",
 			"1) Enable Helm by configuring 'helm_enabled=true' in taito-config.sh",
 			"2) Enable Terraform remote backend in terraform/main.tf by removing comment",
 			"   markers from around it.",
-			"3) Run Terraform scripts again with '"+commandName()+" zone apply'.", "",
+			"3) Run Terraform scripts again with '"+commandName()+" zone apply'.",
+			"",
 			"NOTE: During '"+commandName()+" zone apply' you can skip the steps that you have already",
 			"executed successfully, but you need to run Terraform again after enabling",
-			"Helm. And if Terraform execution fails, try to retry once again.")
+			"Helm. And if Terraform execution fails, try to retry once again.",
+		)
 
 		return nil
 	}
@@ -65,7 +69,10 @@ func (step nativeStep) createZone() error {
 	}
 
 	template := step.args[0]
-	source := cmp.Or(step.getenv("template_default_zone_source_git"), "git@github.com:TaitoUnited/taito-templates//infrastructure")
+	source := cmp.Or(
+		step.getenv("template_default_zone_source_git"),
+		"git@github.com:TaitoUnited/taito-templates//infrastructure",
+	)
 	// Like ${source%//*} and ${source#*//} in Bash.
 	repository, templatePath := source, template
 

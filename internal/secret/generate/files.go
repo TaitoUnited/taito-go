@@ -51,7 +51,10 @@ func (request CSR) Write(directory string) (string, error) {
 	}
 
 	request.Subject.CommonName = request.Domain
-	template := &x509.CertificateRequest{Subject: request.Subject, DNSNames: []string{request.Domain}}
+	template := &x509.CertificateRequest{
+		Subject:  request.Subject,
+		DNSNames: []string{request.Domain},
+	}
 
 	if request.Email != "" {
 		template.EmailAddresses = []string{request.Email}
@@ -150,7 +153,10 @@ func WriteHtpasswd(path, name string, password []byte, plain bool) error {
 	})
 }
 
-func WriteTemplate(sourceDirectory, destinationDirectory, name string, lookup func(string) string) (string, error) {
+func WriteTemplate(
+	sourceDirectory, destinationDirectory, name string,
+	lookup func(string) string,
+) (string, error) {
 	root, err := os.OpenRoot(sourceDirectory)
 
 	if err != nil {

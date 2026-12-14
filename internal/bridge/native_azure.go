@@ -8,7 +8,11 @@ import (
 )
 
 func (step nativeStep) azureClient() azure.Client {
-	return azure.Client{Runner: step.runner, Streams: step.interactiveStreams(), Inherited: step.variables()}
+	return azure.Client{
+		Runner:    step.runner,
+		Streams:   step.interactiveStreams(),
+		Inherited: step.variables(),
+	}
 }
 
 // azureAuthenticate logs in interactively unless already logged in, and
@@ -22,14 +26,21 @@ func (step nativeStep) azureAuthenticate() error {
 			return err
 		}
 
-		if err := step.guideBrowser("https://microsoft.com/devicelogin", "Provide access to your Azure account.", "", "Press enter to start the login process.",
-			"This'll open the authentication page automatically."); err != nil {
+		if err := step.guideBrowser(
+			"https://microsoft.com/devicelogin", "Provide access to your Azure account.", "",
+			"Press enter to start the login process.",
+			"This'll open the authentication page automatically.",
+		); err != nil {
 			return err
 		}
 
 		tenant := cmp.Or(step.getenv("taito_provider_tenant"), step.getenv("taito_provider_org_id"))
 
-		if err := client.Login(step.ctx, tenant, step.getenv("taito_provider_billing_account_id")); err != nil {
+		if err := client.Login(
+			step.ctx,
+			tenant,
+			step.getenv("taito_provider_billing_account_id"),
+		); err != nil {
 			return err
 		}
 	} else {
@@ -59,8 +70,13 @@ func (step nativeStep) azureClusterCredentials(reset bool) error {
 	defer done()
 
 	return step.azureClient().ClusterCredentials(step.ctx, azure.Cluster{
-		Name: step.getenv("kubernetes_name"), ResourceGroup: cmp.Or(step.getenv("azure_resource_group"), step.getenv("taito_zone")),
-		Admin: admin != "", Overwrite: reset, ServicePrincipal: step.ci(),
+		Name: step.getenv(
+			"kubernetes_name",
+		),
+		ResourceGroup:    cmp.Or(step.getenv("azure_resource_group"), step.getenv("taito_zone")),
+		Admin:            admin != "",
+		Overwrite:        reset,
+		ServicePrincipal: step.ci(),
 	}, log)
 }
 
@@ -80,12 +96,16 @@ func (step nativeStep) azurePrepare() error {
 	secret, token := step.getenv("AZURE_CLIENT_SECRET"), step.getenv("taito_auth_id_token")
 
 	if id == "" {
-		return step.missingCIVariable("ERROR: Configure AZURE_CLIENT_ID environment variable on your CI/CD settings.")
+		return step.missingCIVariable(
+			"ERROR: Configure AZURE_CLIENT_ID environment variable on your CI/CD settings.",
+		)
 	}
 
 	if secret == "" && token == "" {
-		return step.missingCIVariable("ERROR: Configure either AZURE_CLIENT_SECRET environment variable or OIDC token",
-			"federation on your CI/CD settings.")
+		return step.missingCIVariable(
+			"ERROR: Configure either AZURE_CLIENT_SECRET environment variable or OIDC token",
+			"federation on your CI/CD settings.",
+		)
 	}
 
 	// kubelogin reads the service principal from these.
@@ -105,26 +125,41 @@ func (step nativeStep) azurePrepare() error {
 
 	tenant := cmp.Or(step.getenv("taito_provider_tenant"), step.getenv("taito_provider_org_id"))
 
-	if err := client.ServicePrincipalLogin(step.ctx, id, secret, token, tenant, step.getenv("taito_provider_billing_account_id")); err != nil {
+	if err := client.ServicePrincipalLogin(
+		step.ctx,
+		id,
+		secret,
+		token,
+		tenant,
+		step.getenv("taito_provider_billing_account_id"),
+	); err != nil {
 		return err
 	}
 
 	if step.getenv("taito_container_registry_provider") == "azure" {
-		err := step.fetchCredentials("container_registry", "Azure Container Registry", func() error {
-			registry, _, _ := strings.Cut(step.getenv("taito_container_registry"), ".")
-			log, done := step.verboseOutput()
+		err := step.fetchCredentials(
+			"container_registry",
+			"Azure Container Registry",
+			func() error {
+				registry, _, _ := strings.Cut(step.getenv("taito_container_registry"), ".")
+				log, done := step.verboseOutput()
 
-			defer done()
+				defer done()
 
-			return client.LoginToRegistry(step.ctx, registry, log)
-		})
+				return client.LoginToRegistry(step.ctx, registry, log)
+			},
+		)
 
 		if err != nil {
 			return err
 		}
 	}
 
-	return step.fetchCredentials("kubernetes", "Kubernetes", func() error { return step.azureClusterCredentials(false) })
+	return step.fetchCredentials(
+		"kubernetes",
+		"Kubernetes",
+		func() error { return step.azureClusterCredentials(false) },
+	)
 }
 
 // azureResourceGroups creates the resource groups that Terraform expects
@@ -138,11 +173,13 @@ func (step nativeStep) azureResourceGroups() error {
 
 	var groups []string
 
-	if step.getenv("taito_provider") == "azure" && step.getenv("taito_provider_org_id") != "" && step.getenv("taito_resource_namespace_id") != "" {
+	if step.getenv("taito_provider") == "azure" && step.getenv("taito_provider_org_id") != "" &&
+		step.getenv("taito_resource_namespace_id") != "" {
 		groups = append(groups, step.getenv("taito_resource_namespace_id"))
 	}
 
-	if step.getenv("taito_uptime_provider") == "azure" && step.getenv("taito_uptime_provider_org_id") != "" {
+	if step.getenv("taito_uptime_provider") == "azure" &&
+		step.getenv("taito_uptime_provider_org_id") != "" {
 		if err := step.require("taito_uptime_namespace_id"); err != nil {
 			return err
 		}
@@ -154,12 +191,18 @@ func (step nativeStep) azureResourceGroups() error {
 		return nil
 	}
 
-	if err := step.require("taito_provider_region", "taito_provider_billing_account_id"); err != nil {
+	if err := step.require(
+		"taito_provider_region",
+		"taito_provider_billing_account_id",
+	); err != nil {
 		return err
 	}
 
 	for _, group := range groups {
-		created, err := step.azureClient().EnsureResourceGroup(step.ctx, group, step.getenv("taito_provider_region"), step.getenv("taito_provider_billing_account_id"))
+		created, err := step.azureClient().EnsureResourceGroup(
+			step.ctx, group, step.getenv("taito_provider_region"),
+			step.getenv("taito_provider_billing_account_id"),
+		)
 
 		if err != nil {
 			return err
@@ -186,18 +229,33 @@ func (step nativeStep) azureGuideCICredentials() error {
 
 	branch := strings.ToUpper(step.getenv("taito_branch"))
 	id, secret := branch+"_AZURE_CLIENT_ID", branch+"_AZURE_CLIENT_SECRET"
+	app := step.getenv("taito_project") + "-" + step.getenv("taito_env") + "-cicd"
+	provider := step.getenv("taito_vc_provider")
 
-	if err := step.guideBrowser("https://portal.azure.com/#blade/Microsoft_AAD_IAM/ActiveDirectoryMenuBlade/RegisteredApps", "", "Your CI/CD requires credentials for deploying the application to Azure.", "",
+	if err := step.guideBrowser(
+		"https://portal.azure.com/#blade/Microsoft_AAD_IAM/ActiveDirectoryMenuBlade/RegisteredApps",
+		"",
+		"Your CI/CD requires credentials for deploying the application to Azure.",
+		"",
 		"Configure "+id+" and "+secret+" secret variables",
 		"for your CI/CD pipeline according to your CI/CD provider instructions.",
-		"You can most likely retrieve them from Azure Portal like this:", "",
-		"Value for "+id+":", "- App registrations (in Azure Active Directory)", "- All applications",
-		"- Search with '"+step.getenv("taito_project")+"-"+step.getenv("taito_env")+"-cicd' and select it",
-		"- Copy the 'Application (client) ID' value and use it as value for "+id, "",
-		"Value for "+secret+":", "- Certificates & secrets", "- Client secrets", "- New client secret",
-		"- Enter some descriptive name for the secret (for example '"+step.getenv("taito_vc_provider")+"')",
-		"- Copy the randomly generated secret value and use it as value for "+secret, "",
-		"Press enter to open Azure Active Directory app registrations"); err != nil {
+		"You can most likely retrieve them from Azure Portal like this:",
+		"",
+		"Value for "+id+":",
+		"- App registrations (in Azure Active Directory)",
+		"- All applications",
+		"- Search with '"+app+"' and select it",
+		"- Copy the 'Application (client) ID' value and use it as value for "+id,
+		"",
+		"Value for "+secret+":",
+		"- Certificates & secrets",
+		"- Client secrets",
+		"- New client secret",
+		"- Enter some descriptive name for the secret (for example '"+provider+"')",
+		"- Copy the randomly generated secret value and use it as value for "+secret,
+		"",
+		"Press enter to open Azure Active Directory app registrations",
+	); err != nil {
 		return err
 	}
 
@@ -212,7 +270,10 @@ func (step nativeStep) azureZonePrepare() error {
 }
 
 func (step nativeStep) azureZoneEventGrid() error {
-	if !step.confirmed("Enable Azure Event Grid (required for listening Azure events)", defaultYes) {
+	if !step.confirmed(
+		"Enable Azure Event Grid (required for listening Azure events)",
+		defaultYes,
+	) {
 		return nil
 	}
 
@@ -232,22 +293,32 @@ func (step nativeStep) azureZoneEventGrid() error {
 func (step nativeStep) azureZonePrivateDNS() error {
 	cluster := step.getenv("kubernetes_name")
 
-	if cluster == "" || step.getenv("taito_vpn_enabled") != "true" || !step.confirmed("Add Kubernetes API server IP to your private DNS", defaultYes) {
+	if cluster == "" || step.getenv("taito_vpn_enabled") != "true" ||
+		!step.confirmed("Add Kubernetes API server IP to your private DNS", defaultYes) {
 		return nil
 	}
 
-	address, fqdn, err := step.azureClient().PrivateAPIServer(step.ctx, step.getenv("taito_zone"), cluster)
+	address, fqdn, err := step.azureClient().
+		PrivateAPIServer(step.ctx, step.getenv("taito_zone"), cluster)
 
 	if err != nil {
 		return err
 	}
 
-	step.pause("", "Add the following DNS entry to your private DNS service or to /etc/hosts file:", "",
-		address+" "+fqdn, "", "Press enter when done.")
+	step.pause(
+		"",
+		"Add the following DNS entry to your private DNS service or to /etc/hosts file:",
+		"",
+		address+" "+fqdn,
+		"",
+		"Press enter when done.",
+	)
 
 	return nil
 }
 
 func (step nativeStep) azureZoneClusterCredentials() error {
-	return step.zoneClusterCredentials(func(string) error { return step.azureClusterCredentials(false) })
+	return step.zoneClusterCredentials(
+		func(string) error { return step.azureClusterCredentials(false) },
+	)
 }

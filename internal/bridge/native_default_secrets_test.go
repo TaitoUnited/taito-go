@@ -19,9 +19,12 @@ func TestDefaultSecretSource(t *testing.T) {
 }
 
 func TestParseSecretExports(t *testing.T) {
-	values, err := parseSecretExports("export secret_value_0='plain';\nexport secret_value_1='it'\\''s\nmulti';\n")
+	values, err := parseSecretExports(
+		"export secret_value_0='plain';\nexport secret_value_1='it'\\''s\nmulti';\n",
+	)
 
-	if err != nil || values["secret_value_0"] != "plain" || values["secret_value_1"] != "it's\nmulti" {
+	if err != nil || values["secret_value_0"] != "plain" ||
+		values["secret_value_1"] != "it's\nmulti" {
 		t.Fatalf("values %q, %v", values, err)
 	}
 
@@ -36,7 +39,11 @@ func TestFetchDefaultSecretsExportsTheSourceValues(t *testing.T) {
 
 	project := t.TempDir()
 	file := filepath.Join(project, "tmp", "secrets", "taito-secrets")
-	env := map[string]string{"taito_env": "test", "taito_environments": "dev test prod", "taito_project_path": project}
+	env := map[string]string{
+		"taito_env":          "test",
+		"taito_environments": "dev test prod",
+		"taito_project_path": project,
+	}
 	step, output, runner := testStep(t, env)
 	runner.On("taito").Returns("")
 	// The fake taito writes the file the real one would.
@@ -45,7 +52,11 @@ func TestFetchDefaultSecretsExportsTheSourceValues(t *testing.T) {
 	}
 
 	original := step.runner
-	step.runner = writeOnRun{Runner: original, file: file, data: "export secret_value_0='from dev';\n"}
+	step.runner = writeOnRun{
+		Runner: original,
+		file:   file,
+		data:   "export secret_value_0='from dev';\n",
+	}
 
 	if err := step.fetchDefaultSecrets(); err != nil {
 		t.Fatal(err)
@@ -53,7 +64,12 @@ func TestFetchDefaultSecretsExportsTheSourceValues(t *testing.T) {
 
 	if os.Getenv("default_secret_value_0") != "from dev" || fileExists(file) ||
 		!strings.Contains(output.String(), "Default values were read successfully") {
-		t.Fatalf("default %q, output %q, ran %q", os.Getenv("default_secret_value_0"), output.String(), runner.Lines())
+		t.Fatalf(
+			"default %q, output %q, ran %q",
+			os.Getenv("default_secret_value_0"),
+			output.String(),
+			runner.Lines(),
+		)
 	}
 
 	if want := "taito -q secret-show:dev --save-as-taito-secrets"; runner.Lines()[1] != want {
@@ -62,7 +78,8 @@ func TestFetchDefaultSecretsExportsTheSourceValues(t *testing.T) {
 
 	step, output, _ = testStep(t, env)
 
-	if err := step.fetchDefaultSecrets(); err != nil || !strings.Contains(output.String(), "already exist") {
+	if err := step.fetchDefaultSecrets(); err != nil ||
+		!strings.Contains(output.String(), "already exist") {
 		t.Fatalf("existing defaults: %v, %q", err, output.String())
 	}
 }
@@ -74,7 +91,11 @@ type writeOnRun struct {
 	file, data string
 }
 
-func (runner writeOnRun) Run(ctx context.Context, command process.Command, streams process.IO) error {
+func (runner writeOnRun) Run(
+	ctx context.Context,
+	command process.Command,
+	streams process.IO,
+) error {
 	if command.Arguments[0] == "taito" {
 		if err := os.WriteFile(runner.file, []byte(runner.data), 0o600); err != nil {
 			return err

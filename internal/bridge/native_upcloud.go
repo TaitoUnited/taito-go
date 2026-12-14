@@ -17,7 +17,12 @@ import (
 // publicIP returns the public IP address of this machine, or "" when it
 // cannot be found out.
 var publicIP = func(step nativeStep) string {
-	request, err := http.NewRequestWithContext(step.ctx, http.MethodGet, "https://ifconfig.me", http.NoBody)
+	request, err := http.NewRequestWithContext(
+		step.ctx,
+		http.MethodGet,
+		"https://ifconfig.me",
+		http.NoBody,
+	)
 
 	if err != nil {
 		return ""
@@ -46,19 +51,27 @@ func (step nativeStep) upcloudAuth() error {
 // authentication, and fetches the cluster credentials with it when kind is
 // "", "cluster" or "reset".
 func (step nativeStep) upcloudAuthenticate(kind string) error {
-	if step.getenv("taito_command") == "auth" || step.chainHasPlugin("terraform", "terraform-zone") {
-		step.println("If you plan to execute Terraform or reauthenticate to Kubernetes, enter your UpCloud API token.",
+	if step.getenv("taito_command") == "auth" ||
+		step.chainHasPlugin("terraform", "terraform-zone") {
+		step.println(
+			"If you plan to execute Terraform or reauthenticate to Kubernetes, enter your UpCloud API token.",
 			"Otherwise leave it empty. You can retrieve a new API token from UpCloud web console.",
-			"Prefer a short lived API token limited to your current IP address "+publicIP(step)+".", "",
-			"UpCloud API token:")
+			"Prefer a short lived API token limited to your current IP address "+publicIP(
+				step,
+			)+".",
+			"",
+			"UpCloud API token:",
+		)
 
 		if err := exportTool("UPCLOUD_TOKEN", step.readHiddenLine()); err != nil {
 			return err
 		}
 	}
 
-	if step.getenv("upcloud_kubernetes_enabled") == "false" || step.getenv("kubernetes_name") == "" ||
-		kind != "" && kind != "cluster" && kind != "reset" || os.Getenv("UPCLOUD_TOKEN") == "" { // see exportTool
+	if step.getenv("upcloud_kubernetes_enabled") == "false" ||
+		step.getenv("kubernetes_name") == "" ||
+		kind != "" && kind != "cluster" && kind != "reset" ||
+		os.Getenv("UPCLOUD_TOKEN") == "" { // see exportTool
 		return nil
 	}
 
@@ -89,7 +102,8 @@ func (step nativeStep) upcloudPrepare() error {
 func (step nativeStep) upcloudZoneKubeconfig() error {
 	const written = "terraform/kubeconfig.yaml"
 
-	if step.getenv("kubernetes_name") == "" || !fileExists(written) || !step.confirmed("Move "+written+" to ~/.kube/config", defaultYes) {
+	if step.getenv("kubernetes_name") == "" || !fileExists(written) ||
+		!step.confirmed("Move "+written+" to ~/.kube/config", defaultYes) {
 		return nil
 	}
 
@@ -152,7 +166,16 @@ func (step nativeStep) upcloudZoneCiliumGateway() error {
 		return err
 	}
 
-	releases, err := step.toolOutput("helm", "list", "-n", "kube-system", "--filter", "^cilium$", "-o", "json")
+	releases, err := step.toolOutput(
+		"helm",
+		"list",
+		"-n",
+		"kube-system",
+		"--filter",
+		"^cilium$",
+		"-o",
+		"json",
+	)
 
 	if err != nil {
 		return err
@@ -171,8 +194,19 @@ func (step nativeStep) upcloudZoneCiliumGateway() error {
 	version := strings.TrimPrefix(installed[0].Chart, "cilium-")
 	step.println("", "Determined currently installed cilium helm chart version: "+version, "",
 		"Setting gatewayAPI.enabled=true for already installed cilium helm chart version "+version)
-	err = step.tool("helm", "upgrade", "cilium", "cilium/cilium", "--version", version, "--namespace", "kube-system",
-		"--reset-then-reuse-values", "--set", "gatewayAPI.enabled=true")
+	err = step.tool(
+		"helm",
+		"upgrade",
+		"cilium",
+		"cilium/cilium",
+		"--version",
+		version,
+		"--namespace",
+		"kube-system",
+		"--reset-then-reuse-values",
+		"--set",
+		"gatewayAPI.enabled=true",
+	)
 
 	if err != nil {
 		return err
@@ -180,7 +214,9 @@ func (step nativeStep) upcloudZoneCiliumGateway() error {
 
 	step.println("", "Restarting cilium")
 
-	if err := step.kubectl("-n", "kube-system", "rollout", "restart", "deployment/cilium-operator"); err != nil {
+	if err := step.kubectl(
+		"-n", "kube-system", "rollout", "restart", "deployment/cilium-operator",
+	); err != nil {
 		return err
 	}
 

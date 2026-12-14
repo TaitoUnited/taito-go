@@ -41,11 +41,16 @@ func (zone *Zone) validate() error {
 	var problems []error
 
 	if !zoneName.MatchString(zone.Name) {
-		problems = append(problems, entry(fmt.Errorf("zone.name %q must start with a letter and contain only lowercase letters, digits and dashes", zone.Name), "zone", "name"))
+		problem := fmt.Errorf(
+			"zone.name %q must start with a letter and contain only lowercase letters, digits and dashes",
+			zone.Name,
+		)
+		problems = append(problems, entry(problem, "zone", "name"))
 	}
 
 	if !slices.Contains(ZoneProviders, zone.Provider) {
-		problems = append(problems, entry(fmt.Errorf("zone.provider %q is not one of %v", zone.Provider, ZoneProviders), "zone", "provider"))
+		problem := fmt.Errorf("zone.provider %q is not one of %v", zone.Provider, ZoneProviders)
+		problems = append(problems, entry(problem, "zone", "provider"))
 	}
 
 	return errors.Join(problems...)
@@ -59,19 +64,32 @@ func (data config) validateZone() error {
 
 	var problems []error
 
-	if (data.Legacy == nil || len(data.Legacy.Plugins) == 0) && len(data.Deployments.Lifecycle) == 0 {
-		problems = append(problems, entry(errors.New("a zone requires deployments.lifecycle, the workflows of the zone commands, "+
-			"or legacy.plugins, the Taito CLI 1.x zone plugins"), "zone"))
+	if (data.Legacy == nil || len(data.Legacy.Plugins) == 0) &&
+		len(data.Deployments.Lifecycle) == 0 {
+		problems = append(
+			problems,
+			entry(
+				errors.New(
+					"a zone requires deployments.lifecycle, the workflows of the zone commands, "+
+						"or legacy.plugins, the Taito CLI 1.x zone plugins",
+				),
+				"zone",
+			),
+		)
 	}
 
 	if data.CloudRun != nil {
-		problems = append(problems, entry(errors.New("a zone cannot also configure cloudRun"), "zone"))
+		problems = append(
+			problems,
+			entry(errors.New("a zone cannot also configure cloudRun"), "zone"),
+		)
 	}
 
 	if data.Legacy != nil {
 		for _, name := range zoneSettings {
 			if _, found := data.Legacy.Variables[name]; found {
-				problems = append(problems, entry(fmt.Errorf("set %s in the zone section instead", name), "legacy", "variables", name))
+				problem := fmt.Errorf("set %s in the zone section instead", name)
+				problems = append(problems, entry(problem, "legacy", "variables", name))
 			}
 		}
 	}
@@ -80,7 +98,14 @@ func (data config) validateZone() error {
 }
 
 // zoneSettings are the Bash settings the zone section owns.
-var zoneSettings = []string{"taito_type", "taito_zone", "taito_provider", "taito_provider_region", "taito_provider_zone", "taito_state_bucket"}
+var zoneSettings = []string{
+	"taito_type",
+	"taito_zone",
+	"taito_provider",
+	"taito_provider_region",
+	"taito_provider_zone",
+	"taito_state_bucket",
+}
 
 // zoneFromVariables moves the zone settings of an imported zone
 // configuration into a zone section.

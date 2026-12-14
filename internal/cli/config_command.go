@@ -137,7 +137,10 @@ func (app *App) explainConfig(config project.Effective) error {
 	case compose == nil:
 	case !ops.ComposeRuns(config):
 		// The compose commands refuse the environment.
-		report.line("Compose", "not used in "+config.Environment+": set compose.host to run Compose on a server")
+		report.line(
+			"Compose",
+			"not used in "+config.Environment+": set compose.host to run Compose on a server",
+		)
 	default:
 		files := strings.Join(compose.Files, ", ")
 
@@ -258,7 +261,10 @@ func (app *App) explainConfig(config project.Effective) error {
 
 	for _, alias := range sortedKeys(config.Databases) {
 		db := config.Databases[alias]
-		report.line("Database", fmt.Sprintf("%s (%s, %s:%d/%s)", alias, db.Dialect, db.Host, db.TCPPort(), db.Name))
+		report.line(
+			"Database",
+			fmt.Sprintf("%s (%s, %s:%d/%s)", alias, db.Dialect, db.Host, db.TCPPort(), db.Name),
+		)
 
 		if db.MigrationsDirectory != "" {
 			report.line("  Migrations", db.MigrationsDirectory)
@@ -268,7 +274,10 @@ func (app *App) explainConfig(config project.Effective) error {
 		case db.Proxy == nil:
 		case db.Proxy.CloudSQL != nil:
 			cloud := db.Proxy.CloudSQL
-			report.line("  Proxy", fmt.Sprintf("Cloud SQL %s/%s/%s", cloud.Project, cloud.Region, cloud.Instance))
+			report.line(
+				"  Proxy",
+				fmt.Sprintf("Cloud SQL %s/%s/%s", cloud.Project, cloud.Region, cloud.Instance),
+			)
 		case db.Proxy.Kubernetes != nil:
 			kube := db.Proxy.Kubernetes
 			report.line("  Proxy", fmt.Sprintf("Kubernetes %s:%d", kube.Target, kube.Port))
@@ -278,7 +287,14 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("  Proxy", "local "+localProxyAddress(db))
 		case db.Proxy.SSH != nil:
 			// The database address above is the one on the SSH server.
-			report.line("  Proxy", fmt.Sprintf("SSH tunnel through %s on %s", db.Proxy.SSH.Server, localProxyAddress(db)))
+			report.line(
+				"  Proxy",
+				fmt.Sprintf(
+					"SSH tunnel through %s on %s",
+					db.Proxy.SSH.Server,
+					localProxyAddress(db),
+				),
+			)
 		}
 	}
 
@@ -287,15 +303,39 @@ func (app *App) explainConfig(config project.Effective) error {
 
 		switch {
 		case ref.Google != nil:
-			report.line("Secret", fmt.Sprintf("%s (Google Secret Manager %s/%s)", alias, ref.Google.Project, ref.Google.Name))
+			report.line(
+				"Secret",
+				fmt.Sprintf(
+					"%s (Google Secret Manager %s/%s)",
+					alias,
+					ref.Google.Project,
+					ref.Google.Name,
+				),
+			)
 		case ref.Kubernetes != nil:
-			report.line("Secret", fmt.Sprintf("%s (Kubernetes %s/%s)", alias, ref.Kubernetes.Name, ref.Kubernetes.Key))
+			report.line(
+				"Secret",
+				fmt.Sprintf(
+					"%s (Kubernetes %s/%s)",
+					alias,
+					ref.Kubernetes.Name,
+					ref.Kubernetes.Key,
+				),
+			)
 		case ref.AWS != nil:
 			report.line("Secret", fmt.Sprintf("%s (%s %s)", alias, ref.RemoteStore(), ref.AWS.Name))
 		case ref.File != nil:
 			report.line("Secret", fmt.Sprintf("%s (file %s)", alias, ref.File.Path))
 		case ref.Plugin != nil:
-			report.line("Secret", fmt.Sprintf("%s (plugin store %s, %s)", alias, ref.Plugin.Store, ref.Plugin.StoreName(alias)))
+			report.line(
+				"Secret",
+				fmt.Sprintf(
+					"%s (plugin store %s, %s)",
+					alias,
+					ref.Plugin.Store,
+					ref.Plugin.StoreName(alias),
+				),
+			)
 		}
 	}
 
@@ -307,7 +347,16 @@ func (app *App) explainConfig(config project.Effective) error {
 			execution = image
 		}
 
-		report.line("Task", fmt.Sprintf("%s (%s, %s) [%s]", name, task.Directory(config.Directory), execution, strings.Join(task.Sources, " + ")))
+		report.line(
+			"Task",
+			fmt.Sprintf(
+				"%s (%s, %s) [%s]",
+				name,
+				task.Directory(config.Directory),
+				execution,
+				strings.Join(task.Sources, " + "),
+			),
+		)
 
 		if len(task.SecretEnv) > 0 {
 			report.line("  Secret env", strings.Join(task.SecretEnv, ", "))
@@ -359,9 +408,19 @@ func (app *App) unignoredOverrides(file project.File) []string {
 
 		repository := git.Repository{Directory: filepath.Dir(file.Path), Runner: app.Runner}
 
-		if ignored, known := repository.Ignored(context.Background(), project.UserOverridesName); known && !ignored {
-			return []string{fmt.Sprintf("Git does not ignore %s, your own settings for local, so they would be committed; "+
-				"add the line /%s to .gitignore", project.UserOverridesName, project.UserOverridesName)}
+		if ignored, known := repository.Ignored(
+			context.Background(),
+			project.UserOverridesName,
+		); known &&
+			!ignored {
+			return []string{
+				fmt.Sprintf(
+					"Git does not ignore %s, your own settings for local, so they would be committed; "+
+						"add the line /%s to .gitignore",
+					project.UserOverridesName,
+					project.UserOverridesName,
+				),
+			}
 		}
 	}
 
@@ -411,8 +470,12 @@ func (app *App) validateConfig(fetch bool) error {
 		for _, source := range file.Unfetched() {
 			report.UnfetchedPlugins = append(report.UnfetchedPlugins, source.Raw)
 
-			if _, err := fmt.Fprintf(app.Stderr, "note: plugin %s is not fetched; its manifest was not checked "+
-				"(run '"+rootName+" extension fetch' or '"+rootName+" config validate --fetch')\n", source.Raw); err != nil {
+			if _, err := fmt.Fprintf(
+				app.Stderr,
+				"note: plugin %s is not fetched; its manifest was not checked "+
+					"(run '"+rootName+" extension fetch' or '"+rootName+" config validate --fetch')\n",
+				source.Raw,
+			); err != nil {
 				return err
 			}
 		}
@@ -432,10 +495,15 @@ func (app *App) validateConfig(fetch bool) error {
 			report.Warnings = append(report.Warnings, file.LongNameProblems()...)
 			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
 
-			if _, err := os.Stat(filepath.Join(filepath.Dir(file.Path), project.LegacyUserConfigName)); err == nil {
-				report.Warnings = append(report.Warnings, fmt.Sprintf("%s is read only by the compose commands in local and by the "+
-					"Taito CLI 1.x commands; move your settings to %s, which every command reads for local",
-					project.LegacyUserConfigName, project.UserOverridesName))
+			if _, err := os.Stat(
+				filepath.Join(filepath.Dir(file.Path), project.LegacyUserConfigName),
+			); err == nil {
+				report.Warnings = append(
+					report.Warnings,
+					fmt.Sprintf("%s is read only by the compose commands in local and by the "+
+						"Taito CLI 1.x commands; move your settings to %s, which every command reads for local",
+						project.LegacyUserConfigName, project.UserOverridesName),
+				)
 			}
 
 			for _, warning := range report.Warnings {
@@ -552,8 +620,17 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 		return fmt.Errorf("encode configuration: %w", err)
 	}
 
-	report := explanation{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Pattern: config.Pattern,
-		Project: config.Name, Directory: config.Directory, Layers: config.Layers, Origins: config.Origins, Config: map[string]any{}}
+	report := explanation{
+		SchemaVersion: 1,
+		ConfigPath:    config.Path,
+		Environment:   config.Environment,
+		Pattern:       config.Pattern,
+		Project:       config.Name,
+		Directory:     config.Directory,
+		Layers:        config.Layers,
+		Origins:       config.Origins,
+		Config:        map[string]any{},
+	}
 
 	if err := yaml.Unmarshal(data, &report.Config); err != nil {
 		return fmt.Errorf("decode configuration: %w", err)
@@ -622,7 +699,13 @@ func (app *App) migrateUserDefaults(ctx context.Context, options migrateOptions)
 		runner = untraced(runner)
 	}
 
-	evaluator := project.LegacyEvaluator{File: legacy, Home: home, Path: os.Getenv("PATH"), Runner: runner, Timeout: time.Minute}
+	evaluator := project.LegacyEvaluator{
+		File:    legacy,
+		Home:    home,
+		Path:    os.Getenv("PATH"),
+		Runner:  runner,
+		Timeout: time.Minute,
+	}
 	run, err := evaluator.Evaluate(ctx, "")
 
 	if err != nil {
@@ -633,7 +716,12 @@ func (app *App) migrateUserDefaults(ctx context.Context, options migrateOptions)
 
 	var report strings.Builder
 
-	fmt.Fprintf(&report, "Migrated %s: %d settings, none of which has a setting of the user defaults.\n", legacy, len(run.Variables))
+	fmt.Fprintf(
+		&report,
+		"Migrated %s: %d settings, none of which has a setting of the user defaults.\n",
+		legacy,
+		len(run.Variables),
+	)
 
 	for _, group := range groups {
 		fmt.Fprintf(&report, "  %s: %s\n", strings.Join(group.Names, ", "), group.Reason)
@@ -646,8 +734,13 @@ func (app *App) migrateUserDefaults(ctx context.Context, options migrateOptions)
 		})
 
 		if err == nil {
-			fmt.Fprintf(&report, "Wrote %s. Add the settings that every project of yours shares, and check it with "+
-				"'"+rootName+" config validate --defaults %s'.\n", target, target)
+			fmt.Fprintf(
+				&report,
+				"Wrote %s. Add the settings that every project of yours shares, and check it with "+
+					"'"+rootName+" config validate --defaults %s'.\n",
+				target,
+				target,
+			)
 		}
 	} else {
 		_, err = app.Stdout.Write(draft)
@@ -704,7 +797,10 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 	report := migrationReport(path, migration, app.verbose)
 
 	if migration.Problem != nil {
-		report += fmt.Sprintf("error: the converted configuration does not load:\n%v\n", migration.Problem)
+		report += fmt.Sprintf(
+			"error: the converted configuration does not load:\n%v\n",
+			migration.Problem,
+		)
 	}
 
 	// Environments set up by name, such as pr-123, that no pattern covers
@@ -712,8 +808,10 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 	lost := len(migration.Lost) > 0 && !options.acceptLost
 
 	if len(migration.Lost) > 0 {
-		report += fmt.Sprintf("Warning: %s set up environments by name that the migration could not convert to patterns; see the review notes.\n",
-			strings.Join(migration.Lost, ", "))
+		report += fmt.Sprintf(
+			"Warning: %s set up environments by name that the migration could not convert to patterns; see the review notes.\n",
+			strings.Join(migration.Lost, ", "),
+		)
 	}
 
 	if options.write && migration.Problem == nil && !lost {
@@ -723,9 +821,13 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		})
 
 		if err == nil {
-			report += fmt.Sprintf("Wrote %s. The Go version of Taito CLI and its compatibility runtime now read it instead of %s, "+
-				"while Taito CLI 1.x and the taito-cli CI images still read %s. Review it and the notes above.\n",
-				target, project.LegacyConfigName, project.LegacyConfigName)
+			report += fmt.Sprintf(
+				"Wrote %s. The Go version of Taito CLI and its compatibility runtime now read it instead of %s, "+
+					"while Taito CLI 1.x and the taito-cli CI images still read %s. Review it and the notes above.\n",
+				target,
+				project.LegacyConfigName,
+				project.LegacyConfigName,
+			)
 		}
 	} else {
 		_, err = app.Stdout.Write(migration.YAML)
@@ -740,8 +842,12 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 	case migration.Problem != nil:
 		err = errors.New("the converted configuration needs review")
 	case options.write && lost:
-		err = fmt.Errorf("%s not written: the environments that %s set up by name would stop working; "+
-			"pass --accept-lost-environments to write it anyway", target, strings.Join(migration.Lost, ", "))
+		err = fmt.Errorf(
+			"%s not written: the environments that %s set up by name would stop working; "+
+				"pass --accept-lost-environments to write it anyway",
+			target,
+			strings.Join(migration.Lost, ", "),
+		)
 	}
 
 	return err
@@ -783,8 +889,12 @@ func migrationReport(path string, migration project.Migration, verbose bool) str
 	}
 
 	kinds := []string{project.NoteMapped, project.NoteKept, project.NoteDropped, project.NoteReview}
-	titles := map[string]string{project.NoteMapped: "Mapped to typed sections", project.NoteKept: "Kept in legacy.variables",
-		project.NoteDropped: "Dropped", project.NoteReview: "Review"}
+	titles := map[string]string{
+		project.NoteMapped:  "Mapped to typed sections",
+		project.NoteKept:    "Kept in legacy.variables",
+		project.NoteDropped: "Dropped",
+		project.NoteReview:  "Review",
+	}
 	counts := map[string]int{}
 	lines := map[string][]*line{}
 
@@ -795,7 +905,10 @@ func migrationReport(path string, migration project.Migration, verbose bool) str
 			message += " (" + strings.Join(note.Environments, ", ") + ")"
 		}
 
-		index := slices.IndexFunc(lines[note.Kind], func(entry *line) bool { return entry.message == message })
+		index := slices.IndexFunc(
+			lines[note.Kind],
+			func(entry *line) bool { return entry.message == message },
+		)
 
 		if index < 0 {
 			index = len(lines[note.Kind])
@@ -810,9 +923,17 @@ func migrationReport(path string, migration project.Migration, verbose bool) str
 
 	var report strings.Builder
 
-	fmt.Fprintf(&report, "Migrated %s for %s: %d settings in legacy.variables; %d mapped, %d kept, %d dropped, %d to review.\n",
-		path, strings.Join(migration.Environments, ", "), migration.Variables, counts[project.NoteMapped], counts[project.NoteKept],
-		counts[project.NoteDropped], counts[project.NoteReview])
+	fmt.Fprintf(
+		&report,
+		"Migrated %s for %s: %d settings in legacy.variables; %d mapped, %d kept, %d dropped, %d to review.\n",
+		path,
+		strings.Join(migration.Environments, ", "),
+		migration.Variables,
+		counts[project.NoteMapped],
+		counts[project.NoteKept],
+		counts[project.NoteDropped],
+		counts[project.NoteReview],
+	)
 
 	for _, kind := range kinds {
 		if len(lines[kind]) > 0 {
@@ -860,7 +981,8 @@ func (app *App) unignoredSecretFiles(file project.File) []string {
 		}
 
 		for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
-			if ref := config.Secrets[alias]; ref.File != nil && !slices.Contains(paths[ref.File.Path], alias) {
+			if ref := config.Secrets[alias]; ref.File != nil &&
+				!slices.Contains(paths[ref.File.Path], alias) {
 				paths[ref.File.Path] = append(paths[ref.File.Path], alias)
 			}
 		}
@@ -872,8 +994,15 @@ func (app *App) unignoredSecretFiles(file project.File) []string {
 
 	for _, path := range slices.Sorted(maps.Keys(paths)) {
 		if ignored, known := repository.Ignored(context.Background(), path); known && !ignored {
-			warnings = append(warnings, fmt.Sprintf("Git does not ignore %s, the file of secret %s, so its value would be committed; "+
-				"add it to .gitignore, such as with the line /secrets/", path, strings.Join(quoted(paths[path]), ", ")))
+			warnings = append(
+				warnings,
+				fmt.Sprintf(
+					"Git does not ignore %s, the file of secret %s, so its value would be committed; "+
+						"add it to .gitignore, such as with the line /secrets/",
+					path,
+					strings.Join(quoted(paths[path]), ", "),
+				),
+			)
 		}
 	}
 

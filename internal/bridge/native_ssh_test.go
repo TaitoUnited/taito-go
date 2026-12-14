@@ -20,7 +20,11 @@ func TestSSHDatabaseProxyClosesTheTunnel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	env := map[string]string{"ssh_db_proxy": "-L 0.0.0.0:${database_port}:db:5432 bastion", "database_port": "6000", "database_name": "app"}
+	env := map[string]string{
+		"ssh_db_proxy":  "-L 0.0.0.0:${database_port}:db:5432 bastion",
+		"database_port": "6000",
+		"database_name": "app",
+	}
 	step, output, runner := testStep(t, env)
 	step.streams.Stdin = strings.NewReader("\n")
 
@@ -31,8 +35,11 @@ func TestSSHDatabaseProxyClosesTheTunnel(t *testing.T) {
 	config := "-F" + filepath.Join(home, ".ssh", "config.taito")
 	start, stop := runner.Calls[0].Arguments, runner.Calls[1].Arguments
 
-	if !slices.Equal(start[:2], []string{"ssh", config}) || !slices.Contains(start, "0.0.0.0:6000:db:5432") ||
-		start[len(start)-1] != "bastion" || !slices.Contains(stop, "exit") || stop[len(stop)-1] != "bastion" {
+	if !slices.Equal(start[:2], []string{"ssh", config}) ||
+		!slices.Contains(start, "0.0.0.0:6000:db:5432") ||
+		start[len(start)-1] != "bastion" ||
+		!slices.Contains(stop, "exit") ||
+		stop[len(stop)-1] != "bastion" {
 		t.Fatalf("ran %q", runner.Lines())
 	}
 
@@ -64,16 +71,24 @@ func TestSSHForwardProxiesStartOncePerChain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(runner.Calls) != 1 || runner.Lines()[0] != "ssh -4 -f -o ExitOnForwardFailure=yes -L 5432:db:5432 bastion sleep 5000" {
+	if len(runner.Calls) != 1 ||
+		runner.Lines()[0] != "ssh -4 -f -o ExitOnForwardFailure=yes -L 5432:db:5432 bastion sleep 5000" {
 		t.Fatalf("ran %q", runner.Lines())
 	}
 }
 
 func TestSSHShellOpensTheHostDirectory(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	step, _, runner := testStep(t, map[string]string{"taito_host": "app.example", "taito_host_dir": "/srv/app"})
+	step, _, runner := testStep(
+		t,
+		map[string]string{"taito_host": "app.example", "taito_host_dir": "/srv/app"},
+	)
 
-	if err := step.sshShell(); err != nil || !slices.Equal(runner.Calls[0].Arguments, []string{"ssh", "-t", "app.example", "cd /srv/app; bash"}) {
+	if err := step.sshShell(); err != nil ||
+		!slices.Equal(
+			runner.Calls[0].Arguments,
+			[]string{"ssh", "-t", "app.example", "cd /srv/app; bash"},
+		) {
 		t.Fatalf("shell: %v, %q", err, runner.Lines())
 	}
 }
@@ -81,12 +96,21 @@ func TestSSHShellOpensTheHostDirectory(t *testing.T) {
 func TestRemoteHostCommandRunsDockerCommandsOnTheHost(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 
-	values := map[string]string{"taito_host": "app.example", "taito_host_dir": "/srv/my app", "taito_env": "dev", "taito_command": "start"}
+	values := map[string]string{
+		"taito_host":     "app.example",
+		"taito_host_dir": "/srv/my app",
+		"taito_env":      "dev",
+		"taito_command":  "start",
+	}
 	getenv := env(values)
 
 	command, ok, err := RemoteHostCommand(getenv, []string{"docker", "compose", "up", "-d"})
-	want := []string{"ssh", "-t", "app.example",
-		`bash -c 'cd '\''/srv/my app'\'' && if [ -f taito-config.sh ]; then . ./taito-config.sh; fi && docker compose up -d'`}
+	want := []string{
+		"ssh",
+		"-t",
+		"app.example",
+		`bash -c 'cd '\''/srv/my app'\'' && if [ -f taito-config.sh ]; then . ./taito-config.sh; fi && docker compose up -d'`,
+	}
 
 	if !ok || err != nil || !slices.Equal(command.Arguments, want) {
 		t.Fatalf("%v, %v: %q", ok, err, command.Arguments)

@@ -106,7 +106,11 @@ func loadExample(t *testing.T, content string) error {
 			t.Fatal(err)
 		}
 
-		if err := os.WriteFile(manifest, []byte("version: 1\nname: "+name+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(
+			manifest,
+			[]byte("version: 1\nname: "+name+"\n"),
+			0o644,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -119,7 +123,11 @@ func loadExample(t *testing.T, content string) error {
 			t.Fatal(err)
 		}
 
-		if err := os.WriteFile(defaults, []byte("version: 1\ntools:\n  versions:\n    terraform: 1.9.8\n"), 0o644); err != nil {
+		if err := os.WriteFile(
+			defaults,
+			[]byte("version: 1\ntools:\n  versions:\n    terraform: 1.9.8\n"),
+			0o644,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -258,11 +266,19 @@ func TestFieldsAreDocumented(t *testing.T) {
 
 		for _, f := range fieldsOf(typ) {
 			if f.doc() == "" {
-				t.Errorf("document %s.%s with a doc comment, then run go generate ./internal/docgen", typeKey(f.owner), f.goName)
+				t.Errorf(
+					"document %s.%s with a doc comment, then run go generate ./internal/docgen",
+					typeKey(f.owner),
+					f.goName,
+				)
 			}
 
 			for _, name := range []string{f.rules.pattern, f.rules.keys, f.rules.values, f.rules.items} {
-				if resolved := patternOf(f.owner, name); name != "" && (resolved.expr == "" || resolved.text == "") {
+				if resolved := patternOf(
+					f.owner,
+					name,
+				); name != "" &&
+					(resolved.expr == "" || resolved.text == "") {
 					t.Errorf("%s.%s: unknown pattern %q", typeKey(f.owner), f.goName, name)
 				}
 			}

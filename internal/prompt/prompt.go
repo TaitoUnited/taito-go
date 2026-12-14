@@ -16,7 +16,13 @@ import (
 // nobody consented. Confirm reads no further than the end of the answer,
 // so in can be passed to the next prompt as it is. When ctx is done, such
 // as when taito is interrupted, Confirm returns its cause.
-func Confirm(ctx context.Context, in io.Reader, out io.Writer, question string, def bool) (bool, error) {
+func Confirm(
+	ctx context.Context,
+	in io.Reader,
+	out io.Writer,
+	question string,
+	def bool,
+) (bool, error) {
 	if _, err := io.WriteString(out, question); err != nil {
 		return false, err
 	}

@@ -18,6 +18,8 @@ func TestCommentsAreCurrent(t *testing.T) {
 	got, err := os.ReadFile("../comments_gen.go")
 
 	if err != nil || !bytes.Equal(got, want) {
-		t.Fatalf("internal/docgen/comments_gen.go is stale: run `go generate ./internal/docgen` (or `make docs`) and commit")
+		t.Fatalf(
+			"internal/docgen/comments_gen.go is stale: run `go generate ./internal/docgen` (or `make docs`) and commit",
+		)
 	}
 }

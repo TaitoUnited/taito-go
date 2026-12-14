@@ -13,7 +13,11 @@ func legacyPlugin(t *testing.T) Plugin {
 	directory := t.TempDir()
 
 	for _, name := range []string{"db-proxy-50", "env-apply-30"} {
-		if err := os.WriteFile(filepath.Join(directory, name), []byte("#!/bin/bash\ntaito::call_next \"$@\"\n"), 0o755); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, name),
+			[]byte("#!/bin/bash\ntaito::call_next \"$@\"\n"),
+			0o755,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -100,7 +104,11 @@ func TestMigrationApplyRefusesToReplaceFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(plugin.Directory, "bin", "db-proxy-50"), nil, 0o755); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(plugin.Directory, "bin", "db-proxy-50"),
+		nil,
+		0o755,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -121,7 +129,13 @@ func TestMigrateNotesALowercasedName(t *testing.T) {
 		migration, err := Migrate(plugin, func(string) []Anchor { return nil })
 
 		if err != nil || migration.Manifest.Name != "legacy" || len(migration.Notes) != notes {
-			t.Fatalf("%s: manifest %q, notes %q, %v", name, migration.Manifest.Name, migration.Notes, err)
+			t.Fatalf(
+				"%s: manifest %q, notes %q, %v",
+				name,
+				migration.Manifest.Name,
+				migration.Notes,
+				err,
+			)
 		}
 	}
 
@@ -139,7 +153,11 @@ func TestMigrationApplyRefusesAnInvalidDraft(t *testing.T) {
 	plugin := legacyPlugin(t)
 	handler := filepath.Join(plugin.Directory, "db_proxy-50")
 
-	if err := os.WriteFile(handler, []byte("#!/bin/bash\ntaito::call_next \"$@\"\n"), 0o755); err != nil {
+	if err := os.WriteFile(
+		handler,
+		[]byte("#!/bin/bash\ntaito::call_next \"$@\"\n"),
+		0o755,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,11 +173,18 @@ func TestMigrationApplyRefusesAnInvalidDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !slices.ContainsFunc(migration.Notes, func(note string) bool { return strings.Contains(note, "the command db_proxy") }) {
+	if !slices.ContainsFunc(
+		migration.Notes,
+		func(note string) bool { return strings.Contains(note, "the command db_proxy") },
+	) {
 		t.Errorf("notes %q", migration.Notes)
 	}
 
-	if err := migration.Apply(); err == nil || !strings.Contains(err.Error(), "db_proxy-50: the command db_proxy is not a valid command name") {
+	if err := migration.Apply(); err == nil ||
+		!strings.Contains(
+			err.Error(),
+			"db_proxy-50: the command db_proxy is not a valid command name",
+		) {
 		t.Fatalf("Apply = %v", err)
 	}
 

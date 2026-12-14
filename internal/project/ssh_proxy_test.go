@@ -70,7 +70,8 @@ func TestSSHProxyValidation(t *testing.T) {
 	} {
 		err := check(base + "    proxy: " + proxy + "\n")
 
-		if wantError == "" && err != nil || wantError != "" && (err == nil || !strings.Contains(err.Error(), wantError)) {
+		if wantError == "" && err != nil ||
+			wantError != "" && (err == nil || !strings.Contains(err.Error(), wantError)) {
 			t.Errorf("%s: error = %v; want %q", proxy, err, wantError)
 		}
 	}

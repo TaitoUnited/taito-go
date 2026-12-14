@@ -26,8 +26,12 @@ import (
 // Docker configuration that the docker calls to the server get as
 // DOCKER_CONFIG. The returned prepare adds it to those calls, and cleanup
 // removes it; call cleanup when the commands are done.
-func (app *App) composePrepare(ctx context.Context, config project.Effective, commands []process.Command,
-	preflights []ops.ComposePreflight) (func(index int, command *process.Command) error, func(), error) {
+func (app *App) composePrepare(
+	ctx context.Context,
+	config project.Effective,
+	commands []process.Command,
+	preflights []ops.ComposePreflight,
+) (func(index int, command *process.Command) error, func(), error) {
 	cleanup := func() {}
 	checked := map[string]bool{}
 
@@ -63,11 +67,17 @@ func (app *App) composePrepare(ctx context.Context, config project.Effective, co
 		password, err := app.providers().ReadSecret(ctx, config, preflight.Registry.PasswordSecret)
 
 		if err != nil {
-			return nil, cleanup, fmt.Errorf("read secret %q for compose.registry: %w", preflight.Registry.PasswordSecret, err)
+			return nil, cleanup, fmt.Errorf(
+				"read secret %q for compose.registry: %w",
+				preflight.Registry.PasswordSecret,
+				err,
+			)
 		}
 
 		directory, remove, err := compose.DockerConfig(compose.Registry{
-			Server: preflight.Registry.Server, Username: preflight.Registry.Username, Password: password,
+			Server:   preflight.Registry.Server,
+			Username: preflight.Registry.Username,
+			Password: password,
 		})
 
 		if err != nil {
@@ -81,7 +91,10 @@ func (app *App) composePrepare(ctx context.Context, config project.Effective, co
 
 	prepare := func(_ int, command *process.Command) error {
 		if directory := hosts[dockerHostOf(*command)]; directory != "" {
-			command.Environment = append(slices.Clip(command.Environment), "DOCKER_CONFIG="+directory)
+			command.Environment = append(
+				slices.Clip(command.Environment),
+				"DOCKER_CONFIG="+directory,
+			)
 		}
 
 		return nil
@@ -92,7 +105,8 @@ func (app *App) composePrepare(ctx context.Context, config project.Effective, co
 
 // dockerHostOf returns the --host of a docker call, or "".
 func dockerHostOf(command process.Command) string {
-	if len(command.Arguments) > 2 && command.Arguments[0] == "docker" && command.Arguments[1] == "--host" {
+	if len(command.Arguments) > 2 && command.Arguments[0] == "docker" &&
+		command.Arguments[1] == "--host" {
 		return command.Arguments[2]
 	}
 
@@ -108,7 +122,8 @@ func firstCallIsDocker(commands []process.Command, host compose.Host) bool {
 			return true
 		}
 
-		if len(command.Arguments) > 0 && command.Arguments[0] == "ssh" && slices.Contains(command.Arguments, host.Destination) {
+		if len(command.Arguments) > 0 && command.Arguments[0] == "ssh" &&
+			slices.Contains(command.Arguments, host.Destination) {
 			return false
 		}
 	}
@@ -125,9 +140,13 @@ func (app *App) checkComposeSSH(ctx context.Context, host compose.Host) error {
 			reason = err.Error()
 		}
 
-		return fmt.Errorf("ssh cannot reach the Docker server %s without asking for anything, which the docker calls need: %s; "+
-			"add your key to ssh-agent with ssh-add, connect once with ssh to accept the host key, "+
-			"and check that the SSH user may run docker there", host.URL, reason)
+		return fmt.Errorf(
+			"ssh cannot reach the Docker server %s without asking for anything, which the docker calls need: %s; "+
+				"add your key to ssh-agent with ssh-add, connect once with ssh to accept the host key, "+
+				"and check that the SSH user may run docker there",
+			host.URL,
+			reason,
+		)
 	}
 
 	return nil
@@ -136,7 +155,11 @@ func (app *App) checkComposeSSH(ctx context.Context, host compose.Host) error {
 // checkComposeVariables interpolates the Compose files with check, and
 // refuses variables that are not set when host is a server, or warns
 // about them on this computer.
-func (app *App) checkComposeVariables(ctx context.Context, check process.Command, host *compose.Host) error {
+func (app *App) checkComposeVariables(
+	ctx context.Context,
+	check process.Command,
+	host *compose.Host,
+) error {
 	var stderr bytes.Buffer
 
 	if _, err := process.Use(app.Runner).Output(ctx, check, &stderr); err != nil {
@@ -149,16 +172,30 @@ func (app *App) checkComposeVariables(ctx context.Context, check process.Command
 		return nil
 	}
 
-	fix := fmt.Sprintf("set them in %s, such as under legacy.variables, or in the environment of taito, or give each a default "+
-		"in the Compose files, such as ${%s:-}", project.ConfigName, unset[0])
+	fix := fmt.Sprintf(
+		"set them in %s, such as under legacy.variables, or in the environment of taito, or give each a default "+
+			"in the Compose files, such as ${%s:-}",
+		project.ConfigName,
+		unset[0],
+	)
 
 	if host != nil {
-		return fmt.Errorf("the Compose files read variables that are not set: %s; Compose would start the containers on %s "+
-			"with blank values; %s", strings.Join(unset, ", "), host.URL, fix)
+		return fmt.Errorf(
+			"the Compose files read variables that are not set: %s; Compose would start the containers on %s "+
+				"with blank values; %s",
+			strings.Join(unset, ", "),
+			host.URL,
+			fix,
+		)
 	}
 
-	writeNote(app.Stderr, ui.Warn, "the Compose files read variables that are not set, which Compose leaves blank: %s; %s",
-		strings.Join(unset, ", "), fix)
+	writeNote(
+		app.Stderr,
+		ui.Warn,
+		"the Compose files read variables that are not set, which Compose leaves blank: %s; %s",
+		strings.Join(unset, ", "),
+		fix,
+	)
 
 	return nil
 }
@@ -173,8 +210,15 @@ func (app *App) writeUserConfigNotes(variables ops.ComposeVariables) {
 			where += " (" + note.Name + ")"
 		}
 
-		writeNote(app.Stderr, ui.Warn, "%s: %s; Docker Compose gets only literal assignments of this file, NAME=value; "+
-			"move the setting into %s, or set it in your shell", where, note.Problem, project.ConfigName)
+		writeNote(
+			app.Stderr,
+			ui.Warn,
+			"%s: %s; Docker Compose gets only literal assignments of this file, NAME=value; "+
+				"move the setting into %s, or set it in your shell",
+			where,
+			note.Problem,
+			project.ConfigName,
+		)
 	}
 }
 
@@ -182,7 +226,12 @@ func (app *App) writeUserConfigNotes(variables ops.ComposeVariables) {
 func composeRegistryNote(preflights []ops.ComposePreflight) string {
 	for _, preflight := range preflights {
 		if registry := preflight.Registry; registry != nil {
-			return fmt.Sprintf("%s as %s, password from secret %s (value not shown)", registry.Server, registry.Username, registry.PasswordSecret)
+			return fmt.Sprintf(
+				"%s as %s, password from secret %s (value not shown)",
+				registry.Server,
+				registry.Username,
+				registry.PasswordSecret,
+			)
 		}
 	}
 

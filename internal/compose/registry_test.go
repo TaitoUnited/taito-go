@@ -24,7 +24,9 @@ func TestDockerConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	directory, cleanup, err := DockerConfig(Registry{Server: "registry.example.com", Username: "deploy", Password: []byte("pa:ss\n")})
+	directory, cleanup, err := DockerConfig(
+		Registry{Server: "registry.example.com", Username: "deploy", Password: []byte("pa:ss\n")},
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +67,14 @@ func TestDockerConfig(t *testing.T) {
 	// finds the plugins of the user.
 	auth, _ := base64.StdEncoding.DecodeString(config.Auths["registry.example.com"].Auth)
 
-	if len(config.Auths) != 1 || string(auth) != "deploy:pa:ss\n" || config.CredsStore != "" || config.Context != "" ||
-		len(config.CredHelpers) != 1 || config.CredHelpers["europe-docker.pkg.dev"] != "gcloud" ||
-		!slices.Equal(config.Plugins, []string{filepath.Join(user, "cli-plugins"), "/opt/docker/plugins"}) {
+	if len(config.Auths) != 1 || string(auth) != "deploy:pa:ss\n" || config.CredsStore != "" ||
+		config.Context != "" ||
+		len(config.CredHelpers) != 1 ||
+		config.CredHelpers["europe-docker.pkg.dev"] != "gcloud" ||
+		!slices.Equal(
+			config.Plugins,
+			[]string{filepath.Join(user, "cli-plugins"), "/opt/docker/plugins"},
+		) {
 		t.Errorf("config: %s", data)
 	}
 
@@ -83,7 +90,9 @@ func TestDockerConfigWithoutUserConfig(t *testing.T) {
 	t.Setenv("DOCKER_CONFIG", "")
 	t.Setenv("HOME", home)
 
-	directory, cleanup, err := DockerConfig(Registry{Server: "docker.io", Username: "me", Password: []byte("token")})
+	directory, cleanup, err := DockerConfig(
+		Registry{Server: "docker.io", Username: "me", Password: []byte("token")},
+	)
 
 	if err != nil {
 		t.Fatal(err)

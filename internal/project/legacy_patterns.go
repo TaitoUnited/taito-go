@@ -159,8 +159,14 @@ func differingPaths(first, second any, path string) []string {
 // the pattern, or tells why it cannot. documents are those of the
 // environments, and reference the index of the base configuration among
 // them. converted collects the version 2 plugins that the pattern enables.
-func (m *migrator) patternOverride(sample environmentSample, kept map[string]map[string]string, environments []string,
-	documents []map[string]any, reference int, converted map[string][]string) (map[string]any, string) {
+func (m *migrator) patternOverride(
+	sample environmentSample,
+	kept map[string]map[string]string,
+	environments []string,
+	documents []map[string]any,
+	reference int,
+	converted map[string][]string,
+) (map[string]any, string) {
 	names := sample.names()
 	sampled := map[string]map[string]any{}
 	plugins := map[string][]string{}
@@ -171,7 +177,10 @@ func (m *migrator) patternOverride(sample environmentSample, kept map[string]map
 		}
 
 		scratch := map[string][]string{}
-		sampled[name] = quiet(m, func() map[string]any { return m.document(name, kept[name], scratch) })
+		sampled[name] = quiet(
+			m,
+			func() map[string]any { return m.document(name, kept[name], scratch) },
+		)
 		plugins[name] = slices.Sorted(maps.Keys(scratch))
 	}
 
@@ -184,7 +193,10 @@ func (m *migrator) patternOverride(sample environmentSample, kept map[string]map
 	target, best := reference, leaves(difference(sampled[names[0]], documents[reference]))
 
 	for index, name := range environments {
-		if count := leaves(difference(sampled[names[0]], documents[index])); name != LocalEnvironment && count < best {
+		if count := leaves(
+			difference(sampled[names[0]], documents[index]),
+		); name != LocalEnvironment &&
+			count < best {
 			target, best = index, count
 		}
 	}
@@ -201,7 +213,12 @@ func (m *migrator) patternOverride(sample environmentSample, kept map[string]map
 			paths = append(paths[:5], fmt.Sprintf("%d more", len(paths)-5))
 		}
 
-		return nil, fmt.Sprintf("the settings of %s and %s differ in more than the name, in %s", names[0], names[1], strings.Join(paths, ", "))
+		return nil, fmt.Sprintf(
+			"the settings of %s and %s differ in more than the name, in %s",
+			names[0],
+			names[1],
+			strings.Join(paths, ", "),
+		)
 	}
 
 	override := overrides[0]

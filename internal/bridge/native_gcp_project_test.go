@@ -39,7 +39,9 @@ func gcpStep(t *testing.T, env map[string]string, args ...string) (nativeStep, *
 
 	var output strings.Builder
 
-	step.streams.Stdout, step.streams.Stderr, step.streams.Stdin = &output, &output, strings.NewReader("\n")
+	step.streams.Stdout, step.streams.Stderr, step.streams.Stdin = &output, &output, strings.NewReader(
+		"\n",
+	)
 
 	return step, &output
 }
@@ -73,10 +75,13 @@ func TestGCPPrepareAppliesOnceAndNotToCloudRunKill(t *testing.T) {
 
 func TestGCPPrepareAuthenticatesInteractivelyBeforeEnvApply(t *testing.T) {
 	step, output := gcpStep(t, map[string]string{
-		"taito_command": "env-apply", "taito_verbose": "true", "GOOGLE_APPLICATION_CREDENTIALS": "/key.json",
+		"taito_command":                  "env-apply",
+		"taito_verbose":                  "true",
+		"GOOGLE_APPLICATION_CREDENTIALS": "/key.json",
 	})
 	runner := runnerOf(step)
-	runner.On("gcloud", "config", "get-value", "account", "--quiet", "--project").Returns("dev@example.com\n")
+	runner.On("gcloud", "config", "get-value", "account", "--quiet", "--project").
+		Returns("dev@example.com\n")
 	// The key is activated without a current account.
 	runner.On("gcloud", "config", "get-value", "account").Returns("")
 
@@ -100,8 +105,14 @@ func TestGCPPrepareAuthenticatesInteractivelyBeforeEnvApply(t *testing.T) {
 
 	// The title is printed once, and the done flag is not echoed.
 	if done, _ := step.state.lookup("gcp_auth_already_done"); done != "true" ||
-		!strings.HasPrefix(output.String(), "\ngcp\nAuthenticating\n") || strings.Count(output.String(), "\ngcp\n") != 1 ||
-		!strings.Contains(output.String(), "Authenticating with key /key.json\n") || strings.Contains(output.String(), "gcp_auth_already_done") {
+		!strings.HasPrefix(
+			output.String(),
+			"\ngcp\nAuthenticating\n",
+		) || strings.Count(output.String(), "\ngcp\n") != 1 ||
+		!strings.Contains(
+			output.String(),
+			"Authenticating with key /key.json\n",
+		) || strings.Contains(output.String(), "gcp_auth_already_done") {
 		t.Fatalf("done %q, output %q", done, output.String())
 	}
 }
@@ -117,14 +128,20 @@ func TestGCPPrepareSkipsOtherProviders(t *testing.T) {
 			t.Fatalf("%s: %v, ran %q", mode, err, runnerOf(step).Lines())
 		}
 
-		if skipped := strings.Contains(output.String(), "Skipping authentication because taito_provider = aws"); skipped != (mode == "local") {
+		if skipped := strings.Contains(
+			output.String(),
+			"Skipping authentication because taito_provider = aws",
+		); skipped != (mode == "local") {
 			t.Fatalf("%s: output %q", mode, output.String())
 		}
 	}
 }
 
 func TestGCPPrepareToleratesFailingProbes(t *testing.T) {
-	step, output := gcpStep(t, map[string]string{"taito_command": "status", "GOOGLE_APPLICATION_CREDENTIALS": "/key.json"})
+	step, output := gcpStep(
+		t,
+		map[string]string{"taito_command": "status", "GOOGLE_APPLICATION_CREDENTIALS": "/key.json"},
+	)
 	runner := runnerOf(step)
 	runner.On("gcloud", "config", "set").Fails(1, "read-only config")
 	runner.On("gcloud", "config", "get-value").Fails(1, "broken config")
@@ -140,7 +157,8 @@ func TestGCPPrepareToleratesFailingProbes(t *testing.T) {
 		"gcloud auth activate-service-account --key-file=/key.json",
 	}
 
-	if got := runner.Lines(); !slices.Equal(got, want) || !strings.Contains(output.String(), "WARNING: Disabling gcloud usage reporting failed") {
+	if got := runner.Lines(); !slices.Equal(got, want) ||
+		!strings.Contains(output.String(), "WARNING: Disabling gcloud usage reporting failed") {
 		t.Fatalf("ran %q, output %q", got, output.String())
 	}
 
@@ -148,11 +166,18 @@ func TestGCPPrepareToleratesFailingProbes(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	step, _ = gcpStep(t, map[string]string{"taito_command": "status", "GOOGLE_APPLICATION_CREDENTIALS": "/key.json"})
+	step, _ = gcpStep(
+		t,
+		map[string]string{"taito_command": "status", "GOOGLE_APPLICATION_CREDENTIALS": "/key.json"},
+	)
 	step.ctx = ctx
 	runnerOf(step).On("gcloud", "config", "get-value").Fails(130, "interrupted")
 
-	if err := step.gcpPrepare(); err == nil || slices.Contains(runnerOf(step).Lines(), "gcloud auth activate-service-account --key-file=/key.json") {
+	if err := step.gcpPrepare(); err == nil ||
+		slices.Contains(
+			runnerOf(step).Lines(),
+			"gcloud auth activate-service-account --key-file=/key.json",
+		) {
 		t.Fatalf("%v, ran %q", err, runnerOf(step).Lines())
 	}
 }
@@ -199,13 +224,18 @@ func TestGCPPrepareActivatesTheKeyWithoutAnAccount(t *testing.T) {
 	}
 
 	ci := map[string]string{
-		"taito_command": "status", "taito_mode": "ci", "taito_verbose": "true", "GOOGLE_APPLICATION_CREDENTIALS": key,
-		"taito_container_registry": "europe-north1-docker.pkg.dev/acme/images", "kubernetes_name": "acme-cluster",
+		"taito_command":                  "status",
+		"taito_mode":                     "ci",
+		"taito_verbose":                  "true",
+		"GOOGLE_APPLICATION_CREDENTIALS": key,
+		"taito_container_registry":       "europe-north1-docker.pkg.dev/acme/images",
+		"kubernetes_name":                "acme-cluster",
 	}
 	step, output := gcpStep(t, ci)
 	runner := runnerOf(step)
 	runner.On("gcloud", "config", "get-value", "account").Returns("\n").Once()
-	runner.On("gcloud", "config", "get-value", "account").Returns("ci@acme.iam.gserviceaccount.com\n")
+	runner.On("gcloud", "config", "get-value", "account").
+		Returns("ci@acme.iam.gserviceaccount.com\n")
 
 	if err := step.gcpPrepare(); err != nil {
 		t.Fatal(err)
@@ -224,8 +254,12 @@ func TestGCPPrepareActivatesTheKeyWithoutAnAccount(t *testing.T) {
 		t.Fatalf("ran %q", got)
 	}
 
-	if !strings.Contains(output.String(), "Authenticating with key "+key+"\n") || strings.Count(output.String(), "\ngcp\n") != 1 ||
-		!strings.Contains(output.String(), "Configure docker for GCP: europe-north1-docker.pkg.dev\n") ||
+	if !strings.Contains(output.String(), "Authenticating with key "+key+"\n") ||
+		strings.Count(output.String(), "\ngcp\n") != 1 ||
+		!strings.Contains(
+			output.String(),
+			"Configure docker for GCP: europe-north1-docker.pkg.dev\n",
+		) ||
 		strings.Contains(output.String(), "simulated-secret") {
 		t.Fatalf("output %q", output.String())
 	}
@@ -234,9 +268,14 @@ func TestGCPPrepareActivatesTheKeyWithoutAnAccount(t *testing.T) {
 	// about.
 	step, output = gcpStep(t, ci)
 
-	if err := step.gcpPrepare(); err != nil || slices.ContainsFunc(runnerOf(step).Lines(), func(line string) bool {
-		return strings.Contains(line, "get-credentials")
-	}) || !strings.Contains(output.String(), "WARNING: gcloud has no account, so the credentials of Kubernetes cluster acme-cluster were not fetched.") {
+	if err := step.gcpPrepare(); err != nil ||
+		slices.ContainsFunc(runnerOf(step).Lines(), func(line string) bool {
+			return strings.Contains(line, "get-credentials")
+		}) ||
+		!strings.Contains(
+			output.String(),
+			"WARNING: gcloud has no account, so the credentials of Kubernetes cluster acme-cluster were not fetched.",
+		) {
 		t.Fatalf("%v, ran %q, output %q", err, runnerOf(step).Lines(), output.String())
 	}
 
@@ -251,10 +290,13 @@ func TestGCPPrepareActivatesTheKeyWithoutAnAccount(t *testing.T) {
 
 func TestGCPPrepareKeepsAnExistingAccount(t *testing.T) {
 	step, _ := gcpStep(t, map[string]string{
-		"taito_command": "status", "GOOGLE_APPLICATION_CREDENTIALS": "/key.json", "kubernetes_name": "acme-cluster",
+		"taito_command":                  "status",
+		"GOOGLE_APPLICATION_CREDENTIALS": "/key.json",
+		"kubernetes_name":                "acme-cluster",
 	})
 	runner := runnerOf(step)
-	runner.On("gcloud", "config", "get-value", "account").Returns("ci@acme.iam.gserviceaccount.com\n")
+	runner.On("gcloud", "config", "get-value", "account").
+		Returns("ci@acme.iam.gserviceaccount.com\n")
 
 	if err := step.gcpPrepare(); err != nil || len(runner.Calls) != 2 {
 		t.Fatalf("%v, ran %q", err, runner.Lines())
@@ -262,7 +304,10 @@ func TestGCPPrepareKeepsAnExistingAccount(t *testing.T) {
 
 	// CI/CD runs without an environment use no key.
 	step, _ = gcpStep(t, map[string]string{
-		"taito_command": "status", "taito_mode": "ci", "taito_ci_no_env": "true", "GOOGLE_APPLICATION_CREDENTIALS": "/key.json",
+		"taito_command":                  "status",
+		"taito_mode":                     "ci",
+		"taito_ci_no_env":                "true",
+		"GOOGLE_APPLICATION_CREDENTIALS": "/key.json",
 	})
 
 	if err := step.gcpPrepare(); err != nil || len(runnerOf(step).Calls) != 0 {
@@ -272,15 +317,23 @@ func TestGCPPrepareKeepsAnExistingAccount(t *testing.T) {
 
 func TestGCPPrepareFetchesClusterCredentialsInCI(t *testing.T) {
 	ci := map[string]string{
-		"taito_command": "status", "taito_mode": "ci", "kubernetes_name": "acme-cluster", "kubernetes_regional": "true",
-		"kubernetes_cluster": "gke_acme-zone_europe-north1_acme-cluster",
+		"taito_command":       "status",
+		"taito_mode":          "ci",
+		"kubernetes_name":     "acme-cluster",
+		"kubernetes_regional": "true",
+		"kubernetes_cluster":  "gke_acme-zone_europe-north1_acme-cluster",
 	}
 	step, output := gcpStep(t, ci)
 	runner := runnerOf(step)
-	runner.On("gcloud", "config", "get-value", "account").Returns("ci@acme.iam.gserviceaccount.com\n")
+	runner.On("gcloud", "config", "get-value", "account").
+		Returns("ci@acme.iam.gserviceaccount.com\n")
 
 	// A kubeconfig without the cluster's user does not count.
-	if err := os.WriteFile(step.getenv("KUBECONFIG"), []byte("users:\n- name: other\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		step.getenv("KUBECONFIG"),
+		[]byte("users:\n- name: other\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -293,7 +346,8 @@ func TestGCPPrepareFetchesClusterCredentialsInCI(t *testing.T) {
 		"gcloud container clusters get-credentials acme-cluster --project acme-zone --region europe-north1",
 	}
 
-	if got := runner.Lines(); !slices.Equal(got, want) || !strings.Contains(output.String(), "Getting GCP credentials for Kubernetes access") {
+	if got := runner.Lines(); !slices.Equal(got, want) ||
+		!strings.Contains(output.String(), "Getting GCP credentials for Kubernetes access") {
 		t.Fatalf("ran %q, output %q", got, output.String())
 	}
 
@@ -317,7 +371,11 @@ func TestGCPPrepareFetchesClusterCredentialsInCI(t *testing.T) {
 
 	step, _ = gcpStep(t, ci)
 
-	if err := os.WriteFile(step.getenv("KUBECONFIG"), []byte("users:\n- name: gke_acme-zone_europe-north1_acme-cluster\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		step.getenv("KUBECONFIG"),
+		[]byte("users:\n- name: gke_acme-zone_europe-north1_acme-cluster\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -351,10 +409,14 @@ func TestGCPAuthCommandSelectsTheMode(t *testing.T) {
 func TestGCPCheckProjectsChecksTheTerraformProjects(t *testing.T) {
 	check, _ := builtinSteps.Lookup("env-apply", "go:/gcp/projects.check")
 	env := map[string]string{
-		"taito_commands_only_chain":   "/plugins/gcp/env-apply-05 /plugins/terraform/env-apply-50",
-		"taito_resource_namespace_id": "acme-dev", "taito_provider_org_id": "123",
-		"taito_uptime_provider": "gcp", "taito_uptime_provider_org_id": "123", "taito_uptime_namespace_id": "acme-uptime",
-		"taito_state_bucket": "taito_resource_namespace_prefix_sha1sum", "taito_resource_namespace_prefix_sha1sum": "abc123",
+		"taito_commands_only_chain":               "/plugins/gcp/env-apply-05 /plugins/terraform/env-apply-50",
+		"taito_resource_namespace_id":             "acme-dev",
+		"taito_provider_org_id":                   "123",
+		"taito_uptime_provider":                   "gcp",
+		"taito_uptime_provider_org_id":            "123",
+		"taito_uptime_namespace_id":               "acme-uptime",
+		"taito_state_bucket":                      "taito_resource_namespace_prefix_sha1sum",
+		"taito_resource_namespace_prefix_sha1sum": "abc123",
 	}
 	step, output := gcpStep(t, env)
 
@@ -368,7 +430,10 @@ func TestGCPCheckProjectsChecksTheTerraformProjects(t *testing.T) {
 
 	want := []string{"gcloud projects describe acme-dev", "gcloud projects describe acme-uptime"}
 
-	if got := runnerOf(step).Lines(); !slices.Equal(got, want) || output.String() != "Ensuring required GCP projects exist: acme-dev acme-uptime\n" {
+	if got := runnerOf(
+		step,
+	).Lines(); !slices.Equal(got, want) ||
+		output.String() != "Ensuring required GCP projects exist: acme-dev acme-uptime\n" {
 		t.Fatalf("ran %q, output %q", got, output.String())
 	}
 
@@ -376,8 +441,14 @@ func TestGCPCheckProjectsChecksTheTerraformProjects(t *testing.T) {
 	env["taito_provider_org_id"], env["taito_uptime_provider"], env["taito_resource_namespace_id"] = "", "", ""
 	step, output = gcpStep(t, env)
 
-	if err := step.gcpCheckProjects(); err != nil || len(runnerOf(step).Calls) != 0 || output.String() != "" {
-		t.Fatalf("without projects: %v, ran %q, output %q", err, runnerOf(step).Lines(), output.String())
+	if err := step.gcpCheckProjects(); err != nil || len(runnerOf(step).Calls) != 0 ||
+		output.String() != "" {
+		t.Fatalf(
+			"without projects: %v, ran %q, output %q",
+			err,
+			runnerOf(step).Lines(),
+			output.String(),
+		)
 	}
 
 	// Configured uptime monitoring without its project id is noted.
@@ -385,8 +456,16 @@ func TestGCPCheckProjectsChecksTheTerraformProjects(t *testing.T) {
 	step, output = gcpStep(t, env)
 
 	if err := step.gcpCheckProjects(); err != nil || len(runnerOf(step).Calls) != 0 ||
-		!strings.Contains(output.String(), "Skipping the uptime monitoring project check: taito_uptime_namespace_id is not set") {
-		t.Fatalf("without the uptime project: %v, ran %q, output %q", err, runnerOf(step).Lines(), output.String())
+		!strings.Contains(
+			output.String(),
+			"Skipping the uptime monitoring project check: taito_uptime_namespace_id is not set",
+		) {
+		t.Fatalf(
+			"without the uptime project: %v, ran %q, output %q",
+			err,
+			runnerOf(step).Lines(),
+			output.String(),
+		)
 	}
 
 	// The project of the environment is required when it is checked.
@@ -436,10 +515,16 @@ func TestGCPPublishAssetsCopiesTheFunctionPackage(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	step, output := gcpStep(t, map[string]string{
-		"taito_project": "acme", "taito_target": "web", "taito_mode": "ci", "ci_exec_build": "true",
-		"taito_functions": "web", "taito_functions_bucket": "acme-functions", "taito_functions_path": "packages",
+		"taito_project":          "acme",
+		"taito_target":           "web",
+		"taito_mode":             "ci",
+		"ci_exec_build":          "true",
+		"taito_functions":        "web",
+		"taito_functions_bucket": "acme-functions",
+		"taito_functions_path":   "packages",
 		// A function that is also static content is published as a function.
-		"taito_static_contents": "web", "taito_cdn_project_path": "acme",
+		"taito_static_contents":  "web",
+		"taito_cdn_project_path": "acme",
 	}, "abc123")
 
 	if err := step.gcpPublishAssets(); err != nil {
@@ -448,7 +533,13 @@ func TestGCPPublishAssetsCopiesTheFunctionPackage(t *testing.T) {
 
 	want := [][]string{
 		{"gcloud", "storage", "cp", "./tmp/web.zip", "gs://acme-functions/packages/abc123/web.zip"},
-		{"gcloud", "storage", "cp", "./tmp/web.zip", "gs://acme-functions/packages/abc123-untested/web.zip"},
+		{
+			"gcloud",
+			"storage",
+			"cp",
+			"./tmp/web.zip",
+			"gs://acme-functions/packages/abc123-untested/web.zip",
+		},
 	}
 
 	if calls := runnerOf(step).Calls; len(calls) != len(want) ||
@@ -473,8 +564,16 @@ func TestGCPPublishAssetsCopiesStaticContent(t *testing.T) {
 	step, output := gcpStep(t, static, "abc123")
 
 	if err := step.gcpPublishAssets(); err != nil || len(runnerOf(step).Calls) != 0 ||
-		!strings.Contains(output.String(), "No need for copying assets to storage bucket: taito_cdn_project_path is not set") {
-		t.Fatalf("without a CDN path: %v, ran %q, output %q", err, runnerOf(step).Lines(), output.String())
+		!strings.Contains(
+			output.String(),
+			"No need for copying assets to storage bucket: taito_cdn_project_path is not set",
+		) {
+		t.Fatalf(
+			"without a CDN path: %v, ran %q, output %q",
+			err,
+			runnerOf(step).Lines(),
+			output.String(),
+		)
 	}
 
 	static["taito_cdn_project_path"] = "acme"
@@ -484,7 +583,14 @@ func TestGCPPublishAssetsCopiesStaticContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := runnerOf(step).Lines(); !slices.Equal(got, []string{"gcloud storage cp --recursive ./tmp/web/service gs://acme-assets/assets/abc123/web"}) {
+	if got := runnerOf(
+		step,
+	).Lines(); !slices.Equal(
+		got,
+		[]string{
+			"gcloud storage cp --recursive ./tmp/web/service gs://acme-assets/assets/abc123/web",
+		},
+	) {
 		t.Fatalf("static content: ran %q", got)
 	}
 
@@ -496,7 +602,14 @@ func TestGCPPublishAssetsCopiesStaticContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := runnerOf(step).Lines(); !slices.Equal(got, []string{"gcloud storage cp --recursive ./tmp/web/service gs://acme-assets/assets/abc123-untested/web"}) {
+	if got := runnerOf(
+		step,
+	).Lines(); !slices.Equal(
+		got,
+		[]string{
+			"gcloud storage cp --recursive ./tmp/web/service gs://acme-assets/assets/abc123-untested/web",
+		},
+	) {
 		t.Fatalf("untested tag: ran %q", got)
 	}
 }
@@ -505,14 +618,27 @@ func TestGCPPublishAssetsExplainsSkips(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	base := map[string]string{
-		"taito_project": "acme", "taito_target": "web", "taito_mode": "ci", "ci_exec_build": "false",
-		"taito_functions": "web", "taito_functions_bucket": "acme-functions", "taito_functions_path": "packages",
+		"taito_project":          "acme",
+		"taito_target":           "web",
+		"taito_mode":             "ci",
+		"ci_exec_build":          "false",
+		"taito_functions":        "web",
+		"taito_functions_bucket": "acme-functions",
+		"taito_functions_path":   "packages",
 	}
 	step, output := gcpStep(t, base, "abc123")
 
 	if err := step.gcpPublishAssets(); err != nil || len(runnerOf(step).Calls) != 0 ||
-		!strings.Contains(output.String(), "Skipping asset publishing: CI/CD does not build (ci_exec_build=false)") {
-		t.Fatalf("without a build: %v, ran %q, output %q", err, runnerOf(step).Lines(), output.String())
+		!strings.Contains(
+			output.String(),
+			"Skipping asset publishing: CI/CD does not build (ci_exec_build=false)",
+		) {
+		t.Fatalf(
+			"without a build: %v, ran %q, output %q",
+			err,
+			runnerOf(step).Lines(),
+			output.String(),
+		)
 	}
 
 	if err := os.WriteFile("taitoflag_images_exist", nil, 0o600); err != nil {
@@ -523,15 +649,26 @@ func TestGCPPublishAssetsExplainsSkips(t *testing.T) {
 	step, output = gcpStep(t, base, "abc123")
 
 	if err := step.gcpPublishAssets(); err != nil || len(runnerOf(step).Calls) != 0 ||
-		!strings.Contains(output.String(), "Skipping asset publishing: the images already exist (taitoflag_images_exist)") {
-		t.Fatalf("with existing images: %v, ran %q, output %q", err, runnerOf(step).Lines(), output.String())
+		!strings.Contains(
+			output.String(),
+			"Skipping asset publishing: the images already exist (taitoflag_images_exist)",
+		) {
+		t.Fatalf(
+			"with existing images: %v, ran %q, output %q",
+			err,
+			runnerOf(step).Lines(),
+			output.String(),
+		)
 	}
 }
 
 func TestGCPDatabaseProxyRunsInTheForeground(t *testing.T) {
 	env := map[string]string{
-		"database_port": "6000", "database_instance": "acme-db", "database_name": "acme",
-		"GOOGLE_SQL_PROXY_CREDENTIALS": "/path with spaces.json", "gcp_db_proxy_opts": "--private-ip  --quiet",
+		"database_port":                "6000",
+		"database_instance":            "acme-db",
+		"database_name":                "acme",
+		"GOOGLE_SQL_PROXY_CREDENTIALS": "/path with spaces.json",
+		"gcp_db_proxy_opts":            "--private-ip  --quiet",
 	}
 	step, output := gcpStep(t, env, "46432")
 
@@ -545,7 +682,8 @@ func TestGCPDatabaseProxyRunsInTheForeground(t *testing.T) {
 		"--credentials-file", "/path with spaces.json", "acme-zone:europe-north1:acme-db",
 	}
 
-	if !slices.Equal(call, want) || output.String() != "Database connection details:\n- host: 127.0.0.1\n- port: 46432\n- database: acme\n\n" {
+	if !slices.Equal(call, want) ||
+		output.String() != "Database connection details:\n- host: 127.0.0.1\n- port: 46432\n- database: acme\n\n" {
 		t.Fatalf("ran %q, output %q", call, output.String())
 	}
 
@@ -553,9 +691,16 @@ func TestGCPDatabaseProxyRunsInTheForeground(t *testing.T) {
 	for _, args := range [][]string{{"--verbose"}, {"6000", "7000"}} {
 		step, output = gcpStep(t, env, args...)
 
-		if err := step.gcpDatabaseProxy(); !errors.Is(err, ExitStatus(2)) || len(runnerOf(step).Calls) != 0 ||
+		if err := step.gcpDatabaseProxy(); !errors.Is(err, ExitStatus(2)) ||
+			len(runnerOf(step).Calls) != 0 ||
 			!strings.Contains(output.String(), "Usage: taito db proxy") {
-			t.Fatalf("%q: %v, ran %q, output %q", args, err, runnerOf(step).Lines(), output.String())
+			t.Fatalf(
+				"%q: %v, ran %q, output %q",
+				args,
+				err,
+				runnerOf(step).Lines(),
+				output.String(),
+			)
 		}
 	}
 }
@@ -569,7 +714,11 @@ func TestGCPProxyAppliesOnlyToCloudSQL(t *testing.T) {
 		// The database runs in a container, or the kubectl proxy serves it.
 		"taito_containers": "database", "kubernetes_db_proxy_enabled": "true",
 	} {
-		env := map[string]string{"database_instance": "acme-db", "taito_target": "database", "kubernetes_db_proxy_enabled": "false"}
+		env := map[string]string{
+			"database_instance":           "acme-db",
+			"taito_target":                "database",
+			"kubernetes_db_proxy_enabled": "false",
+		}
 
 		if name != "" {
 			env[name] = value
@@ -599,7 +748,11 @@ echo "The proxy has started successfully and is ready for new connections!"
 while :; do /bin/sleep 0.05; done
 `
 
-	if err := os.WriteFile(filepath.Join(directory, "cloud-sql-proxy"), []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "cloud-sql-proxy"),
+		[]byte(script),
+		0o700,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -640,15 +793,20 @@ func TestGCPProxyRunsTheRestOfTheChain(t *testing.T) {
 
 	args, _ := os.ReadFile(filepath.Join(state, "args"))
 
-	if string(args) != "--address 0.0.0.0 --port 6000 acme-zone:europe-north1:acme-db\n" || !fileExists(filepath.Join(state, "stopped")) ||
-		!slices.Equal(nextArgs, []string{"arg"}) || !strings.Contains(output.String(), "Starting Cloud SQL database proxy") {
+	if string(args) != "--address 0.0.0.0 --port 6000 acme-zone:europe-north1:acme-db\n" ||
+		!fileExists(filepath.Join(state, "stopped")) ||
+		!slices.Equal(nextArgs, []string{"arg"}) ||
+		!strings.Contains(output.String(), "Starting Cloud SQL database proxy") {
 		t.Fatalf("args %q, next %q, output %q", args, nextArgs, output.String())
 	}
 
 	for name, value := range map[string]string{
 		"taito_provider": "aws", "gcp_db_proxy_enabled": "false", "taito_command_requires_db_proxy": "false", database.ProxyActive: "true",
 	} {
-		step, _ := gcpStep(t, map[string]string{"taito_command_requires_db_proxy": "true", name: value})
+		step, _ := gcpStep(
+			t,
+			map[string]string{"taito_command_requires_db_proxy": "true", name: value},
+		)
 
 		if start.Applies(step) {
 			t.Errorf("applies with %s=%s", name, value)

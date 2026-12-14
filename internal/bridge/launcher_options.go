@@ -24,7 +24,10 @@ var valueOptions = []string{"-m", "--mount", "-o", "--organization", "-p", "--pr
 // after it belongs to the command, options too. A word for which keyword
 // reports true is a launcher option despite having no dash, such as the
 // upgrade of the host launcher; keyword may be nil.
-func splitLauncherArgs(args []string, keyword func(string) bool) (options []launcherOption, command []string) {
+func splitLauncherArgs(
+	args []string,
+	keyword func(string) bool,
+) (options []launcherOption, command []string) {
 	for index := 0; index < len(args); index++ {
 		key := args[index]
 
@@ -58,10 +61,16 @@ func misplacedPlan(command []string) error {
 		case word == "--":
 			return nil
 		case word == "--plan" || strings.HasPrefix(word, "--plan="):
-			corrected := slices.Concat([]string{commandName(), word}, command[:index], command[index+1:])
+			corrected := slices.Concat(
+				[]string{commandName(), word},
+				command[:index],
+				command[index+1:],
+			)
 
-			return fmt.Errorf("--plan must come before the command, or it would run for real; use:\n  %s",
-				process.QuoteArgs(corrected))
+			return fmt.Errorf(
+				"--plan must come before the command, or it would run for real; use:\n  %s",
+				process.QuoteArgs(corrected),
+			)
 		}
 	}
 

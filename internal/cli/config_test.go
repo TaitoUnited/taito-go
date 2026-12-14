@@ -48,7 +48,8 @@ func TestPlanTaskResolvesProjectFromNestedDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if plan.directory != nested || !slices.Equal(plan.command, []string{"printf", "two words", "*", ""}) {
+	if plan.directory != nested ||
+		!slices.Equal(plan.command, []string{"printf", "two words", "*", ""}) {
 		t.Fatalf("unexpected plan: %+v", plan)
 	}
 }
@@ -71,7 +72,9 @@ environments:
 		Links map[string]project.Link `json:"links"`
 	}
 
-	if out.err != nil || json.Unmarshal([]byte(out.stdout), &list) != nil || list.Links["app"].URL != url || len(out.runner.Calls) != 0 {
+	if out.err != nil || json.Unmarshal([]byte(out.stdout), &list) != nil ||
+		list.Links["app"].URL != url ||
+		len(out.runner.Calls) != 0 {
 		t.Fatalf("links = %q, ran %v, error %v", out.stdout, out.runner.Lines(), out.err)
 	}
 
@@ -96,7 +99,9 @@ environments:
 	}
 
 	// The address of Taito CLI 1.x gets the Go form as a hint.
-	if out = invoke(t, config, "open", "--plan", "app:dev"); out.err == nil || !strings.Contains(out.err.Error(), "taito-go open --env dev app") {
+	if out = invoke(
+		t, config, "open", "--plan", "app:dev",
+	); out.err == nil || !strings.Contains(out.err.Error(), "taito-go open --env dev app") {
 		t.Fatalf("open app:dev: %v", out.err)
 	}
 
@@ -108,7 +113,8 @@ environments:
 
 	out = invoke(t, "version: 1\nlinks:\n  app: {url: 'javascript:example'}\n", "open", "app")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "HTTP or HTTPS URL") || len(out.runner.Calls) != 0 {
+	if out.err == nil || !strings.Contains(out.err.Error(), "HTTP or HTTPS URL") ||
+		len(out.runner.Calls) != 0 {
 		t.Fatalf("unsafe link ran %v, error %v", out.runner.Lines(), out.err)
 	}
 }
@@ -126,13 +132,19 @@ func TestLegacyOpen(t *testing.T) {
 	} {
 		directory := t.TempDir()
 
-		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 
 		app := &App{Dir: directory}
 
-		if got := app.legacyOpen([]string{"open", "app:dev"}); got != want || app.legacyOpen([]string{"open", "--env=dev", "app"}) {
+		got := app.legacyOpen([]string{"open", "app:dev"})
+
+		if got != want || app.legacyOpen([]string{"open", "--env=dev", "app"}) {
 			t.Errorf("%q: legacyOpen = %v", config, got)
 		}
 	}
@@ -170,7 +182,8 @@ taito_targets='not imported'
 		}
 	}
 
-	if strings.Contains(out.stdout, "keep-out-of-the-draft") || strings.Contains(out.stdout, "not imported") {
+	if strings.Contains(out.stdout, "keep-out-of-the-draft") ||
+		strings.Contains(out.stdout, "not imported") {
 		t.Fatalf("unexpected values in draft: %s", out.stdout)
 	}
 
@@ -204,7 +217,11 @@ taito_targets='not imported'
 func TestMigrateLegacyConfig(t *testing.T) {
 	directory := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(directory, "taito-config.sh"), []byte("taito_project=orders\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito-config.sh"),
+		[]byte("taito_project=orders\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -226,7 +243,13 @@ func TestMigrateLegacyConfig(t *testing.T) {
 	migrate := func(args ...string) result {
 		var stdout, stderr bytes.Buffer
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(t.Context(), app, append([]string{"config", "migrate"}, args...))
 
 		return result{stdout.String(), stderr.String(), err, runner}
@@ -235,7 +258,8 @@ func TestMigrateLegacyConfig(t *testing.T) {
 	// local is migrated too: a command without --env runs in it.
 	out := migrate("--env", "dev,prod", "--write", "--no-user-config")
 
-	if out.err != nil || !strings.Contains(out.stderr, "for dev, local, prod:") || out.stdout != "" {
+	if out.err != nil || !strings.Contains(out.stderr, "for dev, local, prod:") ||
+		out.stdout != "" {
 		t.Fatalf("migrate: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}
 
@@ -247,11 +271,15 @@ func TestMigrateLegacyConfig(t *testing.T) {
 
 	config, err := file.Resolve("prod")
 
-	if err != nil || config.Legacy.Variables["taito_zone"] != "acme-prod" || config.Legacy.Project != "orders" {
+	if err != nil || config.Legacy.Variables["taito_zone"] != "acme-prod" ||
+		config.Legacy.Project != "orders" {
 		t.Fatalf("prod: %+v, %v", config.Legacy, err)
 	}
 
-	if config, err = file.Resolve(""); err != nil || config.Legacy.Variables["taito_zone"] != "acme-local" {
+	if config, err = file.Resolve(
+		"",
+	); err != nil ||
+		config.Legacy.Variables["taito_zone"] != "acme-local" {
 		t.Fatalf("without --env: %+v, %v", config.Legacy, err)
 	}
 
@@ -274,7 +302,12 @@ func TestMigrateLegacyConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if out := migrate("--write", "--force", "--no-user-config"); out.err == nil || strings.Contains(out.stderr, "Wrote") {
+	if out := migrate(
+		"--write",
+		"--force",
+		"--no-user-config",
+	); out.err == nil ||
+		strings.Contains(out.stderr, "Wrote") {
 		t.Fatalf("failed write: %v\n%s", out.err, out.stderr)
 	}
 }
@@ -286,7 +319,14 @@ func TestOpenNeedsEnvironmentOfRequiredLink(t *testing.T) {
 		"environments:\n  dev: {}\n"
 
 	for _, args := range [][]string{{"open", "--plan", "logs"}, {"open", "--plan", "--env", "local", "logs"}} {
-		if out := invoke(t, config, args...); out.err == nil || !strings.Contains(out.err.Error(), "link logs has no local URL; select another environment with --env") {
+		if out := invoke(
+			t,
+			config,
+			args...); out.err == nil ||
+			!strings.Contains(
+				out.err.Error(),
+				"link logs has no local URL; select another environment with --env",
+			) {
 			t.Fatalf("%q: error %v, stdout %q", args, out.err, out.stdout)
 		}
 	}
@@ -294,7 +334,11 @@ func TestOpenNeedsEnvironmentOfRequiredLink(t *testing.T) {
 	var out result
 
 	for _, args := range [][]string{{"open", "--plan", "--env", "dev", "logs"}, {"open", "--plan", "app"}} {
-		if out = invoke(t, config, args...); out.err != nil || !strings.Contains(out.stdout, "example.com") {
+		if out = invoke(
+			t,
+			config,
+			args...); out.err != nil ||
+			!strings.Contains(out.stdout, "example.com") {
 			t.Errorf("%q: error %v, stdout %q", args, out.err, out.stdout)
 		}
 	}
@@ -317,9 +361,16 @@ func TestCommandWithoutEnvironmentRunsInLocal(t *testing.T) {
 	// Each invocation has its own project directory.
 	withoutPaths := func(out result) string { return regexp.MustCompile(`/\S*/0\d\d\b`).ReplaceAllString(out.stdout, "DIR") }
 
-	if plain.err != nil || withoutPaths(plain) != withoutPaths(local) || !strings.Contains(plain.stdout, "# Environment    local\n") ||
-		!strings.Contains(plain.stdout, "-p 5432 -d shop_local -U shop_local") || strings.Contains(plain.stdout, "shop_dev") {
-		t.Fatalf("without --env: %v\n%s\nwith --env local:\n%s", plain.err, plain.stdout, local.stdout)
+	if plain.err != nil || withoutPaths(plain) != withoutPaths(local) ||
+		!strings.Contains(plain.stdout, "# Environment    local\n") ||
+		!strings.Contains(plain.stdout, "-p 5432 -d shop_local -U shop_local") ||
+		strings.Contains(plain.stdout, "shop_dev") {
+		t.Fatalf(
+			"without --env: %v\n%s\nwith --env local:\n%s",
+			plain.err,
+			plain.stdout,
+			local.stdout,
+		)
 	}
 
 	out := invoke(t, config, "database", "connect", "--plan", "--output=json", "app")
@@ -328,7 +379,9 @@ func TestCommandWithoutEnvironmentRunsInLocal(t *testing.T) {
 		t.Fatalf("json: %v\n%s", out.err, out.stdout)
 	}
 
-	if dev := invoke(t, config, "database", "connect", "--plan", "--env", "dev", "app"); dev.err != nil || !strings.Contains(dev.stdout, "-d shop_dev") {
+	if dev := invoke(
+		t, config, "database", "connect", "--plan", "--env", "dev", "app",
+	); dev.err != nil || !strings.Contains(dev.stdout, "-d shop_dev") {
 		t.Fatalf("dev: %v\n%s", dev.err, dev.stdout)
 	}
 }

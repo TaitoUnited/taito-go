@@ -108,7 +108,9 @@ func (step nativeStep) showFile(name string, cliFirst bool) string {
 		add(filepath.Join(cli, name))
 	}
 
-	roots := append([]string{filepath.Join(cli, "plugins")}, strings.Fields(step.getenv("taito_enabled_extensions"))...)
+	roots := append(
+		[]string{filepath.Join(cli, "plugins")},
+		strings.Fields(step.getenv("taito_enabled_extensions"))...)
 
 	for _, root := range roots {
 		for _, plugin := range strings.Fields(step.getenv("taito_enabled_plugins")) {
@@ -181,7 +183,12 @@ func (step nativeStep) printDatabaseDetails() error {
 		}
 	}
 
-	step.println("Database details:", "- host: "+host, "- port: "+port, "- name: "+step.getenv("database_name"))
+	step.println(
+		"Database details:",
+		"- host: "+host,
+		"- port: "+port,
+		"- name: "+step.getenv("database_name"),
+	)
 	// Credentials come from the secret plugins.
 	return step.bash(`taito::show_db_credentials "$@"`, step.args...)
 }
@@ -236,7 +243,8 @@ func (step nativeStep) verifyDeployment() error {
 		return err
 	}
 
-	if step.getenv("taito_mode") == "ci" && step.getenv("ci_exec_test") != "true" || !fileExists("taitoflag_test_failed") {
+	if step.getenv("taito_mode") == "ci" && step.getenv("ci_exec_test") != "true" ||
+		!fileExists("taitoflag_test_failed") {
 		return nil
 	}
 
@@ -271,7 +279,10 @@ func (step nativeStep) cleanEnvironment() error {
 	step.println("Deleting old temporary files")
 	project := step.getenv("taito_project_path")
 
-	return errors.Join(os.RemoveAll(filepath.Join(project, "tmp")), os.RemoveAll(filepath.Join(project, "secrets")))
+	return errors.Join(
+		os.RemoveAll(filepath.Join(project, "tmp")),
+		os.RemoveAll(filepath.Join(project, "secrets")),
+	)
 }
 
 func (step nativeStep) confirmEnvironmentDestroy() error {
@@ -279,13 +290,23 @@ func (step nativeStep) confirmEnvironmentDestroy() error {
 		return err
 	}
 
-	step.println("Deleting " + step.getenv("taito_target_env") + " environment of " + step.getenv("taito_project"))
+	step.println(
+		"Deleting " + step.getenv(
+			"taito_target_env",
+		) + " environment of " + step.getenv(
+			"taito_project",
+		),
+	)
 
 	return step.confirm("Do you really want to continue?", defaultNo)
 }
 
 func (step nativeStep) runCI() error {
-	if err := step.require("taito_branch", "taito_vc_repository_url", "taito_target_env"); err != nil {
+	if err := step.require(
+		"taito_branch",
+		"taito_vc_repository_url",
+		"taito_target_env",
+	); err != nil {
 		return err
 	}
 
@@ -298,7 +319,10 @@ func (step nativeStep) runCI() error {
 	tag := step.first()
 
 	if tag == "" {
-		output, err := step.output(process.New("", "git", "rev-parse", step.getenv("taito_branch")), step.stderr())
+		output, err := step.output(
+			process.New("", "git", "rev-parse", step.getenv("taito_branch")),
+			step.stderr(),
+		)
 
 		if err != nil {
 			return err
@@ -336,14 +360,21 @@ func (step nativeStep) continueCI() error {
 	defer os.RemoveAll(directory)
 
 	// TODO: fetch secrets from the host instead.
-	copied := step.runner.Run(step.ctx, process.New("", "cp", "-r", "secrets", directory), process.IO{Stdout: io.Discard, Stderr: io.Discard})
+	copied := step.runner.Run(
+		step.ctx,
+		process.New("", "cp", "-r", "secrets", directory),
+		process.IO{Stdout: io.Discard, Stderr: io.Discard},
+	)
 
 	if err := step.tolerated(copied); err != nil {
 		return err
 	}
 
 	step.println("Image tag: " + step.first())
-	command, _ := withSSHAgent(step.getenv, process.New(directory, "./local-ci.sh", env, step.first()))
+	command, _ := withSSHAgent(
+		step.getenv,
+		process.New(directory, "./local-ci.sh", env, step.first()),
+	)
 
 	return step.run(command)
 }
@@ -387,7 +418,11 @@ func (step nativeStep) exportCISecrets() error {
 			"taito_command_root_context=" + step.getenv("taito_command_root_context"),
 			"taito_command_context=" + command,
 		}
-		nested := step.taitoCommand([]string{"-q", "-c"}, "secret-export:"+step.getenv("taito_env"), name)
+		nested := step.taitoCommand(
+			[]string{"-q", "-c"},
+			"secret-export:"+step.getenv("taito_env"),
+			name,
+		)
 		nested.Environment = environment
 
 		if err := step.run(nested); err != nil {

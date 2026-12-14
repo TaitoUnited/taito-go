@@ -76,7 +76,8 @@ func (step nativeStep) zoneTerraform(initOptions, operation string, args ...stri
 
 		// Without a terminal the prompt takes its default, yes, so the
 		// retries are bounded.
-		if err == nil || process.IsInterrupted(step.ctx, err) || attempt > unattendedTerraformRetries && !terminalInput(step.stdin()) {
+		if err == nil || process.IsInterrupted(step.ctx, err) ||
+			attempt > unattendedTerraformRetries && !terminalInput(step.stdin()) {
 			return err
 		}
 
@@ -106,7 +107,12 @@ func renderZoneVariables() ([]string, error) {
 	}
 
 	for _, source := range sources {
-		if err := render.TerraformVariables(os.Stderr, nil, strings.TrimSuffix(source, ".yaml")+".json.tmp", source); err != nil {
+		if err := render.TerraformVariables(
+			os.Stderr,
+			nil,
+			strings.TrimSuffix(source, ".yaml")+".json.tmp",
+			source,
+		); err != nil {
 			return zoneTemporaryFiles(), err
 		}
 	}
@@ -121,7 +127,11 @@ func zoneTemporaryFiles() []string {
 
 // markFirstRunDone switches the first_run variable of the zone module off.
 func markFirstRunDone() {
-	_ = replaceInFile(filepath.Join(zoneTerraformDirectory, "variables.tf"), `"true" # first_run`, `"false"`)
+	_ = replaceInFile(
+		filepath.Join(zoneTerraformDirectory, "variables.tf"),
+		`"true" # first_run`,
+		`"false"`,
+	)
 }
 
 func (step nativeStep) zoneTerraformApply() error {
@@ -137,7 +147,10 @@ func (step nativeStep) zoneInitTerraform() error {
 		return nil
 	}
 
-	return step.zoneTerraform(strings.TrimSpace(step.getenv("terraform_init_options")+" -upgrade"), "")
+	return step.zoneTerraform(
+		strings.TrimSpace(step.getenv("terraform_init_options")+" -upgrade"),
+		"",
+	)
 }
 
 func (step nativeStep) zoneApplyTerraform() error {
@@ -221,7 +234,8 @@ func (step nativeStep) zoneContinueTerraform() error {
 			}
 		}
 
-		if err := os.WriteFile(main, []byte(kept.String()), 0o644); err != nil { //nolint:gosec // Terraform sources stay readable.
+		//nolint:gosec // Terraform sources stay readable.
+		if err := os.WriteFile(main, []byte(kept.String()), 0o644); err != nil {
 			return err
 		}
 
@@ -313,7 +327,10 @@ func (step nativeStep) zoneShowTerraformDetails() error {
 // terraformOutput returns a zone module output. Lists and maps are joined
 // with spaces; a missing output is empty.
 func (step nativeStep) terraformOutput(name string) string {
-	output, err := step.output(process.New(zoneTerraformDirectory, "terraform", "output", "-json", name), io.Discard)
+	output, err := step.output(
+		process.New(zoneTerraformDirectory, "terraform", "output", "-json", name),
+		io.Discard,
+	)
 
 	if err != nil {
 		return ""
@@ -352,7 +369,10 @@ var zoneConfigFiles = []string{"taito-config.sh", "taito.yaml"}
 // zoneReplacePlaceholders replaces the example values of a new zone in its
 // configuration and Terraform sources.
 func (step nativeStep) zoneReplacePlaceholders() error {
-	if !step.confirmed("Replace placeholders with real values in taito_config.sh and terraform/*", defaultYes) {
+	if !step.confirmed(
+		"Replace placeholders with real values in taito_config.sh and terraform/*",
+		defaultYes,
+	) {
 		return nil
 	}
 
@@ -390,13 +410,38 @@ func (step nativeStep) zoneReplacePlaceholders() error {
 		files              []string
 		when               bool
 	}{
-		{"TAITO_PROVIDER_TAITO_ZONE_ID", step.terraformOutput("taito_provider_taito_zone_id"), zoneConfigFiles, true},
+		{
+			"TAITO_PROVIDER_TAITO_ZONE_ID",
+			step.terraformOutput("taito_provider_taito_zone_id"),
+			zoneConfigFiles,
+			true,
+		},
 		{"TAITO_ORGANIZATION", step.getenv("taito_organization"), sources, true},
-		{"TAITO_PROVIDER_REGION_HEXCHARS", hexchars, append(slices.Clone(sources), zoneConfigFiles...), hexchars != ""},
+		{
+			"TAITO_PROVIDER_REGION_HEXCHARS",
+			hexchars,
+			append(slices.Clone(sources), zoneConfigFiles...),
+			hexchars != "",
+		},
 		{"TAITO_PROVIDER_REGION", region, sources, true},
-		{"TAITO_STATE_BUCKET", step.getenv("taito_state_bucket"), sources, step.getenv("taito_state_bucket") != ""},
-		{"MYSQL_INSTANCES", step.getenv("mysql_instances"), sources, step.getenv("mysql_instances") != ""},
-		{"POSTGRES_INSTANCES", step.getenv("postgres_instances"), sources, step.getenv("postgres_instances") != ""},
+		{
+			"TAITO_STATE_BUCKET",
+			step.getenv("taito_state_bucket"),
+			sources,
+			step.getenv("taito_state_bucket") != "",
+		},
+		{
+			"MYSQL_INSTANCES",
+			step.getenv("mysql_instances"),
+			sources,
+			step.getenv("mysql_instances") != "",
+		},
+		{
+			"POSTGRES_INSTANCES",
+			step.getenv("postgres_instances"),
+			sources,
+			step.getenv("postgres_instances") != "",
+		},
 		{"TAITO_ZONE_ABBR", strings.ReplaceAll(zone, "-", ""), sources, true},
 		{"TAITO_ZONE", zone, sources, true},
 	}
@@ -406,7 +451,11 @@ func (step nativeStep) zoneReplacePlaceholders() error {
 			continue
 		}
 
-		if err := replace(replacement.placeholder, replacement.value, replacement.files); err != nil {
+		if err := replace(
+			replacement.placeholder,
+			replacement.value,
+			replacement.files,
+		); err != nil {
 			return err
 		}
 	}
@@ -429,7 +478,10 @@ func (step nativeStep) zoneReplacePlaceholders() error {
 		var containing []string
 
 		for _, file := range files {
-			if data, err := os.ReadFile(file); err == nil && strings.Contains(string(data), output.placeholder) {
+			if data, err := os.ReadFile(
+				file,
+			); err == nil &&
+				strings.Contains(string(data), output.placeholder) {
 				containing = append(containing, file)
 			}
 		}
@@ -488,7 +540,9 @@ func (step nativeStep) regionHexchars() string {
 	region := step.getenv("taito_provider_region")
 	step.println("Detemining hexadecimal string for region " + region)
 	endpoint := step.terraformOutput(database + "_instance_endpoint")
-	pattern := regexp.MustCompile("^" + regexp.QuoteMeta(instance) + `\.(.*)\.` + regexp.QuoteMeta(region))
+	pattern := regexp.MustCompile(
+		"^" + regexp.QuoteMeta(instance) + `\.(.*)\.` + regexp.QuoteMeta(region),
+	)
 	match := pattern.FindStringSubmatch(endpoint)
 
 	if match == nil || match[1] == "" {

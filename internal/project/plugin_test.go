@@ -107,14 +107,21 @@ environments:
 		_, task := resolved.Tasks["acme.seed"]
 		disabled, found := resolved.DisabledTasks["acme.seed"]
 
-		if task != enabled || found == enabled || found && (disabled.Plugin != "acme" || strings.Join(disabled.Environments, ",") != "dev,test") {
+		if task != enabled || found == enabled ||
+			found &&
+				(disabled.Plugin != "acme" || strings.Join(disabled.Environments, ",") != "dev,test") {
 			t.Errorf("%q: task %v, disabled %+v", environment, task, disabled)
 		}
 	}
 
 	// A workflow can only run the task where the plugin applies.
 	root = writeProject(t, map[string]string{
-		ConfigName:  strings.Replace(config, "environments:\n", "deployments:\n  workflows:\n    seed: [{task: acme.seed}]\nenvironments:\n", 1),
+		ConfigName: strings.Replace(
+			config,
+			"environments:\n",
+			"deployments:\n  workflows:\n    seed: [{task: acme.seed}]\nenvironments:\n",
+			1,
+		),
 		"acme.yaml": "version: 1\nname: acme\ntasks: {seed: {command: [pwd]}}\n",
 	})
 
@@ -125,7 +132,10 @@ environments:
 	err = file.Validate()
 
 	if err == nil || strings.Count(err.Error(), "refers to") != 1 ||
-		!strings.Contains(err.Error(), `step 1 refers to task "acme.seed" of plugin acme, which is not enabled in prod (only in dev, test)`) {
+		!strings.Contains(
+			err.Error(),
+			`step 1 refers to task "acme.seed" of plugin acme, which is not enabled in prod (only in dev, test)`,
+		) {
 		t.Fatalf("error %v", err)
 	}
 }
@@ -149,7 +159,10 @@ func TestPluginEntryErrors(t *testing.T) {
 		"version: 1\nplugins: [{path: acme.yaml, settings: {region: eu}}]\nenvironments: {dev: {plugins: {acme: nonsense}}}\n":                                    "taito.yaml:3:38: environment \"dev\": plugins.acme must be a mapping with settings",
 		"version: 1\nplugins: [{path: acme.yaml, settings: {region: eu}}]\nenvironments: {dev: {plugins: {acme: {settings: [1, 2]}}}}\n":                          "taito.yaml:3:49: environment \"dev\": plugins.acme.settings must map setting names to values",
 	} {
-		root := writeProject(t, map[string]string{ConfigName: config, "acme.yaml": settingsManifest})
+		root := writeProject(
+			t,
+			map[string]string{ConfigName: config, "acme.yaml": settingsManifest},
+		)
 		file, err := LoadFrom(root)
 
 		if err == nil {
@@ -168,7 +181,10 @@ func TestVersionOnePluginsHaveNoSettings(t *testing.T) {
 		"tasks.yaml": "version: 1\nname: tasks\n",
 	})
 
-	if _, err := LoadFrom(root); err == nil || !strings.Contains(err.Error(), `unknown setting "x"`) {
+	if _, err := LoadFrom(
+		root,
+	); err == nil ||
+		!strings.Contains(err.Error(), `unknown setting "x"`) {
 		t.Fatalf("error %v", err)
 	}
 }
@@ -194,7 +210,8 @@ func TestNullPluginOverrides(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if settings := config.Plugins[0].Settings; settings["region"] != "eu" || settings["replicas"] != 3 {
+		if settings := config.Plugins[0].Settings; settings["region"] != "eu" ||
+			settings["replicas"] != 3 {
 			t.Errorf("%s: settings %v", environment, settings)
 		}
 	}

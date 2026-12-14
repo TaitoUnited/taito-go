@@ -9,9 +9,10 @@ import (
 
 func TestGoogleAuthUser(t *testing.T) {
 	env := map[string]string{
-		"taito_command": "open-logs", "taito_google_authuser": "me@example.com",
-		"link_urls":        "logs=https://console.cloud.google.com/logs?project=p other=https://example.com/?a=1",
-		"link_global_urls": "",
+		"taito_command":         "open-logs",
+		"taito_google_authuser": "me@example.com",
+		"link_urls":             "logs=https://console.cloud.google.com/logs?project=p other=https://example.com/?a=1",
+		"link_global_urls":      "",
 	}
 	step, _, _ := testStep(t, env)
 	step.state = newChainState()
@@ -41,11 +42,16 @@ func TestZoneReadyTip(t *testing.T) {
 	t.Chdir(t.TempDir())
 	step, out, _ := testStep(t, nil)
 
-	if err := step.zoneReadyTip(); err != nil || !strings.HasPrefix(out.String(), "The zone is ready.") {
+	if err := step.zoneReadyTip(); err != nil ||
+		!strings.HasPrefix(out.String(), "The zone is ready.") {
 		t.Fatalf("%q, %v", out.String(), err)
 	}
 
-	if err := os.WriteFile(filepath.Join(".", "taito-config.sh"), []byte("helm_enabled=false\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(".", "taito-config.sh"),
+		[]byte("helm_enabled=false\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 

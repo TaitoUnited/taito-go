@@ -87,9 +87,19 @@ func TestRemoteProjectPlans(t *testing.T) {
 		}
 
 		for index, command := range plan {
-			prefix := []string{"docker", "--host", "ssh://deploy@app1:2222", "compose", "--project-name", "acme", "-f", "/p/compose.yaml"}
+			prefix := []string{
+				"docker",
+				"--host",
+				"ssh://deploy@app1:2222",
+				"compose",
+				"--project-name",
+				"acme",
+				"-f",
+				"/p/compose.yaml",
+			}
 
-			if !slices.Equal(command.Arguments[:len(prefix)], prefix) || strings.Join(command.Arguments[len(prefix):], " ") != test.want[index] {
+			if !slices.Equal(command.Arguments[:len(prefix)], prefix) ||
+				strings.Join(command.Arguments[len(prefix):], " ") != test.want[index] {
 				t.Errorf("%s: %q", test.request.Action, command.Arguments)
 			}
 
@@ -100,12 +110,20 @@ func TestRemoteProjectPlans(t *testing.T) {
 		}
 	}
 
-	if _, err := (Request{Project: project, Action: "deploy", Services: []string{"-x"}}).Plan(false); err == nil {
+	if _, err := (Request{Project: project, Action: "deploy", Services: []string{"-x"}}).Plan(
+		false,
+	); err == nil {
 		t.Error("an option as a service was accepted")
 	}
 
 	// Inherited settings, such as legacy.variables, cannot set them either.
-	plan, err := Request{Project: project, Action: "status", Inherited: []string{"DOCKER_TLS_VERIFY=1", "taito_env=prod"}}.Plan(false)
+	plan, err := Request{
+		Project:   project,
+		Action:    "status",
+		Inherited: []string{"DOCKER_TLS_VERIFY=1", "taito_env=prod"},
+	}.Plan(
+		false,
+	)
 
 	if err != nil || !slices.Equal(plan[0].Inherited, []string{"taito_env=prod"}) {
 		t.Errorf("inherited on a server: %q %v", plan[0].Inherited, err)
@@ -114,10 +132,18 @@ func TestRemoteProjectPlans(t *testing.T) {
 	// Without a host nothing changes: local uses the engine of the shell.
 	project.Host = nil
 
-	plan, err = Request{Project: project, Action: "start", Inherited: []string{"DOCKER_HOST=unix:///x"}}.Plan(false)
+	plan, err = Request{
+		Project:   project,
+		Action:    "start",
+		Inherited: []string{"DOCKER_HOST=unix:///x"},
+	}.Plan(
+		false,
+	)
 
-	if err != nil || slices.Contains(plan[0].Arguments, "--host") || slices.Contains(plan[0].Arguments, "--detach") ||
-		len(plan[0].Unset) != 0 || len(plan[0].Inherited) != 1 {
+	if err != nil || slices.Contains(plan[0].Arguments, "--host") ||
+		slices.Contains(plan[0].Arguments, "--detach") ||
+		len(plan[0].Unset) != 0 ||
+		len(plan[0].Inherited) != 1 {
 		t.Errorf("local start: %q %v", plan, err)
 	}
 }
@@ -154,14 +180,24 @@ func TestSecretScripts(t *testing.T) {
 	}
 
 	// One copy writes every secret, whatever its bytes.
-	copySecrets(map[string]string{"api-key": "value-1", "old": "old value\n", "empty": "", "binary": "\x00\xff line\nnext"})
+	copySecrets(
+		map[string]string{
+			"api-key": "value-1",
+			"old":     "old value\n",
+			"empty":   "",
+			"binary":  "\x00\xff line\nnext",
+		},
+	)
 
 	if err := os.WriteFile(filepath.Join(directory, "mine"), []byte("kept"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	for name, want := range map[string]string{"old": "old value\n", "empty": "", "binary": "\x00\xff line\nnext"} {
-		if data, err := os.ReadFile(filepath.Join(directory, name)); err != nil || string(data) != want {
+		if data, err := os.ReadFile(
+			filepath.Join(directory, name),
+		); err != nil ||
+			string(data) != want {
 			t.Errorf("%s: %q %v", name, data, err)
 		}
 	}
@@ -182,7 +218,10 @@ func TestSecretScripts(t *testing.T) {
 		t.Fatalf("file: %v %v", file, err)
 	}
 
-	if data, err := os.ReadFile(filepath.Join(directory, "api-key")); err != nil || string(data) != "value-2" {
+	if data, err := os.ReadFile(
+		filepath.Join(directory, "api-key"),
+	); err != nil ||
+		string(data) != "value-2" {
 		t.Errorf("value: %q %v", data, err)
 	}
 
@@ -206,10 +245,12 @@ func TestSecretScripts(t *testing.T) {
 
 	// A stream with fewer values than names fails before it prunes.
 	command := host.CopySecrets(directory, []string{"api-key", "other"}, SecretAccess{})
-	cmd := exec.Command("sh", "-c", command.Arguments[len(command.Arguments)-1]) //nolint:forbidigo // runs the remote command of a plan
+	//nolint:forbidigo // runs the remote command of a plan
+	cmd := exec.Command("sh", "-c", command.Arguments[len(command.Arguments)-1])
 	cmd.Stdin = strings.NewReader(string(SecretStream([][]byte{[]byte("value-3")})))
 
-	if output, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(output), "the value of secret other did not arrive") {
+	if output, err := cmd.CombinedOutput(); err == nil ||
+		!strings.Contains(string(output), "the value of secret other did not arrive") {
 		t.Errorf("a short stream: %v %s", err, output)
 	}
 }
@@ -226,7 +267,11 @@ func TestSecretGroup(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "secrets")
 	host := Host{Destination: "deploy@app1", Port: "2222"}
 
-	runRemote(t, host.CopySecrets(directory, []string{"api-key"}, SecretAccess{Group: group}).Arguments, string(SecretStream([][]byte{[]byte("v")})))
+	runRemote(
+		t,
+		host.CopySecrets(directory, []string{"api-key"}, SecretAccess{Group: group}).Arguments,
+		string(SecretStream([][]byte{[]byte("v")})),
+	)
 
 	for path, want := range map[string]os.FileMode{directory: 0o750, filepath.Join(directory, "api-key"): 0o640} {
 		info, err := os.Stat(path)
@@ -242,10 +287,16 @@ func TestSecretGroup(t *testing.T) {
 	}
 
 	// A group that the user is not in fails with the reason of chgrp.
-	command := host.CopySecrets(filepath.Join(t.TempDir(), "other"), nil, SecretAccess{Group: "taito-no-such-group"})
-	cmd := exec.Command("sh", "-c", command.Arguments[len(command.Arguments)-1]) //nolint:forbidigo // runs the remote command of a plan
+	command := host.CopySecrets(
+		filepath.Join(t.TempDir(), "other"),
+		nil,
+		SecretAccess{Group: "taito-no-such-group"},
+	)
+	//nolint:forbidigo // runs the remote command of a plan
+	cmd := exec.Command("sh", "-c", command.Arguments[len(command.Arguments)-1])
 
-	if output, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(output), "taito-no-such-group") {
+	if output, err := cmd.CombinedOutput(); err == nil ||
+		!strings.Contains(string(output), "taito-no-such-group") {
 		t.Errorf("unknown group: %v %s", err, output)
 	}
 
@@ -273,10 +324,12 @@ func TestCheckCommand(t *testing.T) {
 	}
 
 	script := command.Arguments[len(command.Arguments)-1]
-	cmd := exec.Command("/bin/sh", "-c", script) //nolint:forbidigo // runs the remote command of a plan
+	//nolint:forbidigo // runs the remote command of a plan
+	cmd := exec.Command("/bin/sh", "-c", script)
 	cmd.Env = []string{"PATH=" + bin}
 
-	if output, err := cmd.CombinedOutput(); cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 127 ||
+	if output, err := cmd.CombinedOutput(); cmd.ProcessState == nil ||
+		cmd.ProcessState.ExitCode() != 127 ||
 		!strings.Contains(string(output), "docker is not on the PATH") {
 		t.Errorf("without docker: %v %s", err, output)
 	}
@@ -288,13 +341,25 @@ func TestCheckCommand(t *testing.T) {
 func runRemote(t *testing.T, arguments []string, stdin string) {
 	t.Helper()
 
-	want := []string{"ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-p", "2222", "--", "deploy@app1"}
+	want := []string{
+		"ssh",
+		"-T",
+		"-o",
+		"BatchMode=yes",
+		"-o",
+		"ConnectTimeout=15",
+		"-p",
+		"2222",
+		"--",
+		"deploy@app1",
+	}
 
 	if len(arguments) != len(want)+1 || !slices.Equal(arguments[:len(want)], want) {
 		t.Fatalf("ssh arguments %q", arguments)
 	}
 
-	cmd := exec.Command("sh", "-c", arguments[len(want)]) //nolint:forbidigo // runs the remote command of a plan
+	//nolint:forbidigo // runs the remote command of a plan
+	cmd := exec.Command("sh", "-c", arguments[len(want)])
 	cmd.Stdin = strings.NewReader(stdin)
 
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -323,18 +388,28 @@ func TestSecretScriptsQuoteEverything(t *testing.T) {
 			values = append(values, []byte("value of "+name))
 		}
 
-		runRemote(t, host.CopySecrets(directory, names, SecretAccess{}).Arguments, string(SecretStream(values)))
+		runRemote(
+			t,
+			host.CopySecrets(directory, names, SecretAccess{}).Arguments,
+			string(SecretStream(values)),
+		)
 	}
 
 	copySecrets(names)
 
 	for _, name := range names {
-		if data, err := os.ReadFile(filepath.Join(directory, name)); err != nil || string(data) != "value of "+name {
+		if data, err := os.ReadFile(
+			filepath.Join(directory, name),
+		); err != nil ||
+			string(data) != "value of "+name {
 			t.Errorf("%q: %q %v", name, data, err)
 		}
 	}
 
-	if manifest, err := os.ReadFile(filepath.Join(directory, SecretManifest)); err != nil || string(manifest) != strings.Join(names, "\n")+"\n" {
+	if manifest, err := os.ReadFile(
+		filepath.Join(directory, SecretManifest),
+	); err != nil ||
+		string(manifest) != strings.Join(names, "\n")+"\n" {
 		t.Errorf("manifest: %q %v", manifest, err)
 	}
 
@@ -360,7 +435,10 @@ func TestSecretScriptsQuoteEverything(t *testing.T) {
 	// A copy of no secrets empties the manifest.
 	copySecrets(nil)
 
-	if manifest, err := os.ReadFile(filepath.Join(directory, SecretManifest)); err != nil || len(manifest) != 0 {
+	if manifest, err := os.ReadFile(
+		filepath.Join(directory, SecretManifest),
+	); err != nil ||
+		len(manifest) != 0 {
 		t.Errorf("empty manifest: %q %v", manifest, err)
 	}
 }
@@ -378,7 +456,10 @@ func TestSingleQuoted(t *testing.T) {
 		}
 
 		// sh reads it back as the word.
-		if output, err := exec.Command("sh", "-c", "printf %s "+singleQuoted(word)).Output(); err != nil || string(output) != word { //nolint:forbidigo // checks the quoting with sh
+		//nolint:forbidigo // checks the quoting with sh
+		check := exec.Command("sh", "-c", "printf %s "+singleQuoted(word))
+
+		if output, err := check.Output(); err != nil || string(output) != word {
 			t.Errorf("sh read %q as %q: %v", word, output, err)
 		}
 	}

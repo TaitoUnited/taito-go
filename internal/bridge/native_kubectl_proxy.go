@@ -21,8 +21,12 @@ import (
 func (step nativeStep) dbProxyDetails(port string) []string {
 	return []string{
 		"- host: 127.0.0.1",
-		"- port: " + cmp.Or(step.getenv("taito_db_proxy_host_port"), step.getenv("database_external_port"),
-			step.getenv("db_database_external_port"), port),
+		"- port: " + cmp.Or(
+			step.getenv("taito_db_proxy_host_port"),
+			step.getenv("database_external_port"),
+			step.getenv("db_database_external_port"),
+			port,
+		),
 		"- database: " + step.getenv("database_name"),
 	}
 }
@@ -30,7 +34,13 @@ func (step nativeStep) dbProxyDetails(port string) []string {
 // dbProxyTarget is the container that serves the database, or "" when a
 // proxy instance does.
 func (step nativeStep) dbProxyTarget() string {
-	if target := cmp.Or(step.getenv("taito_target"), "database"); step.isTargetOfType(target, "container") {
+	if target := cmp.Or(
+		step.getenv("taito_target"),
+		"database",
+	); step.isTargetOfType(
+		target,
+		"container",
+	) {
 		return target
 	}
 
@@ -39,7 +49,9 @@ func (step nativeStep) dbProxyTarget() string {
 
 // kubeDatabaseForward selects the pod that serves a database and returns
 // the port-forward command from port to its realPort, 5432 by default.
-func (step nativeStep) kubeDatabaseForward(target, instance, port, realPort string) (process.Command, error) {
+func (step nativeStep) kubeDatabaseForward(
+	target, instance, port, realPort string,
+) (process.Command, error) {
 	local, err := workload.ParseTCPPort(port)
 
 	if err != nil {
@@ -60,7 +72,12 @@ func (step nativeStep) kubeDatabaseForward(target, instance, port, realPort stri
 
 	project.target = target
 
-	return project.databaseForward(step.ctx, instance, local+":"+remote, portForwardBindAddress(step.getenv))
+	return project.databaseForward(
+		step.ctx,
+		instance,
+		local+":"+remote,
+		portForwardBindAddress(step.getenv),
+	)
 }
 
 // projectDatabaseForward is the port-forward to the database of the
@@ -70,7 +87,12 @@ func (step nativeStep) projectDatabaseForward(port string) (process.Command, err
 		return process.Command{}, err
 	}
 
-	return step.kubeDatabaseForward(step.dbProxyTarget(), step.getenv("database_instance"), port, step.getenv("database_real_port"))
+	return step.kubeDatabaseForward(
+		step.dbProxyTarget(),
+		step.getenv("database_instance"),
+		port,
+		step.getenv("database_real_port"),
+	)
 }
 
 // announceDBProxy prints the connection details of a database proxy in the
@@ -173,7 +195,9 @@ func (step nativeStep) deleteProxyCredentials() error {
 
 // zoneDatabaseForward is the port-forward to a database of a zone, or false
 // with a warning when the database cannot be forwarded.
-func (step nativeStep) zoneDatabaseForward(target, instance, port, realPort string) (process.Command, bool) {
+func (step nativeStep) zoneDatabaseForward(
+	target, instance, port, realPort string,
+) (process.Command, bool) {
 	kind := "container"
 
 	if !step.isTargetOfType(target, "container") {

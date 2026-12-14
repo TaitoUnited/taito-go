@@ -11,9 +11,18 @@ import (
 func testRoles(dialect string) Roles {
 	return Roles{
 		Dialect: dialect,
-		Admin:   Connection{Host: "db", Port: "5432", Name: "shop", Credentials: Credentials{User: "admin", Password: "admin-secret"}},
-		Manager: Credentials{User: "shop", Password: "mgr'secret\\"}, Application: Credentials{User: "shop_app", Password: "app-secret"},
-		Viewer: Credentials{User: "shop_viewer", Password: "viewer-secret"},
+		Admin: Connection{
+			Host:        "db",
+			Port:        "5432",
+			Name:        "shop",
+			Credentials: Credentials{User: "admin", Password: "admin-secret"},
+		},
+		Manager: Credentials{
+			User:     "shop",
+			Password: "mgr'secret\\",
+		},
+		Application: Credentials{User: "shop_app", Password: "app-secret"},
+		Viewer:      Credentials{User: "shop_viewer", Password: "viewer-secret"},
 	}
 }
 
@@ -37,7 +46,8 @@ func TestRolesCreateThePostgresUsers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := command.String(); !strings.Contains(got, "psql -h db -p 5432 -d postgres -U admin") || strings.Contains(got, "secret") {
+	if got := command.String(); !strings.Contains(got, "psql -h db -p 5432 -d postgres -U admin") ||
+		strings.Contains(got, "secret") {
 		t.Errorf("command: %s", got)
 	}
 
@@ -69,7 +79,10 @@ func TestRolesCreateThePostgresUsers(t *testing.T) {
 	// derives its verifier.
 	roles.Application.Password = "äpp-secret"
 
-	if command, err = roles.Users(true); err != nil || !strings.Contains(input(t, command), `PASSWORD E'äpp-secret' CONNECTION LIMIT 40;`) {
+	if command, err = roles.Users(
+		true,
+	); err != nil ||
+		!strings.Contains(input(t, command), `PASSWORD E'äpp-secret' CONNECTION LIMIT 40;`) {
 		t.Errorf("a password that is not ASCII: %v", err)
 	}
 
@@ -136,7 +149,9 @@ func TestRolesCreateThePostgresDatabase(t *testing.T) {
 	// Only the manager is required, and the administrator is the master.
 	roles = Roles{Dialect: "postgres", Admin: roles.Admin, Manager: roles.Manager}
 
-	if command, err = roles.Create(); err != nil || !strings.Contains(command.String(), `TO "admin", "shop"`) || strings.Contains(command.String(), "shop_app") {
+	if command, err = roles.Create(); err != nil ||
+		!strings.Contains(command.String(), `TO "admin", "shop"`) ||
+		strings.Contains(command.String(), "shop_app") {
 		t.Errorf("manager only: %v: %s", err, command.String())
 	}
 }
@@ -172,7 +187,8 @@ func TestRolesCreateTheMySQLUsersAndDatabase(t *testing.T) {
 	want := "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'; CREATE DATABASE `my_shop`; GRANT ALL PRIVILEGES ON `my\\_shop`.* TO 'shop'@'%'; " +
 		"GRANT ALL PRIVILEGES ON `my\\_shop`.* TO 'shop_app'@'%'; GRANT SELECT ON `my\\_shop`.* TO 'shop_viewer'@'%'"
 
-	if got := create.Arguments[len(create.Arguments)-1]; got != want || !strings.Contains(create.String(), "-D mysql -u admin") {
+	if got := create.Arguments[len(create.Arguments)-1]; got != want ||
+		!strings.Contains(create.String(), "-D mysql -u admin") {
 		t.Errorf("create: %s", create.String())
 	}
 }
@@ -203,8 +219,12 @@ func TestRolesGrantOnAnExistingDatabase(t *testing.T) {
 
 	roles = testRoles("mysql")
 
-	if command, err = roles.Grants(); err != nil || strings.Contains(command.String(), "CREATE DATABASE") ||
-		!strings.Contains(command.Arguments[len(command.Arguments)-1], "GRANT SELECT ON `shop`.* TO 'shop_viewer'@'%'") {
+	if command, err = roles.Grants(); err != nil ||
+		strings.Contains(command.String(), "CREATE DATABASE") ||
+		!strings.Contains(
+			command.Arguments[len(command.Arguments)-1],
+			"GRANT SELECT ON `shop`.* TO 'shop_viewer'@'%'",
+		) {
 		t.Errorf("MySQL grants: %v: %s", err, command.String())
 	}
 }
@@ -215,7 +235,11 @@ func TestRolesRequireTheConfiguredPasswordLength(t *testing.T) {
 
 	_, err := roles.Users(true)
 
-	if err == nil || !strings.Contains(err.Error(), `the password of database user "shop" has 11 characters; give it at least 20`) {
+	if err == nil ||
+		!strings.Contains(
+			err.Error(),
+			`the password of database user "shop" has 11 characters; give it at least 20`,
+		) {
 		t.Fatalf("short password: %v", err)
 	}
 
@@ -247,7 +271,10 @@ func TestRolesMatchTheMySQLProvisioning(t *testing.T) {
 	roles := testRoles("mysql")
 	roles.Manager.Password = "manager-password-of-20'\\"
 	provision := MySQLProvision{
-		Connection: roles.Admin, Manager: roles.Manager, Application: roles.Application, Viewer: roles.Viewer,
+		Connection:  roles.Admin,
+		Manager:     roles.Manager,
+		Application: roles.Application,
+		Viewer:      roles.Viewer,
 	}
 	users, err := roles.Users(true)
 
@@ -261,12 +288,24 @@ func TestRolesMatchTheMySQLProvisioning(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	provisioned := provision.defaultSQL(roles.managed(), "create-users") + provision.defaultSQL(roles.managed(), "create")
+	provisioned := provision.defaultSQL(
+		roles.managed(),
+		"create-users",
+	) + provision.defaultSQL(
+		roles.managed(),
+		"create",
+	)
 	statements := strings.Split(input(t, users), "\n")
-	statements = append(statements, strings.Split(create.Arguments[len(create.Arguments)-1], "; ")...)
+	statements = append(
+		statements,
+		strings.Split(create.Arguments[len(create.Arguments)-1], "; ")...)
 
 	for _, statement := range statements {
-		if statement = strings.TrimSuffix(statement, ";"); statement != "" && !strings.Contains(provisioned, statement+";\n") {
+		if statement = strings.TrimSuffix(
+			statement,
+			";",
+		); statement != "" &&
+			!strings.Contains(provisioned, statement+";\n") {
 			t.Errorf("the provisioning lacks %q:\n%s", statement, provisioned)
 		}
 	}
@@ -306,7 +345,8 @@ func TestRolesQuoteTheNamesOfAPatternEnvironment(t *testing.T) {
 	// A MySQL database name cannot have a dot, which MySQL reads as a path.
 	roles.Dialect = "mysql"
 
-	if _, err := roles.Create(); err == nil || !strings.Contains(err.Error(), `invalid MySQL database name "shop_pr-a.b-c9"`) {
+	if _, err := roles.Create(); err == nil ||
+		!strings.Contains(err.Error(), `invalid MySQL database name "shop_pr-a.b-c9"`) {
 		t.Errorf("mysql: %v", err)
 	}
 }

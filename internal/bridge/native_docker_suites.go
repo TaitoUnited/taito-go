@@ -20,7 +20,9 @@ import (
 // file when that defines the test container. The arguments filter the
 // suites and the tests.
 func (step nativeStep) dockerTest() error {
-	if err := step.require("taito_project", "taito_env", "taito_target_env", "taito_vc_repository", "taito_target"); err != nil {
+	if err := step.require(
+		"taito_project", "taito_env", "taito_target_env", "taito_vc_repository", "taito_target",
+	); err != nil {
 		return err
 	}
 
@@ -29,7 +31,13 @@ func (step nativeStep) dockerTest() error {
 		return nil
 	}
 
-	dir, env, project := step.getenv("taito_target"), step.getenv("taito_env"), step.getenv("taito_project")
+	dir, env, project := step.getenv(
+		"taito_target",
+	), step.getenv(
+		"taito_env",
+	), step.getenv(
+		"taito_project",
+	)
 	executable := ""
 
 	switch {
@@ -53,14 +61,26 @@ func (step nativeStep) dockerTest() error {
 
 	if step.getenv("ci_exec_test_init") == "true" {
 		// taito_options are options, so their words stay separate.
-		initCommand = strings.Join(slices.Concat([]string{"taito_skip_override=false", process.Quote(commandName())}, strings.Fields(step.getenv("taito_options")),
-			[]string{process.Quote("init:" + env), "--clean"}), " ")
+		initCommand = strings.Join(
+			slices.Concat(
+				[]string{"taito_skip_override=false", process.Quote(commandName())},
+				strings.Fields(step.getenv("taito_options")),
+				[]string{process.Quote("init:" + env), "--clean"},
+			),
+			" ",
+		)
 	}
 
 	variables := slices.Concat(step.testVariables("test_all_"), step.testVariables("test_"+dir+"_"))
 	options := process.QuoteArgs([]string{
-		"-e", "taito_running_tests=true", "-e", "taito_target_env=" + step.getenv("taito_target_env"),
-		"-e", "taito_env=" + env, "-e", "taito_mode=" + step.getenv("taito_mode"),
+		"-e",
+		"taito_running_tests=true",
+		"-e",
+		"taito_target_env=" + step.getenv("taito_target_env"),
+		"-e",
+		"taito_env=" + env,
+		"-e",
+		"taito_mode=" + step.getenv("taito_mode"),
 	})
 	secrets := maskedTestValues(variables)
 
@@ -74,17 +94,28 @@ func (step nativeStep) dockerTest() error {
 		composeFile, suffix = "docker-compose-cicd.yaml", "-cicd"
 	}
 
-	if file := "docker-compose-cicd-" + step.getenv("taito_ci_provider") + ".yaml"; isFile("./" + file) {
+	if file := "docker-compose-cicd-" + step.getenv(
+		"taito_ci_provider",
+	) + ".yaml"; isFile(
+		"./" + file,
+	) {
 		composeFile = file
 	}
 
-	hostPath, composing, before := process.Quote(cmp.Or(step.getenv("DOCKER_HOST_PATH"), ".")), false, ""
+	hostPath, composing, before := process.Quote(
+		cmp.Or(step.getenv("DOCKER_HOST_PATH"), "."),
+	), false, ""
 	// test runs the suite with the test filter, which is left out when empty.
 	test := func(suite string) string {
 		return process.QuoteArgs(slices.Concat([]string{executable, suite}, testFilter))
 	}
 	command := func(suite string) string {
-		return "export " + podLine(step.service(), "") + " && docker exec " + options + " -it " + podName + " " + test(suite)
+		return "export " + podLine(
+			step.service(),
+			"",
+		) + " && docker exec " + options + " -it " + podName + " " + test(
+			suite,
+		)
 	}
 
 	if env != "local" {
@@ -101,7 +132,9 @@ func (step nativeStep) dockerTest() error {
 		}
 
 		before = "(docker image tag " + process.Quote(source) + " " + tested + " || (echo " +
-			process.Quote("ERROR: Container "+source+" must be built before tests can be run. HINT: "+commandName()+" start") + " >&2 && (exit 1))) && "
+			process.Quote(
+				"ERROR: Container "+source+" must be built before tests can be run. HINT: "+commandName()+" start",
+			) + " >&2 && (exit 1))) && "
 		definition, _ := os.ReadFile("./" + composeFile)
 
 		if composeFile != "" && strings.Contains(string(definition), container) {
@@ -120,13 +153,25 @@ func (step nativeStep) dockerTest() error {
 			}
 
 			command = func(suite string) string {
-				return "DOCKER_HOST_PATH=" + hostPath + " COMPOSE_PROJECT_NAME=" + process.Quote(step.getenv("COMPOSE_PROJECT_NAME")) +
-					" docker compose -f " + process.Quote("./"+composeFile) + " run --rm " + options + " " + process.Quote(container) + " sh -c " +
-					process.Quote("sleep 5 && "+test(suite))
+				return "DOCKER_HOST_PATH=" + hostPath + " COMPOSE_PROJECT_NAME=" + process.Quote(
+					step.getenv("COMPOSE_PROJECT_NAME"),
+				) +
+					" docker compose -f " + process.Quote(
+					"./"+composeFile,
+				) + " run --rm " + options + " " + process.Quote(
+					container,
+				) + " sh -c " +
+					process.Quote(
+						"sleep 5 && "+test(suite),
+					)
 			}
 		} else {
 			command = func(suite string) string {
-				return "docker run " + options + " --network=host -v \"$(pwd)\"/" + process.Quote(dir+":/"+dir) + " --entrypoint sh " + tested + " " + test(suite)
+				return "docker run " + options + " --network=host -v \"$(pwd)\"/" + process.Quote(
+					dir+":/"+dir,
+				) + " --entrypoint sh " + tested + " " + test(
+					suite,
+				)
 			}
 		}
 	}
@@ -158,14 +203,19 @@ func (step nativeStep) dockerTest() error {
 	commands := ""
 
 	for _, suite := range step.testSuites("./"+dir+"/test-suites", suiteFilter) {
-		commands += " && (echo && echo " + process.Quote("TEST "+dir+":"+env+" suite="+suite) + " && " + initCommand + " && " + command(suite) + ")"
+		commands += " && (echo && echo " + process.Quote(
+			"TEST "+dir+":"+env+" suite="+suite,
+		) + " && " + initCommand + " && " + command(
+			suite,
+		) + ")"
 	}
 
 	if composing {
 		// Stop all test containers started by docker-compose, also after
 		// a failure or an interrupt.
 		defer func() {
-			_ = step.cleanup().onHost("DOCKER_HOST_PATH=" + hostPath + " docker compose -f " + process.Quote("./"+composeFile) + " down || echo OK")
+			_ = step.cleanup().
+				onHost("DOCKER_HOST_PATH=" + hostPath + " docker compose -f " + process.Quote("./"+composeFile) + " down || echo OK")
 		}()
 	}
 
@@ -181,7 +231,14 @@ func (step nativeStep) dockerTest() error {
 
 	if step.verbose() {
 		shown := process.Command{Arguments: []string{before + commands}, Redact: secrets}.String()
-		step.println("--- ENV ---", "COMPOSE_PROJECT_NAME "+step.getenv("COMPOSE_PROJECT_NAME"), "", "--- EXECUTING ---", shown, "-----------------")
+		step.println(
+			"--- ENV ---",
+			"COMPOSE_PROJECT_NAME "+step.getenv("COMPOSE_PROJECT_NAME"),
+			"",
+			"--- EXECUTING ---",
+			shown,
+			"-----------------",
+		)
 	}
 
 	run := process.Bash(`taito::execute_on_host_fg "$1"`, before+commands)
@@ -197,7 +254,11 @@ func (step nativeStep) dockerTest() error {
 		}
 
 		if step.verbose() && composeFile != "" {
-			_ = step.onHost("echo --- ALL CONTAINER LOGS ---; docker compose -f " + process.Quote("./"+composeFile) + " logs")
+			_ = step.onHost(
+				"echo --- ALL CONTAINER LOGS ---; docker compose -f " + process.Quote(
+					"./"+composeFile,
+				) + " logs",
+			)
 		}
 
 		return ExitStatus(1)
@@ -266,7 +327,11 @@ func maskedTestValues(options []string) []string {
 	var values []string
 
 	for _, option := range options {
-		if name, value, ok := strings.Cut(option, "="); ok && value != "" && process.SecretName(name) {
+		if name, value, ok := strings.Cut(
+			option,
+			"=",
+		); ok && value != "" &&
+			process.SecretName(name) {
 			values = append(values, value)
 		}
 	}
@@ -283,7 +348,11 @@ func (step nativeStep) testVariables(prefix string) []string {
 	slices.Sort(entries)
 
 	for _, entry := range entries {
-		if rest, ok := strings.CutPrefix(entry, prefix); ok && !strings.Contains(entry, "npm_package_scripts") {
+		if rest, ok := strings.CutPrefix(
+			entry,
+			prefix,
+		); ok &&
+			!strings.Contains(entry, "npm_package_scripts") {
 			variables = append(variables, rest)
 		}
 	}
@@ -312,7 +381,11 @@ func (step nativeStep) ciComposeFile(file, definition string) (string, error) {
 	// Compose resolves relative paths from the directory of the file.
 	copied := ".taito-ci-" + file
 
-	return copied, os.WriteFile(copied, []byte(taitoUser.ReplaceAllLiteralString(definition, "    user: "+user)), 0o644)
+	return copied, os.WriteFile(
+		copied,
+		[]byte(taitoUser.ReplaceAllLiteralString(definition, "    user: "+user)),
+		0o644,
+	)
 }
 
 // taitoUser matches the taito user of a Compose service.
@@ -351,7 +424,10 @@ func (step nativeStep) testSuites(file, filter string) []string {
 	}
 
 	step.println("")
-	step.note("WARNING: No suite found with filter: "+filter, "Running the default test suite: "+suite)
+	step.note(
+		"WARNING: No suite found with filter: "+filter,
+		"Running the default test suite: "+suite,
+	)
 	step.println("")
 
 	return suites

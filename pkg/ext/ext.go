@@ -204,13 +204,22 @@ func (invocation *Invocation) LookupSecret(name string) (Secret, error) {
 // ErrSecretNotFetched error.
 func (secret Secret) Value() (string, error) {
 	if secret.Variable == "" {
-		return "", fmt.Errorf("the step does not get secret %q: add VARIABLE=%s to its secretEnv", secret.Name, secret.Name)
+		return "", fmt.Errorf(
+			"the step does not get secret %q: add VARIABLE=%s to its secretEnv",
+			secret.Name,
+			secret.Name,
+		)
 	}
 
 	value, ok := os.LookupEnv(secret.Variable)
 
 	if !ok {
-		return "", fmt.Errorf("%w: the command did not fetch secret %q, so %s is not set", ErrSecretNotFetched, secret.Name, secret.Variable)
+		return "", fmt.Errorf(
+			"%w: the command did not fetch secret %q, so %s is not set",
+			ErrSecretNotFetched,
+			secret.Name,
+			secret.Variable,
+		)
 	}
 
 	return value, nil
@@ -248,7 +257,9 @@ func (invocation *Invocation) LookupDatabase(target string) (Database, error) {
 		return invocation.Databases[0], nil
 	}
 
-	return Database{}, errors.New("give the database target: the project has no single default database")
+	return Database{}, errors.New(
+		"give the database target: the project has no single default database",
+	)
 }
 
 // Options are the global options of the command.
@@ -327,7 +338,11 @@ func LoadContext(path string) (*Invocation, error) {
 	}
 
 	if invocation.Protocol > ProtocolVersion {
-		return nil, fmt.Errorf("context protocol %d is newer than this SDK (%d)", invocation.Protocol, ProtocolVersion)
+		return nil, fmt.Errorf(
+			"context protocol %d is newer than this SDK (%d)",
+			invocation.Protocol,
+			ProtocolVersion,
+		)
 	}
 
 	return &invocation, nil

@@ -107,7 +107,13 @@ func (app *App) selectTools() error {
 	// The image is chosen once for a command: with {variant}, choosing it
 	// reads every environment of the project.
 	image := sync.OnceValues(app.toolsImage)
-	container := process.NewContainer(app.Runner, image, project, network, strings.Fields(os.Getenv(toolsOptionsVariable)))
+	container := process.NewContainer(
+		app.Runner,
+		image,
+		project,
+		network,
+		strings.Fields(os.Getenv(toolsOptionsVariable)),
+	)
 
 	// The image is checked, and pulled when missing, once for a command,
 	// before its first tool.
@@ -133,8 +139,15 @@ func (app *App) selectTools() error {
 			}
 
 			if _, err := lookPath("docker"); err != nil {
-				writeNote(app.Stderr, ui.Warn, "Docker is not installed, so the tools run from PATH and not in the tools image %s.\n"+
-					"Set %s=%s to silence this note.", image, toolsModeVariable, toolsOnHost)
+				writeNote(
+					app.Stderr,
+					ui.Warn,
+					"Docker is not installed, so the tools run from PATH and not in the tools image %s.\n"+
+						"Set %s=%s to silence this note.",
+					image,
+					toolsModeVariable,
+					toolsOnHost,
+				)
 
 				return false
 			}
@@ -157,14 +170,23 @@ func (app *App) ensureToolsImage(ctx context.Context, docker process.Runner, ima
 		return err
 	}
 
-	writeNote(app.Stderr, ui.Muted, "Pulling the tools image %s, which is not on this computer.", image)
+	writeNote(
+		app.Stderr,
+		ui.Muted,
+		"Pulling the tools image %s, which is not on this computer.",
+		image,
+	)
 
 	// The output shows, and its last line is the reason of a failure.
 	var output strings.Builder
 
 	pull := process.New("", "docker", "pull", image)
 	pull.Label = "tools image pull"
-	err = docker.Run(ctx, pull, process.IO{Stdout: app.Stderr, Stderr: io.MultiWriter(app.Stderr, &output)})
+	err = docker.Run(
+		ctx,
+		pull,
+		process.IO{Stdout: app.Stderr, Stderr: io.MultiWriter(app.Stderr, &output)},
+	)
 
 	if err == nil || process.IsInterrupted(ctx, err) {
 		return err
@@ -182,8 +204,14 @@ func (app *App) ensureToolsImage(ctx context.Context, docker process.Runner, ima
 // missingImageError tells that the tools image cannot be used, and what to
 // do instead.
 func missingImageError(image, reason string) error {
-	return fmt.Errorf("tools image %q is not available: %s; set %s or tools.image to another image, or %s=%s to use the tools on PATH",
-		image, reason, toolsImageVariable, toolsModeVariable, toolsOnHost)
+	return fmt.Errorf(
+		"tools image %q is not available: %s; set %s or tools.image to another image, or %s=%s to use the tools on PATH",
+		image,
+		reason,
+		toolsImageVariable,
+		toolsModeVariable,
+		toolsOnHost,
+	)
 }
 
 // toolsImagePresent reports whether Docker has image, without pulling it.
@@ -206,7 +234,11 @@ func toolsImagePresent(ctx context.Context, docker process.Runner, image string)
 // toolsNetwork returns the Docker network of the tool containers:
 // TAITO_TOOLS_NETWORK, or the host network where it reaches the host.
 func (app *App) toolsNetwork(docker process.Runner) string {
-	if network := cmp.Or(os.Getenv(toolsNetworkVariable), app.settings.Tools.Network); network != "" && network != "auto" {
+	if network := cmp.Or(
+		os.Getenv(toolsNetworkVariable),
+		app.settings.Tools.Network,
+	); network != "" &&
+		network != "auto" {
 		return network
 	}
 
@@ -234,9 +266,16 @@ func (app *App) toolsNetwork(docker process.Runner) string {
 	if reaches {
 		network = process.HostNetwork
 	} else {
-		writeNote(app.Stderr, ui.Warn, "tool containers cannot use the network of this computer, so they reach its local ports as %s.\n"+
-			"A cluster or a server that accepts only the name localhost stays out of reach. With Docker Desktop, enable host\n"+
-			"networking in Settings > Resources > Network. Set %s=%s to silence this note.", process.HostAlias, toolsNetworkVariable, bridgeNetwork)
+		writeNote(
+			app.Stderr,
+			ui.Warn,
+			"tool containers cannot use the network of this computer, so they reach its local ports as %s.\n"+
+				"A cluster or a server that accepts only the name localhost stays out of reach. With Docker Desktop, enable host\n"+
+				"networking in Settings > Resources > Network. Set %s=%s to silence this note.",
+			process.HostAlias,
+			toolsNetworkVariable,
+			bridgeNetwork,
+		)
 	}
 
 	cache.write(network)
@@ -274,8 +313,20 @@ func hostNetworkReachesHost(docker process.Runner, image string) (reaches, check
 
 	defer cancel()
 
-	probe := process.New("", "docker", "run", "--rm", "--network", process.HostNetwork, "--pull=never", "--entrypoint", "bash", image,
-		"-c", "exec 3<>/dev/tcp/127.0.0.1/"+port)
+	probe := process.New(
+		"",
+		"docker",
+		"run",
+		"--rm",
+		"--network",
+		process.HostNetwork,
+		"--pull=never",
+		"--entrypoint",
+		"bash",
+		image,
+		"-c",
+		"exec 3<>/dev/tcp/127.0.0.1/"+port,
+	)
 	probe.Label = "tools network check"
 
 	_, err = docker.Output(ctx, probe, io.Discard)
@@ -447,13 +498,21 @@ func (app *App) chooseToolsImage() (toolsImageChoice, error) {
 	case os.Getenv(toolsImageVariable) != "":
 		choice = toolsImageChoice{Image: os.Getenv(toolsImageVariable), Source: toolsImageVariable}
 	case configErr == nil && config.Tools != nil && config.Tools.Image != "":
-		choice = toolsImageChoice{Image: config.Tools.Image, Source: "tools.image of " + project.ConfigName}
+		choice = toolsImageChoice{
+			Image:  config.Tools.Image,
+			Source: "tools.image of " + project.ConfigName,
+		}
 	case app.settings.Tools.Image != "":
-		choice = toolsImageChoice{Image: app.settings.Tools.Image, Source: "tools.image of the user settings"}
+		choice = toolsImageChoice{
+			Image:  app.settings.Tools.Image,
+			Source: "tools.image of the user settings",
+		}
 	case defaultToolsImage() != "":
 		choice = toolsImageChoice{Image: defaultToolsImage(), Source: "the image of this release"}
 	default:
-		return choice, errors.New("container mode needs a tools image: set tools.image in taito.yaml or " + toolsImageVariable)
+		return choice, errors.New(
+			"container mode needs a tools image: set tools.image in taito.yaml or " + toolsImageVariable,
+		)
 	}
 
 	if !strings.Contains(choice.Image, variantPlaceholder) {
@@ -500,7 +559,11 @@ func cloudsReason(uses []project.CloudUse) string {
 	parts := make([]string, len(uses))
 
 	for index, use := range uses {
-		parts[index] = fmt.Sprintf("%s in %s", project.CloudNames[use.Cloud], strings.Join(use.Settings, ", "))
+		parts[index] = fmt.Sprintf(
+			"%s in %s",
+			project.CloudNames[use.Cloud],
+			strings.Join(use.Settings, ", "),
+		)
 	}
 
 	return "the project uses " + strings.Join(parts, "; ")

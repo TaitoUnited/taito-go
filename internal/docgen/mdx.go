@@ -17,14 +17,30 @@ const SiteBase = "/"
 type page struct{ strings.Builder }
 
 func (p *page) frontMatter(title, description string, order int) {
-	fmt.Fprintf(p, "---\ntitle: %s\ndescription: %s\nsidebar:\n  order: %d\n---\n\n%s", strconv.Quote(title), strconv.Quote(description), order, generatedNotice)
+	fmt.Fprintf(
+		p,
+		"---\ntitle: %s\ndescription: %s\nsidebar:\n  order: %d\n---\n\n%s",
+		strconv.Quote(title),
+		strconv.Quote(description),
+		order,
+		generatedNotice,
+	)
 }
 
 // frontMatterLabel writes front matter with a sidebar label that differs
 // from the title.
 func (p *page) frontMatterLabel(title, description, label string, order int) {
-	fmt.Fprintf(p, "---\ntitle: %s\ndescription: %s\nsidebar:\n  label: %s\n  order: %d\n---\n\n%s",
-		strconv.Quote(title), strconv.Quote(description), strconv.Quote(label), order, generatedNotice)
+	fmt.Fprintf(
+		p,
+		"---\ntitle: %s\ndescription: %s\nsidebar:\n  label: %s\n  order: %d\n---\n\n%s",
+		strconv.Quote(
+			title,
+		),
+		strconv.Quote(description),
+		strconv.Quote(label),
+		order,
+		generatedNotice,
+	)
 }
 
 // markdown writes text, which is Markdown already, as a paragraph.
@@ -110,7 +126,22 @@ func inline(text string) string {
 	return strings.Join(parts, "`")
 }
 
-var escaper = strings.NewReplacer(`\`, `\\`, "{", `\{`, "}", `\}`, "<", `\<`, ">", `\>`, "*", `\*`, "_", `\_`)
+var escaper = strings.NewReplacer(
+	`\`,
+	`\\`,
+	"{",
+	`\{`,
+	"}",
+	`\}`,
+	"<",
+	`\<`,
+	">",
+	`\>`,
+	"*",
+	`\*`,
+	"_",
+	`\_`,
+)
 
 // cell escapes text for a table cell: inline, on one line, without
 // unescaped pipes.

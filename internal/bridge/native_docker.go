@@ -21,19 +21,44 @@ func dockerSteps() []commandStep {
 	built := ofType("container", "function", "static_content")
 
 	return []commandStep{
-		newStep("artifact-build", "docker", "image.build", 50, "Build the images of the target", func(step nativeStep) error {
-			return step.dockerBuild(step.dockerArgs(step.getenv("taito_docker_new_params") == "true", false))
-		}).when(built),
-		newStep("artifact-load", "docker", "images.load", 50, "Load the images that artifact build saved", (nativeStep).dockerLoad).when(built),
-		newStep("artifact-prepare", "docker", "image.prepare", 50, "Build and push the images, and package functions and static content",
+		newStep(
+			"artifact-build",
+			"docker",
+			"image.build",
+			50,
+			"Build the images of the target",
+			func(step nativeStep) error {
+				return step.dockerBuild(
+					step.dockerArgs(step.getenv("taito_docker_new_params") == "true", false),
+				)
+			},
+		).when(built),
+		newStep("artifact-load", "docker", "images.load", 50,
+			"Load the images that artifact build saved", (nativeStep).dockerLoad).when(built),
+		newStep("artifact-prepare", "docker", "image.prepare", 50,
+			"Build and push the images, and package functions and static content",
 			(nativeStep).dockerPrepare).when(built),
-		newStep("artifact-push", "docker", "image.push", 50, "Push the images of the target", func(step nativeStep) error {
-			return step.dockerPush(step.dockerArgs(step.getenv("taito_docker_new_params") == "true", true))
-		}).when(built),
-		newStep("artifact-release", "docker", "image.release", 50, "Push the tested image of the target with its final tag",
+		newStep(
+			"artifact-push",
+			"docker",
+			"image.push",
+			50,
+			"Push the images of the target",
+			func(step nativeStep) error {
+				return step.dockerPush(
+					step.dockerArgs(step.getenv("taito_docker_new_params") == "true", true),
+				)
+			},
+		).when(built),
+		newStep("artifact-release", "docker", "image.release", 50,
+			"Push the tested image of the target with its final tag",
 			(nativeStep).dockerRelease).when(built),
-		newStep("build-prepare", "docker", "registry.login", 5, "Reset the registry login when running CI/CD locally", (nativeStep).dockerRegistryLogin),
-		newStep("util-test", "docker", "tests.run", 50, "Run the test suites of the target in a container", (nativeStep).dockerTest).when(built),
+		newStep("build-prepare", "docker", "registry.login", 5,
+			"Reset the registry login when running CI/CD locally",
+			(nativeStep).dockerRegistryLogin),
+		newStep("util-test", "docker", "tests.run", 50,
+			"Run the test suites of the target in a container",
+			(nativeStep).dockerTest).when(built),
 	}
 }
 
@@ -59,11 +84,31 @@ func (step nativeStep) dockerArgs(newParams, push bool) dockerArgs {
 
 	switch {
 	case newParams:
-		args.stage, args.save, args.context, args.serviceDir, args.dockerfile, args.imagePath = arg(1), arg(2) == "true", arg(3), arg(4), arg(5), arg(6)
+		args.stage, args.save, args.context, args.serviceDir, args.dockerfile, args.imagePath = arg(
+			1,
+		), arg(
+			2,
+		) == "true", arg(
+			3,
+		), arg(
+			4,
+		), arg(
+			5,
+		), arg(
+			6,
+		)
 	case push:
 		args.imagePath = arg(1)
 	default:
-		args.context, args.serviceDir, args.dockerfile, args.imagePath = arg(1), arg(2), arg(3), arg(4)
+		args.context, args.serviceDir, args.dockerfile, args.imagePath = arg(
+			1,
+		), arg(
+			2,
+		), arg(
+			3,
+		), arg(
+			4,
+		)
 	}
 
 	return args
@@ -101,9 +146,15 @@ func (step nativeStep) dockerJob(args dockerArgs) dockerJob {
 	tagged := prefix + ":" + args.tag
 
 	return dockerJob{nativeStep: step, dockerArgs: args, name: name, dockerImages: dockerImages{
-		prefix: prefix, image: tagged, untested: tagged + "-untested", latest: prefix + ":latest",
-		builder: prefix + "-builder:latest", builderTagged: prefix + "-builder:" + args.tag,
-		builderLocal: local + "builder:latest", builderLocalTagged: local + "builder:" + args.tag, tester: local + "tester:latest",
+		prefix:             prefix,
+		image:              tagged,
+		untested:           tagged + "-untested",
+		latest:             prefix + ":latest",
+		builder:            prefix + "-builder:latest",
+		builderTagged:      prefix + "-builder:" + args.tag,
+		builderLocal:       local + "builder:latest",
+		builderLocalTagged: local + "builder:" + args.tag,
+		tester:             local + "tester:latest",
 	}}
 }
 
@@ -115,7 +166,9 @@ func (job dockerJob) withBakeMode() (dockerJob, error) {
 	case "bake":
 		job.bake = true
 	default:
-		return job, job.fail("Unknown taito_docker_build_mode '" + mode + "'. Use 'two-step' or 'bake'.")
+		return job, job.fail(
+			"Unknown taito_docker_build_mode '" + mode + "'. Use 'two-step' or 'bake'.",
+		)
 	}
 
 	return job, nil
@@ -184,7 +237,9 @@ func (step nativeStep) dockerPrepare() error {
 		return nil
 	}
 
-	if (step.targetOfType("container") || step.getenv("taito_ci_cache_all_targets_with_docker") == "true") &&
+	cacheAll := step.getenv("taito_ci_cache_all_targets_with_docker") == "true"
+
+	if (step.targetOfType("container") || cacheAll) &&
 		(!step.ci() || step.getenv("taito_ci_no_env") != "true") {
 		if err := step.dockerPush(args); err != nil {
 			return err
@@ -237,7 +292,9 @@ func (step nativeStep) skippedBuild(args dockerArgs) string {
 // dockerBuild builds the builder and runtime images of the target. When the images of the tag already exist in the registry,
 // or CI/CD does not build, it pulls them instead.
 func (step nativeStep) dockerBuild(args dockerArgs) error {
-	if err := step.require("taito_project", "taito_container_registry", "taito_target_env", "taito_target"); err != nil {
+	if err := step.require(
+		"taito_project", "taito_container_registry", "taito_target_env", "taito_target",
+	); err != nil {
 		return err
 	}
 
@@ -308,11 +365,23 @@ func (job dockerJob) buildImages() error {
 	}
 
 	build := image.InlineBuild{
-		Context: job.context, Dockerfile: job.serviceDir + "/" + job.dockerfile, RuntimeStage: job.stage,
-		Name: job.name, ImageTag: job.tag, StaticAssets: job.getenv("taito_static_assets_location"),
-		BuilderTags: []string{job.builder, job.builderTagged, job.builderLocal, job.builderLocalTagged, job.tester},
+		Context:      job.context,
+		Dockerfile:   job.serviceDir + "/" + job.dockerfile,
+		RuntimeStage: job.stage,
+		Name:         job.name,
+		ImageTag:     job.tag,
+		StaticAssets: job.getenv("taito_static_assets_location"),
+		BuilderTags: []string{
+			job.builder,
+			job.builderTagged,
+			job.builderLocal,
+			job.builderLocalTagged,
+			job.tester,
+		},
 		RuntimeTags: []string{job.image, job.untested, job.latest},
-		Inherited:   job.variables(), Runner: job.runner, Streams: job.streams,
+		Inherited:   job.variables(),
+		Runner:      job.runner,
+		Streams:     job.streams,
 	}
 
 	if job.getenv("taito_ci_pull_docker_cache") != "false" {
@@ -326,7 +395,10 @@ func (job dockerJob) buildImages() error {
 // artifact load and release.
 func (job dockerJob) saveImages() error {
 	// TODO: rename tester -> builder everywhere (also bitbucket cicd scripts)
-	archives := [][2]string{{job.name + "-tester.docker", job.tester}, {job.name + ".docker", job.image}}
+	archives := [][2]string{
+		{job.name + "-tester.docker", job.tester},
+		{job.name + ".docker", job.image},
+	}
 
 	for _, saved := range archives {
 		if err := job.docker("save", "--output", saved[0], saved[1]); err != nil {
@@ -423,12 +495,15 @@ func (step nativeStep) dockerLoad() error {
 func (step nativeStep) dockerRegistryLogin() error {
 	registry, _, _ := strings.Cut(step.getenv("taito_container_registry"), "/")
 
-	if !strings.HasPrefix(step.getenv("taito_command_root_context"), "ci-run") || registry == "" || registry == "local" ||
+	if !strings.HasPrefix(step.getenv("taito_command_root_context"), "ci-run") || registry == "" ||
+		registry == "local" ||
 		!step.confirmed("Reset docker login credentials for "+registry, defaultNo) {
 		return nil
 	}
 
-	step.println("NOTE: In most cases you should use a limited access token instead of your real password.")
+	step.println(
+		"NOTE: In most cases you should use a limited access token instead of your real password.",
+	)
 
 	// Logging out of a registry without credentials fails harmlessly.
 	if _, err := step.dockerTolerant("logout", registry); err != nil {

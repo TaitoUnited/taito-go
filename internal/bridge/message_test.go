@@ -28,7 +28,12 @@ func TestWriteLineStylesMessagesOnlyInATerminal(t *testing.T) {
 		}
 
 		if test.styled != "" && styled.String() != test.styled {
-			t.Errorf("writeLine(%q) in a terminal = %q, want %q", test.line, styled.String(), test.styled)
+			t.Errorf(
+				"writeLine(%q) in a terminal = %q, want %q",
+				test.line,
+				styled.String(),
+				test.styled,
+			)
 		}
 	}
 }

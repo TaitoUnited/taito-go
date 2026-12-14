@@ -40,7 +40,10 @@ func (plan chainPlan) full() ([]string, error) {
 // plugin directory, whose plugins can also have steps implemented in Go.
 // Go steps appear in the chain by reference, handler files by path.
 // manifests are the plugins of taito.yaml that apply to environment.
-func discoverChain(command, environment string, plugins, roots, manifests []string) (chainPlan, error) {
+func discoverChain(
+	command, environment string,
+	plugins, roots, manifests []string,
+) (chainPlan, error) {
 	var plan chainPlan
 
 	enabled, err := enabledPlugins(environment, plugins, roots)
@@ -127,7 +130,11 @@ func (plugin enabledPlugin) manifest() (*extension.Manifest, error) {
 // or taito_extensions enables, and not plugins: of taito.yaml as well,
 // although it requires settings, which only taito.yaml can give. It returns
 // an empty string for other plugins.
-func missingSettings(plugin enabledPlugin, manifest *extension.Manifest, manifests []string) string {
+func missingSettings(
+	plugin enabledPlugin,
+	manifest *extension.Manifest,
+	manifests []string,
+) string {
 	if plugin.file != "" || manifest == nil || slices.Contains(manifests, manifest.Path) {
 		return ""
 	}
@@ -146,8 +153,14 @@ func missingSettings(plugin enabledPlugin, manifest *extension.Manifest, manifes
 // plugins of taito_plugins, skipping manifests that these already enable.
 func withProjectPlugins(enabled []enabledPlugin, manifests []string) []enabledPlugin {
 	for _, path := range manifests {
-		if !slices.ContainsFunc(enabled, func(plugin enabledPlugin) bool { return plugin.manifestFile() == path }) {
-			enabled = append(enabled, enabledPlugin{name: filepath.Base(filepath.Dir(path)), file: path})
+		if !slices.ContainsFunc(
+			enabled,
+			func(plugin enabledPlugin) bool { return plugin.manifestFile() == path },
+		) {
+			enabled = append(
+				enabled,
+				enabledPlugin{name: filepath.Base(filepath.Dir(path)), file: path},
+			)
 		}
 	}
 
@@ -199,7 +212,10 @@ func enabledPlugins(environment string, plugins, roots []string) ([]enabledPlugi
 		}
 
 		isBuiltin := builtin != "" && directory != "" && directory == filepath.Join(builtin, name)
-		enabled = append(enabled, enabledPlugin{name: name, directory: directory, builtin: isBuiltin})
+		enabled = append(
+			enabled,
+			enabledPlugin{name: name, directory: directory, builtin: isBuiltin},
+		)
 	}
 
 	return enabled, nil
@@ -239,7 +255,10 @@ func workflowStages(command string, enabled []enabledPlugin) ([3][]planEntry, er
 			// A Go step replaces a handler file of the same name.
 			key := filepath.Join(plugin.directory, legacyFile(command, step))
 			stage := &stages[step.Phase.Rank()]
-			*stage = slices.DeleteFunc(*stage, func(entry planEntry) bool { return entry.Path == key })
+			*stage = slices.DeleteFunc(
+				*stage,
+				func(entry planEntry) bool { return entry.Path == key },
+			)
 			*stage = append(*stage, workflow.Go(step, key))
 		}
 	}
@@ -290,7 +309,8 @@ func discoverHandlers(directory, prefix string) ([]string, error) {
 	var handlers []string
 
 	for _, item := range items {
-		if item.IsDir() || !strings.HasPrefix(item.Name(), prefix) || len(item.Name()) != len(prefix)+2 {
+		if item.IsDir() || !strings.HasPrefix(item.Name(), prefix) ||
+			len(item.Name()) != len(prefix)+2 {
 			continue
 		}
 

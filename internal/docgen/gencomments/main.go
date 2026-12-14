@@ -85,7 +85,12 @@ func extract(directory string, comments map[string]string) error {
 			continue
 		}
 
-		file, err := parser.ParseFile(files, path, nil, parser.ParseComments|parser.SkipObjectResolution)
+		file, err := parser.ParseFile(
+			files,
+			path,
+			nil,
+			parser.ParseComments|parser.SkipObjectResolution,
+		)
 
 		if err != nil {
 			return err

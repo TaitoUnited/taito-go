@@ -20,19 +20,32 @@ func configReference() (map[string]string, error) {
 
 	var index page
 
-	index.frontMatterLabel("taito.yaml", "Every section and setting of taito.yaml, the project configuration of Taito CLI, with a complete example.", "Overview", 0)
-	index.paragraph("`taito.yaml` configures a project for Taito CLI: its environments, databases, secrets, images, deployments, " +
-		"tasks and links, and the plugins that extend Taito. Taito reads the nearest `taito.yaml` from the working directory up, " +
-		"so commands work from any subdirectory of the project.")
-	index.markdown("The base configuration, at the top level, usually describes local development. The `environments` section " +
-		"overrides it for remote environments such as `dev` and `prod`, which commands select with `--env`. Without `--env`, " +
-		"commands run in `local`: the base configuration with the overrides of `environments.local`, if it is defined. " +
-		"For a walkthrough, see [Write taito.yaml](" + SiteBase + "guides/configure/write-taito-yaml/).")
+	index.frontMatterLabel(
+		"taito.yaml",
+		"Every section and setting of taito.yaml, the project configuration of Taito CLI, with a complete example.",
+		"Overview",
+		0,
+	)
+	index.paragraph(
+		"`taito.yaml` configures a project for Taito CLI: its environments, databases, secrets, images, deployments, " +
+			"tasks and links, and the plugins that extend Taito. Taito reads the nearest `taito.yaml` from the working directory up, " +
+			"so commands work from any subdirectory of the project.",
+	)
+	index.markdown(
+		"The base configuration, at the top level, usually describes local development. The `environments` section " +
+			"overrides it for remote environments such as `dev` and `prod`, which commands select with `--env`. Without `--env`, " +
+			"commands run in `local`: the base configuration with the overrides of `environments.local`, if it is defined. " +
+			"For a walkthrough, see [Write taito.yaml](" + SiteBase + "guides/configure/write-taito-yaml/).",
+	)
 	index.heading("Editor support")
-	index.paragraph("Editors that use the YAML language server, such as VS Code with the YAML extension, check and complete " +
-		"`taito.yaml` with its JSON Schema when the file starts with this comment:")
+	index.paragraph(
+		"Editors that use the YAML language server, such as VS Code with the YAML extension, check and complete " +
+			"`taito.yaml` with its JSON Schema when the file starts with this comment:",
+	)
 	index.code("yaml", "# yaml-language-server: $schema="+SchemaBase+"taito.schema.json")
-	index.paragraph("Run `" + rootName + " config validate` to check the file and every environment from the command line.")
+	index.paragraph(
+		"Run `" + rootName + " config validate` to check the file and every environment from the command line.",
+	)
 	index.heading("Sections")
 
 	var rows [][]string
@@ -45,7 +58,13 @@ func configReference() (map[string]string, error) {
 			description = firstSentence(describe(section))
 		}
 
-		rows = append(rows, []string{fmt.Sprintf("[`%s`](%sreference/config/%s/)", section.name, SiteBase, file), cell(description)})
+		rows = append(
+			rows,
+			[]string{
+				fmt.Sprintf("[`%s`](%sreference/config/%s/)", section.name, SiteBase, file),
+				cell(description),
+			},
+		)
 
 		content, err := sectionPage(section, order+10)
 
@@ -60,7 +79,9 @@ func configReference() (map[string]string, error) {
 	index.heading("Validation")
 	index.bullets(rulesOf("project.config"))
 	index.heading("Example")
-	index.paragraph("A project with a local Docker Compose setup, and `dev` and `prod` environments on Google Cloud and Kubernetes:")
+	index.paragraph(
+		"A project with a local Docker Compose setup, and `dev` and `prod` environments on Google Cloud and Kubernetes:",
+	)
 	index.code("yaml", configExample)
 	index.related([]link{
 		{"Write taito.yaml", "guides/configure/write-taito-yaml/"},
@@ -127,12 +148,18 @@ func sectionPage(section field, order int) (string, error) {
 
 	switch {
 	case slices.Contains(project.RootOnly(), section.name):
-		p.paragraph("Only the base configuration sets `" + section.name + "`; environments cannot override it.")
+		p.paragraph(
+			"Only the base configuration sets `" + section.name + "`; environments cannot override it.",
+		)
 	case section.name == "plugins":
-		p.paragraph("Environments cannot change the list, but they can override the settings of a plugin; " +
-			"see [environments](" + SiteBase + "reference/config/environments/).")
+		p.paragraph(
+			"Environments cannot change the list, but they can override the settings of a plugin; " +
+				"see [environments](" + SiteBase + "reference/config/environments/).",
+		)
 	default:
-		p.paragraph("Environments can override the section; see [environments](" + SiteBase + "reference/config/environments/).")
+		p.paragraph(
+			"Environments can override the section; see [environments](" + SiteBase + "reference/config/environments/).",
+		)
 	}
 
 	writeTables(&p, section.name, section, true)
@@ -166,30 +193,68 @@ func environmentsPage(order int) string {
 
 	lede := firstSentence(environmentsDoc)
 	p.frontMatter("environments", lede, order)
-	p.paragraph(codify(strings.TrimSpace(strings.TrimPrefix(joinLines(environmentsDoc), lede)), nil))
+	p.paragraph(
+		codify(strings.TrimSpace(strings.TrimPrefix(joinLines(environmentsDoc), lede)), nil),
+	)
 	p.markdown(guide.intro)
-	p.paragraph("Commands select an environment with `--env`. Without it they run in `local`, which needs no entry: " +
-		"without one, `local` is the base configuration, which usually describes local development. " +
-		"`" + rootName + " config explain --env NAME` shows the result of the overrides.")
-	p.paragraph("A key that ends in `-*`, `.*` or `_*`, such as `pr-*`, is a pattern. `--env pr-123` selects the environment of that name " +
-		"if taito.yaml defines one, and otherwise the pattern that matches it: a name that starts with the part before the `*` " +
-		"and has at least one character more. A pattern never matches `local`, and two patterns may not match the same names.")
-	p.paragraph("String values, in every environment, in the base configuration and in defaults files, may use three variables: `" +
-		project.NameVariable + "`, the name of the environment, such as `pr-123`; in the settings of a pattern only, `" +
-		project.SuffixVariable + "`, the part that the `*` matched, such as `123`; and `" + project.ProjectVariable +
-		"`, the [`name`](" + SiteBase + "reference/config/name/) of the project. Write `$${env.` or `$${project.` for a literal `${env.` " +
-		"or `${project.`. Keys are never replaced. Validation checks the values after the variables are replaced; " +
-		"`" + rootName + " config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`, and warns when a 30-character " +
-		"name, such as `pr-` and 27 digits, breaks a limit, such as the 53 characters of a Helm release name.")
+	p.paragraph(
+		"Commands select an environment with `--env`. Without it they run in `local`, which needs no entry: " +
+			"without one, `local` is the base configuration, which usually describes local development. " +
+			"`" + rootName + " config explain --env NAME` shows the result of the overrides.",
+	)
+	p.paragraph(
+		"A key that ends in `-*`, `.*` or `_*`, such as `pr-*`, is a pattern. `--env pr-123` selects the environment of that name " +
+			"if taito.yaml defines one, and otherwise the pattern that matches it: a name that starts with the part before the `*` " +
+			"and has at least one character more. A pattern never matches `local`, and two patterns may not match the same names.",
+	)
+	p.paragraph(
+		"String values, in every environment, in the base configuration and in defaults files, may use three variables: `" +
+			project.NameVariable + "`, the name of the environment, such as `pr-123`; in the settings of a pattern only, `" +
+			project.SuffixVariable + "`, the part that the `*` matched, such as `123`; and `" + project.ProjectVariable +
+			"`, the [`name`](" + SiteBase + "reference/config/name/) of the project. Write `$${env.` or `$${project.` for a literal `${env.` " +
+			"or `${project.`. Keys are never replaced. Validation checks the values after the variables are replaced; " +
+			"`" + rootName + " config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`, and warns when a 30-character " +
+			"name, such as `pr-` and 27 digits, breaks a limit, such as the 53 characters of a Helm release name.",
+	)
 	p.heading("environments")
-	p.table(fieldHeader, [][]string{{"`environments`", "map of objects", "-", "-", cell("The settings of each environment, by environment name or pattern. Keys: " +
-		patternOf(project.ConfigType(), "environment").text + "; names: " + patternOf(project.ConfigType(), "name").text +
-		". An empty or null environment has no settings of its own.")}})
+	p.table(
+		fieldHeader,
+		[][]string{
+			{
+				"`environments`",
+				"map of objects",
+				"-",
+				"-",
+				cell("The settings of each environment, by environment name or pattern. Keys: " +
+					patternOf(
+						project.ConfigType(),
+						"environment",
+					).text + "; names: " + patternOf(project.ConfigType(), "name").text +
+					". An empty or null environment has no settings of its own."),
+			},
+		},
+	)
 	p.heading("environments.NAME")
-	p.paragraph("An environment takes every section of the base configuration except `" + strings.Join(project.RootOnly(), "`, `") +
-		"`, with the same fields; settings that the base configuration sets need not be repeated. `plugins` differs: it gives plugins settings by plugin name.")
-	p.table(fieldHeader, [][]string{{"`extends`", "string", "-", "-", cell(extendsDoc + " It names an environment, not a pattern; " +
-		"chains are allowed, cycles are not.")}})
+	p.paragraph(
+		"An environment takes every section of the base configuration except `" + strings.Join(
+			project.RootOnly(),
+			"`, `",
+		) +
+			"`, with the same fields; settings that the base configuration sets need not be repeated. `plugins` differs: it gives plugins settings by plugin name.",
+	)
+	p.table(
+		fieldHeader,
+		[][]string{
+			{
+				"`extends`",
+				"string",
+				"-",
+				"-",
+				cell(extendsDoc + " It names an environment, not a pattern; " +
+					"chains are allowed, cycles are not."),
+			},
+		},
+	)
 	p.heading("environments.NAME.plugins.NAME")
 	p.paragraph(environmentPluginsDoc)
 	p.table(fieldHeader, fieldRows(project.EnvironmentPluginType()))
@@ -284,7 +349,13 @@ func fieldRow(f field) []string {
 
 	description := strings.TrimSpace(codify(describe(f), nil) + " " + constraints(f))
 
-	return []string{codeCell(f.name), typeName(f.typ), required, defaultCell(f.rules.def), cell(description)}
+	return []string{
+		codeCell(f.name),
+		typeName(f.typ),
+		required,
+		defaultCell(f.rules.def),
+		cell(description),
+	}
 }
 
 // defaultCell describes a default value: a single word as code, such as
@@ -335,7 +406,9 @@ func plural(name string) string {
 	words := strings.Fields(name)
 
 	for index, word := range words {
-		if word == "string" || word == "object" || word == "integer" || word == "boolean" || word == "list" || word == "map" {
+		if word == "string" || word == "object" || word == "integer" || word == "boolean" ||
+			word == "list" ||
+			word == "map" {
 			words[index] += "s"
 		}
 
@@ -367,7 +440,8 @@ func constraints(f field) string {
 		add("Items: %s.", patternOf(f.owner, r.items).text)
 	}
 
-	if r.keys != "" && elem(f.typ).Kind() == reflect.Map && elem(f.typ).Elem().Kind() != reflect.Struct {
+	if r.keys != "" && elem(f.typ).Kind() == reflect.Map &&
+		elem(f.typ).Elem().Kind() != reflect.Struct {
 		add("Names: %s.", patternOf(f.owner, r.keys).text)
 	}
 
@@ -387,7 +461,11 @@ func constraints(f field) string {
 	}
 
 	if r.minItems != nil {
-		items := fmt.Sprintf("at least %d item%s", *r.minItems, map[bool]string{true: "s"}[*r.minItems != 1])
+		items := fmt.Sprintf(
+			"at least %d item%s",
+			*r.minItems,
+			map[bool]string{true: "s"}[*r.minItems != 1],
+		)
 
 		if elem(f.typ).Kind() == reflect.Map {
 			add("Each list has %s.", items)
@@ -419,8 +497,10 @@ func writeExports(p *page, exports []export) {
 	}
 
 	p.heading("Exports to plugins")
-	p.paragraph("The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, " +
-		"unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.")
+	p.paragraph(
+		"The Taito CLI 1.x commands, which run in the Bash runtime, and their plugins get these settings as environment variables, " +
+			"unless the project still has a `taito-config.sh` and no `legacy` section. NAME stands for the name of an entry.",
+	)
 
 	var rows [][]string
 
@@ -475,7 +555,8 @@ func exportsOf(section field) ([]export, error) {
 		var names []string
 
 		for _, name := range slices.Sorted(maps.Keys(changed)) {
-			if value, found := base[name]; (!found || value != changed[name]) && !strings.HasPrefix(name, "TAITO_GO_") {
+			if value, found := base[name]; (!found || value != changed[name]) &&
+				!strings.HasPrefix(name, "TAITO_GO_") {
 				names, attributed[name] = append(names, name), true
 			}
 		}
@@ -494,7 +575,8 @@ func exportsOf(section field) ([]export, error) {
 	var whole []string
 
 	for _, name := range slices.Sorted(maps.Keys(base)) {
-		if _, found := empty[name]; !found && !attributed[name] && !strings.HasPrefix(name, "TAITO_GO_") {
+		if _, found := empty[name]; !found && !attributed[name] &&
+			!strings.HasPrefix(name, "TAITO_GO_") {
 			whole = append(whole, name)
 		}
 	}
@@ -548,7 +630,10 @@ func skeleton(t reflect.Type, path, set string, r rules) reflect.Value {
 	case reflect.Map:
 		if elem(t.Elem()).Kind() == reflect.Struct {
 			value.Set(reflect.MakeMap(t))
-			value.SetMapIndex(reflect.ValueOf("NAME"), skeleton(t.Elem(), path+".NAME", set, rules{}))
+			value.SetMapIndex(
+				reflect.ValueOf("NAME"),
+				skeleton(t.Elem(), path+".NAME", set, rules{}),
+			)
 		} else if path == set {
 			value.Set(reflect.MakeMap(t))
 			value.SetMapIndex(reflect.ValueOf("NAME"), marker(t.Elem(), r))
@@ -596,10 +681,16 @@ func manifestPage() string {
 
 	t := reflect.TypeFor[extension.Manifest]()
 
-	p.frontMatter("taito-plugin.yaml", "Every field of taito-plugin.yaml, the manifest that declares the tasks, commands, steps, hooks and settings of a Taito CLI plugin.", 100)
-	p.paragraph("`taito-plugin.yaml` declares a plugin: its tasks and, in version 2, its commands, workflow steps, hooks, " +
-		"providers and settings. Projects list plugins in the [`plugins`](" + SiteBase + "reference/config/plugins/) section " +
-		"of `taito.yaml`. Unknown fields are errors.")
+	p.frontMatter(
+		"taito-plugin.yaml",
+		"Every field of taito-plugin.yaml, the manifest that declares the tasks, commands, steps, hooks and settings of a Taito CLI plugin.",
+		100,
+	)
+	p.paragraph(
+		"`taito-plugin.yaml` declares a plugin: its tasks and, in version 2, its commands, workflow steps, hooks, " +
+			"providers and settings. Projects list plugins in the [`plugins`](" + SiteBase + "reference/config/plugins/) section " +
+			"of `taito.yaml`. Unknown fields are errors.",
+	)
 	p.paragraph("Executables that start with `./` are relative to the plugin directory. " +
 		"Editors that use the YAML language server check manifests with the JSON Schema when the file starts with this comment:")
 	p.code("yaml", "# yaml-language-server: $schema="+SchemaBase+"taito-plugin.schema.json")
@@ -811,11 +902,21 @@ var validationRules = map[string][]string{
 		"A Kubernetes proxy must name a target of `kubernetes.targets`.",
 		"With a `legacy` section, the name of a `databases` entry cannot contain `-` or `.`; without one, the Taito CLI 1.x commands do not get such a database.",
 	},
-	"project.DatabaseProxy": {"Set exactly one of `cloudSQL`, `kubernetes`, `local` and `ssh`.", "`ssh.server` is `[USER@]HOST`; a host with `:` must be an IPv6 address."},
-	"project.DatabaseTLS":   {"Set `certificate` and `key` together."},
-	"project.PostgresTLS":   {"Set `certificate` and `key` together."},
-	"project.Secret":        {"Set exactly one of `kubernetes`, `google`, `aws` and `file`.", "Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require."},
-	"project.Image":         {"Set `bakeFile`, `promote` or both.", "`bakeFile` requires `bakeTarget`.", "`promote.from` and `promote.to` must differ."},
+	"project.DatabaseProxy": {
+		"Set exactly one of `cloudSQL`, `kubernetes`, `local` and `ssh`.",
+		"`ssh.server` is `[USER@]HOST`; a host with `:` must be an IPv6 address.",
+	},
+	"project.DatabaseTLS": {"Set `certificate` and `key` together."},
+	"project.PostgresTLS": {"Set `certificate` and `key` together."},
+	"project.Secret": {
+		"Set exactly one of `kubernetes`, `google`, `aws` and `file`.",
+		"Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require.",
+	},
+	"project.Image": {
+		"Set `bakeFile`, `promote` or both.",
+		"`bakeFile` requires `bakeTarget`.",
+		"`promote.from` and `promote.to` must differ.",
+	},
 	"project.Deployments": {
 		"Each workflow of `lifecycle` must be defined in `workflows`.",
 		"`helm` requires the `kubernetes` section.",
@@ -826,14 +927,23 @@ var validationRules = map[string][]string{
 		"Terraform steps take the actions `apply`, `plan`, `destroy` and `output`; Helm steps `upgrade`, `uninstall` and `status`; task steps take no action.",
 		"A `destroy` or `uninstall` step makes the workflow ask for confirmation, unless `--yes` is given.",
 	},
-	"project.TerraformModule": {"The options cannot set `-chdir`, `-state`, `-state-out` or `-backend-config`, which Taito manages."},
+	"project.TerraformModule": {
+		"The options cannot set `-chdir`, `-state`, `-state-out` or `-backend-config`, which Taito manages.",
+	},
 	"project.Task": {
 		"`secretEnv` and `secretRefs` cannot name the same variable.",
 		"`secretRefs` must name secrets of `secrets`.",
 		"A project task cannot have the name of a plugin task.",
 	},
-	"project.Link":        {"With a `legacy` section, `url` and `description` cannot contain `*`; without one, the Taito CLI 1.x commands do not get a link that contains it."},
-	"project.PluginEntry": {"Local manifests are relative to the project root; remote sources must be pinned to a ref or checksum.", "`environments` must name environments of `environments`.", "`settings` must match the settings that the manifest declares, and give every required one.", "Two plugins cannot have the same name."},
+	"project.Link": {
+		"With a `legacy` section, `url` and `description` cannot contain `*`; without one, the Taito CLI 1.x commands do not get a link that contains it.",
+	},
+	"project.PluginEntry": {
+		"Local manifests are relative to the project root; remote sources must be pinned to a ref or checksum.",
+		"`environments` must name environments of `environments`.",
+		"`settings` must match the settings that the manifest declares, and give every required one.",
+		"Two plugins cannot have the same name.",
+	},
 	"section.zone": {
 		"A zone requires `legacy.plugins`, which lists its zone plugins, and cannot configure `cloudRun`.",
 		"`legacy.variables` cannot set the settings of the zone section: `taito_type`, `taito_zone`, `taito_provider`, `taito_provider_region`, `taito_provider_zone` and `taito_state_bucket`.",
@@ -853,6 +963,9 @@ var validationRules = map[string][]string{
 		"A service runs for the whole command: it has no `phase`, `plan`, `secretEnv` or `legacyEnvironment`.",
 		"`ready` requires `service`.",
 	},
-	"extension.Setting":   {"A required setting has no default.", "`default` has the type of the setting."},
+	"extension.Setting": {
+		"A required setting has no default.",
+		"`default` has the type of the setting.",
+	},
 	"extension.Providers": {"Each secret store needs a provider command line."},
 }

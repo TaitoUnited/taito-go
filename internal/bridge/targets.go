@@ -27,7 +27,10 @@ func (step nativeStep) isTargetOfType(target string, types ...string) bool {
 		return false
 	}
 
-	return slices.ContainsFunc(types, func(kind string) bool { return listed(step.getenv("taito_"+kind+"s"), target) })
+	return slices.ContainsFunc(
+		types,
+		func(kind string) bool { return listed(step.getenv("taito_"+kind+"s"), target) },
+	)
 }
 
 // inTargets reports whether target is one of taito_targets.

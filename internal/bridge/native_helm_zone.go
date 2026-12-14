@@ -81,9 +81,12 @@ func (step nativeStep) installZoneChart(chart string) error {
 	var options []string
 
 	if data, err := os.ReadFile(values); err == nil {
-		substituted := valuesReference.ReplaceAllStringFunc(string(data), func(reference string) string {
-			return step.getenv(valuesReference.FindStringSubmatch(reference)[1])
-		})
+		substituted := valuesReference.ReplaceAllStringFunc(
+			string(data),
+			func(reference string) string {
+				return step.getenv(valuesReference.FindStringSubmatch(reference)[1])
+			},
+		)
 
 		if err := os.WriteFile(rendered, []byte(substituted), 0o600); err != nil {
 			return err
@@ -105,7 +108,9 @@ func (step nativeStep) installZoneChart(chart string) error {
 		upgrade = upgrade.With("--debug")
 	}
 
-	upgrade = upgrade.With("--install", "--namespace", "taito-zone").With(options...).With(chart, chartPath)
+	upgrade = upgrade.With("--install", "--namespace", "taito-zone").
+		With(options...).
+		With(chart, chartPath)
 
 	return step.run(upgrade)
 }

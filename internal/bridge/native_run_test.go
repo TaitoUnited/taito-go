@@ -49,7 +49,13 @@ func TestRunHooks(t *testing.T) {
 	ran := runner.Lines()
 	slices.Sort(ran)
 
-	if want := []string{"/bin/bash -c 'taito::execute_with_ssh_agent \"$@\"' -- " + script + " web", "sh -c prepare", "sh -c serve"}; !slices.Equal(ran, want) {
+	want := []string{
+		"/bin/bash -c 'taito::execute_with_ssh_agent \"$@\"' -- " + script + " web",
+		"sh -c prepare",
+		"sh -c serve",
+	}
+
+	if !slices.Equal(ran, want) {
 		t.Fatalf("ran %q before the chain, want %q", ran, want)
 	}
 
@@ -64,7 +70,12 @@ func TestRunHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := []string{"/bin/bash -c 'taito::execute_with_ssh_agent \"$@\"' -- '" + script + "#post.sh' web", "sh -c finish"}; !slices.Equal(runner.Lines(), want) {
+	want = []string{
+		"/bin/bash -c 'taito::execute_with_ssh_agent \"$@\"' -- '" + script + "#post.sh' web",
+		"sh -c finish",
+	}
+
+	if !slices.Equal(runner.Lines(), want) {
 		t.Fatalf("ran %q after the chain, want %q", runner.Lines(), want)
 	}
 

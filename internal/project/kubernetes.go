@@ -39,14 +39,29 @@ func (config *Kubernetes) validate() error {
 	var problems []error
 
 	if strings.TrimSpace(config.Context) == "" {
-		problems = append(problems, entry(errors.New("kubernetes requires a context"), "kubernetes"))
+		problems = append(
+			problems,
+			entry(errors.New("kubernetes requires a context"), "kubernetes"),
+		)
 	}
 
 	if !validDNSLabel(config.Namespace, 63) {
-		problems = append(problems, entry(fmt.Errorf("kubernetes.namespace %q must be a lowercase DNS label of up to 63 characters", config.Namespace), "kubernetes", "namespace"))
+		problem := fmt.Errorf(
+			"kubernetes.namespace %q must be a lowercase DNS label of up to 63 characters",
+			config.Namespace,
+		)
+		problems = append(problems, entry(problem, "kubernetes", "namespace"))
 	}
 
-	problems = append(problems, validateEach(config.Targets, "Kubernetes target", []string{"kubernetes", "targets"}, KubernetesTarget.validate))
+	problems = append(
+		problems,
+		validateEach(
+			config.Targets,
+			"Kubernetes target",
+			[]string{"kubernetes", "targets"},
+			KubernetesTarget.validate,
+		),
+	)
 
 	return errors.Join(problems...)
 }
@@ -63,8 +78,12 @@ func (target KubernetesTarget) validate(name string) error {
 	if target.Controller != "" {
 		kind, resource, _ := strings.Cut(target.Controller, "/")
 
-		if !ValidName(resource) || kind != "deployment" && kind != "statefulset" && kind != "daemonset" {
-			return fmt.Errorf("kubernetes.targets entry %q needs a controller in deployment/NAME, statefulset/NAME, or daemonset/NAME form", name)
+		if !ValidName(resource) ||
+			kind != "deployment" && kind != "statefulset" && kind != "daemonset" {
+			return fmt.Errorf(
+				"kubernetes.targets entry %q needs a controller in deployment/NAME, statefulset/NAME, or daemonset/NAME form",
+				name,
+			)
 		}
 	}
 

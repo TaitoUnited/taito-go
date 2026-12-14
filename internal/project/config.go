@@ -256,11 +256,20 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, fmt.Errorf("%s: %w", path, err)
 	}
 
-	file := File{Path: path, environments: map[string]*yaml.Node{}, extends: map[string]string{}, pluginOverlays: map[string]*yaml.Node{},
-		options: options}
+	file := File{
+		Path:           path,
+		environments:   map[string]*yaml.Node{},
+		extends:        map[string]string{},
+		pluginOverlays: map[string]*yaml.Node{},
+		options:        options,
+	}
 
 	if document.Kind != yaml.MappingNode {
-		return File{}, file.report("", nil, positioned(document, errors.New("the configuration must be a mapping")))
+		return File{}, file.report(
+			"",
+			nil,
+			positioned(document, errors.New("the configuration must be a mapping")),
+		)
 	}
 
 	root := *document
@@ -278,7 +287,17 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		case environments != nil:
 			// checkFields reports the other repeated keys, but it does not see
 			// environments.
-			problems = append(problems, positioned(key, fmt.Errorf("mapping key %q already defined at line %d", key.Value, environments.Line)))
+			problems = append(
+				problems,
+				positioned(
+					key,
+					fmt.Errorf(
+						"mapping key %q already defined at line %d",
+						key.Value,
+						environments.Line,
+					),
+				),
+			)
 		default:
 			environments = key
 
@@ -346,8 +365,11 @@ func (file *File) readHeader(root *yaml.Node) (*DefaultsSettings, *yaml.Node, []
 		value := dereference(root.Content[keyIndex(root, "name")+1])
 
 		if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!str" || !ValidName(value.Value) {
-			problems = append(problems, positioned(value, errors.New("name must be the name of the project, such as shop: "+
-				"letters, digits, ., _ and -, starting with a letter or digit")))
+			problems = append(
+				problems,
+				positioned(value, errors.New("name must be the name of the project, such as shop: "+
+					"letters, digits, ., _ and -, starting with a letter or digit")),
+			)
 		} else {
 			file.name = value.Value
 		}
@@ -386,7 +408,9 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 	}
 
 	if node.Kind != yaml.MappingNode {
-		return []error{positioned(node, errors.New("environments must map environment names to settings"))}
+		return []error{
+			positioned(node, errors.New("environments must map environment names to settings")),
+		}
 	}
 
 	var problems []error
@@ -398,38 +422,80 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 
 		switch {
 		case key.Value == "*":
-			problems = append(problems, positioned(key, fmt.Errorf("invalid environment pattern %q: a pattern needs a prefix before its *, "+
-				"such as pr-*", key.Value)))
+			problems = append(
+				problems,
+				positioned(
+					key,
+					fmt.Errorf(
+						"invalid environment pattern %q: a pattern needs a prefix before its *, "+
+							"such as pr-*",
+						key.Value,
+					),
+				),
+			)
 
 			continue
 		case !environmentKey.MatchString(key.Value):
-			problems = append(problems, positioned(key, fmt.Errorf("invalid environment name %q: use a name, or for a pattern a prefix "+
-				"that ends in -, . or _ and a trailing *, such as pr-*", key.Value)))
+			problems = append(
+				problems,
+				positioned(
+					key,
+					fmt.Errorf(
+						"invalid environment name %q: use a name, or for a pattern a prefix "+
+							"that ends in -, . or _ and a trailing *, such as pr-*",
+						key.Value,
+					),
+				),
+			)
 
 			continue
 		case file.environments[key.Value] != nil:
-			problems = append(problems, positioned(key, fmt.Errorf("environment %q is defined more than once", key.Value)))
+			problems = append(
+				problems,
+				positioned(key, fmt.Errorf("environment %q is defined more than once", key.Value)),
+			)
+
 			continue
 		case isNull(value):
 			value = &yaml.Node{Kind: yaml.MappingNode, Line: key.Line, Column: key.Column}
 		case value.Kind != yaml.MappingNode:
-			problems = append(problems, positioned(value, fmt.Errorf("environment %q must be a mapping", key.Value)))
+			problems = append(
+				problems,
+				positioned(value, fmt.Errorf("environment %q must be a mapping", key.Value)),
+			)
+
 			continue
 		}
 
 		for _, name := range rootOnly {
 			if field, _ := walk(value, []string{name}); field != nil {
-				problems = append(problems, positioned(field, fmt.Errorf("environment %q cannot set %s", key.Value, name)))
+				problems = append(
+					problems,
+					positioned(field, fmt.Errorf("environment %q cannot set %s", key.Value, name)),
+				)
 			}
 		}
 
 		if index := keyIndex(value, "extends"); index >= 0 {
 			target := dereference(value.Content[index+1])
-			value = &yaml.Node{Kind: value.Kind, Tag: value.Tag, Line: value.Line, Column: value.Column,
-				Content: slices.Delete(slices.Clone(value.Content), index, index+2)}
+			value = &yaml.Node{
+				Kind:    value.Kind,
+				Tag:     value.Tag,
+				Line:    value.Line,
+				Column:  value.Column,
+				Content: slices.Delete(slices.Clone(value.Content), index, index+2),
+			}
 
-			if target.Kind != yaml.ScalarNode || target.ShortTag() != "!!str" || !environmentKey.MatchString(target.Value) {
-				problems = append(problems, positioned(target, fmt.Errorf("environment %q: extends must name an environment", key.Value)))
+			if target.Kind != yaml.ScalarNode || target.ShortTag() != "!!str" ||
+				!environmentKey.MatchString(target.Value) {
+				problems = append(
+					problems,
+					positioned(
+						target,
+						fmt.Errorf("environment %q: extends must name an environment", key.Value),
+					),
+				)
+
 				continue
 			}
 
@@ -438,15 +504,32 @@ func (file *File) addEnvironments(node *yaml.Node) []error {
 
 		if index := keyIndex(value, "plugins"); index >= 0 {
 			plugins := dereference(value.Content[index+1])
-			value = &yaml.Node{Kind: value.Kind, Tag: value.Tag, Line: value.Line, Column: value.Column,
-				Content: slices.Delete(slices.Clone(value.Content), index, index+2)}
+			value = &yaml.Node{
+				Kind:    value.Kind,
+				Tag:     value.Tag,
+				Line:    value.Line,
+				Column:  value.Column,
+				Content: slices.Delete(slices.Clone(value.Content), index, index+2),
+			}
 
 			if !isNull(plugins) && plugins.Kind != yaml.MappingNode {
-				problems = append(problems, positioned(plugins, fmt.Errorf("environment %q: plugins must map plugin names to settings", key.Value)))
+				problems = append(
+					problems,
+					positioned(
+						plugins,
+						fmt.Errorf(
+							"environment %q: plugins must map plugin names to settings",
+							key.Value,
+						),
+					),
+				)
+
 				continue
 			}
 
-			problems = append(problems, checkFields(plugins, reflect.TypeFor[map[string]pluginOverride]())...)
+			problems = append(
+				problems,
+				checkFields(plugins, reflect.TypeFor[map[string]pluginOverride]())...)
 			problems = append(problems, checkPluginOverrides(key.Value, plugins)...)
 			file.pluginOverlays[key.Value] = plugins
 		}
@@ -554,7 +637,11 @@ func (file File) resolve(name, key string) (Effective, error) {
 			continue
 		}
 
-		tasks[qualified] = ResolvedTask{Task: task.Task, Manifest: task.manifest, Sources: []string{task.manifest}}
+		tasks[qualified] = ResolvedTask{
+			Task:     task.Task,
+			Manifest: task.manifest,
+			Sources:  []string{task.manifest},
+		}
 	}
 
 	for taskName, task := range data.Tasks {
@@ -565,8 +652,15 @@ func (file File) resolve(name, key string) (Effective, error) {
 		}
 
 		for _, entry := range chain {
-			if found, complete := walk(file.environments[entry], []string{"tasks", taskName}); complete && found != nil {
-				resolved.Sources = append(resolved.Sources, "environments."+entry+".tasks."+taskName)
+			if found, complete := walk(
+				file.environments[entry],
+				[]string{"tasks", taskName},
+			); complete &&
+				found != nil {
+				resolved.Sources = append(
+					resolved.Sources,
+					"environments."+entry+".tasks."+taskName,
+				)
 			}
 		}
 
@@ -638,9 +732,19 @@ func (file File) undefinedEnvironment(name string) error {
 	// A name with the prefix of a pattern, but not a suffix that the
 	// pattern matches, such as pr--x for pr-*.
 	for _, pattern := range file.Patterns() {
-		if prefix := strings.TrimSuffix(pattern, "*"); ValidName(name) && strings.HasPrefix(name, prefix) && name != prefix {
-			return fmt.Errorf("environment %q is not defined: pattern %s matches only names whose part after %s starts with a letter or digit, "+
-				"such as %s; choose such a name", name, pattern, prefix, SampleEnvironment(pattern))
+		if prefix := strings.TrimSuffix(
+			pattern,
+			"*",
+		); ValidName(name) && strings.HasPrefix(name, prefix) &&
+			name != prefix {
+			return fmt.Errorf(
+				"environment %q is not defined: pattern %s matches only names whose part after %s starts with a letter or digit, "+
+					"such as %s; choose such a name",
+				name,
+				pattern,
+				prefix,
+				SampleEnvironment(pattern),
+			)
 		}
 	}
 
@@ -652,11 +756,21 @@ func (file File) undefinedEnvironment(name string) error {
 // Go commands and the compatibility runtime report it the same way.
 func UndefinedEnvironment(name string, environments []string) error {
 	if len(environments) == 0 {
-		return fmt.Errorf("environment %q is not defined: %s defines no environments; add it under environments", name, ConfigName)
+		return fmt.Errorf(
+			"environment %q is not defined: %s defines no environments; add it under environments",
+			name,
+			ConfigName,
+		)
 	}
 
-	return fmt.Errorf("environment %q is not defined%s\ndefined environments: %s; add a new one, or a pattern such as pr-*, "+
-		"under environments in %s", name, suggestion(name, environments), strings.Join(environments, ", "), ConfigName)
+	return fmt.Errorf(
+		"environment %q is not defined%s\ndefined environments: %s; add a new one, or a pattern such as pr-*, "+
+			"under environments in %s",
+		name,
+		suggestion(name, environments),
+		strings.Join(environments, ", "),
+		ConfigName,
+	)
 }
 
 func (file File) decode(environment string, node *yaml.Node) (config, error) {
@@ -708,7 +822,9 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		}
 
 		if _, found := data.Tasks[qualified]; found {
-			problems = append(problems, entry(fmt.Errorf("task %q conflicts with a task from plugin %s", qualified, task.manifest), "tasks", qualified))
+			problem := fmt.Errorf("task %q conflicts with a task from plugin %s",
+				qualified, task.manifest)
+			problems = append(problems, entry(problem, "tasks", qualified))
 		}
 
 		if err := task.validateSecretRefs(qualified, data.Secrets); err != nil {
@@ -735,10 +851,20 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 			case !plugin && len(file.unfetched) > 0 && strings.Contains(step.Task, "."):
 				// A plugin that is not fetched may have the task.
 			case plugin:
-				problems = append(problems, entry(fmt.Errorf("step %d refers to task %q of plugin %s, which is not enabled in %s (only in %s)",
-					index+1, step.Task, task.plugin, environment, strings.Join(task.environments, ", ")), "deployments", "workflows", name))
+				problems = append(
+					problems,
+					entry(fmt.Errorf(
+						"step %d refers to task %q of plugin %s, which is not enabled in %s (only in %s)",
+						index+1,
+						step.Task,
+						task.plugin,
+						environment,
+						strings.Join(task.environments, ", "),
+					), "deployments", "workflows", name),
+				)
 			default:
-				problems = append(problems, entry(fmt.Errorf("step %d refers to unknown task %q", index+1, step.Task), "deployments", "workflows", name))
+				problem := fmt.Errorf("step %d refers to unknown task %q", index+1, step.Task)
+				problems = append(problems, entry(problem, "deployments", "workflows", name))
 			}
 		}
 	}
@@ -749,7 +875,12 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 // validateEach checks the name and then the value of every entry, in name
 // order, and locates each problem at the entry under path. kind names an
 // entry in the message for an invalid name.
-func validateEach[V any](entries map[string]V, kind string, path []string, check func(V, string) error) error {
+func validateEach[V any](
+	entries map[string]V,
+	kind string,
+	path []string,
+	check func(V, string) error,
+) error {
 	var problems []error
 
 	for _, name := range slices.Sorted(maps.Keys(entries)) {
@@ -817,7 +948,11 @@ func (task Task) validate(name string) error {
 
 	for _, variable := range slices.Sorted(maps.Keys(task.SecretRefs)) {
 		if !environmentVariableName.MatchString(variable) || !ValidName(task.SecretRefs[variable]) {
-			return fmt.Errorf("task %q needs a valid environment variable and secret alias in secretRefs entry %q", name, variable)
+			return fmt.Errorf(
+				"task %q needs a valid environment variable and secret alias in secretRefs entry %q",
+				name,
+				variable,
+			)
 		}
 
 		if seen[variable] {
@@ -825,7 +960,8 @@ func (task Task) validate(name string) error {
 		}
 	}
 
-	if task.WorkingDirectory != "" && (!filepath.IsLocal(task.WorkingDirectory) || strings.ContainsRune(task.WorkingDirectory, 0)) {
+	if task.WorkingDirectory != "" &&
+		(!filepath.IsLocal(task.WorkingDirectory) || strings.ContainsRune(task.WorkingDirectory, 0)) {
 		return fmt.Errorf("task %q needs a workingDirectory relative to the project root", name)
 	}
 
@@ -839,7 +975,9 @@ func (task Task) validateSecretRefs(name string, secrets map[string]Secret) erro
 		alias := task.SecretRefs[variable]
 
 		if _, ok := secrets[alias]; !ok {
-			problems = append(problems, entry(fmt.Errorf("task %q references unknown secret %q for %s", name, alias, variable), "tasks", name, "secretRefs", variable))
+			problem := fmt.Errorf("task %q references unknown secret %q for %s",
+				name, alias, variable)
+			problems = append(problems, entry(problem, "tasks", name, "secretRefs", variable))
 		}
 	}
 

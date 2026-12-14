@@ -25,7 +25,9 @@ const sshAnnotation = "run.googleapis.com/ssh-enabled"
 
 // ErrNotRestartable tells that a service is not in a state that restart
 // supports.
-var ErrNotRestartable = errors.New("restart requires a ready single-container service with 100% untagged traffic following latest")
+var ErrNotRestartable = errors.New(
+	"restart requires a ready single-container service with 100% untagged traffic following latest",
+)
 
 var imageDigestPattern = regexp.MustCompile(`^.+@sha256:[a-f0-9]{64}$`)
 
@@ -116,15 +118,26 @@ func (client Client) restart(ctx context.Context, services []string) error {
 
 	for i, restart := range restarts {
 		if err := client.restartService(ctx, restart, nonce, suffix); err != nil {
-			return fmt.Errorf("could not restart Cloud Run services: %w\nCompleted: %s\nFailed: %s (replacement %s-%s)\nUnattempted: %s",
-				err, serviceList(services[:i]), restart.service, restart.service, suffix, serviceList(services[i+1:]))
+			return fmt.Errorf(
+				"could not restart Cloud Run services: %w\nCompleted: %s\nFailed: %s (replacement %s-%s)\nUnattempted: %s",
+				err,
+				serviceList(services[:i]),
+				restart.service,
+				restart.service,
+				suffix,
+				serviceList(services[i+1:]),
+			)
 		}
 	}
 
 	return nil
 }
 
-func (client Client) restartService(ctx context.Context, restart cloudRunRestart, nonce, suffix string) error {
+func (client Client) restartService(
+	ctx context.Context,
+	restart cloudRunRestart,
+	nonce, suffix string,
+) error {
 	service := restart.service
 	revision := service + "-" + suffix
 	fmt.Fprintf(client.Streams.Stdout, "Restarting %s as %s\n", service, revision)
@@ -140,10 +153,12 @@ func (client Client) restartService(ctx context.Context, restart cloudRunRestart
 		return fmt.Errorf("%s changed during restart; retry after deployment completes", service)
 	}
 
-	update := client.command("run", "services", "update", service).With("--image", restart.image, "--revision-suffix", suffix,
-		"--update-env-vars", restartNonceName+"="+nonce, "--format=value(status.latestReadyRevisionName)")
+	update := client.command("run", "services", "update", service).
+		With("--image", restart.image, "--revision-suffix", suffix,
+			"--update-env-vars", restartNonceName+"="+nonce, "--format=value(status.latestReadyRevisionName)")
 
-	if err := process.Use(client.Runner).Run(ctx, update, process.IO{Stderr: client.Streams.Stderr}); err != nil {
+	if err := process.Use(client.Runner).
+		Run(ctx, update, process.IO{Stderr: client.Streams.Stderr}); err != nil {
 		return fmt.Errorf("update Cloud Run service %s: %w", service, err)
 	}
 
@@ -161,7 +176,11 @@ func (client Client) restartService(ctx context.Context, restart cloudRunRestart
 		}
 	}
 
-	failure := fmt.Errorf("%s: replacement %s failed readiness, image, or traffic verification", service, revision)
+	failure := fmt.Errorf(
+		"%s: replacement %s failed readiness, image, or traffic verification",
+		service,
+		revision,
+	)
 
 	if replacement.Status.LatestReadyRevisionName != revision || !matched {
 		return failure
@@ -182,7 +201,11 @@ func (client Client) restartService(ctx context.Context, restart cloudRunRestart
 	return nil
 }
 
-func (client Client) restartImage(ctx context.Context, service string, description cloudRunService) (string, error) {
+func (client Client) restartImage(
+	ctx context.Context,
+	service string,
+	description cloudRunService,
+) (string, error) {
 	revision := description.Status.LatestReadyRevisionName
 	generation := description.Metadata.Generation
 	observed := description.Status.ObservedGeneration
@@ -191,8 +214,12 @@ func (client Client) restartImage(ctx context.Context, service string, descripti
 	valid := revision != "" && description.Status.LatestCreatedRevisionName == revision &&
 		generation != nil && observed != nil && *generation == *observed &&
 		cloudRunReady(description.Status.Conditions) && len(containers) == 1 &&
-		len(wanted) == 1 && wanted[0].LatestRevision && wanted[0].Percent == 100 && wanted[0].Tag == nil &&
-		len(serving) == 1 && serving[0].RevisionName == revision && serving[0].Percent == 100 && serving[0].Tag == nil
+		len(
+			wanted,
+		) == 1 && wanted[0].LatestRevision && wanted[0].Percent == 100 && wanted[0].Tag == nil &&
+		len(
+			serving,
+		) == 1 && serving[0].RevisionName == revision && serving[0].Percent == 100 && serving[0].Tag == nil
 
 	if valid {
 		for _, variable := range containers[0].Env {
@@ -212,8 +239,13 @@ func (client Client) restartImage(ctx context.Context, service string, descripti
 		return "", err
 	}
 
-	if !cloudRunReady(deployed.Status.Conditions) || !imageDigestPattern.MatchString(deployed.Status.ImageDigest) {
-		return "", fmt.Errorf("%s: revision %s is not ready with a pinned image digest", service, revision)
+	if !cloudRunReady(deployed.Status.Conditions) ||
+		!imageDigestPattern.MatchString(deployed.Status.ImageDigest) {
+		return "", fmt.Errorf(
+			"%s: revision %s is not ready with a pinned image digest",
+			service,
+			revision,
+		)
 	}
 
 	return deployed.Status.ImageDigest, nil
@@ -222,7 +254,9 @@ func (client Client) restartImage(ctx context.Context, service string, descripti
 func (client Client) describeRevision(ctx context.Context, name string) (cloudRunRevision, error) {
 	var revision cloudRunRevision
 
-	if err := client.Tool().DecodeCommand(ctx, client.command("run", "revisions", "describe", name).With("--format=json"), &revision); err != nil {
+	if err := client.Tool().DecodeCommand(
+		ctx, client.command("run", "revisions", "describe", name).With("--format=json"), &revision,
+	); err != nil {
 		return cloudRunRevision{}, fmt.Errorf("describe Cloud Run revision %s: %w", name, err)
 	}
 
@@ -269,17 +303,31 @@ func (client Client) shell(ctx context.Context, service string) error {
 	}
 
 	if enabled != "true" {
-		return fmt.Errorf("%s: enable Cloud Run SSH on the service before connecting (annotation "+sshAnnotation+"=true, usually set in Terraform)", service)
+		return fmt.Errorf(
+			"%s: enable Cloud Run SSH on the service before connecting (annotation "+sshAnnotation+"=true, usually set in Terraform)",
+			service,
+		)
 	}
 
 	if selected.Metadata.Annotations["run.googleapis.com/execution-environment"] == "gen1" ||
 		len(selected.Spec.Containers) != 1 {
-		return fmt.Errorf("%s: shell requires a second-generation, single-container revision", revision)
+		return fmt.Errorf(
+			"%s: shell requires a second-generation, single-container revision",
+			revision,
+		)
 	}
 
-	fmt.Fprintf(client.Streams.Stdout, "PROJECT: %s REGION: %s SERVICE: %s\n", client.Project, client.Region, service)
+	fmt.Fprintf(
+		client.Streams.Stdout,
+		"PROJECT: %s REGION: %s SERVICE: %s\n",
+		client.Project,
+		client.Region,
+		service,
+	)
 
-	return client.Tool().RunCommand(ctx, client.command("beta", "run", "services", "ssh", service).With("--revision", revision))
+	return client.Tool().RunCommand(
+		ctx, client.command("beta", "run", "services", "ssh", service).With("--revision", revision),
+	)
 }
 
 func cloudRunReady(conditions []cloudRunCondition) bool {

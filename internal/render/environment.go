@@ -66,7 +66,8 @@ func Expand(input string, lookup func(string) string, escapeDollar bool) string 
 }
 
 func variableByte(ch byte, first bool) bool {
-	return ch == '_' || ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' || !first && ch >= '0' && ch <= '9'
+	return ch == '_' || ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' ||
+		!first && ch >= '0' && ch <= '9'
 }
 
 type TemplateOptions struct {
@@ -118,7 +119,11 @@ func write(destination string, render func(io.Writer) error) error {
 // expandEnvironment expands input from lookup, or the process environment
 // when lookup is nil, and returns the names of referenced variables that are
 // not set.
-func expandEnvironment(input string, lookup func(string) (string, bool), escapeDollar bool) (string, []string) {
+func expandEnvironment(
+	input string,
+	lookup func(string) (string, bool),
+	escapeDollar bool,
+) (string, []string) {
 	if lookup == nil {
 		lookup = os.LookupEnv
 	}

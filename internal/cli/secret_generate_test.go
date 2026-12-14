@@ -29,7 +29,13 @@ func generateRun(t *testing.T, directory string, args ...string) result {
 	var stdout, stderr bytes.Buffer
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -84,7 +90,8 @@ func TestSecretGenerateAll(t *testing.T) {
 	out := generateRun(t, directory, "secret", "generate", "--all", "--plan")
 
 	for _, want := range []string{"admin       typed by hand, at least 10 characters", "passphrase  3 words", "session     string of 12 characters"} {
-		if out.err != nil || !strings.Contains(out.stdout, want) || strings.Contains(out.stdout, "secrets/other") {
+		if out.err != nil || !strings.Contains(out.stdout, want) ||
+			strings.Contains(out.stdout, "secrets/other") {
 			t.Errorf("plan lacks %q: %v\n%s", want, out.err, out.stdout)
 		}
 	}
@@ -96,8 +103,9 @@ func TestSecretGenerateAll(t *testing.T) {
 	// Without a terminal the manual secret fails before anything is stored.
 	out = generateRun(t, directory, "secret", "generate", "--all")
 
-	if out.err == nil || out.err.Error() != `secret "admin" is typed by hand (generate type manual), which needs a terminal; `+
-		`run the command in a terminal, or store the value with 'taito-go secret write admin'` {
+	if out.err == nil ||
+		out.err.Error() != `secret "admin" is typed by hand (generate type manual), which needs a terminal; `+
+			`run the command in a terminal, or store the value with 'taito-go secret write admin'` {
 		t.Errorf("manual without a terminal: %v", out.err)
 	}
 
@@ -106,7 +114,15 @@ func TestSecretGenerateAll(t *testing.T) {
 	}
 
 	// A short value and a mismatch are asked again.
-	fakeTerminal(t, "short", "short", "long enough 1", "long enough 2", "long enough", "long enough")
+	fakeTerminal(
+		t,
+		"short",
+		"short",
+		"long enough 1",
+		"long enough 2",
+		"long enough",
+		"long enough",
+	)
 
 	out = generateRun(t, directory, "secret", "generate", "--all")
 
@@ -140,14 +156,17 @@ func TestSecretGenerateAll(t *testing.T) {
 	session := readSecretFile(t, directory, "session")
 	out = generateRun(t, directory, "secret", "generate", "--all")
 
-	if out.err != nil || readSecretFile(t, directory, "session") != session || !strings.Contains(out.stderr, `Kept secret "session", which has a value.`) {
+	if out.err != nil || readSecretFile(t, directory, "session") != session ||
+		!strings.Contains(out.stderr, `Kept secret "session", which has a value.`) {
 		t.Errorf("second run: %v %s", out.err, out.stderr)
 	}
 
 	// Named secrets with values fail without --replace, before anything is stored.
 	out = generateRun(t, directory, "secret", "generate", "session", "passphrase", "other")
 
-	if out.err == nil || out.err.Error() != `secrets "passphrase", "session" have values; pass --replace to store new ones` || readSecretFile(t, directory, "other") != "" {
+	if out.err == nil ||
+		out.err.Error() != `secrets "passphrase", "session" have values; pass --replace to store new ones` ||
+		readSecretFile(t, directory, "other") != "" {
 		t.Errorf("named: %v", out.err)
 	}
 
@@ -155,13 +174,26 @@ func TestSecretGenerateAll(t *testing.T) {
 	stdinIsTerminal = func(io.Reader) bool { return false }
 	out = generateRun(t, directory, "secret", "generate", "--env", "dev", "--replace", "session")
 
-	if out.err == nil || !strings.Contains(out.err.Error(), "--yes") || readSecretFile(t, directory, "session") != session {
+	if out.err == nil || !strings.Contains(out.err.Error(), "--yes") ||
+		readSecretFile(t, directory, "session") != session {
 		t.Errorf("replace in dev: %v", out.err)
 	}
 
-	out = generateRun(t, directory, "secret", "generate", "--env", "dev", "--replace", "--yes", "session", "other")
+	out = generateRun(
+		t,
+		directory,
+		"secret",
+		"generate",
+		"--env",
+		"dev",
+		"--replace",
+		"--yes",
+		"session",
+		"other",
+	)
 
-	if out.err != nil || readSecretFile(t, directory, "session") == session || len(readSecretFile(t, directory, "other")) != 40 {
+	if out.err != nil || readSecretFile(t, directory, "session") == session ||
+		len(readSecretFile(t, directory, "other")) != 40 {
 		t.Errorf("replace --yes: %v", out.err)
 	}
 
@@ -173,7 +205,10 @@ func TestSecretGenerateAll(t *testing.T) {
 		"--type hex other":  "--type hex: ",
 		"--length -1 other": "--length -1: give a length of at least 1",
 	} {
-		out := generateRun(t, directory, append([]string{"secret", "generate"}, strings.Fields(args)...)...)
+		out := generateRun(
+			t,
+			directory,
+			append([]string{"secret", "generate"}, strings.Fields(args)...)...)
 
 		if out.err == nil || !strings.Contains(out.err.Error(), want) {
 			t.Errorf("%q: %v", args, out.err)
@@ -190,39 +225,46 @@ func TestSecretRemove(t *testing.T) {
 
 	t.Cleanup(func() { stdinIsTerminal = previous })
 
-	if out := generateRun(t, directory, "secret", "remove", "session"); out.err == nil || !strings.Contains(out.err.Error(), "--yes") {
+	if out := generateRun(
+		t, directory, "secret", "remove", "session",
+	); out.err == nil || !strings.Contains(out.err.Error(), "--yes") {
 		t.Errorf("remove without --yes: %v", out.err)
 	}
 
 	out := generateRun(t, directory, "secret", "remove", "--plan", "session", "other")
 
-	if out.err != nil || !strings.Contains(out.stdout, "session  file ") || readSecretFile(t, directory, "session") != "x" {
+	if out.err != nil || !strings.Contains(out.stdout, "session  file ") ||
+		readSecretFile(t, directory, "session") != "x" {
 		t.Errorf("plan: %v %s", out.err, out.stdout)
 	}
 
 	// The files of local are the files of dev too: --all keeps them.
 	out = generateRun(t, directory, "secret", "remove", "--all", "--yes")
 
-	if out.err != nil || readSecretFile(t, directory, "session") != "x" || !strings.Contains(out.stderr, `Kept secret "session", which dev has in the same store.`) {
+	if out.err != nil || readSecretFile(t, directory, "session") != "x" ||
+		!strings.Contains(out.stderr, `Kept secret "session", which dev has in the same store.`) {
 		t.Errorf("--all: %v %s", out.err, out.stderr)
 	}
 
 	out = generateRun(t, directory, "secret", "remove", "--yes", "session", "other")
 
-	if out.err != nil || readSecretFile(t, directory, "session") != "" || !strings.Contains(out.stderr, `Deleted secret "session".`) {
+	if out.err != nil || readSecretFile(t, directory, "session") != "" ||
+		!strings.Contains(out.stderr, `Deleted secret "session".`) {
 		t.Errorf("remove: %v %s", out.err, out.stderr)
 	}
 }
 
 func TestSecretRemoveDeletesFromTheStores(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "patch").Fails(1, `Error from server (NotFound): secrets "demo-server" not found`)
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "patch").
+		Fails(1, `Error from server (NotFound): secrets "demo-server" not found`)
 
 	out := secretRun(t, runner, "", "secret", "remove", "--env", "local", "--yes", "token", "jwt")
 	want := "kubectl --context ctx --namespace ns patch secret --type=merge --patch-file=/dev/stdin -- demo-server\n" +
 		"gcloud --project=demo-dev secrets delete registry-token --quiet"
 
-	if out.err != nil || runner.Text() != want || runner.Inputs[0] != `{"data":{"JWT_SECRET":null}}` {
+	if out.err != nil || runner.Text() != want ||
+		runner.Inputs[0] != `{"data":{"JWT_SECRET":null}}` {
 		t.Errorf("remove: %v\n%s\n%v", out.err, runner.Text(), runner.Inputs)
 	}
 }
@@ -251,15 +293,20 @@ func TestEnvironmentDestroyDeletesTheSecretsOnRequest(t *testing.T) {
 	out = invoke(t, config, "environment", "destroy", "--env", "dev", "--secrets", "--plan")
 	deletion := "kubectl --context ctx --namespace dev-demo patch secret --type=merge --patch-file=/dev/stdin -- demo-server"
 
-	if out.err != nil || !strings.Contains(out.stdout, deletion) || strings.Contains(out.stdout, "registry-token") ||
-		!strings.Contains(out.stderr, `Kept secret "registry", which local has in the same store.`) {
+	if out.err != nil || !strings.Contains(out.stdout, deletion) ||
+		strings.Contains(out.stdout, "registry-token") ||
+		!strings.Contains(
+			out.stderr,
+			`Kept secret "registry", which local has in the same store.`,
+		) {
 		t.Errorf("plan: %v\n%s\n%s", out.err, out.stdout, out.stderr)
 	}
 
 	out = invoke(t, config, "environment", "destroy", "--env", "dev", "--secrets", "--yes")
 	lines := out.runner.Lines()
 
-	if out.err != nil || len(lines) == 0 || lines[len(lines)-1] != deletion || !strings.Contains(out.stderr, `Deleted secret "jwt".`) {
+	if out.err != nil || len(lines) == 0 || lines[len(lines)-1] != deletion ||
+		!strings.Contains(out.stderr, `Deleted secret "jwt".`) {
 		t.Errorf("destroy --secrets: %v\n%s", out.err, out.runner.Text())
 	}
 }

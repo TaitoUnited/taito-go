@@ -78,7 +78,8 @@ func (app *App) configCommands() []*cobra.Command {
 			json: true,
 			flags: func(flags *pflag.FlagSet) {
 				flags.BoolVar(&fetch, "fetch", false, "fetch remote plugins that are not cached")
-				flags.StringVar(&defaultsFile, "defaults", "", "check this defaults file alone instead of the project")
+				flags.StringVar(&defaultsFile, "defaults", "",
+					"check this defaults file alone instead of the project")
 			},
 			run: func(*cobra.Command, []string) error {
 				if defaultsFile != "" {
@@ -150,15 +151,28 @@ func (app *App) configCommands() []*cobra.Command {
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&migrate.file, "file", "", "the taito-config.sh to migrate (default: the nearest one)")
-				flags.StringSliceVarP(&migrate.environments, "env", "e", nil, "migrate only these environments (comma-separated)")
-				flags.BoolVar(&migrate.write, "write", false, "write taito.yaml instead of printing it")
-				flags.BoolVar(&migrate.force, "force", false, "with --write, replace an existing taito.yaml")
-				flags.BoolVar(&migrate.acceptLost, "accept-lost-environments", false,
-					"with --write, write taito.yaml although environments that taito-config.sh sets up by name stop working")
-				flags.BoolVar(&migrate.alone, "no-user-config", false, "do not source ~/.taito/taito-config.sh first")
-				flags.BoolVar(&migrate.userDefaults, "user-defaults", false,
-					"draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh instead of migrating a project")
+				flags.StringVar(&migrate.file, "file", "",
+					"the taito-config.sh to migrate (default: the nearest one)")
+				flags.StringSliceVarP(&migrate.environments, "env", "e", nil,
+					"migrate only these environments (comma-separated)")
+				flags.BoolVar(&migrate.write, "write", false,
+					"write taito.yaml instead of printing it")
+				flags.BoolVar(&migrate.force, "force", false,
+					"with --write, replace an existing taito.yaml")
+				flags.BoolVar(
+					&migrate.acceptLost,
+					"accept-lost-environments",
+					false,
+					"with --write, write taito.yaml although environments that taito-config.sh sets up by name stop working",
+				)
+				flags.BoolVar(&migrate.alone, "no-user-config", false,
+					"do not source ~/.taito/taito-config.sh first")
+				flags.BoolVar(
+					&migrate.userDefaults,
+					"user-defaults",
+					false,
+					"draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh instead of migrating a project",
+				)
 			},
 			run: func(cmd *cobra.Command, _ []string) error {
 				return app.migrateConfig(cmd.Context(), migrate)

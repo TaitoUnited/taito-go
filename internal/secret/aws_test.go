@@ -21,7 +21,8 @@ func TestAWSKey(t *testing.T) {
 
 func TestAWSReadsSecretsManagerValuesAndMethods(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("aws", "--region", "r", "secretsmanager", "get-secret-value").Returns(`{"SecretString": "value"}`)
+	runner.On("aws", "--region", "r", "secretsmanager", "get-secret-value").
+		Returns(`{"SecretString": "value"}`)
 	runner.On("aws", "--region", "r", "secretsmanager", "describe-secret").
 		Returns(`{"Tags": [{"Key": "Other", "Value": "x"}, {"Key": "METHOD", "Value": "random"}]}`)
 	store := awsStore(runner, false)
@@ -55,9 +56,14 @@ func TestAWSReadsSecretsManagerValuesAndMethods(t *testing.T) {
 
 func TestAWSReadsParameters(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("aws", "--region", "r", "ssm", "get-parameter").Returns(`{"Parameter": {"Value": "manual"}}`)
+	runner.On("aws", "--region", "r", "ssm", "get-parameter").
+		Returns(`{"Parameter": {"Value": "manual"}}`)
 
-	if value, err := awsStore(runner, true).Read(ctx, "/l/n/db.password.METHOD"); err != nil || value != "manual" {
+	if value, err := awsStore(
+		runner,
+		true,
+	).Read(ctx, "/l/n/db.password.METHOD"); err != nil ||
+		value != "manual" {
 		t.Fatalf("value = %q, %v", value, err)
 	}
 
@@ -68,9 +74,13 @@ func TestAWSReadsParameters(t *testing.T) {
 
 func TestAWSWriteCreatesOrUpdatesSecrets(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("aws", "--region", "r", "secretsmanager", "describe-secret").Fails(254, "ResourceNotFoundException")
+	runner.On("aws", "--region", "r", "secretsmanager", "describe-secret").
+		Fails(254, "ResourceNotFoundException")
 
-	if err := awsStore(runner, false).Write(ctx, "/l/n/db.password", "random", "file://v"); err != nil {
+	if err := awsStore(
+		runner,
+		false,
+	).Write(ctx, "/l/n/db.password", "random", "file://v"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +93,8 @@ func TestAWSWriteCreatesOrUpdatesSecrets(t *testing.T) {
 	}
 
 	runner = &processtest.Runner{}
-	runner.On("aws", "--region", "r", "secretsmanager", "describe-secret").Returns(`{"Name": "/l/n/db.password"}`)
+	runner.On("aws", "--region", "r", "secretsmanager", "describe-secret").
+		Returns(`{"Name": "/l/n/db.password"}`)
 
 	if err := awsStore(runner, false).Write(ctx, "/l/n/db.password", "random", "v"); err != nil {
 		t.Fatal(err)
@@ -95,7 +106,8 @@ func TestAWSWriteCreatesOrUpdatesSecrets(t *testing.T) {
 		"aws --region r secretsmanager tag-resource --cli-input-json file:///dev/stdin",
 	}
 
-	if !slices.Equal(runner.Lines(), want) || runner.Inputs[1] != `{"SecretId":"/l/n/db.password","SecretString":"v"}` ||
+	if !slices.Equal(runner.Lines(), want) ||
+		runner.Inputs[1] != `{"SecretId":"/l/n/db.password","SecretString":"v"}` ||
 		runner.Inputs[2] != `{"SecretId":"/l/n/db.password","Tags":[{"Key":"METHOD","Value":"random"}]}` {
 		t.Fatalf("ran %q with %v", runner.Lines(), runner.Inputs)
 	}
@@ -160,7 +172,8 @@ func TestAWSRecreatesSecretsAfterDeletion(t *testing.T) {
 
 func TestAWSDeleteRemovesValueAndMethod(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("aws", "--region", "r", "ssm", "delete-parameter", "--name", "/l/n/a.b.METHOD").Fails(254, "ParameterNotFound")
+	runner.On("aws", "--region", "r", "ssm", "delete-parameter", "--name", "/l/n/a.b.METHOD").
+		Fails(254, "ParameterNotFound")
 
 	if err := awsStore(runner, true).Delete(ctx, "/l/n/a.b"); err != nil || len(runner.Calls) != 2 {
 		t.Fatalf("delete: %v, %q", err, runner.Lines())

@@ -37,7 +37,9 @@ func (job dockerJob) bakeConfig() (dockerBakeConfig, error) {
 	container, local, save := job.targetOfType("container"), job.local(), job.save
 	config := dockerBakeConfig{cache: cmp.Or(job.getenv("taito_docker_cache"), "none")}
 
-	if job.getenv("taito_docker_cache") == "" && job.ci() && job.getenv("taito_ci_pull_docker_cache") != "false" && !local {
+	if job.getenv("taito_docker_cache") == "" && job.ci() &&
+		job.getenv("taito_ci_pull_docker_cache") != "false" &&
+		!local {
 		config.cache = "registry"
 	}
 
@@ -45,8 +47,10 @@ func (job dockerJob) bakeConfig() (dockerBakeConfig, error) {
 	case "registry", "builder", "none":
 	case "gha":
 		if job.getenv("ACTIONS_RUNTIME_TOKEN") == "" {
-			return config, job.fail("taito_docker_cache=gha needs ACTIONS_RUNTIME_TOKEN and ACTIONS_CACHE_URL (or ACTIONS_RESULTS_URL). " +
-				"Pass them to the Taito CLI container with 'docker run -e ACTIONS_RUNTIME_TOKEN -e ACTIONS_CACHE_URL -e ACTIONS_RESULTS_URL'.")
+			return config, job.fail(
+				"taito_docker_cache=gha needs ACTIONS_RUNTIME_TOKEN and ACTIONS_CACHE_URL (or ACTIONS_RESULTS_URL). " +
+					"Pass them to the Taito CLI container with 'docker run -e ACTIONS_RUNTIME_TOKEN -e ACTIONS_CACHE_URL -e ACTIONS_RESULTS_URL'.",
+			)
 		}
 	default:
 		return config, job.fail("Unknown taito_docker_cache '" + config.cache +
@@ -56,18 +60,23 @@ func (job dockerJob) bakeConfig() (dockerBakeConfig, error) {
 	// Load the runtime image only if something needs it locally.
 	config.output = cmp.Or(job.getenv("taito_docker_output"), "push")
 
-	if job.getenv("taito_docker_output") == "" && (local || !container || save || !job.ci() || job.getenv("taito_ci_no_env") == "true") {
+	if job.getenv("taito_docker_output") == "" &&
+		(local || !container || save || !job.ci() || job.getenv("taito_ci_no_env") == "true") {
 		config.output = "load"
 	}
 
 	if config.output != "push" && config.output != "load" {
-		return config, job.fail("Unknown taito_docker_output '" + config.output + "'. Use 'push' or 'load'.")
+		return config, job.fail(
+			"Unknown taito_docker_output '" + config.output + "'. Use 'push' or 'load'.",
+		)
 	}
 
 	pushBuilder := job.getenv("taito_docker_push_builder") == "true"
 
 	if pushBuilder && local {
-		return config, job.fail("taito_docker_push_builder is not supported with the local container registry provider.")
+		return config, job.fail(
+			"taito_docker_push_builder is not supported with the local container registry provider.",
+		)
 	}
 
 	// Load the builder image only for tests, packaging and image files.
@@ -80,8 +89,13 @@ func (job dockerJob) bakeConfig() (dockerBakeConfig, error) {
 		config.builderOutput = "push"
 	}
 
-	job.println("Docker build mode: bake, builder: " + cmp.Or(job.getenv("taito_docker_builder"), "default") + ", cache: " + config.cache +
-		", output: " + config.output + ", builder output: " + config.builderOutput)
+	job.println(
+		"Docker build mode: bake, builder: " + cmp.Or(
+			job.getenv("taito_docker_builder"),
+			"default",
+		) + ", cache: " + config.cache +
+			", output: " + config.output + ", builder output: " + config.builderOutput,
+	)
 
 	return config, nil
 }
@@ -101,7 +115,12 @@ func (job dockerJob) bakeBuild(targets ...string) error {
 
 	switch config.builderOutput {
 	case "load":
-		builderTags = []string{job.builderTagged, job.builderLocal, job.builderLocalTagged, job.tester}
+		builderTags = []string{
+			job.builderTagged,
+			job.builderLocal,
+			job.builderLocalTagged,
+			job.tester,
+		}
 	case "push":
 		builderTags = []string{job.builderTagged}
 	}
@@ -133,19 +152,42 @@ func (job dockerJob) bakeBuild(targets ...string) error {
 
 	project := job.getenv("taito_project")
 	bake := image.Bake{
-		Runner: job.runner, Streams: job.streams, Inherited: job.variables(),
-		Context: contextDirectory, Dockerfile: serviceDirectory + "/" + job.dockerfile, Target: job.stage,
-		Name: job.name, ImageTag: job.tag, StaticAssets: job.getenv("taito_static_assets_location"),
-		BuilderImage: project + "-" + job.name + "-builder", Cache: config.cache, CachePrefix: job.prefix + "-cache:",
-		CacheScope: project + "-" + job.name, CacheWrite: cmp.Or(job.getenv("taito_docker_cache_write"), "true") == "true",
-		Branch: unsafeCacheBranch.ReplaceAllString(cmp.Or(job.getenv("taito_docker_cache_branch"), job.getenv("taito_branch"),
-			job.getenv("taito_env"), "local"), "-"),
-		FallbackBranch: unsafeCacheBranch.ReplaceAllString(job.getenv("taito_docker_cache_fallback_branch"), "-"),
-		RuntimeOutput:  config.output, BuilderOutput: config.builderOutput, Builder: job.getenv("taito_docker_builder"),
-		RuntimeTags: runtimeTags, BuilderTags: builderTags,
+		Runner:       job.runner,
+		Streams:      job.streams,
+		Inherited:    job.variables(),
+		Context:      contextDirectory,
+		Dockerfile:   serviceDirectory + "/" + job.dockerfile,
+		Target:       job.stage,
+		Name:         job.name,
+		ImageTag:     job.tag,
+		StaticAssets: job.getenv("taito_static_assets_location"),
+		BuilderImage: project + "-" + job.name + "-builder",
+		Cache:        config.cache,
+		CachePrefix:  job.prefix + "-cache:",
+		CacheScope:   project + "-" + job.name,
+		CacheWrite:   cmp.Or(job.getenv("taito_docker_cache_write"), "true") == "true",
+		Branch: unsafeCacheBranch.ReplaceAllString(
+			cmp.Or(job.getenv("taito_docker_cache_branch"), job.getenv("taito_branch"),
+				job.getenv("taito_env"), "local"),
+			"-",
+		),
+		FallbackBranch: unsafeCacheBranch.ReplaceAllString(
+			job.getenv("taito_docker_cache_fallback_branch"),
+			"-",
+		),
+		RuntimeOutput: config.output,
+		BuilderOutput: config.builderOutput,
+		Builder:       job.getenv("taito_docker_builder"),
+		RuntimeTags:   runtimeTags,
+		BuilderTags:   builderTags,
 	}
 
-	if err := statusOf(bake.Run(job.ctx, slices.Concat(strings.Fields(job.getenv("taito_docker_build_extra_args")), targets))); err != nil {
+	if err := statusOf(
+		bake.Run(
+			job.ctx,
+			slices.Concat(strings.Fields(job.getenv("taito_docker_build_extra_args")), targets),
+		),
+	); err != nil {
 		return err
 	}
 
@@ -184,19 +226,31 @@ var builderInfo = regexp.MustCompile(`^(Name|Driver|BuildKit version):`)
 // ensureBuilder creates taito_docker_builder with taito_docker_builder_driver
 // when it does not exist, and prints the builder that Bake uses.
 func (job dockerJob) ensureBuilder() error {
-	builder, driver, endpoint := job.getenv("taito_docker_builder"), job.getenv("taito_docker_builder_driver"), job.getenv("taito_docker_builder_endpoint")
+	builder, driver, endpoint := job.getenv(
+		"taito_docker_builder",
+	), job.getenv(
+		"taito_docker_builder_driver",
+	), job.getenv(
+		"taito_docker_builder_endpoint",
+	)
 
 	if builder != "" && !job.dockerSucceeds("buildx", "inspect", builder) {
 		switch driver {
 		case "docker-container":
 		case "remote":
 			if endpoint == "" {
-				return job.fail("taito_docker_builder_driver=remote needs taito_docker_builder_endpoint")
+				return job.fail(
+					"taito_docker_builder_driver=remote needs taito_docker_builder_endpoint",
+				)
 			}
 		case "":
-			return job.fail("Docker builder '" + builder + "' does not exist. Create it, or set taito_docker_builder_driver to create it automatically.")
+			return job.fail(
+				"Docker builder '" + builder + "' does not exist. Create it, or set taito_docker_builder_driver to create it automatically.",
+			)
 		default:
-			return job.fail("Unknown taito_docker_builder_driver '" + driver + "'. Use 'docker-container' or 'remote'.")
+			return job.fail(
+				"Unknown taito_docker_builder_driver '" + driver + "'. Use 'docker-container' or 'remote'.",
+			)
 		}
 
 		create := []string{"buildx", "create", "--name", builder, "--driver", driver}
@@ -217,7 +271,9 @@ func (job dockerJob) ensureBuilder() error {
 		}
 
 		if job.config.cache == "builder" && driver == "docker-container" {
-			job.println("NOTE: Builder '" + builder + "' was just created, so taito_docker_cache=builder has no cache to use yet.")
+			job.println(
+				"NOTE: Builder '" + builder + "' was just created, so taito_docker_cache=builder has no cache to use yet.",
+			)
 		}
 	}
 
@@ -275,7 +331,10 @@ func forgetPushes(references ...string) error {
 		return err
 	}
 
-	pushed = slices.DeleteFunc(pushed, func(pushed string) bool { return slices.Contains(references, pushed) })
+	pushed = slices.DeleteFunc(
+		pushed,
+		func(pushed string) bool { return slices.Contains(references, pushed) },
+	)
 
 	return fsutil.WriteAtomic(imagesPushedFlag, 0o600, func(out io.Writer) error {
 		for _, reference := range pushed {

@@ -24,13 +24,18 @@ func TestProxyRunsTheDatabaseCommandThroughTheRunner(t *testing.T) {
 	stopped := filepath.Join(t.TempDir(), "stopped")
 	runner := &processtest.Runner{}
 	proxy := Proxy{
-		Command: fakeProxy(`trap 'touch "$0"; exit 0' TERM; echo starting; echo ready for new connections; while :; do sleep 0.05; done`),
-		Ready:   CloudSQLReadyMessage,
-		Runner:  runner,
+		Command: fakeProxy(
+			`trap 'touch "$0"; exit 0' TERM; echo starting; echo ready for new connections; while :; do sleep 0.05; done`,
+		),
+		Ready:  CloudSQLReadyMessage,
+		Runner: runner,
 	}
 	proxy.Command.Arguments = append(proxy.Command.Arguments, stopped)
 
-	if err := proxy.Run(context.Background(), []string{"--", "psql", "-h", "127.0.0.1"}); err != nil {
+	if err := proxy.Run(
+		context.Background(),
+		[]string{"--", "psql", "-h", "127.0.0.1"},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,10 +67,15 @@ func TestProxyRunsInTheForegroundWithoutACommand(t *testing.T) {
 
 func TestProxyReportsAnEarlyExitWithItsOutput(t *testing.T) {
 	runner := &processtest.Runner{}
-	proxy := Proxy{Command: fakeProxy(`echo "invalid instance" >&2; exit 3`), Ready: "ready", Runner: runner}
+	proxy := Proxy{
+		Command: fakeProxy(`echo "invalid instance" >&2; exit 3`),
+		Ready:   "ready",
+		Runner:  runner,
+	}
 	err := proxy.Run(context.Background(), []string{"--", "psql"})
 
-	if err == nil || !strings.Contains(err.Error(), "before it was ready") || !strings.Contains(err.Error(), "invalid instance") {
+	if err == nil || !strings.Contains(err.Error(), "before it was ready") ||
+		!strings.Contains(err.Error(), "invalid instance") {
 		t.Fatalf("error = %v", err)
 	}
 
@@ -75,10 +85,16 @@ func TestProxyReportsAnEarlyExitWithItsOutput(t *testing.T) {
 }
 
 func TestProxyTimesOut(t *testing.T) {
-	proxy := Proxy{Command: fakeProxy(`echo "waiting for credentials" >&2; sleep 5`), Ready: "ready", Runner: &processtest.Runner{}, Timeout: 200 * time.Millisecond}
+	proxy := Proxy{
+		Command: fakeProxy(`echo "waiting for credentials" >&2; sleep 5`),
+		Ready:   "ready",
+		Runner:  &processtest.Runner{},
+		Timeout: 200 * time.Millisecond,
+	}
 	err := proxy.Run(context.Background(), []string{"--", "psql"})
 
-	if err == nil || !strings.Contains(err.Error(), "did not report readiness") || !strings.Contains(err.Error(), "waiting for credentials") {
+	if err == nil || !strings.Contains(err.Error(), "did not report readiness") ||
+		!strings.Contains(err.Error(), "waiting for credentials") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -135,8 +151,16 @@ func TestProxyLeavesSignalsToTheCommand(t *testing.T) {
 
 	// helper returns how the helper process ended.
 	helper := func(mode, shell string) syscall.WaitStatus {
-		argv := []string{"sh", "-c", shell + `exec "$0" -test.run='^TestProxySignalHelper$' -test.count=1`, executable}
-		attributes := &os.ProcAttr{Env: append(os.Environ(), proxySignalTest+"="+mode), Files: []*os.File{nil, os.Stderr, os.Stderr}}
+		argv := []string{
+			"sh",
+			"-c",
+			shell + `exec "$0" -test.run='^TestProxySignalHelper$' -test.count=1`,
+			executable,
+		}
+		attributes := &os.ProcAttr{
+			Env:   append(os.Environ(), proxySignalTest+"="+mode),
+			Files: []*os.File{nil, os.Stderr, os.Stderr},
+		}
 		started, err := os.StartProcess("/bin/sh", argv, attributes)
 
 		if err != nil {

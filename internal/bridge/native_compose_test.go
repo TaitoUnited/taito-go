@@ -17,7 +17,11 @@ import (
 
 // composeStep is a step of the acme-chat project in the local environment,
 // where Go queues nothing for the host, so the steps run host scripts.
-func composeStep(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func composeStep(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
 
 	values := map[string]string{
@@ -38,7 +42,8 @@ func composeScripts(runner *processtest.Runner) []string {
 	var scripts []string
 
 	for _, call := range runner.Calls {
-		if len(call.Arguments) == 5 && strings.Contains(call.Arguments[2], "taito::execute_on_host") {
+		if len(call.Arguments) == 5 &&
+			strings.Contains(call.Arguments[2], "taito::execute_on_host") {
 			scripts = append(scripts, call.Arguments[4])
 		}
 	}
@@ -135,14 +140,20 @@ func TestComposeHostScriptsMatchTheBashHandlers(t *testing.T) {
 
 func TestComposeStepsApplyToContainerTargets(t *testing.T) {
 	for target, want := range map[string]bool{"": true, "server": true, "npm": false, "database": false} {
-		step, _, _ := composeStep(t, map[string]string{"taito_target": target, "taito_targets": "server database npm"})
+		step, _, _ := composeStep(
+			t,
+			map[string]string{"taito_target": target, "taito_targets": "server database npm"},
+		)
 
 		if composeCleanApplies(step) != want || noTargetOrOfType("container")(step) != want {
 			t.Errorf("clean or restart of %q applies = %v", target, !want)
 		}
 	}
 
-	step, _, _ := composeStep(t, map[string]string{"taito_target": "server", "taito_targets": "admin"})
+	step, _, _ := composeStep(
+		t,
+		map[string]string{"taito_target": "server", "taito_targets": "admin"},
+	)
 
 	if composeCleanApplies(step) {
 		t.Error("clean applies to a target outside taito_targets")
@@ -157,14 +168,21 @@ func TestComposeStepsApplyToContainerTargets(t *testing.T) {
 
 func TestComposeStartWithInitRunsInitOnTheHost(t *testing.T) {
 	step, _, runner := composeStep(t, map[string]string{
-		"taito_containers": "server database", "taito_options": "-v", "taito_command_root_context": "start",
+		"taito_containers":           "server database",
+		"taito_options":              "-v",
+		"taito_command_root_context": "start",
 	}, "--init", "-b")
 
 	if err := step.composeStart(); err != nil {
 		t.Fatal(err)
 	}
 
-	assertScript(t, runner, "init &", "dockerfile=Dockerfile docker compose -f docker-compose.yaml up --detach")
+	assertScript(
+		t,
+		runner,
+		"init &",
+		"dockerfile=Dockerfile docker compose -f docker-compose.yaml up --detach",
+	)
 
 	for _, want := range []string{"--filter name=acme-chat-database", "export taito_command_root_context=start", "taito -q -v init | cat"} {
 		if !strings.Contains(composeScripts(runner)[0], want) {
@@ -234,7 +252,9 @@ func TestComposeQueuesTheGoClientForTheHost(t *testing.T) {
 	}
 
 	step, _, runner := composeStep(t, map[string]string{
-		"taito_target": "server", "taito_go_host_executable": "/usr/bin/taito-go", "taito_run_fg": queue,
+		"taito_target":             "server",
+		"taito_go_host_executable": "/usr/bin/taito-go",
+		"taito_run_fg":             queue,
 	}, "SOURCE", "DEST")
 
 	if err := composeCopy("copy-to")(step); err != nil {
@@ -251,7 +271,9 @@ func TestComposeQueuesTheGoClientForTheHost(t *testing.T) {
 	payload, err := base64.StdEncoding.DecodeString(strings.Trim(fields[len(fields)-1], "'"))
 
 	if err != nil || fields[1] != "__taito_go_host" ||
-		string(payload) != `{"kind":"compose","action":"copy-to","service":"acme-chat-server","command":["SOURCE","DEST"]}` {
+		string(
+			payload,
+		) != `{"kind":"compose","action":"copy-to","service":"acme-chat-server","command":["SOURCE","DEST"]}` {
 		t.Fatalf("queued %q (%s), %v", data, payload, err)
 	}
 }
@@ -266,7 +288,10 @@ func TestComposeStopRejectsDown(t *testing.T) {
 }
 
 func TestComposeKillSkipsRemoteEnvironments(t *testing.T) {
-	step, output, runner := composeStep(t, map[string]string{"taito_target": "server", "taito_env": "dev"})
+	step, output, runner := composeStep(
+		t,
+		map[string]string{"taito_target": "server", "taito_env": "dev"},
+	)
 
 	if err := step.composeKill(); err != nil || len(runner.Calls) != 0 ||
 		output.String() != "Please use restart instead of kill\n" {
@@ -282,11 +307,20 @@ func TestComposeFileServesLocalServicesFromTheHost(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("docker-compose.yaml", "services:\n  acme-chat-server:\n    image: server\n\n  acme-chat-client:\n    image: client\n"+
-		"\n  acme-chat-ingress:\n    volumes:\n      - ./docker-nginx.conf:/etc/nginx/nginx.conf\n")
-	write("docker-nginx.conf", "proxy_pass http://acme-chat-server:8080;\nproxy_pass http://acme-chat-client:8080;\n")
+	write(
+		"docker-compose.yaml",
+		"services:\n  acme-chat-server:\n    image: server\n\n  acme-chat-client:\n    image: client\n"+
+			"\n  acme-chat-ingress:\n    volumes:\n      - ./docker-nginx.conf:/etc/nginx/nginx.conf\n",
+	)
+	write(
+		"docker-nginx.conf",
+		"proxy_pass http://acme-chat-server:8080;\nproxy_pass http://acme-chat-client:8080;\n",
+	)
 
-	step, _, runner := composeStep(t, map[string]string{"docker_compose_local_services": "acme-chat-server:9000"})
+	step, _, runner := composeStep(
+		t,
+		map[string]string{"docker_compose_local_services": "acme-chat-server:9000"},
+	)
 
 	if err := step.composeStatus(); err != nil {
 		t.Fatal(err)
@@ -297,8 +331,12 @@ func TestComposeFileServesLocalServicesFromTheHost(t *testing.T) {
 	yaml, _ := os.ReadFile("docker-compose.yaml.tmp")
 	nginx, _ := os.ReadFile("docker-nginx.conf.tmp")
 
-	if string(yaml) != "services:\n  acme-chat-client:\n    image: client\n\n  acme-chat-ingress:\n    volumes:\n      - ./docker-nginx.conf.tmp:/etc/nginx/nginx.conf\n" ||
-		string(nginx) != "proxy_pass http://host.docker.internal:9000;\nproxy_pass http://acme-chat-client:8080;\n" {
+	if string(
+		yaml,
+	) != "services:\n  acme-chat-client:\n    image: client\n\n  acme-chat-ingress:\n    volumes:\n      - ./docker-nginx.conf.tmp:/etc/nginx/nginx.conf\n" ||
+		string(
+			nginx,
+		) != "proxy_pass http://host.docker.internal:9000;\nproxy_pass http://acme-chat-client:8080;\n" {
 		t.Fatalf("prepared %q and %q", yaml, nginx)
 	}
 
@@ -328,7 +366,10 @@ func TestComposeRecreatesTheLocalDatabases(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if scripts := composeScripts(runner); len(scripts) != 2 || !strings.Contains(scripts[1], "start acme-chat-report\n") {
+	if scripts := composeScripts(
+		runner,
+	); len(scripts) != 2 ||
+		!strings.Contains(scripts[1], "start acme-chat-report\n") {
 		t.Fatalf("ran %q", scripts)
 	}
 }
@@ -344,7 +385,9 @@ func TestComposeInitCleansOrWaitsForTheDatabases(t *testing.T) {
 	t.Cleanup(func() { sleepFor = sleepContext })
 
 	database := map[string]string{
-		"taito_databases": "database", "db_database_name": "chat", "db_database_host": "acme-chat-database",
+		"taito_databases":            "database",
+		"db_database_name":           "chat",
+		"db_database_host":           "acme-chat-database",
 		"taito_command_root_context": "init",
 	}
 	step, output, runner := composeStep(t, database, "--clean")
@@ -353,7 +396,8 @@ func TestComposeInitCleansOrWaitsForTheDatabases(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(runner.Calls) != 1 || !strings.Contains(runner.Calls[0].Arguments[2], `taito::execute_on_host "$1"`) ||
+	if len(runner.Calls) != 1 ||
+		!strings.Contains(runner.Calls[0].Arguments[2], `taito::execute_on_host "$1"`) ||
 		!strings.Contains(runner.Calls[0].Arguments[4], "rm --force acme-chat-database") ||
 		!slices.Equal(slept, []time.Duration{15 * time.Second, 25 * time.Second}) ||
 		output.String() != "Cleaning database container(s)\nWaiting for databases to start...\nDone waiting\n" {
@@ -362,7 +406,8 @@ func TestComposeInitCleansOrWaitsForTheDatabases(t *testing.T) {
 
 	step, output, runner = composeStep(t, database)
 
-	if err := step.prepareDatabases(); err != nil || len(runner.Calls) != 0 || output.String() != "Not cleaning database containers\n" {
+	if err := step.prepareDatabases(); err != nil || len(runner.Calls) != 0 ||
+		output.String() != "Not cleaning database containers\n" {
 		t.Fatalf("err %v, output %q, ran %q", err, output, runner.Lines())
 	}
 
@@ -370,7 +415,8 @@ func TestComposeInitCleansOrWaitsForTheDatabases(t *testing.T) {
 	slept = nil
 	step, output, _ = composeStep(t, database)
 
-	if err := step.prepareDatabases(); err != nil || !slices.Equal(slept, []time.Duration{0, 15 * time.Second}) ||
+	if err := step.prepareDatabases(); err != nil ||
+		!slices.Equal(slept, []time.Duration{0, 15 * time.Second}) ||
 		output.String() != "Waiting for databases to start...\nDone waiting\n" {
 		t.Fatalf("err %v, output %q, slept %v", err, output, slept)
 	}
@@ -386,19 +432,29 @@ func TestComposeInitCleansOrWaitsForTheDatabases(t *testing.T) {
 func TestComposeRestartTipsAndDatabaseEndpoint(t *testing.T) {
 	step, output, _ := composeStep(t, nil)
 
-	if err := step.printEnvRestartTip(); err != nil || output.String() != "Restart not required for local environment\n" {
+	if err := step.printEnvRestartTip(); err != nil ||
+		output.String() != "Restart not required for local environment\n" {
 		t.Fatalf("err %v, output %q", err, output)
 	}
 
 	step, output, _ = composeStep(t, map[string]string{"taito_env": "dev"})
 
-	if err := step.printEnvRestartTip(); err != nil || !strings.Contains(output.String(), "$ taito-go restart:server\n") {
+	if err := step.printEnvRestartTip(); err != nil ||
+		!strings.Contains(output.String(), "$ taito-go restart:server\n") {
 		t.Fatalf("err %v, output %q", err, output)
 	}
 
-	step, output, _ = composeStep(t, map[string]string{"database_port": "5432", "database_external_port": "15432", "database_name": "demo"})
+	step, output, _ = composeStep(
+		t,
+		map[string]string{
+			"database_port":          "5432",
+			"database_external_port": "15432",
+			"database_name":          "demo",
+		},
+	)
 
-	if err := step.printComposeDatabase(); err != nil || !strings.Contains(output.String(), "- port: 15432\n- database: demo") {
+	if err := step.printComposeDatabase(); err != nil ||
+		!strings.Contains(output.String(), "- port: 15432\n- database: demo") {
 		t.Fatalf("err %v, output %q", err, output)
 	}
 }

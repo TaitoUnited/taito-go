@@ -40,10 +40,16 @@ func TestResolvePatternEnvironment(t *testing.T) {
 	}
 
 	if config.Environment != "pr-123" || config.Pattern != "pr-*" || config.Implicit {
-		t.Errorf("environment %q, pattern %q, implicit %v", config.Environment, config.Pattern, config.Implicit)
+		t.Errorf(
+			"environment %q, pattern %q, implicit %v",
+			config.Environment,
+			config.Pattern,
+			config.Implicit,
+		)
 	}
 
-	if config.Kubernetes.Namespace != "orders-pr-123" || config.Kubernetes.Context != "dev-cluster" {
+	if config.Kubernetes.Namespace != "orders-pr-123" ||
+		config.Kubernetes.Context != "dev-cluster" {
 		t.Errorf("kubernetes %+v", config.Kubernetes)
 	}
 
@@ -72,7 +78,8 @@ func TestResolvePatternEnvironment(t *testing.T) {
 	// A name that taito.yaml defines wins over a pattern that matches it.
 	exact, err := file.Resolve("pr-main")
 
-	if err != nil || exact.Pattern != "" || exact.Kubernetes.Namespace != "orders-pr-main" || exact.Links["app"].URL != "https://orders.localhost" {
+	if err != nil || exact.Pattern != "" || exact.Kubernetes.Namespace != "orders-pr-main" ||
+		exact.Links["app"].URL != "https://orders.localhost" {
 		t.Errorf("pr-main: %+v, %v", exact, err)
 	}
 
@@ -81,15 +88,22 @@ func TestResolvePatternEnvironment(t *testing.T) {
 		t.Errorf("prod: %+v, %v", prod.Kubernetes, err)
 	}
 
-	if local, err := file.Resolve(""); err != nil || local.Kubernetes.Namespace != "orders-local" || local.Pattern != "" {
+	if local, err := file.Resolve(
+		"",
+	); err != nil || local.Kubernetes.Namespace != "orders-local" ||
+		local.Pattern != "" {
 		t.Errorf("local: %+v, %v", local.Kubernetes, err)
 	}
 
-	if base, err := file.ResolveBase("zone"); err != nil || base.Kubernetes.Namespace != "orders-zone" || base.Environment != "" {
+	if base, err := file.ResolveBase(
+		"zone",
+	); err != nil || base.Kubernetes.Namespace != "orders-zone" ||
+		base.Environment != "" {
 		t.Errorf("base: %+v, %v", base, err)
 	}
 
-	if !file.Defines("pr-9") || file.Defines("pr-") || file.Defines("qa") || !file.Defines("local") {
+	if !file.Defines("pr-9") || file.Defines("pr-") || file.Defines("qa") ||
+		!file.Defines("local") {
 		t.Error("Defines")
 	}
 
@@ -108,18 +122,26 @@ func TestPatternEnvironmentErrors(t *testing.T) {
 	// The substituted namespace must still be a DNS label.
 	_, err = file.Resolve("pr-ABC")
 
-	if err == nil || !strings.Contains(err.Error(), `environment "pr-ABC" (pattern "pr-*"): kubernetes.namespace "orders-pr-ABC" must be a lowercase DNS label`) {
+	if err == nil ||
+		!strings.Contains(
+			err.Error(),
+			`environment "pr-ABC" (pattern "pr-*"): kubernetes.namespace "orders-pr-ABC" must be a lowercase DNS label`,
+		) {
 		t.Errorf("pr-ABC: %v", err)
 	}
 
 	// Names that are not names never match a pattern.
-	if _, err := file.Resolve("pr-$(x)"); err == nil || !strings.Contains(err.Error(), "is not defined") {
+	if _, err := file.Resolve(
+		"pr-$(x)",
+	); err == nil ||
+		!strings.Contains(err.Error(), "is not defined") {
 		t.Errorf("pr-$(x): %v", err)
 	}
 
 	_, err = file.Resolve("qa")
 
-	if err == nil || !strings.Contains(err.Error(), "defined environments: dev, pr-*, pr-main, prod;") {
+	if err == nil ||
+		!strings.Contains(err.Error(), "defined environments: dev, pr-*, pr-main, prod;") {
 		t.Errorf("qa: %v", err)
 	}
 
@@ -149,7 +171,9 @@ func TestPatternEnvironmentErrors(t *testing.T) {
 
 // config validate resolves each pattern with its sample name.
 func TestValidateResolvesPatternSamples(t *testing.T) {
-	err := check("version: 1\nkubernetes: {context: c, namespace: n}\nenvironments: {'F-*': {kubernetes: {namespace: '${env.name}'}}}")
+	err := check(
+		"version: 1\nkubernetes: {context: c, namespace: n}\nenvironments: {'F-*': {kubernetes: {namespace: '${env.name}'}}}",
+	)
 
 	if err == nil || !strings.Contains(err.Error(), `environment "F-1" (pattern "F-*")`) {
 		t.Errorf("error = %v", err)
@@ -160,7 +184,10 @@ func TestValidateResolvesPatternSamples(t *testing.T) {
 // database for an environment.
 func TestPatternNeedsASeparator(t *testing.T) {
 	for _, key := range []string{"d*", "pr*", "lo*"} {
-		if err := check("version: 1\nenvironments: {'" + key + "': {}}"); err == nil || !strings.Contains(err.Error(), "ends in -, . or _") {
+		if err := check(
+			"version: 1\nenvironments: {'" + key + "': {}}",
+		); err == nil ||
+			!strings.Contains(err.Error(), "ends in -, . or _") {
 			t.Errorf("%s: %v", key, err)
 		}
 	}
@@ -247,7 +274,13 @@ environments:
 	// The * matches a suffix that starts with a letter or digit: never
 	// "..", which would leave the secrets directory, or "-x", an option.
 	for _, name := range []string{"pr-..", "pr--x", "pr-.x", "pr-_x"} {
-		if _, err := file.Resolve(name); err == nil || !strings.Contains(err.Error(), "is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit") {
+		if _, err := file.Resolve(
+			name,
+		); err == nil ||
+			!strings.Contains(
+				err.Error(),
+				"is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit",
+			) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

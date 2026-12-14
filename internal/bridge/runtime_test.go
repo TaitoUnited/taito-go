@@ -35,13 +35,16 @@ func testRuntime(t *testing.T) (*runtime, *bytes.Buffer) {
 
 func TestRuntimeOptionsStopAtTheCommand(t *testing.T) {
 	run, _ := testRuntime(t)
-	words, err := run.parseOptions([]string{"-q", "-o", "acme", "-z", "--debug", "--unknown", "exec:server", "-q", "-v", "ls"})
+	words, err := run.parseOptions(
+		[]string{"-q", "-o", "acme", "-z", "--debug", "--unknown", "exec:server", "-q", "-v", "ls"},
+	)
 
 	if want := []string{"--unknown", "exec:server", "-q", "-v", "ls"}; !slices.Equal(words, want) {
 		t.Fatalf("words = %q, want %q", words, want)
 	}
 
-	if err != nil || !run.quiet || !run.skipOverride || !run.debug || !run.verbose || run.continueFlag {
+	if err != nil || !run.quiet || !run.skipOverride || !run.debug || !run.verbose ||
+		run.continueFlag {
 		t.Fatalf("flags = %+v, err = %v", run, err)
 	}
 }
@@ -57,7 +60,8 @@ func TestRuntimeRefusesPlanAfterTheCommand(t *testing.T) {
 		run, _ := testRuntime(t)
 		_, err := run.parseOptions(strings.Fields(args))
 
-		if want == "" && err != nil || want != "" && (err == nil || !strings.HasSuffix(err.Error(), "\n  "+want)) {
+		if want == "" && err != nil ||
+			want != "" && (err == nil || !strings.HasSuffix(err.Error(), "\n  "+want)) {
 			t.Errorf("%s: %v", args, err)
 		}
 	}
@@ -93,7 +97,8 @@ func TestRuntimeSecretsSwapASuffixMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if os.Getenv("secret_name_0") != "a-longer-secret-name" || os.Getenv("secret_method_0") != "random" {
+	if os.Getenv("secret_name_0") != "a-longer-secret-name" ||
+		os.Getenv("secret_method_0") != "random" {
 		t.Fatalf("got %q with method %q", os.Getenv("secret_name_0"), os.Getenv("secret_method_0"))
 	}
 }
@@ -136,7 +141,8 @@ func TestRuntimeDryRunKeepsOnlyBuiltInDeploymentHandlers(t *testing.T) {
 		t.Fatalf("chain = %q, want only %q", got, handler)
 	}
 
-	if !slices.Equal(run.params, []string{"--dry-run"}) || os.Getenv("taito_target_image") != "1.2.3" {
+	if !slices.Equal(run.params, []string{"--dry-run"}) ||
+		os.Getenv("taito_target_image") != "1.2.3" {
 		t.Fatalf("params = %q, image = %q", run.params, os.Getenv("taito_target_image"))
 	}
 
@@ -183,14 +189,23 @@ func TestRuntimeDryRunKeepsTheTerraformStep(t *testing.T) {
 	run, output := testRuntime(t)
 	run.command, run.env, run.params = "deployment-deploy", "dev", []string{"--dry-run"}
 
-	if err := run.planChain(extension); err == nil || !strings.Contains(output.String(), "requires the built-in Terraform or Helm plugin") {
+	if err := run.planChain(
+		extension,
+	); err == nil ||
+		!strings.Contains(output.String(), "requires the built-in Terraform or Helm plugin") {
 		t.Fatalf("%v, printed %q", err, output)
 	}
 
 	run, output = testRuntime(t)
-	run.command, run.env, run.params = "deployment-deploy", "dev", []string{"tested-commit", "--dry-run=false"}
+	run.command, run.env, run.params = "deployment-deploy", "dev", []string{
+		"tested-commit",
+		"--dry-run=false",
+	}
 
-	if err := run.planChain(extension); err == nil || !strings.Contains(output.String(), "use --dry-run without a value") {
+	if err := run.planChain(
+		extension,
+	); err == nil ||
+		!strings.Contains(output.String(), "use --dry-run without a value") {
 		t.Fatalf("%v, printed %q", err, output)
 	}
 }
@@ -224,7 +239,13 @@ func TestRuntimeChainIncludesHooksInOrder(t *testing.T) {
 	}
 
 	// The basic hooks are Go steps, which replace the handler files.
-	want := []string{"go:/basic/ci.user", "go:/basic/ci.secrets", "custom/status-40", "basic/status-50", "go:/basic/command.finish"}
+	want := []string{
+		"go:/basic/ci.user",
+		"go:/basic/ci.secrets",
+		"custom/status-40",
+		"basic/status-50",
+		"go:/basic/command.finish",
+	}
 
 	for i := 2; i < 4; i++ {
 		want[i] = filepath.Join(plugins, want[i])
@@ -240,8 +261,14 @@ func TestRuntimeChainIncludesHooksInOrder(t *testing.T) {
 }
 
 func TestRuntimeRequirementsFollowTheHandlers(t *testing.T) {
-	t.Setenv("taito_commands_only_chain", "/plugins/postgres-db/db-connect-50 /plugins/kubectl/db-proxy-50")
-	t.Setenv("taito_command_chain", "/plugins/postgres-db/db-connect-50 /plugins/kubectl/db-proxy-50")
+	t.Setenv(
+		"taito_commands_only_chain",
+		"/plugins/postgres-db/db-connect-50 /plugins/kubectl/db-proxy-50",
+	)
+	t.Setenv(
+		"taito_command_chain",
+		"/plugins/postgres-db/db-connect-50 /plugins/kubectl/db-proxy-50",
+	)
 	t.Setenv("taito_env", "dev")
 	t.Setenv("taito_project", "")
 	t.Setenv("ci_disable_db_proxy", "true")
@@ -277,7 +304,9 @@ func TestRuntimeRejectsUnknownTargets(t *testing.T) {
 	run.command, run.quiet = "status", true
 	err := run.checkCommand("normal")
 
-	if status, ok := err.(ExitStatus); !ok || status != 1 { //nolint:errorlint // ExitStatus is returned directly.
+	status, ok := err.(ExitStatus) //nolint:errorlint // ExitStatus is returned directly.
+
+	if !ok || status != 1 {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -287,15 +316,23 @@ func TestRuntimeRejectsUnknownTargets(t *testing.T) {
 }
 
 func TestRuntimeRetiredCommandsExplainTheReplacement(t *testing.T) {
-	if !strings.Contains(retiredCommand("workspace-kill"), "taito-go stop") || retiredCommand("status") != "" ||
-		!strings.Contains(retiredCommand("project-create"), "templates were retired") || retiredCommand("project-apply") != "" ||
+	if !strings.Contains(retiredCommand("workspace-kill"), "taito-go stop") ||
+		retiredCommand("status") != "" ||
+		!strings.Contains(retiredCommand("project-create"), "templates were retired") ||
+		retiredCommand("project-apply") != "" ||
 		!strings.Contains(retiredCommand("project-generate"), "README.md links") ||
 		!strings.Contains(retiredCommand("curl-server"), "curl was retired") ||
 		!strings.Contains(retiredCommand("template-create"), "open conventions") ||
-		!strings.Contains(retiredCommand("commit-empty"), "'git commit'") || !strings.Contains(retiredCommand("stage"), "'git add .'") || !strings.Contains(retiredCommand("feat"), "feat branch workflow was retired") || !strings.Contains(retiredCommand("feat-merge"), "git switch") || !strings.Contains(retiredCommand("discard"), "git restore") ||
-		!strings.Contains(retiredCommand("util-browser"), "taito-go open") || !strings.Contains(retiredCommand("helm2-convert"), "Helm 2") ||
+		!strings.Contains(retiredCommand("commit-empty"), "'git commit'") ||
+		!strings.Contains(retiredCommand("stage"), "'git add .'") ||
+		!strings.Contains(retiredCommand("feat"), "feat branch workflow was retired") ||
+		!strings.Contains(retiredCommand("feat-merge"), "git switch") ||
+		!strings.Contains(retiredCommand("discard"), "git restore") ||
+		!strings.Contains(retiredCommand("util-browser"), "taito-go open") ||
+		!strings.Contains(retiredCommand("helm2-convert"), "Helm 2") ||
 		!strings.Contains(retiredCommand("helm2-down"), "Helm 2 support was retired") ||
-		!strings.Contains(retiredCommand("storage-copy-to"), "gcloud storage") || retiredCommand("storage-mount") != "" {
+		!strings.Contains(retiredCommand("storage-copy-to"), "gcloud storage") ||
+		retiredCommand("storage-mount") != "" {
 		t.Fatal("unexpected retired command guidance")
 	}
 }
@@ -310,8 +347,10 @@ func TestReplaceEnvironmentKeepsShellLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if os.Getenv("SHLVL") != "2" || os.Getenv("_") != "" || os.Getenv("taito_project") != "example" ||
-		os.Getenv("multi") != "line\none" || os.Getenv("BASH_FUNC_taito::x%%") == "" {
+	if os.Getenv("SHLVL") != "2" || os.Getenv("_") != "" ||
+		os.Getenv("taito_project") != "example" ||
+		os.Getenv("multi") != "line\none" ||
+		os.Getenv("BASH_FUNC_taito::x%%") == "" {
 		t.Fatalf("environment = %q", os.Environ())
 	}
 
@@ -343,7 +382,10 @@ func TestRuntimePlanListsTheWorkflow(t *testing.T) {
 
 	run, out := testRuntime(t)
 
-	if words, err := run.parseOptions([]string{"--plan", "secret-show:dev"}); err != nil || !run.plan || len(words) != 1 {
+	if words, err := run.parseOptions(
+		[]string{"--plan", "secret-show:dev"},
+	); err != nil || !run.plan ||
+		len(words) != 1 {
 		t.Fatalf("plan %v, words %q", run.plan, words)
 	}
 

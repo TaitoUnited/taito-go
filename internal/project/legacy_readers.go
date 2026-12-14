@@ -72,7 +72,8 @@ func matchAny(patterns []string, name string) bool {
 
 // read tells whether a plugin or the runtime reads the setting.
 func (r readers) read(name string) bool {
-	return r.names[name] || r.isSet[name] || matchAny(r.patterns, name) || matchAny(r.setPattern, name)
+	return r.names[name] || r.isSet[name] || matchAny(r.patterns, name) ||
+		matchAny(r.setPattern, name)
 }
 
 // readsSet tells whether a plugin or the runtime tells an empty setting
@@ -86,12 +87,14 @@ func (r readers) readsSet(name string) bool {
 // that build a name from parts, such as db_${target}_name.
 var (
 	shellReference = regexp.MustCompile(`\$\{?[!#]?([A-Za-z_][A-Za-z0-9_]*)`)
-	shellSetTest   = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)[-+=?]|\s-v\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	shellTemplate  = regexp.MustCompile(`(?:[A-Za-z0-9_]|\$\{[^{}\s]*\}|\$[A-Za-z_][A-Za-z0-9_]*)+`)
-	templatePart   = regexp.MustCompile(`\$\{[^{}\s]*\}|\$[A-Za-z_][A-Za-z0-9_]*`)
-	settingLike    = regexp.MustCompile(`^[a-z][A-Za-z0-9_]*_[A-Za-z0-9_]*$`)
-	globLike       = regexp.MustCompile(`^[a-z*][A-Za-z0-9_*]*$`)
-	projectWord    = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+	shellSetTest   = regexp.MustCompile(
+		`\$\{([A-Za-z_][A-Za-z0-9_]*)[-+=?]|\s-v\s+([A-Za-z_][A-Za-z0-9_]*)`,
+	)
+	shellTemplate = regexp.MustCompile(`(?:[A-Za-z0-9_]|\$\{[^{}\s]*\}|\$[A-Za-z_][A-Za-z0-9_]*)+`)
+	templatePart  = regexp.MustCompile(`\$\{[^{}\s]*\}|\$[A-Za-z_][A-Za-z0-9_]*`)
+	settingLike   = regexp.MustCompile(`^[a-z][A-Za-z0-9_]*_[A-Za-z0-9_]*$`)
+	globLike      = regexp.MustCompile(`^[a-z*][A-Za-z0-9_*]*$`)
+	projectWord   = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 )
 
 // glob returns a pattern for a name built from literal parts and
@@ -179,8 +182,20 @@ func (p projectReferences) describe(file string) string {
 }
 
 // skippedDirectories hold dependencies, caches and generated files.
-var skippedDirectories = []string{".git", ".hg", ".svn", "node_modules", "vendor", "bower_components",
-	".venv", "venv", "__pycache__", ".terraform", ".next", ".cache"}
+var skippedDirectories = []string{
+	".git",
+	".hg",
+	".svn",
+	"node_modules",
+	"vendor",
+	"bower_components",
+	".venv",
+	"venv",
+	"__pycache__",
+	".terraform",
+	".next",
+	".cache",
+}
 
 // maxProjectFile is the size above which a project file is not read.
 const maxProjectFile = 1 << 20
@@ -195,8 +210,17 @@ const maxProjectFile = 1 << 20
 // committed yet does. Without Git, the files are those under directory,
 // leaving out nested repositories and worktrees: the directories with a
 // .git file or directory of their own.
-func scanProject(ctx context.Context, runner process.Runner, directory string, skip map[string]bool) projectReferences {
-	references := projectReferences{words: map[string]string{}, patterns: map[string]string{}, untracked: map[string]bool{}}
+func scanProject(
+	ctx context.Context,
+	runner process.Runner,
+	directory string,
+	skip map[string]bool,
+) projectReferences {
+	references := projectReferences{
+		words:     map[string]string{},
+		patterns:  map[string]string{},
+		untracked: map[string]bool{},
+	}
 	root, err := os.OpenRoot(directory)
 
 	if err != nil {
@@ -210,7 +234,10 @@ func scanProject(ctx context.Context, runner process.Runner, directory string, s
 
 	// The tracked files come first, so that file names them before the
 	// untracked ones.
-	slices.SortStableFunc(listed, func(a, b string) int { return compareBool(untracked[a], untracked[b]) })
+	slices.SortStableFunc(
+		listed,
+		func(a, b string) int { return compareBool(untracked[a], untracked[b]) },
+	)
 
 	for _, file := range listed {
 		if !readerName(file) || skip[filepath.Join(directory, filepath.FromSlash(file))] {
@@ -245,7 +272,17 @@ func compareBool(a, b bool) int {
 var proseExtensions = []string{".md", ".mdx", ".markdown", ".txt", ".rst", ".adoc", ".asciidoc"}
 
 // proseNames are documentation files that have no extension.
-var proseNames = []string{"README", "CHANGELOG", "CHANGES", "LICENSE", "LICENCE", "NOTICE", "AUTHORS", "CONTRIBUTING", "COPYING"}
+var proseNames = []string{
+	"README",
+	"CHANGELOG",
+	"CHANGES",
+	"LICENSE",
+	"LICENCE",
+	"NOTICE",
+	"AUTHORS",
+	"CONTRIBUTING",
+	"COPYING",
+}
 
 // readerName tells whether a file can read settings by its name: it is not
 // taito.yaml, a copy of it such as taito.yaml.previous or taito.yaml.draft,
@@ -305,23 +342,44 @@ func readerContent(file string, data []byte) bool {
 	_, versioned := document["version"]
 	_, environments := document["environments"]
 	_, legacy := document["legacy"]
-	foreign := slices.ContainsFunc(slices.Collect(maps.Keys(document)), func(key string) bool { return !slices.Contains(taitoKeys(), key) })
+	foreign := slices.ContainsFunc(
+		slices.Collect(maps.Keys(document)),
+		func(key string) bool { return !slices.Contains(taitoKeys(), key) },
+	)
 
 	return !versioned || !environments && !legacy || foreign
 }
 
 // projectFiles lists the files to scan, as slash-separated paths relative
 // to directory, in lexical order, and those of them that Git does not track.
-func projectFiles(ctx context.Context, runner process.Runner, directory string, files fs.FS) ([]string, map[string]bool) {
+func projectFiles(
+	ctx context.Context,
+	runner process.Runner,
+	directory string,
+	files fs.FS,
+) ([]string, map[string]bool) {
 	skipped := func(file string) bool {
 		parts := strings.Split(file, "/")
-		return slices.ContainsFunc(parts[:len(parts)-1], func(part string) bool { return slices.Contains(skippedDirectories, part) })
+
+		return slices.ContainsFunc(
+			parts[:len(parts)-1],
+			func(part string) bool { return slices.Contains(skippedDirectories, part) },
+		)
 	}
 
 	// ls-files lists the paths relative to its working directory, each after
 	// a tag: "? " for the files that Git does not track. An untracked nested
 	// repository is one entry that ends with a slash.
-	command := process.New(directory, "git", "ls-files", "-z", "-t", "--cached", "--others", "--exclude-standard")
+	command := process.New(
+		directory,
+		"git",
+		"ls-files",
+		"-z",
+		"-t",
+		"--cached",
+		"--others",
+		"--exclude-standard",
+	)
 	command.Label = "git ls-files"
 
 	if output, err := process.Use(runner).Output(ctx, command, nil); err == nil && len(output) > 0 {
@@ -332,7 +390,8 @@ func projectFiles(ctx context.Context, runner process.Runner, directory string, 
 		for entry := range strings.SplitSeq(string(output), "\x00") {
 			tag, file, found := strings.Cut(entry, " ")
 
-			if found && file != "" && !strings.HasSuffix(file, "/") && !skipped(file) && fs.ValidPath(file) {
+			if found && file != "" && !strings.HasSuffix(file, "/") && !skipped(file) &&
+				fs.ValidPath(file) {
 				listed = append(listed, file)
 				untracked[file] = tag == "?"
 			}
@@ -374,7 +433,8 @@ func scanFile(files fs.FS, file string, references projectReferences) {
 
 	data, err := fs.ReadFile(files, file)
 
-	if err != nil || bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 || !readerContent(file, data) {
+	if err != nil || bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 ||
+		!readerContent(file, data) {
 		return
 	}
 
@@ -401,10 +461,40 @@ func scanFile(files fs.FS, file string, references projectReferences) {
 // Makefiles. A setting that a comment names is not read, as in an example
 // left commented out in a script.
 var lineComments = map[string][]string{
-	"": {"#"}, ".sh": {"#"}, ".bash": {"#"}, ".zsh": {"#"}, ".yaml": {"#"}, ".yml": {"#"}, ".py": {"#"}, ".rb": {"#"},
-	".toml": {"#"}, ".conf": {"#"}, ".env": {"#"}, ".properties": {"#"}, ".tfvars": {"#"}, ".dockerfile": {"#"},
-	".tf": {"#", "//"}, ".hcl": {"#", "//"}, ".js": {"//"}, ".mjs": {"//"}, ".cjs": {"//"}, ".ts": {"//"}, ".go": {"//"},
-	".java": {"//"}, ".kt": {"//"}, ".cs": {"//"}, ".c": {"//"}, ".h": {"//"}, ".cpp": {"//"},
+	"": {
+		"#",
+	},
+	".sh":   {"#"},
+	".bash": {"#"},
+	".zsh":  {"#"},
+	".yaml": {"#"},
+	".yml":  {"#"},
+	".py":   {"#"},
+	".rb":   {"#"},
+	".toml": {
+		"#",
+	},
+	".conf":       {"#"},
+	".env":        {"#"},
+	".properties": {"#"},
+	".tfvars":     {"#"},
+	".dockerfile": {"#"},
+	".tf": {
+		"#",
+		"//",
+	},
+	".hcl":  {"#", "//"},
+	".js":   {"//"},
+	".mjs":  {"//"},
+	".cjs":  {"//"},
+	".ts":   {"//"},
+	".go":   {"//"},
+	".java": {"//"},
+	".kt":   {"//"},
+	".cs":   {"//"},
+	".c":    {"//"},
+	".h":    {"//"},
+	".cpp":  {"//"},
 }
 
 // withoutComments returns data without its comment lines, for the files
@@ -421,7 +511,10 @@ func withoutComments(file string, data []byte) []byte {
 	for line := range bytes.Lines(data) {
 		trimmed := bytes.TrimLeft(line, " \t")
 
-		if !slices.ContainsFunc(prefixes, func(prefix string) bool { return bytes.HasPrefix(trimmed, []byte(prefix)) }) {
+		if !slices.ContainsFunc(
+			prefixes,
+			func(prefix string) bool { return bytes.HasPrefix(trimmed, []byte(prefix)) },
+		) {
 			kept.Write(line)
 		}
 	}

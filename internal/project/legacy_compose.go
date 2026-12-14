@@ -31,8 +31,13 @@ func (m *migrator) compose(variables map[string]string) section {
 	}
 
 	if strings.TrimSpace(variables["docker_compose_local_services"]) != "" {
-		m.note(NoteReview, "compose", "docker_compose_local_services makes the docker-compose plugin of 1.x run a copy of "+
-			legacyComposeFile+" without those services, which the compose section cannot express; add compose by hand", LocalEnvironment)
+		m.note(
+			NoteReview,
+			"compose",
+			"docker_compose_local_services makes the docker-compose plugin of 1.x run a copy of "+
+				legacyComposeFile+" without those services, which the compose section cannot express; add compose by hand",
+			LocalEnvironment,
+		)
 
 		return nil
 	}
@@ -48,8 +53,13 @@ func (m *migrator) compose(variables map[string]string) section {
 	}
 
 	if err != nil || len(document.Services) == 0 {
-		m.note(NoteReview, "compose", "the docker-compose plugin of 1.x runs "+legacyComposeFile+", which is missing or has no services; "+
-			"add compose by hand", LocalEnvironment)
+		m.note(
+			NoteReview,
+			"compose",
+			"the docker-compose plugin of 1.x runs "+legacyComposeFile+", which is missing or has no services; "+
+				"add compose by hand",
+			LocalEnvironment,
+		)
 
 		return nil
 	}
@@ -66,7 +76,9 @@ func (m *migrator) compose(variables map[string]string) section {
 			service = project + "-" + target
 		}
 
-		if _, found := document.Services[service]; !found || !ValidName(target) || !ValidName(service) || project == "" {
+		if _, found := document.Services[service]; !found || !ValidName(target) ||
+			!ValidName(service) ||
+			project == "" {
 			missing = append(missing, target)
 			continue
 		}
@@ -76,19 +88,35 @@ func (m *migrator) compose(variables map[string]string) section {
 		}
 	}
 
-	m.note(NoteMapped, "compose", "files from the docker-compose plugin of 1.x, which runs "+legacyComposeFile+
-		", and targets from taito_containers, which it runs as the services PROJECT-TARGET of that file; the Go compose "+
-		"commands give Docker Compose the legacy.variables of the environment, as 1.x did: "+guideComposeVariables, LocalEnvironment)
+	m.note(
+		NoteMapped,
+		"compose",
+		"files from the docker-compose plugin of 1.x, which runs "+legacyComposeFile+
+			", and targets from taito_containers, which it runs as the services PROJECT-TARGET of that file; the Go compose "+
+			"commands give Docker Compose the legacy.variables of the environment, as 1.x did: "+guideComposeVariables,
+		LocalEnvironment,
+	)
 
 	if len(missing) > 0 {
 		slices.Sort(missing)
-		m.note(NoteReview, "compose.targets", "taito_containers lists "+joinAnd(missing)+", whose services "+legacyComposeFile+
-			" lacks under the name PROJECT-TARGET; add their targets by hand", LocalEnvironment)
+		m.note(
+			NoteReview,
+			"compose.targets",
+			"taito_containers lists "+joinAnd(missing)+", whose services "+legacyComposeFile+
+				" lacks under the name PROJECT-TARGET; add their targets by hand",
+			LocalEnvironment,
+		)
 	}
 
-	if strings.TrimSpace(variables["taito_containers"]) == "" && strings.TrimSpace(variables["taito_targets"]) != "" {
-		m.note(NoteReview, "compose.targets", "taito_containers is empty, so the migration wrote no targets; map the container "+
-			"targets of taito_targets to their services by hand", LocalEnvironment)
+	if strings.TrimSpace(variables["taito_containers"]) == "" &&
+		strings.TrimSpace(variables["taito_targets"]) != "" {
+		m.note(
+			NoteReview,
+			"compose.targets",
+			"taito_containers is empty, so the migration wrote no targets; map the container "+
+				"targets of taito_targets to their services by hand",
+			LocalEnvironment,
+		)
 	}
 
 	m.composeWritten = true

@@ -111,56 +111,94 @@ func (config *Compose) validate() error {
 	var problems []error
 
 	if config.ProjectName != "" && !composeProjectName.MatchString(config.ProjectName) {
-		problems = append(problems, entry(errors.New("compose.projectName must begin with a lowercase letter or digit and use lowercase letters, digits, underscores, or hyphens"), "compose", "projectName"))
+		problem := errors.New(
+			"compose.projectName must begin with a lowercase letter or digit and use lowercase letters, digits, underscores, or hyphens",
+		)
+		problems = append(problems, entry(problem, "compose", "projectName"))
 	}
 
 	for _, file := range config.Files {
 		if !filepath.IsLocal(file) || strings.ContainsRune(file, 0) {
-			problems = append(problems, entry(fmt.Errorf("compose.files entry %q must be a path relative to the project root", file), "compose", "files"))
+			problem := fmt.Errorf(
+				"compose.files entry %q must be a path relative to the project root",
+				file,
+			)
+			problems = append(problems, entry(problem, "compose", "files"))
 		}
 	}
 
 	for _, alias := range slices.Sorted(maps.Keys(config.Targets)) {
 		if !ValidName(alias) || !ValidName(config.Targets[alias]) {
-			problems = append(problems, entry(fmt.Errorf("compose.targets entry %q must map a target name to a Compose service name using letters, digits, dots, underscores, or hyphens and starting with a letter or digit", alias), "compose", "targets", alias))
+			problem := fmt.Errorf(
+				"compose.targets entry %q must map a target name to a Compose service name using letters, digits, dots, underscores, or hyphens and starting with a letter or digit",
+				alias,
+			)
+			problems = append(problems, entry(problem, "compose", "targets", alias))
 		}
 	}
 
 	if config.Host != "" {
 		if _, err := compose.ParseHost(config.Host); err != nil {
-			problems = append(problems, entry(fmt.Errorf("compose.host %w", err), "compose", "host"))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("compose.host %w", err), "compose", "host"),
+			)
 		}
 	}
 
-	if config.ImageTagVariable != "" && !environmentVariableName.MatchString(config.ImageTagVariable) {
-		problems = append(problems, entry(fmt.Errorf("compose.imageTagVariable %q must be an environment variable name", config.ImageTagVariable), "compose", "imageTagVariable"))
+	if config.ImageTagVariable != "" &&
+		!environmentVariableName.MatchString(config.ImageTagVariable) {
+		problem := fmt.Errorf("compose.imageTagVariable %q must be an environment variable name",
+			config.ImageTagVariable)
+		problems = append(problems, entry(problem, "compose", "imageTagVariable"))
 	}
 
 	if secrets := config.Secrets; secrets != nil {
-		if !hostPathPattern.MatchString(secrets.Directory) || path.Clean(secrets.Directory) != secrets.Directory || secrets.Directory == "/" {
-			problems = append(problems, entry(fmt.Errorf("compose.secrets.directory %q must be an absolute path on the server, without whitespace, such as /srv/app/secrets", secrets.Directory), "compose", "secrets", "directory"))
+		if !hostPathPattern.MatchString(secrets.Directory) ||
+			path.Clean(secrets.Directory) != secrets.Directory ||
+			secrets.Directory == "/" {
+			problem := fmt.Errorf(
+				"compose.secrets.directory %q must be an absolute path on the server, without whitespace, such as /srv/app/secrets",
+				secrets.Directory,
+			)
+			problems = append(problems, entry(problem, "compose", "secrets", "directory"))
 		}
 
 		if config.Host == "" {
-			problems = append(problems, entry(errors.New("compose.secrets needs compose.host: Taito copies the secrets to the server of the environment"), "compose", "secrets"))
+			problem := errors.New(
+				"compose.secrets needs compose.host: Taito copies the secrets to the server of the environment",
+			)
+			problems = append(problems, entry(problem, "compose", "secrets"))
 		}
 
 		if err := (compose.SecretAccess{Group: secrets.Group}).Validate(); err != nil {
-			problems = append(problems, entry(fmt.Errorf("compose.secrets.%w", err), "compose", "secrets", "group"))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("compose.secrets.%w", err), "compose", "secrets", "group"),
+			)
 		}
 	}
 
 	if registry := config.Registry; registry != nil {
 		if err := compose.ValidateRegistryServer(registry.Server); err != nil {
-			problems = append(problems, entry(fmt.Errorf("compose.registry.%w", err), "compose", "registry", "server"))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("compose.registry.%w", err), "compose", "registry", "server"),
+			)
 		}
 
 		if err := compose.ValidateRegistryUsername(registry.Username); err != nil {
-			problems = append(problems, entry(fmt.Errorf("compose.registry.%w", err), "compose", "registry", "username"))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("compose.registry.%w", err), "compose", "registry", "username"),
+			)
 		}
 
 		if config.Host == "" {
-			problems = append(problems, entry(errors.New("compose.registry needs compose.host: the credentials are for the pulls of the server of the environment"), "compose", "registry"))
+			problem := errors.New(
+				"compose.registry needs compose.host: the credentials are for the pulls of the server of the environment",
+			)
+			problems = append(problems, entry(problem, "compose", "registry"))
 		}
 	}
 
@@ -181,9 +219,15 @@ func (config config) validateComposeEnvironment(environment string) error {
 	switch {
 	case config.Compose.Host == "":
 	case environment == "":
-		problems = append(problems, entry(errors.New("set compose.host under environments.ENV.compose, not in the base settings: local runs the base settings, and always uses the Docker engine of this computer"), "compose", "host"))
+		problem := errors.New(
+			"set compose.host under environments.ENV.compose, not in the base settings: local runs the base settings, and always uses the Docker engine of this computer",
+		)
+		problems = append(problems, entry(problem, "compose", "host"))
 	case environment == LocalEnvironment:
-		problems = append(problems, entry(errors.New("compose.host cannot be set for local, which always uses the Docker engine of this computer; set it under another environment"), "compose", "host"))
+		problem := errors.New(
+			"compose.host cannot be set for local, which always uses the Docker engine of this computer; set it under another environment",
+		)
+		problems = append(problems, entry(problem, "compose", "host"))
 	}
 
 	if secrets := config.Compose.Secrets; secrets != nil {
@@ -192,9 +236,11 @@ func (config config) validateComposeEnvironment(environment string) error {
 		for _, name := range secrets.Names {
 			switch _, found := config.Secrets[name]; {
 			case seen[name]:
-				problems = append(problems, entry(fmt.Errorf("compose.secrets.names lists %q more than once", name), "compose", "secrets", "names"))
+				problem := fmt.Errorf("compose.secrets.names lists %q more than once", name)
+				problems = append(problems, entry(problem, "compose", "secrets", "names"))
 			case !found:
-				problems = append(problems, entry(fmt.Errorf("compose.secrets.names refers to unknown secret %q", name), "compose", "secrets", "names"))
+				problem := fmt.Errorf("compose.secrets.names refers to unknown secret %q", name)
+				problems = append(problems, entry(problem, "compose", "secrets", "names"))
 			}
 
 			seen[name] = true
@@ -203,7 +249,9 @@ func (config config) validateComposeEnvironment(environment string) error {
 
 	if registry := config.Compose.Registry; registry != nil && registry.PasswordSecret != "" {
 		if _, found := config.Secrets[registry.PasswordSecret]; !found {
-			problems = append(problems, entry(fmt.Errorf("compose.registry.passwordSecret refers to unknown secret %q", registry.PasswordSecret), "compose", "registry", "passwordSecret"))
+			problem := fmt.Errorf("compose.registry.passwordSecret refers to unknown secret %q",
+				registry.PasswordSecret)
+			problems = append(problems, entry(problem, "compose", "registry", "passwordSecret"))
 		}
 	}
 
@@ -232,10 +280,20 @@ func (file File) ComposeWarnings() []string {
 			continue
 		}
 
-		if config, err := file.Resolve(sample.Name); err == nil && (config.Compose == nil || config.Compose.Host == "") {
-			warnings = append(warnings, fmt.Sprintf("environments.%s.compose has no effect without compose.host: the compose commands "+
-				"and steps run in local, or on the server of an environment with compose.host; set environments.%s.compose.host, "+
-				"or remove the section", name, name))
+		if config, err := file.Resolve(
+			sample.Name,
+		); err == nil &&
+			(config.Compose == nil || config.Compose.Host == "") {
+			warnings = append(
+				warnings,
+				fmt.Sprintf(
+					"environments.%s.compose has no effect without compose.host: the compose commands "+
+						"and steps run in local, or on the server of an environment with compose.host; set environments.%s.compose.host, "+
+						"or remove the section",
+					name,
+					name,
+				),
+			)
 		}
 	}
 

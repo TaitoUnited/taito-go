@@ -13,7 +13,11 @@ func ValidateCopyPaths(args []string) error {
 	return nil
 }
 
-func ContainerCopyArgs(operation, target string, paths []string, kubernetes bool) ([]string, error) {
+func ContainerCopyArgs(
+	operation, target string,
+	paths []string,
+	kubernetes bool,
+) ([]string, error) {
 	local, remote := paths[0], paths[1]
 
 	if operation == "copy-from" {
@@ -22,7 +26,10 @@ func ContainerCopyArgs(operation, target string, paths []string, kubernetes bool
 
 	if strings.ContainsRune(local, ':') {
 		if kubernetes {
-			return nil, fmt.Errorf("kubectl copy cannot use a local path containing a colon: %q", local)
+			return nil, fmt.Errorf(
+				"kubectl copy cannot use a local path containing a colon: %q",
+				local,
+			)
 		}
 
 		if !strings.HasPrefix(local, "/") && !strings.HasPrefix(local, "./") {

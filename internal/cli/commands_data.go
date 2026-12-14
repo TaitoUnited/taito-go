@@ -40,7 +40,12 @@ func (app *App) databaseCommand() *cobra.Command {
 
 	action := func(use, short string, args cobra.PositionalArgs, example string, flags ...func(*pflag.FlagSet)) *cobra.Command {
 		return app.command(spec{
-			use: use, short: short, args: args, example: example, plan: true, targets: databaseTargets,
+			use:     use,
+			short:   short,
+			args:    args,
+			example: example,
+			plan:    true,
+			targets: databaseTargets,
 			flags: func(set *pflag.FlagSet) {
 				for _, add := range flags {
 					add(set)
@@ -63,116 +68,175 @@ func (app *App) databaseCommand() *cobra.Command {
 		})
 	}
 
-	return app.group("database", "Run commands against a configured database",
-		described("Connect opens an interactive SQL client on a database: pgcli when it is installed, otherwise\n"+
-			"psql, for PostgreSQL, and mysql for MySQL. It connects to the host and port of the database as its\n"+
-			"user, with the password from passwordEnv or passwordSecret. --user connects as another user: with\n"+
-			"the password setting of the role in roles whose user it is, or otherwise without a password, which\n"+
-			"the client asks for. Options after -- go to the client, such as -c for a statement of psql.\n\n"+
-			"Like the other database commands, connect starts the cloudSQL, kubernetes or ssh proxy of the\n"+
-			"database when its local port is closed, and stops the proxy afterwards. It starts none when the\n"+
-			"port is open, such as with '"+rootName+" database proxy' running in another terminal, which saves the\n"+
-			"start-up time of each command.\n\n"+databaseEnvHelp,
-			action("connect TARGET [-- CLIENT OPTION ...]", "Open an interactive SQL client on a database", databaseConnectArgs, examples(
-				"# Connect to the local database",
-				rootName+" database connect database",
-				"# Connect to the dev database; its proxy starts and stops with the client",
-				rootName+" database connect --env dev database",
-				"# Connect as the viewer of roles, with its password setting",
-				rootName+" database connect --env dev --user shop_viewer database",
-				"# Run one statement with psql and exit",
-				rootName+" database connect --env dev database -- -c 'SELECT count(*) FROM orders'",
-			), func(flags *pflag.FlagSet) {
-				flags.StringVar(&user, "user", "", "connect as this database user instead of the user of the database")
-			})),
-		described("Status lists the sessions of a database. For PostgreSQL it shows the user, process ID, state,\n"+
-			"start time and how long the current query has run, from pg_stat_activity. For MySQL it shows the\n"+
-			"ID, user, client host, command, state and seconds in that state, from the process list; a user\n"+
-			"without the PROCESS privilege sees only its own sessions. It changes nothing; to end the\n"+
-			"sessions, use '"+rootName+" database kill'.",
+	return app.group(
+		"database",
+		"Run commands against a configured database",
+		described(
+			"Connect opens an interactive SQL client on a database: pgcli when it is installed, otherwise\n"+
+				"psql, for PostgreSQL, and mysql for MySQL. It connects to the host and port of the database as its\n"+
+				"user, with the password from passwordEnv or passwordSecret. --user connects as another user: with\n"+
+				"the password setting of the role in roles whose user it is, or otherwise without a password, which\n"+
+				"the client asks for. Options after -- go to the client, such as -c for a statement of psql.\n\n"+
+				"Like the other database commands, connect starts the cloudSQL, kubernetes or ssh proxy of the\n"+
+				"database when its local port is closed, and stops the proxy afterwards. It starts none when the\n"+
+				"port is open, such as with '"+rootName+" database proxy' running in another terminal, which saves the\n"+
+				"start-up time of each command.\n\n"+databaseEnvHelp,
+			action(
+				"connect TARGET [-- CLIENT OPTION ...]",
+				"Open an interactive SQL client on a database",
+				databaseConnectArgs,
+				examples(
+					"# Connect to the local database",
+					rootName+" database connect database",
+					"# Connect to the dev database; its proxy starts and stops with the client",
+					rootName+" database connect --env dev database",
+					"# Connect as the viewer of roles, with its password setting",
+					rootName+" database connect --env dev --user shop_viewer database",
+					"# Run one statement with psql and exit",
+					rootName+" database connect --env dev database -- -c 'SELECT count(*) FROM orders'",
+				),
+				func(flags *pflag.FlagSet) {
+					flags.StringVar(&user, "user", "",
+						"connect as this database user instead of the user of the database")
+				},
+			),
+		),
+		described(
+			"Status lists the sessions of a database. For PostgreSQL it shows the user, process ID, state,\n"+
+				"start time and how long the current query has run, from pg_stat_activity. For MySQL it shows the\n"+
+				"ID, user, client host, command, state and seconds in that state, from the process list; a user\n"+
+				"without the PROCESS privilege sees only its own sessions. It changes nothing; to end the\n"+
+				"sessions, use '"+rootName+" database kill'.",
 			action("status TARGET", "List the sessions of a database", cobra.ExactArgs(1), examples(
 				rootName+" database status --env dev database",
-			))),
-		described("Dump writes the contents of a database as SQL to FILE, with pg_dump for PostgreSQL and mysqldump\n"+
-			"for MySQL. An existing FILE is replaced only when the dump succeeds. Load the dump with\n"+
-			"'"+rootName+" database import'.",
-			action("dump TARGET FILE", "Write a database to an SQL file", cobra.ExactArgs(2), examples(
-				"# Write the dev database as SQL to dev.sql",
-				rootName+" database dump --env dev database dev.sql",
-			))),
-		described("Import runs the SQL statements of FILE in a database with psql or mysql, and stops at the first\n"+
-			"statement that fails. The statements before it stay applied, unless --single-transaction rolls\n"+
-			"them all back (PostgreSQL only). Outside the local environment, it asks for confirmation unless\n"+
-			"--yes is given; without a terminal, --yes is required.",
-			action("import TARGET FILE", "Run an SQL file in a database", cobra.ExactArgs(2), examples(
-				"# Load a dump into the local database",
-				rootName+" database import database dev.sql",
-				"# Show the client command without running it",
-				rootName+" database import --env dev --plan database dev.sql",
-				"# Roll back every statement if one fails (PostgreSQL)",
-				rootName+" database import --env dev --single-transaction database fix.sql",
-			), func(flags *pflag.FlagSet) {
-				flags.BoolVar(&singleTransaction, "single-transaction", false,
-					"run the file in one transaction, so that an error leaves the database unchanged (PostgreSQL)")
-			}, confirmFlag)),
-		described("Restore restores an archive that 'pg_dump --format=custom' wrote into a PostgreSQL database, with\n"+
-			"pg_restore. Outside the local environment, it asks for confirmation unless --yes is given; without\n"+
-			"a terminal, --yes is required. For SQL dumps, use '"+rootName+" database import'.",
-			action("restore TARGET FILE", "Restore a PostgreSQL archive into a database", cobra.ExactArgs(2), examples(
-				"# Restore an archive made with pg_dump --format=custom",
-				rootName+" database restore --env dev database backup.dump",
-			), confirmFlag)),
-		described("Create creates the database of a target on its server: with psql for PostgreSQL, connecting to\n"+
-			"the maintenanceDatabase of the target, and with mysql for MySQL. For PostgreSQL it connects as the\n"+
-			"user setting of the target, and without one as roles.manager.user, the owner of the database, like\n"+
-			"drop, recreate and kill; the client asks for the password of a manager without a password setting.\n"+
-			"For MySQL it connects as the user of the target. It creates no users or grants.\n\n"+
-			"When roles.manager of the database has a passwordEnv or passwordSecret, create also manages the\n"+
-			"users. It first creates the manager and the app and viewer that have a password setting, or gives\n"+
-			"existing ones their passwords, as masterUser, or as the user of the target without one. For\n"+
-			"PostgreSQL the manager then creates the database, which only the users may connect to, and what\n"+
-			"it creates later the app may read and write and the viewer read. For MySQL the same user as\n"+
-			"before creates the database and grants the privileges. Drop, recreate and kill then connect as\n"+
-			"the manager for PostgreSQL, and as masterUser for MySQL. "+confirmHelp,
+			)),
+		),
+		described(
+			"Dump writes the contents of a database as SQL to FILE, with pg_dump for PostgreSQL and mysqldump\n"+
+				"for MySQL. An existing FILE is replaced only when the dump succeeds. Load the dump with\n"+
+				"'"+rootName+" database import'.",
+			action(
+				"dump TARGET FILE",
+				"Write a database to an SQL file",
+				cobra.ExactArgs(2),
+				examples(
+					"# Write the dev database as SQL to dev.sql",
+					rootName+" database dump --env dev database dev.sql",
+				),
+			),
+		),
+		described(
+			"Import runs the SQL statements of FILE in a database with psql or mysql, and stops at the first\n"+
+				"statement that fails. The statements before it stay applied, unless --single-transaction rolls\n"+
+				"them all back (PostgreSQL only). Outside the local environment, it asks for confirmation unless\n"+
+				"--yes is given; without a terminal, --yes is required.",
+			action(
+				"import TARGET FILE",
+				"Run an SQL file in a database",
+				cobra.ExactArgs(2),
+				examples(
+					"# Load a dump into the local database",
+					rootName+" database import database dev.sql",
+					"# Show the client command without running it",
+					rootName+" database import --env dev --plan database dev.sql",
+					"# Roll back every statement if one fails (PostgreSQL)",
+					rootName+" database import --env dev --single-transaction database fix.sql",
+				),
+				func(flags *pflag.FlagSet) {
+					flags.BoolVar(
+						&singleTransaction,
+						"single-transaction",
+						false,
+						"run the file in one transaction, so that an error leaves the database unchanged (PostgreSQL)",
+					)
+				},
+				confirmFlag,
+			),
+		),
+		described(
+			"Restore restores an archive that 'pg_dump --format=custom' wrote into a PostgreSQL database, with\n"+
+				"pg_restore. Outside the local environment, it asks for confirmation unless --yes is given; without\n"+
+				"a terminal, --yes is required. For SQL dumps, use '"+rootName+" database import'.",
+			action(
+				"restore TARGET FILE",
+				"Restore a PostgreSQL archive into a database",
+				cobra.ExactArgs(2),
+				examples(
+					"# Restore an archive made with pg_dump --format=custom",
+					rootName+" database restore --env dev database backup.dump",
+				),
+				confirmFlag,
+			),
+		),
+		described(
+			"Create creates the database of a target on its server: with psql for PostgreSQL, connecting to\n"+
+				"the maintenanceDatabase of the target, and with mysql for MySQL. For PostgreSQL it connects as the\n"+
+				"user setting of the target, and without one as roles.manager.user, the owner of the database, like\n"+
+				"drop, recreate and kill; the client asks for the password of a manager without a password setting.\n"+
+				"For MySQL it connects as the user of the target. It creates no users or grants.\n\n"+
+				"When roles.manager of the database has a passwordEnv or passwordSecret, create also manages the\n"+
+				"users. It first creates the manager and the app and viewer that have a password setting, or gives\n"+
+				"existing ones their passwords, as masterUser, or as the user of the target without one. For\n"+
+				"PostgreSQL the manager then creates the database, which only the users may connect to, and what\n"+
+				"it creates later the app may read and write and the viewer read. For MySQL the same user as\n"+
+				"before creates the database and grants the privileges. Drop, recreate and kill then connect as\n"+
+				"the manager for PostgreSQL, and as masterUser for MySQL. "+confirmHelp,
 			app.databaseLifecycleCommand("create TARGET", "Create a database", examples(
 				rootName+" database create --env dev database",
 				"# Show the command without running it",
 				rootName+" database create --env dev --plan database",
-			))),
-		described("Drop drops the database of a target: with psql for PostgreSQL, connecting to the\n"+
-			"maintenanceDatabase of the target and ending the sessions of the database first, and with mysql\n"+
-			"for MySQL. The data is lost. "+confirmHelp,
+			)),
+		),
+		described(
+			"Drop drops the database of a target: with psql for PostgreSQL, connecting to the\n"+
+				"maintenanceDatabase of the target and ending the sessions of the database first, and with mysql\n"+
+				"for MySQL. The data is lost. "+confirmHelp,
 			app.databaseLifecycleCommand("drop TARGET", "Drop a database", examples(
 				rootName+" database drop --env dev database",
 				"# Skip the confirmation, such as in scripts",
 				rootName+" database drop --env dev --yes database",
-			))),
-		described("Recreate drops a database and creates it again empty: for PostgreSQL it first ends the sessions\n"+
-			"of the database. The data is lost. Run the migrations again afterwards with\n"+
-			"'"+rootName+" database migrate deploy'. "+confirmHelp,
-			app.databaseLifecycleCommand("recreate TARGET", "Replace a database with an empty one", examples(
-				"# Start over with an empty local database",
-				rootName+" database recreate database",
-				rootName+" database recreate --env dev --yes database",
-			))),
-		described("Kill ends every session of a database except its own, such as before a drop or after a client\n"+
-			"has hung. For PostgreSQL it runs pg_terminate_backend for each session. MySQL has no statement for\n"+
-			"the sessions of one database, so kill lists them from the process list and runs KILL CONNECTION\n"+
-			"for each; ending the sessions of other users takes the CONNECTION_ADMIN privilege. "+confirmHelp,
+			)),
+		),
+		described(
+			"Recreate drops a database and creates it again empty: for PostgreSQL it first ends the sessions\n"+
+				"of the database. The data is lost. Run the migrations again afterwards with\n"+
+				"'"+rootName+" database migrate deploy'. "+confirmHelp,
+			app.databaseLifecycleCommand(
+				"recreate TARGET",
+				"Replace a database with an empty one",
+				examples(
+					"# Start over with an empty local database",
+					rootName+" database recreate database",
+					rootName+" database recreate --env dev --yes database",
+				),
+			),
+		),
+		described(
+			"Kill ends every session of a database except its own, such as before a drop or after a client\n"+
+				"has hung. For PostgreSQL it runs pg_terminate_backend for each session. MySQL has no statement for\n"+
+				"the sessions of one database, so kill lists them from the process list and runs KILL CONNECTION\n"+
+				"for each; ending the sessions of other users takes the CONNECTION_ADMIN privilege. "+confirmHelp,
 			app.databaseLifecycleCommand("kill TARGET", "End the sessions of a database", examples(
 				rootName+" database kill --env dev database",
-			))),
-		described("Users creates the users of a database that has managed users, those of roles with a passwordEnv\n"+
-			"or passwordSecret, or gives existing ones their passwords, and grants them their privileges on the\n"+
-			"database again, as create does, without creating the database. Run it after rotating a password,\n"+
-			"or after adding a role to a database that exists. The privileges reach the tables, sequences and\n"+
-			"functions that exist, and those that the manager creates later. It drops no users. "+confirmHelp,
-			app.databaseLifecycleCommand("users TARGET", "Create or update the users of a database", examples(
-				"# Give the users the passwords of their secrets after a rotation",
-				rootName+" database users --env dev database",
-				"# Show the commands without running them",
-				rootName+" database users --env dev --plan database",
-			))),
+			)),
+		),
+		described(
+			"Users creates the users of a database that has managed users, those of roles with a passwordEnv\n"+
+				"or passwordSecret, or gives existing ones their passwords, and grants them their privileges on the\n"+
+				"database again, as create does, without creating the database. Run it after rotating a password,\n"+
+				"or after adding a role to a database that exists. The privileges reach the tables, sequences and\n"+
+				"functions that exist, and those that the manager creates later. It drops no users. "+confirmHelp,
+			app.databaseLifecycleCommand(
+				"users TARGET",
+				"Create or update the users of a database",
+				examples(
+					"# Give the users the passwords of their secrets after a rotation",
+					rootName+" database users --env dev database",
+					"# Show the commands without running them",
+					rootName+" database users --env dev --plan database",
+				),
+			),
+		),
 		app.migrateCommand(),
 		app.databaseProxyCommand(),
 	)
@@ -197,7 +261,13 @@ type databaseOptions struct {
 	user string
 }
 
-func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias string, rest []string, options databaseOptions) error {
+func (app *App) runDatabase(
+	cmd *cobra.Command,
+	config project.Effective,
+	alias string,
+	rest []string,
+	options databaseOptions,
+) error {
 	singleTransaction, yes := options.singleTransaction, options.yes
 
 	db, ok := config.Databases[alias]
@@ -213,7 +283,10 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 	}
 
 	if singleTransaction && db.Dialect != "postgres" {
-		return usageErrorf(cmd, "--single-transaction is for PostgreSQL; MySQL commits DDL statements implicitly")
+		return usageErrorf(
+			cmd,
+			"--single-transaction is for PostgreSQL; MySQL commits DDL statements implicitly",
+		)
 	}
 
 	request.SingleTransaction = singleTransaction
@@ -226,10 +299,18 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 		}
 	}
 
-	if changesDatabase[cmd.Name()] && !yes && !app.plan && config.Environment != project.LocalEnvironment {
+	if changesDatabase[cmd.Name()] && !yes && !app.plan &&
+		config.Environment != project.LocalEnvironment {
 		host, port := db.ClientEndpoint()
 		address := net.JoinHostPort(host, strconv.Itoa(port))
-		change := fmt.Sprintf("%s %s into database %q at %s (%s)", cmd.Name(), filepath.Base(request.File), db.Name, address, config.Environment)
+		change := fmt.Sprintf(
+			"%s %s into database %q at %s (%s)",
+			cmd.Name(),
+			filepath.Base(request.File),
+			db.Name,
+			address,
+			config.Environment,
+		)
 
 		if err := app.confirmChange(cmd, change); err != nil {
 			return err
@@ -241,7 +322,8 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 	}
 
 	// A plan needs no password: it never prints one.
-	connection, err := app.providers().DatabaseConnectionAs(cmd.Context(), config, alias, options.user, !app.plan)
+	connection, err := app.providers().
+		DatabaseConnectionAs(cmd.Context(), config, alias, options.user, !app.plan)
 
 	if err != nil {
 		return err
@@ -262,7 +344,8 @@ func (app *App) runDatabase(cmd *cobra.Command, config project.Effective, alias 
 // client as a user name: it is text without control characters and does
 // not start with "-", which the client would read as an option.
 func validDatabaseUser(user string) bool {
-	return utf8.ValidString(user) && !strings.HasPrefix(user, "-") && !strings.ContainsFunc(user, unicode.IsControl)
+	return utf8.ValidString(user) && !strings.HasPrefix(user, "-") &&
+		!strings.ContainsFunc(user, unicode.IsControl)
 }
 
 // listening reports whether something accepts connections at address.
@@ -288,13 +371,20 @@ var proxyPortWait = 10 * time.Second
 // connect to is not this computer, or when its port already accepts
 // connections, such as with 'taito database proxy' running. planDatabase
 // tells the same in a plan.
-func (app *App) throughProxy(ctx context.Context, config project.Effective, alias string, run func(context.Context) error) error {
+func (app *App) throughProxy(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+	run func(context.Context) error,
+) error {
 	db := config.Databases[alias]
 	host, published := db.ClientEndpoint()
 	port := strconv.Itoa(published)
 	address := net.JoinHostPort(host, port)
 
-	if db.RemoteProxy() == "" || !onThisComputer(host) || os.Getenv(database.ProxyActive) == "true" || listening(address) {
+	if db.RemoteProxy() == "" || !onThisComputer(host) ||
+		os.Getenv(database.ProxyActive) == "true" ||
+		listening(address) {
 		return run(ctx)
 	}
 
@@ -307,7 +397,12 @@ func (app *App) throughProxy(ctx context.Context, config project.Effective, alia
 	starting := fmt.Sprintf("Starting the proxy of database %q on %s.\n", alias, address)
 
 	if tunnel := db.Proxy.SSH; tunnel != nil {
-		starting = fmt.Sprintf("Opening an SSH tunnel to database %q through %s on %s.\n", alias, tunnel.Server, address)
+		starting = fmt.Sprintf(
+			"Opening an SSH tunnel to database %q through %s on %s.\n",
+			alias,
+			tunnel.Server,
+			address,
+		)
 	}
 
 	if _, err := io.WriteString(app.Stderr, starting); err != nil {
@@ -343,7 +438,11 @@ func onThisComputer(host string) bool {
 // planDatabase prints the plan of a database command that connects to the
 // database with the given alias through throughProxy. Its steps do not
 // show the proxy, so the plan tells whether the command starts it.
-func (app *App) planDatabase(config project.Effective, alias string, steps []process.Command) error {
+func (app *App) planDatabase(
+	config project.Effective,
+	alias string,
+	steps []process.Command,
+) error {
 	plan := newProcessPlan(config, app.planToolsImage(steps), steps)
 	plan.Proxy = proxyPlan(config.Databases[alias])
 
@@ -369,7 +468,13 @@ func proxyPlan(db project.Database) string {
 	address := net.JoinHostPort(host, strconv.Itoa(port))
 
 	if cloud := db.Proxy.CloudSQL; cloud != nil {
-		return fmt.Sprintf("Cloud SQL proxy of %s:%s:%s on %s, started unless the port is open", cloud.Project, cloud.Region, cloud.Instance, address)
+		return fmt.Sprintf(
+			"Cloud SQL proxy of %s:%s:%s on %s, started unless the port is open",
+			cloud.Project,
+			cloud.Region,
+			cloud.Instance,
+			address,
+		)
 	}
 
 	if tunnel := db.Proxy.SSH; tunnel != nil {
@@ -377,8 +482,12 @@ func proxyPlan(db project.Database) string {
 			tunnel.Server, net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort())), address)
 	}
 
-	return fmt.Sprintf("Kubernetes proxy of target %s port %d on %s, started unless the port is open",
-		db.Proxy.Kubernetes.Target, db.Proxy.Kubernetes.Port, address)
+	return fmt.Sprintf(
+		"Kubernetes proxy of target %s port %d on %s, started unless the port is open",
+		db.Proxy.Kubernetes.Target,
+		db.Proxy.Kubernetes.Port,
+		address,
+	)
 }
 
 // waitForPort waits up to proxyPortWait for address to accept connections,
@@ -399,57 +508,89 @@ func waitForPort(ctx context.Context, address string) error {
 func (app *App) migrateCommand() *cobra.Command {
 	action := func(use, short, example string) *cobra.Command {
 		return app.command(spec{
-			use: use, short: short, example: example, args: cobra.MinimumNArgs(1), passthrough: true, plan: true,
-			targets: targetsWhere(func(config project.Effective) map[string]project.Database { return config.Databases },
-				func(db project.Database) bool { return db.MigrationsDirectory != "" }),
+			use:         use,
+			short:       short,
+			example:     example,
+			args:        cobra.MinimumNArgs(1),
+			passthrough: true,
+			plan:        true,
+			targets: targetsWhere(
+				func(config project.Effective) map[string]project.Database { return config.Databases },
+				func(db project.Database) bool { return db.MigrationsDirectory != "" },
+			),
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				return app.runMigration(cmd, config, args[0], args[1:])
 			},
 		})
 	}
 
-	return app.group("migrate", "Manage Sqitch migrations for a configured database",
-		described("Add creates the deploy, revert and verify scripts of a new change in the migrationsDirectory of\n"+
-			"a database, and adds the change to the Sqitch plan, with sqitch add. It does not connect to the\n"+
-			"database.",
+	return app.group(
+		"migrate",
+		"Manage Sqitch migrations for a configured database",
+		described(
+			"Add creates the deploy, revert and verify scripts of a new change in the migrationsDirectory of\n"+
+				"a database, and adds the change to the Sqitch plan, with sqitch add. It does not connect to the\n"+
+				"database.",
 			action("add TARGET [SQITCH OPTION ...]", "Add a migration", examples(
 				"# Add deploy, revert and verify scripts for a change called users",
 				rootName+" database migrate add database users -n 'Add users table'",
-			))),
-		described("Deploy applies the changes of the Sqitch plan that the database does not have yet, with sqitch\n"+
-			"deploy. Use --to to stop at a change.",
+			)),
+		),
+		described(
+			"Deploy applies the changes of the Sqitch plan that the database does not have yet, with sqitch\n"+
+				"deploy. Use --to to stop at a change.",
 			action("deploy TARGET [SQITCH OPTION ...]", "Apply the pending migrations", examples(
 				rootName+" database migrate deploy database",
 				"# Put "+rootName+" options before TARGET; the rest goes to sqitch",
 				rootName+" database migrate deploy --env dev database --to users",
 				"# Show the sqitch command without running it",
 				rootName+" database migrate deploy --env dev --plan database",
-			))),
-		described("Revert reverts deployed changes with sqitch revert: all of them, or those after the change that\n"+
-			"--to names. Sqitch asks for confirmation unless -y is given.",
+			)),
+		),
+		described(
+			"Revert reverts deployed changes with sqitch revert: all of them, or those after the change that\n"+
+				"--to names. Sqitch asks for confirmation unless -y is given.",
 			action("revert TARGET [SQITCH OPTION ...]", "Revert migrations", examples(
 				"# Revert the latest change",
 				rootName+" database migrate revert --env dev database --to @HEAD^ -y",
-			))),
-		described("Rebase reverts changes and deploys them again with sqitch rebase, such as after editing a change\n"+
-			"that only your local database has.",
+			)),
+		),
+		described(
+			"Rebase reverts changes and deploys them again with sqitch rebase, such as after editing a change\n"+
+				"that only your local database has.",
 			action("rebase TARGET [SQITCH OPTION ...]", "Revert and redeploy migrations", examples(
 				"# Revert and redeploy the latest change",
 				rootName+" database migrate rebase database --onto @HEAD^ -y",
-			))),
-		described("Log prints the deployment history of a database with sqitch log. It changes nothing.",
-			action("log TARGET [SQITCH OPTION ...]", "Show the migration history of a database", examples(
-				rootName+" database migrate log --env dev database",
-			))),
+			)),
+		),
+		described(
+			"Log prints the deployment history of a database with sqitch log. It changes nothing.",
+			action(
+				"log TARGET [SQITCH OPTION ...]",
+				"Show the migration history of a database",
+				examples(
+					rootName+" database migrate log --env dev database",
+				),
+			),
+		),
 	)
 }
 
-func (app *App) runMigration(cmd *cobra.Command, config project.Effective, alias string, options []string) error {
+func (app *App) runMigration(
+	cmd *cobra.Command,
+	config project.Effective,
+	alias string,
+	options []string,
+) error {
 	operation := cmd.Name()
 	db, ok := config.Databases[alias]
 
 	if !ok || db.MigrationsDirectory == "" {
-		return fmt.Errorf("configure migrationsDirectory for database target %q in %s", alias, config.Path)
+		return fmt.Errorf(
+			"configure migrationsDirectory for database target %q in %s",
+			alias,
+			config.Path,
+		)
 	}
 
 	// Add writes files only, and connects to no database.
@@ -458,14 +599,18 @@ func (app *App) runMigration(cmd *cobra.Command, config project.Effective, alias
 	if operation != "add" {
 		var err error
 
-		if connection, err = app.providers().DatabaseConnection(cmd.Context(), config, alias, !app.plan); err != nil {
+		if connection, err = app.providers().
+			DatabaseConnection(cmd.Context(), config, alias, !app.plan); err != nil {
 			return err
 		}
 	}
 
 	migration := database.Migration{
-		Directory: filepath.Join(config.Directory, db.MigrationsDirectory),
-		Dialect:   db.Dialect, Connection: connection, Runner: app.Runner, Streams: process.Terminal(app.Stdout),
+		Directory:  filepath.Join(config.Directory, db.MigrationsDirectory),
+		Dialect:    db.Dialect,
+		Connection: connection,
+		Runner:     app.Runner,
+		Streams:    process.Terminal(app.Stdout),
 	}
 
 	if app.plan {
@@ -528,8 +673,10 @@ func (app *App) databaseProxyCommand() *cobra.Command {
 
 			return cobra.RangeArgs(1, 2)(cmd, args)
 		},
-		targets: targetsWhere(func(config project.Effective) map[string]project.Database { return config.Databases },
-			func(db project.Database) bool { return db.Proxy != nil }),
+		targets: targetsWhere(
+			func(config project.Effective) map[string]project.Database { return config.Databases },
+			func(db project.Database) bool { return db.Proxy != nil },
+		),
 		runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 			args, command, _ := splitAtDash(cmd, args)
 			return app.runDatabaseProxy(cmd, config, args, command)
@@ -563,7 +710,11 @@ type databaseEndpoint struct {
 // runDatabaseProxy publishes the database on a local port. With command,
 // the proxy runs until command exits; command runs in the current
 // directory for every kind of proxy.
-func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, args, command []string) error {
+func (app *App) runDatabaseProxy(
+	cmd *cobra.Command,
+	config project.Effective,
+	args, command []string,
+) error {
 	db, ok := config.Databases[args[0]]
 
 	if !ok || db.Proxy == nil {
@@ -580,7 +731,11 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 
 		// Nothing forwards a port to a database with a local proxy.
 		if db.Proxy.Local != nil {
-			return usageErrorf(cmd, "database target %q has a local proxy, which forwards no port; omit PORT", args[0])
+			return usageErrorf(
+				cmd,
+				"database target %q has a local proxy, which forwards no port; omit PORT",
+				args[0],
+			)
 		}
 
 		if port, err = workload.ParseTCPPort(args[1]); err != nil {
@@ -633,8 +788,14 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 	}
 
 	address := net.JoinHostPort(database.LoopbackAddress, port)
-	run := database.Proxy{Command: proxy, Ready: ready, Runner: app.Runner, Streams: app.streams(), Address: address,
-		Listening: func() bool { return listening(address) }}
+	run := database.Proxy{
+		Command:   proxy,
+		Ready:     ready,
+		Runner:    app.Runner,
+		Streams:   app.streams(),
+		Address:   address,
+		Listening: func() bool { return listening(address) },
+	}
 
 	if app.verbose {
 		run.Log = app.Stderr
@@ -666,8 +827,17 @@ func (app *App) runDatabaseProxy(cmd *cobra.Command, config project.Effective, a
 // holdTunnel opens the SSH tunnel of db in the background, which prints
 // nothing when it works, prints the connection details once its port
 // accepts connections, and holds it open until Ctrl-C.
-func (app *App) holdTunnel(ctx context.Context, tunnel database.Proxy, db project.Database, port string) error {
-	opening := fmt.Sprintf("Opening an SSH tunnel through %s to %s.", db.Proxy.SSH.Server, net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort())))
+func (app *App) holdTunnel(
+	ctx context.Context,
+	tunnel database.Proxy,
+	db project.Database,
+	port string,
+) error {
+	opening := fmt.Sprintf(
+		"Opening an SSH tunnel through %s to %s.",
+		db.Proxy.SSH.Server,
+		net.JoinHostPort(db.Host, strconv.Itoa(db.TCPPort())),
+	)
 
 	if err := ui.Write(app.Stderr, ui.Text(opening)); err != nil {
 		return err
@@ -680,7 +850,12 @@ func (app *App) holdTunnel(ctx context.Context, tunnel database.Proxy, db projec
 		details.Add("Database", db.Name)
 		details.Add("User", db.ConnectionUser())
 
-		if err := ui.Write(app.Stdout, ui.Status{Tone: ui.Good, Text: "The SSH tunnel is open. Connect with these details; press Ctrl-C to close it."}, details); err != nil {
+		status := ui.Status{
+			Tone: ui.Good,
+			Text: "The SSH tunnel is open. Connect with these details; press Ctrl-C to close it.",
+		}
+
+		if err := ui.Write(app.Stdout, status, details); err != nil {
 			return err
 		}
 
@@ -702,13 +877,16 @@ func (app *App) secretCommands() []*cobra.Command {
 
 	return []*cobra.Command{
 		app.command(spec{
-			use: "read TARGET", short: "Print the value of a secret from its store",
+			use:   "read TARGET",
+			short: "Print the value of a secret from its store",
 			long: "Read reads a secret of taito.yaml from its store, the latest version in Google Secret Manager, a\n" +
 				"key of a Kubernetes secret or a file of the project, and prints the value to stdout exactly as\n" +
 				"stored. --file writes it to a file that only you can read instead. A binary value is not printed\n" +
 				"to a terminal unless --force is given. --plan prints the provider command, or the file, without\n" +
 				"reading the secret.\n\n" + secretEnvHelp,
-			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
+			args:    cobra.ExactArgs(1),
+			targets: secretTargets,
+			plan:    true,
 			example: examples(
 				rootName+" secret read --env dev registry-token",
 				"# Write the value to a new file that only you can read",
@@ -717,7 +895,8 @@ func (app *App) secretCommands() []*cobra.Command {
 				rootName+" secret read --env dev --plan registry-token",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&readFile, "file", "", "write the value to a file that only you can read, instead of stdout")
+				flags.StringVar(&readFile, "file", "",
+					"write the value to a file that only you can read, instead of stdout")
 				flags.BoolVar(&force, "force", false, "write a binary value to a terminal")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
@@ -725,7 +904,8 @@ func (app *App) secretCommands() []*cobra.Command {
 			},
 		}),
 		app.command(spec{
-			use: "write TARGET", short: "Store a new value of a secret",
+			use:   "write TARGET",
+			short: "Store a new value of a secret",
 			long: "Write reads a value from stdin, or from a file with --file, and stores it as a secret of taito.yaml:\n" +
 				"as a new version in Google Secret Manager, in the key of a Kubernetes secret, or in its file. The\n" +
 				"secret must exist already, unless --create is given: then a missing Secret Manager secret is\n" +
@@ -735,7 +915,9 @@ func (app *App) secretCommands() []*cobra.Command {
 				"echo. Write does not ask for confirmation. --plan prints the provider command that updates the\n" +
 				"secret, which gets the value on stdin, without reading the value or changing the secret. To store\n" +
 				"a random value, use '" + rootName + " secret generate'.\n\n" + secretEnvHelp,
-			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
+			args:    cobra.ExactArgs(1),
+			targets: secretTargets,
+			plan:    true,
 			example: examples(
 				"printf '%s' \"$TOKEN\" | "+rootName+" secret write --env dev registry-token",
 				rootName+" secret write --env dev --file service-account.json service-account",
@@ -743,15 +925,18 @@ func (app *App) secretCommands() []*cobra.Command {
 				"printf '%s' \"$TOKEN\" | "+rootName+" secret write --env dev --create registry-token",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&writeFile, "file", "", "read the value from a file instead of stdin")
-				flags.BoolVar(&create, "create", false, "create the secret in its store when it does not exist")
+				flags.StringVar(&writeFile, "file", "",
+					"read the value from a file instead of stdin")
+				flags.BoolVar(&create, "create", false,
+					"create the secret in its store when it does not exist")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
 				return app.writeSecret(cmd, args[0], writeFile, create)
 			},
 		}),
 		app.command(spec{
-			use: "generate [TARGET ...]", short: "Store new values of secrets",
+			use:   "generate [TARGET ...]",
+			short: "Store new values of secrets",
 			long: "Generate makes a new value for each secret that you name, or with --all for every secret with a\n" +
 				"generate setting in taito.yaml, and stores it without showing it. The generate setting of a secret\n" +
 				"tells how: a random string, words or UUID from a cryptographically secure source, or a value that\n" +
@@ -766,7 +951,9 @@ func (app *App) secretCommands() []*cobra.Command {
 				"local environment, replacing a value asks for confirmation unless --yes is given; without a\n" +
 				"terminal, --yes is required. --plan lists the secrets with their methods and stores, without\n" +
 				"reading or making a value.\n\n" + secretEnvHelp,
-			args: cobra.ArbitraryArgs, targets: secretTargets, plan: true,
+			args:    cobra.ArbitraryArgs,
+			targets: secretTargets,
+			plan:    true,
 			example: examples(
 				"# Give a new secret a random password of 40 characters",
 				rootName+" secret generate --env dev database-password",
@@ -780,19 +967,27 @@ func (app *App) secretCommands() []*cobra.Command {
 				rootName+" secret generate --env dev --all --plan",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&generating.kind, "type", "string", "the kind of value for the named secrets: string, words, uuid or manual")
-				flags.IntVar(&generating.length, "length", 0,
-					"the number of characters of a string, or of words, or the shortest manual value (default 40 characters, 6 words, 8)")
-				flags.BoolVar(&generating.replace, "replace", false, "replace the values of secrets that have one")
+				flags.StringVar(&generating.kind, "type", "string",
+					"the kind of value for the named secrets: string, words, uuid or manual")
+				flags.IntVar(
+					&generating.length,
+					"length",
+					0,
+					"the number of characters of a string, or of words, or the shortest manual value (default 40 characters, 6 words, 8)",
+				)
+				flags.BoolVar(&generating.replace, "replace", false,
+					"replace the values of secrets that have one")
 				flags.BoolVar(&generating.all, "all", false, "every secret with a generate setting")
-				flags.BoolVar(&generating.yes, "yes", false, "confirm replacing values without asking")
+				flags.BoolVar(&generating.yes, "yes", false,
+					"confirm replacing values without asking")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
 				return app.generateSecrets(cmd, args, generating)
 			},
 		}),
 		app.command(spec{
-			use: "remove [TARGET ...]", short: "Delete secrets from their stores",
+			use:   "remove [TARGET ...]",
+			short: "Delete secrets from their stores",
 			long: "Remove deletes the value of each secret that you name, or with --all of every secret of the\n" +
 				"environment, from its store: a Google Secret Manager secret with all of its versions, the key of a\n" +
 				"Kubernetes secret, which keeps its other keys, an AWS Secrets Manager secret, which AWS keeps for\n" +
@@ -800,7 +995,9 @@ func (app *App) secretCommands() []*cobra.Command {
 				"a value is skipped. --all leaves out a secret that another environment, or a pattern such as\n" +
 				"pr-*, has in the same store, and says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +
 				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretEnvHelp,
-			args: cobra.ArbitraryArgs, targets: secretTargets, plan: true,
+			args:    cobra.ArbitraryArgs,
+			targets: secretTargets,
+			plan:    true,
 			example: examples(
 				rootName+" secret remove --env dev old-api-token",
 				"# Delete every secret of a pull request environment",
@@ -809,7 +1006,8 @@ func (app *App) secretCommands() []*cobra.Command {
 				rootName+" secret remove --env dev --all --plan",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.BoolVar(&deleting.all, "all", false, "every secret of the environment that no other environment shares")
+				flags.BoolVar(&deleting.all, "all", false,
+					"every secret of the environment that no other environment shares")
 				flags.BoolVar(&deleting.yes, "yes", false, "confirm the deletion without asking")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
@@ -843,7 +1041,10 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 
 	if destination == "" {
 		if !force && process.IsTerminal(app.Stdout) && binary(value) {
-			return fmt.Errorf("secret %q is binary; write it with --file=PATH, redirect stdout, or pass --force", alias)
+			return fmt.Errorf(
+				"secret %q is binary; write it with --file=PATH, redirect stdout, or pass --force",
+				alias,
+			)
 		}
 
 		_, err := app.Stdout.Write(value)
@@ -851,14 +1052,23 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 		return err
 	}
 
-	return secret.WriteFile(filepath.Dir(destination), filepath.Base(destination), func(file io.Writer) error {
-		_, err := file.Write(value)
-		return err
-	})
+	return secret.WriteFile(
+		filepath.Dir(destination),
+		filepath.Base(destination),
+		func(file io.Writer) error {
+			_, err := file.Write(value)
+			return err
+		},
+	)
 }
 
 // planSecret prints the provider command that reads or writes a secret.
-func (app *App) planSecret(cmd *cobra.Command, config project.Effective, alias string, write bool) error {
+func (app *App) planSecret(
+	cmd *cobra.Command,
+	config project.Effective,
+	alias string,
+	write bool,
+) error {
 	path, file, err := ops.SecretFile(config, alias)
 
 	if err != nil {
@@ -940,7 +1150,11 @@ type secretFilePlan struct {
 	File          string `json:"file"`
 }
 
-func (app *App) writeSecretFilePlan(config project.Effective, alias, path string, write bool) error {
+func (app *App) writeSecretFilePlan(
+	config project.Effective,
+	alias, path string,
+	write bool,
+) error {
 	plan := secretFilePlan{
 		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
 		Secret: alias, Operation: "read", File: path,

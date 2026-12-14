@@ -18,7 +18,11 @@ import (
 // secret, which AWS keeps for its recovery window, a parameter of the
 // Parameter Store, or a file. A secret that has no value has nothing to
 // delete.
-func (providers Providers) DeleteSecret(ctx context.Context, config project.Effective, alias string) error {
+func (providers Providers) DeleteSecret(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+) error {
 	ref, err := secretRef(config, alias, "delete it")
 
 	if err != nil {
@@ -47,7 +51,13 @@ func (providers Providers) DeleteSecret(ctx context.Context, config project.Effe
 			return err
 		}
 
-		return secret.Kubernetes{Scope: scope}.DeleteKey(ctx, ref.Kubernetes.Name, ref.Kubernetes.Key)
+		return secret.Kubernetes{
+			Scope: scope,
+		}.DeleteKey(
+			ctx,
+			ref.Kubernetes.Name,
+			ref.Kubernetes.Key,
+		)
 	case ref.AWS != nil:
 		return providers.aws(ref.AWS).Delete(ctx, ref.AWS.Name)
 	case ref.Google != nil:
@@ -68,7 +78,10 @@ func (providers Providers) DeleteSecret(ctx context.Context, config project.Effe
 // DeleteSecretCommand returns the provider command that deletes the secret
 // with the given alias, for plans, or ok false for a secret in a file,
 // which no command deletes.
-func (providers Providers) DeleteSecretCommand(config project.Effective, alias string) (command process.Command, ok bool, err error) {
+func (providers Providers) DeleteSecretCommand(
+	config project.Effective,
+	alias string,
+) (command process.Command, ok bool, err error) {
 	ref, err := secretRef(config, alias, "delete it")
 
 	if err != nil {
@@ -89,7 +102,9 @@ func (providers Providers) DeleteSecretCommand(config project.Effective, alias s
 	case ref.AWS != nil:
 		return providers.aws(ref.AWS).DeleteCommand(ref.AWS.Name), true, nil
 	case ref.Google != nil:
-		return providers.google(config, ref.Google.Project).DeleteCommand(ref.Google.Name), true, nil
+		return providers.google(config, ref.Google.Project).
+				DeleteCommand(ref.Google.Name),
+			true, nil
 	case ref.Plugin != nil:
 		store, err := providers.pluginStore(config, alias, ref.Plugin)
 

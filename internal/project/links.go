@@ -38,27 +38,37 @@ func validateLinks(links map[string]Link, legacy bool) error {
 		link := links[name]
 
 		if !ValidName(name) {
-			problems = append(problems, entry(fmt.Errorf("invalid link name %q", name), "links", name))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("invalid link name %q", name), "links", name),
+			)
 		}
 
 		address, err := url.Parse(link.URL)
 
-		if err != nil || address.Hostname() == "" || address.User != nil || strings.ContainsFunc(link.URL, isSpace) ||
+		if err != nil || address.Hostname() == "" || address.User != nil ||
+			strings.ContainsFunc(link.URL, isSpace) ||
 			(address.Scheme != "https" && address.Scheme != "http") {
-			problems = append(problems, entry(errors.New("use an absolute HTTP or HTTPS URL without user information"), "links", name, "url"))
+			problem := errors.New("use an absolute HTTP or HTTPS URL without user information")
+			problems = append(problems, entry(problem, "links", name, "url"))
 		}
 
 		if _, found := linkSuffixes[link.EnvSuffix]; !found {
-			problems = append(problems, entry(errors.New("set envSuffix to optional or required"), "links", name, "envSuffix"))
+			problem := errors.New("set envSuffix to optional or required")
+			problems = append(problems, entry(problem, "links", name, "envSuffix"))
 		}
 
 		if strings.ContainsFunc(link.Label, isSpace) || strings.ContainsAny(link.Label, "*=#") {
-			problems = append(problems, entry(errors.New("use a label without whitespace, *, = or #"), "links", name, "label"))
+			problem := errors.New("use a label without whitespace, *, = or #")
+			problems = append(problems, entry(problem, "links", name, "label"))
 		}
 
 		// link_urls separates its entries with *.
 		if legacy && strings.Contains(link.URL+link.Description, "*") {
-			problems = append(problems, entry(errors.New("the URL and description of a link cannot contain * with a legacy block"), "links", name))
+			problem := errors.New(
+				"the URL and description of a link cannot contain * with a legacy block",
+			)
+			problems = append(problems, entry(problem, "links", name))
 		}
 	}
 
@@ -113,7 +123,15 @@ func ParseLinkURLs(text string) []LinkEntry {
 				prototype, label = prefix[:index], prefix[index+1:]
 			}
 
-			entries = append(entries, LinkEntry{Prototype: prototype, Label: label, URL: address, Description: strings.Join(words[1:], " ")})
+			entries = append(
+				entries,
+				LinkEntry{
+					Prototype:   prototype,
+					Label:       label,
+					URL:         address,
+					Description: strings.Join(words[1:], " "),
+				},
+			)
 		}
 	}
 
@@ -178,9 +196,15 @@ func linksFromURLs(text string) (map[string]Link, string) {
 		case seen:
 			return nil, fmt.Sprintf("more than one entry is named %s", name)
 		case !known:
-			return nil, fmt.Sprintf("the name %s is not NAME, NAME[:ENV] or NAME:ENV", entry.Prototype)
+			return nil, fmt.Sprintf(
+				"the name %s is not NAME, NAME[:ENV] or NAME:ENV",
+				entry.Prototype,
+			)
 		case validateLinks(map[string]Link{name: link}, true) != nil:
-			return nil, fmt.Sprintf("the entry %s is not a link of taito.yaml (a name and an HTTP or HTTPS URL)", entry.Prototype)
+			return nil, fmt.Sprintf(
+				"the entry %s is not a link of taito.yaml (a name and an HTTP or HTTPS URL)",
+				entry.Prototype,
+			)
 		}
 
 		links[name] = link

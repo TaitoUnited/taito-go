@@ -67,7 +67,10 @@ func postgresMaintenance(configured, database string) (string, error) {
 	}
 
 	if !legacyIdentifier.MatchString(maintenance) || maintenance == database {
-		return "", fmt.Errorf("choose a valid PostgreSQL maintenance database other than %q", database)
+		return "", fmt.Errorf(
+			"choose a valid PostgreSQL maintenance database other than %q",
+			database,
+		)
 	}
 
 	return maintenance, nil
@@ -85,7 +88,10 @@ func (request PostgresProvision) Run(ctx context.Context, action string) error {
 	}
 
 	if !legacyIdentifier.MatchString(request.Name) || len(request.Name) > 63 {
-		return fmt.Errorf("invalid PostgreSQL database name %q for compatibility scripts", request.Name)
+		return fmt.Errorf(
+			"invalid PostgreSQL database name %q for compatibility scripts",
+			request.Name,
+		)
 	}
 
 	maintenance, err := postgresMaintenance(request.MaintenanceDatabase, request.Name)
@@ -110,14 +116,23 @@ func (request PostgresProvision) Run(ctx context.Context, action string) error {
 
 	if action == "create" {
 		query := "SELECT 1 FROM pg_database WHERE datname = '" + request.Name + "'"
-		found, err := runner.Output(ctx, postgresScript(admin).With("-A", "-t", "-c", query), streams.Stderr)
+		found, err := runner.Output(
+			ctx,
+			postgresScript(admin).With("-A", "-t", "-c", query),
+			streams.Stderr,
+		)
 
 		if err != nil {
 			return fmt.Errorf("check whether database %q exists: %w", request.Name, err)
 		}
 
 		if strings.TrimSpace(string(found)) == "1" {
-			_, err := fmt.Fprintf(streams.Stdout, "SKIPPING: Database %s already exists\n", request.Name)
+			_, err := fmt.Fprintf(
+				streams.Stdout,
+				"SKIPPING: Database %s already exists\n",
+				request.Name,
+			)
+
 			return err
 		}
 	}
@@ -125,7 +140,10 @@ func (request PostgresProvision) Run(ctx context.Context, action string) error {
 	return process.RunAll(ctx, runner, commands, streams)
 }
 
-func (request PostgresProvision) commands(admin Connection, action string) ([]process.Command, error) {
+func (request PostgresProvision) commands(
+	admin Connection,
+	action string,
+) ([]process.Command, error) {
 	switch action {
 	case "recreate":
 		drop, err := request.commands(admin, "drop")
@@ -169,7 +187,8 @@ func (request PostgresProvision) commands(admin Connection, action string) ([]pr
 }
 
 func (request PostgresProvision) createCommands(admin Connection) ([]process.Command, error) {
-	if !legacyIdentifier.MatchString(request.Template) || !legacyIdentifier.MatchString(request.Collation) {
+	if !legacyIdentifier.MatchString(request.Template) ||
+		!legacyIdentifier.MatchString(request.Collation) {
 		return nil, errors.New("invalid PostgreSQL database template or collation")
 	}
 
@@ -204,7 +223,10 @@ func (request PostgresProvision) createCommands(admin Connection) ([]process.Com
 	return append(steps, grant), nil
 }
 
-func (request PostgresProvision) roleCommands(admin Connection, action string) ([]process.Command, error) {
+func (request PostgresProvision) roleCommands(
+	admin Connection,
+	action string,
+) ([]process.Command, error) {
 	step := request.roleVariables(postgresScript(admin))
 
 	if action == "create-users" {
@@ -260,7 +282,10 @@ func (request PostgresProvision) roleVariables(command process.Command) process.
 		"-v", "dbuserviewer="+request.Viewer.User)
 }
 
-func (request PostgresProvision) withRoleScripts(command process.Command, base string) (process.Command, error) {
+func (request PostgresProvision) withRoleScripts(
+	command process.Command,
+	base string,
+) (process.Command, error) {
 	if request.Viewer.User != "" {
 		return request.withScripts(command, base+".sql", base+"-viewer.sql")
 	}
@@ -268,7 +293,10 @@ func (request PostgresProvision) withRoleScripts(command process.Command, base s
 	return request.withScripts(command, base+".sql")
 }
 
-func (request PostgresProvision) withScripts(command process.Command, names ...string) (process.Command, error) {
+func (request PostgresProvision) withScripts(
+	command process.Command,
+	names ...string,
+) (process.Command, error) {
 	for _, name := range names {
 		script, err := sqlScripts(request.ProjectScripts, request.PluginScripts, name)
 

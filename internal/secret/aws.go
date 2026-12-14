@@ -80,9 +80,24 @@ func (client AWS) Read(ctx context.Context, key string) (string, error) {
 	var args []string
 
 	if client.SSM {
-		args = []string{"ssm", "get-parameter", "--name", key, "--with-decryption", "--output", "json"}
+		args = []string{
+			"ssm",
+			"get-parameter",
+			"--name",
+			key,
+			"--with-decryption",
+			"--output",
+			"json",
+		}
 	} else {
-		args = []string{"secretsmanager", "get-secret-value", "--secret-id", key, "--output", "json"}
+		args = []string{
+			"secretsmanager",
+			"get-secret-value",
+			"--secret-id",
+			key,
+			"--output",
+			"json",
+		}
 	}
 
 	var value struct {
@@ -117,7 +132,9 @@ type awsSecret struct {
 func (client AWS) describe(ctx context.Context, key string) (awsSecret, bool, error) {
 	var secret awsSecret
 
-	err := client.Client.Tool().Decode(ctx, &secret, "secretsmanager", "describe-secret", "--secret-id", key, "--output", "json")
+	err := client.Client.Tool().Decode(
+		ctx, &secret, "secretsmanager", "describe-secret", "--secret-id", key, "--output", "json",
+	)
 
 	if notFound(err) {
 		return awsSecret{}, false, nil
@@ -169,7 +186,10 @@ func (client AWS) Write(ctx context.Context, key, method, value string) error {
 	if client.SSM {
 		for _, parameter := range [][2]string{{key, value}, {key + methodSuffix, method}} {
 			err := client.input(ctx, map[string]any{
-				"Name": parameter[0], "Value": parameter[1], "Type": "SecureString", "Overwrite": true,
+				"Name":      parameter[0],
+				"Value":     parameter[1],
+				"Type":      "SecureString",
+				"Overwrite": true,
 			}, "ssm", "put-parameter")
 
 			if err != nil {
@@ -188,20 +208,41 @@ func (client AWS) Write(ctx context.Context, key, method, value string) error {
 	}
 
 	if !found {
-		return wrap(client.input(ctx, map[string]any{"Name": key, "SecretString": value, "Tags": tags}, "secretsmanager", "create-secret"))
+		return wrap(
+			client.input(
+				ctx,
+				map[string]any{"Name": key, "SecretString": value, "Tags": tags},
+				"secretsmanager",
+				"create-secret",
+			),
+		)
 	}
 
 	if secret.DeletedDate != nil {
-		if _, err := client.output(ctx, "secretsmanager", "restore-secret", "--secret-id", key); err != nil {
+		if _, err := client.output(
+			ctx, "secretsmanager", "restore-secret", "--secret-id", key,
+		); err != nil {
 			return wrap(err)
 		}
 	}
 
-	if err := client.input(ctx, map[string]any{"SecretId": key, "SecretString": value}, "secretsmanager", "put-secret-value"); err != nil {
+	if err := client.input(
+		ctx,
+		map[string]any{"SecretId": key, "SecretString": value},
+		"secretsmanager",
+		"put-secret-value",
+	); err != nil {
 		return wrap(err)
 	}
 
-	return wrap(client.input(ctx, map[string]any{"SecretId": key, "Tags": tags}, "secretsmanager", "tag-resource"))
+	return wrap(
+		client.input(
+			ctx,
+			map[string]any{"SecretId": key, "Tags": tags},
+			"secretsmanager",
+			"tag-resource",
+		),
+	)
 }
 
 // Put stores value under key without a method, for the secrets of
@@ -236,7 +277,19 @@ func (client AWS) Put(ctx context.Context, key, value string, create bool) error
 			}
 		}
 
-		return wrap(client.input(ctx, map[string]any{"Name": key, "Value": value, "Type": "SecureString", "Overwrite": true}, "ssm", "put-parameter"))
+		return wrap(
+			client.input(
+				ctx,
+				map[string]any{
+					"Name":      key,
+					"Value":     value,
+					"Type":      "SecureString",
+					"Overwrite": true,
+				},
+				"ssm",
+				"put-parameter",
+			),
+		)
 	}
 
 	secret, found, err := client.describe(ctx, key)
@@ -247,33 +300,53 @@ func (client AWS) Put(ctx context.Context, key, value string, create bool) error
 	case !found && !create:
 		return missing
 	case !found:
-		return wrap(client.input(ctx, map[string]any{"Name": key, "SecretString": value}, "secretsmanager", "create-secret"))
+		return wrap(
+			client.input(
+				ctx,
+				map[string]any{"Name": key, "SecretString": value},
+				"secretsmanager",
+				"create-secret",
+			),
+		)
 	case secret.DeletedDate != nil:
-		if _, err := client.output(ctx, "secretsmanager", "restore-secret", "--secret-id", key); err != nil {
+		if _, err := client.output(
+			ctx, "secretsmanager", "restore-secret", "--secret-id", key,
+		); err != nil {
 			return wrap(err)
 		}
 	}
 
-	return wrap(client.input(ctx, map[string]any{"SecretId": key, "SecretString": value}, "secretsmanager", "put-secret-value"))
+	return wrap(
+		client.input(
+			ctx,
+			map[string]any{"SecretId": key, "SecretString": value},
+			"secretsmanager",
+			"put-secret-value",
+		),
+	)
 }
 
 // ReadCommand returns the command that reads key, for plans.
 func (client AWS) ReadCommand(key string) process.Command {
 	if client.SSM {
-		return client.Client.Tool().Command("ssm", "get-parameter", "--name", key, "--with-decryption", "--output", "json")
+		return client.Client.Tool().
+			Command("ssm", "get-parameter", "--name", key, "--with-decryption", "--output", "json")
 	}
 
-	return client.Client.Tool().Command("secretsmanager", "get-secret-value", "--secret-id", key, "--output", "json")
+	return client.Client.Tool().
+		Command("secretsmanager", "get-secret-value", "--secret-id", key, "--output", "json")
 }
 
 // PutCommand returns the command that stores a new value of an existing
 // secret, which it reads as JSON on stdin, for plans.
 func (client AWS) PutCommand() process.Command {
 	if client.SSM {
-		return client.Client.Tool().Command("ssm", "put-parameter", "--cli-input-json", "file:///dev/stdin")
+		return client.Client.Tool().
+			Command("ssm", "put-parameter", "--cli-input-json", "file:///dev/stdin")
 	}
 
-	return client.Client.Tool().Command("secretsmanager", "put-secret-value", "--cli-input-json", "file:///dev/stdin")
+	return client.Client.Tool().
+		Command("secretsmanager", "put-secret-value", "--cli-input-json", "file:///dev/stdin")
 }
 
 // DeleteCommand returns the command that deletes key, for plans.
@@ -291,7 +364,9 @@ func (client AWS) DeleteCommand(key string) process.Command {
 func (client AWS) Delete(ctx context.Context, key string) error {
 	if client.SSM {
 		for _, name := range []string{key, key + methodSuffix} {
-			if _, err := client.output(ctx, "ssm", "delete-parameter", "--name", name); err != nil && !notFound(err) {
+			if _, err := client.output(
+				ctx, "ssm", "delete-parameter", "--name", name,
+			); err != nil && !notFound(err) {
 				return fmt.Errorf("delete SSM Parameter Store secret %q: %w", name, err)
 			}
 		}
@@ -299,7 +374,9 @@ func (client AWS) Delete(ctx context.Context, key string) error {
 		return nil
 	}
 
-	if _, err := client.output(ctx, "secretsmanager", "delete-secret", "--secret-id", key); err != nil && !notFound(err) {
+	if _, err := client.output(
+		ctx, "secretsmanager", "delete-secret", "--secret-id", key,
+	); err != nil && !notFound(err) {
 		return fmt.Errorf("delete Secrets Manager secret %q: %w", key, err)
 	}
 

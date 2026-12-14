@@ -32,11 +32,13 @@ func TestContainerTaskArguments(t *testing.T) {
 
 	record, err := csv.NewReader(strings.NewReader(args[mountIndex+1])).Read()
 
-	if err != nil || !slices.Equal(record, []string{"type=bind", "source=" + root, "target=/project"}) {
+	if err != nil ||
+		!slices.Equal(record, []string{"type=bind", "source=" + root, "target=/project"}) {
 		t.Fatalf("unexpected mount %q, %v", record, err)
 	}
 
-	if !slices.Contains(args, "--tty") || !slices.Contains(args, "HOME=/tmp") || !slices.Contains(args, "TAITO_ENV=") {
+	if !slices.Contains(args, "--tty") || !slices.Contains(args, "HOME=/tmp") ||
+		!slices.Contains(args, "TAITO_ENV=") {
 		t.Fatalf("arguments = %q", args)
 	}
 

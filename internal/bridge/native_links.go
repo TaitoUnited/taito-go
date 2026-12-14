@@ -97,6 +97,13 @@ func browserCommand(getenv func(string) string, url string) string {
 	}
 
 	// The Bash helper joined these lines with a line continuation.
-	return "\n        " + cmp.Or(browser, "xdg-open") + " " + singleQuote(url) + " ||           if [ -z " + singleQuote(browser) + " ]; then\n" +
+	return "\n        " + cmp.Or(
+		browser,
+		"xdg-open",
+	) + " " + singleQuote(
+		url,
+	) + " ||           if [ -z " + singleQuote(
+		browser,
+	) + " ]; then\n" +
 		"            echo\n            echo TIP: You should probably install 'xdg-utils'.\n            echo\n          fi\n      "
 }

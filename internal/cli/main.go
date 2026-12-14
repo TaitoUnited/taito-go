@@ -51,7 +51,11 @@ func Main() {
 // steps of a project, then reach this version when they call taito-go,
 // and not another one that comes later on PATH. Neither directory holds a
 // taito, so a call of taito still reaches Taito CLI 1.x, if installed.
-func preferOwnLauncher(executable func() (string, error), getenv func(string) string, setenv func(string, string) error) {
+func preferOwnLauncher(
+	executable func() (string, error),
+	getenv func(string) string,
+	setenv func(string, string) error,
+) {
 	path, err := executable()
 
 	if err != nil {
@@ -64,7 +68,8 @@ func preferOwnLauncher(executable func() (string, error), getenv func(string) st
 
 	directory := filepath.Dir(path)
 
-	if filepath.Base(path) != rootName || !executableFile(bridge.LegacyRuntime(filepath.Dir(directory))) {
+	if filepath.Base(path) != rootName ||
+		!executableFile(bridge.LegacyRuntime(filepath.Dir(directory))) {
 		return
 	}
 
@@ -74,7 +79,10 @@ func preferOwnLauncher(executable func() (string, error), getenv func(string) st
 		return
 	}
 
-	_ = setenv("PATH", strings.Join(slices.Concat([]string{directory}, entries), string(os.PathListSeparator)))
+	_ = setenv(
+		"PATH",
+		strings.Join(slices.Concat([]string{directory}, entries), string(os.PathListSeparator)),
+	)
 }
 
 // executableFile tells whether path is a file that its owner may run.
@@ -104,7 +112,11 @@ func exitStatus(err error) (int, string) {
 	var usage UsageError
 
 	if errors.As(err, &usage) {
-		return usage.ExitCode(), fmt.Sprintf("%v\nRun '%s --help' for usage.", usage.Err, usage.Command)
+		return usage.ExitCode(), fmt.Sprintf(
+			"%v\nRun '%s --help' for usage.",
+			usage.Err,
+			usage.Command,
+		)
 	}
 
 	var interrupted process.Interrupted
@@ -118,7 +130,12 @@ func exitStatus(err error) (int, string) {
 	var step *process.StepError
 
 	if errors.As(err, &step) {
-		message = fmt.Sprintf("step %d of %d failed: %s", step.Index, step.Total, process.Summary(step.Command))
+		message = fmt.Sprintf(
+			"step %d of %d failed: %s",
+			step.Index,
+			step.Total,
+			process.Summary(step.Command),
+		)
 	}
 
 	var child *exec.ExitError
@@ -274,12 +291,16 @@ func run(ctx context.Context, app *App, args []string) error {
 func quotedCommand(root *cobra.Command, args []string) error {
 	words := withoutGlobals(root, args)
 
-	if len(words) == 0 || strings.HasPrefix(words[0], "-") || !strings.ContainsFunc(words[0], unicode.IsSpace) {
+	if len(words) == 0 || strings.HasPrefix(words[0], "-") ||
+		!strings.ContainsFunc(words[0], unicode.IsSpace) {
 		return nil
 	}
 
 	split := slices.Concat(args[:len(args)-len(words)], strings.Fields(words[0]), words[1:])
 
-	return UsageError{Command: rootName, Err: fmt.Errorf("the command %q is one word; pass its words separately:\n  %s",
-		words[0], process.QuoteArgs(slices.Concat([]string{rootName}, split)))}
+	return UsageError{
+		Command: rootName,
+		Err: fmt.Errorf("the command %q is one word; pass its words separately:\n  %s",
+			words[0], process.QuoteArgs(slices.Concat([]string{rootName}, split))),
+	}
 }

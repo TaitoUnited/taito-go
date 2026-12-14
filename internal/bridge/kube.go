@@ -71,19 +71,27 @@ func (step nativeStep) kubeProject() (kubeProject, error) {
 		env:     step.getenv("taito_target_env"),
 		target:  step.getenv("taito_target"),
 		version: version,
-		targets: strings.Fields(step.getenv("taito_containers") + " " + step.getenv("taito_storages")),
+		targets: strings.Fields(
+			step.getenv("taito_containers") + " " + step.getenv("taito_storages"),
+		),
 	}, nil
 }
 
 func (project kubeProject) validate() error {
-	if project.name == "" || project.env == "" || project.Scope.Context == "" || project.Scope.Namespace == "" {
+	if project.name == "" || project.env == "" || project.Scope.Context == "" ||
+		project.Scope.Namespace == "" {
 		return errors.New("configure a project, environment, context, and namespace for Kubernetes")
 	}
 
 	return nil
 }
 
-func (project kubeProject) run(ctx context.Context, operation string, args []string, bindAddress string) error {
+func (project kubeProject) run(
+	ctx context.Context,
+	operation string,
+	args []string,
+	bindAddress string,
+) error {
 	if err := project.validate(); err != nil {
 		return err
 	}
@@ -155,7 +163,10 @@ func (project kubeProject) run(ctx context.Context, operation string, args []str
 // databaseForward is the port-forward to the pods of the target, or to the
 // proxy pods of a database instance in the db-proxy namespace without a
 // target.
-func (project kubeProject) databaseForward(ctx context.Context, instance, mapping, address string) (process.Command, error) {
+func (project kubeProject) databaseForward(
+	ctx context.Context,
+	instance, mapping, address string,
+) (process.Command, error) {
 	if project.target != "" {
 		if err := project.validate(); err != nil {
 			return process.Command{}, err
@@ -165,7 +176,9 @@ func (project kubeProject) databaseForward(ctx context.Context, instance, mappin
 	}
 
 	if instance == "" {
-		return process.Command{}, errors.New("configure a database instance for the Kubernetes database proxy")
+		return process.Command{}, errors.New(
+			"configure a database instance for the Kubernetes database proxy",
+		)
 	}
 
 	scope := project.Scope
@@ -201,7 +214,8 @@ func (project kubeProject) workload() kube.Target {
 			for _, alternative := range project.targets {
 				other := scope + "-" + alternative
 
-				if len(alternative) > len(project.target) && (name == other || strings.HasPrefix(name, other+"-")) {
+				if len(alternative) > len(project.target) &&
+					(name == other || strings.HasPrefix(name, other+"-")) {
 					return false
 				}
 			}
@@ -231,8 +245,16 @@ func (step nativeStep) useKubeContext() error {
 
 	context, namespace := kubeContextOf(step.getenv)
 
-	if err := step.toolTo("taito_dout", "kubectl", "config", "set-context", context,
-		"--namespace="+namespace, "--cluster="+step.getenv("kubernetes_cluster"), "--user="+step.kubeUser()); err != nil {
+	if err := step.toolTo(
+		"taito_dout",
+		"kubectl",
+		"config",
+		"set-context",
+		context,
+		"--namespace="+namespace,
+		"--cluster="+step.getenv("kubernetes_cluster"),
+		"--user="+step.kubeUser(),
+	); err != nil {
 		return err
 	}
 
@@ -242,7 +264,11 @@ func (step nativeStep) useKubeContext() error {
 // kubeUser is the kubeconfig user of the cluster: kubernetes_admin,
 // kubernetes_user, or the cluster name.
 func (step nativeStep) kubeUser() string {
-	return cmp.Or(step.getenv("kubernetes_admin"), step.getenv("kubernetes_user"), step.getenv("kubernetes_cluster"))
+	return cmp.Or(
+		step.getenv("kubernetes_admin"),
+		step.getenv("kubernetes_user"),
+		step.getenv("kubernetes_cluster"),
+	)
 }
 
 // kubeconfigPath is the kubeconfig file that kubectl uses: the first file
@@ -281,7 +307,10 @@ func (step nativeStep) kubeconfigHasUser(user string) bool {
 		return false
 	}
 
-	return slices.ContainsFunc(kubeconfig.Users, func(entry named) bool { return strings.EqualFold(entry.Name, user) })
+	return slices.ContainsFunc(
+		kubeconfig.Users,
+		func(entry named) bool { return strings.EqualFold(entry.Name, user) },
+	)
 }
 
 // kubectl runs kubectl with the chain environment.

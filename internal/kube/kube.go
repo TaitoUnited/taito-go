@@ -99,7 +99,10 @@ func ParseOperation(operation string, args []string) (Operation, error) {
 		local, remote, ok := strings.Cut(rest[0], ":")
 
 		if !ok {
-			return Operation{}, fmt.Errorf("expected Kubernetes port forwarding in LOCAL:REMOTE form, got %q", rest[0])
+			return Operation{}, fmt.Errorf(
+				"expected Kubernetes port forwarding in LOCAL:REMOTE form, got %q",
+				rest[0],
+			)
 		}
 
 		for _, port := range []string{local, remote} {
@@ -117,11 +120,16 @@ func ParseOperation(operation string, args []string) (Operation, error) {
 		}
 	case "shell", "restart":
 		if len(rest) != 0 {
-			return Operation{}, fmt.Errorf("only an optional instance index is accepted for Kubernetes %s", operation)
+			return Operation{}, fmt.Errorf(
+				"only an optional instance index is accepted for Kubernetes %s",
+				operation,
+			)
 		}
 	case "logs":
 		if len(rest) > 1 {
-			return Operation{}, errors.New("only an optional instance index and container name are accepted for Kubernetes logs")
+			return Operation{}, errors.New(
+				"only an optional instance index and container name are accepted for Kubernetes logs",
+			)
 		}
 	default:
 		return Operation{}, fmt.Errorf("unknown Kubernetes command %q", operation)
@@ -130,7 +138,12 @@ func ParseOperation(operation string, args []string) (Operation, error) {
 	return Operation{Action: operation, Index: index, Indexed: indexSet, Args: rest}, nil
 }
 
-func (scope Scope) Run(ctx context.Context, target Target, request Operation, bindAddress string) error {
+func (scope Scope) Run(
+	ctx context.Context,
+	target Target,
+	request Operation,
+	bindAddress string,
+) error {
 	operation, rest := request.Action, request.Args
 
 	if target.Name == "" || target.Selector == "" && target.MatchPod == nil {
@@ -148,7 +161,14 @@ func (scope Scope) Run(ctx context.Context, target Target, request Operation, bi
 	}
 
 	if operation == "forward" {
-		return scope.stream(ctx, "port-forward", pod.Metadata.Name, rest[0], "--address", bindAddress)
+		return scope.stream(
+			ctx,
+			"port-forward",
+			pod.Metadata.Name,
+			rest[0],
+			"--address",
+			bindAddress,
+		)
 	}
 
 	container := target.container(pod)
@@ -227,14 +247,21 @@ func (scope Scope) pods(ctx context.Context, flags ...string) ([]kubePod, error)
 		Items []kubePod `json:"items"`
 	}
 
-	if err := scope.Tool().Decode(ctx, &list, append([]string{"get", "pods", "-o", "json"}, flags...)...); err != nil {
+	if err := scope.Tool().
+		Decode(ctx, &list, append([]string{"get", "pods", "-o", "json"}, flags...)...); err != nil {
 		return nil, fmt.Errorf("list Kubernetes pods: %w", err)
 	}
 
 	return list.Items, nil
 }
 
-func (scope Scope) selectPod(ctx context.Context, target Target, operation string, index int, indexSet bool) (kubePod, error) {
+func (scope Scope) selectPod(
+	ctx context.Context,
+	target Target,
+	operation string,
+	index int,
+	indexSet bool,
+) (kubePod, error) {
 	items, err := scope.pods(ctx, selectorArgs(target.Selector)...)
 
 	if err != nil {
@@ -274,7 +301,12 @@ func (scope Scope) selectPod(ctx context.Context, target Target, operation strin
 	}
 
 	if index >= len(pods) {
-		return kubePod{}, fmt.Errorf("no Kubernetes pod at index %d for target %q in namespace %q", index, target.Name, scope.Namespace)
+		return kubePod{}, fmt.Errorf(
+			"no Kubernetes pod at index %d for target %q in namespace %q",
+			index,
+			target.Name,
+			scope.Namespace,
+		)
 	}
 
 	return pods[index], nil
@@ -347,7 +379,11 @@ func (scope Scope) DeleteReleasePods(ctx context.Context, release string) error 
 
 // PortForwardCommand selects a pod for target and returns the long-running
 // port-forward command for it.
-func (scope Scope) PortForwardCommand(ctx context.Context, target Target, mapping, address string) (process.Command, error) {
+func (scope Scope) PortForwardCommand(
+	ctx context.Context,
+	target Target,
+	mapping, address string,
+) (process.Command, error) {
 	pod, err := scope.selectPod(ctx, target, "forward", 0, false)
 
 	if err != nil {
@@ -367,7 +403,10 @@ const PodPlaceholder = "POD"
 func (scope Scope) PortForwardPlan(target Target, mapping, address string) []process.Command {
 	lookup := append([]string{"get", "pods", "-o", "json"}, selectorArgs(target.Selector)...)
 
-	return []process.Command{scope.Tool().Command(lookup...), scope.portForward(PodPlaceholder, mapping, address)}
+	return []process.Command{
+		scope.Tool().Command(lookup...),
+		scope.portForward(PodPlaceholder, mapping, address),
+	}
 }
 
 func (scope Scope) portForward(pod, mapping, address string) process.Command {

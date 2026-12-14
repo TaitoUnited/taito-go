@@ -30,11 +30,18 @@ type InlineBuild struct {
 // Run builds the builder and runtime stages, after pulling the cache
 // images when PullCache is set.
 func (build InlineBuild) Run(ctx context.Context) error {
-	if build.Context == "" || build.Dockerfile == "" || len(build.BuilderTags) == 0 || len(build.RuntimeTags) == 0 {
+	if build.Context == "" || build.Dockerfile == "" || len(build.BuilderTags) == 0 ||
+		len(build.RuntimeTags) == 0 {
 		return fmt.Errorf("specify a context, Dockerfile, and builder and runtime tags")
 	}
 
-	docker := process.Tool{Name: "docker", Directory: build.Directory, Inherited: build.Inherited, Runner: build.Runner, Streams: build.Streams}
+	docker := process.Tool{
+		Name:      "docker",
+		Directory: build.Directory,
+		Inherited: build.Inherited,
+		Runner:    build.Runner,
+		Streams:   build.Streams,
+	}
 
 	if build.PullCache {
 		for _, reference := range []string{build.BuilderCache, build.RuntimeCache} {

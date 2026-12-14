@@ -119,8 +119,14 @@ func (command Command) cmd() *exec.Cmd {
 	cmd := exec.Command(command.Arguments[0], command.Arguments[1:]...)
 	cmd.Dir = command.Directory
 
-	if len(command.Inherited) != 0 || len(command.Environment) != 0 || len(command.Secrets) != 0 || len(command.Unset) != 0 {
-		cmd.Env = slices.Concat(command.environ(cmd.Environ()), command.Inherited, command.Environment, command.Secrets)
+	if len(command.Inherited) != 0 || len(command.Environment) != 0 || len(command.Secrets) != 0 ||
+		len(command.Unset) != 0 {
+		cmd.Env = slices.Concat(
+			command.environ(cmd.Environ()),
+			command.Inherited,
+			command.Environment,
+			command.Secrets,
+		)
 	}
 
 	if command.Stdin != nil {
@@ -288,6 +294,8 @@ func Quote(word string) string {
 }
 
 func needsQuoting(r rune) bool {
-	safe := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./:=@%+,", r)
+	safe := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
+		strings.ContainsRune("-_./:=@%+,", r)
+
 	return !safe
 }

@@ -28,7 +28,10 @@ func (app *App) deleteSecrets(cmd *cobra.Command, aliases []string, options dele
 	case options.all && len(aliases) > 0:
 		return usageErrorf(cmd, "name the secrets to delete, or pass --all, not both")
 	case !options.all && len(aliases) == 0:
-		return usageErrorf(cmd, "name the secrets to delete, or pass --all for every secret of the environment")
+		return usageErrorf(
+			cmd,
+			"name the secrets to delete, or pass --all for every secret of the environment",
+		)
 	}
 
 	config, err := app.resolve()
@@ -58,10 +61,19 @@ func (app *App) deleteSecrets(cmd *cobra.Command, aliases []string, options dele
 	}
 
 	if !options.yes {
-		change := fmt.Sprintf("delete secrets %s of %s from their stores", quotedAliases(selected), config.Environment)
+		change := fmt.Sprintf(
+			"delete secrets %s of %s from their stores",
+			quotedAliases(selected),
+			config.Environment,
+		)
 
 		if len(selected) == 1 {
-			change = fmt.Sprintf("delete secret %q of %s from %s", selected[0].alias, config.Environment, selected[0].ref.Store())
+			change = fmt.Sprintf(
+				"delete secret %q of %s from %s",
+				selected[0].alias,
+				config.Environment,
+				selected[0].ref.Store(),
+			)
 		}
 
 		if err := app.confirmChange(cmd, change); err != nil {
@@ -97,7 +109,11 @@ func (app *App) environmentSecrets(config project.Effective) ([]secretMethod, er
 		ref := config.Secrets[alias]
 
 		if ref.SharedWith != "" {
-			note := fmt.Sprintf("Kept secret %q, which %s has in the same store.", alias, ref.SharedWith)
+			note := fmt.Sprintf(
+				"Kept secret %q, which %s has in the same store.",
+				alias,
+				ref.SharedWith,
+			)
 
 			if err := ui.Write(app.Stderr, ui.Text(note)); err != nil {
 				return nil, err
@@ -117,7 +133,11 @@ func (app *App) environmentSecrets(config project.Effective) ([]secretMethod, er
 }
 
 // removeSecrets deletes the selected secrets from their stores.
-func (app *App) removeSecrets(ctx context.Context, config project.Effective, selected []secretMethod) error {
+func (app *App) removeSecrets(
+	ctx context.Context,
+	config project.Effective,
+	selected []secretMethod,
+) error {
 	providers := app.providers()
 
 	for _, item := range selected {
@@ -125,7 +145,10 @@ func (app *App) removeSecrets(ctx context.Context, config project.Effective, sel
 			return err
 		}
 
-		if err := ui.Write(app.Stderr, ui.Text(fmt.Sprintf("Deleted secret %q.", item.alias))); err != nil {
+		if err := ui.Write(
+			app.Stderr,
+			ui.Text(fmt.Sprintf("Deleted secret %q.", item.alias)),
+		); err != nil {
 			return err
 		}
 	}
@@ -135,7 +158,10 @@ func (app *App) removeSecrets(ctx context.Context, config project.Effective, sel
 
 // secretDeleteSteps returns the provider commands that delete the selected
 // secrets, for a plan. A secret in a file has none.
-func (app *App) secretDeleteSteps(config project.Effective, selected []secretMethod) ([]process.Command, error) {
+func (app *App) secretDeleteSteps(
+	config project.Effective,
+	selected []secretMethod,
+) ([]process.Command, error) {
 	var steps []process.Command
 
 	for _, item := range selected {

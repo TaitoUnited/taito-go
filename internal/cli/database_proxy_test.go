@@ -39,7 +39,8 @@ databases:
 	started := filepath.Join(tools, "started")
 	script := "#!/bin/sh\necho \"$@\" >> " + started + "\necho 'Forwarding from 127.0.0.1:5433 -> 5432'\nexec sleep 30\n"
 
-	if err := os.WriteFile(filepath.Join(tools, "kubectl"), []byte(script), 0o755); err != nil { //nolint:gosec // an executable
+	//nolint:gosec // an executable
+	if err := os.WriteFile(filepath.Join(tools, "kubectl"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +60,11 @@ databases:
 
 		directory := t.TempDir()
 
-		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 
@@ -69,7 +74,13 @@ databases:
 		runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").
 			Returns(`{"items": [{"metadata": {"name": "postgres-0"}, "spec": {"containers": [{"name": "db"}]}, "status": {"phase": "Running"}}]}`)
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(context.Background(), app, args)
 		forwarded, _ := os.ReadFile(started)
 		_ = os.Remove(started)
@@ -110,7 +121,10 @@ databases:
 		} {
 			t.Setenv(database.ProxyActive, test.active)
 
-			if out, forwarded := invokeProxy(test.open, test.args...); out.err != nil || forwarded != "" {
+			if out, forwarded := invokeProxy(
+				test.open,
+				test.args...); out.err != nil ||
+				forwarded != "" {
 				t.Errorf("%s: started %q: %v", name, forwarded, out.err)
 			}
 		}
@@ -139,7 +153,8 @@ databases:
 	tools := t.TempDir()
 	script := "#!/bin/sh\necho 'Forwarding from 127.0.0.1:6000 -> 5432'\nexec sleep 30\n"
 
-	if err := os.WriteFile(filepath.Join(tools, "kubectl"), []byte(script), 0o755); err != nil { //nolint:gosec // an executable
+	//nolint:gosec // an executable
+	if err := os.WriteFile(filepath.Join(tools, "kubectl"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
@@ -157,7 +172,11 @@ databases:
 
 	directory := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -172,9 +191,19 @@ databases:
 		return ""
 	}
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 
-	if err := run(context.Background(), app, []string{"database", "proxy", "--env", "local", "app", "6000", "--", "client"}); err != nil {
+	if err := run(
+		context.Background(),
+		app,
+		[]string{"database", "proxy", "--env", "local", "app", "6000", "--", "client"},
+	); err != nil {
 		t.Fatal(err, stderr.String())
 	}
 
@@ -232,11 +261,13 @@ environments:
 	} {
 		out := invoke(t, config, append(test.args, "--plan")...)
 
-		if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, test.connection) {
+		if out.err != nil || len(out.runner.Calls) != 0 ||
+			!strings.Contains(out.stdout, test.connection) {
 			t.Fatalf("%q: %v\n%s", test.args, out.err, out.stdout)
 		}
 
-		if line := "# Proxy"; test.proxy == "" && strings.Contains(out.stdout, line) || test.proxy != "" && !strings.Contains(out.stdout, test.proxy) {
+		if line := "# Proxy"; test.proxy == "" && strings.Contains(out.stdout, line) ||
+			test.proxy != "" && !strings.Contains(out.stdout, test.proxy) {
 			t.Errorf("%q: want proxy %q:\n%s", test.args, test.proxy, out.stdout)
 		}
 
@@ -244,7 +275,11 @@ environments:
 
 		out = invoke(t, config, append(test.args, "--plan", "--output", "json")...)
 
-		if err := json.Unmarshal([]byte(out.stdout), &plan); err != nil || plan.Proxy != test.proxy {
+		if err := json.Unmarshal(
+			[]byte(out.stdout),
+			&plan,
+		); err != nil ||
+			plan.Proxy != test.proxy {
 			t.Errorf("%q: json proxy %q, %v", test.args, plan.Proxy, err)
 		}
 	}

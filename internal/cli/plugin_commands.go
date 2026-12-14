@@ -20,11 +20,15 @@ import (
 func reservedCommand(root *cobra.Command, name string) bool {
 	first, _, _ := strings.Cut(name, " ")
 
-	if _, workload := shortWorkloads[first]; workload || shortGroups[first] != nil || slices.Contains(shortTasks, first) {
+	if _, workload := shortWorkloads[first]; workload || shortGroups[first] != nil ||
+		slices.Contains(shortTasks, first) {
 		return true
 	}
 
-	return slices.ContainsFunc(root.Commands(), func(cmd *cobra.Command) bool { return cmd.Name() == first }) ||
+	return slices.ContainsFunc(
+		root.Commands(),
+		func(cmd *cobra.Command) bool { return cmd.Name() == first },
+	) ||
 		slices.Contains([]string{"help", "auth", "open"}, first)
 }
 
@@ -37,8 +41,15 @@ func pluginCommandClashes(root *cobra.Command, loaded []plugins.Plugin) []error 
 		for _, name := range slices.Sorted(maps.Keys(plugin.Manifest.Commands)) {
 			if reservedCommand(root, name) {
 				first, _, _ := strings.Cut(name, " ")
-				problems = append(problems, fmt.Errorf("%s: command %q: %q is a built-in command of taito, which wins; rename the command",
-					plugin.Manifest.Path, name, first))
+				problems = append(
+					problems,
+					fmt.Errorf(
+						"%s: command %q: %q is a built-in command of taito, which wins; rename the command",
+						plugin.Manifest.Path,
+						name,
+						first,
+					),
+				)
 			}
 		}
 	}
@@ -53,9 +64,10 @@ func pluginCommandClashes(root *cobra.Command, loaded []plugins.Plugin) []error 
 func (app *App) pluginCommand(root *cobra.Command, args []string) bool {
 	words := withoutGlobals(root, args)
 
-	if len(words) == 0 || strings.HasPrefix(words[0], "-") || slices.ContainsFunc(words, func(word string) bool {
-		return strings.Contains(word, ":")
-	}) {
+	if len(words) == 0 || strings.HasPrefix(words[0], "-") ||
+		slices.ContainsFunc(words, func(word string) bool {
+			return strings.Contains(word, ":")
+		}) {
 		return false
 	}
 
@@ -84,7 +96,12 @@ func (app *App) pluginCommand(root *cobra.Command, args []string) bool {
 		return false
 	}
 
-	app.addPluginCommand(root, strings.Fields(item.Name)[:size], item.Executable.Run, pluginCommandShort(item))
+	app.addPluginCommand(
+		root,
+		strings.Fields(item.Name)[:size],
+		item.Executable.Run,
+		pluginCommandShort(item),
+	)
 
 	return true
 }
@@ -103,7 +120,11 @@ func (app *App) addPluginCommand(root *cobra.Command, words, line []string, shor
 	parent := root
 
 	for _, word := range words[:len(words)-1] {
-		group := &cobra.Command{Use: word + " ACTION", Short: "Commands of plugins", Annotations: map[string]string{annotationNative: "true"}}
+		group := &cobra.Command{
+			Use:         word + " ACTION",
+			Short:       "Commands of plugins",
+			Annotations: map[string]string{annotationNative: "true"},
+		}
 		parent.AddCommand(group)
 		parent = group
 	}
@@ -112,7 +133,9 @@ func (app *App) addPluginCommand(root *cobra.Command, words, line []string, shor
 	cmd := app.command(spec{
 		use:   words[len(words)-1] + " [ARG ...]",
 		short: short,
-		long: short + ".\n\nA command of a plugin of taito.yaml. It runs " + process.QuoteArgs(line) + " in the project root,\n" +
+		long: short + ".\n\nA command of a plugin of taito.yaml. It runs " + process.QuoteArgs(
+			line,
+		) + " in the project root,\n" +
 			"with the arguments of the command after those of the manifest and the step context in TAITO_CONTEXT.",
 		args:        cobra.ArbitraryArgs,
 		passthrough: true,
@@ -127,7 +150,12 @@ func (app *App) addPluginCommand(root *cobra.Command, words, line []string, shor
 			item, size, found := plugins.Command(loaded, strings.Fields(name))
 
 			if !found || size != len(words) {
-				return fmt.Errorf("no plugin of %s has the command %q in %s", config.Path, name, config.Environment)
+				return fmt.Errorf(
+					"no plugin of %s has the command %q in %s",
+					config.Path,
+					name,
+					config.Environment,
+				)
 			}
 
 			session := app.hooks.session

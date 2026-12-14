@@ -30,7 +30,10 @@ var hostKeywords = map[string]bool{"descriptions": true, "autocomplete": true, "
 // option starts the command, and everything after it belongs to the command.
 func (launch *host) parseOptions(args []string) {
 	launch.mode = launcherMode()
-	options, command := splitLauncherArgs(args, func(word string) bool { return hostKeywords[word] })
+	options, command := splitLauncherArgs(
+		args,
+		func(word string) bool { return hostKeywords[word] },
+	)
 
 	for _, option := range options {
 		switch option.name {

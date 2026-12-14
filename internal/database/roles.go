@@ -55,7 +55,10 @@ func (roles Roles) validate(passwords bool) error {
 	switch roles.Dialect {
 	case "postgres":
 		if !legacyIdentifier.MatchString(name) || len(name) > 63 {
-			return fmt.Errorf("invalid PostgreSQL database name %q for a database with managed users", name)
+			return fmt.Errorf(
+				"invalid PostgreSQL database name %q for a database with managed users",
+				name,
+			)
 		}
 	case "mysql":
 		if !validMySQLDatabase(name) {
@@ -76,13 +79,18 @@ func (roles Roles) validate(passwords bool) error {
 			continue
 		}
 
-		if role.Password == "" || strings.ContainsRune(role.Password, 0) || !utf8.ValidString(role.Password) {
+		if role.Password == "" || strings.ContainsRune(role.Password, 0) ||
+			!utf8.ValidString(role.Password) {
 			return fmt.Errorf("the password of database user %q is empty or not text", role.User)
 		}
 
 		if length := utf8.RuneCountInString(role.Password); length < roles.PasswordLength {
-			return fmt.Errorf("the password of database user %q has %d characters; give it at least %d, such as with '"+cliname.Command+" secret generate'",
-				role.User, length, roles.PasswordLength)
+			return fmt.Errorf(
+				"the password of database user %q has %d characters; give it at least %d, such as with '"+cliname.Command+" secret generate'",
+				role.User,
+				length,
+				roles.PasswordLength,
+			)
 		}
 	}
 
@@ -160,8 +168,12 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 			limit = 20
 		}
 
-		fmt.Fprintf(&sql, "SELECT %s WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s) \\gexec\n",
-			postgresLiteral("CREATE ROLE "+user), postgresLiteral(role.User))
+		fmt.Fprintf(
+			&sql,
+			"SELECT %s WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s) \\gexec\n",
+			postgresLiteral("CREATE ROLE "+user),
+			postgresLiteral(role.User),
+		)
 
 		// The statement carries the SCRAM-SHA-256 verifier of the password,
 		// which the server stores as it is, so that a server that logs the
@@ -183,14 +195,25 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 			}
 		}
 
-		fmt.Fprintf(&sql, "ALTER ROLE %s WITH LOGIN PASSWORD %s%s CONNECTION LIMIT %d;\n", user, postgresLiteral(password), options, limit)
+		fmt.Fprintf(
+			&sql,
+			"ALTER ROLE %s WITH LOGIN PASSWORD %s%s CONNECTION LIMIT %d;\n",
+			user,
+			postgresLiteral(password),
+			options,
+			limit,
+		)
 		fmt.Fprintf(&sql, "ALTER ROLE %s SET statement_timeout = '%s';\n", user, timeout)
 	}
 
 	// The manager ends the sessions of the other users before it drops the
 	// database. Not every administrator of a managed server may grant the
 	// role, and the users are usable without it.
-	fmt.Fprintf(&sql, "\\set ON_ERROR_STOP 0\nGRANT pg_signal_backend TO %s;\n", postgresIdentifier(roles.Manager.User))
+	fmt.Fprintf(
+		&sql,
+		"\\set ON_ERROR_STOP 0\nGRANT pg_signal_backend TO %s;\n",
+		postgresIdentifier(roles.Manager.User),
+	)
 
 	command := postgresScript(admin).With("-q", "-f", "-")
 
@@ -240,7 +263,14 @@ func (roles Roles) privileges(create bool) (process.Command, error) {
 			statements = append(statements, role.grant(name))
 		}
 
-		return clientCommand("mysql", "", "", nil, admin).With("--protocol=TCP", "--execute", strings.Join(statements, "; ")), nil
+		return clientCommand(
+				"mysql",
+				"",
+				"",
+				nil,
+				admin,
+			).With("--protocol=TCP", "--execute", strings.Join(statements, "; ")),
+			nil
 	}
 
 	manager, err := roles.maintenance(roles.manager())
@@ -256,7 +286,9 @@ func (roles Roles) privileges(create bool) (process.Command, error) {
 	}
 
 	if !validIdentifier(master) {
-		return process.Command{}, errors.New("configure masterUser, or the user of the database, for its privileges")
+		return process.Command{}, errors.New(
+			"configure masterUser, or the user of the database, for its privileges",
+		)
 	}
 
 	database := postgresIdentifier(name)
@@ -306,18 +338,27 @@ func (roles Roles) privileges(create bool) (process.Command, error) {
 		}
 
 		user := postgresIdentifier(reader.user)
-		statements = append(statements, "GRANT CONNECT, TEMPORARY ON DATABASE "+database+" TO "+user)
+		statements = append(
+			statements,
+			"GRANT CONNECT, TEMPORARY ON DATABASE "+database+" TO "+user,
+		)
 		inside = append(inside, "GRANT USAGE ON SCHEMA public TO "+user)
 
 		for i, privileges := range reader.privileges {
-			inside = append(inside, defaults(privileges, []string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i], user))
+			inside = append(
+				inside,
+				defaults(privileges, []string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i], user),
+			)
 		}
 
 		// The tables, sequences and functions that exist already, which
 		// the default privileges do not reach. A new database has none.
 		if !create {
 			for i, privileges := range reader.privileges {
-				inside = append(inside, "GRANT "+privileges+" ON ALL "+[]string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i]+" IN SCHEMA public TO "+user)
+				inside = append(
+					inside,
+					"GRANT "+privileges+" ON ALL "+[]string{"TABLES", "SEQUENCES", "FUNCTIONS"}[i]+" IN SCHEMA public TO "+user,
+				)
 			}
 		}
 	}

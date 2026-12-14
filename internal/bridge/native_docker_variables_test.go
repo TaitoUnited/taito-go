@@ -30,17 +30,30 @@ func TestDockerTestPassesTheTestVariablesInAFile(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			step, _, runner := testProject(t, test.env, "api")
-			step.environment = append(step.environment, "test_all_DOLLAR=$HOME x", "test_all_QUOTE=it's", "test_all_LINES=a\nb")
+			step.environment = append(
+				step.environment,
+				"test_all_DOLLAR=$HOME x",
+				"test_all_QUOTE=it's",
+				"test_all_LINES=a\nb",
+			)
 
 			if test.option == "--env-from-file" {
-				writeFile(t, "docker-compose-test.yaml", "services:\n  acme-chat-server-test:\n", 0o644)
+				writeFile(
+					t,
+					"docker-compose-test.yaml",
+					"services:\n  acme-chat-server-test:\n",
+					0o644,
+				)
 			}
 
 			var content string
 			var mode os.FileMode
 
 			runner.On("/bin/bash", "-c", `taito::execute_on_host_fg "$1"`).Respond = func(call process.Command) string {
-				if files, _ := filepath.Glob(".taito-test-*.env"); len(files) == 1 && strings.Contains(call.Arguments[4], "./"+files[0]) {
+				if files, _ := filepath.Glob(
+					".taito-test-*.env",
+				); len(files) == 1 &&
+					strings.Contains(call.Arguments[4], "./"+files[0]) {
 					data, _ := os.ReadFile(files[0])
 					info, _ := os.Stat(files[0])
 					content, mode = string(data), info.Mode().Perm()
@@ -54,12 +67,18 @@ func TestDockerTestPassesTheTestVariablesInAFile(t *testing.T) {
 			}
 
 			if content != test.content || mode != 0o600 {
-				t.Fatalf("file %q with mode %v, want %q with mode 0600", content, mode, test.content)
+				t.Fatalf(
+					"file %q with mode %v, want %q with mode 0600",
+					content,
+					mode,
+					test.content,
+				)
 			}
 
 			scripts := testScripts(runner)
 
-			if len(scripts) == 0 || !strings.HasPrefix(scripts[0], testTrap) || !strings.Contains(scripts[0], test.option+" "+testFile) {
+			if len(scripts) == 0 || !strings.HasPrefix(scripts[0], testTrap) ||
+				!strings.Contains(scripts[0], test.option+" "+testFile) {
 				t.Fatalf("ran %q", scripts)
 			}
 

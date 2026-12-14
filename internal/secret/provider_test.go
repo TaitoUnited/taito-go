@@ -52,9 +52,12 @@ func TestKubernetesReadMissingAndForbidden(t *testing.T) {
 
 func TestKubernetesWriteCreatesMissingSecret(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "create", "namespace").Fails(1, "AlreadyExists")
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "create", "namespace").
+		Fails(1, "AlreadyExists")
 
-	if err := kubernetes(runner).Write(ctx, "app", map[string][]byte{"token": []byte("v")}, true); err != nil {
+	if err := kubernetes(
+		runner,
+	).Write(ctx, "app", map[string][]byte{"token": []byte("v")}, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,7 +71,8 @@ func TestKubernetesWriteCreatesMissingSecret(t *testing.T) {
 		t.Fatalf("commands:\n%s", got)
 	}
 
-	if input := runner.Inputs[2]; !strings.Contains(input, `"kind":"Secret"`) || !strings.Contains(input, `"token":"dg=="`) {
+	if input := runner.Inputs[2]; !strings.Contains(input, `"kind":"Secret"`) ||
+		!strings.Contains(input, `"token":"dg=="`) {
 		t.Fatalf("manifest = %s", input)
 	}
 }
@@ -76,9 +80,13 @@ func TestKubernetesWriteCreatesMissingSecret(t *testing.T) {
 func TestKubernetesWriteRestrictsTheServiceAccountOfANewNamespace(t *testing.T) {
 	serviceAccountRetryDelay = time.Millisecond
 	runner := &processtest.Runner{}
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "patch", "serviceaccount").Fails(1, `Error from server (NotFound): serviceaccounts "default" not found`).Once()
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "patch", "serviceaccount").
+		Fails(1, `Error from server (NotFound): serviceaccounts "default" not found`).
+		Once()
 
-	if err := kubernetes(runner).Write(ctx, "app", map[string][]byte{"token": []byte("v")}, true); err != nil {
+	if err := kubernetes(
+		runner,
+	).Write(ctx, "app", map[string][]byte{"token": []byte("v")}, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -87,9 +95,13 @@ func TestKubernetesWriteRestrictsTheServiceAccountOfANewNamespace(t *testing.T) 
 	}
 
 	runner = &processtest.Runner{}
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "patch", "serviceaccount").Fails(1, "Error from server (Forbidden)")
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "patch", "serviceaccount").
+		Fails(1, "Error from server (Forbidden)")
 
-	if err := kubernetes(runner).Write(ctx, "app", nil, true); err == nil || strings.Contains(runner.Text(), "create --filename") {
+	if err := kubernetes(
+		runner,
+	).Write(ctx, "app", nil, true); err == nil ||
+		strings.Contains(runner.Text(), "create --filename") {
 		t.Fatalf("error = %v, commands:\n%s", err, runner.Text())
 	}
 }
@@ -97,7 +109,9 @@ func TestKubernetesWriteRestrictsTheServiceAccountOfANewNamespace(t *testing.T) 
 func TestKubernetesWritePatchesExistingSecret(t *testing.T) {
 	runner := &processtest.Runner{}
 
-	if err := kubernetes(runner).Write(ctx, "app", map[string][]byte{"token": []byte("v")}, false); err != nil {
+	if err := kubernetes(
+		runner,
+	).Write(ctx, "app", map[string][]byte{"token": []byte("v")}, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -133,7 +147,8 @@ func TestGoogleRead(t *testing.T) {
 
 func TestGoogleWriteCreatesMissingSecret(t *testing.T) {
 	runner := &processtest.Runner{}
-	runner.On("gcloud", "--project=p", "secrets", "versions", "add").Fails(1, "NOT_FOUND: no secret")
+	runner.On("gcloud", "--project=p", "secrets", "versions", "add").
+		Fails(1, "NOT_FOUND: no secret")
 
 	if err := google(runner).Write(ctx, "db", []byte("v"), true); err != nil {
 		t.Fatal(err)

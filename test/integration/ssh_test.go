@@ -54,7 +54,9 @@ func startSSHServer(t *testing.T, network, publicKey string) sshServer {
 	server := sshServer{port: publishedPort(t, container, "22")}
 
 	for deadline := time.Now().Add(3 * time.Minute); ; {
-		if exec.Command("docker", "exec", container, "sh", "-c", "test -f /ready && pgrep sshd").Run() == nil {
+		if exec.Command("docker", "exec", container, "sh", "-c", "test -f /ready && pgrep sshd").
+			Run() ==
+			nil {
 			connection, err := net.DialTimeout("tcp", "127.0.0.1:"+server.port, time.Second)
 
 			if err == nil {
@@ -65,13 +67,19 @@ func startSSHServer(t *testing.T, network, publicKey string) sshServer {
 		}
 
 		if time.Now().After(deadline) {
-			t.Fatalf("SSH server %s is not ready:\n%s", container, docker(t, "logs", "--tail", "30", container))
+			t.Fatalf(
+				"SSH server %s is not ready:\n%s",
+				container,
+				docker(t, "logs", "--tail", "30", container),
+			)
 		}
 
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	server.hostKey = strings.TrimSpace(docker(t, "exec", container, "cat", "/etc/ssh/ssh_host_ed25519_key.pub"))
+	server.hostKey = strings.TrimSpace(
+		docker(t, "exec", container, "cat", "/etc/ssh/ssh_host_ed25519_key.pub"),
+	)
 
 	return server
 }
@@ -93,7 +101,20 @@ func (p *project) sshClient(server func(publicKey string) sshServer) {
 
 	key := filepath.Join(directory, "id_ed25519")
 
-	if output, err := exec.Command("/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "taito-integration", "-f", key).CombinedOutput(); err != nil {
+	keygen := exec.Command(
+		"/usr/bin/ssh-keygen",
+		"-q",
+		"-t",
+		"ed25519",
+		"-N",
+		"",
+		"-C",
+		"taito-integration",
+		"-f",
+		key,
+	)
+
+	if output, err := keygen.CombinedOutput(); err != nil {
 		p.t.Fatalf("ssh-keygen: %v\n%s", err, output)
 	}
 
@@ -104,7 +125,13 @@ func (p *project) sshClient(server func(publicKey string) sshServer) {
 	}
 
 	started := server(strings.TrimSpace(string(publicKey)))
-	knownHosts, unknownHosts := filepath.Join(directory, "known_hosts"), filepath.Join(directory, "unknown_hosts")
+	knownHosts, unknownHosts := filepath.Join(
+		directory,
+		"known_hosts",
+	), filepath.Join(
+		directory,
+		"unknown_hosts",
+	)
 	config := filepath.Join(directory, "config")
 	host := func(alias, knownHosts string) string {
 		return fmt.Sprintf(`Host %s
@@ -171,7 +198,9 @@ func hostNetworkReachesHost(t *testing.T) bool {
 
 	_, port, _ := net.SplitHostPort(listener.Addr().String())
 
-	return exec.Command("docker", "run", "--rm", "--network", "host", postgresImage, "nc", "-z", "-w", "5", "127.0.0.1", port).Run() == nil
+	return exec.Command("docker", "run", "--rm", "--network", "host", postgresImage, "nc", "-z", "-w", "5", "127.0.0.1", port).
+		Run() ==
+		nil
 }
 
 // closed reports whether nothing listens on port of the loopback address.
@@ -193,8 +222,17 @@ func closed(port string) bool {
 func sshTunnelProject(t *testing.T, config func(port string) string) (p *project, port string) {
 	t.Helper()
 
-	network, _ := startBackend(t, postgresImage, []string{"--env", "POSTGRES_PASSWORD=" + databasePassword}, nil,
-		"pg_isready", "--host", "127.0.0.1", "--username", "postgres")
+	network, _ := startBackend(
+		t,
+		postgresImage,
+		[]string{"--env", "POSTGRES_PASSWORD=" + databasePassword},
+		nil,
+		"pg_isready",
+		"--host",
+		"127.0.0.1",
+		"--username",
+		"postgres",
+	)
 	port = freePort(t)
 	p = newProject(t, config(port))
 	p.sshClient(func(publicKey string) sshServer { return startSSHServer(t, network, publicKey) })
@@ -231,20 +269,29 @@ func TestDatabaseThroughSSHTunnel(t *testing.T) {
 	t.Parallel()
 
 	if !hostNetworkReachesHost(t) {
-		t.Skip("containers on the host network do not reach this computer, where the tunnel listens; psql runs in one")
+		t.Skip(
+			"containers on the host network do not reach this computer, where the tunnel listens; psql runs in one",
+		)
 	}
 
-	p, port := sshTunnelProject(t, func(port string) string { return fmt.Sprintf(sshTunnelConfig, port, port) })
+	p, port := sshTunnelProject(
+		t,
+		func(port string) string { return fmt.Sprintf(sshTunnelConfig, port, port) },
+	)
 	p.tool("psql", postgresImage, "host", "PGPASSWORD")
 
 	t.Run("a command opens and closes the tunnel", func(t *testing.T) {
 		out := p.taito("", "database", "status", "--env", "prod", "app")
 
-		if out.code != 0 || !strings.Contains(out.stdout, "usename") || !strings.Contains(out.stdout, "postgres") {
+		if out.code != 0 || !strings.Contains(out.stdout, "usename") ||
+			!strings.Contains(out.stdout, "postgres") {
 			t.Fatalf("status: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
 		}
 
-		if !strings.Contains(out.stderr, `Opening an SSH tunnel to database "app" through taito-test on 127.0.0.1:`+port) {
+		if !strings.Contains(
+			out.stderr,
+			`Opening an SSH tunnel to database "app" through taito-test on 127.0.0.1:`+port,
+		) {
 			t.Errorf("stderr: %s", out.stderr)
 		}
 
@@ -259,7 +306,8 @@ func TestDatabaseThroughSSHTunnel(t *testing.T) {
 
 		out := p.taito("SELECT 'through=' || 6 * 7;", "database", "connect", "--env", "prod", "app")
 
-		if out.code != 0 || !strings.Contains(out.stdout, "through=42") || strings.Contains(out.stderr, "Opening an SSH tunnel") {
+		if out.code != 0 || !strings.Contains(out.stdout, "through=42") ||
+			strings.Contains(out.stderr, "Opening an SSH tunnel") {
 			t.Fatalf("connect: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
 		}
 
@@ -279,7 +327,8 @@ func TestDatabaseThroughSSHTunnel(t *testing.T) {
 	t.Run("an unknown host key fails", func(t *testing.T) {
 		out := p.taito("", "database", "status", "--env", "prod", "unknown")
 
-		if out.code == 0 || !strings.Contains(out.stderr, "Host key verification failed") || strings.Contains(out.stdout, "usename") {
+		if out.code == 0 || !strings.Contains(out.stderr, "Host key verification failed") ||
+			strings.Contains(out.stdout, "usename") {
 			t.Fatalf("status: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
 		}
 	})
@@ -298,7 +347,12 @@ func TestDatabaseThroughSSHTunnelInContainerMode(t *testing.T) {
 	}
 
 	p, port := sshTunnelProject(t, func(port string) string {
-		return strings.Replace(fmt.Sprintf(sshTunnelConfig, port, port), "version: 1\n", "version: 1\ntools:\n  image: "+image+"\n", 1)
+		return strings.Replace(
+			fmt.Sprintf(sshTunnelConfig, port, port),
+			"version: 1\n",
+			"version: 1\ntools:\n  image: "+image+"\n",
+			1,
+		)
 	})
 	hostNetwork, reason := p.containerMode(image)
 

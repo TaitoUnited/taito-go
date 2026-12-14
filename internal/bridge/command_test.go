@@ -14,13 +14,17 @@ func TestCommandNameIsTaitoUnderA1xLauncher(t *testing.T) {
 		t.Errorf("commandName() = %q without %s, want taito", got, commandVariable)
 	}
 
-	if got := retiredCommand("util-browser"); got != "util browser was retired. Configure a link and run 'taito open NAME'." {
+	got := retiredCommand("util-browser")
+
+	if got != "util browser was retired. Configure a link and run 'taito open NAME'." {
 		t.Errorf("retired command under a 1.x launcher: %q", got)
 	}
 
 	t.Setenv(commandVariable, cliname.Command)
 
-	if got := retiredCommand("util-browser"); got != "util browser was retired. Configure a link and run '"+cliname.Command+" open NAME'." {
+	if got := retiredCommand(
+		"util-browser",
+	); got != "util browser was retired. Configure a link and run '"+cliname.Command+" open NAME'." {
 		t.Errorf("retired command under the Go launcher: %q", got)
 	}
 }

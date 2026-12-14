@@ -26,7 +26,13 @@ func (run *runtime) checkCommand(mode string) error {
 		current, _ := user.Current()
 
 		if current == nil || current.Username != "taito" && current.Username != "root" {
-			return run.fail(1, "", "ERROR: 'taito' user has not been initialized properly.", "", "Run '"+commandName()+" upgrade'.")
+			return run.fail(
+				1,
+				"",
+				"ERROR: 'taito' user has not been initialized properly.",
+				"",
+				"Run '"+commandName()+" upgrade'.",
+			)
 		}
 
 		run.out("Checking Taito CLI\n")
@@ -65,7 +71,8 @@ taito::execute_on_host_fg "echo && echo Taito CLI is OK!"`)
 
 	if command == "db-recreate" && os.Getenv("taito_target_env") != "local" {
 		run.step().note(
-			"NOTE: You may need to stop the application first with '"+commandName()+" stop:"+os.Getenv("taito_target_env")+"'",
+			"NOTE: You may need to stop the application first with '"+commandName()+" stop:"+os.Getenv("taito_target_env")+
+				"'",
 			"to end all database connections.")
 	}
 
@@ -81,8 +88,14 @@ taito::execute_on_host_fg "echo && echo Taito CLI is OK!"`)
 	//nolint:gosec // The reminder does not need a secure random source.
 	if rand.IntN(4) == 0 && mode != "ci" && !run.quiet &&
 		!slices.Contains([]string{"__help", "readme", "trouble", "env-apply"}, command) &&
-		!strings.HasPrefix(command, "project-") && !strings.HasSuffix(os.Getenv("taito_project"), "-template") {
-		if data, err := os.ReadFile("CONFIGURATION.md"); err == nil && strings.Contains(string(data), "* [ ] All done") {
+		!strings.HasPrefix(
+			command,
+			"project-",
+		) && !strings.HasSuffix(os.Getenv("taito_project"), "-template") {
+		if data, err := os.ReadFile(
+			"CONFIGURATION.md",
+		); err == nil &&
+			strings.Contains(string(data), "* [ ] All done") {
 			run.step().note("NOTE: This project has not yet been fully configured.",
 				"See the '[ ] All done' checkboxes in CONFIGURATION.md.")
 		}
@@ -92,7 +105,12 @@ taito::execute_on_host_fg "echo && echo Taito CLI is OK!"`)
 	environments := os.Getenv("taito_environments")
 
 	if !slices.Contains(append([]string{"zone", "local"}, strings.Fields(environments)...), env) {
-		return run.fail(1, "", "ERROR: Unknown environment '"+env+"'", "Valid environments: local "+environments)
+		return run.fail(
+			1,
+			"",
+			"ERROR: Unknown environment '"+env+"'",
+			"Valid environments: local "+environments,
+		)
 	}
 
 	if target := os.Getenv("taito_target"); target != "" && mode != "ci" && !knownTarget(target) {
@@ -133,7 +151,12 @@ func (run *runtime) validate(mode string) error {
 	targetEnv := os.Getenv("taito_target_env")
 
 	if command == "auth" && env == "local" && os.Getenv("taito_type") != "zone" {
-		return run.fail(130, "", "ERROR: You cannot authenticate to local environment.", "Specify environment: "+commandName()+" auth:ENV.")
+		return run.fail(
+			130,
+			"",
+			"ERROR: You cannot authenticate to local environment.",
+			"Specify environment: "+commandName()+" auth:ENV.",
+		)
 	}
 
 	if command == "env-apply" && os.Getenv("taito_domain") == "" && mentionsDomain() {
@@ -178,16 +201,25 @@ func (run *runtime) validate(mode string) error {
 	}
 
 	if (environmentBase(env) == "prod" || environmentBase(os.Getenv("taito_dest_env")) == "prod") &&
-		!slices.Contains([]string{"info", "status", "logs"}, command) && !strings.HasPrefix(command, "open-") &&
+		!slices.Contains(
+			[]string{"info", "status", "logs"},
+			command,
+		) && !strings.HasPrefix(command, "open-") &&
 		mode != "ci" && !run.continueFlag && !run.quiet {
-		run.lines("", "The operation is targeting prod environment of "+os.Getenv("taito_project")+".")
+		run.lines(
+			"",
+			"The operation is targeting prod environment of "+os.Getenv("taito_project")+".",
+		)
 
 		if err := run.step().confirm("Do you want to continue anyway?", defaultNo); err != nil {
 			return err
 		}
 
 		if command == "init" {
-			run.lines("", "Command 'taito "+run.origCommand+"' is not meant to be run on production environment.")
+			run.lines(
+				"",
+				"Command 'taito "+run.origCommand+"' is not meant to be run on production environment.",
+			)
 
 			if err := run.step().confirm("Do you want to continue anyway?", defaultNo); err != nil {
 				return err
@@ -196,9 +228,15 @@ func (run *runtime) validate(mode string) error {
 	}
 
 	if (command == "env-apply" || command == "env-destroy") && productionLike(targetEnv) {
-		run.lines("",
-			"Running 'taito "+strings.ReplaceAll(command, "-", " ")+"' on "+targetEnv+" environment most likely requires",
-			"admin privileges. You may not be allowed to execute all operations.")
+		run.lines(
+			"",
+			"Running 'taito "+strings.ReplaceAll(
+				command,
+				"-",
+				" ",
+			)+"' on "+targetEnv+" environment most likely requires",
+			"admin privileges. You may not be allowed to execute all operations.",
+		)
 
 		if err := run.step().confirm("Do you want to continue anyway?", defaultNo); err != nil {
 			return err
@@ -216,7 +254,10 @@ func mentionsDomain() bool {
 	files, _ := filepath.Glob(filepath.Join("scripts", "taito", "*.sh"))
 
 	for _, file := range append([]string{"taito-config.sh"}, files...) {
-		if data, err := os.ReadFile(file); err == nil && strings.Contains(string(data), "taito_domain") {
+		if data, err := os.ReadFile(
+			file,
+		); err == nil &&
+			strings.Contains(string(data), "taito_domain") {
 			return true
 		}
 	}
@@ -267,7 +308,11 @@ func (run *runtime) exportMerge() error {
 	source := os.Getenv("taito_branch")
 
 	if source == "" {
-		output, err := run.runner.Output(run.ctx, process.New("", "git", "symbolic-ref", "--short", "HEAD"), run.streams.Stderr)
+		output, err := run.runner.Output(
+			run.ctx,
+			process.New("", "git", "symbolic-ref", "--short", "HEAD"),
+			run.streams.Stderr,
+		)
 
 		if err != nil {
 			return statusOf(err)

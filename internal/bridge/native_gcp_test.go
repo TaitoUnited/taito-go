@@ -8,11 +8,16 @@ import (
 	"testing"
 )
 
-var gcpBuildEnv = map[string]string{"taito_zone": "acme", "taito_vc_repository": "repo", "taito_branch": "dev"}
+var gcpBuildEnv = map[string]string{
+	"taito_zone":          "acme",
+	"taito_vc_repository": "repo",
+	"taito_branch":        "dev",
+}
 
 func TestCancelCloudBuildsKeepsTheCurrentBuild(t *testing.T) {
 	step, output, runner := testStep(t, gcpBuildEnv, "current")
-	runner.On("gcloud", "-q", "--project", "acme", "builds", "list").Returns("old-1\ncurrent\nold-2\n")
+	runner.On("gcloud", "-q", "--project", "acme", "builds", "list").
+		Returns("old-1\ncurrent\nold-2\n")
 
 	if err := step.cancelCloudBuilds(); err != nil {
 		t.Fatal(err)
@@ -65,19 +70,26 @@ func TestSelectBuiltImageUsesTheLatestSuccessfulBuild(t *testing.T) {
 
 func TestMountBucketUsesTheTargetBucket(t *testing.T) {
 	t.Chdir(t.TempDir())
-	step, _, runner := testStep(t, map[string]string{"taito_target": "files", "taito_storages": "a b"})
+	step, _, runner := testStep(
+		t,
+		map[string]string{"taito_target": "files", "taito_storages": "a b"},
+	)
 
 	if err := step.mountBucket(); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := runner.Lines(); got[0] != "gcsfuse --dir-mode 777 --file-mode 777 files "+filepath.Join("mounts", "files") || !fileExists(filepath.Join("mounts", "files")) {
+	mount := filepath.Join("mounts", "files")
+
+	if got := runner.Lines(); got[0] != "gcsfuse --dir-mode 777 --file-mode 777 files "+mount ||
+		!fileExists(mount) {
 		t.Fatalf("ran %q", got)
 	}
 
 	step, _, runner = testStep(t, map[string]string{"taito_storages": "files"}, "mine")
 
-	if err := step.mountBucket(); err != nil || runner.Lines()[0] != "gcsfuse --dir-mode 777 --file-mode 777 files mine" {
+	if err := step.mountBucket(); err != nil ||
+		runner.Lines()[0] != "gcsfuse --dir-mode 777 --file-mode 777 files mine" {
 		t.Fatalf("custom path: %v, %q", err, runner.Lines())
 	}
 
@@ -97,7 +109,8 @@ func TestMonitoringChannelsOnlyForMonitoringInfo(t *testing.T) {
 
 	step, _, runner = testStep(t, map[string]string{"taito_zone": "acme"})
 
-	if err := step.listMonitoringChannels(); err != nil || runner.Lines()[0] != "gcloud -q --project acme beta monitoring channels list" {
+	if err := step.listMonitoringChannels(); err != nil ||
+		runner.Lines()[0] != "gcloud -q --project acme beta monitoring channels list" {
 		t.Fatalf("ran %q", runner.Lines())
 	}
 }

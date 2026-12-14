@@ -26,9 +26,22 @@ func TestContainerMode(t *testing.T) {
 
 	// The database is also published at a port of this computer, as a
 	// database of Docker Compose is.
-	network, server := startBackend(t, postgresImage,
-		[]string{"--env", "POSTGRES_PASSWORD=" + databasePassword, "--publish", "127.0.0.1::5432"}, nil,
-		"pg_isready", "--host", "127.0.0.1", "--username", "postgres")
+	network, server := startBackend(
+		t,
+		postgresImage,
+		[]string{
+			"--env",
+			"POSTGRES_PASSWORD=" + databasePassword,
+			"--publish",
+			"127.0.0.1::5432",
+		},
+		nil,
+		"pg_isready",
+		"--host",
+		"127.0.0.1",
+		"--username",
+		"postgres",
+	)
 
 	p := newProject(t, `version: 1
 tools:
@@ -61,11 +74,16 @@ deployments:
 
 	t.Run("database commands", func(t *testing.T) {
 		p.ok("", "database", "create", "--yes", "app")
-		p.write("seed.sql", "CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n")
+		p.write(
+			"seed.sql",
+			"CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n",
+		)
 		p.ok("", "database", "import", "app", "seed.sql")
 
 		// The query reaches psql in the container through stdin.
-		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "app"); !strings.Contains(got, "notes=2") {
+		got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "app")
+
+		if !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes after import: %q", got)
 		}
 
@@ -87,12 +105,17 @@ deployments:
 		sqitchProject(p, "pg")
 		// Sqitch writes the migration files into the project.
 		p.ok("", "database", "migrate", "add", "app", "users", "-n", "Add users")
-		p.write("migrations/deploy/users.sql", "BEGIN;\nCREATE TABLE users (id integer PRIMARY KEY);\nCOMMIT;\n")
+		p.write(
+			"migrations/deploy/users.sql",
+			"BEGIN;\nCREATE TABLE users (id integer PRIMARY KEY);\nCOMMIT;\n",
+		)
 		p.write("migrations/revert/users.sql", "BEGIN;\nDROP TABLE users;\nCOMMIT;\n")
 		p.write("migrations/verify/users.sql", "SELECT id FROM users WHERE false;\n")
 		p.ok("", "database", "migrate", "deploy", "app", "--verify")
 
-		if got := p.ok("SELECT 'users=' || count(*) FROM users;", "database", "connect", "app"); !strings.Contains(got, "users=0") {
+		got := p.ok("SELECT 'users=' || count(*) FROM users;", "database", "connect", "app")
+
+		if !strings.Contains(got, "users=0") {
 			t.Fatalf("users after deploy: %q", got)
 		}
 	})
@@ -101,7 +124,9 @@ deployments:
 		p.write("infra/main.tf", "output \"greeting\" {\n  value = \"from the container\"\n}\n")
 
 		// terraform init runs first and must leave the answer for apply.
-		if out := p.ok("yes\n", "terraform", "module", "apply", "--env", "local", "infra"); !strings.Contains(out, "from the container") {
+		out := p.ok("yes\n", "terraform", "module", "apply", "--env", "local", "infra")
+
+		if !strings.Contains(out, "from the container") {
 			t.Fatalf("apply: %s", out)
 		}
 	})
@@ -113,7 +138,9 @@ deployments:
 
 		p.setenv("TAITO_TOOLS_NETWORK", "auto")
 
-		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local"); !strings.Contains(got, "notes=2") {
+		got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local")
+
+		if !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes through the published port: %q", got)
 		}
 	})
@@ -130,7 +157,9 @@ deployments:
 
 		p.setenv("TAITO_TOOLS_NETWORK", "bridge")
 
-		if got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local"); !strings.Contains(got, "notes=2") {
+		got := p.ok("SELECT 'notes=' || count(*) FROM notes;", "database", "connect", "local")
+
+		if !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes through the published port: %q", got)
 		}
 	})
@@ -141,7 +170,9 @@ deployments:
 		p.setenv("TAITO_TOOLS", "")
 		p.setenv("TAITO_TOOLS_NETWORK", network)
 
-		if got := p.ok("SELECT 'default=' || 6 * 7;", "database", "connect", "app"); !strings.Contains(got, "default=42") {
+		got := p.ok("SELECT 'default=' || 6 * 7;", "database", "connect", "app")
+
+		if !strings.Contains(got, "default=42") {
 			t.Fatalf("query in the default mode: %q", got)
 		}
 
@@ -155,7 +186,9 @@ deployments:
 			t.Fatal(err)
 		}
 
-		if out := p.taito("SELECT 1;", "database", "connect", "app"); out.code == 0 || !strings.Contains(out.stderr, "psql") {
+		out := p.taito("SELECT 1;", "database", "connect", "app")
+
+		if out.code == 0 || !strings.Contains(out.stderr, "psql") {
 			t.Fatalf("host mode from the user settings: exit status %d\n%s", out.code, out.stderr)
 		}
 
@@ -173,16 +206,32 @@ deployments:
 
 		// Taito says that it pulls the image, and the pull fails before
 		// any tool runs.
-		if out.code != 1 || !strings.Contains(out.stderr, "taito-go: Pulling the tools image taito-tools-missing:none") ||
-			!strings.Contains(out.stderr, `taito-go: tools image "taito-tools-missing:none" is not available: `) {
+		if out.code != 1 ||
+			!strings.Contains(
+				out.stderr,
+				"taito-go: Pulling the tools image taito-tools-missing:none",
+			) ||
+			!strings.Contains(
+				out.stderr,
+				`taito-go: tools image "taito-tools-missing:none" is not available: `,
+			) {
 			t.Fatalf("missing image: exit status %d\n%s", out.code, out.stderr)
 		}
 
 		// doctor never pulls it, and says what to do.
 		out = p.taito("", "doctor")
 
-		if !strings.Contains(out.stdout, `tools image "taito-tools-missing:none" is not on this computer`) || strings.Contains(out.stderr, "Pulling") {
-			t.Fatalf("doctor without the image: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
+		if !strings.Contains(
+			out.stdout,
+			`tools image "taito-tools-missing:none" is not on this computer`,
+		) ||
+			strings.Contains(out.stderr, "Pulling") {
+			t.Fatalf(
+				"doctor without the image: exit status %d\n%s\n%s",
+				out.code,
+				out.stdout,
+				out.stderr,
+			)
 		}
 	})
 }

@@ -57,7 +57,10 @@ func (variables *ComposeVariables) Production() {
 // literal assignments of the taito-user-config.sh of the project override
 // them, as that file did in 1.x; on a server they do not apply, so that a
 // deployment does not depend on the files of one developer.
-func LegacyComposeVariables(config project.Effective, environments []string) (ComposeVariables, error) {
+func LegacyComposeVariables(
+	config project.Effective,
+	environments []string,
+) (ComposeVariables, error) {
 	if config.Legacy == nil {
 		return ComposeVariables{}, nil
 	}
@@ -100,7 +103,11 @@ func LegacyComposeVariables(config project.Effective, environments []string) (Co
 	// Dockerfile.build with --prod, which the compose commands do not have.
 	// Compose interpolates it on every command. legacy.variables cannot set
 	// it: the name has no underscore.
-	variables.Shown = []string{"taito_env=" + config.Environment, "taito_target_env=" + config.Environment, "dockerfile=Dockerfile"}
+	variables.Shown = []string{
+		"taito_env=" + config.Environment,
+		"taito_target_env=" + config.Environment,
+		"dockerfile=Dockerfile",
+	}
 
 	// The 1.x launcher exported the host user, which Compose files pass to
 	// builds as USER_UID. Windows has no user IDs.
@@ -119,10 +126,17 @@ func LegacyComposeVariables(config project.Effective, environments []string) (Co
 // engine of compose.host when the environment sets one.
 func ComposeProject(config project.Effective) (compose.Project, error) {
 	if config.Compose == nil {
-		return compose.Project{}, fmt.Errorf("configure compose in %s to use the host Compose commands", config.Path)
+		return compose.Project{}, fmt.Errorf(
+			"configure compose in %s to use the host Compose commands",
+			config.Path,
+		)
 	}
 
-	result := compose.Project{Directory: config.Directory, Name: config.Compose.ProjectName, Files: config.Compose.Files}
+	result := compose.Project{
+		Directory: config.Directory,
+		Name:      config.Compose.ProjectName,
+		Files:     config.Compose.Files,
+	}
 
 	if config.Compose.Host != "" {
 		host, err := compose.ParseHost(config.Compose.Host)
@@ -142,7 +156,8 @@ func ComposeProject(config project.Effective) (compose.Project, error) {
 // environment whose compose section sets host, on that server. In any
 // other environment the settings would recreate the local containers.
 func ComposeRuns(config project.Effective) bool {
-	return config.Environment == project.LocalEnvironment || config.Compose != nil && config.Compose.Host != ""
+	return config.Environment == project.LocalEnvironment ||
+		config.Compose != nil && config.Compose.Host != ""
 }
 
 // ComposeService returns the Compose service of a target name: the one
@@ -210,7 +225,11 @@ func ComposeSecrets(config project.Effective) ([]process.Command, map[int][]Secr
 		inputs = append(inputs, SecretInput{Name: name, Path: path.Join(directory, name)})
 	}
 
-	return []process.Command{target.Host.CopySecrets(directory, names, access)}, map[int][]SecretInput{0: inputs}, nil
+	return []process.Command{
+		target.Host.CopySecrets(directory, names, access),
+	}, map[int][]SecretInput{
+		0: inputs,
+	}, nil
 }
 
 // ComposePreflight is what Taito checks and prepares before the commands
@@ -251,10 +270,18 @@ func NewComposePreflight(config project.Effective, request compose.Request) Comp
 // of compose.secrets, pulls the images and starts the containers in the
 // background, "down" removes the containers, and "status" lists them.
 // services limits up to those services, by target or service name.
-func ComposeStep(config project.Effective, action string, services []string, imageTag string, variables ComposeVariables) ([]process.Command, map[int][]SecretInput, ComposePreflight, error) {
+func ComposeStep(
+	config project.Effective,
+	action string,
+	services []string,
+	imageTag string,
+	variables ComposeVariables,
+) ([]process.Command, map[int][]SecretInput, ComposePreflight, error) {
 	if !ComposeRuns(config) {
-		return nil, nil, ComposePreflight{}, fmt.Errorf("compose steps run in local, or in an environment with compose.host; set environments.%s.compose.host to run Docker Compose on a server",
-			config.Environment)
+		return nil, nil, ComposePreflight{}, fmt.Errorf(
+			"compose steps run in local, or in an environment with compose.host; set environments.%s.compose.host to run Docker Compose on a server",
+			config.Environment,
+		)
 	}
 
 	target, err := ComposeProject(config)
@@ -263,7 +290,12 @@ func ComposeStep(config project.Effective, action string, services []string, ima
 		return nil, nil, ComposePreflight{}, err
 	}
 
-	request := compose.Request{Project: target, Action: action, Variables: slices.Clone(variables.Shown), Inherited: variables.Inherited}
+	request := compose.Request{
+		Project:   target,
+		Action:    action,
+		Variables: slices.Clone(variables.Shown),
+		Inherited: variables.Inherited,
+	}
 
 	var (
 		commands []process.Command
@@ -279,7 +311,10 @@ func ComposeStep(config project.Effective, action string, services []string, ima
 		}
 
 		if imageTag != "" && config.Compose.ImageTagVariable != "" {
-			request.Variables = append(request.Variables, config.Compose.ImageTagVariable+"="+imageTag)
+			request.Variables = append(
+				request.Variables,
+				config.Compose.ImageTagVariable+"="+imageTag,
+			)
 		}
 
 		if commands, inputs, err = ComposeSecrets(config); err != nil {

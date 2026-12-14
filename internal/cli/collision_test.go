@@ -30,7 +30,10 @@ func TestNativeCommandsDoNotShadowBashCommands(t *testing.T) {
 	legacy := map[string]string{}
 
 	for _, path := range plugins {
-		if info, err := os.Stat(path); err == nil && info.IsDir() || filepath.Base(filepath.Dir(path)) == "hooks" {
+		if info, err := os.Stat(
+			path,
+		); err == nil && info.IsDir() ||
+			filepath.Base(filepath.Dir(path)) == "hooks" {
 			continue
 		}
 

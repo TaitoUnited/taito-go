@@ -9,7 +9,14 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
-func writeDatabaseDump(ctx context.Context, runner process.Runner, streams process.IO, file string, command process.Command, dialect string) error {
+func writeDatabaseDump(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	file string,
+	command process.Command,
+	dialect string,
+) error {
 	// Stage output on the same filesystem so a failed backup cannot replace
 	// an existing dump. The private directory also protects incomplete data.
 	directory, err := os.MkdirTemp(filepath.Dir(file), ".taito-dump-")

@@ -92,7 +92,10 @@ func (table *Table) box() string {
 	}
 
 	for column := range count {
-		if slices.ContainsFunc(table.rows, func(row []string) bool { return column < len(row) && row[column] != "" }) {
+		if slices.ContainsFunc(
+			table.rows,
+			func(row []string) bool { return column < len(row) && row[column] != "" },
+		) {
 			columns = append(columns, column)
 		}
 	}

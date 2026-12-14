@@ -17,7 +17,9 @@ import (
 
 func (app *App) readmeCommand() *cobra.Command {
 	return app.command(spec{
-		use: "readme", short: "Print the project README", args: cobra.NoArgs,
+		use:   "readme",
+		short: "Print the project README",
+		args:  cobra.NoArgs,
 		long: "Readme prints the README.md of the project: the one in the nearest directory, from the working\n" +
 			"directory up, that has a taito.yaml or taito-config.sh.",
 		example: examples(
@@ -52,7 +54,10 @@ func (app *App) versionCommand() *cobra.Command {
 	var notes bool
 
 	return app.command(spec{
-		use: "version", short: "Print the version of Taito CLI", args: cobra.NoArgs, json: true,
+		use:   "version",
+		short: "Print the version of Taito CLI",
+		args:  cobra.NoArgs,
+		json:  true,
 		long: "Version prints the release version of Taito CLI: in a terminal with the name of Taito CLI in\n" +
 			"large letters, and elsewhere as the version alone. --notes prints the release notes instead.\n" +
 			"With --output json it prints an object with 'version' and, when known, the 'revision' that the\n" +

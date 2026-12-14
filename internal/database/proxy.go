@@ -81,7 +81,11 @@ func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) 
 	defer signal.Stop(signals)
 
 	output := process.NewMarker(proxy.Ready, proxy.Log)
-	background, err := process.StartWith(proxy.Runner, proxy.Command, process.IO{Stdout: output, Stderr: output})
+	background, err := process.StartWith(
+		proxy.Runner,
+		proxy.Command,
+		process.IO{Stdout: output, Stderr: output},
+	)
 
 	if err != nil {
 		return fmt.Errorf("start database proxy: %w", err)
@@ -99,7 +103,10 @@ func (proxy Proxy) Around(ctx context.Context, run func(context.Context) error) 
 
 	defer timer.Stop()
 
-	ready, notReady := output.Seen(), fmt.Errorf("database proxy did not report readiness within %s", timeout)
+	ready, notReady := output.Seen(), fmt.Errorf(
+		"database proxy did not report readiness within %s",
+		timeout,
+	)
 
 	if proxy.Ready == "" && proxy.Listening != nil {
 		var stop func()

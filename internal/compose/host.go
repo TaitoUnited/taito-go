@@ -27,12 +27,16 @@ var (
 	// sshHostname is a host name, an IPv4 address or a Host alias of
 	// ~/.ssh/config, which may hold underscores, or an IPv6 address in
 	// brackets. Docker passes the name to ssh unchanged.
-	sshHostname = regexp.MustCompile(`^[a-zA-Z0-9_]([a-zA-Z0-9._-]*[a-zA-Z0-9_])?$|^\[[0-9a-fA-F:.]+\]$`)
+	sshHostname = regexp.MustCompile(
+		`^[a-zA-Z0-9_]([a-zA-Z0-9._-]*[a-zA-Z0-9_])?$|^\[[0-9a-fA-F:.]+\]$`,
+	)
 )
 
 // errHostForm is the error of a Docker host that is not an SSH URL.
-var errHostForm = errors.New("must be an SSH URL, ssh://[USER@]HOST[:PORT]; Taito reaches the Docker engine of a server " +
-	"over SSH only, not over tcp:// or unix://")
+var errHostForm = errors.New(
+	"must be an SSH URL, ssh://[USER@]HOST[:PORT]; Taito reaches the Docker engine of a server " +
+		"over SSH only, not over tcp:// or unix://",
+)
 
 // ParseHost reads a Docker host of the form ssh://[USER@]HOST[:PORT].
 // Other schemes, such as tcp:// and unix://, are refused: Taito reaches
@@ -48,8 +52,11 @@ func ParseHost(value string) (Host, error) {
 		return Host{}, errors.New("must not hold a password; use SSH keys or an SSH agent")
 	}
 
-	if parsed.Path != "" && parsed.Path != "/" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.ForceQuery {
-		return Host{}, errors.New("must be ssh://[USER@]HOST[:PORT], without a path, query or fragment")
+	if parsed.Path != "" && parsed.Path != "/" || parsed.RawQuery != "" || parsed.Fragment != "" ||
+		parsed.ForceQuery {
+		return Host{}, errors.New(
+			"must be ssh://[USER@]HOST[:PORT], without a path, query or fragment",
+		)
 	}
 
 	host, port := parsed.Host, parsed.Port()
@@ -123,7 +130,9 @@ func singleQuoted(word string) string {
 // agent, or an unknown host key, would make each of its calls ask; Taito's
 // own ssh fails instead, with the reason on stderr.
 func (host Host) Check() process.Command {
-	command := host.SSH(`command -v docker >/dev/null 2>&1 || { echo "docker is not on the PATH of the SSH user" >&2; exit 127; }`)
+	command := host.SSH(
+		`command -v docker >/dev/null 2>&1 || { echo "docker is not on the PATH of the SSH user" >&2; exit 127; }`,
+	)
 	command.Label = "ssh check"
 	command.Stdin = strings.NewReader("")
 
@@ -174,7 +183,11 @@ func (access SecretAccess) modes() (file, directory string) {
 // and so do names of the manifest that are empty, start with a dot or hold
 // a slash. directory, the group and the modes reach the script as $1 to $4,
 // and names as the parameters after them.
-func (host Host) CopySecrets(directory string, names []string, access SecretAccess) process.Command {
+func (host Host) CopySecrets(
+	directory string,
+	names []string,
+	access SecretAccess,
+) process.Command {
 	file, mode := access.modes()
 	script := `set -e; umask 077; d=$1; g=$2; f=$3; dm=$4; shift 4; ` +
 		`mkdir -p -- "$d"; if [ -n "$g" ]; then chgrp -- "$g" "$d"; fi; chmod "$dm" "$d"; ` +

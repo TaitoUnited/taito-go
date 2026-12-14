@@ -28,8 +28,14 @@ func servePlugin(t *testing.T, manifest string) (string, *http.Client) {
 	zipped := gzip.NewWriter(&buffer)
 	writer := tar.NewWriter(zipped)
 
-	if err := writer.WriteHeader(&tar.Header{Name: "acme/taito-plugin.yaml", Mode: 0o644, Size: int64(len(manifest)),
-		Typeflag: tar.TypeReg}); err != nil {
+	header := &tar.Header{
+		Name:     "acme/taito-plugin.yaml",
+		Mode:     0o644,
+		Size:     int64(len(manifest)),
+		Typeflag: tar.TypeReg,
+	}
+
+	if err := writer.WriteHeader(header); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,17 +70,30 @@ func TestRemotePluginCommands(t *testing.T) {
 		t.Setenv(variable, "")
 	}
 
-	archive, client := servePlugin(t, "version: 2\nname: acme\nsteps:\n  - workflow: env apply\n    after: secrets.genrate\n    run: [./typo]\n")
+	archive, client := servePlugin(
+		t,
+		"version: 2\nname: acme\nsteps:\n  - workflow: env apply\n    after: secrets.genrate\n    run: [./typo]\n",
+	)
 	missing := "git+https://git.example.invalid/org/missing.git#v1"
 	config := "version: 1\nplugins:\n  - " + archive + "\n  - " + missing + "\n"
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 
 	// Validate checks the sources and leaves plugins that are not fetched.
 	if err := run(context.Background(), app, []string{"config", "validate"}); err != nil {
@@ -102,7 +121,13 @@ func TestRemotePluginCommands(t *testing.T) {
 	}
 
 	manifest, _ := entry.Manifest(source)
-	app = &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app = &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 
 	if err := run(context.Background(), app, []string{"config", "validate"}); err == nil ||
 		!strings.HasPrefix(err.Error(), manifest+`: steps[0]: no step "secrets.genrate"`) {
@@ -110,7 +135,13 @@ func TestRemotePluginCommands(t *testing.T) {
 	}
 
 	stdout.Reset()
-	app = &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app = &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 
 	if err := run(context.Background(), app, []string{"doctor"}); err != nil {
 		t.Fatal(err)
@@ -126,7 +157,11 @@ func TestRemotePluginCommands(t *testing.T) {
 	}
 
 	// Fetch finds the cached plugin without the network.
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte("version: 1\nplugins: ["+archive+"]\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte("version: 1\nplugins: ["+archive+"]\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -144,11 +179,17 @@ func TestRemotePluginCommands(t *testing.T) {
 	// An update leaves a checksum pin alone: it cannot change.
 	stdout.Reset()
 
-	if err := run(context.Background(), app, []string{"extension", "fetch", "--update"}); err != nil {
+	if err := run(
+		context.Background(),
+		app,
+		[]string{"extension", "fetch", "--update"},
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if want := archive + ": pinned to sha256 " + source.Checksum + ", up to date\n"; stdout.String() != want || stderr.Len() != 0 {
+	want := archive + ": pinned to sha256 " + source.Checksum + ", up to date\n"
+
+	if stdout.String() != want || stderr.Len() != 0 {
 		t.Errorf("fetch --update printed %q, %q; want %q", stdout.String(), stderr.String(), want)
 	}
 }

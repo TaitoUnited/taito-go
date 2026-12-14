@@ -112,7 +112,16 @@ func fieldsOf(t reflect.Type) []field {
 				name = strings.ToLower(structField.Name)
 			}
 
-			fields = append(fields, field{name: name, goName: structField.Name, typ: structField.Type, owner: t, rules: parseRules(structField)})
+			fields = append(
+				fields,
+				field{
+					name:   name,
+					goName: structField.Name,
+					typ:    structField.Type,
+					owner:  t,
+					rules:  parseRules(structField),
+				},
+			)
 		}
 	}
 
@@ -207,11 +216,23 @@ const localSegment = `([^./][^/]*|\.[^./][^/]*|\.\.[^/]+|\.)`
 const localPathPattern = `^` + localSegment + `(/` + localSegment + `?)*$`
 
 var extraPatterns = map[string]pattern{
-	"relativePath":   {localPathPattern, "a path relative to the project root, without `..`"},
-	"noSpace":        {`^\S*$`, "no whitespace"},
-	"imageReference": {`^[^\s-]\S*$`, "an image reference without whitespace, not starting with `-`"},
-	"controller":     {`^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$`, "`deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`"},
-	"valuePath":      {`^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$`, "dot-separated names, such as `image.tag`"},
-	"label":          {`^[^\s*=#]*$`, "no whitespace, `*`, `=` or `#`"},
-	"secretEnv":      {`^[A-Za-z_][A-Za-z0-9_]*=.+$`, "`VARIABLE=SECRET`, where SECRET names a secret of the project"},
+	"relativePath": {localPathPattern, "a path relative to the project root, without `..`"},
+	"noSpace":      {`^\S*$`, "no whitespace"},
+	"imageReference": {
+		`^[^\s-]\S*$`,
+		"an image reference without whitespace, not starting with `-`",
+	},
+	"controller": {
+		`^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$`,
+		"`deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`",
+	},
+	"valuePath": {
+		`^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$`,
+		"dot-separated names, such as `image.tag`",
+	},
+	"label": {`^[^\s*=#]*$`, "no whitespace, `*`, `=` or `#`"},
+	"secretEnv": {
+		`^[A-Za-z_][A-Za-z0-9_]*=.+$`,
+		"`VARIABLE=SECRET`, where SECRET names a secret of the project",
+	},
 }

@@ -72,11 +72,15 @@ func TestHtpasswdReplacesAnEntry(t *testing.T) {
 
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
 
-	if len(lines) != 2 || lines[0] != "viewer:{PLAIN}literal with a space" || !strings.HasPrefix(lines[1], "app:$2") {
+	if len(lines) != 2 || lines[0] != "viewer:{PLAIN}literal with a space" ||
+		!strings.HasPrefix(lines[1], "app:$2") {
 		t.Fatal("incorrect htpasswd records")
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(strings.TrimPrefix(lines[1], "app:")), []byte("replacement")); err != nil {
+	if err := bcrypt.CompareHashAndPassword(
+		[]byte(strings.TrimPrefix(lines[1], "app:")),
+		[]byte("replacement"),
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,12 +95,21 @@ func TestSecretTemplateExpandsVariablesOnce(t *testing.T) {
 	source, destination := t.TempDir(), t.TempDir()
 	path := filepath.Join(source, "source")
 
-	if err := os.WriteFile(path, []byte("name=${PROJECT}_$ENV\nraw=$VALUE\nignored=${UNSUPPORTED:-default}\n"), 0600); err != nil {
+	if err := os.WriteFile(
+		path,
+		[]byte("name=${PROJECT}_$ENV\nraw=$VALUE\nignored=${UNSUPPORTED:-default}\n"),
+		0600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	env := map[string]string{"PROJECT": "some_project", "ENV": "dev", "VALUE": "$PROJECT/&"}
-	generated, err := WriteTemplate(source, destination, "source", func(name string) string { return env[name] })
+	generated, err := WriteTemplate(
+		source,
+		destination,
+		"source",
+		func(name string) string { return env[name] },
+	)
 
 	if err != nil {
 		t.Fatal(err)

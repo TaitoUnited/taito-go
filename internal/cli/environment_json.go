@@ -36,7 +36,12 @@ type workflowResult struct {
 
 // writeWorkflowResults runs the steps of a workflow that only reads, each
 // with the JSON output of its tool, and prints the results as one document.
-func (app *App) writeWorkflowResults(cmd *cobra.Command, config project.Effective, name string, plan ops.WorkflowPlan) error {
+func (app *App) writeWorkflowResults(
+	cmd *cobra.Command,
+	config project.Effective,
+	name string,
+	plan ops.WorkflowPlan,
+) error {
 	type query struct {
 		command process.Command
 		clean   func([]byte) (json.RawMessage, error)
@@ -52,12 +57,21 @@ func (app *App) writeWorkflowResults(cmd *cobra.Command, config project.Effectiv
 		case step.Helm != "" && step.Action == "status" && len(step.Commands) == 1:
 			queries[index] = query{step.Commands[0].With("--output", "json"), helmStatus}
 		default:
-			return usageErrorf(cmd, "workflow %q step %d has no JSON output: --output json needs Terraform output and Helm status steps",
-				name, index+1)
+			return usageErrorf(
+				cmd,
+				"workflow %q step %d has no JSON output: --output json needs Terraform output and Helm status steps",
+				name,
+				index+1,
+			)
 		}
 	}
 
-	results := workflowResults{SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment, Workflow: name}
+	results := workflowResults{
+		SchemaVersion: 1,
+		ConfigPath:    config.Path,
+		Environment:   config.Environment,
+		Workflow:      name,
+	}
 
 	for index, step := range plan.Steps {
 		output, err := app.Runner.Output(cmd.Context(), queries[index].command, app.Stderr)

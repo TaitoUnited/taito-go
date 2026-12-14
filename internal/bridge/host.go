@@ -58,14 +58,26 @@ type container struct {
 
 // RunHost implements the host launcher for compatibility commands. root is
 // the checkout that contains legacy/.
-func RunHost(ctx context.Context, runner process.Runner, streams process.IO, root string, args []string) error {
+func RunHost(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	root string,
+	args []string,
+) error {
 	executable, err := goExecutable()
 
 	if err != nil {
 		return err
 	}
 
-	launch := &host{ctx: ctx, runner: process.Use(runner), streams: streams, executable: executable, root: root}
+	launch := &host{
+		ctx:        ctx,
+		runner:     process.Use(runner),
+		streams:    streams,
+		executable: executable,
+		root:       root,
+	}
 
 	return launch.main(args)
 }
@@ -111,7 +123,10 @@ func (launch *host) main(args []string) error {
 	}
 
 	if versioned {
-		setenv("PATH", filepath.Join(launch.root, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
+		setenv(
+			"PATH",
+			filepath.Join(launch.root, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"),
+		)
 	}
 
 	if _, err := enterProject(); err != nil {
@@ -154,7 +169,10 @@ func (launch *host) main(args []string) error {
 	defer queues.close()
 
 	if hostOS == "windows" && fileExists("docker.exe") {
-		launch.printf("\nCurrent directory contains docker.exe. Execute the command in some\nother directory.\n")
+		launch.printf(
+			"\nCurrent directory contains docker.exe. Execute the command in some\nother directory.\n",
+		)
+
 		return ExitStatus(1)
 	}
 
@@ -165,7 +183,12 @@ func (launch *host) main(args []string) error {
 	launch.linkDatabases(params)
 
 	if launch.command == "trouble" {
-		_ = launch.runner.Run(launch.ctx, process.New("", "less", filepath.Join(legacy, "trouble.txt")), launch.streams)
+		_ = launch.runner.Run(
+			launch.ctx,
+			process.New("", "less", filepath.Join(legacy, "trouble.txt")),
+			launch.streams,
+		)
+
 		return nil
 	}
 
@@ -209,15 +232,22 @@ func (launch *host) resolveInvocation() []string {
 
 // runContainer runs the command in the tools container, and then the
 // requests that it queued for after it exited.
-func (launch *host) runContainer(home, hostOS string, versioned bool, queues *hostQueues, params []string) error {
+func (launch *host) runContainer(
+	home, hostOS string,
+	versioned bool,
+	queues *hostQueues,
+	params []string,
+) error {
 	scopedHelp := launch.invocation.Help
 
 	if launch.shellCommand {
 		scopedHelp = slices.Contains(params, "-h")
 	}
 
-	pipeToLess := scopedHelp || slices.Contains(launch.options, "-h") || slices.Contains(launch.options, "--help") ||
-		launch.command == "trouble" || launch.command == "readme"
+	pipeToLess := scopedHelp || slices.Contains(launch.options, "-h") ||
+		slices.Contains(launch.options, "--help") ||
+		launch.command == "trouble" ||
+		launch.command == "readme"
 
 	launch.selectEntrypoint(hostOS, versioned)
 
@@ -300,7 +330,8 @@ func (launch *host) readConfiguration() error {
 // wantsHelp reports whether the options or the arguments of the command
 // ask for help.
 func (launch *host) wantsHelp() bool {
-	return slices.Contains(launch.commandArgs(), "--help") || slices.Contains(launch.options, "-h") ||
+	return slices.Contains(launch.commandArgs(), "--help") ||
+		slices.Contains(launch.options, "-h") ||
 		slices.Contains(launch.options, "--help")
 }
 
@@ -326,7 +357,9 @@ func (launch *host) checkoutProject() error {
 	organization := os.Getenv("vc_organization")
 	quiet := process.IO{Stdin: launch.streams.Stdin, Stdout: io.Discard, Stderr: io.Discard}
 	git := func(streams process.IO, args ...string) error {
-		return statusOf(launch.runner.Run(launch.ctx, process.New(directory, "git").With(args...), streams))
+		return statusOf(
+			launch.runner.Run(launch.ctx, process.New(directory, "git").With(args...), streams),
+		)
 	}
 
 	if !fileExists(directory) {
@@ -342,8 +375,10 @@ func (launch *host) checkoutProject() error {
 			launch.printf("Cloning %s/%s.git into %s\n", organization, launch.project, directory)
 		}
 
-		if err := git(quiet, "clone", "--no-checkout", "--depth", "1", "-b", "dev", "--single-branch",
-			"--filter=blob:none", organization+"/"+launch.project+".git", "."); err != nil {
+		if err := git(
+			quiet, "clone", "--no-checkout", "--depth", "1", "-b", "dev", "--single-branch",
+			"--filter=blob:none", organization+"/"+launch.project+".git", ".",
+		); err != nil {
 			return err
 		}
 
@@ -387,7 +422,11 @@ func (launch *host) readExtensions() {
 		// container mounts with ~/.taito. A directory that is not there
 		// yet only adds a root without plugins.
 		if relative, ok := extension.Downloaded(spec); ok {
-			paths = append(paths, launch.containerHome+"/.taito/extensions/"+filepath.ToSlash(relative))
+			paths = append(
+				paths,
+				launch.containerHome+"/.taito/extensions/"+filepath.ToSlash(relative),
+			)
+
 			continue
 		}
 
@@ -414,7 +453,12 @@ func (launch *host) complete() error {
 	quiet.Stderr = io.Discard
 
 	for _, directory := range launch.extensionDirs {
-		command := launch.bashCommand(`. "$1"; "$2" "$3"`, exports, filepath.Join(directory, launch.mode), filter)
+		command := launch.bashCommand(
+			`. "$1"; "$2" "$3"`,
+			exports,
+			filepath.Join(directory, launch.mode),
+			filter,
+		)
 		_ = launch.runner.Run(launch.ctx, command, quiet)
 	}
 
@@ -481,9 +525,13 @@ func (launch *host) bashCommand(script string, args ...string) process.Command {
 	host := filepath.Join(os.Getenv("taito_lib_path"), "bash", "host.bash")
 	core := filepath.Join(os.Getenv("taito_src_path"), "core.bash")
 
-	return process.Bash(`. "$1"; . "$2"; shift 2; `+script, append([]string{host, core}, args...)...)
+	return process.Bash(
+		`. "$1"; . "$2"; shift 2; `+script,
+		append([]string{host, core}, args...)...)
 }
 
 func (launch *host) hostBash(script string, args ...string) error {
-	return statusOf(launch.runner.Run(launch.ctx, launch.bashCommand(script, args...), launch.streams))
+	return statusOf(
+		launch.runner.Run(launch.ctx, launch.bashCommand(script, args...), launch.streams),
+	)
 }

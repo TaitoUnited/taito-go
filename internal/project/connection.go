@@ -351,7 +351,8 @@ func (db Database) Remote() bool {
 
 	host := strings.TrimSuffix(strings.ToLower(db.Host), ".")
 
-	return strings.Contains(host, ".") && !strings.HasSuffix(host, ".localhost") && host != "host.docker.internal"
+	return strings.Contains(host, ".") && !strings.HasSuffix(host, ".localhost") &&
+		host != "host.docker.internal"
 }
 
 // RemoteProxy names the proxy of db that reaches a remote database, such
@@ -416,26 +417,42 @@ func (proxy *DatabaseProxy) validate(alias string) error {
 
 	if cloud := proxy.CloudSQL; cloud != nil {
 		if !ValidName(cloud.Project) || !ValidName(cloud.Region) || !ValidName(cloud.Instance) {
-			return fmt.Errorf("databases entry %q needs a Cloud SQL project, region, and instance", alias)
+			return fmt.Errorf(
+				"databases entry %q needs a Cloud SQL project, region, and instance",
+				alias,
+			)
 		}
 
 		if cloud.CredentialsFile != "" && !localPath(cloud.CredentialsFile) {
-			return fmt.Errorf("databases entry %q needs a relative Cloud SQL credentials path", alias)
+			return fmt.Errorf(
+				"databases entry %q needs a relative Cloud SQL credentials path",
+				alias,
+			)
 		}
 	}
 
-	if kube := proxy.Kubernetes; kube != nil && (!ValidName(kube.Target) || kube.Port < 1 || kube.Port > workload.MaxTCPPort) {
-		return fmt.Errorf("databases entry %q needs a Kubernetes target and port for its proxy", alias)
+	if kube := proxy.Kubernetes; kube != nil &&
+		(!ValidName(kube.Target) || kube.Port < 1 || kube.Port > workload.MaxTCPPort) {
+		return fmt.Errorf(
+			"databases entry %q needs a Kubernetes target and port for its proxy",
+			alias,
+		)
 	}
 
 	if tunnel := proxy.SSH; tunnel != nil {
 		if !ValidSSHDestination(tunnel.Server) {
-			return fmt.Errorf("databases entry %q needs an SSH server as [USER@]HOST, such as deploy@app1.example.com, for its proxy; "+
-				"set the SSH port and other options in your SSH config", alias)
+			return fmt.Errorf(
+				"databases entry %q needs an SSH server as [USER@]HOST, such as deploy@app1.example.com, for its proxy; "+
+					"set the SSH port and other options in your SSH config",
+				alias,
+			)
 		}
 
 		if tunnel.Port < 0 || tunnel.Port > workload.MaxTCPPort {
-			return fmt.Errorf("databases entry %q has an invalid local port for its SSH proxy", alias)
+			return fmt.Errorf(
+				"databases entry %q has an invalid local port for its SSH proxy",
+				alias,
+			)
 		}
 	}
 
@@ -445,7 +462,9 @@ func (proxy *DatabaseProxy) validate(alias string) error {
 // sshDestination matches an SSH server as [USER@]HOST, where HOST is a host
 // name, an address or a Host of the SSH config. It never starts with "-",
 // which ssh would read as an option.
-var sshDestination = regexp.MustCompile(`^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$`)
+var sshDestination = regexp.MustCompile(
+	`^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$`,
+)
 
 // ValidSSHDestination reports whether server is an SSH server as
 // [USER@]HOST. A host with a colon must be an IPv6 address: ssh does not
@@ -658,9 +677,14 @@ var (
 )
 
 func validateDatabases(databases map[string]Database, secrets map[string]Secret) error {
-	return validateEach(databases, "database", []string{"databases"}, func(db Database, alias string) error {
-		return db.validate(alias, secrets)
-	})
+	return validateEach(
+		databases,
+		"database",
+		[]string{"databases"},
+		func(db Database, alias string) error {
+			return db.validate(alias, secrets)
+		},
+	)
 }
 
 func (db Database) validate(alias string, secrets map[string]Secret) error {
@@ -674,7 +698,11 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 
 	for _, port := range []int{db.Port, db.RealPort} {
 		if port < 0 || port > workload.MaxTCPPort {
-			return fmt.Errorf("databases entry %q needs TCP ports from 0 (the default) to %d", alias, workload.MaxTCPPort)
+			return fmt.Errorf(
+				"databases entry %q needs TCP ports from 0 (the default) to %d",
+				alias,
+				workload.MaxTCPPort,
+			)
 		}
 	}
 
@@ -684,7 +712,10 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		roles.App.User, roles.App.Secret, roles.App.Suffix, roles.Manager.User, roles.Manager.Secret, roles.Manager.Suffix,
 		roles.Viewer.User, roles.Viewer.Secret, roles.Viewer.Suffix, roles.Default.User, roles.Default.Secret, roles.Default.Suffix} {
 		if strings.ContainsFunc(value, isSpace) || strings.ContainsRune(value, 0) {
-			return fmt.Errorf("databases entry %q needs users, secrets, suffixes, instance and realHost without whitespace", alias)
+			return fmt.Errorf(
+				"databases entry %q needs users, secrets, suffixes, instance and realHost without whitespace",
+				alias,
+			)
 		}
 	}
 
@@ -694,7 +725,10 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 
 	if db.PasswordSecret != "" {
 		if _, found := secrets[db.PasswordSecret]; !found || db.PasswordEnv != "" {
-			return fmt.Errorf("databases entry %q needs a configured passwordSecret and no passwordEnv", alias)
+			return fmt.Errorf(
+				"databases entry %q needs a configured passwordSecret and no passwordEnv",
+				alias,
+			)
 		}
 	}
 
@@ -707,7 +741,10 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 	}
 
 	if db.MaintenanceDatabase != "" && db.Dialect != "postgres" {
-		return fmt.Errorf("databases entry %q can only set maintenanceDatabase for PostgreSQL", alias)
+		return fmt.Errorf(
+			"databases entry %q can only set maintenanceDatabase for PostgreSQL",
+			alias,
+		)
 	}
 
 	if err := db.Proxy.validate(alias); err != nil {
@@ -716,7 +753,10 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 
 	if tls := db.MySQLTLS; tls != nil &&
 		(db.Dialect != "mysql" || !localPath(tls.CA) || !tls.validPaths()) {
-		return fmt.Errorf("databases entry %q needs a relative CA path and paired certificate and key paths for MySQL TLS", alias)
+		return fmt.Errorf(
+			"databases entry %q needs a relative CA path and paired certificate and key paths for MySQL TLS",
+			alias,
+		)
 	}
 
 	if tls := db.PostgresTLS; tls != nil {
@@ -725,7 +765,11 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		}
 
 		if !slices.Contains(postgresTLSModes, tls.Mode) {
-			return fmt.Errorf("databases entry %q has an invalid PostgreSQL TLS mode %q", alias, tls.Mode)
+			return fmt.Errorf(
+				"databases entry %q has an invalid PostgreSQL TLS mode %q",
+				alias,
+				tls.Mode,
+			)
 		}
 	}
 
@@ -754,7 +798,11 @@ func (db Database) validateRoles(alias string, secrets map[string]Secret) error 
 		return nil
 	}
 
-	if err := password("masterPasswordEnv", db.MasterPasswordEnv, db.MasterPasswordSecret); err != nil {
+	if err := password(
+		"masterPasswordEnv",
+		db.MasterPasswordEnv,
+		db.MasterPasswordSecret,
+	); err != nil {
 		return err
 	}
 
@@ -768,22 +816,38 @@ func (db Database) validateRoles(alias string, secrets map[string]Secret) error 
 		name string
 		DatabaseRole
 	}{{"manager", db.Roles.Manager}, {"app", db.Roles.App}, {"viewer", db.Roles.Viewer}, {"default", db.Roles.Default}} {
-		if err := password("roles."+role.name+".passwordEnv", role.PasswordEnv, role.PasswordSecret); err != nil {
+		if err := password(
+			"roles."+role.name+".passwordEnv",
+			role.PasswordEnv,
+			role.PasswordSecret,
+		); err != nil {
 			return err
 		}
 
-		if err := password("roles."+role.name+".connectPasswordEnv", role.ConnectPasswordEnv, role.ConnectPasswordSecret); err != nil {
+		if err := password(
+			"roles."+role.name+".connectPasswordEnv",
+			role.ConnectPasswordEnv,
+			role.ConnectPasswordSecret,
+		); err != nil {
 			return err
 		}
 
 		if role.Managed() && (role.ConnectPasswordEnv != "" || role.ConnectPasswordSecret != "") {
-			return fmt.Errorf("databases entry %q sets both a password and a connect password for roles.%s; "+
-				"use passwordEnv or passwordSecret for a user that Taito creates, and the connect settings for one that exists", alias, role.name)
+			return fmt.Errorf(
+				"databases entry %q sets both a password and a connect password for roles.%s; "+
+					"use passwordEnv or passwordSecret for a user that Taito creates, and the connect settings for one that exists",
+				alias,
+				role.name,
+			)
 		}
 
 		if !role.Managed() {
 			if role.HasPassword() && role.User == "" {
-				return fmt.Errorf("databases entry %q needs roles.%s.user with its connect password", alias, role.name)
+				return fmt.Errorf(
+					"databases entry %q needs roles.%s.user with its connect password",
+					alias,
+					role.name,
+				)
 			}
 
 			continue
@@ -791,13 +855,28 @@ func (db Database) validateRoles(alias string, secrets map[string]Secret) error 
 
 		switch {
 		case role.name == "default":
-			return fmt.Errorf("databases entry %q cannot set a password for roles.default; Taito creates the manager, app and viewer", alias)
+			return fmt.Errorf(
+				"databases entry %q cannot set a password for roles.default; Taito creates the manager, app and viewer",
+				alias,
+			)
 		case role.User == "":
-			return fmt.Errorf("databases entry %q needs roles.%s.user with its password", alias, role.name)
+			return fmt.Errorf(
+				"databases entry %q needs roles.%s.user with its password",
+				alias,
+				role.name,
+			)
 		case users[role.User] || role.User == db.MasterUser:
-			return fmt.Errorf("databases entry %q needs a user of its own for roles.%s", alias, role.name)
+			return fmt.Errorf(
+				"databases entry %q needs a user of its own for roles.%s",
+				alias,
+				role.name,
+			)
 		case !db.Roles.Manager.Managed():
-			return fmt.Errorf("databases entry %q needs a password for roles.manager, which creates the database, to create roles.%s", alias, role.name)
+			return fmt.Errorf(
+				"databases entry %q needs a password for roles.manager, which creates the database, to create roles.%s",
+				alias,
+				role.name,
+			)
 		}
 
 		users[role.User] = true
@@ -838,46 +917,71 @@ func (ref Secret) validate(alias string) error {
 	}
 
 	if file := ref.File; file != nil && !localPath(file.Path) {
-		return fmt.Errorf("secrets entry %q needs a file path inside the project, relative to its root", alias)
+		return fmt.Errorf(
+			"secrets entry %q needs a file path inside the project, relative to its root",
+			alias,
+		)
 	}
 
 	if kube := ref.Kubernetes; kube != nil && (!ValidName(kube.Name) || !ValidName(kube.Key)) {
 		return fmt.Errorf("secrets entry %q needs a valid Kubernetes secret name and key", alias)
 	}
 
-	if google := ref.Google; google != nil && (!ValidName(google.Project) || !ValidName(google.Name)) {
+	if google := ref.Google; google != nil &&
+		(!ValidName(google.Project) || !ValidName(google.Name)) {
 		return fmt.Errorf("secrets entry %q needs a valid Google project and secret name", alias)
 	}
 
 	if aws := ref.AWS; aws != nil {
-		if !ValidName(aws.Region) || !awsSecretName.MatchString(aws.Name) || strings.HasSuffix(aws.Name, ".METHOD") {
-			return fmt.Errorf("secrets entry %q needs an AWS region and a secret name of letters, digits and /_.+=@-", alias)
+		if !ValidName(aws.Region) || !awsSecretName.MatchString(aws.Name) ||
+			strings.HasSuffix(aws.Name, ".METHOD") {
+			return fmt.Errorf(
+				"secrets entry %q needs an AWS region and a secret name of letters, digits and /_.+=@-",
+				alias,
+			)
 		}
 
 		if strings.ContainsFunc(aws.Profile, isSpace) || strings.HasPrefix(aws.Profile, "-") {
-			return fmt.Errorf("secrets entry %q needs an AWS profile name without whitespace", alias)
+			return fmt.Errorf(
+				"secrets entry %q needs an AWS profile name without whitespace",
+				alias,
+			)
 		}
 	}
 
 	if plugin := ref.Plugin; plugin != nil {
 		if !pluginStorePattern.MatchString(plugin.Store) {
-			return fmt.Errorf("secrets entry %q needs a plugin store name, STORE or PLUGIN/STORE", alias)
+			return fmt.Errorf(
+				"secrets entry %q needs a plugin store name, STORE or PLUGIN/STORE",
+				alias,
+			)
 		}
 
 		if strings.ContainsFunc(plugin.Name, isSpace) {
-			return fmt.Errorf("secrets entry %q needs a plugin secret name without whitespace", alias)
+			return fmt.Errorf(
+				"secrets entry %q needs a plugin secret name without whitespace",
+				alias,
+			)
 		}
 	}
 
 	if generate := ref.Generate; generate != nil {
 		if !slices.Contains(secretGenerateTypes, generate.Type) {
-			return fmt.Errorf("secrets entry %q needs a generate type of string, words, uuid or manual", alias)
+			return fmt.Errorf(
+				"secrets entry %q needs a generate type of string, words, uuid or manual",
+				alias,
+			)
 		}
 
 		limit := map[string]int{"string": 4096, "words": 256, "uuid": 0, "manual": 4096}[generate.Type]
 
 		if generate.Length < 0 || generate.Length > limit {
-			return fmt.Errorf("secrets entry %q needs a generate length from 1 to %d for %s, or none", alias, limit, generate.Type)
+			return fmt.Errorf(
+				"secrets entry %q needs a generate length from 1 to %d for %s, or none",
+				alias,
+				limit,
+				generate.Type,
+			)
 		}
 	}
 
@@ -888,12 +992,23 @@ func (config config) validateReferences() error {
 	var problems []error
 
 	if config.Kubernetes == nil && len(config.Deployments.Helm) != 0 {
-		problems = append(problems, entry(errors.New("deployments.helm requires kubernetes.context and kubernetes.namespace"), "deployments", "helm"))
+		problems = append(
+			problems,
+			entry(
+				errors.New("deployments.helm requires kubernetes.context and kubernetes.namespace"),
+				"deployments",
+				"helm",
+			),
+		)
 	}
 
 	for _, alias := range slices.Sorted(maps.Keys(config.Secrets)) {
 		if config.Kubernetes == nil && config.Secrets[alias].Kubernetes != nil {
-			problems = append(problems, entry(fmt.Errorf("secrets entry %q requires kubernetes.context and kubernetes.namespace", alias), "secrets", alias))
+			problem := fmt.Errorf(
+				"secrets entry %q requires kubernetes.context and kubernetes.namespace",
+				alias,
+			)
+			problems = append(problems, entry(problem, "secrets", alias))
 		}
 	}
 
@@ -907,9 +1022,20 @@ func (config config) validateReferences() error {
 		path := []string{"databases", alias, "proxy", "kubernetes"}
 
 		if config.Kubernetes == nil {
-			problems = append(problems, entry(fmt.Errorf("database proxy %q requires kubernetes.context and kubernetes.namespace", alias), path...))
+			problems = append(
+				problems,
+				entry(
+					fmt.Errorf(
+						"database proxy %q requires kubernetes.context and kubernetes.namespace",
+						alias,
+					),
+					path...),
+			)
 		} else if _, err := config.Kubernetes.Target(proxy.Kubernetes.Target); err != nil {
-			problems = append(problems, entry(fmt.Errorf("database proxy %q: %w", alias, err), path...))
+			problems = append(
+				problems,
+				entry(fmt.Errorf("database proxy %q: %w", alias, err), path...),
+			)
 		}
 	}
 

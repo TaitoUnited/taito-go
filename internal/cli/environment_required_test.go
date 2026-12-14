@@ -161,7 +161,8 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 				code, message = exitStatus(out.err)
 			}
 
-			if test.remote != "" && (code != 2 || !strings.HasPrefix(message, test.remote) || len(out.runner.Calls) != 0) {
+			if test.remote != "" &&
+				(code != 2 || !strings.HasPrefix(message, test.remote) || len(out.runner.Calls) != 0) {
 				t.Errorf("without --env: exit %d, %q, ran %q", code, message, out.runner.Text())
 			}
 
@@ -177,7 +178,11 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 				// shares: the secret in Google Secret Manager, and the
 				// databases that dev reaches the same way.
 				if env == "local" && inheritedByLocal[name] {
-					if !strings.Contains(message, "which local inherits from the base settings like dev does") || len(out.runner.Calls) != 0 {
+					if !strings.Contains(
+						message,
+						"which local inherits from the base settings like dev does",
+					) ||
+						len(out.runner.Calls) != 0 {
 						t.Errorf("--env local: %q", message)
 					}
 
@@ -218,7 +223,13 @@ func invokeRemote(t *testing.T, args ...string) result {
 	var stdout, stderr bytes.Buffer
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -252,13 +263,21 @@ environments:
 
 	out := invoke(t, config, "deploy", "--env", "local", "--plan", "app")
 
-	if _, message := exitStatus(out.err); !strings.HasPrefix(message, `configure deployment workflow "app" in `) || len(out.runner.Calls) != 0 {
+	if _, message := exitStatus(
+		out.err,
+	); !strings.HasPrefix(message, `configure deployment workflow "app" in `) ||
+		len(out.runner.Calls) != 0 {
 		t.Errorf("--env local: %q, ran %q", message, out.runner.Text())
 	}
 
 	out = invoke(t, config, "kubernetes", "status", "--env", "local", "--plan")
 
-	if _, message := exitStatus(out.err); !strings.HasPrefix(message, "configure kubernetes.context and kubernetes.namespace in ") {
+	if _, message := exitStatus(
+		out.err,
+	); !strings.HasPrefix(
+		message,
+		"configure kubernetes.context and kubernetes.namespace in ",
+	) {
 		t.Errorf("kubernetes --env local: %q", message)
 	}
 
@@ -272,7 +291,12 @@ environments:
 func TestEnvironmentErrorsComeAfterUnknownActions(t *testing.T) {
 	out := invoke(t, remoteFixture, "kubernetes", "nope")
 
-	if _, message := exitStatus(out.err); !strings.Contains(message, `unknown kubernetes action "nope"`) {
+	if _, message := exitStatus(
+		out.err,
+	); !strings.Contains(
+		message,
+		`unknown kubernetes action "nope"`,
+	) {
 		t.Errorf("unknown action: %q", message)
 	}
 
@@ -280,7 +304,12 @@ func TestEnvironmentErrorsComeAfterUnknownActions(t *testing.T) {
 	// environment is missing first.
 	out = invoke(t, remoteFixture, "deploy", "--plan", "nope")
 
-	if _, message := exitStatus(out.err); !strings.Contains(message, "deploy needs an environment") {
+	if _, message := exitStatus(
+		out.err,
+	); !strings.Contains(
+		message,
+		"deploy needs an environment",
+	) {
 		t.Errorf("missing workflow: %q", message)
 	}
 
@@ -288,7 +317,12 @@ func TestEnvironmentErrorsComeAfterUnknownActions(t *testing.T) {
 	// reported first.
 	out = invoke(t, remoteFixture, "kubernetes", "exec", "web", "--env", "dev", "ls")
 
-	if _, message := exitStatus(out.err); !strings.Contains(message, "--env is passed on to the command") {
+	if _, message := exitStatus(
+		out.err,
+	); !strings.Contains(
+		message,
+		"--env is passed on to the command",
+	) {
 		t.Errorf("misplaced --env: %q", message)
 	}
 
@@ -297,7 +331,12 @@ func TestEnvironmentErrorsComeAfterUnknownActions(t *testing.T) {
 	config := strings.Replace(remoteFixture, "  dev:\n", "  staging:\n", 1)
 	out = invoke(t, config, "kubernetes", "status")
 
-	if _, message := exitStatus(out.err); !strings.Contains(message, "taito-go kubernetes status --env staging") {
+	if _, message := exitStatus(
+		out.err,
+	); !strings.Contains(
+		message,
+		"taito-go kubernetes status --env staging",
+	) {
 		t.Errorf("example: %q", message)
 	}
 }
@@ -329,13 +368,22 @@ func TestSecretFileStoreWorksWithoutEnv(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 
 		runner := &processtest.Runner{}
-		app := &App{Stdin: strings.NewReader(stdin), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(stdin),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(context.Background(), app, args)
 
 		return result{stdout.String(), stderr.String(), err, runner}
 	}
 
-	if out := call("", "secret", "read", "file-token"); out.err == nil || !strings.Contains(out.err.Error(), "taito-go secret write --create file-token") {
+	if out := call(
+		"", "secret", "read", "file-token",
+	); out.err == nil ||
+		!strings.Contains(out.err.Error(), "taito-go secret write --create file-token") {
 		t.Fatalf("missing: %v", out.err)
 	}
 
@@ -351,22 +399,28 @@ func TestSecretFileStoreWorksWithoutEnv(t *testing.T) {
 	out := call("", "secret", "read", "--plan", "file-token")
 	file := filepath.Join(directory, "secrets", "local", "demo-local-token.secret")
 
-	if out.err != nil || !strings.Contains(out.stdout, file) || strings.Contains(out.stdout, "s3cret") {
+	if out.err != nil || !strings.Contains(out.stdout, file) ||
+		strings.Contains(out.stdout, "s3cret") {
 		t.Errorf("plan %q: %v", out.stdout, out.err)
 	}
 
 	out = call("", "secret", "generate", "--plan", "--output", "json", "file-token")
 
-	if out.err != nil || !strings.Contains(out.stdout, `"operation":"generate"`) || !strings.Contains(out.stdout, `"file":`) ||
+	if out.err != nil || !strings.Contains(out.stdout, `"operation":"generate"`) ||
+		!strings.Contains(out.stdout, `"file":`) ||
 		!strings.Contains(out.stdout, `"method":"string of 40 characters"`) {
 		t.Errorf("json plan %q: %v", out.stdout, out.err)
 	}
 
-	if out := call("", "secret", "generate", "file-token"); out.err == nil || !strings.Contains(out.err.Error(), "--replace") {
+	if out := call(
+		"", "secret", "generate", "file-token",
+	); out.err == nil || !strings.Contains(out.err.Error(), "--replace") {
 		t.Errorf("generate over a value: %v", out.err)
 	}
 
-	if out := call("", "secret", "generate", "--replace", "--verbose", "file-token"); out.err != nil || !strings.Contains(out.stderr, file) {
+	if out := call(
+		"", "secret", "generate", "--replace", "--verbose", "file-token",
+	); out.err != nil || !strings.Contains(out.stderr, file) {
 		t.Errorf("generate --replace: %q: %v", out.stderr, out.err)
 	}
 }
@@ -387,15 +441,25 @@ func TestValidateWarnsAboutSecretFilesThatGitDoesNotIgnore(t *testing.T) {
 			runner.On("git", "check-ignore").Fails(test.status, "")
 		}
 
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: runner,
+			Dir:    directory,
+		}
 
 		if err := run(context.Background(), app, []string{"config", "validate"}); err != nil {
 			t.Fatal(err)
 		}
 
-		warned := strings.Contains(stderr.String(), "Git does not ignore secrets/local/demo-local-token.secret")
+		warned := strings.Contains(
+			stderr.String(),
+			"Git does not ignore secrets/local/demo-local-token.secret",
+		)
 
-		if warned != test.warn || runner.Text() != "git check-ignore --quiet -- secrets/local/demo-local-token.secret" {
+		if warned != test.warn ||
+			runner.Text() != "git check-ignore --quiet -- secrets/local/demo-local-token.secret" {
 			t.Errorf("exit %d: stderr %q, ran %q", test.status, stderr.String(), runner.Text())
 		}
 
@@ -408,7 +472,8 @@ func TestValidateWarnsAboutSecretFilesThatGitDoesNotIgnore(t *testing.T) {
 func TestConfigExplainShowsTheSecretFile(t *testing.T) {
 	out := invoke(t, remoteFixture, "config", "explain")
 
-	if out.err != nil || !strings.Contains(out.stdout, "file-token (file secrets/local/demo-local-token.secret)") {
+	if out.err != nil ||
+		!strings.Contains(out.stdout, "file-token (file secrets/local/demo-local-token.secret)") {
 		t.Errorf("explain %q: %v", out.stdout, out.err)
 	}
 }

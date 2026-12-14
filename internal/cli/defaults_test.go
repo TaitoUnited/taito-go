@@ -40,7 +40,10 @@ func userDefaults(t *testing.T, content string) string {
 func TestDeveloperFiles(t *testing.T) {
 	path := userDefaults(t, "version: 1\n")
 
-	if options := developerFiles(project.LoadOptions{}); options.UserDefaults != path || !options.UserOverrides || options.RequireUserDefaults {
+	if options := developerFiles(
+		project.LoadOptions{},
+	); options.UserDefaults != path || !options.UserOverrides ||
+		options.RequireUserDefaults {
 		t.Errorf("outside CI/CD: %+v", options)
 	}
 
@@ -48,13 +51,19 @@ func TestDeveloperFiles(t *testing.T) {
 		t.Run(variable, func(t *testing.T) {
 			t.Setenv(variable, map[string]string{"CI": "true", "taito_mode": "ci"}[variable])
 
-			if options := developerFiles(project.LoadOptions{}); options.UserDefaults != "" || options.UserOverrides {
+			if options := developerFiles(
+				project.LoadOptions{},
+			); options.UserDefaults != "" ||
+				options.UserOverrides {
 				t.Errorf("in CI/CD: %+v", options)
 			}
 
 			t.Setenv(userDefaultsVariable, "/ci/defaults.yaml")
 
-			if options := developerFiles(project.LoadOptions{}); options.UserDefaults != "/ci/defaults.yaml" || !options.RequireUserDefaults || options.UserOverrides {
+			if options := developerFiles(
+				project.LoadOptions{},
+			); options.UserDefaults != "/ci/defaults.yaml" || !options.RequireUserDefaults ||
+				options.UserOverrides {
 				t.Errorf("in CI/CD with %s: %+v", userDefaultsVariable, options)
 			}
 		})
@@ -62,7 +71,10 @@ func TestDeveloperFiles(t *testing.T) {
 
 	t.Setenv(userDefaultsVariable, "none")
 
-	if options := developerFiles(project.LoadOptions{}); options.UserDefaults != "" || !options.UserOverrides {
+	if options := developerFiles(
+		project.LoadOptions{},
+	); options.UserDefaults != "" ||
+		!options.UserOverrides {
 		t.Errorf("with none: %+v", options)
 	}
 }
@@ -73,8 +85,10 @@ func TestExplainAndValidateListTheDefaults(t *testing.T) {
 
 	out := invoke(t, config, "config", "explain")
 
-	if out.err != nil || !strings.Contains(out.stdout, "User defaults") || !strings.Contains(out.stdout, path) ||
-		!strings.Contains(out.stdout, "tools.versions.helm") || !strings.Contains(out.stdout, "Project        shop") {
+	if out.err != nil || !strings.Contains(out.stdout, "User defaults") ||
+		!strings.Contains(out.stdout, path) ||
+		!strings.Contains(out.stdout, "tools.versions.helm") ||
+		!strings.Contains(out.stdout, "Project        shop") {
 		t.Fatalf("explain: %v\n%s", out.err, out.stdout)
 	}
 
@@ -86,7 +100,9 @@ func TestExplainAndValidateListTheDefaults(t *testing.T) {
 		t.Fatalf("%v %v\n%s", err, out.err, out.stdout)
 	}
 
-	if len(explained.Layers) != 2 || explained.Layers[0].Path != path || explained.Origins["tools.versions.helm"] != path || explained.Project != "shop" {
+	if len(explained.Layers) != 2 || explained.Layers[0].Path != path ||
+		explained.Origins["tools.versions.helm"] != path ||
+		explained.Project != "shop" {
 		t.Fatalf("explanation = %+v", explained)
 	}
 
@@ -108,14 +124,17 @@ func TestExplainAndValidateListTheDefaults(t *testing.T) {
 
 	out = invoke(t, "", "config", "validate", "--defaults", path, "--output", "json")
 
-	if out.err == nil || !strings.Contains(out.stdout, `"valid":false`) || !strings.Contains(out.stdout, "environments cannot be set") {
+	if out.err == nil || !strings.Contains(out.stdout, `"valid":false`) ||
+		!strings.Contains(out.stdout, "environments cannot be set") {
 		t.Fatalf("invalid defaults: %v\n%s", out.err, out.stdout)
 	}
 
 	// TAITO_USER_DEFAULTS=none leaves the file out.
 	t.Setenv(userDefaultsVariable, "none")
 
-	if out := invoke(t, config, "config", "explain"); out.err != nil || strings.Contains(out.stdout, "User defaults") {
+	if out := invoke(
+		t, config, "config", "explain",
+	); out.err != nil || strings.Contains(out.stdout, "User defaults") {
 		t.Fatalf("explain with none: %v\n%s", out.err, out.stdout)
 	}
 }
@@ -123,26 +142,43 @@ func TestExplainAndValidateListTheDefaults(t *testing.T) {
 func TestTasksGetTheProjectName(t *testing.T) {
 	t.Setenv("TAITO_PROJECT", "stale")
 
-	plan := taskPlan{directory: "/project", config: project.Effective{Environment: "dev", Name: "shop"}}
+	plan := taskPlan{
+		directory: "/project",
+		config:    project.Effective{Environment: "dev", Name: "shop"},
+	}
 	environment := plan.environment(nil)
 
-	if !slices.Contains(environment, "TAITO_PROJECT=shop") || slices.Contains(environment, "TAITO_PROJECT=stale") {
+	if !slices.Contains(environment, "TAITO_PROJECT=shop") ||
+		slices.Contains(environment, "TAITO_PROJECT=stale") {
 		t.Errorf("environment lacks TAITO_PROJECT=shop or keeps the inherited value")
 	}
 
-	if variables := (taskPlan{config: project.Effective{Environment: "dev"}}).taskVariables(); len(variables) != 1 {
+	if variables := (taskPlan{config: project.Effective{Environment: "dev"}}).taskVariables(); len(
+		variables,
+	) != 1 {
 		t.Errorf("without a name: %v", variables)
 	}
 
-	out := invoke(t, "version: 1\nname: shop\ntasks: {lint: {command: [echo, lint]}}\n", "task", "run", "--plan", "lint")
+	out := invoke(
+		t,
+		"version: 1\nname: shop\ntasks: {lint: {command: [echo, lint]}}\n",
+		"task",
+		"run",
+		"--plan",
+		"lint",
+	)
 
-	if out.err != nil || !strings.Contains(out.stdout, "TAITO_ENV=local TAITO_PROJECT=shop echo lint") {
+	if out.err != nil ||
+		!strings.Contains(out.stdout, "TAITO_ENV=local TAITO_PROJECT=shop echo lint") {
 		t.Errorf("plan = %q, %v", out.stdout, out.err)
 	}
 }
 
 func TestMigrateWritesTheProjectName(t *testing.T) {
-	_, migrate := migrateProject(t, func(environment string) string { return "orders-" + environment + ".example.com" })
+	_, migrate := migrateProject(
+		t,
+		func(environment string) string { return "orders-" + environment + ".example.com" },
+	)
 	out := migrate()
 
 	if out.err != nil || !strings.Contains(out.stdout, "\nname: orders\n") {
@@ -171,7 +207,13 @@ func TestMigrateUserDefaultsReadsTaitoHome(t *testing.T) {
 
 	var stdout, stderr strings.Builder
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: t.TempDir()}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    t.TempDir(),
+	}
 
 	if err := run(t.Context(), app, []string{"config", "migrate", "--user-defaults"}); err != nil {
 		t.Fatalf("migrate --user-defaults: %v\n%s", err, stderr.String())
@@ -183,7 +225,12 @@ func TestMigrateUserDefaultsReadsTaitoHome(t *testing.T) {
 }
 
 func TestExplainShowsTheImageTagVariable(t *testing.T) {
-	out := invoke(t, "version: 1\nimages:\n  app: {bakeFile: docker-bake.hcl, bakeTarget: app, imageTagVariable: TAG}\n", "config", "explain")
+	out := invoke(
+		t,
+		"version: 1\nimages:\n  app: {bakeFile: docker-bake.hcl, bakeTarget: app, imageTagVariable: TAG}\n",
+		"config",
+		"explain",
+	)
 
 	if out.err != nil || !strings.Contains(out.stdout, "--image-tag in TAG") {
 		t.Errorf("explain: %v\n%s", out.err, out.stdout)

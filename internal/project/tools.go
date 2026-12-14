@@ -11,8 +11,18 @@ import (
 
 // VersionedTools are the tools whose versions a project can require.
 var VersionedTools = []string{
-	"cloud-sql-proxy", "docker", "docker buildx", "docker compose", "gcloud", "git", "helm", "kubectl", "mysql",
-	"psql", "sqitch", "terraform",
+	"cloud-sql-proxy",
+	"docker",
+	"docker buildx",
+	"docker compose",
+	"gcloud",
+	"git",
+	"helm",
+	"kubectl",
+	"mysql",
+	"psql",
+	"sqitch",
+	"terraform",
 }
 
 // Tools tells which versions of the programs that Taito runs the project
@@ -55,25 +65,31 @@ func (tools *Tools) validate() error {
 	var problems []error
 
 	if tools.Image != "" && !validImageReference(tools.Image) {
-		problems = append(problems, entry(errors.New("tools.image must be an image reference without spaces"), "tools", "image"))
+		problem := errors.New("tools.image must be an image reference without spaces")
+		problems = append(problems, entry(problem, "tools", "image"))
 	}
 
 	if tools.Variant != "" && !slices.Contains(ToolsVariants, tools.Variant) {
-		problems = append(problems, entry(fmt.Errorf("tools.variant must be one of %s, not %q", strings.Join(ToolsVariants, ", "), tools.Variant),
-			"tools", "variant"))
+		problem := fmt.Errorf("tools.variant must be one of %s, not %q",
+			strings.Join(ToolsVariants, ", "), tools.Variant)
+		problems = append(problems, entry(problem, "tools", "variant"))
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(tools.Versions)) {
 		if !slices.Contains(VersionedTools, name) {
-			problems = append(problems, entry(fmt.Errorf("tools.versions has an unknown tool %q; known tools: %s", name, strings.Join(VersionedTools, ", ")),
-				"tools", "versions", name))
+			problem := fmt.Errorf("tools.versions has an unknown tool %q; known tools: %s",
+				name, strings.Join(VersionedTools, ", "))
+			problems = append(problems, entry(problem, "tools", "versions", name))
 
 			continue
 		}
 
 		if !versionPrefix.MatchString(tools.Versions[name]) {
-			problems = append(problems, entry(fmt.Errorf("tools.versions.%s must be a version such as \"4\", \"1.15\" or \"1.15.8\"", name),
-				"tools", "versions", name))
+			problem := fmt.Errorf(
+				"tools.versions.%s must be a version such as \"4\", \"1.15\" or \"1.15.8\"",
+				name,
+			)
+			problems = append(problems, entry(problem, "tools", "versions", name))
 		}
 	}
 

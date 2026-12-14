@@ -67,7 +67,11 @@ func (queues *hostQueues) start(launch *host) error {
 
 	shell := launch.bashCommand(`while read -r line; do eval "${line}"; done`)
 	shell.Stdin = reader
-	_, err = process.StartWith(launch.runner, shell, process.IO{Stdout: launch.streams.Stdout, Stderr: launch.streams.Stderr})
+	_, err = process.StartWith(
+		launch.runner,
+		shell,
+		process.IO{Stdout: launch.streams.Stdout, Stderr: launch.streams.Stderr},
+	)
 	// The shell has its own copy of the read end.
 	_ = reader.Close()
 
@@ -161,7 +165,8 @@ func (queues *hostQueues) remove() {
 func rebase(path, from, to string) string {
 	relative, err := filepath.Rel(from, path)
 
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+	if err != nil || relative == ".." ||
+		strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return path
 	}
 

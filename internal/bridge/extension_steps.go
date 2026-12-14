@@ -19,7 +19,10 @@ import (
 	"github.com/TaitoUnited/taito-go/pkg/ext"
 )
 
-func extensionPlan(manifest *extension.Manifest, executable func(nativeStep) extension.Executable) func(nativeStep) string {
+func extensionPlan(
+	manifest *extension.Manifest,
+	executable func(nativeStep) extension.Executable,
+) func(nativeStep) string {
 	return func(run nativeStep) string {
 		target := executable(run)
 		invocation, err := run.extensionInvocation(manifest, "", target)
@@ -33,7 +36,10 @@ func extensionPlan(manifest *extension.Manifest, executable func(nativeStep) ext
 }
 
 // extensionContext describes the command to an extension step.
-func (step nativeStep) extensionContext(manifest *extension.Manifest, name string) (ext.Invocation, error) {
+func (step nativeStep) extensionContext(
+	manifest *extension.Manifest,
+	name string,
+) (ext.Invocation, error) {
 	context := ext.Invocation{
 		Extension:   manifest.Name,
 		Command:     step.getenv("taito_command"),
@@ -59,9 +65,17 @@ func (step nativeStep) extensionContext(manifest *extension.Manifest, name strin
 		user, secret := databaseAppUser(getenv)
 		manager, managerSecret := databaseManagerUser(getenv)
 		context.Databases = append(context.Databases, ext.Database{
-			Target: target, Type: getenv("database_type"), Name: getenv("database_name"),
-			Host: getenv("database_host"), Port: getenv("database_port"), User: user, PasswordSecret: secret,
-			ManagerUser: manager, ManagerPasswordSecret: managerSecret,
+			Target: target,
+			Type:   getenv("database_type"),
+			Name:   getenv("database_name"),
+			Host: getenv(
+				"database_host",
+			),
+			Port:                  getenv("database_port"),
+			User:                  user,
+			PasswordSecret:        secret,
+			ManagerUser:           manager,
+			ManagerPasswordSecret: managerSecret,
 		})
 	}
 
@@ -142,7 +156,11 @@ func findSecret(secrets []chainSecret, name string) (chainSecret, bool) {
 // extensionInvocation prepares an executable. Migrated scripts with
 // legacyEnvironment get the chain variables and the Bash library, with an
 // empty chain so that taito::call_next does nothing.
-func (step nativeStep) extensionInvocation(manifest *extension.Manifest, name string, executable extension.Executable) (extension.Invocation, error) {
+func (step nativeStep) extensionInvocation(
+	manifest *extension.Manifest,
+	name string,
+	executable extension.Executable,
+) (extension.Invocation, error) {
 	line := manifest.Resolve(executable.Run)
 	command := process.New(step.getenv("taito_project_path"), line...)
 	command.Environment = []string{"TAITO_EXTENSION_DIR=" + manifest.Directory}
@@ -151,7 +169,11 @@ func (step nativeStep) extensionInvocation(manifest *extension.Manifest, name st
 		command = process.Bash(`exec "$@"`, line...)
 		command.Directory = step.getenv("taito_project_path")
 		command.Inherited = step.variables()
-		command.Environment = []string{"taito_plugin_path=" + manifest.Directory, "taito_command_chain=", "TAITO_GO_CALL_CHAIN="}
+		command.Environment = []string{
+			"taito_plugin_path=" + manifest.Directory,
+			"taito_command_chain=",
+			"TAITO_GO_CALL_CHAIN=",
+		}
 	}
 
 	context, err := step.extensionContext(manifest, name)
@@ -183,7 +205,10 @@ func (step nativeStep) extensionInvocation(manifest *extension.Manifest, name st
 		}
 
 		// The secrets are in the order of taito_secret_names.
-		context.Secrets[found.index].Variable = cmp.Or(context.Secrets[found.index].Variable, variable)
+		context.Secrets[found.index].Variable = cmp.Or(
+			context.Secrets[found.index].Variable,
+			variable,
+		)
 	}
 
 	command.Directory = cmp.Or(command.Directory, ".")
@@ -193,7 +218,11 @@ func (step nativeStep) extensionInvocation(manifest *extension.Manifest, name st
 
 // runExtension runs an executable with the step protocol and applies its
 // outputs.
-func (step nativeStep) runExtension(manifest *extension.Manifest, name string, executable extension.Executable) error {
+func (step nativeStep) runExtension(
+	manifest *extension.Manifest,
+	name string,
+	executable extension.Executable,
+) error {
 	invocation, err := step.extensionInvocation(manifest, name, executable)
 
 	if err != nil {
@@ -260,7 +289,11 @@ func (step nativeStep) applyOutputs(manifest *extension.Manifest, outputs []ext.
 // runService starts a service, waits until it is ready, runs the rest of
 // the command and stops the service.
 func (step nativeStep) runService(manifest *extension.Manifest, hook extension.Hook) error {
-	invocation, err := step.extensionInvocation(manifest, "", extension.Executable{Run: hook.Service})
+	invocation, err := step.extensionInvocation(
+		manifest,
+		"",
+		extension.Executable{Run: hook.Service},
+	)
 
 	if err != nil {
 		return err
@@ -268,7 +301,11 @@ func (step nativeStep) runService(manifest *extension.Manifest, hook extension.H
 
 	command := invocation.Command
 	command.Environment = append(command.Environment, "TAITO_SERVICE=true")
-	service, err := process.StartWith(step.runner, command, process.IO{Stdout: step.stderr(), Stderr: step.stderr()})
+	service, err := process.StartWith(
+		step.runner,
+		command,
+		process.IO{Stdout: step.stderr(), Stderr: step.stderr()},
+	)
 
 	if err != nil {
 		return fmt.Errorf("start service %s: %w", hook.Service[0], err)

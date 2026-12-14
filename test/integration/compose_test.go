@@ -62,7 +62,8 @@ secrets:
 	p.dockerClient()
 
 	t.Cleanup(func() {
-		_ = exec.Command("docker", "compose", "--project-name", name, "down", "--volumes", "--rmi", "local", "--timeout", "0").Run()
+		_ = exec.Command("docker", "compose", "--project-name", name, "down", "--volumes", "--rmi", "local", "--timeout", "0").
+			Run()
 		// After "taito compose down" the project is gone, and with it the
 		// link to the image that it built.
 		_ = exec.Command("docker", "image", "rm", "--force", name+"-app").Run()
@@ -71,7 +72,9 @@ secrets:
 	t.Run("start and status", func(t *testing.T) {
 		p.ok("", "compose", "start", "--detach")
 
-		if out := p.ok("", "compose", "status"); !strings.Contains(out, name+"-app-1") || !strings.Contains(out, name+"-worker-1") {
+		out := p.ok("", "compose", "status")
+
+		if !strings.Contains(out, name+"-app-1") || !strings.Contains(out, name+"-worker-1") {
 			t.Fatalf("status: %s", out)
 		}
 	})
@@ -122,7 +125,9 @@ secrets:
 	})
 
 	t.Run("exec", func(t *testing.T) {
-		if got := p.ok("", "compose", "exec", "web", "printenv", "GREETING"); strings.TrimSpace(got) != "hello" {
+		got := p.ok("", "compose", "exec", "web", "printenv", "GREETING")
+
+		if strings.TrimSpace(got) != "hello" {
 			t.Fatalf("GREETING: %q", got)
 		}
 
@@ -139,7 +144,9 @@ secrets:
 		p.write("seed.txt", "copied by taito\n")
 		p.ok("", "compose", "copy-to", "web", "seed.txt", "/tmp/seed.txt")
 
-		if got := p.ok("", "compose", "exec", "web", "cat", "/tmp/seed.txt"); got != "copied by taito\n" {
+		got := p.ok("", "compose", "exec", "web", "cat", "/tmp/seed.txt")
+
+		if got != "copied by taito\n" {
 			t.Fatalf("file in the container: %q", got)
 		}
 
@@ -151,7 +158,9 @@ secrets:
 	})
 
 	t.Run("run", func(t *testing.T) {
-		if got := p.ok("", "compose", "run", "jobs", "echo", "one-off"); strings.TrimSpace(got) != "one-off" {
+		got := p.ok("", "compose", "run", "jobs", "echo", "one-off")
+
+		if strings.TrimSpace(got) != "one-off" {
 			t.Fatalf("run: %q", got)
 		}
 
@@ -175,7 +184,9 @@ secrets:
 		p.write("message.txt", "second build\n")
 		p.ok("", "compose", "recreate", "web")
 
-		if got := p.ok("", "compose", "exec", "web", "cat", "/message.txt"); got != "second build\n" {
+		got := p.ok("", "compose", "exec", "web", "cat", "/message.txt")
+
+		if got != "second build\n" {
 			t.Fatalf("file of the rebuilt image: %q", got)
 		}
 	})
@@ -184,10 +195,20 @@ secrets:
 	// written into a container is gone, and one in a named volume stays.
 	t.Run("start --clean", func(t *testing.T) {
 		p.write("message.txt", "third build\n")
-		p.ok("", "compose", "exec", "web", "sh", "-c", "echo kept > /state/kept.txt; echo lost > /tmp/lost.txt")
+		p.ok(
+			"",
+			"compose",
+			"exec",
+			"web",
+			"sh",
+			"-c",
+			"echo kept > /state/kept.txt; echo lost > /tmp/lost.txt",
+		)
 		p.ok("", "compose", "start", "--detach", "--clean")
 
-		if got := p.ok("", "compose", "exec", "web", "cat", "/message.txt", "/state/kept.txt"); got != "third build\nkept\n" {
+		got := p.ok("", "compose", "exec", "web", "cat", "/message.txt", "/state/kept.txt")
+
+		if got != "third build\nkept\n" {
 			t.Fatalf("after start --clean: %q", got)
 		}
 
@@ -218,7 +239,9 @@ secrets:
 	})
 
 	t.Run("tasks", func(t *testing.T) {
-		if got := p.ok("", "task", "run", "greet", "World"); strings.TrimSpace(got) != "hello World" {
+		got := p.ok("", "task", "run", "greet", "World")
+
+		if strings.TrimSpace(got) != "hello World" {
 			t.Fatalf("task: %q", got)
 		}
 
@@ -238,7 +261,10 @@ secrets:
 	// A secret in a file of the project works without --env: the commands
 	// run in local, and the file is local.
 	t.Run("local secret file", func(t *testing.T) {
-		if out := p.taito("", "secret", "read", "local-key"); out.code == 0 || !strings.Contains(out.stderr, "taito-go secret write --create local-key") {
+		out := p.taito("", "secret", "read", "local-key")
+
+		if out.code == 0 ||
+			!strings.Contains(out.stderr, "taito-go secret write --create local-key") {
 			t.Fatalf("missing file: %d\n%s", out.code, out.stderr)
 		}
 

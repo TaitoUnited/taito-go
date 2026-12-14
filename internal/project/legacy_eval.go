@@ -95,7 +95,10 @@ cat "${__taito_migrate_out}" >&4
 
 // Evaluate sources the configuration for environment, or without an
 // environment for the empty name.
-func (evaluator LegacyEvaluator) Evaluate(ctx context.Context, environment string) (LegacyRun, error) {
+func (evaluator LegacyEvaluator) Evaluate(
+	ctx context.Context,
+	environment string,
+) (LegacyRun, error) {
 	bash, err := exec.LookPath("bash")
 
 	if err != nil {
@@ -134,13 +137,25 @@ func (evaluator LegacyEvaluator) Evaluate(ctx context.Context, environment strin
 	output, err := process.Use(evaluator.Runner).Output(ctx, command, &stderr)
 
 	if err != nil {
-		return LegacyRun{}, fmt.Errorf("evaluate %s for environment %q: %w\n%s", file, environment, err, strings.TrimSpace(stderr.String()))
+		return LegacyRun{}, fmt.Errorf(
+			"evaluate %s for environment %q: %w\n%s",
+			file,
+			environment,
+			err,
+			strings.TrimSpace(stderr.String()),
+		)
 	}
 
 	dumps, sources, err := parseDumps(output)
 
 	if err != nil {
-		return LegacyRun{}, fmt.Errorf("evaluate %s for environment %q: %w\n%s", file, environment, err, strings.TrimSpace(stderr.String()))
+		return LegacyRun{}, fmt.Errorf(
+			"evaluate %s for environment %q: %w\n%s",
+			file,
+			environment,
+			err,
+			strings.TrimSpace(stderr.String()),
+		)
 	}
 
 	run := LegacyRun{Variables: map[string]string{}, Sources: sources, Stderr: stderr.String()}
@@ -182,7 +197,9 @@ func parseDumps(output []byte) ([]map[string]string, []string, error) {
 
 	// The output ends with a terminator, which leaves an empty section.
 	if len(sections) != 5 || len(sections[4]) != 0 {
-		return nil, nil, errors.New("the configuration did not finish (does it exit or fail with set -e?)")
+		return nil, nil, errors.New(
+			"the configuration did not finish (does it exit or fail with set -e?)",
+		)
 	}
 
 	dumps := make([]map[string]string, 3)

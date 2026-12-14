@@ -160,7 +160,10 @@ type Condition struct {
 // Applies reports whether the condition allows env.
 func (condition Condition) Applies(env string) bool {
 	return len(condition.Environments) == 0 ||
-		slices.ContainsFunc(condition.Environments, func(entry string) bool { return entry == env || EnvironmentMatches(entry, env) })
+		slices.ContainsFunc(
+			condition.Environments,
+			func(entry string) bool { return entry == env || EnvironmentMatches(entry, env) },
+		)
 }
 
 // EnvironmentMatches reports whether pattern, an environment name with a
@@ -248,7 +251,8 @@ func (manifest *Manifest) Validate() error {
 
 	switch manifest.Version {
 	case 1:
-		if len(manifest.Commands)+len(manifest.Steps)+len(manifest.Hooks)+len(manifest.Providers.SecretStore)+len(manifest.Settings) > 0 {
+		if len(manifest.Commands)+len(manifest.Steps)+len(manifest.Hooks)+
+			len(manifest.Providers.SecretStore)+len(manifest.Settings) > 0 {
 			add("commands, steps, hooks, providers and settings need version 2")
 		}
 	case 2:
@@ -404,7 +408,11 @@ func (executable Executable) check() error {
 	}
 
 	for _, entry := range executable.SecretEnv {
-		if variable, secret, ok := strings.Cut(entry, "="); !ok || !variablePattern.MatchString(variable) || secret == "" {
+		if variable, secret, ok := strings.Cut(
+			entry,
+			"=",
+		); !ok || !variablePattern.MatchString(variable) ||
+			secret == "" {
 			return fmt.Errorf("secretEnv %q: use VARIABLE=SECRET", entry)
 		}
 	}
@@ -430,7 +438,11 @@ func OutsidePlugin(executable string) bool {
 func outsidePlugin(executable string) bool { return OutsidePlugin(executable) }
 
 func outsideMessage(field, executable string) string {
-	return fmt.Sprintf("%s %q is outside the plugin directory; ./ paths are relative to it", field, executable)
+	return fmt.Sprintf(
+		"%s %q is outside the plugin directory; ./ paths are relative to it",
+		field,
+		executable,
+	)
 }
 
 // Resolve returns a command line with an executable relative to the

@@ -83,13 +83,16 @@ var undefinedEnvironments = []string{"", "local", project.ZoneEnvironment}
 // section: elsewhere the base configuration is not that of a zone.
 func definedEnvironment(environment string, file project.File) error {
 	if environment == project.ZoneEnvironment && !file.IsZone() && !file.Defines(environment) {
-		return errors.New("the environment zone is that of the zone commands, which run only in a zone directory, " +
-			"whose taito.yaml has a zone section; select an environment of the project instead")
+		return errors.New(
+			"the environment zone is that of the zone commands, which run only in a zone directory, " +
+				"whose taito.yaml has a zone section; select an environment of the project instead",
+		)
 	}
 
 	keys := slices.Concat(file.Environments(), file.Patterns())
 
-	if len(keys) == 0 || file.Defines(environment) || slices.Contains(undefinedEnvironments, environment) {
+	if len(keys) == 0 || file.Defines(environment) ||
+		slices.Contains(undefinedEnvironments, environment) {
 		return nil
 	}
 

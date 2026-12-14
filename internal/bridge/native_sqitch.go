@@ -14,20 +14,51 @@ import (
 
 func sqitchSteps() []commandStep {
 	return []commandStep{
-		newStep("db-add", "sqitch-db", "migration.add", 50, "Add a database migration", func(step nativeStep) error {
-			return step.sqitch("add", step.args...)
-		}),
-		newStep("db-deploy", "sqitch-db", "migrations.deploy", 50, "Deploy the database migrations", (nativeStep).deployMigrations),
-		newStep("db-log", "sqitch-db", "migrations.log", 50, "Show the database migration log", func(step nativeStep) error {
-			return step.sqitch("log")
-		}),
-		newStep("db-rebase", "sqitch-db", "migrations.rebase", 50, "Revert and redeploy the database migrations", func(step nativeStep) error {
-			return step.sqitch("rebase", step.sqitchEnvironment(step.args...)...)
-		}),
-		newStep("db-revert", "sqitch-db", "migrations.revert", 50, "Revert the database migrations", func(step nativeStep) error {
-			return step.sqitch("revert", step.sqitchEnvironment(step.args...)...)
-		}),
-		newStep("init", "sqitch-db", "migrations.deploy", 50, "Deploy the database migrations, or rebase them with --clean", (nativeStep).initMigrations),
+		newStep(
+			"db-add",
+			"sqitch-db",
+			"migration.add",
+			50,
+			"Add a database migration",
+			func(step nativeStep) error {
+				return step.sqitch("add", step.args...)
+			},
+		),
+		newStep("db-deploy", "sqitch-db", "migrations.deploy", 50,
+			"Deploy the database migrations", (nativeStep).deployMigrations),
+		newStep(
+			"db-log",
+			"sqitch-db",
+			"migrations.log",
+			50,
+			"Show the database migration log",
+			func(step nativeStep) error {
+				return step.sqitch("log")
+			},
+		),
+		newStep(
+			"db-rebase",
+			"sqitch-db",
+			"migrations.rebase",
+			50,
+			"Revert and redeploy the database migrations",
+			func(step nativeStep) error {
+				return step.sqitch("rebase", step.sqitchEnvironment(step.args...)...)
+			},
+		),
+		newStep(
+			"db-revert",
+			"sqitch-db",
+			"migrations.revert",
+			50,
+			"Revert the database migrations",
+			func(step nativeStep) error {
+				return step.sqitch("revert", step.sqitchEnvironment(step.args...)...)
+			},
+		),
+		newStep("init", "sqitch-db", "migrations.deploy", 50,
+			"Deploy the database migrations, or rebase them with --clean",
+			(nativeStep).initMigrations),
 	}
 }
 
@@ -108,8 +139,15 @@ func (step nativeStep) sqitch(operation string, args ...string) error {
 	if step.getenv("taito_env") != "local" {
 		users := step.exposeDatabaseUsers()
 
-		if build := users.getenv("database_build_username"); users.getenv("database_build_password") != "" {
-			credentials = database.Credentials{User: build, Password: users.getenv("database_build_password")}
+		if build := users.getenv(
+			"database_build_username",
+		); users.getenv(
+			"database_build_password",
+		) != "" {
+			credentials = database.Credentials{
+				User:     build,
+				Password: users.getenv("database_build_password"),
+			}
 		} else if build != "" {
 			step.println("Password for " + build + ":")
 			credentials = database.Credentials{User: build, Password: step.readHiddenLine()}
@@ -117,7 +155,11 @@ func (step nativeStep) sqitch(operation string, args ...string) error {
 	}
 
 	connection := database.Connection{
-		Name: step.getenv("database_name"), Host: step.getenv("database_host"), Port: step.getenv("database_port"),
+		Name: step.getenv(
+			"database_name",
+		),
+		Host:        step.getenv("database_host"),
+		Port:        step.getenv("database_port"),
 		Credentials: credentials,
 	}
 

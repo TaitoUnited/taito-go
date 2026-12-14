@@ -14,7 +14,12 @@ import (
 
 // Write updates only the supplied keys. Existing Secret types and unrelated
 // data are preserved by the merge patch.
-func (client Kubernetes) Write(ctx context.Context, name string, values map[string][]byte, create bool) error {
+func (client Kubernetes) Write(
+	ctx context.Context,
+	name string,
+	values map[string][]byte,
+	create bool,
+) error {
 	if create {
 		_, found, err := client.Read(ctx, name)
 
@@ -52,7 +57,8 @@ func (client Kubernetes) patch(ctx context.Context, name string, data any) error
 // PatchCommand returns the kubectl command that updates the data of a
 // Secret. It reads the patch on stdin.
 func (client Kubernetes) PatchCommand(name string) process.Command {
-	return client.tool().Command("patch", "secret", "--type=merge", "--patch-file=/dev/stdin", "--", name)
+	return client.tool().
+		Command("patch", "secret", "--type=merge", "--patch-file=/dev/stdin", "--", name)
 }
 
 func (client Kubernetes) create(ctx context.Context, name string, values map[string][]byte) error {
@@ -109,8 +115,13 @@ func (client Kubernetes) restrictServiceAccount(ctx context.Context) error {
 			return nil
 		}
 
-		if attempt == serviceAccountAttempts || !process.StderrContains(err, "(NotFound)") || process.IsInterrupted(ctx, err) {
-			return fmt.Errorf("restrict the default service account of namespace %q: %w", client.Scope.Namespace, err)
+		if attempt == serviceAccountAttempts || !process.StderrContains(err, "(NotFound)") ||
+			process.IsInterrupted(ctx, err) {
+			return fmt.Errorf(
+				"restrict the default service account of namespace %q: %w",
+				client.Scope.Namespace,
+				err,
+			)
 		}
 
 		select {
@@ -165,7 +176,12 @@ func (client Kubernetes) deleteKeys(ctx context.Context, name string, keys ...st
 	case err == nil:
 		return nil
 	case process.StderrContains(err, "(NotFound)"):
-		return fmt.Errorf("delete keys of Kubernetes Secret %q in namespace %q: %w", name, client.Scope.Namespace, ErrNotFound)
+		return fmt.Errorf(
+			"delete keys of Kubernetes Secret %q in namespace %q: %w",
+			name,
+			client.Scope.Namespace,
+			ErrNotFound,
+		)
 	default:
 		return client.failure("delete keys of", name, err)
 	}

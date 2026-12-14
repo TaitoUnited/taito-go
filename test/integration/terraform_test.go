@@ -99,7 +99,9 @@ deployments:
 	}
 
 	t.Run("a dry run changes nothing", func(t *testing.T) {
-		if out := p.ok("", "environment", "apply", "--env", "local", "--dry-run"); !strings.Contains(out, "Plan: 1 to add") {
+		out := p.ok("", "environment", "apply", "--env", "local", "--dry-run")
+
+		if !strings.Contains(out, "Plan: 1 to add") {
 			t.Fatalf("dry run: %s", out)
 		}
 
@@ -119,7 +121,8 @@ deployments:
 	t.Run("output and info", func(t *testing.T) {
 		text := p.ok("", "environment", "output", "--env", "local")
 
-		if !strings.Contains(text, `image_tag = "v1"`) || !strings.Contains(text, "token = <sensitive>") {
+		if !strings.Contains(text, `image_tag = "v1"`) ||
+			!strings.Contains(text, "token = <sensitive>") {
 			t.Fatalf("output: %s", text)
 		}
 
@@ -130,28 +133,36 @@ deployments:
 				t.Errorf("%s: image_tag %+v in %s", action, tag, document)
 			}
 
-			if token := result["token"]; !token.Sensitive || token.Value != nil || strings.Contains(document, "keep-out") {
+			if token := result["token"]; !token.Sensitive || token.Value != nil ||
+				strings.Contains(document, "keep-out") {
 				t.Errorf("%s: the sensitive output is not hidden: %s", action, document)
 			}
 		}
 	})
 
 	t.Run("module commands", func(t *testing.T) {
-		if out := p.ok("", "terraform", "module", "plan", "--env", "local", "app"); !strings.Contains(out, "No changes") && !strings.Contains(out, "image_tag") {
+		out := p.ok("", "terraform", "module", "plan", "--env", "local", "app")
+
+		if !strings.Contains(out, "No changes") && !strings.Contains(out, "image_tag") {
 			t.Fatalf("module plan: %s", out)
 		}
 
 		p.ok("", "terraform", "module", "apply", "--env", "local", "app")
 
 		// Without --image-tag the variable has its default again.
-		if _, result := outputs("output"); result["image_tag"].Value == nil || *result["image_tag"].Value != "none" {
+		if _, result := outputs(
+			"output",
+		); result["image_tag"].Value == nil ||
+			*result["image_tag"].Value != "none" {
 			t.Fatalf("image_tag after module apply: %+v", result["image_tag"])
 		}
 	})
 
 	t.Run("destroy", func(t *testing.T) {
 		// Without a terminal, a teardown needs --yes.
-		if out := p.taito("", "environment", "destroy", "--env", "local"); out.code != 2 || !strings.Contains(out.stderr, "--yes") {
+		out := p.taito("", "environment", "destroy", "--env", "local")
+
+		if out.code != 2 || !strings.Contains(out.stderr, "--yes") {
 			t.Fatalf("destroy without --yes: exit status %d: %s", out.code, out.stderr)
 		}
 
@@ -195,7 +206,10 @@ tasks:
   note:
     command: [sh, -c, 'echo "$(ls shared | grep -c tfstate)" >> notes.txt']
 `)
-	p.write("shared/main.tf", "terraform {\n  backend \"local\" {}\n}\n\nresource \"terraform_data\" \"shared\" {\n  input = \"shared\"\n}\n")
+	p.write(
+		"shared/main.tf",
+		"terraform {\n  backend \"local\" {}\n}\n\nresource \"terraform_data\" \"shared\" {\n  input = \"shared\"\n}\n",
+	)
 	p.write("shared/backend.hcl", "path = \"configured.tfstate\"\n")
 	p.write("shared/import_state", "#!/bin/sh\necho imported >> imports.txt\n")
 	p.tool("terraform", terraformImage, "none", "TF_CLI_ARGS", "TF_CLI_ARGS_init")
@@ -207,7 +221,9 @@ tasks:
 	state := filepath.Join(p.root, "shared", "configured.tfstate")
 
 	// A dry run plans the module, and runs neither the importer nor a task.
-	if out := p.ok("", "environment", "apply", "--env", "local", "--dry-run"); !strings.Contains(out, "Plan: 1 to add") {
+	out := p.ok("", "environment", "apply", "--env", "local", "--dry-run")
+
+	if !strings.Contains(out, "Plan: 1 to add") {
 		t.Fatalf("dry run: %s", out)
 	}
 
@@ -263,8 +279,11 @@ deployments:
 	p.write("infra/main.tf", "terraform {\n  backend \"local\" {}\n}\n\n"+terraformModule)
 	p.tool("terraform", terraformImage, "none", "TF_CLI_ARGS", "TF_CLI_ARGS_init")
 
-	if out := p.ok("", "terraform", "module", "apply", "--env", "local", "--plan", "app"); !strings.Contains(out, "-backend-config=path="+
-		filepath.Join(p.root, "states", "dev.tfstate")) || strings.Contains(out, "-state=") {
+	if out := p.ok(
+		"", "terraform", "module", "apply", "--env", "local", "--plan", "app",
+	); !strings.Contains(out, "-backend-config=path="+
+		filepath.Join(p.root, "states", "dev.tfstate")) ||
+		strings.Contains(out, "-state=") {
 		t.Fatalf("plan: %s", out)
 	}
 
@@ -279,7 +298,10 @@ deployments:
 	}
 
 	// The state of an older configuration, relative to the module.
-	if err := os.Rename(filepath.Join(p.root, "states", "dev.tfstate"), filepath.Join(p.root, "infra", "old.tfstate")); err != nil {
+	if err := os.Rename(
+		filepath.Join(p.root, "states", "dev.tfstate"),
+		filepath.Join(p.root, "infra", "old.tfstate"),
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -289,8 +311,16 @@ deployments:
 	out = p.taito("", "terraform", "module", "plan", "--env", "local", "app")
 
 	if out.code != 0 || !strings.Contains(out.stdout, "No changes") ||
-		!strings.Contains(out.stderr, "state old.tfstate is read relative to the module directory") {
-		t.Fatalf("plan with a module-relative state: exit status %d\nstdout: %s\nstderr: %s", out.code, out.stdout, out.stderr)
+		!strings.Contains(
+			out.stderr,
+			"state old.tfstate is read relative to the module directory",
+		) {
+		t.Fatalf(
+			"plan with a module-relative state: exit status %d\nstdout: %s\nstderr: %s",
+			out.code,
+			out.stdout,
+			out.stderr,
+		)
 	}
 
 	if _, err := os.Stat(filepath.Join(p.root, "old.tfstate")); err == nil {
@@ -314,7 +344,13 @@ func TestTerraformHTTPBackend(t *testing.T) {
 	}
 
 	arch := strings.TrimSpace(docker(t, "version", "--format", "{{.Server.Arch}}"))
-	build := exec.Command("go", "build", "-o", filepath.Join(binaries, "stateserver"), "./testdata/stateserver")
+	build := exec.Command(
+		"go",
+		"build",
+		"-o",
+		filepath.Join(binaries, "stateserver"),
+		"./testdata/stateserver",
+	)
 
 	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+arch)
 
@@ -322,14 +358,24 @@ func TestTerraformHTTPBackend(t *testing.T) {
 		t.Fatalf("build the state server: %v\n%s", err, out)
 	}
 
-	network, container := startBackend(t, terraformImage, []string{"--volume", binaries + ":/server:ro", "--entrypoint", "/server/stateserver"}, nil,
-		"wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/stats")
+	network, container := startBackend(
+		t,
+		terraformImage,
+		[]string{"--volume", binaries + ":/server:ro", "--entrypoint", "/server/stateserver"},
+		nil,
+		"wget",
+		"-q",
+		"-O",
+		"/dev/null",
+		"http://127.0.0.1:8080/stats",
+	)
 
 	// fetch returns what the server has at path.
 	fetch := func(path string) string {
 		t.Helper()
 
-		out, _ := exec.Command("docker", "exec", container, "wget", "-q", "-O", "-", "http://127.0.0.1:8080"+path).Output()
+		out, _ := exec.Command("docker", "exec", container, "wget", "-q", "-O", "-", "http://127.0.0.1:8080"+path).
+			Output()
 
 		return string(out)
 	}
@@ -372,12 +418,23 @@ deployments:
     destroy: teardown
 `)
 	p.write("infra/main.tf", "terraform {\n  backend \"http\" {}\n}\n\n"+terraformModule)
-	p.write("backends/dev.hcl", fmt.Sprintf("address = %q\nlock_address = %q\nunlock_address = %q\n", address, address, address))
+	p.write(
+		"backends/dev.hcl",
+		fmt.Sprintf(
+			"address = %q\nlock_address = %q\nunlock_address = %q\n",
+			address,
+			address,
+			address,
+		),
+	)
 	p.tool("terraform", terraformImage, network, "TF_CLI_ARGS", "TF_CLI_ARGS_init")
 
 	p.ok("", "environment", "apply", "--env", "local", "--image-tag", "v2")
 
-	if state := fetch("/states/dev"); !strings.Contains(state, "terraform_data") || !strings.Contains(state, `"v2"`) {
+	if state := fetch(
+		"/states/dev",
+	); !strings.Contains(state, "terraform_data") ||
+		!strings.Contains(state, `"v2"`) {
 		t.Fatalf("state on the server: %s", state)
 	}
 
@@ -390,7 +447,9 @@ deployments:
 	}
 
 	// terraform output reads the backend of the last init.
-	if out := p.ok("", "environment", "output", "--env", "local"); !strings.Contains(out, `image_tag = "v2"`) {
+	out := p.ok("", "environment", "output", "--env", "local")
+
+	if !strings.Contains(out, `image_tag = "v2"`) {
 		t.Fatalf("output: %s", out)
 	}
 

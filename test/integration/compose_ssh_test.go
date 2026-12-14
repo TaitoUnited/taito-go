@@ -86,7 +86,10 @@ func startComposeServer(t *testing.T, p *project) string {
 
 	key := filepath.Join(keys, "id_ed25519")
 
-	if output, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "taito-integration", "-f", key).CombinedOutput(); err != nil {
+	keygen := exec.Command(
+		"ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "taito-integration", "-f", key)
+
+	if output, err := keygen.CombinedOutput(); err != nil {
 		t.Fatalf("ssh-keygen: %v\n%s", err, output)
 	}
 
@@ -102,15 +105,33 @@ func startComposeServer(t *testing.T, p *project) string {
 	t.Cleanup(func() { _ = exec.Command("docker", "image", "rm", "--force", image).Run() })
 
 	// The Docker engine of the server needs a privileged container.
-	docker(t, "run", "--detach", "--rm", "--privileged", "--name", name, "--label", "taito-integration=true",
-		"--publish", "127.0.0.1::22", "--env", "AUTHORIZED_KEY="+strings.TrimSpace(string(public)), image)
+	docker(
+		t,
+		"run",
+		"--detach",
+		"--rm",
+		"--privileged",
+		"--name",
+		name,
+		"--label",
+		"taito-integration=true",
+		"--publish",
+		"127.0.0.1::22",
+		"--env",
+		"AUTHORIZED_KEY="+strings.TrimSpace(string(public)),
+		image,
+	)
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", "--volumes", name).Run() })
 
 	deadline := time.Now().Add(2 * time.Minute)
 
 	for exec.Command("docker", "exec", name, "docker", "info").Run() != nil {
 		if time.Now().After(deadline) {
-			t.Fatalf("the Docker engine of %s did not start:\n%s", name, docker(t, "logs", "--tail", "30", name))
+			t.Fatalf(
+				"the Docker engine of %s did not start:\n%s",
+				name,
+				docker(t, "logs", "--tail", "30", name),
+			)
 		}
 
 		time.Sleep(500 * time.Millisecond)
@@ -121,7 +142,11 @@ func startComposeServer(t *testing.T, p *project) string {
 	hostKey := strings.Fields(docker(t, "exec", name, "cat", "/etc/ssh/ssh_host_ed25519_key.pub"))
 	knownHosts := filepath.Join(keys, "known_hosts")
 
-	if err := os.WriteFile(knownHosts, []byte(sshServerAlias+" "+hostKey[0]+" "+hostKey[1]+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		knownHosts,
+		[]byte(sshServerAlias+" "+hostKey[0]+" "+hostKey[1]+"\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -142,7 +167,12 @@ func startComposeServer(t *testing.T, p *project) string {
 
 	// Docker and Taito both run ssh from PATH. Each connection adds a line
 	// to ssh.log, which the test counts.
-	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> %q\nexec %q -F %q \"$@\"\n", filepath.Join(keys, "ssh.log"), realSSH, config)
+	script := fmt.Sprintf(
+		"#!/bin/sh\necho \"$*\" >> %q\nexec %q -F %q \"$@\"\n",
+		filepath.Join(keys, "ssh.log"),
+		realSSH,
+		config,
+	)
 
 	if err := os.WriteFile(filepath.Join(p.tools, "ssh"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -223,7 +253,10 @@ environments:
     command: [sh, -c, "cat /built; sleep infinity"]
     stop_signal: SIGKILL
 `)
-	p.write("built/Dockerfile", "FROM busybox:1.37\nARG MARK=one\nRUN echo \"built $MARK\" > /built\n")
+	p.write(
+		"built/Dockerfile",
+		"FROM busybox:1.37\nARG MARK=one\nRUN echo \"built $MARK\" > /built\n",
+	)
 	p.write("secrets/prod/registry-password.secret", registryPassword)
 	// The secrets directory of the server, mounted read-only: the
 	// containers see a new value as soon as Taito copies it.
@@ -279,7 +312,11 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 		out := p.taito("", "deploy", "--env", "prod", "--image-tag", "1.37", "app")
 		p.write("compose.prod.yaml", saved)
 
-		if out.code != 1 || !strings.Contains(out.stderr, "the Compose files read variables that are not set: TAITO_TEST_UNSET") {
+		if out.code != 1 ||
+			!strings.Contains(
+				out.stderr,
+				"the Compose files read variables that are not set: TAITO_TEST_UNSET",
+			) {
 			t.Fatalf("deploy: %d\n%s", out.code, out.stderr)
 		}
 
@@ -292,7 +329,10 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 		// Without compose.registry the server cannot pull the private
 		// image: this computer has no credentials either.
 		saved := p.read("taito.yaml")
-		p.write("taito.yaml", strings.Replace(saved, "      registry: {server:", "      #registry: {server:", 1))
+		p.write(
+			"taito.yaml",
+			strings.Replace(saved, "      registry: {server:", "      #registry: {server:", 1),
+		)
 		out := p.taito("", "deploy", "--env", "prod", "--image-tag", "1.37", "app")
 		p.write("taito.yaml", saved)
 
@@ -304,8 +344,12 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 	t.Run("deploy", func(t *testing.T) {
 		plan := p.ok("", "deploy", "--env", "prod", "--plan", "app")
 
-		if !strings.Contains(plan, "api-key → /home/deploy/app/secrets/api-key") || strings.Contains(plan, "first value") ||
-			!strings.Contains(plan, "localhost:5000 as "+registryUser+", password from secret registry-password (value not shown)") {
+		if !strings.Contains(plan, "api-key → /home/deploy/app/secrets/api-key") ||
+			strings.Contains(plan, "first value") ||
+			!strings.Contains(
+				plan,
+				"localhost:5000 as "+registryUser+", password from secret registry-password (value not shown)",
+			) {
 			t.Fatalf("plan:\n%s", plan)
 		}
 
@@ -322,9 +366,14 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 		data, _ := os.ReadFile(sshLog)
 		connections := strings.Count(string(data), "\n")
 
-		t.Logf("deploy over SSH took %s with %d SSH connections", time.Since(started).Round(time.Millisecond), connections)
+		t.Logf(
+			"deploy over SSH took %s with %d SSH connections",
+			time.Since(started).Round(time.Millisecond),
+			connections,
+		)
 
-		if out.code != 0 || strings.Contains(out.stdout+out.stderr, "first value") || strings.Contains(out.stdout+out.stderr, registryPassword) {
+		if out.code != 0 || strings.Contains(out.stdout+out.stderr, "first value") ||
+			strings.Contains(out.stdout+out.stderr, registryPassword) {
 			t.Fatalf("deploy: %d\n%s\n%s", out.code, out.stdout, out.stderr)
 		}
 
@@ -340,11 +389,18 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 			t.Errorf("left behind: %q", after)
 		}
 
-		if data, err := os.ReadFile(filepath.Join(filepath.Dir(p.root), "docker", "config.json")); err == nil && strings.Contains(string(data), "localhost:5000") {
+		if data, err := os.ReadFile(
+			filepath.Join(filepath.Dir(p.root), "docker", "config.json"),
+		); err == nil &&
+			strings.Contains(string(data), "localhost:5000") {
 			t.Errorf("the Docker configuration of this computer holds the registry: %s", data)
 		}
 
-		if got := onServer("cat /home/deploy/.docker/config.json /root/.docker/config.json 2>/dev/null || true"); strings.Contains(got, "localhost:5000") {
+		got := onServer(
+			"cat /home/deploy/.docker/config.json /root/.docker/config.json 2>/dev/null || true",
+		)
+
+		if strings.Contains(got, "localhost:5000") {
 			t.Errorf("the server holds the registry: %s", got)
 		}
 
@@ -353,7 +409,11 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 			t.Fatal("the container runs on the local engine")
 		}
 
-		if got := onServer("docker inspect --format '{{.Config.Image}}' " + name + "-app-1"); strings.TrimSpace(got) != "localhost:5000/app:1.37" {
+		if got := onServer(
+			"docker inspect --format '{{.Config.Image}}' " + name + "-app-1",
+		); strings.TrimSpace(
+			got,
+		) != "localhost:5000/app:1.37" {
 			t.Fatalf("image on the server: %q", got)
 		}
 
@@ -371,32 +431,50 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 			t.Fatalf("modes on the server:\n%s", got)
 		}
 
-		if got := p.ok("", "compose", "exec", "--env", "prod", "web", "cat", "/run/secrets/api-key"); got != "first value" {
+		if got := p.ok(
+			"", "compose", "exec", "--env", "prod", "web", "cat", "/run/secrets/api-key",
+		); got != "first value" {
 			t.Fatalf("secret in the container: %q", got)
 		}
 
-		if got := p.ok("", "compose", "exec", "--env", "prod", "web", "id", "-u"); strings.TrimSpace(got) != "4321" {
+		if got := p.ok(
+			"", "compose", "exec", "--env", "prod", "web", "id", "-u",
+		); strings.TrimSpace(got) != "4321" {
 			t.Fatalf("user of the container: %q", got)
 		}
 
 		// A secret that is no longer configured goes; a file that Taito
 		// did not write stays. A new value reaches the running container.
 		onServer("echo mine > /home/deploy/app/secrets/mine")
-		p.write("taito.yaml", strings.Replace(p.read("taito.yaml"), "        names: [api-key, old-key]\n", "        names: [api-key]\n", 1))
+		p.write(
+			"taito.yaml",
+			strings.Replace(
+				p.read("taito.yaml"),
+				"        names: [api-key, old-key]\n",
+				"        names: [api-key]\n",
+				1,
+			),
+		)
 		p.write("secrets/prod/api-key.secret", "second value")
 		p.ok("", "compose", "copy-secrets", "--env", "prod")
 
-		if got := onServer("ls -A /home/deploy/app/secrets"); got != ".taito-secrets\napi-key\nmine\n" {
+		if got := onServer(
+			"ls -A /home/deploy/app/secrets",
+		); got != ".taito-secrets\napi-key\nmine\n" {
 			t.Fatalf("files after the copy:\n%s", got)
 		}
 
-		if got := p.ok("", "compose", "exec", "--env", "prod", "web", "cat", "/run/secrets/api-key"); got != "second value" {
+		if got := p.ok(
+			"", "compose", "exec", "--env", "prod", "web", "cat", "/run/secrets/api-key",
+		); got != "second value" {
 			t.Fatalf("new value in the container: %q", got)
 		}
 	})
 
 	t.Run("status, logs and exec", func(t *testing.T) {
-		if out := p.ok("", "compose", "status", "--env", "prod"); !strings.Contains(out, name+"-app-1") {
+		if out := p.ok(
+			"", "compose", "status", "--env", "prod",
+		); !strings.Contains(out, name+"-app-1") {
 			t.Fatalf("status: %s", out)
 		}
 
@@ -404,7 +482,9 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 		logs.waitFor("app started")
 		logs.interrupt()
 
-		if out := p.taito("", "compose", "exec", "--env", "prod", "web", "sh", "-c", "exit 7"); out.code != 7 {
+		if out := p.taito(
+			"", "compose", "exec", "--env", "prod", "web", "sh", "-c", "exit 7",
+		); out.code != 7 {
 			t.Fatalf("exit status of exec: %d\n%s", out.code, out.stderr)
 		}
 
@@ -423,20 +503,42 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 
 	t.Run("copy, run and recreate", func(t *testing.T) {
 		p.write("upload.txt", "uploaded")
-		p.ok("", "compose", "copy-to", "--env", "prod", "web", filepath.Join(p.root, "upload.txt"), "/tmp/upload.txt")
+		p.ok(
+			"",
+			"compose",
+			"copy-to",
+			"--env",
+			"prod",
+			"web",
+			filepath.Join(p.root, "upload.txt"),
+			"/tmp/upload.txt",
+		)
 
-		if got := p.ok("", "compose", "exec", "--env", "prod", "web", "cat", "/tmp/upload.txt"); got != "uploaded" {
+		got := p.ok("", "compose", "exec", "--env", "prod", "web", "cat", "/tmp/upload.txt")
+
+		if got != "uploaded" {
 			t.Fatalf("copy-to: %q", got)
 		}
 
-		p.ok("", "compose", "copy-from", "--env", "prod", "web", "/tmp/upload.txt", filepath.Join(p.root, "download.txt"))
+		p.ok(
+			"",
+			"compose",
+			"copy-from",
+			"--env",
+			"prod",
+			"web",
+			"/tmp/upload.txt",
+			filepath.Join(p.root, "download.txt"),
+		)
 
 		if got := p.read("download.txt"); got != "uploaded" {
 			t.Fatalf("copy-from: %q", got)
 		}
 
 		// run starts a new container on the server and removes it.
-		if got := p.ok("", "compose", "run", "--env", "prod", "web", "echo", "one-off"); strings.TrimSpace(got) != "one-off" {
+		if got := p.ok(
+			"", "compose", "run", "--env", "prod", "web", "echo", "one-off",
+		); strings.TrimSpace(got) != "one-off" {
 			t.Fatalf("run: %q", got)
 		}
 
@@ -446,19 +548,25 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 
 		p.ok("", "compose", "recreate", "--env", "prod", "--yes", "web")
 
-		if after := onServer("docker inspect --format '{{.Id}}' " + name + "-app-1"); after == before {
+		if after := onServer(
+			"docker inspect --format '{{.Id}}' " + name + "-app-1",
+		); after == before {
 			t.Fatal("recreate kept the container")
 		}
 
 		// Without --build the server builds nothing, and a service whose
 		// image it lacks fails; --build builds it there.
-		if out := p.taito("", "compose", "recreate", "--env", "prod", "--yes", "built"); out.code == 0 {
+		out := p.taito("", "compose", "recreate", "--env", "prod", "--yes", "built")
+
+		if out.code == 0 {
 			t.Fatalf("recreate of an image that is not built succeeded:\n%s", out.stderr)
 		}
 
 		p.ok("", "compose", "recreate", "--env", "prod", "--yes", "--build", "built")
 
-		if got := p.ok("", "compose", "exec", "--env", "prod", "built", "cat", "/built"); strings.TrimSpace(got) != "built one" {
+		if got := p.ok(
+			"", "compose", "exec", "--env", "prod", "built", "cat", "/built",
+		); strings.TrimSpace(got) != "built one" {
 			t.Fatalf("built image: %q", got)
 		}
 
@@ -468,7 +576,9 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 
 	t.Run("database through an SSH tunnel to the server", func(t *testing.T) {
 		if !reachesHost {
-			t.Skip("containers on the host network do not reach this computer, where the tunnel listens; psql runs in one")
+			t.Skip(
+				"containers on the host network do not reach this computer, where the tunnel listens; psql runs in one",
+			)
 		}
 
 		// PostgreSQL takes a moment to accept connections after its
@@ -476,7 +586,9 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 		var out result
 
 		for deadline := time.Now().Add(time.Minute); ; time.Sleep(time.Second) {
-			if out = p.taito("", "database", "status", "--env", "prod", "app"); out.code == 0 || time.Now().After(deadline) {
+			if out = p.taito(
+				"", "database", "status", "--env", "prod", "app",
+			); out.code == 0 || time.Now().After(deadline) {
 				break
 			}
 		}
@@ -485,7 +597,10 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 			t.Fatalf("status: exit status %d\n%s\n%s", out.code, out.stdout, out.stderr)
 		}
 
-		if want := `Opening an SSH tunnel to database "app" through deploy@` + sshServerAlias + ` on 127.0.0.1:` + port; !strings.Contains(out.stderr, want) {
+		if want := `Opening an SSH tunnel to database "app" through deploy@` + sshServerAlias + ` on 127.0.0.1:` + port; !strings.Contains(
+			out.stderr,
+			want,
+		) {
 			t.Errorf("stderr lacks %q:\n%s", want, out.stderr)
 		}
 
@@ -496,7 +611,9 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 
 	t.Run("stop and start", func(t *testing.T) {
 		// stop asks on a server; without a terminal it needs --yes.
-		if out := p.taito("", "compose", "stop", "--env", "prod"); out.code != 2 || !strings.Contains(out.stderr, "pass --yes") {
+		out := p.taito("", "compose", "stop", "--env", "prod")
+
+		if out.code != 2 || !strings.Contains(out.stderr, "pass --yes") {
 			t.Fatalf("stop without --yes: %d\n%s", out.code, out.stderr)
 		}
 
@@ -513,21 +630,31 @@ docker image rm localhost:5000/app:1.37 >/dev/null`)
 	})
 
 	t.Run("down needs confirmation", func(t *testing.T) {
-		if out := p.taito("", "compose", "down", "--env", "prod"); out.code != 2 || !strings.Contains(out.stderr, "pass --yes") {
+		out := p.taito("", "compose", "down", "--env", "prod")
+
+		if out.code != 2 || !strings.Contains(out.stderr, "pass --yes") {
 			t.Fatalf("down without --yes: %d\n%s", out.code, out.stderr)
 		}
 
-		if out := p.taito("", "environment", "destroy", "--env", "prod"); out.code != 2 || !strings.Contains(out.stderr, "pass --yes") {
+		if out := p.taito(
+			"", "environment", "destroy", "--env", "prod",
+		); out.code != 2 || !strings.Contains(out.stderr, "pass --yes") {
 			t.Fatalf("destroy without --yes: %d\n%s", out.code, out.stderr)
 		}
 
-		if got := onServer("docker ps --quiet --filter name=" + name); strings.TrimSpace(got) == "" {
+		got := onServer("docker ps --quiet --filter name=" + name)
+
+		if strings.TrimSpace(got) == "" {
 			t.Fatal("the container is gone without confirmation")
 		}
 
 		p.ok("", "compose", "down", "--env", "prod", "--yes")
 
-		if got := onServer("docker ps --all --quiet --filter name=" + name); strings.TrimSpace(got) != "" {
+		if got := onServer(
+			"docker ps --all --quiet --filter name=" + name,
+		); strings.TrimSpace(
+			got,
+		) != "" {
 			t.Fatalf("containers after down: %q", got)
 		}
 

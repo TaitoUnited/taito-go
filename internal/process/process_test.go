@@ -55,7 +55,12 @@ func TestCommandStringRedactsSecrets(t *testing.T) {
 // A JSON plan masks what String masks, and keeps the field names.
 func TestCommandJSONRedactsSecrets(t *testing.T) {
 	command := New("/work", "az", "login", "-p", "hunter2", "--federated-token=tok3n")
-	command.Environment = []string{"PGHOST=db", "PGPASSWORD=pw", "EMPTY_TOKEN=", "URL=postgres://u:s3cret@db/x"}
+	command.Environment = []string{
+		"PGHOST=db",
+		"PGPASSWORD=pw",
+		"EMPTY_TOKEN=",
+		"URL=postgres://u:s3cret@db/x",
+	}
 	command.Secrets = []string{"DATABASE_URL=postgres://u:s3cret@db/x"}
 	command.Inherited = []string{"taito_secret=inherited"}
 	command.Redact = []string{"hunter2", "tok3n"}
@@ -74,13 +79,20 @@ func TestCommandJSONRedactsSecrets(t *testing.T) {
 	}
 
 	// Empty fields are left out as before, and a plan reads back.
-	if data, err = json.Marshal(New("", "true")); err != nil || string(data) != `{"arguments":["true"]}` {
+	if data, err = json.Marshal(
+		New("", "true"),
+	); err != nil ||
+		string(data) != `{"arguments":["true"]}` {
 		t.Fatalf("JSON %s: %v", data, err)
 	}
 
 	var back Command
 
-	if err := json.Unmarshal([]byte(want), &back); err != nil || back.Directory != "/work" || len(back.Environment) != 4 {
+	if err := json.Unmarshal(
+		[]byte(want),
+		&back,
+	); err != nil || back.Directory != "/work" ||
+		len(back.Environment) != 4 {
 		t.Fatalf("unmarshal %+v: %v", back, err)
 	}
 }
@@ -117,7 +129,12 @@ func TestCommandStringRedactsArguments(t *testing.T) {
 }
 
 func TestToolBuildsCommands(t *testing.T) {
-	tool := Tool{Name: "kubectl", Args: []string{"--context", "c"}, Directory: "/d", Environment: []string{"A=1"}}
+	tool := Tool{
+		Name:        "kubectl",
+		Args:        []string{"--context", "c"},
+		Directory:   "/d",
+		Environment: []string{"A=1"},
+	}
 	command := tool.With("--namespace", "n").Command("get", "pods", "-o", "json")
 
 	if got := command.String(); got != "cd /d && A=1 kubectl --context c --namespace n get pods -o json" {
@@ -138,27 +155,43 @@ func TestToolRunsThroughItsRunner(t *testing.T) {
 
 	tool := Tool{Name: "sh", Args: []string{"-c"}, Runner: Exec{}, Streams: IO{Stdout: &out}}
 
-	if err := tool.Run(context.Background(), "echo streamed"); err != nil || out.String() != "streamed\n" {
+	if err := tool.Run(
+		context.Background(),
+		"echo streamed",
+	); err != nil ||
+		out.String() != "streamed\n" {
 		t.Fatalf("Run: %v, %q", err, out.String())
 	}
 
 	var value struct{ A int }
 
-	if err := tool.Decode(context.Background(), &value, `echo '{"A": 2}'`); err != nil || value.A != 2 {
+	if err := tool.Decode(
+		context.Background(),
+		&value,
+		`echo '{"A": 2}'`,
+	); err != nil ||
+		value.A != 2 {
 		t.Fatalf("Decode: %v, %+v", err, value)
 	}
 
-	if err := tool.Decode(context.Background(), &value, "echo nope"); err == nil || !strings.Contains(err.Error(), "decode the output of sh") {
+	if err := tool.Decode(
+		context.Background(),
+		&value,
+		"echo nope",
+	); err == nil ||
+		!strings.Contains(err.Error(), "decode the output of sh") {
 		t.Fatalf("Decode of invalid JSON: %v", err)
 	}
 
-	if tool.Succeeds(context.Background(), "exit 1") || !tool.Succeeds(context.Background(), "exit 0") {
+	if tool.Succeeds(context.Background(), "exit 1") ||
+		!tool.Succeeds(context.Background(), "exit 0") {
 		t.Fatal("Succeeds")
 	}
 
 	_, err := tool.Output(context.Background(), "echo 'Error (NotFound)' >&2; exit 1")
 
-	if !StderrContains(err, "(Forbidden)", "(NotFound)") || StderrContains(err, "(Forbidden)") || StderrContains(nil, "x") {
+	if !StderrContains(err, "(Forbidden)", "(NotFound)") || StderrContains(err, "(Forbidden)") ||
+		StderrContains(nil, "x") {
 		t.Fatalf("StderrContains: %v", err)
 	}
 }
@@ -189,7 +222,10 @@ func TestIsInterrupted(t *testing.T) {
 
 func TestStartRunsInTheBackgroundUntilStopped(t *testing.T) {
 	marker := NewMarker("ready", nil)
-	background, err := Start(New("", "sh", "-c", "echo getting; echo ready; exec sleep 30"), IO{Stdout: marker})
+	background, err := Start(
+		New("", "sh", "-c", "echo getting; echo ready; exec sleep 30"),
+		IO{Stdout: marker},
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +256,10 @@ func TestStartRunsInTheBackgroundUntilStopped(t *testing.T) {
 
 func TestStopKillsACommandThatIgnoresSIGTERM(t *testing.T) {
 	marker := NewMarker("ready", nil)
-	background, err := Start(New("", "sh", "-c", "trap '' TERM; echo ready; while :; do sleep 0.05; done"), IO{Stdout: marker})
+	background, err := Start(
+		New("", "sh", "-c", "trap '' TERM; echo ready; while :; do sleep 0.05; done"),
+		IO{Stdout: marker},
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -342,7 +381,12 @@ func TestExecForwardsTerminationAndReportsInterruption(t *testing.T) {
 	out.onWrite = func() { close(ready) }
 
 	go func() {
-		command := New("", "sh", "-c", `trap 'echo stopped; exit 0' TERM; echo started; while :; do sleep 0.05; done`)
+		command := New(
+			"",
+			"sh",
+			"-c",
+			`trap 'echo stopped; exit 0' TERM; echo started; while :; do sleep 0.05; done`,
+		)
 
 		done <- (Exec{}).Run(context.Background(), command, IO{Stdout: &out})
 	}()
@@ -419,7 +463,16 @@ func (buffer *syncBuffer) String() string {
 func TestBashPassesArgumentsAsPositionalParameters(t *testing.T) {
 	command := Bash(`printf '%s|' "$@"`, "two words", "$HOME")
 
-	if want := []string{"/bin/bash", "-c", `printf '%s|' "$@"`, "--", "two words", "$HOME"}; strings.Join(command.Arguments, "\x00") != strings.Join(want, "\x00") {
+	want := []string{
+		"/bin/bash",
+		"-c",
+		`printf '%s|' "$@"`,
+		"--",
+		"two words",
+		"$HOME",
+	}
+
+	if strings.Join(command.Arguments, "\x00") != strings.Join(want, "\x00") {
 		t.Fatalf("arguments = %q", command.Arguments)
 	}
 
@@ -436,10 +489,16 @@ func TestBashPassesArgumentsAsPositionalParameters(t *testing.T) {
 
 func TestCommandStringHidesInheritedAndSecretLookingValues(t *testing.T) {
 	command := Command{
-		Arguments:   []string{"kubectl", "get", "pods"},
-		Inherited:   []string{"secret_value_1=hunter2", "taito_env=dev"},
-		Environment: []string{"KUBECONFIG=/k", "secret_value_2=s3cret", "taito_admin_key=k3y", "COPY=pa55", "EMPTY_PASSWORD="},
-		Secrets:     []string{"PGPASSWORD=pa55"},
+		Arguments: []string{"kubectl", "get", "pods"},
+		Inherited: []string{"secret_value_1=hunter2", "taito_env=dev"},
+		Environment: []string{
+			"KUBECONFIG=/k",
+			"secret_value_2=s3cret",
+			"taito_admin_key=k3y",
+			"COPY=pa55",
+			"EMPTY_PASSWORD=",
+		},
+		Secrets: []string{"PGPASSWORD=pa55"},
 	}
 
 	got := command.String()
@@ -456,9 +515,18 @@ func TestCommandStringHidesInheritedAndSecretLookingValues(t *testing.T) {
 
 	var out bytes.Buffer
 
-	shell := Command{Arguments: []string{"sh", "-c", `printf '%s %s' "$A" "$B"`}, Inherited: []string{"A=inherited", "B=inherited"}, Environment: []string{"B=own"}}
+	shell := Command{
+		Arguments:   []string{"sh", "-c", `printf '%s %s' "$A" "$B"`},
+		Inherited:   []string{"A=inherited", "B=inherited"},
+		Environment: []string{"B=own"},
+	}
 
-	if err := (Exec{}).Run(context.Background(), shell, IO{Stdout: &out}); err != nil || out.String() != "inherited own" {
+	if err := (Exec{}).Run(
+		context.Background(),
+		shell,
+		IO{Stdout: &out},
+	); err != nil ||
+		out.String() != "inherited own" {
 		t.Fatalf("environment = %q, %v", out.String(), err)
 	}
 }
@@ -473,15 +541,32 @@ func TestUnset(t *testing.T) {
 	var out bytes.Buffer
 
 	shell := Command{
-		Arguments: []string{"sh", "-c", `printf '%s %s %s %s' "${TAITO_TEST_GONE-unset}" "${TAITO_TEST_EMPTY-unset}" "$TAITO_TEST_KEPT" "$TAITO_TEST_OWN"`},
-		Unset:     []string{"TAITO_TEST_GONE", "TAITO_TEST_EMPTY", "TAITO_TEST_OWN"}, Environment: []string{"TAITO_TEST_OWN=own"},
+		Arguments: []string{
+			"sh",
+			"-c",
+			`printf '%s %s %s %s' "${TAITO_TEST_GONE-unset}" "${TAITO_TEST_EMPTY-unset}" "$TAITO_TEST_KEPT" "$TAITO_TEST_OWN"`,
+		},
+		Unset: []string{
+			"TAITO_TEST_GONE",
+			"TAITO_TEST_EMPTY",
+			"TAITO_TEST_OWN",
+		},
+		Environment: []string{"TAITO_TEST_OWN=own"},
 	}
 
-	if err := (Exec{}).Run(context.Background(), shell, IO{Stdout: &out}); err != nil || out.String() != "unset unset kept own" {
+	if err := (Exec{}).Run(
+		context.Background(),
+		shell,
+		IO{Stdout: &out},
+	); err != nil ||
+		out.String() != "unset unset kept own" {
 		t.Fatalf("environment = %q, %v", out.String(), err)
 	}
 
-	if tool := (Tool{Name: "docker", Unset: []string{"DOCKER_HOST"}}); !slices.Equal(tool.Command("ps").Unset, []string{"DOCKER_HOST"}) {
+	if tool := (Tool{Name: "docker", Unset: []string{"DOCKER_HOST"}}); !slices.Equal(
+		tool.Command("ps").Unset,
+		[]string{"DOCKER_HOST"},
+	) {
 		t.Error("a tool command lost Unset")
 	}
 }
@@ -506,12 +591,22 @@ func signalScript(exitOnInt bool) Command {
 		onInt += "; exit 0"
 	}
 
-	return New("", "sh", "-c", `trap '`+onInt+`' INT; trap 'echo term; exit 0' TERM; echo started; while :; do sleep 0.05; done`)
+	return New(
+		"",
+		"sh",
+		"-c",
+		`trap '`+onInt+`' INT; trap 'echo term; exit 0' TERM; echo started; while :; do sleep 0.05; done`,
+	)
 }
 
 // startSupervised runs command in the background and waits until it
 // prints its first line.
-func startSupervised(ctx context.Context, t *testing.T, runner Exec, command Command) (*syncBuffer, <-chan error) {
+func startSupervised(
+	ctx context.Context,
+	t *testing.T,
+	runner Exec,
+	command Command,
+) (*syncBuffer, <-chan error) {
 	t.Helper()
 
 	ready := make(chan struct{})
@@ -566,7 +661,11 @@ func TestExecForwardsSIGINTThatReachedOnlyTaito(t *testing.T) {
 
 	var interrupted Interrupted
 
-	if err := wait(t, done); !errors.As(err, &interrupted) || interrupted.ExitCode() != 130 || !IsInterrupted(context.Background(), err) {
+	if err := wait(
+		t,
+		done,
+	); !errors.As(err, &interrupted) || interrupted.ExitCode() != 130 ||
+		!IsInterrupted(context.Background(), err) {
 		t.Fatalf("error = %v", err)
 	}
 
@@ -578,7 +677,14 @@ func TestExecForwardsSIGINTThatReachedOnlyTaito(t *testing.T) {
 // stoppableChild prints its PID, reports each SIGINT and SIGTERM and keeps
 // running until the file stop exists, then exits 0.
 func stoppableChild(stop string) Command {
-	return New("", "sh", "-c", `trap 'echo int' INT; trap 'echo term' TERM; echo $$; while [ ! -e "$1" ]; do sleep 0.05; done`, "sh", stop)
+	return New(
+		"",
+		"sh",
+		"-c",
+		`trap 'echo int' INT; trap 'echo term' TERM; echo $$; while [ ! -e "$1" ]; do sleep 0.05; done`,
+		"sh",
+		stop,
+	)
 }
 
 // childPID reads the PID that a child printed on its first line.
@@ -644,7 +750,12 @@ func testCtrlCHandledByTheChild(t *testing.T, presses int) {
 	defer stop()
 
 	stopFile := filepath.Join(t.TempDir(), "stop")
-	out, done := startSupervised(ctx, t, Exec{GracePeriod: 200 * time.Millisecond}, stoppableChild(stopFile))
+	out, done := startSupervised(
+		ctx,
+		t,
+		Exec{GracePeriod: 200 * time.Millisecond},
+		stoppableChild(stopFile),
+	)
 	pid := childPID(t, out)
 
 	for press := 1; press <= presses; press++ {
@@ -667,14 +778,25 @@ func testCtrlCHandledByTheChild(t *testing.T, presses int) {
 		t.Fatalf("error = %v", err)
 	}
 
-	if want := strings.Repeat("int\n", presses); strings.TrimPrefix(out.String(), strconv.Itoa(pid)+"\n") != want {
+	if want := strings.Repeat(
+		"int\n",
+		presses,
+	); strings.TrimPrefix(
+		out.String(),
+		strconv.Itoa(pid)+"\n",
+	) != want {
 		t.Fatalf("output = %q, want the PID and %q", out.String(), want)
 	}
 
 	// The chain goes on.
 	var next bytes.Buffer
 
-	if err := (Exec{}).Run(ctx, New("", "echo", "ran"), IO{Stdout: &next}); err != nil || next.String() != "ran\n" {
+	if err := (Exec{}).Run(
+		ctx,
+		New("", "echo", "ran"),
+		IO{Stdout: &next},
+	); err != nil ||
+		next.String() != "ran\n" {
 		t.Fatalf("next command: %v, output %q", err, next.String())
 	}
 }
@@ -699,7 +821,12 @@ func TestExecInterruptsWhenTheChildDiesOfCtrlC(t *testing.T) {
 	}
 
 	// No command starts after the interruption.
-	if err := (Exec{}).Run(ctx, New("", "sh", "-c", "echo ran"), IO{Stdout: out}); !IsInterrupted(ctx, err) || strings.Contains(out.String(), "ran") {
+	if err := (Exec{}).Run(
+		ctx,
+		New("", "sh", "-c", "echo ran"),
+		IO{Stdout: out},
+	); !IsInterrupted(ctx, err) ||
+		strings.Contains(out.String(), "ran") {
 		t.Fatalf("error = %v, output %q", err, out.String())
 	}
 }
@@ -722,7 +849,12 @@ func TestExecEscalatesSignalsThatAreNotFromTheTerminal(t *testing.T) {
 			defer stop()
 
 			stopFile := filepath.Join(t.TempDir(), "stop")
-			out, done := startSupervised(ctx, t, Exec{GracePeriod: 200 * time.Millisecond}, stoppableChild(stopFile))
+			out, done := startSupervised(
+				ctx,
+				t,
+				Exec{GracePeriod: 200 * time.Millisecond},
+				stoppableChild(stopFile),
+			)
 			pid := childPID(t, out)
 
 			// The first signal cancels taito and is passed on.
@@ -751,7 +883,12 @@ func TestExecEscalatesSignalsThatAreNotFromTheTerminal(t *testing.T) {
 			}
 
 			// No command starts after the interruption.
-			if err := (Exec{}).Run(ctx, New("", "sh", "-c", "echo ran"), IO{Stdout: out}); !IsInterrupted(ctx, err) || strings.Contains(out.String(), "ran") {
+			if err := (Exec{}).Run(
+				ctx,
+				New("", "sh", "-c", "echo ran"),
+				IO{Stdout: out},
+			); !IsInterrupted(ctx, err) ||
+				strings.Contains(out.String(), "ran") {
 				t.Fatalf("error = %v, output %q", err, out.String())
 			}
 		})
@@ -771,7 +908,11 @@ func TestExecKillsAChildOnTheThirdSignal(t *testing.T) {
 
 	var interrupted Interrupted
 
-	if err := wait(t, done); !errors.As(err, &interrupted) || interrupted.Signal != syscall.SIGTERM {
+	if err := wait(
+		t,
+		done,
+	); !errors.As(err, &interrupted) ||
+		interrupted.Signal != syscall.SIGTERM {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -789,7 +930,11 @@ func TestExecAdoptsAnInterruptionThatCancelledTheContext(t *testing.T) {
 
 func TestExecOutputDoesNotWaitForGrandchildren(t *testing.T) {
 	started := time.Now()
-	output, err := (Exec{GracePeriod: 100 * time.Millisecond}).Output(context.Background(), New("", "sh", "-c", "sleep 3 & echo done"), nil)
+	output, err := (Exec{GracePeriod: 100 * time.Millisecond}).Output(
+		context.Background(),
+		New("", "sh", "-c", "sleep 3 & echo done"),
+		nil,
+	)
 
 	if err != nil || string(output) != "done\n" {
 		t.Fatalf("output = %q, %v", output, err)
@@ -804,7 +949,8 @@ func TestWithSignalsStopReleasesTheContext(t *testing.T) {
 	ctx, stop := WithSignals(context.Background())
 	stop()
 
-	if !errors.Is(ctx.Err(), context.Canceled) || IsInterrupted(context.Background(), context.Cause(ctx)) {
+	if !errors.Is(ctx.Err(), context.Canceled) ||
+		IsInterrupted(context.Background(), context.Cause(ctx)) {
 		t.Fatalf("cause = %v", context.Cause(ctx))
 	}
 }
@@ -837,7 +983,12 @@ func TestRunEachNamesTheStepsInATerminal(t *testing.T) {
 	commands := []Command{New("", "terraform", "init"), New("", "helm", "upgrade", "web")}
 	runner := idleRunner{}
 
-	if err := RunAll(context.Background(), runner, commands, IO{Stderr: ui.Colours(&terminal)}); err != nil {
+	if err := RunAll(
+		context.Background(),
+		runner,
+		commands,
+		IO{Stderr: ui.Colours(&terminal)},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -863,13 +1014,19 @@ func TestRunEachDoesNotMarkAFailedStepFinished(t *testing.T) {
 	var terminal bytes.Buffer
 
 	commands := []Command{New("", "terraform", "init"), New("", "helm", "upgrade", "web")}
-	err := RunAll(context.Background(), idleRunner{fails: "helm"}, commands, IO{Stderr: ui.Colours(&terminal)})
+	err := RunAll(
+		context.Background(),
+		idleRunner{fails: "helm"},
+		commands,
+		IO{Stderr: ui.Colours(&terminal)},
+	)
 
 	if err == nil {
 		t.Fatal("no error")
 	}
 
-	if output := terminal.String(); !strings.Contains(output, "Step 1 of 2 finished") || strings.Contains(output, "Step 2 of 2 finished") {
+	if output := terminal.String(); !strings.Contains(output, "Step 1 of 2 finished") ||
+		strings.Contains(output, "Step 2 of 2 finished") {
 		t.Errorf("terminal:\n%q", output)
 	}
 }

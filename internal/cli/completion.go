@@ -38,7 +38,12 @@ func withoutQuiet(args []string) []string {
 
 // writeNativeSuggestions lists the synopsis of every native command that
 // starts with prefix.
-func writeNativeSuggestions(out io.Writer, root *cobra.Command, mode string, prefix []string) error {
+func writeNativeSuggestions(
+	out io.Writer,
+	root *cobra.Command,
+	mode string,
+	prefix []string,
+) error {
 	filter := strings.Join(prefix, " ")
 
 	for _, cmd := range entries(root) {
@@ -70,7 +75,11 @@ func writeSuggestion(out io.Writer, mode, line, description string) error {
 // writeProjectSuggestions completes actions, environments and configured
 // targets for a native command. It reports false when prefix does not
 // address a native command.
-func (app *App) writeProjectSuggestions(root *cobra.Command, mode string, prefix []string) (bool, error) {
+func (app *App) writeProjectSuggestions(
+	root *cobra.Command,
+	mode string,
+	prefix []string,
+) (bool, error) {
 	words := strings.Fields(strings.Join(prefix, " "))
 
 	if len(words) == 0 {
@@ -156,7 +165,14 @@ func (app *App) writeProjectSuggestions(root *cobra.Command, mode string, prefix
 		switch {
 		case inline:
 			if isEnv && !file.Defines(value) {
-				return true, completeWords(app.Stdout, mode, words[:index], word, prefixed(head, environments), "Environment")
+				return true, completeWords(
+					app.Stdout,
+					mode,
+					words[:index],
+					word,
+					prefixed(head, environments),
+					"Environment",
+				)
 			}
 		case index == len(words)-1:
 			if isEnv {
@@ -169,7 +185,14 @@ func (app *App) writeProjectSuggestions(root *cobra.Command, mode string, prefix
 			value = words[index]
 
 			if isEnv && !file.Defines(value) {
-				return true, completeWords(app.Stdout, mode, words[:index], value, environments, "Environment")
+				return true, completeWords(
+					app.Stdout,
+					mode,
+					words[:index],
+					value,
+					environments,
+					"Environment",
+				)
 			}
 		}
 
@@ -185,7 +208,14 @@ func (app *App) writeProjectSuggestions(root *cobra.Command, mode string, prefix
 	}
 
 	if environment == "" && target == "" {
-		if err := completeWords(app.Stdout, mode, words, "", prefixed("--env=", environments), "Environment"); err != nil {
+		if err := completeWords(
+			app.Stdout,
+			mode,
+			words,
+			"",
+			prefixed("--env=", environments),
+			"Environment",
+		); err != nil {
 			return true, err
 		}
 	}
@@ -241,7 +271,14 @@ func option(cmd *cobra.Command, word string) (flag *pflag.Flag, head, value stri
 	return nil, "", "", false
 }
 
-func completeWords(out io.Writer, mode string, base []string, prefix string, choices []string, description string) error {
+func completeWords(
+	out io.Writer,
+	mode string,
+	base []string,
+	prefix string,
+	choices []string,
+	description string,
+) error {
 	command := strings.Join(base, " ")
 
 	for _, choice := range choices {
@@ -273,13 +310,18 @@ func sortedKeys[V any](entries map[string]V) []string {
 
 // targetsOf completes the names of the entries that section selects from
 // the configuration.
-func targetsOf[V any](section func(project.Effective) map[string]V) func(project.Effective) []string {
+func targetsOf[V any](
+	section func(project.Effective) map[string]V,
+) func(project.Effective) []string {
 	return targetsWhere(section, nil)
 }
 
 // targetsWhere completes the names of the entries that section selects and
 // keep accepts. A nil keep accepts every entry.
-func targetsWhere[V any](section func(project.Effective) map[string]V, keep func(V) bool) func(project.Effective) []string {
+func targetsWhere[V any](
+	section func(project.Effective) map[string]V,
+	keep func(V) bool,
+) func(project.Effective) []string {
 	return func(config project.Effective) []string {
 		entries := section(config)
 
@@ -297,18 +339,30 @@ func targetsWhere[V any](section func(project.Effective) map[string]V, keep func
 
 // Completion candidates of the configured targets.
 var (
-	databaseTargets = targetsOf(func(config project.Effective) map[string]project.Database { return config.Databases })
-	secretTargets   = targetsOf(func(config project.Effective) map[string]project.Secret { return config.Secrets })
-	taskTargets     = targetsOf(func(config project.Effective) map[string]project.ResolvedTask { return config.Tasks })
-	imageTargets    = targetsOf(func(config project.Effective) map[string]project.Image { return config.Images })
-	linkTargets     = targetsOf(func(config project.Effective) map[string]project.Link { return config.Links })
+	databaseTargets = targetsOf(
+		func(config project.Effective) map[string]project.Database { return config.Databases },
+	)
+	secretTargets = targetsOf(
+		func(config project.Effective) map[string]project.Secret { return config.Secrets },
+	)
+	taskTargets = targetsOf(
+		func(config project.Effective) map[string]project.ResolvedTask { return config.Tasks },
+	)
+	imageTargets = targetsOf(
+		func(config project.Effective) map[string]project.Image { return config.Images },
+	)
+	linkTargets = targetsOf(
+		func(config project.Effective) map[string]project.Link { return config.Links },
+	)
 	workflowTargets = targetsOf(func(config project.Effective) map[string][]project.DeploymentStep {
 		return config.Deployments.Workflows
 	})
 	terraformTargets = targetsOf(func(config project.Effective) map[string]project.TerraformModule {
 		return config.Deployments.Terraform
 	})
-	helmTargets    = targetsOf(func(config project.Effective) map[string]project.HelmRelease { return config.Deployments.Helm })
+	helmTargets = targetsOf(
+		func(config project.Effective) map[string]project.HelmRelease { return config.Deployments.Helm },
+	)
 	composeTargets = targetsOf(func(config project.Effective) map[string]string {
 		if config.Compose == nil {
 			return nil
@@ -323,11 +377,13 @@ var (
 
 		return config.CloudRun.Targets
 	})
-	kubernetesTargets = targetsOf(func(config project.Effective) map[string]project.KubernetesTarget {
-		if config.Kubernetes == nil {
-			return nil
-		}
+	kubernetesTargets = targetsOf(
+		func(config project.Effective) map[string]project.KubernetesTarget {
+			if config.Kubernetes == nil {
+				return nil
+			}
 
-		return config.Kubernetes.Targets
-	})
+			return config.Kubernetes.Targets
+		},
+	)
 )

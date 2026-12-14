@@ -46,7 +46,11 @@ steps:
     run: [./nothing]
 `, nil)
 	builtin := filepath.Join(t.TempDir(), "plugins")
-	problems, err := CheckAnchors([]string{"kubectl:dev", "acme", "basic"}, []string{root, builtin}, nil)
+	problems, err := CheckAnchors(
+		[]string{"kubectl:dev", "acme", "basic"},
+		[]string{root, builtin},
+		nil,
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -83,32 +87,63 @@ steps:
 	}
 
 	// The planner fails with the same words.
-	_, err = discoverChain("env-apply", "dev", []string{"kubectl", "acme"}, []string{root, builtin}, nil)
+	_, err = discoverChain(
+		"env-apply",
+		"dev",
+		[]string{"kubectl", "acme"},
+		[]string{root, builtin},
+		nil,
+	)
 
-	if err == nil || !strings.Contains(err.Error(), manifest+`: steps[6]: no step "aws-secrets/secrets.save" in the env-apply workflow; see taito-go --plan env-apply`) {
+	if err == nil ||
+		!strings.Contains(
+			err.Error(),
+			manifest+`: steps[6]: no step "aws-secrets/secrets.save" in the env-apply workflow; see taito-go --plan env-apply`,
+		) {
 		t.Fatalf("error %v", err)
 	}
 
 	// Extensions that the project does not enable are not checked.
-	if problems, err := CheckAnchors([]string{"kubectl"}, []string{root, builtin}, nil); err != nil || len(problems) != 0 {
+	if problems, err := CheckAnchors(
+		[]string{"kubectl"},
+		[]string{root, builtin},
+		nil,
+	); err != nil ||
+		len(problems) != 0 {
 		t.Fatalf("problems %v, error %v", problems, err)
 	}
 
 	// Plugins of taito.yaml are checked like those of taito_plugins.
-	if found, err := CheckAnchors([]string{"kubectl:dev"}, []string{builtin}, []string{manifest}); err != nil || len(found) != len(want) {
+	if found, err := CheckAnchors(
+		[]string{"kubectl:dev"},
+		[]string{builtin},
+		[]string{manifest},
+	); err != nil ||
+		len(found) != len(want) {
 		t.Fatalf("problems %v, error %v", found, err)
 	}
 }
 
 func TestRequiredSettingsNeedTaitoYAML(t *testing.T) {
-	root := writeExtension(t, "version: 2\nname: acme\nsettings:\n  region: {type: string, required: true}\n  zone: {type: string, required: true}\n"+
-		"  size: {type: number, default: 1}\nsteps: [{workflow: status, run: [./status]}]\n", nil)
+	root := writeExtension(
+		t,
+		"version: 2\nname: acme\nsettings:\n  region: {type: string, required: true}\n  zone: {type: string, required: true}\n"+
+			"  size: {type: number, default: 1}\nsteps: [{workflow: status, run: [./status]}]\n",
+		nil,
+	)
 	builtin := filepath.Join(t.TempDir(), "plugins")
 	manifest := filepath.Join(root, "acme", "taito-plugin.yaml")
 	want := manifest + ": extension acme requires settings region, zone, which taito_plugins cannot give; " +
 		"add it under plugins: in taito.yaml with path: and settings: instead"
 
-	if _, err := discoverChain("status", "dev", []string{"acme"}, []string{root, builtin}, nil); err == nil || err.Error() != want {
+	if _, err := discoverChain(
+		"status",
+		"dev",
+		[]string{"acme"},
+		[]string{root, builtin},
+		nil,
+	); err == nil ||
+		err.Error() != want {
 		t.Fatalf("error %v, want %q", err, want)
 	}
 
@@ -120,11 +155,22 @@ func TestRequiredSettingsNeedTaitoYAML(t *testing.T) {
 
 	// The plugins of taito.yaml give the settings, also to a plugin that
 	// taito_plugins enables too.
-	if _, err := discoverChain("status", "dev", []string{"acme"}, []string{root, builtin}, []string{manifest}); err != nil {
+	if _, err := discoverChain(
+		"status",
+		"dev",
+		[]string{"acme"},
+		[]string{root, builtin},
+		[]string{manifest},
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if problems, err := CheckAnchors([]string{"acme"}, []string{root, builtin}, []string{manifest}); err != nil || len(problems) != 0 {
+	if problems, err := CheckAnchors(
+		[]string{"acme"},
+		[]string{root, builtin},
+		[]string{manifest},
+	); err != nil ||
+		len(problems) != 0 {
 		t.Fatalf("problems %v, error %v", problems, err)
 	}
 }
@@ -142,11 +188,20 @@ steps:
 	problems, err := CheckAnchors([]string{"acme"}, []string{root, builtin}, nil)
 
 	if err != nil || len(problems) != 1 || problems[0].Step != 2 ||
-		!strings.HasPrefix(problems[0].Message, `no step "acme/first" in the secret-show workflow`) {
+		!strings.HasPrefix(
+			problems[0].Message,
+			`no step "acme/first" in the secret-show workflow`,
+		) {
 		t.Fatalf("problems %v, error %v", problems, err)
 	}
 
-	if _, err := discoverChain("secret-show", "dev", []string{"acme"}, []string{root, builtin}, nil); err == nil {
+	if _, err := discoverChain(
+		"secret-show",
+		"dev",
+		[]string{"acme"},
+		[]string{root, builtin},
+		nil,
+	); err == nil {
 		t.Fatal("planned an anchor to the directory name")
 	}
 }

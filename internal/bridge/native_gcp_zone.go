@@ -16,13 +16,22 @@ func (step nativeStep) gcloudClient() gcloud.Client {
 }
 
 // gcloudAuth reads the Google Cloud authentication settings of the zone.
-func gcloudAuth(ctx context.Context, getenv func(string) string, mode string, input io.Reader, output io.Writer) gcloud.Auth {
+func gcloudAuth(
+	ctx context.Context,
+	getenv func(string) string,
+	mode string,
+	input io.Reader,
+	output io.Writer,
+) gcloud.Auth {
 	auth := gcloud.Auth{
 		Project: getenv("taito_zone"), Environment: getenv("taito_target_env"),
 		Mode: mode, Regional: getenv("kubernetes_regional") == "true",
 		Location: getenv("taito_provider_zone"), Command: commandName(),
 		BeforeInit: func() error {
-			fmt.Fprintln(output, "Taito uses the project and region in its configuration. Choose any defaults in gcloud init.")
+			fmt.Fprintln(
+				output,
+				"Taito uses the project and region in its configuration. Choose any defaults in gcloud init.",
+			)
 			fmt.Fprintln(output, "Press Enter to continue.")
 
 			_, err := prompt.ReadLineContext(ctx, input)
@@ -51,7 +60,13 @@ func (step nativeStep) gcloudAuthenticate(mode string) error {
 		return nil
 	}
 
-	auth := gcloudAuth(step.ctx, step.getenv, strings.TrimPrefix(mode, "--"), step.stdin(), step.streams.Stdout)
+	auth := gcloudAuth(
+		step.ctx,
+		step.getenv,
+		strings.TrimPrefix(mode, "--"),
+		step.stdin(),
+		step.streams.Stdout,
+	)
 
 	return step.gcloudClient().Authenticate(step.ctx, auth)
 }
@@ -125,7 +140,10 @@ func (step nativeStep) openConsole(page string) error {
 // guideTriggerRemoval guides deleting the build trigger of the project on
 // the page at address.
 func (step nativeStep) guideTriggerRemoval(address string) error {
-	if err := step.guideBrowser(address, "Delete trigger manually. Press enter to open build trigger management."); err != nil {
+	if err := step.guideBrowser(
+		address,
+		"Delete trigger manually. Press enter to open build trigger management.",
+	); err != nil {
 		return err
 	}
 
@@ -154,14 +172,21 @@ func (step nativeStep) zoneConfigureUptimeChannels() error {
 
 	zone := step.getenv("taito_zone")
 	critical := step.getenv("taito_messaging_critical_channel")
-	step.pause("",
+	step.pause(
+		"",
 		"Monitoring notification channels are currently configured manually instead of",
-		"using Terraform, because of Slack auth token handling.", "",
-		"Add the following "+step.getenv("taito_messaging_app")+" channels with the Google Cloud web console:", "",
+		"using Terraform, because of Slack auth token handling.",
+		"",
+		"Add the following "+step.getenv(
+			"taito_messaging_app",
+		)+" channels with the Google Cloud web console:",
+		"",
 		"- "+step.getenv("taito_messaging_builds_channel"),
 		"- "+critical,
-		"- "+step.getenv("taito_messaging_monitoring_channel"), "",
-		"Press enter to open Google Cloud notification channel settings in web browser")
+		"- "+step.getenv("taito_messaging_monitoring_channel"),
+		"",
+		"Press enter to open Google Cloud notification channel settings in web browser",
+	)
 
 	if err := step.openConsole("monitoring/alerting/notifications"); err != nil {
 		return err
@@ -185,7 +210,8 @@ func (step nativeStep) zoneConfigureUptimeChannels() error {
 }
 
 func (step nativeStep) zoneEnableUptimeAlerts() error {
-	if step.getenv("taito_uptime_provider") != "gcp" || !step.confirmed("Enable suggested uptime check alerts?", defaultYes) {
+	if step.getenv("taito_uptime_provider") != "gcp" ||
+		!step.confirmed("Enable suggested uptime check alerts?", defaultYes) {
 		return nil
 	}
 
@@ -222,12 +248,19 @@ func (step nativeStep) zoneListBuildWorkerPools() error {
 
 	step.println("Worker pools:", "")
 
-	if err := step.gcloud("beta", "builds", "worker-pools", "list",
-		"--region="+step.getenv("taito_provider_region"), "--project="+step.getenv("taito_zone")); err != nil {
+	region, project := step.getenv("taito_provider_region"), step.getenv("taito_zone")
+
+	if err := step.gcloud(
+		"beta", "builds", "worker-pools", "list", "--region="+region, "--project="+project,
+	); err != nil {
 		return err
 	}
 
-	step.pause("", "Delete each worker pools with 'gcloud beta builds worker-pools delete POOL'.", "Press enter when done.")
+	step.pause(
+		"",
+		"Delete each worker pools with 'gcloud beta builds worker-pools delete POOL'.",
+		"Press enter when done.",
+	)
 
 	return nil
 }

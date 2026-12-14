@@ -49,13 +49,21 @@ func ReadLegacyUserConfig(path string) (LegacyUserConfig, error) {
 		trimmed := strings.TrimSpace(statement)
 		match := legacyAssignment.FindStringSubmatchIndex(statement)
 
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || environmentGuard.MatchString(trimmed) {
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") ||
+			environmentGuard.MatchString(trimmed) {
 			input, line = rest, line+1
 			continue
 		}
 
 		if match == nil {
-			config.Notes = append(config.Notes, ImportNote{Line: line, Problem: "not an assignment; the lines from here on are not read"})
+			config.Notes = append(
+				config.Notes,
+				ImportNote{
+					Line:    line,
+					Problem: "not an assignment; the lines from here on are not read",
+				},
+			)
+
 			break
 		}
 
@@ -63,7 +71,15 @@ func ReadLegacyUserConfig(path string) (LegacyUserConfig, error) {
 		value, next, expanded := legacyLiteral(input[match[1]:])
 
 		if next < 0 {
-			config.Notes = append(config.Notes, ImportNote{Line: line, Name: name, Problem: "not a literal value; the lines from here on are not read"})
+			config.Notes = append(
+				config.Notes,
+				ImportNote{
+					Line:    line,
+					Name:    name,
+					Problem: "not a literal value; the lines from here on are not read",
+				},
+			)
+
 			break
 		}
 
@@ -72,7 +88,11 @@ func ReadLegacyUserConfig(path string) (LegacyUserConfig, error) {
 		input = input[next:]
 
 		if expanded {
-			config.Notes = append(config.Notes, ImportNote{Line: start, Name: name, Problem: "expands a variable; skipped"})
+			config.Notes = append(
+				config.Notes,
+				ImportNote{Line: start, Name: name, Problem: "expands a variable; skipped"},
+			)
+
 			continue
 		}
 

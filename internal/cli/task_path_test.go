@@ -37,13 +37,19 @@ func TestPluginTaskCommandStaysInThePluginDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := filepath.Join(root, "plugins", "acme", "bin", "lint"); plan.command[0] != want || strings.Join(plan.command[1:], " ") != "--fix a" {
+	if want := filepath.Join(
+		root, "plugins", "acme", "bin", "lint",
+	); plan.command[0] != want || strings.Join(plan.command[1:], " ") != "--fix a" {
 		t.Fatalf("command %q, want %s --fix a", plan.command, want)
 	}
 
 	// Absolute commands and commands found on PATH stay as they are.
 	for _, command := range []string{"/usr/bin/env", "make"} {
-		if plan, err := planTask(config(command), []string{"acme:lint"}); err != nil || plan.command[0] != command {
+		if plan, err := planTask(
+			config(command),
+			[]string{"acme:lint"},
+		); err != nil ||
+			plan.command[0] != command {
 			t.Errorf("command %q: %q, error %v", command, plan.command, err)
 		}
 	}

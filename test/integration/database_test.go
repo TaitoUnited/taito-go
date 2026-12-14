@@ -26,8 +26,17 @@ func sqitchProject(p *project, engine string) {
 func TestPostgresDatabaseCommands(t *testing.T) {
 	t.Parallel()
 
-	network, server := startBackend(t, postgresImage, []string{"--env", "POSTGRES_PASSWORD=" + databasePassword}, nil,
-		"pg_isready", "--host", "127.0.0.1", "--username", "postgres")
+	network, server := startBackend(
+		t,
+		postgresImage,
+		[]string{"--env", "POSTGRES_PASSWORD=" + databasePassword},
+		nil,
+		"pg_isready",
+		"--host",
+		"127.0.0.1",
+		"--username",
+		"postgres",
+	)
 
 	p := newProject(t, `version: 1
 databases:
@@ -79,28 +88,42 @@ databases:
 
 	t.Run("create and import", func(t *testing.T) {
 		p.ok("", "database", "create", "--yes", "app")
-		p.write("seed.sql", "CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n")
+		p.write(
+			"seed.sql",
+			"CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n",
+		)
 		p.ok("", "database", "import", "app", "seed.sql")
 
-		if got := query("SELECT 'notes=' || count(*) FROM notes;"); !strings.Contains(got, "notes=2") {
+		got := query("SELECT 'notes=' || count(*) FROM notes;")
+
+		if !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes after import: %q", got)
 		}
 	})
 
 	t.Run("import stops at the first error", func(t *testing.T) {
-		p.write("broken.sql", "INSERT INTO notes VALUES (3, 'third');\nINSERT INTO missing VALUES (1);\nINSERT INTO notes VALUES (4, 'fourth');\n")
+		p.write(
+			"broken.sql",
+			"INSERT INTO notes VALUES (3, 'third');\nINSERT INTO missing VALUES (1);\nINSERT INTO notes VALUES (4, 'fourth');\n",
+		)
 
-		if out := p.taito("", "database", "import", "--single-transaction", "app", "broken.sql"); out.code == 0 {
+		out := p.taito("", "database", "import", "--single-transaction", "app", "broken.sql")
+
+		if out.code == 0 {
 			t.Fatalf("import of a broken file succeeded: %s", out.stderr)
 		}
 
-		if got := query("SELECT 'notes=' || count(*) FROM notes;"); !strings.Contains(got, "notes=2") {
+		got := query("SELECT 'notes=' || count(*) FROM notes;")
+
+		if !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes after a rolled back import: %q", got)
 		}
 	})
 
 	t.Run("status", func(t *testing.T) {
-		if out := p.ok("", "database", "status", "app"); !strings.Contains(out, "usename") || !strings.Contains(out, "postgres") {
+		out := p.ok("", "database", "status", "app")
+
+		if !strings.Contains(out, "usename") || !strings.Contains(out, "postgres") {
 			t.Fatalf("status: %q", out)
 		}
 	})
@@ -114,7 +137,12 @@ databases:
 
 		p.ok("", "database", "recreate", "--yes", "app")
 
-		if got := query("SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'notes';"); !strings.Contains(got, "tables=0") {
+		if got := query(
+			"SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'notes';",
+		); !strings.Contains(
+			got,
+			"tables=0",
+		) {
 			t.Fatalf("tables after recreate: %q", got)
 		}
 
@@ -127,8 +155,16 @@ databases:
 
 	t.Run("restore", func(t *testing.T) {
 		// A custom-format archive, written with the same pg_dump.
-		archive := docker(t, "exec", "--env", "PGPASSWORD="+databasePassword, server,
-			"sh", "-c", "pg_dump --host 127.0.0.1 --username postgres --format=custom demo | base64 -w0")
+		archive := docker(
+			t,
+			"exec",
+			"--env",
+			"PGPASSWORD="+databasePassword,
+			server,
+			"sh",
+			"-c",
+			"pg_dump --host 127.0.0.1 --username postgres --format=custom demo | base64 -w0",
+		)
 		p.write("archive.b64", archive)
 		docker(t, "run", "--rm", "--volume", p.root+":"+p.root, "--workdir", p.root, postgresImage,
 			"sh", "-c", "base64 -d archive.b64 > backup.dump && chmod 644 backup.dump")
@@ -136,7 +172,9 @@ databases:
 		p.ok("", "database", "recreate", "--yes", "app")
 		p.ok("", "database", "restore", "app", "backup.dump")
 
-		if got := query("SELECT 'notes=' || count(*) FROM notes;"); !strings.Contains(got, "notes=2") {
+		got := query("SELECT 'notes=' || count(*) FROM notes;")
+
+		if !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes after restore: %q", got)
 		}
 	})
@@ -166,7 +204,9 @@ databases:
 			must("orders-manager", "CREATE TABLE lines (id serial PRIMARY KEY, body text);")
 			must("orders", "INSERT INTO lines (body) VALUES ('first');")
 
-			if got := must("orders-viewer", "SELECT 'lines=' || count(*) FROM lines;"); !strings.Contains(got, "lines=1") {
+			got := must("orders-viewer", "SELECT 'lines=' || count(*) FROM lines;")
+
+			if !strings.Contains(got, "lines=1") {
 				t.Fatalf("viewer: %q", got)
 			}
 
@@ -196,16 +236,26 @@ databases:
 
 		// The server stores the verifiers that taito computed, and the
 		// users log in with their passwords, as privileges() did.
-		if got := query("SELECT string_agg(rolname, ',' ORDER BY rolname) FROM pg_authid WHERE rolpassword LIKE 'SCRAM-SHA-256$4096:%' AND rolname LIKE 'orders%';"); !strings.Contains(got, "orders,orders_app,orders_viewer") {
+		if got := query(
+			"SELECT string_agg(rolname, ',' ORDER BY rolname) FROM pg_authid WHERE rolpassword LIKE 'SCRAM-SHA-256$4096:%' AND rolname LIKE 'orders%';",
+		); !strings.Contains(
+			got,
+			"orders,orders_app,orders_viewer",
+		) {
 			t.Fatalf("verifiers: %q", got)
 		}
 
 		// users gives the users their new passwords and grants again.
 		rotated := *p
-		rotated.environment = append(slices.Clone(p.environment), "ORDERS_APP_PASSWORD=rotated-app-secret")
+		rotated.environment = append(
+			slices.Clone(p.environment),
+			"ORDERS_APP_PASSWORD=rotated-app-secret",
+		)
 		rotated.ok("", "database", "users", "--yes", "orders")
 
-		if out := rotated.taito("SELECT 'rotated';", "database", "connect", "orders"); out.code != 0 || !strings.Contains(out.stdout, "rotated") {
+		out := rotated.taito("SELECT 'rotated';", "database", "connect", "orders")
+
+		if out.code != 0 || !strings.Contains(out.stdout, "rotated") {
 			t.Fatalf("connect with the rotated password: %s", out.stderr)
 		}
 
@@ -217,11 +267,16 @@ databases:
 		p.ok("", "database", "users", "--yes", "orders")
 
 		// connect --user takes the password setting of the role.
-		if out := p.taito("SELECT 'viewer=' || current_user;", "database", "connect", "--user", "orders_viewer", "orders"); out.code != 0 || !strings.Contains(out.stdout, "viewer=orders_viewer") {
+		if out := p.taito(
+			"SELECT 'viewer=' || current_user;", "database", "connect", "--user", "orders_viewer",
+			"orders",
+		); out.code != 0 || !strings.Contains(out.stdout, "viewer=orders_viewer") {
 			t.Fatalf("connect --user: %s %s", out.stdout, out.stderr)
 		}
 
-		if out := p.ok("", "database", "connect", "orders", "--", "-c", "SELECT 'option=' || 1"); !strings.Contains(out, "option=1") {
+		if out := p.ok(
+			"", "database", "connect", "orders", "--", "-c", "SELECT 'option=' || 1",
+		); !strings.Contains(out, "option=1") {
 			t.Fatalf("client options: %q", out)
 		}
 
@@ -236,13 +291,21 @@ databases:
 	t.Run("migrations", func(t *testing.T) {
 		sqitchProject(p, "pg")
 		p.ok("", "database", "migrate", "add", "app", "users", "-n", "Add users")
-		p.write("migrations/deploy/users.sql", "BEGIN;\nCREATE TABLE users (id integer PRIMARY KEY);\nCOMMIT;\n")
+		p.write(
+			"migrations/deploy/users.sql",
+			"BEGIN;\nCREATE TABLE users (id integer PRIMARY KEY);\nCOMMIT;\n",
+		)
 		p.write("migrations/revert/users.sql", "BEGIN;\nDROP TABLE users;\nCOMMIT;\n")
 		p.write("migrations/verify/users.sql", "SELECT id FROM users WHERE false;\n")
 
 		p.ok("", "database", "migrate", "deploy", "app", "--verify")
 
-		if got := query("SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'users';"); !strings.Contains(got, "tables=1") {
+		if got := query(
+			"SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'users';",
+		); !strings.Contains(
+			got,
+			"tables=1",
+		) {
 			t.Fatalf("users table after deploy: %q", got)
 		}
 
@@ -252,7 +315,12 @@ databases:
 
 		p.ok("", "database", "migrate", "revert", "app", "-y")
 
-		if got := query("SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'users';"); !strings.Contains(got, "tables=0") {
+		if got := query(
+			"SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_name = 'users';",
+		); !strings.Contains(
+			got,
+			"tables=0",
+		) {
 			t.Fatalf("users table after revert: %q", got)
 		}
 	})
@@ -261,7 +329,9 @@ databases:
 		wrong := *p
 		wrong.environment = []string{"DEMO_DATABASE_PASSWORD=wrong"}
 
-		if out := wrong.taito("", "database", "status", "app"); out.code == 0 || strings.Contains(out.stdout+out.stderr, databasePassword) {
+		out := wrong.taito("", "database", "status", "app")
+
+		if out.code == 0 || strings.Contains(out.stdout+out.stderr, databasePassword) {
 			t.Fatalf("status with a wrong password: exit status %d\n%s", out.code, out.stderr)
 		}
 	})
@@ -279,8 +349,19 @@ databases:
 func TestMySQLDatabaseCommands(t *testing.T) {
 	t.Parallel()
 
-	network, server := startBackend(t, mysqlImage, []string{"--env", "MYSQL_ROOT_PASSWORD=" + databasePassword}, nil,
-		"mysqladmin", "ping", "--host", "127.0.0.1", "--user", "root", "--password="+databasePassword)
+	network, server := startBackend(
+		t,
+		mysqlImage,
+		[]string{"--env", "MYSQL_ROOT_PASSWORD=" + databasePassword},
+		nil,
+		"mysqladmin",
+		"ping",
+		"--host",
+		"127.0.0.1",
+		"--user",
+		"root",
+		"--password="+databasePassword,
+	)
 
 	p := newProject(t, `version: 1
 databases:
@@ -343,13 +424,27 @@ databases:
 		privileges := func() {
 			t.Helper()
 
-			p.ok("CREATE TABLE `lines` (id integer PRIMARY KEY, body text); INSERT INTO `lines` VALUES (1, 'first');", "database", "connect", "orders")
+			p.ok(
+				"CREATE TABLE `lines` (id integer PRIMARY KEY, body text); INSERT INTO `lines` VALUES (1, 'first');",
+				"database",
+				"connect",
+				"orders",
+			)
 
-			if got := p.ok("SELECT CONCAT('lines=', count(*)) FROM `lines`;", "database", "connect", "orders-viewer"); !strings.Contains(got, "lines=1") {
+			got := p.ok(
+				"SELECT CONCAT('lines=', count(*)) FROM `lines`;", "database", "connect",
+				"orders-viewer",
+			)
+
+			if !strings.Contains(got, "lines=1") {
 				t.Fatalf("viewer: %q", got)
 			}
 
-			if out := p.taito("INSERT INTO `lines` VALUES (2, 'second');", "database", "connect", "orders-viewer"); out.code == 0 {
+			out := p.taito(
+				"INSERT INTO `lines` VALUES (2, 'second');", "database", "connect", "orders-viewer",
+			)
+
+			if out.code == 0 {
 				t.Fatal("the viewer may write")
 			}
 		}
@@ -366,23 +461,33 @@ databases:
 
 	t.Run("recreate and import", func(t *testing.T) {
 		p.ok("", "database", "recreate", "--yes", "shop")
-		p.write("seed.sql", "CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n")
+		p.write(
+			"seed.sql",
+			"CREATE TABLE notes (id integer PRIMARY KEY, body text);\nINSERT INTO notes VALUES (1, 'first'), (2, 'second');\n",
+		)
 		p.ok("", "database", "import", "shop", "seed.sql")
 
-		if got := query("SELECT CONCAT('notes=', count(*)) FROM notes;"); !strings.Contains(got, "notes=2") {
+		got := query("SELECT CONCAT('notes=', count(*)) FROM notes;")
+
+		if !strings.Contains(got, "notes=2") {
 			t.Fatalf("notes after import: %q", got)
 		}
 	})
 
 	t.Run("import stops at the first error", func(t *testing.T) {
-		p.write("broken.sql", "INSERT INTO notes VALUES (3, 'third');\nINSERT INTO missing VALUES (1);\nINSERT INTO notes VALUES (4, 'fourth');\n")
+		p.write(
+			"broken.sql",
+			"INSERT INTO notes VALUES (3, 'third');\nINSERT INTO missing VALUES (1);\nINSERT INTO notes VALUES (4, 'fourth');\n",
+		)
 
 		if out := p.taito("", "database", "import", "shop", "broken.sql"); out.code == 0 {
 			t.Fatalf("import of a broken file succeeded: %s", out.stderr)
 		}
 
 		// MySQL has no rollback here: the statement before the error stays.
-		if got := query("SELECT CONCAT('notes=', count(*)) FROM notes;"); !strings.Contains(got, "notes=3") {
+		got := query("SELECT CONCAT('notes=', count(*)) FROM notes;")
+
+		if !strings.Contains(got, "notes=3") {
 			t.Fatalf("notes after a failed import: %q", got)
 		}
 
@@ -417,13 +522,18 @@ databases:
 
 		for deadline := time.Now().Add(30 * time.Second); !sleeping(); {
 			if time.Now().After(deadline) {
-				t.Fatalf("status lacks the sleeping session: %s", p.ok("", "database", "status", "shop"))
+				t.Fatalf(
+					"status lacks the sleeping session: %s",
+					p.ok("", "database", "status", "shop"),
+				)
 			}
 
 			time.Sleep(200 * time.Millisecond)
 		}
 
-		if out := p.taito("", "database", "kill", "--yes", "shop"); out.code != 0 || !strings.Contains(out.stderr, "Ending 1 sessions") {
+		out := p.taito("", "database", "kill", "--yes", "shop")
+
+		if out.code != 0 || !strings.Contains(out.stderr, "Ending 1 sessions") {
 			t.Fatalf("kill: %s", out.stderr)
 		}
 
@@ -440,7 +550,12 @@ databases:
 
 		p.ok("", "database", "migrate", "deploy", "shop")
 
-		if got := query("SELECT CONCAT('tables=', count(*)) FROM information_schema.tables WHERE table_schema = 'shop' AND table_name = 'users';"); !strings.Contains(got, "tables=1") {
+		if got := query(
+			"SELECT CONCAT('tables=', count(*)) FROM information_schema.tables WHERE table_schema = 'shop' AND table_name = 'users';",
+		); !strings.Contains(
+			got,
+			"tables=1",
+		) {
 			t.Fatalf("users table after deploy: %q", got)
 		}
 

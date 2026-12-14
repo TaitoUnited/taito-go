@@ -23,7 +23,11 @@ const dockerRegistry = "registry.example.com/acme-chat"
 // static content in CI/CD mode, in an empty directory. Docker reports the
 // images of registry as missing from the registry and from the local
 // daemon, like the mocks of the Bats suite.
-func dockerProject(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func dockerProject(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("HOME", t.TempDir())
@@ -35,11 +39,21 @@ func dockerProject(t *testing.T, env map[string]string, args ...string) (nativeS
 	}
 
 	values := map[string]string{
-		"taito_project": "acme-chat", "taito_project_path": ".", "taito_container_registry": dockerRegistry,
-		"taito_container_registry_provider": "gcp", "taito_target_env": "dev", "taito_env": "dev",
-		"taito_targets": "server client", "taito_containers": "server", "taito_static_contents": "client",
-		"taito_target": "server", "taito_mode": "ci", "ci_exec_build": "true", "ci_exec_test": "true", "taito_host": "host.example.com",
-		"taito_vc_repository": "chat",
+		"taito_project":                     "acme-chat",
+		"taito_project_path":                ".",
+		"taito_container_registry":          dockerRegistry,
+		"taito_container_registry_provider": "gcp",
+		"taito_target_env":                  "dev",
+		"taito_env":                         "dev",
+		"taito_targets":                     "server client",
+		"taito_containers":                  "server",
+		"taito_static_contents":             "client",
+		"taito_target":                      "server",
+		"taito_mode":                        "ci",
+		"ci_exec_build":                     "true",
+		"ci_exec_test":                      "true",
+		"taito_host":                        "host.example.com",
+		"taito_vc_repository":               "chat",
 	}
 	maps.Copy(values, env)
 
@@ -55,7 +69,11 @@ func dockerProject(t *testing.T, env map[string]string, args ...string) (nativeS
 // dockerHas makes docker find reference with the inspect command, such as
 // manifest inspect for the registry.
 func dockerHas(runner *processtest.Runner, command, reference string) {
-	runner.Responses = slices.Insert(runner.Responses, 0, &processtest.Response{Prefix: []string{"docker", command, "inspect", reference}})
+	runner.Responses = slices.Insert(
+		runner.Responses,
+		0,
+		&processtest.Response{Prefix: []string{"docker", command, "inspect", reference}},
+	)
 }
 
 func runDockerStep(step nativeStep, command string) error {
@@ -95,7 +113,15 @@ func inlineBuilds(prefix, local, dockerfile, context, stage, args string, cache 
 }
 
 func serverBuilds(cache bool) []string {
-	return inlineBuilds(dockerRegistry+"/server", "acme-chat-server", "./server/Dockerfile", "./server", "", serverBuildArgs, cache)
+	return inlineBuilds(
+		dockerRegistry+"/server",
+		"acme-chat-server",
+		"./server/Dockerfile",
+		"./server",
+		"",
+		serverBuildArgs,
+		cache,
+	)
 }
 
 func TestDockerStepsRunTheBatsCases(t *testing.T) {
@@ -107,7 +133,15 @@ func TestDockerStepsRunTheBatsCases(t *testing.T) {
 
 	clientArgs := strings.ReplaceAll(serverBuildArgs, "TARGET=server", "TARGET=client")
 	clientBuilds := func(cache bool) []string {
-		return inlineBuilds(R+"/client", "acme-chat-client", "./client/Dockerfile", "./client", "", clientArgs, cache)
+		return inlineBuilds(
+			R+"/client",
+			"acme-chat-client",
+			"./client/Dockerfile",
+			"./client",
+			"",
+			clientArgs,
+			cache,
+		)
 	}
 	noCache := map[string]string{"taito_ci_pull_docker_cache": "false"}
 
@@ -296,7 +330,12 @@ func TestDockerStepsRunTheBatsCases(t *testing.T) {
 			}
 
 			if got := runner.Lines(); !slices.Equal(got, want) {
-				t.Fatalf("ran\n%s\nwant\n%s\noutput %s", strings.Join(got, "\n"), strings.Join(want, "\n"), output)
+				t.Fatalf(
+					"ran\n%s\nwant\n%s\noutput %s",
+					strings.Join(got, "\n"),
+					strings.Join(want, "\n"),
+					output,
+				)
 			}
 		})
 	}
@@ -320,7 +359,13 @@ func recordSleeps(t *testing.T) *[]time.Duration {
 
 func TestDockerPullRetriesUntilTheImageExists(t *testing.T) {
 	slept := recordSleeps(t)
-	step, output, runner := dockerProject(t, map[string]string{"ci_exec_build": "false"}, "abc123", "", "false")
+	step, output, runner := dockerProject(
+		t,
+		map[string]string{"ci_exec_build": "false"},
+		"abc123",
+		"",
+		"false",
+	)
 	runner.Responses = slices.Insert(runner.Responses, 0, (&processtest.Response{
 		Prefix: []string{"docker", "pull", dockerRegistry + "/server:abc123"}, ExitCode: 1, Stderr: "manifest unknown: manifest unknown",
 	}).Once())
@@ -329,14 +374,24 @@ func TestDockerPullRetriesUntilTheImageExists(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(*slept, []time.Duration{30 * time.Second}) || strings.Count(output.String(), "- Pulling the existing image abc123.") != 2 ||
-		!strings.Contains(output.String(), "- WARNING: Image abc123 not found from registry. Not building a new image because ci_exec_build is set to 'false' for 'dev' environment. Retry in 30 secs.") {
+	if !slices.Equal(*slept, []time.Duration{30 * time.Second}) ||
+		strings.Count(output.String(), "- Pulling the existing image abc123.") != 2 ||
+		!strings.Contains(
+			output.String(),
+			"- WARNING: Image abc123 not found from registry. Not building a new image because ci_exec_build is set to 'false' for 'dev' environment. Retry in 30 secs.",
+		) {
 		t.Fatalf("slept %v, output %s", *slept, output)
 	}
 
 	// The images existed, so nothing is pushed.
-	if lines := runner.Lines(); slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, "docker push") }) ||
-		!slices.Contains(lines, "docker image tag "+dockerRegistry+"/server-builder:latest acme-chat-server-tester:latest") {
+	if lines := runner.Lines(); slices.ContainsFunc(
+		lines,
+		func(line string) bool { return strings.HasPrefix(line, "docker push") },
+	) ||
+		!slices.Contains(
+			lines,
+			"docker image tag "+dockerRegistry+"/server-builder:latest acme-chat-server-tester:latest",
+		) {
 		t.Fatalf("ran %q", lines)
 	}
 }
@@ -350,10 +405,28 @@ func TestDockerPullFailsAtOnceWhenARetryCannotHelp(t *testing.T) {
 		{"docker", "image", "tag", builder, "acme-chat-server-builder:abc123"},
 	} {
 		slept := recordSleeps(t)
-		step, _, runner := dockerProject(t, map[string]string{"ci_exec_build": "false"}, "abc123", "", "false")
-		runner.Responses = slices.Insert(runner.Responses, 0, &processtest.Response{Prefix: failing, ExitCode: 5, Stderr: "unauthorized: authentication required"})
+		step, _, runner := dockerProject(
+			t,
+			map[string]string{"ci_exec_build": "false"},
+			"abc123",
+			"",
+			"false",
+		)
+		runner.Responses = slices.Insert(
+			runner.Responses,
+			0,
+			&processtest.Response{
+				Prefix:   failing,
+				ExitCode: 5,
+				Stderr:   "unauthorized: authentication required",
+			},
+		)
 
-		if err := runDockerStep(step, "artifact-prepare"); !errors.Is(err, ExitStatus(5)) || len(*slept) != 0 {
+		if err := runDockerStep(
+			step,
+			"artifact-prepare",
+		); !errors.Is(err, ExitStatus(5)) ||
+			len(*slept) != 0 {
 			t.Fatalf("%q: %v, slept %v, ran %q", failing, err, *slept, runner.Lines())
 		}
 	}
@@ -361,13 +434,30 @@ func TestDockerPullFailsAtOnceWhenARetryCannotHelp(t *testing.T) {
 
 func TestDockerPullGivesUpAfterTheRetries(t *testing.T) {
 	slept := recordSleeps(t)
-	step, output, runner := dockerProject(t, map[string]string{"ci_exec_build": "false"}, "abc123", "", "false")
+	step, output, runner := dockerProject(
+		t,
+		map[string]string{"ci_exec_build": "false"},
+		"abc123",
+		"",
+		"false",
+	)
 	errorOutput := &bytes.Buffer{}
 	step.streams.Stderr = errorOutput
-	runner.Responses = slices.Insert(runner.Responses, 0, &processtest.Response{Prefix: []string{"docker", "pull"}, ExitCode: 1, Stderr: "not found"})
+	runner.Responses = slices.Insert(
+		runner.Responses,
+		0,
+		&processtest.Response{Prefix: []string{"docker", "pull"}, ExitCode: 1, Stderr: "not found"},
+	)
 
-	if err := runDockerStep(step, "artifact-prepare"); !errors.Is(err, ExitStatus(1)) || len(*slept) != pullRetries ||
-		!strings.Contains(errorOutput.String(), "- ERROR: Image abc123 not found from registry even after multiple retries.") ||
+	if err := runDockerStep(
+		step,
+		"artifact-prepare",
+	); !errors.Is(err, ExitStatus(1)) ||
+		len(*slept) != pullRetries ||
+		!strings.Contains(
+			errorOutput.String(),
+			"- ERROR: Image abc123 not found from registry even after multiple retries.",
+		) ||
 		strings.Contains(output.String(), "ERROR") {
 		t.Fatalf("%v, slept %d times, output %s, errors %s", err, len(*slept), output, errorOutput)
 	}
@@ -378,7 +468,11 @@ func TestDockerPullGivesUpAfterTheRetries(t *testing.T) {
 }
 
 func TestDockerLocalRegistryShipsImagesOverSSH(t *testing.T) {
-	local := map[string]string{"taito_container_registry_provider": "local", "LINUX_SUDO": "sudo", "taito_setv": "set -x"}
+	local := map[string]string{
+		"taito_container_registry_provider": "local",
+		"LINUX_SUDO":                        "sudo",
+		"taito_setv":                        "set -x",
+	}
 	step, output, runner := dockerProject(t, local, "abc123", "", "false")
 
 	if err := runDockerStep(step, "artifact-prepare"); err != nil {
@@ -386,11 +480,20 @@ func TestDockerLocalRegistryShipsImagesOverSSH(t *testing.T) {
 	}
 
 	untested := dockerRegistry + "/server:abc123-untested"
-	want := slices.Concat([]string{"docker manifest inspect " + dockerRegistry + "/server:abc123"}, serverBuilds(true))
+	want := slices.Concat(
+		[]string{"docker manifest inspect " + dockerRegistry + "/server:abc123"},
+		serverBuilds(true),
+	)
 
 	if got := runner.Lines(); !slices.Equal(got[:3], want) || len(runner.Calls) != 4 ||
-		!slices.Equal(runner.Calls[3].Arguments[3:], []string{"--", untested, "host.example.com"}) ||
-		!strings.Contains(runner.Calls[3].Arguments[2], `docker save "$1" | ssh "${@:3}" -C "$2" ${LINUX_SUDO:-} docker load`) {
+		!slices.Equal(
+			runner.Calls[3].Arguments[3:],
+			[]string{"--", untested, "host.example.com"},
+		) ||
+		!strings.Contains(
+			runner.Calls[3].Arguments[2],
+			`docker save "$1" | ssh "${@:3}" -C "$2" ${LINUX_SUDO:-} docker load`,
+		) {
 		t.Fatalf("ran %q", got)
 	}
 
@@ -401,7 +504,11 @@ func TestDockerLocalRegistryShipsImagesOverSSH(t *testing.T) {
 	// Release and the version tag tag the shipped images on the host.
 	image := dockerRegistry + "/server:abc123"
 	tagOnHost := func(source, destination string) []string {
-		return []string{"ssh", "host.example.com", "sudo bash -c 'set -e\nset -x\ndocker tag " + source + " " + destination + "'"}
+		return []string{
+			"ssh",
+			"host.example.com",
+			"sudo bash -c 'set -e\nset -x\ndocker tag " + source + " " + destination + "'",
+		}
 	}
 
 	for _, test := range []struct {
@@ -428,20 +535,30 @@ func TestDockerLocalRegistryShipsImagesOverSSH(t *testing.T) {
 			got = append(got, call.Arguments)
 		}
 
-		if !slices.EqualFunc(got, test.want, slices.Equal) || strings.Contains(output.String(), "2 "+image) {
+		if !slices.EqualFunc(got, test.want, slices.Equal) ||
+			strings.Contains(output.String(), "2 "+image) {
 			t.Fatalf("%s ran %q, output %s", test.command, got, output)
 		}
 	}
 }
 
 func TestDockerLocalRegistryNeitherPullsNorTagsTheExistingImages(t *testing.T) {
-	step, output, runner := dockerProject(t, map[string]string{"taito_container_registry_provider": "local", "ci_exec_build": "false"}, "abc123", "", "false")
+	step, output, runner := dockerProject(
+		t,
+		map[string]string{"taito_container_registry_provider": "local", "ci_exec_build": "false"},
+		"abc123",
+		"",
+		"false",
+	)
 
 	if err := runDockerStep(step, "artifact-prepare"); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := runner.Lines(); !slices.Equal(got, []string{"docker manifest inspect " + dockerRegistry + "/server:abc123"}) ||
+	if got := runner.Lines(); !slices.Equal(
+		got,
+		[]string{"docker manifest inspect " + dockerRegistry + "/server:abc123"},
+	) ||
 		!strings.Contains(output.String(), "- Using the local images.") {
 		t.Fatalf("ran %q, output %s", got, output)
 	}
@@ -449,17 +566,31 @@ func TestDockerLocalRegistryNeitherPullsNorTagsTheExistingImages(t *testing.T) {
 
 func TestDockerPushOfALatestTagOnlyWarns(t *testing.T) {
 	step, output, runner := dockerProject(t, nil, "abc123")
-	runner.Responses = slices.Insert(runner.Responses, 0, &processtest.Response{Prefix: []string{"docker", "push", dockerRegistry + "/server:latest"}, ExitCode: 1})
+	runner.Responses = slices.Insert(
+		runner.Responses,
+		0,
+		&processtest.Response{
+			Prefix:   []string{"docker", "push", dockerRegistry + "/server:latest"},
+			ExitCode: 1,
+		},
+	)
 
 	if err := runDockerStep(step, "artifact-push"); err != nil {
 		t.Fatal(err)
 	}
 
-	if !strings.Contains(output.String(), "WARNING: Pushing latest tag failed. Tag immutability enabled on image repository?") {
+	if !strings.Contains(
+		output.String(),
+		"WARNING: Pushing latest tag failed. Tag immutability enabled on image repository?",
+	) {
 		t.Fatalf("output %s", output)
 	}
 
-	runner.Responses = slices.Insert(runner.Responses, 0, &processtest.Response{Prefix: []string{"docker", "push"}, ExitCode: 3})
+	runner.Responses = slices.Insert(
+		runner.Responses,
+		0,
+		&processtest.Response{Prefix: []string{"docker", "push"}, ExitCode: 3},
+	)
 
 	if err := runDockerStep(step, "artifact-push"); !errors.Is(err, ExitStatus(3)) {
 		t.Fatalf("a failed push of the untested image: %v", err)
@@ -469,13 +600,31 @@ func TestDockerPushOfALatestTagOnlyWarns(t *testing.T) {
 func TestDockerStepsRejectTargetsOutsideTaitoTargets(t *testing.T) {
 	// The server-v2 target does not include server.
 	for _, command := range []string{"artifact-build", "artifact-push", "artifact-release"} {
-		step, output, runner := dockerProject(t, map[string]string{"taito_targets": "server-v2 client", "taito_ci_pull_docker_cache": "false"}, "abc123")
+		step, output, runner := dockerProject(
+			t,
+			map[string]string{
+				"taito_targets":              "server-v2 client",
+				"taito_ci_pull_docker_cache": "false",
+			},
+			"abc123",
+		)
 		errorOutput := &bytes.Buffer{}
 		step.streams.Stderr = errorOutput
 
-		if err := runDockerStep(step, command); !errors.Is(err, ExitStatus(1)) || !strings.Contains(errorOutput.String(), "not included in taito_targets") ||
+		if err := runDockerStep(
+			step,
+			command,
+		); !errors.Is(err, ExitStatus(1)) ||
+			!strings.Contains(errorOutput.String(), "not included in taito_targets") ||
 			strings.Contains(output.String(), "ERROR") {
-			t.Fatalf("%s: %v, output %s, errors %s, ran %q", command, err, output, errorOutput, runner.Lines())
+			t.Fatalf(
+				"%s: %v, output %s, errors %s, ran %q",
+				command,
+				err,
+				output,
+				errorOutput,
+				runner.Lines(),
+			)
 		}
 	}
 }
@@ -484,7 +633,11 @@ func TestDockerStepsRequireAnImageTag(t *testing.T) {
 	for _, command := range []string{"artifact-build", "artifact-prepare", "artifact-push", "artifact-release"} {
 		step, output, runner := dockerProject(t, nil)
 
-		if err := runDockerStep(step, command); !errors.Is(err, ExitStatus(1)) || !strings.Contains(output.String(), "ERROR: Image tag not given") ||
+		if err := runDockerStep(
+			step,
+			command,
+		); !errors.Is(err, ExitStatus(1)) ||
+			!strings.Contains(output.String(), "ERROR: Image tag not given") ||
 			len(runner.Calls) != 0 {
 			t.Fatalf("%s: %v, output %s, ran %q", command, err, output, runner.Lines())
 		}
@@ -492,19 +645,37 @@ func TestDockerStepsRequireAnImageTag(t *testing.T) {
 }
 
 func TestDockerBuildNamesTheSavedArchives(t *testing.T) {
-	step, output, _ := dockerProject(t, map[string]string{"taito_docker_new_params": "true", "taito_ci_pull_docker_cache": "false"}, "abc123", "", "true")
+	step, output, _ := dockerProject(
+		t,
+		map[string]string{"taito_docker_new_params": "true", "taito_ci_pull_docker_cache": "false"},
+		"abc123",
+		"",
+		"true",
+	)
 
 	if err := runDockerStep(step, "artifact-build"); err != nil {
 		t.Fatal(err)
 	}
 
-	if !strings.HasSuffix(output.String(), "\nSaved the images to server-tester.docker and server.docker\n") {
+	if !strings.HasSuffix(
+		output.String(),
+		"\nSaved the images to server-tester.docker and server.docker\n",
+	) {
 		t.Fatalf("output %s", output)
 	}
 }
 
 func TestDockerSkipsThePushAndPackagingOfSkippedBuilds(t *testing.T) {
-	step, output, _ := dockerProject(t, map[string]string{"taito_target": "client", "taito_ci_cache_all_targets_with_docker": "true"}, "abc123", "", "false")
+	step, output, _ := dockerProject(
+		t,
+		map[string]string{
+			"taito_target":                           "client",
+			"taito_ci_cache_all_targets_with_docker": "true",
+		},
+		"abc123",
+		"",
+		"false",
+	)
 
 	if err := runDockerStep(step, "artifact-prepare"); err != nil {
 		t.Fatal(err)
@@ -556,8 +727,11 @@ type bakeFile struct {
 
 func TestDockerBakeUsesAReadOnlyRegistryCacheAndPushesOnlyTheUntestedTag(t *testing.T) {
 	step, output, runner := dockerProject(t, map[string]string{
-		"taito_docker_build_mode": "bake", "taito_docker_cache_branch": "feature/cache", "taito_docker_cache_fallback_branch": "dev",
-		"taito_docker_cache_write": "false", "ci_exec_test": "false",
+		"taito_docker_build_mode":            "bake",
+		"taito_docker_cache_branch":          "feature/cache",
+		"taito_docker_cache_fallback_branch": "dev",
+		"taito_docker_cache_write":           "false",
+		"ci_exec_test":                       "false",
 	}, "abc123", "", "false")
 	manifests := bakeManifests(t, runner)
 
@@ -568,9 +742,17 @@ func TestDockerBakeUsesAReadOnlyRegistryCacheAndPushesOnlyTheUntestedTag(t *test
 	R := dockerRegistry
 	runtime, builder := (*manifests)[0].Target["runtime"], (*manifests)[0].Target["builder"]
 
-	if !slices.Equal(runtime.CacheFrom, []string{"type=registry,ref=" + R + "/server-cache:feature-cache", "type=registry,ref=" + R + "/server-cache:dev"}) ||
-		len(runtime.CacheTo) != 0 || len(builder.CacheTo) != 0 || !slices.Equal(runtime.Tags, []string{R + "/server:abc123-untested"}) ||
-		!slices.Equal(runtime.Output, []string{"type=registry"}) || !slices.Equal(builder.Output, []string{"type=cacheonly"}) {
+	cacheFrom := []string{
+		"type=registry,ref=" + R + "/server-cache:feature-cache",
+		"type=registry,ref=" + R + "/server-cache:dev",
+	}
+
+	if !slices.Equal(runtime.CacheFrom, cacheFrom) ||
+		len(runtime.CacheTo) != 0 ||
+		len(builder.CacheTo) != 0 ||
+		!slices.Equal(runtime.Tags, []string{R + "/server:abc123-untested"}) ||
+		!slices.Equal(runtime.Output, []string{"type=registry"}) ||
+		!slices.Equal(builder.Output, []string{"type=cacheonly"}) {
 		t.Fatalf("manifest %+v", *manifests)
 	}
 
@@ -579,18 +761,28 @@ func TestDockerBakeUsesAReadOnlyRegistryCacheAndPushesOnlyTheUntestedTag(t *test
 	}
 
 	for _, line := range runner.Lines() {
-		if strings.HasPrefix(line, "docker pull") || strings.HasPrefix(line, "docker push") || strings.HasPrefix(line, "docker buildx build") {
+		if strings.HasPrefix(line, "docker pull") || strings.HasPrefix(line, "docker push") ||
+			strings.HasPrefix(line, "docker buildx build") {
 			t.Fatalf("ran %q", runner.Lines())
 		}
 	}
 
-	if !strings.Contains(output.String(), "Docker build mode: bake, builder: default, cache: registry, output: push, builder output: none") {
+	if !strings.Contains(
+		output.String(),
+		"Docker build mode: bake, builder: default, cache: registry, output: push, builder output: none",
+	) {
 		t.Fatalf("output %s", output)
 	}
 }
 
 func TestDockerBakeKeepsALocalBuilderForTests(t *testing.T) {
-	step, _, runner := dockerProject(t, map[string]string{"taito_docker_build_mode": "bake", "taito_docker_cache": "builder"}, "abc123", "", "false")
+	step, _, runner := dockerProject(
+		t,
+		map[string]string{"taito_docker_build_mode": "bake", "taito_docker_cache": "builder"},
+		"abc123",
+		"",
+		"false",
+	)
 	manifests := bakeManifests(t, runner)
 
 	if err := runDockerStep(step, "artifact-prepare"); err != nil {
@@ -599,13 +791,16 @@ func TestDockerBakeKeepsALocalBuilderForTests(t *testing.T) {
 
 	runtime, builder := (*manifests)[0].Target["runtime"], (*manifests)[0].Target["builder"]
 
-	if !slices.Equal(builder.Output, []string{"type=docker"}) || !slices.Contains(builder.Tags, "acme-chat-server-tester:latest") ||
-		!slices.Equal(runtime.Output, []string{"type=registry"}) || runtime.Contexts["acme-chat-server-builder:abc123"] != "target:builder" {
+	if !slices.Equal(builder.Output, []string{"type=docker"}) ||
+		!slices.Contains(builder.Tags, "acme-chat-server-tester:latest") ||
+		!slices.Equal(runtime.Output, []string{"type=registry"}) ||
+		runtime.Contexts["acme-chat-server-builder:abc123"] != "target:builder" {
 		t.Fatalf("manifest %+v", *manifests)
 	}
 
 	if !slices.ContainsFunc(runner.Lines(), func(line string) bool {
-		return strings.HasPrefix(line, "docker buildx bake -f ") && strings.HasSuffix(line, " runtime builder")
+		return strings.HasPrefix(line, "docker buildx bake -f ") &&
+			strings.HasSuffix(line, " runtime builder")
 	}) {
 		t.Fatalf("ran %q", runner.Lines())
 	}
@@ -628,8 +823,15 @@ func TestDockerBakeRejectsInvalidSettings(t *testing.T) {
 		step, output, runner := dockerProject(t, env, "abc123", "", "false")
 		runner.On("docker", "buildx", "inspect", "remote-builder").Fails(1, "no builder")
 
-		if err := runDockerStep(step, "artifact-prepare"); !errors.Is(err, ExitStatus(1)) || !strings.Contains(output.String(), test.want) ||
-			slices.ContainsFunc(runner.Lines(), func(line string) bool { return strings.HasPrefix(line, "docker buildx bake") }) {
+		if err := runDockerStep(
+			step,
+			"artifact-prepare",
+		); !errors.Is(err, ExitStatus(1)) ||
+			!strings.Contains(output.String(), test.want) ||
+			slices.ContainsFunc(
+				runner.Lines(),
+				func(line string) bool { return strings.HasPrefix(line, "docker buildx bake") },
+			) {
 			t.Fatalf("%v: %v, output %s", test.env, err, output)
 		}
 	}
@@ -637,22 +839,35 @@ func TestDockerBakeRejectsInvalidSettings(t *testing.T) {
 
 func TestDockerBakeCreatesTheConfiguredBuilder(t *testing.T) {
 	step, output, runner := dockerProject(t, map[string]string{
-		"taito_docker_build_mode": "bake", "taito_docker_cache": "builder", "taito_docker_builder": "ci", "taito_docker_builder_driver": "docker-container",
+		"taito_docker_build_mode":     "bake",
+		"taito_docker_cache":          "builder",
+		"taito_docker_builder":        "ci",
+		"taito_docker_builder_driver": "docker-container",
 	}, "abc123", "", "false")
 	runner.On("docker", "buildx", "inspect", "ci").Fails(1, "no builder").Once()
-	runner.On("docker", "buildx", "inspect", "ci").Returns("Name: ci\nNodes:\nDriver: docker-container\nBuildKit version: v0.20\n")
+	runner.On("docker", "buildx", "inspect", "ci").
+		Returns("Name: ci\nNodes:\nDriver: docker-container\nBuildKit version: v0.20\n")
 
 	if err := runDockerStep(step, "artifact-prepare"); err != nil {
 		t.Fatal(err)
 	}
 
-	if lines := runner.Lines(); !slices.Contains(lines, "docker buildx create --name ci --driver docker-container") ||
-		!slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, "docker buildx bake --builder ci -f ") }) {
+	if lines := runner.Lines(); !slices.Contains(
+		lines,
+		"docker buildx create --name ci --driver docker-container",
+	) ||
+		!slices.ContainsFunc(
+			lines,
+			func(line string) bool { return strings.HasPrefix(line, "docker buildx bake --builder ci -f ") },
+		) {
 		t.Fatalf("ran %q", lines)
 	}
 
 	if !strings.Contains(output.String(), "NOTE: Builder 'ci' was just created") ||
-		!strings.Contains(output.String(), "Name: ci\nDriver: docker-container\nBuildKit version: v0.20\n") {
+		!strings.Contains(
+			output.String(),
+			"Name: ci\nDriver: docker-container\nBuildKit version: v0.20\n",
+		) {
 		t.Fatalf("output %s", output)
 	}
 }
@@ -660,9 +875,20 @@ func TestDockerBakeCreatesTheConfiguredBuilder(t *testing.T) {
 func TestDockerBakeFailureKeepsNoPushesOrManifest(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 
-	step, _, runner := dockerProject(t, map[string]string{"taito_docker_build_mode": "bake", "ci_exec_test": "false"}, "abc123", "", "false")
+	step, _, runner := dockerProject(
+		t,
+		map[string]string{"taito_docker_build_mode": "bake", "ci_exec_test": "false"},
+		"abc123",
+		"",
+		"false",
+	)
 	runner.On("docker", "buildx", "bake").Fails(42, "failed")
-	writeFile(t, imagesPushedFlag, "unrelated-image\n"+dockerRegistry+"/server:abc123-untested\n", 0o644)
+	writeFile(
+		t,
+		imagesPushedFlag,
+		"unrelated-image\n"+dockerRegistry+"/server:abc123-untested\n",
+		0o644,
+	)
 
 	if err := runDockerStep(step, "artifact-prepare"); !errors.Is(err, ExitStatus(42)) {
 		t.Fatalf("error %v", err)
@@ -674,13 +900,20 @@ func TestDockerBakeFailureKeepsNoPushesOrManifest(t *testing.T) {
 
 	tempDirIsEmpty(t)
 
-	if slices.ContainsFunc(runner.Lines(), func(line string) bool { return strings.HasPrefix(line, "docker push") }) {
+	if slices.ContainsFunc(
+		runner.Lines(),
+		func(line string) bool { return strings.HasPrefix(line, "docker push") },
+	) {
 		t.Fatalf("ran %q", runner.Lines())
 	}
 }
 
 func TestDockerBakePromotionKeepsTheRegistryError(t *testing.T) {
-	step, _, runner := dockerProject(t, map[string]string{"taito_docker_build_mode": "bake"}, "abc123")
+	step, _, runner := dockerProject(
+		t,
+		map[string]string{"taito_docker_build_mode": "bake"},
+		"abc123",
+	)
 	runner.On("docker", "buildx", "imagetools", "create").Fails(43, "denied")
 
 	if err := runDockerStep(step, "artifact-release"); !errors.Is(err, ExitStatus(43)) {
@@ -689,7 +922,11 @@ func TestDockerBakePromotionKeepsTheRegistryError(t *testing.T) {
 }
 
 func TestDockerBakeVersionTagsThePushedUntestedImage(t *testing.T) {
-	step, _, runner := dockerProject(t, map[string]string{"taito_docker_build_mode": "bake"}, "abc123")
+	step, _, runner := dockerProject(
+		t,
+		map[string]string{"taito_docker_build_mode": "bake"},
+		"abc123",
+	)
 	writeFile(t, "taitoflag_version", "2.0.0\n", 0o644)
 	writeFile(t, imagesPushedFlag, dockerRegistry+"/server:abc123-untested\n", 0o644)
 
@@ -699,7 +936,12 @@ func TestDockerBakeVersionTagsThePushedUntestedImage(t *testing.T) {
 
 	server := dockerRegistry + "/server"
 
-	if got := runner.Lines(); !slices.Equal(got, []string{"docker buildx imagetools create --tag " + server + ":2.0.0 " + server + ":abc123-untested"}) {
+	if got := runner.Lines(); !slices.Equal(
+		got,
+		[]string{
+			"docker buildx imagetools create --tag " + server + ":2.0.0 " + server + ":abc123-untested",
+		},
+	) {
 		t.Fatalf("ran %q", got)
 	}
 }
@@ -710,9 +952,19 @@ func TestDockerPackageFillsTheAssetPathsAndZips(t *testing.T) {
 		"taito_cdn_project_path": "cdn/acme", "taito_cdn_domain": "https://cdn.example.com",
 	}, "abc123")
 	service := "tmp/admin/service/"
-	writeFile(t, service+"index.html", `<base href="BASE_PATH/"><script src="ASSETS_DOMAIN/ASSETS_PATH/main.js"></script><a href="x//assets">`+"\n", 0o644)
+	writeFile(
+		t,
+		service+"index.html",
+		`<base href="BASE_PATH/"><script src="ASSETS_DOMAIN/ASSETS_PATH/main.js"></script><a href="x//assets">`+"\n",
+		0o644,
+	)
 	writeFile(t, service+"js/runtime.1a2b.js", "p=\"ASSETS_PATH/\"\n", 0o644)
-	writeFile(t, service+"manifest.json", "{\n  \"start_url\": \"/\",\n  \"icon\": \"ASSETS_PATH/icon.png\"\n}\n", 0o644)
+	writeFile(
+		t,
+		service+"manifest.json",
+		"{\n  \"start_url\": \"/\",\n  \"icon\": \"ASSETS_PATH/icon.png\"\n}\n",
+		0o644,
+	)
 	writeFile(t, service+"other.js", "ASSETS_PATH\n", 0o644)
 	// zip would add to the archive of the previous build.
 	writeFile(t, "tmp/admin.zip", "old", 0o644)
@@ -752,7 +1004,10 @@ func TestDockerPackageServesTheRootPathTargetsAtTheRoot(t *testing.T) {
 		{"web", "client", `<base href="/client/">`},
 	} {
 		step, _, _ := dockerProject(t, map[string]string{
-			"taito_target": test.target, "taito_targets": test.target, "taito_static_contents": test.target, "taito_root_path_targets": test.roots,
+			"taito_target":            test.target,
+			"taito_targets":           test.target,
+			"taito_static_contents":   test.target,
+			"taito_root_path_targets": test.roots,
 		}, "abc123")
 		index := "tmp/" + test.target + "/service/index.html"
 		writeFile(t, index, `<base href="BASE_PATH/">`, 0o644)
@@ -788,7 +1043,11 @@ func TestDockerLoadSelectsTheSavedArchives(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []string{"docker load --input 'web tester-tester.docker'", "docker load --input web.docker", "docker load --input 'web tester-tester.docker'"}
+	want := []string{
+		"docker load --input 'web tester-tester.docker'",
+		"docker load --input web.docker",
+		"docker load --input 'web tester-tester.docker'",
+	}
 
 	if got := runner.Lines(); !slices.Equal(got, want) {
 		t.Fatalf("ran %q", got)
@@ -820,7 +1079,10 @@ func TestDockerRegistryLoginResetsCredentialsInLocalCI(t *testing.T) {
 }
 
 func TestDockerStepsApplyToBuiltTargets(t *testing.T) {
-	step, _, _ := dockerProject(t, map[string]string{"taito_target": "database", "taito_functions": "worker"})
+	step, _, _ := dockerProject(
+		t,
+		map[string]string{"taito_target": "database", "taito_functions": "worker"},
+	)
 
 	for _, added := range dockerSteps() {
 		if added.step.When != nil && added.step.When(step) {
@@ -841,11 +1103,20 @@ func TestDockerStepsApplyToBuiltTargets(t *testing.T) {
 
 // testProject is the server target with a test executable and two test
 // suites.
-func testProject(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func testProject(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
 
 	step, output, runner := dockerProject(t, env, args...)
-	step.environment = []string{"test_all_API_URL=http://server:8080", "test_server_TOKEN=a b", "other_test_all_X=1", "test_client_Y=2"}
+	step.environment = []string{
+		"test_all_API_URL=http://server:8080",
+		"test_server_TOKEN=a b",
+		"other_test_all_X=1",
+		"test_client_Y=2",
+	}
 
 	writeFile(t, "server/test.sh", "", 0o755)
 	writeFile(t, "server/test-suites", "api\ne2e smoke\n", 0o644)
@@ -876,7 +1147,12 @@ func testScripts(runner *processtest.Runner) []string {
 var testFileName = regexp.MustCompile(`\./\.taito-test-[0-9]+\.env`)
 
 func TestDockerTestRunsTheSuitesInTheLocalContainer(t *testing.T) {
-	step, output, runner := testProject(t, map[string]string{"taito_env": "local", "taito_target_env": "local", "taito_mode": ""}, "", "only")
+	step, output, runner := testProject(
+		t,
+		map[string]string{"taito_env": "local", "taito_target_env": "local", "taito_mode": ""},
+		"",
+		"only",
+	)
 
 	if err := runDockerStep(step, "util-test"); err != nil {
 		t.Fatal(err)
@@ -885,10 +1161,16 @@ func TestDockerTestRunsTheSuitesInTheLocalContainer(t *testing.T) {
 	options := strings.NewReplacer("=dev", "=local", "MODE", "").Replace(testOptions)
 	suite := func(name string) string {
 		return "(echo && echo 'TEST server:local suite=" + name + "' && echo 'Not running init (ci_exec_test_init=false)' && export " +
-			podLine("acme-chat-server", "") + " && docker exec " + options + " -it \"${pod:?container of the target is not running}\" ./test.sh " + name + " only)"
+			podLine(
+				"acme-chat-server",
+				"",
+			) + " && docker exec " + options + " -it \"${pod:?container of the target is not running}\" ./test.sh " + name + " only)"
 	}
 
-	if scripts := testScripts(runner); !slices.Equal(scripts, []string{testTrap + ":  && " + suite("api") + " && " + suite("e2e") + " && " + suite("smoke") + " && :"}) {
+	want := testTrap + ":  && " + suite("api") + " && " + suite("e2e") + " && " + suite("smoke") +
+		" && :"
+
+	if scripts := testScripts(runner); !slices.Equal(scripts, []string{want}) {
 		t.Fatalf("ran %q", scripts)
 	}
 
@@ -899,7 +1181,11 @@ func TestDockerTestRunsTheSuitesInTheLocalContainer(t *testing.T) {
 
 func TestDockerTestRunsTheTesterImageWithACopyOfTheComposeFile(t *testing.T) {
 	step, _, runner := testProject(t, map[string]string{
-		"ci_exec_test_init": "true", "taito_options": "-v", "COMPOSE_PROJECT_NAME": "acme", "taito_env": "prod", "taito_target_env": "canary",
+		"ci_exec_test_init":    "true",
+		"taito_options":        "-v",
+		"COMPOSE_PROJECT_NAME": "acme",
+		"taito_env":            "prod",
+		"taito_target_env":     "canary",
 	}, "api")
 	runner.On("whoami").Returns("root\n")
 
@@ -920,7 +1206,8 @@ func TestDockerTestRunsTheTesterImageWithACopyOfTheComposeFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	options := strings.NewReplacer("target_env=dev", "target_env=canary", "taito_env=dev", "taito_env=prod", "MODE", "ci", "--env-file", "--env-from-file").Replace(testOptions)
+	options := strings.NewReplacer("target_env=dev", "target_env=canary", "taito_env=dev", "taito_env=prod", "MODE", "ci", "--env-file", "--env-from-file").
+		Replace(testOptions)
 	file := "./.taito-ci-docker-compose-cicd.yaml"
 	want := []string{
 		testTrap + "(docker image tag acme-chat-server-tester:latest acme-chat-server-cicd:latest || (echo 'ERROR: Container acme-chat-server-tester:latest must be built " +
@@ -944,7 +1231,11 @@ func TestDockerTestRunsTheTesterImageWithACopyOfTheComposeFile(t *testing.T) {
 }
 
 func TestDockerTestStopsTheComposeContainersAfterAFailureAndMasksSecrets(t *testing.T) {
-	step, output, runner := testProject(t, map[string]string{"taito_env": "prod", "taito_target_env": "prod", "taito_verbose": "true"}, "api")
+	step, output, runner := testProject(
+		t,
+		map[string]string{"taito_env": "prod", "taito_target_env": "prod", "taito_verbose": "true"},
+		"api",
+	)
 	writeFile(t, "docker-compose-cicd.yaml", "services:\n  acme-chat-server-cicd:\n", 0o644)
 	runner.On("/bin/bash", "-c", `taito::execute_on_host_fg "$1"`).Once().Fails(1, "")
 
@@ -952,11 +1243,15 @@ func TestDockerTestStopsTheComposeContainersAfterAFailureAndMasksSecrets(t *test
 		t.Fatalf("failed suite: %v", err)
 	}
 
-	if scripts := composeScripts(runner); len(scripts) == 0 || !strings.HasSuffix(scripts[len(scripts)-1], " down || echo OK") {
+	if scripts := composeScripts(
+		runner,
+	); len(scripts) == 0 ||
+		!strings.HasSuffix(scripts[len(scripts)-1], " down || echo OK") {
 		t.Fatalf("left the containers running: %q", scripts)
 	}
 
-	if strings.Contains(output.String(), "a b") || !strings.Contains(output.String(), "--env-from-file ./.taito-test-") {
+	if strings.Contains(output.String(), "a b") ||
+		!strings.Contains(output.String(), "--env-from-file ./.taito-test-") {
 		t.Fatalf("printed the test secret: %s", output)
 	}
 
@@ -978,12 +1273,21 @@ func TestDockerTestRunsTheDevelopmentImageAndWarnsAboutTheFilter(t *testing.T) {
 	}
 
 	if scripts := testScripts(runner); len(scripts) != 1 ||
-		!strings.HasPrefix(scripts[0], testTrap+"(docker image tag chat_acme-chat-server acme-chat-server:latest || ") ||
-		!strings.HasSuffix(scripts[0], ` --network=host -v "$(pwd)"/server:/server --entrypoint sh acme-chat-server:latest ./test.sh api) && :`) {
+		!strings.HasPrefix(
+			scripts[0],
+			testTrap+"(docker image tag chat_acme-chat-server acme-chat-server:latest || ",
+		) ||
+		!strings.HasSuffix(
+			scripts[0],
+			` --network=host -v "$(pwd)"/server:/server --entrypoint sh acme-chat-server:latest ./test.sh api) && :`,
+		) {
 		t.Fatalf("ran %q", scripts)
 	}
 
-	if !strings.Contains(output.String(), "WARNING: No suite found with filter: missing\nRunning the default test suite: api\n") {
+	if !strings.Contains(
+		output.String(),
+		"WARNING: No suite found with filter: missing\nRunning the default test suite: api\n",
+	) {
 		t.Fatalf("output %s", output)
 	}
 }
@@ -993,15 +1297,30 @@ func TestDockerTestRunsTheDevelopmentImageAndWarnsAboutTheFilter(t *testing.T) {
 // the sh -c script of the test container, where ./test.sh records its
 // arguments.
 func TestDockerTestQuotesTheValuesForTheNestedShells(t *testing.T) {
-	step, _, runner := testProject(t, map[string]string{"ci_exec_test_init": "true", "COMPOSE_PROJECT_NAME": "acme's x"}, "SUITE", `it's "SUITE" x`)
+	step, _, runner := testProject(
+		t,
+		map[string]string{"ci_exec_test_init": "true", "COMPOSE_PROJECT_NAME": "acme's x"},
+		"SUITE",
+		`it's "SUITE" x`,
+	)
 	writeFile(t, "server/test-suites", "a SUITE\n", 0o644)
 	writeFile(t, "docker-compose-test.yaml", "services:\n  acme-chat-server-test:\n", 0o644)
 
 	stubs := t.TempDir()
-	writeFile(t, stubs+"/docker", "#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -c ]; then exec sh -c \"$2\"; fi; shift; done\n", 0o755)
+	writeFile(
+		t,
+		stubs+"/docker",
+		"#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -c ]; then exec sh -c \"$2\"; fi; shift; done\n",
+		0o755,
+	)
 	writeFile(t, stubs+"/sleep", "#!/bin/sh\n", 0o755)
 	writeFile(t, stubs+"/taito-go", "#!/bin/sh\necho \"$@\" >> taito.log\n", 0o755)
-	writeFile(t, "test.sh", "#!/bin/sh\nprintf '[%s]' \"$@\" >> tests.log\necho >> tests.log\n", 0o755)
+	writeFile(
+		t,
+		"test.sh",
+		"#!/bin/sh\nprintf '[%s]' \"$@\" >> tests.log\necho >> tests.log\n",
+		0o755,
+	)
 	t.Setenv("PATH", stubs+":"+os.Getenv("PATH"))
 
 	if err := runDockerStep(step, "util-test"); err != nil {
@@ -1016,7 +1335,11 @@ func TestDockerTestQuotesTheValuesForTheNestedShells(t *testing.T) {
 
 	var output bytes.Buffer
 
-	if err := (process.Exec{}).Run(t.Context(), process.New("", "/bin/sh", "-c", scripts[0]), process.IO{Stdout: &output, Stderr: &output}); err != nil {
+	if err := (process.Exec{}).Run(
+		t.Context(),
+		process.New("", "/bin/sh", "-c", scripts[0]),
+		process.IO{Stdout: &output, Stderr: &output},
+	); err != nil {
 		t.Fatalf("%v: %s\n%s", err, output.String(), scripts[0])
 	}
 
@@ -1024,13 +1347,22 @@ func TestDockerTestQuotesTheValuesForTheNestedShells(t *testing.T) {
 	inits, _ := os.ReadFile("taito.log")
 
 	// The script removes the file of the test variables when it ends.
-	if files, _ := os.ReadDir("."); slices.ContainsFunc(files, func(file os.DirEntry) bool { return strings.HasPrefix(file.Name(), ".taito-test-") }) {
+	if files, _ := os.ReadDir(
+		".",
+	); slices.ContainsFunc(
+		files,
+		func(file os.DirEntry) bool { return strings.HasPrefix(file.Name(), ".taito-test-") },
+	) {
 		t.Error("the script left the file of the test variables")
 	}
 
 	// Every word of the matching line is a suite.
-	if string(tests) != `[a][it's "SUITE" x]`+"\n"+`[SUITE][it's "SUITE" x]`+"\n" || string(inits) != "init:dev --clean\ninit:dev --clean\n" ||
-		!strings.Contains(output.String(), "TEST server:dev suite=a\n\nTEST server:dev suite=SUITE\n") {
+	if string(tests) != `[a][it's "SUITE" x]`+"\n"+`[SUITE][it's "SUITE" x]`+"\n" ||
+		string(inits) != "init:dev --clean\ninit:dev --clean\n" ||
+		!strings.Contains(
+			output.String(),
+			"TEST server:dev suite=a\n\nTEST server:dev suite=SUITE\n",
+		) {
 		t.Fatalf("tests %q, init %q, output %s", tests, inits, output.String())
 	}
 }
@@ -1053,7 +1385,8 @@ func TestDockerTestPrintsTheComposeLogsOfAFailure(t *testing.T) {
 		}
 
 		if scripts := composeScripts(runner); len(scripts) != want ||
-			want == 2 && scripts[1] != "echo --- ALL CONTAINER LOGS ---; docker compose -f ./docker-compose-test.yaml logs" {
+			want == 2 &&
+				scripts[1] != "echo --- ALL CONTAINER LOGS ---; docker compose -f ./docker-compose-test.yaml logs" {
 			t.Fatalf("ran %q", scripts)
 		}
 	}

@@ -84,7 +84,16 @@ func (fields *Fields) Render(terminal bool) string {
 			if fields.Tree {
 				line := branchLine(index == end-start-1)
 
-				text.WriteString(Muted.Render(line) + " " + Pad(Accent.Render(row.label), width+columnGap) + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n")
+				text.WriteString(
+					Muted.Render(
+						line,
+					) + " " + Pad(
+						Accent.Render(row.label),
+						width+columnGap,
+					) + row.tone.Render(
+						arrows(terminal, row.tone, row.value),
+					) + "\n",
+				)
 
 				continue
 			}
@@ -92,7 +101,9 @@ func (fields *Fields) Render(terminal bool) string {
 			if strings.HasPrefix(row.label, commentMark) {
 				text.WriteString(Muted.Render(label+row.value) + "\n")
 			} else {
-				text.WriteString(label + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n")
+				text.WriteString(
+					label + row.tone.Render(arrows(terminal, row.tone, row.value)) + "\n",
+				)
 			}
 		}
 

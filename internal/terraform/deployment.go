@@ -26,7 +26,10 @@ type Deployment struct {
 	ImportState  bool
 }
 
-func (deployment Deployment) Commands(operation string, options []string) ([]process.Command, error) {
+func (deployment Deployment) Commands(
+	operation string,
+	options []string,
+) ([]process.Command, error) {
 	commands, err := deployment.Initialize(true, operation != "plan" && deployment.ImportState)
 
 	if err != nil {

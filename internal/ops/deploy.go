@@ -25,7 +25,10 @@ var imageTagPattern = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$`)
 func ValidImageTag(tag string) bool { return imageTagPattern.MatchString(tag) }
 
 // Terraform plans a provider operation for a configured module.
-func Terraform(config project.Effective, alias, operation, imageTag string) ([]process.Command, error) {
+func Terraform(
+	config project.Effective,
+	alias, operation, imageTag string,
+) ([]process.Command, error) {
 	switch operation {
 	case "apply", "plan", "destroy", "output":
 	default:
@@ -60,9 +63,14 @@ func Terraform(config project.Effective, alias, operation, imageTag string) ([]p
 	}
 
 	request := terraform.Deployment{
-		Directory: directory, State: files.State, LocalBackend: files.State != "" && terraform.DeclaresLocalBackend(directory),
-		Backend: backend, InitOptions: initOptions, PlanOptions: module.PlanOptions, ApplyOptions: operationOptions,
-		ImportState: module.ImportState && operation == "apply",
+		Directory:    directory,
+		State:        files.State,
+		LocalBackend: files.State != "" && terraform.DeclaresLocalBackend(directory),
+		Backend:      backend,
+		InitOptions:  initOptions,
+		PlanOptions:  module.PlanOptions,
+		ApplyOptions: operationOptions,
+		ImportState:  module.ImportState && operation == "apply",
 	}
 
 	var options []string
@@ -100,7 +108,10 @@ func TerraformNotes(config project.Effective, alias string) []string {
 	return module.Files(config.Directory, alias).Notes
 }
 
-func helmRelease(config project.Effective, alias string) (helm.Release, project.HelmRelease, error) {
+func helmRelease(
+	config project.Effective,
+	alias string,
+) (helm.Release, project.HelmRelease, error) {
 	// The release comes first: without it, the cluster settings do not
 	// matter.
 	target, ok := config.Deployments.Helm[alias]
@@ -112,14 +123,26 @@ func helmRelease(config project.Effective, alias string) (helm.Release, project.
 			configured = " (configured: " + strings.Join(names, ", ") + ")"
 		}
 
-		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure Helm release %q in %s%s", alias, config.Path, configured)
+		return helm.Release{}, project.HelmRelease{}, fmt.Errorf(
+			"configure Helm release %q in %s%s",
+			alias,
+			config.Path,
+			configured,
+		)
 	}
 
 	if config.Kubernetes == nil {
-		return helm.Release{}, project.HelmRelease{}, fmt.Errorf("configure kubernetes.context and kubernetes.namespace in %s", config.Path)
+		return helm.Release{}, project.HelmRelease{}, fmt.Errorf(
+			"configure kubernetes.context and kubernetes.namespace in %s",
+			config.Path,
+		)
 	}
 
-	release := helm.Release{Context: config.Kubernetes.Context, Namespace: config.Kubernetes.Namespace, Directory: config.Directory}
+	release := helm.Release{
+		Context:   config.Kubernetes.Context,
+		Namespace: config.Kubernetes.Namespace,
+		Directory: config.Directory,
+	}
 
 	return release, target, nil
 }
@@ -152,7 +175,12 @@ func HelmRollback(config project.Effective, alias, revision string) ([]process.C
 
 // HelmUpgrade installs or upgrades the release. A dry run renders the
 // release on the client.
-func HelmUpgrade(config project.Effective, alias string, dryRun bool, imageTag string) ([]process.Command, error) {
+func HelmUpgrade(
+	config project.Effective,
+	alias string,
+	dryRun bool,
+	imageTag string,
+) ([]process.Command, error) {
 	release, target, err := helmRelease(config, alias)
 
 	if err != nil {
@@ -239,18 +267,31 @@ type WorkflowOptions struct {
 }
 
 // Workflow resolves every provider step before execution begins.
-func Workflow(config project.Effective, name string, dryRun bool, imageTag string) (WorkflowPlan, error) {
+func Workflow(
+	config project.Effective,
+	name string,
+	dryRun bool,
+	imageTag string,
+) (WorkflowPlan, error) {
 	return WorkflowWith(config, name, WorkflowOptions{DryRun: dryRun, ImageTag: imageTag})
 }
 
 // WorkflowWith is Workflow with options. A dry run leaves out the compose
 // up steps, which have no preview.
-func WorkflowWith(config project.Effective, name string, options WorkflowOptions) (WorkflowPlan, error) {
+func WorkflowWith(
+	config project.Effective,
+	name string,
+	options WorkflowOptions,
+) (WorkflowPlan, error) {
 	dryRun, imageTag := options.DryRun, options.ImageTag
 	workflow, ok := config.Deployments.Workflows[name]
 
 	if !ok {
-		return WorkflowPlan{}, fmt.Errorf("configure deployment workflow %q in %s", name, config.Path)
+		return WorkflowPlan{}, fmt.Errorf(
+			"configure deployment workflow %q in %s",
+			name,
+			config.Path,
+		)
 	}
 
 	var plan WorkflowPlan
@@ -258,11 +299,15 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 	bound := false
 
 	for i, step := range workflow {
-		destructive := step.Action == "destroy" || step.Action == "uninstall" || step.Compose == "down"
+		destructive := step.Action == "destroy" || step.Action == "uninstall" ||
+			step.Compose == "down"
 		plan.Destructive = plan.Destructive || destructive
 
 		if dryRun && destructive {
-			return WorkflowPlan{}, fmt.Errorf("use --plan to preview workflow %q with a teardown step", name)
+			return WorkflowPlan{}, fmt.Errorf(
+				"use --plan to preview workflow %q with a teardown step",
+				name,
+			)
 		}
 
 		var steps []process.Command
@@ -285,7 +330,9 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 				action = "plan"
 			}
 
-			bound = bound || action != "output" && config.Deployments.Terraform[step.Terraform].ImageTagVariable != ""
+			bound = bound ||
+				action != "output" &&
+					config.Deployments.Terraform[step.Terraform].ImageTagVariable != ""
 			steps, err = Terraform(config, step.Terraform, action, imageTag)
 
 			for _, note := range TerraformNotes(config, step.Terraform) {
@@ -301,7 +348,8 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 			steps, err = helmWorkflowStep(config, step.Helm, step.Action)
 		case step.Compose != "":
 			action = step.Compose
-			bound = bound || action == "up" && config.Compose != nil && config.Compose.ImageTagVariable != ""
+			bound = bound ||
+				action == "up" && config.Compose != nil && config.Compose.ImageTagVariable != ""
 
 			// Compose has no preview of up that changes nothing on the
 			// server, such as the secrets.
@@ -312,7 +360,13 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 
 			var checks ComposePreflight
 
-			steps, inputs, checks, err = ComposeStep(config, action, step.Services, imageTag, options.Compose)
+			steps, inputs, checks, err = ComposeStep(
+				config,
+				action,
+				step.Services,
+				imageTag,
+				options.Compose,
+			)
 			preflight = &checks
 		}
 
@@ -321,13 +375,21 @@ func WorkflowWith(config project.Effective, name string, options WorkflowOptions
 		}
 
 		plan.Steps = append(plan.Steps, WorkflowStep{
-			Commands: steps, Secrets: inputs, Task: step.Task, Terraform: step.Terraform, Helm: step.Helm,
-			Compose: step.Compose != "", Action: action, Preflight: preflight,
+			Commands:  steps,
+			Secrets:   inputs,
+			Task:      step.Task,
+			Terraform: step.Terraform,
+			Helm:      step.Helm,
+			Compose:   step.Compose != "",
+			Action:    action,
+			Preflight: preflight,
 		})
 	}
 
 	if imageTag != "" && !bound {
-		return WorkflowPlan{}, errors.New("configure imageTagVariable or imageTagValue on a deployment step to pass an image tag")
+		return WorkflowPlan{}, errors.New(
+			"configure imageTagVariable or imageTagValue on a deployment step to pass an image tag",
+		)
 	}
 
 	return plan, nil
@@ -392,12 +454,19 @@ func ImageBake(config project.Effective, alias, imageTag string) (process.Comman
 	}
 
 	if !ValidImageTag(imageTag) {
-		return process.Command{}, fmt.Errorf("invalid image tag %q: use letters, digits, '_', '.' and '-', at most 128 characters", imageTag)
+		return process.Command{}, fmt.Errorf(
+			"invalid image tag %q: use letters, digits, '_', '.' and '-', at most 128 characters",
+			imageTag,
+		)
 	}
 
 	if target.ImageTagVariable == "" {
-		return process.Command{}, fmt.Errorf("set images.%s.imageTagVariable to the variable of %s that holds the tag, such as TAG, "+
-			"to pass --image-tag", alias, target.BakeFile)
+		return process.Command{}, fmt.Errorf(
+			"set images.%s.imageTagVariable to the variable of %s that holds the tag, such as TAG, "+
+				"to pass --image-tag",
+			alias,
+			target.BakeFile,
+		)
 	}
 
 	declared, err := image.BakeDeclares(file, target.ImageTagVariable)
@@ -407,9 +476,14 @@ func ImageBake(config project.Effective, alias, imageTag string) (process.Comman
 	}
 
 	if !declared {
-		return process.Command{}, fmt.Errorf("%s does not declare variable %s, so Docker Bake would ignore --image-tag; "+
-			"add variable \"%s\" {} to it, or change images.%s.imageTagVariable", target.BakeFile, target.ImageTagVariable,
-			target.ImageTagVariable, alias)
+		return process.Command{}, fmt.Errorf(
+			"%s does not declare variable %s, so Docker Bake would ignore --image-tag; "+
+				"add variable \"%s\" {} to it, or change images.%s.imageTagVariable",
+			target.BakeFile,
+			target.ImageTagVariable,
+			target.ImageTagVariable,
+			alias,
+		)
 	}
 
 	step.Environment = append(step.Environment, target.ImageTagVariable+"="+imageTag)

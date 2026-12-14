@@ -29,10 +29,19 @@ func storeCalls(runner *processtest.Runner) (operations, inputs []string) {
 func TestPluginStoreGeneratesAndRemovesSecrets(t *testing.T) {
 	// local keeps the secret in a file, so that destroy of dev deletes it
 	// from the store, which no other environment shares.
-	config := strings.Replace(pluginConfig, "      store: files\n", "      store: files\n    generate: {type: string, length: 16}\n", 1) +
+	config := strings.Replace(
+		pluginConfig,
+		"      store: files\n",
+		"      store: files\n    generate: {type: string, length: 16}\n",
+		1,
+	) +
 		"  lifecycle:\n    destroy: app\n"
-	config = strings.Replace(config, "environments:\n  dev: {}\n",
-		"environments:\n  dev: {}\n  local:\n    secrets:\n      api.key: {plugin: null, file: {path: secrets/api.key}}\n", 1)
+	config = strings.Replace(
+		config,
+		"environments:\n  dev: {}\n",
+		"environments:\n  dev: {}\n  local:\n    secrets:\n      api.key: {plugin: null, file: {path: secrets/api.key}}\n",
+		1,
+	)
 
 	runner := &processtest.Runner{}
 	out := invokePluginsWith(t, runner, config, func(directory string) {
@@ -82,8 +91,13 @@ func TestPluginStoreGeneratesAndRemovesSecrets(t *testing.T) {
 func TestBeforeHooksRunAfterTheRefusals(t *testing.T) {
 	t.Setenv("TAITO_TEST_PASSWORD", "pw")
 
-	config := strings.Replace(pluginConfig, "deployments:\n", "databases:\n  app:\n    dialect: postgres\n    host: db\n    name: demo\n"+
-		"    user: demo\n    passwordEnv: TAITO_TEST_PASSWORD\n    masterUser: postgres\n    masterPasswordEnv: TAITO_TEST_PASSWORD\ndeployments:\n", 1)
+	config := strings.Replace(
+		pluginConfig,
+		"deployments:\n",
+		"databases:\n  app:\n    dialect: postgres\n    host: db\n    name: demo\n"+
+			"    user: demo\n    passwordEnv: TAITO_TEST_PASSWORD\n    masterUser: postgres\n    masterPasswordEnv: TAITO_TEST_PASSWORD\ndeployments:\n",
+		1,
+	)
 	hooked := func(directory string) {
 		manifest := directory + "/plugin/taito-plugin.yaml"
 		data, err := os.ReadFile(manifest)
@@ -92,7 +106,10 @@ func TestBeforeHooksRunAfterTheRefusals(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := os.WriteFile(manifest, []byte(strings.ReplaceAll(string(data), "commands: [deploy, fixture hello]", "commands: [database drop]")), 0o600); err != nil {
+		changed := strings.ReplaceAll(
+			string(data), "commands: [deploy, fixture hello]", "commands: [database drop]")
+
+		if err := os.WriteFile(manifest, []byte(changed), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -100,14 +117,30 @@ func TestBeforeHooksRunAfterTheRefusals(t *testing.T) {
 	// Without --yes and without a terminal, drop refuses: no hook runs.
 	runner := &processtest.Runner{}
 
-	if out := invokePluginsWith(t, runner, config, hooked, "database", "drop", "--env", "dev", "app"); out.err == nil || len(runner.Calls) > 0 {
+	if out := invokePluginsWith(
+		t, runner, config, hooked, "database", "drop", "--env", "dev", "app",
+	); out.err == nil || len(runner.Calls) > 0 {
 		t.Errorf("database drop without --yes: %v, ran %v", out.err, programs(runner))
 	}
 
 	runner = &processtest.Runner{}
-	out := invokePluginsWith(t, runner, config, hooked, "database", "drop", "--env", "dev", "--yes", "app")
+	out := invokePluginsWith(
+		t,
+		runner,
+		config,
+		hooked,
+		"database",
+		"drop",
+		"--env",
+		"dev",
+		"--yes",
+		"app",
+	)
 
-	if got := programs(runner); out.err != nil || len(got) < 3 || got[0] != "hook before" || got[len(got)-1] != "hook after" {
+	got := programs(runner)
+
+	if out.err != nil || len(got) < 3 || got[0] != "hook before" ||
+		got[len(got)-1] != "hook after" {
 		t.Errorf("database drop --yes: %v, ran %v\n%s", out.err, got, out.stderr)
 	}
 }
@@ -142,7 +175,13 @@ func TestPluginStepsInADeployToAComposeServer(t *testing.T) {
 	t.Setenv("TAITO_CONTEXT", "")
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 
 	if err := run(t.Context(), app, []string{"deploy", "--env", "prod", "app"}); err != nil {
 		t.Fatalf("deploy: %v\n%s", err, stderr.String())
@@ -156,11 +195,14 @@ func TestPluginStepsInADeployToAComposeServer(t *testing.T) {
 		got = append(got, filepath.Base(call.Arguments[0])+" "+call.Arguments[1])
 	}
 
-	if len(got) != 5 || got[0] != "step before" || !strings.HasPrefix(got[1], "ssh ") || got[4] != "step after" {
+	if len(got) != 5 || got[0] != "step before" || !strings.HasPrefix(got[1], "ssh ") ||
+		got[4] != "step after" {
 		t.Fatalf("ran %q", got)
 	}
 
-	if commands.Inputs[1] != string(compose.SecretStream([][]byte{[]byte(apiKeyValue), []byte(dbPasswordValue)})) {
+	if commands.Inputs[1] != string(
+		compose.SecretStream([][]byte{[]byte(apiKeyValue), []byte(dbPasswordValue)}),
+	) {
 		t.Errorf("the copy did not get the secrets on stdin: %v", commands.Inputs)
 	}
 

@@ -14,8 +14,13 @@ import (
 
 func inlineBuild(runner process.Runner) InlineBuild {
 	return InlineBuild{
-		Context: ".", Dockerfile: "Dockerfile", BuilderCache: "registry/app-builder:dev", PullCache: true,
-		BuilderTags: []string{"app-builder"}, RuntimeTags: []string{"app"}, Runner: runner,
+		Context:      ".",
+		Dockerfile:   "Dockerfile",
+		BuilderCache: "registry/app-builder:dev",
+		PullCache:    true,
+		BuilderTags:  []string{"app-builder"},
+		RuntimeTags:  []string{"app"},
+		Runner:       runner,
 	}
 }
 
@@ -27,7 +32,8 @@ func TestInlineBuildToleratesAMissingCacheImage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if lines := runner.Lines(); len(lines) != 3 || !strings.HasPrefix(lines[2], "docker buildx build --load") {
+	if lines := runner.Lines(); len(lines) != 3 ||
+		!strings.HasPrefix(lines[2], "docker buildx build --load") {
 		t.Fatalf("ran %q", lines)
 	}
 }
@@ -51,7 +57,11 @@ func (runner *interruptingRunner) Run(context.Context, process.Command, process.
 	return process.Interrupted{Signal: syscall.SIGINT}
 }
 
-func (runner *interruptingRunner) Output(context.Context, process.Command, io.Writer) ([]byte, error) {
+func (runner *interruptingRunner) Output(
+	context.Context,
+	process.Command,
+	io.Writer,
+) ([]byte, error) {
 	runner.calls++
 	return nil, process.Interrupted{Signal: syscall.SIGINT}
 }

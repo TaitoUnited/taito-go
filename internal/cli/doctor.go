@@ -129,7 +129,10 @@ var installHints = map[string]struct{ brew, page string }{
 	"psql":            {"brew install libpq", "https://www.postgresql.org/download/"},
 	"sqitch":          {"", "https://sqitch.org/download/"},
 	"ssh":             {"", "https://www.openssh.com/portable.html"},
-	"terraform":       {"brew install hashicorp/tap/terraform", "https://developer.hashicorp.com/terraform/install"},
+	"terraform": {
+		"brew install hashicorp/tap/terraform",
+		"https://developer.hashicorp.com/terraform/install",
+	},
 }
 
 // installHint returns how to install a tool on a platform, or "".
@@ -215,7 +218,8 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 			report.ToolsError = err.Error()
 			inImage.problem = "no tools image is set"
 		} else {
-			if choice, err := app.chooseToolsImage(); err == nil && choice.Image == report.ToolsImage {
+			if choice, err := app.chooseToolsImage(); err == nil &&
+				choice.Image == report.ToolsImage {
 				report.ToolsImageSource, report.ToolsVariant, report.ToolsVariantReason = choice.Source, choice.Variant, choice.Reason
 			}
 
@@ -235,7 +239,10 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 	}
 
 	for _, name := range tools {
-		report.Tools = append(report.Tools, app.checkTool(ctx, name, required[name], strict, inImage))
+		report.Tools = append(
+			report.Tools,
+			app.checkTool(ctx, name, required[name], strict, inImage),
+		)
 	}
 
 	bats := app.checkTool(ctx, "bats", "", strict, inImage)
@@ -317,11 +324,17 @@ func (report *doctorReport) inspectExtensions(legacy []*project.LegacyConfig, ma
 	sources := settingSources(report.ProjectConfig, home, report.NativeConfig, legacy)
 	report.Extensions = enabledExtensions(sources, home, projectDir)
 
-	if report.ExtensionSteps, err = checkAnchors(sources, report.Extensions, manifests); err != nil {
+	if report.ExtensionSteps, err = checkAnchors(
+		sources,
+		report.Extensions,
+		manifests,
+	); err != nil {
 		report.ExtensionError = err.Error()
 	}
 
-	report.ExtensionSteps = append(report.ExtensionSteps, steplessPlugins(sources, report.Extensions)...)
+	report.ExtensionSteps = append(
+		report.ExtensionSteps,
+		steplessPlugins(sources, report.Extensions)...)
 }
 
 // checkGoPlugins adds the problems of the plugins of taito.yaml with the Go
@@ -341,11 +354,17 @@ func (report *doctorReport) checkGoPlugins(app *App) {
 	}
 
 	for _, message := range problems.errors {
-		report.ExtensionSteps = append(report.ExtensionSteps, bridge.AnchorProblem{Step: -1, Error: true, Message: message})
+		report.ExtensionSteps = append(
+			report.ExtensionSteps,
+			bridge.AnchorProblem{Step: -1, Error: true, Message: message},
+		)
 	}
 
 	for _, message := range problems.warnings {
-		report.ExtensionSteps = append(report.ExtensionSteps, bridge.AnchorProblem{Step: -1, Message: message})
+		report.ExtensionSteps = append(
+			report.ExtensionSteps,
+			bridge.AnchorProblem{Step: -1, Message: message},
+		)
 	}
 }
 
@@ -374,7 +393,11 @@ func executable(name string) string {
 // inspect checks that Docker has the image, without pulling it, and which
 // of tools the image has, with one container. It returns the problem of
 // the image, or "".
-func (images *imageTools) inspect(ctx context.Context, docker process.Runner, tools []string) string {
+func (images *imageTools) inspect(
+	ctx context.Context,
+	docker process.Runner,
+	tools []string,
+) string {
 	present, err := toolsImagePresent(ctx, docker, images.image)
 
 	switch {
@@ -385,15 +408,24 @@ func (images *imageTools) inspect(ctx context.Context, docker process.Runner, to
 	case !present:
 		images.problem = "the tools image is not on this computer"
 
-		return fmt.Sprintf("tools image %q is not on this computer: the first command that runs a tool pulls it, or run "+
-			"\"docker pull %s\" now; to use another image, set %s or tools.image, or %s=%s to use the tools on PATH",
-			images.image, images.image, toolsImageVariable, toolsModeVariable, toolsOnHost)
+		return fmt.Sprintf(
+			"tools image %q is not on this computer: the first command that runs a tool pulls it, or run "+
+				"\"docker pull %s\" now; to use another image, set %s or tools.image, or %s=%s to use the tools on PATH",
+			images.image,
+			images.image,
+			toolsImageVariable,
+			toolsModeVariable,
+			toolsOnHost,
+		)
 	}
 
 	var programs []string
 
 	for _, name := range tools {
-		if program := executable(name); process.ContainerTool(program) && !slices.Contains(programs, program) {
+		if program := executable(
+			name,
+		); process.ContainerTool(program) &&
+			!slices.Contains(programs, program) {
 			programs = append(programs, program)
 		}
 	}
@@ -404,8 +436,21 @@ func (images *imageTools) inspect(ctx context.Context, docker process.Runner, to
 		return ""
 	}
 
-	check := process.New("", slices.Concat([]string{"docker", "run", "--rm", "--pull", "never", "--entrypoint", "sh", images.image, "-c",
-		`for tool; do command -v "$tool" > /dev/null && echo "$tool"; done; true`, "sh"}, programs)...)
+	check := process.New(
+		"",
+		slices.Concat([]string{
+			"docker",
+			"run",
+			"--rm",
+			"--pull",
+			"never",
+			"--entrypoint",
+			"sh",
+			images.image,
+			"-c",
+			`for tool; do command -v "$tool" > /dev/null && echo "$tool"; done; true`,
+			"sh",
+		}, programs)...)
 	check.Label = "tools image contents check"
 	output, err := docker.Output(ctx, check, nil)
 
@@ -426,7 +471,12 @@ func (images *imageTools) inspect(ctx context.Context, docker process.Runner, to
 // checkTool looks a tool up on PATH, or in the tools image of inImage
 // when the tool runs there. With version it also runs the tool to read its
 // version, and compares it with the required one, if any.
-func (app *App) checkTool(ctx context.Context, name, required string, version bool, inImage *imageTools) toolCheck {
+func (app *App) checkTool(
+	ctx context.Context,
+	name, required string,
+	version bool,
+	inImage *imageTools,
+) toolCheck {
 	check, known := versionChecks[name]
 	executable := name
 
@@ -462,7 +512,8 @@ func (app *App) checkTool(ctx context.Context, name, required string, version bo
 		return tool
 	}
 
-	output, err := process.Use(app.Runner).Output(ctx, process.New("", append([]string{executable}, check.args...)...), nil)
+	output, err := process.Use(app.Runner).
+		Output(ctx, process.New("", append([]string{executable}, check.args...)...), nil)
 
 	if err != nil {
 		tool.Problem = "version check failed: " + strings.TrimSpace(process.Stderr(err))
@@ -637,12 +688,21 @@ func (report doctorReport) writeText(out io.Writer) error {
 	blocks := []ui.Block{general}
 
 	if len(report.Tools) > 0 {
-		tools := &ui.Table{Border: true, Header: []string{"", "Tool", "Location", "Version", "Notes"}}
+		tools := &ui.Table{
+			Border: true,
+			Header: []string{"", "Tool", "Location", "Version", "Notes"},
+		}
 		wrong := 0
 
 		for _, tool := range report.Tools {
 			tone := tool.tone()
-			tools.Row(tone.Mark(), tool.Name, tone.Render(tool.location()), tool.Version, tone.Render(tool.notes()))
+			tools.Row(
+				tone.Mark(),
+				tool.Name,
+				tone.Render(tool.location()),
+				tool.Version,
+				tone.Render(tool.notes()),
+			)
 
 			if tone == ui.Bad {
 				wrong++
@@ -672,7 +732,10 @@ func toolsStatus(wrong int) ui.Status {
 	case 1:
 		return ui.Status{Tone: ui.Bad, Text: "1 tool that the project needs is missing or wrong"}
 	default:
-		return ui.Status{Tone: ui.Bad, Text: fmt.Sprintf("%d tools that the project needs are missing or wrong", wrong)}
+		return ui.Status{
+			Tone: ui.Bad,
+			Text: fmt.Sprintf("%d tools that the project needs are missing or wrong", wrong),
+		}
 	}
 }
 
@@ -710,7 +773,10 @@ func (report doctorReport) general(text *ui.Fields) {
 	case report.ToolsError != "":
 		text.Toned(ui.Bad, "Tools", "container: "+report.ToolsError)
 	case report.ToolsMode == "container":
-		text.Add("Tools", fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork))
+		text.Add(
+			"Tools",
+			fmt.Sprintf("container (image %s, %s network)", report.ToolsImage, report.ToolsNetwork),
+		)
 
 		switch {
 		case report.ToolsVariant != "":

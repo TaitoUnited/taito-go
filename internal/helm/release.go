@@ -40,11 +40,19 @@ func (release Release) scoped() process.Tool {
 }
 
 // releaseArgs is the number of arguments of the release operations.
-var releaseArgs = map[string]int{"history": 1, "list": 0, "rollback": 2, "status": 1, "uninstall": 1}
+var releaseArgs = map[string]int{
+	"history":   1,
+	"list":      0,
+	"rollback":  2,
+	"status":    1,
+	"uninstall": 1,
+}
 
 func (release Release) Commands(operation string, args []string) ([]process.Command, error) {
 	if release.Context == "" || release.Namespace == "" {
-		return nil, errors.New("configure a Kubernetes context and namespace for Helm release commands")
+		return nil, errors.New(
+			"configure a Kubernetes context and namespace for Helm release commands",
+		)
 	}
 
 	if wantArgs, ok := releaseArgs[operation]; ok {
@@ -52,7 +60,9 @@ func (release Release) Commands(operation string, args []string) ([]process.Comm
 			return nil, fmt.Errorf("invalid Helm %s arguments", operation)
 		}
 
-		return []process.Command{release.scoped().Command(append([]string{operation}, args...)...)}, nil
+		return []process.Command{
+			release.scoped().Command(append([]string{operation}, args...)...),
+		}, nil
 	}
 
 	if operation != "upgrade" {
@@ -64,7 +74,10 @@ func (release Release) Commands(operation string, args []string) ([]process.Comm
 	}
 
 	chart := args[len(args)-1]
-	dryRun := slices.ContainsFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "--dry-run") })
+	dryRun := slices.ContainsFunc(
+		args,
+		func(arg string) bool { return strings.HasPrefix(arg, "--dry-run") },
+	)
 	commands, err := release.dependencies(chart, dryRun)
 
 	if err != nil {

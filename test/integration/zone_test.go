@@ -65,13 +65,16 @@ deployments:
 	t.Run("plan", func(t *testing.T) {
 		out := p.ok("", "zone", "apply", "--plan")
 
-		if !strings.Contains(out, "# Environment    zone") || !strings.Contains(out, "terraform apply -auto-approve") {
+		if !strings.Contains(out, "# Environment    zone") ||
+			!strings.Contains(out, "terraform apply -auto-approve") {
 			t.Fatalf("plan: %s", out)
 		}
 	})
 
 	t.Run("--env is refused", func(t *testing.T) {
-		if out := p.taito("", "zone", "apply", "--env", "local"); out.code != 2 || !strings.Contains(out.stderr, "a zone has no environments") {
+		out := p.taito("", "zone", "apply", "--env", "local")
+
+		if out.code != 2 || !strings.Contains(out.stderr, "a zone has no environments") {
 			t.Fatalf("exit status %d: %s", out.code, out.stderr)
 		}
 	})
@@ -85,14 +88,18 @@ deployments:
 	})
 
 	t.Run("status", func(t *testing.T) {
-		if out := p.ok("", "zone", "status"); !strings.Contains(out, `cluster = "acme-dev-cluster"`) {
+		out := p.ok("", "zone", "status")
+
+		if !strings.Contains(out, `cluster = "acme-dev-cluster"`) {
 			t.Fatalf("status: %s", out)
 		}
 	})
 
 	t.Run("destroy", func(t *testing.T) {
 		// Without a terminal, destroying a zone needs --yes.
-		if out := p.taito("", "zone", "destroy"); out.code != 2 || !strings.Contains(out.stderr, "--yes") {
+		out := p.taito("", "zone", "destroy")
+
+		if out.code != 2 || !strings.Contains(out.stderr, "--yes") {
 			t.Fatalf("destroy without --yes: exit status %d: %s", out.code, out.stderr)
 		}
 

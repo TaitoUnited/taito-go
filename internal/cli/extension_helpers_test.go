@@ -19,7 +19,13 @@ func fakeStep(t *testing.T, context string) string {
 	t.Helper()
 
 	directory := t.TempDir()
-	contextFile, outputFile := filepath.Join(directory, "context.json"), filepath.Join(directory, "output.jsonl")
+	contextFile, outputFile := filepath.Join(
+		directory,
+		"context.json",
+	), filepath.Join(
+		directory,
+		"output.jsonl",
+	)
 	writeFile(t, contextFile, context)
 	writeFile(t, outputFile, "")
 	t.Setenv(ext.ContextVariable, contextFile)
@@ -35,7 +41,13 @@ func invokeWithInput(t *testing.T, stdin string, args ...string) result {
 	var stdout, stderr bytes.Buffer
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(stdin), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: t.TempDir()}
+	app := &App{
+		Stdin:  strings.NewReader(stdin),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    t.TempDir(),
+	}
 	err := run(t.Context(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -51,18 +63,24 @@ const helperContext = `{"protocol":1,"command":"db-connect","target":"report",
 func TestExtSecretHelpers(t *testing.T) {
 	t.Setenv(ext.ContextVariable, "")
 
-	if got := invoke(t, "", "ext", "secret", "get", "db.password"); got.err == nil || !strings.Contains(got.err.Error(), "run the step from Taito") {
+	got := invoke(t, "", "ext", "secret", "get", "db.password")
+
+	if got.err == nil || !strings.Contains(got.err.Error(), "run the step from Taito") {
 		t.Fatalf("get outside a step: %v", got.err)
 	}
 
 	output := fakeStep(t, helperContext)
 	t.Setenv("TEST_DB_PASSWORD", "s3 'cret")
 
-	if got := invoke(t, "", "ext", "secret", "get", "db.password"); got.err != nil || got.stdout != "s3 'cret\n" {
+	if got := invoke(
+		t, "", "ext", "secret", "get", "db.password",
+	); got.err != nil || got.stdout != "s3 'cret\n" {
 		t.Fatalf("get %q, %v", got.stdout, got.err)
 	}
 
-	if got := invoke(t, "", "ext", "secret", "get", "api.key"); got.err == nil || !strings.Contains(got.err.Error(), "secretEnv") {
+	if got := invoke(
+		t, "", "ext", "secret", "get", "api.key",
+	); got.err == nil || !strings.Contains(got.err.Error(), "secretEnv") {
 		t.Fatalf("get without secretEnv: %v", got.err)
 	}
 
@@ -73,25 +91,37 @@ func TestExtSecretHelpers(t *testing.T) {
 		t.Fatalf("get an empty secret %q, %v", got.stdout, got.err)
 	}
 
-	if got := invoke(t, "", "ext", "secret", "get", "not.fetched"); !errors.Is(got.err, ext.ErrSecretNotFetched) || got.stdout != "" {
+	if got := invoke(
+		t, "", "ext", "secret", "get", "not.fetched",
+	); !errors.Is(got.err, ext.ErrSecretNotFetched) || got.stdout != "" {
 		t.Fatalf("get a secret that was not fetched %q, %v", got.stdout, got.err)
 	}
 
-	if got := invokeWithInput(t, "x", "ext", "secret", "set", "other"); !errors.Is(got.err, ext.ErrSecret) {
+	if got := invokeWithInput(
+		t, "x", "ext", "secret", "set", "other",
+	); !errors.Is(got.err, ext.ErrSecret) {
 		t.Fatalf("set an unknown secret: %v", got.err)
 	}
 
-	if got := invokeWithInput(t, "generated\n", "ext", "secret", "set", "api.key"); got.err != nil || got.stdout != "" {
+	if got := invokeWithInput(
+		t, "generated\n", "ext", "secret", "set", "api.key",
+	); got.err != nil || got.stdout != "" {
 		t.Fatalf("set %q, %v", got.stdout, got.err)
 	}
 
-	if data, _ := os.ReadFile(output); string(data) != `{"type":"secret","name":"api.key","value":"generated"}`+"\n" {
+	if data, _ := os.ReadFile(
+		output,
+	); string(
+		data,
+	) != `{"type":"secret","name":"api.key","value":"generated"}`+"\n" {
 		t.Fatalf("output %q", data)
 	}
 
 	t.Setenv(ext.OutputVariable, "")
 
-	if got := invokeWithInput(t, "x", "ext", "secret", "set", "api.key"); got.err == nil || !strings.Contains(got.err.Error(), ext.OutputVariable) {
+	if got := invokeWithInput(
+		t, "x", "ext", "secret", "set", "api.key",
+	); got.err == nil || !strings.Contains(got.err.Error(), ext.OutputVariable) {
 		t.Fatalf("set without an output file: %v", got.err)
 	}
 }
@@ -110,7 +140,8 @@ func TestExtDatabaseEnv(t *testing.T) {
 
 	got = invoke(t, "", "ext", "database", "env", "database", "-o", "json")
 
-	if got.err != nil || got.stdout != `{"schemaVersion":1,"target":"database","type":"pg","name":"main","host":"127.0.0.1","port":"5001","user":"main_app","passwordSecret":"main-db-app.password","username":"main_app"}`+"\n" {
+	if got.err != nil ||
+		got.stdout != `{"schemaVersion":1,"target":"database","type":"pg","name":"main","host":"127.0.0.1","port":"5001","user":"main_app","passwordSecret":"main-db-app.password","username":"main_app"}`+"\n" {
 		t.Fatalf("json %q, %v", got.stdout, got.err)
 	}
 
@@ -126,19 +157,29 @@ func TestExtDatabaseEnv(t *testing.T) {
 
 	got = invoke(t, "", "ext", "database", "env", "--role", "manager", "-o", "json")
 
-	if got.err != nil || !strings.Contains(got.stdout, `"managerUser":"rep","managerPasswordSecret":"rep-db-mgr.password","username":"rep"}`) {
+	if got.err != nil ||
+		!strings.Contains(
+			got.stdout,
+			`"managerUser":"rep","managerPasswordSecret":"rep-db-mgr.password","username":"rep"}`,
+		) {
 		t.Fatalf("manager json %q, %v", got.stdout, got.err)
 	}
 
-	if got := invoke(t, "", "ext", "database", "env", "database", "--role", "manager", "--password"); !errors.Is(got.err, ext.ErrSecret) {
+	if got := invoke(
+		t, "", "ext", "database", "env", "database", "--role", "manager", "--password",
+	); !errors.Is(got.err, ext.ErrSecret) {
 		t.Fatalf("manager password without a secret: %v", got.err)
 	}
 
-	if got := invoke(t, "", "ext", "database", "env", "--role", "viewer"); got.err == nil || !strings.Contains(got.err.Error(), "--role") {
+	if got := invoke(
+		t, "", "ext", "database", "env", "--role", "viewer",
+	); got.err == nil || !strings.Contains(got.err.Error(), "--role") {
 		t.Fatalf("unknown role: %v", got.err)
 	}
 
-	if got := invoke(t, "", "ext", "database", "env", "database", "--password"); !errors.Is(got.err, ext.ErrSecret) {
+	if got := invoke(
+		t, "", "ext", "database", "env", "database", "--password",
+	); !errors.Is(got.err, ext.ErrSecret) {
 		t.Fatalf("password of an undeclared secret: %v", got.err)
 	}
 
@@ -158,7 +199,9 @@ func TestExtRunOnHost(t *testing.T) {
 	t.Setenv("taito_run_fg", foreground)
 	t.Setenv("taito_run", background)
 
-	if got := invoke(t, "", "ext", "run-on-host", "echo", "a b", "--flag"); got.err != nil || len(got.runner.Calls) != 0 {
+	got := invoke(t, "", "ext", "run-on-host", "echo", "a b", "--flag")
+
+	if got.err != nil || len(got.runner.Calls) != 0 {
 		t.Fatalf("foreground %v, calls %v", got.err, got.runner.Calls)
 	}
 
@@ -166,7 +209,9 @@ func TestExtRunOnHost(t *testing.T) {
 		t.Fatal(got.err)
 	}
 
-	if got := invoke(t, "", "ext", "run-on-host", "--background", "notify", "it's\ndone\\"); got.err != nil {
+	if got := invoke(
+		t, "", "ext", "run-on-host", "--background", "notify", "it's\ndone\\",
+	); got.err != nil {
 		t.Fatal(got.err)
 	}
 
@@ -186,7 +231,10 @@ func TestExtRunOnHost(t *testing.T) {
 		t.Setenv(name, value)
 	}
 
-	if got := invoke(t, "", "ext", "run-on-host", "--background", "docker", "ps"); got.err != nil || len(got.runner.Calls) != 1 ||
+	if got := invoke(
+		t, "", "ext", "run-on-host", "--background", "docker", "ps",
+	); got.err != nil ||
+		len(got.runner.Calls) != 1 ||
 		!slices.Equal(got.runner.Calls[0].Arguments[:3], []string{"ssh", "-t", "app.example"}) {
 		t.Fatalf("remote %v, calls %v", got.err, got.runner.Calls)
 	}
@@ -203,7 +251,8 @@ func TestExtRunOnHost(t *testing.T) {
 
 		got := invoke(t, "", "ext", "run-on-host", "echo", "a b")
 
-		if got.err != nil || len(got.runner.Calls) != 1 || !slices.Equal(got.runner.Calls[0].Arguments, []string{"echo", "a b"}) {
+		if got.err != nil || len(got.runner.Calls) != 1 ||
+			!slices.Equal(got.runner.Calls[0].Arguments, []string{"echo", "a b"}) {
 			t.Fatalf("%s=%s: %v, calls %v", env[0], env[1], got.err, got.runner.Calls)
 		}
 	}

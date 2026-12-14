@@ -15,7 +15,15 @@ import (
 )
 
 // fixture is the manifest of the fixture plugin of the end-to-end tests.
-var fixture = filepath.Join("..", "..", "test", "testdata", "plugins", "fixture", extension.ManifestName)
+var fixture = filepath.Join(
+	"..",
+	"..",
+	"test",
+	"testdata",
+	"plugins",
+	"fixture",
+	extension.ManifestName,
+)
 
 func loadFixture(t *testing.T) []Plugin {
 	t.Helper()
@@ -46,18 +54,26 @@ func TestHooksStepsAndCommands(t *testing.T) {
 
 	before, after, services := Hooks(plugins, "deploy", "dev")
 
-	if !slices.Equal(names(before), []string{"hook.hook"}) || !slices.Equal(names(after), []string{"hook.hook"}) || services != nil {
+	if !slices.Equal(names(before), []string{"hook.hook"}) ||
+		!slices.Equal(names(after), []string{"hook.hook"}) ||
+		services != nil {
 		t.Errorf("deploy hooks: %v, %v, %v", names(before), names(after), names(services))
 	}
 
 	// Hooks name Go commands strictly: env apply is the 1.x name.
-	if before, after, _ := Hooks(plugins, "environment apply", "dev"); before != nil || after != nil {
+	if before, after, _ := Hooks(
+		plugins,
+		"environment apply",
+		"dev",
+	); before != nil ||
+		after != nil {
 		t.Errorf("environment apply hooks: %v, %v", names(before), names(after))
 	}
 
 	steps := Steps(plugins, "deploy", "dev")
 
-	if !slices.Equal(names(steps), []string{"fixture.notify", "fixture.last"}) || steps[0].After != "task.build" {
+	if !slices.Equal(names(steps), []string{"fixture.notify", "fixture.last"}) ||
+		steps[0].After != "task.build" {
 		t.Errorf("deploy steps: %+v", steps)
 	}
 
@@ -75,7 +91,10 @@ func TestHooksStepsAndCommands(t *testing.T) {
 		t.Error("a prefix of a command is no command")
 	}
 
-	if _, err := Commands(append(plugins, plugins...)); err == nil || !strings.Contains(err.Error(), `command "fixture hello" is already declared`) {
+	if _, err := Commands(
+		append(plugins, plugins...),
+	); err == nil ||
+		!strings.Contains(err.Error(), `command "fixture hello" is already declared`) {
 		t.Errorf("Commands of two plugins with the same command: %v", err)
 	}
 }
@@ -142,17 +161,24 @@ func TestInvocation(t *testing.T) {
 
 	command := invocation.Command
 
-	if command.Directory != "/project" || !strings.HasSuffix(command.Arguments[0], "bin/step") || command.Arguments[len(command.Arguments)-1] != "app" {
+	if command.Directory != "/project" || !strings.HasSuffix(command.Arguments[0], "bin/step") ||
+		command.Arguments[len(command.Arguments)-1] != "app" {
 		t.Errorf("command %+v", command)
 	}
 
-	if !slices.Equal(command.Secrets, []string{"API_KEY=s3cret"}) || slices.ContainsFunc(command.Arguments, func(arg string) bool { return strings.Contains(arg, "s3cret") }) {
+	if !slices.Equal(command.Secrets, []string{"API_KEY=s3cret"}) ||
+		slices.ContainsFunc(
+			command.Arguments,
+			func(arg string) bool { return strings.Contains(arg, "s3cret") },
+		) {
 		t.Errorf("secrets %v, arguments %v", command.Secrets, command.Arguments)
 	}
 
 	context := invocation.Context
 
-	if context.Command != "deploy" || context.Step != "fixture.notify" || context.Settings["channel"] != "#ops" || context.Environment != "dev" {
+	if context.Command != "deploy" || context.Step != "fixture.notify" ||
+		context.Settings["channel"] != "#ops" ||
+		context.Environment != "dev" {
 		t.Errorf("context %+v", context)
 	}
 
@@ -164,14 +190,19 @@ func TestInvocation(t *testing.T) {
 
 	// Steps reach the database where the Go database commands do: at the
 	// local proxy, not inside the Compose network.
-	if len(context.Databases) != 1 || context.Databases[0].Host != project.LocalAddress || context.Databases[0].Port != "6000" {
+	if len(context.Databases) != 1 || context.Databases[0].Host != project.LocalAddress ||
+		context.Databases[0].Port != "6000" {
 		t.Errorf("databases %+v", context.Databases)
 	}
 
 	// A secret that taito.yaml does not declare fails before anything runs.
 	delete(session.Config.Secrets, "api.key")
 
-	if _, err := session.Prepare(context0(), step); err == nil || !strings.Contains(err.Error(), "api.key") {
+	if _, err := session.Prepare(
+		context0(),
+		step,
+	); err == nil ||
+		!strings.Contains(err.Error(), "api.key") {
 		t.Errorf("undeclared secret: %v", err)
 	}
 }
@@ -181,8 +212,13 @@ func context0() context.Context { return context.Background() }
 func TestLegacyVariables(t *testing.T) {
 	session := &Session{
 		Config: project.Effective{
-			Environment: "dev", Directory: "/project",
-			Legacy: &project.LegacyConfig{Project: "demo", Environment: "development", Variables: map[string]string{"taito_zone": "z"}},
+			Environment: "dev",
+			Directory:   "/project",
+			Legacy: &project.LegacyConfig{
+				Project:     "demo",
+				Environment: "development",
+				Variables:   map[string]string{"taito_zone": "z"},
+			},
 		},
 		Command: "environment apply", CI: true,
 	}
@@ -219,11 +255,22 @@ func TestApply(t *testing.T) {
 		t.Errorf("apply = %v, %v, %v", err, stored, session.values)
 	}
 
-	if err := session.apply(context0(), item, []ext.Output{{Type: ext.OutputSecret, Name: "nope", Value: "v"}}); err == nil {
+	if err := session.apply(
+		context0(),
+		item,
+		[]ext.Output{{Type: ext.OutputSecret, Name: "nope", Value: "v"}},
+	); err == nil {
 		t.Error("a secret that taito.yaml does not declare must fail")
 	}
 
-	if err := session.apply(context0(), item, []ext.Output{{Type: ext.OutputStop}}); !errors.Is(err, ErrStop) {
+	if err := session.apply(
+		context0(),
+		item,
+		[]ext.Output{{Type: ext.OutputStop}},
+	); !errors.Is(
+		err,
+		ErrStop,
+	) {
 		t.Errorf("stop: %v", err)
 	}
 }
@@ -233,12 +280,17 @@ func TestRunReportsAFailingHook(t *testing.T) {
 	runner := &processtest.Runner{}
 	runner.On(filepath.Join(plugin.Manifest.Directory, "bin", "hook")).Fails(3, "")
 
-	session := &Session{Config: project.Effective{Directory: t.TempDir()}, Command: "deploy", Runner: runner}
+	session := &Session{
+		Config:  project.Effective{Directory: t.TempDir()},
+		Command: "deploy",
+		Runner:  runner,
+	}
 	before, _, _ := Hooks([]Plugin{plugin}, "deploy", "dev")
 
 	err := session.RunAll(context0(), append(before, before...))
 
-	if err == nil || !strings.Contains(err.Error(), "plugin fixture hook.hook") || len(runner.Calls) != 1 {
+	if err == nil || !strings.Contains(err.Error(), "plugin fixture hook.hook") ||
+		len(runner.Calls) != 1 {
 		t.Errorf("RunAll = %v, calls %v", err, runner.Lines())
 	}
 }
@@ -246,7 +298,10 @@ func TestRunReportsAFailingHook(t *testing.T) {
 func TestPlanCommandShowsNoSecret(t *testing.T) {
 	plugins := loadFixture(t)
 	session := &Session{
-		Config:  project.Effective{Directory: "/project", Secrets: map[string]project.Secret{"api.key": {}}},
+		Config: project.Effective{
+			Directory: "/project",
+			Secrets:   map[string]project.Secret{"api.key": {}},
+		},
 		Command: "deploy",
 		ReadSecret: func(context.Context, string) (string, error) {
 			t.Fatal("a plan reads no secret")

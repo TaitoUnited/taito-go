@@ -43,7 +43,14 @@ func TestContainerCopyArgs(t *testing.T) {
 		got, err := ContainerCopyArgs(test.operation, "pod", test.paths, test.kubernetes)
 
 		if !slices.Equal(got, test.want) || (err != nil) != (test.want == nil) {
-			t.Errorf("ContainerCopyArgs(%s, %q, %v) = %q, %v", test.operation, test.paths, test.kubernetes, got, err)
+			t.Errorf(
+				"ContainerCopyArgs(%s, %q, %v) = %q, %v",
+				test.operation,
+				test.paths,
+				test.kubernetes,
+				got,
+				err,
+			)
 		}
 	}
 }

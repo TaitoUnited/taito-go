@@ -45,12 +45,20 @@ func (archive Archive) Save(ctx context.Context) error {
 	pack := process.New(archive.Home, "tar", "-czf", "-", "--").With(paths...)
 	encrypt := archive.openssl()
 
-	return fsutil.WriteAtomic(filepath.Join(archive.directory(), archiveName), 0o600, func(out io.Writer) error {
-		return archive.encrypt(ctx, pack, encrypt, out)
-	})
+	return fsutil.WriteAtomic(
+		filepath.Join(archive.directory(), archiveName),
+		0o600,
+		func(out io.Writer) error {
+			return archive.encrypt(ctx, pack, encrypt, out)
+		},
+	)
 }
 
-func (archive Archive) encrypt(ctx context.Context, pack, encrypt process.Command, out io.Writer) error {
+func (archive Archive) encrypt(
+	ctx context.Context,
+	pack, encrypt process.Command,
+	out io.Writer,
+) error {
 	input, output := io.Pipe()
 
 	defer input.Close()
@@ -85,7 +93,11 @@ func (archive Archive) Restore(ctx context.Context) error {
 	runner := process.Use(archive.Runner)
 	decrypt := archive.openssl("-d", "-in", filepath.Join(archive.directory(), archiveName))
 
-	if err := runner.Run(ctx, decrypt, process.IO{Stdout: file, Stderr: archive.Stderr}); err != nil {
+	if err := runner.Run(
+		ctx,
+		decrypt,
+		process.IO{Stdout: file, Stderr: archive.Stderr},
+	); err != nil {
 		return fmt.Errorf("decrypt administrator credentials: %w", err)
 	}
 
@@ -106,7 +118,9 @@ func (archive Archive) Restore(ctx context.Context) error {
 func (archive Archive) directory() string { return filepath.Join(archive.Home, ".taito") }
 
 func (archive Archive) openssl(options ...string) process.Command {
-	command := process.New("", "openssl", "aes-256-cbc", "-salt", "-pbkdf2", "-pass", "env:"+keyName).With(options...)
+	command := process.New(
+		"", "openssl", "aes-256-cbc", "-salt", "-pbkdf2", "-pass", "env:"+keyName,
+	).With(options...)
 	command.Secrets = []string{keyName + "=" + archive.Key}
 
 	return command
@@ -116,7 +130,9 @@ func (archive Archive) openssl(options ...string) process.Command {
 const minKeyLength = 16
 
 // errShortKey tells that an administrator key is shorter than minKeyLength.
-var errShortKey = fmt.Errorf("Encryption key must be at least %d characters long", minKeyLength) //nolint:staticcheck // Printed as a sentence after "ERROR: ".
+//
+//nolint:staticcheck // Printed as a sentence after "ERROR: ".
+var errShortKey = fmt.Errorf("Encryption key must be at least %d characters long", minKeyLength)
 
 // ValidateKey checks that key is long enough to encrypt the archive.
 func ValidateKey(key string) error {

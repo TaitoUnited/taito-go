@@ -30,7 +30,11 @@ func (step nativeStep) databaseConnection(request database.Request) database.Con
 
 // databaseCredentials picks the user of a database client: an explicit username without
 // a password, or the first configured user with a password.
-func databaseCredentials(getenv func(string) string, request database.Request, fallbackUser string) database.Credentials {
+func databaseCredentials(
+	getenv func(string) string,
+	request database.Request,
+	fallbackUser string,
+) database.Credentials {
 	if request.Username != "" {
 		return database.Credentials{User: request.Username}
 	}
@@ -46,9 +50,18 @@ func databaseCredentials(getenv func(string) string, request database.Request, f
 		return fallback
 	}
 
-	preferred := database.Credentials{User: getenv("database_default_username"), Password: getenv("database_default_password")}
-	build := database.Credentials{User: getenv("database_build_username"), Password: getenv("database_build_password")}
-	app := database.Credentials{User: getenv("database_app_username"), Password: getenv("database_app_password")}
+	preferred := database.Credentials{
+		User:     getenv("database_default_username"),
+		Password: getenv("database_default_password"),
+	}
+	build := database.Credentials{
+		User:     getenv("database_build_username"),
+		Password: getenv("database_build_password"),
+	}
+	app := database.Credentials{
+		User:     getenv("database_app_username"),
+		Password: getenv("database_app_password"),
+	}
 
 	switch {
 	case preferred.User != "" && preferred.Password != "":
@@ -66,7 +79,10 @@ func databaseCredentials(getenv func(string) string, request database.Request, f
 
 // secureDatabase adds the TLS settings of the database to connection: the
 // PGSSL* variables for PostgreSQL, the client certificates for MySQL.
-func (step nativeStep) secureDatabase(connection database.Connection, mysql bool) database.Connection {
+func (step nativeStep) secureDatabase(
+	connection database.Connection,
+	mysql bool,
+) database.Connection {
 	if mysql {
 		connection.MySQLTLS = step.mysqlTLS()
 	} else {
@@ -107,7 +123,12 @@ func (step nativeStep) postgresSSL() []string {
 
 	if step.getenv("taito_env") != "local" && step.databaseSSL() != "false" {
 		ca, cert, key := step.databaseSSLFiles()
-		variables = []string{"PGSSLMODE=require", "PGSSLROOTCERT=" + ca, "PGSSLCERT=" + cert, "PGSSLKEY=" + key}
+		variables = []string{
+			"PGSSLMODE=require",
+			"PGSSLROOTCERT=" + ca,
+			"PGSSLCERT=" + cert,
+			"PGSSLKEY=" + key,
+		}
 	}
 
 	// Kept from plugins/postgres-db/lib/exec.bash, marked "TODO: remove": the
@@ -195,7 +216,12 @@ func (step nativeStep) exposeDatabaseUsers() nativeStep {
 	expose("build", managerUser, managerSecret)
 
 	for _, role := range []string{"viewer", "default"} {
-		if user, secret := getenv("database_"+role+"_username"), getenv("database_"+role+"_secret"); user != "" && secret != "" {
+		if user, secret := getenv(
+			"database_"+role+"_username",
+		), getenv(
+			"database_"+role+"_secret",
+		); user != "" &&
+			secret != "" {
 			expose(role, user, secret)
 		}
 	}
@@ -203,8 +229,13 @@ func (step nativeStep) exposeDatabaseUsers() nativeStep {
 	if getenv("taito_target_env") != "local" && getenv("taito_quiet") != "true" &&
 		values["database_app_password"] == "" && values["database_build_password"] == "" &&
 		values["database_viewer_password"] == "" && values["database_default_password"] == "" {
-		step.eprintln(step.noted("WARNING: Failed to determine database passwords. If you have not been",
-			"authenticated, run '"+commandName()+" auth:"+getenv("taito_target_env")+"' and try again.")...)
+		step.eprintln(
+			step.noted(
+				"WARNING: Failed to determine database passwords. If you have not been",
+				"authenticated, run '"+commandName()+" auth:"+getenv(
+					"taito_target_env",
+				)+"' and try again.",
+			)...)
 	}
 
 	return step.withValues(values)
@@ -254,14 +285,20 @@ func (step nativeStep) forDatabase(target string) nativeStep {
 		}
 
 		for _, role := range []string{"master", "app", "mgr", "viewer", "default"} {
-			values["database_"+role+"_username_internal"] = internalUser(values["database_"+role+"_username"])
+			values["database_"+role+"_username_internal"] = internalUser(
+				values["database_"+role+"_username"],
+			)
 		}
 
 		for _, user := range []string{"username", "build_username"} {
-			values["database_"+user+"_internal"] = cmp.Or(values["database_"+user+"_internal"], values["database_"+user])
+			values["database_"+user+"_internal"] = cmp.Or(
+				values["database_"+user+"_internal"],
+				values["database_"+user],
+			)
 		}
 
-		if step.getenv("taito_command_requires_database") == "true" && step.getenv("taito_command_requires_db_proxy") == "false" {
+		if step.getenv("taito_command_requires_database") == "true" &&
+			step.getenv("taito_command_requires_db_proxy") == "false" {
 			values["database_host"] = cmp.Or(values["database_real_host"], values["database_host"])
 			values["database_port"] = cmp.Or(values["database_real_port"], values["database_port"])
 		}

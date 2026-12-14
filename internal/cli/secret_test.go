@@ -23,13 +23,23 @@ func secretRun(t *testing.T, runner *processtest.Runner, stdin string, args ...s
 	t.Helper()
 	directory := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(secretConfig), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(secretConfig),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(stdin), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(stdin),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -40,14 +50,18 @@ func TestSecretWriteCreatesAMissingSecret(t *testing.T) {
 
 	// Without --create a missing secret is an error.
 	runner := &processtest.Runner{}
-	runner.On("gcloud", "--project=demo-dev", "secrets", "versions", "add").Fails(1, "ERROR: NOT_FOUND: Secret not found")
+	runner.On("gcloud", "--project=demo-dev", "secrets", "versions", "add").
+		Fails(1, "ERROR: NOT_FOUND: Secret not found")
 
-	if out := secretRun(t, runner, "value", "secret", "write", "--env", "local", "token"); out.err == nil || !strings.Contains(out.err.Error(), "secret not found") {
+	if out := secretRun(
+		t, runner, "value", "secret", "write", "--env", "local", "token",
+	); out.err == nil || !strings.Contains(out.err.Error(), "secret not found") {
 		t.Errorf("write without --create: %v", out.err)
 	}
 
 	runner = &processtest.Runner{}
-	runner.On("gcloud", "--project=demo-dev", "secrets", "versions", "add").Fails(1, "ERROR: NOT_FOUND: Secret not found")
+	runner.On("gcloud", "--project=demo-dev", "secrets", "versions", "add").
+		Fails(1, "ERROR: NOT_FOUND: Secret not found")
 
 	out := secretRun(t, runner, "value", "secret", "write", "--env", "local", "--create", "token")
 	want := "gcloud --project=demo-dev secrets versions add registry-token --data-file=-\n" +
@@ -66,7 +80,8 @@ func TestSecretWriteCreatesAMissingSecret(t *testing.T) {
 		t.Errorf("write --create: %v\n%s", out.err, runner.Text())
 	}
 
-	if input := runner.Inputs[1]; !strings.Contains(input, `"JWT_SECRET":"dmFsdWU="`) || !strings.Contains(input, `"namespace":"ns"`) {
+	if input := runner.Inputs[1]; !strings.Contains(input, `"JWT_SECRET":"dmFsdWU="`) ||
+		!strings.Contains(input, `"namespace":"ns"`) {
 		t.Errorf("created secret: %s", input)
 	}
 }
@@ -76,7 +91,8 @@ func TestSecretGenerate(t *testing.T) {
 
 	// An existing secret without the key gets the key.
 	runner := &processtest.Runner{}
-	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get").Returns(`{"data":{"OTHER":"eA=="}}`)
+	runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get").
+		Returns(`{"data":{"OTHER":"eA=="}}`)
 
 	out := secretRun(t, runner, "", "secret", "generate", "--env", "local", "--length", "12", "jwt")
 	want := strings.Repeat(kubectl+"get secret --ignore-not-found -o json -- demo-server\n", 2) +
@@ -104,7 +120,8 @@ func TestSecretGenerate(t *testing.T) {
 		{[]string{"secret", "generate", "--env", "local", "--replace", "--type", "uuid", "jwt"}, 3},
 	} {
 		runner := &processtest.Runner{}
-		runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get").Returns(`{"data":{"JWT_SECRET":"eA=="}}`)
+		runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get").
+			Returns(`{"data":{"JWT_SECRET":"eA=="}}`)
 
 		out := secretRun(t, runner, "", test.args...)
 
@@ -119,15 +136,33 @@ func TestSecretGenerate(t *testing.T) {
 		"--length 4: ": {"secret", "generate", "--env", "local", "--type", "uuid", "--length", "4", "jwt"},
 		"--length 0: ": {"secret", "generate", "--env", "local", "--length", "0", "jwt"},
 	} {
-		if out := secretRun(t, &processtest.Runner{}, "", args...); out.err == nil || !strings.HasPrefix(out.err.Error(), flag) || len(out.runner.Calls) != 0 {
+		if out := secretRun(
+			t,
+			&processtest.Runner{},
+			"",
+			args...); out.err == nil || !strings.HasPrefix(out.err.Error(), flag) ||
+			len(out.runner.Calls) != 0 {
 			t.Errorf("%q: accepted or wrong option: %v", args, out.err)
 		}
 	}
 
 	// A plan reads and stores nothing; it names the method and the store.
-	out = secretRun(t, &processtest.Runner{}, "", "secret", "generate", "--env", "local", "--plan", "--type", "words", "token")
+	out = secretRun(
+		t,
+		&processtest.Runner{},
+		"",
+		"secret",
+		"generate",
+		"--env",
+		"local",
+		"--plan",
+		"--type",
+		"words",
+		"token",
+	)
 
-	if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, "token  6 words  Google Secret Manager") {
+	if out.err != nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.stdout, "token  6 words  Google Secret Manager") {
 		t.Errorf("plan: %v %q", out.err, out.stdout)
 	}
 }

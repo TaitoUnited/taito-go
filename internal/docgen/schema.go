@@ -28,14 +28,22 @@ func ConfigSchema() ([]byte, error) {
 	s := &schemas{defs: object{}}
 	root := s.structure(project.ConfigType(), false)
 	root["properties"].(object)["environments"] = object{
-		"description":          environmentsDoc,
-		"type":                 []any{"object", "null"},
-		"propertyNames":        object{"pattern": patternOf(project.ConfigType(), "environment").expr},
+		"description": environmentsDoc,
+		"type":        []any{"object", "null"},
+		"propertyNames": object{
+			"pattern": patternOf(project.ConfigType(), "environment").expr,
+		},
 		"additionalProperties": nullable(object{"$ref": "#/$defs/Environment"}),
 	}
 	s.defs["Environment"] = s.environment()
 
-	return document(root, "taito.schema.json", "taito.yaml", "The project configuration of Taito CLI.", s.defs)
+	return document(
+		root,
+		"taito.schema.json",
+		"taito.yaml",
+		"The project configuration of Taito CLI.",
+		s.defs,
+	)
 }
 
 // ManifestSchema returns the JSON Schema of taito-plugin.yaml.
@@ -43,7 +51,13 @@ func ManifestSchema() ([]byte, error) {
 	s := &schemas{defs: object{}}
 	root := s.structure(reflect.TypeFor[extension.Manifest](), false)
 
-	return document(root, "taito-plugin.schema.json", "taito-plugin.yaml", "The manifest of a Taito CLI plugin.", s.defs)
+	return document(
+		root,
+		"taito-plugin.schema.json",
+		"taito-plugin.yaml",
+		"The manifest of a Taito CLI plugin.",
+		s.defs,
+	)
 }
 
 func document(root object, file, title, description string, defs object) ([]byte, error) {
@@ -236,7 +250,10 @@ func (s *schemas) value(t reflect.Type, r rules, owner reflect.Type, overlay boo
 	case reflect.Bool:
 		return object{"type": "boolean"}
 	case reflect.Slice:
-		schema := object{"type": "array", "items": s.value(t.Elem(), rules{pattern: r.items}, owner, false)}
+		schema := object{
+			"type":  "array",
+			"items": s.value(t.Elem(), rules{pattern: r.items}, owner, false),
+		}
 
 		if r.minItems != nil {
 			schema["minItems"] = *r.minItems

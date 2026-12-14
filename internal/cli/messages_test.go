@@ -20,14 +20,24 @@ func invokeInTerminal(t *testing.T, config string, args ...string) result {
 
 	directory := t.TempDir()
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout, stderr bytes.Buffer
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: ui.Colours(&stdout), Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: ui.Colours(&stdout),
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -90,7 +100,9 @@ func TestLinksJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if list.SchemaVersion != 1 || !strings.HasSuffix(list.ConfigPath, "taito.yaml") || list.Environment != "dev" || list.Links["docs"] == nil {
+	if list.SchemaVersion != 1 || !strings.HasSuffix(list.ConfigPath, "taito.yaml") ||
+		list.Environment != "dev" ||
+		list.Links["docs"] == nil {
 		t.Fatalf("links: %s", out.stdout)
 	}
 
@@ -105,7 +117,8 @@ func TestLinksNoteWhereTheLinksAre(t *testing.T) {
 	legacy := "version: 1\nlegacy:\n  variables:\n    link_urls: '* docs=https://example.com/docs Docs'\n"
 	out := invoke(t, legacy, "links")
 
-	if out.err != nil || out.stdout != "" || !strings.Contains(out.stderr, "legacy.variables.link_urls") ||
+	if out.err != nil || out.stdout != "" ||
+		!strings.Contains(out.stderr, "legacy.variables.link_urls") ||
 		!strings.Contains(out.stderr, "taito-go open NAME:ENV") {
 		t.Fatalf("legacy links: %v, %q, %q", out.err, out.stdout, out.stderr)
 	}
@@ -144,7 +157,11 @@ func TestRandomJSONHasASchemaVersion(t *testing.T) {
 		Value         string `json:"value"`
 	}
 
-	if err := json.Unmarshal([]byte(out.stdout), &value); out.err != nil || err != nil || value.SchemaVersion != 1 || value.Value == "" {
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&value,
+	); out.err != nil || err != nil || value.SchemaVersion != 1 ||
+		value.Value == "" {
 		t.Fatalf("random: %v, %v, %s", out.err, err, out.stdout)
 	}
 }

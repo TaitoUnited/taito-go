@@ -77,9 +77,10 @@ var wordLists = map[string]wordList{
 func (m *migrator) tidyList(name, value string) string {
 	list, found := wordLists[name]
 
-	if !found || m.projectReads(name, list.aliases) || strings.ContainsFunc(value, func(r rune) bool {
-		return unicode.IsSpace(r) && !strings.ContainsRune(" \t\n", r)
-	}) {
+	if !found || m.projectReads(name, list.aliases) ||
+		strings.ContainsFunc(value, func(r rune) bool {
+			return unicode.IsSpace(r) && !strings.ContainsRune(" \t\n", r)
+		}) {
 		return value
 	}
 

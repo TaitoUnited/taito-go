@@ -89,8 +89,10 @@ func TestImportLegacyZone(t *testing.T) {
 		t.Fatalf("%v\n%s", err, draft)
 	}
 
-	if config.Zone == nil || config.Zone.Name != "acme-zone" || config.Zone.Region != "europe-west1" ||
-		config.Legacy.Variables["kubernetes_name"] != "common-kube" || config.Legacy.Variables["taito_zone"] != "" {
+	if config.Zone == nil || config.Zone.Name != "acme-zone" ||
+		config.Zone.Region != "europe-west1" ||
+		config.Legacy.Variables["kubernetes_name"] != "common-kube" ||
+		config.Legacy.Variables["taito_zone"] != "" {
 		t.Fatalf("draft:\n%s", draft)
 	}
 }

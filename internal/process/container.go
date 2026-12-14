@@ -21,14 +21,33 @@ import (
 // tools image. Everything else runs on the host: Docker itself, Git, and
 // the commands of tasks and of the user.
 var containerTools = []string{
-	"aws", "az", "cloud-sql-proxy", "gcloud", "helm", "kubectl", "kubelogin", "mysql", "mysqldump", "pg_dump",
-	"pg_restore", "psql", "sqitch", "terraform",
+	"aws",
+	"az",
+	"cloud-sql-proxy",
+	"gcloud",
+	"helm",
+	"kubectl",
+	"kubelogin",
+	"mysql",
+	"mysqldump",
+	"pg_dump",
+	"pg_restore",
+	"psql",
+	"sqitch",
+	"terraform",
 }
 
 // credentialDirectories are the directories of the home directory, by
 // their paths in it, that the tools read sign-ins and settings from. A
 // tool that toolCredentials does not list gets all of them, writable.
-var credentialDirectories = []string{".aws", ".azure", ".config/gcloud", ".kube", ".ssh", ".terraform.d"}
+var credentialDirectories = []string{
+	".aws",
+	".azure",
+	".config/gcloud",
+	".kube",
+	".ssh",
+	".terraform.d",
+}
 
 // credential is a credential directory that a tool gets, by its path in
 // the home directory, and whether the tool may write to it.
@@ -39,7 +58,12 @@ type credential struct {
 
 // cluster are the directories of kubectl and helm: the kubeconfig, and
 // the cloud CLIs that its exec plugins run, which refresh their tokens.
-var cluster = []credential{{".aws", false}, {".azure", false}, {".config/gcloud", false}, {".kube", false}}
+var cluster = []credential{
+	{".aws", false},
+	{".azure", false},
+	{".config/gcloud", false},
+	{".kube", false},
+}
 
 // toolCredentials are the credential directories of each tool of the
 // image. The database clients and Sqitch get none: their passwords come
@@ -65,7 +89,11 @@ var toolCredentials = map[string][]credential{
 	"pg_restore":      nil,
 	"psql":            nil,
 	"sqitch":          nil,
-	"terraform":       append(slices.Clone(cluster), credential{".ssh", true}, credential{".terraform.d", false}),
+	"terraform": append(
+		slices.Clone(cluster),
+		credential{".ssh", true},
+		credential{".terraform.d", false},
+	),
 }
 
 // credentialsOf returns the credential directories of the tool that
@@ -97,8 +125,23 @@ func credentialsOf(arguments []string) []credential {
 // toolVariables are the prefixes of the environment variables of taito
 // that the tools in a container get as well.
 var toolVariables = []string{
-	"ARM_", "AWS_", "AZURE_", "CLOUDSDK_", "GOOGLE_", "HELM_", "HTTPS_PROXY", "HTTP_PROXY", "KUBECONFIG", "KUBE_",
-	"MYSQL_", "NO_PROXY", "PG", "SQITCH_", "TERM", "TF_", "TZ",
+	"ARM_",
+	"AWS_",
+	"AZURE_",
+	"CLOUDSDK_",
+	"GOOGLE_",
+	"HELM_",
+	"HTTPS_PROXY",
+	"HTTP_PROXY",
+	"KUBECONFIG",
+	"KUBE_",
+	"MYSQL_",
+	"NO_PROXY",
+	"PG",
+	"SQITCH_",
+	"TERM",
+	"TF_",
+	"TZ",
 }
 
 // Container runs the tools of the tools image in containers of it, and
@@ -198,7 +241,11 @@ func bridgedArguments(arguments []string) []string {
 			continue
 		}
 
-		if option, _, found := strings.Cut(argument, "="); found && slices.Contains(sqlOptions[program], option) {
+		if option, _, found := strings.Cut(
+			argument,
+			"=",
+		); found &&
+			slices.Contains(sqlOptions[program], option) {
 			continue
 		}
 
@@ -285,7 +332,10 @@ func listening(arguments []string) (changed, publish []string) {
 		}
 	}
 
-	if !slices.ContainsFunc(changed, func(argument string) bool { return strings.HasPrefix(argument, "--address") }) {
+	if !slices.ContainsFunc(
+		changed,
+		func(argument string) bool { return strings.HasPrefix(argument, "--address") },
+	) {
 		changed = append(changed, "--address", anyAddress)
 	}
 
@@ -303,7 +353,13 @@ func ContainerTool(name string) bool {
 }
 
 // NewContainer returns a Container runner for the user of taito.
-func NewContainer(runner Runner, image func() (string, error), project func() string, network func() string, options []string) Container {
+func NewContainer(
+	runner Runner,
+	image func() (string, error),
+	project func() string,
+	network func() string,
+	options []string,
+) Container {
 	home, _ := os.UserHomeDir()
 
 	container := Container{
@@ -326,18 +382,27 @@ func (container Container) passwd() string {
 
 	name := "taito"
 
-	if account, err := user.Current(); err == nil && !strings.ContainsAny(account.Username, ":\n\\ ") && account.Username != "" {
+	if account, err := user.Current(); err == nil &&
+		!strings.ContainsAny(account.Username, ":\n\\ ") &&
+		account.Username != "" {
 		name = account.Username
 	}
 
 	path := filepath.Join(cache, "taito", "passwd-"+strconv.Itoa(container.UID))
-	content := fmt.Sprintf("root:x:0:0:root:/root:/bin/bash\n%s:x:%d:%d::%s:/bin/bash\n", name, container.UID, container.GID, container.Home)
+	content := fmt.Sprintf(
+		"root:x:0:0:root:/root:/bin/bash\n%s:x:%d:%d::%s:/bin/bash\n",
+		name,
+		container.UID,
+		container.GID,
+		container.Home,
+	)
 
 	if existing, err := os.ReadFile(path); err == nil && string(existing) == content {
 		return path
 	}
 
-	if os.MkdirAll(filepath.Dir(path), 0o755) != nil || os.WriteFile(path, []byte(content), 0o644) != nil {
+	if os.MkdirAll(filepath.Dir(path), 0o755) != nil ||
+		os.WriteFile(path, []byte(content), 0o644) != nil {
 		return ""
 	}
 
@@ -351,7 +416,9 @@ func (container Container) Active() bool {
 
 // prepare runs Prepare before command when command runs in the image.
 func (container Container) prepare(ctx context.Context, command Command) error {
-	if container.Prepare == nil || len(command.Arguments) == 0 || !ContainerTool(command.Arguments[0]) || !container.Active() {
+	if container.Prepare == nil || len(command.Arguments) == 0 ||
+		!ContainerTool(command.Arguments[0]) ||
+		!container.Active() {
 		return nil
 	}
 
@@ -374,8 +441,13 @@ func (container Container) image() (string, error) {
 		return "", err
 	}
 
-	if image == "" || strings.HasPrefix(image, "-") || strings.ContainsFunc(image, unicode.IsSpace) || strings.ContainsRune(image, 0) {
-		return "", fmt.Errorf("invalid tools image %q: give an image reference, such as ghcr.io/taitounited/taito-tools:gcp", image)
+	if image == "" || strings.HasPrefix(image, "-") ||
+		strings.ContainsFunc(image, unicode.IsSpace) ||
+		strings.ContainsRune(image, 0) {
+		return "", fmt.Errorf(
+			"invalid tools image %q: give an image reference, such as ghcr.io/taitounited/taito-tools:gcp",
+			image,
+		)
 	}
 
 	return image, nil
@@ -392,7 +464,11 @@ func (container Container) Run(ctx context.Context, command Command, streams IO)
 		stdin = streams.Stdin
 	}
 
-	wrapped, err := container.Wrap(command, stdin != nil, IsTerminal(stdin) && IsTerminal(streams.Stdout))
+	wrapped, err := container.Wrap(
+		command,
+		stdin != nil,
+		IsTerminal(stdin) && IsTerminal(streams.Stdout),
+	)
 
 	if err != nil {
 		return err
@@ -401,7 +477,11 @@ func (container Container) Run(ctx context.Context, command Command, streams IO)
 	return container.Runner.Run(ctx, wrapped, streams)
 }
 
-func (container Container) Output(ctx context.Context, command Command, stderr io.Writer) ([]byte, error) {
+func (container Container) Output(
+	ctx context.Context,
+	command Command,
+	stderr io.Writer,
+) ([]byte, error) {
 	if err := container.prepare(ctx, command); err != nil {
 		return nil, err
 	}
@@ -511,7 +591,13 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 		mounted = append(mounted, directory)
 	}
 
-	files, err := container.files(command, directory, mounted, container.withheld(command.Arguments), tmpfs)
+	files, err := container.files(
+		command,
+		directory,
+		mounted,
+		container.withheld(command.Arguments),
+		tmpfs,
+	)
 
 	if err != nil {
 		return Command{}, err
@@ -563,7 +649,10 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 	wrapped.containerName = name
 
 	if bridged {
-		wrapped.Secrets = slices.Concat(command.Secrets, container.bridgedValues(command, variables))
+		wrapped.Secrets = slices.Concat(
+			command.Secrets,
+			container.bridgedValues(command, variables),
+		)
 	}
 
 	if wrapped.Label == "" {
@@ -577,7 +666,19 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 // them is never mounted: it would replace what the tools need, and is
 // often a path in another computer, as in "kubectl exec web -- /bin/sh".
 var systemDirectories = []string{
-	"/bin", "/dev", "/etc", "/lib", "/lib64", "/opt", "/proc", "/run", "/sbin", "/sys", "/usr", "/var/lib", "/var/run",
+	"/bin",
+	"/dev",
+	"/etc",
+	"/lib",
+	"/lib64",
+	"/opt",
+	"/proc",
+	"/run",
+	"/sbin",
+	"/sys",
+	"/usr",
+	"/var/lib",
+	"/var/run",
 }
 
 // within reports whether path is one of directories or in one of them.
@@ -585,7 +686,8 @@ func within(path string, directories []string) bool {
 	return slices.ContainsFunc(directories, func(directory string) bool {
 		relative, err := filepath.Rel(directory, path)
 
-		return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+		return err == nil && relative != ".." &&
+			!strings.HasPrefix(relative, ".."+string(filepath.Separator))
 	})
 }
 
@@ -595,7 +697,10 @@ func (container Container) withheld(arguments []string) []string {
 	var paths []string
 
 	for _, name := range credentialDirectories {
-		if !slices.ContainsFunc(credentialsOf(arguments), func(credential credential) bool { return credential.path == name }) {
+		if !slices.ContainsFunc(
+			credentialsOf(arguments),
+			func(credential credential) bool { return credential.path == name },
+		) {
 			paths = append(paths, filepath.Join(container.Home, filepath.FromSlash(name)))
 		}
 	}
@@ -613,7 +718,12 @@ func (container Container) withheld(arguments []string) []string {
 // need home, the home directory that is a tmpfs in the container, such as
 // a new file directly in it: mounting it would give the tool every file
 // of the home directory, and Docker refuses two mounts on one path.
-func (container Container) files(command Command, directory string, mounted, withheld []string, home string) ([]string, error) {
+func (container Container) files(
+	command Command,
+	directory string,
+	mounted, withheld []string,
+	home string,
+) ([]string, error) {
 	var (
 		paths []string
 		err   error
@@ -644,15 +754,22 @@ func (container Container) files(command Command, directory string, mounted, wit
 			}
 		}
 
-		if path == string(filepath.Separator) || within(path, systemDirectories) || within(path, mounted) || within(path, paths) {
+		if path == string(filepath.Separator) || within(path, systemDirectories) ||
+			within(path, mounted) ||
+			within(path, paths) {
 			return
 		}
 
 		if home != "" && path == home {
 			// A setting that names the home directory gets the empty one.
 			if create {
-				err = fmt.Errorf("%s in the tools image cannot use %s: Taito does not mount the whole home directory %s; "+
-					"use a path in a directory under it, or run "+cliname.Command+" in the home directory", command.Arguments[0], value, home)
+				err = fmt.Errorf(
+					"%s in the tools image cannot use %s: Taito does not mount the whole home directory %s; "+
+						"use a path in a directory under it, or run "+cliname.Command+" in the home directory",
+					command.Arguments[0],
+					value,
+					home,
+				)
 			}
 
 			return
@@ -667,7 +784,11 @@ func (container Container) files(command Command, directory string, mounted, wit
 			break
 		}
 
-		if option, value, found := strings.Cut(argument, "="); found && strings.HasPrefix(option, "-") {
+		if option, value, found := strings.Cut(
+			argument,
+			"=",
+		); found &&
+			strings.HasPrefix(option, "-") {
 			argument = value
 		}
 
@@ -678,7 +799,8 @@ func (container Container) files(command Command, directory string, mounted, wit
 
 	for _, name := range container.variables(command) {
 		for _, value := range filepath.SplitList(values[name]) {
-			if filepath.IsAbs(value) && (container.Home == "" || !within(filepath.Clean(value), withheld)) {
+			if filepath.IsAbs(value) &&
+				(container.Home == "" || !within(filepath.Clean(value), withheld)) {
 				add(value, false)
 			}
 		}
@@ -716,7 +838,11 @@ func (container Container) Background(command Command) (Command, error) {
 	// kill the docker client, which then leaves the container running.
 	if wrapped.containerName == "" {
 		name := containerName(command.Arguments[0])
-		wrapped.Arguments = slices.Concat(wrapped.Arguments[:6], []string{"--name", name}, wrapped.Arguments[6:])
+		wrapped.Arguments = slices.Concat(
+			wrapped.Arguments[:6],
+			[]string{"--name", name},
+			wrapped.Arguments[6:],
+		)
 		wrapped.containerName = name
 	}
 
@@ -726,20 +852,30 @@ func (container Container) Background(command Command) (Command, error) {
 // containerName returns a new name for a container of the tool program:
 // taito-PROGRAM-PID-SUFFIX.
 func containerName(program string) string {
-	return "taito-" + program + "-" + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano()%1_000_000, 36)
+	return "taito-" + program + "-" + strconv.Itoa(
+		os.Getpid(),
+	) + "-" + strconv.FormatInt(
+		time.Now().UnixNano()%1_000_000,
+		36,
+	)
 }
 
 // longRunning reports whether arguments run a proxy, which runs until it
 // is stopped: the Cloud SQL proxy, or kubectl port-forward.
 func longRunning(arguments []string) bool {
-	return arguments[0] == "cloud-sql-proxy" || arguments[0] == "kubectl" && slices.Contains(arguments, "port-forward")
+	return arguments[0] == "cloud-sql-proxy" ||
+		arguments[0] == "kubectl" && slices.Contains(arguments, "port-forward")
 }
 
 // values returns the environment of command, by name, as the program
 // gets it: a later entry wins. Secrets are left out unless secrets is set.
 func (container Container) values(command Command, secrets bool) map[string]string {
 	values := map[string]string{}
-	entries := slices.Concat(command.environ(container.Environ), command.Inherited, command.Environment)
+	entries := slices.Concat(
+		command.environ(container.Environ),
+		command.Inherited,
+		command.Environment,
+	)
 
 	if secrets {
 		entries = append(entries, command.Secrets...)
@@ -761,7 +897,10 @@ func (container Container) variables(command Command) []string {
 	for _, entry := range command.environ(container.Environ) {
 		name, _, _ := strings.Cut(entry, "=")
 
-		if slices.ContainsFunc(toolVariables, func(prefix string) bool { return strings.HasPrefix(name, prefix) }) {
+		if slices.ContainsFunc(
+			toolVariables,
+			func(prefix string) bool { return strings.HasPrefix(name, prefix) },
+		) {
 			names = append(names, name)
 		}
 	}

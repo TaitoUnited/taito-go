@@ -69,7 +69,9 @@ func gitRepository(t *testing.T) (string, func() string) {
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 
-	args = append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)
+	args = append(
+		[]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"},
+		args...)
 	output, err := process.Tool{Name: "git"}.Output(context.Background(), args...)
 
 	if err != nil {
@@ -185,11 +187,26 @@ func TestFetchGit(t *testing.T) {
 	// An update leaves a full commit alone, but resolves an abbreviated one.
 	notes.Reset()
 
-	if pinned, err := cache.Fetch(ctx, mustParse(t, repository+"#"+next), true); err != nil || pinned.Commit != next || notes.Len() != 0 {
-		t.Errorf("Fetch of a full commit with update = %+v, %v, notes %q", pinned, err, notes.String())
+	if pinned, err := cache.Fetch(
+		ctx,
+		mustParse(t, repository+"#"+next),
+		true,
+	); err != nil || pinned.Commit != next ||
+		notes.Len() != 0 {
+		t.Errorf(
+			"Fetch of a full commit with update = %+v, %v, notes %q",
+			pinned,
+			err,
+			notes.String(),
+		)
 	}
 
-	if _, err := cache.Fetch(ctx, mustParse(t, repository+"#"+next[:10]), true); err != nil || notes.Len() == 0 {
+	if _, err := cache.Fetch(
+		ctx,
+		mustParse(t, repository+"#"+next[:10]),
+		true,
+	); err != nil ||
+		notes.Len() == 0 {
 		t.Errorf("Fetch of an abbreviated commit with update = %v, notes %q", err, notes.String())
 	}
 
@@ -210,7 +227,12 @@ func TestFetchGit(t *testing.T) {
 
 	notes.Reset()
 
-	if cached, err := cache.Manifest(ctx, tag, true); err != nil || cached != path || notes.Len() != 0 {
+	if cached, err := cache.Manifest(
+		ctx,
+		tag,
+		true,
+	); err != nil || cached != path ||
+		notes.Len() != 0 {
 		t.Errorf("Manifest offline = %q, %v, notes %q", cached, err, notes.String())
 	}
 }
@@ -230,7 +252,13 @@ func tarball(t *testing.T, entries ...entry) ([]byte, string) {
 	writer := tar.NewWriter(zipped)
 
 	for _, item := range entries {
-		header := &tar.Header{Name: item.name, Linkname: item.link, Typeflag: item.kind, Mode: 0o644, Size: int64(len(item.content))}
+		header := &tar.Header{
+			Name:     item.name,
+			Linkname: item.link,
+			Typeflag: item.kind,
+			Mode:     0o644,
+			Size:     int64(len(item.content)),
+		}
 
 		if item.kind != tar.TypeReg {
 			header.Size = 0
@@ -283,7 +311,10 @@ func TestFetchArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if data, _ := os.ReadFile(path); string(data) != manifest || filepath.Base(filepath.Dir(path)) != "vault-1.0" {
+	if data, _ := os.ReadFile(
+		path,
+	); string(data) != manifest ||
+		filepath.Base(filepath.Dir(path)) != "vault-1.0" {
 		t.Errorf("manifest %s = %q", path, data)
 	}
 
@@ -395,7 +426,12 @@ func TestConcurrentFetch(t *testing.T) {
 		t.Errorf("cache = %v; want only %s", items, source.Key())
 	}
 
-	if path, err := cache.Manifest(context.Background(), source, false); err != nil || filepath.Base(path) != "taito-plugin.yaml" {
+	if path, err := cache.Manifest(
+		context.Background(),
+		source,
+		false,
+	); err != nil ||
+		filepath.Base(path) != "taito-plugin.yaml" {
 		t.Errorf("Manifest = %q, %v", path, err)
 	}
 }
@@ -409,10 +445,14 @@ func TestFetchGitRunsNothing(t *testing.T) {
 	}
 
 	repository, _ := gitRepository(t)
-	writeFiles(t, filepath.Join(filepath.Dir(strings.TrimPrefix(repository, "git+file://")), "work"), map[string]string{
-		".gitattributes": "vault/README filter=lfs\n",
-		"vault/README":   "content\n",
-	})
+	writeFiles(
+		t,
+		filepath.Join(filepath.Dir(strings.TrimPrefix(repository, "git+file://")), "work"),
+		map[string]string{
+			".gitattributes": "vault/README filter=lfs\n",
+			"vault/README":   "content\n",
+		},
+	)
 	commitAll(t, repository)
 
 	home := t.TempDir()
@@ -434,7 +474,14 @@ func TestFetchGitRunsNothing(t *testing.T) {
 	os.Unsetenv("GIT_CONFIG_GLOBAL")
 
 	// The configuration works: a plain clone runs both.
-	runGit(t, home, "clone", "-q", strings.TrimPrefix(repository, "git+"), filepath.Join(home, "clone"))
+	runGit(
+		t,
+		home,
+		"clone",
+		"-q",
+		strings.TrimPrefix(repository, "git+"),
+		filepath.Join(home, "clone"),
+	)
 
 	for _, mark := range []string{"hook", "lfs"} {
 		if err := os.Remove(filepath.Join(marks, mark)); err != nil {
@@ -453,7 +500,11 @@ func TestFetchGitRunsNothing(t *testing.T) {
 		t.Errorf("the fetch ran %v", items)
 	}
 
-	if data, _ := os.ReadFile(filepath.Join(entry.Dir, "vault", "README")); string(data) != "content\n" {
+	if data, _ := os.ReadFile(
+		filepath.Join(entry.Dir, "vault", "README"),
+	); string(
+		data,
+	) != "content\n" {
 		t.Errorf("README = %q", data)
 	}
 }
@@ -466,15 +517,25 @@ func TestFetchGitRejectsAbsoluteSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.Symlink("taito-plugin.yaml", filepath.Join(work, "vault", "relative")); err != nil {
+	if err := os.Symlink(
+		"taito-plugin.yaml",
+		filepath.Join(work, "vault", "relative"),
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	commitAll(t, repository)
 
-	_, err := Cache{Dir: t.TempDir()}.Fetch(context.Background(), mustParse(t, repository+"#main:vault"), false)
+	_, err := Cache{
+		Dir: t.TempDir(),
+	}.Fetch(
+		context.Background(),
+		mustParse(t, repository+"#main:vault"),
+		false,
+	)
 
-	if want := "symbolic link vault/absolute points to the absolute path " + work; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "symbolic link vault/absolute points to the absolute path " + work; err == nil ||
+		!strings.Contains(err.Error(), want) {
 		t.Errorf("Fetch = %v; want an error with %q", err, want)
 	}
 }
@@ -483,11 +544,13 @@ func TestGitTool(t *testing.T) {
 	batch := Cache{}.gitTool("files")
 	interactive := Cache{Interactive: true}.gitTool("files")
 
-	if !slices.Contains(batch.Args, "protocol.file.allow=never") || !slices.Contains(batch.Args, "core.hooksPath="+os.DevNull) {
+	if !slices.Contains(batch.Args, "protocol.file.allow=never") ||
+		!slices.Contains(batch.Args, "core.hooksPath="+os.DevNull) {
 		t.Errorf("args = %q", batch.Args)
 	}
 
-	if !slices.Contains(batch.Environment, "GIT_TERMINAL_PROMPT=0") || !slices.Contains(batch.Environment, "GIT_LFS_SKIP_SMUDGE=1") {
+	if !slices.Contains(batch.Environment, "GIT_TERMINAL_PROMPT=0") ||
+		!slices.Contains(batch.Environment, "GIT_LFS_SKIP_SMUDGE=1") {
 		t.Errorf("environment = %q", batch.Environment)
 	}
 
@@ -517,7 +580,12 @@ func TestFetchRepairsAnInvalidEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := cache.Fetch(ctx, source, false); err == nil || !strings.Contains(err.Error(), "fetch it again with taito-go extension fetch --update") {
+	if _, err := cache.Fetch(
+		ctx,
+		source,
+		false,
+	); err == nil ||
+		!strings.Contains(err.Error(), "fetch it again with taito-go extension fetch --update") {
 		t.Errorf("Fetch of an invalid entry = %v", err)
 	}
 
@@ -610,7 +678,10 @@ func TestCheckSymlinks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := checkSymlinks(root); want == "" && err != nil || want != "" && (err == nil || err.Error() != want) {
+		if err := checkSymlinks(
+			root,
+		); want == "" && err != nil ||
+			want != "" && (err == nil || err.Error() != want) {
 			t.Errorf("checkSymlinks with a link to %s = %v; want %q", link, err, want)
 		}
 	}
@@ -623,7 +694,11 @@ func TestFetchGitKeepsTheCause(t *testing.T) {
 	failure := runner.On("git").Interrupts()
 	failure.Stderr = "fatal: interrupted"
 	cache := Cache{Git: process.Tool{Runner: runner}}
-	_, err := cache.fetchGit(context.Background(), mustParse(t, "git+https://example.com/org/p.git#v1"), t.TempDir())
+	_, err := cache.fetchGit(
+		context.Background(),
+		mustParse(t, "git+https://example.com/org/p.git#v1"),
+		t.TempDir(),
+	)
 
 	if err == nil || err.Error() != "fatal: interrupted" {
 		t.Fatalf("fetchGit = %v; want the diagnostics of git", err)

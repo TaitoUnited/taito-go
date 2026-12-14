@@ -129,13 +129,23 @@ func CheckAnchorsWith(plugins, roots, files, goWorkflows []string) ([]AnchorProb
 		for index, step := range manifest.Steps {
 			command := extension.CommandName(step.Workflow)
 
-			if slices.ContainsFunc(goWorkflows, func(name string) bool { return extension.CommandName(name) == command }) {
+			if slices.ContainsFunc(
+				goWorkflows,
+				func(name string) bool { return extension.CommandName(name) == command },
+			) {
 				continue
 			}
 
 			if !known[command] {
-				problems = append(problems, AnchorProblem{manifest.Path, index, true,
-					fmt.Sprintf("workflow %q is not a built-in command or a command of an enabled extension, so the step never runs", step.Workflow)})
+				problems = append(problems, AnchorProblem{
+					manifest.Path,
+					index,
+					true,
+					fmt.Sprintf(
+						"workflow %q is not a built-in command or a command of an enabled extension, so the step never runs",
+						step.Workflow,
+					),
+				})
 
 				continue
 			}
@@ -164,7 +174,11 @@ func CheckAnchorsWith(plugins, roots, files, goWorkflows []string) ([]AnchorProb
 // checkWorkflowAnchors places the steps of the manifests in the workflow
 // of command in turn, so steps can be anchored to steps of extensions
 // placed before them, as in the planner.
-func checkWorkflowAnchors(command string, enabled, every []enabledPlugin, manifests []*extension.Manifest) ([]AnchorProblem, error) {
+func checkWorkflowAnchors(
+	command string,
+	enabled, every []enabledPlugin,
+	manifests []*extension.Manifest,
+) ([]AnchorProblem, error) {
 	stages, err := workflowStages(command, enabled)
 
 	if err != nil {
@@ -196,7 +210,11 @@ func checkWorkflowAnchors(command string, enabled, every []enabledPlugin, manife
 			// Later steps can be anchored to this one.
 			insertAtAnchor(&stages, entry, step.After, step.Before, step.Order)
 
-			if anchor == "" || slices.ContainsFunc(placed, func(entry planEntry) bool { return anchorMatches(entry, anchor) }) {
+			if anchor == "" ||
+				slices.ContainsFunc(
+					placed,
+					func(entry planEntry) bool { return anchorMatches(entry, anchor) },
+				) {
 				continue
 			}
 
@@ -213,9 +231,17 @@ func checkWorkflowAnchors(command string, enabled, every []enabledPlugin, manife
 			switch {
 			case len(disabled) > 0 && step.Order != nil:
 				problem.Error = false
-				problem.Message += fmt.Sprintf(": plugin %s is not enabled, so the step runs at order %d", strings.Join(disabled, ", "), *step.Order)
+				problem.Message += fmt.Sprintf(
+					": plugin %s is not enabled, so the step runs at order %d",
+					strings.Join(disabled, ", "),
+					*step.Order,
+				)
 			case len(disabled) > 0:
-				problem.Message += fmt.Sprintf(": plugin %s is not enabled, so %s fails; enable the plugin or set order", strings.Join(disabled, ", "), command)
+				problem.Message += fmt.Sprintf(
+					": plugin %s is not enabled, so %s fails; enable the plugin or set order",
+					strings.Join(disabled, ", "),
+					command,
+				)
 			default:
 				problem.Message += suggestAnchor(command, anchor, slices.Concat(placed, candidates))
 			}
@@ -239,7 +265,11 @@ func suggestAnchor(command, anchor string, entries []planEntry) string {
 			ref = entry.Plugin + "/" + ref
 		}
 
-		if candidate := extension.EditDistance(anchor, ref); candidate < distance || best == "" && strings.HasPrefix(ref, anchor) {
+		if candidate := extension.EditDistance(
+			anchor,
+			ref,
+		); candidate < distance ||
+			best == "" && strings.HasPrefix(ref, anchor) {
 			best, distance = ref, min(candidate, distance)
 		}
 	}

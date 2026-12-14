@@ -19,7 +19,12 @@ type Repository struct {
 }
 
 func (repo Repository) git() process.Tool {
-	return process.Tool{Name: "git", Directory: repo.Directory, Runner: repo.Runner, Streams: repo.Streams}
+	return process.Tool{
+		Name:      "git",
+		Directory: repo.Directory,
+		Runner:    repo.Runner,
+		Streams:   repo.Streams,
+	}
 }
 
 // output runs a Git query and returns its trimmed stdout. Diagnostics are

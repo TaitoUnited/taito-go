@@ -82,7 +82,11 @@ func (store secretStore) open() (secret.Store, error) {
 	case "kubectl":
 		return secret.KubernetesStore{Context: store.location, Runner: step.runner}, located()
 	case "gcp":
-		return secret.GoogleStore{Project: store.location, Runner: step.runner, Backup: backup}, located()
+		return secret.GoogleStore{
+			Project: store.location,
+			Runner:  step.runner,
+			Backup:  backup,
+		}, located()
 	case "aws-secrets", "aws-ssm":
 		client := aws.Client{Runner: step.runner, Region: step.getenv("taito_provider_region")}
 
@@ -99,16 +103,25 @@ func (store secretStore) open() (secret.Store, error) {
 
 		return aws, located()
 	case "azure":
-		return secret.AzureStore{Token: azure.Client{Runner: step.runner, Streams: process.IO{Stderr: step.stderr()}}.DatabaseAccessToken}, nil
+		return secret.AzureStore{
+			Token: azure.Client{
+				Runner:  step.runner,
+				Streams: process.IO{Stderr: step.stderr()},
+			}.DatabaseAccessToken,
+		}, nil
 	case "docker-compose":
 		if err := step.require("taito_project_path", "taito_env"); err != nil {
 			return nil, err
 		}
 
 		env := step.getenv("taito_env")
-		files := secret.FileStore{Directory: filepath.Join(step.getenv("taito_project_path"), "secrets"), Env: env}
+		files := secret.FileStore{
+			Directory: filepath.Join(step.getenv("taito_project_path"), "secrets"),
+			Env:       env,
+		}
 
-		if env != "local" && step.getenv("taito_host") != "" && step.getenv("taito_host_dir") != "" {
+		if env != "local" && step.getenv("taito_host") != "" &&
+			step.getenv("taito_host_dir") != "" {
 			files.Fetch = func(ctx context.Context, name, file string) error {
 				// A secret that the host does not have is left out. No pty
 				// (-T), which would turn the line breaks of the value into
@@ -162,7 +175,10 @@ func (store secretStore) write(namespace, name, method string, data []byte) erro
 	err = opened.Write(store.step.ctx, namespace, name, method, data)
 
 	if errors.Is(err, secret.ErrUnsupported) {
-		return fmt.Errorf("saving secrets to %s is not supported", secretProviderLabel(store.provider))
+		return fmt.Errorf(
+			"saving secrets to %s is not supported",
+			secretProviderLabel(store.provider),
+		)
 	}
 
 	return err
@@ -178,7 +194,10 @@ func (store secretStore) delete(namespace, name string) error {
 	err = opened.Delete(store.step.ctx, namespace, name)
 
 	if errors.Is(err, secret.ErrUnsupported) {
-		return fmt.Errorf("deleting secrets from %s is not supported", secretProviderLabel(store.provider))
+		return fmt.Errorf(
+			"deleting secrets from %s is not supported",
+			secretProviderLabel(store.provider),
+		)
 	}
 
 	return err

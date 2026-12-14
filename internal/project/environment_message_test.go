@@ -8,12 +8,19 @@ import (
 func TestUndefinedEnvironmentListsTheDefinedOnes(t *testing.T) {
 	file := File{environments: nil}
 
-	if err := file.undefinedEnvironment("dev"); !strings.Contains(err.Error(), `environment "dev" is not defined`) ||
+	if err := file.undefinedEnvironment(
+		"dev",
+	); !strings.Contains(
+		err.Error(),
+		`environment "dev" is not defined`,
+	) ||
 		!strings.Contains(err.Error(), "defines no environments") {
 		t.Fatalf("no environments: %v", err)
 	}
 
-	file, err := parseConfig([]byte("version: 1\nenvironments:\n  dev: {}\n  stage: {}\n  prod: {}\n"))
+	file, err := parseConfig(
+		[]byte("version: 1\nenvironments:\n  dev: {}\n  stage: {}\n  prod: {}\n"),
+	)
 
 	if err != nil {
 		t.Fatal(err)

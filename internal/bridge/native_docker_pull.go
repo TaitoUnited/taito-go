@@ -28,7 +28,9 @@ func (job dockerJob) pullImages(exists bool) error {
 		// Nothing needs the images locally.
 	case job.local():
 		// The images were built on this machine and shipped to taito_host.
-		job.println("- Using the local images. The local container registry provider has no registry to pull from.")
+		job.println(
+			"- Using the local images. The local container registry provider has no registry to pull from.",
+		)
 	default:
 		if err := job.pullUntilFound(); err != nil {
 			return err
@@ -68,8 +70,12 @@ func (job dockerJob) pullImages(exists bool) error {
 // the registry does not have the image yet or did not answer. Other
 // failures, such as a denied pull, fail at once.
 func (job dockerJob) pullUntilFound() error {
-	reason := "Not building a new image because ci_exec_build is set to '" + job.getenv("ci_exec_build") +
-		"' for '" + job.getenv("taito_target_env") + "' environment."
+	reason := "Not building a new image because ci_exec_build is set to '" + job.getenv(
+		"ci_exec_build",
+	) +
+		"' for '" + job.getenv(
+		"taito_target_env",
+	) + "' environment."
 
 	for count := 1; ; count++ {
 		job.println("- Pulling the existing image " + job.tag + ".")
@@ -82,11 +88,19 @@ func (job dockerJob) pullUntilFound() error {
 		case !retry:
 			return err
 		case count > pullRetries:
-			job.eprintln("- ERROR: Image " + job.tag + " not found from registry even after multiple retries. " + reason)
+			job.eprintln(
+				"- ERROR: Image " + job.tag + " not found from registry even after multiple retries. " + reason,
+			)
+
 			return ExitStatus(1)
 		}
 
-		job.printf("- WARNING: Image %s not found from registry. %s Retry in %d secs.\n", job.tag, reason, int(pullRetryWait.Seconds()))
+		job.printf(
+			"- WARNING: Image %s not found from registry. %s Retry in %d secs.\n",
+			job.tag,
+			reason,
+			int(pullRetryWait.Seconds()),
+		)
 
 		if err := job.sleep(pullRetryWait); err != nil {
 			return err
@@ -125,8 +139,10 @@ func (job dockerJob) pullOnce() (retry bool, err error) {
 
 // missingImage matches the docker pull errors of an image that is not in
 // the registry yet, or of a registry that did not answer.
-var missingImage = regexp.MustCompile(`(?i)manifest unknown|not found|name unknown|does not exist|toomanyrequests|timeout|` +
-	`connection (reset|refused)|temporarily unavailable|service unavailable`)
+var missingImage = regexp.MustCompile(
+	`(?i)manifest unknown|not found|name unknown|does not exist|toomanyrequests|timeout|` +
+		`connection (reset|refused)|temporarily unavailable|service unavailable`,
+)
 
 // pullImage pulls reference. retry reports a failure that matches
 // missingImage, which a later pull may not have.
@@ -139,7 +155,10 @@ func (job dockerJob) pullImage(reference string) (retry bool, err error) {
 	streams.Stderr = io.MultiWriter(job.stderr(), &stderr)
 
 	if err := job.runner.Run(job.ctx, command, streams); err != nil {
-		return !process.IsInterrupted(job.ctx, err) && missingImage.MatchString(stderr.String()), statusOf(err)
+		return !process.IsInterrupted(job.ctx, err) &&
+				missingImage.MatchString(stderr.String()), statusOf(
+				err,
+			)
 	}
 
 	return false, nil

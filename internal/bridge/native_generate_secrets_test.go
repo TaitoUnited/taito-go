@@ -11,12 +11,21 @@ import (
 
 func generateEnv(extra map[string]string) map[string]string {
 	env := map[string]string{
-		"taito_project": "acme", "taito_env": "dev",
+		"taito_project":      "acme",
+		"taito_env":          "dev",
 		"taito_secret_names": "acme-dev-db.password acme-dev-api.key shared.token acme-dev-other.password",
-		"secret_name_0":      "acme-dev-db.password", "secret_method_0": "random", "secret_namespace_0": "dev",
-		"secret_name_1": "acme-dev-api.key", "secret_method_1": "manual-10", "secret_namespace_1": "dev",
-		"secret_name_2": "shared.token", "secret_method_2": "read/common", "secret_namespace_2": "dev",
-		"secret_name_3": "acme-dev-other.password", "secret_method_3": "random-words-3", "secret_namespace_3": "dev",
+		"secret_name_0":      "acme-dev-db.password",
+		"secret_method_0":    "random",
+		"secret_namespace_0": "dev",
+		"secret_name_1":      "acme-dev-api.key",
+		"secret_method_1":    "manual-10",
+		"secret_namespace_1": "dev",
+		"secret_name_2":      "shared.token",
+		"secret_method_2":    "read/common",
+		"secret_namespace_2": "dev",
+		"secret_name_3":      "acme-dev-other.password",
+		"secret_method_3":    "random-words-3",
+		"secret_namespace_3": "dev",
 	}
 
 	maps.Copy(env, extra)
@@ -32,7 +41,10 @@ func TestGenerateSecretsByMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if value := os.Getenv("secret_value_0"); len(value) != 48 || os.Getenv("secret_changed_0") != "true" {
+	if value := os.Getenv(
+		"secret_value_0",
+	); len(value) != 48 ||
+		os.Getenv("secret_changed_0") != "true" {
 		t.Fatalf("random = %q", value)
 	}
 
@@ -70,13 +82,23 @@ func TestGenerateSecretsAskAndFilter(t *testing.T) {
 		t.Fatalf("declined: %q", runner.Lines())
 	}
 
-	if !strings.Contains(output.String(), "Used by the API") || strings.Contains(output.String(), "Unrelated") {
+	if !strings.Contains(output.String(), "Used by the API") ||
+		strings.Contains(output.String(), "Unrelated") {
 		t.Fatalf("hints %q", output.String())
 	}
 }
 
 func TestGenerateLocalSecretsUseTheDefaultPassword(t *testing.T) {
-	step, output, _ := secretStep(t, generateEnv(map[string]string{"taito_env": "local", "taito_secret_names": "a", "secret_name_0": "acme-local-db.password"}))
+	step, output, _ := secretStep(
+		t,
+		generateEnv(
+			map[string]string{
+				"taito_env":          "local",
+				"taito_secret_names": "a",
+				"secret_name_0":      "acme-local-db.password",
+			},
+		),
+	)
 
 	if err := step.generateSecrets(true, ""); !errors.Is(err, ExitStatus(1)) {
 		t.Fatalf("without a default password: %v", err)
@@ -84,11 +106,18 @@ func TestGenerateLocalSecretsUseTheDefaultPassword(t *testing.T) {
 
 	t.Setenv("taito_default_password", "local-password")
 
-	if err := step.generateSecrets(true, ""); err != nil || os.Getenv("secret_value_0") != "local-password" {
+	if err := step.generateSecrets(
+		true,
+		"",
+	); err != nil ||
+		os.Getenv("secret_value_0") != "local-password" {
 		t.Fatalf("local: %v, %q", err, os.Getenv("secret_value_0"))
 	}
 
-	if !strings.Contains(output.String(), "Using the configured default password for the local environment") {
+	if !strings.Contains(
+		output.String(),
+		"Using the configured default password for the local environment",
+	) {
 		t.Fatalf("output %q", output.String())
 	}
 }
@@ -100,7 +129,11 @@ func TestGenerateSecretsFromFilesAndTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile("scripts/config.json", []byte(`{"project":"${PROJECT}"}`), 0o600); err != nil {
+	if err := os.WriteFile(
+		"scripts/config.json",
+		[]byte(`{"project":"${PROJECT}"}`),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -151,7 +184,11 @@ func TestGenerateSecretsCleansUpAfterTheCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	step, output, _ := secretStep(t, map[string]string{"taito_generated_secret_file_0": generated, "taito_secret_names": ""}, "arg")
+	step, output, _ := secretStep(
+		t,
+		map[string]string{"taito_generated_secret_file_0": generated, "taito_secret_names": ""},
+		"arg",
+	)
 	step.next = func([]string) error {
 		if !fileExists(generated) {
 			t.Error("removed before the command ended")

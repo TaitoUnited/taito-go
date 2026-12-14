@@ -83,7 +83,8 @@ func TestKey(t *testing.T) {
 		}
 	}
 
-	if !parse("https://example.com/x/vault-1.0.tar.gz#sha256="+checksum).Immutable() || base.Immutable() {
+	if !parse("https://example.com/x/vault-1.0.tar.gz#sha256="+checksum).Immutable() ||
+		base.Immutable() {
 		t.Error("only checksums and full commits are immutable")
 	}
 

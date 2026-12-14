@@ -29,9 +29,21 @@ func extensionSecretSteps(manifest *extension.Manifest, name string) []commandSt
 	return []commandStep{
 		{"", fetchStep(plugin, provider, 50, 0)},
 		{"env-apply", saveStep(plugin, provider, 30, "Save changed secrets to "+label, 0)},
-		{"env-destroy", deleteStep(plugin, provider, 60, "Delete secrets of namespace ${taito_namespace} from "+label, 0)},
+		{
+			"env-destroy",
+			deleteStep(
+				plugin,
+				provider,
+				60,
+				"Delete secrets of namespace ${taito_namespace} from "+label,
+				0,
+			),
+		},
 		{"secret-export", exportStep(plugin, provider, 60, 0)},
-		{"secret-rotate", saveStep(plugin, provider, 60, "Save newly created secrets to "+label, 0)},
+		{
+			"secret-rotate",
+			saveStep(plugin, provider, 60, "Save newly created secrets to "+label, 0),
+		},
 		{"secret-show", showStep(plugin, provider, 60, 0)},
 	}
 }
@@ -46,7 +58,14 @@ func providerEntry(manifest *extension.Manifest, name string, added commandStep)
 	step := added.step
 	ref := extensionRef(manifest, secretStoreItem+name+"/"+command+"/"+step.Name)
 
-	return planEntry{Step: &step, Path: ref, Plugin: step.Plugin, Phase: step.Phase, Order: step.Order, Key: ref}
+	return planEntry{
+		Step:   &step,
+		Path:   ref,
+		Plugin: step.Plugin,
+		Phase:  step.Phase,
+		Order:  step.Order,
+		Key:    ref,
+	}
 }
 
 // openExtensionStore opens the secret store of an extension provider.
@@ -65,7 +84,9 @@ func (store secretStore) openExtensionStore() (secret.Store, error) {
 	}
 
 	step := store.step
-	command := process.New(cmp.Or(step.getenv("taito_project_path"), "."), manifest.Resolve(line)...)
+	command := process.New(
+		cmp.Or(step.getenv("taito_project_path"), "."),
+		manifest.Resolve(line)...)
 	command.Environment = []string{"TAITO_EXTENSION_DIR=" + manifest.Directory}
 
 	return secret.ExtensionStore{

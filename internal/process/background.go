@@ -124,7 +124,8 @@ func (background *Background) Stop(grace time.Duration) {
 
 			defer cancel()
 
-			_ = exec.CommandContext(ctx, background.command.Arguments[0], "rm", "--force", name).Run()
+			_ = exec.CommandContext(ctx, background.command.Arguments[0], "rm", "--force", name).
+				Run()
 		}
 	}
 }

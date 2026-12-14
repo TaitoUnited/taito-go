@@ -13,16 +13,28 @@ import (
 
 func legacyComposeFixture(environment string) project.Effective {
 	return project.Effective{
-		Path: "/p/taito.yaml", Directory: "/p", Environment: environment,
+		Path:        "/p/taito.yaml",
+		Directory:   "/p",
+		Environment: environment,
 		Legacy: &project.LegacyConfig{Project: "demo", Variables: map[string]string{
 			"taito_default_password": "local-default", "taito_app_url": "http://localhost:9999",
 		}},
-		Databases: map[string]project.Database{"database": {Dialect: "postgres", Host: "demo-database", Name: "demo_local", Port: 5432}},
+		Databases: map[string]project.Database{
+			"database": {
+				Dialect: "postgres",
+				Host:    "demo-database",
+				Name:    "demo_local",
+				Port:    5432,
+			},
+		},
 	}
 }
 
 func TestLegacyComposeVariables(t *testing.T) {
-	variables, err := LegacyComposeVariables(legacyComposeFixture("local"), []string{"local", "dev"})
+	variables, err := LegacyComposeVariables(
+		legacyComposeFixture("local"),
+		[]string{"local", "dev"},
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +51,12 @@ func TestLegacyComposeVariables(t *testing.T) {
 
 	if uid := os.Getuid(); uid >= 0 {
 		gid := strconv.Itoa(os.Getgid())
-		want = append(want, "taito_host_user="+strconv.Itoa(uid)+":"+gid, "taito_host_user_uid="+strconv.Itoa(uid), "taito_host_user_gid="+gid)
+		want = append(
+			want,
+			"taito_host_user="+strconv.Itoa(uid)+":"+gid,
+			"taito_host_user_uid="+strconv.Itoa(uid),
+			"taito_host_user_gid="+gid,
+		)
 	}
 
 	if !slices.Equal(variables.Shown, want) {
@@ -55,7 +72,8 @@ func TestLegacyComposeVariables(t *testing.T) {
 func TestLegacyComposeVariablesOfSelectedEnvironment(t *testing.T) {
 	variables, err := LegacyComposeVariables(legacyComposeFixture("dev"), []string{"dev", "local"})
 
-	if err != nil || !slices.Contains(variables.Shown, "taito_env=dev") || !slices.Contains(variables.Shown, "taito_target_env=dev") {
+	if err != nil || !slices.Contains(variables.Shown, "taito_env=dev") ||
+		!slices.Contains(variables.Shown, "taito_target_env=dev") {
 		t.Fatalf("variables %q, error %v", variables.Shown, err)
 	}
 }
@@ -72,13 +90,25 @@ func TestLegacyComposeVariablesWithoutLegacySection(t *testing.T) {
 }
 
 func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
-	config := project.Effective{Path: "/p/taito.yaml", Directory: "/p", Environment: "dev", Compose: &project.Compose{}}
+	config := project.Effective{
+		Path:        "/p/taito.yaml",
+		Directory:   "/p",
+		Environment: "dev",
+		Compose:     &project.Compose{},
+	}
 
 	if ComposeRuns(config) {
 		t.Error("dev without a host runs Compose")
 	}
 
-	if _, _, _, err := ComposeStep(config, "up", nil, "", ComposeVariables{}); err == nil || !strings.Contains(err.Error(), "set environments.dev.compose.host") {
+	if _, _, _, err := ComposeStep(
+		config,
+		"up",
+		nil,
+		"",
+		ComposeVariables{},
+	); err == nil ||
+		!strings.Contains(err.Error(), "set environments.dev.compose.host") {
 		t.Errorf("step in dev: %v", err)
 	}
 
@@ -91,10 +121,18 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 	// The variables of the environment reach Compose on the server, and
 	// the image tag that compose.imageTagVariable names, for pull and up.
 	config.Compose.ImageTagVariable = "IMAGE_TAG"
-	commands, inputs, preflight, err := ComposeStep(config, "up", []string{"web"}, "1.2.3", ComposeVariables{Shown: []string{"taito_env=dev"}})
+	commands, inputs, preflight, err := ComposeStep(
+		config,
+		"up",
+		[]string{"web"},
+		"1.2.3",
+		ComposeVariables{Shown: []string{"taito_env=dev"}},
+	)
 
-	if err != nil || len(commands) != 2 || len(inputs) != 0 || !slices.Contains(commands[1].Environment, "taito_env=dev") ||
-		!slices.Contains(commands[1].Environment, "IMAGE_TAG=1.2.3") || !slices.Contains(commands[0].Environment, "IMAGE_TAG=1.2.3") {
+	if err != nil || len(commands) != 2 || len(inputs) != 0 ||
+		!slices.Contains(commands[1].Environment, "taito_env=dev") ||
+		!slices.Contains(commands[1].Environment, "IMAGE_TAG=1.2.3") ||
+		!slices.Contains(commands[0].Environment, "IMAGE_TAG=1.2.3") {
 		t.Errorf("up: %v %v %v", commands, inputs, err)
 	}
 
@@ -106,14 +144,32 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 		t.Errorf("preflight of up: %+v", preflight)
 	}
 
-	config.Compose.Registry = &project.ComposeRegistry{Server: "registry.example.com", Username: "deploy", PasswordSecret: "registry"}
+	config.Compose.Registry = &project.ComposeRegistry{
+		Server:         "registry.example.com",
+		Username:       "deploy",
+		PasswordSecret: "registry",
+	}
 
-	if _, _, preflight, err = ComposeStep(config, "up", nil, "", ComposeVariables{}); err != nil || preflight.Registry == nil {
+	if _, _, preflight, err = ComposeStep(
+		config,
+		"up",
+		nil,
+		"",
+		ComposeVariables{},
+	); err != nil ||
+		preflight.Registry == nil {
 		t.Errorf("preflight with a registry: %+v %v", preflight, err)
 	}
 
 	// down pulls nothing and starts nothing: no check, no registry.
-	if _, _, preflight, err = ComposeStep(config, "down", nil, "", ComposeVariables{}); err != nil || preflight.Check != nil || preflight.Registry != nil {
+	if _, _, preflight, err = ComposeStep(
+		config,
+		"down",
+		nil,
+		"",
+		ComposeVariables{},
+	); err != nil || preflight.Check != nil ||
+		preflight.Registry != nil {
 		t.Errorf("preflight of down: %+v %v", preflight, err)
 	}
 
@@ -127,7 +183,14 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 		t.Error("local does not run Compose")
 	}
 
-	if _, _, _, err := ComposeStep(config, "status", nil, "", ComposeVariables{}); err == nil || !strings.Contains(err.Error(), "configure compose") {
+	if _, _, _, err := ComposeStep(
+		config,
+		"status",
+		nil,
+		"",
+		ComposeVariables{},
+	); err == nil ||
+		!strings.Contains(err.Error(), "configure compose") {
 		t.Errorf("no compose section: %v", err)
 	}
 }
@@ -138,7 +201,11 @@ func TestLegacyComposeVariablesWithUserConfig(t *testing.T) {
 	directory := t.TempDir()
 	content := "# my settings\ntaito_app_url=http://localhost:7777\nexport my_port='8 0'\nother=$HOME/x\nif true; then\n  late=1\nfi\n"
 
-	if err := os.WriteFile(filepath.Join(directory, project.LegacyUserConfigName), []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, project.LegacyUserConfigName),
+		[]byte(content),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -157,31 +224,51 @@ func TestLegacyComposeVariablesWithUserConfig(t *testing.T) {
 	}
 
 	for _, entry := range variables.Inherited {
-		if strings.HasPrefix(entry, "taito_app_url=http://localhost:9999") || strings.HasPrefix(entry, "other=") || strings.HasPrefix(entry, "late=") {
+		if strings.HasPrefix(entry, "taito_app_url=http://localhost:9999") ||
+			strings.HasPrefix(entry, "other=") ||
+			strings.HasPrefix(entry, "late=") {
 			t.Errorf("inherited %q", entry)
 		}
 	}
 
 	if variables.UserConfig != filepath.Join(directory, project.LegacyUserConfigName) ||
-		!slices.Equal(variables.UserVariables, []string{"my_port", "taito_app_url"}) || len(variables.Notes) != 2 ||
+		!slices.Equal(
+			variables.UserVariables,
+			[]string{"my_port", "taito_app_url"},
+		) || len(variables.Notes) != 2 ||
 		variables.Notes[0].Name != "other" || variables.Notes[1].Line != 5 {
-		t.Errorf("user config %q %q %+v", variables.UserConfig, variables.UserVariables, variables.Notes)
+		t.Errorf(
+			"user config %q %q %+v",
+			variables.UserConfig,
+			variables.UserVariables,
+			variables.Notes,
+		)
 	}
 
 	config.Environment = "prod"
 
-	if variables, err = LegacyComposeVariables(config, []string{"local", "prod"}); err != nil || variables.UserConfig != "" ||
+	if variables, err = LegacyComposeVariables(
+		config,
+		[]string{"local", "prod"},
+	); err != nil ||
+		variables.UserConfig != "" ||
 		!slices.Contains(variables.Inherited, "taito_app_url=http://localhost:9999") {
 		t.Errorf("on a server: %+v %v", variables, err)
 	}
 }
 
 func TestComposeVariablesProduction(t *testing.T) {
-	variables := ComposeVariables{Shown: []string{"taito_env=local", "dockerfile=Dockerfile", "taito_host_user=1:1"}}
+	variables := ComposeVariables{
+		Shown: []string{"taito_env=local", "dockerfile=Dockerfile", "taito_host_user=1:1"},
+	}
 	shown := variables.Shown
 	variables.Production()
 
-	if !slices.Equal(variables.Shown, []string{"taito_env=local", "taito_host_user=1:1", "dockerfile=Dockerfile.build"}) || shown[1] != "dockerfile=Dockerfile" {
+	if !slices.Equal(
+		variables.Shown,
+		[]string{"taito_env=local", "taito_host_user=1:1", "dockerfile=Dockerfile.build"},
+	) ||
+		shown[1] != "dockerfile=Dockerfile" {
 		t.Errorf("shown %q, before %q", variables.Shown, shown)
 	}
 
@@ -198,10 +285,18 @@ func TestComposeVariablesProduction(t *testing.T) {
 // compose.secrets.
 func TestComposeSecretsOneCommand(t *testing.T) {
 	config := project.Effective{
-		Path: "/p/taito.yaml", Directory: "/p", Environment: "prod",
-		Compose: &project.Compose{Host: "ssh://deploy@app1", Secrets: &project.ComposeSecrets{Directory: "/srv/s", Group: "app"}},
+		Path:        "/p/taito.yaml",
+		Directory:   "/p",
+		Environment: "prod",
+		Compose: &project.Compose{
+			Host:    "ssh://deploy@app1",
+			Secrets: &project.ComposeSecrets{Directory: "/srv/s", Group: "app"},
+		},
 		Secrets: map[string]project.Secret{
-			"b-key": {File: &project.FileSecret{Path: "secrets/b"}}, "a-key": {File: &project.FileSecret{Path: "secrets/a"}},
+			"b-key": {
+				File: &project.FileSecret{Path: "secrets/b"},
+			},
+			"a-key": {File: &project.FileSecret{Path: "secrets/a"}},
 		},
 	}
 
@@ -213,7 +308,10 @@ func TestComposeSecretsOneCommand(t *testing.T) {
 	}
 
 	// The remote command is the last argument of ssh.
-	if remote := commands[0].Arguments[len(commands[0].Arguments)-1]; !strings.HasSuffix(remote, " sh '/srv/s' 'app' '640' '750' 'a-key' 'b-key'") {
+	if remote := commands[0].Arguments[len(commands[0].Arguments)-1]; !strings.HasSuffix(
+		remote,
+		" sh '/srv/s' 'app' '640' '750' 'a-key' 'b-key'",
+	) {
 		t.Errorf("remote command %q", remote)
 	}
 }

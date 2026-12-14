@@ -164,8 +164,18 @@ func (step nativeStep) deleteNamespace() error {
 // projectResourceKinds are the kinds of resources that down deletes. Pods
 // go with their controllers.
 var projectResourceKinds = []string{
-	"Ingress", "Service", "Deployment", "CronJob", "HorizontalPodAutoscaler", "PersistentVolumeClaim",
-	"DaemonSet", "ReplicaSet", "rc", "Certificate", "ConfigMap", "LimitRange",
+	"Ingress",
+	"Service",
+	"Deployment",
+	"CronJob",
+	"HorizontalPodAutoscaler",
+	"PersistentVolumeClaim",
+	"DaemonSet",
+	"ReplicaSet",
+	"rc",
+	"Certificate",
+	"ConfigMap",
+	"LimitRange",
 }
 
 // deleteProjectResources deletes the resources of the environment, and
@@ -254,7 +264,10 @@ const certificateColumns = `custom-columns=NAME:.metadata.name,NAMESPACE:.metada
 // deleteCertificateSecrets deletes the confirmed Let's Encrypt certificate
 // secrets so that cert-manager renews them. Each is saved to tmp first.
 func (step nativeStep) deleteCertificateSecrets() error {
-	if !step.confirmed("Warning! This command is work in progress and it is using hardcoded parameters. Do you really want to continue", defaultNo) {
+	if !step.confirmed(
+		"Warning! This command is work in progress and it is using hardcoded parameters. Do you really want to continue",
+		defaultNo,
+	) {
 		return nil
 	}
 
@@ -268,7 +281,12 @@ func (step nativeStep) deleteCertificateSecrets() error {
 		args = append(args, "--all-namespaces")
 	}
 
-	output, err := step.output(process.New("", "kubectl").With(args...).With("--field-selector", "type=kubernetes.io/tls", "-o", certificateColumns), step.stderr())
+	output, err := step.output(
+		process.New("", "kubectl").
+			With(args...).
+			With("--field-selector", "type=kubernetes.io/tls", "-o", certificateColumns),
+		step.stderr(),
+	)
 
 	if err != nil {
 		return err
@@ -304,7 +322,10 @@ func (step nativeStep) renewCertificate(name, namespace string) error {
 
 	backup := filepath.Join("tmp", namespace+"."+name)
 	step.println("Saving secret backup to " + backup)
-	secret, err := step.output(process.New("", "kubectl", "get", "secret", name, "--namespace", namespace, "-o", "yaml"), step.stderr())
+	secret, err := step.output(
+		process.New("", "kubectl", "get", "secret", name, "--namespace", namespace, "-o", "yaml"),
+		step.stderr(),
+	)
 
 	if err != nil {
 		return err
@@ -367,8 +388,10 @@ func (step nativeStep) kubeTop() error {
 	for line := range strings.Lines(pods) {
 		fields := strings.Fields(line)
 
-		if len(fields) < 2 || strings.Contains(line, "Evicted") || strings.Contains(line, "Error") ||
-			strings.Contains(line, "ContainerStatusUnknown") || !strings.Contains(line, name) {
+		if len(fields) < 2 || strings.Contains(line, "Evicted") ||
+			strings.Contains(line, "Error") ||
+			strings.Contains(line, "ContainerStatusUnknown") ||
+			!strings.Contains(line, name) {
 			continue
 		}
 
@@ -430,7 +453,10 @@ var podFailure = regexp.MustCompile(`BackOff|Error|Init`)
 // status when it is set. A failure to list the pods is an error, not
 // readiness.
 func (step nativeStep) podsNotReady(status *regexp.Regexp) (bool, error) {
-	output, err := step.output(process.New("", "kubectl", "get", "pods", "-o", podReadiness), step.stderr())
+	output, err := step.output(
+		process.New("", "kubectl", "get", "pods", "-o", podReadiness),
+		step.stderr(),
+	)
 
 	if err != nil {
 		return false, fmt.Errorf("check the status of the pods: %w", err)
@@ -439,8 +465,10 @@ func (step nativeStep) podsNotReady(status *regexp.Regexp) (bool, error) {
 	marker := "-" + step.getenv("taito_target_env") + "-"
 
 	for line := range strings.Lines(output) {
-		if strings.Contains(line, marker) && !strings.Contains(line, "Completed") && !strings.Contains(line, "Job") &&
-			strings.Contains(line, "false") && (status == nil || status.MatchString(line)) {
+		if strings.Contains(line, marker) && !strings.Contains(line, "Completed") &&
+			!strings.Contains(line, "Job") &&
+			strings.Contains(line, "false") &&
+			(status == nil || status.MatchString(line)) {
 			return true, nil
 		}
 	}
@@ -511,10 +539,14 @@ func (step nativeStep) waitForPods() error {
 			return ExitStatus(1)
 		}
 
-		step.println("Waiting until all containers have been deployed", "",
+		step.println(
+			"Waiting until all containers have been deployed",
+			"",
 			"TIP: If this takes a long time, perhaps you have forgotten to set value of some",
 			"newly added secret? You can investigate more with '"+commandName()+" status:"+env+"',",
-			"'"+commandName()+" logs:TARGET:"+env+"', and '"+commandName()+" open logs:"+env+"' commands.", "")
+			"'"+commandName()+" logs:TARGET:"+env+"', and '"+commandName()+" open logs:"+env+"' commands.",
+			"",
+		)
 		step.printEnvironmentPods()
 		step.println("")
 

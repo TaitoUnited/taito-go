@@ -17,7 +17,9 @@ import (
 // `*`, such as `pr-*`. The separator keeps a pattern from matching names
 // that only start alike, such as database for d*, which the short
 // commands would take for an environment.
-var environmentKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$|^[a-zA-Z0-9][a-zA-Z0-9._-]*[-._]\*$`)
+var environmentKey = regexp.MustCompile(
+	`^[a-zA-Z0-9][a-zA-Z0-9._-]*$|^[a-zA-Z0-9][a-zA-Z0-9._-]*[-._]\*$`,
+)
 
 // IsEnvironmentPattern reports whether key is a pattern of the
 // environments section, such as `pr-*`.
@@ -86,12 +88,19 @@ func (vars environmentName) expand(value string) (string, error) {
 			expanded.WriteString(projectVariablePrefix)
 
 			index += len(escapedProjectPrefix)
-		case strings.HasPrefix(rest, variablePrefix), strings.HasPrefix(rest, projectVariablePrefix):
+		case strings.HasPrefix(rest, variablePrefix),
+			strings.HasPrefix(rest, projectVariablePrefix):
 			prefix := rest[:strings.IndexByte(rest, '.')+1]
 			end := strings.IndexByte(rest, '}')
 
 			if end < 0 {
-				return "", fmt.Errorf("%q has %s without a closing }; write $%s for a literal %s", value, prefix, prefix, prefix)
+				return "", fmt.Errorf(
+					"%q has %s without a closing }; write $%s for a literal %s",
+					value,
+					prefix,
+					prefix,
+					prefix,
+				)
 			}
 
 			if err := vars.write(&expanded, rest[:end+1], prefix, value); err != nil {
@@ -117,19 +126,35 @@ func (vars environmentName) write(expanded *strings.Builder, variable, prefix, v
 		expanded.WriteString(vars.name)
 	case SuffixVariable:
 		if vars.pattern == "" {
-			return fmt.Errorf("%s is only set in the settings of an environment pattern, such as pr-*; use %s here", SuffixVariable, NameVariable)
+			return fmt.Errorf(
+				"%s is only set in the settings of an environment pattern, such as pr-*; use %s here",
+				SuffixVariable,
+				NameVariable,
+			)
 		}
 
 		expanded.WriteString(vars.suffix)
 	case ProjectVariable:
 		if vars.project == "" {
-			return fmt.Errorf("%s needs the name of the project: set name in %s, such as name: my-project", ProjectVariable, ConfigName)
+			return fmt.Errorf(
+				"%s needs the name of the project: set name in %s, such as name: my-project",
+				ProjectVariable,
+				ConfigName,
+			)
 		}
 
 		expanded.WriteString(vars.project)
 	default:
-		return fmt.Errorf("unknown variable %s in %q: use %s, %s or %s, or $%s for a literal %s", variable, value,
-			NameVariable, SuffixVariable, ProjectVariable, prefix, prefix)
+		return fmt.Errorf(
+			"unknown variable %s in %q: use %s, %s or %s, or $%s for a literal %s",
+			variable,
+			value,
+			NameVariable,
+			SuffixVariable,
+			ProjectVariable,
+			prefix,
+			prefix,
+		)
 	}
 
 	return nil
@@ -187,7 +212,11 @@ func (vars environmentName) substitute(node *yaml.Node) (*yaml.Node, []error) {
 // EscapeVariables escapes value so that it stays literal in taito.yaml,
 // where ${env.NAME} and ${project.NAME} are variables.
 func EscapeVariables(value string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(value, variablePrefix, escapedVariable), projectVariablePrefix, escapedProjectPrefix)
+	return strings.ReplaceAll(
+		strings.ReplaceAll(value, variablePrefix, escapedVariable),
+		projectVariablePrefix,
+		escapedProjectPrefix,
+	)
 }
 
 // longSampleLength is the length of the long sample name of a pattern,
@@ -216,7 +245,16 @@ func (file File) LongNameProblems() []string {
 		name := LongSampleEnvironment(pattern)
 
 		if _, err := file.Resolve(name); err != nil {
-			problems = append(problems, fmt.Sprintf("with a %d-character name such as %s, pattern %s breaks a limit: %v", len(name), name, pattern, err))
+			problems = append(
+				problems,
+				fmt.Sprintf(
+					"with a %d-character name such as %s, pattern %s breaks a limit: %v",
+					len(name),
+					name,
+					pattern,
+					err,
+				),
+			)
 		}
 	}
 
@@ -361,10 +399,26 @@ func (file File) checkEnvironments(keys map[string]*yaml.Node) []error {
 
 		switch {
 		case IsEnvironmentPattern(target):
-			problems = append(problems, positioned(keys[key], fmt.Errorf("environment %q extends %q, a pattern; extend an environment by its name", key, target)))
+			problems = append(
+				problems,
+				positioned(
+					keys[key],
+					fmt.Errorf(
+						"environment %q extends %q, a pattern; extend an environment by its name",
+						key,
+						target,
+					),
+				),
+			)
 		case !defined:
-			problems = append(problems, positioned(keys[key], fmt.Errorf("environment %q extends %q, which is not defined%s", key, target,
-				suggestion(target, file.Environments()))))
+			problems = append(
+				problems,
+				positioned(
+					keys[key],
+					fmt.Errorf("environment %q extends %q, which is not defined%s", key, target,
+						suggestion(target, file.Environments())),
+				),
+			)
 		}
 	}
 
@@ -373,7 +427,18 @@ func (file File) checkEnvironments(keys map[string]*yaml.Node) []error {
 
 		for next := file.extends[key]; next != ""; next = file.extends[next] {
 			if seen[next] {
-				problems = append(problems, positioned(keys[key], fmt.Errorf("environment %q extends itself through %q; remove one of the extends", key, next)))
+				problems = append(
+					problems,
+					positioned(
+						keys[key],
+						fmt.Errorf(
+							"environment %q extends itself through %q; remove one of the extends",
+							key,
+							next,
+						),
+					),
+				)
+
 				break
 			}
 
@@ -388,8 +453,14 @@ func (file File) checkEnvironments(keys map[string]*yaml.Node) []error {
 			first, second := strings.TrimSuffix(pattern, "*"), strings.TrimSuffix(other, "*")
 
 			if strings.HasPrefix(first, second) || strings.HasPrefix(second, first) {
-				problems = append(problems, positioned(keys[other], fmt.Errorf("patterns %q and %q both match names such as %q; "+
-					"give each pattern a prefix that does not start with the other", pattern, other, SampleEnvironment(max(pattern, other)))))
+				problems = append(
+					problems,
+					positioned(
+						keys[other],
+						fmt.Errorf("patterns %q and %q both match names such as %q; "+
+							"give each pattern a prefix that does not start with the other", pattern, other, SampleEnvironment(max(pattern, other))),
+					),
+				)
 			}
 		}
 	}

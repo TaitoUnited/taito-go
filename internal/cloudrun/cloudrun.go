@@ -78,14 +78,17 @@ type cloudRunServiceStatus struct {
 // command returns a gcloud command in the project and region. Options of
 // the command follow with With, after the project and region.
 func (client Client) command(args ...string) process.Command {
-	return client.Tool().Command(append(args, "--project", client.Project, "--region", client.Region)...)
+	return client.Tool().
+		Command(append(args, "--project", client.Project, "--region", client.Region)...)
 }
 
 // describe describes a service and decodes the description into each of
 // into. Diagnostics are captured into the error, as status describes
 // services concurrently.
 func (client Client) describe(ctx context.Context, service string, into ...any) error {
-	data, err := client.Tool().OutputCommand(ctx, client.command("run", "services", "describe", service).With("--format=json"))
+	data, err := client.Tool().OutputCommand(
+		ctx, client.command("run", "services", "describe", service).With("--format=json"),
+	)
 
 	if err != nil {
 		return fmt.Errorf("could not describe Cloud Run service '%s': %w", service, err)
@@ -125,7 +128,12 @@ func (client Client) status(ctx context.Context, services []string) error {
 
 	var report strings.Builder
 
-	fmt.Fprintf(&report, "PROJECT: %s REGION: %s\nSERVICE\tREADY\tREVISION\n", client.Project, client.Region)
+	fmt.Fprintf(
+		&report,
+		"PROJECT: %s REGION: %s\nSERVICE\tREADY\tREVISION\n",
+		client.Project,
+		client.Region,
+	)
 
 	for _, row := range rows {
 		report.WriteString(row)
@@ -187,7 +195,14 @@ func (client Client) logs(ctx context.Context, service string) error {
 		return err
 	}
 
-	fmt.Fprintf(client.Streams.Stdout, "PROJECT: %s REGION: %s SERVICE: %s\n", client.Project, client.Region, service)
+	fmt.Fprintf(
+		client.Streams.Stdout,
+		"PROJECT: %s REGION: %s SERVICE: %s\n",
+		client.Project,
+		client.Region,
+		service,
+	)
 
-	return client.Tool().RunCommand(ctx, client.command("beta", "run", "services", "logs", "tail", service))
+	return client.Tool().
+		RunCommand(ctx, client.command("beta", "run", "services", "logs", "tail", service))
 }

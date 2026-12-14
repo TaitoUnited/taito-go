@@ -15,8 +15,15 @@ func testPostgresProvision(t *testing.T) PostgresProvision {
 	t.Helper()
 
 	return PostgresProvision{
-		Connection: Connection{Name: "app_db", Host: "db", Port: "15432", Credentials: Credentials{User: "admin"}},
-		Template:   "template0", Collation: "C.UTF-8", Master: "postgres",
+		Connection: Connection{
+			Name:        "app_db",
+			Host:        "db",
+			Port:        "15432",
+			Credentials: Credentials{User: "admin"},
+		},
+		Template:      "template0",
+		Collation:     "C.UTF-8",
+		Master:        "postgres",
 		PluginScripts: filepath.Join("..", "..", "legacy", "plugins", "postgres-db", "resources"),
 		Manager:       Credentials{User: "build", Password: "manager-password-20!!"},
 		Application:   Credentials{User: "app", Password: "application-password-20'\\\n!!"},
@@ -45,7 +52,10 @@ func TestPostgresProvisionSelectsOverrideAndStopsOnFailure(t *testing.T) {
 	}
 
 	if len(runner.Calls) != 2 || !strings.Contains(runner.Text(), script) ||
-		strings.Contains(runner.Text(), "grant-users.sql") || !strings.Contains(output.String(), "create failed") {
+		strings.Contains(
+			runner.Text(),
+			"grant-users.sql",
+		) || !strings.Contains(output.String(), "create failed") {
 		t.Fatalf("ran %v, output %q", runner.Lines(), output.String())
 	}
 }
@@ -61,7 +71,10 @@ func TestPostgresProvisionPassesRoleSecretsThroughStdin(t *testing.T) {
 
 	if len(runner.Calls) != 1 || strings.Contains(runner.Text(), "manager-password") ||
 		!strings.Contains(runner.Text(), "-f - -f") ||
-		!strings.Contains(runner.Inputs[0], "\\set passwordapp 'application-password-20\\'\\\\\\n!!'") {
+		!strings.Contains(
+			runner.Inputs[0],
+			"\\set passwordapp 'application-password-20\\'\\\\\\n!!'",
+		) {
 		t.Fatal("role passwords were not passed as psql input")
 	}
 }

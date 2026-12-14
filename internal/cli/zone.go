@@ -18,7 +18,12 @@ import (
 // deployments.lifecycle that names it: a zone is a directory whose
 // lifecycle workflows provision shared infrastructure, in the environment
 // zone.
-var zoneLifecycle = map[string]string{"apply": "apply", "destroy": "destroy", "init": "init", "status": "info"}
+var zoneLifecycle = map[string]string{
+	"apply":   "apply",
+	"destroy": "destroy",
+	"init":    "init",
+	"status":  "info",
+}
 
 // zoneHelp ends the help of the zone actions.
 const zoneHelp = "A zone directory has no environments: the zone commands take no --env, and run with the settings\n" +
@@ -36,7 +41,8 @@ func (app *App) zoneCommands() []*cobra.Command {
 		switch {
 		case name == "apply":
 			flags = func(set *pflag.FlagSet) {
-				set.BoolVar(&options.dryRun, "dry-run", false, "plan Terraform changes and render Helm releases without applying them")
+				set.BoolVar(&options.dryRun, "dry-run", false,
+					"plan Terraform changes and render Helm releases without applying them")
 				options.bindRead(set)
 			}
 		case destructive:
@@ -45,9 +51,15 @@ func (app *App) zoneCommands() []*cobra.Command {
 		}
 
 		return app.command(spec{
-			use: name, short: short, args: cobra.NoArgs, plan: true, json: reads, flags: flags, ownHooks: true,
-			long:    long + "\n\n" + zoneHelp,
-			example: example,
+			use:      name,
+			short:    short,
+			args:     cobra.NoArgs,
+			plan:     true,
+			json:     reads,
+			flags:    flags,
+			ownHooks: true,
+			long:     long + "\n\n" + zoneHelp,
+			example:  example,
 			run: func(cmd *cobra.Command, _ []string) error {
 				config, err := app.resolveZone(cmd)
 
@@ -59,7 +71,12 @@ func (app *App) zoneCommands() []*cobra.Command {
 				workflow := config.Deployments.Lifecycle[key]
 
 				if workflow == "" {
-					return fmt.Errorf("configure deployments.lifecycle.%s in %s, the workflow that '"+rootName+" zone %s' runs", key, config.Path, name)
+					return fmt.Errorf(
+						"configure deployments.lifecycle.%s in %s, the workflow that '"+rootName+" zone %s' runs",
+						key,
+						config.Path,
+						name,
+					)
 				}
 
 				options.target = "zone " + config.Zone.Name
@@ -107,35 +124,55 @@ func (app *App) zoneCommands() []*cobra.Command {
 	})
 
 	return []*cobra.Command{
-		action("apply", "Create or update the infrastructure of the zone",
+		action(
+			"apply",
+			"Create or update the infrastructure of the zone",
 			"Apply runs the workflow that deployments.lifecycle.apply names, usually the Terraform modules\n"+
 				"and Helm releases of the shared infrastructure: the cloud project or account, the cluster, the\n"+
 				"database servers and monitoring. Terraform itself asks before it changes anything unless the\n"+
-				"applyOptions of the module include -auto-approve.", false, examples(
+				"applyOptions of the module include -auto-approve.",
+			false,
+			examples(
 				rootName+" zone apply",
 				"# Preview the changes without applying them",
 				rootName+" zone apply --dry-run",
 				"# Show the commands",
 				rootName+" zone apply --plan",
-			)),
-		action("destroy", "Remove the infrastructure of the zone",
+			),
+		),
+		action(
+			"destroy",
+			"Remove the infrastructure of the zone",
 			"Destroy runs the workflow that deployments.lifecycle.destroy names, usually steps that uninstall\n"+
 				"the Helm releases and destroy the Terraform resources of the zone. The environments of the\n"+
-				"projects that run in the zone stop working.", true, examples(
+				"projects that run in the zone stop working.",
+			true,
+			examples(
 				rootName+" zone destroy",
 				rootName+" zone destroy --yes",
-			)),
-		action("init", "Prepare the zone",
+			),
+		),
+		action(
+			"init",
+			"Prepare the zone",
 			"Init runs the workflow that deployments.lifecycle.init names, for one-time setup that apply\n"+
-				"needs, such as a Terraform module that creates the state bucket of the zone.", false, examples(
+				"needs, such as a Terraform module that creates the state bucket of the zone.",
+			false,
+			examples(
 				rootName+" zone init",
-			)),
-		action("status", "Show the state of the zone",
+			),
+		),
+		action(
+			"status",
+			"Show the state of the zone",
 			"Status runs the workflow that deployments.lifecycle.info names, usually steps that change\n"+
-				"nothing, such as Terraform output and Helm status.\n\n"+workflowJSONHelp, false, examples(
+				"nothing, such as Terraform output and Helm status.\n\n"+workflowJSONHelp,
+			false,
+			examples(
 				rootName+" zone status",
 				rootName+" zone status --output json",
-			)),
+			),
+		),
 		doctor,
 	}
 }
@@ -146,7 +183,11 @@ func (app *App) zoneCommands() []*cobra.Command {
 // of doctor.
 func (app *App) resolveZone(cmd *cobra.Command) (project.Effective, error) {
 	if app.env != "" {
-		return project.Effective{}, usageErrorf(cmd, "a zone has no environments: run %s without --env", cmd.CommandPath())
+		return project.Effective{}, usageErrorf(
+			cmd,
+			"a zone has no environments: run %s without --env",
+			cmd.CommandPath(),
+		)
 	}
 
 	file, err := app.load()
@@ -156,7 +197,10 @@ func (app *App) resolveZone(cmd *cobra.Command) (project.Effective, error) {
 	}
 
 	if !file.IsZone() {
-		return project.Effective{}, fmt.Errorf("%s is not a zone: run the zone commands in a zone directory, whose taito.yaml has a zone section", file.Path)
+		return project.Effective{}, fmt.Errorf(
+			"%s is not a zone: run the zone commands in a zone directory, whose taito.yaml has a zone section",
+			file.Path,
+		)
 	}
 
 	config, err := file.ResolveBase(project.ZoneEnvironment)
@@ -179,7 +223,11 @@ func (app *App) resolveZone(cmd *cobra.Command) (project.Effective, error) {
 func (app *App) legacyZone(root *cobra.Command, args []string) bool {
 	words := withoutGlobals(root, args)
 
-	if len(words) < 2 || words[0] != "zone" || slices.ContainsFunc(words[1:], func(word string) bool { return word == "-h" || word == "--help" }) {
+	if len(words) < 2 || words[0] != "zone" ||
+		slices.ContainsFunc(
+			words[1:],
+			func(word string) bool { return word == "-h" || word == "--help" },
+		) {
 		return false
 	}
 
@@ -209,7 +257,8 @@ func (app *App) legacyZone(root *cobra.Command, args []string) bool {
 
 	config, err := file.ResolveBase(project.ZoneEnvironment)
 
-	return err == nil && config.Deployments.Lifecycle[key] == "" && config.Legacy != nil && len(config.Legacy.Plugins) > 0
+	return err == nil && config.Deployments.Lifecycle[key] == "" && config.Legacy != nil &&
+		len(config.Legacy.Plugins) > 0
 }
 
 // zoneDirectoryError is the error of an environment command in a zone
@@ -217,6 +266,9 @@ func (app *App) legacyZone(root *cobra.Command, args []string) bool {
 // The action of the zone command is the environment action, or zone when
 // it is empty.
 func zoneDirectoryError(config project.Effective, zone, action string) error {
-	return fmt.Errorf("%s is a zone directory, which has no environments: run '"+rootName+" zone %s' instead",
-		filepath.Dir(config.Path), cmp.Or(zone, action))
+	return fmt.Errorf(
+		"%s is a zone directory, which has no environments: run '"+rootName+" zone %s' instead",
+		filepath.Dir(config.Path),
+		cmp.Or(zone, action),
+	)
 }

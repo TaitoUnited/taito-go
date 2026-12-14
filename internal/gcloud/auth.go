@@ -24,7 +24,12 @@ type Client struct {
 
 // Tool returns the gcloud program of the client.
 func (client Client) Tool() process.Tool {
-	return process.Tool{Name: "gcloud", Directory: client.Directory, Runner: client.Runner, Streams: client.Streams}
+	return process.Tool{
+		Name:      "gcloud",
+		Directory: client.Directory,
+		Runner:    client.Runner,
+		Streams:   client.Streams,
+	}
 }
 
 type Auth struct {
@@ -44,9 +49,11 @@ func (client Client) Authenticate(ctx context.Context, auth Auth) error {
 		return fmt.Errorf("invalid Google Cloud project %q", auth.Project)
 	}
 
-	cluster := auth.Cluster != "" && (auth.Mode == "" || auth.Mode == "cluster" || auth.Mode == "reset")
+	cluster := auth.Cluster != "" &&
+		(auth.Mode == "" || auth.Mode == "cluster" || auth.Mode == "reset")
 
-	if cluster && (!namePattern.MatchString(auth.Cluster) || !namePattern.MatchString(auth.Location)) {
+	if cluster &&
+		(!namePattern.MatchString(auth.Cluster) || !namePattern.MatchString(auth.Location)) {
 		return errors.New("configure the Google Kubernetes cluster name and location")
 	}
 
@@ -80,16 +87,25 @@ func (client Client) Authenticate(ctx context.Context, auth Auth) error {
 
 		fmt.Fprintln(streams.Stdout, "Running gcloud init")
 
-		if err := gcloud.Run(ctx, "init", "--no-launch-browser", "--project", auth.Project); err != nil {
+		if err := gcloud.Run(
+			ctx, "init", "--no-launch-browser", "--project", auth.Project,
+		); err != nil {
 			return err
 		}
 	} else {
 		fmt.Fprintf(streams.Stdout, "gcloud already initialized for account %s.\n", account)
-		fmt.Fprintf(streams.Stdout, "To reset it, run '%s auth:%s --reset'.\n\n", cmp.Or(auth.Command, "taito"), auth.Environment)
+		fmt.Fprintf(
+			streams.Stdout,
+			"To reset it, run '%s auth:%s --reset'.\n\n",
+			cmp.Or(auth.Command, "taito"),
+			auth.Environment,
+		)
 	}
 
 	for _, scope := range [][]string{{"auth"}, {"auth", "application-default"}} {
-		_, err := gcloud.Output(ctx, slices.Concat(scope, []string{"print-access-token", "--project", auth.Project})...)
+		_, err := gcloud.Output(
+			ctx,
+			slices.Concat(scope, []string{"print-access-token", "--project", auth.Project})...)
 
 		if process.IsInterrupted(ctx, err) {
 			return err
@@ -98,7 +114,12 @@ func (client Client) Authenticate(ctx context.Context, auth Auth) error {
 		if err != nil {
 			fmt.Fprintln(streams.Stdout, "Running gcloud", strings.Join(scope, " "), "login")
 
-			if err := gcloud.Run(ctx, slices.Concat(scope, []string{"login", "--no-launch-browser", "--project", auth.Project})...); err != nil {
+			if err := gcloud.Run(
+				ctx,
+				slices.Concat(
+					scope,
+					[]string{"login", "--no-launch-browser", "--project", auth.Project},
+				)...); err != nil {
 				return err
 			}
 		}
@@ -106,7 +127,9 @@ func (client Client) Authenticate(ctx context.Context, auth Auth) error {
 
 	fmt.Fprintln(streams.Stdout, "Setting the application default quota project to", auth.Project)
 
-	if err := gcloud.Run(ctx, "auth", "application-default", "set-quota-project", auth.Project); process.IsInterrupted(ctx, err) {
+	if err := gcloud.Run(
+		ctx, "auth", "application-default", "set-quota-project", auth.Project,
+	); process.IsInterrupted(ctx, err) {
 		return err
 	}
 
@@ -116,7 +139,10 @@ func (client Client) Authenticate(ctx context.Context, auth Auth) error {
 				return err
 			}
 
-			fmt.Fprintln(streams.Stderr, "WARNING: Kubernetes authentication failed. The cluster may not exist yet.")
+			fmt.Fprintln(
+				streams.Stderr,
+				"WARNING: Kubernetes authentication failed. The cluster may not exist yet.",
+			)
 		}
 	}
 
@@ -126,7 +152,8 @@ func (client Client) Authenticate(ctx context.Context, auth Auth) error {
 // Account returns the active gcloud account, or "" when none is set. Args
 // such as --project are added to the query.
 func (client Client) Account(ctx context.Context, args ...string) (string, error) {
-	data, err := client.Tool().Output(ctx, slices.Concat([]string{"config", "get-value", "account", "--quiet"}, args)...)
+	data, err := client.Tool().
+		Output(ctx, slices.Concat([]string{"config", "get-value", "account", "--quiet"}, args)...)
 
 	if account := strings.TrimSpace(string(data)); account != "(unset)" {
 		return account, err
@@ -137,8 +164,11 @@ func (client Client) Account(ctx context.Context, args ...string) (string, error
 
 // ClusterCredentials saves the kubeconfig credentials of the cluster.
 func (client Client) ClusterCredentials(ctx context.Context, auth Auth) error {
-	if !namePattern.MatchString(auth.Project) || !namePattern.MatchString(auth.Cluster) || !namePattern.MatchString(auth.Location) {
-		return errors.New("configure the Google Cloud project and the Kubernetes cluster name and location")
+	if !namePattern.MatchString(auth.Project) || !namePattern.MatchString(auth.Cluster) ||
+		!namePattern.MatchString(auth.Location) {
+		return errors.New(
+			"configure the Google Cloud project and the Kubernetes cluster name and location",
+		)
 	}
 
 	location := "--zone"
@@ -164,10 +194,19 @@ func (client Client) CheckProject(ctx context.Context, project, stateBucket stri
 		}
 
 		if stateBucket == "" {
-			return fmt.Errorf("cannot access Google Cloud project %q. Check its billing account and user permissions: %w", project, err)
+			return fmt.Errorf(
+				"cannot access Google Cloud project %q. Check its billing account and user permissions: %w",
+				project,
+				err,
+			)
 		}
 
-		return fmt.Errorf("cannot access Google Cloud project %q. Check its billing account, user permissions, and Terraform state bucket %q: %w", project, stateBucket, err)
+		return fmt.Errorf(
+			"cannot access Google Cloud project %q. Check its billing account, user permissions, and Terraform state bucket %q: %w",
+			project,
+			stateBucket,
+			err,
+		)
 	}
 
 	return nil

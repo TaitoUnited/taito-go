@@ -51,8 +51,14 @@ func TestMarkSharedFindsWhatLocalInherits(t *testing.T) {
 		"kube":   {true, "dev"},
 		"own":    {false, ""},
 	} {
-		if ref := config.Secrets[alias]; ref.Inherited != want.inherited || ref.SharedWith != want.shared {
-			t.Errorf("secret %s: inherited %t, shared with %q", alias, ref.Inherited, ref.SharedWith)
+		if ref := config.Secrets[alias]; ref.Inherited != want.inherited ||
+			ref.SharedWith != want.shared {
+			t.Errorf(
+				"secret %s: inherited %t, shared with %q",
+				alias,
+				ref.Inherited,
+				ref.SharedWith,
+			)
 		}
 	}
 
@@ -105,7 +111,12 @@ func TestDatabaseRemote(t *testing.T) {
 		}
 	}
 
-	if !(Database{Host: "127.0.0.1", Proxy: &DatabaseProxy{SSH: &SSHProxy{Server: "bastion"}}}).Remote() {
+	database := Database{
+		Host:  "127.0.0.1",
+		Proxy: &DatabaseProxy{SSH: &SSHProxy{Server: "bastion"}},
+	}
+
+	if !database.Remote() {
 		t.Error("a database behind an SSH tunnel is local")
 	}
 }
@@ -126,7 +137,10 @@ environments:
 	}
 
 	// pr-1 is an environment of its own, so pr-2 stands for pr-*.
-	if samples := file.Samples(""); len(samples) != 3 || samples[2] != (Sample{Name: "pr-2", Entry: "pr-*"}) {
+	if samples := file.Samples(
+		"",
+	); len(samples) != 3 ||
+		samples[2] != (Sample{Name: "pr-2", Entry: "pr-*"}) {
 		t.Errorf("samples %v", samples)
 	}
 
@@ -134,7 +148,8 @@ environments:
 		t.Errorf("clouds %v", uses)
 	}
 
-	if warnings := file.ComposeWarnings(); len(warnings) != 1 || !strings.HasPrefix(warnings[0], "environments.pr-*.compose has no effect") {
+	if warnings := file.ComposeWarnings(); len(warnings) != 1 ||
+		!strings.HasPrefix(warnings[0], "environments.pr-*.compose has no effect") {
 		t.Errorf("warnings %q", warnings)
 	}
 }
@@ -174,8 +189,11 @@ environments:
 
 		file.MarkShared(&config)
 
-		got := map[string]string{"token": config.Secrets["token"].SharedWith, "own": config.Secrets["own"].SharedWith,
-			"main": config.Databases["main"].SharedWith}
+		got := map[string]string{
+			"token": config.Secrets["token"].SharedWith,
+			"own":   config.Secrets["own"].SharedWith,
+			"main":  config.Databases["main"].SharedWith,
+		}
 
 		if !maps.Equal(got, want) {
 			t.Errorf("%s: shared %v, want %v", name, got, want)

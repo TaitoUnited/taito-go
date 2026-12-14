@@ -54,12 +54,34 @@ spec:
 func TestKubernetesAndHelmCommands(t *testing.T) {
 	t.Parallel()
 
-	network, cluster := startBackend(t, k3sImage,
+	network, cluster := startBackend(
+		t,
+		k3sImage,
 		// The API server is also published at a port of this computer, for
 		// the tools of container mode on the host network.
-		[]string{"--privileged", "--tmpfs", "/run", "--tmpfs", "/var/run", "--publish", "127.0.0.1::6443"},
-		[]string{"server", "--tls-san", backendHost, "--disable", "traefik,metrics-server,servicelb,local-storage"},
-		"kubectl", "get", "serviceaccount", "default", "--namespace", "default")
+		[]string{
+			"--privileged",
+			"--tmpfs",
+			"/run",
+			"--tmpfs",
+			"/var/run",
+			"--publish",
+			"127.0.0.1::6443",
+		},
+		[]string{
+			"server",
+			"--tls-san",
+			backendHost,
+			"--disable",
+			"traefik,metrics-server,servicelb,local-storage",
+		},
+		"kubectl",
+		"get",
+		"serviceaccount",
+		"default",
+		"--namespace",
+		"default",
+	)
 
 	// kubectl in the cluster container sets up what the tests need but do
 	// not create themselves.
@@ -149,7 +171,11 @@ tasks:
 
 	// The kubeconfig of k3s, with the cluster at its name in the network.
 	kubeconfig := filepath.Join(p.root, "kubeconfig")
-	access := strings.ReplaceAll(docker(t, "exec", cluster, "cat", "/etc/rancher/k3s/k3s.yaml"), "127.0.0.1", backendHost)
+	access := strings.ReplaceAll(
+		docker(t, "exec", cluster, "cat", "/etc/rancher/k3s/k3s.yaml"),
+		"127.0.0.1",
+		backendHost,
+	)
 
 	if err := os.WriteFile(kubeconfig, []byte(access), 0o600); err != nil {
 		t.Fatal(err)
@@ -182,12 +208,32 @@ tasks:
 	inCluster("create", "namespace", kubernetesNamespace)
 	// The database of the proxy test; its image is pulled while the other
 	// tests run.
-	inCluster("run", "db", "--namespace", kubernetesNamespace, "--image", postgresImage, "--labels", "project=demo,app=db",
-		"--env", "POSTGRES_PASSWORD="+databasePassword)
-	inCluster("create", "secret", "generic", "demo-server", "--namespace", kubernetesNamespace, "--from-literal=JWT_SECRET=old-value")
+	inCluster(
+		"run",
+		"db",
+		"--namespace",
+		kubernetesNamespace,
+		"--image",
+		postgresImage,
+		"--labels",
+		"project=demo,app=db",
+		"--env",
+		"POSTGRES_PASSWORD="+databasePassword,
+	)
+	inCluster(
+		"create",
+		"secret",
+		"generic",
+		"demo-server",
+		"--namespace",
+		kubernetesNamespace,
+		"--from-literal=JWT_SECRET=old-value",
+	)
 
 	t.Run("a dry run installs nothing", func(t *testing.T) {
-		if out := p.ok("", "helm", "upgrade", "--env", "local", "--dry-run", "app"); !strings.Contains(out, "kind: Deployment") {
+		out := p.ok("", "helm", "upgrade", "--env", "local", "--dry-run", "app")
+
+		if !strings.Contains(out, "kind: Deployment") {
 			t.Fatalf("dry run: %s", out)
 		}
 
@@ -199,23 +245,31 @@ tasks:
 	t.Run("apply", func(t *testing.T) {
 		p.ok("", "environment", "apply", "--env", "local", "--image-tag", "v1")
 
-		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
+		got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG")
+
+		if strings.TrimSpace(got) != "v1" {
 			t.Fatalf("RELEASE_TAG in the pod: %q", got)
 		}
 	})
 
 	t.Run("status and show", func(t *testing.T) {
-		if out := p.ok("", "kubernetes", "status", "--env", "local"); !strings.Contains(out, "demo-") {
+		out := p.ok("", "kubernetes", "status", "--env", "local")
+
+		if !strings.Contains(out, "demo-") {
 			t.Fatalf("status: %s", out)
 		}
 
-		if out := p.ok("", "kubernetes", "show", "--env", "local", "web"); !strings.Contains(out, "kind: Deployment") {
+		if out := p.ok(
+			"", "kubernetes", "show", "--env", "local", "web",
+		); !strings.Contains(out, "kind: Deployment") {
 			t.Fatalf("show: %s", out)
 		}
 	})
 
 	t.Run("info", func(t *testing.T) {
-		if out := p.ok("", "environment", "info", "--env", "local"); !strings.Contains(out, "STATUS: deployed") {
+		out := p.ok("", "environment", "info", "--env", "local")
+
+		if !strings.Contains(out, "STATUS: deployed") {
 			t.Fatalf("info: %s", out)
 		}
 
@@ -241,8 +295,12 @@ tasks:
 
 		step := results.Steps[0]
 
-		if step.Helm != "app" || step.Action != "status" || step.Result.Name != "demo" || step.Result.Namespace != kubernetesNamespace ||
-			step.Result.Version != 1 || step.Result.Info.Status != "deployed" || step.Result.Manifest != "" || step.Result.Config != nil {
+		if step.Helm != "app" || step.Action != "status" || step.Result.Name != "demo" ||
+			step.Result.Namespace != kubernetesNamespace ||
+			step.Result.Version != 1 ||
+			step.Result.Info.Status != "deployed" ||
+			step.Result.Manifest != "" ||
+			step.Result.Config != nil {
 			t.Fatalf("info --output json: %+v\n%s", step, text)
 		}
 	})
@@ -251,7 +309,9 @@ tasks:
 		p.write("seed.txt", "copied by taito\n")
 		p.ok("", "kubernetes", "copy-to", "--env", "local", "web", "seed.txt", "/tmp/seed.txt")
 
-		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "cat", "/tmp/seed.txt"); got != "copied by taito\n" {
+		got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "cat", "/tmp/seed.txt")
+
+		if got != "copied by taito\n" {
 			t.Fatalf("file in the pod: %q", got)
 		}
 
@@ -266,8 +326,12 @@ tasks:
 		p.ok("", "kubernetes", "scale", "--env", "local", "web", "2")
 		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 
-		first := strings.TrimSpace(p.ok("", "kubernetes", "exec", "--env", "local", "web", "0", "hostname"))
-		second := strings.TrimSpace(p.ok("", "kubernetes", "exec", "--env", "local", "web", "1", "hostname"))
+		first := strings.TrimSpace(
+			p.ok("", "kubernetes", "exec", "--env", "local", "web", "0", "hostname"),
+		)
+		second := strings.TrimSpace(
+			p.ok("", "kubernetes", "exec", "--env", "local", "web", "1", "hostname"),
+		)
 
 		if first == "" || second == "" || first >= second {
 			t.Fatalf("pods are not in name order: %q, %q", first, second)
@@ -276,7 +340,9 @@ tasks:
 		p.ok("", "kubernetes", "restart", "--env", "local", "web", "1")
 		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 
-		if pods := inCluster("get", "pods", "--namespace", kubernetesNamespace, "--output", "name"); strings.Contains(pods, second) {
+		if pods := inCluster(
+			"get", "pods", "--namespace", kubernetesNamespace, "--output", "name",
+		); strings.Contains(pods, second) {
 			t.Fatalf("pod %s is still there after restart:\n%s", second, pods)
 		}
 	})
@@ -285,15 +351,29 @@ tasks:
 		// Helm 4 does not take replicas back from kubectl by itself.
 		out := p.taito("", "helm", "upgrade", "--env", "local", "app")
 
-		if out.code == 0 || !strings.Contains(out.stderr, ".spec.replicas") || !strings.Contains(out.stderr, "forceConflicts: true") {
+		if out.code == 0 || !strings.Contains(out.stderr, ".spec.replicas") ||
+			!strings.Contains(out.stderr, "forceConflicts: true") {
 			t.Fatalf("upgrade after scale: exit status %d\n%s", out.code, out.stderr)
 		}
 
-		forced := strings.Replace(config, "install: true", "install: true\n      forceConflicts: true", 1)
+		forced := strings.Replace(
+			config,
+			"install: true",
+			"install: true\n      forceConflicts: true",
+			1,
+		)
 		p.write("taito.yaml", strings.Replace(forced, "__NAMESPACE__", kubernetesNamespace, 1))
 		p.ok("", "helm", "upgrade", "--env", "local", "app")
 
-		replicas := inCluster("get", "deployment", "demo", "--namespace", kubernetesNamespace, "--output", "jsonpath={.spec.replicas}")
+		replicas := inCluster(
+			"get",
+			"deployment",
+			"demo",
+			"--namespace",
+			kubernetesNamespace,
+			"--output",
+			"jsonpath={.spec.replicas}",
+		)
 
 		if replicas != "1" {
 			t.Fatalf("replicas after a forced upgrade: %q", replicas)
@@ -304,18 +384,24 @@ tasks:
 		p.ok("", "helm", "upgrade", "--env", "local", "app")
 
 		// Without --image-tag the release has the tag of its values again.
-		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "none" {
+		got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG")
+
+		if strings.TrimSpace(got) != "none" {
 			t.Fatalf("RELEASE_TAG after upgrade: %q", got)
 		}
 
-		if out := p.ok("", "helm", "history", "--env", "local", "app"); !strings.Contains(out, "superseded") || !strings.Contains(out, "deployed") {
+		out := p.ok("", "helm", "history", "--env", "local", "app")
+
+		if !strings.Contains(out, "superseded") || !strings.Contains(out, "deployed") {
 			t.Fatalf("history: %s", out)
 		}
 
 		p.ok("", "helm", "rollback", "--env", "local", "app", "1")
 		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 
-		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
+		if got := p.ok(
+			"", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG",
+		); strings.TrimSpace(got) != "v1" {
 			t.Fatalf("RELEASE_TAG after rollback: %q", got)
 		}
 	})
@@ -332,7 +418,9 @@ tasks:
 	})
 
 	t.Run("shell", func(t *testing.T) {
-		if out := p.ok("echo shell-in-$RELEASE_TAG\n", "kubernetes", "shell", "--env", "local", "web"); !strings.Contains(out, "shell-in-v1") {
+		out := p.ok("echo shell-in-$RELEASE_TAG\n", "kubernetes", "shell", "--env", "local", "web")
+
+		if !strings.Contains(out, "shell-in-v1") {
 			t.Fatalf("shell: %s", out)
 		}
 	})
@@ -344,8 +432,14 @@ tasks:
 		out := logs.interrupt()
 
 		// The pod is described before its logs.
-		if out.code != 130 || !strings.Contains(out.stdout, "Namespace:") || strings.Contains(out.stderr, "rror") {
-			t.Fatalf("logs: exit status %d\nstdout: %s\nstderr: %s", out.code, out.stdout, out.stderr)
+		if out.code != 130 || !strings.Contains(out.stdout, "Namespace:") ||
+			strings.Contains(out.stderr, "rror") {
+			t.Fatalf(
+				"logs: exit status %d\nstdout: %s\nstderr: %s",
+				out.code,
+				out.stdout,
+				out.stderr,
+			)
 		}
 	})
 
@@ -353,7 +447,19 @@ tasks:
 		forwarding := p.start("kubernetes", "forward", "--env", "local", "web", "9000:8080")
 		forwarding.waitFor("Forwarding from 127.0.0.1:9000")
 
-		page := docker(t, "run", "--rm", "--network", "container:"+forward, "busybox:1.37", "wget", "-q", "-O", "-", "http://127.0.0.1:9000/")
+		page := docker(
+			t,
+			"run",
+			"--rm",
+			"--network",
+			"container:"+forward,
+			"busybox:1.37",
+			"wget",
+			"-q",
+			"-O",
+			"-",
+			"http://127.0.0.1:9000/",
+		)
 
 		if strings.TrimSpace(page) != "forwarded" {
 			t.Fatalf("page through the forwarded port: %q", page)
@@ -369,20 +475,42 @@ tasks:
 	t.Run("database through a Kubernetes proxy", func(t *testing.T) {
 		// The server accepts TCP connections only after its first start.
 		for deadline := time.Now().Add(3 * time.Minute); ; time.Sleep(time.Second) {
-			ready := exec.Command("docker", "exec", cluster, "kubectl", "exec", "db", "--namespace", kubernetesNamespace, "--",
-				"pg_isready", "--host", "127.0.0.1")
+			ready := exec.Command(
+				"docker",
+				"exec",
+				cluster,
+				"kubectl",
+				"exec",
+				"db",
+				"--namespace",
+				kubernetesNamespace,
+				"--",
+				"pg_isready",
+				"--host",
+				"127.0.0.1",
+			)
 
 			if ready.Run() == nil {
 				break
 			}
 
 			if time.Now().After(deadline) {
-				t.Fatalf("the database pod is not ready:\n%s", inCluster("describe", "pod", "db", "--namespace", kubernetesNamespace))
+				t.Fatalf(
+					"the database pod is not ready:\n%s",
+					inCluster("describe", "pod", "db", "--namespace", kubernetesNamespace),
+				)
 			}
 		}
 
 		// A database command starts the proxy itself, and stops it.
-		got := p.ok("SELECT 'started=' || current_database();", "database", "connect", "--env", "local", "app")
+		got := p.ok(
+			"SELECT 'started=' || current_database();",
+			"database",
+			"connect",
+			"--env",
+			"local",
+			"app",
+		)
 
 		if !strings.Contains(got, "started=postgres") {
 			t.Fatalf("query through a proxy of its own: %q", got)
@@ -391,7 +519,21 @@ tasks:
 		forwardStopped()
 
 		// Under a proxy that runs already, it starts none.
-		got = p.ok("SELECT 'through=' || current_database();", "database", "proxy", "--env", "local", "app", "--", taitoBinary, "database", "connect", "--env", "local", "app")
+		got = p.ok(
+			"SELECT 'through=' || current_database();",
+			"database",
+			"proxy",
+			"--env",
+			"local",
+			"app",
+			"--",
+			taitoBinary,
+			"database",
+			"connect",
+			"--env",
+			"local",
+			"app",
+		)
 
 		if !strings.Contains(got, "through=postgres") {
 			t.Fatalf("query through the proxy: %q", got)
@@ -400,8 +542,26 @@ tasks:
 		forwardStopped()
 
 		// Any command runs while the proxy is up, and the port can differ.
-		got = p.ok("", "database", "proxy", "--env", "local", "app", "6000", "--", "psql", "--host", "127.0.0.1", "--port", "6000", "--username", "postgres",
-			"--tuples-only", "--command", "SELECT 'command=' || 6 * 7")
+		got = p.ok(
+			"",
+			"database",
+			"proxy",
+			"--env",
+			"local",
+			"app",
+			"6000",
+			"--",
+			"psql",
+			"--host",
+			"127.0.0.1",
+			"--port",
+			"6000",
+			"--username",
+			"postgres",
+			"--tuples-only",
+			"--command",
+			"SELECT 'command=' || 6 * 7",
+		)
 
 		if !strings.Contains(got, "command=42") {
 			t.Fatalf("command through the proxy: %q", got)
@@ -419,12 +579,18 @@ tasks:
 			t.Skip(reason)
 		}
 
-		local := strings.ReplaceAll(access, backendHost+":6443", "127.0.0.1:"+publishedPort(t, cluster, "6443"))
+		local := strings.ReplaceAll(
+			access,
+			backendHost+":6443",
+			"127.0.0.1:"+publishedPort(t, cluster, "6443"),
+		)
 		p.write("kubeconfig", local)
 		p.setenv("KUBECONFIG", filepath.Join(p.root, "kubeconfig"))
 		p.setenv("DEMO_DATABASE_PASSWORD", databasePassword)
 
-		if got := p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"); strings.TrimSpace(got) != "v1" {
+		if got := p.ok(
+			"", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG",
+		); strings.TrimSpace(got) != "v1" {
 			t.Fatalf("RELEASE_TAG in the pod: %q", got)
 		}
 
@@ -460,8 +626,26 @@ tasks:
 		// The proxy and the client run in containers of their own, and
 		// meet at the port of this computer.
 		port = freePort(t)
-		got := p.ok("", "database", "proxy", "--env", "local", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
-			"--tuples-only", "--command", "SELECT 'container=' || 6 * 7")
+		got := p.ok(
+			"",
+			"database",
+			"proxy",
+			"--env",
+			"local",
+			"app",
+			port,
+			"--",
+			"psql",
+			"--host",
+			"127.0.0.1",
+			"--port",
+			port,
+			"--username",
+			"postgres",
+			"--tuples-only",
+			"--command",
+			"SELECT 'container=' || 6 * 7",
+		)
 
 		if !strings.Contains(got, "container=42") {
 			t.Fatalf("command through the proxy: %q", got)
@@ -520,8 +704,26 @@ tasks:
 		}
 
 		port = freePort(t)
-		got := p.ok("", "database", "proxy", "--env", "local", "app", port, "--", "psql", "--host", "127.0.0.1", "--port", port, "--username", "postgres",
-			"--tuples-only", "--command", "SELECT 'published=' || 6 * 7")
+		got := p.ok(
+			"",
+			"database",
+			"proxy",
+			"--env",
+			"local",
+			"app",
+			port,
+			"--",
+			"psql",
+			"--host",
+			"127.0.0.1",
+			"--port",
+			port,
+			"--username",
+			"postgres",
+			"--tuples-only",
+			"--command",
+			"SELECT 'published=' || 6 * 7",
+		)
 
 		if !strings.Contains(got, "published=42") {
 			t.Fatalf("command through the proxy: %q", got)
@@ -544,11 +746,25 @@ tasks:
 		}
 
 		p.setenv("SHELL", filepath.Join(p.root, "editor", "sh"))
-		p.setenv("KUBE_EDITOR", filepath.Join(p.root, "editor", "sed")+" -i 's/terminationGracePeriodSeconds: 1$/terminationGracePeriodSeconds: 2/'")
+		p.setenv(
+			"KUBE_EDITOR",
+			filepath.Join(
+				p.root,
+				"editor",
+				"sed",
+			)+" -i 's/terminationGracePeriodSeconds: 1$/terminationGracePeriodSeconds: 2/'",
+		)
 		p.ok("", "kubernetes", "edit", "--env", "local", "web")
 
-		grace := inCluster("get", "deployment", "demo", "--namespace", kubernetesNamespace, "--output",
-			"jsonpath={.spec.template.spec.terminationGracePeriodSeconds}")
+		grace := inCluster(
+			"get",
+			"deployment",
+			"demo",
+			"--namespace",
+			kubernetesNamespace,
+			"--output",
+			"jsonpath={.spec.template.spec.terminationGracePeriodSeconds}",
+		)
 
 		if grace != "2" {
 			t.Fatalf("terminationGracePeriodSeconds after edit: %q", grace)
@@ -559,7 +775,10 @@ tasks:
 		// Without --env a command runs in local, and never reaches the
 		// cluster, also when it is the one of local.
 		for _, args := range [][]string{{"secret", "read", "jwt"}, {"kubernetes", "status"}, {"helm", "history", "app"}} {
-			if out := p.taito("", args...); out.code != 2 || !strings.Contains(out.stderr, "pass --env") {
+			if out := p.taito(
+				"",
+				args...); out.code != 2 ||
+				!strings.Contains(out.stderr, "pass --env") {
 				t.Fatalf("%v without --env: %d\n%s", args, out.code, out.stderr)
 			}
 		}
@@ -608,7 +827,9 @@ tasks:
 
 		p.ok("", "secret", "generate", "--env", "local", "--replace", "--type", "uuid", "session")
 
-		if got := p.ok("", "secret", "read", "--env", "local", "session"); len(got) != 36 || got == first {
+		got := p.ok("", "secret", "read", "--env", "local", "session")
+
+		if len(got) != 36 || got == first {
 			t.Fatalf("replaced secret: %q", got)
 		}
 
@@ -620,13 +841,18 @@ tasks:
 	// A task gets the secrets of secretRefs from their store, also in a
 	// container, and needs the variables of secretEnv from its caller.
 	t.Run("tasks with secrets", func(t *testing.T) {
-		if out := p.taito("", "task", "run", "--env", "local", "show-key"); out.code == 0 || !strings.Contains(out.stderr, "requires environment variable CALLER_TOKEN") {
+		out := p.taito("", "task", "run", "--env", "local", "show-key")
+
+		if out.code == 0 ||
+			!strings.Contains(out.stderr, "requires environment variable CALLER_TOKEN") {
 			t.Fatalf("task without its variable: %d\n%s", out.code, out.stderr)
 		}
 
 		p.setenv("CALLER_TOKEN", "from-the-caller")
 
-		if got := p.ok("", "task", "run", "--env", "local", "show-key"); got != "value/from-the-caller" {
+		got := p.ok("", "task", "run", "--env", "local", "show-key")
+
+		if got != "value/from-the-caller" {
 			t.Fatalf("task with secrets: %q", got)
 		}
 
@@ -637,7 +863,9 @@ tasks:
 		}
 
 		// A plan names the bindings and reads nothing.
-		if out := p.ok("", "--plan", "--verbose", "task", "run", "--env", "local", "show-key"); !strings.Contains(out, "API_KEY") || strings.Contains(out, "value/") {
+		if out := p.ok(
+			"", "--plan", "--verbose", "task", "run", "--env", "local", "show-key",
+		); !strings.Contains(out, "API_KEY") || strings.Contains(out, "value/") {
 			t.Fatalf("plan of a task with secrets: %s", out)
 		}
 	})
@@ -671,10 +899,14 @@ tasks:
 		tag := func() string {
 			t.Helper()
 
-			return strings.TrimSpace(p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"))
+			return strings.TrimSpace(
+				p.ok("", "kubernetes", "exec", "--env", "local", "web", "printenv", "RELEASE_TAG"),
+			)
 		}
 
-		if out := p.ok("", "helm", "upgrade", "--env", "local", "--dry-run", "app"); !strings.Contains(out, "kind: Deployment") {
+		if out := p.ok(
+			"", "helm", "upgrade", "--env", "local", "--dry-run", "app",
+		); !strings.Contains(out, "kind: Deployment") {
 			t.Fatalf("dry run: %s", out)
 		}
 
@@ -709,7 +941,15 @@ tasks:
 		p.ok("", "kubernetes", "wait", "--env", "local", "web")
 		p.ok("", "helm", "upgrade", "--env", "local", "app")
 
-		replicas := inCluster("get", "deployment", "demo", "--namespace", namespace, "--output", "jsonpath={.spec.replicas}")
+		replicas := inCluster(
+			"get",
+			"deployment",
+			"demo",
+			"--namespace",
+			namespace,
+			"--output",
+			"jsonpath={.spec.replicas}",
+		)
 
 		if replicas != "1" {
 			t.Fatalf("replicas after an upgrade: %q", replicas)
@@ -726,14 +966,23 @@ tasks:
 			t.Fatalf("RELEASE_TAG after rollback: %q", got)
 		}
 
-		if out := p.ok("", "helm", "history", "--env", "local", "app"); !strings.Contains(out, "superseded") || !strings.Contains(out, "Rollback to 1") {
+		out := p.ok("", "helm", "history", "--env", "local", "app")
+
+		if !strings.Contains(out, "superseded") || !strings.Contains(out, "Rollback to 1") {
 			t.Fatalf("history: %s", out)
 		}
 
-		forced := strings.Replace(config, "install: true", "install: true\n      forceConflicts: true", 1)
+		forced := strings.Replace(
+			config,
+			"install: true",
+			"install: true\n      forceConflicts: true",
+			1,
+		)
 		p.write("taito.yaml", strings.Replace(forced, "__NAMESPACE__", namespace, 1))
 
-		if out := p.taito("", "helm", "upgrade", "--env", "local", "app"); out.code == 0 || !strings.Contains(out.stderr, "unknown flag: --force-conflicts") {
+		if out := p.taito(
+			"", "helm", "upgrade", "--env", "local", "app",
+		); out.code == 0 || !strings.Contains(out.stderr, "unknown flag: --force-conflicts") {
 			t.Fatalf("upgrade with forceConflicts: exit status %d\n%s", out.code, out.stderr)
 		}
 

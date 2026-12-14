@@ -21,7 +21,11 @@ func TestMySQLOptionFileKeepsTheClientFromAsking(t *testing.T) {
 		t.Error("MYSQL_PWD does not count")
 	}
 
-	if err := os.WriteFile(filepath.Join(home, ".my.cnf"), []byte("[client]\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(home, ".my.cnf"),
+		[]byte("[client]\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -29,15 +33,24 @@ func TestMySQLOptionFileKeepsTheClientFromAsking(t *testing.T) {
 		t.Error("~/.my.cnf does not count")
 	}
 
-	connection := Connection{Host: "db", Port: "3306", Name: "shop", Credentials: Credentials{User: "app"}}
+	connection := Connection{
+		Host:        "db",
+		Port:        "3306",
+		Name:        "shop",
+		Credentials: Credentials{User: "app"},
+	}
 
-	if command := clientCommand("mysql", "connect", "", nil, connection); !slices.Contains(command.Arguments, "-p") {
+	if command := clientCommand(
+		"mysql", "connect", "", nil, connection,
+	); !slices.Contains(command.Arguments, "-p") {
 		t.Errorf("no prompt without a password: %v", command.Arguments)
 	}
 
 	connection.OptionFile = true
 
-	if command := clientCommand("mysql", "connect", "", nil, connection); slices.Contains(command.Arguments, "-p") {
+	if command := clientCommand(
+		"mysql", "connect", "", nil, connection,
+	); slices.Contains(command.Arguments, "-p") {
 		t.Errorf("a prompt hides the password of the option file: %v", command.Arguments)
 	}
 }

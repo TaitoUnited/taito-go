@@ -33,7 +33,13 @@ func TestRunChainHandoff(t *testing.T) {
 				"taito_command_chain": test.display,
 				"taito_quiet":         "true",
 			}
-			err := RunChain(t.Context(), runner, process.IO{}, lookupIn(env), []string{"two words", "a\nb", ""})
+			err := RunChain(
+				t.Context(),
+				runner,
+				process.IO{},
+				lookupIn(env),
+				[]string{"two words", "a\nb", ""},
+			)
 
 			if test.step == "" {
 				if err != nil || len(runner.Calls) != 0 {
@@ -50,13 +56,23 @@ func TestRunChainHandoff(t *testing.T) {
 			}
 
 			call := runner.Calls[0]
-			want := []string{"/bin/bash", "-c", `exec "$@"`, "--", test.step, "two words", "a\nb", ""}
+			want := []string{
+				"/bin/bash",
+				"-c",
+				`exec "$@"`,
+				"--",
+				test.step,
+				"two words",
+				"a\nb",
+				"",
+			}
 
 			if !slices.Equal(call.Arguments, want) {
 				t.Fatalf("ran %v, want %v", call.Arguments, want)
 			}
 
-			if test.step == first && !slices.Contains(processEnv(call), "TAITO_GO_CALL_CHAIN="+next) {
+			if test.step == first &&
+				!slices.Contains(processEnv(call), "TAITO_GO_CALL_CHAIN="+next) {
 				t.Fatalf("missing continuation in %v", processEnv(call))
 			}
 		})
@@ -77,14 +93,21 @@ func TestRunChainResolvesGoStepsByReference(t *testing.T) {
 	}
 	getenv := lookupIn(env)
 
-	if err := RunChain(t.Context(), runner, process.IO{Stdout: &output}, getenv, []string{"12"}); err != nil {
+	if err := RunChain(
+		t.Context(),
+		runner,
+		process.IO{Stdout: &output},
+		getenv,
+		[]string{"12"},
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	// Go prints the titles of handler files too.
 	lines := strings.Split(output.String(), "\n")
 
-	if len(lines) != 6 || lines[1] != "[basic]" || len(lines[2]) != 12 || lines[4] != "[acme]" || len(runner.Calls) != 1 {
+	if len(lines) != 6 || lines[1] != "[basic]" || len(lines[2]) != 12 || lines[4] != "[acme]" ||
+		len(runner.Calls) != 1 {
 		t.Fatalf("output %q, ran %v", output.String(), runner.Lines())
 	}
 
@@ -98,7 +121,13 @@ func TestRunChainResolvesGoStepsByReference(t *testing.T) {
 
 	env["taito_command"] = "version"
 
-	if err := RunChain(t.Context(), runner, process.IO{Stdout: &output}, lookupIn(env), nil); err == nil ||
+	if err := RunChain(
+		t.Context(),
+		runner,
+		process.IO{Stdout: &output},
+		lookupIn(env),
+		nil,
+	); err == nil ||
 		!strings.Contains(err.Error(), "unknown workflow step go:/basic/random") {
 		t.Fatalf("resolved a step of another command: %v", err)
 	}
@@ -113,11 +142,18 @@ func TestRunChainPassesStateToLaterSteps(t *testing.T) {
 	}
 	env["taito_command_chain"] = strings.ReplaceAll(env["TAITO_GO_CALL_CHAIN"], "\n", " ")
 
-	if err := RunChain(t.Context(), runner, process.IO{Stdout: io.Discard}, lookupIn(env), nil); err != nil {
+	if err := RunChain(
+		t.Context(),
+		runner,
+		process.IO{Stdout: io.Discard},
+		lookupIn(env),
+		nil,
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if len(runner.Calls) != 1 || !slices.Contains(processEnv(runner.Calls[0]), "basic_cicd_secrets_already_fetched=true") {
+	if len(runner.Calls) != 1 ||
+		!slices.Contains(processEnv(runner.Calls[0]), "basic_cicd_secrets_already_fetched=true") {
 		t.Fatalf("ran %v", runner.Calls)
 	}
 
@@ -166,14 +202,18 @@ func TestTracesLeaveOutTheChainStateAndTheAdminKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if strings.Contains(trace.String(), "hunter2") || !slices.Contains(runner.Calls[0].Inherited, "secret_value_0=hunter2") {
+	if strings.Contains(trace.String(), "hunter2") ||
+		!slices.Contains(runner.Calls[0].Inherited, "secret_value_0=hunter2") {
 		t.Fatalf("traced %q, passed %q", trace.String(), runner.Calls[0].Inherited)
 	}
 
 	command := process.New("", "docker", "run", "-e", "taito_admin_key", "image")
 	command.Secrets = []string{"taito_admin_key=k3y"}
 
-	if paged := (&host{}).pager(command); strings.Contains(paged.String(), "k3y") || !slices.Equal(paged.Secrets, command.Secrets) {
+	if paged := (&host{}).pager(
+		command,
+	); strings.Contains(paged.String(), "k3y") ||
+		!slices.Equal(paged.Secrets, command.Secrets) {
 		t.Fatalf("paged %q with %q", paged.String(), paged.Secrets)
 	}
 }

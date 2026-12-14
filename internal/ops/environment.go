@@ -37,7 +37,10 @@ func secretRef(config project.Effective, alias, purpose string) (project.Secret,
 	store := ref.RemoteStore()
 
 	if store != "" && config.Implicit {
-		return project.Secret{}, EnvironmentRequired{Reason: fmt.Sprintf("secret %q is stored in %s", alias, store), Purpose: purpose}
+		return project.Secret{}, EnvironmentRequired{
+			Reason:  fmt.Sprintf("secret %q is stored in %s", alias, store),
+			Purpose: purpose,
+		}
 	}
 
 	if store != "" && inheritedByLocal(config, ref.Inherited, ref.SharedWith) {
@@ -87,8 +90,14 @@ func (err InheritedByLocal) Error() string {
 		env = "--env with a name that " + first + " matches"
 	}
 
-	return fmt.Sprintf("%s, which local inherits from the base settings like %s does; %s, or pass %s to %s",
-		err.What, err.Shared, err.Fix, env, err.Purpose)
+	return fmt.Sprintf(
+		"%s, which local inherits from the base settings like %s does; %s, or pass %s to %s",
+		err.What,
+		err.Shared,
+		err.Fix,
+		env,
+		err.Purpose,
+	)
 }
 
 // CheckSecret fails like the commands that read the secret with the given
@@ -117,12 +126,19 @@ func CheckSecretFor(config project.Effective, alias, purpose string) error {
 // migrated project, whose settings are those of dev, reaches directly.
 func localDatabase(config project.Effective, alias string, db project.Database) error {
 	if proxy := db.RemoteProxy(); proxy != "" && config.Implicit {
-		return EnvironmentRequired{Reason: fmt.Sprintf("database %q is reached through %s", alias, proxy), Purpose: "reach it"}
+		return EnvironmentRequired{
+			Reason:  fmt.Sprintf("database %q is reached through %s", alias, proxy),
+			Purpose: "reach it",
+		}
 	}
 
 	if db.Remote() && inheritedByLocal(config, db.Inherited, db.SharedWith) {
 		host, port := db.ClientEndpoint()
-		what := fmt.Sprintf("database %q at %s is remote", alias, net.JoinHostPort(host, strconv.Itoa(port)))
+		what := fmt.Sprintf(
+			"database %q at %s is remote",
+			alias,
+			net.JoinHostPort(host, strconv.Itoa(port)),
+		)
 
 		if proxy := db.RemoteProxy(); proxy != "" {
 			what = fmt.Sprintf("database %q is reached through %s", alias, proxy)
@@ -144,7 +160,10 @@ func localDatabase(config project.Effective, alias string, db project.Database) 
 // check before they start. It guards the other routes to it.
 func remoteScope(config project.Effective, what string) error {
 	if config.Implicit {
-		return EnvironmentRequired{Reason: "the command uses " + what, Purpose: "select its environment"}
+		return EnvironmentRequired{
+			Reason:  "the command uses " + what,
+			Purpose: "select its environment",
+		}
 	}
 
 	return nil

@@ -71,15 +71,22 @@ type fakeCloudRun struct {
 
 func newFakeCloudRun(env map[string]string) *fakeCloudRun {
 	values := map[string]string{
-		"taito_zone": "google-project", "taito_provider_region": "europe-north1", "taito_project": "chat",
-		"taito_env": "dev", "taito_target_env": "dev", "taito_containers": "server worker",
+		"taito_zone":                "google-project",
+		"taito_provider_region":     "europe-north1",
+		"taito_project":             "chat",
+		"taito_env":                 "dev",
+		"taito_target_env":          "dev",
+		"taito_containers":          "server worker",
 		"taito_commands_only_chain": "go:/gcp-run/services.status",
 	}
 	maps.Copy(values, env)
 
 	return &fakeCloudRun{
-		env: values, service: cloudRunJSON(cloudRunServiceFixture), revision: cloudRunJSON(cloudRunRevisionFixture),
-		updated: map[string]cloudRunDoc{}, describes: map[string]int{},
+		env:       values,
+		service:   cloudRunJSON(cloudRunServiceFixture),
+		revision:  cloudRunJSON(cloudRunRevisionFixture),
+		updated:   map[string]cloudRunDoc{},
+		describes: map[string]int{},
 	}
 }
 
@@ -186,8 +193,19 @@ func (fake *fakeCloudRun) install() {
 		put(doc, "status.latestReadyRevisionName", revision)
 		put(doc, "status.traffic.0.revisionName", revision)
 		put(doc, "spec.template.spec.containers.0.image", option("--image"))
-		put(doc, "spec.template.spec.containers.0.env",
-			[]any{cloudRunDoc{"name": "TAITO_RESTART_NONCE", "value": strings.TrimPrefix(option("--update-env-vars"), "TAITO_RESTART_NONCE=")}})
+		put(
+			doc,
+			"spec.template.spec.containers.0.env",
+			[]any{
+				cloudRunDoc{
+					"name": "TAITO_RESTART_NONCE",
+					"value": strings.TrimPrefix(
+						option("--update-env-vars"),
+						"TAITO_RESTART_NONCE=",
+					),
+				},
+			},
+		)
 
 		if fake.afterUpdate != nil {
 			fake.afterUpdate(doc)
@@ -200,8 +218,11 @@ func (fake *fakeCloudRun) install() {
 }
 
 var gcpRunRefs = map[string]string{
-	"kill": gcpRunKill, "logs": "go:/gcp-run/service.logs", "restart": "go:/gcp-run/services.restart",
-	"shell": "go:/gcp-run/service.shell", "status": "go:/gcp-run/services.status",
+	"kill":    gcpRunKill,
+	"logs":    "go:/gcp-run/service.logs",
+	"restart": "go:/gcp-run/services.restart",
+	"shell":   "go:/gcp-run/service.shell",
+	"status":  "go:/gcp-run/services.status",
 }
 
 // run runs the gcp-run step of command and returns its output. The gcloud
@@ -296,9 +317,14 @@ func TestGCPRunKillNotesRestartAndContinuesWithoutCloudCalls(t *testing.T) {
 		fake := newFakeCloudRun(test.env)
 		output, err := fake.run(t, "kill", test.args...)
 
-		if err != nil || !strings.Contains(output, "NOTE: Cloud Run service instances cannot be killed.\n") ||
-			!strings.Contains(output, "Use '"+test.want+"' to replace the service revision instead.") ||
-			strings.Contains(output, "ERROR") || len(fake.calls()) != 0 {
+		if err != nil ||
+			!strings.Contains(output, "NOTE: Cloud Run service instances cannot be killed.\n") ||
+			!strings.Contains(
+				output,
+				"Use '"+test.want+"' to replace the service revision instead.",
+			) ||
+			strings.Contains(output, "ERROR") ||
+			len(fake.calls()) != 0 {
 			t.Errorf("%v: %v\n%s\n%v", test.env, err, output, fake.calls())
 		}
 	}
@@ -346,7 +372,15 @@ func TestGCPRunRejectsInvalidSelectionsWithoutCloudCalls(t *testing.T) {
 		output, err := fake.run(t, test.command, test.args...)
 
 		if exitCode(err) != 1 || !strings.Contains(output, test.want) || len(fake.calls()) != 0 {
-			t.Errorf("%s %v %q: %v\n%s\n%v", test.command, test.env, test.args, err, output, fake.calls())
+			t.Errorf(
+				"%s %v %q: %v\n%s\n%v",
+				test.command,
+				test.env,
+				test.args,
+				err,
+				output,
+				fake.calls(),
+			)
 		}
 	}
 }
@@ -363,24 +397,43 @@ func TestGCPRunRuntimeConflictsCountOnlyBuiltinStepsThatApply(t *testing.T) {
 	} {
 		fake := newFakeCloudRun(env)
 
-		if output, err := fake.run(t, "logs"); err != nil || fake.count("beta run services logs tail ") != 1 {
+		if output, err := fake.run(
+			t,
+			"logs",
+		); err != nil ||
+			fake.count("beta run services logs tail ") != 1 {
 			t.Errorf("%s: %v\n%s", name, err, output)
 		}
 	}
 }
 
 func TestGCPRunServiceNamesFollowTheTargetSetting(t *testing.T) {
-	fake := newFakeCloudRun(map[string]string{"gcp_run_service_admin_ui": "admin", "taito_containers": "server admin-ui"})
+	fake := newFakeCloudRun(
+		map[string]string{
+			"gcp_run_service_admin_ui": "admin",
+			"taito_containers":         "server admin-ui",
+		},
+	)
 
-	if _, err := fake.run(t, "status"); err != nil || fake.count("run services describe admin ") != 1 ||
+	if _, err := fake.run(
+		t,
+		"status",
+	); err != nil ||
+		fake.count("run services describe admin ") != 1 ||
 		fake.count("run services describe chat-dev-server ") != 1 {
 		t.Fatalf("status: %v %q", err, fake.calls())
 	}
 
 	// A target with a service setting is a Cloud Run container.
-	fake = newFakeCloudRun(map[string]string{"taito_target": "api", "gcp_run_service_api": "api-service"})
+	fake = newFakeCloudRun(
+		map[string]string{"taito_target": "api", "gcp_run_service_api": "api-service"},
+	)
 
-	if _, err := fake.run(t, "logs"); err != nil || fake.count("beta run services logs tail api-service ") != 1 {
+	if _, err := fake.run(
+		t,
+		"logs",
+	); err != nil ||
+		fake.count("beta run services logs tail api-service ") != 1 {
 		t.Fatalf("logs: %v %q", err, fake.calls())
 	}
 }
@@ -394,13 +447,22 @@ func TestGCPRunLogsFollowsOnlyTheSelectedService(t *testing.T) {
 	}
 
 	if err != nil || !slices.Equal(fake.calls(), want) ||
-		!strings.Contains(output, "PROJECT: google-project REGION: europe-north1 SERVICE: chat-dev-server") {
+		!strings.Contains(
+			output,
+			"PROJECT: google-project REGION: europe-north1 SERVICE: chat-dev-server",
+		) {
 		t.Fatalf("%v\n%s\n%q", err, output, fake.calls())
 	}
 
-	fake = newFakeCloudRun(map[string]string{"taito_target": "server", "taito_target_env": "pr-123"})
+	fake = newFakeCloudRun(
+		map[string]string{"taito_target": "server", "taito_target_env": "pr-123"},
+	)
 
-	if _, err := fake.run(t, "logs"); err != nil || fake.count("beta run services logs tail chat-pr-123-server ") != 1 {
+	if _, err := fake.run(
+		t,
+		"logs",
+	); err != nil ||
+		fake.count("beta run services logs tail chat-pr-123-server ") != 1 {
 		t.Fatalf("PR logs: %v %q", err, fake.calls())
 	}
 }
@@ -411,7 +473,10 @@ func TestGCPRunLogsFailures(t *testing.T) {
 	output, err := fake.run(t, "logs")
 
 	if exitCode(err) != 1 || fake.count("beta run services logs") != 0 ||
-		!strings.Contains(output, "ERROR: Could not describe Cloud Run service 'chat-dev-server'") ||
+		!strings.Contains(
+			output,
+			"ERROR: Could not describe Cloud Run service 'chat-dev-server'",
+		) ||
 		!strings.Contains(output, "Permission denied") {
 		t.Fatalf("describe failure: %v\n%s", err, output)
 	}
@@ -440,7 +505,9 @@ func TestGCPRunRestartPinsTheDeployedDigestAndVerifiesTheReplacement(t *testing.
 	if !strings.HasPrefix(update, "run services update chat-dev-server"+cloudRunScope+
 		" --image registry/server@sha256:"+strings.Repeat("a", 64)+" --revision-suffix r") ||
 		!strings.Contains(update, " --update-env-vars TAITO_RESTART_NONCE=") ||
-		fake.count("run services describe ") != 3 || fake.count("run revisions describe ") != 2 || len(calls) != 6 {
+		fake.count(
+			"run services describe ",
+		) != 3 || fake.count("run revisions describe ") != 2 || len(calls) != 6 {
 		t.Fatalf("calls %q", calls)
 	}
 
@@ -466,7 +533,8 @@ func TestGCPRunRestartsEveryConfiguredServiceOfTheEnvironment(t *testing.T) {
 	fake := newFakeCloudRun(map[string]string{"taito_target_env": "pr-123"})
 	output, err := fake.run(t, "restart")
 
-	if err != nil || !strings.Contains(output, "Ready: chat-pr-123-server") || !strings.Contains(output, "Ready: chat-pr-123-worker") ||
+	if err != nil || !strings.Contains(output, "Ready: chat-pr-123-server") ||
+		!strings.Contains(output, "Ready: chat-pr-123-worker") ||
 		fake.count("run services update ") != 2 {
 		t.Fatalf("%v\n%s", err, output)
 	}
@@ -510,7 +578,8 @@ func TestGCPRunRestartPreflightsEveryServiceBeforeUpdates(t *testing.T) {
 		setup(fake)
 		output, err := fake.run(t, "restart")
 
-		if exitCode(err) != 1 || fake.count("run services update ") != 0 || !strings.Contains(output, "ERROR: ") {
+		if exitCode(err) != 1 || fake.count("run services update ") != 0 ||
+			!strings.Contains(output, "ERROR: ") {
 			t.Errorf("%s: %v\n%s\n%q", name, err, output, fake.calls())
 		}
 	}
@@ -527,7 +596,13 @@ func TestGCPRunRestartPreflightsEveryServiceBeforeUpdates(t *testing.T) {
 	fake = newFakeCloudRun(map[string]string{"taito_target": "server"})
 	fake.changed = true
 
-	if output, _ := fake.run(t, "restart"); !strings.Contains(output, "chat-dev-server changed during restart") {
+	if output, _ := fake.run(
+		t,
+		"restart",
+	); !strings.Contains(
+		output,
+		"chat-dev-server changed during restart",
+	) {
 		t.Errorf("concurrent output:\n%s", output)
 	}
 }
@@ -539,7 +614,10 @@ func TestGCPRunRestartReportsCompletedFailedAndUnattemptedServices(t *testing.T)
 
 	if exitCode(err) != 1 || !strings.Contains(output, "Completed: chat-dev-server\n") ||
 		!strings.Contains(output, "Failed: chat-dev-worker (replacement chat-dev-worker-r") ||
-		!strings.Contains(output, "Unattempted: chat-dev-mailer") || fake.count("run services update ") != 2 {
+		!strings.Contains(
+			output,
+			"Unattempted: chat-dev-mailer",
+		) || fake.count("run services update ") != 2 {
 		t.Fatalf("%v\n%s", err, output)
 	}
 }
@@ -555,7 +633,8 @@ func TestGCPRunRestartVerifiesReadinessAndTrafficBeforeSuccess(t *testing.T) {
 		fake.afterUpdate = change
 		output, err := fake.run(t, "restart")
 
-		if exitCode(err) != 1 || !strings.Contains(output, "Failed: chat-dev-server") || strings.Contains(output, "Ready: chat-dev-server") {
+		if exitCode(err) != 1 || !strings.Contains(output, "Failed: chat-dev-server") ||
+			strings.Contains(output, "Ready: chat-dev-server") {
 			t.Errorf("%v\n%s", err, output)
 		}
 	}
@@ -568,7 +647,11 @@ type streamRunner struct {
 	input []string
 }
 
-func (runner *streamRunner) Run(ctx context.Context, command process.Command, streams process.IO) error {
+func (runner *streamRunner) Run(
+	ctx context.Context,
+	command process.Command,
+	streams process.IO,
+) error {
 	if streams.Stdin != nil {
 		data, _ := io.ReadAll(streams.Stdin)
 		runner.input = append(runner.input, string(data))
@@ -595,13 +678,20 @@ func TestGCPRunShellConnectsToTheServingRevision(t *testing.T) {
 	}
 
 	if err != nil || !slices.Equal(fake.calls(), want) ||
-		!strings.Contains(output, "PROJECT: google-project REGION: europe-north1 SERVICE: chat-dev-server") {
+		!strings.Contains(
+			output,
+			"PROJECT: google-project REGION: europe-north1 SERVICE: chat-dev-server",
+		) {
 		t.Fatalf("%v\n%s\n%q", err, output, fake.calls())
 	}
 
 	fake = sshEnabled(map[string]string{"taito_target_env": "pr-123"})
 
-	if _, err := fake.run(t, "shell"); err != nil || fake.count("beta run services ssh chat-pr-123-server ") != 1 {
+	if _, err := fake.run(
+		t,
+		"shell",
+	); err != nil ||
+		fake.count("beta run services ssh chat-pr-123-server ") != 1 {
 		t.Fatalf("PR shell: %v %q", err, fake.calls())
 	}
 
@@ -618,7 +708,13 @@ func TestGCPRunShellConnectsToTheServingRevision(t *testing.T) {
 	put(fake.service, "status.latestCreatedRevisionName", "server-00002")
 	add(fake.service, "spec.template.spec.containers", cloudRunDoc{"image": "sidecar"})
 
-	if _, err := fake.run(t, "shell"); err != nil || fake.count("beta run services ssh chat-dev-server"+cloudRunScope+" --revision server-00001") != 1 {
+	if _, err := fake.run(
+		t,
+		"shell",
+	); err != nil ||
+		fake.count(
+			"beta run services ssh chat-dev-server"+cloudRunScope+" --revision server-00001",
+		) != 1 {
 		t.Fatalf("sidecar template: %v %q", err, fake.calls())
 	}
 }
@@ -640,7 +736,10 @@ func TestGCPRunShellPassesTheTerminalAndKeepsTheStatus(t *testing.T) {
 	for _, code := range []int{1, 130} {
 		fake := sshEnabled(nil)
 		fake.install()
-		fake.runner.Responses = append([]*processtest.Response{{Prefix: []string{"gcloud", "beta", "run", "services", "ssh"}, ExitCode: code}},
+		fake.runner.Responses = append(
+			[]*processtest.Response{
+				{Prefix: []string{"gcloud", "beta", "run", "services", "ssh"}, ExitCode: code},
+			},
 			fake.runner.Responses...)
 		output, err := fake.run(t, "shell")
 
@@ -678,7 +777,8 @@ func TestGCPRunShellRejectsUnsupportedServices(t *testing.T) {
 		test.setup(fake)
 		output, err := fake.run(t, "shell")
 
-		if exitCode(err) != 1 || fake.count("beta run services ssh") != 0 || !strings.Contains(output, "ERROR: ") ||
+		if exitCode(err) != 1 || fake.count("beta run services ssh") != 0 ||
+			!strings.Contains(output, "ERROR: ") ||
 			!strings.Contains(output, test.want) {
 			t.Errorf("%s: %v\n%s\n%q", name, err, output, fake.calls())
 		}
@@ -692,20 +792,24 @@ func TestGCPRunStatusDescribesTheConfiguredServices(t *testing.T) {
 	// The services are described concurrently.
 	slices.Sort(calls)
 
-	if err != nil || !strings.Contains(output, "PROJECT: google-project REGION: europe-north1\nSERVICE\tREADY\tREVISION\n"+
-		"chat-dev-server\tTrue\tserver-00001\nchat-dev-worker\tTrue\tserver-00001\n") ||
-		!slices.Equal(calls, []string{
-			"run services describe chat-dev-server" + cloudRunScope + " --format=json",
-			"run services describe chat-dev-worker" + cloudRunScope + " --format=json",
-		}) {
+	status := "PROJECT: google-project REGION: europe-north1\nSERVICE\tREADY\tREVISION\n" +
+		"chat-dev-server\tTrue\tserver-00001\nchat-dev-worker\tTrue\tserver-00001\n"
+
+	if err != nil || !strings.Contains(output, status) || !slices.Equal(calls, []string{
+		"run services describe chat-dev-server" + cloudRunScope + " --format=json",
+		"run services describe chat-dev-worker" + cloudRunScope + " --format=json",
+	}) {
 		t.Fatalf("%v\n%s\n%q", err, output, calls)
 	}
 
-	fake = newFakeCloudRun(map[string]string{"taito_target": "server", "taito_target_env": "pr-123"})
+	fake = newFakeCloudRun(
+		map[string]string{"taito_target": "server", "taito_target_env": "pr-123"},
+	)
 	put(fake.service, "status.conditions.0.status", "False")
 	output, err = fake.run(t, "status")
 
-	if err != nil || !strings.Contains(output, "chat-pr-123-server\tFalse\tserver-00001") || len(fake.calls()) != 1 {
+	if err != nil || !strings.Contains(output, "chat-pr-123-server\tFalse\tserver-00001") ||
+		len(fake.calls()) != 1 {
 		t.Fatalf("PR target: %v\n%s", err, output)
 	}
 }
@@ -716,8 +820,9 @@ func TestGCPRunStatusFailsOnMissingServicesAndMalformedResponses(t *testing.T) {
 	output, err := fake.run(t, "status")
 
 	// Every service has a row, in order, before the error.
-	if exitCode(err) != 1 || !strings.Contains(output, "SERVICE\tREADY\tREVISION\nchat-dev-server\tTrue\tserver-00001\n"+
-		"chat-dev-worker\terror: Permission denied\t-\nchat-dev-mailer\tTrue\tserver-00001\nERROR: Could not read status") ||
+	if exitCode(err) != 1 ||
+		!strings.Contains(output, "SERVICE\tREADY\tREVISION\nchat-dev-server\tTrue\tserver-00001\n"+
+			"chat-dev-worker\terror: Permission denied\t-\nchat-dev-mailer\tTrue\tserver-00001\nERROR: Could not read status") ||
 		!strings.Contains(output, "describe Cloud Run service 'chat-dev-worker'") {
 		t.Fatalf("%v\n%s", err, output)
 	}
@@ -725,20 +830,30 @@ func TestGCPRunStatusFailsOnMissingServicesAndMalformedResponses(t *testing.T) {
 	fake = newFakeCloudRun(nil)
 	fake.raw = "invalid"
 
-	if output, err := fake.run(t, "status"); exitCode(err) != 1 || !strings.Contains(output, "chat-dev-server\terror: invalid Cloud Run response") ||
+	if output, err := fake.run(
+		t,
+		"status",
+	); exitCode(err) != 1 ||
+		!strings.Contains(output, "chat-dev-server\terror: invalid Cloud Run response") ||
 		!strings.Contains(output, "chat-dev-worker\terror: invalid Cloud Run response") {
 		t.Fatalf("malformed: %v\n%s", err, output)
 	}
 }
 
 func TestGCPRunRestartHintsAtStatusForUnsupportedServices(t *testing.T) {
-	fake := newFakeCloudRun(map[string]string{"taito_target": "server", "taito_target_env": "pr-123"})
+	fake := newFakeCloudRun(
+		map[string]string{"taito_target": "server", "taito_target_env": "pr-123"},
+	)
 	put(fake.service, "spec.traffic.0.tag", "preview")
 	output, err := fake.run(t, "restart")
 
-	if exitCode(err) != 1 || !strings.Contains(output, "ERROR: chat-pr-123-server: restart preflight failed; no services updated: "+
-		"chat-pr-123-server: restart requires a ready single-container service with 100% untagged traffic following latest.\n"+
-		"Check 'taito-go status:pr-123' and Cloud Run traffic settings.\n") {
+	if exitCode(err) != 1 ||
+		!strings.Contains(
+			output,
+			"ERROR: chat-pr-123-server: restart preflight failed; no services updated: "+
+				"chat-pr-123-server: restart requires a ready single-container service with 100% untagged traffic following latest.\n"+
+				"Check 'taito-go status:pr-123' and Cloud Run traffic settings.\n",
+		) {
 		t.Fatalf("%v\n%s", err, output)
 	}
 
@@ -758,7 +873,8 @@ func TestGCPRunRestartIgnoresStatusChangesDuringTheRestart(t *testing.T) {
 	}
 	output, err := fake.run(t, "restart")
 
-	if err != nil || !strings.Contains(output, "Ready: chat-dev-server") || fake.count("run services update ") != 1 {
+	if err != nil || !strings.Contains(output, "Ready: chat-dev-server") ||
+		fake.count("run services update ") != 1 {
 		t.Fatalf("%v\n%s", err, output)
 	}
 }

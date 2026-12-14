@@ -65,7 +65,11 @@ func (run dockerRun) arguments(command []string) []string {
 
 	if !run.admin {
 		for _, relative := range []string{".aws", ".azure", ".config/doctl", ".config/gcloud"} {
-			args = append(args, "-v", filepath.Join(run.home, relative)+":"+containerHome+"/"+relative)
+			args = append(
+				args,
+				"-v",
+				filepath.Join(run.home, relative)+":"+containerHome+"/"+relative,
+			)
 		}
 
 		args = append(args,
@@ -167,7 +171,10 @@ func (launch *host) selectEntrypoint(hostOS string, versioned bool) {
 		executableFile(filepath.Join(launch.root, "bin", "taito-go-linux-amd64")) &&
 		executableFile(filepath.Join(launch.root, "bin", "taito-go-linux-arm64")):
 		launch.containerRoot = "/opt/taito-preview"
-		launch.extensionMounts = append(launch.extensionMounts, launch.root+":/opt/taito-preview:ro")
+		launch.extensionMounts = append(
+			launch.extensionMounts,
+			launch.root+":/opt/taito-preview:ro",
+		)
 	default:
 		return
 	}
@@ -216,7 +223,11 @@ func (launch *host) checkImageRuntime() error {
 		args = append(args, "--platform", launch.platform)
 	}
 
-	output, _ := launch.runner.Output(launch.ctx, process.New("", append(args, "--entrypoint", "taito", image, ContractVersionCommand)...), io.Discard)
+	output, _ := launch.runner.Output(
+		launch.ctx,
+		process.New("", append(args, "--entrypoint", "taito", image, ContractVersionCommand)...),
+		io.Discard,
+	)
 	version := strings.TrimSpace(string(output))
 
 	if got, err := strconv.Atoi(version); err == nil && got >= contractNumber() {
@@ -227,9 +238,17 @@ func (launch *host) checkImageRuntime() error {
 		version = "unknown (Taito CLI 1.x or a failed docker run)"
 	}
 
-	return launch.fail("%s: the tools image %s runs Taito CLI contract %s, but %s needs contract %s of this %s.\n"+
-		"Update the image with 'docker pull %s', or set taito_image in ~/.taito/taito-config.sh to an image built for this version.",
-		commandName(), image, version, option, ContractVersion, commandName(), image)
+	return launch.fail(
+		"%s: the tools image %s runs Taito CLI contract %s, but %s needs contract %s of this %s.\n"+
+			"Update the image with 'docker pull %s', or set taito_image in ~/.taito/taito-config.sh to an image built for this version.",
+		commandName(),
+		image,
+		version,
+		option,
+		ContractVersion,
+		commandName(),
+		image,
+	)
 }
 
 func contractNumber() int {
@@ -241,21 +260,23 @@ func (launch *host) dockerRun(home string, interactive bool) dockerRun {
 	cwd, _ := os.Getwd()
 
 	return dockerRun{
-		interactive:     interactive,
-		root:            launch.rootUser,
-		containerHome:   launch.containerHome,
-		admin:           launch.admin,
-		user:            os.Getenv("taito_host_user"),
-		home:            home,
-		project:         cwd,
-		image:           os.Getenv("taito_image"),
-		entrypoint:      launch.entrypoint,
-		platform:        launch.platform,
-		privileged:      launch.privileged,
-		networks:        launch.networks,
-		links:           launch.links,
-		userMounts:      launch.userMounts,
-		projectMounts:   strings.Fields(os.Getenv("taito_mounts") + " " + os.Getenv("taito_global_mounts")),
+		interactive:   interactive,
+		root:          launch.rootUser,
+		containerHome: launch.containerHome,
+		admin:         launch.admin,
+		user:          os.Getenv("taito_host_user"),
+		home:          home,
+		project:       cwd,
+		image:         os.Getenv("taito_image"),
+		entrypoint:    launch.entrypoint,
+		platform:      launch.platform,
+		privileged:    launch.privileged,
+		networks:      launch.networks,
+		links:         launch.links,
+		userMounts:    launch.userMounts,
+		projectMounts: strings.Fields(
+			os.Getenv("taito_mounts") + " " + os.Getenv("taito_global_mounts"),
+		),
 		publish:         launch.publish,
 		extensionMounts: launch.extensionMounts,
 	}
@@ -286,7 +307,11 @@ func (launch *host) dockerSettings(queues *hostQueues) []string {
 		"taito_admin_key",
 		"taito_organization_param=" + launch.organization,
 		"taito_command_context=" + strings.ReplaceAll(os.Getenv("taito_command_context"), " ", "-"),
-		"taito_command_root_context=" + strings.ReplaceAll(os.Getenv("taito_command_root_context"), " ", "-"),
+		"taito_command_root_context=" + strings.ReplaceAll(
+			os.Getenv("taito_command_root_context"),
+			" ",
+			"-",
+		),
 		"DOCKER_HOST=" + os.Getenv("DOCKER_HOST"),
 		"TAITO_CONFIG_OVERRIDE=" + os.Getenv("TAITO_CONFIG_OVERRIDE"),
 		commandVariable + "=" + os.Getenv(commandVariable),

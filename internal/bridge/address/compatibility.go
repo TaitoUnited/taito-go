@@ -10,6 +10,7 @@ import (
 var legacyCommandWord = regexp.MustCompile(`^[a-zA-Z][0-9a-zA-Z:-]+$`)
 
 const legacyContinuations = " continue between to from "
+
 const legacyEndWords = " add apply auth authenticate cancel change check clean connect continue copy copyquick quickcopy crawl create deploy develop destroy dump empty export forward generate get install import invalidate kill lint list ls manage merge migrate mount pause prepare publish rebase recreate restore revert rotate run save scan set show start stop subscribe sync synchronize tag untag update upgrade verify wait between to from autocomplete conventions descriptions doctor diff down info log logs maintenance pr proxy readme revisions shell status trouble unit version "
 
 // writeFields writes each field followed by a NUL byte.
@@ -112,7 +113,21 @@ func environmentWord(word string) bool {
 	base, _, _ := strings.Cut(word, "-")
 
 	switch base {
-	case "zone", "local", "demo", "dev", "test", "uat", "qa", "cert", "audit", "stag", "staging", "cana", "canary", "prod", "master":
+	case "zone",
+		"local",
+		"demo",
+		"dev",
+		"test",
+		"uat",
+		"qa",
+		"cert",
+		"audit",
+		"stag",
+		"staging",
+		"cana",
+		"canary",
+		"prod",
+		"master":
 		return true
 	case "pr", "feat":
 		return base != word
@@ -124,7 +139,11 @@ func environmentWord(word string) bool {
 func WriteResolved(out io.Writer, args []string) error {
 	invocation := Resolve(args)
 	fields := []string{
-		invocation.Address, invocation.Name, invocation.Environment, invocation.Destination, invocation.Target,
+		invocation.Address,
+		invocation.Name,
+		invocation.Environment,
+		invocation.Destination,
+		invocation.Target,
 		fmt.Sprint(invocation.Help),
 	}
 

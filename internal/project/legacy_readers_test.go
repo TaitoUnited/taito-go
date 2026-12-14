@@ -41,7 +41,8 @@ func TestLegacyReaders(t *testing.T) {
 
 	for _, directory := range []string{"internal", "pkg", "cmd"} {
 		if err := walkFiles(filepath.Join(root, directory), func(file string, data []byte) {
-			if strings.HasSuffix(file, ".go") && !strings.HasSuffix(file, "_test.go") && !migrationFile(file) {
+			if strings.HasSuffix(file, ".go") && !strings.HasSuffix(file, "_test.go") &&
+				!migrationFile(file) {
 				goReads(t, file, data, add)
 			}
 		}); err != nil {
@@ -76,7 +77,17 @@ func TestLegacyReaders(t *testing.T) {
 // migrationFile tells the files of the migration itself, which are not
 // readers.
 func migrationFile(file string) bool {
-	return slices.Contains([]string{"legacy_environments.go", "legacy_eval.go", "legacy_import.go", "legacy_migrate.go", "legacy_readers.go", "legacy_user_defaults.go"}, filepath.Base(file)) &&
+	return slices.Contains(
+		[]string{
+			"legacy_environments.go",
+			"legacy_eval.go",
+			"legacy_import.go",
+			"legacy_migrate.go",
+			"legacy_readers.go",
+			"legacy_user_defaults.go",
+		},
+		filepath.Base(file),
+	) &&
 		filepath.Base(filepath.Dir(file)) == "project"
 }
 
@@ -361,8 +372,14 @@ func TestScanProjectNamesUntrackedFiles(t *testing.T) {
 	}
 
 	root := t.TempDir()
-	environment := []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
-		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid"}
+	environment := []string{
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=t",
+		"GIT_AUTHOR_EMAIL=t@example.invalid",
+		"GIT_COMMITTER_NAME=t",
+		"GIT_COMMITTER_EMAIL=t@example.invalid",
+	}
 	git := func(arguments ...string) {
 		command := process.New(root, append([]string{"git"}, arguments...)...)
 		command.Environment = environment
@@ -386,7 +403,12 @@ func TestScanProjectNamesUntrackedFiles(t *testing.T) {
 	}
 
 	git("init", "--quiet")
-	write(map[string]string{"scripts/z-tracked.sh": "echo ${default_shared_name}\n", "README.md": "Set default_readme_name.\n"})
+	write(
+		map[string]string{
+			"scripts/z-tracked.sh": "echo ${default_shared_name}\n",
+			"README.md":            "Set default_readme_name.\n",
+		},
+	)
 	git("add", "-A")
 	git("commit", "--quiet", "-m", "init")
 	write(map[string]string{

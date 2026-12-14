@@ -70,7 +70,10 @@ func rootBesideBinary(executable string) (string, error) {
 	root := filepath.Dir(filepath.Dir(executable))
 
 	if err := checkLauncher(LegacyRuntime(root)); err != nil {
-		return "", fmt.Errorf("%w (build the preview under bin/ or set TAITO_LEGACY_ROOT to the checkout)", err)
+		return "", fmt.Errorf(
+			"%w (build the preview under bin/ or set TAITO_LEGACY_ROOT to the checkout)",
+			err,
+		)
 	}
 
 	return root, nil

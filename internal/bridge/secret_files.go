@@ -37,7 +37,12 @@ func saveSecretEnvironment(getenv func(string) string, project, filter string) e
 
 	return secret.WriteFile(directory, "taito-secrets", func(out io.Writer) error {
 		for _, s := range secretValues(getenv, filter) {
-			if _, err := fmt.Fprintf(out, "export secret_value_%d=%s;\n", s.index, singleQuote(s.value)); err != nil {
+			if _, err := fmt.Fprintf(
+				out,
+				"export secret_value_%d=%s;\n",
+				s.index,
+				singleQuote(s.value),
+			); err != nil {
 				return err
 			}
 		}

@@ -14,24 +14,38 @@ import (
 // which cloudPlugins adds.
 func gcpSteps() []commandStep {
 	return []commandStep{
-		newStep("artifact-prepare", "gcp", "assets.publish", 70, "Copy the function package or static assets to their storage bucket",
+		newStep("artifact-prepare", "gcp", "assets.publish", 70,
+			"Copy the function package or static assets to their storage bucket",
 			(nativeStep).gcpPublishAssets).when(ofType("function", "static_content")),
-		newStep("db-proxy", "gcp", "db.proxy", 50, "Run the Cloud SQL proxy until interrupted", (nativeStep).gcpDatabaseProxy).
+		newStep("db-proxy", "gcp", "db.proxy", 50,
+			"Run the Cloud SQL proxy until interrupted", (nativeStep).gcpDatabaseProxy).
 			when(gcpProxyEnabled),
-		newStep("env-apply", "gcp", "projects.check", 5, "Check that the Google Cloud projects of Terraform exist", (nativeStep).gcpCheckProjects).
+		newStep("env-apply", "gcp", "projects.check", 5,
+			"Check that the Google Cloud projects of Terraform exist",
+			(nativeStep).gcpCheckProjects).
 			when(func(step nativeStep) bool {
 				return step.chainHasPlugin("terraform")
 			}),
-		newStep("env-destroy", "gcp", "cleanup.note", 50, "Remind about the manual cleanup of a production-like environment", func(step nativeStep) error {
-			step.title()
-			step.note("Review the project's DNS records and custom log alert rules for manual cleanup.")
+		newStep(
+			"env-destroy",
+			"gcp",
+			"cleanup.note",
+			50,
+			"Remind about the manual cleanup of a production-like environment",
+			func(step nativeStep) error {
+				step.title()
+				step.note(
+					"Review the project's DNS records and custom log alert rules for manual cleanup.",
+				)
 
-			return nil
-		}).when(func(step nativeStep) bool { return productionLike(step.getenv("taito_target_env")) }),
+				return nil
+			},
+		).when(func(step nativeStep) bool { return productionLike(step.getenv("taito_target_env")) }),
 		{"", goStep{Plugin: "gcp", Name: "db.proxy.start", Phase: workflow.Before, Order: 30,
 			Description: "Run the Cloud SQL proxy while the command runs",
 			When: func(step nativeStep) bool {
-				return gcpProxyEnabled(step) && step.getenv("taito_command_requires_db_proxy") == "true" &&
+				return gcpProxyEnabled(step) &&
+					step.getenv("taito_command_requires_db_proxy") == "true" &&
 					step.getenv(database.ProxyActive) != "true"
 			},
 			Run: (nativeStep).gcpStartProxy}},
@@ -44,7 +58,8 @@ func gcpSteps() []commandStep {
 // handler, may need Google Cloud.
 func gcpPrepareApplies(step nativeStep) bool {
 	if commandIs(step, "kill") {
-		if steps, others := step.applicableHandlers(); len(others) == 0 && len(steps) == 1 && steps[0].Ref() == gcpRunKill {
+		if steps, others := step.applicableHandlers(); len(others) == 0 && len(steps) == 1 &&
+			steps[0].Ref() == gcpRunKill {
 			return false
 		}
 	}
@@ -101,7 +116,9 @@ func (step nativeStep) gcpDisableUsageReporting() error {
 
 	step.set("gcp_usage_reporting_disabled", "true")
 
-	_, err := step.gcloudClient().Tool().Output(step.ctx, "config", "set", "disable_usage_reporting", "True")
+	_, err := step.gcloudClient().
+		Tool().
+		Output(step.ctx, "config", "set", "disable_usage_reporting", "True")
 
 	if process.IsInterrupted(step.ctx, err) {
 		return err
@@ -194,7 +211,9 @@ func (step nativeStep) gcpWorkloadIdentityWorks() (bool, error) {
 		return false, nil
 	}
 
-	_, err := step.gcloudClient().Tool().Output(step.ctx, "projects", "describe", zone, "--format=value(projectId)", "--quiet")
+	_, err := step.gcloudClient().
+		Tool().
+		Output(step.ctx, "projects", "describe", zone, "--format=value(projectId)", "--quiet")
 
 	if process.IsInterrupted(step.ctx, err) {
 		return false, err
@@ -226,15 +245,19 @@ func (step nativeStep) gcpClusterCredentials(title func()) error {
 	title()
 
 	if account == "" {
-		step.println("WARNING: gcloud has no account, so the credentials of Kubernetes cluster "+cluster+" were not fetched.",
-			"Set GOOGLE_APPLICATION_CREDENTIALS to a service account key in the CI/CD settings.")
+		step.println(
+			"WARNING: gcloud has no account, so the credentials of Kubernetes cluster "+cluster+" were not fetched.",
+			"Set GOOGLE_APPLICATION_CREDENTIALS to a service account key in the CI/CD settings.",
+		)
 
 		return nil
 	}
 
 	step.println("Getting GCP credentials for Kubernetes access")
 
-	return step.gcloudClient().ClusterCredentials(step.ctx, gcloudAuth(step.ctx, step.getenv, "", step.stdin(), step.streams.Stdout))
+	return step.gcloudClient().ClusterCredentials(
+		step.ctx, gcloudAuth(step.ctx, step.getenv, "", step.stdin(), step.streams.Stdout),
+	)
 }
 
 // gcpProxyEnabled reports whether the Cloud SQL proxy serves the database:
@@ -242,16 +265,27 @@ func (step nativeStep) gcpClusterCredentials(title func()) error {
 // container, and the opt-in Kubernetes proxy of kubectl is not enabled, so
 // only one of the two proxies applies.
 func gcpProxyEnabled(step nativeStep) bool {
-	return step.getenv("taito_provider") == "gcp" && step.getenv("gcp_db_proxy_enabled") != "false" && !kubeProxyEnabled(step) &&
-		step.getenv("database_instance") != "" && step.dbProxyTarget() == ""
+	return step.getenv("taito_provider") == "gcp" &&
+		step.getenv("gcp_db_proxy_enabled") != "false" &&
+		!kubeProxyEnabled(step) &&
+		step.getenv("database_instance") != "" &&
+		step.dbProxyTarget() == ""
 }
 
 // cloudSQLProxy is the Cloud SQL proxy of the database instance on port.
 func (step nativeStep) cloudSQLProxy(port string) (process.Command, error) {
 	return database.CloudSQLProxy{
-		Project: step.getenv("taito_zone"), Region: step.getenv("taito_provider_region"),
-		Instance: step.getenv("database_instance"), Port: port, Address: portForwardBindAddress(step.getenv),
-		CredentialsFile: step.getenv("GOOGLE_SQL_PROXY_CREDENTIALS"), Options: strings.Fields(step.getenv("gcp_db_proxy_opts")),
+		Project: step.getenv("taito_zone"),
+		Region:  step.getenv("taito_provider_region"),
+		Instance: step.getenv(
+			"database_instance",
+		),
+		Port:    port,
+		Address: portForwardBindAddress(step.getenv),
+		CredentialsFile: step.getenv(
+			"GOOGLE_SQL_PROXY_CREDENTIALS",
+		),
+		Options: strings.Fields(step.getenv("gcp_db_proxy_opts")),
 	}.Command()
 }
 
@@ -300,11 +334,14 @@ func (step nativeStep) gcpCheckProjects() error {
 		projects = append(projects, step.getenv("taito_resource_namespace_id"))
 	}
 
-	if step.getenv("taito_uptime_provider") == "gcp" && step.getenv("taito_uptime_provider_org_id") != "" {
+	if step.getenv("taito_uptime_provider") == "gcp" &&
+		step.getenv("taito_uptime_provider_org_id") != "" {
 		if namespace := step.getenv("taito_uptime_namespace_id"); namespace != "" {
 			projects = append(projects, namespace)
 		} else {
-			step.note("Skipping the uptime monitoring project check: taito_uptime_namespace_id is not set")
+			step.note(
+				"Skipping the uptime monitoring project check: taito_uptime_namespace_id is not set",
+			)
 		}
 	}
 
@@ -350,16 +387,28 @@ func (step nativeStep) gcpPublishAssets() error {
 
 	// The Terraform deployment of CI/CD uses the -untested tag, as images do.
 	tag := step.first()
-	assets := gcloud.Assets{Target: step.getenv("taito_target"), ImageTag: tag, UntestedTag: step.untestedImage(tag) != tag}
+	assets := gcloud.Assets{
+		Target:      step.getenv("taito_target"),
+		ImageTag:    tag,
+		UntestedTag: step.untestedImage(tag) != tag,
+	}
 
 	switch cdn := step.getenv("taito_cdn_project_path"); {
 	case step.targetOfType("function"):
-		assets.Type, assets.Bucket, assets.Prefix = "function", step.getenv("taito_functions_bucket"), step.getenv("taito_functions_path")
+		assets.Type, assets.Bucket, assets.Prefix = "function", step.getenv(
+			"taito_functions_bucket",
+		), step.getenv(
+			"taito_functions_path",
+		)
 	case cdn == "" || cdn == "-":
 		step.note("No need for copying assets to storage bucket: taito_cdn_project_path is not set")
 		return nil
 	default:
-		assets.Type, assets.Bucket, assets.Prefix = "static_content", step.getenv("taito_static_assets_bucket"), step.getenv("taito_static_assets_path")
+		assets.Type, assets.Bucket, assets.Prefix = "static_content", step.getenv(
+			"taito_static_assets_bucket",
+		), step.getenv(
+			"taito_static_assets_path",
+		)
 	}
 
 	commands, err := assets.Commands("")
@@ -369,7 +418,9 @@ func (step nativeStep) gcpPublishAssets() error {
 	}
 
 	for _, command := range commands {
-		step.println("Copying " + assets.Target + " assets to " + command.Arguments[len(command.Arguments)-1])
+		step.println(
+			"Copying " + assets.Target + " assets to " + command.Arguments[len(command.Arguments)-1],
+		)
 
 		if err := step.run(command); err != nil {
 			return err

@@ -26,12 +26,17 @@ func (config *CloudRun) validate() error {
 	var problems []error
 
 	if !ValidName(config.Project) || !ValidName(config.Region) {
-		problems = append(problems, entry(errors.New("cloudRun requires project and region"), "cloudRun"))
+		problems = append(
+			problems,
+			entry(errors.New("cloudRun requires project and region"), "cloudRun"),
+		)
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(config.Targets)) {
 		if !ValidName(name) || !ValidName(config.Targets[name]) {
-			problems = append(problems, entry(fmt.Errorf("cloudRun.targets entry %q must map a target to a service name", name), "cloudRun", "targets", name))
+			problem := fmt.Errorf("cloudRun.targets entry %q must map a target to a service name",
+				name)
+			problems = append(problems, entry(problem, "cloudRun", "targets", name))
 		}
 	}
 

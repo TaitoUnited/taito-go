@@ -17,7 +17,12 @@ import (
 
 // terraformProject creates the Terraform modules in a project directory
 // and returns a step of the dev environment in CI/CD mode.
-func terraformProject(t *testing.T, env map[string]string, modules []string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func terraformProject(
+	t *testing.T,
+	env map[string]string,
+	modules []string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("taito_home_path", t.TempDir())
@@ -29,8 +34,14 @@ func terraformProject(t *testing.T, env map[string]string, modules []string, arg
 	}
 
 	values := map[string]string{
-		"taito_project": "preview", "taito_provider": "gcp", "taito_env": "dev", "taito_target_env": "dev",
-		"taito_mode": "ci", "ci_exec_build": "true", "terraform_init_options": "-upgrade", "terraform_apply_options": "-no-color",
+		"taito_project":           "preview",
+		"taito_provider":          "gcp",
+		"taito_env":               "dev",
+		"taito_target_env":        "dev",
+		"taito_mode":              "ci",
+		"ci_exec_build":           "true",
+		"terraform_init_options":  "-upgrade",
+		"terraform_apply_options": "-no-color",
 	}
 	maps.Copy(values, env)
 	// Terraform and the templates see the process environment, like in a
@@ -62,8 +73,11 @@ func terraformCalls(runner *processtest.Runner) string {
 
 	for _, command := range runner.Calls {
 		if command.Arguments[0] != "/bin/bash" {
-			lines = append(lines, filepath.Base(command.Directory)+" "+process.QuoteArgs(command.Arguments)+
-				" ["+environmentValue(processEnv(command), "taito_build_image_tag")+"]")
+			lines = append(
+				lines,
+				filepath.Base(command.Directory)+" "+process.QuoteArgs(command.Arguments)+
+					" ["+environmentValue(processEnv(command), "taito_build_image_tag")+"]",
+			)
 		}
 	}
 
@@ -92,12 +106,25 @@ func environmentValue(environment []string, name string) string {
 
 // deploymentProject has the deployment module with a backend template and a
 // state importer, and another deploy- module.
-func deploymentProject(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func deploymentProject(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
-	step, output, runner := terraformProject(t, env, []string{"scripts/terraform/deploy-extra"}, args...)
+	step, output, runner := terraformProject(
+		t,
+		env,
+		[]string{"scripts/terraform/deploy-extra"},
+		args...)
 	writeFile(t, "scripts/terraform.yaml", "project: {base: true, setting: default}\n", 0o600)
 	writeFile(t, "scripts/terraform-dev.yaml", "project: {setting: dev}\n", 0o600)
-	writeFile(t, "scripts/terraform/gcp-deploy/templates/backend.tfvars", "prefix = \"${taito_project}\"\n", 0o600)
+	writeFile(
+		t,
+		"scripts/terraform/gcp-deploy/templates/backend.tfvars",
+		"prefix = \"${taito_project}\"\n",
+		0o600,
+	)
 	writeFile(t, "scripts/terraform/gcp-deploy/import_state", "", 0o700)
 	// The commands see the variables merged for the environment.
 	merged := func(process.Command) string {
@@ -148,7 +175,10 @@ deploy-extra terraform apply -no-color -auto-approve -state=dev/terraform.tfstat
 	var apply []string
 
 	for _, command := range runner.Calls {
-		if process.QuoteArgs(command.Arguments) == "terraform apply -no-color -auto-approve -state=dev/terraform.tfstate" && apply == nil {
+		if process.QuoteArgs(
+			command.Arguments,
+		) == "terraform apply -no-color -auto-approve -state=dev/terraform.tfstate" &&
+			apply == nil {
 			apply = processEnv(command)
 		}
 	}
@@ -163,7 +193,11 @@ deploy-extra terraform apply -no-color -auto-approve -state=dev/terraform.tfstat
 }
 
 func TestTerraformDeployPlansWithoutImportingOrApplying(t *testing.T) {
-	env := map[string]string{"taito_target_image": "tested-commit", "terraform_init_options": "-migrate-state", "terraform_plan_options": "-no-color"}
+	env := map[string]string{
+		"taito_target_image":     "tested-commit",
+		"terraform_init_options": "-migrate-state",
+		"terraform_plan_options": "-no-color",
+	}
 	step, _, runner := deploymentProject(t, env, "--dry-run")
 
 	if err := step.terraformDeploy(); err != nil {
@@ -187,26 +221,39 @@ deploy-extra terraform plan -no-color -state=dev/terraform.tfstate []`
 	// Without a configured image, the plan uses a placeholder tag.
 	step, _, runner = deploymentProject(t, nil, "--dry-run")
 
-	if err := step.terraformDeploy(); err != nil || !strings.Contains(terraformCalls(runner), "gcp-deploy terraform plan -state=dev/terraform.tfstate [DRY_RUN]") {
+	if err := step.terraformDeploy(); err != nil ||
+		!strings.Contains(
+			terraformCalls(runner),
+			"gcp-deploy terraform plan -state=dev/terraform.tfstate [DRY_RUN]",
+		) {
 		t.Fatalf("%v, ran\n%s", err, terraformCalls(runner))
 	}
 }
 
 func TestTerraformDeployUsesTheConfiguredReleasedImage(t *testing.T) {
-	step, _, runner := deploymentProject(t, map[string]string{"taito_target_image": "tested-commit"})
+	step, _, runner := deploymentProject(
+		t,
+		map[string]string{"taito_target_image": "tested-commit"},
+	)
 	writeFile(t, "taitoflag_images_exist", "", 0o600)
 
 	if err := step.terraformDeploy(); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := terraformCalls(runner); !strings.Contains(got, "gcp-deploy terraform apply -no-color -auto-approve -state=dev/terraform.tfstate [tested-commit]\n") {
+	got := terraformCalls(runner)
+
+	if !strings.Contains(
+		got,
+		"gcp-deploy terraform apply -no-color -auto-approve -state=dev/terraform.tfstate [tested-commit]\n",
+	) {
 		t.Fatalf("ran\n%s", got)
 	}
 
 	step, output, runner := deploymentProject(t, map[string]string{"taito_mode": ""})
 
-	if err := step.terraformDeploy(); !errors.Is(err, ExitStatus(1)) || len(runner.Calls) != 0 || output.String() != "ERROR: image tag not given\n" {
+	if err := step.terraformDeploy(); !errors.Is(err, ExitStatus(1)) || len(runner.Calls) != 0 ||
+		output.String() != "ERROR: image tag not given\n" {
 		t.Fatalf("without an image: %v, ran %q, printed %q", err, runner.Lines(), output)
 	}
 }
@@ -223,10 +270,13 @@ func TestTerraformDeployStopsAtTheFirstFailure(t *testing.T) {
 	} {
 		step, output, runner := deploymentProject(t, nil, "tested-commit")
 		failing := runner.On(test.prefix...).Fails(test.status, "")
-		runner.Responses = append([]*processtest.Response{failing}, runner.Responses[:len(runner.Responses)-1]...)
+		runner.Responses = append(
+			[]*processtest.Response{failing},
+			runner.Responses[:len(runner.Responses)-1]...)
 		err := step.terraformDeploy()
 
-		if !errors.Is(err, ExitStatus(test.status)) || strings.Count(terraformCalls(runner), "\n")+1 != test.calls {
+		if !errors.Is(err, ExitStatus(test.status)) ||
+			strings.Count(terraformCalls(runner), "\n")+1 != test.calls {
 			t.Errorf("%q: %v, ran\n%s", test.prefix, err, terraformCalls(runner))
 		}
 
@@ -248,16 +298,23 @@ func TestTerraformDeployRespectsTheDeploymentPlatforms(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := terraformCalls(runner); !strings.HasPrefix(got, "deploy-extra terraform init") || strings.Contains(got, "gcp-deploy") {
+	got := terraformCalls(runner)
+
+	if !strings.HasPrefix(got, "deploy-extra terraform init") ||
+		strings.Contains(got, "gcp-deploy") {
 		t.Fatalf("ran\n%s", got)
 	}
 
-	if terraformStep("down", 10).step.Applies(step) || terraformStep("stop", 10).step.Applies(step) {
+	if terraformStep("down", 10).step.Applies(step) ||
+		terraformStep("stop", 10).step.Applies(step) {
 		t.Error("down or stop applies to another deployment platform")
 	}
 
 	for platforms, want := range map[string]bool{"": true, "helm terraform": true, "terraform-zone helm": false} {
-		step, _, _ := deploymentProject(t, map[string]string{"taito_deployment_platforms": platforms})
+		step, _, _ := deploymentProject(
+			t,
+			map[string]string{"taito_deployment_platforms": platforms},
+		)
 
 		if got := terraformDeploys(step); got != want {
 			t.Errorf("platforms %q: terraform deploys %v, want %v", platforms, got, want)
@@ -273,19 +330,30 @@ func TestTerraformInitDoesNotImportState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := terraformCalls(runner); !strings.Contains(got, "gcp terraform init") || strings.Contains(got, "import_state") {
+	got := terraformCalls(runner)
+
+	if !strings.Contains(got, "gcp terraform init") || strings.Contains(got, "import_state") {
 		t.Fatalf("ran\n%s", got)
 	}
 }
 
 func TestTerraformEnvironmentStepsRunTheirModulesInOrder(t *testing.T) {
 	modules := []string{
-		"scripts/terraform/gcp", "scripts/terraform/gcp-deploy", "scripts/terraform/auth0-auth", "scripts/terraform/statuscake-uptime",
-		"scripts/terraform/env-b", "scripts/terraform/env-a", "scripts/terraform/deploy-x", "scripts/terraform/project-p",
-		"database/terraform", "scripts/terraform/README.md",
+		"scripts/terraform/gcp",
+		"scripts/terraform/gcp-deploy",
+		"scripts/terraform/auth0-auth",
+		"scripts/terraform/statuscake-uptime",
+		"scripts/terraform/env-b",
+		"scripts/terraform/env-a",
+		"scripts/terraform/deploy-x",
+		"scripts/terraform/project-p",
+		"database/terraform",
+		"scripts/terraform/README.md",
 	}
 	env := map[string]string{
-		"taito_auth_provider": "auth0", "taito_uptime_provider": "statuscake", "taito_targets": "database server",
+		"taito_auth_provider":   "auth0",
+		"taito_uptime_provider": "statuscake",
+		"taito_targets":         "database server",
 	}
 
 	for _, test := range []struct {
@@ -350,16 +418,32 @@ gcp-deploy terraform destroy -no-color -state=dev/terraform.tfstate [destroy]`},
 }
 
 func TestTerraformSkipsMissingAndDeclinedModules(t *testing.T) {
-	step, _, runner := terraformProject(t, map[string]string{"taito_provider": ""}, []string{"scripts/terraform/gcp"})
+	step, _, runner := terraformProject(
+		t,
+		map[string]string{"taito_provider": ""},
+		[]string{"scripts/terraform/gcp"},
+	)
 
-	if err := terraformStep("env-destroy", 55).step.Run(step); err != nil || terraformCalls(runner) != "" {
+	if err := terraformStep(
+		"env-destroy",
+		55,
+	).step.Run(
+		step,
+	); err != nil ||
+		terraformCalls(runner) != "" {
 		t.Fatalf("without a provider: %v, ran\n%s", err, terraformCalls(runner))
 	}
 
 	step, _, runner = terraformProject(t, nil, []string{"scripts/terraform/gcp"})
 	runner.On("/bin/bash").Fails(1, "")
 
-	if err := terraformStep("env-apply", 15).step.Run(step); err != nil || terraformCalls(runner) != "" || len(runner.Calls) != 1 {
+	if err := terraformStep(
+		"env-apply",
+		15,
+	).step.Run(
+		step,
+	); err != nil || terraformCalls(runner) != "" ||
+		len(runner.Calls) != 1 {
 		t.Fatalf("declined: %v, ran %q", err, runner.Lines())
 	}
 
@@ -412,7 +496,11 @@ func TestZoneTerraformRetriesOnlyWhenAsked(t *testing.T) {
 	step, _, runner = testStep(t, nil)
 	runner.On("terraform", "apply").Interrupts()
 
-	if err := step.zoneTerraform("", "apply"); !errors.As(err, new(process.Interrupted)) || applies(runner) != 1 {
+	if err := step.zoneTerraform(
+		"",
+		"apply",
+	); !errors.As(err, new(process.Interrupted)) ||
+		applies(runner) != 1 {
 		t.Fatalf("interrupted: %v, ran %q", err, runner.Lines())
 	}
 

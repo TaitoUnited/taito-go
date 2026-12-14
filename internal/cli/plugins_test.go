@@ -43,11 +43,18 @@ func pluginProject(t *testing.T, config string) string {
 
 	directory := t.TempDir()
 
-	if err := os.CopyFS(filepath.Join(directory, "plugin"), os.DirFS(filepath.Join("..", "..", "test", "testdata", "plugins", "fixture"))); err != nil {
+	if err := os.CopyFS(
+		filepath.Join(directory, "plugin"),
+		os.DirFS(filepath.Join("..", "..", "test", "testdata", "plugins", "fixture")),
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(config),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,7 +71,13 @@ func invokePlugins(t *testing.T, runner *processtest.Runner, config string, args
 
 // invokePluginsWith is invokePlugins with a function that sets up the
 // runner for the project directory first.
-func invokePluginsWith(t *testing.T, runner *processtest.Runner, config string, setup func(string), args ...string) result {
+func invokePluginsWith(
+	t *testing.T,
+	runner *processtest.Runner,
+	config string,
+	setup func(string),
+	args ...string,
+) result {
 	t.Helper()
 
 	directory := pluginProject(t, config)
@@ -73,11 +86,18 @@ func invokePluginsWith(t *testing.T, runner *processtest.Runner, config string, 
 		setup(directory)
 	}
 
-	runner.On(filepath.Join(directory, "plugin", "bin", "store")).Returns(`{"found":true,"value":"s3cret"}`)
+	runner.On(filepath.Join(directory, "plugin", "bin", "store")).
+		Returns(`{"found":true,"value":"s3cret"}`)
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -122,7 +142,8 @@ func TestDeployRunsPluginHooksAndSteps(t *testing.T) {
 	// or in the output.
 	step := runner.Calls[3]
 
-	if !slices.Contains(step.Secrets, "API_KEY=s3cret") || strings.Contains(strings.Join(step.Arguments, " ")+out.stdout+out.stderr, "s3cret") {
+	if !slices.Contains(step.Secrets, "API_KEY=s3cret") ||
+		strings.Contains(strings.Join(step.Arguments, " ")+out.stdout+out.stderr, "s3cret") {
 		t.Errorf("step %+v\nstdout %s\nstderr %s", step, out.stdout, out.stderr)
 	}
 
@@ -150,7 +171,8 @@ func TestPluginHookFailureStopsTheCommand(t *testing.T) {
 func TestPlanListsPluginItemsAndRunsNothing(t *testing.T) {
 	runner := &processtest.Runner{}
 	out := invokePluginsWith(t, runner, pluginConfig, func(directory string) {
-		runner.On(filepath.Join(directory, "plugin", "bin", "step"), "--describe").Returns("Notify the channel")
+		runner.On(filepath.Join(directory, "plugin", "bin", "step"), "--describe").
+			Returns("Notify the channel")
 	}, "deploy", "--env", "dev", "--plan", "app")
 
 	if out.err != nil {
@@ -179,13 +201,28 @@ func TestPlanListsPluginItemsAndRunsNothing(t *testing.T) {
 	}
 
 	runner = &processtest.Runner{}
-	out = invokePlugins(t, runner, pluginConfig, "deploy", "--env", "dev", "--plan", "--output", "json", "app")
+	out = invokePlugins(
+		t,
+		runner,
+		pluginConfig,
+		"deploy",
+		"--env",
+		"dev",
+		"--plan",
+		"--output",
+		"json",
+		"app",
+	)
 
 	var plan struct {
 		Plugins []struct{ Plugin, Kind, Name, Placement string }
 	}
 
-	if err := json.Unmarshal([]byte(out.stdout), &plan); err != nil || len(plan.Plugins) != 4 || plan.Plugins[1].Name != "fixture.notify" {
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&plan,
+	); err != nil || len(plan.Plugins) != 4 ||
+		plan.Plugins[1].Name != "fixture.notify" {
 		t.Errorf("json plan %+v: %v\n%s", plan, err, out.stdout)
 	}
 }
@@ -201,7 +238,11 @@ func TestDryRunSkipsPluginHooks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		hooked := strings.ReplaceAll(string(data), "commands: [deploy, fixture hello]", "commands: [environment apply]")
+		hooked := strings.ReplaceAll(
+			string(data),
+			"commands: [deploy, fixture hello]",
+			"commands: [environment apply]",
+		)
 
 		if err := os.WriteFile(manifest, []byte(hooked), 0o600); err != nil {
 			t.Fatal(err)
@@ -212,7 +253,9 @@ func TestDryRunSkipsPluginHooks(t *testing.T) {
 		t.Fatalf("environment apply --dry-run: %v\n%s", out.err, out.stderr)
 	}
 
-	if got := programs(runner); slices.Contains(got, "hook before") || slices.Contains(got, "hook after") {
+	got := programs(runner)
+
+	if slices.Contains(got, "hook before") || slices.Contains(got, "hook after") {
 		t.Errorf("a dry run ran the hooks: %v", got)
 	}
 
@@ -225,10 +268,23 @@ func TestDryRunSkipsPluginHooks(t *testing.T) {
 	out = invokePluginsWith(t, runner, config, func(directory string) {
 		manifest := filepath.Join(directory, "plugin", "taito-plugin.yaml")
 		data, _ := os.ReadFile(manifest)
-		_ = os.WriteFile(manifest, []byte(strings.ReplaceAll(string(data), "commands: [deploy, fixture hello]", "commands: [environment apply]")), 0o600)
+		_ = os.WriteFile(
+			manifest,
+			[]byte(
+				strings.ReplaceAll(
+					string(data),
+					"commands: [deploy, fixture hello]",
+					"commands: [environment apply]",
+				),
+			),
+			0o600,
+		)
 	}, "environment", "apply", "--env", "dev", "--yes")
 
-	if got := programs(runner); out.err != nil || len(got) < 2 || got[0] != "hook before" || got[len(got)-1] != "hook after" {
+	if got := programs(
+		runner,
+	); out.err != nil || len(got) < 2 || got[0] != "hook before" ||
+		got[len(got)-1] != "hook after" {
 		t.Errorf("environment apply: %v, ran %v\n%s", out.err, got, out.stderr)
 	}
 }
@@ -259,7 +315,12 @@ func TestPluginCommandClashesWithABuiltinCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	clashing := strings.Replace(string(data), "  fixture hello:", "  secret sync:\n    run: [./bin/hello]\n  fixture hello:", 1)
+	clashing := strings.Replace(
+		string(data),
+		"  fixture hello:",
+		"  secret sync:\n    run: [./bin/hello]\n  fixture hello:",
+		1,
+	)
 
 	if err := os.WriteFile(manifest, []byte(clashing), 0o600); err != nil {
 		t.Fatal(err)
@@ -267,10 +328,17 @@ func TestPluginCommandClashesWithABuiltinCommand(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 	err = run(context.Background(), app, []string{"config", "validate"})
 
-	if err == nil || !strings.Contains(err.Error(), `command "secret sync": "secret" is a built-in command`) {
+	if err == nil ||
+		!strings.Contains(err.Error(), `command "secret sync": "secret" is a built-in command`) {
 		t.Errorf("config validate: %v\n%s", err, stderr.String())
 	}
 }
@@ -285,7 +353,12 @@ func TestConfigValidateWarnsAboutPluginsThatDoNotRun(t *testing.T) {
 	}
 
 	changed := strings.Replace(string(data), "after: task.build", "after: helm.app", 1)
-	changed = strings.Replace(changed, "commands: [deploy, fixture hello]\n    run: [./bin/hook, before]", "commands: [deplyo]\n    run: [./bin/hook, before]", 1)
+	changed = strings.Replace(
+		changed,
+		"commands: [deploy, fixture hello]\n    run: [./bin/hook, before]",
+		"commands: [deplyo]\n    run: [./bin/hook, before]",
+		1,
+	)
 
 	if err := os.WriteFile(manifest, []byte(changed), 0o600); err != nil {
 		t.Fatal(err)
@@ -293,7 +366,13 @@ func TestConfigValidateWarnsAboutPluginsThatDoNotRun(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 
 	if err := run(context.Background(), app, []string{"config", "validate"}); err != nil {
 		t.Fatalf("config validate: %v\n%s", err, stderr.String())
@@ -309,19 +388,35 @@ func TestConfigValidateWarnsAboutPluginsThatDoNotRun(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(stderr.String(), "docker-compose") || strings.Contains(stderr.String(), "deplyo") {
+	if strings.Contains(stderr.String(), "docker-compose") ||
+		strings.Contains(stderr.String(), "deplyo") {
 		t.Errorf("unexpected warnings:\n%s", stderr.String())
 	}
 
-	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(pluginConfig), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(directory, "taito.yaml"),
+		[]byte(pluginConfig),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	stderr.Reset()
 
-	app = &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app = &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 
-	if err := run(context.Background(), app, []string{"config", "validate"}); err != nil || !strings.Contains(stderr.String(), `hooks[0]: "deplyo" is not a Go command`) {
+	if err := run(
+		context.Background(),
+		app,
+		[]string{"config", "validate"},
+	); err != nil ||
+		!strings.Contains(stderr.String(), `hooks[0]: "deplyo" is not a Go command`) {
 		t.Errorf("config validate: %v\n%s", err, stderr.String())
 	}
 }
@@ -331,10 +426,20 @@ func TestConfigValidateChecksPluginSecretStores(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: &processtest.Runner{}, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: &processtest.Runner{},
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, []string{"config", "validate"})
 
-	if err == nil || !strings.Contains(err.Error(), `has the secret store "vault"; the stores are fixture/files`) {
+	if err == nil ||
+		!strings.Contains(
+			err.Error(),
+			`has the secret store "vault"; the stores are fixture/files`,
+		) {
 		t.Errorf("config validate: %v", err)
 	}
 }

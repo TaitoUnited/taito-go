@@ -28,12 +28,22 @@ func (step nativeStep) openshiftAuthenticate(reset bool) error {
 	}
 
 	if !reset {
-		if status, err := step.toolOutput("oc", "status"); err == nil && strings.Contains(status, url) {
+		if status, err := step.toolOutput(
+			"oc",
+			"status",
+		); err == nil &&
+			strings.Contains(status, url) {
 			return nil
 		}
 	}
 
-	certificate, password, token := step.getenv("openshift_certificate_file"), step.getenv("openshift_password"), step.getenv("openshift_token")
+	certificate, password, token := step.getenv(
+		"openshift_certificate_file",
+	), step.getenv(
+		"openshift_password",
+	), step.getenv(
+		"openshift_token",
+	)
 
 	if certificate == "" && password == "" && token == "" {
 		step.println("OPTIONAL: Enter token for token based login.")
@@ -55,7 +65,14 @@ func (step nativeStep) openshiftAuthenticate(reset bool) error {
 		// The password prompt of oc reads one word from a pipe, which
 		// would cut passwords with spaces, so it is an argument too, with
 		// the same exposure as the token.
-		login := process.New("", "oc", "login", url, "--username="+step.getenv("openshift_username"), "--password="+password)
+		login := process.New(
+			"",
+			"oc",
+			"login",
+			url,
+			"--username="+step.getenv("openshift_username"),
+			"--password="+password,
+		)
 		login.Redact = []string{password}
 
 		return step.run(login)

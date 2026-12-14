@@ -145,7 +145,11 @@ func (app *App) extDatabaseCommand() *cobra.Command {
 					return err
 				}
 
-				settings, passwordSecret := databaseEnv{SchemaVersion: 1, Database: database, Username: database.User}, database.PasswordSecret
+				settings, passwordSecret := databaseEnv{
+					SchemaVersion: 1,
+					Database:      database,
+					Username:      database.User,
+				}, database.PasswordSecret
 
 				if role == "manager" {
 					settings.Username, passwordSecret = database.ManagerUser, database.ManagerPasswordSecret
@@ -176,7 +180,12 @@ func (app *App) extDatabaseCommand() *cobra.Command {
 					var text strings.Builder
 
 					for _, export := range exports {
-						fmt.Fprintf(&text, "export database_%s=%s\n", export[0], process.Quote(export[1]))
+						fmt.Fprintf(
+							&text,
+							"export database_%s=%s\n",
+							export[0],
+							process.Quote(export[1]),
+						)
 					}
 
 					_, err := io.WriteString(out, text.String())
@@ -226,7 +235,8 @@ func (app *App) extRunOnHostCommand() *cobra.Command {
 		args:        cobra.MinimumNArgs(1),
 		passthrough: true,
 		flags: func(flags *pflag.FlagSet) {
-			flags.BoolVar(&background, "background", false, "run at once in a background shell on the host")
+			flags.BoolVar(&background, "background", false,
+				"run at once in a background shell on the host")
 		},
 		run: func(cmd *cobra.Command, args []string) error {
 			queue, line := os.Getenv("taito_run_fg"), "("+process.QuoteArgs(args)+")"

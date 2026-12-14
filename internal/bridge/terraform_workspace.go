@@ -44,7 +44,11 @@ func (workspace terraformWorkspace) backendConfig(stateDirectory string) (string
 	}
 
 	if available {
-		return destination, render.Template(workspace.at(template), workspace.at(destination), render.TemplateOptions{Strict: true, Lookup: workspace.Lookup})
+		return destination, render.Template(
+			workspace.at(template),
+			workspace.at(destination),
+			render.TemplateOptions{Strict: true, Lookup: workspace.Lookup},
+		)
 	}
 
 	template = filepath.Join("..", workspace.Provider, "templates", "backend.tfvars")
@@ -56,10 +60,17 @@ func (workspace terraformWorkspace) backendConfig(stateDirectory string) (string
 
 	if available {
 		options := render.TemplateOptions{
-			ReplaceFirst: workspace.Provider, Replacement: workspace.Module, Strict: true, Lookup: workspace.Lookup,
+			ReplaceFirst: workspace.Provider,
+			Replacement:  workspace.Module,
+			Strict:       true,
+			Lookup:       workspace.Lookup,
 		}
 
-		return destination, render.Template(workspace.at(template), workspace.at(destination), options)
+		return destination, render.Template(
+			workspace.at(template),
+			workspace.at(destination),
+			options,
+		)
 	}
 
 	common := "../common/backend.tf"

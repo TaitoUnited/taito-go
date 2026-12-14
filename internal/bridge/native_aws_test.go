@@ -14,10 +14,15 @@ func TestAWSPrepareLogsInToTheRegistryAndCluster(t *testing.T) {
 	t.Setenv("AWS_PROFILE", "")
 
 	env := map[string]string{
-		"taito_provider_region": "eu-west-1", "taito_mode": "ci", "taito_ci_provider": "aws",
-		"taito_command_requires_container_registry": "true", "taito_container_registry_provider": "aws",
-		"taito_container_registry": "123.dkr.ecr.eu-west-1.amazonaws.com/acme", "taito_organization": "acme",
-		"taito_command_requires_kubernetes": "true", "kubernetes_name": "common",
+		"taito_provider_region": "eu-west-1",
+		"taito_mode":            "ci",
+		"taito_ci_provider":     "aws",
+		"taito_command_requires_container_registry": "true",
+		"taito_container_registry_provider":         "aws",
+		"taito_container_registry":                  "123.dkr.ecr.eu-west-1.amazonaws.com/acme",
+		"taito_organization":                        "acme",
+		"taito_command_requires_kubernetes":         "true",
+		"kubernetes_name":                           "common",
 	}
 	step, _, runner := testStep(t, env)
 	runner.On("aws", "--region", "eu-west-1", "ecr").Returns("secret\n")
@@ -45,13 +50,18 @@ func TestAWSPrepareLogsInToTheRegistryAndCluster(t *testing.T) {
 
 	var status ExitStatus
 
-	if err := step.awsPrepare(); !errors.As(err, &status) || !strings.Contains(output.String(), "AWS_ACCESS_KEY_ID environment variable not set") {
+	if err := step.awsPrepare(); !errors.As(err, &status) ||
+		!strings.Contains(output.String(), "AWS_ACCESS_KEY_ID environment variable not set") {
 		t.Fatalf("without keys: %v, %q", err, output.String())
 	}
 }
 
 func TestAWSAuthenticateConfiguresAMissingProfile(t *testing.T) {
-	env := map[string]string{"taito_provider_region": "eu-west-1", "taito_organization": "acme", "kubernetes_name": "common"}
+	env := map[string]string{
+		"taito_provider_region": "eu-west-1",
+		"taito_organization":    "acme",
+		"kubernetes_name":       "common",
+	}
 	step, output, runner := testStep(t, env)
 	runner.On("aws", "--region", "eu-west-1", "--profile", "acme", "configure", "list").Fails(1, "")
 	runner.On("aws", "--region", "eu-west-1", "--profile", "acme", "eks").Fails(1, "")
@@ -70,7 +80,8 @@ func TestAWSAuthenticateConfiguresAMissingProfile(t *testing.T) {
 
 	step, output, runner = testStep(t, map[string]string{"taito_provider_region": "eu-west-1"})
 
-	if err := step.awsAuthenticate(); err != nil || slices.Contains(runner.Lines(), "aws --region eu-west-1 --profile default configure") ||
+	if err := step.awsAuthenticate(); err != nil ||
+		slices.Contains(runner.Lines(), "aws --region eu-west-1 --profile default configure") ||
 		!strings.Contains(output.String(), "Already authenticated with profile 'default'") {
 		t.Fatalf("configured: %v, %q, %q", err, runner.Lines(), output.String())
 	}
@@ -85,14 +96,25 @@ func TestAWSPublishAssetsCopiesStaticContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(service, "index.html"), []byte(`<base href="/">`), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(service, "index.html"),
+		[]byte(`<base href="/">`),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
 	env := map[string]string{
-		"taito_target": "web", "taito_project": "p", "taito_zone": "z", "taito_static_contents": "web",
-		"taito_static_assets_bucket": "assets", "taito_static_assets_path": "p", "taito_provider_region": "r",
-		"taito_mode": "ci", "ci_exec_build": "true", "AWS_ACCESS_KEY_ID": "key",
+		"taito_target":               "web",
+		"taito_project":              "p",
+		"taito_zone":                 "z",
+		"taito_static_contents":      "web",
+		"taito_static_assets_bucket": "assets",
+		"taito_static_assets_path":   "p",
+		"taito_provider_region":      "r",
+		"taito_mode":                 "ci",
+		"ci_exec_build":              "true",
+		"AWS_ACCESS_KEY_ID":          "key",
 	}
 	step, _, runner := testStep(t, env, "abc")
 
@@ -119,20 +141,28 @@ func TestAWSPublishAssetsCopiesStaticContent(t *testing.T) {
 	env["taito_functions_bucket"], env["taito_functions_path"], env["ci_exec_build"] = "fn", "p", ""
 	step, _, runner = testStep(t, env, "abc")
 
-	if err := step.awsPublishAssets(); err != nil || !slices.Equal(runner.Lines(), []string{"aws --region r s3 cp ./tmp/web.zip s3://fn/p/abc/web.zip"}) {
+	if err := step.awsPublishAssets(); err != nil ||
+		!slices.Equal(
+			runner.Lines(),
+			[]string{"aws --region r s3 cp ./tmp/web.zip s3://fn/p/abc/web.zip"},
+		) {
 		t.Fatalf("function: %v, %q", err, runner.Lines())
 	}
 }
 
 func TestAWSInvalidateCDNFallsBackToTheDomain(t *testing.T) {
 	env := map[string]string{
-		"taito_provider_region": "r", "AWS_ACCESS_KEY_ID": "key", "taito_cdn_domain": "cdn.example.invalid",
-		"taito_domain": "example.invalid", "taito_cdn_invalidation_paths": "/index.html /",
+		"taito_provider_region":        "r",
+		"AWS_ACCESS_KEY_ID":            "key",
+		"taito_cdn_domain":             "cdn.example.invalid",
+		"taito_domain":                 "example.invalid",
+		"taito_cdn_invalidation_paths": "/index.html /",
 	}
 	distributions := `{"DistributionList":{"Items":[{"Id":"E9","Aliases":{"Quantity":0}},` +
 		`{"Id":"E123","Aliases":{"Items":["www.example.invalid","example.invalid"]}}]}}`
 	step, _, runner := testStep(t, env)
-	runner.On("aws", "--region", "r", "--output", "json", "cloudfront", "list-distributions").Returns(distributions)
+	runner.On("aws", "--region", "r", "--output", "json", "cloudfront", "list-distributions").
+		Returns(distributions)
 
 	if err := step.awsInvalidateDeployedCDN(); err != nil {
 		t.Fatal(err)
@@ -143,22 +173,31 @@ func TestAWSInvalidateCDNFallsBackToTheDomain(t *testing.T) {
 	}
 
 	step, output, runner := testStep(t, env, "/a")
-	runner.On("aws", "--region", "r", "--output", "json", "cloudfront", "list-distributions").Returns(`{"DistributionList":{}}`)
+	runner.On("aws", "--region", "r", "--output", "json", "cloudfront", "list-distributions").
+		Returns(`{"DistributionList":{}}`)
 
-	if err := step.awsInvalidateCDN(); err != nil || output.String() != "CDN not found.\n" || len(runner.Calls) != 2 {
+	if err := step.awsInvalidateCDN(); err != nil || output.String() != "CDN not found.\n" ||
+		len(runner.Calls) != 2 {
 		t.Fatalf("not found: %v, %q, %q", err, output.String(), runner.Lines())
 	}
 }
 
 func TestAWSFunctionLogsOpensCloudWatch(t *testing.T) {
 	env := map[string]string{
-		"taito_target": "api", "taito_functions": "api", "taito_project": "p", "taito_target_env": "dev",
-		"taito_provider_region": "eu-west-1", "taito_host_os": "macos",
+		"taito_target":          "api",
+		"taito_functions":       "api",
+		"taito_project":         "p",
+		"taito_target_env":      "dev",
+		"taito_provider_region": "eu-west-1",
+		"taito_host_os":         "macos",
 	}
 	step, _, runner := testStep(t, env)
 
 	if err := step.awsFunctionLogs(); err != nil || len(runner.Calls) != 1 ||
-		!strings.Contains(strings.Join(runner.Calls[0].Arguments, " "), "logGroupNameFilter$3Dp-api-dev") {
+		!strings.Contains(
+			strings.Join(runner.Calls[0].Arguments, " "),
+			"logGroupNameFilter$3Dp-api-dev",
+		) {
 		t.Fatalf("logs: %v, %q", err, runner.Lines())
 	}
 

@@ -44,7 +44,11 @@ func TestHeadingTextAndNote(t *testing.T) {
 	blocks := []Block{Heading("Plan"), Text("a\tb"), Note(Bad, "taito:", "no such target")}
 
 	check(t, plain(t, blocks...), "Plan\na\tb\ntaito: no such target\n")
-	check(t, styled(t, blocks...), "\x1b[1mPlan\x1b[m\na\tb\n\x1b[31m✗\x1b[m \x1b[1;31mtaito:\x1b[m no such target\n")
+	check(
+		t,
+		styled(t, blocks...),
+		"\x1b[1mPlan\x1b[m\na\tb\n\x1b[31m✗\x1b[m \x1b[1;31mtaito:\x1b[m no such target\n",
+	)
 }
 
 func TestFieldsAlignEachGroup(t *testing.T) {
@@ -94,7 +98,11 @@ func TestLists(t *testing.T) {
 
 	check(t, plain(t, Bullets("web", "worker")), "• web\n• worker\n")
 	check(t, plain(t, Numbered("build", "deploy")), "1. build\n2. deploy\n")
-	check(t, styled(t, Numbered("build", "deploy")), "\x1b[2m1.\x1b[m build\n\x1b[2m2.\x1b[m deploy\n")
+	check(
+		t,
+		styled(t, Numbered("build", "deploy")),
+		"\x1b[2m1.\x1b[m build\n\x1b[2m2.\x1b[m deploy\n",
+	)
 }
 
 func TestTree(t *testing.T) {
@@ -200,7 +208,9 @@ func TestUTF8Locale(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := utf8Locale(func(name string) string { return test.environment[name] }); got != test.want {
+			got := utf8Locale(func(name string) string { return test.environment[name] })
+
+			if got != test.want {
 				t.Errorf("utf8Locale = %t, want %t", got, test.want)
 			}
 		})
@@ -301,7 +311,11 @@ func TestPlanStepMarksADestructiveStepInATerminal(t *testing.T) {
 	step := PlanStep{Directory: "cd /p && ", Command: "terraform destroy", Destructive: true}
 
 	check(t, plain(t, step), "cd /p && terraform destroy\n")
-	check(t, styled(t, step), "\x1b[2mcd /p && \x1b[mterraform destroy  \x1b[33m# removes data\x1b[m\n")
+	check(
+		t,
+		styled(t, step),
+		"\x1b[2mcd /p && \x1b[mterraform destroy  \x1b[33m# removes data\x1b[m\n",
+	)
 	check(t, styled(t, PlanStep{Command: "terraform plan"}), "terraform plan\n")
 }
 
@@ -310,6 +324,14 @@ func TestTraceAndQuestion(t *testing.T) {
 
 	check(t, plain(t, Trace("psql -c 'select 1'")), "+ psql -c 'select 1'\n")
 	check(t, styled(t, Trace("ls")), "\x1b[2m+ ls\x1b[m\n")
-	check(t, plain(t, Question{Text: "Drop database app?", Choices: "[y/N]"}), "Drop database app? [y/N] ")
-	check(t, styled(t, Question{Text: "Go?", Choices: "[Y/n]"}), "\x1b[1mGo?\x1b[m \x1b[2m[Y/n]\x1b[m ")
+	check(
+		t,
+		plain(t, Question{Text: "Drop database app?", Choices: "[y/N]"}),
+		"Drop database app? [y/N] ",
+	)
+	check(
+		t,
+		styled(t, Question{Text: "Go?", Choices: "[Y/n]"}),
+		"\x1b[1mGo?\x1b[m \x1b[2m[Y/n]\x1b[m ",
+	)
 }

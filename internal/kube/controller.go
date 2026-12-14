@@ -9,7 +9,10 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
-func (scope Scope) ControllerCommand(controller, action string, options []string) (process.Command, error) {
+func (scope Scope) ControllerCommand(
+	controller, action string,
+	options []string,
+) (process.Command, error) {
 	kind, name, ok := strings.Cut(controller, "/")
 
 	if !ok || name == "" || strings.HasPrefix(name, "-") || strings.ContainsAny(name, "/ \r\n\t") {
@@ -35,7 +38,9 @@ func (scope Scope) ControllerCommand(controller, action string, options []string
 		}
 	case "scale":
 		if kind == "daemonset" {
-			return process.Command{}, fmt.Errorf("select a Kubernetes Deployment or StatefulSet to scale")
+			return process.Command{}, fmt.Errorf(
+				"select a Kubernetes Deployment or StatefulSet to scale",
+			)
 		}
 
 		if len(options) == 1 {
@@ -56,7 +61,10 @@ func (scope Scope) ControllerCommand(controller, action string, options []string
 			timeout, err = time.ParseDuration(options[0])
 
 			if err != nil || timeout <= 0 {
-				return process.Command{}, fmt.Errorf("invalid Kubernetes rollout timeout %q", options[0])
+				return process.Command{}, fmt.Errorf(
+					"invalid Kubernetes rollout timeout %q",
+					options[0],
+				)
 			}
 		}
 

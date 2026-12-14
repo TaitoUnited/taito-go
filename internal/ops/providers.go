@@ -44,37 +44,60 @@ func (providers Providers) lookupEnv(name string) (string, bool) {
 // Kubernetes returns the Kubernetes scope configured for config.
 func (providers Providers) Kubernetes(config project.Effective) (kube.Scope, error) {
 	if config.Kubernetes == nil {
-		return kube.Scope{}, fmt.Errorf("configure kubernetes.context and kubernetes.namespace in %s", config.Path)
+		return kube.Scope{}, fmt.Errorf(
+			"configure kubernetes.context and kubernetes.namespace in %s",
+			config.Path,
+		)
 	}
 
-	if err := remoteScope(config, fmt.Sprintf("Kubernetes context %q", config.Kubernetes.Context)); err != nil {
+	if err := remoteScope(
+		config,
+		fmt.Sprintf("Kubernetes context %q", config.Kubernetes.Context),
+	); err != nil {
 		return kube.Scope{}, err
 	}
 
 	return kube.Scope{
-		Context: config.Kubernetes.Context, Namespace: config.Kubernetes.Namespace,
-		Directory: config.Directory, Streams: process.Terminal(providers.Output), Runner: providers.Runner,
+		Context:   config.Kubernetes.Context,
+		Namespace: config.Kubernetes.Namespace,
+		Directory: config.Directory,
+		Streams:   process.Terminal(providers.Output),
+		Runner:    providers.Runner,
 	}, nil
 }
 
 // CloudRun returns the Cloud Run client configured for config.
 func (providers Providers) CloudRun(config project.Effective) (cloudrun.Client, error) {
 	if config.CloudRun == nil {
-		return cloudrun.Client{}, fmt.Errorf("configure cloudRun in %s to use the host Cloud Run commands", config.Path)
+		return cloudrun.Client{}, fmt.Errorf(
+			"configure cloudRun in %s to use the host Cloud Run commands",
+			config.Path,
+		)
 	}
 
-	if err := remoteScope(config, fmt.Sprintf("Cloud Run project %q", config.CloudRun.Project)); err != nil {
+	if err := remoteScope(
+		config,
+		fmt.Sprintf("Cloud Run project %q", config.CloudRun.Project),
+	); err != nil {
 		return cloudrun.Client{}, err
 	}
 
 	return cloudrun.Client{
-		Client:  gcloud.Client{Directory: config.Directory, Runner: providers.Runner, Streams: process.Terminal(providers.Output)},
-		Project: config.CloudRun.Project, Region: config.CloudRun.Region,
+		Client: gcloud.Client{
+			Directory: config.Directory,
+			Runner:    providers.Runner,
+			Streams:   process.Terminal(providers.Output),
+		},
+		Project: config.CloudRun.Project,
+		Region:  config.CloudRun.Region,
 	}, nil
 }
 
 func (providers Providers) google(config project.Effective, project string) secret.Google {
-	return secret.Google{Client: gcloud.Client{Directory: config.Directory, Runner: providers.Runner}, Project: project}
+	return secret.Google{
+		Client:  gcloud.Client{Directory: config.Directory, Runner: providers.Runner},
+		Project: project,
+	}
 }
 
 // aws returns the client of a secret in AWS Secrets Manager or the SSM
@@ -92,7 +115,11 @@ func (providers Providers) aws(store *project.AWSSecret) secret.AWS {
 }
 
 // ReadSecret reads the secret with the given alias from its provider.
-func (providers Providers) ReadSecret(ctx context.Context, config project.Effective, alias string) ([]byte, error) {
+func (providers Providers) ReadSecret(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+) ([]byte, error) {
 	value, found, err := providers.FindSecret(ctx, config, alias)
 
 	if err != nil {
@@ -101,8 +128,13 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 
 	if !found {
 		if path, file, _ := SecretFile(config, alias); file {
-			return nil, fmt.Errorf("secret %q has no file at %s; store a value with '"+cliname.Command+" secret write --create %s' or '"+cliname.Command+" secret generate %s'",
-				alias, relativeSecretFile(config, path), alias, alias)
+			return nil, fmt.Errorf(
+				"secret %q has no file at %s; store a value with '"+cliname.Command+" secret write --create %s' or '"+cliname.Command+" secret generate %s'",
+				alias,
+				relativeSecretFile(config, path),
+				alias,
+				alias,
+			)
 		}
 
 		env := ""
@@ -111,8 +143,15 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 			env = " --env " + config.Environment
 		}
 
-		return nil, fmt.Errorf("secret %q has no value in %s; store one with '"+cliname.Command+" secret generate%s %s' or '"+cliname.Command+" secret write%s %s'",
-			alias, config.Secrets[alias].Store(), env, alias, env, alias)
+		return nil, fmt.Errorf(
+			"secret %q has no value in %s; store one with '"+cliname.Command+" secret generate%s %s' or '"+cliname.Command+" secret write%s %s'",
+			alias,
+			config.Secrets[alias].Store(),
+			env,
+			alias,
+			env,
+			alias,
+		)
 	}
 
 	return value, nil
@@ -120,7 +159,11 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 
 // FindSecret reads the secret with the given alias from its provider, and
 // tells whether it has a value there.
-func (providers Providers) FindSecret(ctx context.Context, config project.Effective, alias string) ([]byte, bool, error) {
+func (providers Providers) FindSecret(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+) ([]byte, bool, error) {
 	ref, err := secretRef(config, alias, "read it")
 
 	if err != nil {
@@ -178,7 +221,11 @@ func (providers Providers) FindSecret(ctx context.Context, config project.Effect
 // SecretCommand returns the provider command that reads the secret with
 // the given alias, or the one that writes it, for plans. The write command
 // reads the new value on stdin.
-func (providers Providers) SecretCommand(config project.Effective, alias string, write bool) (process.Command, error) {
+func (providers Providers) SecretCommand(
+	config project.Effective,
+	alias string,
+	write bool,
+) (process.Command, error) {
 	purpose := "read it"
 
 	if write {
@@ -192,7 +239,10 @@ func (providers Providers) SecretCommand(config project.Effective, alias string,
 	}
 
 	if ref.File != nil {
-		return process.Command{}, fmt.Errorf("secret %q is stored in a file, which no command reads; see SecretFile", alias)
+		return process.Command{}, fmt.Errorf(
+			"secret %q is stored in a file, which no command reads; see SecretFile",
+			alias,
+		)
 	}
 
 	if kube := ref.Kubernetes; kube != nil {
@@ -254,7 +304,11 @@ func noSecretProvider(config project.Effective, alias string) error {
 }
 
 // SecretVariable reads a secret for use as an environment variable value.
-func (providers Providers) SecretVariable(ctx context.Context, config project.Effective, alias string) (string, error) {
+func (providers Providers) SecretVariable(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+) (string, error) {
 	value, err := providers.ReadSecret(ctx, config, alias)
 
 	if err != nil {
@@ -264,7 +318,10 @@ func (providers Providers) SecretVariable(ctx context.Context, config project.Ef
 	text := string(value)
 
 	if strings.ContainsRune(text, 0) {
-		return "", fmt.Errorf("secret %q contains a null byte and cannot be used as an environment variable", alias)
+		return "", fmt.Errorf(
+			"secret %q contains a null byte and cannot be used as an environment variable",
+			alias,
+		)
 	}
 
 	return text, nil
@@ -272,7 +329,13 @@ func (providers Providers) SecretVariable(ctx context.Context, config project.Ef
 
 // WriteSecret replaces the value of the secret with the given alias. With
 // create it first creates a secret that its provider does not have.
-func (providers Providers) WriteSecret(ctx context.Context, config project.Effective, alias string, value []byte, create bool) error {
+func (providers Providers) WriteSecret(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+	value []byte,
+	create bool,
+) error {
 	ref, err := secretRef(config, alias, "write it")
 
 	if err != nil {
@@ -298,7 +361,10 @@ func (providers Providers) WriteSecret(ctx context.Context, config project.Effec
 	if store := ref.AWS; store != nil {
 		// The aws tool takes the value as a JSON string.
 		if !utf8.Valid(value) {
-			return fmt.Errorf("secret %q is not text, which AWS stores here; base64-encode it first", alias)
+			return fmt.Errorf(
+				"secret %q is not text, which AWS stores here; base64-encode it first",
+				alias,
+			)
 		}
 
 		return providers.aws(store).Put(ctx, store.Name, string(value), create)
@@ -328,11 +394,20 @@ func (providers Providers) WriteSecret(ctx context.Context, config project.Effec
 // alias: at its client endpoint, which for a database with a local proxy is
 // the published port on this computer, as the user of the database
 // commands. Without credentials the password is left empty.
-func (providers Providers) DatabaseConnection(ctx context.Context, config project.Effective, alias string, credentials bool) (database.Connection, error) {
+func (providers Providers) DatabaseConnection(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+	credentials bool,
+) (database.Connection, error) {
 	db, ok := config.Databases[alias]
 
 	if !ok {
-		return database.Connection{}, fmt.Errorf("configure database target %q in %s", alias, config.Path)
+		return database.Connection{}, fmt.Errorf(
+			"configure database target %q in %s",
+			alias,
+			config.Path,
+		)
 	}
 
 	if err := localDatabase(config, alias, db); err != nil {
@@ -357,7 +432,13 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 	if credentials {
 		var err error
 
-		if connection.Password, err = providers.password(ctx, config, alias, db.PasswordEnv, db.PasswordSecret); err != nil {
+		if connection.Password, err = providers.password(
+			ctx,
+			config,
+			alias,
+			db.PasswordEnv,
+			db.PasswordSecret,
+		); err != nil {
 			return database.Connection{}, err
 		}
 	}
@@ -371,7 +452,11 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 	}
 
 	if tls := db.MySQLTLS; tls != nil {
-		connection.MySQLTLS = &database.MySQLTLS{CA: path(tls.CA), Certificate: path(tls.Certificate), Key: path(tls.Key)}
+		connection.MySQLTLS = &database.MySQLTLS{
+			CA:          path(tls.CA),
+			Certificate: path(tls.Certificate),
+			Key:         path(tls.Key),
+		}
 	}
 
 	if tls := db.PostgresTLS; tls != nil {
@@ -382,7 +467,11 @@ func (providers Providers) DatabaseConnection(ctx context.Context, config projec
 		}
 
 		if tls.Certificate != "" {
-			connection.Environment = append(connection.Environment, "PGSSLCERT="+path(tls.Certificate), "PGSSLKEY="+path(tls.Key))
+			connection.Environment = append(
+				connection.Environment,
+				"PGSSLCERT="+path(tls.Certificate),
+				"PGSSLKEY="+path(tls.Key),
+			)
 		}
 	}
 
@@ -398,7 +487,12 @@ var mysqlOptionFile = database.MySQLOptionFile
 // connects with the password setting of the role in roles whose user it
 // is, or without a password, which the client then asks for: the password
 // settings of the database are those of its own user.
-func (providers Providers) DatabaseConnectionAs(ctx context.Context, config project.Effective, alias, user string, credentials bool) (database.Connection, error) {
+func (providers Providers) DatabaseConnectionAs(
+	ctx context.Context,
+	config project.Effective,
+	alias, user string,
+	credentials bool,
+) (database.Connection, error) {
 	db := config.Databases[alias]
 	own := user == "" || user == db.ConnectionUser()
 	connection, err := providers.DatabaseConnection(ctx, config, alias, credentials && own)
@@ -433,7 +527,11 @@ const managedPasswordLength = 20
 // password reads a password of the database with the given alias from the
 // environment variable or the secret that holds it. Without either it is
 // empty.
-func (providers Providers) password(ctx context.Context, config project.Effective, alias, env, secretName string) (string, error) {
+func (providers Providers) password(
+	ctx context.Context,
+	config project.Effective,
+	alias, env, secretName string,
+) (string, error) {
 	switch {
 	case env != "":
 		password, ok := providers.lookupEnv(env)
@@ -453,7 +551,12 @@ func (providers Providers) password(ctx context.Context, config project.Effectiv
 // databaseRoles returns how to create the users of the database with the
 // given alias, and whether taito creates them: the manager has a password
 // setting.
-func (providers Providers) databaseRoles(ctx context.Context, config project.Effective, alias string, credentials bool) (database.Roles, bool, error) {
+func (providers Providers) databaseRoles(
+	ctx context.Context,
+	config project.Effective,
+	alias string,
+	credentials bool,
+) (database.Roles, bool, error) {
 	db, ok := config.Databases[alias]
 
 	if !ok || !db.Roles.Manager.Managed() {
@@ -462,13 +565,22 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 
 	// The master user creates the users in place of the user of the
 	// database, whose password is then not needed.
-	admin, err := providers.DatabaseConnection(ctx, config, alias, credentials && db.MasterUser == "")
+	admin, err := providers.DatabaseConnection(
+		ctx,
+		config,
+		alias,
+		credentials && db.MasterUser == "",
+	)
 
 	if err != nil {
 		return database.Roles{}, false, err
 	}
 
-	roles := database.Roles{Dialect: db.Dialect, MaintenanceDatabase: db.MaintenanceDatabase, Master: db.MasterUser}
+	roles := database.Roles{
+		Dialect:             db.Dialect,
+		MaintenanceDatabase: db.MaintenanceDatabase,
+		Master:              db.MasterUser,
+	}
 
 	if config.Environment != project.LocalEnvironment {
 		roles.PasswordLength = managedPasswordLength
@@ -479,7 +591,13 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 		admin.PasswordConfigured = db.MasterPasswordEnv != "" || db.MasterPasswordSecret != ""
 
 		if credentials {
-			if admin.Password, err = providers.password(ctx, config, alias, db.MasterPasswordEnv, db.MasterPasswordSecret); err != nil {
+			if admin.Password, err = providers.password(
+				ctx,
+				config,
+				alias,
+				db.MasterPasswordEnv,
+				db.MasterPasswordSecret,
+			); err != nil {
 				return database.Roles{}, false, err
 			}
 		}
@@ -511,7 +629,13 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 		role.credentials.User = role.settings.User
 
 		if credentials {
-			if role.credentials.Password, err = providers.password(ctx, config, alias, role.settings.PasswordEnv, role.settings.PasswordSecret); err != nil {
+			if role.credentials.Password, err = providers.password(
+				ctx,
+				config,
+				alias,
+				role.settings.PasswordEnv,
+				role.settings.PasswordSecret,
+			); err != nil {
 				return database.Roles{}, false, err
 			}
 		}
@@ -530,7 +654,12 @@ func (providers Providers) databaseRoles(ctx context.Context, config project.Eff
 // MySQL, where only an administrator may create a database. Without
 // credentials the commands are for a plan. A MySQL kill has two commands;
 // see database.RunMySQLKill.
-func (providers Providers) DatabaseLifecycle(ctx context.Context, config project.Effective, alias, operation string, credentials bool) ([]process.Command, error) {
+func (providers Providers) DatabaseLifecycle(
+	ctx context.Context,
+	config project.Effective,
+	alias, operation string,
+	credentials bool,
+) ([]process.Command, error) {
 	roles, managed, err := providers.databaseRoles(ctx, config, alias, credentials)
 
 	if err != nil {
@@ -540,8 +669,11 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 	db := config.Databases[alias]
 
 	if operation == "users" && !managed {
-		return nil, fmt.Errorf("database target %q has no users for Taito to create; give roles.manager a passwordEnv or passwordSecret in %s",
-			alias, config.Path)
+		return nil, fmt.Errorf(
+			"database target %q has no users for Taito to create; give roles.manager a passwordEnv or passwordSecret in %s",
+			alias,
+			config.Path,
+		)
 	}
 
 	user := db.ConnectionUser()
@@ -568,7 +700,11 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 	}
 
 	lifecycle := func(operation string) ([]process.Command, error) {
-		request := database.Lifecycle{Dialect: db.Dialect, Operation: operation, MaintenanceDatabase: db.MaintenanceDatabase}
+		request := database.Lifecycle{
+			Dialect:             db.Dialect,
+			Operation:           operation,
+			MaintenanceDatabase: db.MaintenanceDatabase,
+		}
 
 		return request.Commands(connection)
 	}
@@ -626,11 +762,19 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 // given alias to port on the loopback address, and the output line that
 // marks it as ready, or "" for a proxy that is ready once its port accepts
 // connections.
-func (providers Providers) DatabaseProxy(ctx context.Context, config project.Effective, alias, port string) (process.Command, string, error) {
+func (providers Providers) DatabaseProxy(
+	ctx context.Context,
+	config project.Effective,
+	alias, port string,
+) (process.Command, string, error) {
 	db, ok := config.Databases[alias]
 
 	if !ok || db.Proxy == nil || db.Proxy.Local != nil {
-		return process.Command{}, "", fmt.Errorf("configure a proxy for database target %q in %s", alias, config.Path)
+		return process.Command{}, "", fmt.Errorf(
+			"configure a proxy for database target %q in %s",
+			alias,
+			config.Path,
+		)
 	}
 
 	if err := localDatabase(config, alias, db); err != nil {
@@ -676,11 +820,18 @@ func (providers Providers) DatabaseProxy(ctx context.Context, config project.Eff
 // KubernetesProxyPlan returns the commands of a Kubernetes database proxy
 // for a plan: the pod lookup, and the port-forward with kube.PodPlaceholder
 // for the pod. It runs nothing.
-func (providers Providers) KubernetesProxyPlan(config project.Effective, alias, port string) ([]process.Command, error) {
+func (providers Providers) KubernetesProxyPlan(
+	config project.Effective,
+	alias, port string,
+) ([]process.Command, error) {
 	db, ok := config.Databases[alias]
 
 	if !ok || db.Proxy == nil || db.Proxy.Kubernetes == nil {
-		return nil, fmt.Errorf("configure a Kubernetes proxy for database target %q in %s", alias, config.Path)
+		return nil, fmt.Errorf(
+			"configure a Kubernetes proxy for database target %q in %s",
+			alias,
+			config.Path,
+		)
 	}
 
 	if err := localDatabase(config, alias, db); err != nil {
@@ -698,7 +849,11 @@ func (providers Providers) KubernetesProxyPlan(config project.Effective, alias, 
 
 // kubernetesProxy returns the scope, pod target and port mapping of the
 // Kubernetes proxy of db.
-func (providers Providers) kubernetesProxy(config project.Effective, db project.Database, port string) (kube.Scope, kube.Target, string, error) {
+func (providers Providers) kubernetesProxy(
+	config project.Effective,
+	db project.Database,
+	port string,
+) (kube.Scope, kube.Target, string, error) {
 	settings := db.Proxy.Kubernetes
 	scope, err := providers.Kubernetes(config)
 
@@ -712,7 +867,11 @@ func (providers Providers) kubernetesProxy(config project.Effective, db project.
 		return kube.Scope{}, kube.Target{}, "", err
 	}
 
-	workload := kube.Target{Name: settings.Target, Selector: target.Selector, Container: target.Container}
+	workload := kube.Target{
+		Name:      settings.Target,
+		Selector:  target.Selector,
+		Container: target.Container,
+	}
 
 	return scope, workload, port + ":" + strconv.Itoa(settings.Port), nil
 }

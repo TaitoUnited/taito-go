@@ -44,7 +44,8 @@ tasks:
 		t.Fatalf("command %q %v", name, ok)
 	}
 
-	if !manifest.Steps[0].When.Applies("dev") || manifest.Steps[0].When.Applies("prod") || !manifest.Steps[1].When.Applies("prod") {
+	if !manifest.Steps[0].When.Applies("dev") || manifest.Steps[0].When.Applies("prod") ||
+		!manifest.Steps[1].When.Applies("prod") {
 		t.Fatal("conditions")
 	}
 
@@ -82,14 +83,21 @@ tasks:
 		"version: 1\nname: a\nsettings: {x: {type: string}}\n":                             "settings need version 2",
 		"": "empty",
 	} {
-		if _, err := ParseManifest([]byte(text)); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := ParseManifest(
+			[]byte(text),
+		); err == nil ||
+			!strings.Contains(err.Error(), want) {
 			t.Errorf("%q: error %v, want %q", text, err, want)
 		}
 	}
 }
 
 func TestValidateReportsEveryHookProblem(t *testing.T) {
-	_, err := ParseManifest([]byte("version: 2\nname: a\nhooks: [{run: [./a], order: 100, phase: during, ready: {port: 0}}]\n"))
+	_, err := ParseManifest(
+		[]byte(
+			"version: 2\nname: a\nhooks: [{run: [./a], order: 100, phase: during, ready: {port: 0}}]\n",
+		),
+	)
 
 	for _, want := range []string{"order between 0 and 99", "phase to before or after", "ready needs a service", "port between"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -99,8 +107,10 @@ func TestValidateReportsEveryHookProblem(t *testing.T) {
 }
 
 func TestSettingDefaults(t *testing.T) {
-	manifest, err := ParseManifest([]byte("version: 2\nname: a\nsettings:\n  zones: {type: list, default: [a]}\n" +
-		"  port: {type: number, default: 80}\n  token: {type: string, required: true}\n"))
+	manifest, err := ParseManifest(
+		[]byte("version: 2\nname: a\nsettings:\n  zones: {type: list, default: [a]}\n" +
+			"  port: {type: number, default: 80}\n  token: {type: string, required: true}\n"),
+	)
 
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +122,8 @@ func TestSettingDefaults(t *testing.T) {
 		t.Fatalf("defaults %#v", defaults)
 	}
 
-	if Suggest("tokn", manifest.SettingNames()) != "token" || Suggest("xyz", manifest.SettingNames()) != "" {
+	if Suggest("tokn", manifest.SettingNames()) != "token" ||
+		Suggest("xyz", manifest.SettingNames()) != "" {
 		t.Fatal("suggestions")
 	}
 }

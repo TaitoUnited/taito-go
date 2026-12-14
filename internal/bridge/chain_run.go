@@ -13,9 +13,18 @@ import (
 // RunChain runs the remaining steps in the caller's working directory and
 // environment. A Bash handler can continue synchronously so its exit traps,
 // redirections and inherited state behave as they do with the old dispatcher.
-func RunChain(ctx context.Context, runner process.Runner, streams process.IO, lookupenv func(string) (string, bool), args []string) error {
+func RunChain(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	lookupenv func(string) (string, bool),
+	args []string,
+) error {
 	getenv := valueOf(lookupenv)
-	entries, err := resolveChain(getenv("taito_command"), remainingChain(getenv("TAITO_GO_CALL_CHAIN"), getenv("taito_command_chain")))
+	entries, err := resolveChain(
+		getenv("taito_command"),
+		remainingChain(getenv("TAITO_GO_CALL_CHAIN"), getenv("taito_command_chain")),
+	)
 
 	if err != nil {
 		return err
@@ -27,12 +36,18 @@ func RunChain(ctx context.Context, runner process.Runner, streams process.IO, lo
 // chainExecutor runs the steps of a chain like the Bash dispatcher did:
 // each step sees the remaining chain, and a handler file takes over the rest
 // of the chain, continuing it with taito::call_next.
-func chainExecutor(ctx context.Context, runner process.Runner, streams process.IO, lookupenv func(string) (string, bool)) *workflow.Executor[nativeStep] {
+func chainExecutor(
+	ctx context.Context,
+	runner process.Runner,
+	streams process.IO,
+	lookupenv func(string) (string, bool),
+) *workflow.Executor[nativeStep] {
 	getenv := valueOf(lookupenv)
 	cli := getenv("taito_cli_path")
 	state := newChainState()
 	showTitle := func(entry planEntry) bool {
-		return getenv("taito_quiet") != "true" && (entry.Phase == workflow.Main || getenv("taito_debug") == "true")
+		return getenv("taito_quiet") != "true" &&
+			(entry.Phase == workflow.Main || getenv("taito_debug") == "true")
 	}
 	// variables are the chain variables of a step.
 	variables := func(call *workflow.Call[nativeStep]) map[string]string {
@@ -65,8 +80,17 @@ func chainExecutor(ctx context.Context, runner process.Runner, streams process.I
 		}
 
 		return nativeStep{
-			ctx: ctx, runner: runner, streams: streams, getenv: valueOf(lookup), lookup: lookup,
-			environment: environEntries(overrides), args: call.Args, next: call.Continue, state: state,
+			ctx:     ctx,
+			runner:  runner,
+			streams: streams,
+			getenv:  valueOf(lookup),
+			lookup:  lookup,
+			environment: environEntries(
+				overrides,
+			),
+			args:  call.Args,
+			next:  call.Continue,
+			state: state,
 		}
 	}
 
@@ -145,9 +169,12 @@ func chainPlugins(handlers string) []string {
 // chainHasPlugin reports whether a handler of the command belongs to one
 // of plugins. Names must match exactly: run is not gcp-run.
 func (step nativeStep) chainHasPlugin(plugins ...string) bool {
-	return slices.ContainsFunc(chainPlugins(step.getenv("taito_commands_only_chain")), func(plugin string) bool {
-		return slices.Contains(plugins, plugin)
-	})
+	return slices.ContainsFunc(
+		chainPlugins(step.getenv("taito_commands_only_chain")),
+		func(plugin string) bool {
+			return slices.Contains(plugins, plugin)
+		},
+	)
 }
 
 // chainHasPluginSuffix reports whether a handler of the command belongs
@@ -155,9 +182,12 @@ func (step nativeStep) chainHasPlugin(plugins ...string) bool {
 // PREFIX_SUFFIX settings of the run and ssh plugins select them: db is
 // postgres-db and mysql-db, but not mongodb.
 func (step nativeStep) chainHasPluginSuffix(suffix string) bool {
-	return slices.ContainsFunc(chainPlugins(step.getenv("taito_commands_only_chain")), func(plugin string) bool {
-		return pluginHasSuffix(plugin, suffix)
-	})
+	return slices.ContainsFunc(
+		chainPlugins(step.getenv("taito_commands_only_chain")),
+		func(plugin string) bool {
+			return pluginHasSuffix(plugin, suffix)
+		},
+	)
 }
 
 func pluginHasSuffix(plugin, suffix string) bool {

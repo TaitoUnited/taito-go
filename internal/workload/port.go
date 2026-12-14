@@ -25,7 +25,8 @@ var forwardInstance = regexp.MustCompile(`^[0-9]{1,9}$`)
 // [REMOTE_PORT]. With two
 // arguments, a one-digit first argument is the instance index.
 func ParseForward(args []string) (instance int, local, remote string, err error) {
-	if len(args) == 3 || len(args) == 2 && len(args[0]) == 1 && args[0][0] >= '0' && args[0][0] <= '9' {
+	if len(args) == 3 ||
+		len(args) == 2 && len(args[0]) == 1 && args[0][0] >= '0' && args[0][0] <= '9' {
 		if !forwardInstance.MatchString(args[0]) {
 			return 0, "", "", errors.New("forward instance must be a non-negative index")
 		}
@@ -35,7 +36,9 @@ func ParseForward(args []string) (instance int, local, remote string, err error)
 	}
 
 	if len(args) < 1 || len(args) > 2 {
-		return 0, "", "", errors.New("expected forward:TARGET[:ENV] [INDEX] LOCAL_PORT [REMOTE_PORT]")
+		return 0, "", "", errors.New(
+			"expected forward:TARGET[:ENV] [INDEX] LOCAL_PORT [REMOTE_PORT]",
+		)
 	}
 
 	local, err = ParseTCPPort(args[0])

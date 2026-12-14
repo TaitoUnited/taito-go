@@ -42,15 +42,34 @@ func TestTerraformVariablesMergeNestedMappings(t *testing.T) {
 
 	t.Setenv("TF_FIXTURE_VALUE", "from-env")
 
-	if err := os.WriteFile(base, []byte("nested: {keep: yes, update: default}\nsequence: [one, two]\ntimestamp: 2020-01-01\n"), 0600); err != nil {
+	if err := os.WriteFile(
+		base,
+		[]byte(
+			"nested: {keep: yes, update: default}\nsequence: [one, two]\ntimestamp: 2020-01-01\n",
+		),
+		0600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(override, []byte("nested: {update: '${TF_FIXTURE_VALUE}'}\nsequence: [three]\nnumberKeys: {42: label}\n"), 0600); err != nil {
+	if err := os.WriteFile(
+		override,
+		[]byte(
+			"nested: {update: '${TF_FIXTURE_VALUE}'}\nsequence: [three]\nnumberKeys: {42: label}\n",
+		),
+		0600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := TerraformVariables(io.Discard, nil, output, base, filepath.Join(root, "missing.yaml"), override); err != nil {
+	if err := TerraformVariables(
+		io.Discard,
+		nil,
+		output,
+		base,
+		filepath.Join(root, "missing.yaml"),
+		override,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -84,7 +103,11 @@ func TestStrictTemplateRejectsUnsetVariables(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "backend.tfvars")
 
-	if err := os.WriteFile(source, []byte("bucket = \"${STATE_BUCKET}\"\nprefix = \"$STATE_PREFIX\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		source,
+		[]byte("bucket = \"${STATE_BUCKET}\"\nprefix = \"$STATE_PREFIX\"\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,7 +135,13 @@ func TestTerraformVariablesExpandValuesAfterParsing(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "terraform.yaml")
 	output := filepath.Join(root, "variables.json")
-	values := map[string]string{"description": "Shop #2", "pair": "a: b", "replicas": "3", "zones": "[a, b]", "quoted": "7"}
+	values := map[string]string{
+		"description": "Shop #2",
+		"pair":        "a: b",
+		"replicas":    "3",
+		"zones":       "[a, b]",
+		"quoted":      "7",
+	}
 	lookup := func(name string) (string, bool) { value, ok := values[name]; return value, ok }
 	document := "description: ${description}\npair: ${pair}\nreplicas: ${replicas}\nzones: ${zones}\nquoted: '${quoted}'\nunset: ${unset} # comment ${ignored}\n"
 
@@ -157,7 +186,9 @@ func TestTerraformVariablesExpandValuesAfterParsing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := TerraformVariables(nil, lookup, output, source); err == nil || !strings.Contains(err.Error(), "line") {
+	if err := TerraformVariables(
+		nil, lookup, output, source,
+	); err == nil || !strings.Contains(err.Error(), "line") {
 		t.Fatalf("error = %v", err)
 	}
 }

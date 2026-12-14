@@ -23,17 +23,35 @@ var userDefaultsReasons = []struct {
 	reason string
 	match  func(string) bool
 }{
-	{"settings of the Taito CLI 1.x runtime; the 1.x commands still read them from ~/.taito/taito-config.sh, so leave them there",
+	{
+		"settings of the Taito CLI 1.x runtime; the 1.x commands still read them from ~/.taito/taito-config.sh, so leave them there",
 		func(name string) bool {
-			return slices.Contains([]string{"taito_image", "taito_global_plugins", "taito_global_extensions", "taito_mode",
-				"taito_util_path", "taito_debug", "taito_verbose"}, name)
-		}},
-	{"defaults of the Taito CLI 1.x project templates (taito project create); taito.yaml has no such settings",
-		func(name string) bool { return strings.HasPrefix(name, "template_") }},
-	{"settings of one project or environment; set them in that project's taito.yaml, or in shared organization defaults",
-		func(name string) bool { return strings.HasPrefix(name, "taito_") }},
-	{"other variables, which taito.yaml has no settings for; export them in your shell profile if your tools need them",
-		func(string) bool { return true }},
+			return slices.Contains(
+				[]string{
+					"taito_image",
+					"taito_global_plugins",
+					"taito_global_extensions",
+					"taito_mode",
+					"taito_util_path",
+					"taito_debug",
+					"taito_verbose",
+				},
+				name,
+			)
+		},
+	},
+	{
+		"defaults of the Taito CLI 1.x project templates (taito project create); taito.yaml has no such settings",
+		func(name string) bool { return strings.HasPrefix(name, "template_") },
+	},
+	{
+		"settings of one project or environment; set them in that project's taito.yaml, or in shared organization defaults",
+		func(name string) bool { return strings.HasPrefix(name, "taito_") },
+	},
+	{
+		"other variables, which taito.yaml has no settings for; export them in your shell profile if your tools need them",
+		func(string) bool { return true },
+	},
 }
 
 // MigrateUserDefaults drafts ~/.taito/defaults.yaml from the variables that
@@ -57,10 +75,12 @@ func MigrateUserDefaults(variables map[string]string) ([]byte, []UserDefaultsGro
 
 	var draft strings.Builder
 
-	draft.WriteString("# Your defaults for the taito.yaml of every project, drafted by '" + cliname.Command + " config migrate --user-defaults'\n" +
-		"# from ~/.taito/taito-config.sh. Projects override them, and they are not read in CI/CD.\n" +
-		"# See https://taitounited.github.io/taito-go/guides/configure/user-and-organization-defaults/\n" +
-		"version: 1\n")
+	draft.WriteString(
+		"# Your defaults for the taito.yaml of every project, drafted by '" + cliname.Command + " config migrate --user-defaults'\n" +
+			"# from ~/.taito/taito-config.sh. Projects override them, and they are not read in CI/CD.\n" +
+			"# See https://taitounited.github.io/taito-go/guides/configure/user-and-organization-defaults/\n" +
+			"version: 1\n",
+	)
 
 	var result []UserDefaultsGroup
 

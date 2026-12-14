@@ -19,8 +19,18 @@ type databaseDialect struct {
 }
 
 var (
-	postgresDialect = databaseDialect{plugin: "postgres-db", kind: "pg", name: "postgres", admin: "postgres"}
-	mysqlDialect    = databaseDialect{plugin: "mysql-db", kind: "mysql", name: "mysql", admin: "root"}
+	postgresDialect = databaseDialect{
+		plugin: "postgres-db",
+		kind:   "pg",
+		name:   "postgres",
+		admin:  "postgres",
+	}
+	mysqlDialect = databaseDialect{
+		plugin: "mysql-db",
+		kind:   "mysql",
+		name:   "mysql",
+		admin:  "root",
+	}
 )
 
 // databaseSteps are the steps of the database plugins.
@@ -30,26 +40,42 @@ func databaseSteps() []commandStep {
 	var steps []commandStep
 
 	for _, d := range []databaseDialect{pg, my} {
-		steps = append(steps,
-			newStep("db-connect", d.plugin, "db.connect", 50, "Connect to the database", d.client("connect")).when(d.applies),
-			newStep("db-dump", d.plugin, "db.dump", 50, "Dump the database to a file", d.client("dump")).when(d.applies),
-			newStep("db-import", d.plugin, "db.import", 50, "Import a file to the database", d.client("import")).when(d.applies),
-			newStep("env-apply-continue", d.plugin, "databases.create", 50, "Create the databases and their users", d.createDatabases),
-			newStep("env-destroy", d.plugin, "databases.delete", 50, "Delete the databases and their users", d.deleteDatabases),
-			newStep("secret-rotate", d.plugin, "passwords.set", 50, "Set the changed passwords of the database users", d.rotatePasswords),
+		steps = append(
+			steps,
+			newStep("db-connect", d.plugin, "db.connect", 50,
+				"Connect to the database", d.client("connect")).when(d.applies),
+			newStep("db-dump", d.plugin, "db.dump", 50,
+				"Dump the database to a file", d.client("dump")).when(d.applies),
+			newStep("db-import", d.plugin, "db.import", 50,
+				"Import a file to the database", d.client("import")).when(d.applies),
+			newStep("env-apply-continue", d.plugin, "databases.create", 50,
+				"Create the databases and their users", d.createDatabases),
+			newStep("env-destroy", d.plugin, "databases.delete", 50,
+				"Delete the databases and their users", d.deleteDatabases),
+			newStep("secret-rotate", d.plugin, "passwords.set", 50,
+				"Set the changed passwords of the database users", d.rotatePasswords),
 		)
 	}
 
-	return append(steps,
-		newStep("db-create", pg.plugin, "db.create", 50, "Create the database", postgresChange("Create", "create")).when(pg.applies),
-		newStep("db-drop", pg.plugin, "db.drop", 50, "Delete the database", postgresChange("Delete", "drop")).when(pg.applies),
-		newStep("db-kill", pg.plugin, "sessions.kill", 50, "Disconnect the sessions of the database", (nativeStep).killPostgresSessions).when(pg.applies),
+	return append(
+		steps,
+		newStep("db-create", pg.plugin, "db.create", 50,
+			"Create the database", postgresChange("Create", "create")).when(pg.applies),
+		newStep("db-drop", pg.plugin, "db.drop", 50,
+			"Delete the database", postgresChange("Delete", "drop")).when(pg.applies),
+		newStep("db-kill", pg.plugin, "sessions.kill", 50,
+			"Disconnect the sessions of the database",
+			(nativeStep).killPostgresSessions).when(pg.applies),
 		// On local environments the database container is just deleted.
-		newStep("db-recreate", pg.plugin, "db.recreate", 50, "Recreate the database", postgresChange("Recreate", "recreate")).
+		newStep("db-recreate", pg.plugin, "db.recreate", 50,
+			"Recreate the database", postgresChange("Recreate", "recreate")).
 			when(func(step nativeStep) bool { return step.getenv("taito_env") != "local" && pg.applies(step) }),
-		newStep("db-restore", pg.plugin, "db.restore", 50, "Restore the database from a dump", pg.client("restore")).when(pg.applies),
-		newStep("db-status", pg.plugin, "sessions.list", 50, "List the sessions of the database", pg.client("status")).when(pg.applies),
-		newStep("db-recreate", my.plugin, "databases.recreate", 50, "Recreate the databases and their users", my.recreateDatabases),
+		newStep("db-restore", pg.plugin, "db.restore", 50,
+			"Restore the database from a dump", pg.client("restore")).when(pg.applies),
+		newStep("db-status", pg.plugin, "sessions.list", 50,
+			"List the sessions of the database", pg.client("status")).when(pg.applies),
+		newStep("db-recreate", my.plugin, "databases.recreate", 50,
+			"Recreate the databases and their users", my.recreateDatabases),
 	)
 }
 
@@ -81,14 +107,19 @@ func (d databaseDialect) client(operation string) nativeHandler {
 }
 
 func (step nativeStep) runDatabaseClient(request database.Request) error {
-	if request.Username == "" && (request.Dialect != "mysql" || request.Operation != "dump" || step.getenv("taito_env") != "local") {
+	if request.Username == "" &&
+		(request.Dialect != "mysql" || request.Operation != "dump" || step.getenv("taito_env") != "local") {
 		step = step.exposeDatabaseUsers()
 	}
 
 	connection := step.databaseConnection(request)
 
 	if request.Operation == "kill" {
-		kill := database.Lifecycle{Dialect: "postgres", Operation: "kill", MaintenanceDatabase: step.getenv("database_master_database")}
+		kill := database.Lifecycle{
+			Dialect:             "postgres",
+			Operation:           "kill",
+			MaintenanceDatabase: step.getenv("database_master_database"),
+		}
 		command, err := kill.Command(connection)
 
 		if err != nil {
@@ -106,7 +137,11 @@ func (step nativeStep) runDatabaseClient(request database.Request) error {
 // eachDatabase runs fn for the target, or for every database, that has the
 // dialect, like the database loops of the Bash hooks. With created, it
 // skips the databases whose database_create is false.
-func (d databaseDialect) eachDatabase(step nativeStep, created bool, fn func(nativeStep) error) error {
+func (d databaseDialect) eachDatabase(
+	step nativeStep,
+	created bool,
+	fn func(nativeStep) error,
+) error {
 	for _, target := range targetDatabases(step.getenv) {
 		db := step.forDatabase(target)
 
@@ -160,7 +195,10 @@ func (step nativeStep) confirmDatabaseChange(prompt string, fallback reply) (boo
 // MYSQL_PWD.
 func (d databaseDialect) asAdministrator(step nativeStep) nativeStep {
 	user := cmp.Or(step.getenv("database_master_username"), d.admin)
-	step.println("HINT: You can get the "+user+" user password from:", step.getenv("database_master_password_hint"))
+	step.println(
+		"HINT: You can get the "+user+" user password from:",
+		step.getenv("database_master_password_hint"),
+	)
 	step = step.withValues(map[string]string{"database_username": user})
 
 	if d == mysqlDialect {
@@ -227,7 +265,10 @@ func (d databaseDialect) createDatabases(step nativeStep) error {
 	return d.eachDatabase(step, true, func(db nativeStep) error {
 		name := db.getenv("database_name")
 
-		if ok, err := db.confirmDatabaseChange("Create "+d.name+" database "+name, defaultYes); !ok {
+		if ok, err := db.confirmDatabaseChange(
+			"Create "+d.name+" database "+name,
+			defaultYes,
+		); !ok {
 			return err
 		}
 
@@ -248,12 +289,19 @@ func (d databaseDialect) deleteDatabases(step nativeStep) error {
 		return nil
 	}
 
-	step.println("TIP: If connection fails, your db proxy connection might have dropped. In such",
-		"case, run '"+commandName()+" env destroy:"+step.getenv("taito_env")+"' again, and skip the steps already executed",
-		"previously.")
+	step.println(
+		"TIP: If connection fails, your db proxy connection might have dropped. In such",
+		"case, run '"+commandName()+" env destroy:"+step.getenv(
+			"taito_env",
+		)+"' again, and skip the steps already executed",
+		"previously.",
+	)
 
 	return d.eachDatabase(step, true, func(db nativeStep) error {
-		if ok, err := db.confirmDatabaseChange("Delete "+d.name+" database "+db.getenv("database_name"), defaultNo); !ok {
+		if ok, err := db.confirmDatabaseChange(
+			"Delete "+d.name+" database "+db.getenv("database_name"),
+			defaultNo,
+		); !ok {
 			return err
 		}
 
@@ -271,7 +319,8 @@ func (d databaseDialect) rotatePasswords(step nativeStep) error {
 	return d.eachDatabase(step, false, func(db nativeStep) error {
 		db = db.exposeDatabaseUsers()
 
-		if db.getenv("database_build_password_changed") == "" && db.getenv("database_app_password_changed") == "" &&
+		if db.getenv("database_build_password_changed") == "" &&
+			db.getenv("database_app_password_changed") == "" &&
 			db.getenv("database_viewer_password_changed") == "" {
 			return nil
 		}
@@ -325,7 +374,10 @@ func (step nativeStep) withMySQLPassword() nativeStep {
 
 // killPostgresSessions disconnects the other sessions of the database.
 func (step nativeStep) killPostgresSessions() error {
-	if ok, err := step.confirmDatabaseChange("Disconnect sessions from postgres database "+step.getenv("database_name"), defaultNo); !ok {
+	if ok, err := step.confirmDatabaseChange(
+		"Disconnect sessions from postgres database "+step.getenv("database_name"),
+		defaultNo,
+	); !ok {
 		return err
 	}
 
@@ -350,7 +402,10 @@ func (step nativeStep) killPostgresSessions() error {
 // postgresChange confirms and runs a management action on the database.
 func postgresChange(verb, action string) nativeHandler {
 	return func(step nativeStep) error {
-		if ok, err := step.confirmDatabaseChange(verb+" postgres database "+step.getenv("database_name"), defaultNo); !ok {
+		if ok, err := step.confirmDatabaseChange(
+			verb+" postgres database "+step.getenv("database_name"),
+			defaultNo,
+		); !ok {
 			return err
 		}
 
@@ -371,7 +426,10 @@ func (d databaseDialect) recreateDatabases(step nativeStep) error {
 	return d.eachDatabase(step, true, func(db nativeStep) error {
 		name := db.getenv("database_name")
 
-		if ok, err := db.confirmDatabaseChange("Recreate "+d.name+" database "+name, defaultNo); !ok {
+		if ok, err := db.confirmDatabaseChange(
+			"Recreate "+d.name+" database "+name,
+			defaultNo,
+		); !ok {
 			return err
 		}
 

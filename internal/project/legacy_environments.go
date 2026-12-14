@@ -33,9 +33,13 @@ import (
 // the report asks for a review.
 var (
 	environmentFile = regexp.MustCompile(`^env-([A-Za-z0-9_-]+)\.sh$`)
-	environmentTest = regexp.MustCompile(`\$\{?(?:taito_target_env|taito_env)\}?"?\s*(?:==?|!=)\s*"?([A-Za-z0-9][A-Za-z0-9_-]*)"?\*`)
-	environmentCase = regexp.MustCompile(`\bcase\s+"?\$\{?(?:taito_target_env|taito_env)\}?"?\s+in\b`)
-	caseLabel       = regexp.MustCompile(`(?m)^\s*\(?"?([A-Za-z0-9][A-Za-z0-9_-]*)"?\*\s*\)`)
+	environmentTest = regexp.MustCompile(
+		`\$\{?(?:taito_target_env|taito_env)\}?"?\s*(?:==?|!=)\s*"?([A-Za-z0-9][A-Za-z0-9_-]*)"?\*`,
+	)
+	environmentCase = regexp.MustCompile(
+		`\bcase\s+"?\$\{?(?:taito_target_env|taito_env)\}?"?\s+in\b`,
+	)
+	caseLabel = regexp.MustCompile(`(?m)^\s*\(?"?([A-Za-z0-9][A-Za-z0-9_-]*)"?\*\s*\)`)
 )
 
 // maxPatterns limits the patterns whose samples are evaluated.
@@ -78,7 +82,13 @@ func (logic environmentLogic) found() bool {
 
 // sources are the files that hold the logic.
 func (logic environmentLogic) sources() []string {
-	return slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(logic.files), slices.Collect(maps.Keys(logic.tests))...))))
+	return slices.Compact(
+		slices.Sorted(
+			slices.Values(
+				append(slices.Clone(logic.files), slices.Collect(maps.Keys(logic.tests))...),
+			),
+		),
+	)
 }
 
 // unconverted are the files that hold logic which the converted patterns
@@ -111,7 +121,10 @@ func (logic environmentLogic) unconverted(converted []string) []string {
 	}
 
 	for file, patterns := range logic.tests {
-		if slices.ContainsFunc(patterns, func(pattern string) bool { return !slices.Contains(converted, pattern) }) {
+		if slices.ContainsFunc(
+			patterns,
+			func(pattern string) bool { return !slices.Contains(converted, pattern) },
+		) {
 			sources = append(sources, file)
 		}
 	}
@@ -134,7 +147,11 @@ func (logic environmentLogic) patterns() []string {
 // detectEnvironmentLogic looks for the logic of environments that the
 // migration does not evaluate in the sourced files and next to them.
 // directory and sources are absolute, with links resolved.
-func detectEnvironmentLogic(directory string, sources map[string]bool, listed []string) environmentLogic {
+func detectEnvironmentLogic(
+	directory string,
+	sources map[string]bool,
+	listed []string,
+) environmentLogic {
 	logic := environmentLogic{directory: directory, tests: map[string][]string{}}
 	relative := func(file string) string {
 		if name, err := filepath.Rel(directory, file); err == nil && filepath.IsLocal(name) {
@@ -183,7 +200,8 @@ func detectEnvironmentLogic(directory string, sources map[string]bool, listed []
 			match := environmentFile.FindStringSubmatch(entry.Name())
 			file := filepath.Join(folder, entry.Name())
 
-			if match != nil && entry.Type().IsRegular() && !sources[file] && match[1] != "local" && !slices.Contains(listed, match[1]) {
+			if match != nil && entry.Type().IsRegular() && !sources[file] && match[1] != "local" &&
+				!slices.Contains(listed, match[1]) {
 				logic.files = append(logic.files, relative(file))
 			}
 		}
@@ -195,15 +213,25 @@ func detectEnvironmentLogic(directory string, sources map[string]bool, listed []
 // sample evaluates the two sample environments of each pattern, such as
 // pr-8642 and pr-73 for pr-*, and lists the settings in which the first
 // differs from the base environment.
-func (logic *environmentLogic) sample(ctx context.Context, evaluator LegacyEvaluator, runs map[string]LegacyRun, base string) {
+func (logic *environmentLogic) sample(
+	ctx context.Context,
+	evaluator LegacyEvaluator,
+	runs map[string]LegacyRun,
+	base string,
+) {
 	for _, pattern := range logic.patterns() {
 		if len(logic.samples) == maxPatterns {
 			break
 		}
 
 		prefix := strings.TrimSuffix(pattern, "*")
-		sample := environmentSample{pattern: pattern, base: base, name: prefix + sampleSuffix, check: prefix + checkSuffix,
-			runs: map[string]LegacyRun{}}
+		sample := environmentSample{
+			pattern: pattern,
+			base:    base,
+			name:    prefix + sampleSuffix,
+			check:   prefix + checkSuffix,
+			runs:    map[string]LegacyRun{},
+		}
 
 		if !IsEnvironmentPattern(pattern) {
 			sample.problem = errors.New("taito.yaml needs a pattern whose prefix ends in -, . or _")
@@ -218,7 +246,10 @@ func (logic *environmentLogic) sample(ctx context.Context, evaluator LegacyEvalu
 		}
 
 		if sample.problem == nil {
-			sample.differs = differentSettings(sample.runs[sample.name].Variables, runs[base].Variables)
+			sample.differs = differentSettings(
+				sample.runs[sample.name].Variables,
+				runs[base].Variables,
+			)
 		}
 
 		logic.samples = append(logic.samples, sample)
@@ -271,9 +302,14 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 	for _, sample := range m.logic.samples {
 		switch {
 		case slices.Contains(converted, sample.pattern):
-			m.note(NoteMapped, "environments."+sample.pattern, fmt.Sprintf("from the evaluation of %s, checked against %s: "+
-				"taito.yaml gives both the settings of taito-config.sh, with ${env.name} and ${env.suffix} in place of the name",
-				sample.name, sample.check), "")
+			m.note(
+				NoteMapped,
+				"environments."+sample.pattern,
+				fmt.Sprintf("from the evaluation of %s, checked against %s: "+
+					"taito.yaml gives both the settings of taito-config.sh, with ${env.name} and ${env.suffix} in place of the name",
+					sample.name, sample.check),
+				"",
+			)
 		case sample.problem != nil:
 			problem, _, _ := strings.Cut(sample.problem.Error(), "\n")
 			reasons[sample.pattern] = "evaluating " + sample.name + " failed: " + problem
@@ -285,18 +321,37 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 			differs := "has the settings of " + sample.base
 
 			if len(sample.differs) > 0 {
-				differs = "differs from " + sample.base + " in " + strings.Join(sample.differs, ", ")
+				differs = "differs from " + sample.base + " in " + strings.Join(
+					sample.differs,
+					", ",
+				)
 			}
 
-			m.note(NoteReview, "environments."+sample.pattern, "not converted to a pattern: "+reason+"; "+sample.name+" "+differs, "")
+			m.note(
+				NoteReview,
+				"environments."+sample.pattern,
+				"not converted to a pattern: "+reason+"; "+sample.name+" "+differs,
+				"",
+			)
 		}
 	}
 
 	for _, pattern := range m.logic.patterns() {
 		if _, sampled := reasons[pattern]; !sampled && !slices.Contains(converted, pattern) &&
-			!slices.ContainsFunc(m.logic.samples, func(sample environmentSample) bool { return sample.pattern == pattern }) {
-			reasons[pattern] = fmt.Sprintf("the migration converts at most %d patterns", maxPatterns)
-			m.note(NoteReview, "environments."+pattern, "not converted to a pattern: "+reasons[pattern], "")
+			!slices.ContainsFunc(
+				m.logic.samples,
+				func(sample environmentSample) bool { return sample.pattern == pattern },
+			) {
+			reasons[pattern] = fmt.Sprintf(
+				"the migration converts at most %d patterns",
+				maxPatterns,
+			)
+			m.note(
+				NoteReview,
+				"environments."+pattern,
+				"not converted to a pattern: "+reasons[pattern],
+				"",
+			)
 		}
 	}
 
@@ -304,17 +359,30 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 
 	for _, file := range m.logic.files {
 		if slices.Contains(unconverted, file) {
-			m.note(NoteReview, file, "neither a migrated environment nor a converted pattern sources this environment file, so "+
-				"taito.yaml cannot run it. "+lostEnvironments, "")
+			m.note(
+				NoteReview,
+				file,
+				"neither a migrated environment nor a converted pattern sources this environment file, so "+
+					"taito.yaml cannot run it. "+lostEnvironments,
+				"",
+			)
 		}
 	}
 
 	for file, patterns := range m.logic.tests {
-		lost := slices.DeleteFunc(slices.Clone(patterns), func(pattern string) bool { return slices.Contains(converted, pattern) })
+		lost := slices.DeleteFunc(
+			slices.Clone(patterns),
+			func(pattern string) bool { return slices.Contains(converted, pattern) },
+		)
 
 		if len(lost) > 0 {
-			m.note(NoteReview, file, "tests taito_env or taito_target_env against "+strings.Join(lost, ", ")+
-				", which the migration did not convert to patterns (see environments.PATTERN). "+lostEnvironments, "")
+			m.note(
+				NoteReview,
+				file,
+				"tests taito_env or taito_target_env against "+strings.Join(lost, ", ")+
+					", which the migration did not convert to patterns (see environments.PATTERN). "+lostEnvironments,
+				"",
+			)
 		}
 	}
 }

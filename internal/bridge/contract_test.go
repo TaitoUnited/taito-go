@@ -23,7 +23,9 @@ func TestContractListsEveryBridgeVariable(t *testing.T) {
 
 	for _, root := range []string{"../../internal", "../../legacy/src", "../../legacy/lib", "../../legacy/plugins"} {
 		err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
-			if err != nil || entry.IsDir() || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".bats") || strings.HasSuffix(path, "contract.go") {
+			if err != nil || entry.IsDir() || strings.HasSuffix(path, "_test.go") ||
+				strings.HasSuffix(path, ".bats") ||
+				strings.HasSuffix(path, "contract.go") {
 				return err
 			}
 
@@ -59,7 +61,10 @@ func TestBashExpectsThisContractVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := "taito_go_contract_version=" + ContractVersion + "\n"; !strings.Contains(string(data), want) {
+	if want := "taito_go_contract_version=" + ContractVersion + "\n"; !strings.Contains(
+		string(data),
+		want,
+	) {
 		t.Fatalf("legacy/src/taito does not set %q", strings.TrimSpace(want))
 	}
 }

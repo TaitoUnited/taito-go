@@ -49,7 +49,12 @@ func (app *App) extensionCommand() *cobra.Command {
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {
-				flags.BoolVar(&update, "update", false, "fetch plugins pinned to a branch, tag or abbreviated commit, and 1.x extensions, again")
+				flags.BoolVar(
+					&update,
+					"update",
+					false,
+					"fetch plugins pinned to a branch, tag or abbreviated commit, and 1.x extensions, again",
+				)
 			},
 			run: func(cmd *cobra.Command, _ []string) error { return app.fetchPlugins(cmd.Context(), update) },
 		}),
@@ -67,7 +72,8 @@ func (app *App) extensionCommand() *cobra.Command {
 			),
 			args: cobra.ExactArgs(1),
 			flags: func(flags *pflag.FlagSet) {
-				flags.BoolVar(&write, "write", false, "write the manifests and move the handler files")
+				flags.BoolVar(&write, "write", false,
+					"write the manifests and move the handler files")
 			},
 			run: func(_ *cobra.Command, args []string) error { return app.migrateExtension(args[0], write) },
 		}),
@@ -91,7 +97,8 @@ func (app *App) extensionCommand() *cobra.Command {
 			passthrough: true,
 			json:        true,
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&contextFile, "context", "", "context JSON file (default: an empty context)")
+				flags.StringVar(&contextFile, "context", "",
+					"context JSON file (default: an empty context)")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
 				return app.runExtensionStep(cmd, args[0], args[1], contextFile, args[2:])
@@ -147,7 +154,12 @@ func (app *App) migrateExtension(directory string, write bool) error {
 				return err
 			}
 
-			fmt.Fprintf(&report, "# Wrote %s and moved %d handler files under bin/\n", manifest, len(migration.Moves))
+			fmt.Fprintf(
+				&report,
+				"# Wrote %s and moved %d handler files under bin/\n",
+				manifest,
+				len(migration.Moves),
+			)
 		}
 
 		if _, err := fmt.Fprintln(app.Stdout, report.String()); err != nil {
@@ -162,7 +174,11 @@ func (app *App) migrateExtension(directory string, write bool) error {
 	return err
 }
 
-func (app *App) runExtensionStep(cmd *cobra.Command, manifestPath, item, contextFile string, args []string) error {
+func (app *App) runExtensionStep(
+	cmd *cobra.Command,
+	manifestPath, item, contextFile string,
+	args []string,
+) error {
 	manifest, err := extension.ReadManifest(manifestPath)
 
 	if err != nil {
@@ -195,8 +211,12 @@ func (app *App) runExtensionStep(cmd *cobra.Command, manifestPath, item, context
 
 	command := process.New("", manifest.Resolve(executable.Run)...).With(context.Args...)
 	command.Environment = []string{"TAITO_EXTENSION_DIR=" + manifest.Directory}
-	outputs, err := extension.Run(cmd.Context(), app.Runner, process.IO{Stdin: app.Stdin, Stdout: app.Stderr, Stderr: app.Stderr},
-		extension.Invocation{Command: command, Context: context})
+	outputs, err := extension.Run(
+		cmd.Context(),
+		app.Runner,
+		process.IO{Stdin: app.Stdin, Stdout: app.Stderr, Stderr: app.Stderr},
+		extension.Invocation{Command: command, Context: context},
+	)
 
 	if err != nil {
 		return err
@@ -219,7 +239,10 @@ func (app *App) runExtensionStep(cmd *cobra.Command, manifestPath, item, context
 func declareSecrets(context *ext.Invocation, secretEnv []string) {
 	for _, entry := range secretEnv {
 		variable, name, _ := strings.Cut(entry, "=")
-		index := slices.IndexFunc(context.Secrets, func(secret ext.Secret) bool { return secret.Name == name })
+		index := slices.IndexFunc(
+			context.Secrets,
+			func(secret ext.Secret) bool { return secret.Name == name },
+		)
 
 		if index < 0 {
 			context.Secrets = append(context.Secrets, ext.Secret{Name: name, Variable: variable})
@@ -241,7 +264,9 @@ func manifestItem(manifest *extension.Manifest, item string) (extension.Executab
 		hook := manifest.Hooks[index]
 
 		if len(hook.Service) > 0 {
-			return extension.Executable{}, "", errors.New("services run until the command ends; start them directly")
+			return extension.Executable{}, "", errors.New(
+				"services run until the command ends; start them directly",
+			)
 		}
 
 		return hook.Executable, "", nil
@@ -257,7 +282,11 @@ func manifestItem(manifest *extension.Manifest, item string) (extension.Executab
 		}
 	}
 
-	return extension.Executable{}, "", fmt.Errorf("%s has no command or step %q", manifest.Path, item)
+	return extension.Executable{}, "", fmt.Errorf(
+		"%s has no command or step %q",
+		manifest.Path,
+		item,
+	)
 }
 
 // extCommand is the helper CLI of extension steps: the same prompts and
@@ -267,7 +296,9 @@ func (app *App) extCommand() *cobra.Command {
 
 	return app.group("ext", "Helpers for extension steps",
 		app.command(spec{
-			use: "title TEXT", short: "Print a step title", args: cobra.ExactArgs(1),
+			use:   "title TEXT",
+			short: "Print a step title",
+			args:  cobra.ExactArgs(1),
 			long: "Title prints TEXT as a heading in the style of the built-in steps, such as at the start of a\n" +
 				"step.",
 			example: examples(
@@ -279,14 +310,21 @@ func (app *App) extCommand() *cobra.Command {
 			},
 		}),
 		app.command(spec{
-			use: "note TEXT ...", short: "Print a note", args: cobra.MinimumNArgs(1),
+			use:   "note TEXT ...",
+			short: "Print a note",
+			args:  cobra.MinimumNArgs(1),
 			long: "Note prints a highlighted note in the style of the built-in steps. Each TEXT is a line of the\n" +
 				"note.",
 			example: examples(
 				rootName + " ext note 'Remember to rotate the token' 'It expires in 30 days'",
 			),
 			run: func(_ *cobra.Command, args []string) error {
-				_, err := fmt.Fprintf(app.Stdout, "%s\n", style.Styled("NOTE", strings.Join(args, "\n")))
+				_, err := fmt.Fprintf(
+					app.Stdout,
+					"%s\n",
+					style.Styled("NOTE", strings.Join(args, "\n")),
+				)
+
 				return err
 			},
 		}),
@@ -301,7 +339,8 @@ func (app *App) extCommand() *cobra.Command {
 			),
 			args: cobra.ExactArgs(1),
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&defaultAnswer, "default", "yes", "answer in CI/CD and for an empty answer: yes or no")
+				flags.StringVar(&defaultAnswer, "default", "yes",
+					"answer in CI/CD and for an empty answer: yes or no")
 			},
 			run: func(cmd *cobra.Command, args []string) error {
 				if defaultAnswer != "yes" && defaultAnswer != "no" {
@@ -322,7 +361,9 @@ func (app *App) extCommand() *cobra.Command {
 			},
 		}),
 		app.command(spec{
-			use: "open URL", short: "Open a URL in the default browser", args: cobra.ExactArgs(1),
+			use:   "open URL",
+			short: "Open a URL in the default browser",
+			args:  cobra.ExactArgs(1),
 			long: "Open opens URL in the default browser. In CI/CD, where there is no browser, it prints URL\n" +
 				"instead.",
 			example: examples(
@@ -334,7 +375,11 @@ func (app *App) extCommand() *cobra.Command {
 					return err
 				}
 
-				return app.Runner.Run(cmd.Context(), browserCommand(args[0]), process.IO{Stdout: app.Stdout, Stderr: app.Stderr})
+				return app.Runner.Run(
+					cmd.Context(),
+					browserCommand(args[0]),
+					process.IO{Stdout: app.Stdout, Stderr: app.Stderr},
+				)
 			},
 		}),
 		app.extSecretCommand(),

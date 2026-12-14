@@ -31,7 +31,13 @@ func TestTerraformWorkspaceLocksSharedVariables(t *testing.T) {
 
 	defer contender.Close()
 
-	if err := syscall.Flock(int(contender.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); !errors.Is(err, syscall.EWOULDBLOCK) {
+	if err := syscall.Flock(
+		int(contender.Fd()),
+		syscall.LOCK_EX|syscall.LOCK_NB,
+	); !errors.Is(
+		err,
+		syscall.EWOULDBLOCK,
+	) {
 		t.Fatalf("acquire overlapping Terraform lock: got %v; want a lock conflict", err)
 	}
 
@@ -60,7 +66,11 @@ func TestBackendConfigResolvesAgainstTheModuleDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(module, "templates", "backend.tfvars"), []byte("prefix = \"$STATE_PREFIX\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(module, "templates", "backend.tfvars"),
+		[]byte("prefix = \"$STATE_PREFIX\"\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 

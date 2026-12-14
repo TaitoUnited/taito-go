@@ -20,10 +20,14 @@ func TestHostOptionsEndAtTheCommand(t *testing.T) {
 	t.Setenv("taito_mode", "")
 
 	launch := &host{}
-	launch.parseOptions([]string{"-q", "-m", "/a b:/c", "-c", "--arm64", "-x", "status:dev", "-c", "--", "-q"})
+	launch.parseOptions(
+		[]string{"-q", "-m", "/a b:/c", "-c", "--arm64", "-x", "status:dev", "-c", "--", "-q"},
+	)
 
-	if launch.mode != "normal" || !launch.quiet || !launch.continueFlag || launch.platform != "linux/arm64/v8" ||
-		!slices.Equal(launch.userMounts, []string{"/a b:/c"}) || !slices.Equal(launch.options, []string{"-q", "-x"}) ||
+	if launch.mode != "normal" || !launch.quiet || !launch.continueFlag ||
+		launch.platform != "linux/arm64/v8" ||
+		!slices.Equal(launch.userMounts, []string{"/a b:/c"}) ||
+		!slices.Equal(launch.options, []string{"-q", "-x"}) ||
 		!slices.Equal(launch.args, []string{"status:dev", "-c", "--", "-q"}) {
 		t.Fatalf("launch = %+v", launch)
 	}
@@ -31,7 +35,8 @@ func TestHostOptionsEndAtTheCommand(t *testing.T) {
 	launch = &host{}
 	launch.parseOptions([]string{"-d", "autocomplete", "--", "ls", "-la"})
 
-	if launch.mode != "autocomplete" || !launch.shellCommand || !slices.Equal(launch.options, []string{"--"}) ||
+	if launch.mode != "autocomplete" || !launch.shellCommand ||
+		!slices.Equal(launch.options, []string{"--"}) ||
 		!slices.Equal(launch.args, []string{"ls", "-la"}) {
 		t.Fatalf("launch = %+v", launch)
 	}
@@ -48,8 +53,11 @@ func TestHostRefusesPlanAfterTheCommand(t *testing.T) {
 
 	var status ExitStatus
 
-	if err := launch.main([]string{"env", "apply:dev", "--plan"}); !errors.As(err, &status) || status != 2 ||
-		!strings.Contains(stderr.String(), "taito-go --plan env apply:dev") || len(runner.Calls) > 0 {
+	if err := launch.main(
+		[]string{"env", "apply:dev", "--plan"},
+	); !errors.As(err, &status) || status != 2 ||
+		!strings.Contains(stderr.String(), "taito-go --plan env apply:dev") ||
+		len(runner.Calls) > 0 {
 		t.Fatalf("%v, %q, ran %q", err, stderr.String(), runner.Text())
 	}
 }
@@ -70,7 +78,8 @@ func TestForwardLocalPort(t *testing.T) {
 	} {
 		got, problem := forwardLocalPort(test.args)
 
-		if got != test.want || test.fail == "" && problem != "" || test.fail != "" && !strings.Contains(problem, test.fail) {
+		if got != test.want || test.fail == "" && problem != "" ||
+			test.fail != "" && !strings.Contains(problem, test.fail) {
 			t.Errorf("forwardLocalPort(%q) = %q, %q", test.args, got, problem)
 		}
 	}
@@ -90,12 +99,23 @@ func TestExtensionsMountLocalDirectories(t *testing.T) {
 		t.Fatalf("paths = %q", launch.extensionPaths)
 	}
 
-	if want := []string{"/work/project/ext:/work/project/ext", "/home/user/shared:/home/taito/shared"}; !slices.Equal(launch.extensionMounts, want) {
+	want := []string{
+		"/work/project/ext:/work/project/ext",
+		"/home/user/shared:/home/taito/shared",
+	}
+
+	if !slices.Equal(launch.extensionMounts, want) {
 		t.Fatalf("mounts = %q", launch.extensionMounts)
 	}
 
-	if want := []string{"/work/project/ext", "/home/user/shared", "/home/user/.taito/extensions/repo/folder",
-		"/home/user/.taito/extensions/ext"}; !slices.Equal(launch.extensionDirs, want) {
+	want = []string{
+		"/work/project/ext",
+		"/home/user/shared",
+		"/home/user/.taito/extensions/repo/folder",
+		"/home/user/.taito/extensions/ext",
+	}
+
+	if !slices.Equal(launch.extensionDirs, want) {
 		t.Fatalf("directories = %q", launch.extensionDirs)
 	}
 }
@@ -116,7 +136,8 @@ func TestMissingDownloadedExtensionIsHarmless(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(enabled) != 2 || enabled[0].directory != "" || enabled[1].directory != filepath.Join(builtin, "basic") {
+	if len(enabled) != 2 || enabled[0].directory != "" ||
+		enabled[1].directory != filepath.Join(builtin, "basic") {
 		t.Fatalf("enabled = %+v", enabled)
 	}
 }
@@ -128,14 +149,22 @@ func TestDatabaseProxyPublishesTheConfiguredPort(t *testing.T) {
 
 	var output bytes.Buffer
 
-	launch := &host{command: "db-proxy:dev", args: []string{"db-proxy:dev"}, streams: process.IO{Stdout: &output, Stderr: &output}}
+	launch := &host{
+		command: "db-proxy:dev",
+		args:    []string{"db-proxy:dev"},
+		streams: process.IO{Stdout: &output, Stderr: &output},
+	}
 
 	if err := launch.publishPorts(false); err != nil || launch.publish != "127.0.0.1:15432:5432" ||
 		os.Getenv("taito_db_proxy_host_port") != "15432" {
 		t.Fatalf("publish = %q, %v, %q", launch.publish, err, output.String())
 	}
 
-	launch = &host{command: "db-proxy:dev", args: []string{"db-proxy:dev", "0"}, streams: process.IO{Stdout: &output, Stderr: &output}}
+	launch = &host{
+		command: "db-proxy:dev",
+		args:    []string{"db-proxy:dev", "0"},
+		streams: process.IO{Stdout: &output, Stderr: &output},
+	}
 
 	var status ExitStatus
 
@@ -223,7 +252,11 @@ func TestHostQueueForwardsTheRequestsLeftWhenStopped(t *testing.T) {
 	// The last line is incomplete; it is passed on once complete only.
 	queue := bufio.NewReader(strings.NewReader("first\nsecond\npartial"))
 
-	if err := queues.forward(queue, &shell); err == nil || !strings.Contains(err.Error(), "incomplete host request: partial") {
+	if err := queues.forward(
+		queue,
+		&shell,
+	); err == nil ||
+		!strings.Contains(err.Error(), "incomplete host request: partial") {
 		t.Fatalf("dropped the partial request silently: %v", err)
 	}
 
@@ -236,7 +269,13 @@ func TestRunHostActionRejectsARequestWithoutAKind(t *testing.T) {
 	runner := &processtest.Runner{}
 	payload := base64.StdEncoding.EncodeToString([]byte(`{"action":"down"}`))
 
-	if err := RunHostAction(t.Context(), runner, process.IO{}, []string{payload}); err == nil || len(runner.Calls) != 0 {
+	if err := RunHostAction(
+		t.Context(),
+		runner,
+		process.IO{},
+		[]string{payload},
+	); err == nil ||
+		len(runner.Calls) != 0 {
 		t.Fatalf("ran a request without a kind: %v, %q", err, runner.Lines())
 	}
 }
@@ -254,7 +293,8 @@ func TestHostRunsTheRuntimeOfACheckout(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if err := os.WriteFile(path, nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
+			//nolint:gosec // an executable of the fixture
+			if err := os.WriteFile(path, nil, 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -282,7 +322,10 @@ func TestHostRunsTheRuntimeOfACheckout(t *testing.T) {
 
 	// A binary outside the checkout, which finds it with TAITO_LEGACY_ROOT,
 	// keeps the mode.
-	launch := &host{root: checkout("bin/taito-go-linux"), executable: filepath.Join(t.TempDir(), "taito-go")}
+	launch := &host{
+		root:       checkout("bin/taito-go-linux"),
+		executable: filepath.Join(t.TempDir(), "taito-go"),
+	}
 	launch.mode = "normal"
 	launch.selectEntrypoint("macos", false)
 

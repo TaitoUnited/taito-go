@@ -79,7 +79,11 @@ func (step nativeStep) zoneApplyAnsible() error {
 	if sshConfig := filepath.Join(home, ".ssh", "config.taito"); fileExists(sshConfig) {
 		config := filepath.Join(zonePlaybooks, "taito-ansible.cfg")
 
-		if err := os.WriteFile(config, []byte("[ssh_connection]\nssh_args = -F"+sshConfig+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(
+			config,
+			[]byte("[ssh_connection]\nssh_args = -F"+sshConfig+"\n"),
+			0o600,
+		); err != nil {
 			return err
 		}
 
@@ -103,10 +107,20 @@ func (step nativeStep) zoneApplyAnsible() error {
 		key = filepath.Join(home, ".ssh", cmp.Or(step.readLine(), "id_ed25519"))
 	}
 
-	playbook := slices.Concat([]string{"ansible-playbook"}, options, []string{"--ask-vault-pass", "site.yml"})
+	playbook := slices.Concat(
+		[]string{"ansible-playbook"},
+		options,
+		[]string{"--ask-vault-pass", "site.yml"},
+	)
 
-	return step.runWithKey(environment, key, playbook,
-		"", "Executing ansible playbooks...", "NOTE: Just enter a random password if you do not have any encrypted files yet.")
+	return step.runWithKey(
+		environment,
+		key,
+		playbook,
+		"",
+		"Executing ansible playbooks...",
+		"NOTE: Just enter a random password if you do not have any encrypted files yet.",
+	)
 }
 
 // inventoryEntries returns the groups and the sorted, unique host lines of an
@@ -143,10 +157,17 @@ func inventoryEntries(path string) ([]string, []string) {
 // runWithKey adds key, when given, and runs command in the playbook
 // directory. Without an agent, both run under a new ssh-agent. A key that
 // cannot be added does not stop the command, as before.
-func (step nativeStep) runWithKey(environment []string, key string, command []string, notes ...string) error {
+func (step nativeStep) runWithKey(
+	environment []string,
+	key string,
+	command []string,
+	notes ...string,
+) error {
 	if step.getenv("SSH_AUTH_SOCK") != "" {
 		if key != "" {
-			if err := step.tolerated(step.run(process.New(zonePlaybooks, "ssh-add", key))); err != nil {
+			if err := step.tolerated(
+				step.run(process.New(zonePlaybooks, "ssh-add", key)),
+			); err != nil {
 				return err
 			}
 		}
@@ -162,7 +183,10 @@ func (step nativeStep) runWithKey(environment []string, key string, command []st
 	step.println(notes...)
 
 	script := `if [ -n "$1" ]; then ssh-add "$1"; fi; shift; exec "$@"`
-	run, _ := withSSHAgent(step.getenv, process.New(zonePlaybooks, "/bin/sh", "-c", script, "--", key).With(command...))
+	run, _ := withSSHAgent(
+		step.getenv,
+		process.New(zonePlaybooks, "/bin/sh", "-c", script, "--", key).With(command...),
+	)
 	run.Environment = environment
 
 	return step.run(run)

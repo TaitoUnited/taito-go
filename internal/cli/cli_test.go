@@ -54,7 +54,11 @@ func invoke(t *testing.T, config string, args ...string) result {
 	directory := t.TempDir()
 
 	if config != "" {
-		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,7 +66,13 @@ func invoke(t *testing.T, config string, args ...string) result {
 	var stdout, stderr bytes.Buffer
 
 	runner := &processtest.Runner{}
-	app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+	app := &App{
+		Stdin:  strings.NewReader(""),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
 	err := run(context.Background(), app, args)
 
 	return result{stdout.String(), stderr.String(), err, runner}
@@ -209,7 +219,10 @@ func TestEveryNativeCommandHasHelp(t *testing.T) {
 			continue
 		}
 
-		if !strings.Contains(out.stdout, "Usage: "+rootName+" "+strings.Join(args[:len(args)-1], " ")) {
+		if !strings.Contains(
+			out.stdout,
+			"Usage: "+rootName+" "+strings.Join(args[:len(args)-1], " "),
+		) {
 			t.Errorf("%s printed:\n%s", strings.Join(args, " "), out.stdout)
 		}
 	}
@@ -239,7 +252,18 @@ func TestUsageErrorsExitWithStatusTwo(t *testing.T) {
 }
 
 func TestPlanPrintsShellCommandsWithoutRunningThem(t *testing.T) {
-	out := invoke(t, fixtureConfig, "compose", "exec", "--plan", "--index=1", "web", "printf", "%s", "two words")
+	out := invoke(
+		t,
+		fixtureConfig,
+		"compose",
+		"exec",
+		"--plan",
+		"--index=1",
+		"web",
+		"printf",
+		"%s",
+		"two words",
+	)
 
 	if out.err != nil {
 		t.Fatal(out.err)
@@ -249,7 +273,10 @@ func TestPlanPrintsShellCommandsWithoutRunningThem(t *testing.T) {
 		t.Fatalf("plan ran %s", out.runner.Text())
 	}
 
-	if !strings.Contains(out.stdout, "docker compose --project-name demo exec --index 2 -T -- app printf %s 'two words'") {
+	if !strings.Contains(
+		out.stdout,
+		"docker compose --project-name demo exec --index 2 -T -- app printf %s 'two words'",
+	) {
 		t.Fatalf("plan output:\n%s", out.stdout)
 	}
 
@@ -298,7 +325,10 @@ func TestLoadImageArchives(t *testing.T) {
 			}
 
 			if len(out.runner.Calls) != 0 || len(report.Steps) != len(want) ||
-				!slices.Equal(report.Steps[0].Arguments, []string{"docker", "load", "--input", "web tester.docker"}) {
+				!slices.Equal(
+					report.Steps[0].Arguments,
+					[]string{"docker", "load", "--input", "web tester.docker"},
+				) {
 				t.Fatalf("calls: %v, plan: %s", out.runner.Lines(), out.stdout)
 			}
 		})
@@ -336,13 +366,19 @@ databases:
 				t.Fatal(out.err)
 			}
 
-			if !strings.Contains(out.stdout, test.text) || !slices.Equal(out.runner.Lines(), test.runs) {
+			if !strings.Contains(out.stdout, test.text) ||
+				!slices.Equal(out.runner.Lines(), test.runs) {
 				t.Fatalf("output %q, ran %v", out.stdout, out.runner.Lines())
 			}
 
 			// The command runs in the current directory, as with the other proxies.
-			if strings.Contains(out.stdout, `"directory"`) || len(out.runner.Calls) > 0 && out.runner.Calls[0].Directory != "" {
-				t.Fatalf("command does not run in the current directory: %q, %+v", out.stdout, out.runner.Calls)
+			if strings.Contains(out.stdout, `"directory"`) ||
+				len(out.runner.Calls) > 0 && out.runner.Calls[0].Directory != "" {
+				t.Fatalf(
+					"command does not run in the current directory: %q, %+v",
+					out.stdout,
+					out.runner.Calls,
+				)
 			}
 		})
 	}
@@ -364,7 +400,8 @@ databases:
 
 		out := invoke(t, config, args...)
 
-		if out.err != nil || !strings.Contains(out.stdout, "-h 127.0.0.1 -p 15432") || strings.Contains(out.stdout, "-h db") {
+		if out.err != nil || !strings.Contains(out.stdout, "-h 127.0.0.1 -p 15432") ||
+			strings.Contains(out.stdout, "-h db") {
 			t.Errorf("%s: %q, %v", command, out.stdout, out.err)
 		}
 	}
@@ -372,7 +409,9 @@ databases:
 	// Nothing forwards another port to a local proxy.
 	var usage UsageError
 
-	if out := invoke(t, config, "database", "proxy", "app", "15433"); !errors.As(out.err, &usage) || out.stdout != "" {
+	if out := invoke(
+		t, config, "database", "proxy", "app", "15433",
+	); !errors.As(out.err, &usage) || out.stdout != "" {
 		t.Errorf("PORT for a local proxy: %q, %v", out.stdout, out.err)
 	}
 }
@@ -395,7 +434,9 @@ databases:
 
 	var usage UsageError
 
-	if out := invoke(t, config, "database", "import", "--single-transaction", "shop", "fix.sql"); !errors.As(out.err, &usage) || len(out.runner.Calls) > 0 {
+	if out := invoke(
+		t, config, "database", "import", "--single-transaction", "shop", "fix.sql",
+	); !errors.As(out.err, &usage) || len(out.runner.Calls) > 0 {
 		t.Fatalf("mysql: ran %q: %v", out.runner.Text(), out.err)
 	}
 }
@@ -415,7 +456,10 @@ environments:
 		// Without a terminal, a remote environment needs --yes.
 		out := invoke(t, config, "database", action, "--env", "dev", "app", "data.file")
 
-		if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "--yes") || len(out.runner.Calls) != 0 {
+		if code, message := exitStatus(
+			out.err,
+		); code != 2 || !strings.Contains(message, "--yes") ||
+			len(out.runner.Calls) != 0 {
 			t.Errorf("%s in dev: ran %q: %v", action, out.runner.Text(), out.err)
 		}
 
@@ -441,7 +485,10 @@ environments:
 
 	out := invoke(t, config, "database", "import", "--env", "dev", "app", "data.file")
 
-	if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "pass --yes to confirm in CI/CD") || len(out.runner.Calls) != 0 {
+	if code, message := exitStatus(
+		out.err,
+	); code != 2 || !strings.Contains(message, "pass --yes to confirm in CI/CD") ||
+		len(out.runner.Calls) != 0 {
 		t.Errorf("import in CI/CD: ran %q: %v", out.runner.Text(), out.err)
 	}
 }
@@ -470,7 +517,9 @@ environments:
 	} {
 		out := invoke(t, config, append([]string{"database", "--plan"}, test.args...)...)
 
-		if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, test.want) || strings.Contains(out.stdout, "PASSWORD") {
+		if out.err != nil || len(out.runner.Calls) != 0 ||
+			!strings.Contains(out.stdout, test.want) ||
+			strings.Contains(out.stdout, "PASSWORD") {
 			t.Errorf("%q: plan %q, ran %q: %v", test.args, out.stdout, out.runner.Text(), out.err)
 		}
 	}
@@ -479,7 +528,11 @@ environments:
 
 	var plan struct{ Steps []process.Command }
 
-	if err := json.Unmarshal([]byte(out.stdout), &plan); out.err != nil || err != nil || len(plan.Steps) != 1 || len(out.runner.Calls) != 0 {
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&plan,
+	); out.err != nil || err != nil || len(plan.Steps) != 1 ||
+		len(out.runner.Calls) != 0 {
 		t.Fatalf("json plan %q: %v, %v", out.stdout, out.err, err)
 	}
 
@@ -491,13 +544,24 @@ environments:
 		var stdout bytes.Buffer
 
 		runner := &processtest.Runner{}
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &bytes.Buffer{},
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(context.Background(), app, append([]string{"database", "migrate"}, args...))
 
 		return stdout.String(), runner, err
 	}
 
-	if _, _, err := migrate("deploy", "--plan", "app"); err == nil || !strings.Contains(err.Error(), "Sqitch configuration") {
+	if _, _, err := migrate(
+		"deploy",
+		"--plan",
+		"app",
+	); err == nil ||
+		!strings.Contains(err.Error(), "Sqitch configuration") {
 		t.Fatalf("plan without sqitch.conf: %v", err)
 	}
 
@@ -505,12 +569,15 @@ environments:
 
 	stdout, runner, err := migrate("deploy", "--env", "dev", "--plan", "app", "--to", "users")
 
-	if err != nil || len(runner.Calls) != 0 || !strings.Contains(stdout, "sqitch -h db -p 5432 -d demo -u admin deploy --to users") ||
+	if err != nil || len(runner.Calls) != 0 ||
+		!strings.Contains(stdout, "sqitch -h db -p 5432 -d demo -u admin deploy --to users") ||
 		strings.Contains(stdout, "PASSWORD") {
 		t.Fatalf("migrate plan %q, ran %q: %v", stdout, runner.Text(), err)
 	}
 
-	if stdout, _, err := migrate("add", "--plan", "app", "users"); err != nil || !strings.Contains(stdout, "sqitch add users") {
+	if stdout, _, err := migrate(
+		"add", "--plan", "app", "users",
+	); err != nil || !strings.Contains(stdout, "sqitch add users") {
 		t.Fatalf("add plan %q: %v", stdout, err)
 	}
 }
@@ -584,17 +651,21 @@ func TestVerboseTaskIsTraced(t *testing.T) {
 
 	out := invoke(t, fixtureConfig, "--verbose", "task", "run", "lint")
 
-	if out.err != nil || !slices.Equal(executed, []string{"echo", "lint"}) || !strings.Contains(out.stderr, "+ cd ") ||
+	if out.err != nil || !slices.Equal(executed, []string{"echo", "lint"}) ||
+		!strings.Contains(out.stderr, "+ cd ") ||
 		!strings.Contains(out.stderr, " && TAITO_ENV=local echo lint\n") {
 		t.Errorf("ran %q: %v\n%s", executed, out.err, out.stderr)
 	}
 
-	if out := invoke(t, fixtureConfig, "task", "run", "lint"); out.err != nil || strings.Contains(out.stderr, "echo lint") {
+	if out := invoke(
+		t, fixtureConfig, "task", "run", "lint",
+	); out.err != nil || strings.Contains(out.stderr, "echo lint") {
 		t.Errorf("traced without --verbose: %v\n%s", out.err, out.stderr)
 	}
 
 	plan := taskPlan{directory: "/project", config: project.Effective{Environment: "dev"}}
-	trace := plan.trace([]string{"run", "--token-file", "x"}, map[string]string{"API_TOKEN": "s3cret"}).String()
+	trace := plan.trace([]string{"run", "--token-file", "x"}, map[string]string{"API_TOKEN": "s3cret"}).
+		String()
 
 	if trace != "cd /project && TAITO_ENV=dev API_TOKEN=*** run --token-file x" {
 		t.Errorf("trace = %q", trace)
@@ -635,17 +706,27 @@ func TestJSONOutputOfProjectCommands(t *testing.T) {
 		out := invoke(t, fixtureConfig, "config", "validate", "--output", "json")
 		decode(t, out, &report)
 
-		if out.err != nil || !report.Valid || report.Error != "" || filepath.Base(report.ConfigPath) != "taito.yaml" {
+		if out.err != nil || !report.Valid || report.Error != "" ||
+			filepath.Base(report.ConfigPath) != "taito.yaml" {
 			t.Errorf("valid: %+v, %v", report, out.err)
 		}
 
 		// An invalid environment is reported on stdout, with exit status 1
 		// and no message on stderr.
-		out = invoke(t, fixtureConfig+"  prod:\n    kubernetes:\n      nope: true\n", "config", "validate", "--output=json")
+		out = invoke(
+			t,
+			fixtureConfig+"  prod:\n    kubernetes:\n      nope: true\n",
+			"config",
+			"validate",
+			"--output=json",
+		)
 		report = validationReport{}
 		decode(t, out, &report)
 
-		if code, message := exitStatus(out.err); code != 1 || message != "" || report.Valid || !strings.Contains(report.Error, "nope") {
+		if code, message := exitStatus(
+			out.err,
+		); code != 1 || message != "" || report.Valid ||
+			!strings.Contains(report.Error, "nope") {
 			t.Errorf("invalid: exit %d, message %q, report %+v", code, message, report)
 		}
 
@@ -654,14 +735,20 @@ func TestJSONOutputOfProjectCommands(t *testing.T) {
 		report = validationReport{}
 		decode(t, out, &report)
 
-		if code, _ := exitStatus(out.err); code != 1 || report.Valid || !strings.Contains(report.Error, "nope") {
+		if code, _ := exitStatus(
+			out.err,
+		); code != 1 || report.Valid ||
+			!strings.Contains(report.Error, "nope") {
 			t.Errorf("unloadable: exit %d, report %+v", code, report)
 		}
 
 		// The text form still reports the error as before.
 		out = invoke(t, "version: 1\nnope: true\n", "config", "validate")
 
-		if _, message := exitStatus(out.err); !strings.Contains(message, "nope") || out.stdout != "" {
+		if _, message := exitStatus(
+			out.err,
+		); !strings.Contains(message, "nope") ||
+			out.stdout != "" {
 			t.Errorf("text: %q, %q", message, out.stdout)
 		}
 	})
@@ -687,12 +774,17 @@ func TestJSONOutputOfProjectCommands(t *testing.T) {
 		out := invoke(t, fixtureConfig, "config", "explain", "--env", "dev", "--output", "json")
 		decode(t, out, &report)
 
-		if out.err != nil || report.Environment != "dev" || report.Directory == "" || report.Config.Kubernetes.Context != "dev-ctx" ||
+		if out.err != nil || report.Environment != "dev" || report.Directory == "" ||
+			report.Config.Kubernetes.Context != "dev-ctx" ||
 			report.Config.Kubernetes.Targets["web"].Controller != "deployment/web" {
 			t.Errorf("explain: %+v, %v", report, out.err)
 		}
 
-		if task := report.Config.Tasks["lint"]; !slices.Equal(task.Command, []string{"echo", "lint"}) || len(task.Sources) == 0 {
+		if task := report.Config.Tasks["lint"]; !slices.Equal(
+			task.Command,
+			[]string{"echo", "lint"},
+		) ||
+			len(task.Sources) == 0 {
 			t.Errorf("task: %+v in %s", task, out.stdout)
 		}
 
@@ -709,7 +801,8 @@ func TestJSONOutputOfProjectCommands(t *testing.T) {
 		out := invoke(t, fixtureConfig, "task", "list", "--output", "json")
 		decode(t, out, &list)
 
-		if out.err != nil || len(list.Tasks) != 1 || list.Tasks[0].Name != "lint" || list.SchemaVersion != 1 {
+		if out.err != nil || len(list.Tasks) != 1 || list.Tasks[0].Name != "lint" ||
+			list.SchemaVersion != 1 {
 			t.Errorf("list: %+v, %v", list, out.err)
 		}
 
@@ -751,7 +844,10 @@ kubernetes:
 
 	out = invoke(t, config, "kubernetes", "status", "--env", "local", "--all-namespaces", "--plan")
 
-	if code, message := exitStatus(out.err); code != 2 || !strings.Contains(message, "kubernetes.selector") {
+	if code, message := exitStatus(
+		out.err,
+	); code != 2 ||
+		!strings.Contains(message, "kubernetes.selector") {
 		t.Errorf("--all-namespaces: exit %d, %q", code, message)
 	}
 }
@@ -793,17 +889,23 @@ databases:
 		{name: "batch without confirmation", wantError: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			out := invoke(t, config, append([]string{"database", "recreate", "app"}, test.options...)...)
+			out := invoke(
+				t,
+				config,
+				append([]string{"database", "recreate", "app"}, test.options...)...)
 
-			if (out.err != nil) != test.wantError || (len(out.runner.Calls) != 0) != test.wantCalls {
+			if (out.err != nil) != test.wantError ||
+				(len(out.runner.Calls) != 0) != test.wantCalls {
 				t.Fatalf("ran %v and returned %v", out.runner.Lines(), out.err)
 			}
 
-			if !strings.Contains(out.stdout+out.runner.Text(), test.expectArgument) || strings.Contains(out.stdout, "lifecycle-password") {
+			if !strings.Contains(out.stdout+out.runner.Text(), test.expectArgument) ||
+				strings.Contains(out.stdout, "lifecycle-password") {
 				t.Fatalf("output %q, ran %v", out.stdout, out.runner.Lines())
 			}
 
-			if test.wantCalls && !slices.Contains(out.runner.Calls[0].Secrets, "PGPASSWORD=lifecycle-password") {
+			if test.wantCalls &&
+				!slices.Contains(out.runner.Calls[0].Secrets, "PGPASSWORD=lifecycle-password") {
 				t.Fatal("authenticated execution did not receive the password")
 			}
 		})
@@ -829,7 +931,8 @@ databases:
 
 	out := invoke(t, config, "database", "drop", "app")
 
-	if !errors.Is(out.err, errCancelled) || len(out.runner.Calls) != 0 || !strings.Contains(out.stderr, `drop database "demo" at 127.0.0.1:15432?`) {
+	if !errors.Is(out.err, errCancelled) || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.stderr, `drop database "demo" at 127.0.0.1:15432?`) {
 		t.Errorf("drop: %q, ran %q: %v", out.stderr, out.runner.Text(), out.err)
 	}
 }
@@ -877,13 +980,21 @@ databases:
 
 	users, create := out.runner.Calls[0], out.runner.Calls[1]
 
-	if !slices.Contains(users.Secrets, "PGPASSWORD=master-password") || !slices.Contains(create.Secrets, "PGPASSWORD=manager-password") {
+	if !slices.Contains(users.Secrets, "PGPASSWORD=master-password") ||
+		!slices.Contains(create.Secrets, "PGPASSWORD=manager-password") {
 		t.Errorf("passwords: %v, %v", users.Secrets, create.Secrets)
 	}
 
 	// The statements carry the verifiers of the passwords.
-	if input := out.runner.Inputs[0]; !strings.Contains(input, `ALTER ROLE "demo" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`) ||
-		!strings.Contains(input, `ALTER ROLE "demo_app" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`) || strings.Contains(input, "-password") {
+	if input := out.runner.Inputs[0]; !strings.Contains(
+		input,
+		`ALTER ROLE "demo" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`,
+	) ||
+		!strings.Contains(
+			input,
+			`ALTER ROLE "demo_app" WITH LOGIN PASSWORD E'SCRAM-SHA-256$4096:`,
+		) ||
+		strings.Contains(input, "-password") {
 		t.Errorf("users: %s", input)
 	}
 
@@ -894,8 +1005,10 @@ databases:
 	// The manager drops the database and creates it with its privileges.
 	out = invoke(t, config, "database", "recreate", "--yes", "app")
 
-	if out.err != nil || len(out.runner.Calls) != 2 || !strings.Contains(out.runner.Lines()[0], "-U demo ") ||
-		!strings.Contains(out.runner.Lines()[0], "DROP DATABASE") || !strings.Contains(out.runner.Lines()[1], "CREATE DATABASE") {
+	if out.err != nil || len(out.runner.Calls) != 2 ||
+		!strings.Contains(out.runner.Lines()[0], "-U demo ") ||
+		!strings.Contains(out.runner.Lines()[0], "DROP DATABASE") ||
+		!strings.Contains(out.runner.Lines()[1], "CREATE DATABASE") {
 		t.Fatalf("recreate: %v: %v", out.err, out.runner.Lines())
 	}
 }
@@ -948,7 +1061,10 @@ func TestPassthroughKeepsToolOptions(t *testing.T) {
 			t.Errorf("%q ran %s", test.args, got)
 		}
 
-		if warned := strings.Contains(out.stderr, "is passed on to the command; put it before web"); warned != test.warn {
+		if warned := strings.Contains(
+			out.stderr,
+			"is passed on to the command; put it before web",
+		); warned != test.warn {
 			t.Errorf("%q: warning %q", test.args, out.stderr)
 		}
 	}
@@ -970,7 +1086,8 @@ func TestPassthroughRefusesMisplacedTaitoOptions(t *testing.T) {
 
 		var usage UsageError
 
-		if !errors.As(out.err, &usage) || !strings.Contains(out.err.Error(), "\n  "+test.corrected+"\n") {
+		if !errors.As(out.err, &usage) ||
+			!strings.Contains(out.err.Error(), "\n  "+test.corrected+"\n") {
 			t.Errorf("%q: %v", test.args, out.err)
 		}
 
@@ -981,7 +1098,12 @@ func TestPassthroughRefusesMisplacedTaitoOptions(t *testing.T) {
 }
 
 func TestExitStatus(t *testing.T) {
-	step := &process.StepError{Index: 2, Total: 3, Command: process.New("", "helm", "upgrade", "app"), Err: processtest.ExitError(4)}
+	step := &process.StepError{
+		Index:   2,
+		Total:   3,
+		Command: process.New("", "helm", "upgrade", "app"),
+		Err:     processtest.ExitError(4),
+	}
 
 	for _, test := range []struct {
 		err     error
@@ -1077,7 +1199,11 @@ func TestDoctorStrictChecksVersions(t *testing.T) {
 	}{{"v3.18.6+gabc", true}, {"v2.17.0", false}} {
 		directory := t.TempDir()
 
-		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 
@@ -1087,7 +1213,13 @@ func TestDoctorStrictChecksVersions(t *testing.T) {
 		runner.On("helm", "version").Returns(test.helm + "\n")
 		runner.On("kubectl", "version").Returns("Client Version: v1.31.0\n")
 		runner.On("docker", "compose", "version").Returns("2.29.1\n")
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &bytes.Buffer{},
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(context.Background(), app, []string{"doctor", "--strict"})
 
 		if (err == nil) != test.ok {
@@ -1100,7 +1232,11 @@ func TestDoctorStrictChecksVersions(t *testing.T) {
 	}
 
 	// Without --strict no tool runs and problems do not fail the command.
-	out := invoke(t, fixtureConfig+"deployments:\n  helm:\n    app: {name: app, chart: chart}\n", "doctor")
+	out := invoke(
+		t,
+		fixtureConfig+"deployments:\n  helm:\n    app: {name: app, chart: chart}\n",
+		"doctor",
+	)
 
 	if out.err != nil || len(out.runner.Calls) != 0 {
 		t.Fatalf("doctor: %v, ran %s", out.err, out.runner.Text())
@@ -1130,7 +1266,11 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 	} {
 		directory := t.TempDir()
 
-		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 
@@ -1138,12 +1278,23 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 
 		runner := &processtest.Runner{}
 		runner.On("terraform", "version").Returns(test.terraform)
-		runner.On("mysql", "--version").Returns("mysql  Ver 15.1 Distrib 10.11.18-MariaDB, for debian-linux-gnu\n")
+		runner.On("mysql", "--version").
+			Returns("mysql  Ver 15.1 Distrib 10.11.18-MariaDB, for debian-linux-gnu\n")
 		runner.On("git", "--version").Returns("git version 2.50.1\n")
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &bytes.Buffer{},
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(context.Background(), app, []string{"doctor", "--strict", "--output", "json"})
 
-		if want := fmt.Sprintf("doctor found %d problem(s)", test.problems); err == nil || err.Error() != want {
+		if want := fmt.Sprintf(
+			"doctor found %d problem(s)",
+			test.problems,
+		); err == nil ||
+			err.Error() != want {
 			t.Errorf("%q: err = %v, want %s\n%s", test.terraform, err, want, stdout.String())
 		}
 
@@ -1159,7 +1310,9 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 			tools[tool.Name] = tool
 		}
 
-		if tool := tools["helm"]; tool.Path != "" || tool.Required != "4" || tool.Install != installHint("helm", runtime.GOOS) || tool.Install == "" {
+		if tool := tools["helm"]; tool.Path != "" || tool.Required != "4" ||
+			tool.Install != installHint("helm", runtime.GOOS) ||
+			tool.Install == "" {
 			t.Errorf("helm: %+v", tool)
 		}
 
@@ -1167,7 +1320,9 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 			t.Errorf("mysql: %+v", tool)
 		}
 
-		if tool := tools["terraform"]; (tool.Problem == "the project requires version 1.15") != (test.problems == 2) {
+		tool := tools["terraform"]
+
+		if (tool.Problem == "the project requires version 1.15") != (test.problems == 2) {
 			t.Errorf("terraform %q: %+v", test.terraform, tool)
 		}
 	}
@@ -1175,7 +1330,8 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 	// Without --strict the required version is shown but not checked.
 	out := invoke(t, config, "doctor")
 
-	if out.err != nil || len(out.runner.Calls) != 0 || !strings.Contains(out.stdout, "(the project requires 1.15; --strict checks it)") ||
+	if out.err != nil || len(out.runner.Calls) != 0 ||
+		!strings.Contains(out.stdout, "(the project requires 1.15; --strict checks it)") ||
 		!strings.Contains(out.stdout, " (the project requires 4)\n") {
 		t.Fatalf("doctor: %v, ran %s\n%s", out.err, out.runner.Text(), out.stdout)
 	}
@@ -1184,7 +1340,11 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 	{
 		directory := t.TempDir()
 
-		if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(config), 0o600); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
 			t.Fatal(err)
 		}
 
@@ -1192,10 +1352,20 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 
 		runner := &processtest.Runner{}
 		runner.On("terraform", "version").Fails(1, "boom")
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &bytes.Buffer{}, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &bytes.Buffer{},
+			Runner: runner,
+			Dir:    directory,
+		}
 		_ = run(context.Background(), app, []string{"doctor", "--strict"})
 
-		if strings.Contains(stdout.String(), "--strict checks it") || !strings.Contains(stdout.String(), "(the project requires 1.15): version check failed") {
+		if strings.Contains(stdout.String(), "--strict checks it") ||
+			!strings.Contains(
+				stdout.String(),
+				"(the project requires 1.15): version check failed",
+			) {
 			t.Errorf("failed version check:\n%s", stdout.String())
 		}
 	}
@@ -1204,7 +1374,9 @@ func TestDoctorChecksRequiredVersions(t *testing.T) {
 		"version: 1\ntools:\n  versions:\n    nginx: \"1\"\n":          `unknown tool "nginx"`,
 		"version: 1\ntools:\n  versions:\n    terraform: \">=1.15\"\n": "tools.versions.terraform must be a version",
 	} {
-		if out := invoke(t, config, "config", "validate"); out.err == nil || !strings.Contains(out.stderr+out.err.Error(), want) {
+		out := invoke(t, config, "config", "validate")
+
+		if out.err == nil || !strings.Contains(out.stderr+out.err.Error(), want) {
 			t.Errorf("config validate: %v\n%s", out.err, out.stderr)
 		}
 	}
@@ -1269,7 +1441,13 @@ func TestPluginTasksFollowEnvironments(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 
 		runner := &processtest.Runner{}
-		app := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr, Runner: runner, Dir: directory}
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Runner: runner,
+			Dir:    directory,
+		}
 		err := run(context.Background(), app, args)
 
 		return result{stdout.String(), stderr.String(), err, runner}
@@ -1288,7 +1466,8 @@ func TestPluginTasksFollowEnvironments(t *testing.T) {
 	out := invokeIn("task", "run", "--env=prod", "acme.seed")
 
 	if want := `task "acme.seed" is from plugin acme, which is not enabled in prod; it is enabled in dev`; out.err == nil ||
-		out.err.Error() != want || len(out.runner.Calls) != 0 {
+		out.err.Error() != want ||
+		len(out.runner.Calls) != 0 {
 		t.Fatalf("error %v, ran %v", out.err, out.runner.Lines())
 	}
 
@@ -1301,7 +1480,9 @@ func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
 	// The test binary is not in a checkout's bin/, and this names no runtime.
 	t.Setenv("TAITO_LEGACY_ROOT", filepath.Join(t.TempDir(), "missing"))
 
-	if out := invoke(t, "", "version", "--notes"); out.err != nil || !strings.HasPrefix(out.stdout, "# Release notes") {
+	if out := invoke(
+		t, "", "version", "--notes",
+	); out.err != nil || !strings.HasPrefix(out.stdout, "# Release notes") {
 		t.Errorf("notes %q: %v", out.stdout, out.err)
 	}
 
@@ -1320,7 +1501,11 @@ func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
 
 	out := invoke(t, "", "version", "--output", "json")
 
-	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil || out.err != nil || report.Version != "9.8.7" {
+	if err := json.Unmarshal(
+		[]byte(out.stdout),
+		&report,
+	); err != nil || out.err != nil ||
+		report.Version != "9.8.7" {
 		t.Errorf("version json %+v: %v", report, out.err)
 	}
 
@@ -1331,7 +1516,8 @@ func TestVersionAndExtensionMigrateNeedNoRuntime(t *testing.T) {
 
 	// The anchors come from the Go steps of the built-in plugins, which
 	// need no runtime.
-	if out.err != nil || !strings.Contains(out.stdout, "name: acme") || !strings.Contains(out.stdout, "after: generate-secrets/secrets.generate") {
+	if out.err != nil || !strings.Contains(out.stdout, "name: acme") ||
+		!strings.Contains(out.stdout, "after: generate-secrets/secrets.generate") {
 		t.Errorf("migrate %q %q: %v", out.stdout, out.stderr, out.err)
 	}
 }
@@ -1356,7 +1542,8 @@ func TestComposeGetsLegacyVariables(t *testing.T) {
 	out := invoke(t, legacyComposeConfig, "compose", "start", "--detach", "--env", "local")
 
 	// The check of the variables gets the same variables as up.
-	if out.err != nil || len(out.runner.Calls) != 2 || out.runner.Calls[0].Label != "docker compose config" ||
+	if out.err != nil || len(out.runner.Calls) != 2 ||
+		out.runner.Calls[0].Label != "docker compose config" ||
 		!slices.Equal(out.runner.Calls[0].Inherited, out.runner.Calls[1].Inherited) {
 		t.Fatalf("error %v, calls %s", out.err, out.runner.Text())
 	}
@@ -1379,7 +1566,8 @@ func TestComposeGetsLegacyVariables(t *testing.T) {
 	// on each. Without --env they are those of local.
 	out = invoke(t, legacyComposeConfig, "compose", "logs", "web")
 
-	if out.err != nil || len(out.runner.Calls) != 1 || !slices.Contains(out.runner.Calls[0].Inherited, "db_database_name=demo_local") ||
+	if out.err != nil || len(out.runner.Calls) != 1 ||
+		!slices.Contains(out.runner.Calls[0].Inherited, "db_database_name=demo_local") ||
 		!slices.Contains(out.runner.Calls[0].Environment, "taito_env=local") {
 		t.Fatalf("error %v, calls %+v", out.err, out.runner.Calls)
 	}
@@ -1389,9 +1577,22 @@ func TestComposeGetsLegacyVariables(t *testing.T) {
 // compose.host is refused: dev of legacyComposeConfig sets none.
 func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 	actions := [][]string{
-		{"start", "--detach"}, {"restart"}, {"stop"}, {"status"}, {"recreate", "web"}, {"exec", "web", "env"},
-		{"run", "web", "env"}, {"shell", "web"}, {"logs", "web"}, {"copy-to", "web", "a", "b"},
-		{"copy-from", "web", "a", "b"}, {"down"}, {"copy-secrets"},
+		{
+			"start",
+			"--detach",
+		},
+		{"restart"},
+		{"stop"},
+		{"status"},
+		{"recreate", "web"},
+		{"exec", "web", "env"},
+		{"run", "web", "env"},
+		{"shell", "web"},
+		{"logs", "web"},
+		{"copy-to", "web", "a", "b"},
+		{"copy-from", "web", "a", "b"},
+		{"down"},
+		{"copy-secrets"},
 	}
 
 	for _, action := range actions {
@@ -1406,17 +1607,28 @@ func TestComposeRunsInLocalOrOnAServer(t *testing.T) {
 
 			var usage UsageError
 
-			if !errors.As(out.err, &usage) || usage.ExitCode() != 2 || len(out.runner.Calls) != 0 || out.stdout != "" ||
+			if !errors.As(out.err, &usage) || usage.ExitCode() != 2 || len(out.runner.Calls) != 0 ||
+				out.stdout != "" ||
 				out.err.Error() != "compose commands run in local, or in an environment with compose.host; leave out --env dev, "+
 					"set environments.dev.compose.host to run Compose on a server over SSH, or use the kubernetes or cloud-run commands for dev" {
-				t.Errorf("%q: error %v, stdout %q, calls %s", args, out.err, out.stdout, out.runner.Text())
+				t.Errorf(
+					"%q: error %v, stdout %q, calls %s",
+					args,
+					out.err,
+					out.stdout,
+					out.runner.Text(),
+				)
 			}
 		}
 	}
 
 	// Without --env and with --env local nothing changes.
 	for _, args := range [][]string{{"compose", "status"}, {"compose", "status", "--env", "local"}} {
-		if out := invoke(t, legacyComposeConfig, args...); out.err != nil || len(out.runner.Calls) != 1 {
+		if out := invoke(
+			t,
+			legacyComposeConfig,
+			args...); out.err != nil ||
+			len(out.runner.Calls) != 1 {
 			t.Errorf("%q: error %v, calls %s", args, out.err, out.runner.Text())
 		}
 	}
@@ -1435,7 +1647,17 @@ func TestComposePlanHidesLegacyVariables(t *testing.T) {
 		}
 	}
 
-	out = invoke(t, legacyComposeConfig, "compose", "start", "--plan", "--env", "local", "--output", "json")
+	out = invoke(
+		t,
+		legacyComposeConfig,
+		"compose",
+		"start",
+		"--plan",
+		"--env",
+		"local",
+		"--output",
+		"json",
+	)
 
 	var plan struct {
 		InheritedVariables []string `json:"inheritedVariables"`
@@ -1449,12 +1671,14 @@ func TestComposePlanHidesLegacyVariables(t *testing.T) {
 		t.Fatalf("json plan %q: %v", out.stdout, err)
 	}
 
-	if !slices.Contains(plan.InheritedVariables, "taito_default_password") || !slices.Contains(plan.InheritedVariables, "db_database_name") ||
+	if !slices.Contains(plan.InheritedVariables, "taito_default_password") ||
+		!slices.Contains(plan.InheritedVariables, "db_database_name") ||
 		!slices.Contains(plan.Steps[0].Environment, "taito_env=local") {
 		t.Errorf("json plan %+v", plan)
 	}
 
-	if strings.Contains(out.stdout, "local-default-pw") || strings.Contains(out.stdout, "demo_local") {
+	if strings.Contains(out.stdout, "local-default-pw") ||
+		strings.Contains(out.stdout, "demo_local") {
 		t.Errorf("json plan prints values of taito.yaml:\n%s", out.stdout)
 	}
 }

@@ -137,7 +137,14 @@ func (step nativeStep) run(command process.Command) error {
 // runTo runs command with its output in out.
 func (step nativeStep) runTo(command process.Command, out io.Writer) error {
 	command.Inherited = append(step.variables(), command.Inherited...)
-	return statusOf(step.runner.Run(step.ctx, command, process.IO{Stdin: step.streams.Stdin, Stdout: out, Stderr: step.streams.Stderr}))
+
+	return statusOf(
+		step.runner.Run(
+			step.ctx,
+			command,
+			process.IO{Stdin: step.streams.Stdin, Stdout: out, Stderr: step.streams.Stderr},
+		),
+	)
 }
 
 // output runs command with the chain variables of this step and returns
@@ -157,7 +164,12 @@ func (step nativeStep) bash(script string, args ...string) error {
 // title prints the plugin title like taito::print_plugin_title.
 func (step nativeStep) title() {
 	name := filepath.Base(step.getenv("taito_plugin_path"))
-	step.printf("\n%s\n", style.EchoEscapes(step.getenv("taito_command_context_prefix")+step.getenv("H1s")+name+step.getenv("H1e")))
+	step.printf(
+		"\n%s\n",
+		style.EchoEscapes(
+			step.getenv("taito_command_context_prefix")+step.getenv("H1s")+name+step.getenv("H1e"),
+		),
+	)
 }
 
 // printTitle prints a section title.
@@ -172,7 +184,11 @@ func (step nativeStep) note(lines ...string) {
 
 // noted returns lines between the note styles.
 func (step nativeStep) noted(lines ...string) []string {
-	return slices.Concat([]string{style.EchoEscapes(step.getenv("NOTEs"))}, lines, []string{style.EchoEscapes(step.getenv("NOTEe"))})
+	return slices.Concat(
+		[]string{style.EchoEscapes(step.getenv("NOTEs"))},
+		lines,
+		[]string{style.EchoEscapes(step.getenv("NOTEe"))},
+	)
 }
 
 // taito runs a nested Taito command with the configured runtime options.
@@ -186,7 +202,10 @@ func (step nativeStep) taito(environment []string, args ...string) error {
 // taitoCommand is a nested Taito command: taito FLAGS OPTIONS ARGS, where
 // OPTIONS are the configured runtime options.
 func (step nativeStep) taitoCommand(flags []string, args ...string) process.Command {
-	return process.New("", "taito").With(flags...).With(strings.Fields(step.getenv("taito_options"))...).With(args...)
+	return process.New("", "taito").
+		With(flags...).
+		With(strings.Fields(step.getenv("taito_options"))...).
+		With(args...)
 }
 
 // continueWith runs the remaining steps with args and then cleanup, like a
@@ -224,7 +243,11 @@ func (step nativeStep) hasArg(arg string) bool {
 // usageError reports the unexpected arguments of a step with its usage and
 // fails with status 2, like a command line usage error.
 func (step nativeStep) usageError(usage string, unexpected []string) error {
-	step.eprintln("ERROR: Unexpected arguments: "+process.QuoteArgs(unexpected), "Usage: taito "+usage)
+	step.eprintln(
+		"ERROR: Unexpected arguments: "+process.QuoteArgs(unexpected),
+		"Usage: taito "+usage,
+	)
+
 	return ExitStatus(2)
 }
 

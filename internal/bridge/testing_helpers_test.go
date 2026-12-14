@@ -15,7 +15,11 @@ import (
 
 // testStep is a step with env, args and a fake runner, writing its stdout
 // and stderr to the returned buffer.
-func testStep(t *testing.T, env map[string]string, args ...string) (nativeStep, *bytes.Buffer, *processtest.Runner) {
+func testStep(
+	t *testing.T,
+	env map[string]string,
+	args ...string,
+) (nativeStep, *bytes.Buffer, *processtest.Runner) {
 	t.Helper()
 
 	var output bytes.Buffer

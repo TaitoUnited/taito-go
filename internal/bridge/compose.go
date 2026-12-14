@@ -91,8 +91,13 @@ func (action composeAction) request() compose.Request {
 	request := compose.Request{
 		KeepContainer: action.Action == "run",
 		Project:       compose.Project{Files: []string{"docker-compose.yaml"}},
-		Action:        action.Action, Service: action.Service, Index: action.Index, Command: action.Command,
-		Clean: action.Clean, Detach: action.Detach, RemoveVolumes: true,
+		Action:        action.Action,
+		Service:       action.Service,
+		Index:         action.Index,
+		Command:       action.Command,
+		Clean:         action.Clean,
+		Detach:        action.Detach,
+		RemoveVolumes: true,
 	}
 
 	if action.Action == "start" || action.Action == "restart" {

@@ -72,7 +72,14 @@ func WriteReference(root *cobra.Command, directory string) error {
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(pages)) {
-		problems = append(problems, os.WriteFile(filepath.Join(directory, filepath.FromSlash(name)), []byte(pages[name]), 0o644))
+		problems = append(
+			problems,
+			os.WriteFile(
+				filepath.Join(directory, filepath.FromSlash(name)),
+				[]byte(pages[name]),
+				0o644,
+			),
+		)
 	}
 
 	return errors.Join(problems...)

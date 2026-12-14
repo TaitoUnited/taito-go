@@ -7,9 +7,16 @@ import (
 )
 
 func TestParseLinkURLs(t *testing.T) {
-	entries := ParseLinkURLs("\n  \n  * app[:ENV]=https://a.example Web  app (:ENV)\n* logs:ENV#log=https://l.example * git=git@x:y\nnoise\n")
+	entries := ParseLinkURLs(
+		"\n  \n  * app[:ENV]=https://a.example Web  app (:ENV)\n* logs:ENV#log=https://l.example * git=git@x:y\nnoise\n",
+	)
 	want := []LinkEntry{
-		{Prototype: "app[:ENV]", Label: "app[:ENV]", URL: "https://a.example", Description: "Web app (:ENV)"},
+		{
+			Prototype:   "app[:ENV]",
+			Label:       "app[:ENV]",
+			URL:         "https://a.example",
+			Description: "Web app (:ENV)",
+		},
 		{Prototype: "logs:ENV", Label: "log", URL: "https://l.example"},
 		{Prototype: "git", Label: "git", URL: "git@x:y"},
 		{Prototype: "noise", Label: "noise"},
@@ -33,10 +40,14 @@ func TestLinksFromURLs(t *testing.T) {
 		"  * admin[:ENV]#administration=https://c.example/admin\n  * git=https://github.com/acme/orders Git repository\n    "
 	links, problem := linksFromURLs(text)
 	want := map[string]Link{
-		"client": {URL: "https://c.example/x?a=1&b=2", Description: "Web GUI (:ENV)", EnvSuffix: "optional"},
-		"logs":   {URL: "https://l.example", Description: "Logs", EnvSuffix: "required"},
-		"admin":  {URL: "https://c.example/admin", Label: "administration", EnvSuffix: "optional"},
-		"git":    {URL: "https://github.com/acme/orders", Description: "Git repository"},
+		"client": {
+			URL:         "https://c.example/x?a=1&b=2",
+			Description: "Web GUI (:ENV)",
+			EnvSuffix:   "optional",
+		},
+		"logs":  {URL: "https://l.example", Description: "Logs", EnvSuffix: "required"},
+		"admin": {URL: "https://c.example/admin", Label: "administration", EnvSuffix: "optional"},
+		"git":   {URL: "https://github.com/acme/orders", Description: "Git repository"},
 	}
 
 	if problem != "" || !reflect.DeepEqual(links, want) {
@@ -50,7 +61,8 @@ func TestLinksFromURLs(t *testing.T) {
 		t.Errorf("link_urls %q", exported)
 	}
 
-	if !SameLinkURLs(text, exported) || SameLinkURLs(text, strings.Replace(exported, "Logs", "Log", 1)) {
+	if !SameLinkURLs(text, exported) ||
+		SameLinkURLs(text, strings.Replace(exported, "Logs", "Log", 1)) {
 		t.Error("SameLinkURLs does not compare the entries")
 	}
 
@@ -62,7 +74,10 @@ func TestLinksFromURLs(t *testing.T) {
 		"words without equals":                               "not a link of taito.yaml",
 		" \n ":                                               "no entries",
 	} {
-		if _, problem := linksFromURLs(value); !strings.Contains(problem, want) || (want == "") != (problem == "") {
+		if _, problem := linksFromURLs(
+			value,
+		); !strings.Contains(problem, want) ||
+			(want == "") != (problem == "") {
 			t.Errorf("%q: problem %q, want %q", value, problem, want)
 		}
 	}
@@ -89,14 +104,36 @@ func TestLinkValidation(t *testing.T) {
 // legacy.variables.
 func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
 	enabled := true
-	config := Effective{Version: 1, Legacy: &LegacyConfig{Variables: map[string]string{"link_urls": "* old=https://old.example", "db_main_ssl_enabled": "yes"}},
+	config := Effective{
+		Version: 1,
+		Legacy: &LegacyConfig{
+			Variables: map[string]string{
+				"link_urls":           "* old=https://old.example",
+				"db_main_ssl_enabled": "yes",
+			},
+		},
 		Databases: map[string]Database{
 			"main": {Dialect: "postgres", Host: "h", Name: "n", User: "u"},
-			"roles": {Dialect: "mysql", Host: "h", Port: 3307, Name: "r", RealHost: "10.0.0.3", RealPort: 3306, MasterPasswordHint: "${hint}",
-				Create: &enabled, Roles: DatabaseRoles{Default: DatabaseRole{User: "d", Secret: "r-db-mgr.password"}, Viewer: DatabaseRole{Suffix: "_v"}},
-				SSL: DatabaseSSL{Proxy: &enabled}},
+			"roles": {
+				Dialect:            "mysql",
+				Host:               "h",
+				Port:               3307,
+				Name:               "r",
+				RealHost:           "10.0.0.3",
+				RealPort:           3306,
+				MasterPasswordHint: "${hint}",
+				Create:             &enabled,
+				Roles: DatabaseRoles{
+					Default: DatabaseRole{User: "d", Secret: "r-db-mgr.password"},
+					Viewer:  DatabaseRole{Suffix: "_v"},
+				},
+				SSL: DatabaseSSL{Proxy: &enabled},
+			},
 		},
-		Links: map[string]Link{"b": {URL: "https://b.example", Description: "B\n  link", EnvSuffix: "required"}, "a": {URL: "https://a.example", Label: "A"}},
+		Links: map[string]Link{
+			"b": {URL: "https://b.example", Description: "B\n  link", EnvSuffix: "required"},
+			"a": {URL: "https://a.example", Label: "A"},
+		},
 	}
 	variables, err := config.BashVariables(nil)
 
@@ -157,7 +194,13 @@ func TestDatabaseValidation(t *testing.T) {
 func TestDatabaseAliasesOfBash(t *testing.T) {
 	databases := "databases:\n  main-db: {dialect: postgres, host: h, name: n}\n  main: {dialect: postgres, host: h, name: m}\n"
 
-	if err := check("version: 1\nlegacy: {}\n" + databases); err == nil || !strings.Contains(err.Error(), `taito.yaml:4:3: database alias "main-db" cannot contain - or .`) {
+	if err := check(
+		"version: 1\nlegacy: {}\n" + databases,
+	); err == nil ||
+		!strings.Contains(
+			err.Error(),
+			`taito.yaml:4:3: database alias "main-db" cannot contain - or .`,
+		) {
 		t.Errorf("with a legacy section: error %v", err)
 	}
 
@@ -188,7 +231,11 @@ func TestDatabaseAliasesOfBash(t *testing.T) {
 // TestLinkURLsLeaveOutStars leaves the links that link_urls cannot hold
 // out of it; taito.yaml without a legacy section may have them.
 func TestLinkURLsLeaveOutStars(t *testing.T) {
-	links := map[string]Link{"a": {URL: "https://a.example", Description: "a * b"}, "b": {URL: "https://b.example/*"}, "c": {URL: "https://c.example"}}
+	links := map[string]Link{
+		"a": {URL: "https://a.example", Description: "a * b"},
+		"b": {URL: "https://b.example/*"},
+		"c": {URL: "https://c.example"},
+	}
 
 	if got := linkURLs(links); got != "* c=https://c.example" {
 		t.Errorf("link_urls %q", got)

@@ -10,7 +10,10 @@ import (
 )
 
 func TestOpenShiftLogsInWithTheConfiguredMethod(t *testing.T) {
-	env := map[string]string{"kubernetes_name": "openshift.example", "openshift_certificate_file": "ca.pem"}
+	env := map[string]string{
+		"kubernetes_name":            "openshift.example",
+		"openshift_certificate_file": "ca.pem",
+	}
 	step, _, runner := testStep(t, env)
 	runner.On("oc", "status").Returns("In project app on server https://other\n")
 
@@ -29,16 +32,27 @@ func TestOpenShiftLogsInWithTheConfiguredMethod(t *testing.T) {
 		t.Fatalf("logged in: %v, %q", err, runner.Lines())
 	}
 
-	step, _, runner = testStep(t, map[string]string{"openshift_url": "https://api.example", "openshift_token": "t"})
+	step, _, runner = testStep(
+		t,
+		map[string]string{"openshift_url": "https://api.example", "openshift_token": "t"},
+	)
 	step.streams.Stdin = strings.NewReader("\n")
 
-	if err := step.openshiftAuthenticate(true); err != nil || runner.Lines()[0] != "oc login https://api.example --token=t" {
+	if err := step.openshiftAuthenticate(
+		true,
+	); err != nil ||
+		runner.Lines()[0] != "oc login https://api.example --token=t" {
 		t.Fatalf("token: %v, %q", err, runner.Lines())
 	}
 }
 
 func TestDOPrepareInitializesCIAccess(t *testing.T) {
-	env := map[string]string{"taito_mode": "ci", "DO_API_KEY": "key", "taito_command_requires_kubernetes": "true", "kubernetes_name": "kube"}
+	env := map[string]string{
+		"taito_mode":                        "ci",
+		"DO_API_KEY":                        "key",
+		"taito_command_requires_kubernetes": "true",
+		"kubernetes_name":                   "kube",
+	}
 	step, _, runner := testStep(t, env)
 
 	if err := step.doPrepare(); err != nil {
@@ -52,8 +66,13 @@ func TestDOPrepareInitializesCIAccess(t *testing.T) {
 	}
 
 	// The token reaches doctl in its environment, not in the arguments.
-	if !slices.Equal(runner.Calls[0].Secrets, []string{"DIGITALOCEAN_ACCESS_TOKEN=key"}) || slices.Contains(runner.Calls[0].Arguments, "key") {
-		t.Fatalf("token passed as %q, arguments %q", runner.Calls[0].Secrets, runner.Calls[0].Arguments)
+	if !slices.Equal(runner.Calls[0].Secrets, []string{"DIGITALOCEAN_ACCESS_TOKEN=key"}) ||
+		slices.Contains(runner.Calls[0].Arguments, "key") {
+		t.Fatalf(
+			"token passed as %q, arguments %q",
+			runner.Calls[0].Secrets,
+			runner.Calls[0].Arguments,
+		)
 	}
 
 	delete(env, "DO_API_KEY")
@@ -61,7 +80,8 @@ func TestDOPrepareInitializesCIAccess(t *testing.T) {
 
 	var status ExitStatus
 
-	if err := step.doPrepare(); !errors.As(err, &status) || !strings.Contains(output.String(), "DO_API_KEY environment variable not set") {
+	if err := step.doPrepare(); !errors.As(err, &status) ||
+		!strings.Contains(output.String(), "DO_API_KEY environment variable not set") {
 		t.Fatalf("without a key: %v, %q", err, output.String())
 	}
 }
@@ -92,9 +112,15 @@ func TestDOZonePrepareExportsTheCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if os.Getenv("DO_API_KEY") != "dop_v1_abc" || os.Getenv("taito_provider_spaces_secret_key") != "secret" ||
+	if os.Getenv("DO_API_KEY") != "dop_v1_abc" ||
+		os.Getenv("taito_provider_spaces_secret_key") != "secret" ||
 		!strings.Contains(output.String(), "Already authenticated.") {
-		t.Fatalf("token %q, secret %q, output %q", os.Getenv("DO_API_KEY"), os.Getenv("taito_provider_spaces_secret_key"), output.String())
+		t.Fatalf(
+			"token %q, secret %q, output %q",
+			os.Getenv("DO_API_KEY"),
+			os.Getenv("taito_provider_spaces_secret_key"),
+			output.String(),
+		)
 	}
 }
 
@@ -125,7 +151,11 @@ func TestUpCloudAuthenticateWritesTheKubeconfig(t *testing.T) {
 
 	t.Cleanup(func() { publicIP = original })
 
-	env := map[string]string{"taito_command": "auth", "kubernetes_name": "kube", "kubernetes_id": "uuid"}
+	env := map[string]string{
+		"taito_command":   "auth",
+		"kubernetes_name": "kube",
+		"kubernetes_id":   "uuid",
+	}
 	step, output, runner := testStep(t, env)
 	step.streams.Stdin = strings.NewReader("token\n")
 
@@ -133,9 +163,20 @@ func TestUpCloudAuthenticateWritesTheKubeconfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if os.Getenv("UPCLOUD_TOKEN") != "token" || !strings.Contains(output.String(), "IP address 192.0.2.1.") ||
-		!slices.Equal(runner.Lines(), []string{"upctl kubernetes config uuid --write " + filepath.Join(home, ".kube", "config")}) {
-		t.Fatalf("token %q, ran %q, output %q", os.Getenv("UPCLOUD_TOKEN"), runner.Lines(), output.String())
+	if os.Getenv("UPCLOUD_TOKEN") != "token" ||
+		!strings.Contains(output.String(), "IP address 192.0.2.1.") ||
+		!slices.Equal(
+			runner.Lines(),
+			[]string{
+				"upctl kubernetes config uuid --write " + filepath.Join(home, ".kube", "config"),
+			},
+		) {
+		t.Fatalf(
+			"token %q, ran %q, output %q",
+			os.Getenv("UPCLOUD_TOKEN"),
+			runner.Lines(),
+			output.String(),
+		)
 	}
 
 	t.Setenv("UPCLOUD_TOKEN", "")
@@ -143,7 +184,10 @@ func TestUpCloudAuthenticateWritesTheKubeconfig(t *testing.T) {
 	env["taito_command"] = "status"
 	step, output, runner = testStep(t, env)
 
-	if err := step.upcloudAuthenticate(""); err != nil || len(runner.Calls) != 0 || output.Len() != 0 {
+	if err := step.upcloudAuthenticate(
+		"",
+	); err != nil || len(runner.Calls) != 0 ||
+		output.Len() != 0 {
 		t.Fatalf("without a token: %v, %q, %q", err, runner.Lines(), output.String())
 	}
 }
@@ -161,12 +205,18 @@ func TestUpCloudZoneCiliumGatewayKeepsTheChartVersion(t *testing.T) {
 
 	lines := runner.Lines()
 
-	if !slices.Contains(lines, "helm upgrade cilium cilium/cilium --version 1.16.4 --namespace kube-system --reset-then-reuse-values --set gatewayAPI.enabled=true") ||
+	if !slices.Contains(
+		lines,
+		"helm upgrade cilium cilium/cilium --version 1.16.4 --namespace kube-system --reset-then-reuse-values --set gatewayAPI.enabled=true",
+	) ||
 		lines[len(lines)-1] != "kubectl -n kube-system rollout restart ds/cilium" {
 		t.Fatalf("ran %q", lines)
 	}
 
-	if data, err := os.ReadFile("cilium_values_backup.yaml.tmp"); err != nil || !strings.Contains(string(data), "name: kube") {
+	if data, err := os.ReadFile(
+		"cilium_values_backup.yaml.tmp",
+	); err != nil ||
+		!strings.Contains(string(data), "name: kube") {
 		t.Fatalf("backup %q, %v", data, err)
 	}
 }
@@ -180,7 +230,11 @@ func TestUpCloudZoneKubeconfigMovesTheTerraformOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile("terraform/kubeconfig.yaml", []byte("apiVersion: v1\n"), 0o600); err != nil {
+	if err := os.WriteFile(
+		"terraform/kubeconfig.yaml",
+		[]byte("apiVersion: v1\n"),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -191,7 +245,8 @@ func TestUpCloudZoneKubeconfigMovesTheTerraformOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if fileExists("terraform/kubeconfig.yaml") || !fileExists(filepath.Join(home, ".kube", "config")) {
+	if fileExists("terraform/kubeconfig.yaml") ||
+		!fileExists(filepath.Join(home, ".kube", "config")) {
 		t.Fatal("kubeconfig was not moved")
 	}
 }

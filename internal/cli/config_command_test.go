@@ -237,3 +237,60 @@ environments:
 		t.Fatalf("explain json %q: %v", out.stdout, out.err)
 	}
 }
+
+// TestExplainShowsSecretDefaults checks that explain shows each secret
+// resolved, and the settings that came from secretDefaults.
+func TestExplainShowsSecretDefaults(t *testing.T) {
+	config := `version: 1
+secretDefaults:
+  store: google
+  google:
+    project: shop-dev
+    name: shop-${env.name}-${secret.name}
+secrets:
+  token: {}
+  other:
+    google:
+      name: other-token
+environments:
+  dev: {}
+`
+
+	out := invoke(t, config, "config", "explain", "--env", "dev")
+
+	for _, want := range []string{
+		"token (Google Secret Manager shop-dev/shop-dev-token, from secretDefaults)",
+		"other (Google Secret Manager shop-dev/other-token, google.project from secretDefaults)",
+	} {
+		if out.err != nil || !strings.Contains(out.stdout, want) {
+			t.Errorf("explain lacks %q: %v\n%s", want, out.err, out.stdout)
+		}
+	}
+
+	out = invoke(t, config, "config", "explain", "--env", "dev", "--output", "json")
+
+	var report struct {
+		Config struct {
+			SecretDefaults struct {
+				Store string `json:"store"`
+			} `json:"secretDefaults"`
+			Secrets map[string]struct {
+				Google struct {
+					Project, Name string
+				} `json:"google"`
+			} `json:"secrets"`
+		} `json:"config"`
+		SecretsFromDefaults map[string][]string `json:"secretsFromDefaults"`
+	}
+
+	if err := json.Unmarshal([]byte(out.stdout), &report); err != nil ||
+		report.Config.SecretDefaults.Store != "google" ||
+		report.Config.Secrets["token"].Google.Name != "shop-dev-token" ||
+		strings.Join(
+			report.SecretsFromDefaults["token"],
+			" ",
+		) != "store google.project google.name" ||
+		strings.Join(report.SecretsFromDefaults["other"], " ") != "google.project" {
+		t.Fatalf("explain json %q: %v", out.stdout, err)
+	}
+}

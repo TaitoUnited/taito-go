@@ -49,6 +49,10 @@ type config struct {
 	// Databases configures the databases of the project by target name, as
 	// the `taito-go database` commands address them.
 	Databases map[string]Database `yaml:"databases" schema:"keys=name"`
+	// SecretDefaults gives the store of the secrets that set none, and the
+	// settings that the secrets of a store share, with templates that name
+	// each secret, so that a secret needs only its name under secrets.
+	SecretDefaults *SecretDefaults `yaml:"secretDefaults"`
 	// Secrets maps secret names to where their values are stored.
 	Secrets map[string]Secret `yaml:"secrets" schema:"keys=name"`
 	// Images configures the container images that `taito-go image bake` builds
@@ -182,16 +186,20 @@ type Effective struct {
 	// environment, from the lowest precedence to the highest, and Origins
 	// the settings that a defaults or overrides file set, by dotted path,
 	// such as tools.versions.terraform, with the file.
-	Layers      []Layer
-	Origins     map[string]string
-	CloudRun    *CloudRun
-	Databases   map[string]Database
-	Secrets     map[string]Secret
-	Images      map[string]Image
-	Deployments Deployments
-	Compose     *Compose
-	Kubernetes  *Kubernetes
-	Tasks       map[string]ResolvedTask
+	Layers    []Layer
+	Origins   map[string]string
+	CloudRun  *CloudRun
+	Databases map[string]Database
+	// Secrets are the secrets of the environment with secretDefaults
+	// applied, as if each set its store settings itself, and
+	// SecretDefaults the secretDefaults section that was applied.
+	Secrets        map[string]Secret
+	SecretDefaults *SecretDefaults
+	Images         map[string]Image
+	Deployments    Deployments
+	Compose        *Compose
+	Kubernetes     *Kubernetes
+	Tasks          map[string]ResolvedTask
 	// DisabledTasks are the tasks of plugins that do not apply to the
 	// environment.
 	DisabledTasks map[string]DisabledTask
@@ -330,7 +338,7 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 		return File{}, file.report("", nil, err)
 	}
 
-	base, err := file.decode("", node)
+	base, node, err := file.decode("", node)
 
 	if err != nil {
 		return File{}, err
@@ -606,7 +614,7 @@ func (file File) resolve(name, key string) (Effective, error) {
 		return Effective{}, file.report(label, nil, err)
 	}
 
-	data, err := file.decode(label, node)
+	data, node, err := file.decode(label, node)
 
 	if err != nil {
 		return Effective{}, err
@@ -668,28 +676,29 @@ func (file File) resolve(name, key string) (Effective, error) {
 	}
 
 	return Effective{
-		Path:          file.Path,
-		Directory:     filepath.Dir(file.Path),
-		Environment:   name,
-		Pattern:       file.PatternOf(name),
-		Version:       data.Version,
-		Name:          file.name,
-		Layers:        file.layersOf(name),
-		Origins:       file.originsOf(node),
-		CloudRun:      data.CloudRun,
-		Databases:     data.Databases,
-		Secrets:       data.Secrets,
-		Images:        data.Images,
-		Deployments:   data.Deployments,
-		Compose:       data.Compose,
-		Kubernetes:    data.Kubernetes,
-		Tasks:         tasks,
-		DisabledTasks: disabled,
-		Plugins:       plugins,
-		Links:         data.Links,
-		Tools:         data.Tools,
-		Legacy:        data.Legacy,
-		Zone:          data.Zone,
+		Path:           file.Path,
+		Directory:      filepath.Dir(file.Path),
+		Environment:    name,
+		Pattern:        file.PatternOf(name),
+		Version:        data.Version,
+		Name:           file.name,
+		Layers:         file.layersOf(name),
+		Origins:        file.originsOf(node),
+		CloudRun:       data.CloudRun,
+		Databases:      data.Databases,
+		Secrets:        data.Secrets,
+		SecretDefaults: data.SecretDefaults,
+		Images:         data.Images,
+		Deployments:    data.Deployments,
+		Compose:        data.Compose,
+		Kubernetes:     data.Kubernetes,
+		Tasks:          tasks,
+		DisabledTasks:  disabled,
+		Plugins:        plugins,
+		Links:          data.Links,
+		Tools:          data.Tools,
+		Legacy:         data.Legacy,
+		Zone:           data.Zone,
 	}, nil
 }
 
@@ -773,18 +782,41 @@ func UndefinedEnvironment(name string, environments []string) error {
 	)
 }
 
-func (file File) decode(environment string, node *yaml.Node) (config, error) {
+// decode checks the fields of node, a configuration whose variables are
+// replaced, applies secretDefaults to its secrets and decodes it. It
+// returns node with secretDefaults applied, which the problems of the
+// configuration are located in.
+func (file File) decode(environment string, node *yaml.Node) (config, *yaml.Node, error) {
 	if err := errors.Join(checkFields(node, reflect.TypeFor[config]())...); err != nil {
-		return config{}, file.report(environment, node, err)
+		return config{}, node, file.report(environment, node, err)
+	}
+
+	node, from, problems := applySecretDefaults(node)
+
+	if err := errors.Join(problems...); err != nil {
+		return config{}, node, file.report(environment, node, err)
 	}
 
 	var data config
 
 	if err := node.Decode(&data); err != nil {
-		return config{}, file.report(environment, node, err)
+		return config{}, node, file.report(environment, node, err)
 	}
 
-	return data, nil
+	data.markSecretDefaults(from)
+
+	return data, node, nil
+}
+
+// markSecretDefaults sets FromDefaults of the secrets that took settings
+// from secretDefaults.
+func (data *config) markSecretDefaults(from map[string][]string) {
+	for name, taken := range from {
+		if ref, found := data.Secrets[name]; found {
+			ref.FromDefaults = taken
+			data.Secrets[name] = ref
+		}
+	}
 }
 
 // validate checks data, the configuration of environment, whose problems
@@ -801,7 +833,7 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		validateLinks(data.Links, data.Legacy != nil),
 		data.validateLegacyDatabases(),
 		data.Kubernetes.validate(),
-		validateSecrets(data.Secrets),
+		validateSecrets(data.Secrets, data.SecretDefaults),
 		validateDatabases(data.Databases, data.Secrets),
 		data.Deployments.validate(),
 		validateImages(data.Images),

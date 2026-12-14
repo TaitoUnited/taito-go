@@ -222,6 +222,35 @@ secrets:
       project: my-project-dev
       name: my-project-dev-database-app
 `,
+	"secretDefaults": `version: 1
+name: shop
+secretDefaults:
+  store: file
+  file:
+    path: secrets/local/${secret.name}
+  google:
+    project: shop-dev
+    name: ${project.name}-${env.name}-${secret.name}
+secrets:
+  api-key: {}
+  database-password:
+    generate:
+      type: string
+  registry-token: {}
+environments:
+  dev:
+    secretDefaults:
+      store: google
+    secrets:
+      registry-token:
+        google:
+          name: registry-token
+  prod:
+    secretDefaults:
+      store: google
+      google:
+        project: shop-prod
+`,
 	"secrets": `version: 1
 kubernetes:
   context: gke_my-project-dev_europe-west1_common

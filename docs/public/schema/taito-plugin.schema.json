@@ -30,7 +30,7 @@
         "secretEnv": {
           "description": "Gives the executable secrets as environment variables: `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the project configuration.",
           "items": {
-            "pattern": "(?:^[A-Za-z_][A-Za-z0-9_]*=.+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[A-Za-z_][A-Za-z0-9_]*=.+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
@@ -62,7 +62,7 @@
         "commands": {
           "description": "Limits the hook to commands by name, such as `deploy` or `environment apply`; empty means every command. A Go command and a 1.x command match only by their own names: `env apply` is not `environment apply`.",
           "items": {
-            "pattern": "(?:^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
@@ -108,7 +108,7 @@
         "secretEnv": {
           "description": "Gives the executable secrets as environment variables: `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the project configuration.",
           "items": {
-            "pattern": "(?:^[A-Za-z_][A-Za-z0-9_]*=.+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[A-Za-z_][A-Za-z0-9_]*=.+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
@@ -220,7 +220,7 @@
         },
         "name": {
           "description": "Names the step in plans; it defaults to the executable.",
-          "pattern": "(?:^[a-z0-9][a-z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-z0-9][a-z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "order": {
@@ -247,7 +247,7 @@
         "secretEnv": {
           "description": "Gives the executable secrets as environment variables: `VARIABLE=SECRET`, where `SECRET` is the name of a secret of the project configuration.",
           "items": {
-            "pattern": "(?:^[A-Za-z_][A-Za-z0-9_]*=.+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[A-Za-z_][A-Za-z0-9_]*=.+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
@@ -258,7 +258,7 @@
         },
         "workflow": {
           "description": "The command whose workflow the step joins: `deploy`, `environment apply`, `environment destroy`, `environment init`, `environment output` or `environment info` in a project, `zone apply`, `zone destroy`, `zone init` or `zone status` in a zone, or a Taito CLI 1.x command such as `env apply` or `env-apply`.",
-          "pattern": "(?:^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -286,13 +286,13 @@
         },
         "image": {
           "description": "Runs the task with docker run in a container of this image, with the project mounted at /project, instead of on the host.",
-          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "secretEnv": {
           "description": "Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them.",
           "items": {
-            "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array",
@@ -300,7 +300,7 @@
         },
         "secretRefs": {
           "additionalProperties": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "description": "Maps environment variables of the task to names of secrets, whose values Taito reads from their store when the task runs.",
@@ -344,7 +344,7 @@
     },
     "name": {
       "description": "The plugin name. It qualifies the tasks of the plugin, as in `NAME.TASK`, and selects the plugin in `environments.ENV.plugins`.",
-      "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+      "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
       "type": "string"
     },
     "providers": {

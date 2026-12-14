@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -547,6 +548,28 @@ func TestMigrateLegacyProject(t *testing.T) {
 		if !strings.Contains(string(migration.YAML), line) {
 			t.Errorf("taito.yaml lacks %q:\n%s", line, migration.YAML)
 		}
+	}
+
+	// The secrets of each environment follow one pattern, which
+	// secretDefaults writes once: Google Secret Manager in the base, files
+	// in local, and pr-* keeps the names of dev. Prod names its secrets
+	// after itself, so the template of the base fits it.
+	for _, want := range []string{
+		"secretDefaults:\n  store: google\n  google:\n" +
+			"    name: orders-${env.name}_orders-${env.name}-${secret.group}_${secret.property}\n" +
+			"    project: acme-secrets\n",
+		"secrets:\n  db-app.password:\n    generate:\n",
+		"    secretDefaults:\n      store: file\n      file:\n" +
+			"        path: secrets/local/orders-local-${secret.name}\n      google: null\n",
+		"  pr-*:\n    secretDefaults:\n      google:\n        name: orders-dev_orders-dev-${secret.group}_${secret.property}\n",
+	} {
+		if !strings.Contains(string(migration.YAML), want) {
+			t.Errorf("taito.yaml lacks %q:\n%s", want, migration.YAML)
+		}
+	}
+
+	if strings.Contains(string(migration.YAML), "orders-prod_orders-prod") {
+		t.Errorf("prod names its secrets:\n%s", migration.YAML)
 	}
 
 	// taito_default_password is a literal local default of the project
@@ -1266,5 +1289,61 @@ func TestSectionOrder(t *testing.T) {
 		want,
 	) {
 		t.Errorf("orderSections = %v; want %v", keys, want)
+	}
+}
+
+// TestSecretsForm finds the defaults of the secrets of an environment: the
+// store of most of them, a shared project and a template of the names, and
+// leaves a secret whose name does not fit, and one of another store, as
+// they are.
+func TestSecretsForm(t *testing.T) {
+	google := func(name string) Secret {
+		return Secret{Google: &GoogleSecret{Project: "acme", Name: name}}
+	}
+	secrets := map[string]Secret{
+		"api.key":       google("shop-dev_shop-dev-api_key"),
+		"db-app.secret": google("shop-dev_shop-dev-db-app_secret"),
+		"odd":           google("something-else"),
+		"local":         {File: &FileSecret{Path: "secrets/local"}},
+	}
+	form := secretsForm(secrets, "dev", EscapeVariables)
+
+	if form.store != "google" ||
+		form.settings["name"].general != "shop-${env.name}_shop-${env.name}-${secret.group}_${secret.property}" ||
+		form.settings["name"].literal != "shop-dev_shop-dev-${secret.group}_${secret.property}" ||
+		form.settings["project"].base != "acme" {
+		t.Fatalf("form %+v", form)
+	}
+
+	for alias, want := range map[string]string{
+		"api.key":       "map[]",
+		"db-app.secret": "map[]",
+		"odd":           "map[google:map[name:something-else project:acme]]",
+		"local":         "map[file:map[path:secrets/local]]",
+	} {
+		if got := fmt.Sprint(form.entries[alias]); got != want {
+			t.Errorf("%s: %s; want %s", alias, got, want)
+		}
+	}
+
+	// One secret is no pattern.
+	if form := secretsForm(
+		map[string]Secret{"a": google("a")},
+		"dev",
+		EscapeVariables,
+	); form.store != "" {
+		t.Errorf("one secret: %+v", form)
+	}
+}
+
+func TestReplaceEnvironmentName(t *testing.T) {
+	for value, want := range map[string]string{
+		"shop-dev_shop-dev-${secret.name}": "shop-${env.name}_shop-${env.name}-${secret.name}",
+		"devops-dev2-dev":                  "devops-dev2-${env.name}",
+		"dev":                              "${env.name}",
+	} {
+		if got := replaceEnvironmentName(value, "dev"); got != want {
+			t.Errorf("replaceEnvironmentName(%q) = %q; want %q", value, got, want)
+		}
 	}
 }

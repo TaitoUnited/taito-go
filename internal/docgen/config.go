@@ -790,6 +790,19 @@ var sectionGuides = map[string]sectionGuide{
 			{"Read and write secrets", "guides/secrets/read-and-write/"},
 		},
 	},
+	"secretDefaults": {
+		intro: "Use `secretDefaults` when the secrets of an environment are in one store and their names follow one pattern, " +
+			"such as `my-project-dev-api-key` in the Google Cloud project `my-project-dev`. Name the store and its shared " +
+			"settings once, with `" + project.SecretNameVariable + "` where each secret's name goes, and each secret needs " +
+			"only its name: `api-key: {}`. Override `secretDefaults` for each environment, such as a `file` store for " +
+			"`local` and another project for `prod`. A secret that sets its store, or one setting of it, keeps what it sets. " +
+			"[`" + rootName + " config explain`](" + SiteBase + "reference/cli/config/) shows where each secret resolves to.",
+		related: []link{
+			{"Secrets model", "concepts/secrets/"},
+			{"Secret stores", "guides/secrets/secret-stores/"},
+			{"Environment overrides", "guides/configure/environment-overrides/"},
+		},
+	},
 	"images": {
 		intro: "Describe how to build each container image with Docker Bake, and where to copy it when it is released. " +
 			"[`" + rootName + " image`](" + SiteBase + "reference/cli/image/) `bake` and `promote` use these settings.",
@@ -909,8 +922,15 @@ var validationRules = map[string][]string{
 	"project.DatabaseTLS": {"Set `certificate` and `key` together."},
 	"project.PostgresTLS": {"Set `certificate` and `key` together."},
 	"project.Secret": {
-		"Set exactly one of `kubernetes`, `google`, `aws` and `file`.",
+		"Set at most one of `kubernetes`, `google`, `aws`, `file` and `plugin`; a secret that sets none is stored in `secretDefaults.store`, which it then needs. Write such a secret as `NAME: {}`: `null` removes a secret in an environment.",
+		"The settings of the store that a secret does not set come from `secretDefaults`, and the result needs every required setting of the store, such as `google.project` and `google.name`.",
+		"Store settings may use `" + project.SecretNameVariable + "`, the name of the entry, and `" + project.SecretGroupVariable + "` and `" + project.SecretPropertyVariable + "`, its parts before and after the first `.` (a name without a dot is both); `$${secret.` is a literal `${secret.`.",
 		"Kubernetes secrets are read from the namespace of the `kubernetes` section, which they require.",
+	},
+	"section.secretDefaults": {
+		"`store` is one of `kubernetes`, `google`, `aws`, `file` and `plugin`, and the settings of that store must be set too.",
+		"Settings may use `" + project.SecretNameVariable + "`, `" + project.SecretGroupVariable + "` and `" + project.SecretPropertyVariable + "`; each secret gets them replaced with its own name, after `${env.name}`, `${env.suffix}` and `${project.name}`.",
+		"`config validate` resolves every secret of every environment, and each pattern with a sample name and a 30-character name, so a template that makes an invalid name is reported there.",
 	},
 	"project.Image": {
 		"Set `bakeFile`, `promote` or both.",

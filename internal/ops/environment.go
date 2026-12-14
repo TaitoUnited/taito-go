@@ -47,7 +47,7 @@ func secretRef(config project.Effective, alias, purpose string) (project.Secret,
 		return project.Secret{}, InheritedByLocal{
 			What:    fmt.Sprintf("secret %q is stored in %s", alias, store),
 			Shared:  ref.SharedWith,
-			Fix:     "give it a file entry under environments.local.secrets, or set its store there",
+			Fix:     "give it a file entry under environments.local.secrets, or a store of its own in environments.local.secretDefaults",
 			Purpose: purpose,
 		}
 	}

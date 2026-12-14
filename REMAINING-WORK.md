@@ -218,14 +218,38 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   in `_` and `-`, or that differ between environments beyond the
   `PROJECT-ENV-` prefix, become separate entries. A sample of a converted
   pattern, such as `pr-*` with `taito_env=dev`, gets the entries of `dev`.
-  Nothing more can be mapped without a new store or the `kubernetes`
+  The store settings that the secrets of an environment share go to
+  `secretDefaults` when the result resolves to the same secrets
+  (`internal/project/legacy_secret_defaults.go`); only fluxio-itp and the
+  test fixtures have been converted so far. Nothing more can be mapped without a new store or the `kubernetes`
   section: a Kubernetes entry names a secret of the namespace of
   `kubernetes`, and the migration cannot write that section reliably
   (`taito_namespace` and the kube context of 1.x are created by the
   runtime, not configured).
 - **Where:** `secrets` in `internal/project/legacy_secrets.go`.
 - **Fix:** map Kubernetes secrets once the migration writes the
-  `kubernetes` section.
+  `kubernetes` section, with `secretDefaults.kubernetes` set to
+  `name: ${project.name}-${env.name}-${secret.group}` and
+  `key: ${secret.property}`, the layout of 1.x.
+
+#### Secret names keep the `.PROPERTY` suffix of 1.x (decision to confirm)
+
+- **Symptom:** migrated secrets keep their 1.x names, such as
+  `api-key.secret` and `db-app.password`. The suffix is the property of 1.x:
+  its runtime (`internal/secret.SplitName`, the 1.x stores and plugins)
+  keeps every property of one `NAME` together, such as the keys of one
+  Kubernetes secret. The Go commands treat a name as a whole, and names
+  without a dot work in every store; the docs show suffix-less names for new
+  projects.
+- **Decision:** names are not renamed: the 1.x commands that still run
+  through the runtime, `legacy.variables` (`taito_secrets`), the file names
+  that `compose copy-secrets` writes on servers and `passwordSecret` and
+  `secretRefs` use them. A rename, such as `api-key.secret` to `api-key`,
+  could come with a `config migrate --rename-secrets` option once the 1.x
+  runtime is gone; each renamed secret would then name its store
+  explicitly, because a template cannot make `api-key_secret` from
+  `api-key`.
+- **Where:** `legacySecret` in `internal/project/legacy_secrets.go`.
 
 #### config migrate drafts images and deployments only as comments (gap)
 

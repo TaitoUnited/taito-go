@@ -480,9 +480,13 @@ func ValidSSHDestination(server string) bool {
 }
 
 // Secret tells where the value of a secret is stored, and how `taito-go
-// secret generate` makes a new one. Set exactly one provider. Google,
-// Kubernetes and AWS are remote stores, which a command reaches only when
-// `--env` is given; `file` is local.
+// secret generate` makes a new one. Set at most one store: a secret that
+// sets none is stored in `secretDefaults.store`, and the settings of its
+// store that it does not set come from `secretDefaults`, so `{}` is a
+// whole entry. The store settings may name the secret with
+// `${secret.name}`, `${secret.group}` and `${secret.property}`. Google,
+// Kubernetes, AWS and plugin stores are remote stores, which a command
+// reaches only when `--env` is given; `file` is local.
 type Secret struct {
 	// Kubernetes stores the value in a key of a Kubernetes secret in the
 	// namespace of the `kubernetes` section.
@@ -507,11 +511,15 @@ type Secret struct {
 	Generate *SecretGenerate `yaml:"generate,omitempty"`
 
 	// Inherited tells that the environment takes the secret from the base
-	// settings: environments.ENV.secrets does not set it. SharedWith names
-	// the other environments, comma-separated, in which the secret is the
-	// same value in the same store. Both are set by MarkShared.
+	// settings: neither environments.ENV.secrets nor the secretDefaults of
+	// the environment set where it is. SharedWith names the other
+	// environments, comma-separated, in which the secret is the same value
+	// in the same store. Both are set by MarkShared.
 	Inherited  bool   `yaml:"-" json:"-"`
 	SharedWith string `yaml:"-" json:"-"`
+	// FromDefaults lists the settings that the secret took from
+	// secretDefaults, such as store and google.project.
+	FromDefaults []string `yaml:"-" json:"-"`
 }
 
 // SecretGenerate tells how `taito-go secret generate` makes the value of a
@@ -570,10 +578,12 @@ func (generate *SecretGenerate) Method() string {
 // tool. The value goes to aws on stdin, and a file value must be text.
 type AWSSecret struct {
 	// Region is the AWS region of the secret, such as `eu-west-1`.
-	Region string `yaml:"region" schema:"required,pattern=name"`
+	// Required, on the secret or in `secretDefaults`.
+	Region string `yaml:"region" schema:"pattern=name"`
 	// Name is the name of the secret, or of the parameter, such as
-	// `/shop/prod/api-key`.
-	Name string `yaml:"name" schema:"required"`
+	// `/shop/prod/api-key`. Required, on the secret or in
+	// `secretDefaults`.
+	Name string `yaml:"name"`
 	// Profile is the credential profile of the aws tool. It is left out
 	// when `AWS_ACCESS_KEY_ID` holds a key, such as in CI.
 	Profile string `yaml:"profile,omitempty" schema:"pattern=noSpace" default:"the credentials that aws finds by itself"`
@@ -591,10 +601,10 @@ var awsSecretName = regexp.MustCompile(`^[A-Za-z0-9/_.][A-Za-z0-9/_.+=@-]{0,511}
 // stored: `taito-go secret write` adds no newline.
 type FileSecret struct {
 	// Path is the file, relative to the project root, such as
-	// `secrets/local/shop-local-api-key.secret`. It must stay inside the
-	// project. Taito creates the file with mode 0600, and its directory
-	// with mode 0700.
-	Path string `yaml:"path" schema:"required,pattern=relativePath"`
+	// `secrets/local/api-key`. It must stay inside the project. Taito
+	// creates the file with mode 0600, and its directory with mode 0700.
+	// Required, on the secret or in `secretDefaults`.
+	Path string `yaml:"path" schema:"pattern=relativePath"`
 }
 
 // PluginSecret is a secret in the store of a plugin. Taito runs the
@@ -604,8 +614,9 @@ type FileSecret struct {
 type PluginSecret struct {
 	// Store is the name of the store in `providers.secretStore` of a plugin
 	// that applies to the environment, or `PLUGIN/STORE` when several
-	// plugins have a store of that name.
-	Store string `yaml:"store" schema:"required,pattern=pluginStore"`
+	// plugins have a store of that name. Required, on the secret or in
+	// `secretDefaults`.
+	Store string `yaml:"store" schema:"pattern=pluginStore"`
 	// Name is the name of the secret in the store.
 	Name string `yaml:"name,omitempty" schema:"pattern=noSpace" default:"the name of the secret entry"`
 	// Location is passed to the store with every request, such as the path
@@ -620,6 +631,55 @@ var pluginStorePattern = regexp.MustCompile(`^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-
 // the secret entry.
 func (plugin *PluginSecret) StoreName(alias string) string {
 	return cmp.Or(plugin.Name, alias)
+}
+
+// settings describes the store settings of ref that identify the secret,
+// such as project "acme", name "api-key", for messages.
+func (ref Secret) settings() string {
+	switch {
+	case ref.Kubernetes != nil:
+		return fmt.Sprintf("name %q, key %q", ref.Kubernetes.Name, ref.Kubernetes.Key)
+	case ref.Google != nil:
+		return fmt.Sprintf("project %q, name %q", ref.Google.Project, ref.Google.Name)
+	case ref.AWS != nil:
+		return fmt.Sprintf("region %q, name %q", ref.AWS.Region, ref.AWS.Name)
+	case ref.File != nil:
+		return fmt.Sprintf("path %q", ref.File.Path)
+	case ref.Plugin != nil:
+		return fmt.Sprintf("store %q, name %q", ref.Plugin.Store, ref.Plugin.Name)
+	}
+
+	return ""
+}
+
+// missingSettings lists the required settings of the store of ref that
+// are not set, such as google.project.
+func (ref Secret) missingSettings() []string {
+	var missing []string
+
+	check := func(name, value string) {
+		if value == "" {
+			missing = append(missing, name)
+		}
+	}
+
+	switch {
+	case ref.Kubernetes != nil:
+		check("kubernetes.name", ref.Kubernetes.Name)
+		check("kubernetes.key", ref.Kubernetes.Key)
+	case ref.Google != nil:
+		check("google.project", ref.Google.Project)
+		check("google.name", ref.Google.Name)
+	case ref.AWS != nil:
+		check("aws.region", ref.AWS.Region)
+		check("aws.name", ref.AWS.Name)
+	case ref.File != nil:
+		check("file.path", ref.File.Path)
+	case ref.Plugin != nil:
+		check("plugin.store", ref.Plugin.Store)
+	}
+
+	return missing
 }
 
 // RemoteStore names the store of a secret that is not on this computer,
@@ -654,19 +714,23 @@ func (ref Secret) Store() string {
 
 // KubernetesSecret is a key of a Kubernetes secret.
 type KubernetesSecret struct {
-	// Name is the name of the Kubernetes secret.
-	Name string `yaml:"name" schema:"required,pattern=name"`
-	// Key is the key of the value in the secret.
-	Key string `yaml:"key" schema:"required,pattern=name"`
+	// Name is the name of the Kubernetes secret. Required, on the secret
+	// or in `secretDefaults`.
+	Name string `yaml:"name" schema:"pattern=name"`
+	// Key is the key of the value in the secret. Required, on the secret
+	// or in `secretDefaults`.
+	Key string `yaml:"key" schema:"pattern=name"`
 }
 
 // GoogleSecret is a secret of Google Secret Manager. Taito reads its
 // latest version.
 type GoogleSecret struct {
-	// Project is the Google Cloud project of the secret.
-	Project string `yaml:"project" schema:"required,pattern=name"`
-	// Name is the name of the secret.
-	Name string `yaml:"name" schema:"required,pattern=name"`
+	// Project is the Google Cloud project of the secret. Required, on the
+	// secret or in `secretDefaults`.
+	Project string `yaml:"project" schema:"pattern=name"`
+	// Name is the name of the secret. Required, on the secret or in
+	// `secretDefaults`.
+	Name string `yaml:"name" schema:"pattern=name"`
 }
 
 // The database dialects and PostgreSQL TLS modes. The enum lists of the
@@ -899,45 +963,94 @@ func (tls DatabaseTLS) validPaths() bool {
 	return true
 }
 
-func validateSecrets(secrets map[string]Secret) error {
-	return validateEach(secrets, "secret", []string{"secrets"}, Secret.validate)
+func validateSecrets(secrets map[string]Secret, defaults *SecretDefaults) error {
+	return validateEach(
+		secrets,
+		"secret",
+		[]string{"secrets"},
+		func(ref Secret, alias string) error {
+			return ref.validate(alias, defaults)
+		},
+	)
 }
 
-func (ref Secret) validate(alias string) error {
-	providers := 0
+func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
+	var stores []string
 
-	for _, set := range []bool{ref.Kubernetes != nil, ref.Google != nil, ref.AWS != nil, ref.File != nil, ref.Plugin != nil} {
+	for index, set := range []bool{ref.Kubernetes != nil, ref.Google != nil, ref.AWS != nil, ref.File != nil, ref.Plugin != nil} {
 		if set {
-			providers++
+			stores = append(stores, secretStores[index])
 		}
 	}
 
-	if providers != 1 {
-		return fmt.Errorf("secrets entry %q needs one provider", alias)
+	switch {
+	case len(stores) == 0 && (defaults == nil || defaults.Store == ""):
+		return fmt.Errorf(
+			"secrets entry %q needs a store: set one of kubernetes, google, aws, file and plugin, "+
+				"or secretDefaults.store",
+			alias,
+		)
+	case len(stores) == 0:
+		// checkSecretDefaults reports a store that is not known.
+		return nil
+	case len(stores) > 1:
+		return fmt.Errorf(
+			"secrets entry %q sets more than one store (%s); keep one",
+			alias,
+			strings.Join(stores, ", "),
+		)
+	}
+
+	// The settings that come from secretDefaults are fixed there.
+	hint := ""
+
+	if slices.ContainsFunc(ref.FromDefaults, func(taken string) bool {
+		return strings.HasPrefix(taken, stores[0]+".")
+	}) {
+		hint = fmt.Sprintf(" (with secretDefaults.%s: %s)", stores[0], ref.settings())
+	}
+
+	if missing := ref.missingSettings(); len(missing) > 0 {
+		return fmt.Errorf(
+			"secrets entry %q needs %s: set it on the secret or in secretDefaults.%s",
+			alias,
+			strings.Join(missing, " and "),
+			stores[0],
+		)
 	}
 
 	if file := ref.File; file != nil && !localPath(file.Path) {
 		return fmt.Errorf(
-			"secrets entry %q needs a file path inside the project, relative to its root",
+			"secrets entry %q needs a file path inside the project, relative to its root%s",
 			alias,
+			hint,
 		)
 	}
 
 	if kube := ref.Kubernetes; kube != nil && (!ValidName(kube.Name) || !ValidName(kube.Key)) {
-		return fmt.Errorf("secrets entry %q needs a valid Kubernetes secret name and key", alias)
+		return fmt.Errorf(
+			"secrets entry %q needs a valid Kubernetes secret name and key%s",
+			alias,
+			hint,
+		)
 	}
 
 	if google := ref.Google; google != nil &&
 		(!ValidName(google.Project) || !ValidName(google.Name)) {
-		return fmt.Errorf("secrets entry %q needs a valid Google project and secret name", alias)
+		return fmt.Errorf(
+			"secrets entry %q needs a valid Google project and secret name%s",
+			alias,
+			hint,
+		)
 	}
 
 	if aws := ref.AWS; aws != nil {
 		if !ValidName(aws.Region) || !awsSecretName.MatchString(aws.Name) ||
 			strings.HasSuffix(aws.Name, ".METHOD") {
 			return fmt.Errorf(
-				"secrets entry %q needs an AWS region and a secret name of letters, digits and /_.+=@-",
+				"secrets entry %q needs an AWS region and a secret name of letters, digits and /_.+=@-%s",
 				alias,
+				hint,
 			)
 		}
 
@@ -952,8 +1065,9 @@ func (ref Secret) validate(alias string) error {
 	if plugin := ref.Plugin; plugin != nil {
 		if !pluginStorePattern.MatchString(plugin.Store) {
 			return fmt.Errorf(
-				"secrets entry %q needs a plugin store name, STORE or PLUGIN/STORE",
+				"secrets entry %q needs a plugin store name, STORE or PLUGIN/STORE%s",
 				alias,
+				hint,
 			)
 		}
 

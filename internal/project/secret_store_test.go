@@ -9,14 +9,14 @@ func TestFileSecretValidation(t *testing.T) {
 	} {
 		ref := Secret{File: &FileSecret{Path: path}}
 
-		if err := ref.validate("a"); (err == nil) != valid {
+		if err := ref.validate("a", nil); (err == nil) != valid {
 			t.Errorf("%q: %v", path, err)
 		}
 	}
 
 	both := Secret{File: &FileSecret{Path: "a"}, Google: &GoogleSecret{Project: "p", Name: "n"}}
 
-	if err := both.validate("a"); err == nil {
+	if err := both.validate("a", nil); err == nil {
 		t.Error("two providers are valid")
 	}
 
@@ -29,14 +29,14 @@ func TestPluginSecretValidation(t *testing.T) {
 	for store, valid := range map[string]bool{"files": true, "fixture/files": true, "": false, "a/b/c": false, "Files": false, "-x": false} {
 		ref := Secret{Plugin: &PluginSecret{Store: store}}
 
-		if err := ref.validate("a"); (err == nil) != valid {
+		if err := ref.validate("a", nil); (err == nil) != valid {
 			t.Errorf("%q: %v", store, err)
 		}
 	}
 
 	ref := Secret{Plugin: &PluginSecret{Store: "files", Name: "two words"}}
 
-	if err := ref.validate("a"); err == nil {
+	if err := ref.validate("a", nil); err == nil {
 		t.Error("a name with whitespace is valid")
 	}
 

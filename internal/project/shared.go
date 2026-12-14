@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // MarkShared sets Inherited and SharedWith of the secrets and databases of
@@ -79,7 +81,7 @@ func (file File) MarkShared(config *Effective) {
 
 	for alias, ref := range config.Secrets {
 		key, complete := walk(overlay, []string{"secrets", alias})
-		ref.Inherited = !complete || key == nil
+		ref.Inherited = (!complete || key == nil) && !setsSecretDefaults(overlay, ref)
 		ref.SharedWith = strings.Join(secrets[alias], ", ")
 		config.Secrets[alias] = ref
 	}
@@ -90,6 +92,22 @@ func (file File) MarkShared(config *Effective) {
 		db.SharedWith = strings.Join(databases[alias], ", ")
 		config.Databases[alias] = db
 	}
+}
+
+// setsSecretDefaults tells whether overlay, the overrides of an
+// environment, sets a setting of secretDefaults that ref took, such as
+// secretDefaults.store or secretDefaults.google.project: then the
+// environment sets where the secret is itself.
+func setsSecretDefaults(overlay *yaml.Node, ref Secret) bool {
+	for _, taken := range ref.FromDefaults {
+		path := append([]string{"secretDefaults"}, strings.Split(taken, ".")...)
+
+		if key, complete := walk(overlay, path); complete && key != nil {
+			return true
+		}
+	}
+
+	return false
 }
 
 // secretLocation identifies where the value of ref is in the environment

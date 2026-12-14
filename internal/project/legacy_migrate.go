@@ -364,20 +364,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	// taito_environments, which environments that taito.yaml does not
 	// define, such as feature branches, are most like.
 	base := documents[reference]
-	root := &yaml.Node{Kind: yaml.MappingNode}
 	overrides := map[string]any{}
-
-	add := func(key string, value any) error {
-		var node yaml.Node
-
-		if err := node.Encode(value); err != nil {
-			return err
-		}
-
-		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, &node)
-
-		return nil
-	}
 
 	for index, name := range environments {
 		overrides[name] = difference(documents[index], base)
@@ -421,30 +408,28 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	sections["environments"] = overrides
 
-	var problems []error
+	data, err := renderSections(sections)
 
-	for _, key := range sectionsInOrder(slices.Collect(maps.Keys(sections))) {
-		problems = append(problems, add(key, sections[key]))
-	}
-
-	if err := errors.Join(problems...); err != nil {
+	if err != nil {
 		return Migration{}, nil, err
 	}
 
-	for _, environment := range mappingValues(mappingValue(root, "environments")) {
-		orderSections(environment)
-	}
-
-	commentProxies(root)
-	commentRemoteSections(root)
-
-	var data bytes.Buffer
-
-	encoder := yaml.NewEncoder(&data)
-	encoder.SetIndent(2)
-
-	if err := errors.Join(encoder.Encode(root), encoder.Close()); err != nil {
-		return Migration{}, nil, err
+	// The secrets of each environment that follow one pattern take their
+	// store settings from secretDefaults, when taito.yaml resolves them to
+	// the same stores.
+	if compact, reason := m.compactSecrets(
+		data,
+		sections,
+		environments[reference],
+	); compact != nil {
+		data = compact
+	} else if reason != "" {
+		m.note(
+			NoteReview,
+			"secretDefaults",
+			"not written, so every secret names its store: "+reason,
+			"",
+		)
 	}
 
 	if len(m.listed) == 0 {
@@ -477,7 +462,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	}
 
 	written := slices.Sorted(maps.Keys(patterns))
-	rejected, problem := m.verify(data.Bytes(), kept, samples, converted)
+	rejected, problem := m.verify(data, kept, samples, converted)
 
 	switch {
 	case len(rejected) > 0:
@@ -503,7 +488,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	// The drafts are comments, so the configuration that verify loaded is
 	// what the commands read.
-	document := SpaceSections(data.Bytes())
+	document := SpaceSections(data)
 
 	if scaffold != "" {
 		document = append(append(document, '\n'), scaffold...)
@@ -1938,6 +1923,56 @@ func (m *migrator) collect(environments []string) []MigrationNote {
 	})
 
 	return notes
+}
+
+// renderSections encodes sections, the top-level keys of a migrated
+// taito.yaml, in sectionOrder, with the comments of the migration.
+func renderSections(sections map[string]any) ([]byte, error) {
+	root := &yaml.Node{Kind: yaml.MappingNode}
+
+	for _, key := range sectionsInOrder(slices.Collect(maps.Keys(sections))) {
+		var node yaml.Node
+
+		if err := node.Encode(sections[key]); err != nil {
+			return nil, err
+		}
+
+		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, &node)
+	}
+
+	storeFirst(mappingValue(root, "secretDefaults"))
+
+	for _, environment := range mappingValues(mappingValue(root, "environments")) {
+		orderSections(environment)
+		storeFirst(mappingValue(environment, "secretDefaults"))
+	}
+
+	commentProxies(root)
+	commentRemoteSections(root)
+
+	var data bytes.Buffer
+
+	encoder := yaml.NewEncoder(&data)
+	encoder.SetIndent(2)
+
+	if err := errors.Join(encoder.Encode(root), encoder.Close()); err != nil {
+		return nil, err
+	}
+
+	return data.Bytes(), nil
+}
+
+// storeFirst moves the store key of mapping, a secretDefaults section, to
+// its top.
+func storeFirst(mapping *yaml.Node) {
+	if mapping == nil {
+		return
+	}
+
+	if index := keyIndex(mapping, "store"); index > 0 {
+		pair := slices.Clone(mapping.Content[index : index+2])
+		mapping.Content = slices.Concat(pair, slices.Delete(mapping.Content, index, index+2))
+	}
 }
 
 // sectionOrder is the order of the keys of a migrated taito.yaml and of its

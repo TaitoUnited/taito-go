@@ -303,41 +303,33 @@ func (app *App) explainConfig(config project.Effective) error {
 
 	for _, alias := range sortedKeys(config.Secrets) {
 		ref := config.Secrets[alias]
+		location := ""
 
 		switch {
 		case ref.Google != nil:
-			report.line(
-				"Secret",
-				fmt.Sprintf(
-					"%s (Google Secret Manager %s/%s)",
-					alias,
-					ref.Google.Project,
-					ref.Google.Name,
-				),
+			location = fmt.Sprintf(
+				"Google Secret Manager %s/%s",
+				ref.Google.Project,
+				ref.Google.Name,
 			)
 		case ref.Kubernetes != nil:
-			report.line(
-				"Secret",
-				fmt.Sprintf(
-					"%s (Kubernetes %s/%s)",
-					alias,
-					ref.Kubernetes.Name,
-					ref.Kubernetes.Key,
-				),
-			)
+			location = fmt.Sprintf("Kubernetes %s/%s", ref.Kubernetes.Name, ref.Kubernetes.Key)
 		case ref.AWS != nil:
-			report.line("Secret", fmt.Sprintf("%s (%s %s)", alias, ref.RemoteStore(), ref.AWS.Name))
+			location = fmt.Sprintf("%s %s", ref.RemoteStore(), ref.AWS.Name)
 		case ref.File != nil:
-			report.line("Secret", fmt.Sprintf("%s (file %s)", alias, ref.File.Path))
+			location = "file " + ref.File.Path
 		case ref.Plugin != nil:
+			location = fmt.Sprintf(
+				"plugin store %s, %s",
+				ref.Plugin.Store,
+				ref.Plugin.StoreName(alias),
+			)
+		}
+
+		if location != "" {
 			report.line(
 				"Secret",
-				fmt.Sprintf(
-					"%s (plugin store %s, %s)",
-					alias,
-					ref.Plugin.Store,
-					ref.Plugin.StoreName(alias),
-				),
+				fmt.Sprintf("%s (%s%s)", alias, location, secretDefaultsNote(ref)),
 			)
 		}
 	}
@@ -566,7 +558,12 @@ type explanation struct {
 	Layers  []project.Layer   `json:"layers"`
 	Origins map[string]string `json:"origins,omitempty"`
 	// Config holds the resolved sections with the field names of taito.yaml.
+	// Its secrets are resolved: each has the settings that it takes from
+	// secretDefaults, as if it set them itself.
 	Config map[string]any `json:"config"`
+	// SecretsFromDefaults lists, by secret, the settings that it took from
+	// secretDefaults, such as store and google.project.
+	SecretsFromDefaults map[string][]string `json:"secretsFromDefaults,omitempty"`
 	// LocalProxies are the addresses that the database commands connect to,
 	// by the alias of a database with a local proxy.
 	LocalProxies map[string]string `json:"localProxies,omitempty"`
@@ -591,6 +588,19 @@ type explainedTask struct {
 	Sources  []string `yaml:"sources,omitempty"`
 }
 
+// secretDefaultsNote tells which settings of ref came from secretDefaults,
+// for config explain.
+func secretDefaultsNote(ref project.Secret) string {
+	switch {
+	case len(ref.FromDefaults) == 0:
+		return ""
+	case slices.Contains(ref.FromDefaults, "store"):
+		return ", from secretDefaults"
+	default:
+		return ", " + strings.Join(ref.FromDefaults, " and ") + " from secretDefaults"
+	}
+}
+
 // explainConfigJSON prints the sections that explainConfig describes. The
 // plugins, legacy and zone sections are left out: their settings are free
 // form and may hold values that do not belong in a report.
@@ -602,18 +612,27 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 	}
 
 	sections := struct {
-		Compose     *project.Compose            `yaml:"compose,omitempty"`
-		CloudRun    *project.CloudRun           `yaml:"cloudRun,omitempty"`
-		Kubernetes  *project.Kubernetes         `yaml:"kubernetes,omitempty"`
-		Databases   map[string]project.Database `yaml:"databases,omitempty"`
-		Secrets     map[string]project.Secret   `yaml:"secrets,omitempty"`
-		Images      map[string]project.Image    `yaml:"images,omitempty"`
-		Deployments project.Deployments         `yaml:"deployments,omitempty"`
-		Tasks       map[string]explainedTask    `yaml:"tasks,omitempty"`
-		Links       map[string]project.Link     `yaml:"links,omitempty"`
-		Tools       *project.Tools              `yaml:"tools,omitempty"`
-	}{config.Compose, config.CloudRun, config.Kubernetes, config.Databases, config.Secrets, config.Images,
-		config.Deployments, tasks, config.Links, config.Tools}
+		Compose        *project.Compose            `yaml:"compose,omitempty"`
+		CloudRun       *project.CloudRun           `yaml:"cloudRun,omitempty"`
+		Kubernetes     *project.Kubernetes         `yaml:"kubernetes,omitempty"`
+		Databases      map[string]project.Database `yaml:"databases,omitempty"`
+		SecretDefaults *project.SecretDefaults     `yaml:"secretDefaults,omitempty"`
+		Secrets        map[string]project.Secret   `yaml:"secrets,omitempty"`
+		Images         map[string]project.Image    `yaml:"images,omitempty"`
+		Deployments    project.Deployments         `yaml:"deployments,omitempty"`
+		Tasks          map[string]explainedTask    `yaml:"tasks,omitempty"`
+		Links          map[string]project.Link     `yaml:"links,omitempty"`
+		Tools          *project.Tools              `yaml:"tools,omitempty"`
+	}{config.Compose, config.CloudRun, config.Kubernetes, config.Databases, config.SecretDefaults, config.Secrets,
+		config.Images, config.Deployments, tasks, config.Links, config.Tools}
+
+	fromDefaults := map[string][]string{}
+
+	for alias, ref := range config.Secrets {
+		if len(ref.FromDefaults) > 0 {
+			fromDefaults[alias] = ref.FromDefaults
+		}
+	}
 
 	// The configuration types carry the field names of taito.yaml as YAML
 	// tags, so the report goes through YAML to get them.
@@ -633,6 +652,10 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 		Layers:        config.Layers,
 		Origins:       config.Origins,
 		Config:        map[string]any{},
+	}
+
+	if len(fromDefaults) > 0 {
+		report.SecretsFromDefaults = fromDefaults
 	}
 
 	if err := yaml.Unmarshal(data, &report.Config); err != nil {

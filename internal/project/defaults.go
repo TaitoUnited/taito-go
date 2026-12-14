@@ -397,6 +397,12 @@ func ValidateDefaults(path string) error {
 		return src.report(err)
 	}
 
+	substituted, _, problems = applySecretDefaults(substituted)
+
+	if err := errors.Join(problems...); err != nil {
+		return src.report(err)
+	}
+
 	var data config
 
 	if err := substituted.Decode(&data); err != nil {
@@ -444,10 +450,22 @@ func (file File) checkLocalLayers(data, projectOnly config) error {
 			continue
 		}
 
+		// The setting of a defaults file that made the secret remote.
+		path := []string{"secrets", alias}
+
+		switch store := secretStoreOf(ref); {
+		case slices.Contains(ref.FromDefaults, "store") && file.layerSets("secretDefaults", "store"):
+			path = []string{"secretDefaults", "store"}
+		case slices.ContainsFunc(ref.FromDefaults, func(taken string) bool {
+			return strings.HasPrefix(taken, store+".")
+		}) && !file.layerSets(path...):
+			path = []string{"secretDefaults", store}
+		}
+
 		problems = append(
 			problems,
 			file.layerProblem(
-				[]string{"secrets", alias},
+				path,
 				fmt.Sprintf("secret %q of local is in %s", alias, ref.RemoteStore()),
 			),
 		)
@@ -483,6 +501,18 @@ func (file File) layerProblem(path []string, problem string) error {
 	return err
 }
 
+// layerSets tells whether a defaults or overrides file sets path.
+func (file File) layerSets(path ...string) bool {
+	for _, layer := range file.layers {
+		if key, complete := walk(file.layerNodes[layer.Path], path); layer.Kind != LayerProject &&
+			complete && key != nil {
+			return true
+		}
+	}
+
+	return false
+}
+
 // layerOf describes the defaults or overrides files that set path.
 func (file File) layerOf(path []string) string {
 	var names []string
@@ -516,11 +546,15 @@ func (file File) projectOnly(name string, chain []string) config {
 		node = merge(node, overlay)
 	}
 
+	node, from, _ := applySecretDefaults(node)
+
 	var data config
 
 	if err := node.Decode(&data); err != nil {
 		return config{}
 	}
+
+	data.markSecretDefaults(from)
 
 	return data
 }

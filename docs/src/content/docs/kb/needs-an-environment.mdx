@@ -153,7 +153,7 @@ secret in the same namespace, or database at the same address. It is that
 environment's, and a command run for `local` would read or change it:
 
 ```text
-taito-go: secret "registry-token" is stored in Google Secret Manager, which local inherits from the base settings like dev does; give it a file entry under environments.local.secrets, or set its store there, or pass --env dev to read it
+taito-go: secret "registry-token" is stored in Google Secret Manager, which local inherits from the base settings like dev does; give it a file entry under environments.local.secrets, or a store of its own in environments.local.secretDefaults, or pass --env dev to read it
 ```
 
 ```text
@@ -166,7 +166,7 @@ pattern, and asks for `--env` with a name that it matches, such as
 `--env pr-1`:
 
 ```text
-taito-go: secret "token" is stored in Google Secret Manager, which local inherits from the base settings like pr-* does; give it a file entry under environments.local.secrets, or set its store there, or pass --env with a name that pr-* matches to read it
+taito-go: secret "token" is stored in Google Secret Manager, which local inherits from the base settings like pr-* does; give it a file entry under environments.local.secrets, or a store of its own in environments.local.secretDefaults, or pass --env with a name that pr-* matches to read it
 ```
 
 This error is not a usage error; it exits with status 1, like the other

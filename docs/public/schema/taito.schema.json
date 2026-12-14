@@ -5,7 +5,7 @@
       "description": "AWSSecret is a secret of AWS Secrets Manager or a parameter of the SSM Parameter Store, which Taito reads and writes with the aws command-line tool. The value goes to aws on stdin, and a file value must be text.",
       "properties": {
         "name": {
-          "description": "The name of the secret, or of the parameter, such as `/shop/prod/api-key`.",
+          "description": "The name of the secret, or of the parameter, such as `/shop/prod/api-key`. Required, on the secret or in `secretDefaults`.",
           "type": "string"
         },
         "parameterStore": {
@@ -14,19 +14,15 @@
         },
         "profile": {
           "description": "The credential profile of the aws tool. It is left out when `AWS_ACCESS_KEY_ID` holds a key, such as in CI.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "region": {
-          "description": "The AWS region of the secret, such as `eu-west-1`.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "description": "The AWS region of the secret, such as `eu-west-1`. Required, on the secret or in `secretDefaults`.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
-      "required": [
-        "region",
-        "name"
-      ],
       "type": "object"
     },
     "AWSSecretOverlay": {
@@ -42,7 +38,7 @@
               "type": "null"
             }
           ],
-          "description": "The name of the secret, or of the parameter, such as `/shop/prod/api-key`."
+          "description": "The name of the secret, or of the parameter, such as `/shop/prod/api-key`. Required, on the secret or in `secretDefaults`."
         },
         "parameterStore": {
           "anyOf": [
@@ -58,7 +54,7 @@
         "profile": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -70,14 +66,14 @@
         "region": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The AWS region of the secret, such as `eu-west-1`."
+          "description": "The AWS region of the secret, such as `eu-west-1`. Required, on the secret or in `secretDefaults`."
         }
       },
       "type": "object"
@@ -88,17 +84,17 @@
       "properties": {
         "project": {
           "description": "The Google Cloud project of the services.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "region": {
           "description": "The region of the services.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "targets": {
           "additionalProperties": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "description": "Maps target names to Cloud Run service names. `taito-go cloud-run status` and `restart` without a target use every service.",
@@ -121,7 +117,7 @@
         "project": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -133,7 +129,7 @@
         "region": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -148,7 +144,7 @@
               "additionalProperties": {
                 "anyOf": [
                   {
-                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                     "type": "string"
                   },
                   {
@@ -176,22 +172,22 @@
       "properties": {
         "credentialsFile": {
           "description": "A service account key file, relative to the project root.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "instance": {
           "description": "The name of the Cloud SQL instance.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "project": {
           "description": "The Google Cloud project of the instance.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "region": {
           "description": "The region of the instance.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -209,7 +205,7 @@
         "credentialsFile": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -221,7 +217,7 @@
         "instance": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -233,7 +229,7 @@
         "project": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -245,7 +241,7 @@
         "region": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -264,24 +260,24 @@
         "files": {
           "description": "The Compose files, relative to the project root.",
           "items": {
-            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
         },
         "host": {
           "description": "The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito-go compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer.",
-          "pattern": "(?:^ssh://\\S+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^ssh://\\S+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "imageTagVariable": {
           "description": "The variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`.",
-          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "projectName": {
           "description": "The Compose project name.",
-          "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "registry": {
@@ -294,7 +290,7 @@
         },
         "targets": {
           "additionalProperties": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "description": "Maps target names to Compose service names. Other names are used as service names as is.",
@@ -314,7 +310,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                 "type": "string"
               },
               "type": "array"
@@ -328,7 +324,7 @@
         "host": {
           "anyOf": [
             {
-              "pattern": "(?:^ssh://\\S+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^ssh://\\S+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -340,7 +336,7 @@
         "imageTagVariable": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -352,7 +348,7 @@
         "projectName": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -389,7 +385,7 @@
               "additionalProperties": {
                 "anyOf": [
                   {
-                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                     "type": "string"
                   },
                   {
@@ -417,12 +413,12 @@
       "properties": {
         "passwordSecret": {
           "description": "The secret under `secrets` that holds the password or token. Taito reads it before the docker calls of a command and writes it, for them only, to a Docker configuration that it removes afterwards; it never appears in arguments, plans or logs.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "server": {
           "description": "The host of the registry, with its port if any, as the image names of the Compose files start with it, such as `registry.example.com` or `europe-north1-docker.pkg.dev`.",
-          "pattern": "(?:^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "username": {
@@ -444,7 +440,7 @@
         "passwordSecret": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -456,7 +452,7 @@
         "server": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -485,18 +481,18 @@
       "properties": {
         "directory": {
           "description": "An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700.",
-          "pattern": "(?:^/\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^/\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "group": {
           "description": "Lets a group of the server read the secrets, such as a group whose ID is that of the user that a container runs as: the files get mode 0640 and the directory mode 0750, both owned by the group. The SSH user must be a member of the group. Nobody else may read them.",
-          "pattern": "(?:^[a-zA-Z0-9_][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9_][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "names": {
           "description": "The secrets of `secrets` to copy.",
           "items": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array",
@@ -515,7 +511,7 @@
         "directory": {
           "anyOf": [
             {
-              "pattern": "(?:^/\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^/\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -527,7 +523,7 @@
         "group": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9_][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9_][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -540,7 +536,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                 "type": "string"
               },
               "type": "array",
@@ -577,7 +573,7 @@
         },
         "instance": {
           "description": "The database server of a zone.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "maintenanceDatabase": {
@@ -586,7 +582,7 @@
         },
         "masterPasswordEnv": {
           "description": "Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password.",
-          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "masterPasswordHint": {
@@ -599,12 +595,12 @@
         },
         "masterUser": {
           "description": "The administrator of the database server. `taito-go database create` creates the users of `roles` as this user, and otherwise as the user of the database commands.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "migrationsDirectory": {
           "description": "The Sqitch project of the `taito-go database migrate` commands, relative to the project root.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "mysqlTLS": {
@@ -617,7 +613,7 @@
         },
         "passwordEnv": {
           "description": "Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito-go database create` as the manager, uses the password setting of that user's role in `roles`, or without one leaves the password out, and the client asks for it.",
-          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "passwordSecret": {
@@ -640,7 +636,7 @@
         },
         "realHost": {
           "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "realPort": {
@@ -659,12 +655,12 @@
         },
         "user": {
           "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "userSuffix": {
           "description": "Appended to the names of the database users.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -719,7 +715,7 @@
         "instance": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -742,7 +738,7 @@
         "masterPasswordEnv": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -776,7 +772,7 @@
         "masterUser": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -788,7 +784,7 @@
         "migrationsDirectory": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -822,7 +818,7 @@
         "passwordEnv": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -880,7 +876,7 @@
         "realHost": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -927,7 +923,7 @@
         "user": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -939,7 +935,7 @@
         "userSuffix": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1031,7 +1027,7 @@
       "properties": {
         "connectPasswordEnv": {
           "description": "Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`.",
-          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "connectPasswordSecret": {
@@ -1040,7 +1036,7 @@
         },
         "passwordEnv": {
           "description": "Names the environment variable that holds the password that `taito-go database create` gives the user.",
-          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "passwordSecret": {
@@ -1049,17 +1045,17 @@
         },
         "secret": {
           "description": "Names the secret of the password in the secrets of Taito CLI 1.x.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "suffix": {
           "description": "Appended to the name of the user.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "user": {
           "description": "The name of the user.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -1072,7 +1068,7 @@
         "connectPasswordEnv": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1095,7 +1091,7 @@
         "passwordEnv": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1118,7 +1114,7 @@
         "secret": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1130,7 +1126,7 @@
         "suffix": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1142,7 +1138,7 @@
         "user": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1308,17 +1304,17 @@
       "properties": {
         "ca": {
           "description": "The certificate authority that signed the server certificate.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "certificate": {
           "description": "The client certificate. It needs `key`.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "key": {
           "description": "The private key of the client certificate. It needs `certificate`.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -1331,7 +1327,7 @@
         "ca": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1343,7 +1339,7 @@
         "certificate": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1355,7 +1351,7 @@
         "key": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1415,7 +1411,7 @@
         "services": {
           "description": "Limits a `compose: up` step to these services, by target name of `compose.targets` or service name.",
           "items": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array",
@@ -1755,6 +1751,17 @@
             "null"
           ]
         },
+        "secretDefaults": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecretDefaultsOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Gives the store of the secrets that set none, and the settings that the secrets of a store share, with templates that name each secret, so that a secret needs only its name under secrets."
+        },
         "secrets": {
           "anyOf": [
             {
@@ -1837,14 +1844,11 @@
       "description": "FileSecret is a file that holds the value of a secret, exactly as stored: `taito-go secret write` adds no newline.",
       "properties": {
         "path": {
-          "description": "The file, relative to the project root, such as `secrets/local/shop-local-api-key.secret`. It must stay inside the project. Taito creates the file with mode 0600, and its directory with mode 0700.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "description": "The file, relative to the project root, such as `secrets/local/api-key`. It must stay inside the project. Taito creates the file with mode 0600, and its directory with mode 0700. Required, on the secret or in `secretDefaults`.",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
-      "required": [
-        "path"
-      ],
       "type": "object"
     },
     "FileSecretOverlay": {
@@ -1854,14 +1858,14 @@
         "path": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The file, relative to the project root, such as `secrets/local/shop-local-api-key.secret`. It must stay inside the project. Taito creates the file with mode 0600, and its directory with mode 0700."
+          "description": "The file, relative to the project root, such as `secrets/local/api-key`. It must stay inside the project. Taito creates the file with mode 0600, and its directory with mode 0700. Required, on the secret or in `secretDefaults`."
         }
       },
       "type": "object"
@@ -1871,20 +1875,16 @@
       "description": "GoogleSecret is a secret of Google Secret Manager. Taito reads its latest version.",
       "properties": {
         "name": {
-          "description": "The name of the secret.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "description": "The name of the secret. Required, on the secret or in `secretDefaults`.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "project": {
-          "description": "The Google Cloud project of the secret.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "description": "The Google Cloud project of the secret. Required, on the secret or in `secretDefaults`.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
-      "required": [
-        "project",
-        "name"
-      ],
       "type": "object"
     },
     "GoogleSecretOverlay": {
@@ -1894,26 +1894,26 @@
         "name": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The name of the secret."
+          "description": "The name of the secret. Required, on the secret or in `secretDefaults`."
         },
         "project": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The Google Cloud project of the secret."
+          "description": "The Google Cloud project of the secret. Required, on the secret or in `secretDefaults`."
         }
       },
       "type": "object"
@@ -1924,7 +1924,7 @@
       "properties": {
         "chart": {
           "description": "The chart directory, relative to the project root.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "forceConflicts": {
@@ -1933,7 +1933,7 @@
         },
         "imageTagValue": {
           "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "install": {
@@ -1943,7 +1943,7 @@
         "name": {
           "description": "The release name.",
           "maxLength": 53,
-          "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "skipCRDs": {
@@ -1953,7 +1953,7 @@
         "values": {
           "description": "Values files, relative to the project root, in the order Helm reads them.",
           "items": {
-            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
@@ -1976,7 +1976,7 @@
         "chart": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -1999,7 +1999,7 @@
         "imageTagValue": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2023,7 +2023,7 @@
           "anyOf": [
             {
               "maxLength": 53,
-              "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2047,7 +2047,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                 "type": "string"
               },
               "type": "array"
@@ -2078,22 +2078,22 @@
       "properties": {
         "bakeFile": {
           "description": "The Docker Bake file, relative to the project root.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "bakeTarget": {
           "description": "The target of the Bake file to build. It is required with `bakeFile`.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "builder": {
           "description": "The Buildx builder to build with.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "imageTagVariable": {
           "description": "The variable of the Bake file that gets the `--image-tag` of `taito-go image bake`, such as `TAG`. Docker Bake sets a variable from the environment variable of the same name only when the file declares it, so the Bake file must declare it, as in `variable \"TAG\" {}`.",
-          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "promote": {
@@ -2110,7 +2110,7 @@
         "bakeFile": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2122,7 +2122,7 @@
         "bakeTarget": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2134,7 +2134,7 @@
         "builder": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2146,7 +2146,7 @@
         "imageTagVariable": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2175,12 +2175,12 @@
       "properties": {
         "from": {
           "description": "The image reference to copy.",
-          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "to": {
           "description": "The image reference to copy to. It must differ from `from`.",
-          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -2197,7 +2197,7 @@
         "from": {
           "anyOf": [
             {
-              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2209,7 +2209,7 @@
         "to": {
           "anyOf": [
             {
-              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2232,7 +2232,7 @@
         "namespace": {
           "description": "The Kubernetes namespace of the project.",
           "maxLength": 63,
-          "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "selector": {
@@ -2275,7 +2275,7 @@
           "anyOf": [
             {
               "maxLength": 63,
-              "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-z0-9]([-a-z0-9]*[a-z0-9])?$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2334,7 +2334,7 @@
         },
         "target": {
           "description": "Names a target of `kubernetes.targets` whose pod runs the database.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -2364,7 +2364,7 @@
         "target": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2381,20 +2381,16 @@
       "description": "KubernetesSecret is a key of a Kubernetes secret.",
       "properties": {
         "key": {
-          "description": "The key of the value in the secret.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "description": "The key of the value in the secret. Required, on the secret or in `secretDefaults`.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "name": {
-          "description": "The name of the Kubernetes secret.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "description": "The name of the Kubernetes secret. Required, on the secret or in `secretDefaults`.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
-      "required": [
-        "name",
-        "key"
-      ],
       "type": "object"
     },
     "KubernetesSecretOverlay": {
@@ -2404,26 +2400,26 @@
         "key": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The key of the value in the secret."
+          "description": "The key of the value in the secret. Required, on the secret or in `secretDefaults`."
         },
         "name": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The name of the Kubernetes secret."
+          "description": "The name of the Kubernetes secret. Required, on the secret or in `secretDefaults`."
         }
       },
       "type": "object"
@@ -2434,12 +2430,12 @@
       "properties": {
         "container": {
           "description": "The container of the pod that commands run in.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "controller": {
           "description": "The controller of the pods, which `taito-go kubernetes show`, `edit`, `scale` and `wait` address.",
-          "pattern": "(?:^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "selector": {
@@ -2459,7 +2455,7 @@
         "container": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2471,7 +2467,7 @@
         "controller": {
           "anyOf": [
             {
-              "pattern": "(?:^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2500,7 +2496,7 @@
       "properties": {
         "environment": {
           "description": "Taito_env of the Bash runtime when it differs from the name of the environment, such as `dev` for PR environments that share the resources of dev, as 1.x projects set up in taito-config.sh. taito_target_env stays the name given with --env.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "organization": {
@@ -2510,14 +2506,14 @@
         "plugins": {
           "description": "Lists the Bash plugins of the project in the order that they run, such as `docker` or `gcp-db:-local`.",
           "items": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
         },
         "project": {
           "description": "The project name, taito_project of the Bash runtime.",
-          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "variables": {
@@ -2540,7 +2536,7 @@
         "environment": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2564,7 +2560,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_./~#@:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                 "type": "string"
               },
               "type": "array"
@@ -2578,7 +2574,7 @@
         "project": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2632,7 +2628,7 @@
         },
         "label": {
           "description": "Names the link in the output of the link commands of the Taito CLI 1.x compatibility runtime instead of its name. The Go commands do not use it.",
-          "pattern": "(?:^[^\\s*=#]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[^\\s*=#]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "url": {
@@ -2641,7 +2637,7 @@
               "format": "uri"
             },
             {
-              "pattern": "\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}"
+              "pattern": "\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}"
             }
           ],
           "description": "An absolute HTTP or HTTPS URL without user information.",
@@ -2686,7 +2682,7 @@
         "label": {
           "anyOf": [
             {
-              "pattern": "(?:^[^\\s*=#]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[^\\s*=#]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2703,7 +2699,7 @@
                   "format": "uri"
                 },
                 {
-                  "pattern": "\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}"
+                  "pattern": "\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}"
                 }
               ],
               "type": "string"
@@ -2761,7 +2757,7 @@
             "environments": {
               "description": "Limits the plugin to these environments, which environments defines; local, the environment of a command without `--env`, needs no entry there. A pattern of environments, such as `pr-*`, stands for the environments that it matches.",
               "items": {
-                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$|^[a-zA-Z0-9][a-zA-Z0-9._-]*[-._]\\*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$|^[a-zA-Z0-9][a-zA-Z0-9._-]*[-._]\\*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                 "type": "string"
               },
               "type": "array"
@@ -2797,18 +2793,15 @@
         },
         "name": {
           "description": "The name of the secret in the store.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "store": {
-          "description": "The name of the store in `providers.secretStore` of a plugin that applies to the environment, or `PLUGIN/STORE` when several plugins have a store of that name.",
-          "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "description": "The name of the store in `providers.secretStore` of a plugin that applies to the environment, or `PLUGIN/STORE` when several plugins have a store of that name. Required, on the secret or in `secretDefaults`.",
+          "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
-      "required": [
-        "store"
-      ],
       "type": "object"
     },
     "PluginSecretOverlay": {
@@ -2829,7 +2822,7 @@
         "name": {
           "anyOf": [
             {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2841,14 +2834,14 @@
         "store": {
           "anyOf": [
             {
-              "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([a-z0-9][a-z0-9_-]*/)?[a-z0-9][a-z0-9_-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The name of the store in `providers.secretStore` of a plugin that applies to the environment, or `PLUGIN/STORE` when several plugins have a store of that name."
+          "description": "The name of the store in `providers.secretStore` of a plugin that applies to the environment, or `PLUGIN/STORE` when several plugins have a store of that name. Required, on the secret or in `secretDefaults`."
         }
       },
       "type": "object"
@@ -2859,17 +2852,17 @@
       "properties": {
         "ca": {
           "description": "The certificate authority that signed the server certificate.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "certificate": {
           "description": "The client certificate. It needs `key`.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "key": {
           "description": "The private key of the client certificate. It needs `certificate`.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "mode": {
@@ -2897,7 +2890,7 @@
         "ca": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2909,7 +2902,7 @@
         "certificate": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2921,7 +2914,7 @@
         "key": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -2964,7 +2957,7 @@
         },
         "server": {
           "description": "The SSH server, as `[USER@]HOST`: a host name, an address or a `Host` of your SSH config, which also sets the SSH port, key and jump hosts.",
-          "pattern": "(?:^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -2993,7 +2986,7 @@
         "server": {
           "anyOf": [
             {
-              "pattern": "(?:^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([A-Za-z0-9._][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._:-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -3007,7 +3000,7 @@
     },
     "Secret": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
+      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set at most one store: a secret that sets none is stored in `secretDefaults.store`, and the settings of its store that it does not set come from `secretDefaults`, so `{}` is a whole entry. The store settings may name the secret with `${secret.name}`, `${secret.group}` and `${secret.property}`. Google, Kubernetes, AWS and plugin stores are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
         "aws": {
           "$ref": "#/$defs/AWSSecret",
@@ -3032,6 +3025,124 @@
         "plugin": {
           "$ref": "#/$defs/PluginSecret",
           "description": "Stores the value in a secret store that a plugin of `plugins` provides with `providers.secretStore` in its manifest, such as a company vault."
+        }
+      },
+      "type": "object"
+    },
+    "SecretDefaults": {
+      "additionalProperties": false,
+      "description": "SecretDefaults gives the store of the secrets that name none, and the settings that the secrets of each store share. A secret that sets none of `kubernetes`, `google`, `aws`, `file` and `plugin` is stored in `store` with the settings of that store here, as if it set them itself; a secret that sets a store takes the settings of that store here that it does not set. The settings may name the secret with `${secret.name}`, `${secret.group}` and `${secret.property}`.",
+      "properties": {
+        "aws": {
+          "$ref": "#/$defs/AWSSecret",
+          "description": "Holds the settings that the secrets in AWS Secrets Manager or the SSM Parameter Store share, such as `region`, `profile` and `name: /my-project/dev/${secret.name}`."
+        },
+        "file": {
+          "$ref": "#/$defs/FileSecret",
+          "description": "Holds the settings that the secrets in files share, such as `path: secrets/local/${secret.name}`."
+        },
+        "google": {
+          "$ref": "#/$defs/GoogleSecret",
+          "description": "Holds the settings that the secrets in Google Secret Manager share, such as `project: my-project-dev` and `name: my-project-dev-${secret.name}`."
+        },
+        "kubernetes": {
+          "$ref": "#/$defs/KubernetesSecret",
+          "description": "Holds the settings that the secrets in Kubernetes secrets share, such as `name: ${project.name}-${env.name}-${secret.group}` and `key: ${secret.property}`."
+        },
+        "plugin": {
+          "$ref": "#/$defs/PluginSecret",
+          "description": "Holds the settings that the secrets in the store of a plugin share, such as `store` and `location`."
+        },
+        "store": {
+          "description": "The store of the secrets that set none themselves: `kubernetes`, `google`, `aws`, `file` or `plugin`. Its settings must be set here too.",
+          "enum": [
+            "kubernetes",
+            "google",
+            "aws",
+            "file",
+            "plugin"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SecretDefaultsOverlay": {
+      "additionalProperties": false,
+      "description": "SecretDefaults gives the store of the secrets that name none, and the settings that the secrets of each store share. A secret that sets none of `kubernetes`, `google`, `aws`, `file` and `plugin` is stored in `store` with the settings of that store here, as if it set them itself; a secret that sets a store takes the settings of that store here that it does not set. The settings may name the secret with `${secret.name}`, `${secret.group}` and `${secret.property}`.",
+      "properties": {
+        "aws": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AWSSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Holds the settings that the secrets in AWS Secrets Manager or the SSM Parameter Store share, such as `region`, `profile` and `name: /my-project/dev/${secret.name}`."
+        },
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Holds the settings that the secrets in files share, such as `path: secrets/local/${secret.name}`."
+        },
+        "google": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoogleSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Holds the settings that the secrets in Google Secret Manager share, such as `project: my-project-dev` and `name: my-project-dev-${secret.name}`."
+        },
+        "kubernetes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KubernetesSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Holds the settings that the secrets in Kubernetes secrets share, such as `name: ${project.name}-${env.name}-${secret.group}` and `key: ${secret.property}`."
+        },
+        "plugin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PluginSecretOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Holds the settings that the secrets in the store of a plugin share, such as `store` and `location`."
+        },
+        "store": {
+          "anyOf": [
+            {
+              "enum": [
+                "kubernetes",
+                "google",
+                "aws",
+                "file",
+                "plugin"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The store of the secrets that set none themselves: `kubernetes`, `google`, `aws`, `file` or `plugin`. Its settings must be set here too."
         }
       },
       "type": "object"
@@ -3101,7 +3212,7 @@
     },
     "SecretOverlay": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
+      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set at most one store: a secret that sets none is stored in `secretDefaults.store`, and the settings of its store that it does not set come from `secretDefaults`, so `{}` is a whole entry. The store settings may name the secret with `${secret.name}`, `${secret.group}` and `${secret.property}`. Google, Kubernetes, AWS and plugin stores are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
         "aws": {
           "anyOf": [
@@ -3190,13 +3301,13 @@
         },
         "image": {
           "description": "Runs the task with docker run in a container of this image, with the project mounted at /project, instead of on the host.",
-          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "secretEnv": {
           "description": "Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them.",
           "items": {
-            "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array",
@@ -3204,7 +3315,7 @@
         },
         "secretRefs": {
           "additionalProperties": {
-            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "description": "Maps environment variables of the task to names of secrets, whose values Taito reads from their store when the task runs.",
@@ -3256,7 +3367,7 @@
         "image": {
           "anyOf": [
             {
-              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -3269,7 +3380,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                 "type": "string"
               },
               "type": "array",
@@ -3287,7 +3398,7 @@
               "additionalProperties": {
                 "anyOf": [
                   {
-                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                     "type": "string"
                   },
                   {
@@ -3334,7 +3445,7 @@
         "backendConfigs": {
           "description": "Backend configuration files, relative to the project root, passed to `terraform init` as `-backend-config`. Paths inside a file, such as the `path` of the local backend, are relative to the module directory, where Terraform runs. A file that exists only relative to the module `directory`, as earlier versions read it, is still used, with a deprecation note.",
           "items": {
-            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+            "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
             "type": "string"
           },
           "type": "array"
@@ -3348,12 +3459,12 @@
         },
         "directory": {
           "description": "The module, relative to the project root.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "imageTagVariable": {
           "description": "The Terraform variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands.",
-          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "importState": {
@@ -3376,7 +3487,7 @@
         },
         "state": {
           "description": "A local state file, relative to the project root. When the module declares `backend \"local\"`, Taito passes it to `terraform init` as the `path` of that backend; otherwise as `-state` to each command, which Terraform has deprecated (add `backend \"local\" {}` to the module). Remote backends ignore it. A path that exists only relative to the module `directory`, as earlier versions read it, is still used, with a deprecation note.",
-          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
       },
@@ -3407,7 +3518,7 @@
           "anyOf": [
             {
               "items": {
-                "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+                "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
                 "type": "string"
               },
               "type": "array"
@@ -3435,7 +3546,7 @@
         "directory": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -3447,7 +3558,7 @@
         "imageTagVariable": {
           "anyOf": [
             {
-              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -3498,7 +3609,7 @@
         "state": {
           "anyOf": [
             {
-              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -3516,7 +3627,7 @@
       "properties": {
         "image": {
           "description": "The tools image that Taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-1.0.0`: `variant` below, or the one that Taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is.",
-          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "variant": {
@@ -3563,7 +3674,7 @@
         "image": {
           "anyOf": [
             {
-              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+              "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {
@@ -3640,7 +3751,7 @@
         },
         "name": {
           "description": "Identifies the zone, for example the Google Cloud project ID.",
-          "pattern": "(?:^[a-z][a-z0-9-]{0,62}$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+          "pattern": "(?:^[a-z][a-z0-9-]{0,62}$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "provider": {
@@ -3753,7 +3864,7 @@
     },
     "name": {
       "description": "The name of the project, such as `shop`. Settings can use it as `${project.name}`, which lets the organization defaults name resources after the project, and tasks get it in TAITO_PROJECT.",
-      "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
+      "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
       "type": "string"
     },
     "plugins": {
@@ -3762,6 +3873,10 @@
         "$ref": "#/$defs/PluginEntry"
       },
       "type": "array"
+    },
+    "secretDefaults": {
+      "$ref": "#/$defs/SecretDefaults",
+      "description": "Gives the store of the secrets that set none, and the settings that the secrets of a store share, with templates that name each secret, so that a secret needs only its name under secrets."
     },
     "secrets": {
       "additionalProperties": {

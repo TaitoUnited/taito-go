@@ -106,8 +106,9 @@ cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-proj
   grep -Fq 'only the sourced configuration reads them (default_ 2)' "${sandbox}/migrate-report"
   grep -Fxq '  - scripts/extension/audit/taito-plugin.yaml' taito.yaml
   grep -Fq 'taito_default_password: secret1234' taito.yaml
-  # local reads the secret files of 1.x without --env.
-  grep -Fq 'path: secrets/local/orders-local-session.secret' taito.yaml
+  # local reads the secret files of 1.x without --env, through the
+  # template of secretDefaults.
+  grep -Fq 'path: secrets/local/orders-local-${secret.name}' taito.yaml
   planned=$("${sandbox}/taito-go" secret read --plan session.secret)
   grep -Fq "secrets/local/orders-local-session.secret" <<<"${planned}"
   # local turns off the remote sections that phase 3 adds to the base.

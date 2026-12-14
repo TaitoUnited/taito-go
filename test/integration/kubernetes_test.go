@@ -224,7 +224,8 @@ tasks:
 		var results struct {
 			Steps []struct {
 				Helm, Action string
-				Result       struct {
+
+				Result struct {
 					Name, Namespace string
 					Version         int
 					Info            struct{ Status string }

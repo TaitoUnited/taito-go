@@ -79,9 +79,11 @@ deployments:
 
 		var results struct {
 			Workflow string
-			Steps    []struct {
+
+			Steps []struct {
 				Terraform, Action string
-				Result            map[string]struct {
+
+				Result map[string]struct {
 					Sensitive bool
 					Value     *string
 				}

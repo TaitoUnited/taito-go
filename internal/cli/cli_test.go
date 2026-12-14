@@ -670,11 +670,13 @@ func TestJSONOutputOfProjectCommands(t *testing.T) {
 		var report struct {
 			Environment string
 			Directory   string
-			Config      struct {
+
+			Config struct {
 				Kubernetes struct {
 					Context string
 					Targets map[string]struct{ Selector, Controller string }
 				}
+
 				Tasks map[string]struct {
 					Command []string
 					Sources []string
@@ -1437,7 +1439,8 @@ func TestComposePlanHidesLegacyVariables(t *testing.T) {
 
 	var plan struct {
 		InheritedVariables []string `json:"inheritedVariables"`
-		Steps              []struct {
+
+		Steps []struct {
 			Environment []string `json:"environment"`
 		} `json:"steps"`
 	}

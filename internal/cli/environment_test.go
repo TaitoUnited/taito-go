@@ -181,7 +181,8 @@ func TestEnvironmentInfoPrintsOneJSONDocument(t *testing.T) {
 
 	var results struct {
 		Workflow string
-		Steps    []struct {
+
+		Steps []struct {
 			Terraform, Helm, Action string
 			Result                  map[string]json.RawMessage
 		}

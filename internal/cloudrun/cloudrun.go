@@ -53,22 +53,26 @@ func (client Client) Run(ctx context.Context, operation string, services []strin
 }
 
 type cloudRunService struct {
-	Metadata cloudRunMetadata `json:"metadata"`
-	Spec     struct {
-		Template struct {
-			Spec struct {
-				Containers []cloudRunContainer `json:"containers"`
-			} `json:"spec"`
-		} `json:"template"`
-		Traffic []cloudRunTraffic `json:"traffic"`
-	} `json:"spec"`
-	Status struct {
-		Conditions                []cloudRunCondition `json:"conditions"`
-		LatestReadyRevisionName   string              `json:"latestReadyRevisionName"`
-		LatestCreatedRevisionName string              `json:"latestCreatedRevisionName"`
-		ObservedGeneration        *int64              `json:"observedGeneration"`
-		Traffic                   []cloudRunTraffic   `json:"traffic"`
-	} `json:"status"`
+	Metadata cloudRunMetadata      `json:"metadata"`
+	Spec     cloudRunServiceSpec   `json:"spec"`
+	Status   cloudRunServiceStatus `json:"status"`
+}
+
+type cloudRunServiceSpec struct {
+	Template cloudRunRevisionTemplate `json:"template"`
+	Traffic  []cloudRunTraffic        `json:"traffic"`
+}
+
+type cloudRunRevisionTemplate struct {
+	Spec cloudRunRevisionSpec `json:"spec"`
+}
+
+type cloudRunServiceStatus struct {
+	Conditions                []cloudRunCondition `json:"conditions"`
+	LatestReadyRevisionName   string              `json:"latestReadyRevisionName"`
+	LatestCreatedRevisionName string              `json:"latestCreatedRevisionName"`
+	ObservedGeneration        *int64              `json:"observedGeneration"`
+	Traffic                   []cloudRunTraffic   `json:"traffic"`
 }
 
 // command returns a gcloud command in the project and region. Options of

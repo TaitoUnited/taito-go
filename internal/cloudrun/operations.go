@@ -55,14 +55,18 @@ type cloudRunContainer struct {
 }
 
 type cloudRunRevision struct {
-	Metadata cloudRunMetadata `json:"metadata"`
-	Spec     struct {
-		Containers []cloudRunContainer `json:"containers"`
-	} `json:"spec"`
-	Status struct {
-		Conditions  []cloudRunCondition `json:"conditions"`
-		ImageDigest string              `json:"imageDigest"`
-	} `json:"status"`
+	Metadata cloudRunMetadata       `json:"metadata"`
+	Spec     cloudRunRevisionSpec   `json:"spec"`
+	Status   cloudRunRevisionStatus `json:"status"`
+}
+
+type cloudRunRevisionSpec struct {
+	Containers []cloudRunContainer `json:"containers"`
+}
+
+type cloudRunRevisionStatus struct {
+	Conditions  []cloudRunCondition `json:"conditions"`
+	ImageDigest string              `json:"imageDigest"`
 }
 
 // cloudRunSnapshot is what a concurrent deployment changes: the spec,

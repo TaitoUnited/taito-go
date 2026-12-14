@@ -30,34 +30,48 @@ type Target struct {
 }
 
 type kubePod struct {
-	Metadata struct {
-		Name      string `json:"name"`
-		Namespace string `json:"namespace"`
-		// DeletionTimestamp is set while the pod is being deleted. Its
-		// phase stays Running until its containers have stopped.
-		DeletionTimestamp string `json:"deletionTimestamp"`
-	} `json:"metadata"`
-	Spec struct {
-		Containers []struct {
-			Name  string `json:"name"`
-			Image string `json:"image"`
-		} `json:"containers"`
-	} `json:"spec"`
-	Status struct {
-		Phase      string `json:"phase"`
-		Conditions []struct {
-			Type   string `json:"type"`
-			Status string `json:"status"`
-			Reason string `json:"reason"`
-		} `json:"conditions"`
-		Containers []struct {
-			State struct {
-				Waiting *struct {
-					Reason string `json:"reason"`
-				} `json:"waiting"`
-			} `json:"state"`
-		} `json:"containerStatuses"`
-	} `json:"status"`
+	Metadata kubePodMetadata `json:"metadata"`
+	Spec     kubePodSpec     `json:"spec"`
+	Status   kubePodStatus   `json:"status"`
+}
+
+type kubePodMetadata struct {
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	// DeletionTimestamp is set while the pod is being deleted. Its
+	// phase stays Running until its containers have stopped.
+	DeletionTimestamp string `json:"deletionTimestamp"`
+}
+
+type kubePodSpec struct {
+	Containers []kubePodContainer `json:"containers"`
+}
+
+type kubePodContainer struct {
+	Name  string `json:"name"`
+	Image string `json:"image"`
+}
+
+type kubePodStatus struct {
+	Phase      string                `json:"phase"`
+	Conditions []kubePodCondition    `json:"conditions"`
+	Containers []kubeContainerStatus `json:"containerStatuses"`
+}
+
+type kubePodCondition struct {
+	Type   string `json:"type"`
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+}
+
+type kubeContainerStatus struct {
+	State kubeContainerState `json:"state"`
+}
+
+type kubeContainerState struct {
+	Waiting *struct {
+		Reason string `json:"reason"`
+	} `json:"waiting"`
 }
 
 type Operation struct {

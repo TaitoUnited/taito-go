@@ -1,0 +1,180 @@
+---
+title: Variables
+description: Give the files of a project, such as Compose files, Terraform modules and Helm values, the values that taito.yaml has no setting for.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A variable is a named value of the project, such as a domain name, a cloud
+region or a feature switch, that the files of the project read. You define
+variables once in `taito.yaml`, per environment, and Taito gives them to
+Docker Compose, tasks, plugins, Terraform modules and Helm values files.
+
+Most of what Taito needs has a typed setting: `databases`, `kubernetes`,
+`secrets`. A project also has values that only its own files read, and that
+differ between environments. Without one place for them, the same domain name
+ends up in a `.env` file, a `.tfvars` file and a values file.
+
+## An example
+
+The `variables` section maps a name to a value, and environments override it
+like any other section:
+
+```yaml title="taito.yaml" {4-7,15-17}
+version: 1
+name: shop
+
+variables:
+  DOMAIN: localhost:8080
+  PUBLIC_URL: http://${var.DOMAIN}
+  REPLICAS: 1
+
+links:
+  app:
+    url: ${var.PUBLIC_URL}
+
+environments:
+  dev:
+    variables:
+      DOMAIN: dev.shop.example.com
+      PUBLIC_URL: https://${var.DOMAIN}
+  prod:
+    variables:
+      DOMAIN: shop.example.com
+      PUBLIC_URL: https://${var.DOMAIN}
+      REPLICAS: 3
+```
+
+The Compose file of the project reads the variables by name:
+
+```yaml title="docker-compose.yaml"
+services:
+  web:
+    build: ./web
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL}
+      APP_ENV: ${TAITO_ENV}
+```
+
+`taito-go config explain --env dev` prints each variable of an environment
+with the place that set it:
+
+```text
+Variable             DOMAIN = dev.shop.example.com (environments.dev.variables)
+Variable             PUBLIC_URL = https://dev.shop.example.com (environments.dev.variables)
+Variable             REPLICAS = 1 (variables)
+```
+
+## Names and values
+
+- **Names** have letters, digits and `_`, and do not start with a digit.
+  Lower-case names work, but a name cannot start with `TAITO_` in any case,
+  and cannot be a variable that the tools read themselves: `PATH`, `HOME`,
+  `KUBECONFIG`, or a name that starts with `COMPOSE_`, `DOCKER_`, `TF_`,
+  `HELM_`, `BUILDKIT_` or `BUILDX_`.
+- **Values** are strings, numbers or booleans. The consumers get them as
+  text, as written: `5432`, `true`. A list or a mapping for a Terraform
+  module goes in the `variables` of the module instead.
+- **Environments** override single variables. `environments.NAME`, patterns
+  such as `pr-*`, `extends`, organization and user defaults and
+  `taito.user.yaml` merge as for every section, and `null` removes a
+  variable.
+
+<Aside type="caution">
+  Variables are committed, passed to tools and printed by `config explain`.
+  Keep credentials under [`secrets`](/concepts/secrets/).
+  `taito-go config validate` warns about a variable whose name or value looks
+  like a credential.
+</Aside>
+
+## References in taito.yaml
+
+String settings of `taito.yaml` read a variable as `${var.NAME}`, next to
+`${env.name}`, `${env.suffix}` and `${project.name}`. A variable can read
+other variables, and gets the values of the environment that the command runs
+for: above, `PUBLIC_URL` of `dev` uses the `DOMAIN` of `dev`.
+
+- `$${var.` is a literal `${var.`.
+- A reference to a variable that the environment does not define is an error
+  of `taito-go config validate`, with the file, line and column.
+- The base settings are checked on their own, as `local` without the
+  `environments` entries. A variable that the base settings read needs a
+  value in the base `variables` or in a defaults file.
+- A variable that refers to itself, directly or through others, is an error.
+- A reference is replaced as text. It does not turn a string into a number,
+  so use it in string settings.
+
+## Values that Taito provides
+
+Next to your variables, Taito provides a fixed set of values for the
+environment that a command runs for. Files read them like variables, and
+`taito.yaml` cannot define them:
+
+| Value                              | From                               |
+| ---------------------------------- | ---------------------------------- |
+| `TAITO_PROJECT`                    | `name`                             |
+| `TAITO_ENV`                        | `--env`, or `local`                |
+| `TAITO_IMAGE_TAG`                  | `--image-tag`                      |
+| `TAITO_COMPOSE_PROJECT`            | `compose.projectName`              |
+| `TAITO_NAMESPACE`                  | `kubernetes.namespace`             |
+| `TAITO_DATABASE_<DATABASE>_HOST`   | `databases.DATABASE.host`          |
+| `TAITO_DATABASE_<DATABASE>_PORT`   | `databases.DATABASE.port`          |
+| `TAITO_DATABASE_<DATABASE>_NAME`   | `databases.DATABASE.name`          |
+| `TAITO_DATABASE_<DATABASE>_USER`   | The user of database connections   |
+
+A value is set only when its setting is: a project without a `kubernetes`
+section has no `TAITO_NAMESPACE`. `<DATABASE>` is the name of the database in
+upper case, with `_` for every other character than a letter or a digit:
+`TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. The
+[`variables` reference](/reference/config/variables/#values-that-taito-provides)
+describes each value.
+
+## Who gets the variables
+
+| Consumer                 | How it reads a variable                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| Docker Compose files     | `${NAME}`: every `taito-go compose` command and Compose deployment sets them.            |
+| Tasks                    | Environment variables, on the host and in the container of a task with `image`.          |
+| Plugin executables       | Environment variables of steps, hooks and commands.                                      |
+| Terraform modules        | Input variables: the ones that `projectVariables` selects, and the values of Taito.      |
+| Rendered values files    | `${NAME}` in the YAML files of `render` under a Terraform module or a Helm release.      |
+
+The values of `taito.yaml` win over variables of the same name in your shell,
+so a command gives the same result on every computer.
+
+- **Docker Compose** also gets the variables in the check for unset
+  variables and on a Compose server. See
+  [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables).
+- **Terraform** gets the values of Taito in lower case, such as
+  `var.taito_env`, and the variables that the module lists. See
+  [Pass variables to a module](/guides/deploy/terraform/#pass-variables-to-a-module).
+- **Helm** has no environment variables for values, so a release reads
+  variables through a rendered values file. See
+  [Render values from variables](/guides/deploy/helm/#render-values-from-variables).
+
+## What plans show
+
+`--plan` names the variables that a command passes but not their values, and
+`--plan --output json` lists the names under `inheritedVariables`:
+
+```text
+# Variables      9 from taito.yaml, values not shown (names with --output json, values with config explain)
+```
+
+What `taito.yaml` sets for one tool explicitly, such as the `variables` and
+`backend` of a Terraform module, is printed in full. A Terraform variable
+from a secret prints as `***`.
+
+## Limitations
+
+- A variable cannot hold a list or a mapping.
+- `compose start --prod` sets `dockerfile` to `Dockerfile.build`, also over a
+  variable of that name.
+
+## Next steps
+
+- [`variables` reference](/reference/config/variables/): every rule and the
+  values that Taito provides.
+- [Environment overrides](/guides/configure/environment-overrides/): how
+  environments merge with the base settings.
+- [Secrets model](/concepts/secrets/): where credentials go instead.

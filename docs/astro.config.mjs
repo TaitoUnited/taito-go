@@ -229,6 +229,7 @@ export default defineConfig({
                     'concepts/zones',
                     'concepts/providers-and-plugins',
                     'concepts/secrets',
+                    'concepts/variables',
                     'concepts/containers-and-tools',
                   ],
                 },

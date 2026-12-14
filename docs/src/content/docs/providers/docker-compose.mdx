@@ -112,14 +112,44 @@ taito-go compose down --volumes
 
 ## Give Compose its variables
 
-Compose files often read variables, such as `${APP_PORT}`. Docker Compose
-takes them from your shell and from the `.env` file next to the first Compose
-file, and the `taito-go compose` commands pass your shell environment on. Set
-the variables of a project in `.env`, or give them defaults in the Compose
-file with `${APP_PORT:-8080}`.
+Compose files often read variables, such as `${APP_PORT}`. Define them under
+[`variables`](/concepts/variables/) in `taito.yaml`, where each environment
+can override them:
 
-A project with a `legacy` section, usually migrated from Taito CLI 1.x, gets
-the variables that 1.x gave Compose. Its Compose files read them, as in
+```yaml title="taito.yaml"
+variables:
+  APP_PORT: 8080
+  PUBLIC_URL: http://localhost:${var.APP_PORT}
+```
+
+```yaml title="docker-compose.yaml"
+services:
+  web:
+    build: ./web
+    ports: ['${APP_PORT}:8080']
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL}
+      APP_ENV: ${TAITO_ENV}
+```
+
+Every `taito-go compose` command, and a `compose: up` step of a deployment,
+gives Docker Compose the variables of the environment and the
+[values that Taito provides](/concepts/variables/#values-that-taito-provides),
+such as `TAITO_ENV`, `TAITO_PROJECT` and `TAITO_DATABASE_APP_NAME`. A
+deployment with `--image-tag` also sets `TAITO_IMAGE_TAG`.
+
+Docker Compose still reads your shell and the `.env` file next to the first
+Compose file, and a default in the Compose file, such as `${APP_PORT:-8080}`,
+applies when nothing sets the variable. A value of `taito.yaml` wins over
+your shell and `.env`.
+
+`taito-go config validate` reads the Compose files and warns about a variable
+that a file reads without a default and `taito.yaml` does not set.
+
+A project with a `legacy` section, usually migrated from Taito CLI 1.x, also
+gets the variables that 1.x gave Compose, under the variables of `taito.yaml`:
+`variables` and the values of Taito win over a `legacy` setting of the same
+name. Its Compose files read them, as in
 `./secrets/${taito_env}/${db_database_app_secret}`. Every `taito-go compose`
 command gives Docker Compose:
 
@@ -145,10 +175,9 @@ whole project, `start --clean`, `run` and a deployment), Taito runs
 reports as not set. In `local` it warns; on a server it stops, because
 Compose would start the containers there with blank values.
 
-`--plan` prints the variables that Taito computes, and counts the settings of
-`taito.yaml` without printing their values, because `legacy.variables` can
-hold the local default password. `--plan --output json` names them under
-`inheritedVariables`.
+`--plan` counts the variables of `taito.yaml` without printing their values.
+`--plan --output json` names them under `inheritedVariables`, and
+`taito-go config explain` prints the values.
 
 ## Store secrets
 

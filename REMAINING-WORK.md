@@ -91,14 +91,21 @@ Before the first preview: A to F (decision 6). Before the first non-preview rele
 
 #### Phase A: values for project files
 
-- `variables` (decision 1): schema, per-environment merge, `${var.NAME}` in `taito.yaml`, `config explain` shows them, `config validate` checks names.
-- `TAITO_*`: a documented fixed set (project, environment, image tag, …) given to Compose, tasks, plugin steps and Terraform. Replace `ops.LegacyComposeVariables` with it; `dockerfile` and the host user ID become ordinary Compose defaults or `variables`.
-- Terraform: `deployments.terraform.NAME.variables` (values with `${…}`) passed as `TF_VAR_`, `TF_LOG_PATH` and the plugin cache as the Bash plugin set them where still useful (see `terraform.LegacyEnvironment` for what 1.x did).
-- A `render` setting for Terraform and Helm values files (`${var.NAME}` and `TAITO_*` substituted into a temporary file), which also closes the old gap "add value rendering to `deployments.helm`". `internal/render.Expand` exists.
-- Unblocks D (the migration has somewhere to put the 94 settings) and H.
-- Size L: a new section read by four consumers, with docs and integration tests.
-- Risks: name clashes between `variables` and Compose's own environment; secrets leaking into variables (keep them in `secrets`).
-- Verify: unit tests; the integration suite (Compose interpolation, a Terraform module that declares variables, a Helm chart with rendered values).
+Built: the `variables` section (per-environment merge, `${var.NAME}`, validation, `config explain`), the fixed `TAITO_*` set (`TaitoValues` in `internal/project/taito_values.go`, from which the reference is generated), Compose, tasks and plugin executables as consumers, Terraform `variables`, `projectVariables`, `secretVariables` and `backend`, and `render` for Terraform and Helm. See `concepts/variables.mdx`. Unit tests and the integration suite cover them (`TestComposeInterpolatesVariables`, `TestTerraformVariablesBackendAndRenderedValues`, "rendered values" in `TestKubernetesAndHelmCommands`). On a copy of fluxio-itp with every `legacy` section removed and a hand-written `variables` section for `local`, `config validate`, `compose start --plan` and `docker compose config --quiet` pass with no unset variable except `DOCKER_HOST`, which the shell sets.
+
+Left in this phase:
+
+- **The Compose variables of the `legacy` section stay** (`ops.LegacyComposeVariables`): a project with a `legacy` section still gets them, under `variables` and the `TAITO_*` values on a name clash. Phase F removes them with the section.
+- **Values with no `TAITO_*` name that fluxio-itp's Compose files read:** the users of the database roles (`db_database_app_username`, `db_database_mgr_username`), the secret name of a role (`db_database_app_secret`, used as a file name under `secrets/ENV/`) and the TLS switches (`db_database_ssl_*`). They are typed settings, so a migrated project repeats them under `variables`. Decide whether the set grows (`TAITO_DATABASE_<DATABASE>_<ROLE>_USER`, …) or the migration writes them as variables.
+- **The host user ID** is not a `TAITO_*` value: the Compose file gives it a default, or `taito.user.yaml` sets a variable. With a `legacy` section `taito_host_user_uid` is still computed.
+- **`compose start --prod`** still sets `dockerfile=Dockerfile.build`, also over a variable named `dockerfile`. Decide whether `--prod` stays once the `legacy` section is gone.
+- **`TF_LOG`, `TF_LOG_PATH` and `TF_PLUGIN_CACHE_DIR`** of the Bash plugin are not set: Terraform reads them from the shell of the user.
+- **Version 2 plugin steps** get the variables and the `TAITO_*` values as environment variables; the JSON context of `pkg/ext` does not carry them (the open question "Step protocol variables" in section 5).
+- **Image builds** (`images`, Docker Bake) get no variables in their environment; their settings read `${var.NAME}`.
+- **`${var.NAME}` is replaced as text** and only in string settings: a number or a boolean setting cannot come from a variable.
+- **Rendered files** are written under `.taito/rendered/` in the project (so that tools in a container see them) and removed when the command ends; a killed `taito-go` leaves the file behind, and nothing adds `/.taito/` to `.gitignore` or warns when Git does not ignore it.
+- **Zones:** a zone directory accepts `variables` and the Terraform settings like a project, but no zone command was run with them.
+- **Not verified in a real project:** a remote backend with `backend` (only the `local` backend ran), a Compose server with `variables` (unit tests only), container mode with rendered files (the integration suite mounts the project the same way, but through its own wrapper).
 
 #### Phase B: command gaps
 
@@ -130,6 +137,15 @@ What exists: `internal/cli/short.go` (732 lines) parses `NAME[:TARGET][:ENV]`, t
 - Tasks from `package.json` scripts and hooks; the CI workflow rewritten to the action or the tools image (GitHub Actions first); Compose files and Terraform/Helm YAML rewritten to the new variable names (decision 2); `taito-user-config.sh` to `taito.user.yaml`.
 - A report: what was mapped, what was rewritten (with a diff without `--write`), and a checklist of files and lines that need a person, including scripts that call `taito` and docs.
 - A verification mode (`config migrate --check` or similar) that compares, per environment, what the Bash version would have given each consumer (the evaluated `taito-config.sh`: Compose variables, `TF_VAR_` values, rendered YAML, secret store names, database names and users, links) with what the Go configuration gives. Build it while `internal/bridge` still exists, as the reference for what 1.x did.
+- What Phase A gives the migration to map to:
+  - `taito_project` → `TAITO_PROJECT` (`name`); `taito_env` and `taito_target_env` → `TAITO_ENV`; `taito_namespace` → `TAITO_NAMESPACE` (`kubernetes.namespace`); `taito_build_image_tag` → `TAITO_IMAGE_TAG`; the Compose project name → `TAITO_COMPOSE_PROJECT`.
+  - `db_NAME_host`, `db_NAME_port`, `db_NAME_name` and `db_NAME_username` → `TAITO_DATABASE_<NAME>_HOST`, `_PORT`, `_NAME` and `_USER`. `_HOST` and `_PORT` are what `databases.NAME` gives: in `local` the Compose service and its port, as the Compose files need; for a remote environment the real host, not the proxy address that the Bash version exported.
+  - Every other setting that a project file reads (the scan of `legacy_readers.go`) → `variables`, without the `taito_` prefix, which is reserved in any case: `taito_domain` → `domain`, `taito_container_registry` → `container_registry`; `dockerfile`, `google_*` and the like keep their names. References in the files are renamed to match.
+  - `taito_default_password` and other names that look like credentials → a secret, or a variable only in `environments.local` (`config validate` warns about the name).
+  - `taito_host_user_uid` → a default in the Compose file (`${HOST_UID:-1000}`) or a variable in `taito.user.yaml`.
+  - Terraform: `taito_state_bucket` and `taito_state_path` → `deployments.terraform.NAME.backend` (`bucket`, `prefix`); `scripts/terraform.yaml` and `scripts/terraform-ENV.yaml` → `render.files`, with `render.output: scripts/terraform-merged.json.tmp` for a module that reads the merged file itself; `var.taito_project`, `var.taito_env`, `var.taito_namespace` and `var.taito_image_tag` arrive without configuration; other `taito_*` input variables of a module → its `variables`, under the name that the module declares, with the value `${var.NAME}`; `TF_LOG`, `TF_LOG_PATH` and `TF_PLUGIN_CACHE_DIR` are dropped.
+  - Helm: `scripts/helm.yaml` and `scripts/helm-ENV.yaml` → `deployments.helm.NAME.render.files`.
+  - Not mappable yet: role users, role secret names and TLS switches of a database, which have typed settings but no `TAITO_*` value (see Phase A).
 - Keep `config import` (no Bash) for those who cannot run the script; keep `--user-defaults`; drop `--accept-lost-environments` only if the sample evaluation of section 6 makes it unnecessary.
 - Unblocks E, F.
 - Size XL: several file formats to rewrite safely, a new report and a verification mode, and the largest test surface.
@@ -631,18 +647,6 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   show the proxy command as a step of the plan.
 
 ### Build and deploy
-
-#### Terraform modules get no variables from `taito.yaml` (gap, Phase A)
-
-- **Symptom:** the `deploy` and `environment` workflows run Terraform with
-  `backendConfigs` and options, but give it no `TF_VAR_` variables and
-  render no values file. Only the runtime exports them
-  (`terraform.LegacyEnvironment`, called from
-  `internal/bridge/native_terraform.go`). A migrated module that read
-  `taito_*` variables or the merged JSON of `scripts/terraform.yaml` fails.
-- **Where:** `TerraformModule` in `internal/project/deployment.go`;
-  `internal/terraform`.
-- **Fix:** Phase A.
 
 #### Module-relative Terraform paths and `-state` without a backend block (polish)
 

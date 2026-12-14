@@ -158,6 +158,11 @@ backend state.
 | `directory`        | The root module, relative to the project root. Required.                                                                 |
 | `state`            | A local state file, relative to the project root. See [Keep the state in a local file](#keep-the-state-in-a-local-file). |
 | `backendConfigs`   | Backend configuration files, relative to the project root, passed to `terraform init` as `-backend-config=`.             |
+| `backend`          | Backend settings, passed to `terraform init` as `-backend-config=KEY=VALUE`. See [Configure the backend](#configure-the-backend-in-taitoyaml). |
+| `variables`        | Input variables of the module. See [Pass variables to a module](#pass-variables-to-a-module).                            |
+| `projectVariables` | The variables of the project that the module gets as input variables, or `["*"]` for all.                                |
+| `secretVariables`  | Input variables that get the value of a secret.                                                                          |
+| `render`           | YAML files rendered into one variables file. See [Render a variables file](#render-a-variables-file).                    |
 | `initOptions`      | Extra options of `terraform init`, except for `plan`.                                                                    |
 | `planOptions`      | Extra options of `terraform plan`.                                                                                       |
 | `applyOptions`     | Extra options of `terraform apply`, for example `-auto-approve`.                                                         |
@@ -168,9 +173,158 @@ backend state.
 Taito manages `-chdir`, `-state`, `-state-out` and `-backend-config` itself,
 so the option lists cannot contain them.
 
+## Pass variables to a module
+
+A module gets its input variables from `taito.yaml`, as `TF_VAR_` environment
+variables:
+
+```yaml title="taito.yaml" {1-3,9-17}
+variables:
+  DOMAIN: dev.shop.example.com
+  REPLICAS: 2
+
+deployments:
+  terraform:
+    app:
+      directory: infra/app
+      variables:
+        domain: ${var.DOMAIN}
+        zones: [europe-north1-a, europe-north1-b]
+        labels:
+          team: web
+      projectVariables: [REPLICAS]
+      secretVariables:
+        api_token: cdn-token
+```
+
+```hcl title="infra/app/variables.tf"
+variable "domain" { type = string }
+variable "zones" { type = list(string) }
+variable "labels" { type = map(string) }
+variable "REPLICAS" { type = number }
+variable "taito_env" { type = string }
+
+variable "api_token" {
+  type      = string
+  sensitive = true
+}
+```
+
+- **`variables`** sets input variables by name. A string, number or boolean
+  is passed as text, and a list or a mapping as JSON, which Terraform reads
+  for a variable of a list, map or object type.
+- **`projectVariables`** lists the [variables](/concepts/variables/) of the
+  project that the module gets under their own names, here `var.REPLICAS`.
+  `["*"]` passes all of them. Terraform ignores the ones that the module does
+  not declare.
+- **`secretVariables`** maps an input variable to a secret of `secrets`.
+  Taito reads the value when the command runs, and plans print it as `***`.
+  Declare the variable as `sensitive`.
+- **The values of Taito** arrive in lower case without being listed:
+  `var.taito_project`, `var.taito_env`, `var.taito_namespace`,
+  `var.taito_image_tag` with `--image-tag`, and
+  `var.taito_database_<database>_host` and its siblings. A module declares
+  the ones that it reads.
+
+On a name clash `variables` wins, then `secretVariables`, then
+`projectVariables`, then the values of Taito. The steps of a workflow get the
+same variables, except `output`, which only reads the state.
+
+`--plan` prints the `variables` of the module and names the others:
+
+```text
+# Variables      12 more from taito.yaml, values not shown (names with --output json, values with config explain)
+TF_VAR_domain=dev.shop.example.com TF_VAR_labels='{"team":"web"}' TF_VAR_zones='["europe-north1-a","europe-north1-b"]' TF_VAR_api_token=*** terraform apply
+```
+
+## Configure the backend in taito.yaml
+
+`backend` gives the settings of the module's backend block, so that a project
+needs no backend file per environment:
+
+```hcl title="infra/app/backend.tf"
+terraform {
+  backend "gcs" {}
+}
+```
+
+```yaml title="taito.yaml" {5-7}
+deployments:
+  terraform:
+    app:
+      directory: infra/app
+      backend:
+        bucket: acme-terraform-state
+        prefix: ${project.name}/${env.name}/app
+```
+
+Taito passes each setting to `terraform init` as `-backend-config=KEY=VALUE`,
+after the files of `backendConfigs`. Values are strings, numbers or booleans.
+A relative path, such as the `path` of a `local` backend, is relative to the
+module directory, as Terraform reads it.
+
+## Render a variables file
+
+A module with many settings can keep them in YAML files that read the
+variables of the project. `render` merges the files that exist, replaces
+`${NAME}` with variables and values of Taito, and passes the result to
+`terraform plan`, `apply` and `destroy` as a JSON `-var-file`:
+
+```yaml title="taito.yaml" {5-8}
+deployments:
+  terraform:
+    app:
+      directory: infra/app
+      render:
+        files:
+          - scripts/terraform.yaml
+          - scripts/terraform-${env.name}.yaml
+```
+
+```yaml title="scripts/terraform.yaml"
+settings:
+  domain: ${DOMAIN}
+  replicas: ${REPLICAS}
+  namespace: ${TAITO_NAMESPACE}
+  buckets:
+    - name: ${TAITO_PROJECT}-${TAITO_ENV}-files
+```
+
+```hcl title="infra/app/variables.tf"
+variable "settings" { type = any }
+```
+
+- A later file overrides an earlier one: mappings merge, and other values,
+  lists included, are replaced. At least one file must exist.
+- Only `${NAME}` is replaced. `$${` is a literal `${`, and `$NAME` and
+  `${path.module}` stay as they are.
+- A name that is neither a variable nor a value of Taito is an error, before
+  anything runs.
+- An unquoted value keeps its YAML type after the replacement: `${REPLICAS}`
+  is a number, `"${REPLICAS}"` a string.
+- The file is written to `.taito/rendered/` in the project, readable only by
+  you, and removed when the command ends. Add `/.taito/` to `.gitignore`.
+  `--plan` names it with its sources.
+
+With `render.output`, Taito writes the JSON to that path instead and passes
+no `-var-file`, for a module that reads the file itself:
+
+```yaml title="taito.yaml"
+render:
+  files: [scripts/terraform.yaml]
+  output: scripts/terraform-merged.json.tmp
+```
+
+```hcl
+locals {
+  settings = jsondecode(file("${path.root}/../../scripts/terraform-merged.json.tmp"))["settings"]
+}
+```
+
 ## Use variables files per environment
 
-Pass `-var-file` in the plan and apply options:
+A module can also read plain `.tfvars` files. Pass `-var-file` in the plan
+and apply options:
 
 ```yaml title="taito.yaml" {5-6}
 deployments:
@@ -211,6 +365,12 @@ deployments:
 - **`Error: Backend initialization required`** The backend changed. Taito
   always runs `init -reconfigure`; migrate existing state by hand with
   `terraform init -migrate-state` in the module directory.
+- **`… refers to REGION, which is neither under variables in taito.yaml nor a
+  TAITO_* value`** A file of `render` reads `${REGION}`. Define the variable,
+  or write `$${REGION}` for a literal.
+- **`Error: No value for required variable`** The module declares a variable
+  that nothing sets. Add it to `variables`, or list the project variable in
+  `projectVariables`.
 - **`Error: Failed to read variables file`** The path of `-var-file` in the
   option lists is relative to the module directory, not to the project root.
 - **`Warning: Deprecated flag: -state`** The module has no backend block. Add

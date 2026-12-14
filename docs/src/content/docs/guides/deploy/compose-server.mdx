@@ -253,11 +253,11 @@ server checks two things, which the plan does not list:
   Compose files read a variable that nothing sets, Taito stops:
 
   ```text
-  taito-go: the Compose files read variables that are not set: API_URL; Compose would start the containers on ssh://deploy@app1.example.com with blank values; set them in taito.yaml, such as under legacy.variables, or in the environment of taito-go, or give each a default in the Compose files, such as ${X:-}
+  taito-go: the Compose files read variables that are not set: API_URL; Compose would start the containers on ssh://deploy@app1.example.com with blank values; set them under variables in taito.yaml or in the environment of taito-go, or give each a default in the Compose files, such as ${X:-}
   ```
 
-  A variable with a default, such as `${API_URL:-}` or `${API_URL-}`, or one
-  that `.env` sets, passes.
+  A variable under [`variables`](/concepts/variables/), one with a default,
+  such as `${API_URL:-}` or `${API_URL-}`, or one that `.env` sets, passes.
 
 - **SSH without questions.** Docker runs `ssh` itself, and a question for a
   passphrase or a host key would hang or fail with an unclear message. So

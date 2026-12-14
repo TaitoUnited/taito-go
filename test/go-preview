@@ -83,39 +83,79 @@ grep -Fq 'task run' "${sandbox}/preview-help"
 cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-project"
 (
   cd -- "${sandbox}/legacy-project"
+  # --write edits project files, so it needs a Git work tree, or
+  # --allow-dirty.
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write > /dev/null 2> "${sandbox}/migrate-refused" && exit 1
+  grep -Fq 'is not in a Git work tree' "${sandbox}/migrate-refused"
+  [[ ! -e taito.yaml ]]
   # The project sets up pr-* environments by name, which become a pattern,
-  # and local runs the Compose file of the docker-compose plugin.
-  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write 2> "${sandbox}/migrate-report"
-  grep -Fxq 'Settings          15 mapped, 2 kept, 6 dropped, 5 to review' "${sandbox}/migrate-report"
+  # and local runs the Compose file of the docker-compose plugin. The
+  # taito.yaml has no legacy section: the settings that project files read
+  # are variables, and the files read them by their new names.
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --allow-dirty 2> "${sandbox}/migrate-report"
+  grep -Fxq 'Settings      15 kinds mapped to sections, 20 left out, 3 notes to review' "${sandbox}/migrate-report"
   grep -Eq '^environments\.pr-\* +from pr-8642, checked against pr-73$' "${sandbox}/migrate-report"
-  grep -Fxq '        taito_domain: orders-${env.name}.example.com' taito.yaml
+  grep -q '^legacy:' taito.yaml && exit 1
+  grep -Fxq '  default_password: secret1234' taito.yaml
+  grep -Fxq '        url: https://orders-${env.name}.example.com' taito.yaml
   grep -Fxq '        server: orders-server' taito.yaml
-  "${sandbox}/taito-go" config validate > /dev/null
+  grep -Fxq '      POSTGRES_PASSWORD: ${default_password}' docker-compose.yaml
+  grep -Fxq '/.taito/' .gitignore
+  grep -Fq 'git rm -r scripts/taito taito-config.sh' .taito/migration-checklist.md
+  # validate tells that the configuration of the Bash version is still here.
+  "${sandbox}/taito-go" config validate > /dev/null 2> "${sandbox}/migrate-validate"
+  grep -Fq 'taito-config.sh, the configuration of Taito CLI (Bash), is still here' "${sandbox}/migrate-validate"
   # grep -q stops reading early: capture the output first, or taito-go may
   # die of SIGPIPE under pipefail.
   explained=$("${sandbox}/taito-go" config explain --env pr-123)
   grep -Fq 'pr-*' <<<"${explained}"
-  # --force only replaces taito.yaml; an environment file that no pattern
-  # covers needs --accept-lost-environments.
-  "${sandbox}/taito-go" config migrate --write 2> /dev/null && exit 1
+  # The check compares the migrated project with taito-config.sh.
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --check > "${sandbox}/migrate-check"
+  grep -Fxq 'Environments  dev, local, prod, pr-1' "${sandbox}/migrate-check"
+  grep -Fxq 'Differences   none' "${sandbox}/migrate-check"
+  sed -i.bak 's/default_password: secret1234/default_password: other/' taito.yaml
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --check > "${sandbox}/migrate-check" && exit 1
+  grep -Fq 'local/compose:docker-compose.yaml/default_password' "${sandbox}/migrate-check"
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --check --accept '*/default_password' > /dev/null
+  # A second write keeps the taito.yaml, with the change made by hand, and
+  # has nothing left to edit.
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --allow-dirty 2> "${sandbox}/migrate-again"
+  grep -Fq 'kept as it is; --force writes it again' "${sandbox}/migrate-again"
+  grep -Fxq 'File edits    none' "${sandbox}/migrate-again"
+  grep -Fxq '  default_password: other' taito.yaml
+  # An environment file that no pattern covers needs
+  # --accept-lost-environments.
   printf '%s\n' 'taito_domain=stag.example.com' > scripts/taito/env-stag.sh
-  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force > /dev/null 2> "${sandbox}/migrate-refused" && exit 1
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force --allow-dirty > /dev/null 2> "${sandbox}/migrate-refused" && exit 1
   grep -Fq 'pass --accept-lost-environments to write it anyway' "${sandbox}/migrate-refused"
-  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force --accept-lost-environments 2> /dev/null
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --write --force --allow-dirty --accept-lost-environments 2> /dev/null
   rm scripts/taito/env-stag.sh
   grep -Eq '^(•|[*]) taito_default_password$' "${sandbox}/migrate-report"
-  grep -Fq 'Kept in legacy.variables for every environment' "${sandbox}/migrate-report"
+  grep -Fq 'Kept under variables, as default_password, for every environment' "${sandbox}/migrate-report"
   grep -Eq '^2 settings +only the sourced configuration reads them$' "${sandbox}/migrate-report"
   grep -Fxq '  - scripts/extension/audit/taito-plugin.yaml' taito.yaml
-  grep -Fq 'taito_default_password: secret1234' taito.yaml
-  # local reads the secret files of 1.x without --env, through the
-  # template of secretDefaults.
+  # local reads the secret files of the Bash version without --env,
+  # through the template of secretDefaults.
   grep -Fq 'path: secrets/local/orders-local-${secret.name}' taito.yaml
   planned=$("${sandbox}/taito-go" secret read --plan session.secret)
   grep -Fq "secrets/local/orders-local-session.secret" <<<"${planned}"
+  ! grep -Eq 'taito_host_uname|'"${sandbox}" taito.yaml
+)
+# The taito.yaml with a legacy section, which the compatibility runtime
+# reads, is still written with --legacy-section.
+cp -R "${repo}/internal/project/testdata/legacy-project" "${sandbox}/legacy-hybrid"
+(
+  cd -- "${sandbox}/legacy-hybrid"
+  "${isolated[@]}" "${sandbox}/taito-go" config migrate --legacy-section --write 2> "${sandbox}/migrate-report"
+  grep -Fxq 'Settings          15 mapped, 2 kept, 6 dropped, 5 to review' "${sandbox}/migrate-report"
+  grep -Fxq '        taito_domain: orders-${env.name}.example.com' taito.yaml
+  grep -Fq 'Kept in legacy.variables for every environment' "${sandbox}/migrate-report"
+  grep -Fq 'taito_default_password: secret1234' taito.yaml
   # local turns off the remote sections that phase 3 adds to the base.
   grep -Fxq '    kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally' taito.yaml
-  ! grep -Eq 'taito_host_uname|'"${sandbox}" taito.yaml
+  "${sandbox}/taito-go" config migrate --legacy-section --write 2> /dev/null && exit 1
+  "${sandbox}/taito-go" config validate > /dev/null 2> "${sandbox}/migrate-validate"
+  grep -Fq 'taito.yaml has a legacy section' "${sandbox}/migrate-validate"
 )
 "${isolated[@]}" "${sandbox}/taito-go" autocomplete > "${sandbox}/preview-completion"
 grep -Fq 'task run' "${sandbox}/preview-completion"

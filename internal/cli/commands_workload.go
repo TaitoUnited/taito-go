@@ -511,7 +511,8 @@ func (app *App) cloudRunCommand() *cobra.Command {
 				"image digest that the service serves now, so that its instances restart without a new deployment.\n"+
 				"It sets the TAITO_RESTART_NONCE environment variable of the service to a new value to force the\n"+
 				"revision. Every service must be ready, have one container and send all traffic to its latest\n"+
-				"revision; otherwise restart fails before it changes any service. It does not ask for confirmation.",
+				"revision; otherwise restart fails before it changes any service. It does not ask for confirmation.\n"+
+				"The next Terraform apply of the service removes the variable, which creates one more revision.",
 			action(
 				"restart [TARGET]",
 				"Restart services by rolling out a new revision of the same image",

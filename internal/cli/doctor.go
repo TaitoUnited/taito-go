@@ -35,6 +35,8 @@ type toolCheck struct {
 	// Install tells how to install a tool that is missing.
 	Install  string `json:"install,omitempty"`
 	Optional bool   `json:"optional,omitempty"`
+	// Note tells what some commands lack, and does not fail the check.
+	Note string `json:"note,omitempty"`
 }
 
 type doctorReport struct {
@@ -164,6 +166,7 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 	var legacySettings []*project.LegacyConfig
 	var manifests []string
 	var required map[string]string
+	var cloudRun bool
 
 	if report.NativeConfig != "" || app.env != "" {
 		config, err := app.resolve()
@@ -172,6 +175,7 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 			report.ConfigError = err.Error()
 		} else {
 			report.Environment = config.Environment
+			cloudRun = config.CloudRun != nil
 			tools = append(tools, projectTools(config)...)
 
 			if config.Tools != nil {
@@ -239,10 +243,13 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 	}
 
 	for _, name := range tools {
-		report.Tools = append(
-			report.Tools,
-			app.checkTool(ctx, name, required[name], strict, inImage),
-		)
+		tool := app.checkTool(ctx, name, required[name], strict, inImage)
+
+		if name == "gcloud" && cloudRun && strict && inImage == nil && tool.Path != "" {
+			tool.Note = app.gcloudComponentsNote(ctx)
+		}
+
+		report.Tools = append(report.Tools, tool)
 	}
 
 	bats := app.checkTool(ctx, "bats", "", strict, inImage)
@@ -537,6 +544,34 @@ func (app *App) checkTool(
 	}
 
 	return tool
+}
+
+// gcloudComponentsNote names the gcloud components that cloud-run logs and
+// shell need and this computer lacks. An installation of gcloud from
+// packages lists no components, and gets no note.
+func (app *App) gcloudComponentsNote(ctx context.Context) string {
+	output, err := process.Use(app.Runner).Output(ctx, process.New(
+		"", "gcloud", "components", "list", "--only-local-state", "--format=value(id)",
+	), nil)
+	installed := strings.Fields(string(output))
+
+	if err != nil || len(installed) == 0 {
+		return ""
+	}
+
+	var missing []string
+
+	for _, name := range []string{"beta", "log-streaming"} {
+		if !slices.Contains(installed, name) {
+			missing = append(missing, name)
+		}
+	}
+
+	if len(missing) == 0 {
+		return ""
+	}
+
+	return "cloud-run logs and shell need: gcloud components install " + strings.Join(missing, " ")
 }
 
 // problems counts what makes the checkout unusable: a broken configuration,
@@ -858,6 +893,10 @@ func (tool toolCheck) notes() string {
 		notes = append(notes, "optional")
 	}
 
+	if tool.Note != "" {
+		notes = append(notes, tool.Note)
+	}
+
 	return strings.Join(notes, "; ")
 }
 
@@ -881,6 +920,10 @@ func (tool toolCheck) summary() string {
 
 	if tool.Optional {
 		value += " (optional)"
+	}
+
+	if tool.Note != "" {
+		value += "; " + tool.Note
 	}
 
 	return value

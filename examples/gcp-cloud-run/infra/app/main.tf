@@ -61,6 +61,12 @@ resource "google_cloud_run_v2_service" "server" {
   deletion_protection = false
   ingress             = "INGRESS_TRAFFIC_ALL"
 
+  # Written out, since Cloud Run reports it and Terraform would otherwise
+  # see a change on every plan.
+  scaling {
+    min_instance_count = 0
+  }
+
   template {
     service_account = google_service_account.server.email
 

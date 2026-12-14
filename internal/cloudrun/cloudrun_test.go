@@ -239,3 +239,47 @@ func TestStatus(t *testing.T) {
 		t.Fatalf("output = %q", out.String())
 	}
 }
+
+func TestLogsAndShellNeedTheirGcloudComponents(t *testing.T) {
+	for _, test := range []struct {
+		action, installed, want string
+		ran                     bool
+	}{
+		{"logs", "core\nbeta\nlog-streaming\n", "", true},
+		{"logs", "core\nbeta\n", "gcloud components install log-streaming", false},
+		{"logs", "core\n", "gcloud components install beta log-streaming", false},
+		{"shell", "core\n", "gcloud components install beta", false},
+		// An installation from packages lists no components.
+		{"logs", "", "", true},
+	} {
+		runner := &processtest.Runner{}
+		runner.On("gcloud", "components", "list").Returns(test.installed)
+		runner.On("gcloud", "run", "services", "describe", "api").
+			Returns(serviceJSON("api-00001", nil))
+
+		err := Client{
+			Client:  gcloud.Client{Streams: process.IO{Stdout: &bytes.Buffer{}}, Runner: runner},
+			Project: "p",
+			Region:  "r",
+		}.Run(ctx, test.action, []string{"api"})
+
+		ran := slices.ContainsFunc(runner.Lines(), func(line string) bool {
+			return strings.Contains(line, " beta run services ")
+		})
+
+		switch {
+		case test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want)):
+			t.Errorf("%s with %q: error %v, want %q", test.action, test.installed, err, test.want)
+		case test.want != "" && (ran || len(runner.Calls) != 1):
+			t.Errorf("%s with %q ran %v", test.action, test.installed, runner.Lines())
+		case test.want == "" && test.action == "logs" && (err != nil || !ran):
+			t.Errorf(
+				"%s with %q: error %v, ran %v",
+				test.action,
+				test.installed,
+				err,
+				runner.Lines(),
+			)
+		}
+	}
+}

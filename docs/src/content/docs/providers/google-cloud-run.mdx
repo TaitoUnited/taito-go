@@ -124,8 +124,10 @@ In Taito CLI 1.x projects, the `gcp-run` plugin provides `status`, `restart`,
 ## Limits and troubleshooting
 
 - Instance indexes, Cloud Run jobs and Cloud Run functions are not supported.
-- `restart` sets `TAITO_RESTART_NONCE` on the service. A later Terraform apply
-  may remove it, which creates another revision.
+- `restart` sets `TAITO_RESTART_NONCE` on the service, pins the image to its
+  digest and names the revision. Cloud Run has no restart of its own, so this
+  is by design. The next Terraform apply of the service returns it to what
+  Terraform declares, which creates one more revision of the same image.
 - Keep SSH and other revision settings in Terraform. The next apply undoes
   settings that you change by hand.
 - **`restart preflight failed; no services updated`** `restart` supports only

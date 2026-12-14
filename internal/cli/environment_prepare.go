@@ -300,43 +300,48 @@ func (app *App) prepareEnvironment(
 			continue
 		}
 
-		exists, err := app.databaseExists(ctx, config, alias)
+		// One proxy serves the check and what follows it.
+		err := app.throughProxy(ctx, config, alias, func(ctx context.Context) error {
+			exists, err := app.databaseExists(ctx, config, alias)
 
-		if err != nil {
-			return fmt.Errorf(
-				"check whether database %q exists: %w; pass %s to apply without creating databases",
-				db.Name,
-				err,
-				skipDatabasesOption,
-			)
-		}
+			if err != nil {
+				return fmt.Errorf(
+					"check whether database %q exists: %w; pass %s to apply without creating databases",
+					db.Name,
+					err,
+					skipDatabasesOption,
+				)
+			}
 
-		operation, done := "create", fmt.Sprintf("Created database %q.", db.Name)
+			operation, done := "create", fmt.Sprintf("Created database %q.", db.Name)
 
-		switch {
-		case exists && !managed:
-			continue
-		case exists:
-			operation, done = "users", fmt.Sprintf(
-				"Database %q exists; created or updated its users.", db.Name)
-		case asks:
-			host, port := db.ClientEndpoint()
+			switch {
+			case exists && !managed:
+				return nil
+			case exists:
+				operation, done = "users", fmt.Sprintf(
+					"Database %q exists; created or updated its users.", db.Name)
+			case asks:
+				host, port := db.ClientEndpoint()
 
-			if err := app.confirmChange(cmd, fmt.Sprintf(
-				"create database %q at %s (%s)",
-				db.Name,
-				net.JoinHostPort(host, strconv.Itoa(port)),
-				config.Environment,
-			)); err != nil {
+				if err := app.confirmChange(cmd, fmt.Sprintf(
+					"create database %q at %s (%s)",
+					db.Name,
+					net.JoinHostPort(host, strconv.Itoa(port)),
+					config.Environment,
+				)); err != nil {
+					return err
+				}
+			}
+
+			if err := app.databaseLifecycle(ctx, config, alias, operation); err != nil {
 				return err
 			}
-		}
 
-		if err := app.databaseLifecycle(ctx, config, alias, operation); err != nil {
-			return err
-		}
+			return say(ui.Good, "%s", done)
+		})
 
-		if err := say(ui.Good, "%s", done); err != nil {
+		if err != nil {
 			return err
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 
@@ -188,9 +189,55 @@ func shortError(err error) string {
 	return strings.TrimPrefix(message, "ERROR: ")
 }
 
+// requireComponents stops when gcloud lacks one of its components that a
+// command needs. gcloud would otherwise offer to install it, and install it
+// without asking where its prompts are off, as in CI/CD. An installation
+// of gcloud that a package manager maintains has no component list, and
+// gets no check: its packages bring the components.
+func (client Client) requireComponents(ctx context.Context, command string, names ...string) error {
+	data, err := client.Tool().OutputCommand(ctx, client.Tool().Command(
+		"components", "list", "--only-local-state", "--format=value(id)",
+	))
+	installed := strings.Fields(string(data))
+
+	if err != nil || len(installed) == 0 {
+		return nil //nolint:nilerr // no component list: nothing to check
+	}
+
+	var missing []string
+
+	for _, name := range names {
+		if !slices.Contains(installed, name) {
+			missing = append(missing, name)
+		}
+	}
+
+	if len(missing) == 0 {
+		return nil
+	}
+
+	noun := "component"
+
+	if len(missing) > 1 {
+		noun = "components"
+	}
+
+	return fmt.Errorf(
+		"%s needs the gcloud %s %s; install with: gcloud components install %s",
+		command,
+		noun,
+		strings.Join(missing, " and "),
+		strings.Join(missing, " "),
+	)
+}
+
 // logs follows the logs of service. Log tailing is a beta command of gcloud;
 // the GA "run services logs" only reads past entries.
 func (client Client) logs(ctx context.Context, service string) error {
+	if err := client.requireComponents(ctx, "logs", "beta", "log-streaming"); err != nil {
+		return err
+	}
+
 	if err := client.describe(ctx, service); err != nil {
 		return err
 	}

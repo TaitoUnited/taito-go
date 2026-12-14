@@ -264,6 +264,10 @@ func (client Client) describeRevision(ctx context.Context, name string) (cloudRu
 }
 
 func (client Client) shell(ctx context.Context, service string) error {
+	if err := client.requireComponents(ctx, "shell", "beta"); err != nil {
+		return err
+	}
+
 	var description cloudRunService
 
 	if err := client.describe(ctx, service, &description); err != nil {

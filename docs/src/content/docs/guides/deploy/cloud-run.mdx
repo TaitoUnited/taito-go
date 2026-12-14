@@ -90,7 +90,8 @@ taito-go cloud-run restart --env dev web
 `restart` creates a new ready revision from the image digest that is already
 deployed, without a build or a Terraform apply. To force the new revision, it
 sets the `TAITO_RESTART_NONCE` environment variable on the service to a new
-value and leaves it there. A later Terraform apply may remove it.
+value and leaves it there. The next Terraform apply of the service removes
+it, which creates one more revision of the same image.
 
 - **Which services can be restarted.** Only ready, single-container services
   with 100% of the traffic on the latest revision, without tags.

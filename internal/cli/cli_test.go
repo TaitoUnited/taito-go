@@ -1705,3 +1705,60 @@ func TestComposeWithoutLegacySectionGetsNoLegacyVariables(t *testing.T) {
 		t.Errorf("plan:\n%s", out.stdout)
 	}
 }
+
+func TestDoctorNamesMissingGcloudComponents(t *testing.T) {
+	bin := t.TempDir()
+
+	for _, name := range []string{"docker", "git", "gcloud", "kubectl"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Setenv("PATH", bin)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("TAITO_GO_CONTAINER_RUNNER", filepath.Join(bin, "git"))
+
+	config := fixtureConfig + "cloudRun:\n  project: p\n  region: r\n  targets: {web: web}\n"
+
+	for installed, want := range map[string]string{
+		"core\nbeta\n":                "gcloud components install log-streaming",
+		"core\n":                      "gcloud components install beta log-streaming",
+		"core\nbeta\nlog-streaming\n": "",
+		"":                            "",
+	} {
+		directory := t.TempDir()
+
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"), []byte(config), 0o600,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		var stdout bytes.Buffer
+
+		runner := &processtest.Runner{}
+		runner.On("gcloud", "version").Returns("Google Cloud SDK 579.0.0\n")
+		runner.On("kubectl", "version").Returns("Client Version: v1.31.0\n")
+		runner.On("docker", "compose", "version").Returns("2.29.1\n")
+		runner.On("gcloud", "components", "list").Returns(installed)
+		app := &App{
+			Stdin:  strings.NewReader(""),
+			Stdout: &stdout,
+			Stderr: &bytes.Buffer{},
+			Runner: runner,
+			Dir:    directory,
+		}
+
+		// The note does not fail the check.
+		if err := run(context.Background(), app, []string{"doctor", "--strict"}); err != nil {
+			t.Errorf("components %q: %v\n%s", installed, err, stdout.String())
+		}
+
+		found := strings.Contains(stdout.String(), "gcloud components install")
+
+		if found != (want != "") || !strings.Contains(stdout.String(), want) {
+			t.Errorf("components %q: want %q in:\n%s", installed, want, stdout.String())
+		}
+	}
+}

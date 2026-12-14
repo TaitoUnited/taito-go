@@ -442,6 +442,7 @@ func TestGCPRunLogsFollowsOnlyTheSelectedService(t *testing.T) {
 	fake := newFakeCloudRun(map[string]string{"taito_target": "server"})
 	output, err := fake.run(t, "logs")
 	want := []string{
+		"components list --only-local-state '--format=value(id)'",
 		"run services describe chat-dev-server" + cloudRunScope + " --format=json",
 		"beta run services logs tail chat-dev-server" + cloudRunScope,
 	}
@@ -672,6 +673,7 @@ func TestGCPRunShellConnectsToTheServingRevision(t *testing.T) {
 	fake := sshEnabled(nil)
 	output, err := fake.run(t, "shell")
 	want := []string{
+		"components list --only-local-state '--format=value(id)'",
 		"run services describe chat-dev-server" + cloudRunScope + " --format=json",
 		"run revisions describe server-00001" + cloudRunScope + " --format=json",
 		"beta run services ssh chat-dev-server" + cloudRunScope + " --revision server-00001",

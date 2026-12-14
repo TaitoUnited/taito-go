@@ -21,13 +21,13 @@ Environments can override the section; see [environments](/reference/config/envi
 
 - A value is a string, a number or a boolean, and is passed on as it is written: `5432`, `true`. A list or a mapping for a Terraform module goes in `deployments.terraform.NAME.variables`.
 - A string value reads another variable as `${var.NAME}`, and `${env.name}`, `${env.suffix}` and `${project.name}` like every setting. `$${var.` is a literal `${var.`. A variable that refers to itself, directly or through others, is an error.
-- `${var.NAME}` of a variable that the environment does not define is an error. The base settings are checked as `local`, so a variable that they read needs a value there too.
+- `${var.NAME}` of a variable that the environment does not define is an error. The base settings are also checked on their own, so a variable that they read needs a value in the base `variables` or in a defaults file, which environments then override.
 - An environment sets a variable to `null` to remove it.
 - `taito-go config validate` warns about a variable whose name or value looks like a credential.
 
 ## Values that Taito provides
 
-Next to the variables of this section, Taito provides a fixed set of values for the environment that a command runs for. Project files read them like variables, and `taito.yaml` cannot set them. `DATABASE` is the name of a database under `databases` in upper case, with every other character than a letter or a digit as `_`: `TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. A Terraform module reads them in lower case, such as `var.taito_env`.
+Next to the variables of this section, Taito provides a fixed set of values for the environment that a command runs for. Project files read them like variables, and `taito.yaml` cannot set them. `<DATABASE>` is the name of a database under `databases` in upper case, with every other character than a letter or a digit as `_`: `TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. A Terraform module reads them in lower case, such as `var.taito_env`.
 
 | Value | From | Description |
 | --- | --- | --- |
@@ -36,10 +36,10 @@ Next to the variables of this section, Taito provides a fixed set of values for 
 | `TAITO_IMAGE_TAG` | `--image-tag` | The image tag given to `deploy` or an `environment` command. Set only with `--image-tag`. |
 | `TAITO_COMPOSE_PROJECT` | `compose.projectName` | The name of the Docker Compose project. Set when the environment sets `compose.projectName`. |
 | `TAITO_NAMESPACE` | `kubernetes.namespace` | The Kubernetes namespace of the environment. Set when the environment has a `kubernetes` section. |
-| `TAITO_DATABASE_DATABASE_HOST` | `databases.DATABASE.host` | The host of a database, as taito.yaml gives it: with a `local` proxy the address inside the network of the database, such as a Compose service name. |
-| `TAITO_DATABASE_DATABASE_PORT` | `databases.DATABASE.port` | The port of `host`, or the default port of the dialect. |
-| `TAITO_DATABASE_DATABASE_NAME` | `databases.DATABASE.name` | The name of the database on the server. |
-| `TAITO_DATABASE_DATABASE_USER` | `databases.DATABASE.user` | The user of database connections: `user`, or else `roles.default.user`, `roles.manager.user` or the name of the database. |
+| `TAITO_DATABASE_<DATABASE>_HOST` | `databases.DATABASE.host` | The host of a database, as taito.yaml gives it: with a `local` proxy the address inside the network of the database, such as a Compose service name. |
+| `TAITO_DATABASE_<DATABASE>_PORT` | `databases.DATABASE.port` | The port of `host`, or the default port of the dialect. |
+| `TAITO_DATABASE_<DATABASE>_NAME` | `databases.DATABASE.name` | The name of the database on the server. |
+| `TAITO_DATABASE_<DATABASE>_USER` | `databases.DATABASE.user` | The user of database connections: `user`, or else `roles.default.user`, `roles.manager.user` or the name of the database. |
 
 ## Example
 

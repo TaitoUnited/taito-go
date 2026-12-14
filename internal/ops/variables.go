@@ -151,10 +151,21 @@ func renderedFile(
 		sources[index] = filepath.Join(config.Directory, file)
 	}
 
+	needsTag := false
 	merged, read, err := render.Values(func(name string) (string, bool) {
 		value, found := values[name]
+		needsTag = needsTag || !found && name == project.TaitoImageTag
+
 		return value, found
 	}, sources...)
+
+	if needsTag {
+		return process.File{}, fmt.Errorf(
+			"the files read %s, which is set only with --image-tag: run a deploy or environment "+
+				"command with --image-tag",
+			project.TaitoImageTag,
+		)
+	}
 
 	if err != nil {
 		return process.File{}, err

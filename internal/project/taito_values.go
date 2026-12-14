@@ -13,7 +13,7 @@ import (
 // files for the resolved environment, next to the variables section. The
 // documentation and the reference are generated from TaitoValues.
 type TaitoValue struct {
-	// Name is the name of the value, with DATABASE for the name of a
+	// Name is the name of the value, with <DATABASE> for the name of a
 	// database in the per-database values.
 	Name string
 	// From is the setting of taito.yaml or the option that the value comes
@@ -61,21 +61,21 @@ var TaitoValues = []TaitoValue{
 		"The Kubernetes namespace of the environment. Set when the environment has a `kubernetes` section.",
 	},
 	{
-		taitoDatabasePrefix + "DATABASE_HOST",
+		taitoDatabasePrefix + "<DATABASE>_HOST",
 		"`databases.DATABASE.host`",
 		"The host of a database, as taito.yaml gives it: with a `local` proxy the address inside the " +
 			"network of the database, such as a Compose service name.",
 	},
 	{
-		taitoDatabasePrefix + "DATABASE_PORT", "`databases.DATABASE.port`",
+		taitoDatabasePrefix + "<DATABASE>_PORT", "`databases.DATABASE.port`",
 		"The port of `host`, or the default port of the dialect.",
 	},
 	{
-		taitoDatabasePrefix + "DATABASE_NAME", "`databases.DATABASE.name`",
+		taitoDatabasePrefix + "<DATABASE>_NAME", "`databases.DATABASE.name`",
 		"The name of the database on the server.",
 	},
 	{
-		taitoDatabasePrefix + "DATABASE_USER", "`databases.DATABASE.user`",
+		taitoDatabasePrefix + "<DATABASE>_USER", "`databases.DATABASE.user`",
 		"The user of database connections: `user`, or else `roles.default.user`, " +
 			"`roles.manager.user` or the name of the database.",
 	},

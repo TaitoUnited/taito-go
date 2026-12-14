@@ -197,7 +197,7 @@ func writeTaitoValues(p *page) {
 	p.paragraph(
 		"Next to the variables of this section, Taito provides a fixed set of values for the environment " +
 			"that a command runs for. Project files read them like variables, and `taito.yaml` cannot set them. " +
-			"`DATABASE` is the name of a database under `databases` in upper case, with every other " +
+			"`<DATABASE>` is the name of a database under `databases` in upper case, with every other " +
 			"character than a letter or a digit as `_`: `TAITO_DATABASE_REPORT_DB_HOST` for `report-db`. " +
 			"A Terraform module reads them in lower case, such as `var.taito_env`.",
 	)
@@ -947,8 +947,9 @@ var validationRules = map[string][]string{
 		"A string value reads another variable as `${var.NAME}`, and `${env.name}`, `${env.suffix}` and " +
 			"`${project.name}` like every setting. `$${var.` is a literal `${var.`. A variable that refers to " +
 			"itself, directly or through others, is an error.",
-		"`${var.NAME}` of a variable that the environment does not define is an error. The base settings are " +
-			"checked as `local`, so a variable that they read needs a value there too.",
+		"`${var.NAME}` of a variable that the environment does not define is an error. The base settings " +
+			"are also checked on their own, so a variable that they read needs a value in the base `variables` " +
+			"or in a defaults file, which environments then override.",
 		"An environment sets a variable to `null` to remove it.",
 		"`" + rootName + " config validate` warns about a variable whose name or value looks like a credential.",
 	},

@@ -526,21 +526,53 @@ type Secret struct {
 // secret.
 type SecretGenerate struct {
 	// Type is the kind of value: `string`, letters and digits with one
-	// symbol; `words`, words joined with hyphens; `uuid`; or `manual`, a
-	// value that you type twice, without echo, in a terminal.
-	Type string `yaml:"type" schema:"required,enum=string|words|uuid|manual"`
+	// symbol; `words`, words joined with hyphens; `uuid`; `manual`, a
+	// value that you type twice, without echo, in a terminal; `file`, the
+	// contents of a file that you name, such as a service account key;
+	// `htpasswd`, user names with bcrypt hashes of their passwords, one
+	// per line, as web servers read them for basic authentication;
+	// `htpasswd-plain`, the same with the passwords as they are, marked
+	// `{PLAIN}`; or `csrkey`, a new RSA private key, with its certificate
+	// signing request written to a file for the certificate authority.
+	Type string `yaml:"type" schema:"required,enum=string|words|uuid|manual|file|htpasswd|htpasswd-plain|csrkey"`
 	// Length is the number of characters of a string, from 1 to 4096, the
 	// number of words, from 1 to 256, or the shortest value that you may
-	// type for manual. A UUID takes none.
+	// type for manual. The other types take none.
 	Length int `yaml:"length,omitempty" schema:"min=0,max=4096" default:"40 characters, 6 words, 8 characters for manual"`
+	// Domain is the domain name of the certificate signing request of a
+	// `csrkey` secret, such as `www.example.com` or `*.example.com`.
+	// Without it, `taito-go secret generate` asks for it in a terminal.
+	Domain string `yaml:"domain,omitempty" schema:"pattern=noSpace"`
+	// Subject holds the other fields of the subject of the certificate
+	// signing request of a `csrkey` secret: `country`, `province`,
+	// `locality`, `organization`, `organizationalUnit` and `email`.
+	Subject map[string]string `yaml:"subject,omitempty" schema:"keyenum=country|province|locality|organization|organizationalUnit|email"`
 }
 
 // The kinds of generated values. The enum of the schema tag repeats them.
-var secretGenerateTypes = []string{"string", "words", "uuid", "manual"}
+var secretGenerateTypes = []string{
+	"string", "words", "uuid", "manual", "file", "htpasswd", "htpasswd-plain", "csrkey",
+}
+
+// SecretSubjectFields are the keys of generate.subject.
+var SecretSubjectFields = []string{
+	"country", "province", "locality", "organization", "organizationalUnit", "email",
+}
 
 // Manual tells whether the value is typed by hand.
 func (generate *SecretGenerate) Manual() bool {
 	return generate != nil && generate.Type == "manual"
+}
+
+// Random tells whether Taito makes the value itself, without a person or
+// a file: a string, words or a UUID.
+func (generate *SecretGenerate) Random() bool {
+	return generate == nil || slices.Contains([]string{"string", "words", "uuid"}, generate.Type)
+}
+
+// Htpasswd tells whether the value is a list of users and passwords.
+func (generate *SecretGenerate) Htpasswd() bool {
+	return generate != nil && (generate.Type == "htpasswd" || generate.Type == "htpasswd-plain")
 }
 
 // ManualLength is the shortest value that may be typed for a manual secret.
@@ -568,6 +600,18 @@ func (generate *SecretGenerate) Method() string {
 		return "UUID"
 	case "manual":
 		return fmt.Sprintf("typed by hand, at least %d characters", generate.ManualLength())
+	case "file":
+		return "contents of a file"
+	case "htpasswd":
+		return "users and passwords, hashed with bcrypt"
+	case "htpasswd-plain":
+		return "users and passwords, in plain text"
+	case "csrkey":
+		if generate.Domain != "" {
+			return "private key and certificate request for " + generate.Domain
+		}
+
+		return "private key and certificate request"
 	default:
 		return fmt.Sprintf("string of %d characters", cmp.Or(length, 40))
 	}
@@ -1082,20 +1126,47 @@ func (ref Secret) validate(alias string, defaults *SecretDefaults) error {
 	if generate := ref.Generate; generate != nil {
 		if !slices.Contains(secretGenerateTypes, generate.Type) {
 			return fmt.Errorf(
-				"secrets entry %q needs a generate type of string, words, uuid or manual",
+				"secrets entry %q needs a generate type of %s",
 				alias,
+				strings.Join(secretGenerateTypes, ", "),
 			)
 		}
 
-		limit := map[string]int{"string": 4096, "words": 256, "uuid": 0, "manual": 4096}[generate.Type]
+		limit := map[string]int{"string": 4096, "words": 256, "manual": 4096}[generate.Type]
 
 		if generate.Length < 0 || generate.Length > limit {
+			if limit == 0 {
+				return fmt.Errorf(
+					"secrets entry %q: generate type %s takes no length",
+					alias,
+					generate.Type,
+				)
+			}
+
 			return fmt.Errorf(
 				"secrets entry %q needs a generate length from 1 to %d for %s, or none",
 				alias,
 				limit,
 				generate.Type,
 			)
+		}
+
+		if generate.Type != "csrkey" && (generate.Domain != "" || len(generate.Subject) > 0) {
+			return fmt.Errorf(
+				"secrets entry %q: generate.domain and generate.subject are for the type csrkey",
+				alias,
+			)
+		}
+
+		for _, field := range slices.Sorted(maps.Keys(generate.Subject)) {
+			if !slices.Contains(SecretSubjectFields, field) {
+				return fmt.Errorf(
+					"secrets entry %q has an unknown generate.subject field %q; the fields are %s",
+					alias,
+					field,
+					strings.Join(SecretSubjectFields, ", "),
+				)
+			}
 		}
 	}
 

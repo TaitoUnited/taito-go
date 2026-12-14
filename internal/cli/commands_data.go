@@ -943,6 +943,17 @@ func (app *App) secretCommands() []*cobra.Command {
 				"you type twice, without echo, which needs a terminal. A secret without one gets a random string of\n" +
 				"40 characters; --type and --length override the setting for the secrets that you name. Generate\n" +
 				"creates a secret in its store when it is missing, like '" + rootName + " secret write --create'.\n\n" +
+				"Four types take their value from you rather than from a random source. file stores the contents\n" +
+				"of a file, such as a service account key: generate asks for its path, or reads the file of\n" +
+				"--from-file. htpasswd and htpasswd-plain store user names and passwords, one user per line, as web\n" +
+				"servers read them for basic authentication, with bcrypt hashes or, for htpasswd-plain, the passwords\n" +
+				"as they are after {PLAIN}: generate asks for each user and its password until an empty user name,\n" +
+				"or reads USER:PASSWORD lines from the file of --from-file, or from stdin with '--from-file -'.\n" +
+				"csrkey stores a new RSA private key of 2048 bits, and writes the certificate signing request of\n" +
+				"the key to TARGET.csr in the current directory, for the certificate authority; the domain and the\n" +
+				"subject come from generate.domain and generate.subject, and generate asks for them without a domain.\n" +
+				"Without a terminal and in CI/CD, a secret that needs an answer fails the command before anything is\n" +
+				"asked or stored. No value is ever shown.\n\n" +
 				"A secret that has a value is left alone: with --all generate goes on with the others, and a secret\n" +
 				"that you name fails the command before anything is stored. --replace stores new values in their\n" +
 				"place, to rotate the secrets; then restart or redeploy what reads the old values. With --all,\n" +
@@ -963,12 +974,26 @@ func (app *App) secretCommands() []*cobra.Command {
 				rootName+" secret generate --env dev --replace session-key api-token",
 				"# A passphrase of 8 words",
 				rootName+" secret generate --env dev --type words --length 8 backup-passphrase",
+				"# Store a service account key from a file",
+				rootName+" secret generate --env dev --from-file key.json service-account",
+				"# Store the users of basic authentication from USER:PASSWORD lines on stdin",
+				rootName+" secret generate --env dev --type htpasswd --from-file - basic-auth < users.txt",
 				"# List the secrets and their methods without storing anything",
 				rootName+" secret generate --env dev --all --plan",
 			),
 			flags: func(flags *pflag.FlagSet) {
-				flags.StringVar(&generating.kind, "type", "string",
-					"the kind of value for the named secrets: string, words, uuid or manual")
+				flags.StringVar(
+					&generating.kind,
+					"type",
+					"string",
+					"the kind of value for the named secrets: string, words, uuid, manual, file, htpasswd, htpasswd-plain or csrkey",
+				)
+				flags.StringVar(
+					&generating.fromFile,
+					"from-file",
+					"",
+					"read the value of a file secret, or the USER:PASSWORD lines of an htpasswd secret, from this file, or from stdin with -",
+				)
 				flags.IntVar(
 					&generating.length,
 					"length",

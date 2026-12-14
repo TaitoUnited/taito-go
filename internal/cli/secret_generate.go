@@ -26,6 +26,19 @@ type generateOptions struct {
 	kind              string
 	length            int
 	replace, all, yes bool
+	// fromFile is the file that holds the value of a file secret, or the
+	// users of an htpasswd secret; "-" is stdin.
+	fromFile string
+	// skipHint is added to the error of a secret that needs a person, such
+	// as the option of environment apply that leaves the secrets out.
+	skipHint string
+}
+
+// generated is a new value of a secret, with the certificate signing
+// request of a csrkey secret.
+type generated struct {
+	value []byte
+	csr   []byte
 }
 
 // secretMethod is a selected secret and how its value is made.
@@ -59,6 +72,10 @@ func (app *App) generateSecrets(
 			cmd,
 			"--type and --length apply to the secrets that you name; set generate of each secret in taito.yaml for --all",
 		)
+	case flags.Changed("from-file") && (options.all || len(aliases) != 1):
+		return usageErrorf(cmd, "--from-file gives the value of one secret; name that secret")
+	case flags.Changed("from-file") && options.fromFile == "":
+		return usageErrorf(cmd, "specify the file with --from-file=PATH, or - for stdin")
 	}
 
 	var forced *project.SecretGenerate
@@ -75,7 +92,7 @@ func (app *App) generateSecrets(
 		}
 
 		if err := checkMethod(forced); err != nil {
-			if !slices.Contains([]string{"string", "words", "uuid", "manual"}, options.kind) {
+			if !slices.Contains(generateTypes, options.kind) || !flags.Changed("length") {
 				return usageErrorf(cmd, "--type %s: %v", options.kind, err)
 			}
 
@@ -93,6 +110,18 @@ func (app *App) generateSecrets(
 
 	if err != nil {
 		return err
+	}
+
+	if options.fromFile != "" {
+		if method := selected[0].generate; method == nil ||
+			method.Type != "file" && !method.Htpasswd() {
+			return usageErrorf(
+				cmd,
+				"--from-file is for a secret with the generate type file, htpasswd or htpasswd-plain; "+
+					"give secret %q one, or pass --type",
+				selected[0].alias,
+			)
+		}
 	}
 
 	if options.all && options.replace {
@@ -136,11 +165,23 @@ func (app *App) unsharedSecrets(selected []secretMethod) ([]secretMethod, error)
 	return kept, nil
 }
 
+// generateTypes are the values of --type.
+var generateTypes = []string{
+	"string", "words", "uuid", "manual", "file", "htpasswd", "htpasswd-plain", "csrkey",
+}
+
 // checkMethod checks the options of generate, without making a value.
 func checkMethod(method *project.SecretGenerate) error {
-	if method.Manual() {
+	switch {
+	case method.Manual():
 		if method.Length < 0 || method.Length > 4096 {
 			return errors.New("specify a minimum length from 1 to 4096")
+		}
+
+		return nil
+	case !method.Random() && slices.Contains(generateTypes, method.Type):
+		if method.Length != 0 {
+			return fmt.Errorf("the type %s takes no length", method.Type)
 		}
 
 		return nil
@@ -198,7 +239,7 @@ func selectSecrets(
 			method = forced
 		}
 
-		if method != nil && !method.Manual() {
+		if method != nil {
 			if err := checkMethod(method); err != nil {
 				return nil, fmt.Errorf("secret %q: generate: %w", alias, err)
 			}
@@ -295,10 +336,16 @@ func (app *App) storeGenerated(
 		}
 	}
 
-	values := make([][]byte, len(targets))
+	// The secrets that need a person fail before any prompt, so that a
+	// run without a terminal asks for nothing and stores nothing.
+	if err := app.checkInteractive(targets, options); err != nil {
+		return err
+	}
+
+	values := make([]generated, len(targets))
 
 	for i, item := range targets {
-		value, err := app.secretValue(ctx, item)
+		value, err := app.secretValue(ctx, item, options)
 
 		if err != nil {
 			return err
@@ -308,7 +355,13 @@ func (app *App) storeGenerated(
 	}
 
 	for i, item := range targets {
-		if err := providers.WriteSecret(ctx, config, item.alias, values[i], true); err != nil {
+		if err := providers.WriteSecret(
+			ctx,
+			config,
+			item.alias,
+			values[i].value,
+			true,
+		); err != nil {
 			return err
 		}
 
@@ -318,9 +371,104 @@ func (app *App) storeGenerated(
 		); err != nil {
 			return err
 		}
+
+		if err := app.writeRequest(item.alias, values[i].csr); err != nil {
+			return err
+		}
 	}
 
 	return nil
+}
+
+// needsPerson tells what a secret needs that a run without a terminal
+// cannot give, or "" when Taito can make its value alone.
+func needsPerson(item secretMethod, options generateOptions) string {
+	method := item.generate
+
+	switch {
+	case method.Random():
+		return ""
+	case method.Manual():
+		return "is typed by hand (generate type manual)"
+	case method.Type == "csrkey":
+		if method.Domain != "" {
+			return ""
+		}
+
+		return "needs the domain of its certificate request (generate.domain)"
+	case options.fromFile != "":
+		return ""
+	case method.Type == "file":
+		return "is the contents of a file (generate type file)"
+	default:
+		return "is a list of users and passwords (generate type " + method.Type + ")"
+	}
+}
+
+// checkInteractive fails without a terminal, and in CI/CD, when a target
+// needs a person, and tells how to give the value without one.
+func (app *App) checkInteractive(targets []secretMethod, options generateOptions) error {
+	if stdinIsTerminal(app.Stdin) && !ciMode() {
+		return nil
+	}
+
+	for _, item := range targets {
+		reason := needsPerson(item, options)
+
+		if reason == "" {
+			continue
+		}
+
+		fix := fmt.Sprintf("store the value with '%s secret write %s'", rootName, item.alias)
+
+		switch {
+		case item.generate.Type == "file":
+			fix = fmt.Sprintf(
+				"give the file with '%s secret generate --from-file PATH %s'",
+				rootName,
+				item.alias,
+			)
+		case item.generate.Htpasswd():
+			fix = fmt.Sprintf(
+				"give the users as USER:PASSWORD lines with '%s secret generate --from-file PATH %s', or - for stdin",
+				rootName,
+				item.alias,
+			)
+		case item.generate.Type == "csrkey":
+			fix = "set generate.domain of the secret in taito.yaml"
+		}
+
+		return fmt.Errorf(
+			"secret %q %s, which needs a terminal; run the command in a terminal, or %s%s",
+			item.alias,
+			reason,
+			fix,
+			options.skipHint,
+		)
+	}
+
+	return nil
+}
+
+// writeRequest writes the certificate signing request of a csrkey secret
+// to ALIAS.csr in the current directory, and tells what to do with it. A
+// request is no secret: it holds the public key and the subject.
+func (app *App) writeRequest(alias string, csr []byte) error {
+	if csr == nil {
+		return nil
+	}
+
+	path := alias + ".csr"
+
+	if err := os.WriteFile(path, csr, 0o644); err != nil {
+		return fmt.Errorf("write the certificate signing request of secret %q: %w", alias, err)
+	}
+
+	return ui.Write(app.Stderr, ui.Text(fmt.Sprintf(
+		"Wrote the certificate signing request of secret %q to %s; send it to the certificate authority.",
+		alias,
+		path,
+	)))
 }
 
 // quotedAliases lists the aliases of items, quoted and comma-separated.
@@ -334,60 +482,353 @@ func quotedAliases(items []secretMethod) string {
 	return strings.Join(quoted, ", ")
 }
 
-// secretValue makes the value of a secret: random by its method, or asked
-// on the terminal for a manual one.
-func (app *App) secretValue(ctx context.Context, item secretMethod) ([]byte, error) {
+// secretValue makes the value of a secret: random by its method, read
+// from the file of --from-file, or asked on the terminal.
+func (app *App) secretValue(
+	ctx context.Context,
+	item secretMethod,
+	options generateOptions,
+) (generated, error) {
 	method := item.generate
 
 	if method == nil {
 		method = &project.SecretGenerate{Type: "string"}
 	}
 
-	if !method.Manual() {
+	switch {
+	case method.Random():
 		value, err := generate.Random(method.Type, randomSize(method))
 
-		return []byte(value), err
+		return generated{value: []byte(value)}, err
+	case method.Manual():
+		value, err := app.manualValue(ctx, item.alias, method)
+
+		return generated{value: value}, err
+	case method.Type == "csrkey":
+		return app.certificateKey(ctx, item.alias, method)
 	}
 
-	if !stdinIsTerminal(app.Stdin) || ciMode() {
-		return nil, fmt.Errorf(
-			"secret %q is typed by hand (generate type manual), which needs a terminal; "+
-				"run the command in a terminal, or store the value with '"+rootName+" secret write %s'",
-			item.alias,
-			item.alias,
+	var (
+		input []byte
+		err   error
+	)
+
+	switch {
+	case options.fromFile != "":
+		input, err = app.readValueFile(options.fromFile)
+	case method.Type == "file":
+		input, err = app.askValueFile(ctx, item.alias)
+	default:
+		value, err := app.askUsers(ctx, item.alias, method.Type == "htpasswd-plain")
+
+		return generated{value: value}, err
+	}
+
+	if err != nil || method.Type == "file" {
+		return generated{value: input}, err
+	}
+
+	value, err := generate.Htpasswd(input, method.Type == "htpasswd-plain")
+
+	if err != nil {
+		return generated{}, fmt.Errorf("users of secret %q: %w", item.alias, err)
+	}
+
+	return generated{value: value}, nil
+}
+
+// readValueFile reads the file of --from-file, or stdin for "-".
+func (app *App) readValueFile(path string) ([]byte, error) {
+	if path == "-" {
+		data, err := io.ReadAll(app.Stdin)
+
+		if err != nil {
+			return nil, fmt.Errorf("read secret input: %w", err)
+		}
+
+		return data, nil
+	}
+
+	data, err := os.ReadFile(path)
+
+	if err != nil {
+		return nil, fmt.Errorf("read secret input: %w", err)
+	}
+
+	return data, nil
+}
+
+// askLine asks text on stderr and reads a line that is shown as typed.
+func (app *App) askLine(ctx context.Context, text string) (string, error) {
+	if err := ui.Write(app.Stderr, ui.Question{Text: text}); err != nil {
+		return "", err
+	}
+
+	line, err := prompt.ReadLineContext(ctx, app.Stdin)
+
+	if err != nil && (!errors.Is(err, io.EOF) || line == "") {
+		return "", err
+	}
+
+	return strings.TrimSpace(line), nil
+}
+
+// askHidden asks text on stderr and reads a line without echo.
+func (app *App) askHidden(ctx context.Context, text string) (string, error) {
+	if err := ui.Write(app.Stderr, ui.Question{Text: text}); err != nil {
+		return "", err
+	}
+
+	value, err := readHidden(ctx, app.Stdin)
+
+	_, _ = fmt.Fprintln(app.Stderr)
+
+	return value, err
+}
+
+// askValueFile asks for the file that holds the value of a file secret,
+// and reads it.
+func (app *App) askValueFile(ctx context.Context, alias string) ([]byte, error) {
+	for attempt := 1; ; attempt++ {
+		path, err := app.askLine(
+			ctx,
+			fmt.Sprintf("File with the value of secret %q, such as secret.json:", alias),
 		)
+
+		if err != nil {
+			return nil, fmt.Errorf("read the file of secret %q: %w", alias, err)
+		}
+
+		data, err := os.ReadFile(path)
+
+		if err == nil && path != "" {
+			return data, nil
+		}
+
+		if attempt == 3 {
+			return nil, fmt.Errorf("no file for secret %q", alias)
+		}
+
+		problem := "Name a file."
+
+		if path != "" {
+			problem = fmt.Sprintf("Cannot read %s.", path)
+		}
+
+		if err := ui.Write(
+			app.Stderr,
+			ui.Note(ui.Warn, notePrefix, problem+" Try again."),
+		); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// askUsers asks for user names and passwords until an empty name, and
+// returns them as an htpasswd file. A password is never shown.
+func (app *App) askUsers(ctx context.Context, alias string, plain bool) ([]byte, error) {
+	intro := fmt.Sprintf(
+		"Users of secret %q. Enter an empty user name when you are done.",
+		alias,
+	)
+
+	if plain {
+		intro += " The passwords are stored as they are, not hashed."
 	}
 
+	if err := ui.Write(app.Stderr, ui.Text(intro)); err != nil {
+		return nil, err
+	}
+
+	var (
+		names []string
+		lines = map[string]string{}
+	)
+
+	for failures := 0; ; {
+		name, err := app.askLine(ctx, "User name:")
+
+		if errors.Is(err, io.EOF) {
+			break
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf("read the users of secret %q: %w", alias, err)
+		}
+
+		if name == "" {
+			break
+		}
+
+		password, err := app.askHidden(ctx, "Password:")
+
+		if err != nil {
+			return nil, fmt.Errorf("read the users of secret %q: %w", alias, err)
+		}
+
+		again, err := app.askHidden(ctx, "The same password again:")
+
+		if err != nil {
+			return nil, fmt.Errorf("read the users of secret %q: %w", alias, err)
+		}
+
+		problem := ""
+
+		line, err := generate.HtpasswdLine(name, []byte(password), plain)
+
+		switch {
+		case password != again:
+			problem = "The passwords differ."
+		case password == "":
+			problem = "The password is empty."
+		case err != nil:
+			problem = "The user was not added: " + err.Error() + "."
+		}
+
+		if problem != "" {
+			if failures++; failures == 3 {
+				return nil, fmt.Errorf(
+					"no users for secret %q: %s",
+					alias,
+					strings.ToLower(strings.TrimSuffix(problem, ".")),
+				)
+			}
+
+			if err := ui.Write(
+				app.Stderr,
+				ui.Note(ui.Warn, notePrefix, problem+" Try again."),
+			); err != nil {
+				return nil, err
+			}
+
+			continue
+		}
+
+		if _, listed := lines[name]; !listed {
+			names = append(names, name)
+		}
+
+		lines[name] = line
+	}
+
+	if len(names) == 0 {
+		return nil, fmt.Errorf("no users for secret %q", alias)
+	}
+
+	var output strings.Builder
+
+	for _, name := range names {
+		output.WriteString(lines[name] + "\n")
+	}
+
+	return []byte(output.String()), nil
+}
+
+// certificateKey makes the private key of a csrkey secret and its
+// certificate signing request, for the domain and subject of the generate
+// setting. Without a domain it asks for them.
+func (app *App) certificateKey(
+	ctx context.Context,
+	alias string,
+	method *project.SecretGenerate,
+) (generated, error) {
+	request := generate.CSR{Domain: method.Domain}
+	subject := maps.Clone(method.Subject)
+
+	if subject == nil {
+		subject = map[string]string{}
+	}
+
+	if request.Domain == "" {
+		domain, err := app.askLine(
+			ctx,
+			fmt.Sprintf("Domain name of the certificate of secret %q:", alias),
+		)
+
+		if err != nil || domain == "" {
+			return generated{}, errors.Join(
+				fmt.Errorf("no domain for the certificate request of secret %q", alias),
+				err,
+			)
+		}
+
+		request.Domain = domain
+
+		for _, field := range []struct{ key, text string }{
+			{"country", "Country code, such as FI (optional):"},
+			{"province", "State or province (optional):"},
+			{"locality", "City (optional):"},
+			{"organization", "Organization (optional):"},
+			{"organizationalUnit", "Organizational unit (optional):"},
+			{"email", "Email (optional):"},
+		} {
+			if subject[field.key] != "" {
+				continue
+			}
+
+			answer, err := app.askLine(ctx, field.text)
+
+			if err != nil && !errors.Is(err, io.EOF) {
+				return generated{}, fmt.Errorf(
+					"read the certificate request of secret %q: %w",
+					alias,
+					err,
+				)
+			}
+
+			subject[field.key] = answer
+		}
+	}
+
+	for _, field := range []struct {
+		key   string
+		value *[]string
+	}{
+		{"country", &request.Subject.Country},
+		{"province", &request.Subject.Province},
+		{"locality", &request.Subject.Locality},
+		{"organization", &request.Subject.Organization},
+		{"organizationalUnit", &request.Subject.OrganizationalUnit},
+	} {
+		if subject[field.key] != "" {
+			*field.value = []string{subject[field.key]}
+		}
+	}
+
+	request.Email = subject["email"]
+
+	key, csr, err := request.Generate()
+
+	if err != nil {
+		return generated{}, fmt.Errorf("secret %q: %w", alias, err)
+	}
+
+	return generated{value: key, csr: csr}, nil
+}
+
+// manualValue asks for the value of a manual secret twice, without echo.
+func (app *App) manualValue(
+	ctx context.Context,
+	alias string,
+	method *project.SecretGenerate,
+) ([]byte, error) {
 	minimum := method.ManualLength()
 
 	for attempt := 1; ; attempt++ {
-		question := ui.Question{
-			Text: fmt.Sprintf("Value of secret %q (at least %d characters):", item.alias, minimum),
-		}
-
-		if err := ui.Write(app.Stderr, question); err != nil {
-			return nil, err
-		}
-
-		value, err := readHidden(ctx, app.Stdin)
+		value, err := app.askHidden(
+			ctx,
+			fmt.Sprintf("Value of secret %q (at least %d characters):", alias, minimum),
+		)
 
 		if err != nil {
-			return nil, fmt.Errorf("read the value of secret %q: %w", item.alias, err)
+			return nil, fmt.Errorf("read the value of secret %q: %w", alias, err)
 		}
 
-		_, _ = fmt.Fprintln(app.Stderr)
-
-		if err := ui.Write(app.Stderr, ui.Question{Text: "The same value again:"}); err != nil {
-			return nil, err
-		}
-
-		again, err := readHidden(ctx, app.Stdin)
+		again, err := app.askHidden(ctx, "The same value again:")
 
 		if err != nil {
-			return nil, fmt.Errorf("read the value of secret %q: %w", item.alias, err)
+			return nil, fmt.Errorf("read the value of secret %q: %w", alias, err)
 		}
-
-		_, _ = fmt.Fprintln(app.Stderr)
 
 		problem := ""
 
@@ -403,7 +844,7 @@ func (app *App) secretValue(ctx context.Context, item secretMethod) ([]byte, err
 		if attempt == 3 {
 			return nil, fmt.Errorf(
 				"no value for secret %q: %s",
-				item.alias,
+				alias,
 				strings.ToLower(strings.TrimSuffix(problem, ".")),
 			)
 		}

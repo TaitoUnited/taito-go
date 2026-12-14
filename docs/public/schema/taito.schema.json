@@ -3151,19 +3151,45 @@
       "additionalProperties": false,
       "description": "SecretGenerate tells how `taito-go secret generate` makes the value of a secret.",
       "properties": {
+        "domain": {
+          "description": "The domain name of the certificate signing request of a `csrkey` secret, such as `www.example.com` or `*.example.com`. Without it, `taito-go secret generate` asks for it in a terminal.",
+          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
         "length": {
-          "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. A UUID takes none.",
+          "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. The other types take none.",
           "maximum": 4096,
           "minimum": 0,
           "type": "integer"
         },
+        "subject": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Holds the other fields of the subject of the certificate signing request of a `csrkey` secret: `country`, `province`, `locality`, `organization`, `organizationalUnit` and `email`.",
+          "propertyNames": {
+            "enum": [
+              "country",
+              "province",
+              "locality",
+              "organization",
+              "organizationalUnit",
+              "email"
+            ]
+          },
+          "type": "object"
+        },
         "type": {
-          "description": "The kind of value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; or `manual`, a value that you type twice, without echo, in a terminal.",
+          "description": "The kind of value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; `manual`, a value that you type twice, without echo, in a terminal; `file`, the contents of a file that you name, such as a service account key; `htpasswd`, user names with bcrypt hashes of their passwords, one per line, as web servers read them for basic authentication; `htpasswd-plain`, the same with the passwords as they are, marked `{PLAIN}`; or `csrkey`, a new RSA private key, with its certificate signing request written to a file for the certificate authority.",
           "enum": [
             "string",
             "words",
             "uuid",
-            "manual"
+            "manual",
+            "file",
+            "htpasswd",
+            "htpasswd-plain",
+            "csrkey"
           ],
           "type": "string"
         }
@@ -3177,6 +3203,18 @@
       "additionalProperties": false,
       "description": "SecretGenerate tells how `taito-go secret generate` makes the value of a secret.",
       "properties": {
+        "domain": {
+          "anyOf": [
+            {
+              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The domain name of the certificate signing request of a `csrkey` secret, such as `www.example.com` or `*.example.com`. Without it, `taito-go secret generate` asks for it in a terminal."
+        },
         "length": {
           "anyOf": [
             {
@@ -3188,7 +3226,38 @@
               "type": "null"
             }
           ],
-          "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. A UUID takes none."
+          "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. The other types take none."
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "enum": [
+                  "country",
+                  "province",
+                  "locality",
+                  "organization",
+                  "organizationalUnit",
+                  "email"
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Holds the other fields of the subject of the certificate signing request of a `csrkey` secret: `country`, `province`, `locality`, `organization`, `organizationalUnit` and `email`."
         },
         "type": {
           "anyOf": [
@@ -3197,7 +3266,11 @@
                 "string",
                 "words",
                 "uuid",
-                "manual"
+                "manual",
+                "file",
+                "htpasswd",
+                "htpasswd-plain",
+                "csrkey"
               ],
               "type": "string"
             },
@@ -3205,7 +3278,7 @@
               "type": "null"
             }
           ],
-          "description": "The kind of value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; or `manual`, a value that you type twice, without echo, in a terminal."
+          "description": "The kind of value: `string`, letters and digits with one symbol; `words`, words joined with hyphens; `uuid`; `manual`, a value that you type twice, without echo, in a terminal; `file`, the contents of a file that you name, such as a service account key; `htpasswd`, user names with bcrypt hashes of their passwords, one per line, as web servers read them for basic authentication; `htpasswd-plain`, the same with the passwords as they are, marked `{PLAIN}`; or `csrkey`, a new RSA private key, with its certificate signing request written to a file for the certificate authority."
         }
       },
       "type": "object"

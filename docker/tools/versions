@@ -27,7 +27,7 @@ show_matching() {
   fi
 }
 
-show taito taito version
+show taito-go taito-go version
 show docker docker --version
 show "docker buildx" docker buildx version
 show "docker compose" docker compose version --short

@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// Image is a container image that `taito image bake` builds with Docker Bake and
-// `taito image promote` copies to a release reference. Set `bakeFile`, `promote`
+// Image is a container image that `taito-go image bake` builds with Docker Bake and
+// `taito-go image promote` copies to a release reference. Set `bakeFile`, `promote`
 // or both.
 type Image struct {
 	// BakeFile is the Docker Bake file, relative to the project root.
@@ -17,7 +17,7 @@ type Image struct {
 	// Builder is the Buildx builder to build with.
 	Builder string `yaml:"builder" schema:"pattern=name" default:"the current Buildx builder"`
 	// ImageTagVariable is the variable of the Bake file that gets the
-	// `--image-tag` of `taito image bake`, such as `TAG`. Docker Bake sets a
+	// `--image-tag` of `taito-go image bake`, such as `TAG`. Docker Bake sets a
 	// variable from the environment variable of the same name only when the
 	// file declares it, so the Bake file must declare it, as in
 	// `variable "TAG" {}`.

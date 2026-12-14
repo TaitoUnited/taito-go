@@ -68,37 +68,37 @@ func (app *App) composeCommand() *cobra.Command {
 				"Before it starts the containers it checks the variables that the Compose files read: on a server\n" +
 				"it refuses one that is not set, and on this computer it warns.",
 			example: examples(
-				"taito compose start",
+				rootName+" compose start",
 				"# Start in the background after removing old containers and images",
-				"taito compose start --detach --clean",
-				"taito compose start server",
+				rootName+" compose start --detach --clean",
+				rootName+" compose start server",
 				"# Build and start the production images",
-				"taito compose start --prod --build",
+				rootName+" compose start --prod --build",
 			)},
 		{use: "restart [SERVICE]", short: "Restart the project or one service", args: cobra.MaximumNArgs(1), build: service, flags: projectFlags,
 			long: "Restart stops every service, or one, and starts it again with docker compose up. It takes the\n" +
-				"options of 'taito compose start'.",
+				"options of '" + rootName + " compose start'.",
 			example: examples(
-				"taito compose restart",
-				"taito compose restart server",
+				rootName+" compose restart",
+				rootName+" compose restart server",
 			)},
 		{use: "stop [SERVICE]", short: "Stop the project or one service", args: cobra.MaximumNArgs(1), build: service,
 			flags: func(flags *pflag.FlagSet, _ *compose.Request, options *composeOptions) { confirm(flags, options) },
 			long: "Stop stops the containers of every service, or of one, without removing them. To remove the\n" +
-				"containers too, use 'taito compose down'. On a server it asks for confirmation unless --yes is\n" +
+				"containers too, use '" + rootName + " compose down'. On a server it asks for confirmation unless --yes is\n" +
 				"given.",
 			example: examples(
-				"taito compose stop",
-				"taito compose stop worker",
+				rootName+" compose stop",
+				rootName+" compose stop worker",
 				"# Stop worker on the server of prod without a prompt",
-				"taito compose stop worker --env prod --yes",
+				rootName+" compose stop worker --env prod --yes",
 			)},
 		{use: "status [SERVICE]", short: "List the containers of the project", args: cobra.MaximumNArgs(1), build: service,
 			long: "Status lists the containers of every service, or of one, with their state and ports, as docker\n" +
 				"compose ps prints them.",
 			example: examples(
-				"taito compose status",
-				"taito compose status server",
+				rootName+" compose status",
+				rootName+" compose status server",
 			)},
 		{use: "recreate SERVICE", short: "Rebuild the image of a service and replace its container", args: cobra.ExactArgs(1),
 			long: "Recreate stops and removes the container of one service, rebuilds its image, and starts a new\n" +
@@ -113,48 +113,48 @@ func (app *App) composeCommand() *cobra.Command {
 			},
 			example: examples(
 				"# Rebuild the image of server and replace its container",
-				"taito compose recreate server",
+				rootName+" compose recreate server",
 				"# Replace the container of server on the server of prod",
-				"taito compose recreate server --env prod --yes",
+				rootName+" compose recreate server --env prod --yes",
 			)},
 		{use: "exec SERVICE COMMAND [ARG ...]", short: "Run a command in a running container", args: cobra.MinimumNArgs(2), passthrough: true, build: withCommand, flags: index,
 			long: "Exec runs a command in the running container of a service with docker compose exec. The service\n" +
-				"must be running; to run a command in a new container, use 'taito compose run'.",
+				"must be running; to run a command in a new container, use '" + rootName + " compose run'.",
 			example: examples(
-				"taito compose exec server npm test",
+				rootName+" compose exec server npm test",
 				"# Run in the second replica; put options before SERVICE",
-				"taito compose exec --index 1 server env",
+				rootName+" compose exec --index 1 server env",
 			)},
 		{use: "run SERVICE COMMAND [ARG ...]", short: "Run a command in a new container", args: cobra.MinimumNArgs(2), passthrough: true, build: withCommand,
 			long: "Run starts a new container of a service with COMMAND as its entrypoint, without starting the\n" +
 				"services it depends on, and removes the container when the command exits. Use it for one-off\n" +
 				"commands when the service is not running.",
 			example: examples(
-				"taito compose run server npm run migrate",
+				rootName + " compose run server npm run migrate",
 			)},
 		{use: "shell SERVICE", short: "Open a shell in a running container", args: cobra.ExactArgs(1), flags: index,
 			long: "Shell runs /bin/sh in the running container of a service. Exit the shell to return.",
 			build: func(request *compose.Request, args []string) {
 				request.Action, request.Service, request.Command = "exec", args[0], []string{"/bin/sh"}
 			}, example: examples(
-				"taito compose shell server",
+				rootName + " compose shell server",
 			)},
 		{use: "logs SERVICE", short: "Follow the logs of a service", args: cobra.ExactArgs(1), build: service, flags: index,
 			long: "Logs prints the last 400 log lines of a service and follows new ones until Ctrl-C.",
 			example: examples(
-				"taito compose logs server",
-				"taito compose logs --index 1 server",
+				rootName+" compose logs server",
+				rootName+" compose logs --index 1 server",
 			)},
 		{use: "copy-to SERVICE SOURCE DESTINATION", short: "Copy a local file or directory into a container", args: cobra.ExactArgs(3), build: withCommand, flags: index,
 			long: "Copy-to copies a local file or directory into the container of a service with docker compose cp.",
 			example: examples(
-				"taito compose copy-to server ./fixtures /tmp/fixtures",
+				rootName + " compose copy-to server ./fixtures /tmp/fixtures",
 			)},
 		{use: "copy-from SERVICE SOURCE DESTINATION", short: "Copy a file or directory from a container", args: cobra.ExactArgs(3), build: withCommand, flags: index,
 			long: "Copy-from copies a file or directory of the container of a service to a local path with docker\n" +
 				"compose cp.",
 			example: examples(
-				"taito compose copy-from server /app/coverage ./coverage",
+				rootName + " compose copy-from server /app/coverage ./coverage",
 			)},
 		{use: "down", short: "Stop and remove the containers of the project", args: cobra.NoArgs,
 			long: "Down stops and removes the containers and networks of the project with docker compose down.\n" +
@@ -164,11 +164,11 @@ func (app *App) composeCommand() *cobra.Command {
 				flags.BoolVar(&request.RemoveVolumes, "volumes", false, "also remove volumes")
 				confirm(flags, options)
 			}, example: examples(
-				"taito compose down",
+				rootName+" compose down",
 				"# Also remove volumes, such as local database data",
-				"taito compose down --volumes",
+				rootName+" compose down --volumes",
 				"# Remove the containers on the server of prod without a prompt",
-				"taito compose down --env prod --yes",
+				rootName+" compose down --env prod --yes",
 			)},
 	}
 
@@ -389,8 +389,8 @@ func (app *App) cloudRunCommand() *cobra.Command {
 			"ready revision. It changes nothing.",
 			action("status [TARGET]", "Show the readiness and revision of services", cobra.MaximumNArgs(1), examples(
 				"# Show every service of cloudRun.targets",
-				"taito cloud-run status --env dev",
-				"taito cloud-run status --env dev web",
+				rootName+" cloud-run status --env dev",
+				rootName+" cloud-run status --env dev web",
 			))),
 		described("Restart creates a new revision of a service, or of every service of cloudRun.targets, with the\n"+
 			"image digest that the service serves now, so that its instances restart without a new deployment.\n"+
@@ -398,19 +398,19 @@ func (app *App) cloudRunCommand() *cobra.Command {
 			"revision. Every service must be ready, have one container and send all traffic to its latest\n"+
 			"revision; otherwise restart fails before it changes any service. It does not ask for confirmation.",
 			action("restart [TARGET]", "Restart services by rolling out a new revision of the same image", cobra.MaximumNArgs(1), examples(
-				"taito cloud-run restart --env dev web",
+				rootName+" cloud-run restart --env dev web",
 				"# Show the services that a restart of every target would change",
-				"taito cloud-run restart --env dev --plan",
+				rootName+" cloud-run restart --env dev --plan",
 			))),
 		described("Logs follows the logs of one service with gcloud until Ctrl-C.",
 			action("logs TARGET", "Follow the logs of a service", cobra.ExactArgs(1), examples(
-				"taito cloud-run logs --env dev web",
+				rootName+" cloud-run logs --env dev web",
 			))),
 		described("Shell opens an SSH session to the revision that serves a service, with gcloud. The service must\n"+
 			"have Cloud Run SSH enabled and serve all traffic from one second-generation, single-container\n"+
 			"revision.",
 			action("shell TARGET", "Open a shell in the serving revision of a service", cobra.ExactArgs(1), examples(
-				"taito cloud-run shell --env dev web",
+				rootName+" cloud-run shell --env dev web",
 			))),
 	)
 }
@@ -460,9 +460,9 @@ func (app *App) kubernetesCommand() *cobra.Command {
 				"in the namespace. --all adds ingresses and jobs, and nodes when there is no kubernetes.selector.\n" +
 				"--all-namespaces, which requires kubernetes.selector, searches every namespace. It changes nothing.",
 			example: examples(
-				"taito kubernetes status --env dev",
+				rootName+" kubernetes status --env dev",
 				"# Include ingresses and jobs",
-				"taito kubernetes status --env dev --all",
+				rootName+" kubernetes status --env dev --all",
 			),
 			flags: func(flags *pflag.FlagSet) {
 				flags.BoolVar(&status.All, "all", false, "include ingresses, jobs and, without a selector, nodes")
@@ -475,65 +475,65 @@ func (app *App) kubernetesCommand() *cobra.Command {
 		described("Exec runs a command in a pod of a target with kubectl exec, in the container of the target.\n"+
 			podIndexHelp,
 			workload("exec TARGET [INDEX] COMMAND [ARG ...]", "Run a command in a pod", cobra.MinimumNArgs(2), true, examples(
-				"taito kubernetes exec --env dev web printenv",
+				rootName+" kubernetes exec --env dev web printenv",
 				"# Run in the second pod of the target",
-				"taito kubernetes exec --env dev web 1 ls -la /app",
+				rootName+" kubernetes exec --env dev web 1 ls -la /app",
 			))),
 		described("Shell runs /bin/sh in a pod of a target, in the container of the target. "+podIndexHelp,
 			workload("shell TARGET [INDEX]", "Open a shell in a pod", cobra.RangeArgs(1, 2), false, examples(
-				"taito kubernetes shell --env dev web",
+				rootName+" kubernetes shell --env dev web",
 			))),
 		described("Restart deletes one pod of a target so that its controller starts a new one. It does not ask\n"+
 			"for confirmation. "+podIndexHelp+" To restart every pod, roll out the controller again, for\n"+
-			"example with 'taito helm upgrade'.",
+			"example with '"+rootName+" helm upgrade'.",
 			workload("restart TARGET [INDEX]", "Delete a pod so that its controller replaces it", cobra.RangeArgs(1, 2), false, examples(
-				"taito kubernetes restart --env dev web",
-				"taito kubernetes restart --env dev web 2",
+				rootName+" kubernetes restart --env dev web",
+				rootName+" kubernetes restart --env dev web 2",
 			))),
 		described("Logs describes a pod of a target, then prints its last 100 log lines and follows new ones until\n"+
 			"Ctrl-C. Without INDEX it picks a pod that is not running when there is one, so that a failing pod\n"+
 			"is shown first. CONTAINER selects another container than the container of the target.",
 			workload("logs TARGET [INDEX] [CONTAINER]", "Describe a pod and follow its logs", cobra.RangeArgs(1, 3), false, examples(
-				"taito kubernetes logs --env dev web",
+				rootName+" kubernetes logs --env dev web",
 				"# Follow the sidecar container of the first pod",
-				"taito kubernetes logs --env dev web 0 sidecar",
+				rootName+" kubernetes logs --env dev web 0 sidecar",
 			))),
 		described("Copy-to copies a local file or directory into a pod of a target with kubectl cp. "+podIndexHelp,
 			workload("copy-to TARGET [INDEX] SOURCE DESTINATION", "Copy a local file or directory into a pod", cobra.RangeArgs(3, 4), false, examples(
-				"taito kubernetes copy-to --env dev web ./seed.sql /tmp/seed.sql",
+				rootName+" kubernetes copy-to --env dev web ./seed.sql /tmp/seed.sql",
 			))),
 		described("Copy-from copies a file or directory of a pod of a target to a local path with kubectl cp. "+podIndexHelp,
 			workload("copy-from TARGET [INDEX] SOURCE DESTINATION", "Copy a file or directory from a pod", cobra.RangeArgs(3, 4), false, examples(
-				"taito kubernetes copy-from --env dev web /tmp/report.csv ./report.csv",
+				rootName+" kubernetes copy-from --env dev web /tmp/report.csv ./report.csv",
 			))),
 		described("Forward forwards a port of 127.0.0.1 to a port of a pod of a target with kubectl port-forward,\n"+
 			"until Ctrl-C. "+podIndexHelp,
 			workload("forward TARGET [INDEX] LOCAL:REMOTE", "Forward a local port to a pod", cobra.RangeArgs(2, 3), false, examples(
 				"# Reach port 8080 of a web pod at localhost:9000",
-				"taito kubernetes forward --env dev web 9000:8080",
+				rootName+" kubernetes forward --env dev web 9000:8080",
 			))),
 		described("Show prints the Deployment, StatefulSet or DaemonSet that the controller of a target names, as\n"+
 			"YAML. It changes nothing.",
 			workload("show TARGET", "Print the controller of a target as YAML", cobra.ExactArgs(1), false, examples(
-				"taito kubernetes show --env dev web",
+				rootName+" kubernetes show --env dev web",
 			))),
 		described("Edit opens the controller of a target in your editor with kubectl edit, and applies the changes\n"+
 			"when you save. The next deployment may overwrite them.",
 			workload("edit TARGET", "Edit the controller of a target", cobra.ExactArgs(1), false, examples(
-				"taito kubernetes edit --env dev web",
+				rootName+" kubernetes edit --env dev web",
 			))),
 		described("Scale sets the number of replicas of the controller of a target with kubectl scale. It does not\n"+
 			"ask for confirmation. The next deployment of a chart that sets replicas changes the number again\n"+
 			"with Helm 3, and fails on the conflict with Helm 4 unless the release has 'forceConflicts: true'.",
 			workload("scale TARGET REPLICAS", "Set the number of replicas of a target", cobra.ExactArgs(2), false, examples(
-				"taito kubernetes scale --env dev web 3",
+				rootName+" kubernetes scale --env dev web 3",
 			))),
 		described("Wait waits until the rollout of the controller of a target finishes, with kubectl rollout status,\n"+
 			"and fails when it does not finish in time. Use it after a deployment, such as in CI/CD.",
 			workload("wait TARGET [TIMEOUT]", "Wait for the rollout of a target to finish", cobra.RangeArgs(1, 2), false, examples(
 				"# Wait up to two minutes",
-				"taito kubernetes wait --env dev web",
-				"taito kubernetes wait --env dev web 5m",
+				rootName+" kubernetes wait --env dev web",
+				rootName+" kubernetes wait --env dev web 5m",
 			))),
 	)
 }

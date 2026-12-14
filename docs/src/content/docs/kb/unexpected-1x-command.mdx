@@ -1,9 +1,9 @@
 ---
 title: A command runs in the Taito CLI 1.x runtime unexpectedly
-description: You see the Taito CLI 1.x help, a 1.x error or a tools container starting when you expected a command of taito --help.
+description: You see the Taito CLI 1.x help, a 1.x error or a tools container starting when you expected a command of taito-go --help.
 ---
 
-Taito passes every command line that is not a command of `taito --help` on to
+Taito passes every command line that is not a command of `taito-go --help` on to
 the Taito CLI 1.x compatibility runtime, which runs it in the Taito CLI
 container image. You notice it when the 1.x help appears, when a container
 starts for a command that should be quick, or when the error is
@@ -16,52 +16,52 @@ Only the global options (`--env`, `--output`, `--plan`, `--verbose` and
 whole command line to the compatibility runtime:
 
 ```sh
-taito --detach compose start   # goes to the 1.x runtime
-taito compose start --detach   # runs taito compose start
+taito-go --detach compose start   # goes to the 1.x runtime
+taito-go compose start --detach   # runs taito-go compose start
 ```
 
 Write options after the command words.
 
 ## The command words are quoted together
 
-Each command word is a word of its own. `taito 'database connect app'`, with
+Each command word is a word of its own. `taito-go 'database connect app'`, with
 the words in one pair of quotes, is no command; Taito refuses it and shows the
 command line with the words apart:
 
 ```text
-taito: the command "database connect app" is one word; pass its words separately:
-  taito database connect app
+taito-go: the command "database connect app" is one word; pass its words separately:
+  taito-go database connect app
 ```
 
-## The command is not in taito --help
+## The command is not in taito-go --help
 
 `config`, `secret` and `terraform` are also Taito CLI 1.x command names. An
-action that this version does not have, such as `taito secret show`, and
-`taito config` without an action, are 1.x commands.
+action that this version does not have, such as `taito-go secret show`, and
+`taito-go config` without an action, are 1.x commands.
 
 Check the actions of a group, and the commands that go to the runtime:
 
 ```sh
-taito secret --help
-taito --legacy-help
+taito-go secret --help
+taito-go --legacy-help
 ```
 
 ## The project still has a legacy section or taito-config.sh
 
 In a project with a `legacy` section or a `taito-config.sh`, the short
-commands, such as `taito start` or `taito db connect:dev`, run in the
+commands, such as `taito-go start` or `taito-go db connect:dev`, run in the
 compatibility runtime with the plugins of the project, as before. Use the
 full command to run the command of this version:
 
 ```sh
-taito database connect --env dev app
+taito-go database connect --env dev app
 ```
 
-`taito open NAME` without any option also runs in the runtime in such a
+`taito-go open NAME` without any option also runs in the runtime in such a
 project. Add an option, such as `--env`, to use the `links` section directly:
 
 ```sh
-taito open --env dev app
+taito-go open --env dev app
 ```
 
 ## No plugin implements the command
@@ -76,7 +76,7 @@ the plugins.
 
 If the message is `find the compatibility runtime: …`, the binary runs outside
 its release directory. If it is `Unknown option: '--plan'.`, the tools image
-is older than `taito`. See
+is older than `taito-go`. See
 [Troubleshoot a command](/guides/troubleshooting/) for both.
 
 ## Next steps

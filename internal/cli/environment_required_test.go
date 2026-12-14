@@ -97,8 +97,8 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 		args   []string
 		remote string
 	}{
-		{[]string{"deploy", "app"}, "deploy needs an environment; pass --env, as in taito deploy --env dev app"},
-		{[]string{"environment", "apply"}, "environment apply needs an environment; pass --env, as in taito environment apply --env dev"},
+		{[]string{"deploy", "app"}, "deploy needs an environment; pass --env, as in taito-go deploy --env dev app"},
+		{[]string{"environment", "apply"}, "environment apply needs an environment; pass --env, as in taito-go environment apply --env dev"},
 		{[]string{"environment", "destroy"}, "environment destroy needs an environment"},
 		{[]string{"environment", "init"}, "environment init needs an environment"},
 		{[]string{"environment", "output"}, "environment output needs an environment"},
@@ -107,7 +107,7 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 		{[]string{"terraform", "module", "apply", "app"}, "terraform module apply needs an environment"},
 		{[]string{"helm", "upgrade", "app"}, "helm upgrade needs an environment"},
 		{[]string{"helm", "history", "app"}, "helm history needs an environment"},
-		{[]string{"helm", "rollback", "app", "3"}, "helm rollback needs an environment; pass --env, as in taito helm rollback --env dev app 3"},
+		{[]string{"helm", "rollback", "app", "3"}, "helm rollback needs an environment; pass --env, as in taito-go helm rollback --env dev app 3"},
 		{[]string{"cloud-run", "status"}, "cloud-run status needs an environment"},
 		{[]string{"cloud-run", "restart", "server"}, "cloud-run restart needs an environment"},
 		{[]string{"cloud-run", "logs", "server"}, "cloud-run logs needs an environment"},
@@ -115,28 +115,28 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 		{[]string{"kubernetes", "status"}, "kubernetes status needs an environment"},
 		{[]string{"kubernetes", "logs", "web"}, "kubernetes logs needs an environment"},
 		{[]string{"kubernetes", "shell", "web"}, "kubernetes shell needs an environment"},
-		{[]string{"kubernetes", "exec", "web", "ls"}, "kubernetes exec needs an environment; pass --env, as in taito kubernetes exec --env dev web ls"},
+		{[]string{"kubernetes", "exec", "web", "ls"}, "kubernetes exec needs an environment; pass --env, as in taito-go kubernetes exec --env dev web ls"},
 		{[]string{"kubernetes", "restart", "web"}, "kubernetes restart needs an environment"},
 		{[]string{"kubernetes", "scale", "web", "3"}, "kubernetes scale needs an environment"},
 		{[]string{"image", "promote", "app"}, "image promote needs an environment"},
 		{[]string{"image", "bake", "app"}, ""},
-		{[]string{"secret", "read", "google-token"}, `secret "google-token" is stored in Google Secret Manager; pass --env to read it, as in taito secret read --env dev google-token`},
+		{[]string{"secret", "read", "google-token"}, `secret "google-token" is stored in Google Secret Manager; pass --env to read it, as in taito-go secret read --env dev google-token`},
 		{[]string{"secret", "read", "kube-token"}, `secret "kube-token" is stored in a Kubernetes secret; pass --env to read it`},
 		{[]string{"secret", "write", "google-token"}, `secret "google-token" is stored in Google Secret Manager; pass --env to write it`},
 		{[]string{"secret", "generate", "kube-token"}, `secret "kube-token" is stored in a Kubernetes secret; pass --env to write it`},
 		{[]string{"secret", "read", "file-token"}, ""},
 		{[]string{"secret", "write", "file-token"}, ""},
-		{[]string{"database", "connect", "cloud"}, `database "cloud" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito database connect --env dev cloud`},
+		{[]string{"database", "connect", "cloud"}, `database "cloud" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito-go database connect --env dev cloud`},
 		{[]string{"database", "dump", "kube", "out.sql"}, `database "kube" is reached through a Kubernetes proxy; pass --env to reach it`},
 		{[]string{"database", "create", "cloud"}, `database "cloud" is reached through a Cloud SQL proxy`},
 		{[]string{"database", "proxy", "cloud"}, `database "cloud" is reached through a Cloud SQL proxy`},
 		{[]string{"database", "proxy", "kube"}, `database "kube" is reached through a Kubernetes proxy`},
-		{[]string{"database", "connect", "tunnel"}, `database "tunnel" is reached through an SSH tunnel; pass --env to reach it, as in taito database connect --env dev tunnel`},
+		{[]string{"database", "connect", "tunnel"}, `database "tunnel" is reached through an SSH tunnel; pass --env to reach it, as in taito-go database connect --env dev tunnel`},
 		{[]string{"database", "proxy", "tunnel"}, `database "tunnel" is reached through an SSH tunnel`},
 		{[]string{"database", "connect", "remote-password"}, `secret "google-token" is stored in Google Secret Manager; pass --env to read it`},
 		{[]string{"database", "connect", "local"}, ""},
 		{[]string{"database", "proxy", "local"}, ""},
-		{[]string{"task", "run", "remote"}, `resolve TOKEN for task "remote": secret "google-token" is stored in Google Secret Manager; pass --env to read it, as in taito task run --env dev remote`},
+		{[]string{"task", "run", "remote"}, `resolve TOKEN for task "remote": secret "google-token" is stored in Google Secret Manager; pass --env to read it, as in taito-go task run --env dev remote`},
 		{[]string{"task", "run", "local"}, ""},
 	} {
 		name := strings.Join(test.args, " ")
@@ -297,7 +297,7 @@ func TestEnvironmentErrorsComeAfterUnknownActions(t *testing.T) {
 	config := strings.Replace(remoteFixture, "  dev:\n", "  staging:\n", 1)
 	out = invoke(t, config, "kubernetes", "status")
 
-	if _, message := exitStatus(out.err); !strings.Contains(message, "taito kubernetes status --env staging") {
+	if _, message := exitStatus(out.err); !strings.Contains(message, "taito-go kubernetes status --env staging") {
 		t.Errorf("example: %q", message)
 	}
 }
@@ -335,7 +335,7 @@ func TestSecretFileStoreWorksWithoutEnv(t *testing.T) {
 		return result{stdout.String(), stderr.String(), err, runner}
 	}
 
-	if out := call("", "secret", "read", "file-token"); out.err == nil || !strings.Contains(out.err.Error(), "taito secret write --create file-token") {
+	if out := call("", "secret", "read", "file-token"); out.err == nil || !strings.Contains(out.err.Error(), "taito-go secret write --create file-token") {
 		t.Fatalf("missing: %v", out.err)
 	}
 

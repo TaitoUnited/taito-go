@@ -1,15 +1,15 @@
 ---
 title: "Fix 'ssh cannot reach the Docker server without asking for anything'"
-description: You see this error when a taito compose command on a server cannot run ssh without a passphrase or host key question, or docker is missing there.
+description: You see this error when a taito-go compose command on a server cannot run ssh without a passphrase or host key question, or docker is missing there.
 ---
 
-A `taito compose` command with `--env` of an environment with `compose.host`
+A `taito-go compose` command with `--env` of an environment with `compose.host`
 first checks that `ssh` reaches the server without a question, and that the
 SSH user can find `docker`. When the check fails, Taito stops before any
 Docker call. Nothing changed on the server.
 
 ```text
-taito: ssh cannot reach the Docker server ssh://deploy@app1.example.com without asking for anything, which the docker calls need: Permission denied (publickey).; add your key to ssh-agent with ssh-add, connect once with ssh to accept the host key, and check that the SSH user may run docker there
+taito-go: ssh cannot reach the Docker server ssh://deploy@app1.example.com without asking for anything, which the docker calls need: Permission denied (publickey).; add your key to ssh-agent with ssh-add, connect once with ssh to accept the host key, and check that the SSH user may run docker there
 ```
 
 The text after `need:` is what `ssh` or the server said.

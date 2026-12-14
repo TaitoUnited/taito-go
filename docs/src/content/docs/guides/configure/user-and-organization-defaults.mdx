@@ -99,7 +99,7 @@ to the project root, as in `taito.yaml`.
 2. Check the file by itself:
 
    ```sh
-   taito config validate --defaults defaults.yaml
+   taito-go config validate --defaults defaults.yaml
    ```
 
    ```text
@@ -123,7 +123,7 @@ to the project root, as in `taito.yaml`.
 4. Check the merged configuration:
 
    ```sh
-   taito config validate
+   taito-go config validate
    ```
 
    ```text
@@ -149,8 +149,8 @@ links:
 ```
 
 Every project that does not set `links.handbook` itself now has the link in
-`taito links`. The file cannot list `plugins`: their hooks and steps change
-what commands such as `taito deploy` do, and CI/CD does not read the file, so
+`taito-go links`. The file cannot list `plugins`: their hooks and steps change
+what commands such as `taito-go deploy` do, and CI/CD does not read the file, so
 a deployment from your computer would differ from one in CI/CD. List a plugin
 in `taito.yaml` or in the organization defaults instead. Set `TAITO_USER_DEFAULTS` to the path of another file to read
 that one instead, or to `none` to read none. If `TAITO_HOME` is set, Taito
@@ -172,9 +172,9 @@ databases:
 
 It applies to `local` only, after `environments.local`, so `--env dev` is not
 affected. It cannot set `plugins`, which every environment shares, and of the
-`legacy` section only `legacy.variables`, the variables that the `taito
+`legacy` section only `legacy.variables`, the variables that the `taito-go
 compose` commands give Docker Compose. The Taito CLI 1.x commands keep reading
-`taito-user-config.sh` instead. `taito config validate` warns when Git does not
+`taito-user-config.sh` instead. `taito-go config validate` warns when Git does not
 ignore the file.
 
 ## Make the configuration the same for everyone
@@ -202,15 +202,15 @@ it, or when `taito_mode` is `ci`.
   path of a file in the repository or the runner image. A missing file is
   then an error.
 - To see locally what CI/CD resolves, run
-  `taito_mode=ci taito config explain --env dev`.
+  `taito_mode=ci taito-go config explain --env dev`.
 
 ## Check where a value comes from
 
-`taito config explain` lists the files that it merged and the settings that
+`taito-go config explain` lists the files that it merged and the settings that
 each defaults file set. The other settings come from `taito.yaml`:
 
 ```sh
-taito config explain --env dev
+taito-go config explain --env dev
 ```
 
 ```text
@@ -248,7 +248,7 @@ Problems in a defaults file name that file, such as
 
 ## Taito CLI 1.x configuration files
 
-The Taito CLI 1.x commands (those not in `taito --help`) read their own files,
+The Taito CLI 1.x commands (those not in `taito-go --help`) read their own files,
 in this order:
 
 | File                                                | Scope                              |
@@ -259,37 +259,37 @@ in this order:
 | `taito-user-config.sh` in the project root          | Your own settings for one project. |
 
 They read the organization defaults through `taito.yaml`, but not
-`~/.taito/defaults.yaml` or `taito.user.yaml`. The `taito compose` commands
+`~/.taito/defaults.yaml` or `taito.user.yaml`. The `taito-go compose` commands
 also apply the literal assignments of `taito-user-config.sh` in `local`, and
-`taito config validate` suggests moving them to `taito.user.yaml`.
+`taito-go config validate` suggests moving them to `taito.user.yaml`.
 
 ### Draft your user defaults
 
-`taito config migrate --user-defaults` runs `~/.taito/taito-config.sh` and
+`taito-go config migrate --user-defaults` runs `~/.taito/taito-config.sh` and
 prints a draft of `~/.taito/defaults.yaml`; `--write` writes it. The 1.x file
 holds settings of the 1.x runtime (`taito_image`, `taito_global_plugins`), of
 project templates (`template_default_*`) and of single projects, none of which
 belong in the user defaults, so the draft lists each setting, without its
 value, with what to do with it.
 
-`taito config migrate` of a project reads `~/.taito/taito-config.sh` before the
+`taito-go config migrate` of a project reads `~/.taito/taito-config.sh` before the
 project's `taito-config.sh`, as the runtime does, and leaves out settings that
 only the user file sets. Use `--no-user-config` to ignore the user file.
 
 ### Select a 1.x organization
 
-`taito -o acme COMMAND` selects `~/.taito/taito-config-acme.sh` for Taito CLI
+`taito-go -o acme COMMAND` selects `~/.taito/taito-config-acme.sh` for Taito CLI
 1.x commands only. A missing organization file is an error:
-`ERROR: Taito config file not found`. For the commands in `taito --help`, `-o`
+`ERROR: Taito config file not found`. For the commands in `taito-go --help`, `-o`
 means `--output`; their organization defaults come from `defaults.organization`.
 
 `~/.taito/taito-config.sh` also sets options of the compatibility runtime
 itself, such as `taito_image` for the tools image, and the global plugins and
 extensions (`taito_global_plugins`, `taito_global_extensions`).
-`taito extension fetch` downloads the git and archive extensions of
+`taito-go extension fetch` downloads the git and archive extensions of
 `taito_global_extensions` and of the project's `taito_extensions` into
 `~/.taito/extensions`; nothing downloads them when a command runs, and
-`taito doctor` shows which extensions it finds there.
+`taito-go doctor` shows which extensions it finds there.
 
 ## Troubleshooting
 
@@ -304,7 +304,7 @@ user defaults set`** See
   variable, and the project has no `name`. Add `name` to `taito.yaml`.
 - **A value differs between your computer and CI/CD.** Your
   `~/.taito/defaults.yaml` or `taito.user.yaml` sets it. Run
-  `taito config explain` to see which file.
+  `taito-go config explain` to see which file.
 - **`unknown output format "acme" (use text or json)`** `-o` after a command
   name is `--output`. Put `-o ORGANIZATION` first, and only for Taito CLI 1.x
   commands.

@@ -309,7 +309,7 @@ func TestContainerModePullsAMissingImage(t *testing.T) {
 		t.Fatalf("pull: %v\n%s", out.err, out.runner.Text())
 	}
 
-	if !strings.Contains(out.stderr, "taito: Pulling the tools image example.com/tools:1, which is not on this computer.\n1: Pulling from tools\n") {
+	if !strings.Contains(out.stderr, "taito-go: Pulling the tools image example.com/tools:1, which is not on this computer.\n1: Pulling from tools\n") {
 		t.Errorf("stderr: %q", out.stderr)
 	}
 

@@ -300,7 +300,7 @@ func (app *App) secretValue(ctx context.Context, item secretMethod) ([]byte, err
 
 	if !stdinIsTerminal(app.Stdin) || ciMode() {
 		return nil, fmt.Errorf("secret %q is typed by hand (generate type manual), which needs a terminal; "+
-			"run the command in a terminal, or store the value with 'taito secret write %s'", item.alias, item.alias)
+			"run the command in a terminal, or store the value with '"+rootName+" secret write %s'", item.alias, item.alias)
 	}
 
 	minimum := method.ManualLength()

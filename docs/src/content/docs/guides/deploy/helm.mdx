@@ -1,23 +1,23 @@
 ---
 title: Helm releases
-description: Install, upgrade, inspect and roll back the Helm releases of a project with taito helm.
+description: Install, upgrade, inspect and roll back the Helm releases of a project with taito-go helm.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Install, upgrade and roll back the Helm releases of your project without
 typing the chart, values files, context and namespace each time. You name the
-releases in `deployments.helm`, and the `taito helm` commands run Helm against
+releases in `deployments.helm`, and the `taito-go helm` commands run Helm against
 the Kubernetes context and namespace of the `kubernetes` section:
 
-- `taito helm upgrade RELEASE` installs or upgrades the release.
-- `taito helm history RELEASE` lists its revisions.
-- `taito helm rollback RELEASE REVISION` rolls it back.
+- `taito-go helm upgrade RELEASE` installs or upgrades the release.
+- `taito-go helm history RELEASE` lists its revisions.
+- `taito-go helm rollback RELEASE REVISION` rolls it back.
 
 `RELEASE` is the key of the entry in `deployments.helm`, not the Helm release
 name.
 
-The `taito helm` commands act on a cluster, so they need `--env`, also with
+The `taito-go helm` commands act on a cluster, so they need `--env`, also with
 `--plan`. Without it, they fail and ask for one. For a local cluster, such as
 k3d or kind, pass `--env local`.
 
@@ -82,19 +82,19 @@ settings:
 1. Render the release on the client to check the manifests:
 
    ```sh
-   taito helm upgrade --env dev --dry-run web
+   taito-go helm upgrade --env dev --dry-run web
    ```
 
 2. Install or upgrade the release:
 
    ```sh
-   taito helm upgrade --env dev web
+   taito-go helm upgrade --env dev web
    ```
 
 3. List the revisions:
 
    ```sh
-   taito helm history --env dev web
+   taito-go helm history --env dev web
    ```
 
    You see Helm's revision table:
@@ -127,8 +127,8 @@ cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrad
 Find the last good revision with `helm history`, then roll back to it:
 
 ```sh
-taito helm history --env prod web
-taito helm rollback --env prod web 2
+taito-go helm history --env prod web
+taito-go helm rollback --env prod web 2
 ```
 
 A rollback creates a new revision with the configuration of the old one.
@@ -154,7 +154,7 @@ deployments:
 ## Deploy after scaling by hand
 
 Helm 4 applies changes on the server, where every field has an owner. After
-`taito kubernetes scale`, kubectl owns `replicas`, and the next upgrade of a
+`taito-go kubernetes scale`, kubectl owns `replicas`, and the next upgrade of a
 chart that sets `replicas` fails:
 
 ```text
@@ -209,6 +209,6 @@ Choose one:
   that the release created.
 - [Versioning and semantic release](/guides/build-and-release/versioning/):
   pass the image tag to the chart.
-- [`taito helm` commands](/reference/cli/deploy/#taito-helm-upgrade),
+- [`taito-go helm` commands](/reference/cli/deploy/#taito-go-helm-upgrade),
   [`deployments` settings](/reference/config/deployments/) and
   [`kubernetes` settings](/reference/config/kubernetes/): the reference.

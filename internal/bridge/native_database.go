@@ -249,7 +249,7 @@ func (d databaseDialect) deleteDatabases(step nativeStep) error {
 	}
 
 	step.println("TIP: If connection fails, your db proxy connection might have dropped. In such",
-		"case, run 'taito env destroy:"+step.getenv("taito_env")+"' again, and skip the steps already executed",
+		"case, run '"+commandName()+" env destroy:"+step.getenv("taito_env")+"' again, and skip the steps already executed",
 		"previously.")
 
 	return d.eachDatabase(step, true, func(db nativeStep) error {

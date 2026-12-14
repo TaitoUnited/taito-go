@@ -78,23 +78,24 @@ var shortTasks = []string{"init", "install", "lint", "unit", "test"}
 // shortCommandHelp describes the short commands in the root help.
 const shortCommandHelp = `Short commands, in a project without a legacy section or a taito-config.sh
   start[:TARGET], stop[:TARGET], down
-      The local Compose project: taito compose start, stop and down; with
+      The local Compose project: ` + rootName + ` compose start, stop and down; with
       :ENV, that of an environment with compose.host
   restart, status, logs, shell and exec, as NAME[:TARGET][:ENV]
-      taito compose NAME without ENV or with an ENV that has compose.host;
-      otherwise taito kubernetes NAME or taito cloud-run NAME, by where the
-      environment has the target
+      ` + rootName + ` compose NAME without ENV or with an ENV that has
+      compose.host; otherwise ` + rootName + ` kubernetes NAME or ` + rootName + ` cloud-run
+      NAME, by where the environment has the target
   db NAME[:TARGET][:ENV]
-      taito database NAME; add, deploy, revert, rebase and log are those of
-      taito database migrate. TARGET may be left out with one database.
+      ` + rootName + ` database NAME; add, deploy, revert, rebase and log are those of
+      ` + rootName + ` database migrate. TARGET may be left out with one database.
   env apply, destroy, init, output and info, as env NAME:ENV
-      taito environment NAME
+      ` + rootName + ` environment NAME
   secret show[:ENV] SECRET, secret update[:ENV] SECRET, secret rotate[:ENV] SECRET
-      taito secret read, taito secret write and taito secret generate --replace
+      ` + rootName + ` secret read, ` + rootName + ` secret write and
+      ` + rootName + ` secret generate --replace
   open LINK[:ENV]
-      taito open LINK
+      ` + rootName + ` open LINK
   TASK[:TARGET][:ENV]
-      taito task run TASK, for a task of the project such as test or init.
+      ` + rootName + ` task run TASK, for a task of the project such as test or init.
       With a target, the task TASK-TARGET, or else TASK with TARGET as its
       first argument.
 `

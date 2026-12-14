@@ -82,38 +82,38 @@ func (app *App) environmentCommand() *cobra.Command {
 		action("apply", "Create or update an environment",
 			"Apply runs the workflow that deployments.lifecycle.apply names, usually Terraform modules and Helm\n"+
 				"releases that create or update the infrastructure and deployments of the environment.", false, examples(
-				"taito environment apply --env dev",
+				rootName+" environment apply --env dev",
 				"# Preview the changes without applying them",
-				"taito environment apply --env dev --dry-run",
+				rootName+" environment apply --env dev --dry-run",
 			)),
 		action("destroy", "Remove an environment",
 			"Destroy runs the workflow that deployments.lifecycle.destroy names, usually steps that uninstall\n"+
 				"Helm releases and destroy Terraform resources.", true, examples(
-				"taito environment destroy --env dev",
+				rootName+" environment destroy --env dev",
 				"# Confirm without a prompt, such as in CI/CD",
-				"taito environment destroy --env dev --yes",
+				rootName+" environment destroy --env dev --yes",
 				"# Delete the secrets of the environment too",
-				"taito environment destroy --env pr-12 --secrets",
+				rootName+" environment destroy --env pr-12 --secrets",
 			)),
 		action("init", "Prepare an environment",
 			"Init runs the workflow that deployments.lifecycle.init names, for one-time setup that apply needs,\n"+
 				"such as a Terraform module that creates a state bucket.", false, examples(
-				"taito environment init --env dev",
+				rootName+" environment init --env dev",
 			)),
 		action("output", "Print the outputs of an environment",
 			"Output runs the workflow that deployments.lifecycle.output names, usually Terraform output steps\n"+
 				"that print values such as URLs and resource names.\n\n"+workflowJSONHelp, false, examples(
-				"taito environment output --env dev",
+				rootName+" environment output --env dev",
 				"# One JSON document with the outputs of every step",
-				"taito environment output --env dev --output json",
+				rootName+" environment output --env dev --output json",
 			)),
 		action("info", "Show the state of an environment",
 			"Info runs the workflow that deployments.lifecycle.info names, usually steps that change nothing,\n"+
 				"such as Terraform output and Helm status.\n\n"+workflowJSONHelp, false, examples(
-				"taito environment info --env prod",
-				"taito environment info --env prod --output json",
+				rootName+" environment info --env prod",
+				rootName+" environment info --env prod --output json",
 				"# Show the commands of the workflow",
-				"taito environment info --env prod --plan",
+				rootName+" environment info --env prod --plan",
 			)),
 	)
 }
@@ -127,7 +127,7 @@ const destroyWorkflowHelp = "It always asks for confirmation first, whatever ste
 	"prints the commands instead.\n\n" +
 	"Destroy leaves the secrets of the environment in their stores, so that applying the environment\n" +
 	"again finds them. --secrets deletes them too, once the workflow has succeeded, like\n" +
-	"'taito secret remove --all': every secret of the environment except those that another\n" +
+	"'" + rootName + " secret remove --all': every secret of the environment except those that another\n" +
 	"environment has in the same store, such as the secrets of dev that pr-123 uses when pr-* extends\n" +
 	"dev. The confirmation names the secrets that it deletes, and a note those that it keeps."
 

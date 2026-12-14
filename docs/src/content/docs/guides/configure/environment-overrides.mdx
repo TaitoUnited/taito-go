@@ -67,7 +67,7 @@ the base password variable, because a database can have `passwordEnv` or
 See the merged settings of one environment:
 
 ```bash
-taito config explain --env prod
+taito-go config explain --env prod
 ```
 
 ```text
@@ -81,7 +81,7 @@ Secret         prod-db-password (Google Secret Manager example-prod/example-db-p
 Then validate the base settings and every environment:
 
 ```bash
-taito config validate
+taito-go config validate
 ```
 
 Other commands check the base settings and the selected environment only, so
@@ -120,7 +120,7 @@ environments:
 `local` inherits every base setting that it does not override. When the base
 settings describe a remote environment, as in a project migrated from Taito
 CLI 1.x, a command without `--env` still never reaches it: a command that
-would, such as `taito deploy app`, fails and asks for `--env`. With
+would, such as `taito-go deploy app`, fails and asks for `--env`. With
 `--env local`, though, `local` reaches what it inherits, so turn off what it
 does not use. A migrated project already sets `kubernetes`, `cloudRun` and
 `deployments` to `null` under `local`; see
@@ -143,7 +143,7 @@ environments:
 ```
 
 Taito cannot tell that a direct database connection without a proxy goes to
-a remote host, so check with `taito config explain` that `local` points at
+a remote host, so check with `taito-go config explain` that `local` points at
 your own database. See
 [Your local environment](/concepts/environments/#your-local-environment).
 
@@ -180,7 +180,7 @@ environments:
 
 `--env pr-123` runs in the namespace `example-pr-123` of the dev cluster. To
 check a name
-before CI uses it, run `taito config explain --env pr-123`. See
+before CI uses it, run `taito-go config explain --env pr-123`. See
 [Pull request and feature environments](/concepts/environments/#pull-request-and-feature-environments)
 for the rules.
 
@@ -219,9 +219,9 @@ environments:
 - **`environment "NAME" cannot set version`** Remove `version` from the
   environment. Only the top level sets it.
 - **An error names an environment that you did not select.** You ran
-  `taito config validate`, which checks every environment. Fix the override it
+  `taito-go config validate`, which checks every environment. Fix the override it
   points at.
-- **A value is not what you expect.** Run `taito config explain --env NAME`.
+- **A value is not what you expect.** Run `taito-go config explain --env NAME`.
   Lists replace the base list instead of extending it.
 
 ## Next steps
@@ -233,4 +233,4 @@ environments:
 - [Create an environment](/guides/environments/create/): provision the
   resources of a remote environment.
 - [`environments`](/reference/config/environments/) and
-  [`taito config`](/reference/cli/config/): the reference.
+  [`taito-go config`](/reference/cli/config/): the reference.

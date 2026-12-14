@@ -9,12 +9,14 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
-const rootName = "taito"
+// rootName is the command that runs Taito CLI, as help and messages show it.
+const rootName = cliname.Command
 
 func init() {
 	// List commands and actions in the order they are declared.

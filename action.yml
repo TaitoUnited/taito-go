@@ -1,16 +1,16 @@
-# Installs Taito CLI on a GitHub Actions runner and, with args, runs one
-# taito command. It pulls no image: the tools run from the runner (host
+# Installs Taito CLI on a GitHub Actions runner as taito-go and, with args,
+# runs one taito-go command. It pulls no image: the tools run from the runner (host
 # mode), which on GitHub's and Blacksmith's Ubuntu runners already has
 # gcloud, aws, az, kubectl, helm, terraform and Docker.
 #
 #   - uses: TaitoUnited/taito-go@v2.0.0
-#   - run: taito doctor --strict --env dev
+#   - run: taito-go doctor --strict --env dev
 #
 # The work is done by action/install and action/run, which
 # test/github-action and test/go-preview also run outside GitHub Actions.
 # See docs/src/content/docs/guides/ci-cd/github-actions.mdx.
 name: "Taito CLI"
-description: "Install Taito CLI and run taito commands on GitHub Actions"
+description: "Install Taito CLI as taito-go and run taito-go commands on GitHub Actions"
 branding:
   icon: "terminal"
   color: "blue"
@@ -28,9 +28,9 @@ inputs:
     default: ""
   args:
     description: >-
-      A taito command line without taito, such as "config validate". Without
-      it the action only installs taito, and later steps call taito
-      themselves. The words are split without a shell (see action/run):
+      A taito-go command line without taito-go, such as "config validate".
+      Without it the action only installs taito-go, and later steps call
+      taito-go themselves. The words are split without a shell (see action/run):
       quotes group words and $NAME and ${NAME} expand environment
       variables, but nothing runs as code. Never put an untrusted expression,
       such as a pull request title, here: set it in the step's env and refer
@@ -39,7 +39,7 @@ inputs:
     default: ""
   tools:
     description: >-
-      Where taito runs the tools for this and the later steps of the job:
+      Where taito-go runs the tools for this and the later steps of the job:
       host, the tools on the runner's PATH (the default), or container, the
       tools image, which Docker pulls on first use. Sets TAITO_TOOLS.
     required: false
@@ -48,7 +48,7 @@ inputs:
     description: >-
       The tools image for tools: container, such as
       ghcr.io/taitounited/taito-tools:gcp-2.0.0. Sets TAITO_TOOLS_IMAGE.
-      Without it taito uses tools.image of taito.yaml, or the taito-tools
+      Without it taito-go uses tools.image of taito.yaml, or the taito-tools
       image of its own version.
     required: false
     default: ""
@@ -67,7 +67,7 @@ outputs:
     description: "The installed Taito CLI version."
     value: ${{ steps.install.outputs.version }}
   bin:
-    description: "The directory of taito, which the action adds to PATH."
+    description: "The directory of taito-go, which the action adds to PATH. It holds no taito, which stays Taito CLI 1.x."
     value: ${{ steps.install.outputs.bin }}
 
 runs:

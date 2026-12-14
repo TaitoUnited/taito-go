@@ -37,14 +37,14 @@ is not a secret store of Taito.
 | CI/CD tools image             | `azure`          | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
 | Zones                         | 1.x runtime only | `zone.provider: azure`; see [Create a zone](/guides/zones/create/)                         |
 
-**Go command** means a `taito` command of the Go version does it. **1.x
+**Go command** means a `taito-go` command of the Go version does it. **1.x
 runtime only** means it runs through a Taito CLI 1.x plugin in the
 compatibility runtime. **Provider tools** means you use Azure's own tool.
 
 ## Before you start
 
 Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli),
-kubectl, `kubelogin`, and the tools that `taito doctor --env dev` lists. Then
+kubectl, `kubelogin`, and the tools that `taito-go doctor --env dev` lists. Then
 authenticate:
 
 ```sh
@@ -111,13 +111,13 @@ password. Put it in the variable that `passwordEnv` names:
 
 ```sh
 export APP_DB_PASSWORD="$(az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv)"
-taito database connect --env dev app
+taito-go database connect --env dev app
 ```
 
 Check the AKS workloads that match `kubernetes.selector`:
 
 ```sh
-taito kubernetes status --env dev
+taito-go kubernetes status --env dev
 ```
 
 ## Store secrets
@@ -145,7 +145,7 @@ details.
 
 ## Limits and troubleshooting
 
-- `taito secret` commands cannot reach Key Vault.
+- `taito-go secret` commands cannot reach Key Vault.
 - To reach a private Azure database, use an
   [`ssh` proxy](/guides/databases/tls-and-proxies/#reach-a-private-database-through-a-bastion)
   through a virtual machine in the same network, a VPN, or a `kubernetes`

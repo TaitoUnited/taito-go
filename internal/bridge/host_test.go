@@ -49,7 +49,7 @@ func TestHostRefusesPlanAfterTheCommand(t *testing.T) {
 	var status ExitStatus
 
 	if err := launch.main([]string{"env", "apply:dev", "--plan"}); !errors.As(err, &status) || status != 2 ||
-		!strings.Contains(stderr.String(), "taito --plan env apply:dev") || len(runner.Calls) > 0 {
+		!strings.Contains(stderr.String(), "taito-go --plan env apply:dev") || len(runner.Calls) > 0 {
 		t.Fatalf("%v, %q, ran %q", err, stderr.String(), runner.Text())
 	}
 }

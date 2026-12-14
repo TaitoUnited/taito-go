@@ -15,7 +15,7 @@ provider in `taito.yaml`, so the commands stay the same.
 
 ## An example
 
-`taito database proxy --env dev app` opens a proxy to the `app` database. The
+`taito-go database proxy --env dev app` opens a proxy to the `app` database. The
 `proxy` setting of the database chooses the tool. With `cloudSQL`, Taito
 starts `cloud-sql-proxy`:
 
@@ -101,9 +101,9 @@ What a plugin can contribute depends on its manifest version:
 
 | Contribution   | Manifest version | What it does                                                          |
 | -------------- | ---------------- | --------------------------------------------------------------------- |
-| Tasks          | 1 and 2          | Commands run with `taito task run PLUGIN.TASK`.                       |
+| Tasks          | 1 and 2          | Commands run with `taito-go task run PLUGIN.TASK`.                    |
 | Settings       | 2                | Typed values that the project gives in `taito.yaml`, per environment. |
-| Commands       | 2                | New commands, such as `taito vault login`.                            |
+| Commands       | 2                | New commands, such as `taito-go vault login`.                         |
 | Workflow steps | 2                | Steps in deployment workflows, before or after a step that you name.  |
 | Hooks          | 2                | Executables or background services that run around commands.          |
 | Secret stores  | 2                | A `secretStore` provider that `secrets.NAME.plugin` uses.             |
@@ -123,8 +123,8 @@ What a plugin can contribute depends on its manifest version:
 
 A command does its work as an ordered list of steps.
 
-- **Commands in `taito --help`** build their steps from `taito.yaml`. For
-  `taito deploy`, `taito environment` and `taito zone`, you write the workflow
+- **Commands in `taito-go --help`** build their steps from `taito.yaml`. For
+  `taito-go deploy`, `taito-go environment` and `taito-go zone`, you write the workflow
   yourself under
   `deployments.workflows`: Terraform modules, Helm releases and tasks, in
   order.
@@ -132,14 +132,14 @@ A command does its work as an ordered list of steps.
   plugins.
 
 Version 2 plugins add steps to both kinds of workflow, anchored before or
-after a named step, such as `after: helm` in `taito deploy`, and hooks that
+after a named step, such as `after: helm` in `taito-go deploy`, and hooks that
 run around the commands. See [Writing a plugin](/extend/plugins/).
 
 In both cases, `--plan` shows the steps in order without running them, and a
 failing step stops the rest:
 
 ```bash
-taito deploy --env dev --plan app
+taito-go deploy --env dev --plan app
 ```
 
 The [architecture page](/contributing/architecture/) explains how the steps of
@@ -169,4 +169,4 @@ Taito CLI 1.x commands are ordered and chained.
   add your own tasks, commands and steps.
 - [`plugins`](/reference/config/plugins/),
   [Plugin manifest](/reference/config/plugin-manifest/) and
-  [`taito extension`](/reference/cli/extension/): the reference.
+  [`taito-go extension`](/reference/cli/extension/): the reference.

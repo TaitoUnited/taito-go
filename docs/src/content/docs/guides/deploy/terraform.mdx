@@ -1,6 +1,6 @@
 ---
 title: Terraform modules
-description: Plan and apply the Terraform root modules of a project with taito terraform module.
+description: Plan and apply the Terraform root modules of a project with taito-go terraform module.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
@@ -8,12 +8,12 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 Plan and apply the Terraform root modules of your project, such as the cloud
 resources of one environment, with the right backend for each environment.
 You name the modules in `deployments.terraform`, and
-`taito terraform module plan MODULE` and `taito terraform module apply MODULE`
+`taito-go terraform module plan MODULE` and `taito-go terraform module apply MODULE`
 run `terraform init` and then `plan` or `apply` in the module directory.
 
 Deployment workflows run the same modules as steps.
 
-`taito terraform module plan` and `apply` need `--env`, also with `--plan`,
+`taito-go terraform module plan` and `apply` need `--env`, also with `--plan`,
 because a module manages the resources of an environment. Without it, they
 fail and ask for one. For a module that you try out with a local state file,
 pass `--env local`.
@@ -21,7 +21,7 @@ pass `--env local`.
 ## Before you start
 
 - In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
-  have Terraform. `taito doctor` lists it when `deployments.terraform` is set.
+  have Terraform. `taito-go doctor` lists it when `deployments.terraform` is set.
 - You are authenticated to the cloud provider whose resources the module
   manages, in the way its Terraform provider expects (for example
   `gcloud auth application-default login`); see the
@@ -117,13 +117,13 @@ Remote backends ignore `state`.
 1. See what would change:
 
    ```sh
-   taito terraform module plan --env dev app
+   taito-go terraform module plan --env dev app
    ```
 
 2. Apply the changes:
 
    ```sh
-   taito terraform module apply --env dev app
+   taito-go terraform module apply --env dev app
    ```
 
    Terraform asks for approval unless `applyOptions` includes
@@ -227,5 +227,5 @@ deployments:
   a new environment.
 - [Create a zone](/guides/zones/create/): set up the shared infrastructure
   that environments run in.
-- [`taito terraform` commands](/reference/cli/deploy/#taito-terraform-module-plan)
+- [`taito-go terraform` commands](/reference/cli/deploy/#taito-go-terraform-module-plan)
   and [`deployments` settings](/reference/config/deployments/): the reference.

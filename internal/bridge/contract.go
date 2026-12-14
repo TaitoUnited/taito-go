@@ -8,7 +8,7 @@ package bridge
 // ContractVersion is the version of the Bash↔Go contract. legacy/src/taito
 // sets taito_go_contract_version to the same value and refuses a taito-go
 // binary that reports another one.
-const ContractVersion = "23"
+const ContractVersion = "24"
 
 // Hidden subcommands that Bash calls. Unless noted otherwise they write
 // newline-separated output and exit non-zero on failure.
@@ -61,4 +61,5 @@ var bridgeEnvironment = map[string]string{
 	"taito_go_runtime_path":          "Bash: path of taito-go inside the container",
 	"taito_go_host_executable":       "Go: path of taito-go on the host, for queued host requests",
 	"taito_go_contract_version":      "Bash: contract version that legacy/src/taito expects",
+	"taito_go_command":               "Go: the command that runs Taito CLI on the host, for messages and host scripts; taito when unset",
 }

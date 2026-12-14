@@ -10,14 +10,14 @@ import DeployWorkflow from '@components/diagrams/DeployWorkflow.astro';
 
 Deploy an environment with one command. A deployment workflow is a named,
 ordered list of steps in `deployments.workflows`, and
-`taito deploy --env ENV WORKFLOW` runs the steps in order and stops at the
+`taito-go deploy --env ENV WORKFLOW` runs the steps in order and stops at the
 first failure.
 
 Each step runs a Terraform module, a Helm release, Docker Compose on a
-server or a [project task](/extend/tasks/). The `taito environment` commands run
+server or a [project task](/extend/tasks/). The `taito-go environment` commands run
 workflows too, through `deployments.lifecycle`.
 
-`taito deploy` and the `taito environment` commands always need `--env`, also
+`taito-go deploy` and the `taito-go environment` commands always need `--env`, also
 with `--plan` and `--dry-run`. Without it, they fail before they run anything
 and ask for one, so that a deployment never reaches an environment that you
 did not name. To deploy to a local cluster, pass `--env local`.
@@ -28,7 +28,7 @@ did not name. To deploy to a local cluster, pass `--env local`.
   [Helm releases](/guides/deploy/helm/) that the workflow runs. Helm steps
   also need the `kubernetes` section for the context and namespace.
 - In [host mode](/concepts/containers-and-tools/#tools-on-your-computer), you
-  have the tools that the steps use. `taito doctor --env dev` lists them.
+  have the tools that the steps use. `taito-go doctor --env dev` lists them.
 - You are authenticated to the cloud provider and the cluster; see the
   [provider pages](/providers/google-cloud/).
 
@@ -79,7 +79,7 @@ environments:
 Here the `app` workflow applies the Terraform module `app`, upgrades the Helm
 release `web`, and then runs the task `smoke-test`.
 
-<Figure caption="taito deploy --env dev app runs the steps of the app workflow in order: the Terraform module app, the Helm release web, then the task smoke-test. A step that fails stops the workflow.">
+<Figure caption="taito-go deploy --env dev app runs the steps of the app workflow in order: the Terraform module app, the Helm release web, then the task smoke-test. A step that fails stops the workflow.">
   <DeployWorkflow />
 </Figure>
 
@@ -88,7 +88,7 @@ release `web`, and then runs the task `smoke-test`.
 Add `--plan` to print the commands without running anything:
 
 ```sh
-taito deploy --env dev --plan app
+taito-go deploy --env dev --plan app
 ```
 
 The plan lists every command, with the directory it runs in:
@@ -112,8 +112,8 @@ teardown step. To preview the
 Terraform and Helm steps of such a workflow, run them one at a time:
 
 ```sh
-taito terraform module plan --env dev app
-taito helm upgrade --env dev --dry-run web
+taito-go terraform module plan --env dev app
+taito-go helm upgrade --env dev --dry-run web
 ```
 
 ## Deploy
@@ -121,7 +121,7 @@ taito helm upgrade --env dev --dry-run web
 Run the workflow, with the image tag to deploy:
 
 ```sh
-taito deploy --env dev --image-tag "$(git rev-parse HEAD)" app
+taito-go deploy --env dev --image-tag "$(git rev-parse HEAD)" app
 ```
 
 Taito runs the commands of the plan in order and streams the output of each
@@ -162,12 +162,12 @@ A task step names a task of `tasks`, or a plugin task such as
 
 <Aside type="caution">
   A task step gets the host environment and its secrets, but not the name of the
-  selected environment. If the task calls `taito` or needs the environment name,
-  write it into the task's command, or define the task per environment with an
-  [environment override](/guides/configure/environment-overrides/).
+  selected environment. If the task calls `taito-go` or needs the environment
+  name, write it into the task's command, or define the task per environment
+  with an [environment override](/guides/configure/environment-overrides/).
 </Aside>
 
-## Options of taito deploy
+## Options of taito-go deploy
 
 | Option            | Effect                                                                                                                                                           |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -208,9 +208,9 @@ deployments:
 Each environment command then runs its workflow:
 
 ```sh
-taito environment apply --env dev
-taito environment output --env dev
-taito environment destroy --env dev --plan
+taito-go environment apply --env dev
+taito-go environment output --env dev
+taito-go environment destroy --env dev --plan
 ```
 
 A lifecycle entry must name an existing workflow. An environment command
@@ -271,6 +271,6 @@ environments:
 - [Project tasks](/extend/tasks/): write the tasks that a workflow runs.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): run the workflow in
   a pipeline.
-- [`taito deploy`](/reference/cli/deploy/),
-  [`taito environment`](/reference/cli/environment/) and
+- [`taito-go deploy`](/reference/cli/deploy/),
+  [`taito-go environment`](/reference/cli/environment/) and
   [`deployments` settings](/reference/config/deployments/): the reference.

@@ -13,7 +13,7 @@ type CloudRun struct {
 	Project string `yaml:"project" schema:"required,pattern=name"`
 	// Region is the region of the services.
 	Region string `yaml:"region" schema:"required,pattern=name"`
-	// Targets maps target names to Cloud Run service names. `taito cloud-run
+	// Targets maps target names to Cloud Run service names. `taito-go cloud-run
 	// status` and `restart` without a target use every service.
 	Targets map[string]string `yaml:"targets" schema:"keys=name,values=name"`
 }

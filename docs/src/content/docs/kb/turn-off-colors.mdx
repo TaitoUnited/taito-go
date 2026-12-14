@@ -15,7 +15,7 @@ runs is left as they print it.
 Set [`NO_COLOR`](https://no-color.org/) to any value:
 
 ```sh
-NO_COLOR=1 taito doctor
+NO_COLOR=1 taito-go doctor
 ```
 
 To turn the colors off for every command, export the variable in your shell
@@ -35,7 +35,7 @@ When the locale names a character set other than UTF-8, or none, as `C` and
 such as `ok`, `x`, `+---+` and `` `-- ``. Set the locale for one command:
 
 ```sh
-LC_ALL=C taito doctor
+LC_ALL=C taito-go doctor
 ```
 
 ## Remove the symbols and tables too
@@ -44,8 +44,8 @@ Output that goes to a pipe or a file has neither colors nor symbols, and the
 tables and trees become plain lines. Send the output through a pipe:
 
 ```sh
-taito doctor | cat
-taito doctor > doctor.txt
+taito-go doctor | cat
+taito-go doctor > doctor.txt
 ```
 
 You need no setting for scripts and CI/CD logs: they read plain text
@@ -57,7 +57,7 @@ Set `CLICOLOR_FORCE=1` to keep the colors when the output is not a terminal,
 for example when you page through a long report:
 
 ```sh
-CLICOLOR_FORCE=1 taito doctor | less -R
+CLICOLOR_FORCE=1 taito-go doctor | less -R
 ```
 
 ## Use JSON instead of parsing text
@@ -66,7 +66,7 @@ For a script, prefer `--output json` where the command supports it. It has
 no colors or symbols, whatever the terminal:
 
 ```sh
-taito doctor --output json
+taito-go doctor --output json
 ```
 
 ## Next steps

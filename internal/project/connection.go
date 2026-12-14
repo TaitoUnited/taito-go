@@ -35,7 +35,7 @@ type Database struct {
 	// Name is the name of the database on the server.
 	Name string `yaml:"name" schema:"required"`
 	// User is the user of database connections. When `roles.manager` has
-	// `passwordEnv` or `passwordSecret`, `taito database create`, `drop`,
+	// `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`,
 	// `recreate` and `kill` connect as the manager for PostgreSQL, and as
 	// `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x
 	// plugins pick a user for each operation, and the Go commands connect as
@@ -46,7 +46,7 @@ type Database struct {
 	// PasswordEnv names the environment variable that holds the password of
 	// `user`, or without `user` of the user that the commands connect as by
 	// default. The database commands fail when it is not set. A command that
-	// connects as another user, such as `taito database create` as the
+	// connects as another user, such as `taito-go database create` as the
 	// manager, uses the password setting of that user's role in `roles`, or
 	// without one leaves the password out, and the client asks for it.
 	PasswordEnv string `yaml:"passwordEnv,omitempty" schema:"pattern=variable"`
@@ -54,21 +54,21 @@ type Database struct {
 	// `user`; the database commands read it from its store. It cannot be
 	// combined with `passwordEnv`.
 	PasswordSecret string `yaml:"passwordSecret,omitempty"`
-	// MigrationsDirectory is the Sqitch project of the `taito database
+	// MigrationsDirectory is the Sqitch project of the `taito-go database
 	// migrate` commands, relative to the project root.
 	MigrationsDirectory string `yaml:"migrationsDirectory,omitempty" schema:"pattern=relativePath"`
-	// MaintenanceDatabase is the PostgreSQL database that `taito database
+	// MaintenanceDatabase is the PostgreSQL database that `taito-go database
 	// create`, `drop`, `recreate` and `kill` connect to, because a database
 	// cannot be created or dropped while connected to it.
 	MaintenanceDatabase string `yaml:"maintenanceDatabase,omitempty" default:"postgres"`
-	// PostgresTLS configures TLS for the PostgreSQL clients of the `taito
+	// PostgresTLS configures TLS for the PostgreSQL clients of the `taito-go
 	// database` commands.
 	PostgresTLS *PostgresTLS `yaml:"postgresTLS,omitempty"`
-	// MySQLTLS configures TLS for the MySQL clients of the `taito database`
+	// MySQLTLS configures TLS for the MySQL clients of the `taito-go database`
 	// commands.
 	MySQLTLS *DatabaseTLS `yaml:"mysqlTLS,omitempty"`
 	// Proxy tells how to reach a database that clients cannot reach
-	// directly. `taito database proxy` forwards it to a local port. The other
+	// directly. `taito-go database proxy` forwards it to a local port. The other
 	// database commands connect to `host` and `port`, and start the proxy
 	// for the time they run when `host` is this computer and the port is
 	// closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and
@@ -88,7 +88,7 @@ type Database struct {
 	RealHost string `yaml:"realHost,omitempty" schema:"pattern=noSpace"`
 	// RealPort is the port of realHost. 0 is the same as leaving it out.
 	RealPort int `yaml:"realPort,omitempty" schema:"min=0,max=65535"`
-	// MasterUser is the administrator of the database server. `taito
+	// MasterUser is the administrator of the database server. `taito-go
 	// database create` creates the users of `roles` as this user, and
 	// otherwise as the user of the database commands.
 	MasterUser string `yaml:"masterUser,omitempty" schema:"pattern=noSpace"`
@@ -104,7 +104,7 @@ type Database struct {
 	MasterPasswordHint string `yaml:"masterPasswordHint,omitempty"`
 	// UserSuffix is appended to the names of the database users.
 	UserSuffix string `yaml:"userSuffix,omitempty" schema:"pattern=noSpace"`
-	// Roles are the users of the database. `taito database create` creates
+	// Roles are the users of the database. `taito-go database create` creates
 	// the ones that have a password setting, with the privileges of their
 	// role, when the manager has one. The Taito CLI 1.x database plugins
 	// create and use them too.
@@ -125,7 +125,7 @@ type DatabaseRoles struct {
 	// App is the user of the application: it reads and writes data.
 	App DatabaseRole `yaml:"app,omitempty"`
 	// Manager owns the database and its schema, and runs migrations.
-	// `taito database create`, `drop`, `recreate` and `kill` connect to a
+	// `taito-go database create`, `drop`, `recreate` and `kill` connect to a
 	// PostgreSQL database as the manager. When `passwordEnv` or
 	// `passwordSecret` is set, `create` also creates the manager and the
 	// other users with a password setting, and the manager takes precedence
@@ -147,17 +147,17 @@ type DatabaseRole struct {
 	// User is the name of the user.
 	User string `yaml:"user,omitempty" schema:"pattern=noSpace"`
 	// PasswordEnv names the environment variable that holds the password
-	// that `taito database create` gives the user.
+	// that `taito-go database create` gives the user.
 	PasswordEnv string `yaml:"passwordEnv,omitempty" schema:"pattern=variable"`
 	// PasswordSecret names a secret of `secrets` that holds the password
-	// that `taito database create` gives the user. It cannot be combined
+	// that `taito-go database create` gives the user. It cannot be combined
 	// with `passwordEnv`.
 	PasswordSecret string `yaml:"passwordSecret,omitempty"`
 	// ConnectPasswordEnv names the environment variable that holds the
 	// password of a user that exists already and that Taito does not
 	// create, such as a manager that an administrator created. The database
-	// commands connect as the user with it, and `taito database connect
-	// --user` too; `taito database create` leaves the user alone. It cannot
+	// commands connect as the user with it, and `taito-go database connect
+	// --user` too; `taito-go database create` leaves the user alone. It cannot
 	// be combined with `passwordEnv` or `passwordSecret`.
 	ConnectPasswordEnv string `yaml:"connectPasswordEnv,omitempty" schema:"pattern=variable"`
 	// ConnectPasswordSecret names a secret of `secrets` that holds the
@@ -185,7 +185,7 @@ type DatabaseSSL struct {
 	ServerCert *bool `yaml:"serverCert,omitempty"`
 }
 
-// Managed tells whether taito creates the user: it has a password setting.
+// Managed tells whether Taito creates the user: it has a password setting.
 func (role DatabaseRole) Managed() bool {
 	return role.PasswordEnv != "" || role.PasswordSecret != ""
 }
@@ -228,14 +228,14 @@ func (db Database) ConnectionUser() string {
 	return cmp.Or(db.User, db.Roles.Default.User, db.Roles.Manager.User, db.Name)
 }
 
-// LifecycleUser is the user that `taito database create`, `drop`,
+// LifecycleUser is the user that `taito-go database create`, `drop`,
 // `recreate` and `kill` connect to a PostgreSQL database as in environment
 // when the manager has no password setting: user, then the manager, then
 // the user of the other commands. Like Taito CLI 1.x they run as the
 // manager, the owner of the database, rather than as the default user, who
 // is often the application. An explicit user still comes first: it is the
 // user of every connection, whose password `passwordEnv` and
-// `passwordSecret` hold. A manager with a password setting is the one taito
+// `passwordSecret` hold. A manager with a password setting is the one Taito
 // creates, and replaces user for these commands; see DatabaseRoles.Manager.
 //
 // In local, a manager without a password setting, or a connectPasswordEnv
@@ -287,7 +287,7 @@ type DatabaseTLS struct {
 
 // PostgresTLS configures TLS for the PostgreSQL clients.
 type PostgresTLS struct {
-	// Mode is the PostgreSQL sslmode, which taito passes as PGSSLMODE.
+	// Mode is the PostgreSQL sslmode, which Taito passes as PGSSLMODE.
 	Mode        string `yaml:"mode,omitempty" schema:"required,enum=disable|allow|prefer|require|verify-ca|verify-full"`
 	DatabaseTLS `yaml:",inline"`
 }
@@ -302,7 +302,7 @@ type DatabaseProxy struct {
 	Kubernetes *KubernetesProxy `yaml:"kubernetes,omitempty"`
 	// Local marks a database that this computer already publishes on a
 	// local port, such as one that Docker Compose publishes. The Go database
-	// commands connect to `127.0.0.1` and its port, and `taito database
+	// commands connect to `127.0.0.1` and its port, and `taito-go database
 	// proxy` prints that address.
 	Local *LocalProxy `yaml:"local,omitempty"`
 	// SSH forwards the database through an SSH server with an SSH tunnel,
@@ -460,7 +460,7 @@ func ValidSSHDestination(server string) bool {
 	return !strings.Contains(host, ":") || net.ParseIP(host) != nil
 }
 
-// Secret tells where the value of a secret is stored, and how `taito
+// Secret tells where the value of a secret is stored, and how `taito-go
 // secret generate` makes a new one. Set exactly one provider. Google,
 // Kubernetes and AWS are remote stores, which a command reaches only when
 // `--env` is given; `file` is local.
@@ -481,7 +481,7 @@ type Secret struct {
 	// provides with `providers.secretStore` in its manifest, such as a
 	// company vault.
 	Plugin *PluginSecret `yaml:"plugin,omitempty"`
-	// Generate tells how `taito secret generate` makes a value: a random
+	// Generate tells how `taito-go secret generate` makes a value: a random
 	// string, words or UUID, or a value that you type. Without it the
 	// command makes a random string of 40 characters, and `--all` leaves
 	// the secret out.
@@ -495,7 +495,7 @@ type Secret struct {
 	SharedWith string `yaml:"-" json:"-"`
 }
 
-// SecretGenerate tells how `taito secret generate` makes the value of a
+// SecretGenerate tells how `taito-go secret generate` makes the value of a
 // secret.
 type SecretGenerate struct {
 	// Type is the kind of value: `string`, letters and digits with one
@@ -569,7 +569,7 @@ type AWSSecret struct {
 var awsSecretName = regexp.MustCompile(`^[A-Za-z0-9/_.][A-Za-z0-9/_.+=@-]{0,511}$`)
 
 // FileSecret is a file that holds the value of a secret, exactly as
-// stored: `taito secret write` adds no newline.
+// stored: `taito-go secret write` adds no newline.
 type FileSecret struct {
 	// Path is the file, relative to the project root, such as
 	// `secrets/local/shop-local-api-key.secret`. It must stay inside the
@@ -733,7 +733,7 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 }
 
 // validateRoles checks the password settings of the master user and the
-// roles, and that the users taito creates are named and distinct.
+// roles, and that the users Taito creates are named and distinct.
 func (db Database) validateRoles(alias string, secrets map[string]Secret) error {
 	// password checks a pair of settings, named by the setting of the
 	// variable; the one of the secret has the same prefix.
@@ -778,7 +778,7 @@ func (db Database) validateRoles(alias string, secrets map[string]Secret) error 
 
 		if role.Managed() && (role.ConnectPasswordEnv != "" || role.ConnectPasswordSecret != "") {
 			return fmt.Errorf("databases entry %q sets both a password and a connect password for roles.%s; "+
-				"use passwordEnv or passwordSecret for a user that taito creates, and the connect settings for one that exists", alias, role.name)
+				"use passwordEnv or passwordSecret for a user that Taito creates, and the connect settings for one that exists", alias, role.name)
 		}
 
 		if !role.Managed() {
@@ -791,7 +791,7 @@ func (db Database) validateRoles(alias string, secrets map[string]Secret) error 
 
 		switch {
 		case role.name == "default":
-			return fmt.Errorf("databases entry %q cannot set a password for roles.default; taito creates the manager, app and viewer", alias)
+			return fmt.Errorf("databases entry %q cannot set a password for roles.default; Taito creates the manager, app and viewer", alias)
 		case role.User == "":
 			return fmt.Errorf("databases entry %q needs roles.%s.user with its password", alias, role.name)
 		case users[role.User] || role.User == db.MasterUser:

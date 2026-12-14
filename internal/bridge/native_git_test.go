@@ -113,7 +113,7 @@ func TestMergeEnvironmentBranches(t *testing.T) {
 	}
 
 	if !strings.Contains(last, "git push --no-verify --force-with-lease origin master\n") ||
-		!strings.Contains(last, "echo 'TIP: Run '\\''taito ci run:prod'\\'' to execute CI/CD locally.'") {
+		!strings.Contains(last, "echo 'TIP: Run '\\''taito-go ci run:prod'\\'' to execute CI/CD locally.'") {
 		t.Fatalf("last merge %s", last)
 	}
 

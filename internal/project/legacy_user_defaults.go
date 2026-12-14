@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
 // UserDefaultsGroup is a group of the settings of a Taito CLI 1.x
@@ -55,7 +57,7 @@ func MigrateUserDefaults(variables map[string]string) ([]byte, []UserDefaultsGro
 
 	var draft strings.Builder
 
-	draft.WriteString("# Your defaults for the taito.yaml of every project, drafted by 'taito config migrate --user-defaults'\n" +
+	draft.WriteString("# Your defaults for the taito.yaml of every project, drafted by '" + cliname.Command + " config migrate --user-defaults'\n" +
 		"# from ~/.taito/taito-config.sh. Projects override them, and they are not read in CI/CD.\n" +
 		"# See https://taitounited.github.io/taito-go/guides/configure/user-and-organization-defaults/\n" +
 		"version: 1\n")

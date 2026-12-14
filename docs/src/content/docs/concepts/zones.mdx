@@ -88,19 +88,19 @@ of it. The zone commands run in the zone directory, take no `--env`, and use
 the settings of `taito.yaml` as they are. Inside them, `${env.name}` is
 `zone`.
 
-| Command              | Runs                            | Asks first                              |
-| -------------------- | ------------------------------- | --------------------------------------- |
-| `taito zone apply`   | `deployments.lifecycle.apply`   | When a step destroys resources          |
-| `taito zone init`    | `deployments.lifecycle.init`    | When a step destroys resources          |
-| `taito zone status`  | `deployments.lifecycle.info`    | When a step destroys resources          |
-| `taito zone destroy` | `deployments.lifecycle.destroy` | Always, naming the zone, unless `--yes` |
-| `taito zone doctor`  | The checks of `taito doctor`    | Never; it changes nothing               |
+| Command                 | Runs                            | Asks first                              |
+| ----------------------- | ------------------------------- | --------------------------------------- |
+| `taito-go zone apply`   | `deployments.lifecycle.apply`   | When a step destroys resources          |
+| `taito-go zone init`    | `deployments.lifecycle.init`    | When a step destroys resources          |
+| `taito-go zone status`  | `deployments.lifecycle.info`    | When a step destroys resources          |
+| `taito-go zone destroy` | `deployments.lifecycle.destroy` | Always, naming the zone, unless `--yes` |
+| `taito-go zone doctor`  | The checks of `taito-go doctor` | Never; it changes nothing               |
 
 Every command except `doctor` shows its commands with `--plan`. Terraform
 also asks before it changes anything, unless a module sets `-auto-approve`.
-In a zone directory, the `taito environment` commands refuse to run and name
+In a zone directory, the `taito-go environment` commands refuse to run and name
 the zone command to use instead, and commands without `--env`, such as
-`taito config explain`, show the settings of the zone.
+`taito-go config explain`, show the settings of the zone.
 
 A zone uses the same tools as a project:
 
@@ -119,10 +119,11 @@ A zone uses the same tools as a project:
 <Aside title="Zones of Taito CLI 1.x">
   A zone created from a Taito CLI 1.x infrastructure template lists zone
   plugins, such as `terraform-zone` and `kubectl-zone`, in `legacy.plugins`.
-  Where such a zone sets no `deployments.lifecycle` entry for a command, `taito
-  zone apply`, `destroy`, `init` and `status` run the 1.x command of the
-  compatibility runtime, as `taito zone create`, `zone maintenance` and `pool
-  drain` always do. A zone needs `deployments.lifecycle` or `legacy.plugins`.
+  Where such a zone sets no `deployments.lifecycle` entry for a command,
+  `taito-go zone apply`, `destroy`, `init` and `status` run the 1.x command of
+  the compatibility runtime, as `taito-go zone create`, `zone maintenance` and
+  `pool drain` always do. A zone needs `deployments.lifecycle` or
+  `legacy.plugins`.
 </Aside>
 
 ## How a project uses a zone
@@ -158,7 +159,7 @@ environments:
 - **[Environments](/concepts/environments/):** each project environment runs
   in one zone, and its overrides name the resources of that zone.
 - **[Deployment workflows](/guides/deploy/workflows/):** the zone commands
-  run workflows, as `taito environment` does for a project.
+  run workflows, as `taito-go environment` does for a project.
 
 ## Next steps
 
@@ -167,5 +168,5 @@ environments:
 - [Maintain and upgrade](/guides/zones/maintain/): keep a zone up to date.
 - [Project templates](/extend/templates/): see the list of infrastructure
   templates.
-- [`taito zone`](/reference/cli/zone/) and
+- [`taito-go zone`](/reference/cli/zone/) and
   [`zone`](/reference/config/zone/): the reference.

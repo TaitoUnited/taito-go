@@ -1,18 +1,18 @@
 ---
 title: Jenkins
-description: Run taito commands in a Jenkins declarative pipeline with the taito-tools image as the Docker agent.
+description: Run taito-go commands in a Jenkins declarative pipeline with the taito-tools image as the Docker agent.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Deploy from Jenkins with a declarative pipeline. The pipeline uses the
-`taito-tools` image as its Docker agent and calls `taito` in `sh` steps, which
+`taito-tools` image as its Docker agent and calls `taito-go` in `sh` steps, which
 run the tools of the image.
 
 ## Before you start
 
 - Jenkins has the Docker Pipeline plugin, and the agent can run Docker.
-- The repository has a `taito.yaml` that passes `taito config validate`.
+- The repository has a `taito.yaml` that passes `taito-go config validate`.
 - The cloud credentials are stored in Jenkins credentials; see
   [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
 
@@ -44,19 +44,19 @@ run the tools of the image.
            sh 'gcloud auth activate-service-account --key-file "$GOOGLE_APPLICATION_CREDENTIALS"'
            sh 'gcloud auth configure-docker europe-docker.pkg.dev --quiet'
            sh 'gcloud container clusters get-credentials acme-cluster --location europe-north1 --project acme-dev'
-           sh 'taito doctor --strict --env "$ENV"'
+           sh 'taito-go doctor --strict --env "$ENV"'
          }
        }
        stage('Build') {
          steps {
-           sh 'TAG="$GIT_COMMIT" taito image bake --env "$ENV" web'
+           sh 'TAG="$GIT_COMMIT" taito-go image bake --env "$ENV" web'
          }
        }
        stage('Deploy') {
          steps {
-           sh 'taito database migrate deploy --env "$ENV" app'
-           sh 'taito deploy --env "$ENV" --image-tag "$GIT_COMMIT" app'
-           sh 'taito kubernetes wait --env "$ENV" web 5m'
+           sh 'taito-go database migrate deploy --env "$ENV" app'
+           sh 'taito-go deploy --env "$ENV" --image-tag "$GIT_COMMIT" app'
+           sh 'taito-go kubernetes wait --env "$ENV" web 5m'
          }
        }
      }
@@ -85,7 +85,7 @@ stops at the first failing `sh` step.
   the authentication stage with the provider's login commands.
 - **Approval before production.** Add an `input` step before the deploy stage
   when `ENV` is `prod`.
-- **Teardown jobs.** Pass `--yes` to `taito environment destroy`, because
+- **Teardown jobs.** Pass `--yes` to `taito-go environment destroy`, because
   Jenkins steps have no terminal.
 
 ## Troubleshooting
@@ -101,7 +101,7 @@ stops at the first failing `sh` step.
 - [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
   give the pipeline its credentials and secret values.
 - [Deployment workflows](/guides/deploy/workflows/): define what
-  `taito deploy` runs.
+  `taito-go deploy` runs.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): the commands of a
   pipeline, the tools image and how Taito behaves in CI.
 - [CLI reference](/reference/cli/): the reference.

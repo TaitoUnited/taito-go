@@ -5,9 +5,9 @@ description: Choose the user and password of the database commands, and let Tait
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Every `taito database` command connects as one user of the database target.
+Every `taito-go database` command connects as one user of the database target.
 Use this page to set that user and its password, to connect as another user,
-and to let `taito database create` and `taito database users` create the
+and to let `taito-go database create` and `taito-go database users` create the
 users of the `roles` settings.
 
 ## Before you start
@@ -15,8 +15,8 @@ users of the `roles` settings.
 - The database is configured under `databases`; see
   [Connect and proxy](/guides/databases/connect/).
 - The users exist on the database server. Create them with SQL, in Terraform
-  or in your cloud console, or let `taito database create` or
-  `taito database users` create them; see
+  or in your cloud console, or let `taito-go database create` or
+  `taito-go database users` create them; see
   [Create the users with the database](#create-the-users-with-the-database).
 
 ## Set the user and the password
@@ -59,13 +59,13 @@ users of the `roles` settings.
 3. Check which user and host each environment uses:
 
    ```bash
-   taito config explain --env dev
+   taito-go config explain --env dev
    ```
 
 4. Connect:
 
    ```bash
-   taito database connect --env dev app
+   taito-go database connect --env dev app
    ```
 
    The client opens as the configured user, for example `example_app`. In
@@ -123,13 +123,13 @@ as the variable that `passwordEnv` names. See
 
 ## Connect as another user
 
-`taito database connect --user USER` opens the client as another user of the
+`taito-go database connect --user USER` opens the client as another user of the
 same database. Taito takes the password from the role of `roles` with that
 user, and passes none for a user that no role names, so the client asks for
 it or reads `~/.pgpass`:
 
 ```bash
-taito database connect --env dev --user example_viewer app
+taito-go database connect --env dev --user example_viewer app
 ```
 
 ## Use another user for administrative work
@@ -158,14 +158,14 @@ databases:
 Then name that target in the command:
 
 ```bash
-taito database migrate deploy app-admin
+taito-go database migrate deploy app-admin
 ```
 
 ## Create the users with the database
 
-`taito database create` can create the users of a database and grant them
+`taito-go database create` can create the users of a database and grant them
 their privileges, by the conventions of Taito CLI 1.x, and
-`taito database users` creates or updates them for a database that exists.
+`taito-go database users` creates or updates them for a database that exists.
 Give the manager `passwordEnv` or `passwordSecret` to turn this on:
 
 ```yaml title="taito.yaml" {8-19}
@@ -192,18 +192,18 @@ databases:
 
 <Steps>
 
-1. Store the passwords first, for example with `taito secret generate`; see
+1. Store the passwords first, for example with `taito-go secret generate`; see
    [Generate and rotate secrets](/guides/secrets/generated-secrets/).
    Outside `local`, each password needs at least 20 characters:
 
    ```bash
-   taito secret generate --env dev manager-db-password app-db-password viewer-db-password
+   taito-go secret generate --env dev manager-db-password app-db-password viewer-db-password
    ```
 
 2. Create the users and the database:
 
    ```bash
-   taito database create --env dev app
+   taito-go database create --env dev app
    ```
 
 </Steps>
@@ -221,12 +221,12 @@ statements, such as with `log_statement` set to `ddl`, logs no password.
 
 ### Password length
 
-Outside `local`, `taito database create` and `taito database users` refuse a
+Outside `local`, `taito-go database create` and `taito-go database users` refuse a
 password of a managed user that has fewer than 20 characters, before they
 connect:
 
 ```text
-the password of database user "example_app" has 12 characters; give it at least 20, such as with 'taito secret generate'
+the password of database user "example_app" has 12 characters; give it at least 20, such as with 'taito-go secret generate'
 ```
 
 The rule is the same for PostgreSQL and MySQL, and stands in for the password
@@ -237,7 +237,7 @@ that is not empty is accepted.
 
 ### Create or update the users of an existing database
 
-`taito database users` creates the users of the roles and grants their
+`taito-go database users` creates the users of the roles and grants their
 privileges on the database, and on the tables, sequences and functions that
 it holds already. It leaves the data alone. Run it after you add a role, or
 after you rotate a password, to set the new password on the server:
@@ -247,14 +247,14 @@ after you rotate a password, to set the new password on the server:
 1. Store a new password:
 
    ```bash
-   taito secret generate --env dev --replace app-db-password
+   taito-go secret generate --env dev --replace app-db-password
    ```
 
 2. Set it on the server. Outside `local` the command asks first; pass `--yes`
    in CI/CD:
 
    ```bash
-   taito database users --env dev app
+   taito-go database users --env dev app
    ```
 
 3. Restart the workloads that connect as the user, so that they read the new
@@ -304,7 +304,7 @@ The command also sets limits and one extra privilege:
 - **Connection limits.** In PostgreSQL the manager and the `app` may open 40
   connections and the `viewer` 20. In MySQL each user may open 40 connections.
 - **`pg_signal_backend`.** The command tries to grant it to the manager.
-  `taito database drop`, `recreate` and `kill` need it to end the sessions of
+  `taito-go database drop`, `recreate` and `kill` need it to end the sessions of
   the other users. A server that does not let `masterUser` grant it prints an
   error, and the command goes on.
 
@@ -313,13 +313,13 @@ or run `db.sql`.
 
 ### Drop, recreate and migrate with managed users
 
-With a managed manager, `taito database drop`, `recreate` and `kill` connect
+With a managed manager, `taito-go database drop`, `recreate` and `kill` connect
 as the manager for PostgreSQL, and `recreate` grants the privileges again. For
 MySQL they connect as `masterUser`, and the privileges of the users stay when
 the database is dropped.
 
 On PostgreSQL, an unmanaged manager, one with `roles.manager.user` but neither
-`passwordEnv` nor `passwordSecret`, still runs `taito database create`, `drop`,
+`passwordEnv` nor `passwordSecret`, still runs `taito-go database create`, `drop`,
 `recreate` and `kill` when the database has no `user`. Taito then creates no
 users, and the client asks for the password of the manager. In `local` the
 commands connect as the user of the other database commands instead, with its
@@ -347,7 +347,7 @@ databases:
 ```
 
 A role sets either the password of a managed user or a connect password, not
-both. `taito database connect --user` uses either of them.
+both. `taito-go database connect --user` uses either of them.
 
 `--plan` shows the commands and the SQL of the database. It does not show the
 SQL that creates the users, which holds their passwords.
@@ -368,12 +368,12 @@ The settings are exported to the runtime as `db_ALIAS_*` variables; see
 [Migrate to the Go version](/legacy/migrate/). The Go commands also read
 `roles.default.user` and `roles.manager.user` as fallbacks for `user`.
 
-`taito config migrate` maps the password secret of each role whose secret it
+`taito-go config migrate` maps the password secret of each role whose secret it
 maps: the secret of the user that the commands connect as becomes
 `passwordSecret` of the database, and that of another role with a user
 `connectPasswordSecret` of the role. The users of a 1.x project exist
 already, so the migration gives no role a `passwordSecret`, and
-`taito database users` has nothing to create until you give `roles.manager`
+`taito-go database users` has nothing to create until you give `roles.manager`
 one.
 
 ## Troubleshooting
@@ -387,9 +387,9 @@ one.
   No `user` is set, so Taito connected as the database name. Set `user`.
 - **`the password of database user "…" has 12 characters; give it at least 20`**
   Store a longer password, such as with
-  `taito secret generate --replace`.
-- **`database target "app" has no users for taito to create`**
-  `taito database users` needs a managed manager. Give `roles.manager` a
+  `taito-go secret generate --replace`.
+- **`database target "app" has no users for taito-go to create`**
+  `taito-go database users` needs a managed manager. Give `roles.manager` a
   `passwordEnv` or `passwordSecret`.
 - **`databases entry "app" sets both a password and a connect password for roles.manager`**
   Keep `passwordEnv` or `passwordSecret` to let Taito manage the user, or
@@ -399,14 +399,14 @@ one.
   `app` or `viewer` has a password setting but the manager has none. Give
   `roles.manager` a `passwordEnv` or `passwordSecret`.
 - **`role "example_app" does not exist` or an authentication error from
-  `taito database create`.** The user of the target is one that the command
+  `taito-go database create`.** The user of the target is one that the command
   creates. Set `masterUser` to an administrator of the server.
 - **`permission denied` when the application reads a table.** The table was
   created by another user than the manager, so the `app` got no privileges on
   it. Run migrations as the manager.
 - **`secret "…" has no value in Google Secret Manager; store one with …`**
   The secret exists in `taito.yaml` but not in its store. Store a value with
-  `taito secret generate`, or write one with `taito secret write`.
+  `taito-go secret generate`, or write one with `taito-go secret write`.
 
 ## Next steps
 

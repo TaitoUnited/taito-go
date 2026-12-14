@@ -27,7 +27,7 @@ For Cloud Run services, see [Google Cloud Run](/providers/google-cloud-run/).
 | CI/CD tools image             | `gcp`            | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)  |
 | Zones                         | 1.x runtime only | `zone.provider: gcp`; see [Create a zone](/guides/zones/create/)                            |
 
-**Go command** means a `taito` command of the Go version does it. **1.x
+**Go command** means a `taito-go` command of the Go version does it. **1.x
 runtime only** means it runs through a Taito CLI 1.x plugin in the
 compatibility runtime. **Provider tools** means you use Google's own tool.
 
@@ -36,7 +36,7 @@ compatibility runtime. **Provider tools** means you use Google's own tool.
 Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) and
 the tools of the features you use: `kubectl` and `gke-gcloud-auth-plugin` for
 GKE, `cloud-sql-proxy` for Cloud SQL, Terraform, Helm and Docker.
-`taito doctor --env dev` lists the tools that your configuration needs.
+`taito-go doctor --env dev` lists the tools that your configuration needs.
 
 Taito never logs in for you. Authenticate each tool:
 
@@ -118,32 +118,32 @@ that run there with
 
 ```sh
 # Connect to the database; the Cloud SQL Auth Proxy starts and stops with the client
-taito database connect --env dev app
+taito-go database connect --env dev app
 
 # Keep the proxy open for GUI tools and other clients
-taito database proxy --env dev app
+taito-go database proxy --env dev app
 
 # Read the database password from Secret Manager
-taito secret read --env dev db-password
+taito-go secret read --env dev db-password
 
 # Check the GKE workloads of the namespace
-taito kubernetes status --env dev
+taito-go kubernetes status --env dev
 ```
 
 The database commands start the Cloud SQL Auth Proxy for the time they run,
 unless the port of the database is already open, for example because
-`taito database proxy` runs in another terminal.
+`taito-go database proxy` runs in another terminal.
 
 Every command that reaches Google Cloud needs `--env`: a database with a
 `cloudSQL` proxy, a secret in Secret Manager, and the `kubernetes`,
 `cloud-run`, `helm`, `terraform module`, `deploy` and `environment` commands.
 Without `--env`, they fail and ask for one.
 
-To run a command that is not a `taito database` command through the proxy,
+To run a command that is not a `taito-go database` command through the proxy,
 put it after `--`:
 
 ```sh
-taito database proxy --env dev app -- npm run db:seed
+taito-go database proxy --env dev app -- npm run db:seed
 ```
 
 ## Store secrets
@@ -158,11 +158,11 @@ secrets:
       name: acme-dev-api-key
 ```
 
-- **`taito secret read`** reads the `latest` version.
-- **`taito secret write`** adds a new version. It fails when the secret does
+- **`taito-go secret read`** reads the `latest` version.
+- **`taito-go secret write`** adds a new version. It fails when the secret does
   not exist: add `--create` to create it with automatic replication, or create
   it with Terraform or `gcloud secrets create`.
-- **`taito secret generate`** stores a random value and creates the secret
+- **`taito-go secret generate`** stores a random value and creates the secret
   when it is missing.
 
 Reading needs the Secret Manager Secret Accessor role, and writing Secret
@@ -195,7 +195,7 @@ Go commands.
 - **`connection refused` from a database command.** The command started no
   proxy, because the database has no `proxy.cloudSQL` in the selected
   environment or its `host` is not this computer. Check
-  `taito config explain --env dev`.
+  `taito-go config explain --env dev`.
 
 ## Next steps
 

@@ -2,6 +2,7 @@
 package gcloud
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,6 +35,8 @@ type Auth struct {
 	Location    string
 	Regional    bool
 	BeforeInit  func() error
+	// Command is the command that the reset hint names; taito by default.
+	Command string
 }
 
 func (client Client) Authenticate(ctx context.Context, auth Auth) error {
@@ -82,7 +85,7 @@ func (client Client) Authenticate(ctx context.Context, auth Auth) error {
 		}
 	} else {
 		fmt.Fprintf(streams.Stdout, "gcloud already initialized for account %s.\n", account)
-		fmt.Fprintf(streams.Stdout, "To reset it, run 'taito auth:%s --reset'.\n\n", auth.Environment)
+		fmt.Fprintf(streams.Stdout, "To reset it, run '%s auth:%s --reset'.\n\n", cmp.Or(auth.Command, "taito"), auth.Environment)
 	}
 
 	for _, scope := range [][]string{{"auth"}, {"auth", "application-default"}} {

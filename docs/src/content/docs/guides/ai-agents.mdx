@@ -18,12 +18,12 @@ do before they do it.
 
 - Your project has a `taito.yaml`. See
   [Write taito.yaml](/guides/configure/write-taito-yaml/).
-- The agent runs in a shell where `taito` is on the `PATH`, with the same
+- The agent runs in a shell where `taito-go` is on the `PATH`, with the same
   tools and credentials that you would use. Taito uses your existing cloud
   sign-ins and `kubectl` contexts, so the agent can reach whatever you can.
-- With a preview build, `taito` is a link to the `taito-go` binary; see
-  [Installation](/start/installation/). Help texts say `taito-go`, but the
-  commands are the same.
+- The command is `taito-go`, so that it can run next to Taito CLI 1.x, which
+  is `taito`; see [Installation](/start/installation/). The prompt below
+  tells the agent to use `taito-go`.
 
 ## Give your agent a prompt
 
@@ -32,19 +32,19 @@ that stay in the repository, use the [AGENTS.md snippet](#agentsmd-snippet)
 instead.
 
 ```text
-This project uses Taito CLI (`taito`). Its configuration is `taito.yaml` at
-the project root. Before you use Taito, get to know the project:
+This project uses Taito CLI, run as `taito-go` (`taito` is the older Taito
+CLI 1.x). Its configuration is `taito.yaml` at the project root. Before you use Taito, get to know the project:
 
-1. Run `taito --help`, and `taito COMMAND --help` for each command you need.
-2. Run `taito config explain` and `taito config explain --env ENV` to see
+1. Run `taito-go --help`, and `taito-go COMMAND --help` for each command you need.
+2. Run `taito-go config explain` and `taito-go config explain --env ENV` to see
    what the project and an environment resolve to.
-3. Run `taito task list` and `taito links --env ENV --output json` to see
+3. Run `taito-go task list` and `taito-go links --env ENV --output json` to see
    the project's own commands and links.
-4. Run `taito doctor --env ENV` to check the tools an environment needs.
+4. Run `taito-go doctor --env ENV` to check the tools an environment needs.
 
 Rules:
 
-- After every change to taito.yaml, run `taito config validate`.
+- After every change to taito.yaml, run `taito-go config validate`.
 - Add `--output json` when you need to parse the output.
 - Before any command that changes something, run it with `--plan` (and with
   `--dry-run` for deploy and environment commands), show me the result, and
@@ -53,14 +53,14 @@ Rules:
   I did not name, unless I ask.
 - Never pass `--yes` unless I ask. If a command fails with
   `pass --yes to confirm when stdin is not a terminal`, ask me.
-- Never print secret values: no `taito secret read` to stdout. Use `--file`
+- Never print secret values: no `taito-go secret read` to stdout. Use `--file`
   or pipes.
 - Do not sign in to cloud providers, registries or clusters. Tell me when
   authentication fails.
-- Put options after the command words (`taito links --env dev`). For
+- Put options after the command words (`taito-go links --env dev`). For
   `task run`, `compose exec`, `compose run`, `kubernetes exec` and
   `database migrate`, put them before the target
-  (`taito task run --env dev NAME ARGS`).
+  (`taito-go task run --env dev NAME ARGS`).
 
 Documentation: https://taitounited.github.io/taito-go/llms.txt
 Schema of taito.yaml: https://taitounited.github.io/taito-go/schema/taito.schema.json
@@ -77,9 +77,9 @@ Schema of taito.yaml: https://taitounited.github.io/taito-go/schema/taito.schema
    the arguments, options and examples:
 
    ```bash
-   taito --help
-   taito database --help
-   taito database migrate deploy --help
+   taito-go --help
+   taito-go database --help
+   taito-go database migrate deploy --help
    ```
 
 3. See what the project and an environment resolve to: the cluster and
@@ -87,37 +87,37 @@ Schema of taito.yaml: https://taitounited.github.io/taito-go/schema/taito.schema
    (where they are stored, not their values) and tasks:
 
    ```bash
-   taito config explain
-   taito config explain --env dev
+   taito-go config explain
+   taito-go config explain --env dev
    ```
 
 4. Check the configuration after every change to `taito.yaml`, and the tools
    that an environment needs:
 
    ```bash
-   taito config validate
-   taito doctor --env dev
+   taito-go config validate
+   taito-go doctor --env dev
    ```
 
 5. List the project's own commands and links:
 
    ```bash
-   taito task list
-   taito links --env dev --output json
+   taito-go task list
+   taito-go links --env dev --output json
    ```
 
 6. Before running a command that changes something, print its tool commands
    with `--plan`. It runs nothing and reads no secrets:
 
    ```bash
-   taito deploy --env dev --image-tag 1.4.2 --plan app
-   taito deploy --env dev --image-tag 1.4.2 --plan --output json app
+   taito-go deploy --env dev --image-tag 1.4.2 --plan app
+   taito-go deploy --env dev --image-tag 1.4.2 --plan --output json app
    ```
 
 </Steps>
 
-`--output json` works for plans, `taito doctor`, `taito config validate`,
-`taito config explain`, `taito task list`, `taito links` and a few other
+`--output json` works for plans, `taito-go doctor`, `taito-go config validate`,
+`taito-go config explain`, `taito-go task list`, `taito-go links` and a few other
 commands. See [JSON output](/start/command-line-basics/#json-output).
 
 A few commands that run no tools, such as `links` and `doctor`, cannot plan
@@ -125,21 +125,21 @@ and answer `does not support --plan`.
 
 ## Command-line rules that trip agents up
 
-- **Options go after the command words:** `taito links --env dev`. Only the
+- **Options go after the command words:** `taito-go links --env dev`. Only the
   global options (`--env`, `--plan`, `--output`, `--verbose`) also work before
   them. A command line that starts with any other option goes to the Taito CLI
   1.x compatibility runtime instead.
 - **For commands that pass arguments on, options go before the target:**
   `task run`, `compose exec`, `compose run`, `kubernetes exec` and the
   `database migrate` actions pass everything after the target to the tool, so
-  write `taito task run --env dev smoke-test`, not
-  `taito task run smoke-test --env dev`.
+  write `taito-go task run --env dev smoke-test`, not
+  `taito-go task run smoke-test --env dev`.
 - **Environments must be declared** under `environments` in `taito.yaml`,
   by name or by a pattern such as `pr-*`; a name that neither defines fails
-  with `environment "NAME" is not defined`. `taito config explain --env NAME`
+  with `environment "NAME" is not defined`. `taito-go config explain --env NAME`
   shows which entry a name selects.
 - **Tools run in the tools image**, which needs Docker, or on the host in
-  host mode. There, a missing tool is reported by `taito doctor`, not
+  host mode. There, a missing tool is reported by `taito-go doctor`, not
   installed by Taito.
 - **Some commands are interactive**: `database connect`, `compose shell`,
   `kubernetes shell` and `cloud-run shell` open a session and need a terminal.
@@ -157,12 +157,12 @@ See [Command-line basics](/start/command-line-basics/) for the full rules.
 | Reveals secrets              | `secret read` without `--file`                                                                                                                                                                                                                                                                                                                                                                            |
 
 Tasks and plugin commands can do anything. Read their definition in
-`taito.yaml` (or `taito config explain`) and their plan before running them.
+`taito.yaml` (or `taito-go config explain`) and their plan before running them.
 
 <Aside type="caution">
-  Some commands, such as `taito secret write` and `taito image promote`, change
-  data without asking. Treat every command with `--env` as a change to shared
-  infrastructure unless the table above lists it as read only.
+  Some commands, such as `taito-go secret write` and `taito-go image promote`,
+  change data without asking. Treat every command with `--env` as a change to
+  shared infrastructure unless the table above lists it as read only.
 </Aside>
 
 ## Rules for agents
@@ -181,9 +181,9 @@ Tasks and plugin commands can do anything. Read their definition in
   terminal they fail with
   `pass --yes to confirm when stdin is not a terminal`; that is the cue to ask
   the user, not to add `--yes`.
-- **Never print secrets.** Do not run `taito secret read` to stdout, and do
+- **Never print secrets.** Do not run `taito-go secret read` to stdout, and do
   not echo variables that hold passwords. Pipe values between commands, write
-  them to a private file with `taito secret read --file`, or let tasks get them
+  them to a private file with `taito-go secret read --file`, or let tasks get them
   through `secretRefs`. `--plan` shows secret bindings without values.
 - **Leave credentials to the user.** Signing in to cloud providers, registries
   and clusters is the user's job; report an authentication error instead of
@@ -197,23 +197,24 @@ Add this to the agent instructions of your project, such as `AGENTS.md` or
 ```md title="AGENTS.md"
 ## Taito CLI
 
-This project uses Taito CLI (`taito`); its configuration is `taito.yaml`.
+This project uses Taito CLI, run as `taito-go` (not `taito`, which is Taito
+CLI 1.x); its configuration is `taito.yaml`.
 Docs: https://taitounited.github.io/taito-go/ (add `.md` to a page path,
 without the trailing slash, for Markdown; full text in `llms-full.txt`).
 
-- Discover: `taito --help`, `taito COMMAND --help`, `taito config explain --env ENV`,
-  `taito task list`, `taito doctor --env ENV`.
-- After editing taito.yaml, run `taito config validate`.
-- Put options after the command words (`taito links --env dev`). For `task run`,
+- Discover: `taito-go --help`, `taito-go COMMAND --help`, `taito-go config explain --env ENV`,
+  `taito-go task list`, `taito-go doctor --env ENV`.
+- After editing taito.yaml, run `taito-go config validate`.
+- Put options after the command words (`taito-go links --env dev`). For `task run`,
   `compose exec`, `compose run`, `kubernetes exec` and `database migrate`, put
-  them before the target (`taito task run --env dev NAME ARGS`).
+  them before the target (`taito-go task run --env dev NAME ARGS`).
 - Environments: local (no `--env`, or `--env local`), dev, prod. Only declared
   environments and local exist. Without `--env`, a command never reaches a
   remote provider; when it asks for `--env`, ask me which environment I mean.
 - Before any command that changes an environment, run it with `--plan` (and
   `--dry-run` for deploy and environment commands) and ask me before running it.
   Never act on prod unless I ask. Never pass `--yes` unless I ask.
-- Never print secret values: no `taito secret read` to stdout; use `--file` or pipes.
+- Never print secret values: no `taito-go secret read` to stdout; use `--file` or pipes.
 - Do not sign in to cloud providers or clusters; tell me when authentication fails.
 ```
 
@@ -239,7 +240,7 @@ name: example
 | [`taito.schema.json`](https://taitounited.github.io/taito-go/schema/taito.schema.json)               | `taito.yaml`; see [the reference](/reference/config/)                          |
 | [`taito-plugin.schema.json`](https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json) | `taito-plugin.yaml`; see [Plugin manifest](/reference/config/plugin-manifest/) |
 
-The schema checks the structure. `taito config validate` also checks the
+The schema checks the structure. `taito-go config validate` also checks the
 rules across sections, such as Helm releases that need a `kubernetes`
 section, every environment, and the plugin manifests. Run it as the final
 check.

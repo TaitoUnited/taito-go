@@ -53,9 +53,9 @@ pinned versions with `go run`.
 </Steps>
 
 `make build` writes `bin/taito-go`, and `bin/taito-go-linux` for the tools
-container. The binary is still named `taito-go`; the rest of this site calls
-it `taito`. `bin/taito` is a small script that runs `bin/taito-go`, kept for
-installations that link to it.
+container. The command is named `taito-go`, so that it can run next to
+Taito CLI 1.x, which is `taito`; see
+[Use both versions side by side](/legacy/migrate/#use-both-versions-side-by-side).
 
 `make verify` needs no cloud credentials, cluster or database: every check
 uses mocked tools. [Testing](/contributing/testing/) describes each suite.
@@ -113,7 +113,7 @@ a command against a remote environment.
 
 ## Try the Taito CLI 1.x commands in a project
 
-Taito CLI 1.x commands, such as `taito env apply` or `taito status:dev`, run
+Taito CLI 1.x commands, such as `taito-go env apply` or `taito-go status:dev`, run
 in the tools container. A checkout that has the Linux build
 `bin/taito-go-linux` runs them in dev mode, also without `-d`: `bin/taito-go`
 mounts the checkout into the container at `/taito-cli`, and the container
@@ -122,9 +122,9 @@ runs `legacy/src/taito`, which starts that build.
 Both builds must come from the same commit: the launcher checks that their
 contract versions match.
 
-You can try a build next to an installed Taito CLI 1.x, since the binary is
-named `taito-go`: `taito` stays the released version, and `taito-go` is your
-build.
+You can try a build next to an installed Taito CLI 1.x, since 1.x is `taito`
+and your build is `taito-go`. A release of the Go version is also
+`taito-go`, so choose which one runs with the order of `PATH`.
 
 <Steps>
 
@@ -138,11 +138,12 @@ build.
    computer. Run it again after every `git pull` or local change. For a
    Docker of another architecture, name it: `make build RUNTIME_ARCH=amd64`.
 
-2. Put the `bin` directory of the checkout on `PATH`, after the directory of
-   the released `taito`:
+2. Put the `bin` directory of the checkout first on `PATH` in the terminal
+   where you try it. A release of the Go version that you have installed is
+   then hidden in that terminal only:
 
    ```sh
-   export PATH="$PATH:$HOME/Projects/taito/taito-go/bin"
+   export PATH="$HOME/Projects/taito/taito-go/bin:$PATH"
    command -v taito-go
    taito-go version
    ```
@@ -157,13 +158,14 @@ build.
 
 ### Which taito a script calls
 
-Project scripts and Taito itself call `taito` again on the host, for example
-a `taito-host-init` script in `package.json`. Those calls reach your build
-too: `taito-go` puts its own directory, which has a `taito` launcher, first
-on `PATH` for the commands that it starts.
+Project scripts and Taito itself call `taito-go` again on the host, for
+example a `taito-host-init` script in `package.json`. Those calls reach your
+build too: `taito-go` puts the `bin` directory of its checkout first on `PATH`
+for the commands that it starts. A script that calls `taito` gets Taito CLI
+1.x, if it is installed.
 
-A script that you start yourself, such as `npm run test:server`, still calls
-the released `taito`.
+A script that you start yourself, such as `npm run test:server`, calls the
+`taito-go` that comes first on your `PATH`.
 
 ### Keep both configurations
 
@@ -185,10 +187,10 @@ block. Run `taito-go config migrate --write --force` again after you change
   replaces `ghcr.io/taitounited/taito-cli:cli`. That image must have Docker,
   Docker Compose and the project's tools.
 - **A 1.x command prints what to use instead.** Some commands, such as
-  `taito feat` and `taito storage ls`, were retired on purpose.
+  `taito-go feat` and `taito-go storage ls`, were retired on purpose.
 - **A 1.x step is missing or runs in the wrong order.**
-  `taito --plan COMMAND` lists the steps of a 1.x command with their plugins,
-  for example `taito --plan env apply:dev`.
+  `taito-go --plan COMMAND` lists the steps of a 1.x command with their plugins,
+  for example `taito-go --plan env apply:dev`.
 - **A command fails and you need details.** Run it again with `--verbose` and
   compare with the released Taito CLI in a terminal without the shim.
 

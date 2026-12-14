@@ -161,7 +161,7 @@ func TestExposeDatabaseUsersReadsTheSecrets(t *testing.T) {
 	none, output, _ := databaseStep(t, map[string]string{"taito_secret_names": ""})
 	none.exposeDatabaseUsers()
 
-	if !strings.Contains(output.String(), "run taito 'auth:dev'") {
+	if !strings.Contains(output.String(), "run 'taito-go auth:dev'") {
 		t.Errorf("missing warning in %q", output)
 	}
 }

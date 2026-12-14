@@ -165,7 +165,7 @@ func (step nativeStep) mergeEnvironmentBranch(source, dest string, push []string
 
 	if step.getenv("taito_ci_provider") == "local" {
 		line := strings.Repeat("-", 70)
-		script += echoLines(line, "TIP: Run 'taito ci run:"+strings.Replace(dest, "master", "prod", 1)+"' to execute CI/CD locally.", line, "")
+		script += echoLines(line, "TIP: Run '"+commandName()+" ci run:"+strings.Replace(dest, "master", "prod", 1)+"' to execute CI/CD locally.", line, "")
 	}
 
 	return step.onHost(script)

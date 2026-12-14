@@ -173,8 +173,8 @@ deployments:
 
 		// Taito says that it pulls the image, and the pull fails before
 		// any tool runs.
-		if out.code != 1 || !strings.Contains(out.stderr, "taito: Pulling the tools image taito-tools-missing:none") ||
-			!strings.Contains(out.stderr, `taito: tools image "taito-tools-missing:none" is not available: `) {
+		if out.code != 1 || !strings.Contains(out.stderr, "taito-go: Pulling the tools image taito-tools-missing:none") ||
+			!strings.Contains(out.stderr, `taito-go: tools image "taito-tools-missing:none" is not available: `) {
 			t.Fatalf("missing image: exit status %d\n%s", out.code, out.stderr)
 		}
 

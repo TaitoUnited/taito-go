@@ -1,16 +1,16 @@
 ---
 title: Check which tools a project needs
-description: List the tools that a project and its environments need with taito doctor, and fail early in CI/CD with --strict.
+description: List the tools that a project and its environments need with taito-go doctor, and fail early in CI/CD with --strict.
 ---
 
-`taito doctor` reads `taito.yaml` and reports which tools the project needs
+`taito-go doctor` reads `taito.yaml` and reports which tools the project needs
 and where each one is, without running them. Run it after you clone a
 project, when a command fails because a tool is missing, and in CI/CD.
 
 ## Run doctor in the project
 
 ```sh
-taito doctor
+taito-go doctor
 ```
 
 ```text
@@ -48,7 +48,7 @@ a database with an `ssh` proxy adds `ssh`, which runs on your computer also in
 container mode.
 
 ```sh
-taito doctor --env prod
+taito-go doctor --env prod
 ```
 
 [Containers and tools](/concepts/containers-and-tools/) lists the tools that
@@ -61,7 +61,7 @@ also check tool versions and to exit with status 1 when a tool is missing,
 too old or not the version that the project requires:
 
 ```sh
-taito doctor --strict
+taito-go doctor --strict
 ```
 
 Make it the first step of the pipeline, with the `--env` of the job, so that
@@ -74,7 +74,7 @@ In a pipe or a file, the report is plain lines of a name and a value. JSON
 suits scripts better:
 
 ```sh
-taito doctor --output json
+taito-go doctor --output json
 ```
 
 ## Require the same versions for everyone
@@ -99,5 +99,5 @@ so that YAML does not read them as numbers.
   with a row that has a `✗`.
 - [Use Taito without installing the tools](/kb/use-taito-without-installing-tools/):
   run the tools in the tools image.
-- [`taito doctor`](/reference/cli/doctor/) and
+- [`taito-go doctor`](/reference/cli/doctor/) and
   [`tools` settings](/reference/config/tools/): the reference.

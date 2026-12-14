@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
 // legacySecret is an entry of taito_secrets: its name, such as
@@ -190,13 +192,13 @@ func (m *migrator) secrets(environment string, settings map[string]string, plugi
 
 	if len(mapping.sections) > 0 {
 		m.note(NoteMapped, "secrets.NAME.generate", "from the methods of taito_secrets: random as a string of 48 characters, "+
-			"random-N, random-words-N, random-uuid, and manual or manual-N as a value that you type; taito secret generate "+
+			"random-N, random-words-N, random-uuid, and manual or manual-N as a value that you type; "+cliname.Command+" secret generate "+
 			"makes a random value in local too, where 1.x used taito_default_password", environment)
 	}
 
 	if methods = slices.Compact(slices.Sorted(slices.Values(methods))); len(methods) > 0 {
-		m.note(NoteReview, "secrets.NAME.generate", fmt.Sprintf("taito_secrets uses the methods %s, which taito secret generate "+
-			"does not have: the secrets have no generate setting, so write their values with taito secret write", strings.Join(methods, ", ")), environment)
+		m.note(NoteReview, "secrets.NAME.generate", fmt.Sprintf("taito_secrets uses the methods %s, which "+cliname.Command+" secret generate "+
+			"does not have: the secrets have no generate setting, so write their values with "+cliname.Command+" secret write", strings.Join(methods, ", ")), environment)
 	}
 
 	if len(encoded) > 0 {
@@ -267,7 +269,7 @@ func legacyGenerate(method string) map[string]any {
 // NAME-db-mgr.password. The secret of the connection user becomes the
 // passwordSecret of the database, and that of another role with a user,
 // such as the manager when the commands connect as the application, its
-// connectPasswordSecret, for `taito database connect --user` and the
+// connectPasswordSecret, for `taito-go database connect --user` and the
 // lifecycle commands, which run as the manager. A connect password only
 // connects: passwordSecret on a role would make Taito create the user and
 // set its password, while the users of a migrated project exist already.

@@ -1,18 +1,18 @@
 ---
 title: Build and bake images
-description: Build the container images of a project with Docker Buildx Bake and taito image bake.
+description: Build the container images of a project with Docker Buildx Bake and taito-go image bake.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Build an image of your project with `taito image bake TARGET`. Taito runs
+Build an image of your project with `taito-go image bake TARGET`. Taito runs
 [Docker Buildx Bake](https://docs.docker.com/build/bake/) for you: the Bake
 file describes the build (Dockerfile, tags, outputs and caches), and
 `taito.yaml` only names the file and the Bake target to build.
 
 ## Before you start
 
-- You have Docker with the Buildx plugin. `taito doctor` lists `docker buildx`
+- You have Docker with the Buildx plugin. `taito-go doctor` lists `docker buildx`
   as a required tool when an image sets `bakeFile`.
 - To push images, you are logged in to the registry. Taito does not log in
   for you; see
@@ -57,7 +57,7 @@ images:
 1. Check the command that Taito runs:
 
    ```sh
-   taito image bake --plan web
+   taito-go image bake --plan web
    ```
 
    `--plan` prints the Docker command without running it. Taito runs it in
@@ -72,7 +72,7 @@ images:
 2. Build the image:
 
    ```sh
-   taito image bake web
+   taito-go image bake web
    ```
 
    Buildx prints its progress.
@@ -97,7 +97,7 @@ images:
 ```
 
 ```sh
-taito image bake --image-tag "$GITHUB_SHA" web
+taito-go image bake --image-tag "$GITHUB_SHA" web
 ```
 
 Taito passes the tag to Docker in the environment variable of that name, which
@@ -116,10 +116,10 @@ Bake reads its other variables from environment variables of the same name,
 and Taito passes its environment to Docker:
 
 ```sh
-REGISTRY=europe-docker.pkg.dev/acme/app taito image bake --image-tag 1.4.2 web
+REGISTRY=europe-docker.pkg.dev/acme/app taito-go image bake --image-tag 1.4.2 web
 ```
 
-To deploy that same tag, pass it to `taito deploy --image-tag`; see
+To deploy that same tag, pass it to `taito-go deploy --image-tag`; see
 [Versioning and semantic release](/guides/build-and-release/versioning/).
 
 ## Use a specific Buildx builder
@@ -151,7 +151,7 @@ environments:
         bakeTarget: runtime-prod
 ```
 
-Run `taito image bake --env prod web` to use it.
+Run `taito-go image bake --env prod web` to use it.
 
 ## Layer caching on CI
 
@@ -235,7 +235,7 @@ every month.
 
 - **`configure image target "web" in …/taito.yaml`** The target is not in
   `images`, or the selected environment removes it. Check the name with
-  `taito config explain`.
+  `taito-go config explain`.
 - **`configure a Bake file for image target "web"`** The target only has a
   `promote` section. Add `bakeFile` and `bakeTarget`.
 - **`images entry "web" needs a relative Bake file and valid target`**
@@ -259,5 +259,5 @@ every month.
   deploy the tag that you built.
 - [GitHub Actions](/guides/ci-cd/github-actions/): run the build in a
   pipeline.
-- [`taito image` commands](/reference/cli/image/) and
+- [`taito-go image` commands](/reference/cli/image/) and
   [`images` settings](/reference/config/images/): the reference.

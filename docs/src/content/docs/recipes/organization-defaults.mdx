@@ -28,12 +28,12 @@ defaults:
 ```
 
 ```sh
-taito config validate
-taito config explain --env dev
+taito-go config validate
+taito-go config explain --env dev
 ```
 
 `taito.yaml` is merged onto the defaults, so the project overrides any of
-them, and `taito config explain` lists the settings that the defaults set. CI/CD
+them, and `taito-go config explain` lists the settings that the defaults set. CI/CD
 reads the organization defaults too. A project upgrades by changing the pin.
 
 For tasks and workflow steps that several projects share, use a

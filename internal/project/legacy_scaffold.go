@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
 // sectionScaffold drafts the images and deployments sections that the
@@ -47,7 +49,7 @@ func sectionScaffold(directory string, variables map[string]string, plugins map[
 		"Drafts of the images and deployments sections, from the docker, helm and",
 		"terraform plugins of Taito CLI 1.x. They are comments: as they are, they",
 		"would not build or deploy what 1.x did. Follow the notes in them, check",
-		"each with 'taito config explain' and a --plan, and then uncomment it.",
+		"each with '" + cliname.Command + " config explain' and a --plan, and then uncomment it.",
 		"",
 	}
 
@@ -88,7 +90,7 @@ func imageScaffold(directory string, variables map[string]string) []string {
 			"  "+container+":",
 			"    # 1.x built ./"+container+" with "+dockerfile+" and pushed it to taito_container_registry.",
 			"    # Write a docker-bake.hcl target "+container+" that does the same, with the tag in a",
-			"    # variable such as TAG; imageTagVariable lets 'taito image bake --image-tag' set it.",
+			"    # variable such as TAG; imageTagVariable lets '"+cliname.Command+" image bake --image-tag' set it.",
 			"    bakeFile: docker-bake.hcl",
 			"    bakeTarget: "+container,
 			"    imageTagVariable: TAG")

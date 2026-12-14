@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
@@ -17,10 +18,11 @@ var messagePrefixes = []struct {
 	{"ERROR:", ui.Bad},
 	{"WARNING:", ui.Warn},
 	{"taito:", ui.Bad},
+	{cliname.Command + ":", ui.Bad},
 }
 
 // writeLine prints line and a line end to out. A message that starts with
-// ERROR:, WARNING: or taito: is printed as a ui.Note, which marks and
+// ERROR:, WARNING:, taito: or taito-go: is printed as a ui.Note, which marks and
 // styles it in a terminal; elsewhere the text is the same. A line with
 // escape codes of its own, such as the 1.x note styles, is printed as it
 // is, so that they reach the output unchanged.

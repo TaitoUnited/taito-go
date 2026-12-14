@@ -57,7 +57,7 @@ several projects need the same task.
        tasks:
          smoke-test:
            command:
-             - taito
+             - taito-go
              - kubernetes
              - exec
              - --env
@@ -73,15 +73,15 @@ several projects need the same task.
    ```
 
    In `dev`, the check runs inside the pod, because the cluster has no
-   ingress; in `prod` it uses the public address. A task can call `taito`
+   ingress; in `prod` it uses the public address. A task can call `taito-go`
    itself. It does not know the selected environment, so the dev command
    names it.
 
 2. Run the task in each environment:
 
    ```bash
-   taito task run smoke-test
-   taito task run --env dev smoke-test
+   taito-go task run smoke-test
+   taito-go task run --env dev smoke-test
    ```
 
 </Steps>
@@ -103,16 +103,16 @@ several projects need the same task.
 2. Preview the deployment:
 
    ```bash
-   taito deploy --env dev --image-tag 1.0.1 --plan app
+   taito-go deploy --env dev --image-tag 1.0.1 --plan app
    ```
 
    The plan lists two commands: `helm upgrade --install` and the
-   `taito kubernetes exec` command of the task.
+   `taito-go kubernetes exec` command of the task.
 
 3. Deploy and watch the workflow run the task:
 
    ```bash
-   taito deploy --env dev --image-tag 1.0.1 app
+   taito-go deploy --env dev --image-tag 1.0.1 app
    ```
 
    The deployment ends with the answer of the API, and fails if the smoke
@@ -124,7 +124,7 @@ several projects need the same task.
 
 </Steps>
 
-A task has no dry-run form, so `taito deploy --dry-run` skips the task step
+A task has no dry-run form, so `taito-go deploy --dry-run` skips the task step
 with a note. Use `--plan` to see its command.
 
 ```text
@@ -187,19 +187,19 @@ plugin. A plugin with tasks is a directory with a manifest and its scripts:
 4. Validate, and find the new task:
 
    ```bash
-   taito config validate
-   taito task list
-   taito config explain
+   taito-go config validate
+   taito-go task list
+   taito-go config explain
    ```
 
-   `taito task list` shows `team-tools.release-notes` next to the project's
-   own tasks, and `taito config explain` shows that it comes from
+   `taito-go task list` shows `team-tools.release-notes` next to the project's
+   own tasks, and `taito-go config explain` shows that it comes from
    `plugins/team-tools/taito-plugin.yaml`.
 
 5. Run it:
 
    ```bash
-   taito task run team-tools.release-notes
+   taito-go task run team-tools.release-notes
    ```
 
 </Steps>
@@ -214,8 +214,8 @@ plugins:
   - git+https://github.com/acme/taito-plugins.git#v1.0.0:team-tools
 ```
 
-`taito extension fetch` downloads the remote plugins of a project into a
-cache, and `taito config validate --fetch` fetches and checks them. See
+`taito-go extension fetch` downloads the remote plugins of a project into a
+cache, and `taito-go config validate --fetch` fetches and checks them. See
 [Remote plugins](/extend/remote-plugins/).
 
 ## Turn the project into a template
@@ -233,12 +233,12 @@ the project a release notes task that other projects can reuse. Try these
 before you move on.
 
 1. Add a `seed` task that imports `data/example.sql` into the local
-   database by running `taito database import database data/example.sql`.
+   database by running `taito-go database import database data/example.sql`.
 2. Add a `prod` override for `seed` that fails with a clear message, such as
    `command: [sh, -c, 'echo "Do not seed production" >&2; exit 1']`.
 3. Add a task to the plugin that runs in a container image with `image`,
-   and check its plan with `taito task run --plan`.
-4. Run `taito task run --plan team-tools.release-notes` and find the
+   and check its plan with `taito-go task run --plan`.
+4. Run `taito-go task run --plan team-tools.release-notes` and find the
    absolute path of the script in the output.
 
 ## Next steps
@@ -249,6 +249,6 @@ before you move on.
 - [Writing a plugin](/extend/plugins/) and
   [Remote plugins](/extend/remote-plugins/): plugins that do more than tasks,
   and how to share them.
-- [`taito task`](/reference/cli/task/), [`tasks`](/reference/config/tasks/),
+- [`taito-go task`](/reference/cli/task/), [`tasks`](/reference/config/tasks/),
   [`plugins`](/reference/config/plugins/) and the
   [plugin manifest](/reference/config/plugin-manifest/): the reference.

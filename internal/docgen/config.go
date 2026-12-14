@@ -32,7 +32,7 @@ func configReference() (map[string]string, error) {
 	index.paragraph("Editors that use the YAML language server, such as VS Code with the YAML extension, check and complete " +
 		"`taito.yaml` with its JSON Schema when the file starts with this comment:")
 	index.code("yaml", "# yaml-language-server: $schema="+SchemaBase+"taito.schema.json")
-	index.paragraph("Run `taito config validate` to check the file and every environment from the command line.")
+	index.paragraph("Run `" + rootName + " config validate` to check the file and every environment from the command line.")
 	index.heading("Sections")
 
 	var rows [][]string
@@ -170,7 +170,7 @@ func environmentsPage(order int) string {
 	p.markdown(guide.intro)
 	p.paragraph("Commands select an environment with `--env`. Without it they run in `local`, which needs no entry: " +
 		"without one, `local` is the base configuration, which usually describes local development. " +
-		"`taito config explain --env NAME` shows the result of the overrides.")
+		"`" + rootName + " config explain --env NAME` shows the result of the overrides.")
 	p.paragraph("A key that ends in `-*`, `.*` or `_*`, such as `pr-*`, is a pattern. `--env pr-123` selects the environment of that name " +
 		"if taito.yaml defines one, and otherwise the pattern that matches it: a name that starts with the part before the `*` " +
 		"and has at least one character more. A pattern never matches `local`, and two patterns may not match the same names.")
@@ -179,7 +179,7 @@ func environmentsPage(order int) string {
 		project.SuffixVariable + "`, the part that the `*` matched, such as `123`; and `" + project.ProjectVariable +
 		"`, the [`name`](" + SiteBase + "reference/config/name/) of the project. Write `$${env.` or `$${project.` for a literal `${env.` " +
 		"or `${project.`. Keys are never replaced. Validation checks the values after the variables are replaced; " +
-		"`taito config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`, and warns when a 30-character " +
+		"`" + rootName + " config validate` resolves each pattern with `1` in place of its `*`, such as `pr-1`, and warns when a 30-character " +
 		"name, such as `pr-` and 27 digits, breaks a limit, such as the 53 characters of a Helm release name.")
 	p.heading("environments")
 	p.table(fieldHeader, [][]string{{"`environments`", "map of objects", "-", "-", cell("The settings of each environment, by environment name or pattern. Keys: " +
@@ -652,7 +652,7 @@ var sectionGuides = map[string]sectionGuide{
 		intro: "`taito.yaml` is merged onto defaults: the user defaults in `~/.taito/defaults.yaml`, then the organization " +
 			"defaults that this section names. Environments override the result, and each developer's `taito.user.yaml` " +
 			"overrides `local` last. In CI/CD only the organization defaults are read. " +
-			"[`taito config explain`](" + SiteBase + "reference/cli/config/) lists the files and the settings that each one set.",
+			"[`" + rootName + " config explain`](" + SiteBase + "reference/cli/config/) lists the files and the settings that each one set.",
 		related: []link{
 			{"User and organization defaults", "guides/configure/user-and-organization-defaults/"},
 			{"Validate and explain configuration", "guides/configure/validate-and-explain/"},
@@ -661,7 +661,7 @@ var sectionGuides = map[string]sectionGuide{
 	"plugins": {
 		intro: "Use plugins for tasks, commands and workflow steps that several projects share. A plugin is a directory with " +
 			"a `taito-plugin.yaml` manifest, in the project itself or in a git repository or archive that is pinned to a " +
-			"version. `taito extension fetch` downloads remote plugins into the cache.",
+			"version. `" + rootName + " extension fetch` downloads remote plugins into the cache.",
 		related: []link{
 			{"Providers and plugins", "concepts/providers-and-plugins/"},
 			{"Remote plugins", "extend/remote-plugins/"},
@@ -679,7 +679,7 @@ var sectionGuides = map[string]sectionGuide{
 		},
 	},
 	"databases": {
-		intro: "Each database is a target of the [`taito database`](" + SiteBase + "reference/cli/database/) commands, " +
+		intro: "Each database is a target of the [`" + rootName + " database`](" + SiteBase + "reference/cli/database/) commands, " +
 			"which connect to its `host` and `port`. Locally it is usually a Docker Compose service; in a remote environment, " +
 			"override `host`, `port` and `proxy` to reach it through the Cloud SQL Auth Proxy or a Kubernetes pod.",
 		related: []link{
@@ -692,7 +692,7 @@ var sectionGuides = map[string]sectionGuide{
 	"secrets": {
 		intro: "Name the secrets that the project needs, such as database passwords and API tokens, and where each one is " +
 			"stored. Databases (`passwordSecret`) and tasks (`secretRefs`) refer to them by name, and " +
-			"[`taito secret`](" + SiteBase + "reference/cli/secret/) reads and writes them.",
+			"[`" + rootName + " secret`](" + SiteBase + "reference/cli/secret/) reads and writes them.",
 		related: []link{
 			{"Secrets model", "concepts/secrets/"},
 			{"Secret stores", "guides/secrets/secret-stores/"},
@@ -701,7 +701,7 @@ var sectionGuides = map[string]sectionGuide{
 	},
 	"images": {
 		intro: "Describe how to build each container image with Docker Bake, and where to copy it when it is released. " +
-			"[`taito image`](" + SiteBase + "reference/cli/image/) `bake` and `promote` use these settings.",
+			"[`" + rootName + " image`](" + SiteBase + "reference/cli/image/) `bake` and `promote` use these settings.",
 		related: []link{
 			{"Build and bake images", "guides/build-and-release/build-images/"},
 			{"Promote images between environments", "guides/build-and-release/promote-images/"},
@@ -709,8 +709,8 @@ var sectionGuides = map[string]sectionGuide{
 	},
 	"deployments": {
 		intro: "Describe the Terraform modules and Helm releases of the project, and combine them with tasks into workflows. " +
-			"[`taito deploy`](" + SiteBase + "reference/cli/deploy/) runs a workflow by name, and the " +
-			"[`taito environment`](" + SiteBase + "reference/cli/environment/) commands run the workflows that `lifecycle` names.",
+			"[`" + rootName + " deploy`](" + SiteBase + "reference/cli/deploy/) runs a workflow by name, and the " +
+			"[`" + rootName + " environment`](" + SiteBase + "reference/cli/environment/) commands run the workflows that `lifecycle` names.",
 		related: []link{
 			{"Deployment workflows", "guides/deploy/workflows/"},
 			{"Terraform modules", "guides/deploy/terraform/"},
@@ -720,7 +720,7 @@ var sectionGuides = map[string]sectionGuide{
 	},
 	"cloudRun": {
 		intro: "Name the Google Cloud Run services of the project, usually for each environment, for the " +
-			"[`taito cloud-run`](" + SiteBase + "reference/cli/cloud-run/) commands.",
+			"[`" + rootName + " cloud-run`](" + SiteBase + "reference/cli/cloud-run/) commands.",
 		related: []link{
 			{"Cloud Run services", "guides/deploy/cloud-run/"},
 			{"Google Cloud Run", "providers/google-cloud-run/"},
@@ -728,7 +728,7 @@ var sectionGuides = map[string]sectionGuide{
 	},
 	"kubernetes": {
 		intro: "Name the cluster and namespace of the project, usually for each environment, and the workloads that the " +
-			"[`taito kubernetes`](" + SiteBase + "reference/cli/kubernetes/) commands address. Helm releases, Kubernetes " +
+			"[`" + rootName + " kubernetes`](" + SiteBase + "reference/cli/kubernetes/) commands address. Helm releases, Kubernetes " +
 			"secrets and Kubernetes database proxies use the same context and namespace.",
 		related: []link{
 			{"Kubernetes operations", "guides/deploy/kubernetes/"},
@@ -737,7 +737,7 @@ var sectionGuides = map[string]sectionGuide{
 		},
 	},
 	"compose": {
-		intro: "Describe the Docker Compose project that [`taito compose`](" + SiteBase + "reference/cli/compose/) runs " +
+		intro: "Describe the Docker Compose project that [`" + rootName + " compose`](" + SiteBase + "reference/cli/compose/) runs " +
 			"for local development; without this section those commands refuse to run. Remote environments usually " +
 			"turn it off with `compose: null`.",
 		related: []link{
@@ -748,7 +748,7 @@ var sectionGuides = map[string]sectionGuide{
 	},
 	"tasks": {
 		intro: "Use tasks for the project commands that developers and CI/CD run, such as linting, loading test data or " +
-			"publishing, so that everyone runs them the same way with [`taito task run`](" + SiteBase + "reference/cli/task/).",
+			"publishing, so that everyone runs them the same way with [`" + rootName + " task run`](" + SiteBase + "reference/cli/task/).",
 		related: []link{
 			{"Project tasks", "extend/tasks/"},
 			{"Read and write secrets", "guides/secrets/read-and-write/"},
@@ -756,7 +756,7 @@ var sectionGuides = map[string]sectionGuide{
 	},
 	"links": {
 		intro: "Name the URLs that developers need, such as the application, admin pages and dashboards, and override them " +
-			"for each environment. [`taito links`](" + SiteBase + "reference/cli/links/) lists them and `taito open` opens one.",
+			"for each environment. [`" + rootName + " links`](" + SiteBase + "reference/cli/links/) lists them and `" + rootName + " open` opens one.",
 		related: []link{
 			{"Project links", "guides/links-and-tools/links/"},
 		},
@@ -764,7 +764,7 @@ var sectionGuides = map[string]sectionGuide{
 	"tools": {
 		intro: "Pin the tool versions that the project needs, so that everyone finds out when theirs differ, and name the " +
 			"tools image for developers who run the tools in a container. " +
-			"[`taito doctor`](" + SiteBase + "reference/cli/doctor/) lists the tools, and `taito doctor --strict` fails when an installed version differs.",
+			"[`" + rootName + " doctor`](" + SiteBase + "reference/cli/doctor/) lists the tools, and `" + rootName + " doctor --strict` fails when an installed version differs.",
 		related: []link{
 			{"Containers and tools", "concepts/containers-and-tools/"},
 		},
@@ -782,11 +782,11 @@ var sectionGuides = map[string]sectionGuide{
 	"zone": {
 		intro: "A zone is the shared infrastructure that projects deploy into, such as a cloud project with a Kubernetes " +
 			"cluster and database servers. A `taito.yaml` with a `zone` section describes a zone, not a project. " +
-			"[`taito zone`](" + SiteBase + "reference/cli/zone/) runs the workflows of its `deployments.lifecycle`, " +
+			"[`" + rootName + " zone`](" + SiteBase + "reference/cli/zone/) runs the workflows of its `deployments.lifecycle`, " +
 			"or the Taito CLI 1.x zone commands of the plugins in `legacy.plugins`; a zone needs one of them.",
 		related: []link{
 			{"Infrastructure zones", "concepts/zones/"},
-			{"taito zone", "reference/cli/zone/"},
+			{rootName + " zone", "reference/cli/zone/"},
 			{"Create a zone", "guides/zones/create/"},
 			{"Maintain and upgrade a zone", "guides/zones/maintain/"},
 		},
@@ -802,7 +802,7 @@ var validationRules = map[string][]string{
 		"`version` is required and must be 1.",
 		"Unknown fields are errors, also in environments.",
 		"`deployments.helm`, Kubernetes secrets and Kubernetes database proxies require the `kubernetes` section.",
-		"`taito config validate` checks every environment; other commands check the base configuration and the selected environment.",
+		"`" + rootName + " config validate` checks every environment; other commands check the base configuration and the selected environment.",
 	},
 	"project.Database": {
 		"`passwordSecret` must name a secret of `secrets`, and cannot be combined with `passwordEnv`.",
@@ -826,7 +826,7 @@ var validationRules = map[string][]string{
 		"Terraform steps take the actions `apply`, `plan`, `destroy` and `output`; Helm steps `upgrade`, `uninstall` and `status`; task steps take no action.",
 		"A `destroy` or `uninstall` step makes the workflow ask for confirmation, unless `--yes` is given.",
 	},
-	"project.TerraformModule": {"The options cannot set `-chdir`, `-state`, `-state-out` or `-backend-config`, which taito manages."},
+	"project.TerraformModule": {"The options cannot set `-chdir`, `-state`, `-state-out` or `-backend-config`, which Taito manages."},
 	"project.Task": {
 		"`secretEnv` and `secretRefs` cannot name the same variable.",
 		"`secretRefs` must name secrets of `secrets`.",

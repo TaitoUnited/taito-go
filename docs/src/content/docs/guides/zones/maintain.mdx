@@ -6,7 +6,7 @@ description: Upgrade the Terraform modules of a zone, replace node pools, rotate
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Keep a zone up to date by changing its code, reviewing the plan and applying
-it with `taito zone apply`. A zone is code: Terraform modules, Helm charts and
+it with `taito-go zone apply`. A zone is code: Terraform modules, Helm charts and
 Kubernetes resources in a Git repository.
 
 <Aside>
@@ -28,7 +28,7 @@ Kubernetes resources in a Git repository.
 1. Check the cluster, the Helm charts and the Terraform outputs:
 
    ```sh
-   taito zone status
+   taito-go zone status
    ```
 
 2. Change the provider and module versions in the zone's Terraform files, and
@@ -36,14 +36,14 @@ Kubernetes resources in a Git repository.
    the changes:
 
    ```sh
-   taito zone apply --dry-run
+   taito-go zone apply --dry-run
    ```
 
 3. Apply the changes. Terraform shows the plan and asks before it changes
    anything:
 
    ```sh
-   taito zone apply
+   taito-go zone apply
    ```
 
 4. Commit the changed files, including `.terraform.lock.hcl`.
@@ -67,7 +67,7 @@ To replace a node pool by hand:
 
 <Steps>
 
-1. Add the new pool in the Terraform variables and run `taito zone apply`.
+1. Add the new pool in the Terraform variables and run `taito-go zone apply`.
 
 2. Cordon and drain the nodes of the old pool, one at a time:
 
@@ -77,19 +77,19 @@ To replace a node pool by hand:
    ```
 
 3. Remove the old pool from the Terraform variables and run
-   `taito zone apply` again.
+   `taito-go zone apply` again.
 
 </Steps>
 
 In a zone from a 1.x template on Google Cloud (GKE), the 1.x command
-`taito pool drain pool-1` cordons and drains a whole pool, and asks before
+`taito-go pool drain pool-1` cordons and drains a whole pool, and asks before
 each phase.
 
 ## Rotate zone secrets
 
 Rotate the secrets that the zone's Terraform or charts create in the same
 code, and apply the zone. Restart the workloads that read them afterwards. In
-a zone from a 1.x template, `taito zone maintenance` asks which zone secrets to
+a zone from a 1.x template, `taito-go zone maintenance` asks which zone secrets to
 regenerate and saves them to Kubernetes.
 
 Database master passwords are set on the first apply, and stay in the
@@ -114,7 +114,7 @@ certificate, so that HTTPS listeners start before real certificates exist.
 - **`taito.yaml is not a zone`** Run the command in the zone directory.
 - **`Error: Inconsistent dependency lock file`** Add `-upgrade` to the
   `initOptions` of the module after you change provider versions, and run
-  `taito zone apply --dry-run`.
+  `taito-go zone apply --dry-run`.
 - **A drain never finishes.** A PodDisruptionBudget blocks eviction. Scale the
   workload up, or relax the budget during maintenance.
 
@@ -126,5 +126,5 @@ certificate, so that HTTPS listeners start before real certificates exist.
   upgrade goes wrong.
 - [Kubernetes operations](/guides/deploy/kubernetes/): check the workloads of
   a project after an upgrade.
-- [`taito zone`](/reference/cli/zone/) and
+- [`taito-go zone`](/reference/cli/zone/) and
   [`zone` in taito.yaml](/reference/config/zone/): the reference.

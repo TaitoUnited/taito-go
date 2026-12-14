@@ -204,7 +204,7 @@ func (step nativeStep) exposeDatabaseUsers() nativeStep {
 		values["database_app_password"] == "" && values["database_build_password"] == "" &&
 		values["database_viewer_password"] == "" && values["database_default_password"] == "" {
 		step.eprintln(step.noted("WARNING: Failed to determine database passwords. If you have not been",
-			"authenticated, run taito 'auth:"+getenv("taito_target_env")+"' and try again.")...)
+			"authenticated, run '"+commandName()+" auth:"+getenv("taito_target_env")+"' and try again.")...)
 	}
 
 	return step.withValues(values)

@@ -1,4 +1,4 @@
-$ taito doctor
+$ taito-go doctor
 [1mTaito CLI[m
 [2m├──[m [36mPlatform[m               linux/amd64
 [2m├──[m [36mDirectory[m              /home/me/shop

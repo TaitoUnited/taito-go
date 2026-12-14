@@ -88,7 +88,7 @@ environments:
 Check that both steps get the tag:
 
 ```sh
-taito deploy --env dev --image-tag 1.4.2 --plan app
+taito-go deploy --env dev --image-tag 1.4.2 --plan app
 ```
 
 The plan shows the tag as a Terraform variable and as a Helm value:
@@ -109,7 +109,7 @@ semantic-release this runs on the release branch only:
 ```sh
 npx semantic-release
 VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
-taito deploy --env prod --image-tag "$VERSION" app
+taito-go deploy --env prod --image-tag "$VERSION" app
 ```
 
 semantic-release writes the release notes to the Git hosting service, for
@@ -117,7 +117,8 @@ example as a GitHub release, and can update a `CHANGELOG.md`. It needs a token
 of the Git hosting service in CI, such as `GITHUB_TOKEN` or `GL_TOKEN`.
 
 <Aside>
-  `taito version` prints the version of Taito CLI itself, not of your project.
+  `taito-go version` prints the version of Taito CLI itself, not of your
+  project.
 </Aside>
 
 ## Tag images with the commit SHA
@@ -126,11 +127,11 @@ Commit SHAs need no release step, and every build has a unique tag. Build with
 the SHA as the tag, and deploy the same SHA:
 
 ```sh
-taito image bake --image-tag "$GITHUB_SHA" web
-taito deploy --env dev --image-tag "$GITHUB_SHA" app
+taito-go image bake --image-tag "$GITHUB_SHA" web
+taito-go deploy --env dev --image-tag "$GITHUB_SHA" app
 ```
 
-`taito image bake --image-tag` needs `imageTagVariable` on the image; see
+`taito-go image bake --image-tag` needs `imageTagVariable` on the image; see
 [Build and bake images](/guides/build-and-release/build-images/#pass-a-tag-or-other-values-to-the-build).
 
 ## Troubleshooting
@@ -154,5 +155,5 @@ taito deploy --env dev --image-tag "$GITHUB_SHA" app
   release a tested image without a rebuild.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): build and deploy
   the same tag in a pipeline.
-- [`taito deploy`](/reference/cli/deploy/) and
+- [`taito-go deploy`](/reference/cli/deploy/) and
   [`deployments` settings](/reference/config/deployments/): the reference.

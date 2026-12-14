@@ -12,7 +12,7 @@ import "strings"
 func retiredCommand(command string) string {
 	switch {
 	case strings.HasPrefix(command, "curl-"):
-		return "Fetching links with curl was retired. Run 'taito link NAME' and pass the URL to curl."
+		return "Fetching links with curl was retired. Run '" + commandName() + " link NAME' and pass the URL to curl."
 	case command == "storage-ls" || strings.HasPrefix(command, "storage-copy-") || strings.HasPrefix(command, "storage-sync-"):
 		return "Storage listing, copy and sync were never implemented and were retired. Use the provider tool, for example 'gcloud storage ls|cp|rsync gs://BUCKET'."
 	case command == "feat" || strings.HasPrefix(command, "feat-"):
@@ -21,7 +21,7 @@ func retiredCommand(command string) string {
 
 	switch command {
 	case "workspace-clean", "workspace-kill":
-		return "Machine-wide Docker cleanup was removed. Use taito stop to stop the current project or docker system df to inspect disk use."
+		return "Machine-wide Docker cleanup was removed. Use " + commandName() + " stop to stop the current project or docker system df to inspect disk use."
 	case "util-commit":
 		return "Changing the running Taito image was removed. Build a custom image and set taito_image in your project configuration."
 	case "build-publish":
@@ -32,11 +32,11 @@ func retiredCommand(command string) string {
 		"project-upgrade", "project-upgrade-continue", "project-settings":
 		return "Project templates were retired. Clone the template repository and configure the project by hand."
 	case "helm2-convert", "helm2-dangerous-cleanup-everything", "helm2-down":
-		return "Helm 2 support was retired. Helm 2 reached end of life in 2020. Use Helm 3 and 'taito env destroy' or 'taito down'."
+		return "Helm 2 support was retired. Helm 2 reached end of life in 2020. Use Helm 3 and '" + commandName() + " env destroy' or '" + commandName() + " down'."
 	case "util-random-string", "util-random-words", "util-random-uuid":
-		return "The util random aliases were retired. Run 'taito random string', 'random words' or 'random uuid'."
+		return "The util random aliases were retired. Run '" + commandName() + " random string', 'random words' or 'random uuid'."
 	case "util-browser":
-		return "util browser was retired. Configure a link and run 'taito open NAME'."
+		return "util browser was retired. Configure a link and run '" + commandName() + " open NAME'."
 	case "pull", "push", "stage", "unstage", "commit", "commit-revert", "commit-undo", "commit-erase",
 		"commit-empty", "tag", "untag":
 		equivalent := map[string]string{"stage": "add .", "unstage": "reset"}[command]
@@ -49,9 +49,9 @@ func retiredCommand(command string) string {
 	case "discard":
 		return "discard was retired. Run 'git restore .' to revert tracked files, and 'git clean -df' to delete untracked files."
 	case "template-create":
-		return "Opening the conventions page after template creation was retired. Run 'taito open conventions'."
+		return "Opening the conventions page after template creation was retired. Run '" + commandName() + " open conventions'."
 	case "project-generate":
-		return "Generating README.md links was retired. Run 'taito -h' to list the project links."
+		return "Generating README.md links was retired. Run '" + commandName() + " -h' to list the project links."
 	case "db-copyquick-between":
 		return "Database quick copy was removed. Use db copy between:SOURCE_ENV:DEST_ENV or db dump and db import."
 	}
@@ -61,22 +61,24 @@ func retiredCommand(command string) string {
 
 // removedCommands are the commands that the Bash dispatcher already
 // rejected, with the lines it printed.
-var removedCommands = map[string][]string{
-	"kaboom":       {"", "'taito kaboom' has been removed. Run 'taito develop' instead."},
-	"project-docs": {"", "'taito project docs' has been removed."},
-	"__upgrade":    {"", "NOTE: 'taito --upgrade' is no longer. Run 'taito upgrade'."},
-	"__auth":       {"", "NOTE: 'taito --auth' is no longer. Run 'taito auth:ENV'."},
-	"secrets":      {"", "NOTE: 'taito secrets' is no longer. Run 'taito secret show:ENV'."},
-	"env-rotate":   {"", "NOTE: 'env rotate' is no longer. Run 'taito secret rotate:ENV'."},
+func removedCommands() map[string][]string {
+	return map[string][]string{
+		"kaboom":       {"", "'" + commandName() + " kaboom' has been removed. Run '" + commandName() + " develop' instead."},
+		"project-docs": {"", "'" + commandName() + " project docs' has been removed."},
+		"__upgrade":    {"", "NOTE: '" + commandName() + " --upgrade' is no longer. Run '" + commandName() + " upgrade'."},
+		"__auth":       {"", "NOTE: '" + commandName() + " --auth' is no longer. Run '" + commandName() + " auth:ENV'."},
+		"secrets":      {"", "NOTE: '" + commandName() + " secrets' is no longer. Run '" + commandName() + " secret show:ENV'."},
+		"env-rotate":   {"", "NOTE: 'env rotate' is no longer. Run '" + commandName() + " secret rotate:ENV'."},
+	}
 }
 
 // removedCommand returns the lines that explain a removed command.
 func removedCommand(command string) ([]string, bool) {
 	if strings.HasPrefix(command, "vc-") {
-		return []string{"", "NOTE: 'taito vc' commands have been removed. See help:", "$ taito env -h"}, true
+		return []string{"", "NOTE: '" + commandName() + " vc' commands have been removed. See help:", "$ " + commandName() + " env -h"}, true
 	}
 
-	lines, ok := removedCommands[command]
+	lines, ok := removedCommands()[command]
 
 	return lines, ok
 }

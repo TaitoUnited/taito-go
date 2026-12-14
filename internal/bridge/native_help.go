@@ -147,12 +147,12 @@ func (step nativeStep) finishCommand() error {
 		after = fmt.Sprintf(`
     export taito_command_root_context=%s
     export taito_command_context='env apply'
-    taito %s %s --clean --start --init`, root, options, process.Quote("env-apply:"+env))
+    %s %s %s --clean --start --init`, root, process.Quote(commandName()), options, process.Quote("env-apply:"+env))
 	case command == "env-apply" && step.hasArg("--start"):
 		after = fmt.Sprintf(`
       export taito_command_root_context=%s
       export taito_command_context='start'
-      taito %s %s --restart`, root, options, process.Quote("start:"+env))
+      %s %s %s --restart`, root, process.Quote(commandName()), options, process.Quote("start:"+env))
 
 		if step.hasArg("--init") {
 			after += " --init"
@@ -161,7 +161,7 @@ func (step nativeStep) finishCommand() error {
 		after = fmt.Sprintf(`
       export taito_command_root_context=%s
       export taito_command_context='init'
-      taito %s %s`, root, options, process.Quote("init:"+env))
+      %s %s %s`, root, process.Quote(commandName()), options, process.Quote("init:"+env))
 	case command == "db-copy-between":
 		if err := step.require("taito_target_env", "taito_dest_env"); err != nil {
 			return err
@@ -183,19 +183,19 @@ func (step nativeStep) finishCommand() error {
     export taito_command_root_context=%[1]s
     export taito_command_context='db dump'
     echo -e '%[2]sdb dump%[3]s Dumping database'
-    taito %[4]s %[5]s %[6]s %[7]s
+    %[11]s %[4]s %[5]s %[6]s %[7]s
     echo
     export taito_command_root_context=%[1]s
     export taito_command_context='db recreate'
     echo -e '%[2]sdb recreate%[3]s Recreating database'
-    taito %[4]s %[8]s %[7]s
+    %[11]s %[4]s %[8]s %[7]s
     echo
     export taito_command_root_context=%[1]s
     export taito_command_context='db import'
     echo -e '%[2]sdb import%[3]s Importing database'
-    taito %[4]s %[9]s %[6]s %[7]s
+    %[11]s %[4]s %[9]s %[6]s %[7]s
   `, root, h1s, h1e, options, process.Quote("db-dump:"+targetEnv), process.Quote(dump), process.QuoteArgs(step.args[:min(1, len(step.args))]),
-			process.Quote("db-recreate:"+destination), process.Quote("db-import:"+destination), process.Quote("rm -f "+process.Quote(dump)))
+			process.Quote("db-recreate:"+destination), process.Quote("db-import:"+destination), process.Quote("rm -f "+process.Quote(dump)), process.Quote(commandName()))
 	}
 
 	// The script of db copy between ends with a line of its own, where the
@@ -217,10 +217,10 @@ func (step nativeStep) finishCommand() error {
 	switch {
 	case command == "env-apply" && env != "local":
 		step.title()
-		step.println(rule, "Run 'taito env apply continue:"+targetEnv+"' to continue with database setup", rule)
+		step.println(rule, "Run '"+commandName()+" env apply continue:"+targetEnv+"' to continue with database setup", rule)
 	case command == "zone-apply":
 		step.title()
-		step.println(rule, "Run 'taito zone apply continue' to continue with zone setup", rule)
+		step.println(rule, "Run '"+commandName()+" zone apply continue' to continue with zone setup", rule)
 	}
 
 	if executed {
@@ -289,14 +289,14 @@ func (step nativeStep) reportUnknown() error {
 	if strings.HasPrefix(original, "-") {
 		// An option in place of the command; never mangle it into words.
 		step.println("Unknown option: '"+original+"'. This Taito CLI runtime does not know it.",
-			"Put taito options before the command, and run 'taito -h' to list them.")
+			"Put "+commandName()+" options before the command, and run '"+commandName()+" -h' to list them.")
 
 		return ExitStatus(1)
 	}
 
 	step.println("Unknown command: '"+strings.ReplaceAll(original, "-", " ")+"'.",
 		"No enabled plugin implements it. Check that you are in the right project",
-		"directory, and run 'taito -h' to list the commands.")
+		"directory, and run '"+commandName()+" -h' to list the commands.")
 
 	// Command substitution strips trailing newlines.
 	suggestions := func(filter string) string {

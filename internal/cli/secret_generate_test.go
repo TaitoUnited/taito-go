@@ -97,7 +97,7 @@ func TestSecretGenerateAll(t *testing.T) {
 	out = generateRun(t, directory, "secret", "generate", "--all")
 
 	if out.err == nil || out.err.Error() != `secret "admin" is typed by hand (generate type manual), which needs a terminal; `+
-		`run the command in a terminal, or store the value with 'taito secret write admin'` {
+		`run the command in a terminal, or store the value with 'taito-go secret write admin'` {
 		t.Errorf("manual without a terminal: %v", out.err)
 	}
 

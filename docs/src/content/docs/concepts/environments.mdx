@@ -56,7 +56,7 @@ such as the database name and user, is the same as in `dev`.
 You select an environment with `--env`:
 
 ```bash
-taito database connect --env prod app
+taito-go database connect --env prod app
 ```
 
 Taito merges `environments.prod` onto the base settings, validates the result
@@ -70,7 +70,7 @@ A command without `--env` never reaches a remote provider; see
 </Figure>
 
 To see the result of the merge before a command uses it, run
-`taito config explain --env prod`.
+`taito-go config explain --env prod`.
 
 ## How overrides merge
 
@@ -104,8 +104,8 @@ provider. If it would, it fails and asks for `--env`, before it runs
 anything, also with `--plan` and `--dry-run`:
 
 ```text
-taito: deploy needs an environment; pass --env, as in taito deploy --env dev app
-Run 'taito deploy --help' for usage.
+taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env dev app
+Run 'taito-go deploy --help' for usage.
 ```
 
 The error is a usage error with exit status 2. Some commands always act on a
@@ -139,7 +139,7 @@ environment that uses the base settings as they are still needs an entry, such
 as `dev: {}`. Otherwise the command stops:
 
 ```text
-taito: environment "pr-123" is not defined
+taito-go: environment "pr-123" is not defined
 defined environments: dev, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
 ```
 
@@ -182,10 +182,10 @@ the pattern starts from the base settings.
 - **Patterns do not overlap.** Two patterns may not match the same names, so
   `pr-*` and `pr-x-*` cannot both be defined. A pattern never matches
   `local`.
-- **Validation covers patterns.** `taito config validate` resolves each
+- **Validation covers patterns.** `taito-go config validate` resolves each
   pattern with `1` in place of the `*`, such as `pr-1`, and warns when a
   30-character name, such as `pr-` and 27 digits, breaks a limit, such as the
-  53 characters of a Helm release name. `taito config explain --env pr-123`
+  53 characters of a Helm release name. `taito-go config explain --env pr-123`
   shows which pattern a name matched.
 
 `${env.name}` works in every environment and in the base settings, where it
@@ -205,8 +205,8 @@ override only the release name. See the examples in
 
 A pattern environment that `extends: dev` and keeps the secrets of `dev`
 shares them with `dev`. The commands that delete or replace the secrets of
-an environment as a whole, `taito environment destroy --secrets`,
-`taito secret remove --all` and `taito secret generate --all --replace`,
+an environment as a whole, `taito-go environment destroy --secrets`,
+`taito-go secret remove --all` and `taito-go secret generate --all --replace`,
 leave out a secret that another environment, or a pattern, has in the same
 store, and name it: destroying `pr-123` never deletes a secret of `dev`, and
 destroying `dev` keeps the ones that `pr-*` uses. A secret that you name is

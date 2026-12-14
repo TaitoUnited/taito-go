@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
 // containerTools are the programs that a Container runner runs in the
@@ -649,8 +651,8 @@ func (container Container) files(command Command, directory string, mounted, wit
 		if home != "" && path == home {
 			// A setting that names the home directory gets the empty one.
 			if create {
-				err = fmt.Errorf("%s in the tools image cannot use %s: taito does not mount the whole home directory %s; "+
-					"use a path in a directory under it, or run taito in the home directory", command.Arguments[0], value, home)
+				err = fmt.Errorf("%s in the tools image cannot use %s: Taito does not mount the whole home directory %s; "+
+					"use a path in a directory under it, or run "+cliname.Command+" in the home directory", command.Arguments[0], value, home)
 			}
 
 			return

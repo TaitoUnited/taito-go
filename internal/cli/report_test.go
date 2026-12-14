@@ -81,11 +81,11 @@ func TestWriteNote(t *testing.T) {
 	writeNote(&plain, ui.Bad, "unknown action %q", "nope")
 	writeNote(ui.Colours(&styled), ui.Warn, "Docker is not installed")
 
-	if got, want := plain.String(), "taito: unknown action \"nope\"\n"; got != want {
+	if got, want := plain.String(), "taito-go: unknown action \"nope\"\n"; got != want {
 		t.Errorf("plain note = %q, want %q", got, want)
 	}
 
-	if got, want := styled.String(), "\x1b[33m▲\x1b[m \x1b[1;33mtaito:\x1b[m Docker is not installed\n"; got != want {
+	if got, want := styled.String(), "\x1b[33m▲\x1b[m \x1b[1;33mtaito-go:\x1b[m Docker is not installed\n"; got != want {
 		t.Errorf("styled note = %q, want %q", got, want)
 	}
 }

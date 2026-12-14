@@ -21,7 +21,7 @@ describes only what the commands act on, in a validated `taito.yaml`. Each
 environment overrides the values that differ, where a script would branch on
 the environment name.
 
-You can use them together. A Makefile target can call `taito`, and a
+You can use them together. A Makefile target can call `taito-go`, and a
 [task](/extend/tasks/) can run an existing script. A task runs in the project
 root unless it sets `workingDirectory`:
 
@@ -33,7 +33,7 @@ tasks:
 ```
 
 ```sh
-taito task run seed
+taito-go task run seed
 ```
 
 ## Package scripts and task runners
@@ -50,8 +50,8 @@ environments, secrets and deployment steps of `taito.yaml`, and its built-in
 commands act on them.
 
 Keep your package scripts and call them from Taito tasks where you want the
-same entry point in every project. `taito task run` runs a task, and
-`taito task list` lists them:
+same entry point in every project. `taito-go task run` runs a task, and
+`taito-go task list` lists them:
 
 ```yaml title="taito.yaml"
 tasks:
@@ -87,7 +87,7 @@ do not retype them, and a [deployment workflow](/guides/deploy/workflows/)
 runs several of the tools in order. `--plan` shows the result:
 
 ```sh
-taito deploy --env dev --plan app
+taito-go deploy --env dev --plan app
 ```
 
 ```text
@@ -108,12 +108,12 @@ from.
 Taito CLI 1.x is the original, Bash-based version. This site documents the Go
 version, which replaces it.
 
-| Taito CLI 1.x (Bash)                                    | Taito CLI (Go)                                                            |
-| ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `taito-config.sh`, evaluated as a shell script          | `taito.yaml`, validated with line and column errors                       |
-| Environment and target in the address: `db connect:dev` | Structured commands with flags: `taito database connect TARGET --env dev` |
-| `case $taito_env` blocks for environment differences    | `environments` blocks merged onto the base settings                       |
-| No preview of what a command runs                       | `--plan` and `--output json` on the commands that support them            |
+| Taito CLI 1.x (Bash)                                    | Taito CLI (Go)                                                               |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `taito-config.sh`, evaluated as a shell script          | `taito.yaml`, validated with line and column errors                          |
+| Environment and target in the address: `db connect:dev` | Structured commands with flags: `taito-go database connect TARGET --env dev` |
+| `case $taito_env` blocks for environment differences    | `environments` blocks merged onto the base settings                          |
+| No preview of what a command runs                       | `--plan` and `--output json` on the commands that support them               |
 
 The Go version still runs most 1.x commands through a compatibility runtime,
 so existing projects keep working while you move them to `taito.yaml`. See

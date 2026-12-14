@@ -52,7 +52,7 @@ func cloudRunOperation(operation string) nativeHandler {
 // cloudRunKill only tells to restart instead. It needs no configuration and
 // succeeds, so that the kill handlers of other plugins still run.
 func (step nativeStep) cloudRunKill() error {
-	restart := "taito restart"
+	restart := commandName() + " restart"
 
 	for _, part := range []string{step.getenv("taito_target"), step.getenv("taito_target_env")} {
 		if part != "" {
@@ -158,7 +158,7 @@ func (step nativeStep) cloudRunFailure(err error) error {
 	var hints []string
 
 	if errors.Is(err, cloudrun.ErrNotRestartable) {
-		hints = append(hints, "Check 'taito status:"+step.getenv("taito_target_env")+"' and Cloud Run traffic settings.")
+		hints = append(hints, "Check '"+commandName()+" status:"+step.getenv("taito_target_env")+"' and Cloud Run traffic settings.")
 	}
 
 	code := ExitStatus(1)

@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
 #
-# The taito-tools image: taito and the tools that its commands run. In
-# container mode taito runs each tool in this image, and CI/CD runs taito
-# itself in it. Build it with docker/tools/build from the repository root.
+# The taito-tools image: taito-go and the tools that its commands run. In
+# container mode taito-go runs each tool in this image, and CI/CD runs
+# taito-go itself in it. taito is a second name for taito-go in the image,
+# which has no Taito CLI 1.x, for the scripts of projects that call taito. Build it with docker/tools/build from the repository root.
 #
 # Targets: base (Docker client, kubectl, Helm, Terraform, database clients),
 # gcp, aws and azure (base and the tools of one provider), and all (base and
@@ -38,7 +39,8 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
       -ldflags="-s -w -X github.com/TaitoUnited/taito-go/internal/cli.runtimeVersion=${TAITO_VERSION} -X github.com/TaitoUnited/taito-go/internal/cli.runtimeRevision=${TAITO_REVISION}" \
-      -o /out/taito ./cmd/taito
+      -o /out/taito-go ./cmd/taito && \
+    ln -s taito-go /out/taito
 
 # The MySQL client of Oracle, which has the --ssl-mode option that taito
 # uses. Oracle has Debian packages for amd64 only, so the programs come from
@@ -65,8 +67,8 @@ RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-to
 FROM system AS base
 COPY --link --from=mysql /usr/bin/mysql /usr/bin/mysqldump /usr/local/bin/
 COPY --link docker/tools/versions /usr/local/bin/taito-tools-versions
-COPY --link --from=build /out/taito /usr/local/bin/taito
-# taito in the image runs the tools of the image. The AWS CLI prints
+COPY --link --from=build /out/ /usr/local/bin/
+# taito-go in the image runs the tools of the image. The AWS CLI prints
 # without a pager.
 ENV TAITO_TOOLS=host AWS_PAGER=""
 WORKDIR /project

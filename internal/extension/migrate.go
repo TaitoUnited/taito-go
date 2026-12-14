@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
 // Anchor is a built-in step that migrated steps can be anchored to.
@@ -265,22 +267,22 @@ var (
 	commandCheck  = regexp.MustCompile(`taito_command\}?"?\s*[!=]=\s*"?([a-z0-9*-]+)`)
 )
 
-// helperEquivalents are the Bash helpers that taito ext replaces.
+// helperEquivalents are the Bash helpers that taito-go ext replaces.
 var helperEquivalents = map[string]string{ //nolint:gosec // command names, not credentials
 	"taito::call_next":           "",
-	"taito::confirm":             "taito ext confirm",
-	"taito::print_plugin_title":  "taito ext title",
-	"taito::open_browser":        "taito ext open",
+	"taito::confirm":             cliname.Command + " ext confirm",
+	"taito::print_plugin_title":  cliname.Command + " ext title",
+	"taito::open_browser":        cliname.Command + " ext open",
 	"taito::skip_if_not":         "",
-	"taito::execute_on_host":     "taito ext run-on-host --background",
-	"taito::execute_on_host_fg":  "taito ext run-on-host",
+	"taito::execute_on_host":     cliname.Command + " ext run-on-host --background",
+	"taito::execute_on_host_fg":  cliname.Command + " ext run-on-host",
 	"taito::print_plugin_footer": "",
 	// Secrets and databases: declare the secrets in secretEnv.
-	"taito::expose_secret_by_name":      "taito ext secret get",
-	"taito::print_secret_values":        "taito ext secret get",
-	"taito::export_database_config":     "taito ext database env",
-	"taito::expose_db_user_credentials": "taito ext database env --password",
-	"taito::show_db_credentials":        "taito ext database env --password",
+	"taito::expose_secret_by_name":      cliname.Command + " ext secret get",
+	"taito::print_secret_values":        cliname.Command + " ext secret get",
+	"taito::export_database_config":     cliname.Command + " ext database env",
+	"taito::expose_db_user_credentials": cliname.Command + " ext database env --password",
+	"taito::show_db_credentials":        cliname.Command + " ext database env --password",
 }
 
 func inspectScript(path string) (scriptReport, error) {

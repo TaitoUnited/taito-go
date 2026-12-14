@@ -63,7 +63,7 @@ can read, and one command that checks the project before every push.
 ## Add a check task
 
 A task runs one executable, so use a small script for several checks. The
-script can call `taito` itself.
+script can call `taito-go` itself.
 
 <Steps>
 
@@ -72,8 +72,8 @@ script can call `taito` itself.
    ```sh title="scripts/check.sh"
    #!/bin/sh
    set -e
-   taito config validate
-   taito task run lint-server
+   taito-go config validate
+   taito-go task run lint-server
    ```
 
    ```bash
@@ -93,7 +93,7 @@ script can call `taito` itself.
 3. Run it:
 
    ```bash
-   taito task run check
+   taito-go task run check
    ```
 
    The task prints `Valid configuration:` and exits with status 0.
@@ -107,7 +107,7 @@ script can call `taito` itself.
 
 </Steps>
 
-`taito task list` now shows `check`, `check-api` and `lint-server`, and
+`taito-go task list` now shows `check`, `check-api` and `lint-server`, and
 `git log --oneline` shows two commits.
 
 ## Write commit messages that drive releases
@@ -124,7 +124,7 @@ compute that version from the commit messages, when they follow the
 | `feat!: remove the message endpoint`             | Major: 2.0.0   |
 | `docs: describe the API`, `build: …`, `chore: …` | No release     |
 
-Work in short-lived branches, run `taito task run check` before you push, and
+Work in short-lived branches, run `taito-go task run check` before you push, and
 merge through pull requests. See
 [Versioning and semantic release](/guides/build-and-release/versioning/).
 
@@ -133,7 +133,7 @@ merge through pull requests. See
 Many teams map branches to environments: `dev` deploys to the dev
 environment, `main` to production. Taito does not read branch names. The
 mapping lives in your CI/CD configuration, which runs commands such as
-`taito deploy --env dev app`.
+`taito-go deploy --env dev app`.
 
 You meet those commands in
 [chapter 4](/tutorial/04-remote-environments/), and the
@@ -141,18 +141,18 @@ You meet those commands in
 
 ## Exercises
 
-The project is now a Git repository, and `taito task run check` is the one
+The project is now a Git repository, and `taito-go task run check` is the one
 command that you, a Git hook and CI/CD run before code moves on. Try these
 before you move on.
 
 1. Write commit messages for a fixed typo in the page title, a new endpoint
    that lists notes, and the removal of an endpoint that clients use. Which
    version change does each one cause?
-2. Make `scripts/check.sh` also run `taito task run check-api`. What happens
+2. Make `scripts/check.sh` also run `taito-go task run check-api`. What happens
    when the project is not running? How would you keep the check useful in
    CI/CD, where nothing runs?
 3. Add a Git `pre-push` hook that runs the check: write
-   `taito task run check` in `.git/hooks/pre-push` after a `#!/bin/sh` line,
+   `taito-go task run check` in `.git/hooks/pre-push` after a `#!/bin/sh` line,
    make it executable, and push a branch.
 
 ## Next steps
@@ -163,5 +163,5 @@ before you move on.
   how commit messages become version numbers.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): run the check and
   the deployments from a pipeline.
-- [`taito task`](/reference/cli/task/) and
+- [`taito-go task`](/reference/cli/task/) and
   [`tasks`](/reference/config/tasks/): the reference.

@@ -1,6 +1,6 @@
 ---
 title: 7. Cloud services and Terraform
-description: Describe the dev infrastructure as a Terraform module and create it with taito environment apply.
+description: Describe the dev infrastructure as a Terraform module and create it with taito-go environment apply.
 ---
 
 import {
@@ -13,8 +13,8 @@ import {
 
 In chapters 4 to 6 you created the namespace, the secret and the database of
 `dev` by hand. In this chapter you describe them as a Terraform module, so
-that `taito environment apply` creates the whole environment and
-`taito environment destroy` removes it.
+that `taito-go environment apply` creates the whole environment and
+`taito-go environment destroy` removes it.
 
 ## What you learn
 
@@ -22,7 +22,7 @@ that `taito environment apply` creates the whole environment and
 - Connect it to Taito with `deployments.terraform`, workflows and
   `deployments.lifecycle`.
 - Preview with `--plan` and `--dry-run`, then provision with
-  `taito environment apply`.
+  `taito-go environment apply`.
 - Add a cloud service, such as a storage bucket, to the module.
 
 ## Before you start
@@ -36,7 +36,7 @@ that `taito environment apply` creates the whole environment and
 
 ## How environments become code
 
-`taito environment apply`, `output`, `info`, `init` and `destroy` run the
+`taito-go environment apply`, `output`, `info`, `init` and `destroy` run the
 workflows that `deployments.lifecycle` names. A workflow is an ordered list of
 Terraform modules, Helm releases and tasks, so you decide what "create the
 environment" means for your project.
@@ -98,7 +98,7 @@ which calls a shared module with the environment's values:
      data = {
        DATABASE_PASSWORD = random_password.database.result
      }
-     # Allow taito secret write and generate to change the value later.
+     # Allow taito-go secret write and generate to change the value later.
      lifecycle {
        ignore_changes = [data]
      }
@@ -178,14 +178,14 @@ such as a cloud storage bucket, so that everyone and CI/CD share it.
 2. Validate, and look at the commands that provisioning would run:
 
    ```bash
-   taito config validate
-   taito environment apply --env dev --plan
+   taito-go config validate
+   taito-go environment apply --env dev --plan
    ```
 
 3. Ask Terraform what it would change, without changing anything:
 
    ```bash
-   taito environment apply --env dev --dry-run
+   taito-go environment apply --env dev --dry-run
    ```
 
    `--dry-run` runs `terraform plan` instead of `terraform apply`. It shows
@@ -219,21 +219,21 @@ the simplest fix is to remove them and let Terraform create everything.
    confirm it with `yes`:
 
    ```bash
-   taito environment apply --env dev
+   taito-go environment apply --env dev
    ```
 
 3. Deploy the server, run the database pod, and run the migrations again:
 
    ```bash
-   taito deploy --env dev --image-tag 1.0.1 app
+   taito-go deploy --env dev --image-tag 1.0.1 app
    kubectl --context kind-notebook --namespace notebook-dev apply -f k8s/database-dev.yaml
-   taito database migrate deploy --env dev database
+   taito-go database migrate deploy --env dev database
    ```
 
 4. Look at the environment:
 
    ```bash
-   taito environment output --env dev
+   taito-go environment output --env dev
    ```
 
    The command prints the Terraform output `namespace = "notebook-dev"` and
@@ -242,7 +242,7 @@ the simplest fix is to remove them and let Terraform create everything.
 5. Check the password that Terraform generated:
 
    ```bash
-   taito task run --env dev check-database-password
+   taito-go task run --env dev check-database-password
    ```
 
    ```text
@@ -288,7 +288,7 @@ module "environment" {
 
 Add `google = { source = "hashicorp/google" }` to `required_providers` of the
 shared module, sign in with `gcloud auth application-default login`, and run
-`taito environment apply --env dev` again.
+`taito-go environment apply --env dev` again.
 
 </TabItem>
 <TabItem label="Cloud Run instead of Kubernetes">
@@ -296,7 +296,7 @@ shared module, sign in with `gcloud auth application-default login`, and run
 A Terraform module can also deploy the application itself, for example as a
 Cloud Run service. Then the `app` workflow runs the module with the image tag
 in a Terraform variable (`imageTagVariable`), and the `cloudRun` section lets
-`taito cloud-run status`, `logs` and `shell` find the service. See
+`taito-go cloud-run status`, `logs` and `shell` find the service. See
 [Cloud Run services](/guides/deploy/cloud-run/).
 
 </TabItem>
@@ -304,19 +304,19 @@ in a Terraform variable (`imageTagVariable`), and the `cloudRun` section lets
 
 ## Exercises
 
-`taito environment apply --env dev` now creates the `dev` environment from
-code, and `taito environment destroy --env dev` removes it. Try these before
+`taito-go environment apply --env dev` now creates the `dev` environment from
+code, and `taito-go environment destroy --env dev` removes it. Try these before
 you move on.
 
 1. Add a link named `bucket` to the `dev` entry that opens the bucket in the
-   cloud console, and open it with `taito open --env dev bucket`.
+   cloud console, and open it with `taito-go open --env dev bucket`.
 2. Map `info` in `deployments.lifecycle` to the `inspect` workflow and run
-   `taito environment info --env dev`.
+   `taito-go environment info --env dev`.
 3. Add a `test` environment: a `terraform/test` root module with the
    namespace `notebook-test`, and a `test` entry in `taito.yaml` that
    overrides `kubernetes.namespace`, the Terraform module directory and the
    Helm values. Provision and deploy it.
-4. Remove the `test` environment with `taito environment destroy --env test`.
+4. Remove the `test` environment with `taito-go environment destroy --env test`.
    What does Taito ask before it runs the teardown workflow?
 
 ## Next steps
@@ -328,6 +328,6 @@ you move on.
   commands in detail.
 - [Terraform modules](/guides/deploy/terraform/): how Taito runs a module and
   what it passes to it.
-- [`taito environment`](/reference/cli/environment/),
-  [`taito deploy`](/reference/cli/deploy/) (also `terraform module`) and
+- [`taito-go environment`](/reference/cli/environment/),
+  [`taito-go deploy`](/reference/cli/deploy/) (also `terraform module`) and
   [`deployments`](/reference/config/deployments/): the reference.

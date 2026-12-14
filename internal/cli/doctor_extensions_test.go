@@ -65,7 +65,7 @@ func TestEnabledExtensions(t *testing.T) {
 		t.Fatalf("legacy %+v", legacy)
 	}
 
-	if !strings.Contains(legacy.summary(), "taito extension migrate "+filepath.Join(projectDir, "ext")) {
+	if !strings.Contains(legacy.summary(), "taito-go extension migrate "+filepath.Join(projectDir, "ext")) {
 		t.Fatalf("summary %q", legacy.summary())
 	}
 
@@ -120,11 +120,11 @@ func TestDownloadedExtensions(t *testing.T) {
 
 	for _, test := range []struct{ spec, variable, want string }{
 		{"git@github.com:acme/missing.git/folder", "taito_global_extensions", "not found in " + filepath.Join(extensions, "missing", "folder") +
-			"; run 'taito extension fetch' to download it"},
+			"; run 'taito-go extension fetch' to download it"},
 		{"git@github.com:acme/missing.git", "taito_extensions", "not found in " + filepath.Join(extensions, "missing") +
-			"; run 'taito extension fetch' to download it"},
+			"; run 'taito-go extension fetch' to download it"},
 		{"ext-1.0=https://example.invalid/ext.tar.gz", "taito_extensions", "not found in " + filepath.Join(extensions, "ext-1.0") +
-			"; run 'taito extension fetch' to download it"},
+			"; run 'taito-go extension fetch' to download it"},
 	} {
 		if got := inspectExtension(test.spec, test.variable, "user", home, "").Problem; got != test.want {
 			t.Errorf("%s: problem = %q, want %q", test.spec, got, test.want)

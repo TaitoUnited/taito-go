@@ -34,7 +34,7 @@ type Compose struct {
 	// used as service names as is.
 	Targets map[string]string `yaml:"targets" schema:"keys=name,values=name"`
 	// Host is the Docker engine of a server that the environment runs on,
-	// as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the
+	// as `ssh://[USER@]HOST[:PORT]`. The `taito-go compose` commands and the
 	// `compose` steps of workflows of the environment run Docker Compose on
 	// this computer against that engine, over SSH with your own `ssh`, keys
 	// and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context.
@@ -43,7 +43,7 @@ type Compose struct {
 	// computer.
 	Host string `yaml:"host" schema:"pattern=composeHost" default:"the Docker engine of this computer"`
 	// ImageTagVariable is the variable that gets the `--image-tag` of
-	// `taito deploy` and the `taito environment` commands in the environment
+	// `taito-go deploy` and the `taito-go environment` commands in the environment
 	// of Docker Compose, for the `up` steps of workflows. Compose files read
 	// it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`.
 	ImageTagVariable string `yaml:"imageTagVariable" schema:"pattern=variable"`
@@ -51,8 +51,8 @@ type Compose struct {
 	// `host`, which the Compose files mount. It requires `host`.
 	Secrets *ComposeSecrets `yaml:"secrets"`
 	// Registry gives the Docker engine of `host` the credentials of a
-	// private registry for the pulls of `taito deploy` and of the
-	// `taito compose` commands that start containers. Compose sends the
+	// private registry for the pulls of `taito-go deploy` and of the
+	// `taito-go compose` commands that start containers. Compose sends the
 	// credentials of this computer with each pull, so you need it only when
 	// `docker login` on this computer is not an option, such as when the
 	// password is a secret of the environment. It requires `host`.

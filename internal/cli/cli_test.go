@@ -151,10 +151,10 @@ func TestSharedGroupsShowNativeHelp(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"config", "--help"}, []string{"Usage: taito config ACTION", "validate", "explain", "migrate", "Without an action"}},
-		{[]string{"secret", "-h"}, []string{"Usage: taito secret ACTION", "read", "write", "--legacy-help"}},
-		{[]string{"secret"}, []string{"Usage: taito secret ACTION"}},
-		{[]string{"--env", "dev", "terraform"}, []string{"Usage: taito terraform ACTION", "module"}},
+		{[]string{"config", "--help"}, []string{"Usage: taito-go config ACTION", "validate", "explain", "migrate", "Without an action"}},
+		{[]string{"secret", "-h"}, []string{"Usage: taito-go secret ACTION", "read", "write", "--legacy-help"}},
+		{[]string{"secret"}, []string{"Usage: taito-go secret ACTION"}},
+		{[]string{"--env", "dev", "terraform"}, []string{"Usage: taito-go terraform ACTION", "module"}},
 	} {
 		out := invoke(t, "", test.args...)
 
@@ -209,7 +209,7 @@ func TestEveryNativeCommandHasHelp(t *testing.T) {
 			continue
 		}
 
-		if !strings.Contains(out.stdout, "Usage: taito "+strings.Join(args[:len(args)-1], " ")) {
+		if !strings.Contains(out.stdout, "Usage: "+rootName+" "+strings.Join(args[:len(args)-1], " ")) {
 			t.Errorf("%s printed:\n%s", strings.Join(args, " "), out.stdout)
 		}
 	}
@@ -957,12 +957,12 @@ func TestPassthroughRefusesMisplacedTaitoOptions(t *testing.T) {
 		args      []string
 		corrected string
 	}{
-		{[]string{"task", "run", "lint", "--plan"}, "taito task run --plan lint"},
-		{[]string{"kubernetes", "exec", "web", "--plan", "ls"}, "taito kubernetes exec --plan web ls"},
-		{[]string{"compose", "exec", "--index", "1", "web", "env", "--env", "dev"}, "taito compose exec --index=1 --env dev web env"},
-		{[]string{"compose", "run", "web", "npm", "test", "--env=dev"}, "taito compose run --env=dev web npm test"},
-		{[]string{"task", "run", "lint", "-e", "dev"}, "taito task run -e dev lint"},
-		{[]string{"compose", "run", "web", "npm", "test", "-e=dev"}, "taito compose run -e=dev web npm test"},
+		{[]string{"task", "run", "lint", "--plan"}, "taito-go task run --plan lint"},
+		{[]string{"kubernetes", "exec", "web", "--plan", "ls"}, "taito-go kubernetes exec --plan web ls"},
+		{[]string{"compose", "exec", "--index", "1", "web", "env", "--env", "dev"}, "taito-go compose exec --index=1 --env dev web env"},
+		{[]string{"compose", "run", "web", "npm", "test", "--env=dev"}, "taito-go compose run --env=dev web npm test"},
+		{[]string{"task", "run", "lint", "-e", "dev"}, "taito-go task run -e dev lint"},
+		{[]string{"compose", "run", "web", "npm", "test", "-e=dev"}, "taito-go compose run -e=dev web npm test"},
 	} {
 		out := invoke(t, fixtureConfig, test.args...)
 

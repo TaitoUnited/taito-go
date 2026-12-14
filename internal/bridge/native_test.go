@@ -141,7 +141,7 @@ func TestFinishCommandRunsAliasesOnTheHost(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(runner.Calls) != 1 || !strings.Contains(runner.Calls[0].Arguments[4], "taito -c env-apply:local --clean --start --init") {
+	if len(runner.Calls) != 1 || !strings.Contains(runner.Calls[0].Arguments[4], "taito-go -c env-apply:local --clean --start --init") {
 		t.Fatalf("ran %v", runner.Lines())
 	}
 }
@@ -314,8 +314,8 @@ func TestFinishCommandQuotesTheHostScript(t *testing.T) {
 
 	script := runner.Calls[0].Arguments[4]
 
-	for _, want := range []string{`export taito_command_root_context='it'\''s'`, "taito -c db-dump:dev ./tmp/dump-",
-		"taito -c db-recreate:test 'my db'", "taito -c db-import:test ./tmp/dump-", "\n    trap 'rm -f ./tmp/dump-"} {
+	for _, want := range []string{`export taito_command_root_context='it'\''s'`, "taito-go -c db-dump:dev ./tmp/dump-",
+		"taito-go -c db-recreate:test 'my db'", "taito-go -c db-import:test ./tmp/dump-", "\n    trap 'rm -f ./tmp/dump-"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("missing %q in %q", want, script)
 		}
@@ -331,7 +331,7 @@ func TestFinishCommandQuotesTheHostScript(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if script := runner.Calls[0].Arguments[4]; !strings.Contains(script, "taito -c db-recreate:test \n") {
+	if script := runner.Calls[0].Arguments[4]; !strings.Contains(script, "taito-go -c db-recreate:test \n") {
 		t.Errorf("passes an empty argument: %q", script)
 	}
 }

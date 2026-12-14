@@ -25,13 +25,14 @@ func (app *App) composeSecretsCommand() *cobra.Command {
 			"compose.secrets.directory on the server of compose.host, over one SSH connection, as a file named\n" +
 			"after the secret, readable by the SSH user only, or also by compose.secrets.group. It removes the\n" +
 			"files of secrets that it copied before and that are no longer configured. The values go to ssh on\n" +
-			"its stdin: they never appear in arguments, plans or --verbose output. A compose up step of 'taito deploy' copies the secrets too, before it\n" +
-			"starts the containers; run this command to change a secret without deploying, and then 'taito\n" +
-			"compose restart --env ENV' for the containers to read it.",
+			"its stdin: they never appear in arguments, plans or --verbose output. A compose up step of\n" +
+			"'" + rootName + " deploy' copies the secrets too, before it starts the containers; run this command to\n" +
+			"change a secret without deploying, and then '" + rootName + " compose restart --env ENV' for the\n" +
+			"containers to read it.",
 		example: examples(
-			"taito compose copy-secrets --env prod",
+			rootName+" compose copy-secrets --env prod",
 			"# List the secrets and the files on the server without reading them",
-			"taito compose copy-secrets --env prod --plan",
+			rootName+" compose copy-secrets --env prod --plan",
 		),
 		runConfig: func(cmd *cobra.Command, _ []string, config project.Effective) error {
 			if err := composeEnvironment(cmd, config); err != nil {

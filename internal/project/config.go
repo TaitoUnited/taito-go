@@ -47,33 +47,33 @@ type config struct {
 	// the plugin settings and limit it to environments.
 	Plugins []PluginEntry `yaml:"plugins"`
 	// Databases configures the databases of the project by target name, as
-	// the `taito database` commands address them.
+	// the `taito-go database` commands address them.
 	Databases map[string]Database `yaml:"databases" schema:"keys=name"`
 	// Secrets maps secret names to where their values are stored.
 	Secrets map[string]Secret `yaml:"secrets" schema:"keys=name"`
-	// Images configures the container images that `taito image bake` builds
-	// and `taito image promote` copies, by target name.
+	// Images configures the container images that `taito-go image bake` builds
+	// and `taito-go image promote` copies, by target name.
 	Images map[string]Image `yaml:"images" schema:"keys=name"`
 	// Deployments configures Terraform modules, Helm releases and the
 	// workflows that run them.
 	Deployments Deployments `yaml:"deployments"`
-	// CloudRun selects the Google Cloud Run services of the `taito
+	// CloudRun selects the Google Cloud Run services of the `taito-go
 	// cloud-run` commands.
 	CloudRun *CloudRun `yaml:"cloudRun"`
-	// Kubernetes selects the cluster, namespace and workloads of the `taito
+	// Kubernetes selects the cluster, namespace and workloads of the `taito-go
 	// kubernetes` commands, Helm releases and Kubernetes secrets.
 	Kubernetes *Kubernetes `yaml:"kubernetes"`
-	// Compose configures the Docker Compose project of the `taito compose`
+	// Compose configures the Docker Compose project of the `taito-go compose`
 	// commands.
 	Compose *Compose `yaml:"compose"`
 	// Tasks are project commands, such as linting or loading test data, that
-	// `taito task run` runs, by name.
+	// `taito-go task run` runs, by name.
 	Tasks map[string]Task `yaml:"tasks" schema:"keys=name"`
-	// Tools tells which versions of the tools the project needs, for `taito
+	// Tools tells which versions of the tools the project needs, for `taito-go
 	// doctor` to check.
 	Tools *Tools `yaml:"tools"`
 	// Links are URLs of the project, such as the application, admin pages
-	// and dashboards, that `taito links` lists and `taito open` opens, by
+	// and dashboards, that `taito-go links` lists and `taito-go open` opens, by
 	// name.
 	Links map[string]Link `yaml:"links" schema:"keys=name"`
 	// Legacy enables the Taito CLI 1.x compatibility runtime and its Bash
@@ -87,25 +87,25 @@ type config struct {
 // overrides the settings of plugins by plugin name instead (pluginOverride).
 var rootOnly = []string{"version", "name", "defaults", "environments", "zone"}
 
-// Task is a project command that `taito task run` runs.
+// Task is a project command that `taito-go task run` runs.
 type Task struct {
 	// Image runs the task with docker run in a container of this image,
 	// with the project mounted at /project, instead of on the host.
 	Image string `yaml:"image" schema:"pattern=imageReference"`
-	// Description is shown by `taito task list`.
+	// Description is shown by `taito-go task list`.
 	Description string `yaml:"description"`
 	// WorkingDirectory is where the task runs, relative to the project
 	// root.
 	WorkingDirectory string `yaml:"workingDirectory" default:"the project root"`
 	// Command is the executable and its arguments, as a list. Arguments
-	// given to `taito task run` are appended.
+	// given to `taito-go task run` are appended.
 	Command []string `yaml:"command" schema:"required,minItems=1"`
 	// SecretEnv lists environment variables that must be set when the task
 	// runs; their values are passed on to it, and the task fails to start
 	// without them.
 	SecretEnv []string `yaml:"secretEnv" schema:"items=variable,unique"`
 	// SecretRefs maps environment variables of the task to names of
-	// secrets, whose values taito reads from their store when the task runs.
+	// secrets, whose values Taito reads from their store when the task runs.
 	SecretRefs map[string]string `yaml:"secretRefs" schema:"keys=variable,values=name"`
 }
 

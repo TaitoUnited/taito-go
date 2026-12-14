@@ -1,11 +1,11 @@
 ---
 title: How CI pipelines call Taito
-description: Run the same taito commands in CI that you run on your computer, with the values coming from taito.yaml.
+description: Run the same taito-go commands in CI that you run on your computer, with the values coming from taito.yaml.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Keep your pipeline short and portable: it runs a handful of `taito` commands,
+Keep your pipeline short and portable: it runs a handful of `taito-go` commands,
 the same ones that you run on your computer. Everything else, such as which
 registry, cluster or database to use, comes from `taito.yaml` and its
 environment overrides, so you can reproduce any failed step by hand.
@@ -17,26 +17,26 @@ environment overrides, so you can reproduce any failed step by hand.
 ENV=dev
 
 # Check that the tools that taito.yaml needs are installed
-taito doctor --env "$ENV" --strict
+taito-go doctor --env "$ENV" --strict
 
 # Build the image and push it with the commit as its tag (TAG is a Bake variable)
-TAG="$COMMIT_SHA" taito image bake --env "$ENV" web
+TAG="$COMMIT_SHA" taito-go image bake --env "$ENV" web
 
 # Run the tests, defined as project tasks
-taito task run --env "$ENV" unit-test
+taito-go task run --env "$ENV" unit-test
 
 # Apply database migrations
-taito database migrate deploy --env "$ENV" app
+taito-go database migrate deploy --env "$ENV" app
 
 # Deploy the same image tag with Terraform and Helm
-taito deploy --env "$ENV" --image-tag "$COMMIT_SHA" app
+taito-go deploy --env "$ENV" --image-tag "$COMMIT_SHA" app
 
 # Wait until the workload is ready, then test the deployment
-taito kubernetes wait --env "$ENV" web 5m
-taito task run --env "$ENV" smoke-test
+taito-go kubernetes wait --env "$ENV" web 5m
+taito-go task run --env "$ENV" smoke-test
 
 # Promote the tested image for release
-taito image promote --env "$ENV" web
+taito-go image promote --env "$ENV" web
 ```
 
 Each command exits with a non-zero status on failure, so the CI service stops
@@ -66,27 +66,27 @@ If the database is reachable only through a Kubernetes or Cloud SQL proxy
 the time they run and stop it afterwards:
 
 ```sh
-taito database migrate deploy --env "$ENV" app
+taito-go database migrate deploy --env "$ENV" app
 ```
 
-Run a command that is not a `taito database` command, such as a seed script,
-inside `taito database proxy`, which stops the proxy when the command exits:
+Run a command that is not a `taito-go database` command, such as a seed script,
+inside `taito-go database proxy`, which stops the proxy when the command exits:
 
 ```sh
-taito database proxy --env "$ENV" app -- npm run db:seed
+taito-go database proxy --env "$ENV" app -- npm run db:seed
 ```
 
 See [TLS and database proxies](/guides/databases/tls-and-proxies/).
 
 ## Provision environments in CI
 
-`taito environment apply` runs the workflow that
+`taito-go environment apply` runs the workflow that
 `deployments.lifecycle.apply` names, for example the Terraform module that
 creates the environment's cloud resources. Run it in CI when the
 infrastructure lives in the same repository as the application:
 
 ```sh
-taito environment apply --env "$ENV" --image-tag "$COMMIT_SHA"
+taito-go environment apply --env "$ENV" --image-tag "$COMMIT_SHA"
 ```
 
 Terraform asks for approval unless the module has
@@ -100,11 +100,11 @@ only when an earlier step failed:
 
 ```sh title="On failure"
 # Roll the Helm release back to the previous revision
-taito helm history --env "$ENV" web
-taito helm rollback --env "$ENV" web "$PREVIOUS_REVISION"
+taito-go helm history --env "$ENV" web
+taito-go helm rollback --env "$ENV" web "$PREVIOUS_REVISION"
 
 # Revert the migrations that this pipeline deployed
-taito database migrate revert --env "$ENV" app --to "@HEAD^" -y
+taito-go database migrate revert --env "$ENV" app --to "@HEAD^" -y
 ```
 
 Arguments after the database target go to Sqitch; see
@@ -117,29 +117,29 @@ Arguments after the database target go to Sqitch; see
 
 ## Tools in CI
 
-A pipeline needs `taito` and the tools that its commands run. Get them in one
+A pipeline needs `taito-go` and the tools that its commands run. Get them in one
 of two ways:
 
-- **Install `taito` on the runner, and use the runner's tools.** GitHub's
+- **Install `taito-go` on the runner, and use the runner's tools.** GitHub's
   Ubuntu runners, and Blacksmith's, already have `gcloud`, `aws`, `az`,
   `kubectl`, `helm`, `terraform` and Docker. The Taito CLI action installs the
   release and runs the tools from `PATH`, so the job pulls no image; see
   [GitHub Actions](/guides/ci-cd/github-actions/).
-- **Run the job in the `taito-tools` image.** It holds `taito` and the tools
-  that its commands run, in fixed versions, and `taito` in it runs those tools
+- **Run the job in the `taito-tools` image.** It holds `taito-go` and the tools
+  that its commands run, in fixed versions, and `taito-go` in it runs those tools
   directly. Use it on runners without the tools, such as Google Cloud Build,
   GitLab CI, Bitbucket Pipelines, Jenkins and self-hosted runners, or when the
   tool versions must match exactly.
 
 The image is `ghcr.io/taitounited/taito-tools`, in one variant per provider:
 
-| Variant | Contents                                                                                                             |
-| ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `base`  | `taito`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` |
-| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                               |
-| `aws`   | `base`, `aws`                                                                                                        |
-| `azure` | `base`, `az`, `kubelogin`                                                                                            |
-| `all`   | Everything above                                                                                                     |
+| Variant | Contents                                                                                                                |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `base`  | `taito-go`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` |
+| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                                  |
+| `aws`   | `base`, `aws`                                                                                                           |
+| `azure` | `base`, `az`, `kubelogin`                                                                                               |
+| `all`   | Everything above                                                                                                        |
 
 Tag it with the variant and your Taito CLI version, such as `gcp-2.0.0`, so
 that the tools change only when you upgrade. The tag without a version, such
@@ -151,7 +151,7 @@ script in it. If the pipeline pulls the image on every build, cache it in the
 CI service or mirror it in your own registry.
 
 Whichever you choose, start the pipeline with
-`taito doctor --strict --env "$ENV"`. It checks that every tool that the
+`taito-go doctor --strict --env "$ENV"`. It checks that every tool that the
 environment needs is there, in the version of `tools.versions`, and fails the
 pipeline before a deployment can fail halfway.
 
@@ -172,7 +172,7 @@ pipeline before a deployment can fail halfway.
   Pass `--env` in every step.
 - **Changes that need confirmation still fail without a terminal.** For a
   teardown workflow, for example, pass `--yes` after checking the plan.
-- **No browser opens.** `taito ext open URL` (used by plugins) prints the URL
+- **No browser opens.** `taito-go ext open URL` (used by plugins) prints the URL
   in CI instead of opening a browser.
 - **Secrets are masked in what Taito prints.** Taito prints values whose
   names look secret, and secret task variables, as masked in plans and
@@ -185,7 +185,7 @@ It prints the tool commands, with the values from `taito.yaml`, without running
 them. Use them as the steps of your pipeline:
 
 ```sh
-taito deploy --env dev --image-tag "$COMMIT_SHA" --plan app
+taito-go deploy --env dev --image-tag "$COMMIT_SHA" --plan app
 ```
 
 <Aside type="caution">
@@ -203,7 +203,7 @@ taito deploy --env dev --image-tag "$COMMIT_SHA" --plan app
 - [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
   give the pipeline its credentials.
 - [Deployment workflows](/guides/deploy/workflows/): define what
-  `taito deploy` runs.
-- [`taito deploy`](/reference/cli/deploy/),
-  [`taito image`](/reference/cli/image/) and
+  `taito-go deploy` runs.
+- [`taito-go deploy`](/reference/cli/deploy/),
+  [`taito-go image`](/reference/cli/image/) and
   [global options](/reference/cli/global-options/): the reference.

@@ -924,8 +924,8 @@ func TestDockerTestRunsTheTesterImageWithACopyOfTheComposeFile(t *testing.T) {
 	file := "./.taito-ci-docker-compose-cicd.yaml"
 	want := []string{
 		testTrap + "(docker image tag acme-chat-server-tester:latest acme-chat-server-cicd:latest || (echo 'ERROR: Container acme-chat-server-tester:latest must be built " +
-			"before tests can be run. HINT: taito start' >&2 && (exit 1))) && :  && (echo && echo 'TEST server:prod suite=api' && " +
-			"taito_skip_override=false taito -v init:prod --clean && DOCKER_HOST_PATH=. COMPOSE_PROJECT_NAME=acme " +
+			"before tests can be run. HINT: taito-go start' >&2 && (exit 1))) && :  && (echo && echo 'TEST server:prod suite=api' && " +
+			"taito_skip_override=false taito-go -v init:prod --clean && DOCKER_HOST_PATH=. COMPOSE_PROJECT_NAME=acme " +
 			"docker compose -f " + file + " run --rm " + options + " acme-chat-server-cicd sh -c 'sleep 5 && ./test.sh api') && :",
 		"DOCKER_HOST_PATH=. docker compose -f " + file + " down || echo OK",
 	}
@@ -1000,7 +1000,7 @@ func TestDockerTestQuotesTheValuesForTheNestedShells(t *testing.T) {
 	stubs := t.TempDir()
 	writeFile(t, stubs+"/docker", "#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -c ]; then exec sh -c \"$2\"; fi; shift; done\n", 0o755)
 	writeFile(t, stubs+"/sleep", "#!/bin/sh\n", 0o755)
-	writeFile(t, stubs+"/taito", "#!/bin/sh\necho \"$@\" >> taito.log\n", 0o755)
+	writeFile(t, stubs+"/taito-go", "#!/bin/sh\necho \"$@\" >> taito.log\n", 0o755)
 	writeFile(t, "test.sh", "#!/bin/sh\nprintf '[%s]' \"$@\" >> tests.log\necho >> tests.log\n", 0o755)
 	t.Setenv("PATH", stubs+":"+os.Getenv("PATH"))
 

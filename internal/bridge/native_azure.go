@@ -33,7 +33,7 @@ func (step nativeStep) azureAuthenticate() error {
 			return err
 		}
 	} else {
-		step.println("Already authenticated.", reauthenticateTip)
+		step.println("Already authenticated.", reauthenticateTip())
 	}
 
 	if step.getenv("kubernetes_name") != "" {

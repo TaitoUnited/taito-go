@@ -28,7 +28,7 @@ only the login and the context name.
 | CI/CD tools image             | `base`           | Or the variant of your cloud provider; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
 | Zones                         | 1.x runtime only | The `kubectl-zone` and `helm-zone` plugins; see [Create a zone](/guides/zones/create/)        |
 
-**Go command** means a `taito` command of the Go version does it. **1.x
+**Go command** means a `taito-go` command of the Go version does it. **1.x
 runtime only** means it runs through a Taito CLI 1.x plugin in the
 compatibility runtime. **Provider tools** means you use the provider's own
 tool.
@@ -104,32 +104,32 @@ port of a target's pod to `host` and `port` of the database.
 
 ```sh
 # List the workloads that match kubernetes.selector
-taito kubernetes status --env dev
+taito-go kubernetes status --env dev
 
 # Follow the logs of a web pod, then open a shell in it
-taito kubernetes logs --env dev web
-taito kubernetes shell --env dev web
+taito-go kubernetes logs --env dev web
+taito-go kubernetes shell --env dev web
 
 # Wait for a rollout, for example in CI
-taito kubernetes wait --env dev web 5m
+taito-go kubernetes wait --env dev web 5m
 
 # Connect to the database; the port forward starts and stops with the client
-taito database connect --env dev app
+taito-go database connect --env dev app
 
 # Keep the port forward open for GUI tools and other clients
-taito database proxy --env dev app
+taito-go database proxy --env dev app
 ```
 
 The database commands start the port forward for the time they run, unless
 the port of the database is already open, for example because
-`taito database proxy` runs in another terminal. To run a command that is not
-a `taito database` command through it, use
-`taito database proxy --env dev app -- COMMAND`.
+`taito-go database proxy` runs in another terminal. To run a command that is not
+a `taito-go database` command through it, use
+`taito-go database proxy --env dev app -- COMMAND`.
 
 Add `--plan` to see the kubectl command before it runs:
 
 ```sh
-taito kubernetes scale --env dev --plan web 3
+taito-go kubernetes scale --env dev --plan web 3
 ```
 
 Every command that reaches the cluster needs `--env`, also with `--plan`:
@@ -152,12 +152,12 @@ secrets:
       key: API_KEY
 ```
 
-- **`taito secret read --env dev api-key`** prints the decoded value.
-- **`taito secret write --env dev api-key`** sets the key in the secret, and
+- **`taito-go secret read --env dev api-key`** prints the decoded value.
+- **`taito-go secret write --env dev api-key`** sets the key in the secret, and
   adds the key when the secret does not have it. It fails when the secret does
   not exist: add `--create` to create the secret in the namespace, which must
   exist.
-- **`taito secret generate --env dev api-key`** stores a random value and
+- **`taito-go secret generate --env dev api-key`** stores a random value and
   creates the secret when it is missing.
 
 Applications read the same secret as environment variables or files. See
@@ -195,5 +195,5 @@ See the [plugin catalogue](/reference/plugin-catalogue/#kubectl) and the
 - [Helm releases](/guides/deploy/helm/): deploy charts into the namespace.
 - [TLS and database proxies](/guides/databases/tls-and-proxies/): the options
   of the port forward.
-- [`taito kubernetes`](/reference/cli/kubernetes/) and
+- [`taito-go kubernetes`](/reference/cli/kubernetes/) and
   [`kubernetes` in taito.yaml](/reference/config/kubernetes/): the reference.

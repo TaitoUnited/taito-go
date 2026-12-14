@@ -27,7 +27,7 @@ func (app *App) extSecretCommand() *cobra.Command {
 				"An empty secret prints an empty line. A secret that the command did not fetch is an error.",
 			example: examples(
 				"# With secretEnv: [VAULT_TOKEN=vault-token] in the step",
-				"token=$(taito ext secret get vault-token)",
+				"token=$("+rootName+" ext secret get vault-token)",
 			),
 			args: cobra.ExactArgs(1),
 			run: func(_ *cobra.Command, args []string) error {
@@ -56,7 +56,7 @@ func (app *App) extSecretCommand() *cobra.Command {
 				"store after the step, as the Taito CLI 1.x 'taito env apply' does. The value is stored as given: the secret\n" +
 				"method of the configuration, such as random, does not apply.",
 			example: examples(
-				"vault read -field=token secret/ci | taito ext secret set vault-token",
+				"vault read -field=token secret/ci | " + rootName + " ext secret set vault-token",
 			),
 			args: cobra.ExactArgs(1),
 			run: func(_ *cobra.Command, args []string) error {
@@ -117,10 +117,10 @@ func (app *App) extDatabaseCommand() *cobra.Command {
 				"for migrations, instead of the application user. --password adds the password of the user, whose\n" +
 				"secret the step must declare in secretEnv.",
 			example: examples(
-				"eval \"$(taito ext database env)\"",
+				"eval \"$("+rootName+" ext database env)\"",
 				"# The manager user and its password, for migrations",
-				"eval \"$(taito ext database env --role manager --password database)\"",
-				"taito ext database env --output json",
+				"eval \"$("+rootName+" ext database env --role manager --password database)\"",
+				rootName+" ext database env --output json",
 			),
 			args: cobra.MaximumNArgs(1),
 			json: true,
@@ -214,14 +214,14 @@ func (app *App) extRunOnHostCommand() *cobra.Command {
 		use:   "run-on-host COMMAND [ARG ...]",
 		short: "Run a command on the host from the tools container",
 		long: "Run-on-host lets a step that runs in the Taito CLI tools container run a command on your computer,\n" +
-			"such as docker or a browser. In the tools container the command runs on the host after taito exits\n" +
+			"such as docker or a browser. In the tools container the command runs on the host after Taito exits\n" +
 			"successfully, in the terminal, or at once in a background shell with --background. On the host and\n" +
 			"in CI/CD it runs at once. Docker commands of remote environments with taito_host run at once on\n" +
 			"that host over ssh, in taito_host_dir.",
 		example: examples(
-			"taito ext run-on-host docker compose up --detach",
+			rootName+" ext run-on-host docker compose up --detach",
 			"# Options of run-on-host go before COMMAND",
-			"taito ext run-on-host --background open http://localhost:8080",
+			rootName+" ext run-on-host --background open http://localhost:8080",
 		),
 		args:        cobra.MinimumNArgs(1),
 		passthrough: true,

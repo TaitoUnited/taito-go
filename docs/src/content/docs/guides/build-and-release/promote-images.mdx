@@ -5,7 +5,7 @@ description: Copy a tested image to a release tag or another registry without re
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Release the image that you tested. `taito image promote TARGET` copies a built
+Release the image that you tested. `taito-go image promote TARGET` copies a built
 image from one reference to another, such as from a `tested` tag to a
 `release` tag, or from the development registry to the production registry.
 The image is not rebuilt, so production runs exactly the bytes that you
@@ -49,7 +49,7 @@ out for an image that another tool builds.
 1. Check the command:
 
    ```sh
-   taito image promote --env dev --plan web
+   taito-go image promote --env dev --plan web
    ```
 
    ```text
@@ -61,7 +61,7 @@ out for an image that another tool builds.
 2. Promote the image:
 
    ```sh
-   taito image promote --env dev web
+   taito-go image promote --env dev web
    ```
 
 </Steps>
@@ -95,7 +95,7 @@ environments:
 ```
 
 ```sh
-taito image promote --env prod web
+taito-go image promote --env prod web
 ```
 
 ## Promote a commit-specific tag
@@ -131,5 +131,5 @@ options:
   deploy one image tag in every step.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): see where promotion
   fits in a pipeline.
-- [`taito image` commands](/reference/cli/image/) and
+- [`taito-go image` commands](/reference/cli/image/) and
   [`images` settings](/reference/config/images/): the reference.

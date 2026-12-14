@@ -13,7 +13,7 @@ import (
 // that another manager owns, such as replicas after "kubectl scale".
 var helmConflict = []byte("conflict occurred while applying object")
 
-const helmConflictHint = "Hint: another tool, such as 'taito kubernetes scale' or an autoscaler, owns a field that the chart sets.\n" +
+const helmConflictHint = "Hint: another tool, such as '" + rootName + " kubernetes scale' or an autoscaler, owns a field that the chart sets.\n" +
 	"Leave the field out of the chart, or set 'forceConflicts: true' on the release in deployments.helm\n" +
 	"to let the chart take it over (Helm 4).\n"
 

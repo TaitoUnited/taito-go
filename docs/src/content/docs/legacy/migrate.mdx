@@ -6,11 +6,15 @@ description: Move a Taito CLI 1.x project to the Go version in six phases, from 
 import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 
 Move a Taito CLI 1.x project to the Go version one phase at a time. The Go
-version still runs the 1.x commands, such as `taito status:dev`, through its
+version still runs the 1.x commands, such as `taito-go status:dev`, through its
 compatibility runtime, so your project keeps working between the phases.
 
 You convert `taito-config.sh` to `taito.yaml`, switch to the new commands and
 convert Bash extensions. You can stop after any phase and continue later.
+
+The Go version is installed as `taito-go`, and Taito CLI 1.x stays `taito`,
+so you can keep both on one computer and use each in its own projects. See
+[Use both versions side by side](#use-both-versions-side-by-side).
 
 ## Before you start
 
@@ -25,10 +29,65 @@ convert Bash extensions. You can stop after any phase and continue later.
 - You have committed or stashed your changes, so that you can review what the
   migration writes.
 
+## Use both versions side by side
+
+Until Taito CLI 1.x is retired, the two versions have different command
+names:
+
+- **Taito CLI 1.x** is `taito`, installed as before, for example in
+  `~/.taito-cli/bin`.
+- **The Go version** is `taito-go`; see [Installation](/start/installation/).
+
+Each project uses one of them. Both read the same `~/.taito` directory.
+
+### What a script gets when it calls taito
+
+Commands start other programs, such as tasks and `package.json` scripts, and
+those may call Taito again. Which version such a nested call reaches depends
+on where it runs:
+
+| Where the script runs                                                                                                                                              | `taito-go`                                                                                     | `taito`                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| On your computer: Go commands, [tasks](/extend/tasks/), plugin steps (also in container mode), `taito-host-COMMAND` scripts, and what 1.x commands run on the host | The same Go version: Taito puts the `bin` directory of its release or checkout first on `PATH` | The `taito` on your `PATH`: Taito CLI 1.x if you have it, otherwise `command not found` |
+| In the container of the compatibility runtime: 1.x commands and the `taito-COMMAND` and `COMMAND` scripts that run there, with a release archive or a checkout     | The compatibility runtime of the same Go version                                               | The same as `taito-go`                                                                  |
+| In the same container with a Taito CLI image of its own, without the release archive or checkout                                                                   | The runtime of the image                                                                       | The runtime of the image                                                                |
+| In the `taito-tools` image, as in CI/CD                                                                                                                            | The Go version of the image                                                                    | The same binary; the image has no Taito CLI 1.x                                         |
+| A GitHub Actions job that uses the Taito CLI action                                                                                                                | The installed release, which the action puts on `PATH`                                         | Not installed by the action                                                             |
+
+In the container of the compatibility runtime, a nested `taito-go db connect:dev`
+runs the 1.x command in that container, as a nested `taito` did, and
+`taito-go ext …` reaches the [helper commands](/extend/sdk/#helper-commands).
+
+### What to rename in a 1.x project
+
+The names of `package.json` scripts keep working: `taito-COMMAND`,
+`taito-host-COMMAND` and `COMMAND` scripts run as before. Change what calls
+Taito on your computer, because there `taito` is Taito CLI 1.x:
+
+- **The bodies of `taito-host-COMMAND` scripts**, and other scripts that
+  call `taito` on the host. For example, `"taito-host-init": "taito start"`
+  becomes `"taito-host-init": "taito-go start"`.
+- **Makefile targets, shell scripts and editor tasks** that call `taito`.
+- **Task commands in `taito.yaml`**, such as
+  `command: [taito-go, database, migrate, deploy, --env, dev, app]`.
+- **Plugin steps** of version 2 manifests: they call `taito-go ext …`.
+- **CI/CD steps** that run on the Taito CLI action or in the `taito-tools`
+  image: `taito-go deploy --env dev app`. Pipelines that still run in the
+  1.x images of taito-cli keep `taito`.
+- **The project README** and other instructions for developers.
+
+Scripts that run only in the container of the compatibility runtime can keep
+`taito`, but renaming them too does no harm. After the rename, the project
+needs the Go version: Taito CLI 1.x has no `taito-go`.
+
+When Taito CLI 1.x is retired, the Go version becomes `taito`, and projects
+change `taito-go` back to `taito`. Until they do, a link or alias named
+`taito-go` keeps them working.
+
 ## The six phases
 
 1. [Convert `taito-config.sh` to `taito.yaml`](#phase-1-convert-the-configuration)
-   with `taito config migrate`.
+   with `taito-go config migrate`.
 2. [Check that the 1.x commands still work](#phase-2-check-the-taito-cli-1x-commands)
    with the new file.
 3. [Add the typed sections and switch to the Go commands](#phase-3-switch-to-the-go-commands).
@@ -41,7 +100,7 @@ lists the Go command for each 1.x command.
 
 ## Phase 1: Convert the configuration
 
-`taito config migrate` runs `taito-config.sh` with Bash once for every
+`taito-go config migrate` runs `taito-config.sh` with Bash once for every
 environment, as Taito CLI 1.x does, and converts the result to `taito.yaml`.
 It prints the file to stdout and a report to stderr.
 
@@ -50,13 +109,13 @@ It prints the file to stdout and a report to stderr.
 1. Print the draft and read the report on your terminal:
 
    ```sh
-   taito config migrate > taito.yaml.draft
+   taito-go config migrate > taito.yaml.draft
    ```
 
 2. Write `taito.yaml` next to `taito-config.sh` when the report looks right:
 
    ```sh
-   taito config migrate --write
+   taito-go config migrate --write
    ```
 
    If `taito-config.sh` sets up environments by name, such as the `pr-*`
@@ -75,8 +134,8 @@ It prints the file to stdout and a report to stderr.
 3. Validate the result and check the tools:
 
    ```sh
-   taito config validate
-   taito doctor
+   taito-go config validate
+   taito-go doctor
    ```
 
 </Steps>
@@ -128,7 +187,7 @@ It prints the file to stdout and a report to stderr.
   With `TAITO_DEBUG=1`, it also prints the commands that evaluate
   `taito-config.sh`.
 
-See [taito config migrate](/reference/cli/config/#taito-config-migrate).
+See [`taito-go config migrate`](/reference/cli/config/#taito-go-config-migrate).
 
 ### The details of the conversion
 
@@ -162,7 +221,7 @@ db_reportdb_proxy_port="5432"
 db_reportdb_port="5002"
 ```
 
-`taito config migrate --no-user-config` prints:
+`taito-go config migrate --no-user-config` prints:
 
 ```yaml title="taito.yaml"
 version: 1
@@ -230,7 +289,7 @@ otherwise export `dev local prod` instead of the declared `dev prod`.
   project file unless you pass `--no-user-config`. Settings that only the user
   file sets are left out, because the runtime still reads that file. The Go
   commands read your defaults from `~/.taito/defaults.yaml` instead;
-  `taito config migrate --user-defaults` drafts it and lists what becomes of
+  `taito-go config migrate --user-defaults` drafts it and lists what becomes of
   each setting of the 1.x file. See
   [User and organization defaults](/guides/configure/user-and-organization-defaults/).
 - **Project name.** `taito_project` becomes `name`, unless an environment
@@ -251,7 +310,7 @@ otherwise export `dev local prod` instead of the declared `dev prod`.
 | `taito_databases`, `db_ALIAS_*`                                                                                         | `databases.ALIAS`                                                                                                                                                 | Every database has a `pg` or `mysql` type, a host and a name, and the section exports exactly the `db_ALIAS_*` settings of the shell. Otherwise all databases stay in `legacy.variables`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `taito_zone`, `taito_provider_region`, `db_ALIAS_instance`                                                              | `databases.ALIAS.proxy.cloudSQL`                                                                                                                                  | Taito CLI 1.x would start the Cloud SQL proxy: the `gcp` plugin is enabled in the environment, `taito_provider` is `gcp`, `gcp_db_proxy_enabled` is not `false`, `kubernetes_db_proxy_enabled` is not `true`, the database is not a container and it has an instance. Never for `local`, which gets `proxy.cloudSQL: null` and a comment when the base configuration has a proxy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `taito_secrets`, with `taito_local_secrets` in `local` and `taito_remote_secrets` elsewhere                             | `secrets`, named after the 1.x name without the `PROJECT-ENV-` prefix, such as `session.secret` for `orders-dev-session.secret` and `orders-local-session.secret` | In `local`, with the `docker-compose` plugin: a `file` store at the path where 1.x keeps the secret, `secrets/local/GROUP.PROPERTY`, such as `secrets/local/orders-local-session.secret`. In a remote environment: Google Secret Manager when the `gcp-secrets` plugin is enabled, `taito_provider_secrets_location` names the Google project, `taito_provider_secrets_mode` is not `backup` and no `kubectl` plugin is enabled; the secret is `NAMESPACE_GROUP_PROPERTY`, as the plugin names it, such as `orders-dev_orders-dev-session_secret`. AWS Secrets Manager under the same conditions with the `aws-secrets` plugin, or the SSM Parameter Store with `aws-secrets-ssm`, when `taito_provider_region` is set: the secret is `/LOCATION/NAMESPACE/GROUP.PROPERTY` in that region, as the plugins name it, with the profile of `taito_provider_user_profile` or `taito_organization`; a secret whose method the plugins store in base64, such as `file`, is left out. Other secrets get a `secrets` review note. `taito_secrets` also stays in `legacy.variables`. |
-| The method of each entry of `taito_secrets`                                                                             | `secrets.NAME.generate`                                                                                                                                           | `random` becomes a string of 48 characters, as in 1.x, `random-N` a string of N, `random-words` and `random-words-N` words, `random-uuid` a UUID, and `manual` and `manual-N` a value that you type, at least 8 or N characters long. Other methods, such as `file`, `htpasswd` and `csrkey`, get no `generate` and a review note. In `local`, `taito secret generate` makes a random value where 1.x used `taito_default_password`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| The method of each entry of `taito_secrets`                                                                             | `secrets.NAME.generate`                                                                                                                                           | `random` becomes a string of 48 characters, as in 1.x, `random-N` a string of N, `random-words` and `random-words-N` words, `random-uuid` a UUID, and `manual` and `manual-N` a value that you type, at least 8 or N characters long. Other methods, such as `file`, `htpasswd` and `csrkey`, get no `generate` and a review note. In `local`, `taito-go secret generate` makes a random value where 1.x used `taito_default_password`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `db_ALIAS_ROLE_secret`                                                                                                  | `databases.ALIAS.passwordSecret`, `databases.ALIAS.roles.ROLE.connectPasswordSecret`                                                                              | The secret is mapped, by default `NAME-db-app.password` or `NAME-db-mgr.password`. The secret of the user that the commands connect as becomes `passwordSecret` of the database, and that of another role with a user, such as the manager when the commands connect as the application, `connectPasswordSecret` of the role, which `database connect --user` and the lifecycle commands use. The users exist already, so no role gets `passwordSecret`, which would make Taito create the user.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `link_urls`                                                                                                             | `links`                                                                                                                                                           | Every entry has the form `* NAME[:ENV][#LABEL]=URL Description` with an HTTP or HTTPS URL and a unique name, and no project file reads `link_urls`. The descriptions lose the `(:ENV)` placeholder; `envSuffix` keeps the `[:ENV]` or `:ENV` of the name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `taito_plugins` with `docker-compose` in `local`, `taito_containers`, `docker-compose.yaml`                             | `environments.local.compose`                                                                                                                                      | `files: [docker-compose.yaml]`, and a target for each container whose service `PROJECT-TARGET` the file has. Not with `docker_compose_local_services`, or when the file is missing or has no services.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -347,8 +406,8 @@ Dropped:
   bucket: not plugin settings (local variables or invocation state)
   taito_host_uname: describes the host, not the project
 Review:
-  environments: the base configuration is that of dev, and a command without --env runs in local, the base configuration with the overrides of environments.local; taito refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in; environments.local sets cloudRun, deployments and kubernetes to null, so that what you add to the base configuration later does not reach a remote provider even with --env local: replace a null with local settings if the project runs that locally
-  kubernetes: taito_namespace stays in legacy.variables, so taito keeps creating the kube context named after it. To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace
+  environments: the base configuration is that of dev, and a command without --env runs in local, the base configuration with the overrides of environments.local; taito-go refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in; environments.local sets cloudRun, deployments and kubernetes to null, so that what you add to the base configuration later does not reach a remote provider even with --env local: replace a null with local settings if the project runs that locally
+  kubernetes: taito_namespace stays in legacy.variables, so taito-go keeps creating the kube context named after it. To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace
   environments.f-*: not converted to a pattern: the settings of f-8642 and f-73 differ in more than the name, in legacy.variables.taito_app_url; f-8642 differs from dev in link_urls, taito_app_url, taito_domain
   scripts/taito/config/main.sh: tests taito_env or taito_target_env against f-*, which the migration did not convert to patterns (see environments.PATTERN). these environments do not work through the Go version or its compatibility runtime with taito.yaml; --write needs --accept-lost-environments
   sections: the Go commands read typed sections that the migration does not write; add images (docker plugin or docker-bake.hcl), deployments (terraform or helm plugin), kubernetes (see the kubernetes note) by hand. local inherits what you add to the base configuration, that of dev, other than the sections that environments.local sets to null. A remote secret or database that you add to the base, which dev shares, is one that local refuses, even with --env local, so that local never uses those of dev: give local its own under environments.local, such as a file entry for a secret. A command without --env never reaches a remote provider: it asks for --env instead. Override under environments.local what local has of its own, such as a local database. See https://taitounited.github.io/taito-go/legacy/migrate/#phase-3-switch-to-the-go-commands
@@ -416,7 +475,7 @@ as full-stack-template sets it for `pr-*` environments, while
 
 A pattern environment that keeps the secrets of the environment it extends,
 as these `pr-*` environments keep those of `dev`, shares them:
-`taito environment destroy --env pr-123 --secrets` deletes only the secrets
+`taito-go environment destroy --env pr-123 --secrets` deletes only the secrets
 that the pattern names after the environment, and keeps the others. See
 [Pull request environments](/guides/ci-cd/pull-request-environments/).
 
@@ -494,20 +553,20 @@ They stay comments because, as they are, they would not do what 1.x did:
 settings in the Helm values files before passing them to Helm, and gave
 Terraform the settings as `TF_VAR_` variables and a backend from
 `taito_state_bucket`. Each draft says what to change. Uncomment a draft when
-you have changed it, and check it with `taito config explain` and `--plan`:
+you have changed it, and check it with `taito-go config explain` and `--plan`:
 
 ```yaml title="taito.yaml"
 # images:
 #   server:
 #     # 1.x built ./server with server/Dockerfile.build and pushed it to taito_container_registry.
 #     # Write a docker-bake.hcl target server that does the same, with the tag in a
-#     # variable such as TAG; imageTagVariable lets 'taito image bake --image-tag' set it.
+#     # variable such as TAG; imageTagVariable lets 'taito-go image bake --image-tag' set it.
 #     bakeFile: docker-bake.hcl
 #     bakeTarget: server
 #     imageTagVariable: TAG
 ```
 
-The `taito compose` commands run in `local`, as the `docker-compose` plugin
+The `taito-go compose` commands run in `local`, as the `docker-compose` plugin
 of Taito CLI 1.x did, and give Docker Compose the `legacy.variables` of
 `local`. So the Compose file of the project keeps working with the `compose`
 section alone. A 1.x project that ran Compose on a server with the `ssh`
@@ -528,7 +587,7 @@ environments:
     kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally
 ```
 
-With them, `taito deploy --env local app` fails with
+With them, `taito-go deploy --env local app` fails with
 `configure deployment workflow "app"` instead of deploying to the cluster of
 `dev`. Keep the `null` lines when you add these sections to the base, and
 replace one with local settings only if the project runs it locally. When
@@ -537,7 +596,7 @@ not set `kubernetes` to `null`, and a `kubernetes` review note asks you to
 give `local` a context of its own before you add `kubernetes` to the base.
 
 `local` inherits the other sections that you add to the base, such as
-`images`, which `taito image bake` builds locally, and `secrets`. A command
+`images`, which `taito-go image bake` builds locally, and `secrets`. A command
 without `--env` never reaches a remote provider: a secret that `local`
 inherits from Google Secret Manager or a Kubernetes secret makes the command
 fail and ask for `--env`. With `--env local`, though, Taito reads that remote
@@ -548,7 +607,7 @@ Override under `environments.local` what `local` has of its own:
 
 - **A local database.** The migration writes the database settings of
   `local`, and removes a Cloud SQL proxy there. Check them with
-  `taito config explain`. Taito cannot tell that a direct connection to a
+  `taito-go config explain`. Taito cannot tell that a direct connection to a
   remote host, without a proxy, is remote, so make sure that `local` does not
   inherit the host of a remote database.
 - **A local cluster.** If `local` runs in a cluster of its own, such as k3d
@@ -569,12 +628,12 @@ See [phase 3](#phase-3-switch-to-the-go-commands).
 
 ### If you cannot run the script: config import
 
-`taito config import` drafts `taito.yaml` without running `taito-config.sh`.
+`taito-go config import` drafts `taito.yaml` without running `taito-config.sh`.
 It reads literal assignments, including quoted multiline values, and writes a
 `legacy` block (and a `zone` section when `taito_type` is `zone`):
 
 ```sh
-taito config import > taito.draft.yaml
+taito-go config import > taito.draft.yaml
 ```
 
 Diagnostics on stderr name each assignment that it could not resolve, such
@@ -600,16 +659,16 @@ Run the usual 1.x commands of your project locally and in a development
 environment, and check that they behave as before:
 
 ```sh
-taito env apply
-taito start
-taito status:dev
+taito-go env apply
+taito-go start
+taito-go status:dev
 ```
 
 To see the steps of a 1.x command without running them, put `--plan` before
 the command:
 
 ```sh
-taito --plan env apply:dev
+taito-go --plan env apply:dev
 ```
 
 The 1.x commands, like the Go commands, accept only the environments
@@ -620,7 +679,7 @@ pattern matches fails instead of
 running with the settings of another environment:
 
 ```text
-taito: environment "pr-123" is not defined
+taito-go: environment "pr-123" is not defined
 defined environments: dev, local, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
 ERROR: Could not read the Taito project settings from taito.yaml.
 ```
@@ -652,15 +711,15 @@ The Go commands read the typed sections of `taito.yaml`, not
 2. Check what each environment resolves to:
 
    ```sh
-   taito config validate
-   taito config explain --env dev
+   taito-go config validate
+   taito-go config explain --env dev
    ```
 
 3. Use the [new command names](#command-name-mapping). Preview a command with
    `--plan` before you run it against a remote environment:
 
    ```sh
-   taito compose status --plan
+   taito-go compose status --plan
    ```
 
 </Steps>
@@ -670,7 +729,7 @@ The Go commands read the typed sections of `taito.yaml`, not
 Taito CLI 1.x ran `package.json` and `Makefile` scripts as commands, such as
 `taito lint`, `taito unit` or `taito info`. In the Go version, you define
 them as [project tasks](/extend/tasks/) and run them with
-`taito task run NAME`.
+`taito-go task run NAME`.
 
 A task can still call `npm run`:
 
@@ -699,13 +758,13 @@ commands and hooks (`db-connect-50`, `hooks/pre-50`):
 </FileTree>
 
 Handler files still run, but the runtime prints
-`NOTE: extension DIR uses legacy handler files`, and `taito doctor` lists the
+`NOTE: extension DIR uses legacy handler files`, and `taito-go doctor` lists the
 enabled extensions.
 
 <Aside type="caution" title="Plugin steps run only in 1.x commands">
   Version 2 plugin steps and hooks join the workflows of the 1.x commands, such
-  as `taito env apply:dev`. The Go commands, such as `taito environment apply`,
-  run only plugin tasks; see [Writing a plugin](/extend/plugins/).
+  as `taito-go env apply:dev`. The Go commands, such as `taito-go environment
+  apply`, run only plugin tasks; see [Writing a plugin](/extend/plugins/).
 </Aside>
 
 <Steps>
@@ -715,26 +774,26 @@ enabled extensions.
    `# TODO` notes for what needs a person:
 
    ```sh
-   taito extension migrate scripts/extension
+   taito-go extension migrate scripts/extension
    ```
 
 2. Write the manifests and move the handler files under each plugin's `bin/`
    directory, where the runtime no longer runs them by name:
 
    ```sh
-   taito extension migrate --write scripts/extension
+   taito-go extension migrate --write scripts/extension
    ```
 
 3. Check the configuration, and that the steps land in the right place:
 
    ```sh
-   taito config validate
-   taito --plan env apply:dev
+   taito-go config validate
+   taito-go --plan env apply:dev
    ```
 
 4. Work through the TODO notes, then remove `legacyEnvironment: true` from
    each executable that no longer needs it. Test the steps with
-   [taito extension run](/extend/testing-plugins/).
+   [`taito-go extension run`](/extend/testing-plugins/).
 
 </Steps>
 
@@ -780,14 +839,14 @@ steps:
 
 The TODO notes point out what the adapter cannot carry over:
 
-| Note                                                      | What to do                                                                                                                                                     |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runs code after `taito::call_next`                        | Make it a service hook that wraps the rest of the command.                                                                                                     |
-| Does not call `taito::call_next`, which ended the command | Output `{"type":"stop"}` instead.                                                                                                                              |
-| Exports variables for later steps                         | Output them as values instead.                                                                                                                                 |
-| Checks `taito_command` in a hook                          | Limit the hook with `commands:`.                                                                                                                               |
-| Uses a Bash helper with a `taito ext` equivalent          | Use the helper, such as `taito ext title`, `taito ext confirm`, `taito ext open`, `taito ext secret get`, `taito ext database env` or `taito ext run-on-host`. |
-| Uses a helper that only `legacyEnvironment` provides      | Keep `legacyEnvironment: true`, or rewrite the logic.                                                                                                          |
+| Note                                                      | What to do                                                                                                                                                                       |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runs code after `taito::call_next`                        | Make it a service hook that wraps the rest of the command.                                                                                                                       |
+| Does not call `taito::call_next`, which ended the command | Output `{"type":"stop"}` instead.                                                                                                                                                |
+| Exports variables for later steps                         | Output them as values instead.                                                                                                                                                   |
+| Checks `taito_command` in a hook                          | Limit the hook with `commands:`.                                                                                                                                                 |
+| Uses a Bash helper with a `taito-go ext` equivalent       | Use the helper, such as `taito-go ext title`, `taito-go ext confirm`, `taito-go ext open`, `taito-go ext secret get`, `taito-go ext database env` or `taito-go ext run-on-host`. |
+| Uses a helper that only `legacyEnvironment` provides      | Keep `legacyEnvironment: true`, or rewrite the logic.                                                                                                                            |
 
 ### List the plugins in taito.yaml
 
@@ -798,7 +857,7 @@ handler files or required settings.
 
 Extensions outside the project, such as a git or tarball source in
 `taito_extensions`, become [remote plugins](/extend/remote-plugins/) with a
-pinned source. Until then, `taito extension fetch` downloads them into
+pinned source. Until then, `taito-go extension fetch` downloads them into
 `~/.taito/extensions`, where the compatibility runtime finds them. Their
 specs pin nothing, so it prints the commit or sha256 that it fetched.
 
@@ -813,7 +872,7 @@ computed at run time, into [tasks](/extend/tasks/) or
 
 Taito CLI 1.x commands put the target and environment in an address, such as
 `db connect:server:dev`. The Go commands are grouped by tool and take the
-environment as `--env`, such as `taito database connect --env dev server`.
+environment as `--env`, such as `taito-go database connect --env dev server`.
 A Go command without `--env` runs in `local` and never reaches a remote
 provider, so the commands below that act on a cluster, a cloud or a remote
 secret store need `--env`.
@@ -826,7 +885,7 @@ Without a `legacy` section and a `taito-config.sh`, the most used names run
 their Go commands instead: `start`, `stop`, `down`, `restart`, `status`,
 `logs`, `shell`, `exec`, `db …`, `env …`, `secret show`, `update` and
 `rotate`, `open LINK:ENV`, and the names of the project's tasks
-(`taito test`). See
+(`taito-go test`). See
 [Short commands](/start/command-line-basics/#short-commands).
 
 <Aside type="caution" title="-o means --output">
@@ -841,40 +900,40 @@ See [compose](/reference/cli/compose/), [kubernetes](/reference/cli/kubernetes/)
 and [cloud-run](/reference/cli/cloud-run/). A 1.x command that worked on
 several platforms maps to the group of the platform.
 
-| Taito CLI 1.x                                       | Go command                                                                                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `check`                                             | `taito doctor`                                                                                                                       |
-| `config[:ENV]`                                      | `taito config explain --env ENV`                                                                                                     |
-| `readme`                                            | `taito readme`                                                                                                                       |
-| `version [--notes]`                                 | `taito version [--notes]`                                                                                                            |
-| `auth[:ENV]`, `upgrade`, `--`                       | None                                                                                                                                 |
-| `trouble`                                           | `taito doctor`                                                                                                                       |
-| `develop`                                           | None; write a task                                                                                                                   |
-| `start[:TARGET]`                                    | `taito compose start [SERVICE]`                                                                                                      |
-| `stop`                                              | `taito compose stop [SERVICE]`                                                                                                       |
-| `down`                                              | `taito compose down [--volumes]`                                                                                                     |
-| `restart[:TARGET][:ENV] [INDEX]`                    | `taito compose restart [SERVICE]`, `taito kubernetes restart --env ENV TARGET [INDEX]`, `taito cloud-run restart --env ENV [TARGET]` |
-| `status[:ENV]`                                      | `taito compose status`, `taito kubernetes status --env ENV`, `taito cloud-run status --env ENV`                                      |
-| `logs[:TARGET][:ENV] [INDEX]`                       | `taito compose logs SERVICE`, `taito kubernetes logs --env ENV TARGET [INDEX]`, `taito cloud-run logs --env ENV TARGET`              |
-| `shell[:TARGET][:ENV]`                              | `taito compose shell SERVICE`, `taito kubernetes shell --env ENV TARGET [INDEX]`, `taito cloud-run shell --env ENV TARGET`           |
-| `exec[:TARGET][:ENV] [INDEX] COMMAND`               | `taito compose exec SERVICE COMMAND`, `taito kubernetes exec --env ENV TARGET [INDEX] COMMAND`                                       |
-| `copy to:TARGET[:ENV] [INDEX] SOURCE DESTINATION`   | `taito compose copy-to SERVICE SOURCE DESTINATION`, `taito kubernetes copy-to --env ENV TARGET [INDEX] SOURCE DESTINATION`           |
-| `copy from:TARGET[:ENV] [INDEX] SOURCE DESTINATION` | `taito compose copy-from SERVICE SOURCE DESTINATION`, `taito kubernetes copy-from --env ENV TARGET [INDEX] SOURCE DESTINATION`       |
-| `forward:TARGET[:ENV] [INDEX] LOCAL [REMOTE]`       | `taito kubernetes forward --env ENV TARGET [INDEX] LOCAL:REMOTE`                                                                     |
-| `kill:TARGET[:ENV] [INDEX]`                         | `taito kubernetes restart --env ENV TARGET [INDEX]`                                                                                  |
-| `show:TARGET[:ENV]`                                 | `taito kubernetes show --env ENV TARGET`                                                                                             |
-| `edit:TARGET[:ENV]`                                 | `taito kubernetes edit --env ENV TARGET`                                                                                             |
-| `scale:TARGET[:ENV] REPLICAS`                       | `taito kubernetes scale --env ENV TARGET REPLICAS`                                                                                   |
-| `dash`, `top`, `clean`                              | None                                                                                                                                 |
+| Taito CLI 1.x                                       | Go command                                                                                                                                    |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`                                             | `taito-go doctor`                                                                                                                             |
+| `config[:ENV]`                                      | `taito-go config explain --env ENV`                                                                                                           |
+| `readme`                                            | `taito-go readme`                                                                                                                             |
+| `version [--notes]`                                 | `taito-go version [--notes]`                                                                                                                  |
+| `auth[:ENV]`, `upgrade`, `--`                       | None                                                                                                                                          |
+| `trouble`                                           | `taito-go doctor`                                                                                                                             |
+| `develop`                                           | None; write a task                                                                                                                            |
+| `start[:TARGET]`                                    | `taito-go compose start [SERVICE]`                                                                                                            |
+| `stop`                                              | `taito-go compose stop [SERVICE]`                                                                                                             |
+| `down`                                              | `taito-go compose down [--volumes]`                                                                                                           |
+| `restart[:TARGET][:ENV] [INDEX]`                    | `taito-go compose restart [SERVICE]`, `taito-go kubernetes restart --env ENV TARGET [INDEX]`, `taito-go cloud-run restart --env ENV [TARGET]` |
+| `status[:ENV]`                                      | `taito-go compose status`, `taito-go kubernetes status --env ENV`, `taito-go cloud-run status --env ENV`                                      |
+| `logs[:TARGET][:ENV] [INDEX]`                       | `taito-go compose logs SERVICE`, `taito-go kubernetes logs --env ENV TARGET [INDEX]`, `taito-go cloud-run logs --env ENV TARGET`              |
+| `shell[:TARGET][:ENV]`                              | `taito-go compose shell SERVICE`, `taito-go kubernetes shell --env ENV TARGET [INDEX]`, `taito-go cloud-run shell --env ENV TARGET`           |
+| `exec[:TARGET][:ENV] [INDEX] COMMAND`               | `taito-go compose exec SERVICE COMMAND`, `taito-go kubernetes exec --env ENV TARGET [INDEX] COMMAND`                                          |
+| `copy to:TARGET[:ENV] [INDEX] SOURCE DESTINATION`   | `taito-go compose copy-to SERVICE SOURCE DESTINATION`, `taito-go kubernetes copy-to --env ENV TARGET [INDEX] SOURCE DESTINATION`              |
+| `copy from:TARGET[:ENV] [INDEX] SOURCE DESTINATION` | `taito-go compose copy-from SERVICE SOURCE DESTINATION`, `taito-go kubernetes copy-from --env ENV TARGET [INDEX] SOURCE DESTINATION`          |
+| `forward:TARGET[:ENV] [INDEX] LOCAL [REMOTE]`       | `taito-go kubernetes forward --env ENV TARGET [INDEX] LOCAL:REMOTE`                                                                           |
+| `kill:TARGET[:ENV] [INDEX]`                         | `taito-go kubernetes restart --env ENV TARGET [INDEX]`                                                                                        |
+| `show:TARGET[:ENV]`                                 | `taito-go kubernetes show --env ENV TARGET`                                                                                                   |
+| `edit:TARGET[:ENV]`                                 | `taito-go kubernetes edit --env ENV TARGET`                                                                                                   |
+| `scale:TARGET[:ENV] REPLICAS`                       | `taito-go kubernetes scale --env ENV TARGET REPLICAS`                                                                                         |
+| `dash`, `top`, `clean`                              | None                                                                                                                                          |
 
 ### Project scripts
 
 Define these as [project tasks](/extend/tasks/) and run them with
-`taito task run NAME`.
+`taito-go task run NAME`.
 
-| Taito CLI 1.x                                                                                                                                                                                          | Go command            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| `install`, `link`, `build`, `run`, `init`, `info`, `generate`, `code generate`, `manage`, `unit`, `test`, `util test`, `scan`, `lint`, `code check`, `dep check`, `size check`, `docs`, `project show` | `taito task run NAME` |
+| Taito CLI 1.x                                                                                                                                                                                          | Go command               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| `install`, `link`, `build`, `run`, `init`, `info`, `generate`, `code generate`, `manage`, `unit`, `test`, `util test`, `scan`, `lint`, `code check`, `dep check`, `size check`, `docs`, `project show` | `taito-go task run NAME` |
 
 ### Environments, deployments and images
 
@@ -883,34 +942,34 @@ and [image](/reference/cli/image/). The `environment` commands run the
 workflows that `deployments.lifecycle` names; see
 [Create an environment](/guides/environments/create/).
 
-| Taito CLI 1.x                              | Go command                                          |
-| ------------------------------------------ | --------------------------------------------------- |
-| `env init [NAME]`                          | `taito environment init --env ENV`                  |
-| `env apply[:ENV] [NAME]`                   | `taito environment apply --env ENV`                 |
-| `env info:ENV [NAME]`                      | `taito environment info --env ENV`                  |
-| `env output:ENV [NAME]`                    | `taito environment output --env ENV`                |
-| `env destroy:ENV [NAME]`                   | `taito environment destroy --env ENV`               |
-| `deployment deploy:ENV [IMAGE_TAG]`        | `taito deploy --env ENV [--image-tag TAG] WORKFLOW` |
-| `deployment wait[:ENV]`                    | `taito kubernetes wait --env ENV TARGET [TIMEOUT]`  |
-| `deployment revisions[:ENV]`               | `taito helm history --env ENV RELEASE`              |
-| `deployment revert[:ENV] [REVISION]`       | `taito helm rollback --env ENV RELEASE REVISION`    |
-| `artifact prepare:TARGET[:ENV] IMAGE_TAG`  | `taito image bake [--image-tag TAG] TARGET`         |
-| `artifact release:TARGET[:ENV] IMAGE_TAG`  | `taito image promote --env ENV TARGET`              |
-| `deployment start`, `cancel`, `verify`     | None                                                |
-| `build prepare`, `build release`           | None                                                |
-| `project apply`, `project destroy`         | None                                                |
-| `storage mount`, `cdn invalidate`          | None                                                |
-| `zone apply`, `destroy`, `init`, `status`  | `taito zone apply`, `destroy`, `init`, `status`     |
-| `zone doctor`                              | `taito zone doctor`                                 |
-| `zone create`, `maintenance`, `pool drain` | None                                                |
+| Taito CLI 1.x                              | Go command                                             |
+| ------------------------------------------ | ------------------------------------------------------ |
+| `env init [NAME]`                          | `taito-go environment init --env ENV`                  |
+| `env apply[:ENV] [NAME]`                   | `taito-go environment apply --env ENV`                 |
+| `env info:ENV [NAME]`                      | `taito-go environment info --env ENV`                  |
+| `env output:ENV [NAME]`                    | `taito-go environment output --env ENV`                |
+| `env destroy:ENV [NAME]`                   | `taito-go environment destroy --env ENV`               |
+| `deployment deploy:ENV [IMAGE_TAG]`        | `taito-go deploy --env ENV [--image-tag TAG] WORKFLOW` |
+| `deployment wait[:ENV]`                    | `taito-go kubernetes wait --env ENV TARGET [TIMEOUT]`  |
+| `deployment revisions[:ENV]`               | `taito-go helm history --env ENV RELEASE`              |
+| `deployment revert[:ENV] [REVISION]`       | `taito-go helm rollback --env ENV RELEASE REVISION`    |
+| `artifact prepare:TARGET[:ENV] IMAGE_TAG`  | `taito-go image bake [--image-tag TAG] TARGET`         |
+| `artifact release:TARGET[:ENV] IMAGE_TAG`  | `taito-go image promote --env ENV TARGET`              |
+| `deployment start`, `cancel`, `verify`     | None                                                   |
+| `build prepare`, `build release`           | None                                                   |
+| `project apply`, `project destroy`         | None                                                   |
+| `storage mount`, `cdn invalidate`          | None                                                   |
+| `zone apply`, `destroy`, `init`, `status`  | `taito-go zone apply`, `destroy`, `init`, `status`     |
+| `zone doctor`                              | `taito-go zone doctor`                                 |
+| `zone create`, `maintenance`, `pool drain` | None                                                   |
 
 The Go zone commands run the workflows of `deployments.lifecycle` and take no
 `--env`. A migrated zone that keeps its zone plugins in `legacy.plugins`, and
 sets no lifecycle entry for a command, still runs the 1.x command; see
 [Infrastructure zones](/concepts/zones/#zone-commands).
 
-The Go version also has `taito terraform module plan` and
-`taito terraform module apply`, which Taito CLI 1.x ran only as part of
+The Go version also has `taito-go terraform module plan` and
+`taito-go terraform module apply`, which Taito CLI 1.x ran only as part of
 `env apply`.
 
 ### Databases
@@ -919,46 +978,46 @@ See [database](/reference/cli/database/). The Go commands take the database
 alias as TARGET, and the user from the `user` and `roles` settings of the
 database. The 1.x `USERNAME` argument of `db connect` is `--user USER`.
 
-| Taito CLI 1.x                          | Go command                                              |
-| -------------------------------------- | ------------------------------------------------------- |
-| `db connect[:TARGET][:ENV] [USERNAME]` | `taito database connect --env ENV [--user USER] TARGET` |
-| `db proxy[:TARGET][:ENV] [PORT]`       | `taito database proxy --env ENV TARGET [PORT]`          |
-| `db status[:TARGET][:ENV]`             | `taito database status --env ENV TARGET`                |
-| `db kill[:TARGET][:ENV]`               | `taito database kill --env ENV TARGET`                  |
-| `db dump[:TARGET][:ENV] FILE`          | `taito database dump --env ENV TARGET FILE`             |
-| `db import[:TARGET][:ENV] FILE`        | `taito database import --env ENV TARGET FILE`           |
-| `db restore[:TARGET][:ENV] FILE`       | `taito database restore --env ENV TARGET FILE`          |
-| `db create[:TARGET][:ENV]`             | `taito database create --env ENV TARGET`                |
-| `db drop[:TARGET][:ENV]`               | `taito database drop --env ENV TARGET`                  |
-| `db recreate[:TARGET][:ENV]`           | `taito database recreate --env ENV TARGET`              |
-| `db add[:TARGET] NAME`                 | `taito database migrate add TARGET NAME`                |
-| `db deploy[:TARGET][:ENV]`             | `taito database migrate deploy --env ENV TARGET`        |
-| `db revert[:TARGET][:ENV] [CHANGE]`    | `taito database migrate revert --env ENV TARGET`        |
-| `db rebase[:TARGET][:ENV] [CHANGE]`    | `taito database migrate rebase --env ENV TARGET`        |
-| `db log[:TARGET][:ENV]`                | `taito database migrate log --env ENV TARGET`           |
-| `db details[:TARGET][:ENV]`            | None                                                    |
-| `db copy between[:TARGET]:SOURCE:DEST` | None; dump from one environment and import to another   |
+| Taito CLI 1.x                          | Go command                                                 |
+| -------------------------------------- | ---------------------------------------------------------- |
+| `db connect[:TARGET][:ENV] [USERNAME]` | `taito-go database connect --env ENV [--user USER] TARGET` |
+| `db proxy[:TARGET][:ENV] [PORT]`       | `taito-go database proxy --env ENV TARGET [PORT]`          |
+| `db status[:TARGET][:ENV]`             | `taito-go database status --env ENV TARGET`                |
+| `db kill[:TARGET][:ENV]`               | `taito-go database kill --env ENV TARGET`                  |
+| `db dump[:TARGET][:ENV] FILE`          | `taito-go database dump --env ENV TARGET FILE`             |
+| `db import[:TARGET][:ENV] FILE`        | `taito-go database import --env ENV TARGET FILE`           |
+| `db restore[:TARGET][:ENV] FILE`       | `taito-go database restore --env ENV TARGET FILE`          |
+| `db create[:TARGET][:ENV]`             | `taito-go database create --env ENV TARGET`                |
+| `db drop[:TARGET][:ENV]`               | `taito-go database drop --env ENV TARGET`                  |
+| `db recreate[:TARGET][:ENV]`           | `taito-go database recreate --env ENV TARGET`              |
+| `db add[:TARGET] NAME`                 | `taito-go database migrate add TARGET NAME`                |
+| `db deploy[:TARGET][:ENV]`             | `taito-go database migrate deploy --env ENV TARGET`        |
+| `db revert[:TARGET][:ENV] [CHANGE]`    | `taito-go database migrate revert --env ENV TARGET`        |
+| `db rebase[:TARGET][:ENV] [CHANGE]`    | `taito-go database migrate rebase --env ENV TARGET`        |
+| `db log[:TARGET][:ENV]`                | `taito-go database migrate log --env ENV TARGET`           |
+| `db details[:TARGET][:ENV]`            | None                                                       |
+| `db copy between[:TARGET]:SOURCE:DEST` | None; dump from one environment and import to another      |
 
 ### Secrets, links, version control and utilities
 
 See [secret](/reference/cli/secret/), [links](/reference/cli/links/) and
 [utilities](/reference/cli/utilities/).
 
-| Taito CLI 1.x                                    | Go command                                                                  |
-| ------------------------------------------------ | --------------------------------------------------------------------------- |
-| `secrets[:ENV] [NAME]`, `secret show[:ENV] NAME` | `taito secret read --env ENV TARGET`                                        |
-| `secret update[:ENV] NAME`                       | `taito secret write --env ENV TARGET` (value from stdin or `--file`)        |
-| `secret rotate[:ENV] NAME`                       | `taito secret generate --env ENV --replace TARGET`                          |
-| `secret export[:ENV] NAME`                       | `taito secret read --env ENV NAME > FILE`                                   |
-| `secret copy between:SOURCE:DEST NAME`           | `taito secret read --env SOURCE NAME \| taito secret write --env DEST NAME` |
-| `open NAME[:ENV]`                                | `taito open --env ENV NAME`; `taito links` lists them                       |
-| `conventions`, `env list`, `env:ENV`             | None                                                                        |
-| `env merge`                                      | None; merge the environment branches with git                               |
-| `random string LENGTH`                           | `taito random string [LENGTH]`                                              |
-| `random words COUNT`                             | `taito random words [COUNT]`                                                |
-| `random uuid`                                    | `taito random uuid`                                                         |
+| Taito CLI 1.x                                    | Go command                                                                        |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `secrets[:ENV] [NAME]`, `secret show[:ENV] NAME` | `taito-go secret read --env ENV TARGET`                                           |
+| `secret update[:ENV] NAME`                       | `taito-go secret write --env ENV TARGET` (value from stdin or `--file`)           |
+| `secret rotate[:ENV] NAME`                       | `taito-go secret generate --env ENV --replace TARGET`                             |
+| `secret export[:ENV] NAME`                       | `taito-go secret read --env ENV NAME > FILE`                                      |
+| `secret copy between:SOURCE:DEST NAME`           | `taito-go secret read --env SOURCE NAME \| taito-go secret write --env DEST NAME` |
+| `open NAME[:ENV]`                                | `taito-go open --env ENV NAME`; `taito-go links` lists them                       |
+| `conventions`, `env list`, `env:ENV`             | None                                                                              |
+| `env merge`                                      | None; merge the environment branches with git                                     |
+| `random string LENGTH`                           | `taito-go random string [LENGTH]`                                                 |
+| `random words COUNT`                             | `taito-go random words [COUNT]`                                                   |
+| `random uuid`                                    | `taito-go random uuid`                                                            |
 
-With a `legacy` block, `taito open NAME:ENV` without options still opens the
+With a `legacy` block, `taito-go open NAME:ENV` without options still opens the
 links of `link_urls` through the compatibility runtime, as before.
 
 ## Troubleshooting
@@ -996,6 +1055,6 @@ See also [Troubleshooting](/guides/troubleshooting/).
   sections that the Go commands read.
 - [Project tasks](/extend/tasks/): replace the scripts of the project.
 - [Taito CLI 1.x (Bash)](/legacy/taito-cli-1/): how the two versions differ.
-- [`taito config migrate` and `import`](/reference/cli/config/),
-  [`taito extension migrate`](/reference/cli/extension/#taito-extension-migrate)
+- [`taito-go config migrate` and `import`](/reference/cli/config/),
+  [`taito-go extension migrate`](/reference/cli/extension/#taito-go-extension-migrate)
   and the [`legacy` section](/reference/config/legacy/): the reference.

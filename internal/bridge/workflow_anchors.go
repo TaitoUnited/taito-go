@@ -245,7 +245,7 @@ func suggestAnchor(command, anchor string, entries []planEntry) string {
 	}
 
 	if best == "" {
-		return "; see taito --plan " + command
+		return "; see " + commandName() + " --plan " + command
 	}
 
 	return fmt.Sprintf("; did you mean %q?", best)

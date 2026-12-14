@@ -305,7 +305,7 @@ func missingExtension(spec, _, home string, err error) string {
 		return err.Error()
 	}
 
-	return fmt.Sprintf("not found in %s; run 'taito extension fetch' to download it", extension.Directory(spec, home, ""))
+	return fmt.Sprintf("not found in %s; run '"+rootName+" extension fetch' to download it", extension.Directory(spec, home, ""))
 }
 
 // legacyHandlers counts the handler files of the extension.
@@ -337,7 +337,7 @@ func (check extensionCheck) summary() string {
 	}
 
 	if count := check.legacyHandlers(); count > 0 {
-		text += fmt.Sprintf("; %d legacy handler files, convert with 'taito extension migrate %s'", count, check.Directory)
+		text += fmt.Sprintf("; %d legacy handler files, convert with '"+rootName+" extension migrate %s'", count, check.Directory)
 	}
 
 	return text

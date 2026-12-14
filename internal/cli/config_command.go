@@ -412,7 +412,7 @@ func (app *App) validateConfig(fetch bool) error {
 			report.UnfetchedPlugins = append(report.UnfetchedPlugins, source.Raw)
 
 			if _, err := fmt.Fprintf(app.Stderr, "note: plugin %s is not fetched; its manifest was not checked "+
-				"(run 'taito extension fetch' or 'taito config validate --fetch')\n", source.Raw); err != nil {
+				"(run '"+rootName+" extension fetch' or '"+rootName+" config validate --fetch')\n", source.Raw); err != nil {
 				return err
 			}
 		}
@@ -647,7 +647,7 @@ func (app *App) migrateUserDefaults(ctx context.Context, options migrateOptions)
 
 		if err == nil {
 			fmt.Fprintf(&report, "Wrote %s. Add the settings that every project of yours shares, and check it with "+
-				"'taito config validate --defaults %s'.\n", target, target)
+				"'"+rootName+" config validate --defaults %s'.\n", target, target)
 		}
 	} else {
 		_, err = app.Stdout.Write(draft)
@@ -723,7 +723,7 @@ func (app *App) migrateConfig(ctx context.Context, options migrateOptions) error
 		})
 
 		if err == nil {
-			report += fmt.Sprintf("Wrote %s. The Go version of taito and its compatibility runtime now read it instead of %s, "+
+			report += fmt.Sprintf("Wrote %s. The Go version of Taito CLI and its compatibility runtime now read it instead of %s, "+
 				"while Taito CLI 1.x and the taito-cli CI images still read %s. Review it and the notes above.\n",
 				target, project.LegacyConfigName, project.LegacyConfigName)
 		}

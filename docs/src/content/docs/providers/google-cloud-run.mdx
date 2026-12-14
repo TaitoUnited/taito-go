@@ -1,10 +1,10 @@
 ---
 title: Google Cloud Run
-description: Map Cloud Run services to targets, operate them with taito cloud-run and deploy them with Terraform.
+description: Map Cloud Run services to targets, operate them with taito-go cloud-run and deploy them with Terraform.
 ---
 
 On Cloud Run you can check, restart, tail and open a shell in the services of
-a project with `taito cloud-run`. Cloud Run runs the containers without a
+a project with `taito-go cloud-run`. Cloud Run runs the containers without a
 cluster, and the `cloudRun` section of `taito.yaml` maps target names to the
 services. You deploy the services with Terraform: Taito has no
 `gcloud run deploy` wrapper.
@@ -28,7 +28,7 @@ see [Google Cloud](/providers/google-cloud/).
 | CI/CD tools image             | `gcp`            | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
 | Zones                         | 1.x runtime only | `zone.provider: gcp`; see [Create a zone](/guides/zones/create/)                           |
 
-**Go command** means a `taito` command of the Go version does it. **1.x
+**Go command** means a `taito-go` command of the Go version does it. **1.x
 runtime only** means it runs through a Taito CLI 1.x plugin in the
 compatibility runtime. **Provider tools** means you use Google's own tool.
 
@@ -89,17 +89,17 @@ environments:
 
 ```sh
 # Deploy the services with the image of a commit
-taito deploy --env dev --image-tag "$COMMIT_SHA" app
+taito-go deploy --env dev --image-tag "$COMMIT_SHA" app
 
 # Readiness and latest ready revision of every service
-taito cloud-run status --env dev
+taito-go cloud-run status --env dev
 
 # Start a new revision of the deployed image, then follow its logs
-taito cloud-run restart --env dev web
-taito cloud-run logs --env dev web
+taito-go cloud-run restart --env dev web
+taito-go cloud-run logs --env dev web
 
 # Open a shell in an instance of the serving revision
-taito cloud-run shell --env dev web
+taito-go cloud-run shell --env dev web
 ```
 
 See [Cloud Run services](/guides/deploy/cloud-run/) for the output and
@@ -112,7 +112,7 @@ Manager, which `secrets.NAME.google` configures; see
 [Google Cloud](/providers/google-cloud/#store-secrets).
 
 A service that refers to the `latest` version reads it again when a revision
-starts, so `taito cloud-run restart` picks up a new value. Numbered versions
+starts, so `taito-go cloud-run restart` picks up a new value. Numbered versions
 stay pinned.
 
 ## Use the 1.x plugins
@@ -141,5 +141,5 @@ In Taito CLI 1.x projects, the `gcp-run` plugin provides `status`, `restart`,
   each command.
 - [Terraform modules](/guides/deploy/terraform/): deploy the services.
 - [Google Cloud](/providers/google-cloud/): databases, secrets and images.
-- [`taito cloud-run`](/reference/cli/cloud-run/) and
+- [`taito-go cloud-run`](/reference/cli/cloud-run/) and
   [`cloudRun` in taito.yaml](/reference/config/cloud-run/): the reference.

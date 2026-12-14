@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs taito with the args input of the GitHub Action (action.yml), split
+# Runs taito-go with the args input of the GitHub Action (action.yml), split
 # into words without a shell: nothing in INPUT_ARGS is ever run as code.
 #
 # - Spaces, tabs and newlines separate words.
@@ -173,4 +173,4 @@ if [[ -n ${TAITO_BIN_DIR:-} ]]; then
   PATH="${TAITO_BIN_DIR}:${PATH}"
 fi
 
-exec taito "${words[@]}"
+exec taito-go "${words[@]}"

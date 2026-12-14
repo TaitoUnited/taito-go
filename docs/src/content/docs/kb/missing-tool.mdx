@@ -11,11 +11,11 @@ fails as soon as it tries to start the tool:
 exec: "kubectl": executable file not found in $PATH
 ```
 
-`taito doctor` shows the same problem before you run into it. It lists every
+`taito-go doctor` shows the same problem before you run into it. It lists every
 tool that the project needs and where it found each one:
 
 ```sh
-taito doctor --env dev
+taito-go doctor --env dev
 ```
 
 ```text
@@ -31,14 +31,14 @@ formula has the tool, and the download page of the tool otherwise.
 Or let Taito run the tools in the tools image, so that you need only Docker:
 
 ```sh
-TAITO_TOOLS=container taito doctor --env dev
+TAITO_TOOLS=container taito-go doctor --env dev
 ```
 
 See [Use Taito without installing the tools](/kb/use-taito-without-installing-tools/).
 
 ## The tool is too old
 
-`taito doctor --strict` also runs each tool for its version. Docker Compose
+`taito-go doctor --strict` also runs each tool for its version. Docker Compose
 needs major version 2 or newer, and Helm 3 or newer:
 
 ```text
@@ -46,7 +46,7 @@ version 2 or later is required
 ```
 
 Upgrade the tool with your package manager, and run
-`taito doctor --strict` again.
+`taito-go doctor --strict` again.
 
 ## The project requires another version
 
@@ -70,7 +70,7 @@ image has one version for everyone.
 
 ## doctor found N problem(s)
 
-`taito doctor` exits with status 0 even when tools are missing. With
+`taito-go doctor` exits with status 0 even when tools are missing. With
 `--strict` it exits with status 1 and ends with `doctor found N problem(s)`.
 The lines above the message list the problems; fix each as described above.
 
@@ -83,8 +83,8 @@ CLI, such as `gcloud auth login` or `aws sso login`.
 ## Next steps
 
 - [Check which tools a project needs](/kb/check-project-tools/): read the
-  report of `taito doctor`.
+  report of `taito-go doctor`.
 - [Containers and tools](/concepts/containers-and-tools/): where the tools
   run, and how to choose.
-- [`taito doctor`](/reference/cli/doctor/) and
+- [`taito-go doctor`](/reference/cli/doctor/) and
   [`tools` settings](/reference/config/tools/): the reference.

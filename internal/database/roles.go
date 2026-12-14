@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
@@ -80,7 +81,7 @@ func (roles Roles) validate(passwords bool) error {
 		}
 
 		if length := utf8.RuneCountInString(role.Password); length < roles.PasswordLength {
-			return fmt.Errorf("the password of database user %q has %d characters; give it at least %d, such as with 'taito secret generate'",
+			return fmt.Errorf("the password of database user %q has %d characters; give it at least %d, such as with '"+cliname.Command+" secret generate'",
 				role.User, length, roles.PasswordLength)
 		}
 	}

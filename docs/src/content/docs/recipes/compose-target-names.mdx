@@ -6,7 +6,7 @@ description: Use the same short target names locally as in the remote environmen
 Use this when the services of your Compose file have other names than the
 targets you use elsewhere. For example, the Compose service is
 `example-server`, but the Kubernetes target is `server`, and you want
-`taito compose logs server` and `taito kubernetes logs --env dev server` to
+`taito-go compose logs server` and `taito-go kubernetes logs --env dev server` to
 name the same thing.
 
 Map the target names to the service names under `compose.targets`:
@@ -22,8 +22,8 @@ compose:
 ```
 
 ```sh
-taito compose logs server
-taito compose restart database
+taito-go compose logs server
+taito-go compose restart database
 ```
 
 A name under `compose.targets` is replaced by its service name. A name that
@@ -33,7 +33,7 @@ services whose names differ.
 Check the Docker Compose command with `--plan`:
 
 ```sh
-taito compose restart --plan server
+taito-go compose restart --plan server
 ```
 
 ## Next steps

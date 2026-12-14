@@ -275,10 +275,10 @@ func (step nativeStep) zoneConfigureDNS() error {
 	} else {
 		step.println("Your Kubernetes cluster does not seem to contain any Gateway or load balancer",
 			"IP addresses. If you already installed the ingress controller a moment ago,",
-			"wait for a couple of minutes and then run 'taito zone status' to see if",
+			"wait for a couple of minutes and then run '"+commandName()+" zone status' to see if",
 			"your Kubernetes cluster has received a load balancer IP. Then configure",
 			"DNS for the load balancer IP according to instructions given by",
-			"'taito zone status' )", "", "Press enter to continue")
+			"'"+commandName()+" zone status' )", "", "Press enter to continue")
 	}
 
 	step.readLine()

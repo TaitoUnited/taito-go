@@ -27,7 +27,7 @@ targets on every pull request and push to `main`, in five jobs:
 3. `make tools-image` and `make test-integration`
 4. on Linux and macOS: the release archives with `release/package-preview`,
    `./test/github-action` against them, and the GitHub Action of the checkout
-   (`uses: ./`), which installs them and runs `taito doctor --strict`
+   (`uses: ./`), which installs them and runs `taito-go doctor --strict`
 5. the [documentation checks](#documentation-checks)
 
 ## Go tests
@@ -71,7 +71,7 @@ make test-integration   # go test -tags integration -count=1 ./test/integration/
 ```
 
 It needs only Docker and an `ssh` client, and takes under a minute. The k3s
-container and the Compose server run privileged. The suite builds the `taito` binary and runs it as a user would,
+container and the Compose server run privileged. The suite builds the `taito-go` binary and runs it as a user would,
 in a temporary project:
 
 - **Backends** run in containers that the test starts and removes:
@@ -83,7 +83,7 @@ in a temporary project:
   and runs in the Terraform image.
 - **SSH** uses a key pair and a `known_hosts` file that the test creates, in
   an SSH configuration of its own that an `ssh` script on the `PATH` of
-  `taito` passes to the real `ssh`. Your `~/.ssh` is not read or changed.
+  `taito-go` passes to the real `ssh`. Your `~/.ssh` is not read or changed.
 - **Tools** are the real programs from pinned images (`psql`, `pg_dump`,
   `pg_restore`, `mysql`, `mysqldump`, `sqitch`, `terraform`, `kubectl`,
   `helm`). Helm runs as both Helm 4 and Helm 3, which differ in how they
@@ -91,12 +91,12 @@ in a temporary project:
   configuration directory of its own, so that no registry credentials reach
   the tests.
 - **Tool scripts.** The test puts a small script for each tool on the `PATH`
-  of `taito`. The script runs the program in a container with the arguments
+  of `taito-go`. The script runs the program in a container with the arguments
   unchanged, the project mounted at the same path, and only the environment
   variables that Taito sets for it. The host needs none of the tools.
 - **Assertions** check the result in the backend, such as the rows after an
   import or the tables after a migration, not the command line.
-- **Commands that run until Ctrl-C**, such as `taito kubernetes logs` and
+- **Commands that run until Ctrl-C**, such as `taito-go kubernetes logs` and
   `forward`, start in a process group of their own; the test waits for their
   output and interrupts the group, as a terminal does. A port-forward listens
   on the loopback address of its `kubectl` container, so the container gets
@@ -106,10 +106,10 @@ The images are constants in `test/integration/tools_test.go`. Set
 `TAITO_TOOLS_IMAGE` to run the tools from a `taito-tools` image instead; see
 [Release process](/contributing/release-process/#the-taito-tools-image).
 
-The suite covers the `taito database` commands, the Terraform and Helm steps
-of the `taito environment` workflows, the `compose` steps of `taito deploy`
-on a server, and the `taito terraform module`, `taito kubernetes`,
-`taito helm`, `taito secret`, `taito compose` and `taito task` commands. `REMAINING-WORK.md` lists what to add next.
+The suite covers the `taito-go database` commands, the Terraform and Helm steps
+of the `taito-go environment` workflows, the `compose` steps of `taito-go deploy`
+on a server, and the `taito-go terraform module`, `taito-go kubernetes`,
+`taito-go helm`, `taito-go secret`, `taito-go compose` and `taito-go task` commands. `REMAINING-WORK.md` lists what to add next.
 
 When you add or change a command that runs a tool, add a case here as well as
 a unit test with the recording runner.
@@ -133,9 +133,9 @@ These are not part of `make verify`:
   them it lists the suites and exits.
 
 <Aside type="caution">
-  The legacy integration suites use the installed `taito`, and some of them can
-  deploy or destroy real resources. Read a suite's `suite` script and
-  `taito-config.sh` before running it.
+  The legacy integration suites use the installed Taito CLI 1.x `taito`, and
+  some of them can deploy or destroy real resources. Read a suite's `suite`
+  script and `taito-config.sh` before running it.
 </Aside>
 
 ## Bats provider suites
@@ -180,7 +180,7 @@ from the code. Go tests keep them in step:
 | Test                                               | Fails when                                                                                                    |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `TestReferenceIsCurrent` (`internal/cli`)          | A committed reference page or schema differs from what the command tree and configuration types generate.     |
-| `TestExamplesUseExistingCommands` (`internal/cli`) | A command has no examples, or an example runs a `taito` command that is not native.                           |
+| `TestExamplesUseExistingCommands` (`internal/cli`) | A command has no examples, or an example runs a `taito-go` command that is not native.                        |
 | `internal/docgen/gencomments` test                 | `internal/docgen/comments_gen.go`, the copy of the configuration types' doc comments, is stale.               |
 | `internal/docgen` tests                            | An example is not a valid configuration, the schema disagrees with the loader, or a field has no doc comment. |
 

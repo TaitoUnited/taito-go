@@ -89,7 +89,7 @@ func (run *runtime) main(args []string) error {
 	words, err := run.parseOptions(args)
 
 	if err != nil {
-		writeLine(run.streams.Stderr, fmt.Sprintf("taito: %v", err))
+		writeLine(run.streams.Stderr, fmt.Sprintf("%s: %v", commandName(), err))
 		return ExitStatus(2)
 	}
 
@@ -162,7 +162,7 @@ func (run *runtime) printCIHeader(command, projectPath string) {
 
 	run.lines("",
 		"--------------------------------------------------------------",
-		"taito "+command,
+		commandName()+" "+command,
 		"--------------------------------------------------------------",
 		"",
 		"USER: "+username,

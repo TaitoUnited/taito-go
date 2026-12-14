@@ -280,7 +280,7 @@ func TestRunCIQuotesTheHostScript(t *testing.T) {
 	script := runner.Calls[len(runner.Calls)-1].Arguments[4]
 
 	for _, want := range []string{"git clone --single-branch --branch dev git@github.com:acme/app tmp/ci/dev",
-		"taito -r -c -v ci run continue:dev 'tag; rm -rf /'"} {
+		"taito-go -r -c -v ci run continue:dev 'tag; rm -rf /'"} {
 		if !strings.Contains(script, want) {
 			t.Errorf("missing %q in %q", want, script)
 		}

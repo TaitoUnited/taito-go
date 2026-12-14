@@ -3,18 +3,18 @@ title: Use Taito without installing the tools
 description: Run kubectl, helm, terraform, psql and the other tools in the tools image, so that you need only Docker and taito.
 ---
 
-In container mode, `taito` runs on your computer and runs each tool in a
+In container mode, `taito-go` runs on your computer and runs each tool in a
 container of the tools image. You do not install `kubectl`, `helm`,
 `terraform`, `psql` or the cloud CLIs, and everyone in the project uses the
 same versions.
 
 ## Check which mode you use
 
-Container mode is the default when Docker is installed. `taito doctor` shows
+Container mode is the default when Docker is installed. `taito-go doctor` shows
 the mode, the image and the network on its `Tools` line:
 
 ```sh
-taito doctor
+taito-go doctor
 ```
 
 ```text
@@ -22,7 +22,7 @@ Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.
 ```
 
 The first command that runs a tool pulls the image when Docker does not have
-it, and says so. `taito doctor` never pulls it: it tells you when the image is
+it, and says so. `taito-go doctor` never pulls it: it tells you when the image is
 missing, and otherwise which tools the image has.
 
 ## Choose container mode yourself
@@ -34,7 +34,7 @@ then `container`, or `host` when Docker is not installed.
 Set it for one command:
 
 ```sh
-TAITO_TOOLS=container taito terraform module plan --env dev infra
+TAITO_TOOLS=container taito-go terraform module plan --env dev infra
 ```
 
 Or for every project:
@@ -67,7 +67,7 @@ tools:
 
 The image is the first of `TAITO_TOOLS_IMAGE`, `tools.image` of the project,
 `tools.image` of your settings file, and the image of your Taito version.
-`{variant}` in an image stands for the chosen variant. `taito doctor` and
+`{variant}` in an image stands for the chosen variant. `taito-go doctor` and
 `--plan` show the variant and why Taito chose it. See
 [Variants of the tools image](/concepts/containers-and-tools/#variants-of-the-tools-image).
 
@@ -77,7 +77,7 @@ later.
 ## Know what still runs on your computer
 
 Docker and Docker Compose, Git, tasks and the commands that you pass to
-`taito` run on your computer as before. A tool in the container gets the
+`taito-go` run on your computer as before. A tool in the container gets the
 project directory at its own path, your user, your terminal, and those of
 `~/.kube`, `~/.config/gcloud`, `~/.aws`, `~/.azure`, `~/.ssh` and
 `~/.terraform.d` that it needs: `psql` gets none of them, `gcloud` gets
@@ -109,7 +109,7 @@ with the host network. `TAITO_TOOLS_NETWORK` sets the network yourself:
 - [Containers and tools](/concepts/containers-and-tools/): how container
   mode mounts files and bridges networks.
 - [Check which tools a project needs](/kb/check-project-tools/): read the
-  report of `taito doctor`.
-- [Installation](/start/installation/): install `taito` itself.
+  report of `taito-go doctor`.
+- [Installation](/start/installation/): install `taito-go` itself.
 - [Global options](/reference/cli/global-options/) and
   [`tools` settings](/reference/config/tools/): the reference.

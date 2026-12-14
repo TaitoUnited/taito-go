@@ -1,12 +1,12 @@
 ---
 title: Create an environment
-description: Initialize and provision a remote environment, such as dev or prod, with taito environment.
+description: Initialize and provision a remote environment, such as dev or prod, with taito-go environment.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Create the resources of a remote environment, such as `dev` or `prod`, with
-two commands. `taito environment init` and `taito environment apply` run the
+two commands. `taito-go environment init` and `taito-go environment apply` run the
 deployment workflows that `deployments.lifecycle` names in `taito.yaml`. A
 workflow is an ordered list of Terraform modules, Helm releases and tasks.
 Both need `--env`, also with `--plan`: without it they fail and ask for one,
@@ -24,7 +24,7 @@ because an environment command never acts on `local` unless you name it.
   `gcloud auth login`, and the Kubernetes context of `kubernetes.context`
   exists in your kubeconfig. Taito runs `terraform`, `helm` and the task
   commands on your machine with your credentials.
-- You have the tools that the environment needs. `taito doctor --env dev`
+- You have the tools that the environment needs. `taito-go doctor --env dev`
   reports them.
 
 ## Describe the workflows
@@ -90,7 +90,7 @@ keys `init`, `apply`, `output`, `info` and `destroy`.
 Validate the configuration, including every environment:
 
 ```bash
-taito config validate
+taito-go config validate
 ```
 
 ## Preview what the environment runs
@@ -100,7 +100,7 @@ taito config validate
 1. Print the commands that the environment would run:
 
    ```bash
-   taito environment apply --env dev --plan
+   taito-go environment apply --env dev --plan
    ```
 
    You see the commands in order, one per line, after a header that names the
@@ -117,7 +117,7 @@ taito config validate
 2. Ask the providers what would change, without changing anything:
 
    ```bash
-   taito environment apply --env dev --dry-run
+   taito-go environment apply --env dev --dry-run
    ```
 
    This runs `terraform plan` for Terraform steps and a client-side
@@ -132,13 +132,13 @@ taito config validate
 1. Run the one-time initialization, if the project has one:
 
    ```bash
-   taito environment init --env dev
+   taito-go environment init --env dev
    ```
 
 2. Provision the environment:
 
    ```bash
-   taito environment apply --env dev
+   taito-go environment apply --env dev
    ```
 
 </Steps>
@@ -155,7 +155,7 @@ deployment, store a value for each secret of the environment that has a
 `generate` setting and no value yet:
 
 ```bash
-taito secret generate --env dev --all
+taito-go secret generate --env dev --all
 ```
 
 It leaves the secrets that have a value alone, so you can run it again after
@@ -163,10 +163,10 @@ adding a secret. Then create the database, and with managed users, those of
 `roles` with a password setting:
 
 ```bash
-taito database create --env dev database
+taito-go database create --env dev database
 ```
 
-`taito database users --env dev database` creates the users of a database
+`taito-go database users --env dev database` creates the users of a database
 that exists, or gives them new passwords after you rotate their secrets.
 Outside `local` a password of a managed user needs at least 20 characters.
 See [Generate and rotate secrets](/guides/secrets/generated-secrets/) and
@@ -177,7 +177,7 @@ See [Generate and rotate secrets](/guides/secrets/generated-secrets/) and
 Pass `--image-tag` to give every step the same image revision:
 
 ```bash
-taito environment apply --env dev --image-tag 1.2.3
+taito-go environment apply --env dev --image-tag 1.2.3
 ```
 
 Terraform modules receive the tag in the variable that `imageTagVariable`
@@ -252,6 +252,6 @@ See [How CI pipelines call Taito](/guides/ci-cd/overview/).
   [Helm](/guides/deploy/helm/).
 - [Destroy an environment](/guides/environments/destroy/): tear the
   environment down again.
-- [`taito environment` commands](/reference/cli/environment/),
+- [`taito-go environment` commands](/reference/cli/environment/),
   [`deployments` settings](/reference/config/deployments/) and
   [`environments` settings](/reference/config/environments/): the reference.

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/fsutil"
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -100,7 +101,7 @@ func (cache Cache) Lookup(source Source) (Entry, error) {
 	var entry Entry
 
 	if err := json.Unmarshal(data, &entry); err != nil || !strings.HasPrefix(entry.Files, "files-") || !filepath.IsLocal(entry.Files) {
-		return Entry{}, fmt.Errorf("read %s: invalid cache entry; fetch it again with taito extension fetch --update", directory)
+		return Entry{}, fmt.Errorf("read %s: invalid cache entry; fetch it again with "+cliname.Command+" extension fetch --update", directory)
 	}
 
 	entry.Dir = filepath.Join(directory, entry.Files)

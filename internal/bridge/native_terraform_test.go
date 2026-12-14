@@ -235,7 +235,7 @@ func TestTerraformDeployStopsAtTheFirstFailure(t *testing.T) {
 		}
 
 		// CI/CD tells how to apply the changes manually.
-		if !strings.Contains(output.String(), "\ntaito deployment deploy:dev tested-commit\n") {
+		if !strings.Contains(output.String(), "\ntaito-go deployment deploy:dev tested-commit\n") {
 			t.Errorf("%q: printed %q", test.prefix, output)
 		}
 	}
@@ -382,7 +382,7 @@ func TestTerraformStopExplainsDown(t *testing.T) {
 		t.Fatal("stop failed with a deployment module")
 	}
 
-	if want := "NOTE: 'taito stop:dev' is not supported by terraform plugin.\nRun 'taito down:dev' to destroy the deployments.\n\n"; output.String() != want {
+	if want := "NOTE: 'taito-go stop:dev' is not supported by terraform plugin.\nRun 'taito-go down:dev' to destroy the deployments.\n\n"; output.String() != want {
 		t.Errorf("printed %q", output)
 	}
 }

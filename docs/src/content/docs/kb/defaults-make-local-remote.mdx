@@ -10,7 +10,7 @@ secret of `local` remote, and neither can your `taito.user.yaml`. The commands
 for `local` stop with an error that names the file and the line:
 
 ```text
-taito: /home/me/.taito/defaults.yaml:3:3: database "analytics" of local is remote (a Cloud SQL proxy), which the user defaults set; defaults and taito.user.yaml never make local reach another computer: set databases.analytics for local in taito.yaml, or use --env with an environment that has it
+taito-go: /home/me/.taito/defaults.yaml:3:3: database "analytics" of local is remote (a Cloud SQL proxy), which the user defaults set; defaults and taito.user.yaml never make local reach another computer: set databases.analytics for local in taito.yaml, or use --env with an environment that has it
 ```
 
 A database counts as remote when the commands reach it through a Cloud SQL,
@@ -47,13 +47,13 @@ Set it for `local` in `taito.yaml`, where the whole team sees it, or run the
 command with `--env` of the environment that has it:
 
 ```sh
-taito database connect analytics --env dev
+taito-go database connect analytics --env dev
 ```
 
 ## The value comes from taito.user.yaml
 
 Remove the entry from `taito.user.yaml`. That file changes `local` for you
-only, and must keep it on your computer. Run `taito config explain` to see
+only, and must keep it on your computer. Run `taito-go config explain` to see
 which file sets each value.
 
 ## Next steps
@@ -62,4 +62,4 @@ which file sets each value.
   the files and their order.
 - [Environments](/concepts/environments/): why `local` never reaches a remote
   environment without `--env`.
-- [`taito config`](/reference/cli/config/): the reference.
+- [`taito-go config`](/reference/cli/config/): the reference.

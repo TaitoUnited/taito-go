@@ -73,7 +73,7 @@ func TestCreateZone(t *testing.T) {
 	for _, want := range []string{
 		"git clone -q -b master --single-branch --depth 1 git@github.com:TaitoUnited/taito-templates",
 		`cp -r "${HOME}/.taito/tmp/"acme-gcp/infrastructure/gcp acme-gcp`,
-		"taito -q -- sed -i s/taito_zone=my-zone/taito_zone=acme-gcp/ acme-gcp/taito-config.sh",
+		"taito-go -q -- sed -i s/taito_zone=my-zone/taito_zone=acme-gcp/ acme-gcp/taito-config.sh",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("script lacks %q:\n%s", want, script)

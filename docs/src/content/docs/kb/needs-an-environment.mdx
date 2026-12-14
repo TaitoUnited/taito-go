@@ -12,23 +12,23 @@ The message names the command, or the secret or database that is remote, and
 repeats your command line with `--env`:
 
 ```text
-taito: deploy needs an environment; pass --env, as in taito deploy --env dev app
-Run 'taito deploy --help' for usage.
+taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env dev app
+Run 'taito-go deploy --help' for usage.
 ```
 
 ```text
-taito: secret "gemini-api-key" is stored in Google Secret Manager; pass --env to read it, as in taito secret read --env dev gemini-api-key
-Run 'taito secret read --help' for usage.
+taito-go: secret "gemini-api-key" is stored in Google Secret Manager; pass --env to read it, as in taito-go secret read --env dev gemini-api-key
+Run 'taito-go secret read --help' for usage.
 ```
 
 ```text
-taito: database "database" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito database connect --env dev database
-Run 'taito database connect --help' for usage.
+taito-go: database "database" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito-go database connect --env dev database
+Run 'taito-go database connect --help' for usage.
 ```
 
 ```text
-taito: resolve TOKEN for task "x": secret "y" is stored in Google Secret Manager; pass --env to read it, as in taito task run --env dev x
-Run 'taito task run --help' for usage.
+taito-go: resolve TOKEN for task "x": secret "y" is stored in Google Secret Manager; pass --env to read it, as in taito-go task run --env dev x
+Run 'taito-go task run --help' for usage.
 ```
 
 The example uses `dev` when the project defines it, and otherwise its first
@@ -48,7 +48,7 @@ not override, such as a secret in Google Secret Manager. The migration
 overrides the Cloud SQL proxy and sets `kubernetes`, `cloudRun` and
 `deployments` to `null` there, but a section that you write yourself may
 not.
-Without this rule, `taito deploy app` would deploy to `dev` while it says
+Without this rule, `taito-go deploy app` would deploy to `dev` while it says
 "Environment local". Taito asks instead of guessing which environment you
 meant.
 
@@ -77,8 +77,8 @@ Pass the environment with `--env`, as the message shows. Put it before the
 target:
 
 ```sh
-taito deploy --env dev app
-taito kubernetes logs --env dev web
+taito-go deploy --env dev app
+taito-go kubernetes logs --env dev web
 ```
 
 In CI/CD, pass `--env` in every command of the pipeline.
@@ -91,8 +91,8 @@ explicitly. In a migrated project, first replace the `kubernetes: null` and
 `deployments: null` of `environments.local` with the local settings:
 
 ```sh
-taito deploy --env local app
-taito kubernetes status --env local
+taito-go deploy --env local app
+taito-go kubernetes status --env local
 ```
 
 With `--env local`, a secret or database that `local` inherits from the base
@@ -141,7 +141,7 @@ remote proxy. A direct connection to a host name with a domain, such as
 remote too, but only when `local` inherits it from the base settings and
 another environment uses the same database; see the next section. A host name
 without a domain, such as the service name of a Docker Compose database,
-counts as local. Check with `taito config explain` that `local` points at
+counts as local. Check with `taito-go config explain` that `local` points at
 your own database.
 
 ## Local inherits a remote secret or database
@@ -153,11 +153,11 @@ secret in the same namespace, or database at the same address. It is that
 environment's, and a command run for `local` would read or change it:
 
 ```text
-taito: secret "registry-token" is stored in Google Secret Manager, which local inherits from the base settings like dev does; give it a file entry under environments.local.secrets, or set its store there, or pass --env dev to read it
+taito-go: secret "registry-token" is stored in Google Secret Manager, which local inherits from the base settings like dev does; give it a file entry under environments.local.secrets, or set its store there, or pass --env dev to read it
 ```
 
 ```text
-taito: database "database" at db.example.com:5432 is remote, which local inherits from the base settings like dev does; give local a database of its own under environments.local.databases, or pass --env dev to reach it
+taito-go: database "database" at db.example.com:5432 is remote, which local inherits from the base settings like dev does; give local a database of its own under environments.local.databases, or pass --env dev to reach it
 ```
 
 Another environment can be a pattern, such as `pr-*`, whose environments
@@ -166,7 +166,7 @@ pattern, and asks for `--env` with a name that it matches, such as
 `--env pr-1`:
 
 ```text
-taito: secret "token" is stored in Google Secret Manager, which local inherits from the base settings like pr-* does; give it a file entry under environments.local.secrets, or set its store there, or pass --env with a name that pr-* matches to read it
+taito-go: secret "token" is stored in Google Secret Manager, which local inherits from the base settings like pr-* does; give it a file entry under environments.local.secrets, or set its store there, or pass --env with a name that pr-* matches to read it
 ```
 
 This error is not a usage error; it exits with status 1, like the other

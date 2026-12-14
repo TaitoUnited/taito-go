@@ -28,11 +28,11 @@ You start the containers, open a database shell and deploy with the same
 commands in every project. `taito.yaml` tells Taito what they act on.
 
 ```sh title="A day in a Taito project"
-taito compose start --detach                  # run the project locally
-taito database connect --env dev app          # open psql on the dev database
-taito deploy --env dev --image-tag 1.4.2 app  # deploy the app to dev
-taito kubernetes status --env dev             # check the workloads
-taito open --env dev app                      # open the app in the browser
+taito-go compose start --detach                  # run the project locally
+taito-go database connect --env dev app          # open psql on the dev database
+taito-go deploy --env dev --image-tag 1.4.2 app  # deploy the app to dev
+taito-go kubernetes status --env dev             # check the workloads
+taito-go open --env dev app                      # open the app in the browser
 ```
 
 <Figure caption="You run a command, Taito reads taito.yaml and the selected environment, plans the tool commands, and runs the tools. With --plan it stops after planning.">
@@ -44,13 +44,13 @@ taito open --env dev app                      # open the app in the browser
 Add `--plan` to a command, and Taito prints the tool commands without running
 them. Nothing is hidden: these are the commands you would type yourself.
 
-<Terminal sample="plan" title="taito compose start --plan --detach" />
+<Terminal sample="plan" title="taito-go compose start --plan --detach" />
 
-`taito doctor` checks the configuration of a project and the tools that it
+`taito-go doctor` checks the configuration of a project and the tools that it
 needs, so a new team member knows what is missing before the first command
 fails.
 
-<Terminal sample="doctor" title="taito doctor" />
+<Terminal sample="doctor" title="taito-go doctor" />
 
 ## How it works
 
@@ -75,8 +75,8 @@ fails.
 
 ## Who it is for
 
-- **Developers** who move between projects and want `taito compose start`,
-  `taito database connect app` and `taito deploy --env dev app` to work the
+- **Developers** who move between projects and want `taito-go compose start`,
+  `taito-go database connect app` and `taito-go deploy --env dev app` to work the
   same way in each of them.
 - **DevOps teams and agencies** that run many projects on shared
   infrastructure and want one, reviewable description of every environment.

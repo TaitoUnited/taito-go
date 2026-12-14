@@ -10,7 +10,7 @@ import ToolModes from '@components/diagrams/ToolModes.astro';
 
 Taito runs other programs to do its work: `docker compose`, `psql`, `kubectl`,
 `helm`, `terraform`, `gcloud` and so on. By default it runs them in a
-container of a tools image, so that you need only Docker and `taito`.
+container of a tools image, so that you need only Docker and `taito-go`.
 
 A tools image gives everyone in a project the same tools in the same
 versions, and nobody has to install them. You can also run the tools from
@@ -22,10 +22,10 @@ In container mode, a command such as this one runs `terraform` in a container
 of the tools image:
 
 ```sh
-taito terraform module plan --env dev infra
+taito-go terraform module plan --env dev infra
 ```
 
-`taito doctor` shows where the tools of your project run:
+`taito-go doctor` shows where the tools of your project run:
 
 ```text
 Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
@@ -33,14 +33,14 @@ Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.
 
 ## Where each kind of command runs its tools
 
-| Command kind                                   | Where the tools run                                               | Configured by                                          |
-| ---------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| Commands in `taito --help`, in container mode  | In a container of the tools image, with `docker run`              | `tools.image`, `TAITO_TOOLS`, `~/.taito/settings.yaml` |
-| The same commands in host mode                 | On your computer, from `PATH`                                     | `TAITO_TOOLS`, `~/.taito/settings.yaml`                |
-| Tasks with an `image`                          | In a container of that image, with `docker run`                   | `tasks.NAME.image`                                     |
-| Taito CLI 1.x commands (`taito --legacy-help`) | In the Taito CLI tools image, `ghcr.io/taitounited/taito-cli:cli` | `legacy` or `taito-config.sh`                          |
+| Command kind                                      | Where the tools run                                               | Configured by                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
+| Commands in `taito-go --help`, in container mode  | In a container of the tools image, with `docker run`              | `tools.image`, `TAITO_TOOLS`, `~/.taito/settings.yaml` |
+| The same commands in host mode                    | On your computer, from `PATH`                                     | `TAITO_TOOLS`, `~/.taito/settings.yaml`                |
+| Tasks with an `image`                             | In a container of that image, with `docker run`                   | `tasks.NAME.image`                                     |
+| Taito CLI 1.x commands (`taito-go --legacy-help`) | In the Taito CLI tools image, `ghcr.io/taitounited/taito-cli:cli` | `legacy` or `taito-config.sh`                          |
 
-The commands in `taito --help` run their tools in the tools image. Each
+The commands in `taito-go --help` run their tools in the tools image. Each
 developer can choose host mode instead, and Taito uses it when Docker is not
 installed. See [Choose where the tools run](#choose-where-the-tools-run).
 
@@ -50,7 +50,7 @@ installed. See [Choose where the tools run](#choose-where-the-tools-run).
 
 ## Container mode
 
-In container mode, `taito` still runs on your computer, but runs each tool in
+In container mode, `taito-go` still runs on your computer, but runs each tool in
 a container of a tools image instead of from `PATH`. Because only the tools
 run in the container, `--plan` prints the tool commands as they are, and they
 use your terminal and your sign-ins.
@@ -63,14 +63,14 @@ it when Docker does not have it yet. Taito says so and shows the output of
 `docker pull`:
 
 ```text
-taito: Pulling the tools image ghcr.io/taitounited/taito-tools:gcp-1.0.0, which is not on this computer.
+taito-go: Pulling the tools image ghcr.io/taitounited/taito-tools:gcp-1.0.0, which is not on this computer.
 ```
 
 When the pull fails, the command stops before its first tool, with an error
 that names the image:
 
 ```text
-taito: tools image "example/tools:1" is not available: <reason>; set TAITO_TOOLS_IMAGE or tools.image to another image, or TAITO_TOOLS=host to use the tools on PATH
+taito-go: tools image "example/tools:1" is not available: <reason>; set TAITO_TOOLS_IMAGE or tools.image to another image, or TAITO_TOOLS=host to use the tools on PATH
 ```
 
 The tool containers themselves run with `docker run --pull never`, so
@@ -89,18 +89,18 @@ tools:
 The `taito-tools` image comes in five variants, so that you download only the
 cloud CLIs that your project uses:
 
-| Variant | Tools                                                                                                                | Download |
-| ------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
-| `base`  | `taito`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` | 160 MB   |
-| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                               | 270 MB   |
-| `aws`   | `base`, `aws`                                                                                                        | 214 MB   |
-| `azure` | `base`, `az`, `kubelogin`                                                                                            | 234 MB   |
-| `all`   | Everything above                                                                                                     | 397 MB   |
+| Variant | Tools                                                                                                                   | Download |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- | -------- |
+| `base`  | `taito-go`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` | 160 MB   |
+| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                                  | 270 MB   |
+| `aws`   | `base`, `aws`                                                                                                           | 214 MB   |
+| `azure` | `base`, `az`, `kubelogin`                                                                                               | 234 MB   |
+| `all`   | Everything above                                                                                                        | 397 MB   |
 
 The download sizes are those of `linux/arm64`; unpacked, the variants take
 from 0.7 GB (`base`) to 2.2 GB (`all`). The variants share their layers: with
 `gcp` on your computer, `all` downloads only the AWS and Azure layers, and a
-new Taito version downloads only the layer of `taito` itself when the tools
+new Taito version downloads only the layer of `taito-go` itself when the tools
 have not changed.
 
 Taito chooses one variant for the whole project, from the clouds that its
@@ -123,7 +123,7 @@ tools:
   variant: all
 ```
 
-`--plan`, `taito config explain` and `taito doctor` show the variant and why
+`--plan`, `taito-go config explain` and `taito-go doctor` show the variant and why
 Taito chose it:
 
 ```text
@@ -188,7 +188,7 @@ tool does not get stays out of its container: `psql` gets no kubeconfig.
 `kubelogin` run in the image.
 
 Docker and Docker Compose, Git, `ssh`, tasks and the commands that you pass
-to `taito` run on your computer as before. `ssh` of an
+to `taito-go` run on your computer as before. `ssh` of an
 [SSH tunnel](/guides/databases/tls-and-proxies/#choose-a-proxy-provider) uses
 your own keys, agent and SSH config, and a database client in the image
 reaches the tunnel like any other local port.
@@ -198,14 +198,14 @@ reaches the tunnel like any other local port.
 A tool container uses the network of your computer where Docker lets it, so
 that tools work as they do from `PATH`. For example, `psql` reaches a database
 that Docker Compose publishes at `127.0.0.1`, and the ports of
-`taito kubernetes forward` and `taito database proxy` are ports of your
+`taito-go kubernetes forward` and `taito-go database proxy` are ports of your
 computer.
 
 That is the case on Linux, with OrbStack, and with Docker Desktop once you
 enable host networking in **Settings > Resources > Network**.
 
 Taito checks this once for each Docker endpoint, by connecting from a
-container to a port that it listens on, and `taito doctor` shows the result:
+container to a port that it listens on, and `taito-go doctor` shows the result:
 
 ```text
 Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
@@ -220,8 +220,8 @@ has a loopback address of its own, so Taito bridges the two:
   becomes `host.docker.internal`, the name of your computer in a container.
   What runs elsewhere keeps its host: the command after `--` of `kubectl`, and
   the SQL of `psql -c` and `mysql -e`.
-- **Forwarded ports are published.** The ports of `taito kubernetes forward`
-  and `taito database proxy` are published on your computer, and the tool
+- **Forwarded ports are published.** The ports of `taito-go kubernetes forward`
+  and `taito-go database proxy` are published on your computer, and the tool
   listens on every address of its container (`Forwarding from 0.0.0.0:8080`).
 
 What a tool reads from a file is not changed. A kubeconfig of a local cluster
@@ -234,7 +234,7 @@ or the name of a Docker network, such as the one of a Compose project.
 
 A file or directory outside the project that a command names is mounted too.
 This covers a path in an argument, such as the target of
-`taito database dump`, and a path in a tool setting, such as `KUBECONFIG` or
+`taito-go database dump`, and a path in a tool setting, such as `KUBECONFIG` or
 `GOOGLE_APPLICATION_CREDENTIALS`.
 
 Paths in system directories such as `/etc` and `/usr` are those of the image.
@@ -253,7 +253,7 @@ run in (`Tools image`). `TAITO_TOOLS_RUN_OPTIONS` adds options to
 
 ## Tools on your computer
 
-In host mode, `taito` starts the tools directly, as child processes in the
+In host mode, `taito-go` starts the tools directly, as child processes in the
 current terminal. Taito passes your terminal, environment, credentials and
 kubeconfig through unchanged.
 
@@ -333,23 +333,23 @@ To use another image, such as one with your organization's extra tools, set
 `taito_image` in `~/.taito/taito-config.sh` or in the project configuration.
 The `--amd64` and `--arm64` launcher options choose the image platform.
 
-When `taito` itself runs inside a Taito CLI image, as in CI/CD, it runs the
+When `taito-go` itself runs inside a Taito CLI image, as in CI/CD, it runs the
 Taito CLI 1.x commands directly instead of starting another container.
 
 CI/CD pipelines use the smaller `ci` images, such as `ci`, `ci-deploy`,
 `ci-gcp`, `ci-aws`, `ci-azure`, `ci-do`, `ci-openshift` and `ci-all`. See
 [How CI pipelines call Taito](/guides/ci-cd/overview/).
 
-## Check the tools with taito doctor
+## Check the tools with taito-go doctor
 
-`taito doctor` inspects the project and reports which tools it needs and
+`taito-go doctor` inspects the project and reports which tools it needs and
 where they are, without running them. In container mode it checks that
 Docker has the tools image, and which of the tools the image has, with one
 container:
 
 ```bash
-taito doctor
-taito doctor --env prod
+taito-go doctor
+taito-go doctor --env prod
 ```
 
 ```text
@@ -400,7 +400,7 @@ A tool that the image lacks shows `not in the tools image`. In
 `--output json`, each tool of the image has the image in `image`.
 
 <Aside>
-  `taito doctor` checks that the tools exist, not that you are signed in. A
+  `taito-go doctor` checks that the tools exist, not that you are signed in. A
   command that fails with an authentication error needs the provider's own
   sign-in, such as `gcloud auth login` or `aws sso login`.
 </Aside>
@@ -457,8 +457,8 @@ A version is a prefix: `"1.15"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and
 `"4"` accepts every 4.x version. Quote the versions, so that YAML does not
 read them as numbers.
 
-`taito doctor` lists these tools with the required version, and
-`taito doctor --strict` runs each tool and fails when its version differs:
+`taito-go doctor` lists these tools with the required version, and
+`taito-go doctor --strict` runs each tool and fails when its version differs:
 
 ```text
 │ ✗ │ terraform │ /opt/homebrew/bin/terraform │ Terraform v1.16.0 │ the project requires version 1.15 │
@@ -472,18 +472,18 @@ be listed.
 
 - **[Providers and plugins](/concepts/providers-and-plugins/):** each provider
   section of `taito.yaml` adds its tools to the list.
-- **[Environments](/concepts/environments/):** `taito doctor --env NAME`
+- **[Environments](/concepts/environments/):** `taito-go doctor --env NAME`
   checks the tools of one environment, which can differ from the base.
 - **[Command-line basics](/start/command-line-basics/):** commands not in
-  `taito --help` go to the compatibility runtime and its container.
+  `taito-go --help` go to the compatibility runtime and its container.
 
 ## Next steps
 
-- [Installation](/start/installation/): install `taito`, and in host mode the
+- [Installation](/start/installation/): install `taito-go`, and in host mode the
   tools, with your package manager.
 - [Project tasks](/extend/tasks/): run a task in a container of its own image.
 - [Troubleshooting](/guides/troubleshooting/): fix missing tools and runtime
   errors.
-- [`taito doctor`](/reference/cli/doctor/),
+- [`taito-go doctor`](/reference/cli/doctor/),
   [`tools`](/reference/config/tools/) and
   [`tasks`](/reference/config/tasks/): the reference.

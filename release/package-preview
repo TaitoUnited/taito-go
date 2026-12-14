@@ -20,7 +20,7 @@ trap 'rm -rf -- "${scratch}"' EXIT
 mkdir "${scratch}/source" "${scratch}/binaries" "${scratch}/artifacts"
 revision=$(git -C "${repo}" rev-parse HEAD)
 
-git -C "${repo}" archive "${revision}" -- cmd/taito internal pkg changelog.go go.mod go.sum legacy bin/taito release/activate-preview release/build-runtime release/go-version support/bash/complete support/zsh-completion/_taito LICENSE CHANGELOG.md |
+git -C "${repo}" archive "${revision}" -- cmd/taito internal pkg changelog.go go.mod go.sum legacy release/activate-preview release/build-runtime release/go-version support/bash/complete support/zsh-completion/_taito-go LICENSE CHANGELOG.md |
   tar -xf - -C "${scratch}/source"
 
 cd "${scratch}/source"
@@ -36,7 +36,6 @@ for platform in "${platforms[@]}"; do
   cp LICENSE CHANGELOG.md "${bundle}/"
   cp internal/secret/generate/WORDLIST-LICENSE "${bundle}/"
   cp release/activate-preview "${bundle}/activate-preview"
-  cp bin/taito "${bundle}/bin/taito"
   cp "${scratch}/binaries/${platform}" "${bundle}/bin/taito-go"
   cp "${scratch}/binaries/linux_amd64" "${bundle}/bin/taito-go-linux-amd64"
   cp "${scratch}/binaries/linux_arm64" "${bundle}/bin/taito-go-linux-arm64"

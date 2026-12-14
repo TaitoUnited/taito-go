@@ -30,9 +30,9 @@ Commands are grouped by what they act on, such as `compose`, `database`,
 `secret` and `deploy`, and they are the same in every project:
 
 ```sh
-taito compose start --detach     # start the local containers
-taito database connect app       # open psql on the app database
-taito deploy --env dev app       # run the app deployment workflow in dev
+taito-go compose start --detach     # start the local containers
+taito-go database connect app       # open psql on the app database
+taito-go deploy --env dev app       # run the app deployment workflow in dev
 ```
 
 A multi-step task is one command. For example, the `database` commands start
@@ -76,7 +76,7 @@ Add `--plan` to a command that supports it, and Taito prints the tool commands
 that it would run, and runs nothing:
 
 ```sh
-taito compose start --plan
+taito-go compose start --plan
 ```
 
 ### No lock-in

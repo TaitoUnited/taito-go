@@ -45,7 +45,7 @@ Every page is an `.mdx` file under [`src/content/docs/`](src/content/docs/). The
 | `tutorial/`         | Tutorial                      | The course, `NN-name.mdx`                                     |
 | `contributing/`     | Contributing                  | Architecture, development setup, testing, docs, releases      |
 
-`reference/cli/`, `reference/config/` and the JSON Schemas in `public/schema/` are generated from the Go command tree and the `taito.yaml` types by the hidden `taito docs reference` and `taito docs schema` commands. Run `make docs` in the repository root to regenerate them, and fix wording in the Go code instead of editing them. They appear in the sidebar through `autogenerate`, and oxfmt skips them (see `ignorePatterns` in `.oxfmtrc.json`). A Go test, `TestReferenceIsCurrent`, fails when the committed files are stale.
+`reference/cli/`, `reference/config/` and the JSON Schemas in `public/schema/` are generated from the Go command tree and the `taito.yaml` types by the hidden `taito-go docs reference` and `taito-go docs schema` commands. Run `make docs` in the repository root to regenerate them, and fix wording in the Go code instead of editing them. They appear in the sidebar through `autogenerate`, and oxfmt skips them (see `ignorePatterns` in `.oxfmtrc.json`). A Go test, `TestReferenceIsCurrent`, fails when the committed files are stale.
 
 The full contributor guide, with the style guide, is the [Writing documentation](src/content/docs/contributing/writing-documentation.mdx) page.
 
@@ -56,7 +56,7 @@ Front matter:
 ```yaml
 ---
 title: Connect and proxy
-description: Open a database shell or a local proxy to a local or remote database with taito database connect and proxy.
+description: Open a database shell or a local proxy to a local or remote database with taito-go database connect and proxy.
 ---
 ```
 
@@ -66,7 +66,7 @@ description: Open a database shell or a local proxy to a local or remote databas
 
 Writing:
 
-- Document the Go version: the command is `taito`, configuration is `taito.yaml`, and commands use flags (`taito database connect app --env dev`), not Taito CLI 1.x addresses (`db connect:dev`).
+- Document the Go version: the command is `taito-go` (it becomes `taito` when Taito CLI 1.x is retired, and only text about 1.x says `taito`), configuration is `taito.yaml`, and commands use flags (`taito-go database connect app --env dev`), not Taito CLI 1.x addresses (`db connect:dev`).
 - Link to other pages with root-relative links without the base, such as `[Write taito.yaml](/guides/configure/write-taito-yaml/)`. `src/plugins/remark-base-links.mjs` adds the base, and the build fails on a broken link or anchor. Page-relative links are not checked, so avoid them (only the landing page uses them, for its hero and cards).
 - Use Starlight components (`Steps`, `Tabs`, `Aside`, `CardGrid`) from `@astrojs/starlight/components`, and `sh` or `yaml` code blocks with a `title` for file contents.
 - Explain a concept once, on its concept page, and link to it.

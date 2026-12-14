@@ -71,17 +71,17 @@ func (app *App) databaseCommand() *cobra.Command {
 			"the client asks for. Options after -- go to the client, such as -c for a statement of psql.\n\n"+
 			"Like the other database commands, connect starts the cloudSQL, kubernetes or ssh proxy of the\n"+
 			"database when its local port is closed, and stops the proxy afterwards. It starts none when the\n"+
-			"port is open, such as with 'taito database proxy' running in another terminal, which saves the\n"+
+			"port is open, such as with '"+rootName+" database proxy' running in another terminal, which saves the\n"+
 			"start-up time of each command.\n\n"+databaseEnvHelp,
 			action("connect TARGET [-- CLIENT OPTION ...]", "Open an interactive SQL client on a database", databaseConnectArgs, examples(
 				"# Connect to the local database",
-				"taito database connect database",
+				rootName+" database connect database",
 				"# Connect to the dev database; its proxy starts and stops with the client",
-				"taito database connect --env dev database",
+				rootName+" database connect --env dev database",
 				"# Connect as the viewer of roles, with its password setting",
-				"taito database connect --env dev --user shop_viewer database",
+				rootName+" database connect --env dev --user shop_viewer database",
 				"# Run one statement with psql and exit",
-				"taito database connect --env dev database -- -c 'SELECT count(*) FROM orders'",
+				rootName+" database connect --env dev database -- -c 'SELECT count(*) FROM orders'",
 			), func(flags *pflag.FlagSet) {
 				flags.StringVar(&user, "user", "", "connect as this database user instead of the user of the database")
 			})),
@@ -89,16 +89,16 @@ func (app *App) databaseCommand() *cobra.Command {
 			"start time and how long the current query has run, from pg_stat_activity. For MySQL it shows the\n"+
 			"ID, user, client host, command, state and seconds in that state, from the process list; a user\n"+
 			"without the PROCESS privilege sees only its own sessions. It changes nothing; to end the\n"+
-			"sessions, use 'taito database kill'.",
+			"sessions, use '"+rootName+" database kill'.",
 			action("status TARGET", "List the sessions of a database", cobra.ExactArgs(1), examples(
-				"taito database status --env dev database",
+				rootName+" database status --env dev database",
 			))),
 		described("Dump writes the contents of a database as SQL to FILE, with pg_dump for PostgreSQL and mysqldump\n"+
 			"for MySQL. An existing FILE is replaced only when the dump succeeds. Load the dump with\n"+
-			"'taito database import'.",
+			"'"+rootName+" database import'.",
 			action("dump TARGET FILE", "Write a database to an SQL file", cobra.ExactArgs(2), examples(
 				"# Write the dev database as SQL to dev.sql",
-				"taito database dump --env dev database dev.sql",
+				rootName+" database dump --env dev database dev.sql",
 			))),
 		described("Import runs the SQL statements of FILE in a database with psql or mysql, and stops at the first\n"+
 			"statement that fails. The statements before it stay applied, unless --single-transaction rolls\n"+
@@ -106,21 +106,21 @@ func (app *App) databaseCommand() *cobra.Command {
 			"--yes is given; without a terminal, --yes is required.",
 			action("import TARGET FILE", "Run an SQL file in a database", cobra.ExactArgs(2), examples(
 				"# Load a dump into the local database",
-				"taito database import database dev.sql",
+				rootName+" database import database dev.sql",
 				"# Show the client command without running it",
-				"taito database import --env dev --plan database dev.sql",
+				rootName+" database import --env dev --plan database dev.sql",
 				"# Roll back every statement if one fails (PostgreSQL)",
-				"taito database import --env dev --single-transaction database fix.sql",
+				rootName+" database import --env dev --single-transaction database fix.sql",
 			), func(flags *pflag.FlagSet) {
 				flags.BoolVar(&singleTransaction, "single-transaction", false,
 					"run the file in one transaction, so that an error leaves the database unchanged (PostgreSQL)")
 			}, confirmFlag)),
 		described("Restore restores an archive that 'pg_dump --format=custom' wrote into a PostgreSQL database, with\n"+
 			"pg_restore. Outside the local environment, it asks for confirmation unless --yes is given; without\n"+
-			"a terminal, --yes is required. For SQL dumps, use 'taito database import'.",
+			"a terminal, --yes is required. For SQL dumps, use '"+rootName+" database import'.",
 			action("restore TARGET FILE", "Restore a PostgreSQL archive into a database", cobra.ExactArgs(2), examples(
 				"# Restore an archive made with pg_dump --format=custom",
-				"taito database restore --env dev database backup.dump",
+				rootName+" database restore --env dev database backup.dump",
 			), confirmFlag)),
 		described("Create creates the database of a target on its server: with psql for PostgreSQL, connecting to\n"+
 			"the maintenanceDatabase of the target, and with mysql for MySQL. For PostgreSQL it connects as the\n"+
@@ -135,32 +135,32 @@ func (app *App) databaseCommand() *cobra.Command {
 			"before creates the database and grants the privileges. Drop, recreate and kill then connect as\n"+
 			"the manager for PostgreSQL, and as masterUser for MySQL. "+confirmHelp,
 			app.databaseLifecycleCommand("create TARGET", "Create a database", examples(
-				"taito database create --env dev database",
+				rootName+" database create --env dev database",
 				"# Show the command without running it",
-				"taito database create --env dev --plan database",
+				rootName+" database create --env dev --plan database",
 			))),
 		described("Drop drops the database of a target: with psql for PostgreSQL, connecting to the\n"+
 			"maintenanceDatabase of the target and ending the sessions of the database first, and with mysql\n"+
 			"for MySQL. The data is lost. "+confirmHelp,
 			app.databaseLifecycleCommand("drop TARGET", "Drop a database", examples(
-				"taito database drop --env dev database",
+				rootName+" database drop --env dev database",
 				"# Skip the confirmation, such as in scripts",
-				"taito database drop --env dev --yes database",
+				rootName+" database drop --env dev --yes database",
 			))),
 		described("Recreate drops a database and creates it again empty: for PostgreSQL it first ends the sessions\n"+
 			"of the database. The data is lost. Run the migrations again afterwards with\n"+
-			"'taito database migrate deploy'. "+confirmHelp,
+			"'"+rootName+" database migrate deploy'. "+confirmHelp,
 			app.databaseLifecycleCommand("recreate TARGET", "Replace a database with an empty one", examples(
 				"# Start over with an empty local database",
-				"taito database recreate database",
-				"taito database recreate --env dev --yes database",
+				rootName+" database recreate database",
+				rootName+" database recreate --env dev --yes database",
 			))),
 		described("Kill ends every session of a database except its own, such as before a drop or after a client\n"+
 			"has hung. For PostgreSQL it runs pg_terminate_backend for each session. MySQL has no statement for\n"+
 			"the sessions of one database, so kill lists them from the process list and runs KILL CONNECTION\n"+
 			"for each; ending the sessions of other users takes the CONNECTION_ADMIN privilege. "+confirmHelp,
 			app.databaseLifecycleCommand("kill TARGET", "End the sessions of a database", examples(
-				"taito database kill --env dev database",
+				rootName+" database kill --env dev database",
 			))),
 		described("Users creates the users of a database that has managed users, those of roles with a passwordEnv\n"+
 			"or passwordSecret, or gives existing ones their passwords, and grants them their privileges on the\n"+
@@ -169,9 +169,9 @@ func (app *App) databaseCommand() *cobra.Command {
 			"functions that exist, and those that the manager creates later. It drops no users. "+confirmHelp,
 			app.databaseLifecycleCommand("users TARGET", "Create or update the users of a database", examples(
 				"# Give the users the passwords of their secrets after a rotation",
-				"taito database users --env dev database",
+				rootName+" database users --env dev database",
 				"# Show the commands without running them",
-				"taito database users --env dev --plan database",
+				rootName+" database users --env dev --plan database",
 			))),
 		app.migrateCommand(),
 		app.databaseProxyCommand(),
@@ -363,7 +363,7 @@ func proxyPlan(db project.Database) string {
 	case !onThisComputer(host):
 		return fmt.Sprintf("none: host %s is not this computer, so %s does not start", host, kind)
 	case os.Getenv(database.ProxyActive) == "true":
-		return "none: a proxy of taito forwards the database already"
+		return "none: a proxy of Taito forwards the database already"
 	}
 
 	address := net.JoinHostPort(host, strconv.Itoa(port))
@@ -414,32 +414,32 @@ func (app *App) migrateCommand() *cobra.Command {
 			"database.",
 			action("add TARGET [SQITCH OPTION ...]", "Add a migration", examples(
 				"# Add deploy, revert and verify scripts for a change called users",
-				"taito database migrate add database users -n 'Add users table'",
+				rootName+" database migrate add database users -n 'Add users table'",
 			))),
 		described("Deploy applies the changes of the Sqitch plan that the database does not have yet, with sqitch\n"+
 			"deploy. Use --to to stop at a change.",
 			action("deploy TARGET [SQITCH OPTION ...]", "Apply the pending migrations", examples(
-				"taito database migrate deploy database",
-				"# Put taito options before TARGET; the rest goes to sqitch",
-				"taito database migrate deploy --env dev database --to users",
+				rootName+" database migrate deploy database",
+				"# Put "+rootName+" options before TARGET; the rest goes to sqitch",
+				rootName+" database migrate deploy --env dev database --to users",
 				"# Show the sqitch command without running it",
-				"taito database migrate deploy --env dev --plan database",
+				rootName+" database migrate deploy --env dev --plan database",
 			))),
 		described("Revert reverts deployed changes with sqitch revert: all of them, or those after the change that\n"+
 			"--to names. Sqitch asks for confirmation unless -y is given.",
 			action("revert TARGET [SQITCH OPTION ...]", "Revert migrations", examples(
 				"# Revert the latest change",
-				"taito database migrate revert --env dev database --to @HEAD^ -y",
+				rootName+" database migrate revert --env dev database --to @HEAD^ -y",
 			))),
 		described("Rebase reverts changes and deploys them again with sqitch rebase, such as after editing a change\n"+
 			"that only your local database has.",
 			action("rebase TARGET [SQITCH OPTION ...]", "Revert and redeploy migrations", examples(
 				"# Revert and redeploy the latest change",
-				"taito database migrate rebase database --onto @HEAD^ -y",
+				rootName+" database migrate rebase database --onto @HEAD^ -y",
 			))),
 		described("Log prints the deployment history of a database with sqitch log. It changes nothing.",
 			action("log TARGET [SQITCH OPTION ...]", "Show the migration history of a database", examples(
-				"taito database migrate log --env dev database",
+				rootName+" database migrate log --env dev database",
 			))),
 	)
 }
@@ -498,7 +498,7 @@ func (app *App) databaseProxyCommand() *cobra.Command {
 		long: "Proxy forwards a remote database to a port of 127.0.0.1 so that clients, GUI tools and scripts can\n" +
 			"reach it: with the Cloud SQL Auth Proxy for a cloudSQL proxy, with kubectl port-forward for a\n" +
 			"kubernetes proxy, and with an SSH tunnel (ssh -L) for an ssh proxy. It runs in the foreground until\n" +
-			"Ctrl-C. The taito database commands start the proxy themselves when it is not running, so use this\n" +
+			"Ctrl-C. The " + rootName + " database commands start the proxy themselves when it is not running, so use this\n" +
 			"command for other clients, or to keep one proxy open for many commands.\n\n" +
 			"An SSH tunnel prints the connection details once its port accepts connections. ssh runs on this\n" +
 			"computer with your keys, agent and SSH config, also in container mode, and never asks for a\n" +
@@ -511,11 +511,11 @@ func (app *App) databaseProxyCommand() *cobra.Command {
 			"command, because the proxy finds its pod when it runs.\n\n" + databaseEnvHelp,
 		example: examples(
 			"# Forward the dev database to its configured port until Ctrl-C",
-			"taito database proxy --env dev database",
+			rootName+" database proxy --env dev database",
 			"# Use local port 6000 instead",
-			"taito database proxy --env dev database 6000",
+			rootName+" database proxy --env dev database 6000",
 			"# Run a command while the proxy is up",
-			"taito database proxy --env dev database -- npm run db:seed",
+			rootName+" database proxy --env dev database -- npm run db:seed",
 		),
 		plan: true,
 		json: true,
@@ -710,11 +710,11 @@ func (app *App) secretCommands() []*cobra.Command {
 				"reading the secret.\n\n" + secretEnvHelp,
 			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
-				"taito secret read --env dev registry-token",
+				rootName+" secret read --env dev registry-token",
 				"# Write the value to a new file that only you can read",
-				"taito secret read --env dev --file tmp/service-account.json service-account",
+				rootName+" secret read --env dev --file tmp/service-account.json service-account",
 				"# Show the provider command without reading the secret",
-				"taito secret read --env dev --plan registry-token",
+				rootName+" secret read --env dev --plan registry-token",
 			),
 			flags: func(flags *pflag.FlagSet) {
 				flags.StringVar(&readFile, "file", "", "write the value to a file that only you can read, instead of stdout")
@@ -734,13 +734,13 @@ func (app *App) secretCommands() []*cobra.Command {
 				"value is stored exactly as read, including a trailing newline, so pipe it with printf rather than\n" +
 				"echo. Write does not ask for confirmation. --plan prints the provider command that updates the\n" +
 				"secret, which gets the value on stdin, without reading the value or changing the secret. To store\n" +
-				"a random value, use 'taito secret generate'.\n\n" + secretEnvHelp,
+				"a random value, use '" + rootName + " secret generate'.\n\n" + secretEnvHelp,
 			args: cobra.ExactArgs(1), targets: secretTargets, plan: true,
 			example: examples(
-				"printf '%s' \"$TOKEN\" | taito secret write --env dev registry-token",
-				"taito secret write --env dev --file service-account.json service-account",
+				"printf '%s' \"$TOKEN\" | "+rootName+" secret write --env dev registry-token",
+				rootName+" secret write --env dev --file service-account.json service-account",
 				"# Create the secret in its store when it is missing",
-				"printf '%s' \"$TOKEN\" | taito secret write --env dev --create registry-token",
+				"printf '%s' \"$TOKEN\" | "+rootName+" secret write --env dev --create registry-token",
 			),
 			flags: func(flags *pflag.FlagSet) {
 				flags.StringVar(&writeFile, "file", "", "read the value from a file instead of stdin")
@@ -757,7 +757,7 @@ func (app *App) secretCommands() []*cobra.Command {
 				"tells how: a random string, words or UUID from a cryptographically secure source, or a value that\n" +
 				"you type twice, without echo, which needs a terminal. A secret without one gets a random string of\n" +
 				"40 characters; --type and --length override the setting for the secrets that you name. Generate\n" +
-				"creates a secret in its store when it is missing, like 'taito secret write --create'.\n\n" +
+				"creates a secret in its store when it is missing, like '" + rootName + " secret write --create'.\n\n" +
 				"A secret that has a value is left alone: with --all generate goes on with the others, and a secret\n" +
 				"that you name fails the command before anything is stored. --replace stores new values in their\n" +
 				"place, to rotate the secrets; then restart or redeploy what reads the old values. With --all,\n" +
@@ -769,15 +769,15 @@ func (app *App) secretCommands() []*cobra.Command {
 			args: cobra.ArbitraryArgs, targets: secretTargets, plan: true,
 			example: examples(
 				"# Give a new secret a random password of 40 characters",
-				"taito secret generate --env dev database-password",
+				rootName+" secret generate --env dev database-password",
 				"# Store a value for every secret of dev with a generate setting that has none",
-				"taito secret generate --env dev --all",
+				rootName+" secret generate --env dev --all",
 				"# Rotate two secrets",
-				"taito secret generate --env dev --replace session-key api-token",
+				rootName+" secret generate --env dev --replace session-key api-token",
 				"# A passphrase of 8 words",
-				"taito secret generate --env dev --type words --length 8 backup-passphrase",
+				rootName+" secret generate --env dev --type words --length 8 backup-passphrase",
 				"# List the secrets and their methods without storing anything",
-				"taito secret generate --env dev --all --plan",
+				rootName+" secret generate --env dev --all --plan",
 			),
 			flags: func(flags *pflag.FlagSet) {
 				flags.StringVar(&generating.kind, "type", "string", "the kind of value for the named secrets: string, words, uuid or manual")
@@ -802,11 +802,11 @@ func (app *App) secretCommands() []*cobra.Command {
 				"required. --plan lists the secrets and their stores without deleting anything.\n\n" + secretEnvHelp,
 			args: cobra.ArbitraryArgs, targets: secretTargets, plan: true,
 			example: examples(
-				"taito secret remove --env dev old-api-token",
+				rootName+" secret remove --env dev old-api-token",
 				"# Delete every secret of a pull request environment",
-				"taito secret remove --env pr-12 --all --yes",
+				rootName+" secret remove --env pr-12 --all --yes",
 				"# Show what would be deleted",
-				"taito secret remove --env dev --all --plan",
+				rootName+" secret remove --env dev --all --plan",
 			),
 			flags: func(flags *pflag.FlagSet) {
 				flags.BoolVar(&deleting.all, "all", false, "every secret of the environment that no other environment shares")

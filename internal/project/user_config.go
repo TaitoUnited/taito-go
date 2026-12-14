@@ -27,7 +27,7 @@ type LegacyUserConfig struct {
 
 // ReadLegacyUserConfig reads the literal assignments of the
 // taito-user-config.sh at path without running it, the way
-// 'taito config import' reads a taito-config.sh. A missing file reads as
+// 'taito-go config import' reads a taito-config.sh. A missing file reads as
 // none.
 func ReadLegacyUserConfig(path string) (LegacyUserConfig, error) {
 	data, err := os.ReadFile(path)

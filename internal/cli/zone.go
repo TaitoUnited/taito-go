@@ -59,7 +59,7 @@ func (app *App) zoneCommands() []*cobra.Command {
 				workflow := config.Deployments.Lifecycle[key]
 
 				if workflow == "" {
-					return fmt.Errorf("configure deployments.lifecycle.%s in %s, the workflow that 'taito zone %s' runs", key, config.Path, name)
+					return fmt.Errorf("configure deployments.lifecycle.%s in %s, the workflow that '"+rootName+" zone %s' runs", key, config.Path, name)
 				}
 
 				options.target = "zone " + config.Zone.Name
@@ -82,13 +82,13 @@ func (app *App) zoneCommands() []*cobra.Command {
 	doctor := app.command(spec{
 		use:   "doctor",
 		short: "Check the zone configuration and the tools it needs",
-		long: "Doctor checks the zone directory as 'taito doctor' checks a project: that taito.yaml loads in the\n" +
+		long: "Doctor checks the zone directory as '" + rootName + " doctor' checks a project: that taito.yaml loads in the\n" +
 			"environment zone, and where each tool that the zone needs is installed, such as terraform, helm\n" +
 			"or kubectl. It changes nothing. With --strict it also checks tool versions and exits with status 1\n" +
 			"on a problem.\n\n" + zoneHelp,
 		example: examples(
-			"taito zone doctor",
-			"taito zone doctor --strict",
+			rootName+" zone doctor",
+			rootName+" zone doctor --strict",
 		),
 		args: cobra.NoArgs,
 		json: true,
@@ -112,29 +112,29 @@ func (app *App) zoneCommands() []*cobra.Command {
 				"and Helm releases of the shared infrastructure: the cloud project or account, the cluster, the\n"+
 				"database servers and monitoring. Terraform itself asks before it changes anything unless the\n"+
 				"applyOptions of the module include -auto-approve.", false, examples(
-				"taito zone apply",
+				rootName+" zone apply",
 				"# Preview the changes without applying them",
-				"taito zone apply --dry-run",
+				rootName+" zone apply --dry-run",
 				"# Show the commands",
-				"taito zone apply --plan",
+				rootName+" zone apply --plan",
 			)),
 		action("destroy", "Remove the infrastructure of the zone",
 			"Destroy runs the workflow that deployments.lifecycle.destroy names, usually steps that uninstall\n"+
 				"the Helm releases and destroy the Terraform resources of the zone. The environments of the\n"+
 				"projects that run in the zone stop working.", true, examples(
-				"taito zone destroy",
-				"taito zone destroy --yes",
+				rootName+" zone destroy",
+				rootName+" zone destroy --yes",
 			)),
 		action("init", "Prepare the zone",
 			"Init runs the workflow that deployments.lifecycle.init names, for one-time setup that apply\n"+
 				"needs, such as a Terraform module that creates the state bucket of the zone.", false, examples(
-				"taito zone init",
+				rootName+" zone init",
 			)),
 		action("status", "Show the state of the zone",
 			"Status runs the workflow that deployments.lifecycle.info names, usually steps that change\n"+
 				"nothing, such as Terraform output and Helm status.\n\n"+workflowJSONHelp, false, examples(
-				"taito zone status",
-				"taito zone status --output json",
+				rootName+" zone status",
+				rootName+" zone status --output json",
 			)),
 		doctor,
 	}
@@ -217,6 +217,6 @@ func (app *App) legacyZone(root *cobra.Command, args []string) bool {
 // The action of the zone command is the environment action, or zone when
 // it is empty.
 func zoneDirectoryError(config project.Effective, zone, action string) error {
-	return fmt.Errorf("%s is a zone directory, which has no environments: run 'taito zone %s' instead",
+	return fmt.Errorf("%s is a zone directory, which has no environments: run '"+rootName+" zone %s' instead",
 		filepath.Dir(config.Path), cmp.Or(zone, action))
 }

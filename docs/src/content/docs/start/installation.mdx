@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install the taito command on macOS or Linux, set up shell completion, and upgrade or uninstall it.
+description: Install the taito-go command on macOS or Linux, set up shell completion, and upgrade or uninstall it.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
@@ -11,15 +11,21 @@ source checkout.
 
 Taito runs the tools that a project uses, such as `psql`, `kubectl` or `helm`,
 in a container of its tools image. You need to install only Docker and
-`taito`.
+`taito-go`.
 
-<Aside type="caution" title="Preview builds are named taito-go">
-  Until the Go version is released, its binary is named `taito-go`, so that it
-  can sit next to a Taito CLI 1.x `taito`. Help texts also say `taito-go`.
+<Aside type="note" title="The command is taito-go">
+  This version of Taito CLI is installed as `taito-go`, so that you can use it
+  next to Taito CLI 1.x, which stays `taito` (usually in `~/.taito-cli/bin`).
+  Each project uses one of them, and you can switch between projects freely. The
+  command becomes `taito` when Taito CLI 1.x is retired. See [Use both versions
+  side by side](/legacy/migrate/#use-both-versions-side-by-side).
 </Aside>
 
-The steps below add a `taito` link to the binary, and the rest of these docs
-use `taito`. If you keep Taito CLI 1.x as `taito`, type `taito-go` instead.
+If you work on no Taito CLI 1.x projects, you can add `alias taito=taito-go`
+to `~/.zshrc` or `~/.bashrc`. An alias works only in the commands that you
+type: scripts, `package.json` scripts, tasks and CI/CD still call `taito-go`.
+Leave the alias out while you still work on 1.x projects, because it hides
+the 1.x `taito` in your terminal.
 
 ## Before you start
 
@@ -76,19 +82,12 @@ run the ones installed on your computer instead, choose host mode. See
        Activated Taito Go VERSION at /home/me/.local/bin/taito-go
        ```
 
-    4. Link the bundle's `taito` launcher, which runs the same binary, so
-       that you can type `taito`:
-
-       ```sh
-       ln -sf "$release/bin/taito" ~/.local/bin/taito
-       ```
-
     </Steps>
 
     The archive contains the binary, the Linux binaries for the tools
     container, the compatibility runtime for Taito CLI 1.x commands, and the
-    shell completion files. Keep the extracted directory: the links point into
-    it.
+    shell completion files, and it puts no command named `taito` on your
+    `PATH`. Keep the extracted directory: the link points into it.
 
   </TabItem>
   <TabItem label="Source checkout">
@@ -109,10 +108,10 @@ run the ones installed on your computer instead, choose host mode. See
        `make build` writes `bin/taito-go`, and `bin/taito-go-linux`, which the
        tools container runs for Taito CLI 1.x commands.
 
-    2. Link the checkout's `taito` launcher, which runs `bin/taito-go`:
+    2. Link the binary into `~/.local/bin` as `taito-go`:
 
        ```sh
-       ln -sf ~/taito-go/bin/taito ~/.local/bin/taito
+       ln -sf ~/taito-go/bin/taito-go ~/.local/bin/taito-go
        ```
 
     </Steps>
@@ -129,17 +128,18 @@ run the ones installed on your computer instead, choose host mode. See
 Run these three commands:
 
 ```sh
-command -v taito
-taito version
-taito doctor
+command -v taito-go
+taito-go version
+taito-go doctor
 ```
 
-- **`command -v taito`** prints `~/.local/bin/taito` (expanded). If it prints
-  another path, such as a Taito CLI 1.x checkout, that `taito` comes first on
-  `PATH`: reorder `PATH` or use `taito-go`.
-- **`taito version`** prints the release version (`development` for a source
+- **`command -v taito-go`** prints `~/.local/bin/taito-go` (expanded). If it
+  prints another path, another `taito-go` comes first on `PATH`: remove it or
+  reorder `PATH`. `command -v taito` still prints your Taito CLI 1.x, if you
+  have it.
+- **`taito-go version`** prints the release version (`development` for a source
   build).
-- **`taito doctor`** shows where the tools run (`Tools`), lists the ones that
+- **`taito-go doctor`** shows where the tools run (`Tools`), lists the ones that
   Taito found and the ones that are missing, and shows the
   `Compatibility runtime` it found. Run it again inside a project to check the
   tools that the project needs.
@@ -170,11 +170,13 @@ or the checkout.
   </TabItem>
 </Tabs>
 
-Both complete `taito` and `taito-go`.
+Both complete `taito-go` only. The functions and the zsh file
+(`_taito-go`) have names of their own, so they can be loaded next to the
+completion of Taito CLI 1.x, which completes `taito`.
 
 ## Taito CLI 1.x commands and the Docker image
 
-The commands listed by `taito --help` run their tools in the `taito-tools`
+The commands listed by `taito-go --help` run their tools in the `taito-tools`
 image.
 
 Commands of Taito CLI 1.x, which projects with a `taito-config.sh` still use,
@@ -189,12 +191,11 @@ image. See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci).
 ## Upgrade
 
 Extract the new archive next to the old one and activate it. The `taito-go`
-link moves to the new release. Point the `taito` link at it too:
+link moves to the new release:
 
 ```sh
 release=~/.local/share/taito/taito-go_NEW_VERSION_darwin_arm64
 "$release/activate-preview" "$release" ~/.local/bin
-ln -sf "$release/bin/taito" ~/.local/bin/taito
 ```
 
 To roll back, run the same commands with the previous directory. Update the
@@ -202,10 +203,10 @@ completion path in your shell profile if it names a version.
 
 ## Uninstall
 
-Remove the links and the extracted releases:
+Remove the link and the extracted releases:
 
 ```sh
-rm ~/.local/bin/taito ~/.local/bin/taito-go
+rm ~/.local/bin/taito-go
 rm -rf ~/.local/share/taito
 ```
 
@@ -221,9 +222,9 @@ so remove it only if you no longer use either version.
 - **`Existing path is not a preview symlink`** `~/.local/bin/taito-go` is a
   regular file. Remove it, or activate into another directory.
 - **`find the compatibility runtime`** The binary runs outside its bundle or
-  checkout, for example after you copy it elsewhere. Run it through the links
+  checkout, for example after you copy it elsewhere. Run it through the link
   above, or set `TAITO_LEGACY_ROOT` to the extracted directory.
-- **`taito: command not found`** `~/.local/bin` is not on `PATH`. Add it, and
+- **`taito-go: command not found`** `~/.local/bin` is not on `PATH`. Add it, and
   open a new terminal.
 
 ## Next steps
@@ -233,5 +234,5 @@ so remove it only if you no longer use either version.
   and environments work.
 - [Containers and tools](/concepts/containers-and-tools/): where the tools
   run, and how to choose host mode.
-- [`taito doctor`](/reference/cli/doctor/) and
-  [`taito version`](/reference/cli/utilities/#taito-version): the reference.
+- [`taito-go doctor`](/reference/cli/doctor/) and
+  [`taito-go version`](/reference/cli/utilities/#taito-go-version): the reference.

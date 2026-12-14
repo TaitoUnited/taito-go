@@ -4,14 +4,14 @@ description: Run the local environment of a project with Docker Compose on your 
 ---
 
 With Docker Compose you can start, stop, inspect and clean up the containers
-of a project with the `taito compose` commands. Without `--env` they run the
+of a project with the `taito-go compose` commands. Without `--env` they run the
 local project on your computer. An environment that sets `compose.host` runs
-on that server instead, and `taito deploy` deploys it there; see
+on that server instead, and `taito-go deploy` deploys it there; see
 [Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
 With `--env` of any other environment the commands fail, also with `--plan`.
 
 The `compose` section of `taito.yaml` names the Compose files, the Compose
-project name and the service targets, and the `taito compose` commands run
+project name and the service targets, and the `taito-go compose` commands run
 `docker compose` with them.
 
 ## What works
@@ -30,13 +30,13 @@ project name and the service targets, and the `taito compose` commands run
 | CI/CD tools image             | `base`         | The CI service provides the Docker daemon; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
 | Zones                         | Not applicable | Compose runs on an existing Docker engine                                                         |
 
-**Go command** means a `taito` command of the Go version does it. **Provider
+**Go command** means a `taito-go` command of the Go version does it. **Provider
 tools** means you use Docker's own tool.
 
 ## Before you start
 
 - Install Docker with the Compose v2 plugin (`docker compose`).
-  `taito doctor` checks both.
+  `taito-go doctor` checks both.
 - Log in to the registries of private images with `docker login`, or with the
   cloud provider's credential helper.
 
@@ -81,7 +81,7 @@ if the published port differs from `port`.
 Without `--env` the commands read the base settings with the overrides of
 `environments.local`. A `compose` section under another environment has an
 effect only with `host`, which also takes `imageTagVariable`, `secrets` and
-`registry`; `taito config validate` warns about one without `host`. See
+`registry`; `taito-go config validate` warns about one without `host`. See
 [Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
 Compose and Kubernetes can describe the same targets: use Compose for
 `local`, and Kubernetes, Cloud Run or a Compose server for the remote
@@ -92,17 +92,17 @@ environments, with
 
 ```sh
 # Start everything in the background, then follow one service's logs
-taito compose start --detach
-taito compose logs web
+taito-go compose start --detach
+taito-go compose logs web
 
 # Run a command in a running container; Taito options go before the service
-taito compose exec --index 1 web npm test
+taito-go compose exec --index 1 web npm test
 
 # Connect to the database that Compose runs
-taito database connect app
+taito-go database connect app
 
 # Remove the containers, and with --volumes the data too
-taito compose down --volumes
+taito-go compose down --volumes
 ```
 
 `--index N` selects a replica, starting at zero. See
@@ -114,13 +114,13 @@ taito compose down --volumes
 
 Compose files often read variables, such as `${APP_PORT}`. Docker Compose
 takes them from your shell and from the `.env` file next to the first Compose
-file, and the `taito compose` commands pass your shell environment on. Set
+file, and the `taito-go compose` commands pass your shell environment on. Set
 the variables of a project in `.env`, or give them defaults in the Compose
 file with `${APP_PORT:-8080}`.
 
 A project with a `legacy` section, usually migrated from Taito CLI 1.x, gets
 the variables that 1.x gave Compose. Its Compose files read them, as in
-`./secrets/${taito_env}/${db_database_app_secret}`. Every `taito compose`
+`./secrets/${taito_env}/${db_database_app_secret}`. Every `taito-go compose`
 command gives Docker Compose:
 
 - **The settings of the environment:** `legacy.variables`, `taito_project`,
@@ -153,7 +153,7 @@ hold the local default password. `--plan --output json` names them under
 ## Store secrets
 
 Keep the secrets of your local environment in files of the project, with a
-`file` store under `secrets`. A file is local, so `taito secret` and the
+`file` store under `secrets`. A file is local, so `taito-go secret` and the
 databases and tasks that use the secret work without `--env`:
 
 ```yaml title="taito.yaml"
@@ -166,15 +166,15 @@ secrets:
 The Compose file reads the same file, for example as a Compose secret, or
 takes secrets from environment variables, as Compose itself supports. Keep
 the files out of Git with the line `/secrets/` in `.gitignore`;
-`taito config validate` warns when Git does not ignore one. See
+`taito-go config validate` warns when Git does not ignore one. See
 [Secret stores](/guides/secrets/secret-stores/).
 
 ## Use the 1.x plugins
 
 In Taito CLI 1.x projects, the `docker-compose` plugin implements the local
-environment commands, such as `taito start`, and keeps local secrets in `./secrets/ENV`, through the
+environment commands, such as `taito-go start`, and keeps local secrets in `./secrets/ENV`, through the
 compatibility runtime. These are the files that a `file` store names, so
-`taito config migrate` maps the local secrets to them. See the
+`taito-go config migrate` maps the local secrets to them. See the
 [plugin catalogue](/reference/plugin-catalogue/#docker-compose).
 
 ## Limits and troubleshooting
@@ -205,5 +205,5 @@ compatibility runtime. These are the files that a `file` store names, so
   rebuild services and remove volumes.
 - [Deploy to a server with Docker Compose](/guides/deploy/compose-server/):
   run an environment on a server.
-- [`taito compose`](/reference/cli/compose/) and
+- [`taito-go compose`](/reference/cli/compose/) and
   [`compose` in taito.yaml](/reference/config/compose/): the reference.

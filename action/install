@@ -8,7 +8,7 @@
 #
 #   INPUT_VERSION      "", "latest", or a version such as 2.0.0 or v2.0.0
 #   INPUT_TOOLS        "host" (default) or "container"
-#   INPUT_TOOLS_IMAGE  the tools image for "container"; "" lets taito choose
+#   INPUT_TOOLS_IMAGE  the tools image for "container"; "" lets taito-go choose
 #   INPUT_RELEASE_URL  "", or the base URL of the releases, for mirrors and
 #                      tests: https://, file:// or http:// on the loopback
 #                      address
@@ -227,14 +227,22 @@ tar -xzf "${download}/${asset}" -C "${install}" --no-same-owner
 rm -rf -- "${download}"
 bundle="${install}/${name}"
 
-# The bundle holds bin/taito (which runs bin/taito-go), the binaries, and
-# legacy/, the compatibility runtime that taito finds beside its binary.
-for file in bin/taito bin/taito-go legacy/src/taito; do
+# The bundle holds bin/taito-go, the Linux binaries for the tools container,
+# and legacy/, the compatibility runtime that taito-go finds beside its
+# binary.
+for file in bin/taito-go legacy/src/taito; do
   [[ -x ${bundle}/${file} ]] || fail "the release archive ${asset} has no ${file}"
 done
 
 bin="${bundle}/bin"
-"${bin}/taito" --version
+
+# bin goes on PATH, where taito is Taito CLI 1.x: the Go version is only
+# ever taito-go.
+for file in "${bin}"/*; do
+  [[ ${file##*/} == taito-go* ]] || fail "the release archive ${asset} has ${file#"${bundle}"/}, which would go on PATH; it should have only taito-go"
+done
+
+"${bin}/taito-go" --version
 trap - EXIT
 
 emit "${GITHUB_PATH:-}" "${bin}"
@@ -253,5 +261,5 @@ emit "${GITHUB_OUTPUT:-}" "version=${version}"
 emit "${GITHUB_OUTPUT:-}" "bin=${bin}"
 
 if [[ -z ${GITHUB_PATH:-} ]]; then
-  printf 'Installed %s\n' "${bin}/taito"
+  printf 'Installed %s\n' "${bin}/taito-go"
 fi

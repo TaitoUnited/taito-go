@@ -11,8 +11,8 @@ chapter you build a routine of daily checks and rehearse an incident.
 
 ## What you learn
 
-- Check the state of production with `taito kubernetes status` and
-  `taito helm history`.
+- Check the state of production with `taito-go kubernetes status` and
+  `taito-go helm history`.
 - Follow logs and investigate a pod without changing it.
 - Scale, restart and roll back the server.
 - Take a database backup and inspect database sessions.
@@ -39,7 +39,7 @@ command as it runs. Commands that destroy resources ask for confirmation.
 1. List the workloads and their pods:
 
    ```bash
-   taito kubernetes status --env prod
+   taito-go kubernetes status --env prod
    ```
 
    The command lists two ready server pods.
@@ -47,8 +47,8 @@ command as it runs. Commands that destroy resources ask for confirmation.
 2. See which release revision and image run:
 
    ```bash
-   taito helm history --env prod server
-   taito kubernetes show --env prod server
+   taito-go helm history --env prod server
+   taito-go kubernetes show --env prod server
    ```
 
    The history lists your releases with their revisions.
@@ -56,15 +56,15 @@ command as it runs. Commands that destroy resources ask for confirmation.
 3. Follow the logs of the first pod, and of the second:
 
    ```bash
-   taito kubernetes logs --env prod server
-   taito kubernetes logs --env prod server 1
+   taito-go kubernetes logs --env prod server
+   taito-go kubernetes logs --env prod server 1
    ```
 
 4. Check the database sessions. The command starts the proxy of the database
    and stops it afterwards:
 
    ```bash
-   taito database status --env prod database
+   taito-go database status --env prod database
    ```
 
 </Steps>
@@ -73,7 +73,7 @@ command as it runs. Commands that destroy resources ask for confirmation.
 
 Logs, metrics, error tracking and uptime checks usually live in the cloud
 console or a monitoring service. Add them as links, so that everyone finds
-them with `taito links --env prod`:
+them with `taito-go links --env prod`:
 
 ```yaml title="taito.yaml" {4-9}
 environments:
@@ -88,8 +88,8 @@ environments:
 ```
 
 ```bash
-taito links --env prod
-taito open --env prod logs
+taito-go links --env prod
+taito-go open --env prod logs
 ```
 
 ## Rehearse an incident
@@ -102,20 +102,20 @@ Practice in `dev` first. Suppose a release makes the API fail.
    adding `process.exit(1);` to the top of `server/index.mjs`, then build and
    deploy it as `1.0.2` the way you deploy to the environment.
 
-2. Notice the problem. With `wait: true`, `taito deploy` waits for the pods
+2. Notice the problem. With `wait: true`, `taito-go deploy` waits for the pods
    and fails when Helm's timeout, five minutes by default, runs out. Meanwhile
    the status shows a pod that keeps restarting:
 
    ```bash
-   taito kubernetes status --env dev
-   taito kubernetes logs --env dev server
+   taito-go kubernetes status --env dev
+   taito-go kubernetes logs --env dev server
    ```
 
 3. Restore service by rolling back to the previous revision:
 
    ```bash
-   taito helm history --env dev server
-   taito helm rollback --env dev server REVISION
+   taito-go helm history --env dev server
+   taito-go helm rollback --env dev server REVISION
    ```
 
    Replace `REVISION` with the last revision whose status is `superseded`
@@ -137,7 +137,7 @@ Practice in `dev` first. Suppose a release makes the API fail.
 Run three pods:
 
 ```bash
-taito kubernetes scale --env prod server 3
+taito-go kubernetes scale --env prod server 3
 ```
 
 With Helm 4, set `forceConflicts` on the release so that the next deployment
@@ -150,8 +150,8 @@ Replace one pod, for example after a secret changed, and wait until the
 rollout is complete:
 
 ```bash
-taito kubernetes restart --env prod server
-taito kubernetes wait --env prod server 5m
+taito-go kubernetes restart --env prod server
+taito-go kubernetes wait --env prod server 5m
 ```
 
 ## Back up the database
@@ -162,7 +162,7 @@ environment:
 
 ```bash
 mkdir -p tmp
-taito database dump --env prod database tmp/prod.sql
+taito-go database dump --env prod database tmp/prod.sql
 ```
 
 A production dump contains personal and confidential data. Keep it out of Git
@@ -174,8 +174,8 @@ it.
 - Rebuild and release regularly, so that base images such as
   `node:24-alpine` get their security updates.
 - Upgrade Taito CLI, Helm, Terraform and the cluster's add-ons, and run
-  `taito doctor --env prod` afterwards.
-- Review the project's `taito.yaml` with `taito config validate` after every
+  `taito-go doctor --env prod` afterwards.
+- Review the project's `taito.yaml` with `taito-go config validate` after every
   upgrade of Taito CLI.
 
 For more on running services in production,
@@ -184,17 +184,17 @@ For more on running services in production,
 ## Exercises
 
 You now have a routine for daily checks, the production dashboards one
-`taito open` away, and practice in recovering from a bad release. Try these
+`taito-go open` away, and practice in recovering from a bad release. Try these
 before you move on.
 
-1. Open a shell in a production pod with `taito kubernetes shell --env prod server`,
+1. Open a shell in a production pod with `taito-go kubernetes shell --env prod server`,
    check the process list with `ps`, and leave without changing anything.
-2. Use `taito kubernetes forward --env prod server 9081:8080` to call a
+2. Use `taito-go kubernetes forward --env prod server 9081:8080` to call a
    single pod directly, bypassing the ingress.
 3. Add a link to the uptime check or the dashboards of your monitoring
    service, and one to the production database console.
 4. Write a short runbook for the practice incident in the project's
-   `README.md`, and print it with `taito readme`.
+   `README.md`, and print it with `taito-go readme`.
 
 ## Next steps
 
@@ -205,6 +205,6 @@ before you move on.
   changing a deployment.
 - [Troubleshooting](/guides/troubleshooting/): what to check when a command
   or a deployment fails.
-- [`taito kubernetes`](/reference/cli/kubernetes/),
-  [`taito deploy`](/reference/cli/deploy/) (also `helm`) and
-  [`taito links`](/reference/cli/links/): the reference.
+- [`taito-go kubernetes`](/reference/cli/kubernetes/),
+  [`taito-go deploy`](/reference/cli/deploy/) (also `helm`) and
+  [`taito-go links`](/reference/cli/links/): the reference.

@@ -101,7 +101,7 @@
             "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
             "type": "string"
           },
-          "description": "Maps target names to Cloud Run service names. `taito cloud-run status` and `restart` without a target use every service.",
+          "description": "Maps target names to Cloud Run service names. `taito-go cloud-run status` and `restart` without a target use every service.",
           "propertyNames": {
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
           },
@@ -165,7 +165,7 @@
               "type": "null"
             }
           ],
-          "description": "Maps target names to Cloud Run service names. `taito cloud-run status` and `restart` without a target use every service."
+          "description": "Maps target names to Cloud Run service names. `taito-go cloud-run status` and `restart` without a target use every service."
         }
       },
       "type": "object"
@@ -270,12 +270,12 @@
           "type": "array"
         },
         "host": {
-          "description": "The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer.",
+          "description": "The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito-go compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer.",
           "pattern": "(?:^ssh://\\S+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
         "imageTagVariable": {
-          "description": "The variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`.",
+          "description": "The variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`.",
           "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -286,7 +286,7 @@
         },
         "registry": {
           "$ref": "#/$defs/ComposeRegistry",
-          "description": "Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito deploy` and of the `taito compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`."
+          "description": "Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito-go deploy` and of the `taito-go compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`."
         },
         "secrets": {
           "$ref": "#/$defs/ComposeSecrets",
@@ -335,7 +335,7 @@
               "type": "null"
             }
           ],
-          "description": "The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer."
+          "description": "The Docker engine of a server that the environment runs on, as `ssh://[USER@]HOST[:PORT]`. The `taito-go compose` commands and the `compose` steps of workflows of the environment run Docker Compose on this computer against that engine, over SSH with your own `ssh`, keys and `~/.ssh/config`. It overrides `DOCKER_HOST` and the Docker context. Set it under `environments.ENV.compose` only: `local` and the base settings, which `local` runs, always use the Docker engine of this computer."
         },
         "imageTagVariable": {
           "anyOf": [
@@ -347,7 +347,7 @@
               "type": "null"
             }
           ],
-          "description": "The variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`."
+          "description": "The variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`."
         },
         "projectName": {
           "anyOf": [
@@ -370,7 +370,7 @@
               "type": "null"
             }
           ],
-          "description": "Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito deploy` and of the `taito compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`."
+          "description": "Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito-go deploy` and of the `taito-go compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`."
         },
         "secrets": {
           "anyOf": [
@@ -581,7 +581,7 @@
           "type": "string"
         },
         "maintenanceDatabase": {
-          "description": "The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it.",
+          "description": "The PostgreSQL database that `taito-go database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it.",
           "type": "string"
         },
         "masterPasswordEnv": {
@@ -598,25 +598,25 @@
           "type": "string"
         },
         "masterUser": {
-          "description": "The administrator of the database server. `taito database create` creates the users of `roles` as this user, and otherwise as the user of the database commands.",
+          "description": "The administrator of the database server. `taito-go database create` creates the users of `roles` as this user, and otherwise as the user of the database commands.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
         "migrationsDirectory": {
-          "description": "The Sqitch project of the `taito database migrate` commands, relative to the project root.",
+          "description": "The Sqitch project of the `taito-go database migrate` commands, relative to the project root.",
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
         "mysqlTLS": {
           "$ref": "#/$defs/DatabaseTLS",
-          "description": "Configures TLS for the MySQL clients of the `taito database` commands."
+          "description": "Configures TLS for the MySQL clients of the `taito-go database` commands."
         },
         "name": {
           "description": "The name of the database on the server.",
           "type": "string"
         },
         "passwordEnv": {
-          "description": "Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito database create` as the manager, uses the password setting of that user's role in `roles`, or without one leaves the password out, and the client asks for it.",
+          "description": "Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito-go database create` as the manager, uses the password setting of that user's role in `roles`, or without one leaves the password out, and the client asks for it.",
           "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -632,11 +632,11 @@
         },
         "postgresTLS": {
           "$ref": "#/$defs/PostgresTLS",
-          "description": "Configures TLS for the PostgreSQL clients of the `taito database` commands."
+          "description": "Configures TLS for the PostgreSQL clients of the `taito-go database` commands."
         },
         "proxy": {
           "$ref": "#/$defs/DatabaseProxy",
-          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito-go database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
         },
         "realHost": {
           "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
@@ -651,14 +651,14 @@
         },
         "roles": {
           "$ref": "#/$defs/DatabaseRoles",
-          "description": "The users of the database. `taito database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
+          "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
         },
         "ssl": {
           "$ref": "#/$defs/DatabaseSSL",
           "description": "Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands."
         },
         "user": {
-          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`.",
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -737,7 +737,7 @@
               "type": "null"
             }
           ],
-          "description": "The PostgreSQL database that `taito database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it."
+          "description": "The PostgreSQL database that `taito-go database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it."
         },
         "masterPasswordEnv": {
           "anyOf": [
@@ -783,7 +783,7 @@
               "type": "null"
             }
           ],
-          "description": "The administrator of the database server. `taito database create` creates the users of `roles` as this user, and otherwise as the user of the database commands."
+          "description": "The administrator of the database server. `taito-go database create` creates the users of `roles` as this user, and otherwise as the user of the database commands."
         },
         "migrationsDirectory": {
           "anyOf": [
@@ -795,7 +795,7 @@
               "type": "null"
             }
           ],
-          "description": "The Sqitch project of the `taito database migrate` commands, relative to the project root."
+          "description": "The Sqitch project of the `taito-go database migrate` commands, relative to the project root."
         },
         "mysqlTLS": {
           "anyOf": [
@@ -806,7 +806,7 @@
               "type": "null"
             }
           ],
-          "description": "Configures TLS for the MySQL clients of the `taito database` commands."
+          "description": "Configures TLS for the MySQL clients of the `taito-go database` commands."
         },
         "name": {
           "anyOf": [
@@ -829,7 +829,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito database create` as the manager, uses the password setting of that user's role in `roles`, or without one leaves the password out, and the client asks for it."
+          "description": "Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito-go database create` as the manager, uses the password setting of that user's role in `roles`, or without one leaves the password out, and the client asks for it."
         },
         "passwordSecret": {
           "anyOf": [
@@ -864,7 +864,7 @@
               "type": "null"
             }
           ],
-          "description": "Configures TLS for the PostgreSQL clients of the `taito database` commands."
+          "description": "Configures TLS for the PostgreSQL clients of the `taito-go database` commands."
         },
         "proxy": {
           "anyOf": [
@@ -875,7 +875,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells how to reach a database that clients cannot reach directly. `taito database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
+          "description": "Tells how to reach a database that clients cannot reach directly. `taito-go database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
         },
         "realHost": {
           "anyOf": [
@@ -911,7 +911,7 @@
               "type": "null"
             }
           ],
-          "description": "The users of the database. `taito database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
+          "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
         },
         "ssl": {
           "anyOf": [
@@ -934,7 +934,7 @@
               "type": "null"
             }
           ],
-          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`."
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`."
         },
         "userSuffix": {
           "anyOf": [
@@ -965,7 +965,7 @@
         },
         "local": {
           "$ref": "#/$defs/LocalProxy",
-          "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address."
+          "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito-go database proxy` prints that address."
         },
         "ssh": {
           "$ref": "#/$defs/SSHProxy",
@@ -1009,7 +1009,7 @@
               "type": "null"
             }
           ],
-          "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito database proxy` prints that address."
+          "description": "Marks a database that this computer already publishes on a local port, such as one that Docker Compose publishes. The Go database commands connect to `127.0.0.1` and its port, and `taito-go database proxy` prints that address."
         },
         "ssh": {
           "anyOf": [
@@ -1030,7 +1030,7 @@
       "description": "DatabaseRole is a database user.",
       "properties": {
         "connectPasswordEnv": {
-          "description": "Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito database connect --user` too; `taito database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`.",
+          "description": "Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`.",
           "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -1039,12 +1039,12 @@
           "type": "string"
         },
         "passwordEnv": {
-          "description": "Names the environment variable that holds the password that `taito database create` gives the user.",
+          "description": "Names the environment variable that holds the password that `taito-go database create` gives the user.",
           "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
         "passwordSecret": {
-          "description": "Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`.",
+          "description": "Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`.",
           "type": "string"
         },
         "secret": {
@@ -1079,7 +1079,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito database connect --user` too; `taito database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`."
+          "description": "Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`."
         },
         "connectPasswordSecret": {
           "anyOf": [
@@ -1102,7 +1102,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the environment variable that holds the password that `taito database create` gives the user."
+          "description": "Names the environment variable that holds the password that `taito-go database create` gives the user."
         },
         "passwordSecret": {
           "anyOf": [
@@ -1113,7 +1113,7 @@
               "type": "null"
             }
           ],
-          "description": "Names a secret of `secrets` that holds the password that `taito database create` gives the user. It cannot be combined with `passwordEnv`."
+          "description": "Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`."
         },
         "secret": {
           "anyOf": [
@@ -1168,7 +1168,7 @@
         },
         "manager": {
           "$ref": "#/$defs/DatabaseRole",
-          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`. Without either, `user` takes precedence, and the commands connect as the manager with the password of `connectPasswordEnv` or `connectPasswordSecret`, or the client asks for it. In `local`, a manager without any password setting gives way to the user of the other commands, with its password, as a local database usually has only the user it was created with."
+          "description": "Owns the database and its schema, and runs migrations. `taito-go database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`. Without either, `user` takes precedence, and the commands connect as the manager with the password of `connectPasswordEnv` or `connectPasswordSecret`, or the client asks for it. In `local`, a manager without any password setting gives way to the user of the other commands, with its password, as a local database usually has only the user it was created with."
         },
         "viewer": {
           "$ref": "#/$defs/DatabaseRole",
@@ -1212,7 +1212,7 @@
               "type": "null"
             }
           ],
-          "description": "Owns the database and its schema, and runs migrations. `taito database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`. Without either, `user` takes precedence, and the commands connect as the manager with the password of `connectPasswordEnv` or `connectPasswordSecret`, or the client asks for it. In `local`, a manager without any password setting gives way to the user of the other commands, with its password, as a local database usually has only the user it was created with."
+          "description": "Owns the database and its schema, and runs migrations. `taito-go database create`, `drop`, `recreate` and `kill` connect to a PostgreSQL database as the manager. When `passwordEnv` or `passwordSecret` is set, `create` also creates the manager and the other users with a password setting, and the manager takes precedence over `user`. Without either, `user` takes precedence, and the commands connect as the manager with the password of `connectPasswordEnv` or `connectPasswordSecret`, or the client asks for it. In `local`, a manager without any password setting gives way to the user of the other commands, with its password, as a local database usually has only the user it was created with."
         },
         "viewer": {
           "anyOf": [
@@ -1434,7 +1434,7 @@
     },
     "Deployments": {
       "additionalProperties": false,
-      "description": "Deployments configures what `taito deploy` and the `taito environment` commands run.",
+      "description": "Deployments configures what `taito-go deploy` and the `taito-go environment` commands run.",
       "properties": {
         "helm": {
           "additionalProperties": {
@@ -1450,7 +1450,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Maps the `taito environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run.",
+          "description": "Maps the `taito-go environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run.",
           "propertyNames": {
             "enum": [
               "apply",
@@ -1480,7 +1480,7 @@
             "minItems": 1,
             "type": "array"
           },
-          "description": "Ordered lists of steps that `taito deploy` and the `taito environment` commands run, by name. A workflow stops at the first step that fails.",
+          "description": "Ordered lists of steps that `taito-go deploy` and the `taito-go environment` commands run, by name. A workflow stops at the first step that fails.",
           "propertyNames": {
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
           },
@@ -1491,7 +1491,7 @@
     },
     "DeploymentsOverlay": {
       "additionalProperties": false,
-      "description": "Deployments configures what `taito deploy` and the `taito environment` commands run.",
+      "description": "Deployments configures what `taito-go deploy` and the `taito-go environment` commands run.",
       "properties": {
         "helm": {
           "anyOf": [
@@ -1545,7 +1545,7 @@
               "type": "null"
             }
           ],
-          "description": "Maps the `taito environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run."
+          "description": "Maps the `taito-go environment` commands (`apply`, `destroy`, `init`, `output` and `info`) to the workflows they run."
         },
         "terraform": {
           "anyOf": [
@@ -1597,7 +1597,7 @@
               "type": "null"
             }
           ],
-          "description": "Ordered lists of steps that `taito deploy` and the `taito environment` commands run, by name. A workflow stops at the first step that fails."
+          "description": "Ordered lists of steps that `taito-go deploy` and the `taito-go environment` commands run, by name. A workflow stops at the first step that fails."
         }
       },
       "type": "object"
@@ -1615,7 +1615,7 @@
               "type": "null"
             }
           ],
-          "description": "Selects the Google Cloud Run services of the `taito cloud-run` commands."
+          "description": "Selects the Google Cloud Run services of the `taito-go cloud-run` commands."
         },
         "compose": {
           "anyOf": [
@@ -1626,7 +1626,7 @@
               "type": "null"
             }
           ],
-          "description": "Configures the Docker Compose project of the `taito compose` commands."
+          "description": "Configures the Docker Compose project of the `taito-go compose` commands."
         },
         "databases": {
           "anyOf": [
@@ -1650,7 +1650,7 @@
               "type": "null"
             }
           ],
-          "description": "Configures the databases of the project by target name, as the `taito database` commands address them."
+          "description": "Configures the databases of the project by target name, as the `taito-go database` commands address them."
         },
         "deployments": {
           "anyOf": [
@@ -1690,7 +1690,7 @@
               "type": "null"
             }
           ],
-          "description": "Configures the container images that `taito image bake` builds and `taito image promote` copies, by target name."
+          "description": "Configures the container images that `taito-go image bake` builds and `taito-go image promote` copies, by target name."
         },
         "kubernetes": {
           "anyOf": [
@@ -1701,7 +1701,7 @@
               "type": "null"
             }
           ],
-          "description": "Selects the cluster, namespace and workloads of the `taito kubernetes` commands, Helm releases and Kubernetes secrets."
+          "description": "Selects the cluster, namespace and workloads of the `taito-go kubernetes` commands, Helm releases and Kubernetes secrets."
         },
         "legacy": {
           "anyOf": [
@@ -1736,7 +1736,7 @@
               "type": "null"
             }
           ],
-          "description": "URLs of the project, such as the application, admin pages and dashboards, that `taito links` lists and `taito open` opens, by name."
+          "description": "URLs of the project, such as the application, admin pages and dashboards, that `taito-go links` lists and `taito-go open` opens, by name."
         },
         "plugins": {
           "additionalProperties": {
@@ -1801,7 +1801,7 @@
               "type": "null"
             }
           ],
-          "description": "Project commands, such as linting or loading test data, that `taito task run` runs, by name."
+          "description": "Project commands, such as linting or loading test data, that `taito-go task run` runs, by name."
         },
         "tools": {
           "anyOf": [
@@ -1812,7 +1812,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells which versions of the tools the project needs, for `taito doctor` to check."
+          "description": "Tells which versions of the tools the project needs, for `taito-go doctor` to check."
         }
       },
       "type": "object"
@@ -1834,7 +1834,7 @@
     },
     "FileSecret": {
       "additionalProperties": false,
-      "description": "FileSecret is a file that holds the value of a secret, exactly as stored: `taito secret write` adds no newline.",
+      "description": "FileSecret is a file that holds the value of a secret, exactly as stored: `taito-go secret write` adds no newline.",
       "properties": {
         "path": {
           "description": "The file, relative to the project root, such as `secrets/local/shop-local-api-key.secret`. It must stay inside the project. Taito creates the file with mode 0600, and its directory with mode 0700.",
@@ -1849,7 +1849,7 @@
     },
     "FileSecretOverlay": {
       "additionalProperties": false,
-      "description": "FileSecret is a file that holds the value of a secret, exactly as stored: `taito secret write` adds no newline.",
+      "description": "FileSecret is a file that holds the value of a secret, exactly as stored: `taito-go secret write` adds no newline.",
       "properties": {
         "path": {
           "anyOf": [
@@ -1920,7 +1920,7 @@
     },
     "HelmRelease": {
       "additionalProperties": false,
-      "description": "HelmRelease is a Helm release that workflows and the `taito helm` commands manage, in the namespace of the `kubernetes` section.",
+      "description": "HelmRelease is a Helm release that workflows and the `taito-go helm` commands manage, in the namespace of the `kubernetes` section.",
       "properties": {
         "chart": {
           "description": "The chart directory, relative to the project root.",
@@ -1928,11 +1928,11 @@
           "type": "string"
         },
         "forceConflicts": {
-          "description": "Lets the chart take over fields that another tool owns, such as `replicas` after `taito kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option.",
+          "description": "Lets the chart take over fields that another tool owns, such as `replicas` after `taito-go kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option.",
           "type": "boolean"
         },
         "imageTagValue": {
-          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito deploy` and the `taito environment` commands.",
+          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands.",
           "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9_-]*(\\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -1971,7 +1971,7 @@
     },
     "HelmReleaseOverlay": {
       "additionalProperties": false,
-      "description": "HelmRelease is a Helm release that workflows and the `taito helm` commands manage, in the namespace of the `kubernetes` section.",
+      "description": "HelmRelease is a Helm release that workflows and the `taito-go helm` commands manage, in the namespace of the `kubernetes` section.",
       "properties": {
         "chart": {
           "anyOf": [
@@ -1994,7 +1994,7 @@
               "type": "null"
             }
           ],
-          "description": "Lets the chart take over fields that another tool owns, such as `replicas` after `taito kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option."
+          "description": "Lets the chart take over fields that another tool owns, such as `replicas` after `taito-go kubernetes scale`, with `helm upgrade --force-conflicts`. Without it Helm 4 fails on such a field. It also overrides what an autoscaler or another controller has set on those fields. Helm 3 does not have the option."
         },
         "imageTagValue": {
           "anyOf": [
@@ -2006,7 +2006,7 @@
               "type": "null"
             }
           ],
-          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito deploy` and the `taito environment` commands."
+          "description": "The dot-separated chart value, such as `image.tag`, that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands."
         },
         "install": {
           "anyOf": [
@@ -2074,7 +2074,7 @@
     },
     "Image": {
       "additionalProperties": false,
-      "description": "Image is a container image that `taito image bake` builds with Docker Bake and `taito image promote` copies to a release reference. Set `bakeFile`, `promote` or both.",
+      "description": "Image is a container image that `taito-go image bake` builds with Docker Bake and `taito-go image promote` copies to a release reference. Set `bakeFile`, `promote` or both.",
       "properties": {
         "bakeFile": {
           "description": "The Docker Bake file, relative to the project root.",
@@ -2092,7 +2092,7 @@
           "type": "string"
         },
         "imageTagVariable": {
-          "description": "The variable of the Bake file that gets the `--image-tag` of `taito image bake`, such as `TAG`. Docker Bake sets a variable from the environment variable of the same name only when the file declares it, so the Bake file must declare it, as in `variable \"TAG\" {}`.",
+          "description": "The variable of the Bake file that gets the `--image-tag` of `taito-go image bake`, such as `TAG`. Docker Bake sets a variable from the environment variable of the same name only when the file declares it, so the Bake file must declare it, as in `variable \"TAG\" {}`.",
           "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -2105,7 +2105,7 @@
     },
     "ImageOverlay": {
       "additionalProperties": false,
-      "description": "Image is a container image that `taito image bake` builds with Docker Bake and `taito image promote` copies to a release reference. Set `bakeFile`, `promote` or both.",
+      "description": "Image is a container image that `taito-go image bake` builds with Docker Bake and `taito-go image promote` copies to a release reference. Set `bakeFile`, `promote` or both.",
       "properties": {
         "bakeFile": {
           "anyOf": [
@@ -2153,7 +2153,7 @@
               "type": "null"
             }
           ],
-          "description": "The variable of the Bake file that gets the `--image-tag` of `taito image bake`, such as `TAG`. Docker Bake sets a variable from the environment variable of the same name only when the file declares it, so the Bake file must declare it, as in `variable \"TAG\" {}`."
+          "description": "The variable of the Bake file that gets the `--image-tag` of `taito-go image bake`, such as `TAG`. Docker Bake sets a variable from the environment variable of the same name only when the file declares it, so the Bake file must declare it, as in `variable \"TAG\" {}`."
         },
         "promote": {
           "anyOf": [
@@ -2236,14 +2236,14 @@
           "type": "string"
         },
         "selector": {
-          "description": "A label selector that `taito kubernetes status` lists, and that is added to the selector of every target.",
+          "description": "A label selector that `taito-go kubernetes status` lists, and that is added to the selector of every target.",
           "type": "string"
         },
         "targets": {
           "additionalProperties": {
             "$ref": "#/$defs/KubernetesTarget"
           },
-          "description": "The workloads that the `taito kubernetes` commands address, by target name.",
+          "description": "The workloads that the `taito-go kubernetes` commands address, by target name.",
           "propertyNames": {
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
           },
@@ -2293,7 +2293,7 @@
               "type": "null"
             }
           ],
-          "description": "A label selector that `taito kubernetes status` lists, and that is added to the selector of every target."
+          "description": "A label selector that `taito-go kubernetes status` lists, and that is added to the selector of every target."
         },
         "targets": {
           "anyOf": [
@@ -2317,7 +2317,7 @@
               "type": "null"
             }
           ],
-          "description": "The workloads that the `taito kubernetes` commands address, by target name."
+          "description": "The workloads that the `taito-go kubernetes` commands address, by target name."
         }
       },
       "type": "object"
@@ -2430,7 +2430,7 @@
     },
     "KubernetesTarget": {
       "additionalProperties": false,
-      "description": "KubernetesTarget is a workload that the `taito kubernetes` commands address.",
+      "description": "KubernetesTarget is a workload that the `taito-go kubernetes` commands address.",
       "properties": {
         "container": {
           "description": "The container of the pod that commands run in.",
@@ -2438,7 +2438,7 @@
           "type": "string"
         },
         "controller": {
-          "description": "The controller of the pods, which `taito kubernetes show`, `edit`, `scale` and `wait` address.",
+          "description": "The controller of the pods, which `taito-go kubernetes show`, `edit`, `scale` and `wait` address.",
           "pattern": "(?:^(deployment|statefulset|daemonset)/[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -2454,7 +2454,7 @@
     },
     "KubernetesTargetOverlay": {
       "additionalProperties": false,
-      "description": "KubernetesTarget is a workload that the `taito kubernetes` commands address.",
+      "description": "KubernetesTarget is a workload that the `taito-go kubernetes` commands address.",
       "properties": {
         "container": {
           "anyOf": [
@@ -2478,7 +2478,7 @@
               "type": "null"
             }
           ],
-          "description": "The controller of the pods, which `taito kubernetes show`, `edit`, `scale` and `wait` address."
+          "description": "The controller of the pods, which `taito-go kubernetes show`, `edit`, `scale` and `wait` address."
         },
         "selector": {
           "anyOf": [
@@ -2616,14 +2616,14 @@
     },
     "Link": {
       "additionalProperties": false,
-      "description": "Link is a URL of the project that `taito links` lists and `taito open` opens.",
+      "description": "Link is a URL of the project that `taito-go links` lists and `taito-go open` opens.",
       "properties": {
         "description": {
-          "description": "Shown next to the URL by `taito links`.",
+          "description": "Shown next to the URL by `taito-go links`.",
           "type": "string"
         },
         "envSuffix": {
-          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito open` needs `--env` with an environment other than local, which has no URL for the link.",
+          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link.",
           "enum": [
             "optional",
             "required"
@@ -2655,7 +2655,7 @@
     },
     "LinkOverlay": {
       "additionalProperties": false,
-      "description": "Link is a URL of the project that `taito links` lists and `taito open` opens.",
+      "description": "Link is a URL of the project that `taito-go links` lists and `taito-go open` opens.",
       "properties": {
         "description": {
           "anyOf": [
@@ -2666,7 +2666,7 @@
               "type": "null"
             }
           ],
-          "description": "Shown next to the URL by `taito links`."
+          "description": "Shown next to the URL by `taito-go links`."
         },
         "envSuffix": {
           "anyOf": [
@@ -2681,7 +2681,7 @@
               "type": "null"
             }
           ],
-          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito open` needs `--env` with an environment other than local, which has no URL for the link."
+          "description": "How the help and completion of the Taito CLI 1.x compatibility runtime list the link: `optional` as `NAME[:ENV]`, `required` as `NAME:ENV` (not for local), and without it as `NAME`. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link."
         },
         "label": {
           "anyOf": [
@@ -2873,7 +2873,7 @@
           "type": "string"
         },
         "mode": {
-          "description": "The PostgreSQL sslmode, which taito passes as PGSSLMODE.",
+          "description": "The PostgreSQL sslmode, which Taito passes as PGSSLMODE.",
           "enum": [
             "disable",
             "allow",
@@ -2947,7 +2947,7 @@
               "type": "null"
             }
           ],
-          "description": "The PostgreSQL sslmode, which taito passes as PGSSLMODE."
+          "description": "The PostgreSQL sslmode, which Taito passes as PGSSLMODE."
         }
       },
       "type": "object"
@@ -3007,7 +3007,7 @@
     },
     "Secret": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored, and how `taito secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
+      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
         "aws": {
           "$ref": "#/$defs/AWSSecret",
@@ -3019,7 +3019,7 @@
         },
         "generate": {
           "$ref": "#/$defs/SecretGenerate",
-          "description": "Tells how `taito secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters, and `--all` leaves the secret out."
+          "description": "Tells how `taito-go secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters, and `--all` leaves the secret out."
         },
         "google": {
           "$ref": "#/$defs/GoogleSecret",
@@ -3038,7 +3038,7 @@
     },
     "SecretGenerate": {
       "additionalProperties": false,
-      "description": "SecretGenerate tells how `taito secret generate` makes the value of a secret.",
+      "description": "SecretGenerate tells how `taito-go secret generate` makes the value of a secret.",
       "properties": {
         "length": {
           "description": "The number of characters of a string, from 1 to 4096, the number of words, from 1 to 256, or the shortest value that you may type for manual. A UUID takes none.",
@@ -3064,7 +3064,7 @@
     },
     "SecretGenerateOverlay": {
       "additionalProperties": false,
-      "description": "SecretGenerate tells how `taito secret generate` makes the value of a secret.",
+      "description": "SecretGenerate tells how `taito-go secret generate` makes the value of a secret.",
       "properties": {
         "length": {
           "anyOf": [
@@ -3101,7 +3101,7 @@
     },
     "SecretOverlay": {
       "additionalProperties": false,
-      "description": "Secret tells where the value of a secret is stored, and how `taito secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
+      "description": "Secret tells where the value of a secret is stored, and how `taito-go secret generate` makes a new one. Set exactly one provider. Google, Kubernetes and AWS are remote stores, which a command reaches only when `--env` is given; `file` is local.",
       "properties": {
         "aws": {
           "anyOf": [
@@ -3134,7 +3134,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells how `taito secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters, and `--all` leaves the secret out."
+          "description": "Tells how `taito-go secret generate` makes a value: a random string, words or UUID, or a value that you type. Without it the command makes a random string of 40 characters, and `--all` leaves the secret out."
         },
         "google": {
           "anyOf": [
@@ -3174,10 +3174,10 @@
     },
     "Task": {
       "additionalProperties": false,
-      "description": "Task is a project command that `taito task run` runs.",
+      "description": "Task is a project command that `taito-go task run` runs.",
       "properties": {
         "command": {
-          "description": "The executable and its arguments, as a list. Arguments given to `taito task run` are appended.",
+          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended.",
           "items": {
             "type": "string"
           },
@@ -3185,7 +3185,7 @@
           "type": "array"
         },
         "description": {
-          "description": "Shown by `taito task list`.",
+          "description": "Shown by `taito-go task list`.",
           "type": "string"
         },
         "image": {
@@ -3207,7 +3207,7 @@
             "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
             "type": "string"
           },
-          "description": "Maps environment variables of the task to names of secrets, whose values taito reads from their store when the task runs.",
+          "description": "Maps environment variables of the task to names of secrets, whose values Taito reads from their store when the task runs.",
           "propertyNames": {
             "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
           },
@@ -3225,7 +3225,7 @@
     },
     "TaskOverlay": {
       "additionalProperties": false,
-      "description": "Task is a project command that `taito task run` runs.",
+      "description": "Task is a project command that `taito-go task run` runs.",
       "properties": {
         "command": {
           "anyOf": [
@@ -3240,7 +3240,7 @@
               "type": "null"
             }
           ],
-          "description": "The executable and its arguments, as a list. Arguments given to `taito task run` are appended."
+          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended."
         },
         "description": {
           "anyOf": [
@@ -3251,7 +3251,7 @@
               "type": "null"
             }
           ],
-          "description": "Shown by `taito task list`."
+          "description": "Shown by `taito-go task list`."
         },
         "image": {
           "anyOf": [
@@ -3304,7 +3304,7 @@
               "type": "null"
             }
           ],
-          "description": "Maps environment variables of the task to names of secrets, whose values taito reads from their store when the task runs."
+          "description": "Maps environment variables of the task to names of secrets, whose values Taito reads from their store when the task runs."
         },
         "workingDirectory": {
           "anyOf": [
@@ -3322,7 +3322,7 @@
     },
     "TerraformModule": {
       "additionalProperties": false,
-      "description": "TerraformModule is a Terraform root module that workflows and `taito terraform module plan` and `apply` run.",
+      "description": "TerraformModule is a Terraform root module that workflows and `taito-go terraform module plan` and `apply` run.",
       "properties": {
         "applyOptions": {
           "description": "Extra options of terraform apply.",
@@ -3352,7 +3352,7 @@
           "type": "string"
         },
         "imageTagVariable": {
-          "description": "The Terraform variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands.",
+          "description": "The Terraform variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands.",
           "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
@@ -3387,7 +3387,7 @@
     },
     "TerraformModuleOverlay": {
       "additionalProperties": false,
-      "description": "TerraformModule is a Terraform root module that workflows and `taito terraform module plan` and `apply` run.",
+      "description": "TerraformModule is a Terraform root module that workflows and `taito-go terraform module plan` and `apply` run.",
       "properties": {
         "applyOptions": {
           "anyOf": [
@@ -3454,7 +3454,7 @@
               "type": "null"
             }
           ],
-          "description": "The Terraform variable that gets the `--image-tag` of `taito deploy` and the `taito environment` commands."
+          "description": "The Terraform variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands."
         },
         "importState": {
           "anyOf": [
@@ -3512,15 +3512,15 @@
     },
     "Tools": {
       "additionalProperties": false,
-      "description": "Tools tells which versions of the programs that taito runs the project needs.",
+      "description": "Tools tells which versions of the programs that Taito runs the project needs.",
       "properties": {
         "image": {
-          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-2.0.0`: `variant` below, or the one that taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is.",
+          "description": "The tools image that Taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-2.0.0`: `variant` below, or the one that Taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is.",
           "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
           "type": "string"
         },
         "variant": {
-          "description": "The variant of the `taito-tools` image: `base` (no cloud CLI), `gcp`, `aws`, `azure` or `all` (every cloud CLI). By default taito chooses it from the clouds that the base settings and the environments of the project use; set it when the project needs a cloud CLI that taito cannot see, such as for the providers of a Terraform module. It applies to the default image and to an image with `{variant}`, and not to an image without `{variant}`.",
+          "description": "The variant of the `taito-tools` image: `base` (no cloud CLI), `gcp`, `aws`, `azure` or `all` (every cloud CLI). By default Taito chooses it from the clouds that the base settings and the environments of the project use; set it when the project needs a cloud CLI that Taito cannot see, such as for the providers of a Terraform module. It applies to the default image and to an image with `{variant}`, and not to an image without `{variant}`.",
           "enum": [
             "base",
             "gcp",
@@ -3534,7 +3534,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Maps tools to the version that the project needs, as a version prefix: `\"1.15\"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `\"4\"` accepts every 4.x version. `taito doctor` lists these tools, and with `--strict` it fails when an installed version differs.",
+          "description": "Maps tools to the version that the project needs, as a version prefix: `\"1.15\"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `\"4\"` accepts every 4.x version. `taito-go doctor` lists these tools, and with `--strict` it fails when an installed version differs.",
           "propertyNames": {
             "enum": [
               "cloud-sql-proxy",
@@ -3558,7 +3558,7 @@
     },
     "ToolsOverlay": {
       "additionalProperties": false,
-      "description": "Tools tells which versions of the programs that taito runs the project needs.",
+      "description": "Tools tells which versions of the programs that Taito runs the project needs.",
       "properties": {
         "image": {
           "anyOf": [
@@ -3570,7 +3570,7 @@
               "type": "null"
             }
           ],
-          "description": "The tools image that taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-2.0.0`: `variant` below, or the one that taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is."
+          "description": "The tools image that Taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-2.0.0`: `variant` below, or the one that Taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is."
         },
         "variant": {
           "anyOf": [
@@ -3588,7 +3588,7 @@
               "type": "null"
             }
           ],
-          "description": "The variant of the `taito-tools` image: `base` (no cloud CLI), `gcp`, `aws`, `azure` or `all` (every cloud CLI). By default taito chooses it from the clouds that the base settings and the environments of the project use; set it when the project needs a cloud CLI that taito cannot see, such as for the providers of a Terraform module. It applies to the default image and to an image with `{variant}`, and not to an image without `{variant}`."
+          "description": "The variant of the `taito-tools` image: `base` (no cloud CLI), `gcp`, `aws`, `azure` or `all` (every cloud CLI). By default Taito chooses it from the clouds that the base settings and the environments of the project use; set it when the project needs a cloud CLI that Taito cannot see, such as for the providers of a Terraform module. It applies to the default image and to an image with `{variant}`, and not to an image without `{variant}`."
         },
         "versions": {
           "anyOf": [
@@ -3625,14 +3625,14 @@
               "type": "null"
             }
           ],
-          "description": "Maps tools to the version that the project needs, as a version prefix: `\"1.15\"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `\"4\"` accepts every 4.x version. `taito doctor` lists these tools, and with `--strict` it fails when an installed version differs."
+          "description": "Maps tools to the version that the project needs, as a version prefix: `\"1.15\"` accepts 1.15.0 and 1.15.8 but not 1.16.0, and `\"4\"` accepts every 4.x version. `taito-go doctor` lists these tools, and with `--strict` it fails when an installed version differs."
         }
       },
       "type": "object"
     },
     "Zone": {
       "additionalProperties": false,
-      "description": "Zone configures a directory of shared infrastructure: the cloud project or account, Kubernetes cluster and databases that many projects deploy into. In a zone directory, `taito zone apply`, `destroy`, `init` and `status` run the workflows that `deployments.lifecycle` names, with the settings at the root of the file: a zone has no environments. A zone without those workflows runs the Taito CLI 1.x zone commands through the plugins that `legacy.plugins` lists.",
+      "description": "Zone configures a directory of shared infrastructure: the cloud project or account, Kubernetes cluster and databases that many projects deploy into. In a zone directory, `taito-go zone apply`, `destroy`, `init` and `status` run the workflows that `deployments.lifecycle` names, with the settings at the root of the file: a zone has no environments. A zone without those workflows runs the Taito CLI 1.x zone commands through the plugins that `legacy.plugins` lists.",
       "properties": {
         "location": {
           "description": "The availability zone of the provider.",
@@ -3679,17 +3679,17 @@
   "properties": {
     "cloudRun": {
       "$ref": "#/$defs/CloudRun",
-      "description": "Selects the Google Cloud Run services of the `taito cloud-run` commands."
+      "description": "Selects the Google Cloud Run services of the `taito-go cloud-run` commands."
     },
     "compose": {
       "$ref": "#/$defs/Compose",
-      "description": "Configures the Docker Compose project of the `taito compose` commands."
+      "description": "Configures the Docker Compose project of the `taito-go compose` commands."
     },
     "databases": {
       "additionalProperties": {
         "$ref": "#/$defs/Database"
       },
-      "description": "Configures the databases of the project by target name, as the `taito database` commands address them.",
+      "description": "Configures the databases of the project by target name, as the `taito-go database` commands address them.",
       "propertyNames": {
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
       },
@@ -3727,7 +3727,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/Image"
       },
-      "description": "Configures the container images that `taito image bake` builds and `taito image promote` copies, by target name.",
+      "description": "Configures the container images that `taito-go image bake` builds and `taito-go image promote` copies, by target name.",
       "propertyNames": {
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
       },
@@ -3735,7 +3735,7 @@
     },
     "kubernetes": {
       "$ref": "#/$defs/Kubernetes",
-      "description": "Selects the cluster, namespace and workloads of the `taito kubernetes` commands, Helm releases and Kubernetes secrets."
+      "description": "Selects the cluster, namespace and workloads of the `taito-go kubernetes` commands, Helm releases and Kubernetes secrets."
     },
     "legacy": {
       "$ref": "#/$defs/LegacyConfig",
@@ -3745,7 +3745,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/Link"
       },
-      "description": "URLs of the project, such as the application, admin pages and dashboards, that `taito links` lists and `taito open` opens, by name.",
+      "description": "URLs of the project, such as the application, admin pages and dashboards, that `taito-go links` lists and `taito-go open` opens, by name.",
       "propertyNames": {
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
       },
@@ -3777,7 +3777,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/Task"
       },
-      "description": "Project commands, such as linting or loading test data, that `taito task run` runs, by name.",
+      "description": "Project commands, such as linting or loading test data, that `taito-go task run` runs, by name.",
       "propertyNames": {
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
       },
@@ -3785,7 +3785,7 @@
     },
     "tools": {
       "$ref": "#/$defs/Tools",
-      "description": "Tells which versions of the tools the project needs, for `taito doctor` to check."
+      "description": "Tells which versions of the tools the project needs, for `taito-go doctor` to check."
     },
     "version": {
       "description": "The format version of taito.yaml. It is required, and only version 1 exists.",

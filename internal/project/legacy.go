@@ -136,7 +136,7 @@ func (config Effective) BashVariables(environments []string) (map[string]string,
 		variables["taito_resource_namespace_id"] = config.CloudRun.Project
 		variables["taito_provider_region"] = config.CloudRun.Region
 
-		// The gcp-run plugin uses the same services as taito cloud-run.
+		// The gcp-run plugin uses the same services as taito-go cloud-run.
 		for alias, service := range config.CloudRun.Targets {
 			variables[CloudRunServiceVariable(alias)] = service
 		}

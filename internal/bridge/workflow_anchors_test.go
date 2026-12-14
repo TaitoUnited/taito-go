@@ -59,7 +59,7 @@ steps:
 		`warning steps[5]: no step "gcp-secrets/secrets.save" in the env-apply workflow: plugin gcp-secrets is not enabled, so the step runs at order 25`,
 		`error steps[6]: no step "aws-secrets/secrets.save" in the env-apply workflow: plugin aws-secrets is not enabled, so env-apply fails; enable the plugin or set order`,
 		`error steps[7]: workflow "vault logn" is not a built-in command or a command of an enabled extension, so the step never runs`,
-		`error steps[9]: no step "nothing" in the env-apply workflow; see taito --plan env-apply`,
+		`error steps[9]: no step "nothing" in the env-apply workflow; see taito-go --plan env-apply`,
 	}
 
 	var got []string
@@ -85,7 +85,7 @@ steps:
 	// The planner fails with the same words.
 	_, err = discoverChain("env-apply", "dev", []string{"kubectl", "acme"}, []string{root, builtin}, nil)
 
-	if err == nil || !strings.Contains(err.Error(), manifest+`: steps[6]: no step "aws-secrets/secrets.save" in the env-apply workflow; see taito --plan env-apply`) {
+	if err == nil || !strings.Contains(err.Error(), manifest+`: steps[6]: no step "aws-secrets/secrets.save" in the env-apply workflow; see taito-go --plan env-apply`) {
 		t.Fatalf("error %v", err)
 	}
 

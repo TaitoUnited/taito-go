@@ -9,7 +9,7 @@ import (
 
 // Zone configures a directory of shared infrastructure: the cloud project or
 // account, Kubernetes cluster and databases that many projects deploy into. In
-// a zone directory, `taito zone apply`, `destroy`, `init` and `status` run the
+// a zone directory, `taito-go zone apply`, `destroy`, `init` and `status` run the
 // workflows that `deployments.lifecycle` names, with the settings at the root
 // of the file: a zone has no environments. A zone without those workflows runs
 // the Taito CLI 1.x zone commands through the plugins that `legacy.plugins`

@@ -133,7 +133,7 @@ func TestZoneCommandsRefuseEnvAndProjects(t *testing.T) {
 
 	// The environment commands refuse a zone directory, whose base
 	// settings are the zone.
-	for action, want := range map[string]string{"apply": "taito zone apply", "info": "taito zone status"} {
+	for action, want := range map[string]string{"apply": "taito-go zone apply", "info": "taito-go zone status"} {
 		out = invoke(t, zoneFixture, "environment", action, "--env", "local")
 
 		if out.err == nil || !strings.Contains(out.err.Error(), "is a zone directory") || !strings.Contains(out.err.Error(), want) || len(out.runner.Calls) != 0 {

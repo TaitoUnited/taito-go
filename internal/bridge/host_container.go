@@ -227,9 +227,9 @@ func (launch *host) checkImageRuntime() error {
 		version = "unknown (Taito CLI 1.x or a failed docker run)"
 	}
 
-	return launch.fail("taito: the tools image %s runs Taito CLI contract %s, but %s needs contract %s of this taito.\n"+
+	return launch.fail("%s: the tools image %s runs Taito CLI contract %s, but %s needs contract %s of this %s.\n"+
 		"Update the image with 'docker pull %s', or set taito_image in ~/.taito/taito-config.sh to an image built for this version.",
-		image, version, option, ContractVersion, image)
+		commandName(), image, version, option, ContractVersion, commandName(), image)
 }
 
 func contractNumber() int {
@@ -289,6 +289,7 @@ func (launch *host) dockerSettings(queues *hostQueues) []string {
 		"taito_command_root_context=" + strings.ReplaceAll(os.Getenv("taito_command_root_context"), " ", "-"),
 		"DOCKER_HOST=" + os.Getenv("DOCKER_HOST"),
 		"TAITO_CONFIG_OVERRIDE=" + os.Getenv("TAITO_CONFIG_OVERRIDE"),
+		commandVariable + "=" + os.Getenv(commandVariable),
 	}
 
 	if os.Getenv("taito_db_proxy_host_port") != "" {

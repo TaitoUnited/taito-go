@@ -1,9 +1,9 @@
 ---
 title: Fix 'port is already allocated'
-description: You see this Docker error when taito compose start publishes a port that another container already uses.
+description: You see this Docker error when taito-go compose start publishes a port that another container already uses.
 ---
 
-`taito compose start` runs `docker compose up`, and Docker refuses to start a
+`taito-go compose start` runs `docker compose up`, and Docker refuses to start a
 container when a port that it publishes is taken. The message comes from
 Docker, says `port is already allocated`, and names the port.
 
@@ -14,7 +14,7 @@ in its own directory:
 
 ```sh
 docker ps
-taito compose stop
+taito-go compose stop
 ```
 
 `docker ps` lists every running container with its published ports.
@@ -25,11 +25,11 @@ A container from an earlier run still holds the port. Check the containers of th
 remove them:
 
 ```sh
-taito compose status
-taito compose down
+taito-go compose status
+taito-go compose down
 ```
 
-Start the project again with `taito compose start`.
+Start the project again with `taito-go compose start`.
 
 ## Two environments of the project run side by side
 
@@ -43,4 +43,4 @@ the same Compose file. Stop one before you start the other.
   commands for the local containers.
 - [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):
   remove containers and volumes.
-- [`taito compose` commands](/reference/cli/compose/): the reference.
+- [`taito-go compose` commands](/reference/cli/compose/): the reference.

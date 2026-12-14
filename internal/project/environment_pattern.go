@@ -25,7 +25,7 @@ func IsEnvironmentPattern(key string) bool {
 	return strings.HasSuffix(key, "*") && environmentKey.MatchString(key)
 }
 
-// SampleEnvironment is the name that `taito config validate` resolves a
+// SampleEnvironment is the name that `taito-go config validate` resolves a
 // pattern with: the pattern with `1` in place of its `*`, such as pr-1.
 func SampleEnvironment(pattern string) string {
 	return strings.TrimSuffix(pattern, "*") + "1"

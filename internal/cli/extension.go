@@ -43,9 +43,9 @@ func (app *App) extensionCommand() *cobra.Command {
 				"the commit that the pin names now. Plugins pinned to a full commit or a sha256 checksum cannot\n" +
 				"change and stay as cached. It also downloads the extensions of Taito CLI 1.x again.",
 			example: examples(
-				"taito extension fetch",
+				rootName+" extension fetch",
 				"# Move branch and tag pins to their current commits",
-				"taito extension fetch --update",
+				rootName+" extension fetch --update",
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {
@@ -62,8 +62,8 @@ func (app *App) extensionCommand() *cobra.Command {
 				"Review the printed drafts before using --write.",
 			example: examples(
 				"# Review the drafted manifests first",
-				"taito extension migrate scripts/extension",
-				"taito extension migrate --write scripts/extension",
+				rootName+" extension migrate scripts/extension",
+				rootName+" extension migrate --write scripts/extension",
 			),
 			args: cobra.ExactArgs(1),
 			flags: func(flags *pflag.FlagSet) {
@@ -80,12 +80,12 @@ func (app *App) extensionCommand() *cobra.Command {
 				"it accepts for scripts that pass it. --context gives a JSON context file,\n" +
 				"in the format that steps receive, and arguments after STEP replace its args.\n\n" +
 				"The secrets of the secretEnv of the step are added to the context, with their values from the\n" +
-				"environment variables of the same names, as in 'DB_PASSWORD=secret taito extension run ...'.",
+				"environment variables of the same names, as in 'DB_PASSWORD=secret " + rootName + " extension run ...'.",
 			example: examples(
-				"taito extension run extensions/vault/taito-plugin.yaml \"vault login\"",
+				rootName+" extension run extensions/vault/taito-plugin.yaml \"vault login\"",
 				"# Run the first step against a context fixture; options go before MANIFEST",
-				"taito extension run --context test/dev-context.json extensions/vault/taito-plugin.yaml steps/0",
-				"DB_PASSWORD=secret taito extension run extensions/vault/taito-plugin.yaml steps/1",
+				rootName+" extension run --context test/dev-context.json extensions/vault/taito-plugin.yaml steps/0",
+				"DB_PASSWORD=secret "+rootName+" extension run extensions/vault/taito-plugin.yaml steps/1",
 			),
 			args:        cobra.MinimumNArgs(2),
 			passthrough: true,
@@ -271,7 +271,7 @@ func (app *App) extCommand() *cobra.Command {
 			long: "Title prints TEXT as a heading in the style of the built-in steps, such as at the start of a\n" +
 				"step.",
 			example: examples(
-				"taito ext title 'Deploying the database'",
+				rootName + " ext title 'Deploying the database'",
 			),
 			run: func(_ *cobra.Command, args []string) error {
 				_, err := fmt.Fprintf(app.Stdout, "\n%s\n", style.Styled("H1", args[0]))
@@ -283,7 +283,7 @@ func (app *App) extCommand() *cobra.Command {
 			long: "Note prints a highlighted note in the style of the built-in steps. Each TEXT is a line of the\n" +
 				"note.",
 			example: examples(
-				"taito ext note 'Remember to rotate the token' 'It expires in 30 days'",
+				rootName + " ext note 'Remember to rotate the token' 'It expires in 30 days'",
 			),
 			run: func(_ *cobra.Command, args []string) error {
 				_, err := fmt.Fprintf(app.Stdout, "%s\n", style.Styled("NOTE", strings.Join(args, "\n")))
@@ -296,8 +296,8 @@ func (app *App) extCommand() *cobra.Command {
 			long: "Confirm asks QUESTION on stderr and reads the answer from stdin. It exits with status 0 for yes\n" +
 				"and 1 for no. In CI/CD, and for an empty answer or the end of input, the --default answer applies.",
 			example: examples(
-				"taito ext confirm 'Drop the old tables?' || exit 0",
-				"taito ext confirm --default no 'Delete the backups?'",
+				rootName+" ext confirm 'Drop the old tables?' || exit 0",
+				rootName+" ext confirm --default no 'Delete the backups?'",
 			),
 			args: cobra.ExactArgs(1),
 			flags: func(flags *pflag.FlagSet) {
@@ -326,7 +326,7 @@ func (app *App) extCommand() *cobra.Command {
 			long: "Open opens URL in the default browser. In CI/CD, where there is no browser, it prints URL\n" +
 				"instead.",
 			example: examples(
-				"taito ext open \"https://console.cloud.google.com/run?project=$project\"",
+				rootName + " ext open \"https://console.cloud.google.com/run?project=$project\"",
 			),
 			run: func(cmd *cobra.Command, args []string) error {
 				if ciMode() {

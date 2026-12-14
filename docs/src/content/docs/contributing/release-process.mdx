@@ -12,19 +12,20 @@ Taito CLI release consists of two kinds of artifacts:
   Each holds the host binary, both Linux runtimes and the Bash compatibility
   runtime.
 - **The tools image** (`taito-tools`), built from `docker/tools`, which holds
-  `taito` and the tools that its commands run.
+  `taito-go` and the tools that its commands run.
 
 <Aside>
-  The Go version is still released as a preview: the binary is named `taito-go`,
-  and the archive and activation scripts carry `preview` in their names.
-  Renaming the binary to `taito` and making these archives the normal release is
-  planned work.
+  The Go version is still released as a preview: the archive and activation
+  scripts carry `preview` in their names. The command is named `taito-go` while
+  Taito CLI 1.x is in use, so that both can be installed side by side. Renaming
+  it to `taito` when 1.x is retired, and making these archives the normal
+  release, is planned work.
 </Aside>
 
 ## Release notes
 
 `CHANGELOG.md` at the root of the repository holds the release notes of the Go
-version. The binary embeds it (`changelog.go`), `taito version --notes` prints
+version. The binary embeds it (`changelog.go`), `taito-go version --notes` prints
 it, and each release archive carries a copy.
 
 - **Keep it current.** Add a line under `## Unreleased` with each change that
@@ -56,7 +57,7 @@ platform (`darwin_arm64`, `darwin_amd64`, `linux_arm64`, `linux_amd64`) with
 
 It stamps the version and revision into `internal/cli` from
 `TAITO_RUNTIME_VERSION` (default `development`) and `TAITO_RUNTIME_REVISION`
-(default: the current commit), which `taito --version` prints.
+(default: the current commit), which `taito-go --version` prints.
 
 ## Build and package
 
@@ -77,9 +78,10 @@ the packaging.
    uncommitted changes are not included. It writes, for each platform:
    - `taito-go_VERSION_OS_ARCH.tar.gz`, containing `bin/taito-go` (the host
      binary), `bin/taito-go-linux-amd64` and `bin/taito-go-linux-arm64` (the
-     container runtimes), `bin/taito`, `legacy/`, the Bash and Zsh completion
-     files under `support/`, `activate-preview`, `LICENSE`, `CHANGELOG.md`,
-     `WORDLIST-LICENSE`, `VERSION` and `SOURCE` (the commit);
+     container runtimes), `legacy/`, the Bash and Zsh completion files under
+     `support/`, `activate-preview`, `LICENSE`, `CHANGELOG.md`,
+     `WORDLIST-LICENSE`, `VERSION` and `SOURCE` (the commit). `bin/` has no
+     `taito`, so that Taito CLI 1.x keeps that name on `PATH`;
    - `taito-go_VERSION_SHA256SUMS`, the SHA-256 checksums of the archives.
 
    It refuses to overwrite artifacts that already exist in the output
@@ -161,7 +163,7 @@ tab: it uploads the archives as a workflow artifact and creates no release.
 the runner and the checksum file from
 `https://github.com/TaitoUnited/taito-go/releases/download/vVERSION/`, checks
 the archive, extracts the whole bundle and adds its `bin/` to `PATH`, so that
-`taito` finds the compatibility runtime beside its binary. `action/run` runs
+`taito-go` finds the compatibility runtime beside its binary. `action/run` runs
 the `args` input. A release therefore needs:
 
 - **The archive and checksum names of `release/package-preview`.** When they
@@ -188,7 +190,7 @@ the checkout against them on Linux and macOS.
 
 ## The taito-tools image
 
-`docker/tools` builds the image: `taito` and the tools that its commands run,
+`docker/tools` builds the image: `taito-go` and the tools that its commands run,
 without the Taito CLI 1.x runtime.
 
 It replaces the `taito-cli` images of Taito CLI 1.x, which are still published
@@ -206,13 +208,13 @@ docker run --rm taito-tools:base taito-tools-versions
 instead of `taito-tools`, such as `taito-tools-next`, so that you can keep the
 images that you have.
 
-| Variant | Contents                                                                                                             |
-| ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `base`  | `taito`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` |
-| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                               |
-| `aws`   | `base`, `aws`                                                                                                        |
-| `azure` | `base`, `az`, `kubelogin`                                                                                            |
-| `all`   | Everything above                                                                                                     |
+| Variant | Contents                                                                                                                |
+| ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `base`  | `taito-go`, the Docker client with Buildx and Compose, `git`, `kubectl`, `helm`, `terraform`, `psql`, `mysql`, `sqitch` |
+| `gcp`   | `base`, `gcloud` with the GKE authentication plugin, `cloud-sql-proxy`                                                  |
+| `aws`   | `base`, `aws`                                                                                                           |
+| `azure` | `base`, `az`, `kubelogin`                                                                                               |
+| `all`   | Everything above                                                                                                        |
 
 Taito picks the variant from the clouds that the project uses; see
 [Variants of the tools image](/concepts/containers-and-tools/#variants-of-the-tools-image).
@@ -222,7 +224,7 @@ Taito picks the variant from the clouds that the project uses; see
   layer with `COPY --link`, in the order `gcp`, `aws`, `azure`. Such a layer
   does not depend on the layers under it, so `gcp` and `all` share the `gcp`
   layer byte for byte, and so do `aws` and `azure` with `all`, as long as the
-  variants come from one build. A new `taito` changes only its own layer.
+  variants come from one build. A new `taito-go` changes only its own layer.
   `docker/tools/check-layers` checks the sharing of the variants in Docker:
 
   ```sh

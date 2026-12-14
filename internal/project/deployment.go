@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// TerraformModule is a Terraform root module that workflows and `taito terraform
+// TerraformModule is a Terraform root module that workflows and `taito-go terraform
 // module plan` and `apply` run.
 type TerraformModule struct {
 	// Directory is the module, relative to the project root.
@@ -42,11 +42,11 @@ type TerraformModule struct {
 	// there is one, after `terraform init`, except for plan.
 	ImportState bool `yaml:"importState"`
 	// ImageTagVariable is the Terraform variable that gets the `--image-tag`
-	// of `taito deploy` and the `taito environment` commands.
+	// of `taito-go deploy` and the `taito-go environment` commands.
 	ImageTagVariable string `yaml:"imageTagVariable" schema:"pattern=variable"`
 }
 
-// HelmRelease is a Helm release that workflows and the `taito helm` commands
+// HelmRelease is a Helm release that workflows and the `taito-go helm` commands
 // manage, in the namespace of the `kubernetes` section.
 type HelmRelease struct {
 	// Name is the release name.
@@ -64,13 +64,13 @@ type HelmRelease struct {
 	// SkipCRDs leaves out the custom resource definitions of the chart.
 	SkipCRDs bool `yaml:"skipCRDs"`
 	// ForceConflicts lets the chart take over fields that another tool
-	// owns, such as `replicas` after `taito kubernetes scale`, with `helm
+	// owns, such as `replicas` after `taito-go kubernetes scale`, with `helm
 	// upgrade --force-conflicts`. Without it Helm 4 fails on such a field.
 	// It also overrides what an autoscaler or another controller has set
 	// on those fields. Helm 3 does not have the option.
 	ForceConflicts bool `yaml:"forceConflicts"`
 	// ImageTagValue is the dot-separated chart value, such as `image.tag`,
-	// that gets the `--image-tag` of `taito deploy` and the `taito
+	// that gets the `--image-tag` of `taito-go deploy` and the `taito-go
 	// environment` commands.
 	ImageTagValue string `yaml:"imageTagValue" schema:"pattern=valuePath"`
 }
@@ -100,18 +100,18 @@ type DeploymentStep struct {
 	Action string `yaml:"action" schema:"enum=apply|plan|destroy|output|upgrade|uninstall|status" default:"apply for Terraform, upgrade for Helm"`
 }
 
-// Deployments configures what `taito deploy` and the `taito environment`
+// Deployments configures what `taito-go deploy` and the `taito-go environment`
 // commands run.
 type Deployments struct {
 	// Terraform configures Terraform modules by name.
 	Terraform map[string]TerraformModule `yaml:"terraform" schema:"keys=name"`
 	// Helm configures Helm releases by name.
 	Helm map[string]HelmRelease `yaml:"helm" schema:"keys=name"`
-	// Workflows are ordered lists of steps that `taito deploy` and the
-	// `taito environment` commands run, by name. A workflow stops at the
+	// Workflows are ordered lists of steps that `taito-go deploy` and the
+	// `taito-go environment` commands run, by name. A workflow stops at the
 	// first step that fails.
 	Workflows map[string][]DeploymentStep `yaml:"workflows" schema:"keys=name,minItems=1"`
-	// Lifecycle maps the `taito environment` commands (`apply`, `destroy`,
+	// Lifecycle maps the `taito-go environment` commands (`apply`, `destroy`,
 	// `init`, `output` and `info`) to the workflows they run.
 	Lifecycle map[string]string `yaml:"lifecycle" schema:"keyenum=apply|destroy|init|output|info"`
 }

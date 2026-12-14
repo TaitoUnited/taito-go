@@ -96,7 +96,7 @@ environments:
 	}
 
 	// The address of Taito CLI 1.x gets the Go form as a hint.
-	if out = invoke(t, config, "open", "--plan", "app:dev"); out.err == nil || !strings.Contains(out.err.Error(), "taito open --env dev app") {
+	if out = invoke(t, config, "open", "--plan", "app:dev"); out.err == nil || !strings.Contains(out.err.Error(), "taito-go open --env dev app") {
 		t.Fatalf("open app:dev: %v", out.err)
 	}
 

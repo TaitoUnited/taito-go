@@ -178,7 +178,7 @@ func (run *runtime) noteLegacyExtensions(chain []string) {
 
 	for _, directory := range slices.Sorted(maps.Keys(directories)) {
 		_, _ = fmt.Fprintf(run.streams.Stderr,
-			"NOTE: extension %s uses legacy handler files; convert it with 'taito extension migrate %s'.\n",
+			"NOTE: extension %s uses legacy handler files; convert it with '"+commandName()+" extension migrate %s'.\n",
 			directory, directory)
 	}
 }

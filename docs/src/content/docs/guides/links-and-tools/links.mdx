@@ -7,7 +7,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Keep the URLs of your project, such as the application, its admin page, logs
 and dashboards, in `taito.yaml`, and open them by name in any environment.
-This page also covers `taito readme` and `taito version`, which tell you about
+This page also covers `taito-go readme` and `taito-go version`, which tell you about
 the project and the installed Taito CLI.
 
 ## Add the links
@@ -54,7 +54,7 @@ the base settings. See [Environments and overrides](/concepts/environments/).
 List the links of an environment:
 
 ```bash
-taito links --env dev
+taito-go links --env dev
 ```
 
 You see one line per link in name order: the name, the URL and the
@@ -69,7 +69,7 @@ logs	https://console.cloud.google.com/logs/query?project=example-project	Logs
 For scripts and agents, print the links as a JSON object keyed by name:
 
 ```bash
-taito links --env dev --output json
+taito-go links --env dev --output json
 ```
 
 ```json
@@ -91,7 +91,7 @@ taito links --env dev --output json
 Open a link in your default browser:
 
 ```bash
-taito open --env dev app
+taito-go open --env dev app
 ```
 
 Taito starts `open` on macOS, `xdg-open` on Linux, or the URL handler on
@@ -101,32 +101,32 @@ On a remote machine without a browser, add `--plan` to print the browser
 command instead of running it:
 
 ```bash
-taito open --env prod --plan admin
+taito-go open --env prod --plan admin
 ```
 
 ## Open links in a project with Taito CLI 1.x settings
 
 In a project with a `legacy` block, or with a `taito-config.sh` and no `links`
-section, `taito open NAME` without any option runs in the compatibility
+section, `taito-go open NAME` without any option runs in the compatibility
 runtime, which opens the links in its own way. Add an option, such as
 `--env`, to use the `links` section directly:
 
 ```bash
-taito open --env dev app
+taito-go open --env dev app
 ```
 
-`taito config migrate` sets `envSuffix: required` on a link that 1.x listed as
+`taito-go config migrate` sets `envSuffix: required` on a link that 1.x listed as
 `NAME:ENV`, such as `logs:ENV`, because `local` has no URL for it.
-`taito open` refuses such a link in `local`, that is without `--env` or with
+`taito-go open` refuses such a link in `local`, that is without `--env` or with
 `--env local`:
 
 ```text
-taito: link logs has no local URL; select another environment with --env, as in taito open --env dev logs
+taito-go: link logs has no local URL; select another environment with --env, as in taito-go open --env dev logs
 ```
 
-`taito links` lists it like any other link. The `label` field and
+`taito-go links` lists it like any other link. The `label` field and
 `envSuffix: optional` only affect how the compatibility runtime names and
-lists a link. So `taito open` opens a link with `envSuffix: optional`, which
+lists a link. So `taito-go open` opens a link with `envSuffix: optional`, which
 1.x listed as `NAME[:ENV]`, also in `local`, with the URL that `local`
 resolves to, as 1.x did. In a migrated project that is often a URL of `dev`,
 such as a cloud console.
@@ -137,7 +137,7 @@ Print `README.md` of the project that you are in, from any of its
 subdirectories:
 
 ```bash
-taito readme | less
+taito-go readme | less
 ```
 
 Many project templates describe their development workflow there, so it is a
@@ -152,31 +152,31 @@ project. It does not look for other names, such as `readme.md` or `README`.
 Print the installed release:
 
 ```bash
-taito version
+taito-go version
 ```
 
 The output is one line, such as `1.2.3`, so
-`TAITO_VERSION="$(taito version)"` captures it in a script. A build from
+`TAITO_VERSION="$(taito-go version)"` captures it in a script. A build from
 source prints `development`.
 
-- `taito version --output json` prints the version and, when known, the
+- `taito-go version --output json` prints the version and, when known, the
   revision that the binary was built from.
-- `taito version --notes` prints the release notes of the installed version
+- `taito-go version --notes` prints the release notes of the installed version
   and earlier ones. They are built into the binary. The release notes of
   Taito CLI 1.x are in the
   [taito-cli repository](https://github.com/TaitoUnited/taito-cli).
 
-For a bug report, include the output of `taito version` and
-`taito doctor --output json`. See [Troubleshooting](/guides/troubleshooting/).
+For a bug report, include the output of `taito-go version` and
+`taito-go doctor --output json`. See [Troubleshooting](/guides/troubleshooting/).
 
 ## Troubleshooting
 
 - **`link "app" is not configured in …/taito.yaml`** The name is not under
-  `links` in the selected environment. Run `taito links --env ENV` to see the
+  `links` in the selected environment. Run `taito-go links --env ENV` to see the
   names.
 - **`use an absolute HTTP or HTTPS URL without user information`** The URL is
   relative, uses another scheme, contains whitespace, or has a user name.
-- **`taito links` prints nothing.** The project has no `links` section.
+- **`taito-go links` prints nothing.** The project has no `links` section.
 - **The browser does not open on Linux.** Install `xdg-utils`, or use `--plan`
   and open the URL yourself.
 - **`read project README: open …/README.md: no such file or directory`** The
@@ -191,6 +191,6 @@ For a bug report, include the output of `taito version` and
 - [Inspect outputs and info](/guides/environments/inspect/): see the outputs
   and status of an environment.
 - [Installation](/start/installation/): install or upgrade Taito.
-- [`taito links` and `taito open`](/reference/cli/links/),
-  [`taito readme` and `taito version`](/reference/cli/utilities/) and
+- [`taito-go links` and `taito-go open`](/reference/cli/links/),
+  [`taito-go readme` and `taito-go version`](/reference/cli/utilities/) and
   [`links` settings](/reference/config/links/): the reference.

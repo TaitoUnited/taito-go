@@ -317,7 +317,7 @@ func (step nativeStep) runCI() error {
   trap cleanup EXIT
   mkdir -p tmp/ci
   git clone --single-branch --branch %[2]s %[3]s %[1]s
-  taito -r %[4]s ci run %[5]s %[6]s
+  `+commandName()+` -r %[4]s ci run %[5]s %[6]s
 `, process.Quote("tmp/ci/"+env), process.Quote(step.getenv("taito_branch")), process.Quote("git@"+repository),
 		step.getenv("taito_options"), process.Quote("continue:"+env), process.Quote(tag))
 

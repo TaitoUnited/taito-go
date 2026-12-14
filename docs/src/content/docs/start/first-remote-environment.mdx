@@ -62,7 +62,7 @@ environment unless an environment overrides them.
 ## Describe the deployment
 
 Add the Terraform module, the Helm release, and the workflows that run them in
-order. `deployments.lifecycle` connects the `taito environment` commands to
+order. `deployments.lifecycle` connects the `taito-go environment` commands to
 workflows:
 
 ```yaml title="taito.yaml" {28-31}
@@ -102,8 +102,8 @@ deployments:
 Then validate the file and check the tools:
 
 ```bash
-taito config validate
-taito doctor --env dev
+taito-go config validate
+taito-go doctor --env dev
 ```
 
 ## Provision the environment
@@ -114,8 +114,8 @@ taito doctor --env dev
    Terraform plan:
 
    ```bash
-   taito environment apply --env dev --plan
-   taito environment apply --env dev --dry-run
+   taito-go environment apply --env dev --plan
+   taito-go environment apply --env dev --dry-run
    ```
 
    `--plan` prints the commands and runs nothing. `--dry-run` runs them in
@@ -125,7 +125,7 @@ taito doctor --env dev
 2. Provision the environment:
 
    ```bash
-   taito environment apply --env dev
+   taito-go environment apply --env dev
    ```
 
    Taito runs `terraform init` and `terraform apply` in `terraform/`.
@@ -138,7 +138,7 @@ taito doctor --env dev
 Deploy the application with an image tag:
 
 ```bash
-taito deploy --env dev --image-tag 1.0.0 app
+taito-go deploy --env dev --image-tag 1.0.0 app
 ```
 
 The `app` workflow runs `helm upgrade --install` with
@@ -152,17 +152,17 @@ with a message such as `step 2 of 3 failed: terraform apply`.
 ## Check the result and open the site
 
 ```bash
-taito environment output --env dev
-taito kubernetes status --env dev
-taito links --env dev
-taito open --env dev web
+taito-go environment output --env dev
+taito-go kubernetes status --env dev
+taito-go links --env dev
+taito-go open --env dev web
 ```
 
-- **`taito environment output --env dev`** prints the Terraform outputs and
+- **`taito-go environment output --env dev`** prints the Terraform outputs and
   the Helm release status.
-- **`taito kubernetes status --env dev`** lists the workloads that match
+- **`taito-go kubernetes status --env dev`** lists the workloads that match
   `kubernetes.selector` in the `quickstart-dev` namespace.
-- **`taito open --env dev web`** opens `https://quickstart-dev.example.com` in
+- **`taito-go open --env dev web`** opens `https://quickstart-dev.example.com` in
   your browser.
 
 ## Add a production environment
@@ -186,7 +186,7 @@ environments:
 
 Instead of Kubernetes and Helm, a Terraform module can deploy a Cloud Run
 service itself. Pass the image tag to it with `imageTagVariable`, and add a
-`cloudRun` section so that the `taito cloud-run` commands find the service:
+`cloudRun` section so that the `taito-go cloud-run` commands find the service:
 
 ```yaml title="taito.yaml"
 cloudRun:
@@ -208,8 +208,8 @@ deployments:
 ```
 
 ```bash
-taito deploy --env dev --image-tag 1.0.0 app
-taito cloud-run status --env dev web
+taito-go deploy --env dev --image-tag 1.0.0 app
+taito-go cloud-run status --env dev web
 ```
 
 See [Deploy to Cloud Run](/guides/deploy/cloud-run/).
@@ -217,7 +217,7 @@ See [Deploy to Cloud Run](/guides/deploy/cloud-run/).
 ## Tear the environment down
 
 ```bash
-taito environment destroy --env dev
+taito-go environment destroy --env dev
 ```
 
 Taito asks for confirmation before it runs a workflow that destroys
@@ -227,7 +227,7 @@ resources. In CI/CD, or when stdin is not a terminal, pass `--yes`. See
 ## Troubleshooting
 
 - **`configure deployments.lifecycle.apply in …/taito.yaml`** The
-  `taito environment` action has no workflow. Map it under
+  `taito-go environment` action has no workflow. Map it under
   `deployments.lifecycle`.
 - **`environment "dev" is not defined`** Add `dev` under `environments`, even
   as an empty mapping (`dev: {}`).
@@ -253,7 +253,7 @@ resources. In CI/CD, or when stdin is not a terminal, pass `--yes`. See
   deployment runs.
 - [Project links](/guides/links-and-tools/links/): give each environment its
   own links.
-- [`taito environment`](/reference/cli/environment/),
-  [`taito deploy`](/reference/cli/deploy/),
+- [`taito-go environment`](/reference/cli/environment/),
+  [`taito-go deploy`](/reference/cli/deploy/),
   [`deployments`](/reference/config/deployments/) and
   [`kubernetes`](/reference/config/kubernetes/): the reference.

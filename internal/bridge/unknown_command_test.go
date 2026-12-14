@@ -87,7 +87,7 @@ func TestUnknownCommandReport(t *testing.T) {
 	}{
 		{
 			command: "nosuchthing",
-			want:    []string{"Unknown command: 'nosuchthing'.", "taito -h"},
+			want:    []string{"Unknown command: 'nosuchthing'.", "taito-go -h"},
 			not:     []string{"QUICK EXAMPLES", "COMMANDS", "colon", "Perhaps", "\x1b"},
 		},
 		{

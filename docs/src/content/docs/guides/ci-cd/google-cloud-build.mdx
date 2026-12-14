@@ -1,13 +1,13 @@
 ---
 title: Google Cloud Build
-description: Run taito commands as Google Cloud Build steps in the taito-tools image, without stored keys.
+description: Run taito-go commands as Google Cloud Build steps in the taito-tools image, without stored keys.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-Deploy from Google Cloud Build by running each `taito` command as a build
+Deploy from Google Cloud Build by running each `taito-go` command as a build
 step in the `gcp` variant of the `taito-tools` image. With
-`entrypoint: taito`, a step with `args: [deploy, …]` runs `taito deploy …`,
+`entrypoint: taito-go`, a step with `args: [deploy, …]` runs `taito-go deploy …`,
 and Taito runs the tools of the image.
 
 Steps authenticate as the build's service account through the metadata
@@ -15,7 +15,7 @@ server, so there are no keys to store.
 
 ## Before you start
 
-- The repository has a `taito.yaml` that passes `taito config validate`.
+- The repository has a `taito.yaml` that passes `taito-go config validate`.
 - The repository is connected to Cloud Build and has a trigger, created in
   the console or with Terraform. Taito does not create triggers.
 - The build's service account has the roles that the commands need, for
@@ -47,27 +47,27 @@ server, so there are no keys to store.
          - |
            gcloud container clusters get-credentials acme-cluster --location europe-north1 --project $PROJECT_ID
            gcloud auth configure-docker europe-docker.pkg.dev --quiet
-           taito doctor --strict --env $_ENV
+           taito-go doctor --strict --env $_ENV
 
      - id: build
        name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
-       entrypoint: taito
+       entrypoint: taito-go
        env: [TAG=$COMMIT_SHA]
        args: [image, bake, --env, $_ENV, web]
 
      - id: migrate
        name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
-       entrypoint: taito
+       entrypoint: taito-go
        args: [database, migrate, deploy, --env, $_ENV, app]
 
      - id: deploy
        name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
-       entrypoint: taito
+       entrypoint: taito-go
        args: [deploy, --env, $_ENV, --image-tag, $COMMIT_SHA, app]
 
      - id: wait
        name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
-       entrypoint: taito
+       entrypoint: taito-go
        args: [kubernetes, wait, --env, $_ENV, web, 5m]
    ```
 
@@ -109,7 +109,7 @@ Client role:
 ```yaml title="cloudbuild.yaml"
 - id: migrate
   name: ghcr.io/taitounited/taito-tools:gcp-2.0.0
-  entrypoint: taito
+  entrypoint: taito-go
   args: [database, migrate, deploy, --env, $_ENV, app]
 ```
 

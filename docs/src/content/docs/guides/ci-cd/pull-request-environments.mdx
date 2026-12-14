@@ -13,7 +13,7 @@ workflow picks the name from the number of the pull request.
 ## Before you start
 
 - The project deploys to a shared environment, such as `dev`, with
-  `taito deploy`; see [GitHub Actions](/guides/ci-cd/github-actions/).
+  `taito-go deploy`; see [GitHub Actions](/guides/ci-cd/github-actions/).
 - You know what each pull request environment gets of its own, such as a
   Helm release, a database or a host name, and what it shares with `dev`,
   such as the cluster and the namespace.
@@ -67,8 +67,8 @@ environments:
 `123`. Check the result before you push:
 
 ```sh
-taito config validate
-taito config explain --env pr-123
+taito-go config validate
+taito-go config explain --env pr-123
 ```
 
 `config explain` names the pattern that `pr-123` matched, and shows the
@@ -102,7 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: TaitoUnited/taito-go@v2.0.0
-      - run: taito doctor --strict --env "$ENV"
+      - run: taito-go doctor --strict --env "$ENV"
 
       - uses: google-github-actions/auth@v2
         with:
@@ -114,9 +114,9 @@ jobs:
           location: europe-north1
 
       - if: github.event.action != 'closed'
-        run: taito deploy --env "$ENV" --image-tag "$GITHUB_SHA" app
+        run: taito-go deploy --env "$ENV" --image-tag "$GITHUB_SHA" app
       - if: github.event.action == 'closed'
-        run: taito environment destroy --env "$ENV" --yes
+        run: taito-go environment destroy --env "$ENV" --yes
 ```
 
 The number of the pull request is an integer that GitHub sets, so it is safe
@@ -151,17 +151,17 @@ creates it only when the pull request is opened:
 
 ```yaml title=".github/workflows/pull-request.yaml"
 - if: github.event.action == 'opened'
-  run: taito database create --env "$ENV" --yes app
+  run: taito-go database create --env "$ENV" --yes app
 - if: github.event.action != 'closed'
-  run: taito database migrate deploy --env "$ENV" app
+  run: taito-go database migrate deploy --env "$ENV" app
 - if: github.event.action == 'closed'
-  run: taito database drop --env "$ENV" --yes app
+  run: taito-go database drop --env "$ENV" --yes app
 ```
 
 `database create` connects as the user of `dev`, which needs the privilege
 to create databases. With managed users, `roles` with a `passwordSecret`
 named after the environment, it also creates the users of the pull request,
-and `taito database users --env "$ENV" app` gives them new passwords later;
+and `taito-go database users --env "$ENV" app` gives them new passwords later;
 see [Users and roles](/guides/databases/users-and-roles/). Outside `local`
 their passwords need at least 20 characters.
 
@@ -191,14 +191,14 @@ update:
 
 ```yaml title=".github/workflows/pull-request.yaml"
 - if: github.event.action != 'closed'
-  run: taito secret generate --env "$ENV" --all
+  run: taito-go secret generate --env "$ENV" --all
 ```
 
 Remove the environment with its secrets when the pull request closes:
 
 ```yaml title=".github/workflows/pull-request.yaml"
 - if: github.event.action == 'closed'
-  run: taito environment destroy --env "$ENV" --secrets --yes
+  run: taito-go environment destroy --env "$ENV" --secrets --yes
 ```
 
 `--secrets` deletes the secrets of `pr-123`, such as
@@ -208,10 +208,10 @@ secrets of `dev` that `pr-123` inherits, and names each one that it keeps.
 Check what it would delete first:
 
 ```sh
-taito environment destroy --env pr-123 --secrets --plan
+taito-go environment destroy --env pr-123 --secrets --plan
 ```
 
-`taito secret generate --all --replace` keeps the shared secrets in the same
+`taito-go secret generate --all --replace` keeps the shared secrets in the same
 way; name a secret to replace its value for `dev` and every pull request.
 
 ## Troubleshooting
@@ -230,15 +230,15 @@ way; name a secret to replace its value for `dev` and every pull request.
   should; give the pattern a secret of its own to delete it with the
   environment.
 - **A setting fails validation only for some names**, such as a release name
-  over 53 characters. `taito config validate` checks the pattern with the name
-  `pr-1`; check a long name with `taito config explain --env NAME`.
+  over 53 characters. `taito-go config validate` checks the pattern with the name
+  `pr-1`; check a long name with `taito-go config explain --env NAME`.
 
 ## Next steps
 
 - [Environments and overrides](/concepts/environments/#pull-request-and-feature-environments):
   the rules of patterns, `extends` and the name variables.
 - [Destroy an environment](/guides/environments/destroy/): what
-  `taito environment destroy` runs.
+  `taito-go environment destroy` runs.
 - [GitHub Actions](/guides/ci-cd/github-actions/): install the action and
   sign in to the cloud.
 - [`environments`](/reference/config/environments/): the reference.

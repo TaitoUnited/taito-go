@@ -104,7 +104,7 @@ jobs:
       - name: Integration suite
         run: make test-integration
 
-  # Installs taito with the GitHub Action of this checkout (action.yml), as
+  # Installs taito-go with the GitHub Action of this checkout (action.yml), as
   # the workflow of a project would, from release archives that the job
   # builds, and runs it in host mode. It downloads nothing from a release.
   action:
@@ -138,25 +138,25 @@ jobs:
       - name: Test the installation script
         run: test/github-action "${RUNNER_TEMP}/release" "${VERSION}"
 
-      - name: Install taito with the action
+      - name: Install taito-go with the action
         id: taito
         uses: ./
         with:
           version: ${{ env.VERSION }}
           release-url: file://${{ runner.temp }}/release
 
-      - name: Run taito from PATH
+      - name: Run taito-go from PATH
         env:
           INSTALLED: ${{ steps.taito.outputs.version }}
         run: |
           [[ ${INSTALLED} == "${VERSION}" ]]
-          [[ $(taito version) == "${VERSION}" ]]
+          [[ $(taito-go version) == "${VERSION}" ]]
           [[ ${TAITO_TOOLS} == host && ${taito_mode} == ci ]]
           mkdir "${RUNNER_TEMP}/project"
           cd "${RUNNER_TEMP}/project"
           printf 'version: 1\ntools:\n  versions:\n    git: "2"\n' > taito.yaml
-          taito doctor
-          taito doctor --strict
+          taito-go doctor
+          taito-go doctor --strict
 
       - name: Run a command with the args input
         uses: ./

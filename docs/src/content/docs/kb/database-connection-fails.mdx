@@ -1,9 +1,9 @@
 ---
 title: Fix a database connection that fails
-description: You see these errors when taito database connect cannot reach a database because of its password, proxy or TLS settings.
+description: You see these errors when taito-go database connect cannot reach a database because of its password, proxy or TLS settings.
 ---
 
-`taito database connect` and the other database commands connect to the
+`taito-go database connect` and the other database commands connect to the
 `host` and `port` of the database in `taito.yaml`, as its `user`, or to
 `127.0.0.1` and the port of a `local` proxy. For a remote database they start
 its proxy first. A connection fails when one of those
@@ -12,15 +12,15 @@ parts is missing: the password, the proxy or the TLS settings.
 Start by looking at what the command would run, and at the settings it uses:
 
 ```sh
-taito database connect --env dev --plan app
-taito config explain --env dev
+taito-go database connect --env dev --plan app
+taito-go config explain --env dev
 ```
 
 ## The database is remote and you gave no --env
 
 ```text
-taito: database "app" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito database connect --env dev app
-Run 'taito database connect --help' for usage.
+taito-go: database "app" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito-go database connect --env dev app
+Run 'taito-go database connect --help' for usage.
 ```
 
 A command without `--env` runs in `local` and never reaches a remote
@@ -31,7 +31,7 @@ password in a remote secret store, needs `--env`. Nothing ran. See
 ## The password variable is not set
 
 ```text
-taito: database target "app" requires environment variable APP_DB_PASSWORD
+taito-go: database target "app" requires environment variable APP_DB_PASSWORD
 ```
 
 The database has `passwordEnv: APP_DB_PASSWORD`, and the variable is not set
@@ -39,7 +39,7 @@ in your shell. Export it and run the command again:
 
 ```sh
 export APP_DB_PASSWORD='…'
-taito database connect --env dev app
+taito-go database connect --env dev app
 ```
 
 To read the password from a secret store instead, use `passwordSecret`; see
@@ -51,7 +51,7 @@ Neither `passwordEnv` nor `passwordSecret` is set, so the client uses its own
 password file, such as `~/.pgpass`, or prompts. Add one of the two settings
 to the database.
 
-`taito database create`, `drop`, `recreate` and `kill` connect to PostgreSQL
+`taito-go database create`, `drop`, `recreate` and `kill` connect to PostgreSQL
 as `roles.manager.user` when the database has no `user`. The password
 settings of the database belong to its other user, so the client asks for the
 password of the manager unless `roles.manager` has `passwordEnv` or
@@ -64,23 +64,23 @@ database command starts a proxy only when the database has a `cloudSQL` or
 `kubernetes` proxy and `host` is this computer, or an `ssh` proxy.
 
 For a database with a `local` proxy, nothing publishes the port: start the
-Compose services with `taito compose start`, and check that `proxy.local.port`
+Compose services with `taito-go compose start`, and check that `proxy.local.port`
 is the port that Compose publishes for the database.
 
 For another client, such as a GUI tool or a script, start the proxy yourself
 and use its port:
 
 ```sh
-taito database proxy --env dev app
+taito-go database proxy --env dev app
 ```
 
 ## The database has no proxy
 
 ```text
-taito: configure a proxy for database target "app" in /home/me/example/taito.yaml
+taito-go: configure a proxy for database target "app" in /home/me/example/taito.yaml
 ```
 
-`taito database proxy` needs a `proxy` on the database. Add one, with `host`
+`taito-go database proxy` needs a `proxy` on the database. Add one, with `host`
 and `port` set to the local end of the proxy:
 
 ```yaml title="taito.yaml" {7-11}
@@ -111,7 +111,7 @@ The proxy started but could not reach the instance. Run it alone with
 `--verbose` to see its output, and check your cloud credentials:
 
 ```sh
-taito database proxy --env dev --verbose app
+taito-go database proxy --env dev --verbose app
 ```
 
 For Cloud SQL, sign in with `gcloud auth application-default login`, or set
@@ -165,5 +165,5 @@ switch TLS for the plugins of the compatibility runtime.
   and the proxy work together.
 - [TLS and database proxies](/guides/databases/tls-and-proxies/):
   every proxy provider and TLS setting.
-- [`taito database` commands](/reference/cli/database/) and
+- [`taito-go database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

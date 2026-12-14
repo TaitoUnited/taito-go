@@ -12,7 +12,7 @@ only the sections that your project uses.
 - Read [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) for the
   model.
 - If your project has a `taito-config.sh`, generate a first version with
-  `taito config migrate` instead. See
+  `taito-go config migrate` instead. See
   [Migrate to the Go version](/legacy/migrate/).
 
 ## Create the file
@@ -83,7 +83,7 @@ These are the sections that you can add:
 | `deployments`  | Terraform modules, Helm releases, deployment workflows and lifecycle.          |
 | `tasks`        | Project tasks; see [Project tasks](/extend/tasks/).                            |
 | `plugins`      | Plugin manifests and their settings; see [Writing a plugin](/extend/plugins/). |
-| `links`        | Project links for `taito links` and `taito open`.                              |
+| `links`        | Project links for `taito-go links` and `taito-go open`.                        |
 | `zone`         | Zone settings, for a zone project.                                             |
 | `environments` | Per-environment overrides of the sections above.                               |
 | `legacy`       | Settings for Taito CLI 1.x compatibility commands.                             |
@@ -113,7 +113,7 @@ override has no effect. See
 Check the file after every change:
 
 ```bash
-taito config validate
+taito-go config validate
 ```
 
 ```text
@@ -125,7 +125,7 @@ the plugins that the project lists. An error points at the line and column,
 and names the environment where the merged settings are invalid:
 
 ```text
-taito: /home/me/example/taito.yaml:14:7: environment "dev": kubernetes.namespace "Example_Dev" must be a lowercase DNS label of up to 63 characters
+taito-go: /home/me/example/taito.yaml:14:7: environment "dev": kubernetes.namespace "Example_Dev" must be a lowercase DNS label of up to 63 characters
 ```
 
 Other commands check the base settings and the selected environment only,
@@ -133,11 +133,11 @@ Other commands check the base settings and the selected environment only,
 
 ## See what the file resolves to
 
-Run `taito config explain` to see the settings of one environment after its
+Run `taito-go config explain` to see the settings of one environment after its
 overrides, including the effective targets and task sources:
 
 ```bash
-taito config explain --env dev
+taito-go config explain --env dev
 ```
 
 ```text
@@ -165,7 +165,7 @@ command.
 - **`set version to 1`** The file has no `version: 1` at the top level.
 - **`… must be a path relative to the project root`** Paths in `taito.yaml`
   cannot be absolute or leave the project directory.
-- **A command uses the wrong value.** Run `taito config explain --env ENV` to
+- **A command uses the wrong value.** Run `taito-go config explain --env ENV` to
   see the settings after the environment overrides.
 
 ## Next steps
@@ -177,4 +177,4 @@ command.
 - [User and organization defaults](/guides/configure/user-and-organization-defaults/):
   share settings between projects.
 - [`taito.yaml` reference](/reference/config/) and
-  [`taito config`](/reference/cli/config/): every section and field.
+  [`taito-go config`](/reference/cli/config/): every section and field.

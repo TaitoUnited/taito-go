@@ -214,7 +214,9 @@ grep -Fxq 'cloud-run status --env=dev worker' "${sandbox}/completion"
   source "$1"
   COMP_WORDS=("$2" task run secret)
   COMP_CWORD=3
-  _taito
+  _taito_go
+  [[ $(complete -p taito-go) == *" _taito_go taito-go" ]]
+  if complete -p taito 2> /dev/null; then exit 1; fi
   [[ ${COMPREPLY[0]} == secret-check ]]
 ' -- "${repo}/support/bash/complete" "${taito}"
 if [[ -x /bin/zsh ]]; then
@@ -222,7 +224,7 @@ if [[ -x /bin/zsh ]]; then
     compadd() { printf "%s\n" "$@"; }
     words=("$2" task run secret)
     source "$1"
-  ' -- "${repo}/support/zsh-completion/_taito" "${taito}" | grep -Fxq 'secret-check'
+  ' -- "${repo}/support/zsh-completion/_taito-go" "${taito}" | grep -Fxq 'secret-check'
 fi
 [[ ! -e "${PROVIDER_LOG}" ]]
 grep -Fq '"app","printf","%s","hello world"' "${sandbox}/compose-plan"

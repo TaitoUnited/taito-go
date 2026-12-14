@@ -65,7 +65,7 @@ func runTests(m *testing.M) int {
 
 	defer os.RemoveAll(directory)
 
-	taitoBinary = filepath.Join(directory, "taito")
+	taitoBinary = filepath.Join(directory, "taito-go")
 	build := exec.Command("go", "build", "-o", taitoBinary, "../../cmd/taito")
 	build.Stderr = os.Stderr
 

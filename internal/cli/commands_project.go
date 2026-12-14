@@ -25,12 +25,12 @@ func (app *App) doctorCommand() *cobra.Command {
 			"and exits with status 1 when a tool is missing, too old or not the version that the project\n" +
 			"requires, which suits CI/CD.",
 		example: examples(
-			"taito doctor",
+			rootName+" doctor",
 			"# Check the tools that the dev environment needs",
-			"taito doctor --env dev",
+			rootName+" doctor --env dev",
 			"# Fail when a tool is missing or too old, such as in CI/CD",
-			"taito doctor --strict",
-			"taito doctor --output json",
+			rootName+" doctor --strict",
+			rootName+" doctor --output json",
 		),
 		args: cobra.NoArgs,
 		json: true,
@@ -66,13 +66,13 @@ func (app *App) configCommands() []*cobra.Command {
 				"With --output json it prints an object with 'valid', 'configPath', 'defaults' and, for an invalid\n" +
 				"configuration, 'error', and exits with status 1 when the configuration is invalid.",
 			example: examples(
-				"taito config validate",
+				rootName+" config validate",
 				"# Machine-readable result, such as for CI/CD and agents",
-				"taito config validate --output json",
+				rootName+" config validate --output json",
 				"# Also fetch and check remote plugins that are not cached",
-				"taito config validate --fetch",
+				rootName+" config validate --fetch",
 				"# Check a defaults file by itself",
-				"taito config validate --defaults ~/.taito/defaults.yaml",
+				rootName+" config validate --defaults ~/.taito/defaults.yaml",
 			),
 			args: cobra.NoArgs,
 			json: true,
@@ -101,10 +101,10 @@ func (app *App) configCommands() []*cobra.Command {
 				"taito.yaml, the files under 'layers' and the file of each setting that a defaults file set under\n" +
 				"'origins'. The plugins, legacy and zone sections are left out.",
 			example: examples(
-				"taito config explain",
-				"taito config explain --env dev --output json",
+				rootName+" config explain",
+				rootName+" config explain --env dev --output json",
 				"# Show the configuration as the dev environment overrides it",
-				"taito config explain --env dev",
+				rootName+" config explain --env dev",
 			),
 			args: cobra.NoArgs,
 			json: true,
@@ -135,18 +135,18 @@ func (app *App) configCommands() []*cobra.Command {
 				"taito-config.sh instead. It refuses to replace an existing file without --force, and to write\n" +
 				"one that loses environments set up by name, which it could not convert, without\n" +
 				"--accept-lost-environments. To draft taito.yaml without running the script, use\n" +
-				"'taito config import'.\n\n" +
+				"'" + rootName + " config import'.\n\n" +
 				"With --user-defaults it runs ~/.taito/taito-config.sh instead and drafts ~/.taito/defaults.yaml,\n" +
 				"the user defaults of the Go version, listing what becomes of each setting; --write writes it.\n" +
 				"Without --user-defaults it never writes outside the project.",
 			example: examples(
 				"# Print taito.yaml and review the report on stderr",
-				"taito config migrate",
+				rootName+" config migrate",
 				"# Migrate only dev and prod, and write taito.yaml",
-				"taito config migrate --env dev,prod --write",
-				"taito config migrate --file legacy/taito-config.sh --no-user-config",
+				rootName+" config migrate --env dev,prod --write",
+				rootName+" config migrate --file legacy/taito-config.sh --no-user-config",
 				"# Draft ~/.taito/defaults.yaml from ~/.taito/taito-config.sh",
-				"taito config migrate --user-defaults",
+				rootName+" config migrate --user-defaults",
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {
@@ -170,10 +170,10 @@ func (app *App) configCommands() []*cobra.Command {
 			long: "Import reads the literal assignments of a Taito CLI 1.x taito-config.sh and prints a draft\n" +
 				"taito.yaml to stdout, with diagnostics on stderr; review both before using the draft. It never\n" +
 				"runs the script, so it stops at the first command or variable expansion. To evaluate the script\n" +
-				"for each environment instead, use 'taito config migrate'.",
+				"for each environment instead, use '" + rootName + " config migrate'.",
 			example: examples(
-				"taito config import > taito.yaml",
-				"taito config import scripts/taito-config.sh",
+				rootName+" config import > taito.yaml",
+				rootName+" config import scripts/taito-config.sh",
 			),
 			args: cobra.MaximumNArgs(1),
 			run: func(_ *cobra.Command, args []string) error {
@@ -193,10 +193,10 @@ func (app *App) taskCommand() *cobra.Command {
 				"environment, which can differ because environments override tasks and enable plugins.",
 			json: true,
 			example: examples(
-				"taito task list",
-				"taito task list --output json",
+				rootName+" task list",
+				rootName+" task list --output json",
 				"# List the tasks of the dev environment",
-				"taito task list --env dev",
+				rootName+" task list --env dev",
 			),
 			args: cobra.NoArgs,
 			runConfig: func(_ *cobra.Command, _ []string, config project.Effective) error {
@@ -208,14 +208,14 @@ func (app *App) taskCommand() *cobra.Command {
 			short: "Run a project or plugin task",
 			long: "Run runs a task with the command, working directory and container image that taito.yaml or the\n" +
 				"plugin manifest configures. Arguments after NAME are appended to the command. Before the task\n" +
-				"starts, taito checks that the variables of secretEnv are set and reads the secrets of secretRefs\n" +
+				"starts, Taito checks that the variables of secretEnv are set and reads the secrets of secretRefs\n" +
 				"from their stores. Without --env, a task that needs a secret in Google Secret Manager or\n" +
 				"Kubernetes fails, also with --plan; pass --env to read it. The exit status is that of the task.",
 			example: examples(
-				"taito task run greet World",
-				"taito task run --env dev greet World",
+				rootName+" task run greet World",
+				rootName+" task run --env dev greet World",
 				"# Show what would run, with its directory and image",
-				"taito task run --plan greet World",
+				rootName+" task run --plan greet World",
 			),
 			args:        cobra.MinimumNArgs(1),
 			passthrough: true,

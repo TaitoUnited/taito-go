@@ -75,7 +75,7 @@ func (step nativeStep) fetchDefaultSecrets() error {
 	if err != nil {
 		line := "----------------------------------------------------------------"
 		step.println(line, "Warning: No default values found from "+source+" environment.",
-			"Maybe you should authenticate with 'taito auth:"+source+"'.", line)
+			"Maybe you should authenticate with '"+commandName()+" auth:"+source+"'.", line)
 
 		return nil
 	}

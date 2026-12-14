@@ -118,7 +118,7 @@ func TestRemotePluginCommands(t *testing.T) {
 
 	for _, want := range []string{
 		"Remote plugin          " + archive + ": sha256 " + source.Checksum + " verified, cached",
-		"Remote plugin          " + missing + ": missing; commands fetch it when they need it, or run 'taito extension fetch'",
+		"Remote plugin          " + missing + ": missing; commands fetch it when they need it, or run 'taito-go extension fetch'",
 	} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("doctor lacks %q:\n%s", want, stdout.String())

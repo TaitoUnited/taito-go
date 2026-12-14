@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/TaitoUnited/taito-go/internal/aws"
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/cloudrun"
 	"github.com/TaitoUnited/taito-go/internal/database"
 	"github.com/TaitoUnited/taito-go/internal/gcloud"
@@ -100,7 +101,7 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 
 	if !found {
 		if path, file, _ := SecretFile(config, alias); file {
-			return nil, fmt.Errorf("secret %q has no file at %s; store a value with 'taito secret write --create %s' or 'taito secret generate %s'",
+			return nil, fmt.Errorf("secret %q has no file at %s; store a value with '"+cliname.Command+" secret write --create %s' or '"+cliname.Command+" secret generate %s'",
 				alias, relativeSecretFile(config, path), alias, alias)
 		}
 
@@ -110,7 +111,7 @@ func (providers Providers) ReadSecret(ctx context.Context, config project.Effect
 			env = " --env " + config.Environment
 		}
 
-		return nil, fmt.Errorf("secret %q has no value in %s; store one with 'taito secret generate%s %s' or 'taito secret write%s %s'",
+		return nil, fmt.Errorf("secret %q has no value in %s; store one with '"+cliname.Command+" secret generate%s %s' or '"+cliname.Command+" secret write%s %s'",
 			alias, config.Secrets[alias].Store(), env, alias, env, alias)
 	}
 
@@ -539,7 +540,7 @@ func (providers Providers) DatabaseLifecycle(ctx context.Context, config project
 	db := config.Databases[alias]
 
 	if operation == "users" && !managed {
-		return nil, fmt.Errorf("database target %q has no users for taito to create; give roles.manager a passwordEnv or passwordSecret in %s",
+		return nil, fmt.Errorf("database target %q has no users for Taito to create; give roles.manager a passwordEnv or passwordSecret in %s",
 			alias, config.Path)
 	}
 

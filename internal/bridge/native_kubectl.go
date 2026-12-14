@@ -513,8 +513,8 @@ func (step nativeStep) waitForPods() error {
 
 		step.println("Waiting until all containers have been deployed", "",
 			"TIP: If this takes a long time, perhaps you have forgotten to set value of some",
-			"newly added secret? You can investigate more with 'taito status:"+env+"',",
-			"'taito logs:TARGET:"+env+"', and 'taito open logs:"+env+"' commands.", "")
+			"newly added secret? You can investigate more with '"+commandName()+" status:"+env+"',",
+			"'"+commandName()+" logs:TARGET:"+env+"', and '"+commandName()+" open logs:"+env+"' commands.", "")
 		step.printEnvironmentPods()
 		step.println("")
 

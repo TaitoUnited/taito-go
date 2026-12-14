@@ -322,10 +322,10 @@ func (step nativeStep) guideAzureDevOpsProject() error {
 	step.pause(slices.Concat([]string{""}, sectionHeader("OPTIONAL: Advanced configuration"), branchProtectionTip(provider), []string{
 		"b) Deploy manually to staging, canary, and production environments", "",
 		"   Modify current pipeline on DevOps web console:", "   - Override YAML triggers: demo, dev, test, uat", "",
-		"   Deploy manually with 'taito ci run:ENV' or create another pipeline with:", "   - Override YAML triggers: -", "",
+		"   Deploy manually with '" + commandName() + " ci run:ENV' or create another pipeline with:", "   - Override YAML triggers: -", "",
 		"c) Phases: Always build automatically, and deploy manually", "",
 		"   Modify current pipeline on DevOps web console:", "   - Variables: TAITO_CI_PHASES=build", "",
-		"   Deploy manually with 'taito ci run:ENV' or create another pipeline with:",
+		"   Deploy manually with '" + commandName() + " ci run:ENV' or create another pipeline with:",
 		"   - Variables: TAITO_CI_PHASES=deploy,test,release", "   - Override YAML triggers: -", "",
 		"d) Execute CI/CD steps without Taito CLI", "", ciWithoutTaito, "",
 		"Press enter when ready"})...)

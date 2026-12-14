@@ -1,6 +1,6 @@
 ---
 title: Troubleshoot a command
-description: Diagnose a failing Taito command with taito doctor, --plan and --verbose, then look up its message in the knowledge base.
+description: Diagnose a failing Taito command with taito-go doctor, --plan and --verbose, then look up its message in the knowledge base.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
@@ -19,7 +19,7 @@ environment it uses: the `--env` value, or `local` without it.
 1. Check the configuration:
 
    ```sh
-   taito config validate
+   taito-go config validate
    ```
 
    A mistake in `taito.yaml` is reported with its line and column.
@@ -27,27 +27,27 @@ environment it uses: the `--env` value, or `local` without it.
 2. Check the tools:
 
    ```sh
-   taito doctor --env dev
+   taito-go doctor --env dev
    ```
 
-   `taito doctor` reports configuration errors, missing tools and whether the
+   `taito-go doctor` reports configuration errors, missing tools and whether the
    Taito CLI 1.x compatibility runtime is found. `--strict` also checks tool
    versions and exits with status 1 on any problem.
 
 3. See what the command would run, without running it:
 
    ```sh
-   taito deploy --env dev --plan app
+   taito-go deploy --env dev --plan app
    ```
 
    Check the working directory, context, namespace and file paths in the
    plan. If they are wrong, look at the settings with
-   `taito config explain --env dev`.
+   `taito-go config explain --env dev`.
 
 4. Run the command with `--verbose` to see each tool command as it starts:
 
    ```sh
-   taito deploy --env dev --verbose app
+   taito-go deploy --env dev --verbose app
    ```
 
    Lines that start with `+` are the tool commands. Copy the failing one and
@@ -66,8 +66,8 @@ Taito exits with the status of the tool that failed, `1` for its own errors,
 press Ctrl-C. A usage error (status 2) is followed by a pointer to the help:
 
 ```text
-taito: links does not support --plan
-Run 'taito links --help' for usage.
+taito-go: links does not support --plan
+Run 'taito-go links --help' for usage.
 ```
 
 See [Exit codes and errors](/reference/exit-codes/) for every status.
@@ -84,7 +84,7 @@ with every cause and its fix:
 - [Fix 'configure database target "NAME" in taito.yaml'](/kb/target-not-configured/)
 - [Fix a missing tool or a wrong tool version](/kb/missing-tool/)
 - [A command runs in the Taito CLI 1.x runtime unexpectedly](/kb/unexpected-1x-command/)
-- [Fix '--plan is passed on to the command, not used by taito'](/kb/option-passed-on/)
+- [Fix '--plan is passed on to the command, not used by taito-go'](/kb/option-passed-on/)
 - [Fix 'does not support --plan' or '--output json'](/kb/plan-or-json-not-supported/)
 - [Fix a database connection that fails](/kb/database-connection-fails/)
 - [Fix a secret that cannot be read](/kb/secret-cannot-be-read/)
@@ -97,8 +97,8 @@ with every cause and its fix:
 | `no taito.yaml found from DIR`                                         | No `taito.yaml` in the directory or its parents. Run the command inside the project.                                                                             |
 | `taito.yaml:LINE:COL: field NAME is not allowed here`                  | A misspelled or misplaced field. Fix it at that line.                                                                                                            |
 | `taito.yaml:LINE:COL: environment "dev": …`                            | The merged settings of `dev` are invalid. Fix the override under `environments.dev`.                                                                             |
-| `configure deployments.lifecycle.apply in …/taito.yaml`                | The `taito environment` action has no workflow under `deployments.lifecycle`.                                                                                    |
-| `expected …` and `Run 'taito … --help' for usage.` (exit status 2)     | Wrong number of arguments. Check the synopsis in the help.                                                                                                       |
+| `configure deployments.lifecycle.apply in …/taito.yaml`                | The `taito-go environment` action has no workflow under `deployments.lifecycle`.                                                                                 |
+| `expected …` and `Run 'taito-go … --help' for usage.` (exit status 2)  | Wrong number of arguments. Check the synopsis in the help.                                                                                                       |
 | `pass --yes to confirm when stdin is not a terminal`, or `… in CI/CD`  | A destroying workflow needs confirmation. Pass `--yes` in scripts and CI/CD.                                                                                     |
 | Authentication or permission errors from `kubectl`, `gcloud`, `aws`, … | Sign in with the provider's CLI, such as `gcloud auth login`, and check the context (`kubectl config current-context`). Taito uses your credentials as they are. |
 | `step N of M failed: TOOL …`                                           | A step of a workflow failed and the rest were skipped. The tool's own error is printed above it. Rerun with `--verbose`.                                         |
@@ -109,14 +109,14 @@ with every cause and its fix:
 These messages concern the Taito CLI 1.x commands, which run through the
 compatibility runtime in the tools container.
 
-| Message                                                                                       | Cause and fix                                                                                                                                                                                                                                                             |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `find the compatibility runtime: … (build the preview under bin/ or set TAITO_LEGACY_ROOT …)` | The binary is not inside an extracted release. Run it through the link that `activate-preview` created, or set `TAITO_LEGACY_ROOT` to the release directory.                                                                                                              |
-| `… implements Taito contract version 'X', but this Taito CLI needs version 'Y'`               | The host binary and the Linux runtime in the container come from different releases. Reinstall one release and activate it.                                                                                                                                               |
-| `the tools image IMAGE runs Taito CLI contract X, but --plan needs contract Y of this taito`  | `--plan` reaches the runtime of the tools image, which is older than taito and would take `--plan` for a command name. Nothing ran. Pull a current image with `docker pull IMAGE`, or set `taito_image` in `~/.taito/taito-config.sh` to an image built for this release. |
-| `Unknown option: '--plan'. This Taito CLI runtime does not know it.`                          | The runtime that got the option is older than taito. Use a tools image of the same release as taito.                                                                                                                                                                      |
-| `The taito-go runtime was not found`                                                          | The tools container has no matching Linux runtime. Reinstall the release; when developing Taito, run `make build`.                                                                                                                                                        |
-| Docker errors, hangs before any output                                                        | Docker is not running or is stuck. Restart Docker; on macOS and Windows, restarting the computer often helps.                                                                                                                                                             |
+| Message                                                                                         | Cause and fix                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `find the compatibility runtime: … (build the preview under bin/ or set TAITO_LEGACY_ROOT …)`   | The binary is not inside an extracted release. Run it through the link that `activate-preview` created, or set `TAITO_LEGACY_ROOT` to the release directory.                                                                                                              |
+| `… implements Taito contract version 'X', but this Taito CLI needs version 'Y'`                 | The host binary and the Linux runtime in the container come from different releases. Reinstall one release and activate it.                                                                                                                                               |
+| `the tools image IMAGE runs Taito CLI contract X, but --plan needs contract Y of this taito-go` | `--plan` reaches the runtime of the tools image, which is older than taito and would take `--plan` for a command name. Nothing ran. Pull a current image with `docker pull IMAGE`, or set `taito_image` in `~/.taito/taito-config.sh` to an image built for this release. |
+| `Unknown option: '--plan'. This Taito CLI runtime does not know it.`                            | The runtime that got the option is older than taito. Use a tools image of the same release as taito.                                                                                                                                                                      |
+| `The taito-go runtime was not found`                                                            | The tools container has no matching Linux runtime. Reinstall the release; when developing Taito, run `make build`.                                                                                                                                                        |
+| Docker errors, hangs before any output                                                          | Docker is not running or is stuck. Restart Docker; on macOS and Windows, restarting the computer often helps.                                                                                                                                                             |
 
 ## Interrupted commands and cleanup
 
@@ -147,7 +147,7 @@ secret files. It runs also when the command fails.
 ## Report a bug
 
 If the checks above point at Taito itself, include the output of
-`taito version` and `taito doctor --output json` in the bug report.
+`taito-go version` and `taito-go doctor --output json` in the bug report.
 
 ## Next steps
 
@@ -157,5 +157,5 @@ If the checks above point at Taito itself, include the output of
 - [Validate and explain configuration](/guides/configure/validate-and-explain/):
   read the effective settings of an environment.
 - [Exit codes and errors](/reference/exit-codes/),
-  [`taito doctor`](/reference/cli/doctor/) and
+  [`taito-go doctor`](/reference/cli/doctor/) and
   [global options](/reference/cli/global-options/): the reference.

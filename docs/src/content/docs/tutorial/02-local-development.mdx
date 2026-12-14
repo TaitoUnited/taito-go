@@ -11,10 +11,10 @@ project tasks, which anyone on the team can run.
 
 ## What you learn
 
-- Start, inspect and stop the project with `taito compose`.
+- Start, inspect and stop the project with `taito-go compose`.
 - Follow logs, open a shell and run commands in a container.
-- Connect to the local database with `taito database connect`.
-- Add project tasks to `taito.yaml` and run them with `taito task run`.
+- Connect to the local database with `taito-go database connect`.
+- Add project tasks to `taito.yaml` and run them with `taito-go task run`.
 
 ## Before you start
 
@@ -23,7 +23,7 @@ project tasks, which anyone on the team can run.
 
 ## How local commands work
 
-The `taito compose` commands run `docker compose` with the project name and
+The `taito-go compose` commands run `docker compose` with the project name and
 files of the `compose` section, so they work from any directory of the
 project. Commands without `--env` run in `local`, which is the base settings
 of `taito.yaml` here, because the project has no `local` entry. They describe
@@ -39,14 +39,14 @@ Add `--plan` to any of them to see the Docker command without running it. See
 1. Preview the command, then start the containers in the background:
 
    ```bash
-   taito compose start --plan
-   taito compose start --detach
+   taito-go compose start --plan
+   taito-go compose start --detach
    ```
 
 2. Check the containers:
 
    ```bash
-   taito compose status
+   taito-go compose status
    ```
 
    The command lists three running containers: `web`, `server` and
@@ -55,8 +55,8 @@ Add `--plan` to any of them to see the Docker command without running it. See
 3. Open the web app and the API:
 
    ```bash
-   taito links
-   taito open web
+   taito-go links
+   taito-go open web
    ```
 
    The page shows `Hello from your laptop`, which comes from the API. The API
@@ -75,19 +75,19 @@ Add `--plan` to any of them to see the Docker command without running it. See
 1. Follow the logs of the API server. Press Ctrl-C to stop following:
 
    ```bash
-   taito compose logs server
+   taito-go compose logs server
    ```
 
 2. Run a command in the running server container:
 
    ```bash
-   taito compose exec server node --version
+   taito-go compose exec server node --version
    ```
 
 3. Open a shell in it. Type `exit` to leave the shell:
 
    ```bash
-   taito compose shell server
+   taito-go compose shell server
    ```
 
 </Steps>
@@ -102,14 +102,14 @@ Add `--plan` to any of them to see the Docker command without running it. See
 2. Rebuild and restart the service:
 
    ```bash
-   taito compose recreate server
+   taito-go compose recreate server
    ```
 
 3. Reload the web page and check the new message.
 
 </Steps>
 
-`taito compose restart` would restart the existing container with its old
+`taito-go compose restart` would restart the existing container with its old
 configuration. Use `recreate` after a change in `compose.yaml`, and after a
 change in the server code, because the server image is built from it.
 
@@ -130,7 +130,7 @@ change in the server code, because the server image is built from it.
 2. Open `psql` on the local database:
 
    ```bash
-   taito database connect database
+   taito-go database connect database
    ```
 
 3. Run a query and leave the client:
@@ -169,8 +169,8 @@ everyone and in CI/CD.
 2. List the tasks, and run the first one:
 
    ```bash
-   taito task list
-   taito task run check-api
+   taito-go task list
+   taito-go task run check-api
    ```
 
    ```text
@@ -180,13 +180,13 @@ everyone and in CI/CD.
 3. Run the second one. It prints nothing and exits with status 0:
 
    ```bash
-   taito task run lint-server
+   taito-go task run lint-server
    ```
 
 4. See what a task would run:
 
    ```bash
-   taito task run --plan lint-server
+   taito-go task run --plan lint-server
    ```
 
    The plan shows a `docker run` command with `--workdir /project`.
@@ -196,11 +196,11 @@ everyone and in CI/CD.
 ## Stop the project
 
 ```bash
-taito compose stop
+taito-go compose stop
 ```
 
-`taito compose down` also removes the containers, and
-`taito compose down --volumes` removes the database data as well.
+`taito-go compose down` also removes the containers, and
+`taito-go compose down --volumes` removes the database data as well.
 
 ## Exercises
 
@@ -208,14 +208,14 @@ The project now runs on your computer, and `taito.yaml` has two tasks that
 anyone on the team can run. Try these before you move on.
 
 1. Arguments after the task name are appended to the task's command. Run
-   `taito task run check-api --include` and look at the response headers.
-   Why does `taito task run check-api --env dev` not select an environment?
+   `taito-go task run check-api --include` and look at the response headers.
+   Why does `taito-go task run check-api --env dev` not select an environment?
    (See [Command-line basics](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).)
-2. Stop the project with `taito compose stop`, start only the database with
-   `taito compose start database`, and check with `taito compose status`.
+2. Stop the project with `taito-go compose stop`, start only the database with
+   `taito-go compose start database`, and check with `taito-go compose status`.
    With a service name, `start` starts its existing container; `--detach` and
    `--clean` apply only to the whole project.
-3. Run `taito compose start --verbose --detach` and find the `docker compose`
+3. Run `taito-go compose start --verbose --detach` and find the `docker compose`
    command in the output.
 4. Add a task named `psql-version` that runs `psql --version`, and run it.
 
@@ -226,6 +226,6 @@ anyone on the team can run. Try these before you move on.
 - [Start, stop and restart](/guides/local-development/start-and-stop/): every
   way to run the local containers.
 - [Project tasks](/extend/tasks/): everything a task can do.
-- [`taito compose`](/reference/cli/compose/),
-  [`taito task`](/reference/cli/task/) and
+- [`taito-go compose`](/reference/cli/compose/),
+  [`taito-go task`](/reference/cli/task/) and
   [`tasks`](/reference/config/tasks/): the reference.

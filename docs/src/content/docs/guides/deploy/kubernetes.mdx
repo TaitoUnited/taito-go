@@ -1,16 +1,16 @@
 ---
 title: Kubernetes operations
-description: Inspect and operate the Kubernetes workloads of a project by target name with taito kubernetes.
+description: Inspect and operate the Kubernetes workloads of a project by target name with taito-go kubernetes.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 Look inside a running workload without looking up pod names. The
-`taito kubernetes` commands run kubectl against the context and namespace of
+`taito-go kubernetes` commands run kubectl against the context and namespace of
 the `kubernetes` section, and you address workloads by target name, such as
 `web`. Taito finds the pods with the target's label selector.
 
-Every `taito kubernetes` command acts on a cluster, so it needs `--env`, also
+Every `taito-go kubernetes` command acts on a cluster, so it needs `--env`, also
 with `--plan`. Without it, the command fails and asks for one. For a local
 cluster, such as k3d or kind, pass `--env local`.
 
@@ -56,7 +56,7 @@ environments:
 List the pods and workloads of the project:
 
 ```sh
-taito kubernetes status --env dev
+taito-go kubernetes status --env dev
 ```
 
 `status` lists what matches `kubernetes.selector` in the namespace, with pod
@@ -67,14 +67,14 @@ details. `--all` adds ingresses and jobs, and nodes without a selector.
 Open a shell in the first pod of `web`, or run a command in it:
 
 ```sh
-taito kubernetes shell --env dev web
-taito kubernetes exec --env dev web printenv
+taito-go kubernetes shell --env dev web
+taito-go kubernetes exec --env dev web printenv
 ```
 
 Follow the logs of a pod:
 
 ```sh
-taito kubernetes logs --env dev web
+taito-go kubernetes logs --env dev web
 ```
 
 `logs` describes the pod, then follows its last 100 log lines.
@@ -86,8 +86,8 @@ running pods first. `logs` without an index prefers a pod that is not
 running, so that you see why it fails.
 
 ```sh
-taito kubernetes exec --env dev web 1 ls -la /app
-taito kubernetes logs --env dev web 0 sidecar
+taito-go kubernetes exec --env dev web 1 ls -la /app
+taito-go kubernetes logs --env dev web 0 sidecar
 ```
 
 ## Put options before the target
@@ -98,11 +98,11 @@ this page do that for every command.
 
 If `--plan`, or `--env` with an environment of `taito.yaml`, comes after the
 target, Taito runs nothing and shows the corrected command. For
-`taito kubernetes exec --env dev web --plan ls`:
+`taito-go kubernetes exec --env dev web --plan ls`:
 
 ```text
-taito: --plan is passed on to the command, not used by taito; put it before web:
-  taito kubernetes exec --env=dev --plan web ls
+taito-go: --plan is passed on to the command, not used by taito-go; put it before web:
+  taito-go kubernetes exec --env=dev --plan web ls
 To pass it on to the command, put -- before web.
 ```
 
@@ -115,17 +115,17 @@ first. See
 Forward a local port to a pod:
 
 ```sh
-taito kubernetes forward --env dev web 9000:8080
+taito-go kubernetes forward --env dev web 9000:8080
 ```
 
 The application is then at `http://localhost:9000` until you press Ctrl-C. For
-databases, use [`taito database proxy`](/guides/databases/connect/) with a
+databases, use [`taito-go database proxy`](/guides/databases/connect/) with a
 `kubernetes` proxy instead.
 
 ## Wait for a rollout in CI
 
 ```sh
-taito kubernetes wait --env dev web 5m
+taito-go kubernetes wait --env dev web 5m
 ```
 
 `TIMEOUT` is a Go duration such as `90s`, `5m` or `1h`, and the default is
@@ -137,7 +137,7 @@ Add `--plan` to see what a command would address, without contacting the
 cluster:
 
 ```sh
-taito kubernetes exec --env dev --plan web printenv
+taito-go kubernetes exec --env dev --plan web printenv
 ```
 
 ```text
@@ -161,7 +161,7 @@ The `Selector` line shows the target selector combined with
 for controller operations:
 
 ```sh
-taito kubernetes scale --env dev --plan --output json web 3
+taito-go kubernetes scale --env dev --plan --output json web 3
 ```
 
 ## All commands
@@ -214,5 +214,5 @@ taito kubernetes scale --env dev --plan --output json web 3
   cluster.
 - [Kubernetes](/providers/kubernetes/): everything Taito does with
   Kubernetes.
-- [`taito kubernetes` commands](/reference/cli/kubernetes/) and
+- [`taito-go kubernetes` commands](/reference/cli/kubernetes/) and
   [`kubernetes` settings](/reference/config/kubernetes/): the reference.

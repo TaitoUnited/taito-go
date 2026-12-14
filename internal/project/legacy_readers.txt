@@ -407,6 +407,7 @@ taito_global_mounts
 taito_global_plugins
 taito_global_resources
 taito_global_secret_hints
+taito_go_command
 taito_go_contract_version
 taito_go_host_executable
 taito_go_runtime_path

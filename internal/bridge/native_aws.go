@@ -41,7 +41,7 @@ func (step nativeStep) awsAuthenticate() error {
 			return err
 		}
 	} else {
-		step.println("Already authenticated with profile '"+profile+"'.", reauthenticateTip)
+		step.println("Already authenticated with profile '"+profile+"'.", reauthenticateTip())
 	}
 
 	if err := client.DisableURLParameterFetch(step.ctx); err != nil {

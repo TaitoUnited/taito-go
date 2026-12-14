@@ -5,9 +5,9 @@ description: Check taito.yaml, see what an environment resolves to, and check th
 
 import { Aside } from '@astrojs/starlight/components';
 
-Check a project without changing anything. `taito config validate` finds
-mistakes in `taito.yaml`, `taito config explain` shows what one environment
-resolves to, and `taito doctor` checks the tools that the configuration needs.
+Check a project without changing anything. `taito-go config validate` finds
+mistakes in `taito.yaml`, `taito-go config explain` shows what one environment
+resolves to, and `taito-go doctor` checks the tools that the configuration needs.
 
 ## Before you start
 
@@ -19,7 +19,7 @@ resolves to, and `taito doctor` checks the tools that the configuration needs.
 Validate the whole file, every environment included:
 
 ```bash
-taito config validate
+taito-go config validate
 ```
 
 ```text
@@ -30,14 +30,14 @@ If the project lists remote plugins that are not in the cache yet, fetch and
 check them too:
 
 ```bash
-taito config validate --fetch
+taito-go config validate --fetch
 ```
 
 The command reports every problem at once, each with the file, line and
 column, and exits with status 1:
 
 ```text
-taito: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace "Bad_NS" must be a lowercase DNS label of up to 63 characters
+taito-go: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namespace "Bad_NS" must be a lowercase DNS label of up to 63 characters
 /home/me/example/taito.yaml:13:7: environment "dev": databases entry "app" needs TCP ports from 1 to 65535
 ```
 
@@ -79,14 +79,14 @@ To check a defaults file by itself, outside a project, name it with
 checked in each project that merges it:
 
 ```bash
-taito config validate --defaults ~/.taito/defaults.yaml
+taito-go config validate --defaults ~/.taito/defaults.yaml
 ```
 
 <Aside>
   Other commands also validate, but only the base settings and the selected
-  environment, `local` without `--env`. A mistake in `prod` does not stop `taito
-  compose start`; it stops `taito config validate` and any command run with
-  `--env prod`.
+  environment, `local` without `--env`. A mistake in `prod` does not stop
+  `taito-go compose start`; it stops `taito-go config validate` and any command
+  run with `--env prod`.
 </Aside>
 
 ## See what an environment resolves to
@@ -94,7 +94,7 @@ taito config validate --defaults ~/.taito/defaults.yaml
 Print the effective configuration of one environment:
 
 ```bash
-taito config explain --env dev
+taito-go config explain --env dev
 ```
 
 You see one line per setting, and where each task comes from. For example
@@ -165,11 +165,11 @@ it works without `--env` even when `local` inherits remote settings.
 Check the tools that an environment needs:
 
 ```bash
-taito doctor --env dev
+taito-go doctor --env dev
 ```
 
-`taito doctor` lists the tools with their paths, or `not found on PATH`. See
-[Containers and tools](/concepts/containers-and-tools/#check-the-tools-with-taito-doctor)
+`taito-go doctor` lists the tools with their paths, or `not found on PATH`. See
+[Containers and tools](/concepts/containers-and-tools/#check-the-tools-with-taito-go-doctor)
 for the full report and the tools that each section needs.
 
 ## See the commands of one operation
@@ -178,7 +178,7 @@ Add `--plan` to a command to see the exact tool commands that the
 configuration produces, without running them:
 
 ```bash
-taito deploy --env dev --plan app
+taito-go deploy --env dev --plan app
 ```
 
 ## Check in CI/CD
@@ -186,8 +186,8 @@ taito deploy --env dev --plan app
 Fail the pipeline early on a broken configuration or a missing tool:
 
 ```bash
-taito config validate --fetch
-taito doctor --strict --env prod
+taito-go config validate --fetch
+taito-go doctor --strict --env prod
 ```
 
 ## Get the results as JSON
@@ -195,8 +195,8 @@ taito doctor --strict --env prod
 For scripts and agents, add `--output json`:
 
 ```bash
-taito config validate --output json
-taito config explain --env dev --output json
+taito-go config validate --output json
+taito-go config explain --env dev --output json
 ```
 
 - `config validate` prints `valid`, `configPath` and, for an invalid
@@ -218,8 +218,8 @@ taito config explain --env dev --output json
 - **`environment "NAME" is not defined`** `--env` names an environment that is
   not under `environments`.
 - **`no taito.yaml found from DIR`** Run the command inside the project.
-- **Remote plugin errors.** Run `taito config validate --fetch`, or
-  `taito extension fetch`, with network access and Git credentials. See
+- **Remote plugin errors.** Run `taito-go config validate --fetch`, or
+  `taito-go extension fetch`, with network access and Git credentials. See
   [Remote plugins](/extend/remote-plugins/).
 
 ## Next steps
@@ -228,5 +228,5 @@ taito config explain --env dev --output json
   add the values of one environment.
 - [Troubleshooting](/guides/troubleshooting/): problems beyond the
   configuration file.
-- [`taito config`](/reference/cli/config/) and
-  [`taito doctor`](/reference/cli/doctor/): the reference.
+- [`taito-go config`](/reference/cli/config/) and
+  [`taito-go doctor`](/reference/cli/doctor/): the reference.

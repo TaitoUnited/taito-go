@@ -1,12 +1,12 @@
 ---
 title: Copy files to and from containers
-description: Copy files and directories between your computer and a local container with taito compose.
+description: Copy files and directories between your computer and a local container with taito-go compose.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 Copy test fixtures into a local container, or get a coverage report or log
-files out of one. `taito compose copy-to` and `taito compose copy-from` run
+files out of one. `taito-go compose copy-to` and `taito-go compose copy-from` run
 `docker compose cp` with the Compose project of your `taito.yaml`.
 
 ## Before you start
@@ -20,7 +20,7 @@ files out of one. `taito compose copy-to` and `taito compose copy-from` run
 Give the service, the local source and the destination in the container:
 
 ```bash
-taito compose copy-to web ./fixtures /tmp/fixtures
+taito-go compose copy-to web ./fixtures /tmp/fixtures
 ```
 
 Directories are copied recursively. The command prints the progress of
@@ -28,8 +28,8 @@ Directories are copied recursively. The command prints the progress of
 
 <Aside type="caution">
   Files copied into a container are lost when the container is recreated, for
-  example by `taito compose recreate` or `taito compose start --clean`. Use a
-  volume in the Compose file for data that must persist.
+  example by `taito-go compose recreate` or `taito-go compose start --clean`.
+  Use a volume in the Compose file for data that must persist.
 </Aside>
 
 ## Copy out of a container
@@ -37,7 +37,7 @@ Directories are copied recursively. The command prints the progress of
 Give the service, the source in the container and the local destination:
 
 ```bash
-taito compose copy-from web /app/coverage ./coverage
+taito-go compose copy-from web /app/coverage ./coverage
 ```
 
 ## Choose a replica
@@ -46,7 +46,7 @@ When a service runs several replicas, choose one with `--index`, starting at
 zero. Put the option before the service name:
 
 ```bash
-taito compose copy-from --index 1 web /app/logs ./logs-replica-2
+taito-go compose copy-from --index 1 web /app/logs ./logs-replica-2
 ```
 
 ## See what a command runs
@@ -55,7 +55,7 @@ Add `--plan` to print the Docker Compose command without running it. For a
 project whose Compose service is called `web`:
 
 ```bash
-taito compose copy-from --plan web /app/coverage ./coverage
+taito-go compose copy-from --plan web /app/coverage ./coverage
 ```
 
 ```text
@@ -73,8 +73,8 @@ For a pod in a remote environment, use the Kubernetes commands. They take an
 optional pod index after the target:
 
 ```bash
-taito kubernetes copy-from --env dev web /app/logs ./logs
-taito kubernetes copy-to --env dev web ./fixtures /tmp/fixtures
+taito-go kubernetes copy-from --env dev web /app/logs ./logs
+taito-go kubernetes copy-to --env dev web ./fixtures /tmp/fixtures
 ```
 
 See [Kubernetes operations](/guides/deploy/kubernetes/).
@@ -87,7 +87,7 @@ See [Kubernetes operations](/guides/deploy/kubernetes/).
   relative local path that contains `:` with `./`, so `data:1.json` works. The
   Kubernetes commands reject local paths with a colon.
 - **`No such container`** The service has no container yet. Run
-  `taito compose start` first.
+  `taito-go compose start` first.
 
 ## Next steps
 
@@ -95,4 +95,4 @@ See [Kubernetes operations](/guides/deploy/kubernetes/).
   inside a running container.
 - [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):
   what removes the files that you copied in.
-- [`taito compose` commands](/reference/cli/compose/): the reference.
+- [`taito-go compose` commands](/reference/cli/compose/): the reference.

@@ -26,7 +26,7 @@ func (run *runtime) checkCommand(mode string) error {
 		current, _ := user.Current()
 
 		if current == nil || current.Username != "taito" && current.Username != "root" {
-			return run.fail(1, "", "ERROR: 'taito' user has not been initialized properly.", "", "Run 'taito upgrade'.")
+			return run.fail(1, "", "ERROR: 'taito' user has not been initialized properly.", "", "Run '"+commandName()+" upgrade'.")
 		}
 
 		run.out("Checking Taito CLI\n")
@@ -65,7 +65,7 @@ taito::execute_on_host_fg "echo && echo Taito CLI is OK!"`)
 
 	if command == "db-recreate" && os.Getenv("taito_target_env") != "local" {
 		run.step().note(
-			"NOTE: You may need to stop the application first with 'taito stop:"+os.Getenv("taito_target_env")+"'",
+			"NOTE: You may need to stop the application first with '"+commandName()+" stop:"+os.Getenv("taito_target_env")+"'",
 			"to end all database connections.")
 	}
 
@@ -133,7 +133,7 @@ func (run *runtime) validate(mode string) error {
 	targetEnv := os.Getenv("taito_target_env")
 
 	if command == "auth" && env == "local" && os.Getenv("taito_type") != "zone" {
-		return run.fail(130, "", "ERROR: You cannot authenticate to local environment.", "Specify environment: taito auth:ENV.")
+		return run.fail(130, "", "ERROR: You cannot authenticate to local environment.", "Specify environment: "+commandName()+" auth:ENV.")
 	}
 
 	if command == "env-apply" && os.Getenv("taito_domain") == "" && mentionsDomain() {

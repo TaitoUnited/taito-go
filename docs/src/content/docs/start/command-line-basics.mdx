@@ -14,7 +14,7 @@ shape, takes the same global options, and finds its settings in the nearest
 A command names a group, an action, and usually a target:
 
 ```text
-taito GROUP ACTION [OPTIONS] [TARGET] [ARG ...]
+taito-go GROUP ACTION [OPTIONS] [TARGET] [ARG ...]
 ```
 
 - **`GROUP`** is the area: `compose`, `database`, `kubernetes`, `cloud-run`,
@@ -28,10 +28,10 @@ taito GROUP ACTION [OPTIONS] [TARGET] [ARG ...]
 For example:
 
 ```bash
-taito database connect --env dev app
-taito compose logs web
-taito kubernetes scale --env prod web 3
-taito deploy --env dev app
+taito-go database connect --env dev app
+taito-go compose logs web
+taito-go kubernetes scale --env prod web 3
+taito-go deploy --env dev app
 ```
 
 You can run Taito anywhere inside the project. It uses the nearest
@@ -47,11 +47,11 @@ under `compose.targets`, a workload under `kubernetes.targets`, an image under
 A command that takes a target tells you when the target is not configured:
 
 ```text
-taito: configure database target "app" in /home/me/acme/taito.yaml
+taito-go: configure database target "app" in /home/me/acme/taito.yaml
 ```
 
-Some targets are optional. `taito compose start` starts every service, and
-`taito compose start web` only one. See [Targets](/concepts/targets/) for the
+Some targets are optional. `taito-go compose start` starts every service, and
+`taito-go compose start web` only one. See [Targets](/concepts/targets/) for the
 target of each command group.
 
 ## Selecting an environment
@@ -61,19 +61,19 @@ environment defined under `environments` in `taito.yaml`, and Taito merges its
 settings onto the base settings before the command runs:
 
 ```bash
-taito database connect --env dev app
-taito links --env prod
+taito-go database connect --env dev app
+taito-go links --env prod
 ```
 
 Without `--env`, a command runs in `local`: the base settings with the
 overrides of `environments.local`, if `taito.yaml` defines it. Such a command
 never reaches a remote provider. A command that would, such as
-`taito deploy app`, or `taito secret read` of a secret in Google Secret
+`taito-go deploy app`, or `taito-go secret read` of a secret in Google Secret
 Manager, fails with exit status 2 and asks for `--env`:
 
 ```text
-taito: deploy needs an environment; pass --env, as in taito deploy --env dev app
-Run 'taito deploy --help' for usage.
+taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env dev app
+Run 'taito-go deploy --help' for usage.
 ```
 
 `--env local` selects the same settings and may reach a provider, such as a
@@ -81,7 +81,7 @@ local Kubernetes cluster. Any other environment that `taito.yaml` neither
 defines nor matches with a pattern, such as `pr-*`, is an error:
 
 ```text
-taito: environment "pr-123" is not defined
+taito-go: environment "pr-123" is not defined
 defined environments: dev, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
 ```
 
@@ -89,7 +89,7 @@ See [Environments and overrides](/concepts/environments/).
 
 ## Global options
 
-These options work with every command in `taito --help`:
+These options work with every command in `taito-go --help`:
 
 | Option                | Description                                                 |
 | --------------------- | ----------------------------------------------------------- |
@@ -100,11 +100,11 @@ These options work with every command in `taito --help`:
 | `-h`, `--help`        | Show the help of the command.                               |
 
 Commands also have options of their own, such as `--detach` for
-`taito compose start` or `--dry-run` for `taito deploy`. See the
+`taito-go compose start` or `--dry-run` for `taito-go deploy`. See the
 [CLI reference](/reference/cli/global-options/).
 
-Write options after the command words, as in `taito links --env dev`. The
-global options also work before them, as in `taito --env dev links`.
+Write options after the command words, as in `taito-go links --env dev`. The
+global options also work before them, as in `taito-go --env dev links`.
 
 <Aside type="caution">
   A command's own options do not work before the command words: `taito --detach
@@ -119,8 +119,8 @@ Some commands pass everything after the target to another program:
 target:
 
 ```bash
-taito task run --env dev greet World
-taito compose exec web ls -la
+taito-go task run --env dev greet World
+taito-go compose exec web ls -la
 ```
 
 Taito refuses `--plan` after the target, and `--env` with `local` or an
@@ -128,8 +128,8 @@ environment of `taito.yaml`, because the command would otherwise run for real
 or in the wrong environment. The error shows the corrected command line:
 
 ```text
-taito: --plan is passed on to the command, not used by taito; put it before greet:
-  taito task run --plan greet World
+taito-go: --plan is passed on to the command, not used by taito-go; put it before greet:
+  taito-go task run --plan greet World
 To pass it on to the command, put -- before greet.
 ```
 
@@ -138,8 +138,8 @@ Other `--env` and `--output` options after the target, such as
 with other names, such as `--env-file`, pass as they are.
 
 A `--` ends the check: everything after it reaches the program unchanged.
-Before the target, as in `taito task run -- greet --plan`, Taito removes the
-`--`. After the target, as in `taito task run greet -- --plan`, the program
+Before the target, as in `taito-go task run -- greet --plan`, Taito removes the
+`--`. After the target, as in `taito-go task run greet -- --plan`, the program
 gets the `--` too.
 
 ## Plans and verbose output
@@ -148,7 +148,7 @@ gets the `--` too.
 directory, and runs nothing:
 
 ```bash
-taito deploy --env dev --plan app
+taito-go deploy --env dev --plan app
 ```
 
 ```text
@@ -172,7 +172,7 @@ hand.
 In a terminal, Taito colors its own output and adds a few symbols:
 
 - **`✓`, `✗` and `▲`** mark what is in order, wrong or worth a look, as in
-  `taito doctor` and before the `taito:` prefix of its errors and notes.
+  `taito-go doctor` and before the `taito-go:` prefix of its errors and notes.
 - **`›`** comes before each step of a command that runs several, and `✓`
   after it.
 - **Tables and trees** take the place of plain lines.
@@ -186,7 +186,7 @@ In a terminal, Taito colors its own output and adds a few symbols:
 In a locale that is not UTF-8, the symbols, tables and trees use ASCII
 characters.
 
-Help texts are styled the same way, and `taito version` and `taito --help`
+Help texts are styled the same way, and `taito-go version` and `taito-go --help`
 show the name of Taito CLI in large letters. The output of the tools that
 Taito runs is left as they print it.
 
@@ -208,9 +208,9 @@ it: plans (`--plan --output json`), `doctor`, `config validate`,
 For example:
 
 ```bash
-taito links --env dev --output json
-taito compose start --plan --output json
-taito config validate --output json
+taito-go links --env dev --output json
+taito-go compose start --plan --output json
+taito-go config validate --output json
 ```
 
 `config validate --output json` prints `{"valid": true, …}` or
@@ -245,15 +245,15 @@ A plan in JSON lists the steps with their directory and arguments:
 Add `--help` at any level of a command:
 
 ```bash
-taito --help                    # every command, with a one-line description
-taito database --help           # the actions of a group
-taito database connect --help   # the arguments, options and examples of one command
+taito-go --help                    # every command, with a one-line description
+taito-go database --help           # the actions of a group
+taito-go database connect --help   # the arguments, options and examples of one command
 ```
 
 `config`, `secret` and `terraform` are also Taito CLI 1.x command names. Their
-group help, such as `taito config --help`, lists the actions of this version.
-`taito config` without an action, and commands that are not in that list, such
-as `taito secret show`, are [Taito CLI 1.x](/legacy/taito-cli-1/) commands.
+group help, such as `taito-go config --help`, lists the actions of this version.
+`taito-go config` without an action, and commands that are not in that list, such
+as `taito-go secret show`, are [Taito CLI 1.x](/legacy/taito-cli-1/) commands.
 
 Shell completion suggests command names and the targets of the current
 project. Set it up as [Installation](/start/installation/#shell-completion)
@@ -276,51 +276,51 @@ See [Exit codes and errors](/reference/exit-codes/).
 The most used commands have a short form, with the target and the environment
 in the command as in Taito CLI 1.x:
 
-| Short command                                              | Runs                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------ |
-| `taito start[:TARGET]`, `taito stop[:TARGET]`              | `taito compose start [TARGET]`, `taito compose stop [TARGET]`      |
-| `taito down`                                               | `taito compose down`                                               |
-| `taito restart[:TARGET]`, `taito status`                   | `taito compose restart [TARGET]`, `taito compose status`           |
-| `taito logs:TARGET`, `taito shell:TARGET`                  | `taito compose logs TARGET`, `taito compose shell TARGET`          |
-| `taito exec:TARGET COMMAND`                                | `taito compose exec TARGET COMMAND`                                |
-| `taito restart:TARGET:ENV`, `taito logs:TARGET:ENV`        | `taito kubernetes …` or `taito cloud-run …` `--env ENV TARGET`     |
-| `taito shell:TARGET:ENV`, `taito exec:TARGET:ENV …`        | the same; Cloud Run has no `exec`                                  |
-| `taito status:ENV`                                         | `taito kubernetes status --env ENV` or `taito cloud-run status`    |
-| `taito db NAME[:TARGET][:ENV]`                             | `taito database NAME --env ENV TARGET`                             |
-| `taito db add`, `deploy`, `revert`, `rebase` and `log`     | `taito database migrate NAME --env ENV TARGET`                     |
-| `taito env apply:ENV`, `destroy`, `init`, `output`, `info` | `taito environment NAME --env ENV`                                 |
-| `taito secret show:ENV SECRET`                             | `taito secret read --env ENV SECRET`                               |
-| `taito secret update:ENV SECRET`                           | `taito secret write --env ENV SECRET`                              |
-| `taito secret rotate:ENV SECRET`                           | `taito secret generate --replace --env ENV SECRET`                 |
-| `taito open LINK:ENV`                                      | `taito open --env ENV LINK`                                        |
-| `taito TASK[:ENV]`, such as `taito test`                   | `taito task run --env ENV TASK`                                    |
-| `taito TASK:TARGET[:ENV]`, such as `taito test:server`     | `taito task run TASK-TARGET`, or else `taito task run TASK TARGET` |
+| Short command                                                 | Runs                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `taito-go start[:TARGET]`, `taito-go stop[:TARGET]`           | `taito-go compose start [TARGET]`, `taito-go compose stop [TARGET]`      |
+| `taito-go down`                                               | `taito-go compose down`                                                  |
+| `taito-go restart[:TARGET]`, `taito-go status`                | `taito-go compose restart [TARGET]`, `taito-go compose status`           |
+| `taito-go logs:TARGET`, `taito-go shell:TARGET`               | `taito-go compose logs TARGET`, `taito-go compose shell TARGET`          |
+| `taito-go exec:TARGET COMMAND`                                | `taito-go compose exec TARGET COMMAND`                                   |
+| `taito-go restart:TARGET:ENV`, `taito-go logs:TARGET:ENV`     | `taito-go kubernetes …` or `taito-go cloud-run …` `--env ENV TARGET`     |
+| `taito-go shell:TARGET:ENV`, `taito-go exec:TARGET:ENV …`     | the same; Cloud Run has no `exec`                                        |
+| `taito-go status:ENV`                                         | `taito-go kubernetes status --env ENV` or `taito-go cloud-run status`    |
+| `taito-go db NAME[:TARGET][:ENV]`                             | `taito-go database NAME --env ENV TARGET`                                |
+| `taito-go db add`, `deploy`, `revert`, `rebase` and `log`     | `taito-go database migrate NAME --env ENV TARGET`                        |
+| `taito-go env apply:ENV`, `destroy`, `init`, `output`, `info` | `taito-go environment NAME --env ENV`                                    |
+| `taito-go secret show:ENV SECRET`                             | `taito-go secret read --env ENV SECRET`                                  |
+| `taito-go secret update:ENV SECRET`                           | `taito-go secret write --env ENV SECRET`                                 |
+| `taito-go secret rotate:ENV SECRET`                           | `taito-go secret generate --replace --env ENV SECRET`                    |
+| `taito-go open LINK:ENV`                                      | `taito-go open --env ENV LINK`                                           |
+| `taito-go TASK[:ENV]`, such as `taito-go test`                | `taito-go task run --env ENV TASK`                                       |
+| `taito-go TASK:TARGET[:ENV]`, such as `taito-go test:server`  | `taito-go task run TASK-TARGET`, or else `taito-go task run TASK TARGET` |
 
 - **The environment** is the last part, an environment of `taito.yaml` or
   `local`. Without one the command runs the local Compose project. With one it
   runs on the platform that has the target in that environment: `kubernetes`
   first, then `cloudRun`. A short command that expands to a remote command
-  needs the environment like that command needs `--env`: `taito env apply`
-  without `:ENV` fails, and `taito secret show NAME` reads a secret in a file
+  needs the environment like that command needs `--env`: `taito-go env apply`
+  without `:ENV` fails, and `taito-go secret show NAME` reads a secret in a file
   without one.
 - **The database** may be left out when the project has one:
-  `taito db connect:dev`. With several, name it: `taito db connect:reports:dev`.
-- **A task** of the project runs by its name alone when no command of taito
-  has that name: `taito test`, `taito lint`, `taito seed:dev`. With a target,
-  taito runs the task `TASK-TARGET` when the project has one, and otherwise
+  `taito-go db connect:dev`. With several, name it: `taito-go db connect:reports:dev`.
+- **A task** of the project runs by its name alone when no command of Taito
+  has that name: `taito-go test`, `taito-go lint`, `taito-go seed:dev`. With a target,
+  Taito runs the task `TASK-TARGET` when the project has one, and otherwise
   the task `TASK` with the target as its first argument. The names `init`,
   `install`, `lint`, `unit` and `test` fail with a pointer to `tasks` when the
   project has no such task. See [Tasks](/extend/tasks/).
 - **The secret commands** need the name of a secret; they do not go through
-  all of them as in Taito CLI 1.x. `taito secret update` reads the new value
-  from stdin or `--file`, and `taito secret rotate` stores a random one.
-- **`taito auth`** has no Go command, since taito does not sign in for you: it
+  all of them as in Taito CLI 1.x. `taito-go secret update` reads the new value
+  from stdin or `--file`, and `taito-go secret rotate` stores a random one.
+- **`taito-go auth`** has no Go command, since Taito does not sign in for you: it
   fails and names the provider tools to sign in with, unless the project has a
   task `auth`.
 - **Options and arguments** after the command go to the Go command:
-  `taito start --detach --clean`, `taito db dump:dev backup.sql`,
-  `taito --plan restart:server:dev`. `taito start --help` shows the help of
-  `taito compose start`.
+  `taito-go start --detach --clean`, `taito-go db dump:dev backup.sql`,
+  `taito-go --plan restart:server:dev`. `taito-go start --help` shows the help of
+  `taito-go compose start`.
 
 Shell completion offers the short commands of the project, with its targets,
 environments, databases, secrets, links and tasks.
@@ -332,15 +332,15 @@ with the plugins of the project, as before.
 
 ## Tools, and the Taito CLI 1.x commands
 
-The commands in `taito --help` run tools such as `psql`, `kubectl` or
+The commands in `taito-go --help` run tools such as `psql`, `kubectl` or
 `terraform` in a container of the tools image, or the ones installed on your
 computer if you choose host mode. Docker and Docker Compose always run on your
-computer. `taito doctor` shows which tools the project needs and where they
+computer. `taito-go doctor` shows which tools the project needs and where they
 run.
 
-Commands that are not in `taito --help`, such as Taito CLI 1.x commands with
+Commands that are not in `taito-go --help`, such as Taito CLI 1.x commands with
 an environment suffix, go to the compatibility runtime, which runs them in the
-Taito CLI container image. `taito --legacy-help` lists them. See
+Taito CLI container image. `taito-go --legacy-help` lists them. See
 [Containers and tools](/concepts/containers-and-tools/) and
 [Migrate to the Go version](/legacy/migrate/).
 

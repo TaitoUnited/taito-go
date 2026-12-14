@@ -6,9 +6,9 @@ description: Export a database to an SQL file, load it into another database, or
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Copy data between environments, for example from `dev` to your local
-database. `taito database dump` writes a database to a file,
-`taito database import` runs an SQL file against a database, and
-`taito database restore` loads a PostgreSQL archive.
+database. `taito-go database dump` writes a database to a file,
+`taito-go database import` runs an SQL file against a database, and
+`taito-go database restore` loads a PostgreSQL archive.
 
 <Aside type="caution">
   `import` and `restore` change the data of the target database, and they do not
@@ -37,7 +37,7 @@ database. `taito database dump` writes a database to a file,
 1. Dump the `dev` database to a file:
 
    ```bash
-   taito database dump --env dev app tmp/dev.sql
+   taito-go database dump --env dev app tmp/dev.sql
    ```
 
    The command starts the proxy of the database and stops it when the dump is
@@ -51,13 +51,13 @@ database. `taito database dump` writes a database to a file,
    tables. This deletes all data in the local database:
 
    ```bash
-   taito database recreate app
+   taito-go database recreate app
    ```
 
 3. Load the dump into the local database:
 
    ```bash
-   taito database import app tmp/dev.sql
+   taito-go database import app tmp/dev.sql
    ```
 
    You see the output of `psql` or `mysql`, such as `CREATE TABLE` and
@@ -66,7 +66,7 @@ database. `taito database dump` writes a database to a file,
 4. Check the data:
 
    ```bash
-   taito database connect app
+   taito-go database connect app
    ```
 
 </Steps>
@@ -75,13 +75,13 @@ A local Docker Compose database needs no proxy, so you can dump and import it
 the same way without `--env`:
 
 ```bash
-taito database dump app tmp/local.sql
-taito database import app tmp/local.sql
+taito-go database dump app tmp/local.sql
+taito-go database import app tmp/local.sql
 ```
 
 ## Dump a database
 
-`taito database dump TARGET FILE` writes a plain SQL file that only you can
+`taito-go database dump TARGET FILE` writes a plain SQL file that only you can
 read (mode 0600). `FILE` is relative to the current directory.
 
 The command writes to a temporary file next to `FILE` and renames it when the
@@ -89,12 +89,12 @@ dump succeeds. A failed dump never replaces an earlier one.
 
 ## Import an SQL file
 
-`taito database import TARGET FILE` runs the statements of `FILE`, which is
+`taito-go database import TARGET FILE` runs the statements of `FILE`, which is
 relative to the current directory. To load data into a remote environment,
 select it with `--env`. The command starts the proxy of the database itself:
 
 ```bash
-taito database import --env dev app tmp/fixtures.sql
+taito-go database import --env dev app tmp/fixtures.sql
 ```
 
 Outside the local environment, `import` and `restore` ask for confirmation
@@ -105,7 +105,7 @@ To see the client command, with the host and the database, add `--plan`. It
 runs nothing and does not read the password:
 
 ```sh
-taito database import --env dev --plan app dev.sql
+taito-go database import --env dev --plan app dev.sql
 ```
 
 ### What happens when a statement fails
@@ -118,7 +118,7 @@ For PostgreSQL, you can pass `--single-transaction` to run the whole file in
 one transaction and roll it back on an error:
 
 ```bash
-taito database import --env dev --single-transaction app tmp/fix.sql
+taito-go database import --env dev --single-transaction app tmp/fix.sql
 ```
 
 A file that manages transactions itself fails with `--single-transaction`. So
@@ -127,28 +127,28 @@ does a file that runs statements that cannot run in a transaction, such as
 
 ## Restore a PostgreSQL archive
 
-`taito database restore TARGET FILE` loads an archive made with
+`taito-go database restore TARGET FILE` loads an archive made with
 `pg_dump --format=custom`, `directory` or `tar`. Load a plain SQL dump, such
-as one from `taito database dump`, with `import` instead.
+as one from `taito-go database dump`, with `import` instead.
 
-`taito database dump` always writes plain SQL. To make a custom-format
+`taito-go database dump` always writes plain SQL. To make a custom-format
 archive, run `pg_dump` yourself while the proxy is up, then restore the
 archive with Taito:
 
 ```bash
-taito database proxy --env dev app -- pg_dump --format=custom -h 127.0.0.1 -p 5433 -U example_app -d example_dev -f tmp/dev.dump
-taito database restore app tmp/dev.dump
+taito-go database proxy --env dev app -- pg_dump --format=custom -h 127.0.0.1 -p 5433 -U example_app -d example_dev -f tmp/dev.dump
+taito-go database restore app tmp/dev.dump
 ```
 
 <Aside>`restore` supports PostgreSQL only. MySQL has no archive format.</Aside>
 
 ## What each command runs
 
-| Command                              | PostgreSQL                        | MySQL                                                        |
-| ------------------------------------ | --------------------------------- | ------------------------------------------------------------ |
-| `taito database dump TARGET FILE`    | `pg_dump` (plain SQL)             | `mysqldump --single-transaction --quick --lock-tables=false` |
-| `taito database import TARGET FILE`  | `psql -v ON_ERROR_STOP=1 -f FILE` | `mysql` with FILE on stdin                                   |
-| `taito database restore TARGET FILE` | `pg_restore FILE`                 | Not supported                                                |
+| Command                                 | PostgreSQL                        | MySQL                                                        |
+| --------------------------------------- | --------------------------------- | ------------------------------------------------------------ |
+| `taito-go database dump TARGET FILE`    | `pg_dump` (plain SQL)             | `mysqldump --single-transaction --quick --lock-tables=false` |
+| `taito-go database import TARGET FILE`  | `psql -v ON_ERROR_STOP=1 -f FILE` | `mysql` with FILE on stdin                                   |
+| `taito-go database restore TARGET FILE` | `pg_restore FILE`                 | Not supported                                                |
 
 ## Troubleshooting
 
@@ -158,7 +158,7 @@ taito database restore app tmp/dev.dump
   Install a client at least as new as the server.
 - **`ERROR: relation "…" already exists` during import.** The target database
   is not empty, and the import stopped at that statement. Recreate the
-  database first with `taito database recreate`, then import again.
+  database first with `taito-go database recreate`, then import again.
 - **`--single-transaction is for PostgreSQL`**
   MySQL commits DDL statements such as `CREATE TABLE` at once, so it cannot
   roll an import back. Import into an empty or recreated database instead.
@@ -177,5 +177,5 @@ taito database restore app tmp/dev.dump
   schema up to date after loading data.
 - [Connect and proxy](/guides/databases/connect/): check the data, or keep a
   proxy open for your own tools.
-- [`taito database` commands](/reference/cli/database/) and
+- [`taito-go database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

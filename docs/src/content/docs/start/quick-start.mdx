@@ -13,6 +13,9 @@ the site, connect to the database and run a project task.
 
 - [Install Taito CLI](/start/installation/), and Docker with Docker Compose 2
   or newer. Start Docker.
+- The command is `taito-go`, so that it can run next to Taito CLI 1.x, which
+  stays `taito`. See
+  [Use both versions side by side](/legacy/migrate/#use-both-versions-side-by-side).
 - Keep ports 8080 and 5433 free. To use others, change them in both files
   below.
 
@@ -89,14 +92,14 @@ in its tools image. In
 4. **Check the configuration and the tools**
 
    ```bash
-   taito config validate
-   taito doctor
+   taito-go config validate
+   taito-go doctor
    ```
 
-   `taito config validate` prints `Valid configuration:` and the path of the
+   `taito-go config validate` prints `Valid configuration:` and the path of the
    file.
 
-   `taito doctor` lists the tools that this configuration needs: `docker` and
+   `taito-go doctor` lists the tools that this configuration needs: `docker` and
    `docker compose` for the `compose` section, `psql`, `pg_dump` and
    `pg_restore` for the PostgreSQL database, and `git`. Each has its path, or
    `not found on PATH`.
@@ -110,7 +113,7 @@ in its tools image. In
 1. **Start the containers**
 
    ```bash
-   taito compose start --detach
+   taito-go compose start --detach
    ```
 
    Docker pulls the `nginx` and `postgres` images the first time. Without
@@ -120,12 +123,12 @@ in its tools image. In
 2. **Check the containers**
 
    ```bash
-   taito compose status
-   taito compose logs web
+   taito-go compose status
+   taito-go compose logs web
    ```
 
-   `taito compose status` lists `quickstart-web-1` and
-   `quickstart-database-1` with the status `Up`. `taito compose logs web`
+   `taito-go compose status` lists `quickstart-web-1` and
+   `quickstart-database-1` with the status `Up`. `taito-go compose logs web`
    follows the logs of the web server. Press Ctrl-C to stop following.
 
 3. **Open the site**
@@ -133,11 +136,11 @@ in its tools image. In
    List the project links, and open the site in your browser:
 
    ```bash
-   taito links
-   taito open web
+   taito-go links
+   taito-go open web
    ```
 
-   `taito links` prints each link on its own line, with its name, URL and
+   `taito-go links` prints each link on its own line, with its name, URL and
    description:
 
    ```text
@@ -150,7 +153,7 @@ in its tools image. In
 
    ```bash
    export QUICKSTART_DB_PASSWORD=secret
-   taito database connect database
+   taito-go database connect database
    ```
 
    Taito reads the password from the variable that `passwordEnv` names, and
@@ -159,7 +162,7 @@ in its tools image. In
 5. **Run the project task**
 
    ```bash
-   taito task run greet World
+   taito-go task run greet World
    ```
 
    ```text
@@ -169,12 +172,12 @@ in its tools image. In
 6. **Stop the containers**
 
    ```bash
-   taito compose stop
+   taito-go compose stop
    ```
 
-   `taito compose start --detach` starts them again, with the database data
+   `taito-go compose start --detach` starts them again, with the database data
    kept. To remove the containers and the database data for good, run
-   `taito compose down --volumes`.
+   `taito-go compose down --volumes`.
 
 </Steps>
 
@@ -184,7 +187,7 @@ Add `--plan` to a command to print the tool commands that it would run
 without running them:
 
 ```bash
-taito compose start --detach --plan
+taito-go compose start --detach --plan
 ```
 
 Add `--verbose` to print each tool command as it runs.
@@ -196,7 +199,7 @@ Add `--verbose` to print each tool command as it runs.
 give you a complete application with CI/CD and infrastructure.
 
 The templates still ship a Taito CLI 1.x `taito-config.sh`. Convert it with
-`taito config migrate --write` as
+`taito-go config migrate --write` as
 [Migrate to the Go version](/legacy/migrate/) describes, then add a `compose`
 section like the one above.
 
@@ -208,13 +211,13 @@ section like the one above.
   `taito.yaml` has no `compose` section. Add one.
 - **`database target "database" requires environment variable QUICKSTART_DB_PASSWORD`**
   Export the variable in the same shell before you run
-  `taito database connect`.
+  `taito-go database connect`.
 - **`psql: exec: "psql": executable file not found in $PATH`** Install the
   PostgreSQL client. With Homebrew's `libpq`, also add its `bin` directory to
   `PATH`, as `brew info libpq` shows.
 - **A Taito CLI 1.x help text appears, or `find the compatibility runtime`**
   An option of a command came before the command words. Write
-  `taito compose start --detach`, not `taito --detach compose start`. See
+  `taito-go compose start --detach`, not `taito-go --detach compose start`. See
   [Command-line basics](/start/command-line-basics/#global-options).
 - **A port is already in use.** Change the published ports in `compose.yaml`,
   and the `port` of the database or the link URL in `taito.yaml` to match.

@@ -98,7 +98,7 @@ def main():
             text = re.sub(r"\b[0-9a-f]{40}\b", "0000000", text)
             text = re.sub(r"darwin/arm64|linux/amd64|linux/arm64", "linux/amd64", text)
             lines = repad(text.strip("\n").split("\n"))
-            (OUT / f"{name}.ansi").write_text("$ taito " + " ".join(args) + "\n" + "\n".join(lines) + "\n")
+            (OUT / f"{name}.ansi").write_text("$ taito-go " + " ".join(args) + "\n" + "\n".join(lines) + "\n")
             print(f"{name}.ansi")
 
 

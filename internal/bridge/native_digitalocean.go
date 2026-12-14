@@ -47,7 +47,7 @@ func (step nativeStep) doAuthenticate(reset bool) error {
 			return err
 		}
 	} else {
-		step.println("Already authenticated.", reauthenticateTip)
+		step.println("Already authenticated.", reauthenticateTip())
 	}
 
 	if !fileExists(filepath.Join(config, "spaces_secret_key")) || reset {
@@ -67,7 +67,7 @@ func (step nativeStep) doAuthenticate(reset bool) error {
 			}
 		}
 	} else {
-		step.println("Spaces secret key already set.", "You can reset it with 'taito auth --reset'.")
+		step.println("Spaces secret key already set.", "You can reset it with '"+commandName()+" auth --reset'.")
 	}
 
 	if step.getenv("kubernetes_name") != "" {

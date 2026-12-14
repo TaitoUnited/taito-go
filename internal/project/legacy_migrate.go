@@ -420,7 +420,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	m.note(NoteReview, "environments", "the base configuration is that of "+environments[reference]+
 		", and a command without --env runs in local, the base configuration with the overrides of environments.local; "+
-		"taito refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), "+
+		"Taito refuses an environment that taito.yaml neither defines nor matches with a pattern (such as pr-* for pr-123), "+
 		"other than local; the 1.x commands also accept zone, which a zone project (taito_type zone) runs them in"+localOff, "")
 	m.noteEnvironmentLogic(written, m.rejected)
 	scaffold := m.noteSections(kept, environments[reference])
@@ -759,7 +759,7 @@ func (m *migrator) document(environment string, kept map[string]string, converte
 
 	if variables["taito_namespace"] != "" && (variables["kubernetes_name"] != "" || hasPlugin(plugins, "kubectl") || hasPlugin(plugins, "helm")) {
 		m.kubernetes = true
-		m.note(NoteReview, "kubernetes", "taito_namespace stays in legacy.variables, so taito keeps creating the kube context named after it. "+
+		m.note(NoteReview, "kubernetes", "taito_namespace stays in legacy.variables, so Taito keeps creating the kube context named after it. "+
 			"To use an existing context with the Go handlers, add kubernetes.context and kubernetes.namespace", environment)
 	}
 

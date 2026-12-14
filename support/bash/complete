@@ -1,12 +1,14 @@
 #!/bin/bash -e
+# Completion of taito-go, the Go version of Taito CLI. The function names
+# differ from those of the Taito CLI 1.x completion (_taito), so that both
+# can be sourced in the same shell.
 
-_taito_commands()
+_taito_go_commands()
 {
-  pattern=""
+  local pattern="" colon_split="" opts
   if [[ ${taito_prefix} ]]; then
     pattern="${taito_prefix} "
   fi
-  colon_split=""
   if [[ "${taito_full}" == *":"* ]]; then
     colon_split=$(echo "${taito_full}" | sed 's/:[^:]*/:[^:]*/g')
   fi
@@ -17,27 +19,28 @@ _taito_commands()
     sed "s/\([^:]*${colon_split}:\).*/\1/"
 }
 
-_taito ()
+_taito_go ()
 {
   local cur=${COMP_WORDS[COMP_CWORD]}
   local taito_executable="${COMP_WORDS[0]}"
-  export taito_index="${COMP_CWORD}"
-  export taito_prefix="${COMP_WORDS[@]:1:$COMP_CWORD-1}"
-  export taito_full="${COMP_WORDS[@]:1:$COMP_CWORD}"
+  local taito_index="${COMP_CWORD}"
+  local taito_prefix="${COMP_WORDS[@]:1:$COMP_CWORD-1}"
+  local taito_full="${COMP_WORDS[@]:1:$COMP_CWORD}"
 
   if [[ ${taito_prefix} == *"db import:"* ]] || \
      [[ ${taito_prefix} == *"db dump:"* ]] || \
      [[ ${taito_prefix} == *"db restore:"* ]]; then
-    # Autocomplete using filenames
+    # Complete file names
     COMPREPLY=( $( compgen -f -- "${cur}" ) )
   else
-    # Autocomplete using taito-cli commands
-    COMPREPLY=( $( compgen -W "$(_taito_commands)" -- "${cur}" ) )
+    # Complete the commands of taito-go
+    COMPREPLY=( $( compgen -W "$(_taito_go_commands)" -- "${cur}" ) )
   fi
 
   return 0
 }
 
-# TODO how to avoid global COMP_WORDBREAKS change?
+# Colons separate the parts of a short command such as db connect:dev, not
+# words. Taito CLI 1.x completion changes this setting too.
 export COMP_WORDBREAKS=${COMP_WORDBREAKS//:/}
-complete -F _taito taito taito-go
+complete -F _taito_go taito-go

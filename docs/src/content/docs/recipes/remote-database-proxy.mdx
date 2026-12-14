@@ -4,7 +4,7 @@ description: Use the local database by default and reach a remote one through th
 ---
 
 Use this when the database of a remote environment is not reachable from
-your computer, and you want `taito database connect` to work the same way
+your computer, and you want `taito-go database connect` to work the same way
 locally and remotely.
 
 Describe the local database in the base settings, and switch the proxy and
@@ -41,7 +41,7 @@ environments:
 
 ```sh
 export APP_DB_PASSWORD='…'
-taito database connect --env dev app
+taito-go database connect --env dev app
 ```
 
 ```text
@@ -53,14 +53,14 @@ Starting the proxy of database "app" on 127.0.0.1:5433.
 client. `local: null` removes the base provider, because a proxy has exactly
 one.
 
-`taito database connect app`, without `--env`, connects to the local
+`taito-go database connect app`, without `--env`, connects to the local
 database. Keep the remote proxy out of the base settings: a command without
 `--env` never reaches a remote provider, so a `cloudSQL` proxy inherited by
 `local` makes it fail and ask for `--env`.
 
 The two environments use different local ports, so the local database and
 the proxy can run at the same time. For a GUI tool, keep the proxy open with
-`taito database proxy --env dev app`.
+`taito-go database proxy --env dev app`.
 
 For a database on a server that only SSH reaches, such as PostgreSQL of a
 Docker Compose project on a Linux host, replace `cloudSQL` with an SSH tunnel

@@ -3,7 +3,9 @@ package bridge
 // The steps that authenticate to the cloud providers share these helpers.
 
 // reauthenticateTip follows the notice that taito auth found credentials.
-const reauthenticateTip = "You can reauthenticate with 'taito auth --reset'."
+func reauthenticateTip() string {
+	return "You can reauthenticate with '" + commandName() + " auth --reset'."
+}
 
 // authenticateForEnvApply authenticates interactively before env apply,
 // which needs the credentials of the user outside CI/CD.

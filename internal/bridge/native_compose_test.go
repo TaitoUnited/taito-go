@@ -260,7 +260,7 @@ func TestComposeStopRejectsDown(t *testing.T) {
 	step, output, runner := composeStep(t, nil, "--down")
 
 	if err := step.composeStop(); err == nil || len(runner.Calls) != 0 ||
-		!strings.Contains(output.String(), "Run 'taito down' instead") {
+		!strings.Contains(output.String(), "Run 'taito-go down' instead") {
 		t.Fatalf("err %v, output %q, ran %q", err, output, runner.Lines())
 	}
 }
@@ -392,7 +392,7 @@ func TestComposeRestartTipsAndDatabaseEndpoint(t *testing.T) {
 
 	step, output, _ = composeStep(t, map[string]string{"taito_env": "dev"})
 
-	if err := step.printEnvRestartTip(); err != nil || !strings.Contains(output.String(), "$ taito restart:server\n") {
+	if err := step.printEnvRestartTip(); err != nil || !strings.Contains(output.String(), "$ taito-go restart:server\n") {
 		t.Fatalf("err %v, output %q", err, output)
 	}
 

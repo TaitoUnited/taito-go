@@ -285,13 +285,13 @@ func TestGCPRunKillNotesRestartAndContinuesWithoutCloudCalls(t *testing.T) {
 		args []string
 		want string
 	}{
-		{map[string]string{"taito_target": "server"}, nil, "taito restart:server:dev"},
-		{map[string]string{"taito_target": "server", "taito_target_env": "pr-123"}, nil, "taito restart:server:pr-123"},
+		{map[string]string{"taito_target": "server"}, nil, "taito-go restart:server:dev"},
+		{map[string]string{"taito_target": "server", "taito_target_env": "pr-123"}, nil, "taito-go restart:server:pr-123"},
 		// Kill needs no target, configuration or single runtime.
 		{map[string]string{"taito_target": "", "taito_zone": "", "taito_provider_region": "", "taito_project": ""}, []string{"0"},
-			"taito restart:dev"},
+			"taito-go restart:dev"},
 		{map[string]string{"taito_target": "unknown", "taito_commands_only_chain": gcpRunKill + " go:/kubectl/pods.kill"}, nil,
-			"taito restart:unknown:dev"},
+			"taito-go restart:unknown:dev"},
 	} {
 		fake := newFakeCloudRun(test.env)
 		output, err := fake.run(t, "kill", test.args...)
@@ -738,7 +738,7 @@ func TestGCPRunRestartHintsAtStatusForUnsupportedServices(t *testing.T) {
 
 	if exitCode(err) != 1 || !strings.Contains(output, "ERROR: chat-pr-123-server: restart preflight failed; no services updated: "+
 		"chat-pr-123-server: restart requires a ready single-container service with 100% untagged traffic following latest.\n"+
-		"Check 'taito status:pr-123' and Cloud Run traffic settings.\n") {
+		"Check 'taito-go status:pr-123' and Cloud Run traffic settings.\n") {
 		t.Fatalf("%v\n%s", err, output)
 	}
 
@@ -746,7 +746,7 @@ func TestGCPRunRestartHintsAtStatusForUnsupportedServices(t *testing.T) {
 	fake = newFakeCloudRun(map[string]string{"taito_target": "server"})
 	fake.fails = [][]string{{"run", "revisions", "describe"}}
 
-	if output, _ := fake.run(t, "restart"); strings.Contains(output, "Check 'taito status") {
+	if output, _ := fake.run(t, "restart"); strings.Contains(output, "Check 'taito-go status") {
 		t.Fatalf("revision failure:\n%s", output)
 	}
 }

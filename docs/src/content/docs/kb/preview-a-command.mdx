@@ -14,7 +14,7 @@ Add `--plan` (or `-n`) to a command. Taito prints each tool command with its
 working directory and runs nothing:
 
 ```sh
-taito deploy --env dev --plan app
+taito-go deploy --env dev --plan app
 ```
 
 ```text
@@ -43,7 +43,7 @@ bindings only:
 program. Put `--plan` before the target:
 
 ```sh
-taito task run --plan greet World
+taito-go task run --plan greet World
 ```
 
 After the target, Taito refuses the command instead of running it for real;
@@ -55,7 +55,7 @@ For a script or an agent, add `--output json`. The plan lists the steps with
 their directory and arguments:
 
 ```sh
-taito compose start --plan --output json
+taito-go compose start --plan --output json
 ```
 
 ```json
@@ -85,7 +85,7 @@ taito compose start --plan --output json
 stderr, prefixed with `+`, before it starts:
 
 ```sh
-taito deploy --env dev --verbose app
+taito-go deploy --env dev --verbose app
 ```
 
 When a step fails, copy its `+` line and run it by hand to see the tool's own
@@ -98,7 +98,7 @@ error in full.
 - **Database commands show no proxy command.** The plan of a database
   command shows the database command, and a `# Proxy` line that tells whether
   the command starts the `cloudSQL` or `kubernetes` proxy of the database, and
-  where it listens. Run `taito database proxy --plan app` to see the proxy
+  where it listens. Run `taito-go database proxy --plan app` to see the proxy
   command.
 - **A Kubernetes proxy names no pod.** Taito picks the pod when the proxy
   starts, so the plan prints the pod lookup and calls the pod `POD`.

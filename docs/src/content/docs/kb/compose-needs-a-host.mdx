@@ -1,16 +1,16 @@
 ---
 title: "Fix 'compose commands run in local, or in an environment with compose.host'"
-description: You see this usage error, with exit status 2, when a taito compose command gets --env of an environment without compose.host.
+description: You see this usage error, with exit status 2, when a taito-go compose command gets --env of an environment without compose.host.
 ---
 
-The `taito compose` commands run in `local`, on the Docker engine of your
+The `taito-go compose` commands run in `local`, on the Docker engine of your
 computer, or in an environment that sets `compose.host`, on that server. With
 `--env` of any other environment, Taito stops before it runs anything, also
 with `--plan`. The error is a usage error with exit status 2. Nothing ran.
 
 ```text
-taito: compose commands run in local, or in an environment with compose.host; leave out --env dev, set environments.dev.compose.host to run Compose on a server over SSH, or use the kubernetes or cloud-run commands for dev
-Run 'taito compose start --help' for usage.
+taito-go: compose commands run in local, or in an environment with compose.host; leave out --env dev, set environments.dev.compose.host to run Compose on a server over SSH, or use the kubernetes or cloud-run commands for dev
+Run 'taito-go compose start --help' for usage.
 ```
 
 A `compose` step of a workflow fails the same way, with
@@ -20,7 +20,7 @@ A `compose` step of a workflow fails the same way, with
 
 Without `compose.host`, Docker Compose would run on the Docker engine of your
 computer, with the same project and container names in every environment.
-With the settings of `dev`, `taito compose start` would recreate your local
+With the settings of `dev`, `taito-go compose start` would recreate your local
 containers with the values of `dev`, such as `taito_env=dev`. Taito CLI 1.x
 ran Compose only where the `docker-compose` plugin was enabled, usually
 `local`.
@@ -30,8 +30,8 @@ ran Compose only where the `docker-compose` plugin was enabled, usually
 Leave out `--env`, or pass `--env local`. Both run in `local`:
 
 ```sh
-taito compose start --detach
-taito compose logs web
+taito-go compose start --detach
+taito-go compose logs web
 ```
 
 ## You meant the containers on a server
@@ -55,11 +55,11 @@ that server. See
 Use the commands of the platform that runs them, with `--env`:
 
 ```sh
-taito kubernetes logs --env dev web
-taito cloud-run logs --env dev web
+taito-go kubernetes logs --env dev web
+taito-go cloud-run logs --env dev web
 ```
 
-The short commands, such as `taito logs:web:dev`, pick the platform that has
+The short commands, such as `taito-go logs:web:dev`, pick the platform that has
 the target in the environment.
 
 ## Next steps

@@ -1,12 +1,12 @@
 ---
 title: Destroy an environment
-description: Tear down a remote environment with taito environment destroy, after previewing what it removes.
+description: Tear down a remote environment with taito-go environment destroy, after previewing what it removes.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Remove a remote environment that you no longer need.
-`taito environment destroy` runs the teardown workflow that
+`taito-go environment destroy` runs the teardown workflow that
 `deployments.lifecycle.destroy` names, for example uninstalling the Helm release and destroying the Terraform
 resources of the environment. It needs `--env`, also with `--plan`; without
 it, the command fails before it removes anything.
@@ -60,7 +60,7 @@ environments:
 1. Preview the commands, and check that they target the right environment:
 
    ```bash
-   taito environment destroy --env dev --plan
+   taito-go environment destroy --env dev --plan
    ```
 
    ```text
@@ -74,7 +74,7 @@ environments:
 2. Run the teardown:
 
    ```bash
-   taito environment destroy --env dev
+   taito-go environment destroy --env dev
    ```
 
 3. Answer `y` to the confirmation:
@@ -106,7 +106,7 @@ applying the environment again finds them. `--secrets` deletes them once the
 workflow has succeeded:
 
 ```bash
-taito environment destroy --env pr-123 --secrets --plan
+taito-go environment destroy --env pr-123 --secrets --plan
 ```
 
 It keeps every secret that another environment has in the same store, and
@@ -119,7 +119,7 @@ Kept secret "registry-token", which dev, pr-* has in the same store.
 ```
 
 The confirmation names the secrets that it deletes. `--secrets` does not drop
-databases; run `taito database drop --env pr-123 database` for a database of
+databases; run `taito-go database drop --env pr-123 database` for a database of
 its own that the workflow does not remove.
 
 ## Destroy from CI/CD and scripts
@@ -129,7 +129,7 @@ Without a terminal, the command fails with
 explicitly:
 
 ```bash
-taito environment destroy --env dev --yes
+taito-go environment destroy --env dev --yes
 ```
 
 To let Terraform destroy without its own prompt, add `-auto-approve` to the
@@ -149,7 +149,7 @@ deployments:
 workflow. Check whether the release is already gone:
 
 ```bash
-taito helm history --env dev app
+taito-go helm history --env dev app
 ```
 
 To finish the teardown, add a workflow with only the remaining steps to the
@@ -163,10 +163,10 @@ deployments:
         action: destroy
 ```
 
-Run it with `taito deploy`, which asks for the same confirmation:
+Run it with `taito-go deploy`, which asks for the same confirmation:
 
 ```bash
-taito deploy --env dev destroy-infra
+taito-go deploy --env dev destroy-infra
 ```
 
 ## Troubleshooting
@@ -177,7 +177,7 @@ taito deploy --env dev destroy-infra
   `destroy` key and a teardown workflow.
 - **Secrets remain.** Destroy keeps the secrets unless you pass `--secrets`,
   and `--secrets` keeps those that another environment has in the same store.
-  Delete a shared secret by name with `taito secret remove`, or in Terraform if
+  Delete a shared secret by name with `taito-go secret remove`, or in Terraform if
   it created it.
 
 ## Next steps
@@ -187,5 +187,5 @@ taito deploy --env dev destroy-infra
 - [Deployment workflows](/guides/deploy/workflows/): the steps and actions of
   a workflow, with [Helm](/guides/deploy/helm/) and
   [Terraform modules](/guides/deploy/terraform/).
-- [`taito environment` commands](/reference/cli/environment/) and
+- [`taito-go environment` commands](/reference/cli/environment/) and
   [`deployments` settings](/reference/config/deployments/): the reference.

@@ -6,14 +6,14 @@ description: The built-in Taito CLI 1.x plugins of the Go version, the commands 
 import { Aside } from '@astrojs/starlight/components';
 
 The built-in plugins implement the Taito CLI 1.x commands, such as
-`taito env apply:dev` or `taito db connect:dev`, that the Go version runs in
+`taito-go env apply:dev` or `taito-go db connect:dev`, that the Go version runs in
 its compatibility runtime. Each plugin adds named **steps** to the workflows
 of these commands. Every step of a built-in plugin is implemented in Go.
 
 <Aside title="Only for Taito CLI 1.x commands">
-  The Go commands in `taito --help`, such as `taito database connect` or `taito
-  deploy`, do not use these plugins. They choose their providers from the
-  sections of `taito.yaml`; see [Providers and
+  The Go commands in `taito-go --help`, such as `taito-go database connect` or
+  `taito-go deploy`, do not use these plugins. They choose their providers from
+  the sections of `taito.yaml`; see [Providers and
   plugins](/concepts/providers-and-plugins/). Use this page when a project still
   runs 1.x commands, when you migrate one, or when you anchor a [version 2
   plugin](/extend/plugins/) step to a built-in step.
@@ -81,7 +81,7 @@ that type.
 To see the steps of a command and the order they run in, add `--plan`:
 
 ```sh
-taito --plan env apply:dev
+taito-go --plan env apply:dev
 ```
 
 ## Settings from taito.yaml
@@ -733,7 +733,7 @@ are cancelled in the CI/CD system; `gcp-ci` cancels running builds itself.
 `gcp-ci` to `deployment cancel`.
 
 For a CI/CD system without a plugin, such as GitLab CI or Jenkins, call
-`taito` commands from the pipeline; see
+`taito-go` commands from the pipeline; see
 [How CI pipelines call Taito](/guides/ci-cd/overview/).
 
 ## Version control
@@ -818,7 +818,7 @@ Creates a new zone directory from a zone template with `zone create`. Reads
 
 These Taito CLI 1.x plugin names have no steps: 1.x had no implementation of
 them either. Listing them in `legacy.plugins` or `taito_plugins` adds nothing,
-so `taito config validate`, `taito doctor` and `taito config migrate` warn
+so `taito-go config validate`, `taito-go doctor` and `taito-go config migrate` warn
 about them, unless an extension of the project has a plugin of that name:
 
 `aws-storage`, `azure-monitoring`, `azure-storage`, `do-storage`,
@@ -828,8 +828,8 @@ about them, unless an extension of the project has a plugin of that name:
 <Aside>
   Implement what such a plugin did with [project tasks](/extend/tasks/) or a
   [version 2 plugin](/extend/plugins/). For CI/CD systems without a plugin, such
-  as GitLab CI or Jenkins, call `taito` commands from the pipeline; see [How CI
-  pipelines call Taito](/guides/ci-cd/overview/).
+  as GitLab CI or Jenkins, call `taito-go` commands from the pipeline; see [How
+  CI pipelines call Taito](/guides/ci-cd/overview/).
 </Aside>
 
 ## Related

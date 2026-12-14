@@ -92,16 +92,23 @@ grep -Fxq "taito_mode=ci" "${fixture}/explicit/env"
 grep -Fq TAITO_TOOLS_IMAGE "${fixture}/explicit/env" && exit 1
 grep -Fq "Checksum " "${fixture}/explicit/log"
 [[ ! -e $(dirname -- "$(dirname -- "${bin}")")/download ]]
-[[ $("${bin}/taito" --version) == "taito ${version} "* ]]
-[[ $("${bin}/taito-go" --version) == "taito ${version} "* ]]
+[[ $("${bin}/taito-go" --version) == "taito-go ${version} "* ]]
+# The directory that goes on PATH has no taito, which is Taito CLI 1.x.
+for file in "${bin}"/*; do
+  [[ ${file##*/} == taito-go* ]]
+done
+if env -i PATH="${bin}:/usr/bin:/bin" bash -c 'command -v taito'; then
+  echo "Expected no taito on the PATH that the action sets." >&2
+  exit 1
+fi
 
-# taito finds the compatibility runtime of the bundle beside its binary.
+# taito-go finds the compatibility runtime of the bundle beside its binary.
 mkdir "${fixture}/project"
 printf 'version: 1\ntools:\n  versions:\n    git: "2"\n' > "${fixture}/project/taito.yaml"
 (
   cd "${fixture}/project"
   env -i HOME="${fixture}/home" PATH="${bin}:/usr/bin:/bin" TAITO_TOOLS=host taito_mode=ci \
-    taito doctor --strict --output json > "${fixture}/doctor.json"
+    taito-go doctor --strict --output json > "${fixture}/doctor.json"
 )
 grep -Fq "$(dirname -- "${bin}")/legacy/src/taito" "${fixture}/doctor.json"
 grep -Fq '"required":"2"' <(tr -d ' \n' < "${fixture}/doctor.json")

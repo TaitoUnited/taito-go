@@ -11,8 +11,8 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 Run a simple project on one Linux server with Docker Compose, as a third
 runtime beside Kubernetes and Cloud Run. Set `compose.host` for the
-environment, and `taito deploy` copies the secrets to the server, pulls the
-images and starts the containers there. The `taito compose` commands work on
+environment, and `taito-go deploy` copies the secrets to the server, pulls the
+images and starts the containers there. The `taito-go compose` commands work on
 the server with `--env`.
 
 Taito runs Docker Compose on your computer against the Docker engine of the
@@ -42,7 +42,7 @@ Docker and an SSH user, nothing else.
 | CI/CD tools image             | `base`           | See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)                                 |
 | Zones                         | 1.x runtime only | `zone.provider: linux` with `ansible-zone`; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito` command of the Go version does it. **1.x
+**Go command** means a `taito-go` command of the Go version does it. **1.x
 runtime only** means it runs through a Taito CLI 1.x plugin in the
 compatibility runtime. **Provider tools** means you use the system's own
 tool.
@@ -57,7 +57,7 @@ tool.
   ports. Provision the server with Terraform, an
   [`ansible-zone` zone](/guides/zones/create/) or by hand.
 - **No builds by default.** The server runs images from a registry. The
-  `taito compose` commands build there only with `--build`.
+  `taito-go compose` commands build there only with `--build`.
 
 For more than one server, use [Kubernetes](/providers/kubernetes/) or
 [Google Cloud Run](/providers/google-cloud-run/).
@@ -126,17 +126,17 @@ file. See
 
 ```sh
 # Deploy: copy the secrets, pull the images and start the containers
-taito deploy --env prod --image-tag 1.4.2 app
+taito-go deploy --env prod --image-tag 1.4.2 app
 
 # Check and inspect the containers on the server
-taito compose status --env prod
-taito compose logs --env prod web
-taito compose exec --env prod web printenv
+taito-go compose status --env prod
+taito-go compose logs --env prod web
+taito-go compose exec --env prod web printenv
 
 # Change a secret, copy it and restart
-taito secret write --env prod db-password
-taito compose copy-secrets --env prod
-taito compose restart --env prod
+taito-go secret write --env prod db-password
+taito-go compose copy-secrets --env prod
+taito-go compose restart --env prod
 ```
 
 `stop`, `down`, `recreate` and `--clean` change the running containers on the
@@ -152,7 +152,7 @@ turn on `ControlMaster` for the server in `~/.ssh/config`; see
 ## Store secrets
 
 The secrets stay in their store, such as Google Secret Manager. Before `up`,
-`taito deploy` reads each secret of `compose.secrets` and writes it to
+`taito-go deploy` reads each secret of `compose.secrets` and writes it to
 `compose.secrets.directory` on the server, as a file named after the secret,
 with mode 0600 in a directory with mode 0700, owned by the SSH user. With
 `compose.secrets.group`, the group may read them too (0640 and 0750), for a
@@ -226,7 +226,7 @@ the tunnel themselves and close it when they finish.
 3. Run a database command with `--env`:
 
    ```sh
-   taito database connect --env prod app
+   taito-go database connect --env prod app
    ```
 
    It opens the tunnel, then a client, and closes the tunnel when you quit:
@@ -236,7 +236,7 @@ the tunnel themselves and close it when they finish.
    ```
 
    To keep the tunnel open for a GUI tool, run
-   `taito database proxy --env prod app`.
+   `taito-go database proxy --env prod app`.
 
 </Steps>
 
@@ -282,7 +282,7 @@ switch to the Go commands, set `compose.host` from `taito_host`, and replace
 connection unexpectedly` from the client.** The server cannot reach `host`
   and `port` of the database: the Compose file does not publish the port on
   `127.0.0.1`, or the database container is not running. Check with
-  `taito compose status --env prod`.
+  `taito-go compose status --env prod`.
 - **`Permission denied (publickey)` or `Host key verification failed` from a
   deployment or a database command.** Taito runs `ssh` without questions, so
   it fails where `ssh` in your terminal would ask. Load your key with

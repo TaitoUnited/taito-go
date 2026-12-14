@@ -51,7 +51,7 @@ const helperContext = `{"protocol":1,"command":"db-connect","target":"report",
 func TestExtSecretHelpers(t *testing.T) {
 	t.Setenv(ext.ContextVariable, "")
 
-	if got := invoke(t, "", "ext", "secret", "get", "db.password"); got.err == nil || !strings.Contains(got.err.Error(), "run the step from taito") {
+	if got := invoke(t, "", "ext", "secret", "get", "db.password"); got.err == nil || !strings.Contains(got.err.Error(), "run the step from Taito") {
 		t.Fatalf("get outside a step: %v", got.err)
 	}
 

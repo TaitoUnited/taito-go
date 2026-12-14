@@ -1,2 +1,2 @@
-$ taito config validate
+$ taito-go config validate
 [32m✓[m Valid configuration: /home/me/shop/taito.yaml

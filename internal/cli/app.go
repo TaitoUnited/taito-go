@@ -624,12 +624,12 @@ func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
 		case name == "--plan" || (name == "--env" || name == "-e") && app.isEnvironment(value):
 			at := i + 1
 			path := strings.Fields(strings.TrimPrefix(cmd.CommandPath(), rootName+" "))
-			corrected := slices.Concat([]string{"taito"}, path, givenOptions(cmd), args[at:at+size], args[:at], args[at+size:])
+			corrected := slices.Concat([]string{rootName}, path, givenOptions(cmd), args[at:at+size], args[:at], args[at+size:])
 
 			return usageErrorf(cmd, "%s is passed on to the command, not used by taito; put it before %s:\n  %s\n"+
 				"To pass it on to the command, put -- before %s.", name, args[0], process.QuoteArgs(corrected), args[0])
 		case name == "--env" || name == "--output":
-			writeNote(app.Stderr, ui.Warn, "%s is passed on to the command; put it before %s to use it as a taito option", name, args[0])
+			writeNote(app.Stderr, ui.Warn, "%s is passed on to the command; put it before %s to use it as a %s option", name, args[0], rootName)
 		}
 	}
 

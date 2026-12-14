@@ -58,7 +58,7 @@ func misplacedPlan(command []string) error {
 		case word == "--":
 			return nil
 		case word == "--plan" || strings.HasPrefix(word, "--plan="):
-			corrected := slices.Concat([]string{"taito", word}, command[:index], command[index+1:])
+			corrected := slices.Concat([]string{commandName(), word}, command[:index], command[index+1:])
 
 			return fmt.Errorf("--plan must come before the command, or it would run for real; use:\n  %s",
 				process.QuoteArgs(corrected))

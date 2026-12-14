@@ -20,7 +20,7 @@ func gcloudAuth(ctx context.Context, getenv func(string) string, mode string, in
 	auth := gcloud.Auth{
 		Project: getenv("taito_zone"), Environment: getenv("taito_target_env"),
 		Mode: mode, Regional: getenv("kubernetes_regional") == "true",
-		Location: getenv("taito_provider_zone"),
+		Location: getenv("taito_provider_zone"), Command: commandName(),
 		BeforeInit: func() error {
 			fmt.Fprintln(output, "Taito uses the project and region in its configuration. Choose any defaults in gcloud init.")
 			fmt.Fprintln(output, "Press Enter to continue.")

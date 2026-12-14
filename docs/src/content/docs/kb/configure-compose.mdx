@@ -1,14 +1,14 @@
 ---
 title: Fix 'configure compose in taito.yaml'
-description: You see this error when a taito compose command runs without a compose section in the selected settings.
+description: You see this error when a taito-go compose command runs without a compose section in the selected settings.
 ---
 
-Taito prints this error when you run a `taito compose` command, or a short
-command such as `taito start`, and the settings that the command uses have no
+Taito prints this error when you run a `taito-go compose` command, or a short
+command such as `taito-go start`, and the settings that the command uses have no
 `compose` section. Nothing ran.
 
 ```text
-taito: configure compose in /home/me/example/taito.yaml to use the host Compose commands
+taito-go: configure compose in /home/me/example/taito.yaml to use the host Compose commands
 ```
 
 The `compose` commands refuse to run without the section.

@@ -133,19 +133,19 @@ func TestShortCommandErrors(t *testing.T) {
 		{"logs:server:dev:prod", "names two environments"},
 		{"logs:server:worker:dev", `"worker" is not an environment of the project (local, dev, prod)`},
 		{"logs::dev", "empty part"},
-		{"status:server:dev", "use taito status:dev"},
+		{"status:server:dev", "use taito-go status:dev"},
 		{"exec:server:prod env", "no exec for Cloud Run"},
 		{"--env dev logs:server:dev", "select the environment once"},
 		{"env apply:server:dev", "env apply takes an environment and no target"},
-		{"secret show:dev", "name the secret, as in taito secret show:dev api-key; the secrets are api-key, session"},
+		{"secret show:dev", "name the secret, as in taito-go secret show:dev api-key; the secrets are api-key, session"},
 		{"auth:dev", "sign in with the tool of the provider"},
 		{"init --clean", "has no task init"},
 		{"unit:server", "has no task unit"},
 		{"test:a:b", `"b" is not an environment`},
 		{"env merge:dev", "merge the branch of one environment into the next with git"},
-		{"secret export:dev", "taito secret read --env ENV NAME > FILE"},
-		{"secret copy:dev", "taito secret read --env SOURCE NAME | taito secret write --env TARGET NAME"},
-		{"trouble", "run taito doctor"},
+		{"secret export:dev", "taito-go secret read --env ENV NAME > FILE"},
+		{"secret copy:dev", "taito-go secret read --env SOURCE NAME | taito-go secret write --env TARGET NAME"},
+		{"trouble", "run taito-go doctor"},
 	} {
 		app := shortApp(t, shortConfig)
 		_, translated, err := app.shortCommand(newRoot(app), strings.Fields(test.args))
@@ -159,7 +159,7 @@ func TestShortCommandErrors(t *testing.T) {
 	several := strings.Replace(shortConfig, "environments:", "  reports:\n    dialect: mysql\n    host: 127.0.0.1\n    name: reports\n    user: reports\nenvironments:", 1)
 	app := shortApp(t, several)
 
-	if _, _, err := app.shortCommand(newRoot(app), []string{"db", "connect:dev"}); err == nil || !strings.Contains(err.Error(), "taito db connect:main:dev") {
+	if _, _, err := app.shortCommand(newRoot(app), []string{"db", "connect:dev"}); err == nil || !strings.Contains(err.Error(), "taito-go db connect:main:dev") {
 		t.Errorf("db connect with two databases: %v", err)
 	}
 }
@@ -241,7 +241,7 @@ func TestShortCommandRuns(t *testing.T) {
 	}
 
 	// The help of a short command is that of its Go command.
-	if out = invoke(t, shortConfig, "start", "--help"); out.err != nil || !strings.Contains(out.stdout, "Usage: taito compose start [SERVICE]") {
+	if out = invoke(t, shortConfig, "start", "--help"); out.err != nil || !strings.Contains(out.stdout, "Usage: taito-go compose start [SERVICE]") {
 		t.Fatalf("start --help: %v\n%s", out.err, out.stdout)
 	}
 
@@ -306,7 +306,7 @@ func TestShortCompletion(t *testing.T) {
 
 	out := invoke(t, shortConfig, "-q", "descriptions", "restart")
 
-	if !strings.Contains(out.stdout, "restart:server:dev") || !strings.Contains(out.stdout, "# Short for taito kubernetes restart") {
+	if !strings.Contains(out.stdout, "restart:server:dev") || !strings.Contains(out.stdout, "# Short for taito-go kubernetes restart") {
 		t.Errorf("descriptions: %s", out.stdout)
 	}
 
@@ -339,7 +339,7 @@ func TestShortCompletionOfAComposeServer(t *testing.T) {
 
 	out = invoke(t, remoteComposeConfig, "-q", "descriptions", "down")
 
-	if !strings.Contains(out.stdout, "down:prod") || !strings.Contains(out.stdout, "# Short for taito compose down") {
+	if !strings.Contains(out.stdout, "down:prod") || !strings.Contains(out.stdout, "# Short for taito-go compose down") {
 		t.Errorf("descriptions: %s", out.stdout)
 	}
 }
@@ -347,27 +347,27 @@ func TestShortCompletionOfAComposeServer(t *testing.T) {
 // The directory of the binary comes first on PATH when it has a taito
 // launcher, so that the commands that taito starts call this version.
 func TestPreferOwnLauncher(t *testing.T) {
-	directory := t.TempDir()
-	binary := filepath.Join(directory, "taito-go")
+	root := t.TempDir()
+	directory := filepath.Join(root, "bin")
+	binary := filepath.Join(directory, rootName)
+	runtime := filepath.Join(root, "legacy", "src", "taito")
 	path := "/usr/bin" + string(os.PathListSeparator) + "/bin"
 
-	run := func(initial string) string {
+	run := func(binary, initial string) string {
 		preferOwnLauncher(func() (string, error) { return binary, nil },
 			func(string) string { return initial }, func(_, value string) error { initial = value; return nil })
 
 		return initial
 	}
 
-	if err := os.WriteFile(binary, nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
-		t.Fatal(err)
-	}
+	for _, file := range []string{binary, filepath.Join(directory, "other"), runtime} {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
 
-	if got := run(path); got != path {
-		t.Errorf("without a launcher: %s", got)
-	}
-
-	if err := os.WriteFile(filepath.Join(directory, "taito"), nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
-		t.Fatal(err)
+		if err := os.WriteFile(file, nil, 0o755); err != nil { //nolint:gosec // an executable of the fixture
+			t.Fatal(err)
+		}
 	}
 
 	resolved, err := filepath.EvalSymlinks(directory)
@@ -378,11 +378,36 @@ func TestPreferOwnLauncher(t *testing.T) {
 
 	want := resolved + string(os.PathListSeparator) + path
 
-	if got := run(path); got != want {
-		t.Errorf("with a launcher: %s", got)
+	if got := run(binary, path); got != want {
+		t.Errorf("in a bundle: %s", got)
 	}
 
-	if got := run(want); got != want {
+	if got := run(binary, want); got != want {
 		t.Errorf("already first: %s", got)
+	}
+
+	// A link to the binary, as activate-preview makes, counts as the binary.
+	link := filepath.Join(t.TempDir(), rootName)
+
+	if err := os.Symlink(binary, link); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := run(link, path); got != want {
+		t.Errorf("through a link: %s", got)
+	}
+
+	// A binary of another name, such as one that go run builds, or one
+	// without the compatibility runtime beside it, leaves PATH alone.
+	if got := run(filepath.Join(directory, "other"), path); got != path {
+		t.Errorf("another name: %s", got)
+	}
+
+	if err := os.Remove(runtime); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := run(binary, path); got != path {
+		t.Errorf("without the runtime: %s", got)
 	}
 }

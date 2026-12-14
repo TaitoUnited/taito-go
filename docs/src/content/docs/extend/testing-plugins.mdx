@@ -7,10 +7,10 @@ import { Steps } from '@astrojs/starlight/components';
 
 Test a plugin without a real environment. You can test at three levels:
 
-- **One step:** run it against a context fixture with `taito extension run`.
+- **One step:** run it against a context fixture with `taito-go extension run`.
 - **Go code:** unit-test a step function with `exttest.Run`.
 - **The whole plugin:** check the manifest and its place in the workflows
-  with `taito config validate` and `taito doctor`.
+  with `taito-go config validate` and `taito-go doctor`.
 
 ## Before you start
 
@@ -38,11 +38,11 @@ You have a plugin with a version 2 manifest. See
 2. Run the step. Options go before the manifest:
 
    ```sh
-   taito extension run --context plugins/notify/test/dev-context.json \
+   taito-go extension run --context plugins/notify/test/dev-context.json \
      plugins/notify/taito-plugin.yaml notify.post
    ```
 
-   The step prints its own output, and `taito extension run` then prints the
+   The step prints its own output, and `taito-go extension run` then prints the
    outputs of the step as JSON lines:
 
    ```text
@@ -69,7 +69,7 @@ scripts.
 
   ```sh
   NOTIFY_WEBHOOK=https://chat.example.com/hooks/test \
-    taito extension run --context plugins/notify/test/dev-context.json \
+    taito-go extension run --context plugins/notify/test/dev-context.json \
     plugins/notify/taito-plugin.yaml notify.post
   ```
 
@@ -121,11 +121,11 @@ invocation.Secrets = []ext.Secret{{Name: "notify.webhook", Variable: "NOTIFY_WEB
 ## Check the configuration
 
 ```sh
-taito config validate
-taito doctor --strict
+taito-go config validate
+taito-go doctor --strict
 ```
 
-`taito config validate` rejects unknown manifest fields and invalid values,
+`taito-go config validate` rejects unknown manifest fields and invalid values,
 and checks the settings of every environment. It also places the steps of the
 enabled plugins like a command would:
 
@@ -135,8 +135,8 @@ enabled plugins like a command would:
   warning when the step has an `order` to fall back to, and an error
   otherwise.
 
-`taito doctor` lists the same problems, the enabled extensions and the
-plugins that lack required settings. `taito doctor --strict` exits with
+`taito-go doctor` lists the same problems, the enabled extensions and the
+plugins that lack required settings. `taito-go doctor --strict` exits with
 status 1 on them.
 
 ## See where a step runs in a command
@@ -145,11 +145,11 @@ Use `--plan` with the command that the step joins. It shows where the steps
 and hooks run, without running them:
 
 ```sh
-taito deploy --env dev --plan app
+taito-go deploy --env dev --plan app
 ```
 
 For a Taito CLI 1.x command, `--plan` must come before the command, as in
-`taito --plan env apply:dev`: after it, taito refuses the command and runs
+`taito-go --plan env apply:dev`: after it, Taito refuses the command and runs
 nothing.
 
 ## Troubleshooting
@@ -157,12 +157,12 @@ nothing.
 - **A setting is `null` or empty in the step.** Add it to `settings` of the
   context file; `extension run` does not apply defaults.
 - **`the command did not fetch secret "NAME"`** Set the variable of the
-  secret's `secretEnv` entry in the environment of `taito extension run`.
+  secret's `secretEnv` entry in the environment of `taito-go extension run`.
 - **`no step "NAME" in the env-apply workflow`** The anchor is not in the
   workflow of the plugins that the project enables; see
   [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
 - **The step works in `extension run` but not in a command.** Check
-  `taito --plan COMMAND` for whether the step is in the workflow and
+  `taito-go --plan COMMAND` for whether the step is in the workflow and
   `when.environments` matches.
 
 ## Next steps
@@ -170,5 +170,5 @@ nothing.
 - [Extension SDK and helper commands](/extend/sdk/): the Go API that
   `exttest` tests.
 - [Writing a plugin](/extend/plugins/): the manifest and the step protocol.
-- [`taito extension run`](/reference/cli/extension/#taito-extension-run): the
+- [`taito-go extension run`](/reference/cli/extension/#taito-go-extension-run): the
   reference.

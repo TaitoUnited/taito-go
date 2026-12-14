@@ -27,11 +27,11 @@ guides you through the manual parts and gives you quick status checks.
 In the zone directory, check the zone at a glance:
 
 ```sh
-taito zone status
+taito-go zone status
 ```
 
 It runs the `info` workflow of the zone, such as the Terraform outputs and the
-status of its Helm releases. `taito kubernetes status --env ENV` in a project
+status of its Helm releases. `taito-go kubernetes status --env ENV` in a project
 shows the workloads of one environment.
 
 ## Set up alerts and uptime checks
@@ -60,7 +60,7 @@ On Google Cloud:
    the console pages for each part:
 
    ```sh
-   taito zone apply
+   taito-go zone apply
    ```
 
 3. Create the channels that `taito_messaging_builds_channel`,
@@ -82,7 +82,7 @@ database storage and certificate expiry.
 From a project directory, check its workloads in an environment:
 
 ```sh
-taito kubernetes status --env prod --all
+taito-go kubernetes status --env prod --all
 ```
 
 You see the nodes, workloads, ingresses and jobs. Without
@@ -105,5 +105,5 @@ the namespace.
 - [Kubernetes operations](/guides/deploy/kubernetes/): look closer at the
   workloads of a project.
 - [Infrastructure zones](/concepts/zones/) and
-  [`taito kubernetes`](/reference/cli/kubernetes/): the concept and the
+  [`taito-go kubernetes`](/reference/cli/kubernetes/): the concept and the
   reference.

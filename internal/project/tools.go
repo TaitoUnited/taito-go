@@ -15,10 +15,10 @@ var VersionedTools = []string{
 	"psql", "sqitch", "terraform",
 }
 
-// Tools tells which versions of the programs that taito runs the project
+// Tools tells which versions of the programs that Taito runs the project
 // needs.
 type Tools struct {
-	// Image is the tools image that taito runs the tools of the project
+	// Image is the tools image that Taito runs the tools of the project
 	// in, such as an image of your organization with extra tools. A
 	// developer who chose host mode (`TAITO_TOOLS=host`) runs the tools
 	// from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE`
@@ -26,20 +26,20 @@ type Tools struct {
 	//
 	// `{variant}` in the image stands for the variant of the `taito-tools`
 	// image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-2.0.0`:
-	// `variant` below, or the one that taito chooses from the clouds that
+	// `variant` below, or the one that Taito chooses from the clouds that
 	// the project uses. An image without `{variant}` is used as it is.
 	Image string `yaml:"image" schema:"pattern=imageReference"`
 	// Variant is the variant of the `taito-tools` image: `base` (no cloud
 	// CLI), `gcp`, `aws`, `azure` or `all` (every cloud CLI). By default
-	// taito chooses it from the clouds that the base settings and the
+	// Taito chooses it from the clouds that the base settings and the
 	// environments of the project use; set it when the project needs a
-	// cloud CLI that taito cannot see, such as for the providers of a
+	// cloud CLI that Taito cannot see, such as for the providers of a
 	// Terraform module. It applies to the default image and to an image with
 	// `{variant}`, and not to an image without `{variant}`.
 	Variant string `yaml:"variant" schema:"enum=base|gcp|aws|azure|all" default:"chosen from the clouds that the project uses"`
 	// Versions maps tools to the version that the project needs, as a
 	// version prefix: `"1.15"` accepts 1.15.0 and 1.15.8 but not 1.16.0,
-	// and `"4"` accepts every 4.x version. `taito doctor` lists these
+	// and `"4"` accepts every 4.x version. `taito-go doctor` lists these
 	// tools, and with `--strict` it fails when an installed version
 	// differs.
 	Versions map[string]string `yaml:"versions" schema:"keyenum=cloud-sql-proxy|docker|docker buildx|docker compose|gcloud|git|helm|kubectl|mysql|psql|sqitch|terraform"`

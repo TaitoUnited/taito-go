@@ -23,7 +23,7 @@ connect the `dev` environment of notebook to a zone.
 - Read [Infrastructure zones](/concepts/zones/).
 - To connect `dev` for real, you need access to a development zone of your
   organization. Without one, do the steps with the example names: they still
-  pass `taito config validate`.
+  pass `taito-go config validate`.
 
 ## What a zone provides
 
@@ -82,12 +82,12 @@ the production zone.
 3. Check the result without changing anything:
 
    ```bash
-   taito config validate
-   taito config explain --env dev
-   taito environment apply --env dev --plan
+   taito-go config validate
+   taito-go config explain --env dev
+   taito-go environment apply --env dev --plan
    ```
 
-   `taito config explain --env dev` shows
+   `taito-go config explain --env dev` shows
    `Kubernetes gke_acme-dev_europe-north1_common-kube (notebook-dev)` and the
    database behind
    `Proxy Cloud SQL acme-dev/europe-north1/common-postgres`.
@@ -104,10 +104,10 @@ A zone is created from an infrastructure template and maintained by the
 people who run the shared infrastructure, usually not by each project team.
 
 <Aside>
-  `taito zone apply`, `destroy`, `init` and `status` run the workflows of the
-  zone's `deployments.lifecycle`, as `taito environment` does for a project, and
-  take no `--env`. A zone from a Taito CLI 1.x template runs its zone plugins
-  through the compatibility runtime instead.
+  `taito-go zone apply`, `destroy`, `init` and `status` run the workflows of the
+  zone's `deployments.lifecycle`, as `taito-go environment` does for a project,
+  and take no `--env`. A zone from a Taito CLI 1.x template runs its zone
+  plugins through the compatibility runtime instead.
 </Aside>
 
 The zone guides cover the routines:

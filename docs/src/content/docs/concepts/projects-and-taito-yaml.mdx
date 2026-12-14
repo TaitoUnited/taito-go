@@ -44,8 +44,8 @@ environments:
         host: dev-db.internal
 ```
 
-Here `taito database connect app` uses the database at `127.0.0.1`, and
-`taito database connect --env dev app` uses the one at `dev-db.internal`.
+Here `taito-go database connect app` uses the database at `127.0.0.1`, and
+`taito-go database connect --env dev app` uses the one at `dev-db.internal`.
 
 For an example with every operational section, see
 [examples/go-operations/taito.yaml](https://github.com/TaitoUnited/taito-go/blob/main/examples/go-operations/taito.yaml).
@@ -55,24 +55,24 @@ For an example with every operational section, see
 Every section except `version` is optional. Add only the ones that your
 project uses.
 
-| Section        | Describes                                                       | Used by                                   |
-| -------------- | --------------------------------------------------------------- | ----------------------------------------- |
-| `version`      | The file format. Always `1`.                                    | Every command                             |
-| `name`         | The name of the project, `${project.name}` in settings.         | Settings, tasks (`TAITO_PROJECT`)         |
-| `defaults`     | The organization defaults, and whether your own files apply.    | Every command                             |
-| `compose`      | The Docker Compose project and its services.                    | `taito compose`                           |
-| `kubernetes`   | The cluster context, namespace and workloads.                   | `taito kubernetes`, Helm, secrets         |
-| `cloudRun`     | The Google Cloud project, region and Cloud Run services.        | `taito cloud-run`                         |
-| `databases`    | How to reach each database, its users, migrations and proxy.    | `taito database`                          |
-| `secrets`      | Where each secret is stored.                                    | `taito secret`, databases, tasks, plugins |
-| `images`       | Container images to build with Docker Bake and to promote.      | `taito image`                             |
-| `deployments`  | Terraform modules, Helm releases, workflows and their lifecycle | `taito deploy`, `taito environment`, Helm |
-| `tasks`        | Project commands.                                               | `taito task`                              |
-| `plugins`      | Plugin manifests and their settings.                            | Tasks, workflows and hooks of plugins     |
-| `links`        | URLs of the project.                                            | `taito links`, `taito open`               |
-| `environments` | Per-environment overrides of the sections above.                | `--env NAME`                              |
-| `zone`         | Makes the directory an infrastructure zone.                     | Zone commands                             |
-| `legacy`       | Settings of the Taito CLI 1.x compatibility runtime.            | Taito CLI 1.x commands                    |
+| Section        | Describes                                                       | Used by                                         |
+| -------------- | --------------------------------------------------------------- | ----------------------------------------------- |
+| `version`      | The file format. Always `1`.                                    | Every command                                   |
+| `name`         | The name of the project, `${project.name}` in settings.         | Settings, tasks (`TAITO_PROJECT`)               |
+| `defaults`     | The organization defaults, and whether your own files apply.    | Every command                                   |
+| `compose`      | The Docker Compose project and its services.                    | `taito-go compose`                              |
+| `kubernetes`   | The cluster context, namespace and workloads.                   | `taito-go kubernetes`, Helm, secrets            |
+| `cloudRun`     | The Google Cloud project, region and Cloud Run services.        | `taito-go cloud-run`                            |
+| `databases`    | How to reach each database, its users, migrations and proxy.    | `taito-go database`                             |
+| `secrets`      | Where each secret is stored.                                    | `taito-go secret`, databases, tasks, plugins    |
+| `images`       | Container images to build with Docker Bake and to promote.      | `taito-go image`                                |
+| `deployments`  | Terraform modules, Helm releases, workflows and their lifecycle | `taito-go deploy`, `taito-go environment`, Helm |
+| `tasks`        | Project commands.                                               | `taito-go task`                                 |
+| `plugins`      | Plugin manifests and their settings.                            | Tasks, workflows and hooks of plugins           |
+| `links`        | URLs of the project.                                            | `taito-go links`, `taito-go open`               |
+| `environments` | Per-environment overrides of the sections above.                | `--env NAME`                                    |
+| `zone`         | Makes the directory an infrastructure zone.                     | Zone commands                                   |
+| `legacy`       | Settings of the Taito CLI 1.x compatibility runtime.            | Taito CLI 1.x commands                          |
 
 ## What a checked format gives you
 
@@ -80,7 +80,7 @@ project uses.
   data, not scripts.
 - **Mistakes are caught early.** Unknown fields, invalid names and broken
   references are errors that point at the line and column.
-- **You see the effect before anything runs.** `taito config explain` shows
+- **You see the effect before anything runs.** `taito-go config explain` shows
   the configuration that a command uses, and `--plan` shows what the command
   would run.
 
@@ -93,7 +93,7 @@ subdirectory of the project.
 Without a `taito.yaml`, commands fail with:
 
 ```text
-taito: no taito.yaml found from /home/me/somewhere
+taito-go: no taito.yaml found from /home/me/somewhere
 ```
 
 ## Where relative paths start
@@ -120,7 +120,7 @@ project root too. Paths inside the files that a tool reads, such as the
 - **[Defaults](/guides/configure/user-and-organization-defaults/):** the base
   settings are merged onto your `~/.taito/defaults.yaml` and the organization
   defaults that `defaults` names, and your `taito.user.yaml` overrides `local`
-  last. `taito config explain` names the file of each value.
+  last. `taito-go config explain` names the file of each value.
 - **[Targets](/concepts/targets/):** the names inside the sections, such as
   `app` in `databases.app`, are what commands take as their target argument.
 - **[Providers and plugins](/concepts/providers-and-plugins/):** sections such
@@ -136,7 +136,7 @@ project root too. Paths inside the files that a tool reads, such as the
 Taito CLI 1.x projects are configured with `taito-config.sh`, a Bash script.
 The Go version reads `taito.yaml`.
 
-`taito config migrate` converts a `taito-config.sh` into a `taito.yaml`.
+`taito-go config migrate` converts a `taito-config.sh` into a `taito.yaml`.
 Settings without a typed section yet go to the `legacy` section, which the
 Taito CLI 1.x commands read in place of `taito-config.sh`.
 

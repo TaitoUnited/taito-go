@@ -7,6 +7,7 @@ Read first: [README.md](README.md), [REMAINING-WORK.md](REMAINING-WORK.md) (the 
 ## Layout
 
 - `cmd/taito`: entry point; calls `cli.Main`. `make build` writes `bin/taito-go` and the Linux runtime `bin/taito-go-linux`.
+- `internal/cliname`: the command name, `taito-go` while Taito CLI 1.x (`taito`) is still in use. Help, examples, messages and the generated reference take it from `cliname.Command` (`rootName` in `internal/cli` and `internal/docgen`); never write `taito COMMAND` in a user-facing string. The compatibility runtime names the command with `commandName()` (`internal/bridge/command.go`), which is `taito` under a 1.x launcher.
 - `internal/cli`: cobra command tree, routing, help, plans. The only package that may import `internal/bridge` (depguard).
 - `internal/project`: the `taito.yaml` model, validation, `config migrate`.
 - `internal/ops`: turns the resolved configuration into command plans. Provider packages (`internal/compose`, `kube`, `database`, `terraform`, `helm`, …) build the tool calls.

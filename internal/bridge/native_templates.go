@@ -43,8 +43,8 @@ func (step nativeStep) zoneReadyTip() error {
 			"1) Enable Helm by configuring 'helm_enabled=true' in taito-config.sh",
 			"2) Enable Terraform remote backend in terraform/main.tf by removing comment",
 			"   markers from around it.",
-			"3) Run Terraform scripts again with 'taito zone apply'.", "",
-			"NOTE: During 'taito zone apply' you can skip the steps that you have already",
+			"3) Run Terraform scripts again with '"+commandName()+" zone apply'.", "",
+			"NOTE: During '"+commandName()+" zone apply' you can skip the steps that you have already",
 			"executed successfully, but you need to run Terraform again after enabling",
 			"Helm. And if Terraform execution fails, try to retry once again.")
 
@@ -95,15 +95,15 @@ func (step nativeStep) createZone() error {
   git clone -q -b master --single-branch --depth 1 ` + quote(repository) + ` "${HOME}/.taito/tmp/"` + quote(zone) + `
   echo Copying template ` + quote(templatePath) + `
   cp -r "${HOME}/.taito/tmp/"` + quote(zone+"/"+templatePath) + ` ` + quote(zone) + `
-  taito ` + options + ` -- sed -i s/taito_zone=my-zone/taito_zone=` + quote(zone) + `/ ` + quote(zone+"/taito-config.sh") + `
+  ` + quote(commandName()) + ` ` + options + ` -- sed -i s/taito_zone=my-zone/taito_zone=` + quote(zone) + `/ ` + quote(zone+"/taito-config.sh") + `
   echo
   echo Created new directory: ` + quote(zone) + `
   echo
   echo ` + quote("1) Go to the new directory: cd "+zone) + `
   echo "2) Edit taito-config.sh and '*.yaml' files. Change at least all settings marked with 'CHANGE'"
-  echo "3) Run 'taito upgrade' to make sure your Taito CLI installation is up-to-date and clean"
-  echo "4) Authenticate with 'taito auth' and follow instructions"
-  echo "5) Apply configuration with 'taito zone apply' and follow instructions"
+  echo "3) Run '` + commandName() + ` upgrade' to make sure your Taito CLI installation is up-to-date and clean"
+  echo "4) Authenticate with '` + commandName() + ` auth' and follow instructions"
+  echo "5) Apply configuration with '` + commandName() + ` zone apply' and follow instructions"
   echo
 `)
 }

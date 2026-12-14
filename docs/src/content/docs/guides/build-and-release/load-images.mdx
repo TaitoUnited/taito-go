@@ -6,7 +6,7 @@ description: Load image archives, such as images that a CI job saved, into your 
 import { Steps } from '@astrojs/starlight/components';
 
 Run an image that another machine or a CI job built, without pulling it from
-a registry. `taito image load FILE [FILE ...]` loads one or more archives
+a registry. `taito-go image load FILE [FILE ...]` loads one or more archives
 that were saved with `docker save` into the local Docker engine.
 
 ## Before you start
@@ -23,7 +23,7 @@ that were saved with `docker save` into the local Docker engine.
    root:
 
    ```sh
-   taito image load --plan dist/web.tar dist/worker.tar
+   taito-go image load --plan dist/web.tar dist/worker.tar
    ```
 
    ```text
@@ -36,7 +36,7 @@ that were saved with `docker save` into the local Docker engine.
 2. Load the archives:
 
    ```sh
-   taito image load dist/web.tar dist/worker.tar
+   taito-go image load dist/web.tar dist/worker.tar
    ```
 
    Each `docker load` prints `Loaded image: NAME:TAG` for the images in its
@@ -79,4 +79,4 @@ Bake target writes the archive directly.
   images and write archives with Bake.
 - [Start, stop and restart](/guides/local-development/start-and-stop/): run
   the loaded images in the local environment.
-- [`taito image` commands](/reference/cli/image/): the reference.
+- [`taito-go image` commands](/reference/cli/image/): the reference.

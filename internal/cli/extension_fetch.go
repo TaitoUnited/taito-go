@@ -225,7 +225,7 @@ func (plugin remotePlugin) summary() string {
 	case plugin.Problem != "":
 		return plugin.Source + ": error: " + plugin.Problem
 	case !plugin.Cached:
-		return plugin.Source + ": missing; commands fetch it when they need it, or run 'taito extension fetch'"
+		return plugin.Source + ": missing; commands fetch it when they need it, or run '" + rootName + " extension fetch'"
 	case plugin.Commit != "":
 		return fmt.Sprintf("%s: ref %s at commit %s, cached", plugin.Source, plugin.Pin, plugin.Commit)
 	default:

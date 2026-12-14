@@ -116,7 +116,7 @@ func placeExtension(stages *[3][]planEntry, command string, manifest *extension.
 		step := manifest.Steps[index]
 
 		if !insertAtAnchor(stages, entry, step.After, step.Before, step.Order) {
-			return fmt.Errorf("%s: steps[%d]: %s; see taito --plan %s", manifest.Path, index, missingAnchor(command, step.After+step.Before), command)
+			return fmt.Errorf("%s: steps[%d]: %s; see %s --plan %s", manifest.Path, index, missingAnchor(command, step.After+step.Before), commandName(), command)
 		}
 	}
 

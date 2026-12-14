@@ -1,5 +1,5 @@
-$ taito database --help
-[1mUsage:[m taito database ACTION
+$ taito-go database --help
+[1mUsage:[m taito-go database ACTION
 
 [1mActions[m
 [36m  connect[m     Open an interactive SQL client on a database

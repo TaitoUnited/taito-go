@@ -1,18 +1,18 @@
 ---
 title: GitLab, Bitbucket and Azure Pipelines
-description: Run taito commands in GitLab CI/CD, Bitbucket Pipelines and Azure Pipelines in the taito-tools image.
+description: Run taito-go commands in GitLab CI/CD, Bitbucket Pipelines and Azure Pipelines in the taito-tools image.
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Deploy from GitLab CI/CD, Bitbucket Pipelines or Azure Pipelines. You run the
 job in the `taito-tools` image of your provider, such as
-`taito-tools:gcp-2.0.0`, and call `taito` from the job's script. Taito runs the
+`taito-tools:gcp-2.0.0`, and call `taito-go` from the job's script. Taito runs the
 tools of the image.
 
 ## Before you start
 
-- The repository has a `taito.yaml` that passes `taito config validate`.
+- The repository has a `taito.yaml` that passes `taito-go config validate`.
 - The cloud credentials are stored as protected CI variables; see
   [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
 - You have chosen the variant of the
@@ -23,7 +23,7 @@ tools of the image.
 Add the pipeline file of your CI service to the repository, then commit it
 and push to the `dev` branch.
 
-Each job sets `taito_mode=ci` and starts with `taito doctor --strict`, which
+Each job sets `taito_mode=ci` and starts with `taito-go doctor --strict`, which
 fails the job when a tool of the environment is missing or has the wrong
 version.
 
@@ -46,10 +46,10 @@ deploy:
     - gcloud auth activate-service-account --key-file "$GCP_KEY_FILE"
     - gcloud auth configure-docker europe-docker.pkg.dev --quiet
     - gcloud container clusters get-credentials acme-cluster --location europe-north1 --project acme-dev
-    - taito doctor --strict --env "$ENV"
-    - TAG="$CI_COMMIT_SHA" taito image bake --env "$ENV" web
-    - taito deploy --env "$ENV" --image-tag "$CI_COMMIT_SHA" app
-    - taito kubernetes wait --env "$ENV" web 5m
+    - taito-go doctor --strict --env "$ENV"
+    - TAG="$CI_COMMIT_SHA" taito-go image bake --env "$ENV" web
+    - taito-go deploy --env "$ENV" --image-tag "$CI_COMMIT_SHA" app
+    - taito-go kubernetes wait --env "$ENV" web 5m
 ```
 
 `GCP_KEY_FILE` is a CI/CD variable of the **File** type.
@@ -73,10 +73,10 @@ pipelines:
             - gcloud auth activate-service-account --key-file /tmp/gcp-key.json
             - gcloud auth configure-docker europe-docker.pkg.dev --quiet
             - gcloud container clusters get-credentials acme-cluster --location europe-north1 --project acme-dev
-            - taito doctor --strict --env "$ENV"
-            - TAG="$BITBUCKET_COMMIT" taito image bake --env "$ENV" web
-            - taito deploy --env "$ENV" --image-tag "$BITBUCKET_COMMIT" app
-            - taito kubernetes wait --env "$ENV" web 5m
+            - taito-go doctor --strict --env "$ENV"
+            - TAG="$BITBUCKET_COMMIT" taito-go image bake --env "$ENV" web
+            - taito-go deploy --env "$ENV" --image-tag "$BITBUCKET_COMMIT" app
+            - taito-go kubernetes wait --env "$ENV" web 5m
 ```
 
 </TabItem>
@@ -101,12 +101,12 @@ steps:
       az login --service-principal --username "$(AZURE_CLIENT_ID)" --password "$AZURE_CLIENT_SECRET" --tenant "$(AZURE_TENANT_ID)"
       az aks get-credentials --resource-group acme --name acme-cluster
       az acr login --name acmeregistry
-      taito doctor --strict --env "$ENV"
+      taito-go doctor --strict --env "$ENV"
     env:
       AZURE_CLIENT_SECRET: $(AZURE_CLIENT_SECRET)
-  - script: TAG="$(Build.SourceVersion)" taito image bake --env "$ENV" web
-  - script: taito deploy --env "$ENV" --image-tag "$(Build.SourceVersion)" app
-  - script: taito kubernetes wait --env "$ENV" web 5m
+  - script: TAG="$(Build.SourceVersion)" taito-go image bake --env "$ENV" web
+  - script: taito-go deploy --env "$ENV" --image-tag "$(Build.SourceVersion)" app
+  - script: taito-go kubernetes wait --env "$ENV" web 5m
 ```
 
 Azure Pipelines passes secret variables to scripts only through `env`.
@@ -115,7 +115,7 @@ Azure Pipelines passes secret variables to scripts only through `env`.
 </Tabs>
 
 The pipeline runs the steps in order and shows the output of each tool. A
-failing `taito` command exits with a non-zero status and stops the pipeline.
+failing `taito-go` command exits with a non-zero status and stops the pipeline.
 
 ## Deploy to another cloud
 
@@ -159,7 +159,7 @@ name, mapping your production branch to `prod`.
 - [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
   give the pipeline its credentials and secret values.
 - [Deployment workflows](/guides/deploy/workflows/): define what
-  `taito deploy` runs.
+  `taito-go deploy` runs.
 - [How CI pipelines call Taito](/guides/ci-cd/overview/): the commands of a
   pipeline, the tools image and how Taito behaves in CI.
 - [CLI reference](/reference/cli/): the reference.

@@ -7,14 +7,14 @@ Taito prints this error when the target of a command is not a key of the
 section that the command reads. Nothing ran.
 
 ```text
-taito: configure database target "app" in /home/me/example/taito.yaml
+taito-go: configure database target "app" in /home/me/example/taito.yaml
 ```
 
 The same message appears for other sections, as `configure secret target` or
 `configure image target`. The Kubernetes commands word it differently:
 
 ```text
-taito: kubernetes target "api" is not configured
+taito-go: kubernetes target "api" is not configured
 ```
 
 ## The name is not in the section
@@ -22,7 +22,7 @@ taito: kubernetes target "api" is not configured
 A target is a key of a section of `taito.yaml`. List what the project has:
 
 ```sh
-taito config explain
+taito-go config explain
 ```
 
 Then add the target, or use the name that the file has:
@@ -42,8 +42,8 @@ remove one with `null`. A command then finds the target only with the right
 `--env`:
 
 ```sh
-taito config explain --env prod
-taito database connect --env prod reports
+taito-go config explain --env prod
+taito-go database connect --env prod reports
 ```
 
 ## The name belongs to another section
@@ -52,15 +52,15 @@ The command group decides which section Taito looks in, and different
 sections can use the same name. For example, `web` under `compose.targets`
 is not a Kubernetes target:
 
-| Command group      | Section              |
-| ------------------ | -------------------- |
-| `taito database`   | `databases`          |
-| `taito kubernetes` | `kubernetes.targets` |
-| `taito cloud-run`  | `cloudRun.targets`   |
-| `taito secret`     | `secrets`            |
-| `taito image`      | `images`             |
+| Command group         | Section              |
+| --------------------- | -------------------- |
+| `taito-go database`   | `databases`          |
+| `taito-go kubernetes` | `kubernetes.targets` |
+| `taito-go cloud-run`  | `cloudRun.targets`   |
+| `taito-go secret`     | `secrets`            |
+| `taito-go image`      | `images`             |
 
-`taito compose` is the exception: a name that is not under `compose.targets`
+`taito-go compose` is the exception: a name that is not under `compose.targets`
 is used as the Compose service name as it is.
 
 ## Next steps

@@ -48,8 +48,8 @@ func TestRuntimeOptionsStopAtTheCommand(t *testing.T) {
 
 func TestRuntimeRefusesPlanAfterTheCommand(t *testing.T) {
 	for args, want := range map[string]string{
-		"env apply:dev --plan":        "taito --plan env apply:dev",
-		"-v env apply:dev x --plan=1": "taito --plan=1 env apply:dev x",
+		"env apply:dev --plan":        "taito-go --plan env apply:dev",
+		"-v env apply:dev x --plan=1": "taito-go --plan=1 env apply:dev x",
 		"env apply:dev -- --plan":     "",
 		"-- ls --plan":                "",
 		"--plan env apply:dev":        "",
@@ -287,13 +287,13 @@ func TestRuntimeRejectsUnknownTargets(t *testing.T) {
 }
 
 func TestRuntimeRetiredCommandsExplainTheReplacement(t *testing.T) {
-	if !strings.Contains(retiredCommand("workspace-kill"), "taito stop") || retiredCommand("status") != "" ||
+	if !strings.Contains(retiredCommand("workspace-kill"), "taito-go stop") || retiredCommand("status") != "" ||
 		!strings.Contains(retiredCommand("project-create"), "templates were retired") || retiredCommand("project-apply") != "" ||
 		!strings.Contains(retiredCommand("project-generate"), "README.md links") ||
 		!strings.Contains(retiredCommand("curl-server"), "curl was retired") ||
 		!strings.Contains(retiredCommand("template-create"), "open conventions") ||
 		!strings.Contains(retiredCommand("commit-empty"), "'git commit'") || !strings.Contains(retiredCommand("stage"), "'git add .'") || !strings.Contains(retiredCommand("feat"), "feat branch workflow was retired") || !strings.Contains(retiredCommand("feat-merge"), "git switch") || !strings.Contains(retiredCommand("discard"), "git restore") ||
-		!strings.Contains(retiredCommand("util-browser"), "taito open") || !strings.Contains(retiredCommand("helm2-convert"), "Helm 2") ||
+		!strings.Contains(retiredCommand("util-browser"), "taito-go open") || !strings.Contains(retiredCommand("helm2-convert"), "Helm 2") ||
 		!strings.Contains(retiredCommand("helm2-down"), "Helm 2 support was retired") ||
 		!strings.Contains(retiredCommand("storage-copy-to"), "gcloud storage") || retiredCommand("storage-mount") != "" {
 		t.Fatal("unexpected retired command guidance")
@@ -365,7 +365,7 @@ func TestRuntimePlanListsTheWorkflow(t *testing.T) {
 
 	directory := filepath.Dir(filepath.Dir(extension))
 	want := []string{
-		"NOTE: extension " + directory + " uses legacy handler files; convert it with 'taito extension migrate " + directory + "'.",
+		"NOTE: extension " + directory + " uses legacy handler files; convert it with 'taito-go extension migrate " + directory + "'.",
 		"Workflow secret-show:",
 		"1. main kubectl secrets.show Show the secret values from Kubernetes",
 		"2. main acme " + extension + " legacy extension handler",

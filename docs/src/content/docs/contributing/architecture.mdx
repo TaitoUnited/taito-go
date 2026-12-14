@@ -10,8 +10,8 @@ Taito CLI is one Go binary, built from `cmd/taito`. It runs a command in one of
 two ways:
 
 - **Native commands** are the structured commands of the
-  [CLI reference](/reference/cli/), such as `taito database connect` or
-  `taito environment apply`. They read `taito.yaml`, plan external tool calls
+  [CLI reference](/reference/cli/), such as `taito-go database connect` or
+  `taito-go environment apply`. They read `taito.yaml`, plan external tool calls
   and run them on the host.
 - **Compatibility commands** are Taito CLI 1.x command addresses, such as
   `env apply:dev`. They read `taito-config.sh` (or the `legacy` block of
@@ -23,7 +23,7 @@ two ways:
 `internal/cli/main.go` decides the route for every invocation:
 
 ```text
-taito ARGS
+taito-go ARGS
  ├─ internal runtime command (__taito_go_*)  → internal/bridge (called by Bash or the container)
  ├─ --version, -h, --help, help              → version or root help
  ├─ a native command (cobra tree)            → internal/cli → internal/ops → provider packages
@@ -52,9 +52,10 @@ A native command runs in four stages:
    `environment` and `steps`) and stops. Otherwise a `process.Runner` runs the
    commands.
 
-The binary is still built as `bin/taito-go`, but the cobra root is named
-`taito`, so help, usage errors and `--version` say `taito`, as the
-documentation does.
+The binary is built as `bin/taito-go`, and the cobra root takes its name,
+`taito-go`, from one constant, so help, usage errors, hints and `--version`
+say `taito-go`, as the documentation does. The command keeps that name while
+Taito CLI 1.x, which is `taito`, is in use.
 
 Provider packages (`internal/compose`, `internal/kube`, `internal/database`,
 `internal/terraform`, `internal/helm` and so on) build the tool invocations.
@@ -62,7 +63,7 @@ Every external call goes through `process.Runner`, so tests replace it with the
 recording runner of `internal/process/processtest`.
 
 Deployment workflows (`deployments.workflows` in `taito.yaml`) and environment
-lifecycle commands (`taito environment apply` and friends) are native: their
+lifecycle commands (`taito-go environment apply` and friends) are native: their
 steps are the configured Terraform modules, Helm releases, image operations and
 tasks, run in order by `process.RunEach`.
 
@@ -70,7 +71,7 @@ tasks, run in order by `process.RunEach`.
 
 ### From the host to the runtime
 
-On the host, `taito` launches compatibility commands in the tools container
+On the host, `taito-go` launches compatibility commands in the tools container
 (`internal/bridge/host.go`). `legacy/src/host-config.bash` reads the user and
 project configuration files for the launcher. While the container runs, Go
 evaluates the shell lines that steps queue for the host (`taito_run`); it
@@ -112,11 +113,11 @@ external handlers keep their place among the built-in steps. Version 2 steps
 are placed after the built-in steps are sorted, by their `after` or `before`
 anchor, or by `order` as a fallback.
 
-`taito --plan COMMAND` lists the steps of a compatibility command in order,
+`taito-go --plan COMMAND` lists the steps of a compatibility command in order,
 with the plugin of each, without running them:
 
 ```sh
-taito --plan env apply:dev
+taito-go --plan env apply:dev
 ```
 
 The rules of a workflow:
@@ -139,12 +140,12 @@ The rules of a workflow:
 ## Process supervision
 
 `internal/process` runs every external program. Children share the process
-group of `taito`, so Ctrl-C reaches them directly:
+group of `taito-go`, so Ctrl-C reaches them directly:
 
 - A Ctrl-C from the terminal is the child's business, as in a shell: `psql`
   cancels a query, Terraform shuts down cleanly. Only if the child dies of
   SIGINT is the command interrupted.
-- Any other signal, such as SIGTERM or a SIGINT sent to `taito` alone, is passed
+- Any other signal, such as SIGTERM or a SIGINT sent to `taito-go` alone, is passed
   on to the child. A second one sends SIGTERM, then SIGKILL after a grace
   period; a third one kills the child at once.
 - An interrupted command fails with `process.Interrupted`, whose exit code is
@@ -153,7 +154,7 @@ group of `taito`, so Ctrl-C reaches them directly:
   of their own, and their owners stop them.
 
 `process.WithSignals` in `cli.Main` cancels the command context on the first
-signal, so `taito` starts no more commands and runs its deferred cleanup.
+signal, so `taito-go` starts no more commands and runs its deferred cleanup.
 
 ## Package map
 
@@ -168,7 +169,7 @@ signal, so `taito` starts no more commands and runs its deferred cleanup.
 | `internal/workflow`                                                                      | Ordered workflows of named steps, with phases, continuation and plan output.                                                                 |
 | `internal/bridge`                                                                        | The compatibility runtime: host launcher, tools container, address resolution, workflows of the built-in plugins, Bash contract.             |
 | `internal/extension`, `internal/extension/remote`                                        | Extension directories, version 2 manifests, plugin settings, `extension migrate`, and fetching remote plugins into the cache.                |
-| `internal/extprotocol`                                                                   | The wire format of the step and secret store protocols, shared by `taito` and the SDK.                                                       |
+| `internal/extprotocol`                                                                   | The wire format of the step and secret store protocols, shared by `taito-go` and the SDK.                                                    |
 | `pkg/ext`                                                                                | The public extension SDK; see [Extension SDK](/extend/sdk/).                                                                                 |
 | `internal/compose`, `internal/kube`, `internal/cloudrun`, `internal/workload`            | Runtimes: Docker Compose, Kubernetes, Cloud Run, and shared exec, copy and port helpers.                                                     |
 | `internal/database`                                                                      | Database connections, proxies, dumps and imports, migrations and provisioning.                                                               |
@@ -196,7 +197,7 @@ signal, so `taito` starts no more commands and runs its deferred cleanup.
   and bump `ContractVersion` if it breaks compatibility.
 - **A new setting that the 1.x runtime or a Go handler reads:** regenerate
   `internal/project/legacy_readers.txt` with `go generate ./internal/project`.
-  `taito config migrate` keeps only the `legacy.variables` that this list (or a
+  `taito-go config migrate` keeps only the `legacy.variables` that this list (or a
   project file) reads, so that the binary does not need the legacy tree;
   `TestLegacyReaders` fails when the list is stale.
 

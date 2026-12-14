@@ -53,8 +53,8 @@ template.
    then write the file:
 
    ```sh
-   taito config migrate
-   taito config migrate --write
+   taito-go config migrate
+   taito-go config migrate --write
    ```
 
    See [Migrate to the Go version](/legacy/migrate/) for what the report means
@@ -71,16 +71,16 @@ template.
 3. Validate the configuration and start the project locally:
 
    ```sh
-   taito config validate
-   taito compose start
+   taito-go config validate
+   taito-go compose start
    ```
 
-   `taito config validate` prints `Valid configuration: PATH`, and
-   `taito compose start` starts the services of the project's Compose file.
+   `taito-go config validate` prints `Valid configuration: PATH`, and
+   `taito-go compose start` starts the services of the project's Compose file.
 
 </Steps>
 
-Open the local links with `taito links`.
+Open the local links with `taito-go links`.
 
 ## Project templates
 
@@ -154,18 +154,18 @@ works, so that a new project only renames things.
    [plugin](/extend/plugins/) in its own repository, and list it as a pinned
    [remote plugin](/extend/remote-plugins/) instead of copying scripts.
 
-4. Add CI/CD pipelines that call `taito` commands. See
+4. Add CI/CD pipelines that call `taito-go` commands. See
    [How CI pipelines call Taito](/guides/ci-cd/overview/).
 
 5. Write the README: what to replace, the secrets to create, and the commands
-   to run, from `taito config validate` to the first deployment.
+   to run, from `taito-go config validate` to the first deployment.
 
 6. Check that a fresh clone validates and starts:
 
    ```sh
-   taito config validate
-   taito doctor
-   taito compose start
+   taito-go config validate
+   taito-go doctor
+   taito-go compose start
    ```
 
 </Steps>
@@ -176,7 +176,7 @@ GitHub repository.
 ## Troubleshooting
 
 - **`no taito.yaml found from DIR`** The project has only `taito-config.sh`.
-  Run `taito config migrate --write`.
+  Run `taito-go config migrate --write`.
 - **`configure compose in …/taito.yaml to use the host Compose commands`**
   Add a `compose` section to `taito.yaml`; see
   [Convert the template to taito.yaml](#convert-the-template-to-taitoyaml).
@@ -184,7 +184,7 @@ GitHub repository.
 ## Next steps
 
 - [Quick start](/start/quick-start/): the first commands in a new project.
-- [Migrate to the Go version](/legacy/migrate/): what `taito config migrate`
+- [Migrate to the Go version](/legacy/migrate/): what `taito-go config migrate`
   converts and what to review.
 - [Create a zone](/guides/zones/create/): set up the infrastructure that the
   project runs on.

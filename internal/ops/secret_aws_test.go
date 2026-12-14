@@ -32,7 +32,7 @@ func TestAWSSecretStore(t *testing.T) {
 
 	// What reads the secret, such as compose copy-secrets, says how to store it.
 	if _, err := providers.ReadSecret(ctx, config, "parameter"); err == nil || err.Error() != `secret "parameter" has no value in `+
-		`the AWS SSM Parameter Store; store one with 'taito secret generate --env dev parameter' or 'taito secret write --env dev parameter'` {
+		`the AWS SSM Parameter Store; store one with 'taito-go secret generate --env dev parameter' or 'taito-go secret write --env dev parameter'` {
 		t.Errorf("read: %v", err)
 	}
 

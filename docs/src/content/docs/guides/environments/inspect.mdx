@@ -1,12 +1,12 @@
 ---
 title: Inspect outputs and info
-description: Show the outputs and status of a remote environment with taito environment output and info.
+description: Show the outputs and status of a remote environment with taito-go environment output and info.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 See what a remote environment consists of and whether it is healthy.
-`taito environment output` and `taito environment info` run read-only
+`taito-go environment output` and `taito-go environment info` run read-only
 workflows that you choose, such as Terraform outputs and Helm release status,
 so everyone on your team inspects an environment the same way. Both need
 `--env`; without it, they fail and ask for one.
@@ -66,7 +66,7 @@ with `action: status` runs `helm status`.
 ## Print the outputs
 
 ```bash
-taito environment output --env dev
+taito-go environment output --env dev
 ```
 
 You see what `terraform output` prints for each module, such as:
@@ -79,7 +79,7 @@ ingress_ip = "203.0.113.10"
 ## Show the status
 
 ```bash
-taito environment info --env dev
+taito-go environment info --env dev
 ```
 
 You see what `helm status` prints: the release name, namespace, revision,
@@ -91,7 +91,7 @@ For scripts and agents, `--output json` runs the steps with the JSON output of
 their tools and prints one document:
 
 ```bash
-taito environment info --env dev --output json
+taito-go environment info --env dev --output json
 ```
 
 ```json
@@ -138,7 +138,7 @@ taito environment info --env dev --output json
 `--plan --output json` prints the commands that a workflow would run:
 
 ```bash
-taito environment info --env dev --plan --output json
+taito-go environment info --env dev --plan --output json
 ```
 
 ```json
@@ -168,10 +168,10 @@ taito environment info --env dev --plan --output json
 Other commands show other parts of an environment:
 
 ```bash
-taito config explain --env dev      # the resolved settings and targets
-taito kubernetes status --env dev   # the workloads of kubernetes.selector
-taito cloud-run status --env dev    # Cloud Run readiness and revisions
-taito links --env dev               # the links of the environment
+taito-go config explain --env dev      # the resolved settings and targets
+taito-go kubernetes status --env dev   # the workloads of kubernetes.selector
+taito-go cloud-run status --env dev    # Cloud Run readiness and revisions
+taito-go links --env dev               # the links of the environment
 ```
 
 ## Troubleshooting
@@ -180,7 +180,7 @@ taito links --env dev               # the links of the environment
   no workflow. Add `info` (or `output`) under `deployments.lifecycle`.
 - **`environment output` prints nothing.** The Terraform state has no outputs,
   or `state` points to another file. Check the module settings with
-  `taito config explain --env dev`.
+  `taito-go config explain --env dev`.
 - **`workflow "…" step 1 has no JSON output`** With `--output json`, the
   workflow may have only Terraform `output` and Helm `status` steps. Move
   tasks and other steps to another workflow, or run the command without
@@ -194,5 +194,5 @@ taito links --env dev               # the links of the environment
   themselves.
 - [Links, README and version](/guides/links-and-tools/links/): open the
   dashboards and logs of an environment.
-- [`taito environment` commands](/reference/cli/environment/) and
+- [`taito-go environment` commands](/reference/cli/environment/) and
   [`deployments` settings](/reference/config/deployments/): the reference.

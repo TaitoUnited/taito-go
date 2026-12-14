@@ -47,11 +47,11 @@ func TestExtensionMigrate(t *testing.T) {
 		"    - workflow: vault login\n      name: vault-login-20\n      run:\n        - ./bin/vault-login-20",
 		"hooks:\n    - order: 30\n      run:\n        - ./bin/pre-hook-30",
 		"# TODO env-apply-25: exports ACME_TOKEN for later steps",
-		"# TODO env-apply-25: uses taito::export_database_config; 'taito ext database env' replaces it",
+		"# TODO env-apply-25: uses taito::export_database_config; 'taito-go ext database env' replaces it",
 		"# TODO vault-login-10: does not call taito::call_next",
 		"# TODO vault-login-20: runs code after taito::call_next",
 		"# TODO hooks/pre-30: checks taito_command for env-apply",
-		"# TODO hooks/pre-30: uses taito::confirm; 'taito ext confirm' replaces it",
+		"# TODO hooks/pre-30: uses taito::confirm; 'taito-go ext confirm' replaces it",
 	} {
 		if !strings.Contains(got.stdout, want) {
 			t.Errorf("output lacks %q:\n%s", want, got.stdout)

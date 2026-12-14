@@ -37,14 +37,14 @@ Kubernetes.
 | CI/CD tools image             | `aws`            | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
 | Zones                         | 1.x runtime only | `zone.provider: aws`; see [Create a zone](/guides/zones/create/)                           |
 
-**Go command** means a `taito` command of the Go version does it. **1.x
+**Go command** means a `taito-go` command of the Go version does it. **1.x
 runtime only** means it runs through a Taito CLI 1.x plugin in the
 compatibility runtime. **Provider tools** means you use AWS's own tool.
 
 ## Before you start
 
 Install the [AWS CLI v2](https://docs.aws.amazon.com/cli/), kubectl, and the
-other tools that `taito doctor --env dev` lists. Then authenticate them:
+other tools that `taito-go doctor --env dev` lists. Then authenticate them:
 
 ```sh
 # Credentials for the AWS CLI, Terraform and kubectl (or aws sso login)
@@ -58,7 +58,7 @@ aws ecr get-login-password --region eu-north-1 --profile acme |
   docker login --username AWS --password-stdin 123456789012.dkr.ecr.eu-north-1.amazonaws.com
 ```
 
-Select the profile with `AWS_PROFILE=acme` when you run `taito`. In CI, assume
+Select the profile with `AWS_PROFILE=acme` when you run `taito-go`. In CI, assume
 a role with OpenID Connect; see
 [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
 
@@ -109,11 +109,11 @@ environments:
 
 ```sh
 # Preview, then apply the Terraform module
-taito terraform module plan --env dev app
-AWS_PROFILE=acme taito deploy --env dev app
+taito-go terraform module plan --env dev app
+AWS_PROFILE=acme taito-go deploy --env dev app
 
 # Copy the tested image to its release tag in ECR
-taito image promote --env dev web
+taito-go image promote --env dev web
 ```
 
 ## Store secrets
@@ -139,11 +139,11 @@ secrets:
 ```
 
 ```bash
-taito secret generate --env dev --all
-taito secret read --env dev api-key
+taito-go secret generate --env dev --all
+taito-go secret read --env dev api-key
 ```
 
-`taito secret remove` and `environment destroy --secrets` schedule a Secrets
+`taito-go secret remove` and `environment destroy --secrets` schedule a Secrets
 Manager secret for deletion; AWS keeps it for a recovery window of 30 days,
 and writing it again restores it. A parameter is deleted at once.
 Applications read the secrets with the AWS SDK, or through the External
@@ -154,7 +154,7 @@ The 1.x `aws-secrets` and `aws-secrets-ssm` plugins name a secret
 `/LOCATION/NAMESPACE/NAME.PROPERTY`, where LOCATION is
 `taito_provider_secrets_location`, often the name of the zone, as in
 `/acme-dev/shop-dev/shop-dev-db.password`. Give that name in `aws.name` to
-read the same secret with the Go commands; `taito config migrate` writes it
+read the same secret with the Go commands; `taito-go config migrate` writes it
 for you, with the region of `taito_provider_region` and the profile of
 `taito_provider_user_profile` or `taito_organization`. The plugins store the
 value of a secret with the `file` method in base64, which the Go commands

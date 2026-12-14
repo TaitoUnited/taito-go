@@ -5,7 +5,7 @@ description: Give a long command a short task name that works in every environme
 
 Use this when everyone on the team types the same long command, or when
 CI/CD and developers must run exactly the same thing. A task gives the
-command a name, and `taito task run` runs it the same way everywhere.
+command a name, and `taito-go task run` runs it the same way everywhere.
 
 ```yaml title="taito.yaml"
 version: 1
@@ -13,7 +13,7 @@ version: 1
 tasks:
   migrate:
     description: Deploy the database migrations of the selected environment
-    command: [sh, -c, 'taito database migrate deploy --env "$TAITO_ENV" app']
+    command: [sh, -c, 'taito-go database migrate deploy --env "$TAITO_ENV" app']
   seed:
     description: Load the test data
     workingDirectory: server
@@ -21,9 +21,9 @@ tasks:
 ```
 
 ```sh
-taito task list
-taito task run --env dev migrate
-taito task run seed
+taito-go task list
+taito-go task run --env dev migrate
+taito-go task run seed
 ```
 
 A task runs an executable with explicit arguments, without a shell. The
@@ -32,14 +32,14 @@ the selected environment, in an argument. Without `--env` the variable is
 `local`.
 
 Arguments after the task name are appended to the command, so
-`taito task run seed --reset` runs `npm run db:seed --reset`. Put Taito
+`taito-go task run seed --reset` runs `npm run db:seed --reset`. Put Taito
 options such as `--env` and `--plan` before the task name.
 
 When no command of Taito has the name of the task, you can also run it by its
-name alone: `taito seed`, or `taito seed:dev` for the `dev` environment.
+name alone: `taito-go seed`, or `taito-go seed:dev` for the `dev` environment.
 
 ## Next steps
 
 - [Project tasks](/extend/tasks/): secrets, containers and plugin tasks.
-- [`taito task` commands](/reference/cli/task/) and
+- [`taito-go task` commands](/reference/cli/task/) and
   [`tasks` settings](/reference/config/tasks/): the reference.

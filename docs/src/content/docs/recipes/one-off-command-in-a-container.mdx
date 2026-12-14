@@ -10,20 +10,20 @@ that you do not want to install.
 ## In a new container of a Compose service
 
 ```sh
-taito compose run server npm run migrate
+taito-go compose run server npm run migrate
 ```
 
-`taito compose run` starts a new container of the service with the command
+`taito-go compose run` starts a new container of the service with the command
 as its entrypoint, without starting the services it depends on, and removes
 the container when the command exits. The service does not have to be
 running. To run a command in the container that is already running, use
-`taito compose exec` instead.
+`taito-go compose exec` instead.
 
 Put Taito options before the service name. Everything after it goes to the
 command:
 
 ```sh
-taito compose run --plan server npm run migrate
+taito-go compose run --plan server npm run migrate
 ```
 
 ## In any image, as a task
@@ -41,11 +41,11 @@ tasks:
 ```
 
 ```sh
-taito task run lint
+taito-go task run lint
 ```
 
 Taito runs the task with `docker run`, with the project directory mounted at
-`/project`, as your user and group. `taito task run --plan lint` shows the
+`/project`, as your user and group. `taito-go task run --plan lint` shows the
 `docker run` command line.
 
 ## Next steps
@@ -53,4 +53,4 @@ Taito runs the task with `docker run`, with the project directory mounted at
 - [Logs, shell and exec](/guides/local-development/logs-shell-exec/): work
   inside a running container.
 - [Project tasks](/extend/tasks/): everything a task can do.
-- [`taito compose` commands](/reference/cli/compose/): the reference.
+- [`taito-go compose` commands](/reference/cli/compose/): the reference.

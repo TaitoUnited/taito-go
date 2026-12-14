@@ -45,10 +45,12 @@ func Main() {
 }
 
 // preferOwnLauncher puts the directory of this binary first on PATH when
-// it has a taito launcher, as bin/ of a checkout and of a release do. The
-// commands that taito starts, such as the scripts of a project, then reach
-// this version when they call taito, and not another one that comes first
-// on PATH, such as Taito CLI 1.x next to a taito-go that is being tried.
+// it is the bin directory of a release bundle or a checkout: the binary is
+// named rootName there, and the compatibility runtime is in ../legacy. The
+// commands that taito-go starts, such as the scripts, tasks and plugin
+// steps of a project, then reach this version when they call taito-go,
+// and not another one that comes later on PATH. Neither directory holds a
+// taito, so a call of taito still reaches Taito CLI 1.x, if installed.
 func preferOwnLauncher(executable func() (string, error), getenv func(string) string, setenv func(string, string) error) {
 	path, err := executable()
 
@@ -61,9 +63,8 @@ func preferOwnLauncher(executable func() (string, error), getenv func(string) st
 	}
 
 	directory := filepath.Dir(path)
-	info, err := os.Stat(filepath.Join(directory, rootName))
 
-	if err != nil || info.IsDir() || info.Mode()&0o111 == 0 {
+	if filepath.Base(path) != rootName || !executableFile(bridge.LegacyRuntime(filepath.Dir(directory))) {
 		return
 	}
 
@@ -74,6 +75,13 @@ func preferOwnLauncher(executable func() (string, error), getenv func(string) st
 	}
 
 	_ = setenv("PATH", strings.Join(slices.Concat([]string{directory}, entries), string(os.PathListSeparator)))
+}
+
+// executableFile tells whether path is a file that its owner may run.
+func executableFile(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && info.Mode().IsRegular() && info.Mode()&0o100 != 0
 }
 
 // interruption adds the signal that cancelled ctx to err, so that a

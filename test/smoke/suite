@@ -60,7 +60,7 @@ if "${isolated[@]}" "${sandbox}/taito-go" workspace kill > "${sandbox}/retired" 
   echo "Expected workspace kill to fail" >&2
   exit 1
 fi
-assert_contains "Use taito stop" "${sandbox}/retired"
+assert_contains "Use taito-go stop" "${sandbox}/retired"
 if "${isolated[@]}" "${sandbox}/taito-go" db copyquick between:dev:stag > "${sandbox}/retired" 2>&1; then
   echo "Retired database quick copy unexpectedly succeeded" >&2
   exit 1

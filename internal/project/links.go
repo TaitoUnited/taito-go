@@ -10,11 +10,11 @@ import (
 	"strings"
 )
 
-// Link is a URL of the project that `taito links` lists and `taito open` opens.
+// Link is a URL of the project that `taito-go links` lists and `taito-go open` opens.
 type Link struct {
 	// URL is an absolute HTTP or HTTPS URL without user information.
 	URL string `yaml:"url" json:"url" schema:"required,format=uri"`
-	// Description is shown next to the URL by `taito links`.
+	// Description is shown next to the URL by `taito-go links`.
 	Description string `yaml:"description,omitempty" json:"description,omitempty"`
 	// Label names the link in the output of the link commands of the
 	// Taito CLI 1.x compatibility runtime instead of its name. The Go
@@ -23,7 +23,7 @@ type Link struct {
 	// EnvSuffix is how the help and completion of the Taito CLI 1.x
 	// compatibility runtime list the link: `optional` as `NAME[:ENV]`,
 	// `required` as `NAME:ENV` (not for local), and without it as `NAME`.
-	// With `required`, `taito open` needs `--env` with an environment
+	// With `required`, `taito-go open` needs `--env` with an environment
 	// other than local, which has no URL for the link.
 	EnvSuffix string `yaml:"envSuffix,omitempty" json:"envSuffix,omitempty" schema:"enum=optional|required"`
 }

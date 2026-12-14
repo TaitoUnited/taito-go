@@ -15,8 +15,8 @@ production. In this first chapter you create the project, describe it in
   PostgreSQL database, run with Docker Compose.
 - Write a first `taito.yaml` with the Compose project, the database and the
   project links.
-- Check the configuration with `taito config validate`,
-  `taito config explain` and `taito doctor`.
+- Check the configuration with `taito-go config validate`,
+  `taito-go config explain` and `taito-go doctor`.
 
 ## Before you start
 
@@ -34,19 +34,19 @@ production. In this first chapter you create the project, describe it in
 Each chapter adds one layer to the same project and ends with a working
 result, so do them in order.
 
-| Chapter                                                                       | What you add to notebook                                |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 1. Start a new project                                                        | The application and a first `taito.yaml`                |
-| [2. Local development](/tutorial/02-local-development/)                       | Local runs with `taito compose`, database access, tasks |
-| [3. Version control and checks](/tutorial/03-version-control/)                | Git, commit conventions and a `check` task              |
-| [4. Remote environments](/tutorial/04-remote-environments/)                   | A `dev` environment on Kubernetes, deployed with Helm   |
-| [5. Configuration and secrets](/tutorial/05-configuration-and-secrets/)       | Per-environment settings and a database password secret |
-| [6. Databases and files](/tutorial/06-databases-and-files/)                   | Migrations, example data and a database in `dev`        |
-| [7. Cloud services and Terraform](/tutorial/07-cloud-services-and-terraform/) | The `dev` infrastructure as a Terraform module          |
-| [8. Production setup](/tutorial/08-production-setup/)                         | A `prod` environment and the first release              |
-| [9. Running in production](/tutorial/09-running-in-production/)               | Daily checks, dashboards and a practice incident        |
-| [10. Custom tasks and plugins](/tutorial/10-custom-tasks-and-plugins/)        | A smoke test in every deployment and a shared plugin    |
-| [11. Zones and next steps](/tutorial/11-zones/)                               | The shared infrastructure behind the environments       |
+| Chapter                                                                       | What you add to notebook                                   |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 1. Start a new project                                                        | The application and a first `taito.yaml`                   |
+| [2. Local development](/tutorial/02-local-development/)                       | Local runs with `taito-go compose`, database access, tasks |
+| [3. Version control and checks](/tutorial/03-version-control/)                | Git, commit conventions and a `check` task                 |
+| [4. Remote environments](/tutorial/04-remote-environments/)                   | A `dev` environment on Kubernetes, deployed with Helm      |
+| [5. Configuration and secrets](/tutorial/05-configuration-and-secrets/)       | Per-environment settings and a database password secret    |
+| [6. Databases and files](/tutorial/06-databases-and-files/)                   | Migrations, example data and a database in `dev`           |
+| [7. Cloud services and Terraform](/tutorial/07-cloud-services-and-terraform/) | The `dev` infrastructure as a Terraform module             |
+| [8. Production setup](/tutorial/08-production-setup/)                         | A `prod` environment and the first release                 |
+| [9. Running in production](/tutorial/09-running-in-production/)               | Daily checks, dashboards and a practice incident           |
+| [10. Custom tasks and plugins](/tutorial/10-custom-tasks-and-plugins/)        | A smoke test in every deployment and a shared plugin       |
+| [11. Zones and next steps](/tutorial/11-zones/)                               | The shared infrastructure behind the environments          |
 
 Chapters 1 to 3 need only Docker. Chapters 4 to 7 use a local
 [kind](https://kind.sigs.k8s.io/) cluster, so you need no cloud account until
@@ -59,8 +59,8 @@ not replace your Compose file, Helm chart or Terraform modules. It tells Taito
 where they are and how the parts are named.
 
 That is why the same commands work in every project:
-`taito compose start`, `taito database connect database`,
-`taito deploy --env dev app`. Read
+`taito-go compose start`, `taito-go database connect database`,
+`taito-go deploy --env dev app`. Read
 [Projects and taito.yaml](/concepts/projects-and-taito-yaml/) for the full
 picture.
 
@@ -232,7 +232,7 @@ Your project now has these files:
 1. Validate the file:
 
    ```bash
-   taito config validate
+   taito-go config validate
    ```
 
    The command prints `Valid configuration:` and the path of your
@@ -241,7 +241,7 @@ Your project now has these files:
 2. See how Taito reads it:
 
    ```bash
-   taito config explain
+   taito-go config explain
    ```
 
    The output lists the database as
@@ -250,7 +250,7 @@ Your project now has these files:
 3. Check the tools that the project needs:
 
    ```bash
-   taito doctor
+   taito-go doctor
    ```
 
    You see a path for `docker` and `docker compose`, and `in the tools image`
@@ -258,7 +258,7 @@ Your project now has these files:
 
 </Steps>
 
-A tool that `taito doctor` marks `not found on PATH` needs to be installed
+A tool that `taito-go doctor` marks `not found on PATH` needs to be installed
 before the chapter that uses it. You can ignore the `Compatibility runtime`
 line: this tutorial does not use it.
 
@@ -271,7 +271,7 @@ which comes with application code, CI/CD and infrastructure. This tutorial
 builds the project by hand, so that you see every part.
 
 The templates still ship a Taito CLI 1.x `taito-config.sh`.
-`taito config migrate --write` converts it to a `taito.yaml`, and
+`taito-go config migrate --write` converts it to a `taito.yaml`, and
 [Migrate to the Go version](/legacy/migrate/) explains what to review.
 
 ## Exercises
@@ -280,13 +280,13 @@ You now have a `notebook` directory with the application, a Compose file and
 a `taito.yaml` that Taito accepts. Try these before you move on.
 
 1. Break the file on purpose: change `dialect: postgres` to
-   `dialect: oracle`, run `taito config validate`, and read the error. Then
+   `dialect: oracle`, run `taito-go config validate`, and read the error. Then
    undo the change.
-2. Run `taito --help` and `taito database connect --help`. Find the global
+2. Run `taito-go --help` and `taito-go database connect --help`. Find the global
    options, and note that they come after the command words, as in
-   `taito links --output json`.
+   `taito-go links --output json`.
 3. Add a link named `docs` that points to this tutorial, and check it with
-   `taito links`.
+   `taito-go links`.
 
 ## Next steps
 
@@ -296,5 +296,5 @@ a `taito.yaml` that Taito accepts. Try these before you move on.
   project is and how the file is organized.
 - [Validate and explain configuration](/guides/configure/validate-and-explain/):
   more ways to check what Taito reads.
-- [`taito.yaml`](/reference/config/), [`taito config`](/reference/cli/config/)
-  and [`taito doctor`](/reference/cli/doctor/): the reference.
+- [`taito.yaml`](/reference/config/), [`taito-go config`](/reference/cli/config/)
+  and [`taito-go doctor`](/reference/cli/doctor/): the reference.

@@ -3,8 +3,12 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/TaitoUnited/taito-go/internal/docgen"
 )
@@ -40,8 +44,8 @@ func TestReferenceIsCurrent(t *testing.T) {
 	}
 }
 
-// TestExamplesUseExistingCommands checks that every taito command in the
-// examples of the commands is a native command.
+// TestExamplesUseExistingCommands checks that every taito-go command in
+// the examples of the commands is a native command.
 func TestExamplesUseExistingCommands(t *testing.T) {
 	root := newRoot(&App{})
 
@@ -53,7 +57,7 @@ func TestExamplesUseExistingCommands(t *testing.T) {
 
 		for line := range strings.Lines(cmd.Example) {
 			line = strings.TrimSpace(line)
-			_, invocation, found := strings.Cut(" "+line, " taito ")
+			_, invocation, found := strings.Cut(" "+line, " "+rootName+" ")
 
 			if strings.HasPrefix(line, "#") || !found {
 				continue
@@ -68,6 +72,69 @@ func TestExamplesUseExistingCommands(t *testing.T) {
 			if !found {
 				t.Errorf("%s: example %q is not a native command", synopsis(cmd), line)
 			}
+		}
+	}
+}
+
+// TestCommandNameComesFromTheConstant fails when help, usage lines,
+// examples or the generated reference name a command of the Go command
+// tree as taito COMMAND, instead of rootName COMMAND: the Go version is
+// taito-go, and Taito CLI 1.x, which may be installed next to it, is
+// taito. Text about the commands of Taito CLI 1.x, such as
+// 'taito env apply', names no command of the Go command tree.
+func TestCommandNameComesFromTheConstant(t *testing.T) {
+	root := newRoot(&App{})
+	stale := staleCommandName(root)
+
+	for _, cmd := range append(entries(root), root) {
+		args := append(strings.Fields(strings.TrimPrefix(cmd.CommandPath(), rootName)), "--help")
+		out := invoke(t, "", args...)
+		texts := map[string]string{"help": out.stdout, "use": cmd.Use, "short": cmd.Short, "long": cmd.Long, "example": cmd.Example}
+
+		cmd.Flags().VisitAll(func(flag *pflag.Flag) { texts["option --"+flag.Name] = flag.Usage })
+
+		for what, text := range texts {
+			if match := stale.FindString(text); match != "" {
+				t.Errorf("%s: %s says %q; use rootName", strings.Join(args, " "), what, match)
+			}
+		}
+	}
+
+	pages, err := docgen.Reference(root)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, page := range pages {
+		if match := stale.FindString(string(page)); match != "" && strings.HasPrefix(name, "cli/") {
+			t.Errorf("reference page %s says %q; use rootName", name, match)
+		}
+	}
+}
+
+// staleCommandName matches taito followed by a command of the Go command
+// tree or by an option, as a command line names it.
+func staleCommandName(root *cobra.Command) *regexp.Regexp {
+	var names []string
+
+	for _, cmd := range root.Commands() {
+		names = append(names, regexp.QuoteMeta(cmd.Name()))
+	}
+
+	return regexp.MustCompile(`(^|[^\w./~-])taito ((` + strings.Join(names, "|") + `)\b|--?[a-z])`)
+}
+
+func TestStaleCommandNameFindsTheOldName(t *testing.T) {
+	stale := staleCommandName(newRoot(&App{}))
+
+	for text, want := range map[string]bool{
+		"Run 'taito config validate'": true, "  taito database connect app": true, "taito --help": true,
+		rootName + " config validate": false, "Taito CLI 1.x 'taito env apply'": false, "~/.taito config": false,
+		"taito.yaml": false, "taito-config.sh": false,
+	} {
+		if got := stale.MatchString(text); got != want {
+			t.Errorf("%q: matched %v, want %v", text, got, want)
 		}
 	}
 }

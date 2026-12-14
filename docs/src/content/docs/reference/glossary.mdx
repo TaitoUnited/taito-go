@@ -9,8 +9,8 @@ and links to the page that explains the term.
 ### Address
 
 The Taito CLI 1.x way to select the environment and target in the command
-name, as in `taito db connect:server:prod`. Go commands use an argument and
-`--env` instead: `taito database connect server --env prod`. See
+name, as in `taito-go db connect:server:prod`. Go commands use an argument and
+`--env` instead: `taito-go database connect server --env prod`. See
 [Taito CLI 1.x](/legacy/taito-cli-1/).
 
 ### Anchor
@@ -48,13 +48,13 @@ plugins. See [Taito CLI 1.x](/legacy/taito-cli-1/).
 The JSON file that describes the running command to a plugin step: the
 command and its arguments, the project, the environment, the target, the
 plugin settings, secrets and databases. Its path is in
-`TAITO_CONTEXT`, and the `taito ext` helpers read it. See
+`TAITO_CONTEXT`, and the `taito-go ext` helpers read it. See
 [Extension SDK](/extend/sdk/).
 
 ### Deployment workflow
 
 An ordered list of Terraform modules, Helm releases and tasks under
-`deployments.workflows`, run by `taito deploy` and `taito environment`. See
+`deployments.workflows`, run by `taito-go deploy` and `taito-go environment`. See
 [Deployment workflows](/guides/deploy/workflows/).
 
 ### Environment
@@ -73,21 +73,21 @@ settings in one environment. See
 
 In Taito CLI 1.x, a directory of Bash plugins and commands outside the Taito
 CLI repository. The Go version runs them through the compatibility runtime and
-can draft version 2 manifests for them with `taito extension migrate`. The
-`taito extension` commands also fetch and test version 2 plugins. See
+can draft version 2 manifests for them with `taito-go extension migrate`. The
+`taito-go extension` commands also fetch and test version 2 plugins. See
 [Migrate to the Go version](/legacy/migrate/) and
-[`taito extension`](/reference/cli/extension/).
+[`taito-go extension`](/reference/cli/extension/).
 
 ### Extension SDK
 
-The Go package `pkg/ext` and the `taito ext` helper commands, which plugin
+The Go package `pkg/ext` and the `taito-go ext` helper commands, which plugin
 executables use to read their context, print notes, ask for confirmation,
 and read and write secrets. See [Extension SDK](/extend/sdk/).
 
 ### Go command
 
-A command listed in `taito --help`, such as `taito database connect` or
-`taito deploy`. Go commands read `taito.yaml`, take their options after the
+A command listed in `taito-go --help`, such as `taito-go database connect` or
+`taito-go deploy`. Go commands read `taito.yaml`, take their options after the
 command words, and run their tools in the tools image or on your computer. Other commands
 are Taito CLI 1.x commands. See
 [Command-line basics](/start/command-line-basics/) and the
@@ -116,7 +116,7 @@ of the compatibility runtime. See [`legacy`](/reference/config/legacy/) and
 ### Link
 
 A named URL of the project under `links` in `taito.yaml`, listed by
-`taito links` and opened by `taito open`. See
+`taito-go links` and opened by `taito-go open`. See
 [`links`](/reference/config/links/).
 
 ### Manifest
@@ -187,7 +187,7 @@ of extensions. See [Providers and plugins](/concepts/providers-and-plugins/).
 
 ### Taito CLI 1.x command
 
-A command that is not a Go command, such as `taito env apply:dev`. The
+A command that is not a Go command, such as `taito-go env apply:dev`. The
 compatibility runtime runs it in the tools container with the plugins of
 `legacy.plugins`. See [Taito CLI 1.x](/legacy/taito-cli-1/) and the
 [plugin catalogue](/reference/plugin-catalogue/).
@@ -201,7 +201,7 @@ The project configuration file of the Go version. See
 ### taito-config.sh
 
 The project configuration of Taito CLI 1.x, a shell script. Convert it with
-`taito config migrate`; see [Migrate to the Go version](/legacy/migrate/).
+`taito-go config migrate`; see [Migrate to the Go version](/legacy/migrate/).
 
 ### Target
 
@@ -211,7 +211,7 @@ secret or an image. See [Targets](/concepts/targets/).
 ### Task
 
 A project command defined under `tasks` in `taito.yaml`, or by a plugin as
-`PLUGIN.TASK`, and run with `taito task run`. See
+`PLUGIN.TASK`, and run with `taito-go task run`. See
 [Project tasks](/extend/tasks/).
 
 ### Template

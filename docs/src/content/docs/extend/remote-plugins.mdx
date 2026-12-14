@@ -37,17 +37,17 @@ cached.
 2. Fetch the plugin into the cache and validate the configuration:
 
    ```sh
-   taito extension fetch
-   taito config validate
+   taito-go extension fetch
+   taito-go config validate
    ```
 
 3. Check what is cached:
 
    ```sh
-   taito doctor
+   taito-go doctor
    ```
 
-   `taito doctor` lists each remote plugin with its ref and resolved commit
+   `taito-go doctor` lists each remote plugin with its ref and resolved commit
    or checksum, and whether it is cached.
 
 </Steps>
@@ -59,11 +59,11 @@ cached fetches it first and prints:
 Fetching plugin taito-plugins from https://github.com/acme/taito-plugins.git@v1.4.0
 ```
 
-Before the plugin is fetched, `taito config validate` checks the source but
+Before the plugin is fetched, `taito-go config validate` checks the source but
 not the manifest:
 
 ```text
-note: plugin git+https://github.com/acme/taito-plugins.git#v1.4.0:vault is not fetched; its manifest was not checked (run 'taito extension fetch' or 'taito config validate --fetch')
+note: plugin git+https://github.com/acme/taito-plugins.git#v1.4.0:vault is not fetched; its manifest was not checked (run 'taito-go extension fetch' or 'taito-go config validate --fetch')
 ```
 
 ## Upgrade a plugin
@@ -75,7 +75,7 @@ A branch or tag stays at the commit it was first fetched at. To move it to
 its current commit, run:
 
 ```sh
-taito extension fetch --update
+taito-go extension fetch --update
 ```
 
 ## Source formats
@@ -110,7 +110,7 @@ its ref or checksum, the `git@HOST:…` form, and credentials in the URL.
 Pin to a full commit or a checksum for reproducible builds. Use a tag for
 readability, and a branch only while you develop the plugin.
 
-`taito extension fetch --update` fetches branches, tags and abbreviated
+`taito-go extension fetch --update` fetches branches, tags and abbreviated
 commits again, which moves them to their current commits. A full commit (40,
 or for SHA-256 repositories 64, hex digits) or a checksum cannot change, so
 `--update` leaves it as cached and reports it as
@@ -150,12 +150,12 @@ Fetch the plugins before the pipeline goes offline, or bake them into the CI
 image, by fetching with the same `TAITO_HOME` that the pipeline uses:
 
 ```sh
-TAITO_HOME=/opt/taito taito extension fetch
+TAITO_HOME=/opt/taito taito-go extension fetch
 ```
 
 Later commands with `TAITO_HOME=/opt/taito` find the plugins in
 `/opt/taito/.taito/plugins` and do not fetch them again. To fail early on a
-broken manifest, run `taito config validate --fetch` in the pipeline.
+broken manifest, run `taito-go config validate --fetch` in the pipeline.
 
 ## Security model
 
@@ -186,17 +186,17 @@ Fetching runs nothing from the fetched files:
 - **`do not put credentials in taito.yaml`** Remove the user and token from
   the URL. Configure a git credential helper or an ssh key instead.
 - **A branch pin does not pick up new commits.** Run
-  `taito extension fetch --update`.
+  `taito-go extension fetch --update`.
 - **Git fails in CI/CD without asking for a password.** Git cannot prompt
   without a terminal. Configure the credential helper or ssh key in the
   pipeline.
 - **`note: plugin … is not fetched; its manifest was not checked`** Run
-  `taito extension fetch` or `taito config validate --fetch`.
+  `taito-go extension fetch` or `taito-go config validate --fetch`.
 
 ## Next steps
 
 - [Plugin settings and environments](/extend/plugin-settings/): give the
   plugin its settings.
 - [Writing a plugin](/extend/plugins/): publish a plugin of your own.
-- [`taito extension fetch`](/reference/cli/extension/#taito-extension-fetch)
+- [`taito-go extension fetch`](/reference/cli/extension/#taito-go-extension-fetch)
   and [`plugins` settings](/reference/config/plugins/): the reference.

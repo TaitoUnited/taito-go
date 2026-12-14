@@ -53,7 +53,7 @@ func (step nativeStep) dockerTest() error {
 
 	if step.getenv("ci_exec_test_init") == "true" {
 		// taito_options are options, so their words stay separate.
-		initCommand = strings.Join(slices.Concat([]string{"taito_skip_override=false", "taito"}, strings.Fields(step.getenv("taito_options")),
+		initCommand = strings.Join(slices.Concat([]string{"taito_skip_override=false", process.Quote(commandName())}, strings.Fields(step.getenv("taito_options")),
 			[]string{process.Quote("init:" + env), "--clean"}), " ")
 	}
 
@@ -101,7 +101,7 @@ func (step nativeStep) dockerTest() error {
 		}
 
 		before = "(docker image tag " + process.Quote(source) + " " + tested + " || (echo " +
-			process.Quote("ERROR: Container "+source+" must be built before tests can be run. HINT: taito start") + " >&2 && (exit 1))) && "
+			process.Quote("ERROR: Container "+source+" must be built before tests can be run. HINT: "+commandName()+" start") + " >&2 && (exit 1))) && "
 		definition, _ := os.ReadFile("./" + composeFile)
 
 		if composeFile != "" && strings.Contains(string(definition), container) {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/admin"
 	"github.com/TaitoUnited/taito-go/internal/bridge/address"
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/prompt"
@@ -80,6 +81,10 @@ func (launch *host) fail(format string, args ...any) error {
 }
 
 func (launch *host) main(args []string) error {
+	// Messages, and the host scripts that run Taito again, use the
+	// command that the user typed, here and in the container.
+	setenv(commandVariable, cliname.Command)
+
 	if os.Geteuid() == 0 {
 		return launch.fail("This script should not be run as root")
 	}
@@ -88,7 +93,7 @@ func (launch *host) main(args []string) error {
 
 	if !launch.shellCommand {
 		if err := misplacedPlan(launch.args); err != nil {
-			writeLine(launch.streams.Stderr, fmt.Sprintf("taito: %v", err))
+			writeLine(launch.streams.Stderr, fmt.Sprintf("%s: %v", commandName(), err))
 			return ExitStatus(2)
 		}
 	}

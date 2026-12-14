@@ -49,10 +49,10 @@ func (app *App) linksCommand() *cobra.Command {
 	return app.command(spec{
 		use: "links", short: "List the links of the project", args: cobra.NoArgs, json: true,
 		long: "Links prints the name, URL and description of each link of taito.yaml, as the selected\n" +
-			"environment overrides them. Open one with 'taito open'.",
+			"environment overrides them. Open one with '" + rootName + " open'.",
 		example: examples(
-			"taito links --env dev",
-			"taito links --env dev --output json",
+			rootName+" links --env dev",
+			rootName+" links --env dev --output json",
 		),
 		runConfig: func(_ *cobra.Command, _ []string, config project.Effective) error {
 			links := config.Links
@@ -115,7 +115,7 @@ func (app *App) noteMissingLinks(config project.Effective, count int) {
 
 	if config.Legacy != nil && strings.TrimSpace(config.Legacy.Variables["link_urls"]) != "" {
 		writeNote(app.Stderr, ui.Warn, "the links of this project are in legacy.variables.link_urls of %s, which only Taito CLI 1.x "+
-			"commands read.\nOpen one with 'taito open NAME:ENV', or move them under links to list them here.", filepath.Base(config.Path))
+			"commands read.\nOpen one with '"+rootName+" open NAME:ENV', or move them under links to list them here.", filepath.Base(config.Path))
 
 		return
 	}
@@ -140,12 +140,12 @@ func (app *App) openCommand() *cobra.Command {
 		long: "Open opens the URL of a link of taito.yaml in the default browser, as the selected environment\n" +
 			"overrides it.\n\n" +
 			"A link with envSuffix: required has no local URL, so it needs --env with another environment.\n\n" +
-			"In a project with a legacy section, or with a taito-config.sh and no links, 'taito open' without\n" +
-			"options goes to the Taito CLI 1.x compatibility runtime instead, as in 'taito open app:dev'.",
+			"In a project with a legacy section, or with a taito-config.sh and no links, '" + rootName + " open' without\n" +
+			"options goes to the Taito CLI 1.x compatibility runtime instead, as in '" + rootName + " open app:dev'.",
 		example: examples(
-			"taito open --env dev app",
+			rootName+" open --env dev app",
 			"# Print the browser command instead of running it",
-			"taito open --env prod --plan admin",
+			rootName+" open --env prod --plan admin",
 		),
 		targets: linkTargets,
 		steps: func(_ *cobra.Command, args []string, config project.Effective) ([]process.Command, error) {
@@ -154,7 +154,7 @@ func (app *App) openCommand() *cobra.Command {
 			if name, env, address := strings.Cut(args[0], ":"); !found && address {
 				// The address of Taito CLI 1.x, open NAME:ENV.
 				if _, known := config.Links[name]; known {
-					return nil, fmt.Errorf("link %q is not configured in %s; select the environment with --env: taito open --env %s %s",
+					return nil, fmt.Errorf("link %q is not configured in %s; select the environment with --env: "+rootName+" open --env %s %s",
 						args[0], config.Path, env, name)
 				}
 			}
@@ -166,7 +166,7 @@ func (app *App) openCommand() *cobra.Command {
 			// Taito CLI 1.x required the environment of such a link, as in
 			// open logs:dev, and local has no URL for it.
 			if link.EnvSuffix == "required" && config.Environment == project.LocalEnvironment {
-				return nil, fmt.Errorf("link %s has no local URL; select another environment with --env, as in taito open --env dev %s", args[0], args[0])
+				return nil, fmt.Errorf("link %s has no local URL; select another environment with --env, as in "+rootName+" open --env dev %s", args[0], args[0])
 			}
 
 			return []process.Command{browserCommand(link.URL)}, nil

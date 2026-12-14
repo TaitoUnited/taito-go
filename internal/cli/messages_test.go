@@ -66,7 +66,7 @@ func TestCommandQuotedAsOneWord(t *testing.T) {
 	code, message := exitStatus(out.err)
 
 	if code != 2 || !strings.Contains(message, "pass its words separately") ||
-		!strings.Contains(message, "taito --plan database connect database --env dev") {
+		!strings.Contains(message, "taito-go --plan database connect database --env dev") {
 		t.Fatalf("exit %d, %q", code, message)
 	}
 }
@@ -106,7 +106,7 @@ func TestLinksNoteWhereTheLinksAre(t *testing.T) {
 	out := invoke(t, legacy, "links")
 
 	if out.err != nil || out.stdout != "" || !strings.Contains(out.stderr, "legacy.variables.link_urls") ||
-		!strings.Contains(out.stderr, "taito open NAME:ENV") {
+		!strings.Contains(out.stderr, "taito-go open NAME:ENV") {
 		t.Fatalf("legacy links: %v, %q, %q", out.err, out.stdout, out.stderr)
 	}
 

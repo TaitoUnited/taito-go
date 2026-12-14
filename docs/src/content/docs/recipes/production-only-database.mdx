@@ -5,7 +5,7 @@ description: Give one environment a database target that the other environments 
 
 Use this when production has something that the other environments lack,
 such as a reporting database or a read replica. You want
-`taito database connect --env prod reports` to work, and the target to be
+`taito-go database connect --env prod reports` to work, and the target to be
 absent everywhere else.
 
 Define the database under the environment instead of in the base settings:
@@ -32,7 +32,7 @@ environments:
 ```
 
 ```sh
-taito database connect --env prod reports
+taito-go database connect --env prod reports
 ```
 
 An environment is merged onto the base settings key by key, so `prod` has
@@ -49,7 +49,7 @@ environments:
       app: null
 ```
 
-Check the result with `taito config explain --env prod`.
+Check the result with `taito-go config explain --env prod`.
 
 ## Next steps
 

@@ -8,7 +8,7 @@ Taito prints this error when the name after `--env` is not a key under
 it. Nothing ran.
 
 ```text
-taito: environment "prd" is not defined; did you mean "prod"?
+taito-go: environment "prd" is not defined; did you mean "prod"?
 defined environments: dev, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
 ```
 
@@ -29,7 +29,7 @@ environments:
 Then run the command again:
 
 ```sh
-taito links --env test
+taito-go links --env test
 ```
 
 ## The name is misspelled
@@ -49,7 +49,7 @@ start with a letter or digit, so that a setting that starts with it is never
 `..` or an option:
 
 ```text
-taito: environment "pr--1" is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit, such as pr-1; choose such a name
+taito-go: environment "pr--1" is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit, such as pr-1; choose such a name
 ```
 
 Use a name such as `pr-1`, built from the number of the pull request.

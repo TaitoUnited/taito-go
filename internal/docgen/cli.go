@@ -8,6 +8,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
 // Annotations that the cli package sets on its commands.
@@ -40,9 +42,9 @@ type cliPage struct {
 
 var cliPages = []cliPage{
 	{
-		file: "doctor", title: "taito doctor", commands: []string{"doctor"},
+		file: "doctor", title: rootName + " doctor", commands: []string{"doctor"},
 		description: "Check that taito.yaml loads and that the tools the project needs are installed.",
-		intro: "Run `taito doctor` after installing Taito, when a command fails because a tool is missing, " +
+		intro: "Run `" + rootName + " doctor` after installing Taito, when a command fails because a tool is missing, " +
 			"and with `--strict` in CI/CD to fail early.",
 		related: []link{
 			{"Installation", "start/installation/"},
@@ -51,7 +53,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "config", title: "taito config", commands: []string{"config"},
+		file: "config", title: rootName + " config", commands: []string{"config"},
 		description: "Validate and explain taito.yaml, and convert a Taito CLI 1.x taito-config.sh to it.",
 		intro: "`validate` and `explain` read `taito.yaml` and change nothing. " +
 			"`migrate` and `import` draft a `taito.yaml` from the `taito-config.sh` of a Taito CLI 1.x project.",
@@ -63,7 +65,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "task", title: "taito task", commands: []string{"task"},
+		file: "task", title: rootName + " task", commands: []string{"task"},
 		description: "List and run the project tasks of taito.yaml and the tasks that plugins add.",
 		intro: "Tasks are project commands, such as linting or loading test data, that the `tasks` section of " +
 			"`taito.yaml` or a plugin defines. Environments can override them, so use `--env` for the tasks of an environment.",
@@ -73,7 +75,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "compose", title: "taito compose", commands: []string{"compose"},
+		file: "compose", title: rootName + " compose", commands: []string{"compose"},
 		description: "Start, stop and inspect the Docker Compose services of a project during local development.",
 		intro: "The commands run `docker compose` from the project root, with the project name and files of the " +
 			"`compose` section of `taito.yaml`. `SERVICE` is a target of `compose.targets` or a Compose service name. " +
@@ -87,7 +89,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "kubernetes", title: "taito kubernetes", commands: []string{"kubernetes"},
+		file: "kubernetes", title: rootName + " kubernetes", commands: []string{"kubernetes"},
 		description: "Inspect and troubleshoot the Kubernetes workloads of an environment: status, logs, shells, port forwarding and scaling.",
 		intro: "The commands run `kubectl` with the context and namespace of the `kubernetes` section of `taito.yaml`, " +
 			"so they usually need `--env`. `TARGET` is a target of `kubernetes.targets`; `show`, `edit`, `scale` and `wait` " +
@@ -99,7 +101,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "cloud-run", title: "taito cloud-run", commands: []string{"cloud-run"},
+		file: "cloud-run", title: rootName + " cloud-run", commands: []string{"cloud-run"},
 		description: "Check, restart and follow the Google Cloud Run services of an environment, and open a shell in them.",
 		intro: "The commands run `gcloud` with the project and region of the `cloudRun` section of `taito.yaml`, " +
 			"so they usually need `--env`. `TARGET` is a target of `cloudRun.targets`.",
@@ -110,7 +112,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "database", title: "taito database", commands: []string{"database"},
+		file: "database", title: rootName + " database", commands: []string{"database"},
 		description: "Connect to, dump, import, create, drop, migrate and proxy the databases of taito.yaml.",
 		intro: "`TARGET` is a database of the `databases` section of `taito.yaml`. The commands run the PostgreSQL or MySQL " +
 			"client tools on your computer and connect to the `host` and `port` of the database as its `user`; " +
@@ -125,7 +127,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "secret", title: "taito secret", commands: []string{"secret"},
+		file: "secret", title: rootName + " secret", commands: []string{"secret"},
 		description: "Read and write the secrets of taito.yaml directly in Google Secret Manager or Kubernetes.",
 		intro: "`TARGET` is a secret of the `secrets` section of `taito.yaml`. The commands go directly to the store " +
 			"that the secret names, with `gcloud` or `kubectl` and your own credentials.",
@@ -136,7 +138,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "image", title: "taito image", commands: []string{"image"},
+		file: "image", title: rootName + " image", commands: []string{"image"},
 		description: "Build container images with Docker Bake, promote them between registries and load image archives.",
 		intro: "`TARGET` is an image of the `images` section of `taito.yaml`. The commands run `docker buildx` or " +
 			"`docker load` on your computer.",
@@ -148,9 +150,9 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "deploy", title: "taito deploy, terraform and helm", commands: []string{"deploy", "terraform", "helm"},
+		file: "deploy", title: rootName + " deploy, terraform and helm", commands: []string{"deploy", "terraform", "helm"},
 		description: "Run deployment workflows, and plan, apply, upgrade and roll back their Terraform modules and Helm releases.",
-		intro: "`taito deploy` runs a workflow of `deployments.workflows`; `taito terraform module` and `taito helm` run " +
+		intro: "`" + rootName + " deploy` runs a workflow of `deployments.workflows`; `" + rootName + " terraform module` and `" + rootName + " helm` run " +
 			"one module or release of the `deployments` section. They change remote infrastructure: give `--env`, and " +
 			"check the commands with `--plan` first.",
 		related: []link{
@@ -161,11 +163,11 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "environment", title: "taito environment", commands: []string{"environment"},
+		file: "environment", title: rootName + " environment", commands: []string{"environment"},
 		description: "Create, inspect and remove environments with the workflows that deployments.lifecycle names.",
 		intro: "Each command runs the workflow that `deployments.lifecycle` maps it to, with the settings of the " +
-			"environment that `--env` selects: `taito environment apply --env dev` runs the `apply` workflow for `dev`. " +
-			"See [`taito deploy`](" + SiteBase + "reference/cli/deploy/#taito-deploy) to run any workflow by name.",
+			"environment that `--env` selects: `" + rootName + " environment apply --env dev` runs the `apply` workflow for `dev`. " +
+			"See [`" + rootName + " deploy`](" + SiteBase + "reference/cli/deploy/#" + rootName + "-deploy) to run any workflow by name.",
 		related: []link{
 			{"Create an environment", "guides/environments/create/"},
 			{"Inspect outputs and info", "guides/environments/inspect/"},
@@ -174,7 +176,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "zone", title: "taito zone", commands: []string{"zone"},
+		file: "zone", title: rootName + " zone", commands: []string{"zone"},
 		description: "Apply, check and destroy the shared infrastructure of a zone with the workflows that deployments.lifecycle names.",
 		intro: "Run the commands in a zone directory, whose `taito.yaml` has a `zone` section. Each runs the workflow that " +
 			"`deployments.lifecycle` maps it to, with the settings of `taito.yaml` as they are: a zone has no environments, " +
@@ -188,7 +190,7 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "links", title: "taito links and open", commands: []string{"links", "open"},
+		file: "links", title: rootName + " links and open", commands: []string{"links", "open"},
 		description: "List the links of a project, such as its application and dashboards, and open them in the browser.",
 		intro: "Links are URLs of a project that the `links` section of `taito.yaml` names. Environments override them, " +
 			"so use `--env` for the links of a remote environment.",
@@ -198,16 +200,16 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "utilities", title: "taito random, readme and version", commands: []string{"random", "readme", "version"},
+		file: "utilities", title: rootName + " random, readme and version", commands: []string{"random", "readme", "version"},
 		description: "Generate random values, and print the project README and the version of Taito CLI.",
-		intro:       "`taito random` and `taito version` work anywhere; `taito readme` needs a project.",
+		intro:       "`" + rootName + " random` and `" + rootName + " version` work anywhere; `" + rootName + " readme` needs a project.",
 		related: []link{
 			{"Command-line basics", "start/command-line-basics/"},
 			{"Generate and rotate secrets", "guides/secrets/generated-secrets/"},
 		},
 	},
 	{
-		file: "extension", title: "taito extension", commands: []string{"extension"},
+		file: "extension", title: rootName + " extension", commands: []string{"extension"},
 		description: "Fetch remote plugins, convert Taito CLI 1.x plugins to version 2 manifests and test plugin steps.",
 		intro: "Use `fetch` to fill the plugin cache ahead of time, such as in a CI/CD image, and `migrate` and `run` " +
 			"when you write or convert a plugin.",
@@ -219,10 +221,10 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file: "ext", title: "taito ext", commands: []string{"ext"},
+		file: "ext", title: rootName + " ext", commands: []string{"ext"},
 		description: "Helper commands that plugin steps call to print messages, ask questions, read secrets and reach databases.",
-		intro: "The steps of plugins call these commands from their scripts, in any language. `taito ext secret` and " +
-			"`taito ext database` read the step context that taito passes to the step in `TAITO_CONTEXT`, so they work " +
+		intro: "The steps of plugins call these commands from their scripts, in any language. `" + rootName + " ext secret` and " +
+			"`" + rootName + " ext database` read the step context that Taito passes to the step in `TAITO_CONTEXT`, so they work " +
 			"only inside a running step.",
 		related: []link{
 			{"Extension SDK and helper commands", "extend/sdk/"},
@@ -231,10 +233,13 @@ var cliPages = []cliPage{
 	},
 }
 
-// commandPath is the path of cmd as users type it, with taito as the
+// rootName is the command that runs Taito CLI.
+const rootName = cliname.Command
+
+// commandPath is the path of cmd as users type it, with rootName as the
 // program name.
 func commandPath(cmd *cobra.Command) string {
-	return "taito" + strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name())
+	return rootName + strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name())
 }
 
 // synopsis is the command path with its argument synopsis.
@@ -273,7 +278,7 @@ func commands(root *cobra.Command) []*cobra.Command {
 
 // group is the top-level command of a documented command.
 func group(cmd *cobra.Command) string {
-	name, _, _ := strings.Cut(strings.TrimPrefix(commandPath(cmd), "taito "), " ")
+	name, _, _ := strings.Cut(strings.TrimPrefix(commandPath(cmd), rootName+" "), " ")
 	return name
 }
 
@@ -300,14 +305,14 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 
 	index.frontMatterLabel("CLI commands", "Every command of the taito CLI, grouped by what it works on, with links to its reference.", "Overview", 0)
 	index.paragraph("These pages describe every command of `taito`, the Taito CLI command. Each command has its synopsis, " +
-		"what it does and changes, its arguments and options, and examples. Run `taito COMMAND --help` for the same help in the terminal.")
+		"what it does and changes, its arguments and options, and examples. Run `" + rootName + " COMMAND --help` for the same help in the terminal.")
 	index.heading("Reading the synopsis")
 	index.bullets([]string{
 		"Words in capitals, such as `TARGET`, are arguments: usually the name of an entry of `taito.yaml`, such as a database or a Kubernetes target.",
 		"Arguments in brackets, such as `[INDEX]`, are optional, and `...` means that the argument can repeat.",
 		"Every command also takes the [global options](" + SiteBase + "reference/cli/global-options/), such as `--env`. " +
-			"Put them after the command words: `taito database connect --env dev database`.",
-		"Commands that pass arguments on to another tool, such as `taito task run`, read taito options only before their first argument.",
+			"Put them after the command words: `" + rootName + " database connect --env dev database`.",
+		"Commands that pass arguments on to another tool, such as `" + rootName + " task run`, read " + rootName + " options only before their first argument.",
 	})
 	index.heading("Preview and JSON output")
 	index.markdown("The **Supports** column of the tables below tells which commands support `--plan` (plan), which prints " +
@@ -362,7 +367,7 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 	}
 
 	index.heading("Taito CLI 1.x commands")
-	index.markdown("Other commands, such as `taito env apply:dev`, are Taito CLI 1.x commands. Taito passes them to its " +
+	index.markdown("Other commands, such as `" + rootName + " env apply:dev`, are Taito CLI 1.x commands. Taito passes them to its " +
 		"compatibility runtime, which runs them for projects with a `legacy` section in `taito.yaml` or a `taito-config.sh`. " +
 		"See [Taito CLI 1.x](" + SiteBase + "legacy/taito-cli-1/).")
 	pages["index.mdx"] = index.String()
@@ -405,7 +410,7 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 		p.paragraph("Supports `--output json`.")
 	}
 
-	switch name := strings.TrimPrefix(commandPath(cmd), "taito "); cmd.Annotations[AnnotationHooks] {
+	switch name := strings.TrimPrefix(commandPath(cmd), rootName+" "); cmd.Annotations[AnnotationHooks] {
 	case "workflow":
 		p.paragraph(fmt.Sprintf("Runs the hooks of plugins that name `%s`, and the plugin steps with `workflow: %s` among its steps; "+
 			"see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).", name, name))
@@ -416,7 +421,7 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 	if cmd.Annotations[AnnotationForwards] != "" {
 		if first := arguments(cmd); len(first) > 0 {
 			name := first[0]
-			p.paragraph(fmt.Sprintf("Put taito options, such as `--env`, before `%s`: taito stops reading options there and passes "+
+			p.paragraph(fmt.Sprintf("Put "+rootName+" options, such as `--env`, before `%s`: Taito stops reading options there and passes "+
 				"the arguments after `%s` on unchanged. After it, `--plan`, and `--env` with an environment of taito.yaml, "+
 				"are refused with exit status 2; to pass them on anyway, put `--` before `%s`.", name, name, name))
 		}
@@ -588,7 +593,7 @@ func argumentRows(cmd *cobra.Command) ([][]string, error) {
 // argumentDoc finds the description of an argument of cmd: for the
 // command, then for its groups, then for the argument name alone.
 func argumentDoc(cmd *cobra.Command, argument string) (string, bool) {
-	words := strings.Fields(strings.TrimPrefix(commandPath(cmd), "taito "))
+	words := strings.Fields(strings.TrimPrefix(commandPath(cmd), rootName+" "))
 
 	for length := len(words); length >= 0; length-- {
 		key := strings.TrimSpace(strings.Join(words[:length], " ") + " " + argument)
@@ -650,13 +655,13 @@ func flagType(flag *pflag.Flag) string {
 func globalOptions(root *cobra.Command) string {
 	var p page
 
-	p.frontMatter("Global options", "The options that every taito command takes, the environment variables that taito reads, and its exit statuses.", 1)
+	p.frontMatter("Global options", "The options that every "+rootName+" command takes, the environment variables that Taito reads, and its exit statuses.", 1)
 	p.paragraph("Every command takes these options in addition to its own.")
 	p.heading("Options")
 	p.table([]string{"Option", "Short", "Type", "Default", "Description"}, flagRows(root.PersistentFlags()))
-	p.paragraph("Put global options after the command words, as in `taito links --env dev` or " +
-		"`taito database connect --env dev database`. They also work before the command words, as in " +
-		"`taito --env dev links`; any other option there sends the command to the Taito CLI 1.x compatibility runtime.")
+	p.paragraph("Put global options after the command words, as in `" + rootName + " links --env dev` or " +
+		"`" + rootName + " database connect --env dev database`. They also work before the command words, as in " +
+		"`" + rootName + " --env dev links`; any other option there sends the command to the Taito CLI 1.x compatibility runtime.")
 	p.paragraph("`--env` selects an environment of the `environments` section of taito.yaml. Without it, commands run in " +
 		"`local`: the base configuration with the overrides of `environments.local`, if taito.yaml defines it. " +
 		"`--env local` is the same, and works whether or not taito.yaml defines `local`.")
@@ -670,16 +675,16 @@ func globalOptions(root *cobra.Command) string {
 		}
 	}
 
-	p.paragraph("These commands pass the arguments after their first argument on to another tool, and stop reading taito " +
-		"options there. Put taito options before the first argument.")
+	p.paragraph("These commands pass the arguments after their first argument on to another tool, and stop reading " + rootName + " " +
+		"options there. Put them before the first argument.")
 	p.bullets(passing)
 	p.paragraph("After the first argument, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2, " +
-		"so that a misplaced option never runs the command for real or in the wrong environment. Other taito options there get a " +
+		"so that a misplaced option never runs the command for real or in the wrong environment. Other " + rootName + " options there get a " +
 		"warning and are passed on. A `--` before the first argument passes everything after it on unchanged.")
 	p.heading("Plan and JSON output")
 	p.paragraph("`--plan` works with the commands that support it, and `--output json` with the commands that have a JSON form; " +
 		"the [command reference](" + SiteBase + "reference/cli/) says which. Other commands reject them with exit status 2. " +
-		"In a Taito CLI 1.x command, `--plan` goes before the command, as in `taito --plan env apply:dev`.")
+		"In a Taito CLI 1.x command, `--plan` goes before the command, as in `" + rootName + " --plan env apply:dev`.")
 	p.heading("Environment variables")
 
 	var rows [][]string
@@ -697,7 +702,7 @@ func globalOptions(root *cobra.Command) string {
 	p.table([]string{"Variable", "Description"}, rows)
 	p.heading("Exit status")
 	p.paragraph("Taito exits with status 0 on success, 2 for invalid arguments or options, 130 when a confirmation is declined, " +
-		"and 128 plus the signal number when a signal ends it, such as 130 for Ctrl-C. When an external command fails, taito exits with its status.")
+		"and 128 plus the signal number when a signal ends it, such as 130 for Ctrl-C. When an external command fails, Taito exits with its status.")
 	p.related([]link{
 		{"Command-line basics", "start/command-line-basics/"},
 		{"Environments and overrides", "concepts/environments/"},
@@ -721,21 +726,21 @@ func pageOf(cmd *cobra.Command) string {
 // environmentVariables lists the variables that the Go commands read.
 var environmentVariables = [][2]string{
 	{"TAITO_VERBOSE", "`1`, `true` or `yes` prints each external command before it runs, like `--verbose`. `taito_verbose` works too."},
-	{"taito_mode", "`ci` runs in CI/CD mode: questions take their default answers, `taito ext open` prints URLs instead of opening them, and changes that need confirmation need `--yes`."},
-	{"TAITO_DEBUG", "`1`, `true` or `yes` makes `--verbose` of `taito config migrate` also print the commands that evaluate `taito-config.sh`. `taito_debug` works too."},
+	{"taito_mode", "`ci` runs in CI/CD mode: questions take their default answers, `" + rootName + " ext open` prints URLs instead of opening them, and changes that need confirmation need `--yes`."},
+	{"TAITO_DEBUG", "`1`, `true` or `yes` makes `--verbose` of `" + rootName + " config migrate` also print the commands that evaluate `taito-config.sh`. `taito_debug` works too."},
 	{"TAITO_HOME", "The directory whose `.taito` directory holds the user settings (`taito-config.sh`) and the plugin cache (`plugins`). Defaults to `HOME`."},
-	{"TAITO_LEGACY_ROOT", "The Taito CLI checkout or bundle whose `legacy` directory runs the commands that are not Go commands. Defaults to the parent of the directory of the taito binary."},
+	{"TAITO_LEGACY_ROOT", "The Taito CLI checkout or bundle whose `legacy` directory runs the commands that are not Go commands. Defaults to the parent of the directory of the " + rootName + " binary."},
 	{"TAITO_GO_CONTAINER_RUNNER", "The Taito CLI 1.x runtime that runs the commands that are not Go commands in the current environment, instead of in a new tools container. " +
-		"The Taito CLI images set it to `/taito-cli/legacy/src/taito`, because taito already runs in the tools container there. " +
+		"The Taito CLI images set it to `/taito-cli/legacy/src/taito`, because Taito already runs in the tools container there. " +
 		"On your computer, leave it unset: the commands then run in the tools container."},
-	{"TAITO_TOOLS", "Where the commands in `taito --help` run their tools: `host` from `PATH`, `container` in containers of the tools image. " +
+	{"TAITO_TOOLS", "Where the commands in `" + rootName + " --help` run their tools: `host` from `PATH`, `container` in containers of the tools image. " +
 		"It overrides `tools.mode` of `~/.taito/settings.yaml`. Without either, the tools run in the tools image when one is set and Docker is installed, and from `PATH` otherwise."},
 	{"TAITO_TOOLS_IMAGE", "The tools image of container mode. It overrides `tools.image` of `taito.yaml`, which overrides `tools.image` of `~/.taito/settings.yaml`. `{variant}` in it stands for the variant of the `taito-tools` image that the project needs; an image without `{variant}` is used as it is."},
 	{"TAITO_TOOLS_NETWORK", "The Docker network of the tool containers: `host`, `bridge` or the name of another network. It overrides `tools.network` of `~/.taito/settings.yaml`. " +
 		"Unset or `auto` uses the host network where a container reaches this computer through it, and `bridge` where it does not."},
 	{"TAITO_TOOLS_RUN_OPTIONS", "Extra options of `docker run` for the tool containers, separated by spaces."},
-	{"TAITO_CONTEXT", "Set for extension steps: the JSON file that describes the command. The `taito ext` helpers read it."},
-	{"TAITO_OUTPUT", "Set for extension steps: the file that steps write their outputs and secrets to, as `taito ext secret set` does."},
+	{"TAITO_CONTEXT", "Set for extension steps: the JSON file that describes the command. The `" + rootName + " ext` helpers read it."},
+	{"TAITO_OUTPUT", "Set for extension steps: the file that steps write their outputs and secrets to, as `" + rootName + " ext secret set` does."},
 	{"The `passwordEnv` of a database", "The variable that `passwordEnv` names in a database of taito.yaml holds the password of the database user."},
 	{"The `secretEnv` of a task", "The variables that `secretEnv` lists in a task of taito.yaml must be set when the task runs; they are passed on to it."},
 }
@@ -749,16 +754,16 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"extension run [ARG ...]":                 "Arguments that replace the `args` of the context.",
 	"ext title TEXT":                          "The title.",
 	"ext note TEXT ...":                       "The lines of the note.",
-	"ext confirm QUESTION":                    "The question, without the `[Y/n]` that taito adds.",
+	"ext confirm QUESTION":                    "The question, without the `[Y/n]` that Taito adds.",
 	"ext open URL":                            "The URL to open.",
 	"ext secret NAME":                         "The name of a secret of the step context.",
 	"ext database env [TARGET]":               "A database of the context. Defaults to the command target when it is a database, then the database called database, then the only one.",
 	"ext run-on-host COMMAND":                 "The executable to run on the host.",
 	"ext run-on-host [ARG ...]":               "Arguments of the executable.",
 	"config import [FILE]":                    "The taito-config.sh to read. Defaults to the nearest one.",
-	"task run NAME":                           "A task of `tasks` in taito.yaml, or `PLUGIN.TASK` of a plugin. `taito task list` lists them.",
+	"task run NAME":                           "A task of `tasks` in taito.yaml, or `PLUGIN.TASK` of a plugin. `" + rootName + " task list` lists them.",
 	"task run [ARG ...]":                      "Arguments that are appended to the command of the task.",
-	"open LINK":                               "A link of `links` in taito.yaml. `taito links` lists them.",
+	"open LINK":                               "A link of `links` in taito.yaml. `" + rootName + " links` lists them.",
 	"compose [SERVICE]":                       "A target of `compose.targets` or a Compose service. Without it, the command applies to every service.",
 	"compose SERVICE":                         "A target of `compose.targets` or a Compose service.",
 	"compose COMMAND":                         "The executable to run in the container.",
@@ -784,7 +789,7 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"deploy WORKFLOW":                         "A workflow of `deployments.workflows`.",
 	"terraform module MODULE":                 "A module of `deployments.terraform`.",
 	"helm RELEASE":                            "A release of `deployments.helm`.",
-	"helm rollback REVISION":                  "The revision to roll back to, from `taito helm history`.",
+	"helm rollback REVISION":                  "The revision to roll back to, from `" + rootName + " helm history`.",
 	"image TARGET":                            "An image of `images` in taito.yaml.",
 	"image load FILE":                         "An image archive, such as one from docker save, relative to the project root.",
 	"image load [FILE ...]":                   "More image archives.",

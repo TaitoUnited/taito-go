@@ -44,7 +44,7 @@ The examples use a `notify` plugin whose manifest declares a required
 3. Check every environment:
 
    ```sh
-   taito config validate
+   taito-go config validate
    ```
 
    ```text
@@ -89,11 +89,11 @@ environments:
   prod: {}
 ```
 
-Outside those environments `taito task list` leaves out the tasks of the
-plugin, and `taito task run` explains where the plugin is enabled:
+Outside those environments `taito-go task list` leaves out the tasks of the
+plugin, and `taito-go task run` explains where the plugin is enabled:
 
 ```text
-taito: task "notify.hello" is from plugin notify, which is not enabled in local; it is enabled in prod
+taito-go: task "notify.hello" is from plugin notify, which is not enabled in local; it is enabled in prod
 ```
 
 A command without `--env` runs in `local`, so plugins without `environments`
@@ -143,9 +143,9 @@ Defaults fill the rest. Problems point at the line and column of
 `taito.yaml`:
 
 ```text
-taito: taito.yaml:13:7: plugin notify: unknown setting "chanel"; did you mean "channel"?
+taito-go: taito.yaml:13:7: plugin notify: unknown setting "chanel"; did you mean "channel"?
 taito.yaml:11:5: plugin notify: set required setting "channel"; limit the plugin with environments to set it per environment only
-taito: taito.yaml:20:19: environment "prod": plugin notify: setting dryRun: want a boolean, got a string
+taito-go: taito.yaml:20:19: environment "prod": plugin notify: setting dryRun: want a boolean, got a string
 ```
 
 The settings are resolved once per command, when Taito plans it. Steps get
@@ -156,7 +156,7 @@ those that a Bash handler runs in a child process.
 
 A project can also enable plugins with `legacy.plugins` (or `taito_plugins`
 of `taito-config.sh`) and extensions with `taito_extensions`.
-`taito extension fetch` downloads the git and archive extensions of
+`taito-go extension fetch` downloads the git and archive extensions of
 `taito_extensions` into `~/.taito/extensions`; no other command downloads
 them.
 
@@ -169,7 +169,7 @@ them.
 - **Only `taito.yaml` gives settings.** An extension that `taito_plugins`
   enables gets the defaults of its settings. An extension with required
   settings must therefore also be listed in `taito.yaml`. Otherwise every
-  command fails, and `taito config validate` and `taito doctor` report it.
+  command fails, and `taito-go config validate` and `taito-go doctor` report it.
 
 ## Troubleshooting
 

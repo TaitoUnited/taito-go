@@ -6,9 +6,9 @@ description: Deploy a project to one Linux server with Docker Compose over SSH, 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Run a simple project on one Linux server with the same Compose files that you
-use locally. Set `compose.host` for the environment, and `taito deploy` copies
+use locally. Set `compose.host` for the environment, and `taito-go deploy` copies
 the secrets to the server, pulls the images and starts the containers there,
-over SSH. The `taito compose` commands then work on the server with `--env`.
+over SSH. The `taito-go compose` commands then work on the server with `--env`.
 
 Use it for a small application that fits on one server. For several servers,
 rolling updates or autoscaling, use [Kubernetes](/guides/deploy/kubernetes/)
@@ -32,7 +32,7 @@ or [Cloud Run](/guides/deploy/cloud-run/).
   host key and the user may run Docker. An alias of your `~/.ssh/config`,
   such as `ssh://deploy@app_1`, works as the host too.
 - The images are in a registry, built and pushed with
-  [`taito image bake`](/guides/build-and-release/build-images/). The server
+  [`taito-go image bake`](/guides/build-and-release/build-images/). The server
   builds nothing unless you ask with `--build`.
 
 ## Configure the environment
@@ -105,8 +105,8 @@ files and `.env` stay on your computer.
   `/srv/acme/secrets`. A relative bind mount resolves to the directory of
   your computer, which the server does not have.
 - Use images from a registry. `build:` sections would send the build context
-  over SSH and build on the server: `taito deploy` never builds, and the
-  `taito compose` commands build there only with `--build`.
+  over SSH and build on the server: `taito-go deploy` never builds, and the
+  `taito-go compose` commands build there only with `--build`.
 
 ## Mount the secrets
 
@@ -178,7 +178,7 @@ environments:
         passwordSecret: registry-password
 ```
 
-For each Docker call that may pull on the server (`taito deploy`, and
+For each Docker call that may pull on the server (`taito-go deploy`, and
 `start`, `restart`, `recreate` and `run` with `--env`), Taito writes a Docker
 configuration with only this registry to a private temporary directory, points
 `DOCKER_CONFIG` at it, and removes it afterwards. The password never appears
@@ -194,7 +194,7 @@ keep working; your default credential store is not used for these calls.
    with the files they go to, never their values:
 
    ```sh
-   taito deploy --env prod --plan --image-tag 1.4.2 app
+   taito-go deploy --env prod --plan --image-tag 1.4.2 app
    ```
 
    ```text
@@ -211,7 +211,7 @@ keep working; your default credential store is not used for these calls.
 2. Deploy:
 
    ```sh
-   taito deploy --env prod --image-tag 1.4.2 app
+   taito-go deploy --env prod --image-tag 1.4.2 app
    ```
 
    Taito first checks the Compose files and the server, then reads the
@@ -224,7 +224,7 @@ keep working; your default credential store is not used for these calls.
 3. Check the containers:
 
    ```sh
-   taito compose status --env prod
+   taito-go compose status --env prod
    ```
 
 </Steps>
@@ -245,7 +245,7 @@ that leaves the server untouched.
 
 ## What Taito checks first
 
-Before it changes anything, a deployment or a `taito compose` command on a
+Before it changes anything, a deployment or a `taito-go compose` command on a
 server checks two things, which the plan does not list:
 
 - **Unset variables.** Taito runs `docker compose config --quiet`, which
@@ -253,7 +253,7 @@ server checks two things, which the plan does not list:
   Compose files read a variable that nothing sets, Taito stops:
 
   ```text
-  taito: the Compose files read variables that are not set: API_URL; Compose would start the containers on ssh://deploy@app1.example.com with blank values; set them in taito.yaml, such as under legacy.variables, or in the environment of taito, or give each a default in the Compose files, such as ${X:-}
+  taito-go: the Compose files read variables that are not set: API_URL; Compose would start the containers on ssh://deploy@app1.example.com with blank values; set them in taito.yaml, such as under legacy.variables, or in the environment of taito-go, or give each a default in the Compose files, such as ${X:-}
   ```
 
   A variable with a default, such as `${API_URL:-}` or `${API_URL-}`, or one
@@ -266,7 +266,7 @@ server checks two things, which the plan does not list:
   when a deployment copies secrets, that call fails the same way instead:
 
   ```text
-  taito: ssh cannot reach the Docker server ssh://deploy@app1.example.com without asking for anything, which the docker calls need: …; add your key to ssh-agent with ssh-add, connect once with ssh to accept the host key, and check that the SSH user may run docker there
+  taito-go: ssh cannot reach the Docker server ssh://deploy@app1.example.com without asking for anything, which the docker calls need: …; add your key to ssh-agent with ssh-add, connect once with ssh to accept the host key, and check that the SSH user may run docker there
   ```
 
 ## How Taito copies the secrets
@@ -292,21 +292,21 @@ server checks two things, which the plan does not list:
 To change a secret without a deployment, copy the secrets and restart:
 
 ```sh
-taito secret write --env prod db-password
-taito compose copy-secrets --env prod
-taito compose restart --env prod
+taito-go secret write --env prod db-password
+taito-go compose copy-secrets --env prod
+taito-go compose restart --env prod
 ```
 
 ## Work with the containers on the server
 
-The `taito compose` commands take `--env` of an environment with
+The `taito-go compose` commands take `--env` of an environment with
 `compose.host`, and then run on its server:
 
 ```sh
-taito compose logs --env prod web
-taito compose exec --env prod web printenv
-taito compose shell --env prod web
-taito compose restart --env prod
+taito-go compose logs --env prod web
+taito-go compose exec --env prod web printenv
+taito-go compose shell --env prod web
+taito-go compose restart --env prod
 ```
 
 - `start` and `restart` always run the containers in the background on a
@@ -319,15 +319,15 @@ taito compose restart --env prod
   lacks, because `docker compose run` has no `--no-build`.
 - `stop`, `down`, `recreate`, and `start` or `restart` with `--clean` ask
   for confirmation first, unless you pass `--yes`. Stopping one service, as
-  in `taito compose stop --env prod web`, names it in the question. Without
+  in `taito-go compose stop --env prod web`, names it in the question. Without
   a terminal, `--yes` is required. `restart` without `--clean` and `--plan`
   never ask.
 - In a project without a `legacy` section, the short commands work too, such
-  as `taito status:prod` and `taito logs:web:prod`, and shell completion
-  offers them. `taito stop:prod` and `taito down:prod` ask like the long
+  as `taito-go status:prod` and `taito-go logs:web:prod`, and shell completion
+  offers them. `taito-go stop:prod` and `taito-go down:prod` ask like the long
   commands.
 
-Without `--env`, every `taito compose` command runs the local project as
+Without `--env`, every `taito-go compose` command runs the local project as
 before.
 
 ## Reach the database
@@ -359,7 +359,7 @@ environments:
 
 The tunnel starts on the server, outside the Compose network, so it reaches
 only published ports, by `127.0.0.1`, not by service name.
-`taito database connect --env prod app` opens the tunnel and a client. See
+`taito-go database connect --env prod app` opens the tunnel and a client. See
 [Reach the database](/providers/linux-ssh/#reach-the-database) on the
 provider page, and the
 [SSH tunnel](/guides/databases/tls-and-proxies/#choose-a-proxy-provider).
@@ -379,10 +379,10 @@ deployments:
 ```
 
 ```sh
-taito environment destroy --env prod
+taito-go environment destroy --env prod
 ```
 
-Volumes and the secret files stay on the server. `taito compose down --env
+Volumes and the secret files stay on the server. `taito-go compose down --env
 prod --volumes --yes` also removes the volumes.
 
 ## Troubleshooting
@@ -432,4 +432,4 @@ itself.
 - [Secret stores](/guides/secrets/secret-stores/): where the values come
   from.
 - [`compose` in taito.yaml](/reference/config/compose/) and
-  [`taito compose`](/reference/cli/compose/): the reference.
+  [`taito-go compose`](/reference/cli/compose/): the reference.

@@ -59,8 +59,8 @@ func terraformSteps() []commandStep {
 		}),
 		newStep("stop", "terraform", "stop.unsupported", 10, "Explain that Terraform deployments are destroyed with down", func(step nativeStep) error {
 			env := step.getenv("taito_target_env")
-			step.println("NOTE: 'taito stop:"+env+"' is not supported by terraform plugin.",
-				"Run 'taito down:"+env+"' to destroy the deployments.", "")
+			step.println("NOTE: '"+commandName()+" stop:"+env+"' is not supported by terraform plugin.",
+				"Run '"+commandName()+" down:"+env+"' to destroy the deployments.", "")
 
 			return nil
 		}).when(func(step nativeStep) bool {
@@ -195,7 +195,7 @@ func (step nativeStep) terraformDeploy() error {
 					"were required this time. Try to execute the changes manually by running the",
 					"following command, and then retry the CI/CD build.",
 					"",
-					"taito deployment deploy:"+step.getenv("taito_target_env")+" "+cmp.Or(step.first(), step.getenv("taito_target_image")),
+					commandName()+" deployment deploy:"+step.getenv("taito_target_env")+" "+cmp.Or(step.first(), step.getenv("taito_target_image")),
 					"", line, "")
 			}
 

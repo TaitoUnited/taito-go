@@ -238,7 +238,7 @@ secrets:
 	// A secret in a file of the project works without --env: the commands
 	// run in local, and the file is local.
 	t.Run("local secret file", func(t *testing.T) {
-		if out := p.taito("", "secret", "read", "local-key"); out.code == 0 || !strings.Contains(out.stderr, "taito secret write --create local-key") {
+		if out := p.taito("", "secret", "read", "local-key"); out.code == 0 || !strings.Contains(out.stderr, "taito-go secret write --create local-key") {
 			t.Fatalf("missing file: %d\n%s", out.code, out.stderr)
 		}
 

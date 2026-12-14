@@ -6,12 +6,12 @@ description: Create, drop or recreate a database on its server, and disconnect i
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Start over with an empty database, or create one that does not exist yet.
-`taito database create`, `drop` and `recreate` manage the database itself on
-its server, and `taito database kill` disconnects its sessions.
+`taito-go database create`, `drop` and `recreate` manage the database itself on
+its server, and `taito-go database kill` disconnects its sessions.
 
 <Aside type="danger">
   `drop` and `recreate` delete all data in the database, and it cannot be
-  undone. Take a dump first with `taito database dump`; see [Dump, import and
+  undone. Take a dump first with `taito-go database dump`; see [Dump, import and
   restore](/guides/databases/dump-import-restore/).
 </Aside>
 
@@ -46,7 +46,7 @@ its server, and `taito database kill` disconnects its sessions.
 1. Preview the SQL that the command runs. `--plan` reads no password:
 
    ```bash
-   taito database recreate --plan app
+   taito-go database recreate --plan app
    ```
 
    ```text
@@ -58,7 +58,7 @@ its server, and `taito database kill` disconnects its sessions.
 2. Recreate the local database. This deletes all of its data:
 
    ```bash
-   taito database recreate app
+   taito-go database recreate app
    ```
 
    Taito asks before it changes anything. Answer `y`:
@@ -73,20 +73,20 @@ its server, and `taito database kill` disconnects its sessions.
 3. Bring the schema up to date again:
 
    ```bash
-   taito database migrate deploy app
+   taito-go database migrate deploy app
    ```
 
 </Steps>
 
 ## What each command does
 
-| Command                          | PostgreSQL                                                                  | MySQL                                      |
-| -------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------ |
-| `taito database create TARGET`   | `CREATE DATABASE`                                                           | `CREATE DATABASE`                          |
-| `taito database drop TARGET`     | Disconnects the sessions, then `DROP DATABASE IF EXISTS`                    | `DROP DATABASE IF EXISTS`                  |
-| `taito database recreate TARGET` | Disconnects the sessions, `DROP DATABASE IF EXISTS`, `CREATE DATABASE`      | `DROP DATABASE IF EXISTS; CREATE DATABASE` |
-| `taito database kill TARGET`     | Disconnects every other session of the database with `pg_terminate_backend` | Lists the sessions, then `KILL CONNECTION` |
-| `taito database users TARGET`    | Creates or updates the users of `roles`, and grants their privileges        | The same                                   |
+| Command                             | PostgreSQL                                                                  | MySQL                                      |
+| ----------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------ |
+| `taito-go database create TARGET`   | `CREATE DATABASE`                                                           | `CREATE DATABASE`                          |
+| `taito-go database drop TARGET`     | Disconnects the sessions, then `DROP DATABASE IF EXISTS`                    | `DROP DATABASE IF EXISTS`                  |
+| `taito-go database recreate TARGET` | Disconnects the sessions, `DROP DATABASE IF EXISTS`, `CREATE DATABASE`      | `DROP DATABASE IF EXISTS; CREATE DATABASE` |
+| `taito-go database kill TARGET`     | Disconnects every other session of the database with `pg_terminate_backend` | Lists the sessions, then `KILL CONNECTION` |
+| `taito-go database users TARGET`    | Creates or updates the users of `roles`, and grants their privileges        | The same                                   |
 
 The commands create or drop only the database and run no migrations. They
 create users and grant privileges only for a database whose `roles.manager`
@@ -100,7 +100,7 @@ terminal, for example in CI/CD, they fail with
 `pass --yes to confirm when stdin is not a terminal`. Confirm explicitly:
 
 ```bash
-taito database recreate --yes app
+taito-go database recreate --yes app
 ```
 
 `--yes` drops the database without a question, so check the target and
@@ -112,7 +112,7 @@ Select the environment with `--env`. The command starts the proxy of the
 database and stops it afterwards:
 
 ```bash
-taito database recreate --env dev app
+taito-go database recreate --env dev app
 ```
 
 This deletes all data of the `dev` database. The confirmation question names
@@ -148,7 +148,7 @@ owner of thread`.** Ending the sessions of other users needs the
   overriding `user` in an environment, or ask the server's administrator.
 - **`database "…" is being accessed by other users`**
   A session reconnected between the disconnect and the drop, for example a
-  running application. Stop the application (`taito compose stop web`), then
+  running application. Stop the application (`taito-go compose stop web`), then
   run the command again.
 - **`choose a maintenance database other than "…"`**
   `maintenanceDatabase` is the database itself. Name another one.
@@ -163,5 +163,5 @@ owner of thread`.** Ending the sessions of other users needs the
   schema to the new database.
 - [Database users and roles](/guides/databases/users-and-roles/): let
   `create` make the users of the database too.
-- [`taito database` commands](/reference/cli/database/) and
+- [`taito-go database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

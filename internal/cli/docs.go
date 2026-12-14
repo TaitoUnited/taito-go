@@ -22,7 +22,7 @@ func (app *App) docsCommand() *cobra.Command {
 			short: "Write the CLI and taito.yaml reference pages",
 			long:  "Reference writes cli/*.mdx and config/*.mdx under the output directory and removes their other .mdx files.",
 			example: examples(
-				"taito docs reference --out docs/src/content/docs/reference",
+				rootName + " docs reference --out docs/src/content/docs/reference",
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {
@@ -40,8 +40,8 @@ func (app *App) docsCommand() *cobra.Command {
 			use:   "schema",
 			short: "Write the JSON Schema of taito.yaml or taito-plugin.yaml",
 			example: examples(
-				"taito docs schema --out docs/public/schema/taito.schema.json",
-				"taito docs schema --plugin --out docs/public/schema/taito-plugin.schema.json",
+				rootName+" docs schema --out docs/public/schema/taito.schema.json",
+				rootName+" docs schema --plugin --out docs/public/schema/taito-plugin.schema.json",
 			),
 			args: cobra.NoArgs,
 			flags: func(flags *pflag.FlagSet) {

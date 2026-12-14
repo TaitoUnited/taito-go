@@ -13,23 +13,23 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
   - The database tunnel (`databases.NAME.proxy.ssh`): only OpenSSH in an `alpine` container (`test/integration/ssh_test.go`, in host mode and in container mode on the host and bridge networks, OrbStack on macOS) and the PostgreSQL of a Compose deployment on the `docker:dind` server (`compose_ssh_test.go`) have run it. MySQL through the tunnel, Docker Desktop and Linux are untried. On Linux with a forced `bridge` network the tool containers cannot reach the tunnel, which listens on `127.0.0.1`, as with other local ports (see "Tools in a container or on the host").
   - For both: a real `~/.ssh/config` with keys in `ssh-agent` or the macOS keychain, a jump host (`ProxyJump`), and the failure on the unknown host key of a first connection (Taito's own ssh calls run with `BatchMode=yes`, and a check with `BatchMode=yes` runs before the first Docker call; the ssh that `docker --host ssh://` runs has no `BatchMode` itself).
   - Then remove the Experimental badges: the provider page `providers/linux-ssh.mdx` and its row in "Provider status", the SSH tab of `guides/databases/tls-and-proxies.mdx` and the recipe `remote-database-proxy.mdx`.
-- **Zones:** `taito zone apply`, `status` and `destroy` of a real zone, with Terraform and Helm against a real cloud account (only a Terraform module without providers on local state has run them, in `test/integration/zone_test.go`), and the 1.x zone commands of a zone from a 1.x template through the compatibility runtime.
+- **Zones:** `taito-go zone apply`, `status` and `destroy` of a real zone, with Terraform and Helm against a real cloud account (only a Terraform module without providers on local state has run them, in `test/integration/zone_test.go`), and the 1.x zone commands of a zone from a 1.x template through the compatibility runtime.
 - **Secret handling:** compare against commit `53c1e752`, the last commit before the secret steps moved to Go.
-- **One project with only `taito.yaml`:** convert it with `taito config migrate --write` and remove `taito-config.sh`.
+- **One project with only `taito.yaml`:** convert it with `taito-go config migrate --write` and remove `taito-config.sh`.
 - **Checks that need real systems:**
-  - the GitHub Action (`action.yml`) on real GitHub and Blacksmith runners, after the first release: the download from the releases page, `github.action_ref` in a composite action (the version rule depends on it), the `/releases/latest` redirect, that `GITHUB_ENV` and `GITHUB_PATH` reach the later steps, and `taito doctor --strict --env` against the tools of the runner image. The `action` job of `ci.yaml` runs the action of the checkout against locally built archives, but has not run on GitHub yet;
+  - the GitHub Action (`action.yml`) on real GitHub and Blacksmith runners, after the first release: the download from the releases page, `github.action_ref` in a composite action (the version rule depends on it), the `/releases/latest` redirect, that `GITHUB_ENV` and `GITHUB_PATH` reach the later steps, and `taito-go doctor --strict --env` against the tools of the runner image. The `action` job of `ci.yaml` runs the action of the checkout against locally built archives, but has not run on GitHub yet;
   - the tools-image contract check for `--plan` against the published images.
 
 ### Docs ahead of the code
 
 The docs describe the Go version as it will be released, so that they need no rewrite then. Each item below is something the docs already say that is not true yet. Publish the docs only when this list is empty, and remove an item when the code catches up.
 
-- **Container mode by default:** installation, "Containers and tools", the quick start, the tutorial and the guide prerequisites say that the tools run in the `taito-tools` image of the release (`ghcr.io/taitounited/taito-tools`) without any setting, and that only Docker and `taito` are needed. Today `defaultToolsImage` is empty and the image is not published; see "Tools in a container or on the host".
+- **Container mode by default:** installation, "Containers and tools", the quick start, the tutorial and the guide prerequisites say that the tools run in the `taito-tools` image of the release (`ghcr.io/taitounited/taito-tools`) without any setting, and that only Docker and `taito-go` are needed. Today `defaultToolsImage` is empty and the image is not published; see "Tools in a container or on the host".
 - **Release archives:** the installation page sends readers to the GitHub releases page, which has no release yet.
-- **The GitHub Action and CI:** the CI/CD guides say that `uses: TaitoUnited/taito-go@v2.0.0` installs that release and that other CI services run the job in `ghcr.io/taitounited/taito-tools:VARIANT-VERSION`. No release and no tools image exist yet, and the version `2.0.0` in the examples is a placeholder for the first release. The Blacksmith section repeats what Blacksmith's documentation says (same runner image, Docker image cache per organization, evicted after 8 days); it is not verified by us. The guides also rely on the `taito-tools` image having no entry point of its own (Cloud Build steps set `entrypoint: taito`, GitLab and Azure set none).
+- **The GitHub Action and CI:** the CI/CD guides say that `uses: TaitoUnited/taito-go@v2.0.0` installs that release and that other CI services run the job in `ghcr.io/taitounited/taito-tools:VARIANT-VERSION`. No release and no tools image exist yet, and the version `2.0.0` in the examples is a placeholder for the first release. The Blacksmith section repeats what Blacksmith's documentation says (same runner image, Docker image cache per organization, evicted after 8 days); it is not verified by us. The guides also rely on the `taito-tools` image having no entry point of its own (Cloud Build steps set `entrypoint: taito-go`, GitLab and Azure set none).
 - **Verified providers:** the "Provider status" table in `concepts/providers-and-plugins.mdx` lists Docker Compose, Kubernetes, Google Cloud and Google Cloud Run as verified. Verify each in a real project first (Docker Compose and Kubernetes also run in the integration suite).
 
-Not written ahead, because the design is open: the released command name (the installation page still explains `taito-go`), and everything under "Product gaps", which the docs describe as it works today.
+Not written ahead, because the design is open: everything under "Product gaps", which the docs describe as it works today.
 
 ### Experimental providers
 
@@ -51,17 +51,17 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 
 ## 2. Remove the 1.x runtime
 
-- **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
+- **Extension adapter (A6):** find out whether teams use extensions written outside this repository (`taito-go doctor` lists enabled extensions; search the organisation's repositories for `taito_extensions`, `taito_global_extensions` and the `taito-extension` topic). After one release with deprecation notices, decide when the adapter and the frozen Bash library go.
 - **Delete the legacy code:** `legacy/bin`, `legacy/src`, `legacy/plugins`, the Bats suites (after porting their remaining cases to Go tests), `internal/bridge` and the depguard rule that allows importing it. Keep only what the extension adapter still needs, if A6 keeps it.
 - **Port what still needs the 1.x runtime first:** the zone plugins of zones from 1.x templates and `zone create`, `zone maintenance` and `pool drain` (see "Zones from 1.x templates need the runtime"), the 1.x secret methods that `generate` lacks, the Bash library of `legacyEnvironment` executables, the reader of `taito-user-config.sh`, and the 1.x commands of projects that still have `taito-config.sh` or a `legacy` section, including the "None" rows of the command tables in `legacy/migrate.mdx`. See the product gaps below.
 - **Drop the migration tooling** that the legacy tree feeds: `./test/catalogue` and `test/migration-status.md`, `legacy_readers.txt` in `internal/project` (keep `config migrate` working from the committed list).
 
 ## 3. Packaging and release
 
-- Rename the binary from `taito-go` to `taito`, and make `release/package-preview` the normal release.
+- Make `release/package-preview` the normal release. The command stays `taito-go` until Taito CLI 1.x is retired; see "The command is `taito-go` during the parallel period" below.
 - Publish preview builds: `release.yaml` packages the archives on a `v*` tag and attaches them to a draft GitHub release, but no tag has been pushed and the workflow has not run yet. Until a release is published, the installation page tells people to get an archive from the maintainers or build from source; update it then.
 - Retire the old image variants (`docker/Dockerfile-*`) and the Linux companion binary if the container launcher no longer needs it. The `taito-tools` image is already trimmed to the provider tools; see "Tools in a container or on the host".
-- Rebuild and publish the 1.x `taito-cli` images so they carry the current runtime (contract 23). The workflow that published them from this repository is removed, so that publishing from here does not change the images 1.x projects pull; decide where they are built. Once rebuilt, the runtime in them reads `taito.yaml` when a project has one, and refuses environments that it neither defines nor matches with a pattern, so the PR and feature environments of a migrated project work in CI only if the migration converted them to patterns (or they were added by hand); see "Environment patterns are not verified in a real project". Today the migration guide says that CI pipelines in these images keep reading `taito-config.sh`.
+- Rebuild and publish the 1.x `taito-cli` images so they carry the current runtime (contract 24). Only rebuilt images have the `taito-go` link (`docker/install-runtime`) that a script in the container of the compatibility runtime reaches when it calls `taito-go`; in older images that call fails. The workflow that published them from this repository is removed, so that publishing from here does not change the images 1.x projects pull; decide where they are built. Once rebuilt, the runtime in them reads `taito.yaml` when a project has one, and refuses environments that it neither defines nor matches with a pattern, so the PR and feature environments of a migrated project work in CI only if the migration converted them to patterns (or they were added by hand); see "Environment patterns are not verified in a real project". Today the migration guide says that CI pipelines in these images keep reading `taito-config.sh`.
 - Releases: sign the archives, and create the tag from the changelog. `CHANGELOG.md` holds the Go release notes under `## Unreleased`; rename that heading to the version at the first release. The 1.x notes are in `legacy/CHANGELOG.md`, which the compatibility runtime reads for its version; drop it with the 1.x runtime.
 
 ## 4. New repository
@@ -78,10 +78,10 @@ The code was imported from the `taito-go` branch of taito-cli (commit `190047b4`
 
 ### Tools in a container or on the host
 
-Decided: Taito offers both, as a setting of each developer, and **container mode is the default** wherever a tools image is set, so that 1.x users need to install only Docker and `taito`. The image is named `taito-tools`.
+Decided: Taito offers both, as a setting of each developer, and **container mode is the default** wherever a tools image is set, so that 1.x users need to install only Docker and `taito-go`. The image is named `taito-tools`.
 
-- **`host` mode** is what the Go commands do today: tools run from `PATH`. `tools.versions` in `taito.yaml` and `taito doctor --strict` keep the versions in line, and doctor tells how to install a missing tool.
-- **`container` mode:** `taito` itself still runs on the host and wraps each tool call in `docker run --pull never` of the tools image, with the project mounted at its own path and only the credential directories that the tool needs (`toolCredentials` in `internal/process/container.go`: none for the database clients, `~/.config/gcloud` read-only for the Cloud SQL proxy, the cloud directories and `~/.kube` for `kubectl` and `helm`, all of them for `terraform` with `~/.ssh` read-only). Before the first tool of a command, Taito checks that Docker has the image and pulls it, visibly, when it does not; `doctor` checks the image and the tools in it without pulling. Docker and Compose, browsers, editors and tasks without an `image` stay on the host. `test/integration` already runs tools this way.
+- **`host` mode** is what the Go commands do today: tools run from `PATH`. `tools.versions` in `taito.yaml` and `taito-go doctor --strict` keep the versions in line, and doctor tells how to install a missing tool.
+- **`container` mode:** `taito-go` itself still runs on the host and wraps each tool call in `docker run --pull never` of the tools image, with the project mounted at its own path and only the credential directories that the tool needs (`toolCredentials` in `internal/process/container.go`: none for the database clients, `~/.config/gcloud` read-only for the Cloud SQL proxy, the cloud directories and `~/.kube` for `kubectl` and `helm`, all of them for `terraform` with `~/.ssh` read-only). Before the first tool of a command, Taito checks that Docker has the image and pulls it, visibly, when it does not; `doctor` checks the image and the tools in it without pulling. Docker and Compose, browsers, editors and tasks without an `image` stay on the host. `test/integration` already runs tools this way.
 
 Still to build, in order:
 
@@ -90,7 +90,7 @@ Still to build, in order:
    - **Gone from the image:** `aws help` (no examples, no groff) and `az extension add` (no pip). Add them back if a command or a user needs them.
    - **Smaller still:** the Google Cloud CLI keeps its bundled Python (109 MB after the trims). Debian's Python 3.13 would add 24 MB to base instead, but loses the bundled cryptography and gRPC and is untested with `gcloud`. The Azure CLI's SDKs (484 MB) carry many API versions each.
    - **Pinned downloads:** the AWS CLI installer is checked against the key of the AWS CLI Team in `docker/tools/aws-cli.asc`, which expires on 2027-07-01: replace it and `aws_cli_fingerprint` in `docker/tools/install` when AWS publishes the new one, or the build fails. `CLOUD_SQL_PROXY_SHA256_*` in the Dockerfile change with `CLOUD_SQL_PROXY_VERSION` (Google publishes them only in the release notes). The actions of the workflows are pinned to commit SHAs: update the SHA and its version comment together (Dependabot could).
-   - Rebuilds between releases for tool updates (dated tags), a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito` in it running in host mode.
+   - Rebuilds between releases for tool updates (dated tags), a check that reports newer tool versions, and the tools that the 1.x image had and this one leaves out because no Go command runs them (`doctl`, `oc`, `ansible`, `k9s`, Node.js). CI uses the same image, with `taito-go` in it running in host mode.
 2. **Finish container mode.** `TAITO_TOOLS=container` runs the tools in `tools.image` or `TAITO_TOOLS_IMAGE` (`process.Container`), and `test/integration` covers the database commands, Sqitch and Terraform that way. Still open:
    - **Without the host network** (Docker Desktop by default, Colima), Taito rewrites loopback hosts in arguments and settings to `host.docker.internal` and publishes the ports of proxies and port-forwards. Not covered: hosts inside files, such as a kubeconfig of a local cluster at `127.0.0.1`, and Linux with a bridge network, where `host.docker.internal` does not reach ports published at `127.0.0.1`. Not tried with Docker Desktop or Colima themselves, only with OrbStack and `TAITO_TOOLS_NETWORK`.
    - **Sign-in:** `gcloud auth login` and `aws sso login` in a container cannot open a browser.
@@ -100,7 +100,7 @@ Still to build, in order:
    - **Credential mounts:** when the project or the working directory is the home directory itself, the whole home directory is mounted and the per-tool narrowing does not apply. The read-only choices (`~/.ssh` for Terraform, `~/.config/gcloud` for the Cloud SQL proxy) are not yet tried against real Git modules over SSH or a real Cloud SQL proxy (one with `--gcloud-auth` gets the directory writable).
    - **`--plan`** does not say whether Docker has the tools image; `doctor` does.
    - **Tests:** Helm, the Cloud SQL proxy and a terminal in container mode, and Docker Desktop.
-3. **The default image.** The mode is settled: `TAITO_TOOLS`, then `tools.mode` of `~/.taito/settings.yaml`, and otherwise the tools image when one is set (`TAITO_TOOLS_IMAGE`, `tools.image` of the project or of the settings file) and `PATH` when none is or Docker is missing. The variant is settled too: `{variant}` in an image becomes `tools.variant`, or the variant of the clouds that any environment of the project uses (`project.File.Clouds`). `defaultToolsRepository` in `internal/cli/tools.go` is empty, so a project without an image still runs its tools from `PATH`: set it to `ghcr.io/taitounited/taito-tools` once the image is published, and the default becomes `REPOSITORY:{variant}-VERSION` of the release. Still open: which tag a development build (version `development`) uses then; the variant detection does not see the providers of Terraform modules or an AKS context (Azure shows only in `zone` and 1.x settings), for which `tools.variant` is the answer; and a command that writes the settings file (`taito config tools`).
+3. **The default image.** The mode is settled: `TAITO_TOOLS`, then `tools.mode` of `~/.taito/settings.yaml`, and otherwise the tools image when one is set (`TAITO_TOOLS_IMAGE`, `tools.image` of the project or of the settings file) and `PATH` when none is or Docker is missing. The variant is settled too: `{variant}` in an image becomes `tools.variant`, or the variant of the clouds that any environment of the project uses (`project.File.Clouds`). `defaultToolsRepository` in `internal/cli/tools.go` is empty, so a project without an image still runs its tools from `PATH`: set it to `ghcr.io/taitounited/taito-tools` once the image is published, and the default becomes `REPOSITORY:{variant}-VERSION` of the release. Still open: which tag a development build (version `development`) uses then; the variant detection does not see the providers of Terraform modules or an AKS context (Azure shows only in `zone` and 1.x settings), for which `tools.variant` is the answer; and a command that writes the settings file (`taito-go config tools`).
 4. **Docs:** installation and "Containers and tools" already describe container mode as the default (see "Docs ahead of the code"). The CI/CD guides use the binary and the tools of the runner on GitHub Actions and Blacksmith, and the `taito-tools` image elsewhere. "The tools image of Taito CLI 1.x commands" in `concepts/containers-and-tools.mdx` still sends CI users to the `ci` images.
 
 ## 5. Open questions
@@ -124,7 +124,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   by the Go commands (unit tests and a manual run only). Still open: the
   compatibility runtime (`loadProject` in
   `internal/bridge/project_environment.go`) reads the organization defaults
-  but not the user defaults or `taito.user.yaml`; `taito extension fetch` and
+  but not the user defaults or `taito.user.yaml`; `taito-go extension fetch` and
   `--update` do not fetch remote organization defaults (the first command that
   loads `taito.yaml` fetches them, also with `config validate` without
   `--fetch`); a remote source must name a `.yaml` file after its colon; 1.x
@@ -163,7 +163,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   `internal/bridge/project_environment.go`.
 - **Fix:** create and destroy one PR environment of a migrated project with
   the Go version, through the compatibility runtime and through
-  `taito deploy`.
+  `taito-go deploy`.
 
 #### config migrate finds only common forms of environments set up by name (gap)
 
@@ -239,8 +239,8 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Symptom:** in a terminal, `internal/ui` styles doctor, plans (with
   `# removes data` after destructive steps, from `process.Destructive`),
   `config validate`, `links`, `task list`, the secret plans, questions,
-  `--verbose` traces, the `taito:` notes, and the `ERROR:`, `WARNING:` and
-  `taito:` lines of the compatibility runtime. Symbols, tables and trees fall
+  `--verbose` traces, the `taito-go:` notes, and the `ERROR:`, `WARNING:` and
+  `taito:` or `taito-go:` lines of the compatibility runtime. Symbols, tables and trees fall
   back to ASCII outside UTF-8. Still plain: the help of the 1.x commands
   (`--legacy-help`), the confirmations of 1.x Bash steps (`taito::confirm`),
   the 1.x note styles (H1s, NOTEs), `config explain` and `config migrate`
@@ -386,11 +386,11 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Where:** `legacyVariables` in `internal/plugins/session.go`.
 - **Fix:** decide with A6 (section 2) whether the Go commands load the
   frozen library, or whether such scripts must be rewritten with
-  `taito ext` helpers.
+  `taito-go ext` helpers.
 
 #### The secret commands run no plugin hooks (polish)
 
-- **Symptom:** `taito secret read`, `write`, `generate` and `remove` run no
+- **Symptom:** `taito-go secret read`, `write`, `generate` and `remove` run no
   hooks, unlike the other Go commands of a project, so a hook cannot, for
   example, log in to a vault first. Their reference pages say so.
 - **Where:** the `secret` commands in `internal/cli/commands_data.go` use
@@ -400,7 +400,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 #### Extensions of 1.x specs are fetched without a pin (known limit)
 
-- **Symptom:** `taito extension fetch` downloads the git and archive
+- **Symptom:** `taito-go extension fetch` downloads the git and archive
   extensions of `taito_extensions` and `taito_global_extensions`, but their
   specs (`git@HOST:ORG/REPO.git[/FOLDER]`, `NAME=https://…tar.gz`) carry no
   commit or checksum, so nothing beyond TLS and the host's credentials
@@ -417,7 +417,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 #### `environment apply` generates no secrets (gap)
 
-- **Symptom:** `taito secret generate --all` stores the missing secrets of
+- **Symptom:** `taito-go secret generate --all` stores the missing secrets of
   an environment by their `generate` settings, but `environment apply` does
   not run it, as the 1.x `env apply` did. The 1.x methods `file`, `csrkey`,
   `htpasswd`, `template`, `copy/` and `read/` have no `generate` type, and
@@ -449,7 +449,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 #### Managed database users are not dropped, nor created by `environment apply` (gap)
 
-- **Symptom:** `taito database create` and `taito database users` create or
+- **Symptom:** `taito-go database create` and `taito-go database users` create or
   update the manager, app and viewer of `roles` and grant their privileges.
   No command drops a user that a role no longer names, `environment apply`
   creates no databases or users, and the collation and `db.sql` of 1.x are
@@ -477,7 +477,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   need the user to open them and mark the database `proxy.local`. `--plan`
   of a database command names the proxy it would start in a `# Proxy` line
   (`proxy` in the JSON plan), but not as a step with its command;
-  `taito database proxy --plan` shows that command.
+  `taito-go database proxy --plan` shows that command.
 - **Where:** `internal/project/connection.go` (proxy kinds); `throughProxy`
   in `internal/cli/commands_data.go`.
 - **Fix:** add an `ssm` proxy (`aws ssm start-session --document-name
@@ -504,7 +504,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 #### Zones from 1.x templates need the runtime (gap)
 
-- **Symptom:** `taito zone apply`, `destroy`, `init` and `status` run the
+- **Symptom:** `taito-go zone apply`, `destroy`, `init` and `status` run the
   workflows of `deployments.lifecycle` in a zone directory, without `--env`,
   and `zone doctor` runs the doctor checks for the zone. A zone created from
   a 1.x infrastructure template has no such workflows: its Terraform module
@@ -526,17 +526,35 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 
 ### Release
 
-#### The binary is still named `taito-go` (gap)
+#### The command is `taito-go` during the parallel period (decision)
 
-- **Symptom:** the release workflow packages the preview bundles
-  (`release/package-preview`) into a draft release, but the binary is still
-  named `taito-go`, the bundles are not signed, and the 1.x images with a
+- **Decision:** the Go version is installed and run as `taito-go`, so that it
+  and Taito CLI 1.x (`taito`) can be used side by side on one machine, each
+  project with one of them. The release bundle, the checkout, the GitHub
+  Action and the completion files put nothing named `taito` on `PATH`; the
+  docs and every message say `taito-go`. `cliname.Command` is the one source
+  of the name; the compatibility runtime uses `taito_go_command`, which the
+  Go launcher sets, so that it still says `taito` under a 1.x launcher. Only
+  the `taito-tools` image also has `taito`, as a second name, because it has
+  no 1.x. See "Use both versions side by side" in `legacy/migrate.mdx`.
+- **Open:** sign the bundles in `release.yaml`; the 1.x images with a
   matching runtime are not published from here.
-- **Where:** `release/`; `.github/workflows/release.yaml`.
-- **Fix:** rename the binary to `taito`, and sign the bundles. The GitHub
-  Action (`action/install`) downloads `taito-go_VERSION_OS_ARCH.tar.gz` and
-  `taito-go_VERSION_SHA256SUMS`: rename them there in the same commit, and
-  keep `bin/taito` in the bundle.
+- **When 1.x is retired, rename `taito-go` to `taito`:** set
+  `cliname.Command`, the default of `commandName()` already being `taito`;
+  rename the binary in `make build`, `release/package-preview`,
+  `release/activate-preview`, `action/install`, `action/run` and the tests
+  (`bin/taito-go`, the `taito-go_VERSION_*` archive and checksum names, which
+  `action/install` downloads, in the same commit); the completion files
+  (`_taito-go`, `complete -F _taito_go taito-go`) and `legacy/src/taito-go`;
+  the `taito-go` link and its `taito` second name in the `taito-tools` image;
+  the check of `preferOwnLauncher` (a binary named `rootName`); and the docs
+  (`make docs`, the samples, and the hand-written pages, which say
+  `taito-go` about 1,700 times). Projects then change `taito-go` back to
+  `taito` in their scripts, tasks, plugin steps and CI, or keep a link.
+- **Maybe:** `taito-go doctor` could note the `package.json` scripts that
+  run on the host (`taito-host-*`) and call `taito`, which reaches Taito CLI
+  1.x there. Not done: a project that both versions still run keeps `taito`
+  on purpose.
 
 ## 7. Final review and polish
 

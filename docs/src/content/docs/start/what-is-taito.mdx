@@ -48,9 +48,9 @@ databases:
 With that file in place, you use the same commands in every project:
 
 ```bash
-taito compose start --detach     # start the local containers
-taito database connect app       # open psql on the app database
-taito deploy --env dev app       # run the app deployment workflow in dev
+taito-go compose start --detach     # start the local containers
+taito-go database connect app       # open psql on the app database
+taito-go deploy --env dev app       # run the app deployment workflow in dev
 ```
 
 - **One command set.** Commands are grouped by what they act on: `compose`,
@@ -73,14 +73,15 @@ configuration files of the underlying tools.
 
 ## Two generations
 
-This site documents the Go version of Taito CLI. It is a single `taito`
+This site documents the Go version of Taito CLI. It is a single `taito-go`
 binary, configured with `taito.yaml`, whose commands use flags, such as
-`taito database connect app --env dev`.
+`taito-go database connect app --env dev`.
 
 Taito CLI 1.x was a Bash tool configured with `taito-config.sh`. The Go
 version still runs its commands through a compatibility runtime, so existing
-projects keep working while they move to `taito.yaml`. See
-[Taito CLI 1.x](/legacy/taito-cli-1/) and
+projects keep working while they move to `taito.yaml`. Its command is
+`taito`, so the Go version is `taito-go` until 1.x is retired, and you can
+install both. See [Taito CLI 1.x](/legacy/taito-cli-1/) and
 [Migrate to the Go version](/legacy/migrate/).
 
 ## When not to use Taito
@@ -98,7 +99,7 @@ projects keep working while they move to `taito.yaml`. See
 
 - [Why Taito](/start/why-taito/): the case for one command set across
   projects.
-- [Installation](/start/installation/): install the `taito` binary.
+- [Installation](/start/installation/): install the `taito-go` binary.
 - [Quick start](/start/quick-start/): run a project locally with Docker
   Compose.
 - [Command-line basics](/start/command-line-basics/) and

@@ -27,10 +27,10 @@ type Manifest struct {
 	// `NAME.TASK`, and selects the plugin in `environments.ENV.plugins`.
 	Name string `yaml:"name" schema:"required,pattern=name"`
 	// Commands adds new commands, by command name such as `vault login`,
-	// which runs as `taito vault login`. Built-in commands win: a command
+	// which runs as `taito-go vault login`. Built-in commands win: a command
 	// whose first word is a built-in or short command is an error. In
 	// Taito CLI 1.x commands it runs with the address, as
-	// `taito vault login:dev`.
+	// `taito-go vault login:dev`.
 	Commands map[string]Command `yaml:"commands" schema:"keys=command"`
 	// Steps adds steps to the deployment workflows of `deploy` and the
 	// `environment` commands, and to the workflows of the Taito CLI 1.x

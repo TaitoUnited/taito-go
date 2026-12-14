@@ -6,9 +6,9 @@ description: Open a database shell, list its sessions, or forward a remote datab
 import { Steps } from '@astrojs/starlight/components';
 
 Open an SQL client on any database of your project with
-`taito database connect`. For a remote database, Taito starts the proxy of the
+`taito-go database connect`. For a remote database, Taito starts the proxy of the
 database first. When another client needs the database, such as a GUI tool or
-a script, `taito database proxy` makes it reachable on a local port.
+a script, `taito-go database proxy` makes it reachable on a local port.
 
 ## Before you start
 
@@ -17,7 +17,7 @@ a script, `taito database proxy` makes it reachable on a local port.
   Taito prefers when it is on the `PATH`), `mysql` for MySQL. A Cloud SQL
   proxy needs `cloud-sql-proxy`, and a Kubernetes proxy `kubectl`. An SSH
   tunnel needs `ssh` on your computer in every mode.
-  `taito doctor --env dev` reports what is missing.
+  `taito-go doctor --env dev` reports what is missing.
 - You know [targets](/concepts/targets/): the database commands address a
   database by its name under `databases`, such as `app`.
 
@@ -87,7 +87,7 @@ to local port 5433, so that both can run at the same time.
 2. Connect to the local database:
 
    ```bash
-   taito database connect app
+   taito-go database connect app
    ```
 
    Taito opens `pgcli`, `psql` or `mysql` as the configured user. Quit with
@@ -96,7 +96,7 @@ to local port 5433, so that both can run at the same time.
 3. Connect to the remote database:
 
    ```bash
-   taito database connect --env dev app
+   taito-go database connect --env dev app
    ```
 
    The command starts the proxy, opens the client, and stops the proxy when
@@ -117,7 +117,7 @@ Give options of the client after `--`, such as a query to run instead of an
 interactive session:
 
 ```bash
-taito database connect --env dev app -- -c 'SELECT count(*) FROM orders'
+taito-go database connect --env dev app -- -c 'SELECT count(*) FROM orders'
 ```
 
 To connect as another user of the database, pass `--user`; see
@@ -139,8 +139,8 @@ remote database through a proxy. For a database with a `cloudSQL`,
 Kubernetes secret, it fails before it connects and asks for `--env`:
 
 ```text
-taito: database "app" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito database connect --env dev app
-Run 'taito database connect --help' for usage.
+taito-go: database "app" is reached through a Cloud SQL proxy; pass --env to reach it, as in taito-go database connect --env dev app
+Run 'taito-go database connect --help' for usage.
 ```
 
 A database with a `local` proxy, or with a direct connection, works without
@@ -151,7 +151,7 @@ command refuses it too; see
 A host name without a domain, such as the service name of a Docker Compose
 database, counts as local. Override `host` under `environments.local` when
 the base settings point elsewhere.
-`taito database migrate add` never connects, so it needs no `--env`.
+`taito-go database migrate add` never connects, so it needs no `--env`.
 
 ## When a command starts the proxy
 
@@ -159,19 +159,19 @@ These commands start the `cloudSQL`, `kubernetes` or `ssh` proxy of the
 database for the time the command runs, and stop it afterwards, also on an
 error and on Ctrl-C:
 
-- `taito database connect`, `status`, `dump`, `import`, `restore`, `create`,
+- `taito-go database connect`, `status`, `dump`, `import`, `restore`, `create`,
   `drop`, `recreate` and `kill`
-- `taito database migrate deploy`, `revert`, `rebase` and `log`
+- `taito-go database migrate deploy`, `revert`, `rebase` and `log`
 
 They start no proxy when:
 
 - The port of the database (`host` and `port`, or `127.0.0.1` and
   `proxy.ssh.port` for an SSH tunnel) already accepts connections, for example
-  because `taito database proxy` runs in another terminal.
+  because `taito-go database proxy` runs in another terminal.
 - The database has no `proxy`, or a `local` proxy.
 - `host` is not this computer: it is neither `localhost` nor a loopback
   address.
-- The command runs under `taito database proxy TARGET -- COMMAND`.
+- The command runs under `taito-go database proxy TARGET -- COMMAND`.
 
 `--plan` shows the database command, and a `# Proxy` line that tells whether
 the command starts the proxy and where it listens:
@@ -197,17 +197,17 @@ start, and the command connects to `host` directly:
 # Proxy          none: host acme-database is not this computer, so a Cloud SQL proxy does not start
 ```
 
-Run `taito database proxy --plan app` to see the proxy command itself.
+Run `taito-go database proxy --plan app` to see the proxy command itself.
 
 ## Keep a proxy open
 
-Run `taito database proxy` in its own terminal when a client that is not a
-`taito database` command needs the database. It also saves time when you run
+Run `taito-go database proxy` in its own terminal when a client that is not a
+`taito-go database` command needs the database. It also saves time when you run
 many database commands, because they do not wait for the proxy to start each
 time:
 
 ```bash
-taito database proxy --env dev app
+taito-go database proxy --env dev app
 ```
 
 The proxy runs in the foreground until Ctrl-C. An SSH tunnel prints nothing of
@@ -251,14 +251,14 @@ With `--env`, the JSON also has `environment`.
 ### Connect a GUI tool
 
 Start the proxy and point the tool at `127.0.0.1`, the proxy port, the
-database name and the user. `taito config explain --env dev` shows them.
+database name and the user. `taito-go config explain --env dev` shows them.
 
 ### Listen on another local port
 
 Pass a port after the target to listen on another local port than `port`:
 
 ```bash
-taito database proxy --env dev app 6000
+taito-go database proxy --env dev app 6000
 ```
 
 The other database commands connect to `host` and `port` of the
@@ -266,10 +266,10 @@ configuration, so use the default port when you combine them with a proxy.
 
 ## Run one command through the proxy
 
-For a command that is not a `taito database` command, give it after `--`:
+For a command that is not a `taito-go database` command, give it after `--`:
 
 ```bash
-taito database proxy --env dev app -- npm run db:seed
+taito-go database proxy --env dev app -- npm run db:seed
 ```
 
 Taito starts the proxy in the background and waits until it accepts
@@ -277,17 +277,17 @@ connections, for at most 25 seconds. It then runs the command in the current
 directory and stops the proxy when the command exits.
 
 Ctrl-C in an interactive client reaches only the client, not the proxy. A
-`taito database` command after `--` also works, and starts no second proxy.
+`taito-go database` command after `--` also works, and starts no second proxy.
 
 ## List the sessions of a database
 
-`taito database status` lists the sessions of the database. For PostgreSQL
+`taito-go database status` lists the sessions of the database. For PostgreSQL
 it shows the user, process ID, state, start time and how long the current
 query has run; for MySQL the ID, user, host, command, state and time of each
 session from `information_schema.PROCESSLIST`, without the queries.
 
 ```bash
-taito database status --env dev app
+taito-go database status --env dev app
 ```
 
 To disconnect them, see
@@ -313,7 +313,7 @@ To disconnect them, see
   [troubleshooting of proxies](/guides/databases/tls-and-proxies/#troubleshooting).
 - **`connection refused` on 127.0.0.1.** No proxy is running. A database
   command starts one only for a `cloudSQL`, `kubernetes` or `ssh` proxy. For
-  another client, start `taito database proxy` and use its port.
+  another client, start `taito-go database proxy` and use its port.
 - **The client fails with `server closed the connection unexpectedly`
   through an SSH tunnel.** The server cannot reach `host` and `port` of the
   database. Run the command with `--verbose` to see the message of ssh, such
@@ -332,5 +332,5 @@ To disconnect them, see
   configure the proxy, such as an SSH tunnel, and TLS of a remote database.
 - [Dump, import and restore](/guides/databases/dump-import-restore/): copy
   data between environments.
-- [`taito database` commands](/reference/cli/database/) and
+- [`taito-go database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

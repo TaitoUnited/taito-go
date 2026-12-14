@@ -1,6 +1,6 @@
 ---
 title: Start, stop and restart
-description: Start, stop, restart and check the local containers of a project with taito compose.
+description: Start, stop, restart and check the local containers of a project with taito-go compose.
 ---
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
@@ -11,7 +11,7 @@ everyone on your team starts the project the same way.
 
 ## Before you start
 
-- You have Docker with the Compose plugin. `taito doctor` tells you if a tool
+- You have Docker with the Compose plugin. `taito-go doctor` tells you if a tool
   is missing.
 - Your project has a Compose file, such as `compose.yaml`, at its root.
 
@@ -48,7 +48,7 @@ when Docker Compose finds the files itself.
 1. Start every container in the foreground:
 
    ```bash
-   taito compose start
+   taito-go compose start
    ```
 
    The logs of all containers stream to your terminal, and Ctrl-C stops them.
@@ -56,7 +56,7 @@ when Docker Compose finds the files itself.
 2. In another terminal, check that the containers are running:
 
    ```bash
-   taito compose status
+   taito-go compose status
    ```
 
    You see one row per container, with its service, state and published
@@ -68,8 +68,8 @@ To keep your terminal free, start the containers in the background and follow
 the logs of one service:
 
 ```bash
-taito compose start --detach
-taito compose logs web
+taito-go compose start --detach
+taito-go compose logs web
 ```
 
 ## Restart or stop
@@ -77,14 +77,14 @@ taito compose logs web
 Restart one service after you change its configuration:
 
 ```bash
-taito compose restart web
+taito-go compose restart web
 ```
 
 Stop one service, or the whole project:
 
 ```bash
-taito compose stop web
-taito compose stop
+taito-go compose stop web
+taito-go compose stop
 ```
 
 Stopping keeps the containers and their data. To remove them, see
@@ -96,7 +96,7 @@ After you change a Dockerfile or the dependencies of a service, rebuild the
 images and replace the containers:
 
 ```bash
-taito compose start --clean
+taito-go compose start --clean
 ```
 
 This also replaces anonymous volumes. Named volumes, such as database data,
@@ -105,7 +105,7 @@ are kept.
 To rebuild the images without replacing the volumes, add `--build` instead:
 
 ```bash
-taito compose start --detach --build
+taito-go compose start --detach --build
 ```
 
 In a project migrated from Taito CLI 1.x, whose Compose file builds from
@@ -113,7 +113,7 @@ In a project migrated from Taito CLI 1.x, whose Compose file builds from
 `Dockerfile.build` instead of `Dockerfile`:
 
 ```bash
-taito compose start --prod --build
+taito-go compose start --prod --build
 ```
 
 ## See what a command runs
@@ -121,7 +121,7 @@ taito compose start --prod --build
 Add `--plan` to print the Docker Compose command without running it:
 
 ```bash
-taito compose start --plan --detach
+taito-go compose start --plan --detach
 ```
 
 ```text
@@ -130,19 +130,19 @@ taito compose start --plan --detach
 cd /home/me/example && docker compose --project-name example -f /home/me/example/compose.yaml up --detach
 ```
 
-Each `taito compose` command maps to one Docker Compose command:
+Each `taito-go compose` command maps to one Docker Compose command:
 
-| Command                          | Docker Compose command                                              |
-| -------------------------------- | ------------------------------------------------------------------- |
-| `taito compose start`            | `up`                                                                |
-| `taito compose start --detach`   | `up --detach`                                                       |
-| `taito compose start --clean`    | `up --force-recreate --build --remove-orphans --renew-anon-volumes` |
-| `taito compose start --build`    | `up --build`                                                        |
-| `taito compose start SERVICE`    | `start SERVICE`                                                     |
-| `taito compose restart`          | `stop`, then `up` (with `--detach` and `--clean` as given)          |
-| `taito compose restart SERVICE`  | `restart SERVICE`                                                   |
-| `taito compose stop [SERVICE]`   | `stop [SERVICE]`                                                    |
-| `taito compose status [SERVICE]` | `ps [SERVICE]`                                                      |
+| Command                             | Docker Compose command                                              |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `taito-go compose start`            | `up`                                                                |
+| `taito-go compose start --detach`   | `up --detach`                                                       |
+| `taito-go compose start --clean`    | `up --force-recreate --build --remove-orphans --renew-anon-volumes` |
+| `taito-go compose start --build`    | `up --build`                                                        |
+| `taito-go compose start SERVICE`    | `start SERVICE`                                                     |
+| `taito-go compose restart`          | `stop`, then `up` (with `--detach` and `--clean` as given)          |
+| `taito-go compose restart SERVICE`  | `restart SERVICE`                                                   |
+| `taito-go compose stop [SERVICE]`   | `stop [SERVICE]`                                                    |
+| `taito-go compose status [SERVICE]` | `ps [SERVICE]`                                                      |
 
 <Aside>
   `--detach` and `--clean` apply to the whole project. With a service they fail
@@ -158,24 +158,24 @@ check. On a server the same check stops the command instead.
 
 A project with a `legacy` section in `taito.yaml` keeps its settings in
 `legacy.variables`, and its Compose file reads them, such as
-`${db_database_name}` and `${taito_env}`. The `taito compose` commands give
+`${db_database_name}` and `${taito_env}`. The `taito-go compose` commands give
 Docker Compose the settings of `local`, with `taito_env`, `dockerfile` and
 your user ID, as Taito CLI 1.x did. See
 [Give Compose its variables](/providers/docker-compose/#give-compose-its-variables)
 for the full list.
 
 Your own `taito-user-config.sh` in the project directory, which 1.x read
-after the project settings, still overrides them for the `taito compose`
+after the project settings, still overrides them for the `taito-go compose`
 commands in `local`. Taito reads its literal assignments, such as
 `db_database_port=6001`, without running the file. A line that expands a
 variable is skipped, and the first line that is not an assignment, such as
 an `if`, ends the reading; Taito names each such line in a warning:
 
 ```text
-taito: /home/me/example/taito-user-config.sh line 4: not an assignment; the lines from here on are not read; Docker Compose gets only literal assignments of this file, NAME=value; move the setting into taito.yaml, or set it in your shell
+taito-go: /home/me/example/taito-user-config.sh line 4: not an assignment; the lines from here on are not read; Docker Compose gets only literal assignments of this file, NAME=value; move the setting into taito.yaml, or set it in your shell
 ```
 
-The other commands, such as `taito database connect`, do not read
+The other commands, such as `taito-go database connect`, do not read
 `taito-user-config.sh`: a database port that you change there reaches Docker
 Compose, but not them. Move your settings to `taito.user.yaml`, which every
 command reads for `local`: typed settings, such as `databases.NAME.port`,
@@ -188,12 +188,12 @@ legacy:
     db_database_port: '6001'
 ```
 
-`taito config validate` reminds you while `taito-user-config.sh` exists. See
+`taito-go config validate` reminds you while `taito-user-config.sh` exists. See
 [Override local for yourself](/guides/configure/user-and-organization-defaults/#override-local-for-yourself).
 
 `~/.taito/taito-config.sh` and the organization settings of 1.x are not
 read; the Go commands read `~/.taito/defaults.yaml` and the organization
-defaults of `taito.yaml` instead. `taito config migrate` writes the project
+defaults of `taito.yaml` instead. `taito-go config migrate` writes the project
 settings as they are after `~/.taito/taito-config.sh`, and leaves out what
 only that file sets.
 
@@ -201,7 +201,7 @@ The commands run in `local`, as the `docker-compose` plugin of Taito CLI 1.x
 did. Without `--env` and with `--env local` they are the same:
 
 ```bash
-taito compose start --detach
+taito-go compose start --detach
 ```
 
 With `--env dev` they fail instead of recreating your local containers with
@@ -216,9 +216,9 @@ release, makes the command that uses it ask for `--env` instead of acting on
 `dev`.
 
 The local secrets of a migrated project stay in the files under `secrets/`
-where Taito CLI 1.x keeps them, and `taito config migrate` maps them to
-`file` stores, so `taito secret read` and the tasks that use them work
-without `--env`. Keep `secrets/` in `.gitignore`: `taito config validate`
+where Taito CLI 1.x keeps them, and `taito-go config migrate` maps them to
+`file` stores, so `taito-go secret read` and the tasks that use them work
+without `--env`. Keep `secrets/` in `.gitignore`: `taito-go config validate`
 warns when Git does not ignore the file of a secret. See
 [Secret stores](/guides/secrets/secret-stores/#keep-secret-files-out-of-git).
 
@@ -231,7 +231,7 @@ Compose file.
 The commands read the base settings with the overrides of
 `environments.local`. Override `compose` there when the local Compose project
 differs from what the base configuration says, such as in a project whose base
-settings are those of `dev`. With this override, `taito compose start` uses
+settings are those of `dev`. With this override, `taito-go compose start` uses
 the project name `example-local`:
 
 ```yaml title="taito.yaml"
@@ -242,21 +242,21 @@ environments:
 ```
 
 A `compose` section under another environment has no effect without
-`compose.host`, and `taito config validate` warns about it:
+`compose.host`, and `taito-go config validate` warns about it:
 
 ```text
-taito: environments.dev.compose has no effect without compose.host: the compose commands and steps run in local, or on the server of an environment with compose.host; set environments.dev.compose.host, or remove the section
+taito-go: environments.dev.compose has no effect without compose.host: the compose commands and steps run in local, or on the server of an environment with compose.host; set environments.dev.compose.host, or remove the section
 ```
 
 ## Troubleshooting
 
 - **`configure compose in …/taito.yaml to use the host Compose commands`**
   Add a `compose` section to `taito.yaml`.
-- **`taito compose start web` does nothing.** `start SERVICE` only starts a
-  container that already exists. Run `taito compose start` once to create the
-  containers, or `taito compose recreate web` to build and create one service.
+- **`taito-go compose start web` does nothing.** `start SERVICE` only starts a
+  container that already exists. Run `taito-go compose start` once to create the
+  containers, or `taito-go compose recreate web` to build and create one service.
 - **A port is already allocated.** Another project or an old container
-  publishes the same port. Find it with `taito compose status` and
+  publishes the same port. Find it with `taito-go compose status` and
   `docker ps`, and stop it.
 - **`the Compose files read variables that are not set, which Compose leaves
 blank`** or Compose's own `The "NAME" variable is not set`. The Compose file
@@ -264,7 +264,7 @@ blank`** or Compose's own `The "NAME" variable is not set`. The Compose file
   when it recreates containers. Set the variable in `.env` or your shell, or
   give it a default in the Compose file, such as `${NAME:-value}`.
 - **The wrong containers start.** Check the resolved Compose project with
-  `taito config explain`.
+  `taito-go config explain`.
 - **`compose commands run in local, or in an environment with compose.host`**
   You passed `--env` of an environment without a server. Leave it out; see
   [the knowledge base](/kb/compose-needs-a-host/).
@@ -280,5 +280,5 @@ runs.
   remove containers and volumes.
 - [Docker Compose](/providers/docker-compose/): everything Taito does with
   Compose.
-- [`taito compose` commands](/reference/cli/compose/) and
+- [`taito-go compose` commands](/reference/cli/compose/) and
   [`compose` settings](/reference/config/compose/): the reference.

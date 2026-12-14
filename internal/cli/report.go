@@ -34,7 +34,7 @@ func (r report) flush() error {
 
 // notePrefix starts the messages of taito itself on stderr, which tells
 // them from the output of the tools that it runs.
-const notePrefix = "taito:"
+const notePrefix = rootName + ":"
 
 // writeNote prints a message of taito itself: an error (ui.Bad) or a note
 // that the command goes on after (ui.Warn).

@@ -7,16 +7,16 @@ import { FileTree, Steps } from '@astrojs/starlight/components';
 
 So far the project runs only on your computer. In this chapter you add a
 `dev` environment on Kubernetes, build the API image, and deploy it with one
-command: `taito deploy --env dev app`.
+command: `taito-go deploy --env dev app`.
 
 ## What you learn
 
 - Add a `dev` environment to `taito.yaml` with environment overrides.
-- Build the server image with `taito image bake`.
+- Build the server image with `taito-go image bake`.
 - Deploy with a Helm release and a deployment workflow through
-  `taito deploy`.
-- Inspect the deployment with `taito kubernetes` and roll it back with
-  `taito helm rollback`.
+  `taito-go deploy`.
+- Inspect the deployment with `taito-go kubernetes` and roll it back with
+  `taito-go helm rollback`.
 
 ## Before you start
 
@@ -35,7 +35,7 @@ only what differs in that environment, and `--env NAME` selects it.
 
 Environments must be declared: `--env dev` fails until `taito.yaml` has a
 `dev` entry. A command without `--env` runs in `local` and never reaches a
-cluster, so `taito deploy`, `taito helm` and `taito kubernetes` fail without
+cluster, so `taito-go deploy`, `taito-go helm` and `taito-go kubernetes` fail without
 `--env` and ask for one, even though this cluster runs on your computer. See
 [Environments and overrides](/concepts/environments/).
 
@@ -162,18 +162,18 @@ The project has three new entries:
          web: null
          api:
            url: http://localhost:9081
-           description: The API in dev, through taito kubernetes forward
+           description: The API in dev, through taito-go kubernetes forward
    ```
 
 2. Check the result of the merge, and the tools:
 
    ```bash
-   taito config validate
-   taito config explain --env dev
-   taito doctor --env dev
+   taito-go config validate
+   taito-go config explain --env dev
+   taito-go doctor --env dev
    ```
 
-   `taito config explain --env dev` shows
+   `taito-go config explain --env dev` shows
    `Kubernetes kind-notebook (notebook-dev)`, the Helm release
    `server → notebook-server (helm/notebook)` and the deployment `app`, but
    no Compose project. Without `--env`, the same command also shows the
@@ -188,7 +188,7 @@ Here is what each part does:
   charts set.
 - **`deployments.helm.server`** is the release, and `imageTagValue` tells
   Taito to pass `--image-tag` to the chart as `image.tag`.
-- **The workflow `app`** is what `taito deploy --env dev app` runs.
+- **The workflow `app`** is what `taito-go deploy --env dev app` runs.
 - **In `dev`**, `compose: null` turns the local Compose project off, and the
   links point to the dev API. `null` removes a setting.
 
@@ -203,7 +203,7 @@ the cluster of `prod`.
 1. Build the image with a version tag:
 
    ```bash
-   TAG=1.0.0 taito image bake server
+   TAG=1.0.0 taito-go image bake server
    ```
 
 2. Load the image into the cluster. kind nodes cannot pull from your local
@@ -219,8 +219,8 @@ the cluster of `prod`.
 3. Preview the deployment, then deploy:
 
    ```bash
-   taito deploy --env dev --image-tag 1.0.0 --plan app
-   taito deploy --env dev --image-tag 1.0.0 app
+   taito-go deploy --env dev --image-tag 1.0.0 --plan app
+   taito-go deploy --env dev --image-tag 1.0.0 app
    ```
 
    The plan shows the Helm command with `--set-string image.tag=1.0.0`. With
@@ -229,8 +229,8 @@ the cluster of `prod`.
 4. Look at the result:
 
    ```bash
-   taito kubernetes status --env dev
-   taito kubernetes logs --env dev server
+   taito-go kubernetes status --env dev
+   taito-go kubernetes logs --env dev server
    ```
 
    The status lists the `notebook-server` deployment and its pod as ready.
@@ -238,14 +238,14 @@ the cluster of `prod`.
 5. Forward a local port to the server:
 
    ```bash
-   taito kubernetes forward --env dev server 9081:8080
+   taito-go kubernetes forward --env dev server 9081:8080
    ```
 
 6. Call the server from another terminal:
 
    ```bash
    curl http://localhost:9081/
-   taito links --env dev
+   taito-go links --env dev
    ```
 
    ```text
@@ -289,7 +289,7 @@ an [infrastructure zone](/tutorial/11-zones/) provides.
 
    ```bash
    REGISTRY=europe-north1-docker.pkg.dev/acme-dev/notebook TAG=1.0.0 \
-     taito image bake --env dev server
+     taito-go image bake --env dev server
    ```
 
 </Steps>
@@ -304,9 +304,9 @@ an [infrastructure zone](/tutorial/11-zones/) provides.
 2. Build the image as `1.0.1`, load or push it as above, and deploy it:
 
    ```bash
-   TAG=1.0.1 taito image bake server
+   TAG=1.0.1 taito-go image bake server
    kind load docker-image notebook/server:1.0.1 --name notebook
-   taito deploy --env dev --image-tag 1.0.1 app
+   taito-go deploy --env dev --image-tag 1.0.1 app
    ```
 
    `curl http://localhost:9081/` now answers:
@@ -320,23 +320,23 @@ an [infrastructure zone](/tutorial/11-zones/) provides.
 3. List the revisions of the release:
 
    ```bash
-   taito helm history --env dev server
+   taito-go helm history --env dev server
    ```
 
 4. Roll back to the first revision:
 
    ```bash
-   taito helm rollback --env dev server 1
+   taito-go helm rollback --env dev server 1
    ```
 
    The server answers `{"message":"Hello"}` again, and
-   `taito helm history --env dev server` now lists three revisions.
+   `taito-go helm history --env dev server` now lists three revisions.
 
 </Steps>
 
 Rolling back with Helm returns to the previous release, image tag included.
 You could also deploy the old tag again with
-`taito deploy --env dev --image-tag 1.0.0 app`.
+`taito-go deploy --env dev --image-tag 1.0.0 app`.
 
 ## Deploy from CI/CD
 
@@ -344,9 +344,9 @@ On a team, a pipeline runs the same commands on every push to the branch of
 the environment, with the commit as the image tag:
 
 ```sh title="CI pipeline"
-TAG="$COMMIT_SHA" taito image bake --env dev server
-taito deploy --env dev --image-tag "$COMMIT_SHA" app
-taito kubernetes wait --env dev server 5m
+TAG="$COMMIT_SHA" taito-go image bake --env dev server
+taito-go deploy --env dev --image-tag "$COMMIT_SHA" app
+taito-go kubernetes wait --env dev server 5m
 ```
 
 A local kind cluster is not reachable from CI, so use a cloud cluster for
@@ -358,17 +358,17 @@ workflow, including signing in to the cloud provider.
 The API server now runs in the `dev` namespace of a Kubernetes cluster, and
 one command deploys any version of it. Try these before you move on.
 
-1. Run `taito deploy --env dev --image-tag 1.0.1 --plan app` and then the
+1. Run `taito-go deploy --env dev --image-tag 1.0.1 --plan app` and then the
    same command with `--dry-run` instead of `--plan`. `--plan` only prints the
    Helm command; `--dry-run` runs Helm in dry-run mode, which renders the
    manifests without changing the release. Find the image tag in the rendered
    `Deployment`.
-2. Scale the server to two pods with `taito kubernetes scale --env dev server 2`,
-   and run `taito kubernetes logs --env dev server 1` to follow the second
+2. Scale the server to two pods with `taito-go kubernetes scale --env dev server 2`,
+   and run `taito-go kubernetes logs --env dev server 1` to follow the second
    pod. With Helm 4, the next deployment then fails on `replicas` unless the
    release has `forceConflicts: true`; see
    [Deploy after scaling by hand](/guides/deploy/helm/#deploy-after-scaling-by-hand).
-3. Open a shell in the pod with `taito kubernetes shell --env dev server`, and
+3. Open a shell in the pod with `taito-go kubernetes shell --env dev server`, and
    run `wget -qO- localhost:8080/healthz`.
 4. Add a second Helm release for the web app (another `helm create` chart
    with the `nginx` image) and add it to the `app` workflow.
@@ -382,7 +382,7 @@ one command deploys any version of it. Try these before you move on.
 - [Helm releases](/guides/deploy/helm/) and
   [Kubernetes operations](/guides/deploy/kubernetes/): more on deploying and
   inspecting.
-- [`taito deploy`](/reference/cli/deploy/),
-  [`taito kubernetes`](/reference/cli/kubernetes/),
-  [`taito image`](/reference/cli/image/) and
+- [`taito-go deploy`](/reference/cli/deploy/),
+  [`taito-go kubernetes`](/reference/cli/kubernetes/),
+  [`taito-go image`](/reference/cli/image/) and
   [`deployments`](/reference/config/deployments/): the reference.

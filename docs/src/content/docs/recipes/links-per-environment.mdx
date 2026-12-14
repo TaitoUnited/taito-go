@@ -1,10 +1,10 @@
 ---
 title: Set links per environment
-description: Open the right URL of the application, admin page or logs for each environment with taito open --env.
+description: Open the right URL of the application, admin page or logs for each environment with taito-go open --env.
 ---
 
 Use this when the same page has a different address in each environment.
-You want `taito open --env dev app` and `taito open --env prod app` to open
+You want `taito-go open --env dev app` and `taito-go open --env prod app` to open
 the right one, and links that are the same everywhere to be written once.
 
 Put the links in the base settings, and override only the URLs that differ:
@@ -39,8 +39,8 @@ environments:
 ```
 
 ```sh
-taito links --env dev
-taito open --env dev app
+taito-go links --env dev
+taito-go open --env dev app
 ```
 
 An environment override merges key by key, so `dev` changes the `url` of

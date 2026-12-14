@@ -16,7 +16,7 @@ it`. The examples on this page use `dev`.
 
 ## Before you start
 
-- You know how the database commands and `taito database proxy` work
+- You know how the database commands and `taito-go database proxy` work
   together; see [Connect and proxy](/guides/databases/connect/).
 - For Cloud SQL, you are signed in with
   `gcloud auth application-default login`, or you have a service account key.
@@ -54,7 +54,7 @@ it`. The examples on this page use `dev`.
 2. Check the proxy command:
 
    ```bash
-   taito database proxy --env dev --plan app
+   taito-go database proxy --env dev --plan app
    ```
 
    The proxy listens on the loopback address only:
@@ -67,7 +67,7 @@ it`. The examples on this page use `dev`.
    client:
 
    ```bash
-   taito database connect --env dev app
+   taito-go database connect --env dev app
    ```
 
    It prints `Starting the proxy of database "app" on 127.0.0.1:5433.` and
@@ -76,7 +76,7 @@ it`. The examples on this page use `dev`.
 </Steps>
 
 To keep the proxy open for GUI tools and other clients, run
-`taito database proxy --env dev app` instead. It prints the log of the proxy, including
+`taito-go database proxy --env dev app` instead. It prints the log of the proxy, including
 `ready for new connections`.
 
 ## Choose a proxy provider
@@ -199,7 +199,7 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
   <TabItem label="Local">
     `local` marks a database that your computer already publishes on a local
     port, such as one that Docker Compose publishes. The database commands
-    connect to `127.0.0.1` and that port. `taito database proxy` only prints
+    connect to `127.0.0.1` and that port. `taito-go database proxy` only prints
     the connection details, and runs a command after `--` directly.
 
     ```yaml title="taito.yaml"
@@ -260,7 +260,7 @@ Host bastion-dev
 The commands then work as with any other proxy:
 
 ```bash
-taito database connect --env dev app
+taito-go database connect --env dev app
 ```
 
 Taito has no proxy of its own for AWS Systems Manager Session Manager, Azure
@@ -366,5 +366,5 @@ database behind it usually needs no client TLS settings.
   that a Kubernetes proxy uses.
 - [Linux hosts over SSH](/providers/linux-ssh/): run the project on a server
   whose database an SSH tunnel reaches.
-- [`taito database` commands](/reference/cli/database/) and
+- [`taito-go database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

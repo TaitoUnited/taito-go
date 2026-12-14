@@ -1,6 +1,6 @@
 ---
 title: Project tasks
-description: Add your own commands to taito.yaml as tasks, and run them with taito task run.
+description: Add your own commands to taito.yaml as tasks, and run them with taito-go task run.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
@@ -35,7 +35,7 @@ Your project has a `taito.yaml`. See
 2. Run the task. Arguments after the task name are appended to its command:
 
    ```sh
-   taito task run greet World
+   taito-go task run greet World
    ```
 
    ```text
@@ -48,15 +48,15 @@ Your project has a `taito.yaml`. See
 
 <Aside type="caution">
   Put Taito options such as `--env`, `--plan` and `--output` before the task
-  name. Everything after the name is passed to the task: `taito task run greet
-  World --env dev` prints `Hello, World`, `Hello, --env` and `Hello, dev`, with
-  a warning.
+  name. Everything after the name is passed to the task: `taito-go task run
+  greet World --env dev` prints `Hello, World`, `Hello, --env` and `Hello, dev`,
+  with a warning.
 </Aside>
 
 ## List the tasks
 
 ```sh
-taito task list
+taito-go task list
 ```
 
 You see each task and its description, separated by a tab. Plugin tasks are
@@ -75,7 +75,7 @@ With `--output json` you get a JSON list instead.
 Add `--plan` to print the command line of a task without running it:
 
 ```sh
-taito task run --plan greet World
+taito-go task run --plan greet World
 ```
 
 ```text
@@ -93,7 +93,7 @@ command line with its directory.
 | Field              | Meaning                                                                                                |
 | ------------------ | ------------------------------------------------------------------------------------------------------ |
 | `command`          | The executable and its arguments, as a list. Required.                                                 |
-| `description`      | Shown by `taito task list`.                                                                            |
+| `description`      | Shown by `taito-go task list`.                                                                         |
 | `workingDirectory` | A project-relative directory to run in. Defaults to the project root.                                  |
 | `image`            | Run with `docker run` in this image instead of on the host, with the project mounted at `/project`.    |
 | `secretEnv`        | Environment variables that must be set when the task runs; their values are passed on to it.           |
@@ -125,7 +125,7 @@ environments:
 ```
 
 ```sh
-taito task run --env dev greet World
+taito-go task run --env dev greet World
 ```
 
 ## The selected environment
@@ -143,11 +143,11 @@ variable in arguments:
 tasks:
   migrate:
     description: Deploy the database migrations of the selected environment
-    command: [sh, -c, 'taito database migrate deploy --env "$TAITO_ENV" app']
+    command: [sh, -c, 'taito-go database migrate deploy --env "$TAITO_ENV" app']
 ```
 
 ```sh
-taito task run --env dev migrate
+taito-go task run --env dev migrate
 ```
 
 ## Give a task a secret
@@ -171,7 +171,7 @@ tasks:
       REGISTRY_TOKEN: registry-token
 ```
 
-`taito task run --env dev --plan check-registry-token` shows the bindings
+`taito-go task run --env dev --plan check-registry-token` shows the bindings
 without reading any values:
 
 ```text
@@ -192,7 +192,7 @@ CI/CD pipeline. It requires that the caller sets the variable, and the task
 fails before it starts when the variable is missing:
 
 ```text
-taito: task "check-token" requires environment variable API_TOKEN
+taito-go: task "check-token" requires environment variable API_TOKEN
 ```
 
 ## Run a task in a container
@@ -208,7 +208,7 @@ tasks:
     command: [npm, run, coverage]
 ```
 
-`taito task run --plan report` shows the `docker run` command line.
+`taito-go task run --plan report` shows the `docker run` command line.
 
 ## Use tasks from a plugin
 
@@ -236,7 +236,7 @@ A plugin limited to some `environments` offers its tasks only there. See
 [Plugin settings and environments](/extend/plugin-settings/).
 
 To see where each task comes from (the project, an environment override or a
-plugin), run `taito config explain`.
+plugin), run `taito-go config explain`.
 
 ## Coming from Taito CLI 1.x scripts
 
@@ -259,11 +259,11 @@ migration.
 
 ## Troubleshooting
 
-- **`--plan is passed on to the command, not used by taito; put it before NAME`**
+- **`--plan is passed on to the command, not used by taito-go; put it before NAME`**
   Run the corrected command that the error shows, with `--env` or `--plan`
   before the task name. To pass the option on to the task, put `--` before
   NAME.
-- **`… is passed on to the command; put it before NAME to use it as a taito option`**
+- **`… is passed on to the command; put it before NAME to use it as a taito-go option`**
   A warning: the task got `--output`, or `--env` with a value that is not an
   environment. Move it before the task name to use it as a Taito option.
 - **`task "NAME" requires environment variable VARIABLE`** Set the variable
@@ -281,5 +281,5 @@ migration.
 - [Writing a plugin](/extend/plugins/): share tasks between projects.
 - [examples/go-tasks](https://github.com/TaitoUnited/taito-go/tree/main/examples/go-tasks):
   a project with tasks to copy from.
-- [`taito task` commands](/reference/cli/task/) and
+- [`taito-go task` commands](/reference/cli/task/) and
   [`tasks` settings](/reference/config/tasks/): the reference.

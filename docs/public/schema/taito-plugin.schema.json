@@ -270,10 +270,10 @@
     },
     "Task": {
       "additionalProperties": false,
-      "description": "Task is a project command that `taito task run` runs.",
+      "description": "Task is a project command that `taito-go task run` runs.",
       "properties": {
         "command": {
-          "description": "The executable and its arguments, as a list. Arguments given to `taito task run` are appended.",
+          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended.",
           "items": {
             "type": "string"
           },
@@ -281,7 +281,7 @@
           "type": "array"
         },
         "description": {
-          "description": "Shown by `taito task list`.",
+          "description": "Shown by `taito-go task list`.",
           "type": "string"
         },
         "image": {
@@ -303,7 +303,7 @@
             "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name)\\}",
             "type": "string"
           },
-          "description": "Maps environment variables of the task to names of secrets, whose values taito reads from their store when the task runs.",
+          "description": "Maps environment variables of the task to names of secrets, whose values Taito reads from their store when the task runs.",
           "propertyNames": {
             "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
           },
@@ -329,7 +329,7 @@
       "additionalProperties": {
         "$ref": "#/$defs/Command"
       },
-      "description": "Adds new commands, by command name such as `vault login`, which runs as `taito vault login`. Built-in commands win: a command whose first word is a built-in or short command is an error. In Taito CLI 1.x commands it runs with the address, as `taito vault login:dev`.",
+      "description": "Adds new commands, by command name such as `vault login`, which runs as `taito-go vault login`. Built-in commands win: a command whose first word is a built-in or short command is an error. In Taito CLI 1.x commands it runs with the address, as `taito-go vault login:dev`.",
       "propertyNames": {
         "pattern": "^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$"
       },

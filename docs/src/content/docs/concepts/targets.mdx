@@ -7,10 +7,10 @@ import Figure from '@components/Figure.astro';
 import Targets from '@components/diagrams/Targets.astro';
 
 A target is the name of the thing a command acts on, such as `app` in
-`taito database connect app`. Targets are the keys of the sections of
+`taito-go database connect app`. Targets are the keys of the sections of
 `taito.yaml`.
 
-Names decouple commands from provider details. `taito kubernetes logs --env dev web`
+Names decouple commands from provider details. `taito-go kubernetes logs --env dev web`
 works whatever label selector, container or controller the workload has. When
 an environment changes those details, the target name stays the same.
 
@@ -23,7 +23,7 @@ names to settings. The names are the targets:
 version: 1
 
 databases:
-  app: # taito database connect app
+  app: # taito-go database connect app
     dialect: postgres
     host: 127.0.0.1
     name: shop
@@ -32,17 +32,17 @@ kubernetes:
   context: acme-dev
   namespace: shop-dev
   targets:
-    web: # taito kubernetes logs --env dev web
+    web: # taito-go kubernetes logs --env dev web
       selector: app=web
       controller: deployment/shop-web
 
 images:
-  web: # taito image bake web
+  web: # taito-go image bake web
     bakeFile: docker-bake.hcl
     bakeTarget: web
 ```
 
-`taito database connect app` works the same way whether the database is
+`taito-go database connect app` works the same way whether the database is
 local, behind a Cloud SQL proxy, in a Kubernetes pod or on a server that an
 SSH tunnel reaches; only a remote one
 needs `--env`.
@@ -62,28 +62,28 @@ workload and an image.
 
 ## Targets by command group
 
-| Command group            | Target                                 | Section                                      | Without a target                                    |
-| ------------------------ | -------------------------------------- | -------------------------------------------- | --------------------------------------------------- |
-| `taito database`         | A database                             | `databases`                                  | Required                                            |
-| `taito database migrate` | A database with migrations             | `databases.*.migrationsDirectory`            | Required                                            |
-| `taito database proxy`   | A database, through its proxy if any   | `databases`, `databases.*.proxy`             | Required                                            |
-| `taito compose`          | A Compose service, or an alias for one | `compose.targets`, or the service name as is | `start`, `stop`, `restart`, `status`: every service |
-| `taito kubernetes`       | A workload, selected by labels         | `kubernetes.targets`                         | `status` takes no target                            |
-| `taito cloud-run`        | A Cloud Run service                    | `cloudRun.targets`                           | `status`, `restart`: all                            |
-| `taito image`            | An image                               | `images`                                     | Required                                            |
-| `taito helm`             | A Helm release                         | `deployments.helm`                           | Required                                            |
-| `taito terraform module` | A Terraform module                     | `deployments.terraform`                      | Required                                            |
-| `taito deploy`           | A workflow                             | `deployments.workflows`                      | Required                                            |
-| `taito environment`      | None: the action picks a workflow      | `deployments.lifecycle`                      | Not applicable                                      |
-| `taito secret`           | A secret                               | `secrets`                                    | Required                                            |
-| `taito task run`         | A task                                 | `tasks`, and `PLUGIN.TASK` for plugin tasks  | Required                                            |
-| `taito open`             | A link                                 | `links`                                      | Required                                            |
+| Command group               | Target                                 | Section                                      | Without a target                                    |
+| --------------------------- | -------------------------------------- | -------------------------------------------- | --------------------------------------------------- |
+| `taito-go database`         | A database                             | `databases`                                  | Required                                            |
+| `taito-go database migrate` | A database with migrations             | `databases.*.migrationsDirectory`            | Required                                            |
+| `taito-go database proxy`   | A database, through its proxy if any   | `databases`, `databases.*.proxy`             | Required                                            |
+| `taito-go compose`          | A Compose service, or an alias for one | `compose.targets`, or the service name as is | `start`, `stop`, `restart`, `status`: every service |
+| `taito-go kubernetes`       | A workload, selected by labels         | `kubernetes.targets`                         | `status` takes no target                            |
+| `taito-go cloud-run`        | A Cloud Run service                    | `cloudRun.targets`                           | `status`, `restart`: all                            |
+| `taito-go image`            | An image                               | `images`                                     | Required                                            |
+| `taito-go helm`             | A Helm release                         | `deployments.helm`                           | Required                                            |
+| `taito-go terraform module` | A Terraform module                     | `deployments.terraform`                      | Required                                            |
+| `taito-go deploy`           | A workflow                             | `deployments.workflows`                      | Required                                            |
+| `taito-go environment`      | None: the action picks a workflow      | `deployments.lifecycle`                      | Not applicable                                      |
+| `taito-go secret`           | A secret                               | `secrets`                                    | Required                                            |
+| `taito-go task run`         | A task                                 | `tasks`, and `PLUGIN.TASK` for plugin tasks  | Required                                            |
+| `taito-go open`             | A link                                 | `links`                                      | Required                                            |
 
 A target that is not configured is an error, for example:
 
 ```text
-taito: configure database target "main" in /home/me/shop/taito.yaml
-taito: kubernetes target "api" is not configured
+taito-go: configure database target "main" in /home/me/shop/taito.yaml
+taito-go: kubernetes target "api" is not configured
 ```
 
 ## Targets with several instances
@@ -93,8 +93,8 @@ replicas. Commands that act on one pod or container take an optional index,
 counted from zero, and use the first one by default:
 
 ```bash
-taito kubernetes exec --env dev web 1 ls -la /app    # the second pod
-taito compose exec --index 1 server env               # the second replica
+taito-go kubernetes exec --env dev web 1 ls -la /app    # the second pod
+taito-go compose exec --index 1 server env               # the second replica
 ```
 
 ## List the targets of an environment
@@ -103,7 +103,7 @@ You add targets in the sections of `taito.yaml`. To see the effective targets
 of an environment, run:
 
 ```bash
-taito config explain --env NAME
+taito-go config explain --env NAME
 ```
 
 Shell completion also offers the targets of each command.

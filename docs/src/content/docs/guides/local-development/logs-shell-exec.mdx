@@ -1,6 +1,6 @@
 ---
 title: Logs, shell and exec
-description: Follow the logs, open a shell or run a command in a local container with taito compose.
+description: Follow the logs, open a shell or run a command in a local container with taito-go compose.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -14,14 +14,14 @@ running container, or run one in a new container.
 - Your project has a `compose` section in `taito.yaml`. See
   [Start, stop and restart](/guides/local-development/start-and-stop/).
 - For `logs`, `shell` and `exec`, the containers are running
-  (`taito compose start`). `run` starts a new container and does not need one.
+  (`taito-go compose start`). `run` starts a new container and does not need one.
 
 ## Follow the logs
 
 Follow the logs of a service:
 
 ```bash
-taito compose logs web
+taito-go compose logs web
 ```
 
 You see the last 400 lines, and new lines as they arrive, until you press
@@ -32,14 +32,14 @@ Ctrl-C.
 Open a shell in the running container of a service:
 
 ```bash
-taito compose shell web
+taito-go compose shell web
 ```
 
 The shell is always `/bin/sh`. Type `exit` to leave it. For another shell, use
 `exec`:
 
 ```bash
-taito compose exec web bash
+taito-go compose exec web bash
 ```
 
 ## Run a command in a running container
@@ -47,7 +47,7 @@ taito compose exec web bash
 Everything after the service name is the command and its arguments:
 
 ```bash
-taito compose exec web npm test
+taito-go compose exec web npm test
 ```
 
 ## Run a command in a new container
@@ -56,7 +56,7 @@ When the service is not running, run a migration or a one-off script in a
 new, temporary container instead:
 
 ```bash
-taito compose run web npm run migrate
+taito-go compose run web npm run migrate
 ```
 
 `run` starts only the service itself, without the services it depends on, and
@@ -72,8 +72,8 @@ When a service runs several replicas, choose one with `--index`. Indexes
 start at zero, so `--index 1` is the second replica:
 
 ```bash
-taito compose exec --index 1 web env
-taito compose logs --index 1 web
+taito-go compose exec --index 1 web env
+taito-go compose logs --index 1 web
 ```
 
 <Aside>
@@ -86,12 +86,12 @@ taito compose logs --index 1 web
 Add `--plan` to see the Docker Compose command without running it. Each
 command maps to one Docker Compose command:
 
-| Command                          | Container                          | Docker Compose command                             |
-| -------------------------------- | ---------------------------------- | -------------------------------------------------- |
-| `taito compose logs SERVICE`     | Running                            | `logs --follow --tail 400 --index N SERVICE`       |
-| `taito compose shell SERVICE`    | Running                            | `exec --index N SERVICE /bin/sh`                   |
-| `taito compose exec SERVICE CMD` | Running                            | `exec --index N SERVICE CMD`                       |
-| `taito compose run SERVICE CMD`  | New, removed when the command ends | `run --no-deps --rm --entrypoint CMD SERVICE ARGS` |
+| Command                             | Container                          | Docker Compose command                             |
+| ----------------------------------- | ---------------------------------- | -------------------------------------------------- |
+| `taito-go compose logs SERVICE`     | Running                            | `logs --follow --tail 400 --index N SERVICE`       |
+| `taito-go compose shell SERVICE`    | Running                            | `exec --index N SERVICE /bin/sh`                   |
+| `taito-go compose exec SERVICE CMD` | Running                            | `exec --index N SERVICE CMD`                       |
+| `taito-go compose run SERVICE CMD`  | New, removed when the command ends | `run --no-deps --rm --entrypoint CMD SERVICE ARGS` |
 
 - `exec`, `shell` and `run` add `-T` (no pseudo-terminal) when the output is
   not a terminal, for example when you pipe the output to another command.
@@ -105,9 +105,9 @@ environment. For containers in remote environments, use the commands of the
 runtime:
 
 ```bash
-taito kubernetes logs --env dev web
-taito kubernetes shell --env dev web
-taito cloud-run logs --env dev web
+taito-go kubernetes logs --env dev web
+taito-go kubernetes shell --env dev web
+taito-go cloud-run logs --env dev web
 ```
 
 See [Kubernetes operations](/guides/deploy/kubernetes/) and
@@ -116,23 +116,23 @@ See [Kubernetes operations](/guides/deploy/kubernetes/) and
 ## Troubleshooting
 
 - **Docker Compose reports that the service is not running.** Start the
-  project with `taito compose start`, or use `taito compose run` instead of
+  project with `taito-go compose start`, or use `taito-go compose run` instead of
   `exec`.
 - **`/bin/sh` is not found.** The image has no shell, for example a
-  distroless image. Run a command that the image has with `taito compose exec`
-  or `taito compose run`.
+  distroless image. Run a command that the image has with `taito-go compose exec`
+  or `taito-go compose run`.
 - **Options go to the wrong command.** Options after the service name belong
-  to the command in the container. Write `taito compose exec --index 1 web ls`,
-  not `taito compose exec web --index 1 ls`.
+  to the command in the container. Write `taito-go compose exec --index 1 web ls`,
+  not `taito-go compose exec web --index 1 ls`.
 - **The output has no colors or the prompt is missing.** The output is not a
   terminal, so Taito passed `-T`. Run the command directly in a terminal.
-- **`--plan is passed on to the command, not used by taito`** `--plan`, or
+- **`--plan is passed on to the command, not used by taito-go`** `--plan`, or
   `--env` with an environment of `taito.yaml`, came after the service name of
   `exec` or `run`. Taito refuses the command with exit status 2 and prints the
   corrected command line; nothing runs. Put the option before the service
-  name, as in `taito compose exec --plan web env`, or put `--` before the
+  name, as in `taito-go compose exec --plan web env`, or put `--` before the
   service name to pass it on to the command unchanged.
-- **`taito: --env is passed on to the command`** This is a warning, not an
+- **`taito-go: --env is passed on to the command`** This is a warning, not an
   error. `--env NAME=VALUE` (or `--output`) after the service name goes to the
   command in the container, which is usually what you want.
 
@@ -144,5 +144,5 @@ See [Kubernetes operations](/guides/deploy/kubernetes/) and
   rebuild a container that is out of date.
 - [Kubernetes operations](/guides/deploy/kubernetes/): logs and shells in
   remote environments.
-- [`taito compose` commands](/reference/cli/compose/) and
+- [`taito-go compose` commands](/reference/cli/compose/) and
   [`compose` settings](/reference/config/compose/): the reference.

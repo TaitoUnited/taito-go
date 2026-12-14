@@ -32,7 +32,7 @@ func TestFileSecretStore(t *testing.T) {
 
 	// A missing file says how to store a value.
 	if _, err := providers.ReadSecret(ctx, config, "token"); err == nil ||
-		!strings.Contains(err.Error(), "secrets/local/demo-local-token.secret") || !strings.Contains(err.Error(), "taito secret write --create token") {
+		!strings.Contains(err.Error(), "secrets/local/demo-local-token.secret") || !strings.Contains(err.Error(), "taito-go secret write --create token") {
 		t.Fatalf("missing file: %v", err)
 	}
 

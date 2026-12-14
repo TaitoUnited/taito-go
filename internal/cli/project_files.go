@@ -21,8 +21,8 @@ func (app *App) readmeCommand() *cobra.Command {
 		long: "Readme prints the README.md of the project: the one in the nearest directory, from the working\n" +
 			"directory up, that has a taito.yaml or taito-config.sh.",
 		example: examples(
-			"taito readme",
-			"taito readme | less",
+			rootName+" readme",
+			rootName+" readme | less",
 		),
 		run: func(*cobra.Command, []string) error {
 			directory, err := app.workDir()
@@ -58,9 +58,9 @@ func (app *App) versionCommand() *cobra.Command {
 			"With --output json it prints an object with 'version' and, when known, the 'revision' that the\n" +
 			"binary was built from.",
 		example: examples(
-			"taito version",
-			"taito version --output json",
-			"taito version --notes",
+			rootName+" version",
+			rootName+" version --output json",
+			rootName+" version --notes",
 		),
 		flags: func(flags *pflag.FlagSet) {
 			flags.BoolVar(&notes, "notes", false, "show the release changelog")

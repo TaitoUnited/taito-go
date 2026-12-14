@@ -46,8 +46,8 @@ isolated=(env -i "HOME=${sandbox}/home" "PATH=${sandbox}/bin:/usr/bin:/bin"
 
 # The GitHub Action splits its args input into words without a shell.
 mkdir "${sandbox}/action-bin"
-printf '%s\n' '#!/bin/sh' 'printf "<%s>\n" "$@"' > "${sandbox}/action-bin/taito"
-chmod +x "${sandbox}/action-bin/taito"
+printf '%s\n' '#!/bin/sh' 'printf "<%s>\n" "$@"' > "${sandbox}/action-bin/taito-go"
+chmod +x "${sandbox}/action-bin/taito-go"
 action_args() {
   env -i PATH=/usr/bin:/bin TAITO_BIN_DIR="${sandbox}/action-bin" FILE='dumps/a b.sql' EMPTY= \
     INPUT_ARGS="$1" bash "${repo}/action/run" > "${sandbox}/action-args" 2> "${sandbox}/action-error"
@@ -498,7 +498,8 @@ cat > modern/modern/status-step <<'PLUGIN'
 echo "modern step"
 echo '{"type":"value","name":"seen","value":"yes"}' >> "${TAITO_OUTPUT}"
 printf 'generated\n' | taito ext secret set api.key
-taito ext database env
+# taito-go reaches the same helpers in the container of the runtime.
+taito-go ext database env
 taito ext run-on-host printf 'host:<%s>\n' 'a b'
 PLUGIN
 cat > modern/modern/after <<'PLUGIN'
@@ -508,8 +509,10 @@ echo "modern after"
 printf 'secret:<%s>\n' "$(taito ext secret get api.key)"
 PLUGIN
 chmod +x modern/modern/hello modern/modern/status-step modern/modern/after
-printf '#!/bin/sh\nexec "%s" "$@"\n' "${repo}/legacy/src/taito" > "${sandbox}/bin/taito"
-chmod +x "${sandbox}/bin/taito"
+for command in taito taito-go; do
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "${repo}/legacy/src/${command}" > "${sandbox}/bin/${command}"
+  chmod +x "${sandbox}/bin/${command}"
+done
 cp taito-config.sh taito-config.sh.saved
 printf '%s\n' 'taito_plugins="runtime:dev modern"' 'taito_namespace=modern-dev' 'taito_secrets="api.key:manual"' \
   'taito_databases="db"' 'db_db_type=pg' 'db_db_name=modern' 'db_db_host=127.0.0.1' 'db_db_port=5432' >> taito-config.sh

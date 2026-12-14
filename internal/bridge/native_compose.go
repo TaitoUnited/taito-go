@@ -300,7 +300,7 @@ func (step nativeStep) composeRestart() error {
 
 func (step nativeStep) composeStop() error {
 	if step.hasArg("--down") {
-		step.println("ERROR: 'taito stop --down' is deprecated. Run 'taito down' instead.")
+		step.println("ERROR: '" + commandName() + " stop --down' is deprecated. Run '" + commandName() + " down' instead.")
 		return ExitStatus(1)
 	}
 
@@ -456,7 +456,7 @@ func (step nativeStep) printEnvRestartTip() error {
 // printRestartTip tells how to restart the containers for new secrets.
 func (step nativeStep) printRestartTip() error {
 	step.println("", "You may need to restart at least some of the containers to deploy the",
-		"new secrets. For example:", "", "$ taito restart:server", "$ taito restart", "")
+		"new secrets. For example:", "", "$ "+commandName()+" restart:server", "$ "+commandName()+" restart", "")
 
 	return nil
 }

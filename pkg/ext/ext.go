@@ -14,7 +14,7 @@
 // not come from the terminal on to the step, and the terminal delivers
 // Ctrl-C to it directly; Run turns each of them into the cancellation of
 // the step's context. Steps written in other languages follow the same
-// protocol, and can use the helper commands of 'taito ext' for prompts and
+// protocol, and can use the helper commands of 'taito-go ext' for prompts and
 // output.
 //
 // # Secret store providers
@@ -306,7 +306,7 @@ func ReadContext() (*Invocation, error) {
 	path := os.Getenv(ContextVariable)
 
 	if path == "" {
-		return nil, errors.New(ContextVariable + " is not set; run the step from taito")
+		return nil, errors.New(ContextVariable + " is not set; run the step from Taito")
 	}
 
 	return LoadContext(path)
@@ -351,7 +351,7 @@ func OpenOutput() (*Writer, error) {
 	path := os.Getenv(OutputVariable)
 
 	if path == "" {
-		return nil, errors.New(OutputVariable + " is not set; run the step from taito")
+		return nil, errors.New(OutputVariable + " is not set; run the step from Taito")
 	}
 
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)

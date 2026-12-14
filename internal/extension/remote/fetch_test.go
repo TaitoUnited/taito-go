@@ -517,7 +517,7 @@ func TestFetchRepairsAnInvalidEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := cache.Fetch(ctx, source, false); err == nil || !strings.Contains(err.Error(), "fetch it again with taito extension fetch --update") {
+	if _, err := cache.Fetch(ctx, source, false); err == nil || !strings.Contains(err.Error(), "fetch it again with taito-go extension fetch --update") {
 		t.Errorf("Fetch of an invalid entry = %v", err)
 	}
 

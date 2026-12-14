@@ -38,7 +38,7 @@ differences are in how you work:
 - **Preview first.** `--plan` prints the commands without running them, and
   `--dry-run` asks Terraform and Helm what would change.
 - **Confirm destruction.** Workflows that destroy resources, and commands such
-  as `taito database recreate`, ask before they run. In CI/CD, where there is
+  as `taito-go database recreate`, ask before they run. In CI/CD, where there is
   no terminal, they need `--yes`; never add it to production pipelines by
   default.
 - **Deploy versions, not branches.** The image tag is a release version, so
@@ -147,17 +147,17 @@ differences are in how you work:
 4. Check the result:
 
    ```bash
-   taito config validate
-   taito config explain --env prod
-   taito doctor --env prod
+   taito-go config validate
+   taito-go config explain --env prod
+   taito-go doctor --env prod
    ```
 
 </Steps>
 
-`taito config explain --env prod` shows the production cluster and namespace,
+`taito-go config explain --env prod` shows the production cluster and namespace,
 the Terraform module `infra (terraform/prod, …)`, the bake target
 `server-push`, and the database on `127.0.0.1:6002` behind a Cloud SQL proxy.
-`taito config explain --env dev` is unchanged.
+`taito-go config explain --env dev` is unchanged.
 
 ## Set up the domain and the certificate
 
@@ -178,8 +178,8 @@ annotation, gets a certificate for the host, and stores it in the secret
 1. Provision production. Preview it first:
 
    ```bash
-   taito environment apply --env prod --plan
-   taito environment apply --env prod
+   taito-go environment apply --env prod --plan
+   taito-go environment apply --env prod
    ```
 
 2. Create the database user `notebook_app` on the database server with the
@@ -199,22 +199,22 @@ annotation, gets a certificate for the host, and stores it in the secret
 
    ```bash
    REGISTRY=europe-north1-docker.pkg.dev/acme-prod/notebook TAG=1.0.0 \
-     taito image bake --env prod server
+     taito-go image bake --env prod server
    ```
 
 5. Deploy the migrations, then the application, previewing each step:
 
    ```bash
-   taito database migrate deploy --env prod database
-   taito deploy --env prod --image-tag 1.0.0 --plan app
-   taito deploy --env prod --image-tag 1.0.0 app
+   taito-go database migrate deploy --env prod database
+   taito-go deploy --env prod --image-tag 1.0.0 --plan app
+   taito-go deploy --env prod --image-tag 1.0.0 app
    ```
 
 6. Check the result:
 
    ```bash
-   taito kubernetes status --env prod
-   taito open --env prod api
+   taito-go kubernetes status --env prod
+   taito-go open --env prod api
    ```
 
    `https://api.notebook.example.com/` answers with a valid certificate:
@@ -225,7 +225,7 @@ annotation, gets a certificate for the host, and stores it in the secret
 
 </Steps>
 
-`taito helm history --env prod server` lists one revision.
+`taito-go helm history --env prod server` lists one revision.
 
 ## Release from CI/CD
 
@@ -237,10 +237,10 @@ release:
 npx semantic-release
 VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
 REGISTRY=europe-north1-docker.pkg.dev/acme-prod/notebook TAG="$VERSION" \
-  taito image bake --env prod server
-taito database migrate deploy --env prod database
-taito deploy --env prod --image-tag "$VERSION" app
-taito kubernetes wait --env prod server 5m
+  taito-go image bake --env prod server
+taito-go database migrate deploy --env prod database
+taito-go deploy --env prod --image-tag "$VERSION" app
+taito-go kubernetes wait --env prod server 5m
 ```
 
 There are two common ways to test a release before it reaches production:
@@ -250,7 +250,7 @@ There are two common ways to test a release before it reaches production:
 
 When `dev` runs in the cloud too, you can build each image once and promote
 the tested image to production instead of building it again.
-`taito image promote` copies an image from one reference to another without
+`taito-go image promote` copies an image from one reference to another without
 rebuilding it:
 
 ```yaml title="taito.yaml"
@@ -264,7 +264,7 @@ environments:
 ```
 
 ```bash
-taito image promote --env prod server
+taito-go image promote --env prod server
 ```
 
 See [Promote images between environments](/guides/build-and-release/promote-images/).
@@ -283,12 +283,12 @@ and to production only after it passes. See
 ## Exercises
 
 Notebook `1.0.0` now runs in production on its own domain, and
-`taito config explain --env prod` shows every way production differs from
+`taito-go config explain --env prod` shows every way production differs from
 `dev`. Try these before you move on.
 
-1. Run `taito environment destroy --env prod --plan`. Which resources would
+1. Run `taito-go environment destroy --env prod --plan`. Which resources would
    the teardown remove, and what would Taito ask before running it?
-2. Compare `taito config explain --env dev` and `taito config explain --env prod`,
+2. Compare `taito-go config explain --env dev` and `taito-go config explain --env prod`,
    and list every difference.
 3. Write the commit messages for a bug fix and a new feature, and work out
    the version that semantic-release would release after `1.0.0`.
@@ -306,7 +306,7 @@ Notebook `1.0.0` now runs in production on its own domain, and
   release the way your team works.
 - [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
   give a pipeline access to production.
-- [`taito environment`](/reference/cli/environment/),
-  [`taito image`](/reference/cli/image/),
+- [`taito-go environment`](/reference/cli/environment/),
+  [`taito-go image`](/reference/cli/image/),
   [`environments`](/reference/config/environments/) and
   [`images`](/reference/config/images/): the reference.

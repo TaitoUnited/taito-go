@@ -27,8 +27,13 @@ for version in test-1 test-2 test-1; do
   bundle="${fixture}/taito-go_${version}_${platform}"
   "${bundle}/activate-preview" "${bundle}" "${fixture}/bin"
   [[ $(readlink "${installed}") == "${bundle}/bin/taito-go" ]]
-  [[ $("${installed}" --version) == "taito ${version} ($(cat "${bundle}/SOURCE"))" ]]
-  [[ -f "${bundle}/support/bash/complete" && -f "${bundle}/support/zsh-completion/_taito" ]]
+  [[ $("${installed}" --version) == "taito-go ${version} ($(cat "${bundle}/SOURCE"))" ]]
+  [[ -f "${bundle}/support/bash/complete" && -f "${bundle}/support/zsh-completion/_taito-go" ]]
+  # Nothing that goes on PATH is named taito, which is Taito CLI 1.x.
+  [[ ! -e "${fixture}/bin/taito" ]]
+  for file in "${bundle}/bin"/*; do
+    [[ ${file##*/} == taito-go* ]]
+  done
   [[ -f "${bundle}/WORDLIST-LICENSE" ]]
   "${installed}" version --notes > "${fixture}/release-notes"
   cmp "${bundle}/CHANGELOG.md" "${fixture}/release-notes"
@@ -73,11 +78,25 @@ grep -Fxq -- "taito_mode=normal" "${fixture}/docker-args"
 grep -Fxq -- "linux/arm64/v8" "${fixture}/docker-args"
 grep -Fxq -- "${fixture}/space separated:/fixture:ro" "${fixture}/docker-args"
 
-for launcher in "${installed}" "${bundle}/bin/taito"; do
-  if env -i HOME="${fixture}/home" PATH=/usr/bin:/bin "${launcher}" upgrade > "${fixture}/upgrade" 2>&1; then
-    echo "Expected the bundled CLI to direct upgrades to activate-preview." >&2
-    exit 1
-  fi
-  grep -Fq 'activate-preview script to switch versions' "${fixture}/upgrade"
-done
+if env -i HOME="${fixture}/home" PATH=/usr/bin:/bin "${installed}" upgrade > "${fixture}/upgrade" 2>&1; then
+  echo "Expected the bundled CLI to direct upgrades to activate-preview." >&2
+  exit 1
+fi
+grep -Fq 'activate-preview script to switch versions' "${fixture}/upgrade"
+
+# A task, as any command that taito-go starts on the host, reaches this
+# taito-go first on PATH, and a taito of its own, such as Taito CLI 1.x.
+mkdir "${fixture}/tasks" "${fixture}/old-bin"
+printf '#!/bin/sh\necho 1.x\n' > "${fixture}/old-bin/taito"
+printf '#!/bin/sh\necho other\n' > "${fixture}/old-bin/taito-go"
+chmod +x "${fixture}/old-bin/"*
+cat > "${fixture}/tasks/taito.yaml" <<'YAML'
+version: 1
+tasks:
+  which:
+    command: [sh, -c, 'command -v taito-go; taito']
+YAML
+(cd "${fixture}/tasks" && env -i HOME="${fixture}/home" PATH="${fixture}/old-bin:/usr/bin:/bin" TAITO_TOOLS=host \
+  "${installed}" task run which) > "${fixture}/which"
+printf '%s\n' "${bundle}/bin/taito-go" 1.x | diff - "${fixture}/which"
 echo "Preview package checksums, installation, upgrade, and rollback passed."

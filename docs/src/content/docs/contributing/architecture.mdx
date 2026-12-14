@@ -52,6 +52,16 @@ A native command runs in four stages:
    `environment` and `steps`) and stops. Otherwise a `process.Runner` runs the
    commands.
 
+A [short form](/reference/cli/short-forms/), such as `restart:server:dev`, is
+rewritten to the arguments of its command before the first stage, in
+`internal/cli/short.go`. The table of the short forms is in
+`internal/shortform`: the root help, the help of each command, the reference
+page and shell completion are made from it. To add a short form, add a row to
+the table and run `make docs`. `TestShortFormsMapToCommands` fails when a row
+names a command or an option that does not exist; a row for a command that is
+still being built is marked `Pending`, and takes effect when the command
+exists.
+
 The binary is built as `bin/taito-go`, and the cobra root takes its name,
 `taito-go`, from one constant, so help, usage errors, hints and `--version`
 say `taito-go`, as the documentation does. The command keeps that name while

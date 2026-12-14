@@ -213,10 +213,14 @@ command arguments. For PostgreSQL, the statements hold a SCRAM-SHA-256
 verifier that Taito computes, not the password, so a server that logs
 statements, such as with `log_statement` set to `ddl`, logs no password.
 
+A PostgreSQL password with characters outside ASCII has no verifier that Taito
+can compute, so `database create` refuses it. The passwords of
+`secret generate` are ASCII.
+
 <Aside type="caution">
-  A PostgreSQL password with characters outside ASCII, and every MySQL password,
-  is sent in clear text in the SQL. A server that logs statements may write it
-  to its log.
+  A MySQL password is sent in clear text in the SQL. MySQL replaces the password
+  in the statements that it writes to its logs, unless the server runs with
+  `--log-raw`; another server that reads the MySQL protocol may log it.
 </Aside>
 
 ### Password length

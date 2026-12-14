@@ -39,7 +39,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `projectVariables` | list of strings | - | - | Names the variables of the `variables` section of `taito.yaml` that the module gets as `TF_VAR_NAME`, under their own names; `"*"` passes them all. Terraform ignores those that the module does not declare. No duplicates. |
 | `secretVariables` | map of strings | - | - | Maps input variables of the module to names of `secrets`. Taito reads each secret from its store when a command of the module runs and passes it as `TF_VAR_NAME`; plans print `***`. Declare such a variable `sensitive` in the module, and remember that Terraform stores it in the state. Names: an environment variable name: letters, digits and `_`, not starting with a digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `render` | object | - | - | Merges YAML files into one JSON file of values for the module, with the variables of the project replaced. |
-| `initOptions` | list of strings | - | - | Extra options of `terraform init`. |
+| `initOptions` | list of strings | - | - | Extra options of `terraform init`, for the commands that apply or destroy: a plan and a read of the outputs leave them out. |
 | `planOptions` | list of strings | - | - | Extra options of `terraform plan`. |
 | `applyOptions` | list of strings | - | - | Extra options of `terraform apply`. |
 | `destroyOptions` | list of strings | - | - | Extra options of `terraform destroy`. |

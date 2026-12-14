@@ -3838,7 +3838,7 @@
           "type": "boolean"
         },
         "initOptions": {
-          "description": "Extra options of terraform init.",
+          "description": "Extra options of terraform init, for the commands that apply or destroy: a plan and a read of the outputs leave them out.",
           "items": {
             "type": "string"
           },
@@ -4009,7 +4009,7 @@
               "type": "null"
             }
           ],
-          "description": "Extra options of terraform init."
+          "description": "Extra options of terraform init, for the commands that apply or destroy: a plan and a read of the outputs leave them out."
         },
         "planOptions": {
           "anyOf": [

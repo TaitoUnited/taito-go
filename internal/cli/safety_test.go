@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 // A dry run of destroy names what it would drop and delete, and runs none
@@ -62,6 +63,29 @@ func TestASecondEnvironmentIsRefused(t *testing.T) {
 		if out.err == nil || !strings.Contains(out.err.Error(), "--env") {
 			t.Errorf("%v: err = %v\n%s", args, out.err, out.stdout)
 		}
+	}
+
+	// An address that names local is a selection too: an --env behind an
+	// argument does not replace it.
+	databases := "version: 1\ndatabases:\n  app: {dialect: postgres, host: localhost, name: demo}\n" +
+		"environments:\n  prod:\n    databases:\n      app: {host: prod.example}\n"
+
+	for _, args := range [][]string{
+		{"database", "connect:local", "app", "--plan", "--env", "prod"},
+		{"db", "connect:local", "--output", "text", "--plan", "--env", "prod"},
+		{"db-connect:local", "--plan", "--env=prod"},
+	} {
+		out := invoke(t, databases, args...)
+
+		if out.err == nil || strings.Contains(out.stdout, "prod.example") {
+			t.Errorf("%v: err = %v\n%s", args, out.err, out.stdout)
+		}
+	}
+
+	// Local by its address runs in local.
+	if out := invoke(t, databases, "db", "connect:local", "--plan"); out.err != nil ||
+		!strings.Contains(out.stdout, "localhost") {
+		t.Errorf("db connect:local: %v\n%s", out.err, out.stdout)
 	}
 
 	// The same environment twice is one selection.
@@ -141,6 +165,90 @@ func TestWorkflowPlanShowsSecretOperations(t *testing.T) {
 
 // The JSON status of a Helm release leaves out its notes, which are free
 // text of the chart.
+// A plan of a dry run shows what the dry run does: no deletion.
+func TestPlanOfADryRunSkipsWhatTheDryRunSkips(t *testing.T) {
+	config := "version: 1\ntasks:\n  clean: {command: [\"true\"]}\n" +
+		"deployments:\n  lifecycle: {destroy: destroy}\n" +
+		"  workflows:\n    destroy:\n      - {task: clean}\n" +
+		"environments:\n  dev:\n    secrets:\n      token: {file: {path: .secrets/dev-token}}\n"
+
+	for _, output := range []string{"text", "json"} {
+		out := invoke(t, config, "environment", "destroy", "--env", "dev", "--secrets",
+			"--dry-run", "--plan", "--output", output)
+
+		if out.err != nil || strings.Contains(out.stdout, "delete the file") ||
+			!strings.Contains(out.stdout, "Dry run: would delete the secrets") {
+			t.Errorf("%s plan of a dry run: %v\n%s", output, out.err, out.stdout)
+		}
+
+		// Without --dry-run the plan names the deletion.
+		out = invoke(t, config, "environment", "destroy", "--env", "dev", "--secrets",
+			"--plan", "--output", output)
+
+		if out.err != nil || !strings.Contains(out.stdout, "delete the file .secrets/dev-token") {
+			t.Errorf("%s plan: %v\n%s", output, out.err, out.stdout)
+		}
+	}
+}
+
+// An option that changes what a command does changes its plan.
+func TestPlansShowTheOptionsOfTheCommand(t *testing.T) {
+	config := fixtureConfig + "secrets:\n  token: {kubernetes: {name: app, key: TOKEN}}\n" +
+		"  local: {file: {path: .secrets/local}}\n"
+
+	plain := invoke(t, config, "secret", "write", "--env", "dev", "token", "--plan")
+	created := invoke(t, config, "secret", "write", "--env", "dev", "token", "--create", "--plan")
+
+	if plain.err != nil || created.err != nil || plain.stdout == created.stdout ||
+		strings.Contains(plain.stdout, "get secret") ||
+		!strings.Contains(created.stdout, "get secret") ||
+		!strings.Contains(created.stdout, "kubectl create") {
+		t.Errorf("secret write --create: %v, %v\n%s", plain.err, created.err, created.stdout)
+	}
+
+	for _, alias := range []string{"token", "local"} {
+		for _, output := range []string{"text", "json"} {
+			out := invoke(t, config, "secret", "read", "--env", "dev", alias,
+				"--file", "sample", "--plan", "--output", output)
+
+			if out.err != nil || !strings.Contains(out.stdout, "sample") {
+				t.Errorf("secret read %s --file as %s: %v\n%s", alias, output, out.err, out.stdout)
+			}
+		}
+	}
+
+	status := invoke(t, config, "kubernetes", "status", "--env", "dev", "--plan")
+	all := invoke(t, config, "kubernetes", "status", "--env", "dev", "--all", "--plan")
+
+	if status.err != nil || all.err != nil || status.stdout == all.stdout ||
+		!strings.Contains(all.stdout, "ingresses and jobs") {
+		t.Errorf("kubernetes status --all: %v, %v\n%s", status.err, all.err, all.stdout)
+	}
+}
+
+// A variable of taito.yaml does not silently replace the value that the
+// caller gives a task in a secretEnv variable.
+func TestTaskSecretEnvDoesNotMeetAProjectVariable(t *testing.T) {
+	t.Setenv("MODE", "from-the-caller")
+
+	config := "version: 1\nvariables:\n  MODE: from-taito-yaml\n" +
+		"tasks:\n  show: {command: [echo], secretEnv: [MODE]}\n"
+
+	for _, args := range [][]string{{"task", "run", "show"}, {"task", "run", "--plan", "show"}} {
+		if out := invoke(t, config, args...); out.err == nil ||
+			!strings.Contains(out.err.Error(), "MODE is in secretEnv") {
+			t.Errorf("%v: %v", args, out.err)
+		}
+	}
+
+	// Without the variable the task is planned.
+	plain := "version: 1\ntasks:\n  show: {command: [echo], secretEnv: [MODE]}\n"
+
+	if out := invoke(t, plain, "task", "run", "--plan", "show"); out.err != nil {
+		t.Errorf("task without the variable: %v", out.err)
+	}
+}
+
 func TestHelmStatusLeavesOutNotes(t *testing.T) {
 	status, err := helmStatus([]byte(`{"name":"demo","namespace":"dev","version":3,` +
 		`"info":{"status":"deployed","last_deployed":"2026-01-01T00:00:00Z",` +
@@ -166,12 +274,28 @@ func TestChecklistIsNotWrittenOverAnotherFile(t *testing.T) {
 	}
 
 	if err := writeChecklist(config, nil); err == nil ||
-		!strings.Contains(err.Error(), "not a migration checklist") {
+		!strings.Contains(err.Error(), "not a checklist") {
 		t.Errorf("over taito.yaml: %v", err)
 	}
 
 	if data, _ := os.ReadFile(config); string(data) != "version: 1\n" {
 		t.Errorf("taito.yaml is %q", data)
+	}
+
+	// Notes with a similar heading are not a checklist.
+	notes := filepath.Join(directory, "notes.md")
+	text := "# Migration checklist for the database team\n\n- ask about the replica\n"
+
+	if err := os.WriteFile(notes, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writeChecklist(notes, nil); err == nil {
+		t.Error("notes with a similar heading were replaced")
+	}
+
+	if data, _ := os.ReadFile(notes); string(data) != text {
+		t.Errorf("the notes are %q", data)
 	}
 
 	outside := t.TempDir()
@@ -325,8 +449,10 @@ func TestLocalComposeAsksOnARemoteDockerEngine(t *testing.T) {
 // With a backend the outputs are read after the backend of the environment
 // is selected: the last init may have been another environment's.
 func TestTerraformOutputSelectsTheBackendOfTheEnvironment(t *testing.T) {
+	// The module upgrades its providers on init: a read does not.
 	config := "version: 1\ndeployments:\n  terraform:\n" +
-		"    app: {directory: infra, backend: {bucket: state, prefix: \"${env.name}\"}}\n" +
+		"    app: {directory: infra, initOptions: [-upgrade], " +
+		"backend: {bucket: state, prefix: \"${env.name}\"}}\n" +
 		"  workflows:\n    inspect:\n      - terraform: app\n        action: output\n" +
 		"  lifecycle: {info: inspect}\nenvironments:\n  dev: {}\n  prod: {}\n"
 
@@ -336,15 +462,32 @@ func TestTerraformOutputSelectsTheBackendOfTheEnvironment(t *testing.T) {
 	if out.err != nil || len(lines) != 2 ||
 		!strings.Contains(lines[0], "terraform init -reconfigure") ||
 		!strings.Contains(lines[0], "-backend-config=prefix=dev") ||
+		strings.Contains(lines[0], "-upgrade") ||
 		!strings.Contains(lines[1], "terraform output") {
 		t.Errorf("text: %v\n%s", out.err, strings.Join(lines, "\n"))
 	}
 
-	out = invoke(t, config, "environment", "info", "--env", "dev", "--output", "json")
-	lines = out.runner.Lines()
+	// As JSON the outputs are decoded: the command succeeds and prints them.
+	runner := &processtest.Runner{}
+	runner.On("terraform", "output").Stdout = `{"url":{"value":"https://dev.example","sensitive":false}}`
 
-	if len(lines) != 2 || !strings.Contains(lines[0], "terraform init -reconfigure") ||
-		!strings.Contains(lines[1], "terraform output -json") {
-		t.Errorf("json: %v\n%s", out.err, strings.Join(lines, "\n"))
+	out = invokeWith(t, runner, config, "environment", "info", "--env", "dev", "--output", "json")
+	lines = runner.Lines()
+
+	if out.err != nil || len(lines) != 2 ||
+		!strings.Contains(lines[0], "terraform init -reconfigure") ||
+		strings.Contains(lines[0], "-upgrade") ||
+		!strings.Contains(lines[1], "terraform output -json") ||
+		!strings.Contains(out.stdout, "https://dev.example") {
+		t.Errorf("json: %v\n%s\n%s", out.err, strings.Join(lines, "\n"), out.stdout)
+	}
+
+	for _, args := range [][]string{
+		{"environment", "info", "--env", "dev", "--plan"},
+		{"environment", "apply", "--env", "dev", "--dry-run", "--plan"},
+	} {
+		if plan := invoke(t, config, args...); strings.Contains(plan.stdout, "-upgrade") {
+			t.Errorf("%v plans an init that upgrades:\n%s", args, plan.stdout)
+		}
 	}
 }

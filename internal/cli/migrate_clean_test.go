@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -137,6 +138,25 @@ func TestMigrateCleanProject(t *testing.T) {
 
 	if err := os.Remove(note); err != nil {
 		t.Fatal(err)
+	}
+
+	// A checklist destination that is another file stops the write before
+	// anything is written: neither taito.yaml nor an edit is left behind.
+	if out := taito("config", "migrate", "--no-user-config", "--write",
+		"--checklist", filepath.Join(directory, "docker-compose.yaml")); out.err == nil ||
+		!strings.Contains(out.err.Error(), "not a checklist") {
+		t.Fatalf("checklist over a project file: %v", out.err)
+	}
+
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("the refused write left taito.yaml: %v", err)
+	}
+
+	unchanged := process.New(directory, "git", "status", "--porcelain")
+
+	if output, err := (process.Exec{}).Output(t.Context(), unchanged, nil); err != nil ||
+		len(output) != 0 {
+		t.Fatalf("the refused write changed the work tree: %v\n%s", err, output)
 	}
 
 	out = taito("config", "migrate", "--no-user-config", "--write")
@@ -357,5 +377,87 @@ func TestDeployShortFormSkipsLifecycleWorkflows(t *testing.T) {
 	if out := invoke(t, config, "deployment-deploy:dev", "abc", "--plan"); out.err != nil ||
 		!strings.Contains(out.stderr, "deploy --env dev --image-tag abc deploy --plan") {
 		t.Fatalf("deploy: %v\n%s", out.err, out.stderr)
+	}
+}
+
+// The check compares what taito-config.sh had: a section that taito.yaml
+// lost, each pattern beside an environment with one of its names, and a
+// taito-config.sh that was read in full only.
+func TestMigrationCheckFindsWhatTaitoYAMLLost(t *testing.T) {
+	directory, taito := bashProject(t, "pr-environments")
+	target := filepath.Join(directory, "taito.yaml")
+
+	if out := taito("config", "migrate", "--no-user-config", "--write"); out.err != nil {
+		t.Fatalf("write: %v\n%s", out.err, out.stderr)
+	}
+
+	data, err := os.ReadFile(target)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(yaml string) (result, string) {
+		t.Helper()
+
+		if err := os.WriteFile(target, []byte(yaml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		out := taito("config", "migrate", "--no-user-config", "--check")
+
+		return out, flat(out.stdout)
+	}
+
+	var status process.ExitStatus
+
+	// The links are gone from every environment.
+	without := string(data)
+
+	for _, links := range []string{
+		"\nlinks:\n  app:\n    description: Application\n    envSuffix: optional\n" +
+			"    url: https://billing-dev.dev.example.com\n",
+		"    links:\n      app:\n        url: https://billing-local.dev.example.com\n",
+	} {
+		if !strings.Contains(without, links) {
+			t.Fatalf("the fixture has no %q", links)
+		}
+
+		without = strings.Replace(without, links, "", 1)
+	}
+
+	if strings.Contains(without, "links:") {
+		without = regexp.MustCompile(`(?m)^    links:\n(      .*\n)+`).ReplaceAllString(without, "")
+	}
+
+	if out, report := check(without); !errors.As(out.err, &status) || status != 1 ||
+		!strings.Contains(report, "link_urls") {
+		t.Errorf("check without links: %v\n%s", out.err, out.stdout)
+	}
+
+	// An environment named pr-1 does not stand for the pattern pr-*: the
+	// pattern is compared by another of its names.
+	named := strings.Replace(string(data), "\n  dev: {}\n", "\n  dev: {}\n\n  pr-1: {}\n", 1)
+
+	if _, report := check(named); !strings.Contains(report, "pr-2") {
+		t.Errorf("check with a named pr-1 left the pattern out:\n%s", report)
+	}
+
+	// A taito-config.sh that stops early was not read in full.
+	config := filepath.Join(directory, "taito-config.sh")
+	script, err := os.ReadFile(config)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(config, append(script, "\nreturn 1\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if out, report := check(string(data)); out.err == nil ||
+		strings.Contains(report, "No differences") ||
+		!strings.Contains(out.err.Error()+report, "ended with status 1") {
+		t.Errorf("check of a taito-config.sh that fails: %v\n%s", out.err, out.stdout)
 	}
 }

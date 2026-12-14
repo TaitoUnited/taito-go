@@ -106,6 +106,7 @@ func (app *App) secretInput(
 	}
 
 	command.Stdin = bytes.NewReader(compose.SecretStream(values))
+	*command = command.WithSecretValues(values...)
 
 	return nil
 }

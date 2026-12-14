@@ -1,27 +1,57 @@
 package project
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // credentialPatterns find the credentials in a line of a project file: the
 // password of a URL, the value of a setting whose name says that it is a
 // credential, and the value of a password option.
-var credentialPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`(://[^/\s:@]*:)[^@\s/]+(@)`),
-	regexp.MustCompile(
+var (
+	urlPassword = regexp.MustCompile(`(://[^/\s:@]*:)[^@\s/]+(@)`)
+	setting     = regexp.MustCompile(
 		`(?i)([A-Z0-9_.-]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY)` +
-			`[A-Z0-9_.-]*["']?\s*[=:]\s*)(?:"[^"$]+"|'[^'$]+'|[^\s"'$,;]+)()`,
-	),
-	regexp.MustCompile(`(?i)(--?password[= ])[^\s$]+()`),
-}
+			`[A-Z0-9_.-]*)(["']?\s*[=:]\s*)(?:"[^"$]+"|'[^'$]+'|[^\s"'$,;]+)`,
+	)
+	passwordOption = regexp.MustCompile(`(?i)(--?password[= ])[^\s$]+()`)
+)
+
+// describesCredential matches the end of a setting name that says
+// something about a credential and is none: token_expiry, secret_name,
+// aws_access_key_id, password_file.
+var describesCredential = regexp.MustCompile(
+	`(?i)[_.-](?:EXPIRY|EXPIRES|EXPIRATION|TTL|TIMEOUT|LIFETIME|LENGTH|SIZE|FILE|PATH|DIR|` +
+		`NAME|NAMES|ID|TYPE|METHOD|ENABLED|REQUIRED|ALGORITHM|VERSION|HEADER|URL|ENDPOINT)$`,
+)
 
 // MaskCredentials returns line with the credentials that it holds replaced,
-// for a report or a checklist: a line of a project file is shown to find
-// it, not to copy its values. A reference to a variable, such as
-// $DB_PASSWORD, is no credential and stays.
+// for a report, a checklist or an error: a line of a project file is shown
+// to find it, not to copy its values. A reference to a variable, such as
+// $DB_PASSWORD, is no credential and stays, and so does the value of a
+// setting that describes a credential, such as token_expiry.
 func MaskCredentials(line string) string {
-	for _, pattern := range credentialPatterns {
-		line = pattern.ReplaceAllString(line, "${1}[secret]${2}")
+	line = urlPassword.ReplaceAllString(line, "${1}[secret]${2}")
+	line = setting.ReplaceAllStringFunc(line, func(match string) string {
+		parts := setting.FindStringSubmatch(match)
+
+		if describesCredential.MatchString(parts[1]) {
+			return match
+		}
+
+		return parts[1] + parts[2] + "[secret]"
+	})
+
+	return passwordOption.ReplaceAllString(line, "${1}[secret]${2}")
+}
+
+// MaskCredentialLines is MaskCredentials for each line of text.
+func MaskCredentialLines(text string) string {
+	lines := strings.Split(text, "\n")
+
+	for i, line := range lines {
+		lines[i] = MaskCredentials(line)
 	}
 
-	return line
+	return strings.Join(lines, "\n")
 }

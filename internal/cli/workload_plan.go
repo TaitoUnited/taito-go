@@ -123,6 +123,17 @@ func (plan workloadPlan) writeText(out io.Writer) error {
 			text.line("Search", "all namespaces")
 		}
 
+		// --all of status asks for more: the plan says so, as its JSON does.
+		if kubernetes.All {
+			scope := "all: also ingresses and jobs, and the nodes of the pods"
+
+			if kubernetes.Selector == "" {
+				scope += ", and the resource usage of the nodes of the cluster"
+			}
+
+			text.line("Scope", scope)
+		}
+
 		if kubernetes.Index != nil {
 			text.line("Pod index", *kubernetes.Index)
 		}

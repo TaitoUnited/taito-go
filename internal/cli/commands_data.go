@@ -1284,7 +1284,7 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 	}
 
 	if app.plan {
-		return app.planSecret(cmd, config, alias, false)
+		return app.planSecret(config, alias, secretPlanOptions{output: destination})
 	}
 
 	value, err := app.providers().ReadSecret(cmd.Context(), config, alias)
@@ -1316,12 +1316,45 @@ func (app *App) readSecret(cmd *cobra.Command, alias, destination string, force 
 	)
 }
 
-// planSecret prints the provider command that reads or writes a secret.
+// secretPlanOptions are the options of secret read and secret write that
+// change what the command does, for its plan.
+type secretPlanOptions struct {
+	write bool
+	// create is --create of secret write.
+	create bool
+	// output is the file of --file of secret read.
+	output string
+}
+
+// notes words what the options add to the commands of the plan.
+func (options secretPlanOptions) notes(kubernetes bool) []string {
+	var notes []string
+
+	switch {
+	case options.create && kubernetes:
+		notes = append(notes, "With --create the Secret is read first. When it does not exist, "+
+			"it is created with kubectl create in place of the patch, after its namespace "+
+			"when that does not exist either.")
+	case options.create:
+		notes = append(notes, "With --create a secret that the store does not have is "+
+			"created first, with a further command of the tool of the store.")
+	}
+
+	if options.output != "" {
+		notes = append(notes, fmt.Sprintf(
+			"The value is written to the file %s, readable by you only. "+
+				"A file that is there is replaced.", options.output))
+	}
+
+	return notes
+}
+
+// planSecret prints the provider commands that read or write a secret,
+// and what the options of the command add to them.
 func (app *App) planSecret(
-	cmd *cobra.Command,
 	config project.Effective,
 	alias string,
-	write bool,
+	options secretPlanOptions,
 ) error {
 	path, file, err := ops.SecretFile(config, alias)
 
@@ -1330,16 +1363,34 @@ func (app *App) planSecret(
 	}
 
 	if file {
-		return app.writeSecretFilePlan(config, alias, path, write)
+		return app.writeSecretFilePlan(config, alias, path, options)
 	}
 
-	step, err := app.providers().SecretCommand(config, alias, write)
+	providers := app.providers()
+	step, err := providers.SecretCommand(config, alias, options.write)
 
 	if err != nil {
 		return err
 	}
 
-	return app.execute(cmd.Context(), config, []process.Command{step})
+	steps := []process.Command{step}
+	kubernetes := config.Secrets[alias].Kubernetes != nil
+
+	// The read that --create starts with runs every time.
+	if options.create && kubernetes {
+		read, err := providers.SecretCommand(config, alias, false)
+
+		if err != nil {
+			return err
+		}
+
+		steps = []process.Command{read, step}
+	}
+
+	plan := newProcessPlan(config, app.planToolsImage(steps), steps)
+	plan.Notes = options.notes(kubernetes)
+
+	return app.writePlan(plan)
 }
 
 func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create bool) error {
@@ -1369,7 +1420,7 @@ func (app *App) writeSecret(cmd *cobra.Command, alias, source string, create boo
 
 	// A plan does not wait for a value on stdin.
 	if app.plan {
-		return app.planSecret(cmd, config, alias, true)
+		return app.planSecret(config, alias, secretPlanOptions{write: true, create: create})
 	}
 
 	data, err := io.ReadAll(input)
@@ -1402,20 +1453,25 @@ type secretFilePlan struct {
 	Secret        string `json:"secret"`
 	Operation     string `json:"operation"`
 	File          string `json:"file"`
+	// Create tells that a write creates the file when it is not there.
+	Create bool `json:"create,omitempty"`
+	// Output is the file that a read writes the value to.
+	Output string `json:"output,omitempty"`
 }
 
 func (app *App) writeSecretFilePlan(
 	config project.Effective,
 	alias, path string,
-	write bool,
+	options secretPlanOptions,
 ) error {
 	plan := secretFilePlan{
 		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
 		Secret: alias, Operation: "read", File: path,
+		Create: options.create, Output: options.output,
 	}
 	label := "# Read file"
 
-	if write {
+	if options.write {
 		plan.Operation, label = "write", "# Write file"
 	}
 
@@ -1425,6 +1481,14 @@ func (app *App) writeSecretFilePlan(
 		text.line("# Environment", plan.Environment)
 		text.line("# Secret", alias)
 		text.line(label, path)
+
+		if plan.Create {
+			text.line("# Create", "the file, when it does not exist")
+		}
+
+		if plan.Output != "" {
+			text.line("# Write file", plan.Output+" (replaced when it exists)")
+		}
 
 		return text.flush()
 	})

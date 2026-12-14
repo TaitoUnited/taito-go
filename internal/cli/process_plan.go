@@ -67,6 +67,9 @@ type processPlan struct {
 	// After is what the command does after the steps without a process,
 	// such as deleting the file of a secret.
 	After []string `json:"after,omitempty"`
+	// Notes say what the command leaves undone, such as what a dry run
+	// skips.
+	Notes []string `json:"notes,omitempty"`
 	// Command is the command whose hooks the plugins are, for the text
 	// plan.
 	Command string `json:"-"`
@@ -314,9 +317,9 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 		}
 	}
 
-	for _, after := range plan.After {
+	for _, line := range slices.Concat(plan.Notes, afterSteps(plan.After)) {
 		text := newReport(out)
-		text.text("# After the steps: " + after)
+		text.text("# " + line)
 
 		if err := text.flush(); err != nil {
 			return err
@@ -442,4 +445,15 @@ func writePlanBefore(out io.Writer, plan processPlan) error {
 	}
 
 	return comment("Workflow %s", plan.Workflow)
+}
+
+// afterSteps words what a command does after its steps, for a plan.
+func afterSteps(after []string) []string {
+	lines := make([]string, len(after))
+
+	for i, line := range after {
+		lines[i] = "After the steps: " + line
+	}
+
+	return lines
 }

@@ -450,6 +450,26 @@ func (app *App) runWorkflow(
 		}
 	}
 
+	// A dry run drops no database and deletes no secret: it names them.
+	// The plan and the run decide that here, in one place, so that a plan
+	// of a dry run shows what the dry run does.
+	var skipped string
+
+	if options.dryRun && (len(dropped) > 0 || len(deleted) > 0) {
+		var would []string
+
+		if len(dropped) > 0 {
+			would = append(would, "drop the databases "+quotedNames(config, dropped))
+		}
+
+		if len(deleted) > 0 {
+			would = append(would, "delete the secrets "+quotedAliases(deleted))
+		}
+
+		skipped = "Dry run: would " + strings.Join(would, " and ") + "."
+		dropped, deleted = nil, nil
+	}
+
 	if app.plan {
 		before, err := app.planPreparation(cmd.Context(), config, prepared)
 
@@ -485,6 +505,10 @@ func (app *App) runWorkflow(
 		processes.Plugins = planned
 		processes.Tasks = workflowTasks(tasks)
 
+		if skipped != "" {
+			processes.Notes = append(processes.Notes, skipped)
+		}
+
 		// A secret in a file is deleted without a process.
 		for _, item := range deleted {
 			if ref := config.Secrets[item.alias]; ref.File != nil {
@@ -510,26 +534,10 @@ func (app *App) runWorkflow(
 		return app.writePlan(processes)
 	}
 
-	// A dry run drops no database and deletes no secret: it names them.
-	if options.dryRun && (len(dropped) > 0 || len(deleted) > 0) {
-		var would []string
-
-		if len(dropped) > 0 {
-			would = append(would, "drop the databases "+quotedNames(config, dropped))
-		}
-
-		if len(deleted) > 0 {
-			would = append(would, "delete the secrets "+quotedAliases(deleted))
-		}
-
-		if err := ui.Write(app.Stderr, ui.Status{
-			Tone: ui.Warn,
-			Text: "Dry run: would " + strings.Join(would, " and ") + ".",
-		}); err != nil {
+	if skipped != "" {
+		if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: skipped}); err != nil {
 			return err
 		}
-
-		dropped, deleted = nil, nil
 	}
 
 	if app.jsonOutput() {

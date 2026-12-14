@@ -68,15 +68,37 @@ func TestSecretExportWritesPrivateFiles(t *testing.T) {
 	// --all leaves it out, and says so.
 	out = generateRun(t, directory, "secret", "export", "--dir", other, "--all")
 
-	if entries, _ := os.ReadDir(other); out.err != nil || len(entries) != 2 ||
+	// Two secrets, and the list of what the export wrote.
+	if entries, _ := os.ReadDir(other); out.err != nil || len(entries) != 3 ||
 		!strings.Contains(out.stderr, `Left out secret "missing"`) {
 		t.Errorf("--all: %v, %d files\n%s", out.err, len(entries), out.stderr)
 	}
 
-	// A file of an earlier export does not stand in for the missing value.
+	// A file that no export wrote is not removed: the export stops before
+	// it changes anything.
 	stale := filepath.Join(other, "missing")
 
-	if err := os.WriteFile(stale, []byte("from another environment"), 0o600); err != nil {
+	if err := os.WriteFile(stale, []byte("a file of the user"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out = generateRun(t, directory, "secret", "export", "--dir", other, "--all")
+
+	if data, _ := os.ReadFile(stale); out.err == nil ||
+		!strings.Contains(out.err.Error(), "not a file of an earlier export") ||
+		string(data) != "a file of the user" {
+		t.Errorf("unowned file: %v, %q", out.err, data)
+	}
+
+	// A file of an earlier export does not stand in for the missing value.
+	manifest := filepath.Join(other, exportManifest)
+	listed, err := os.ReadFile(manifest)
+
+	if err != nil || strings.Contains(string(listed), "missing") {
+		t.Fatalf("manifest: %v, %q", err, listed)
+	}
+
+	if err := os.WriteFile(manifest, append(listed, "missing\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -85,6 +107,10 @@ func TestSecretExportWritesPrivateFiles(t *testing.T) {
 	if _, err := os.Stat(stale); out.err != nil || err == nil ||
 		!strings.Contains(out.stderr, "removed its earlier file") {
 		t.Errorf("stale file: %v, exists: %v\n%s", out.err, err == nil, out.stderr)
+	}
+
+	if listed, _ := os.ReadFile(manifest); strings.Contains(string(listed), "missing") {
+		t.Errorf("the manifest lists the removed file: %q", listed)
 	}
 }
 

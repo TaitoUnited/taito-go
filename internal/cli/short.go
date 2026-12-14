@@ -242,8 +242,11 @@ func (request *shortRequest) environment(read reading) (name string, option []st
 		)
 	}
 
+	// Local too is passed on as the selection that it is: an --env further
+	// on, which this function does not see behind an argument, then meets
+	// it and is refused, instead of running the command there.
 	if read.env == project.LocalEnvironment {
-		return "", nil, nil
+		return "", []string{"--env", read.env}, nil
 	}
 
 	return read.env, []string{"--env", read.env}, nil

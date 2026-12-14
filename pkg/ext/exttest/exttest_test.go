@@ -20,7 +20,7 @@ func TestRun(t *testing.T) {
 			return err
 		}
 
-		if err := out.Secret("db.password", "random", "s3cret"); err != nil {
+		if err := out.Secret("db.password", "s3cret"); err != nil {
 			return err
 		}
 
@@ -34,7 +34,7 @@ func TestRun(t *testing.T) {
 
 	want := []ext.Output{
 		{Type: ext.OutputValue, Name: "greeting", Value: "hello dev"},
-		{Type: ext.OutputSecret, Name: "db.password", Method: "random", Value: "s3cret"},
+		{Type: ext.OutputSecret, Name: "db.password", Value: "s3cret"},
 		{Type: ext.OutputStop},
 	}
 

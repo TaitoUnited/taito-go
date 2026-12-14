@@ -195,7 +195,9 @@ func (app *App) exportSecrets(cmd *cobra.Command, aliases []string, options expo
 		return err
 	}
 
-	written, err := app.writeSecretFiles(cmd.Context(), config, directory, files, options.all)
+	written, err := app.writeSecretFiles(
+		cmd.Context(), config, directory, files, options.all, true,
+	)
 
 	if err != nil {
 		return err
@@ -290,16 +292,21 @@ func (app *App) checkSecretDirectory(
 // secret names, from their stores and writes each to its file in
 // directory, with mode 0600, in a directory of mode 0700. It reads every
 // secret before it writes the first. With skipMissing, a secret without a
-// value is left out with a note, and otherwise fails. It returns the
-// names of the files that it wrote.
+// value is left out with a note, and otherwise fails. With record it
+// keeps the list of the files that exports wrote in the directory, by
+// which a later export knows the files that it may remove. It returns
+// the names of the files that it wrote.
 func (app *App) writeSecretFiles(
 	ctx context.Context,
 	config project.Effective,
 	directory string,
 	files map[string]string,
-	skipMissing bool,
+	skipMissing, record bool,
 ) ([]string, error) {
 	providers := app.providers()
+
+	var missing []string
+
 	names := slices.Sorted(maps.Keys(files))
 	values := make(map[string][]byte, len(files))
 	byAlias := map[string][]byte{}
@@ -320,31 +327,7 @@ func (app *App) writeSecretFiles(
 			}
 
 			if !found {
-				note := fmt.Sprintf("Left out secret %q, which has no value.", alias)
-
-				// A file of an earlier export, such as that of another
-				// environment, must not stand in for the missing value.
-				stale := filepath.Join(directory, name)
-
-				if _, err := os.Lstat(stale); err == nil {
-					if err := os.Remove(stale); err != nil {
-						return nil, fmt.Errorf(
-							"remove the earlier file of secret %q: %w",
-							alias,
-							err,
-						)
-					}
-
-					note = fmt.Sprintf(
-						"Left out secret %q, which has no value, and removed its earlier file %s.",
-						alias, stale,
-					)
-				}
-
-				if err := ui.Write(app.Stderr, ui.Text(note)); err != nil {
-					return nil, err
-				}
-
+				missing = append(missing, name)
 				continue
 			}
 		}
@@ -356,6 +339,45 @@ func (app *App) writeSecretFiles(
 		}
 
 		byAlias[alias], values[name] = value, value
+	}
+
+	// Every secret is read: from here on files change. A secret without a
+	// value must not leave the file of an earlier export, such as that of
+	// another environment, in its place. Only a file that an export wrote
+	// is removed; another file of that name is not Taito's to remove.
+	owned := exportedFiles(directory)
+
+	for _, name := range missing {
+		stale := filepath.Join(directory, name)
+
+		if _, err := os.Lstat(stale); err == nil && !slices.Contains(owned, name) {
+			return nil, fmt.Errorf(
+				"secret %q has no value, and %s exists and is not a file of an earlier export: "+
+					"remove it, or name another directory",
+				files[name], stale,
+			)
+		}
+	}
+
+	for _, name := range missing {
+		note := fmt.Sprintf("Left out secret %q, which has no value.", files[name])
+		stale := filepath.Join(directory, name)
+
+		if _, err := os.Lstat(stale); err == nil {
+			if err := os.Remove(stale); err != nil {
+				return nil, fmt.Errorf(
+					"remove the earlier file of secret %q: %w", files[name], err)
+			}
+
+			note = fmt.Sprintf(
+				"Left out secret %q, which has no value, and removed its earlier file %s.",
+				files[name], stale,
+			)
+		}
+
+		if err := ui.Write(app.Stderr, ui.Text(note)); err != nil {
+			return nil, err
+		}
 	}
 
 	if len(values) == 0 {
@@ -385,5 +407,46 @@ func (app *App) writeSecretFiles(
 		written = append(written, name)
 	}
 
+	if record {
+		if err := recordExportedFiles(directory, owned, written); err != nil {
+			return written, err
+		}
+	}
+
 	return written, nil
+}
+
+// exportManifest is the file in a directory of exported secrets that
+// lists the files which an export wrote there, one name on a line.
+const exportManifest = ".taito-export"
+
+// exportedFiles returns the names that the manifest of directory lists.
+func exportedFiles(directory string) []string {
+	data, err := os.ReadFile(filepath.Join(directory, exportManifest))
+
+	if err != nil {
+		return nil
+	}
+
+	return strings.Fields(string(data))
+}
+
+// recordExportedFiles writes the manifest of directory: the names that it
+// listed and that still exist, and the names written now.
+func recordExportedFiles(directory string, before, written []string) error {
+	names := slices.Clone(written)
+
+	for _, name := range before {
+		if _, err := os.Lstat(filepath.Join(directory, name)); err == nil {
+			names = append(names, name)
+		}
+	}
+
+	slices.Sort(names)
+	names = slices.Compact(names)
+
+	return secret.WriteFile(directory, exportManifest, func(file io.Writer) error {
+		_, err := io.WriteString(file, strings.Join(names, "\n")+"\n")
+		return err
+	})
 }

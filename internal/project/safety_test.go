@@ -72,9 +72,61 @@ func TestMaskCredentials(t *testing.T) {
 		"DB_PASSWORD=${db_database_password}":               "DB_PASSWORD=${db_database_password}",
 		"image: ${taito_container_registry}/server":         "image: ${taito_container_registry}/server",
 		"url: https://example.com/path":                     "url: https://example.com/path",
+		// A setting that describes a credential is none.
+		"token_expiry: 3600":                "token_expiry: 3600",
+		"AWS_ACCESS_KEY_ID=AKIAEXAMPLE":     "AWS_ACCESS_KEY_ID=AKIAEXAMPLE",
+		"db_password_file: /run/secrets/db": "db_password_file: /run/secrets/db",
+		"AWS_SECRET_ACCESS_KEY=abcd/efgh":   "AWS_SECRET_ACCESS_KEY=[secret]",
+		`"client_secret": "abc", "ttl": 5`:  `"client_secret": [secret], "ttl": 5`,
 	} {
 		if got := MaskCredentials(line); got != want {
 			t.Errorf("MaskCredentials(%q) = %q; want %q", line, got, want)
 		}
+	}
+}
+
+// Two AWS secrets are one only when the service, the region, the profile
+// and the name agree.
+func TestSecretStoreTellsAWSServicesApart(t *testing.T) {
+	manager := SecretStore(Secret{AWS: &AWSSecret{Region: "eu-north-1", Name: "app/key"}})
+	parameter := SecretStore(
+		Secret{AWS: &AWSSecret{Region: "eu-north-1", Name: "app/key", ParameterStore: true}},
+	)
+	profile := SecretStore(
+		Secret{AWS: &AWSSecret{Region: "eu-north-1", Name: "app/key", Profile: "other"}},
+	)
+
+	if manager == parameter || manager == profile || parameter == profile {
+		t.Errorf("stores: %q, %q, %q", manager, parameter, profile)
+	}
+}
+
+// A backend setting is a credential by its whole name: one that names
+// where a key or a credential is, is accepted.
+func TestBackendCredentialNames(t *testing.T) {
+	for setting, credential := range map[string]bool{
+		"password": true, "access_key": true, "secret_key": true, "sas_token": true,
+		"client_secret": true, "credentials": true, "encryption_key": true, "conn_str": true,
+		"token": true, "client_certificate_password": true,
+		"kms_encryption_key": false, "kms_key_id": false, "secret_suffix": false,
+		"shared_credentials_file": false, "oidc_token_file_path": false, "bucket": false,
+		"dynamodb_table": false, "client_certificate_path": false,
+	} {
+		if got := backendCredential.MatchString(setting); got != credential {
+			t.Errorf("backend.%s is a credential: %v; want %v", setting, got, credential)
+		}
+	}
+
+	file, err := parseConfig([]byte(
+		"version: 1\ndeployments:\n  terraform:\n    app:\n      directory: infra\n" +
+			"      backend: {bucket: b, kms_encryption_key: projects/p/locations/l/keyRings/r/cryptoKeys/k}\n",
+	))
+
+	if err == nil {
+		_, err = file.Resolve("")
+	}
+
+	if err != nil {
+		t.Errorf("a key identifier in the backend: %v", err)
 	}
 }

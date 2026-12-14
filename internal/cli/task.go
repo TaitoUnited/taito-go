@@ -399,7 +399,7 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 		}
 	}
 
-	return taskPlan{
+	plan := taskPlan{
 		name:        name,
 		image:       task.Image,
 		directory:   task.Directory(config.Directory),
@@ -409,7 +409,22 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 		secretFiles: task.SecretFiles,
 		compose:     task.Compose,
 		config:      config,
-	}, nil
+	}
+
+	// A variable of taito.yaml would replace the value that the caller
+	// gives the task: the task would run with another value than the one
+	// that it declares it needs.
+	for _, secret := range plan.secretEnv {
+		if slices.Contains(plan.variableNames(), secret) {
+			return taskPlan{}, fmt.Errorf(
+				"task %q: %s is in secretEnv, which the caller sets, and is also a variable "+
+					"that taito.yaml gives the task; rename one of them",
+				name, secret,
+			)
+		}
+	}
+
+	return plan, nil
 }
 
 // prepareTask makes the task ready to run as a step: it checks the
@@ -467,6 +482,7 @@ func (app *App) prepareTask(
 			plan.config,
 			directory,
 			plan.secretFiles,
+			false,
 			false,
 		); err != nil {
 			return process.Command{}, cleanup, fmt.Errorf(

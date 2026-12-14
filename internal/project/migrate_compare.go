@@ -34,7 +34,12 @@ func BashSecretStores(environment string, variables map[string]string) map[strin
 			case "google":
 				stores[alias] = fmt.Sprintf("google:%v/%v", settings["project"], settings["name"])
 			case "aws":
-				stores[alias] = fmt.Sprintf("aws:%v/%v", settings["region"], settings["name"])
+				parameterStore, _ := settings["parameterStore"].(bool)
+				profile, _ := settings["profile"].(string)
+				stores[alias] = awsStore(
+					parameterStore, fmt.Sprint(settings["region"]), profile,
+					fmt.Sprint(settings["name"]),
+				)
 			case "file":
 				stores[alias] = fmt.Sprintf("file:%v", settings["path"])
 			}
@@ -55,6 +60,23 @@ func BashSecretStores(environment string, variables map[string]string) map[strin
 	return stores
 }
 
+// awsStore describes a secret of AWS by all that selects it: the service,
+// Secrets Manager or the SSM Parameter Store, the region, the profile of
+// the credentials when one is set, and the name.
+func awsStore(parameterStore bool, region, profile, name string) string {
+	service := "aws"
+
+	if parameterStore {
+		service = "aws-ssm"
+	}
+
+	if profile != "" {
+		region += "@" + profile
+	}
+
+	return fmt.Sprintf("%s:%s/%s", service, region, name)
+}
+
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if value != "" {
@@ -72,7 +94,8 @@ func SecretStore(secret Secret) string {
 	case secret.Google != nil:
 		return fmt.Sprintf("google:%s/%s", secret.Google.Project, secret.Google.Name)
 	case secret.AWS != nil:
-		return fmt.Sprintf("aws:%s/%s", secret.AWS.Region, secret.AWS.Name)
+		return awsStore(
+			secret.AWS.ParameterStore, secret.AWS.Region, secret.AWS.Profile, secret.AWS.Name)
 	case secret.File != nil:
 		return "file:" + secret.File.Path
 	case secret.Kubernetes != nil:

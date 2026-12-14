@@ -25,7 +25,7 @@ func TestWriterValidatesNames(t *testing.T) {
 		t.Fatal("accepted a value name with a dot")
 	}
 
-	if err := writer.Secret("db.password", "random", "x"); err != nil {
+	if err := writer.Secret("db.password", "x"); err != nil {
 		t.Fatal(err)
 	}
 }

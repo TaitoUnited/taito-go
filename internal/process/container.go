@@ -660,6 +660,7 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 	}
 
 	wrapped.sensitive = command.sensitive
+	wrapped.exact = command.secretValues()
 
 	return wrapped, nil
 }

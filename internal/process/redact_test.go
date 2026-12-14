@@ -3,6 +3,8 @@ package process
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -34,4 +36,52 @@ func TestSecretInputIsRemovedFromDiagnostics(t *testing.T) {
 		!strings.Contains(streamed.String(), "again") {
 		t.Errorf("streamed: %v\n%s", err, streamed.String())
 	}
+}
+
+// Every secret that a command carries is removed from its diagnostics:
+// the values that it names and the secrets of its environment.
+func TestSecretValuesAndEnvironmentSecretsAreRemoved(t *testing.T) {
+	command := New(
+		"",
+		"sh",
+		"-c",
+		`echo "refused: $TOKEN and hunter2-value, mode $MODE" >&2; exit 1`,
+	)
+	command.Secrets = []string{"TOKEN=tok-12345678", "MODE=on"}
+	command = command.WithSecretValues([]byte("hunter2-value"))
+
+	var streamed bytes.Buffer
+
+	err := Exec{}.Run(t.Context(), command, IO{Stderr: &streamed})
+
+	if err == nil {
+		t.Fatal("the command passed")
+	}
+
+	_, captureErr := Exec{}.Output(t.Context(), command, nil)
+
+	for name, text := range map[string]string{
+		"streamed": streamed.String(),
+		"captured": fmt.Sprintf("%v %s", captureErr, errorStderr(captureErr)),
+	} {
+		if strings.Contains(text, "tok-12345678") || strings.Contains(text, "hunter2-value") ||
+			!strings.Contains(text, "[secret]") {
+			t.Errorf("%s diagnostics: %s", name, text)
+		}
+
+		// A value too short to tell from ordinary words stays.
+		if !strings.Contains(text, "mode on") {
+			t.Errorf("%s diagnostics lost the short value: %s", name, text)
+		}
+	}
+}
+
+func errorStderr(err error) string {
+	var failure *Error
+
+	if errors.As(err, &failure) {
+		return string(failure.Stderr)
+	}
+
+	return ""
 }

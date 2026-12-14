@@ -292,3 +292,43 @@ environments:
 		t.Errorf("shared with %q", ref.SharedWith)
 	}
 }
+
+// One location has one identity, however taito.yaml spells it.
+func TestMarkSharedReadsSpellingsOfOneLocationAsOne(t *testing.T) {
+	config := markedConfig(t, `version: 1
+databases:
+  app: {dialect: postgres, host: DB.example., name: demo}
+secretDefaults:
+  store: file
+  file: {path: ".secrets/${secret.name}"}
+secrets:
+  item: {}
+environments:
+  dev:
+    secrets:
+      old: {plugin: {store: vault, name: live}}
+      first: {plugin: {store: vault}}
+  prod:
+    databases:
+      app: {host: db.example, port: 5432}
+    secrets:
+      copy: {file: {path: ./.secrets/item}}
+      live: {plugin: {store: vault}}
+      second: {plugin: {store: vault}}
+`, "dev")
+
+	if db := config.Databases["app"]; !strings.Contains(db.SharedWith, "prod") {
+		t.Errorf("database shared with %q", db.SharedWith)
+	}
+
+	for alias, want := range map[string]string{
+		"item": "prod", "old": "prod",
+		// Another alias without a name is another secret of the store.
+		"first": "",
+	} {
+		if ref := config.Secrets[alias]; !strings.Contains(ref.SharedWith, want) ||
+			want == "" && ref.SharedWith != "" {
+			t.Errorf("secret %s shared with %q; want %q", alias, ref.SharedWith, want)
+		}
+	}
+}

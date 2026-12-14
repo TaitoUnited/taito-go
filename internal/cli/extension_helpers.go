@@ -77,7 +77,7 @@ func (app *App) extSecretCommand() *cobra.Command {
 					return err
 				}
 
-				return errors.Join(out.Secret(args[0], "", value), out.Close())
+				return errors.Join(out.Secret(args[0], value), out.Close())
 			},
 		}),
 	)

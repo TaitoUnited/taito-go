@@ -252,7 +252,18 @@ For each difference, do one of these:
 
 The command exits with 1 while a difference is neither fixed nor accepted,
 and with 0 otherwise, so you can use it in a script. It also writes the
-checklist again and prints the open items.
+checklist again and prints the open items. It replaces a checklist that it
+wrote only: another file at the path of `--checklist` stops the command before
+it writes anything.
+
+`config migrate` reads `taito-config.sh` with Bash, and stops when the file
+ends with a status other than 0, because a file that returned early was not
+read in full. When the last command of the file may fail without harm, such as
+a test with `&&`, end the file with a line that succeeds:
+
+```sh title="taito-config.sh"
+:
+```
 
 Then look at what commands get in each environment, and at the tools:
 

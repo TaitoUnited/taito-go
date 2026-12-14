@@ -153,9 +153,11 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 
 		if !passwords {
 			command.Stdin = nil
+
+			return command, nil
 		}
 
-		return command, nil
+		return command.WithSecretValues(roles.passwords()...), nil
 	}
 
 	for i, role := range roles.managed() {
@@ -179,9 +181,8 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 		// The statement carries the SCRAM-SHA-256 verifier of the password,
 		// which the server stores as it is, so that a server that logs the
 		// statement, when log_statement is ddl or all or the statement
-		// fails, records no password. Only a password that is not ASCII,
-		// whose verifier the server derives after SASLprep, is plain text
-		// in the statement.
+		// fails, records no password. A password that is not ASCII, whose
+		// verifier the server derives after SASLprep, is refused.
 		password := role.Password
 
 		if passwords {
@@ -191,9 +192,19 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 				return process.Command{}, err
 			}
 
-			if ok {
-				password = verifier
+			// A password that is not ASCII has no verifier that Taito can
+			// compute, and would be plain text in the statement.
+			if !ok {
+				return process.Command{}, fmt.Errorf(
+					"the password of database user %q has characters outside ASCII: "+
+						"Taito sends PostgreSQL a verifier of the password, which it can "+
+						"compute for ASCII only, so that no server log holds the password; "+
+						"give the user an ASCII password, such as one of secret generate",
+					role.User,
+				)
 			}
+
+			password = verifier
 		}
 
 		fmt.Fprintf(
@@ -220,9 +231,22 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 
 	if passwords {
 		command.Stdin = strings.NewReader(sql.String())
+		command = command.WithSecretValues(roles.passwords()...)
 	}
 
 	return command, nil
+}
+
+// passwords returns the passwords of the managed users, which a
+// diagnostic of a command that sets them must not repeat.
+func (roles Roles) passwords() [][]byte {
+	var values [][]byte
+
+	for _, role := range roles.managed() {
+		values = append(values, []byte(role.Password))
+	}
+
+	return values
 }
 
 // DropUsers returns the command that drops the users, as Admin, for a

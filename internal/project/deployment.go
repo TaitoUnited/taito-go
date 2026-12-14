@@ -59,7 +59,9 @@ type TerraformModule struct {
 	// Render merges YAML files into one JSON file of values for the
 	// module, with the variables of the project replaced.
 	Render *TerraformRender `yaml:"render"`
-	// InitOptions are extra options of terraform init.
+	// InitOptions are extra options of terraform init, for the commands
+	// that apply or destroy: a plan and a read of the outputs leave them
+	// out.
 	InitOptions []string `yaml:"initOptions"`
 	// PlanOptions are extra options of terraform plan.
 	PlanOptions []string `yaml:"planOptions"`

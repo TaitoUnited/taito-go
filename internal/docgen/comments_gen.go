@@ -259,7 +259,7 @@ var docComments = map[string]string{
 	"project.TerraformModule.Directory":          "Directory is the module, relative to the project root.",
 	"project.TerraformModule.ImageTagVariable":   "ImageTagVariable is the Terraform variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands.",
 	"project.TerraformModule.ImportState":        "ImportState runs the `import_state` script of the module directory, if there is one, after `terraform init`, except for plan.",
-	"project.TerraformModule.InitOptions":        "InitOptions are extra options of terraform init.",
+	"project.TerraformModule.InitOptions":        "InitOptions are extra options of terraform init, for the commands that apply or destroy: a plan and a read of the outputs leave them out.",
 	"project.TerraformModule.PlanOptions":        "PlanOptions are extra options of terraform plan.",
 	"project.TerraformModule.ProjectVariables":   "ProjectVariables names the variables of the `variables` section of taito.yaml that the module gets as `TF_VAR_NAME`, under their own names; `\"*\"` passes them all. Terraform ignores those that the module does not declare.",
 	"project.TerraformModule.Render":             "Render merges YAML files into one JSON file of values for the module, with the variables of the project replaced.",

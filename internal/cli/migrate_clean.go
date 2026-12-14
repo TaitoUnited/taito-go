@@ -198,18 +198,23 @@ func withoutSettled(target string, items []project.ChecklistItem) []project.Chec
 	})
 }
 
-// checklistHeading starts a checklist file, by which one is known.
-const checklistHeading = "# Migration checklist"
-
-// writeChecklist writes the checklist file. It replaces a checklist only:
-// another file at the path, such as taito.yaml given by mistake to
-// --checklist, is refused. So is a path that leaves its directory through
-// a symbolic link, such as a .taito that links elsewhere.
-func writeChecklist(path string, items []project.ChecklistItem) error {
-	if existing, err := os.ReadFile(path); err == nil &&
-		!strings.HasPrefix(string(existing), checklistHeading) {
+// checkChecklistPath refuses a path that the checklist must not be
+// written to: a file that is there and that config migrate did not write,
+// such as taito.yaml given by mistake to --checklist or notes with a
+// similar heading, and a path that leaves its directory through a
+// symbolic link, such as a .taito that links elsewhere. It runs before
+// the migration writes its first file.
+func checkChecklistPath(path string) error {
+	switch existing, err := os.ReadFile(path); {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return fmt.Errorf("read %s, where the checklist goes: %w", path, err)
+	case !project.IsChecklist(existing):
 		return fmt.Errorf(
-			"%s exists and is not a migration checklist; give --checklist another file", path)
+			"%s exists and is not a checklist that config migrate wrote; "+
+				"give --checklist another file",
+			path,
+		)
 	}
 
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
@@ -224,6 +229,16 @@ func writeChecklist(path string, items []project.ChecklistItem) error {
 				"give --checklist a file",
 			directory,
 		)
+	}
+
+	return nil
+}
+
+// writeChecklist writes the checklist file, where checkChecklistPath
+// allows it.
+func writeChecklist(path string, items []project.ChecklistItem) error {
+	if err := checkChecklistPath(path); err != nil {
+		return err
 	}
 
 	return fsutil.WriteAtomic(path, 0o600, func(out io.Writer) error {
@@ -271,6 +286,14 @@ func (app *App) migrateProject(
 	}
 
 	list := checklistPath(directory, options)
+
+	// Before anything is written: a refused checklist must not leave a
+	// taito.yaml and edited project files behind.
+	if options.write || options.check {
+		if err := checkChecklistPath(list); err != nil {
+			return err
+		}
+	}
 
 	if exists && (!options.write || !options.force) {
 		migrated.Checklist = withoutSettled(target, migrated.Checklist)
@@ -388,11 +411,6 @@ func (app *App) checkMigration(
 	for _, sample := range samples {
 		if len(options.environments) > 0 && !slices.Contains(options.environments, sample.Entry) &&
 			sample.Entry != project.LocalEnvironment {
-			continue
-		}
-
-		// One sample of a pattern is enough.
-		if sample.Name != sample.Entry && strings.HasSuffix(sample.Name, "2") {
 			continue
 		}
 

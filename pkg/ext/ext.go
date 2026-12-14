@@ -287,8 +287,6 @@ type Output struct {
 	// the project configuration.
 	Name  string `json:"name,omitempty"`
 	Value string `json:"value,omitempty"`
-	// Method is how a secret value was made, such as random or manual.
-	Method string `json:"method,omitempty"`
 }
 
 // validate checks an output line.
@@ -410,9 +408,11 @@ func (writer *Writer) Value(name, value string) error {
 }
 
 // Secret hands a secret value to the secret store of the command, for
-// example a generated password that env apply saves.
-func (writer *Writer) Secret(name, method, value string) error {
-	return writer.write(Output{Type: OutputSecret, Name: name, Method: method, Value: value})
+// example a generated password that env apply saves. How the value was
+// made is not part of it: the store keeps the value only, and the
+// generate setting of the secret in taito.yaml says how it is made.
+func (writer *Writer) Secret(name, value string) error {
+	return writer.write(Output{Type: OutputSecret, Name: name, Value: value})
 }
 
 // Stop ends the command successfully after this step: the step handled

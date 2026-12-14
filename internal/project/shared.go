@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"net"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -64,12 +66,13 @@ func (file File) MarkShared(config *Effective) {
 		// names of one secret or database are one secret or database.
 		theirSecrets := map[string]bool{}
 
-		for _, theirs := range other.Secrets {
-			theirSecrets[secretLocation(other, theirs)] = true
+		for alias, theirs := range other.Secrets {
+			theirSecrets[secretLocation(other, alias, theirs)] = true
 		}
 
 		for alias, ref := range config.Secrets {
-			if location := secretLocation(*config, ref); location != "" && theirSecrets[location] {
+			if location := secretLocation(*config, alias, ref); location != "" &&
+				theirSecrets[location] {
 				secrets[alias] = append(secrets[alias], sample.Entry)
 			}
 		}
@@ -136,9 +139,12 @@ func setsSecretDefaults(overlay *yaml.Node, ref Secret) bool {
 	return false
 }
 
-// secretLocation identifies where the value of ref is in the environment
-// of config: the same location in two environments is the same value.
-func secretLocation(config Effective, ref Secret) string {
+// secretLocation identifies where the value of the secret alias, ref, is
+// in the environment of config: the same location in two environments is
+// the same value. It is what the store is asked for, not how taito.yaml
+// spells it: a file path is cleaned as the file store cleans it, and a
+// plugin secret without a name has the name of its alias.
+func secretLocation(config Effective, alias string, ref Secret) string {
 	switch {
 	case ref.Google != nil:
 		return "google " + ref.Google.Project + " " + ref.Google.Name
@@ -159,9 +165,10 @@ func secretLocation(config Effective, ref Secret) string {
 			ref.AWS.Name,
 		)
 	case ref.File != nil:
-		return "file " + ref.File.Path
+		return "file " + filepath.Clean(filepath.FromSlash(ref.File.Path))
 	case ref.Plugin != nil:
-		return "plugin " + ref.Plugin.Store + " " + ref.Plugin.Location + " " + ref.Plugin.Name
+		return "plugin " + ref.Plugin.Store + " " + ref.Plugin.Location + " " +
+			ref.Plugin.StoreName(alias)
 	}
 
 	return ""
@@ -170,7 +177,7 @@ func secretLocation(config Effective, ref Secret) string {
 // databaseLocation identifies the database that db reaches in the
 // environment of config.
 func databaseLocation(config Effective, db Database) string {
-	location := fmt.Sprintf("%s %s %d %s", db.Dialect, db.Host, db.TCPPort(), db.Name)
+	location := fmt.Sprintf("%s %s %d %s", db.Dialect, hostIdentity(db.Host), db.TCPPort(), db.Name)
 
 	switch proxy := db.Proxy; {
 	case proxy == nil:
@@ -191,6 +198,19 @@ func databaseLocation(config Effective, db Database) string {
 	}
 
 	return location
+}
+
+// hostIdentity is host as one spelling of the server that it names: a
+// DNS name in lower case without the dot of its root, and an IP address
+// in its shortest form.
+func hostIdentity(host string) string {
+	host = strings.TrimSpace(host)
+
+	if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil {
+		return ip.String()
+	}
+
+	return strings.TrimSuffix(strings.ToLower(host), ".")
 }
 
 // boolOrder sorts false before true.

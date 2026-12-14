@@ -1,3 +1,4 @@
+<!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
 What is left of the migration to the Go version of Taito CLI: 6 of 6 items are open.

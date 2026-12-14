@@ -75,16 +75,17 @@ func TestRolesCreateThePostgresUsers(t *testing.T) {
 		}
 	}
 
-	// SASLprep may change a password that is not ASCII, so the server
-	// derives its verifier.
+	// SASLprep may change a password that is not ASCII, so only the server
+	// can derive its verifier, from the password in plain text: refused.
 	roles.Application.Password = "äpp-secret"
 
-	if command, err = roles.Users(
-		true,
-	); err != nil ||
-		!strings.Contains(input(t, command), `PASSWORD E'äpp-secret' CONNECTION LIMIT 40;`) {
+	if _, err = roles.Users(true); err == nil ||
+		!strings.Contains(err.Error(), "outside ASCII") ||
+		strings.Contains(err.Error(), "äpp-secret") {
 		t.Errorf("a password that is not ASCII: %v", err)
 	}
+
+	roles.Application.Password = "app-secret"
 
 	// A plan has no passwords and needs none.
 	roles.Manager.Password = ""

@@ -172,13 +172,13 @@ func WriteFiles(files []File) ([]File, error) {
 			return written, err
 		}
 
-		err := fsutil.WriteAtomic(file.Path, 0o600, func(out io.Writer) error {
-			_, err := out.Write(file.Data)
-			return err
-		})
+		if err := file.write(); err != nil {
+			return written, err
+		}
 
-		if err != nil {
-			return written, fmt.Errorf("write %s: %w", file.Path, err)
+		// What is at the path now is the file of this run.
+		if file.written, _ = os.Lstat(file.Path); file.written == nil {
+			return written, fmt.Errorf("write %s: the file is gone", file.Path)
 		}
 
 		written = append(written, file)
@@ -187,16 +187,64 @@ func WriteFiles(files []File) ([]File, error) {
 	return written, nil
 }
 
+// write writes the file. An Exclusive file is created, never replaced:
+// the creation itself fails when a file is there, so nothing can come
+// between a check and the write. Another file replaces what is at its
+// path in one step.
+func (file File) write() error {
+	if !file.Exclusive {
+		err := fsutil.WriteAtomic(file.Path, 0o600, func(out io.Writer) error {
+			_, err := out.Write(file.Data)
+			return err
+		})
+
+		if err != nil {
+			return fmt.Errorf("write %s: %w", file.Path, err)
+		}
+
+		return nil
+	}
+
+	out, err := os.OpenFile(file.Path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return file.exists()
+		}
+
+		return fmt.Errorf("write %s: %w", file.Path, err)
+	}
+
+	_, err = out.Write(file.Data)
+
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+
+	if err != nil {
+		_ = os.Remove(file.Path)
+
+		return fmt.Errorf("write %s: %w", file.Path, err)
+	}
+
+	return nil
+}
+
+// exists is the error of an Exclusive file that is there already.
+func (file File) exists() error {
+	return fmt.Errorf(
+		"%s exists: Taito writes this file for the command and removes it afterwards, "+
+			"so it does not replace a file that is there; remove it or choose another path",
+		file.Path,
+	)
+}
+
 // check refuses a file that is outside its Root once symbolic links are
 // followed, and an Exclusive file that exists.
 func (file File) check() error {
 	if file.Exclusive {
 		if _, err := os.Lstat(file.Path); err == nil {
-			return fmt.Errorf(
-				"%s exists: Taito writes this file for the command and removes it afterwards, "+
-					"so it does not replace a file that is there; remove it or choose another path",
-				file.Path,
-			)
+			return file.exists()
 		}
 	}
 
@@ -241,6 +289,14 @@ func (file File) check() error {
 // Parents counts when they are empty.
 func RemoveFiles(files []File) {
 	for _, file := range files {
+		// A file that WriteFiles wrote is removed only while it is still
+		// that file: one that replaced it belongs to someone else.
+		if file.written != nil {
+			if now, err := os.Lstat(file.Path); err != nil || !os.SameFile(now, file.written) {
+				continue
+			}
+		}
+
 		_ = os.Remove(file.Path)
 
 		directory := filepath.Dir(file.Path)
@@ -428,7 +484,7 @@ func (runner Exec) Run(ctx context.Context, command Command, streams IO) error {
 
 	cmd.Stdout, cmd.Stderr = streams.Stdout, streams.Stderr
 
-	if len(command.sensitive) > 0 && streams.Stderr != nil {
+	if command.carriesSecrets() && streams.Stderr != nil {
 		cmd.Stderr = redactingWriter{streams.Stderr, command}
 	}
 
@@ -445,7 +501,7 @@ func (runner Exec) Output(ctx context.Context, command Command, stderr io.Writer
 	if stderr != nil {
 		cmd.Stderr = stderr
 
-		if len(command.sensitive) > 0 {
+		if command.carriesSecrets() {
 			cmd.Stderr = redactingWriter{stderr, command}
 		}
 	} else {

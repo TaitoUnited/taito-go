@@ -128,11 +128,15 @@ func (module TerraformModule) validateVariables(name string) error {
 	return nil
 }
 
-// backendCredential matches the names of backend settings that hold a
-// credential, such as password, access_key, secret_key, sas_token and
-// client_secret.
+// backendCredential matches the whole name of a backend setting that
+// holds a credential: password, access_key, secret_key, sas_token,
+// client_secret, credentials, encryption_key, conn_str and the like. A
+// setting that names where a credential or a key is, such as
+// kms_encryption_key, secret_suffix, shared_credentials_file or
+// oidc_token_file_path, is none.
 var backendCredential = regexp.MustCompile(
-	`(?i)(password|secret|token|access_key|credentials|encryption_key|client_certificate)`,
+	`(?i)^(?:(?:.*_)?password|(?:.*_)?token|(?:.*_)?secret|secret_key|access_key|` +
+		`credentials|encryption_key|sse_customer_key|client_key|conn_str|http_auth)$`,
 )
 
 func terraformVariableName(name string) error {

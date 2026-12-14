@@ -461,8 +461,9 @@ tasks:
 
 		entries, _ := os.ReadDir(inside)
 
-		if len(entries) != 5 {
-			t.Fatalf("exported %d files, want 5", len(entries))
+		// Five secrets, and the list of the files that the export wrote.
+		if len(entries) != 6 {
+			t.Fatalf("exported %d files, want 6", len(entries))
 		}
 	})
 }

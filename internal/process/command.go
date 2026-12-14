@@ -42,6 +42,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -95,6 +96,8 @@ type Command struct {
 	// are removed from the diagnostics of the command wherever it repeats
 	// them. See WithSecretInput.
 	sensitive [][]byte
+	// exact holds secret values that are removed as they are.
+	exact [][]byte
 	// Label names the command in step summaries, such as "kubectl get
 	// pods". Without it, summaries use the program and its leading words.
 	Label string `json:"-"`
@@ -122,6 +125,9 @@ type File struct {
 	// that a file which is there already is not Taito's to replace or
 	// remove: the write is refused.
 	Exclusive bool
+	// written is the file as WriteFiles left it, by which RemoveFiles
+	// knows that the file at the path is still the one that was written.
+	written os.FileInfo
 }
 
 // New returns a command for argv in directory.
@@ -367,6 +373,43 @@ func (command Command) WithSecretInput(data []byte) Command {
 	return command
 }
 
+// WithSecretValues marks values as secrets that the command carries, in
+// its input or elsewhere: a diagnostic of the command that repeats one of
+// them is printed and reported with the value replaced. Unlike
+// WithSecretInput it leaves stdin alone and removes exactly the values,
+// which suits an input that is mostly not secret, such as SQL.
+func (command Command) WithSecretValues(values ...[]byte) Command {
+	command.exact = slices.Concat(command.exact, values)
+
+	return command
+}
+
+// minimumSecret is the length from which a secret value is removed from
+// diagnostics: a shorter one, such as a mode in a secret variable, is in
+// too many ordinary words to remove.
+const minimumSecret = 4
+
+// carriesSecrets tells whether diagnostics of the command need redaction.
+func (command Command) carriesSecrets() bool {
+	return len(command.sensitive) > 0 || len(command.exact) > 0 || len(command.Secrets) > 0
+}
+
+// secretValues returns the values to remove as they are: those of
+// WithSecretValues and of the Secrets of the environment.
+func (command Command) secretValues() [][]byte {
+	values := slices.Clone(command.exact)
+
+	for _, entry := range command.Secrets {
+		if _, value, found := strings.Cut(entry, "="); found {
+			values = append(values, []byte(value))
+		}
+	}
+
+	return slices.DeleteFunc(values, func(value []byte) bool {
+		return len(bytes.TrimSpace(value)) < minimumSecret
+	})
+}
+
 // redacted is the text of redaction in place of a secret value.
 const redacted = "[secret]"
 
@@ -379,11 +422,23 @@ const minimumRedacted = 8
 // as a whole, and each of its parts between quotes or whitespace, so that
 // a value inside a document is removed when the tool repeats it alone.
 func (command Command) redact(text []byte) []byte {
-	if len(command.sensitive) == 0 || len(text) == 0 {
+	if !command.carriesSecrets() || len(text) == 0 {
 		return text
 	}
 
 	var parts [][]byte
+
+	for _, value := range command.secretValues() {
+		parts = append(parts, bytes.TrimSpace(value))
+
+		// A multi-line value, such as a key, is also repeated a line at
+		// a time.
+		for line := range bytes.Lines(value) {
+			if line = bytes.TrimSpace(line); len(line) >= minimumRedacted {
+				parts = append(parts, line)
+			}
+		}
+	}
 
 	for _, input := range command.sensitive {
 		if whole := bytes.TrimSpace(input); len(whole) > 0 {

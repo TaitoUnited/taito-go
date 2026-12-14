@@ -81,6 +81,7 @@ set -T
 trap __taito_migrate_trace DEBUG
 set -a
 . "$2"
+__taito_migrate_status=$?
 set +a
 trap - DEBUG
 set +T
@@ -90,6 +91,10 @@ while IFS= read -r __taito_migrate_source; do
 done <<< "${__taito_migrate_sources-}"
 printf '\0' >&3
 exec 3>&-
+if [[ ${__taito_migrate_status} != 0 ]]; then
+  echo "taito-config.sh ended with status ${__taito_migrate_status}: a command of its last line failed, or it returned early, so the settings after that point are not read. If the file is read in full, end it with a line that succeeds, such as \":\"." >&2
+  exit 3
+fi
 cat "${__taito_migrate_out}" >&4
 `
 
@@ -142,7 +147,8 @@ func (evaluator LegacyEvaluator) Evaluate(
 			file,
 			environment,
 			err,
-			strings.TrimSpace(stderr.String()),
+			// What Bash prints may repeat a line of the configuration.
+			MaskCredentialLines(strings.TrimSpace(stderr.String())),
 		)
 	}
 
@@ -154,11 +160,16 @@ func (evaluator LegacyEvaluator) Evaluate(
 			file,
 			environment,
 			err,
-			strings.TrimSpace(stderr.String()),
+			// What Bash prints may repeat a line of the configuration.
+			MaskCredentialLines(strings.TrimSpace(stderr.String())),
 		)
 	}
 
-	run := LegacyRun{Variables: map[string]string{}, Sources: sources, Stderr: stderr.String()}
+	run := LegacyRun{
+		Variables: map[string]string{},
+		Sources:   sources,
+		Stderr:    MaskCredentialLines(stderr.String()),
+	}
 	before, again, after := dumps[0], dumps[1], dumps[2]
 
 	for name, value := range after {

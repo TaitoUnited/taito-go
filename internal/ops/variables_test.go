@@ -274,7 +274,10 @@ func TestHelmGetsRenderedValues(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rendered := filepath.Join(config.Directory, ".taito", "rendered", "helm-app-dev.yaml")
+	rendered := filepath.Join(
+		config.Directory, ".taito", "rendered",
+		"helm-app-dev.yaml",
+	)
 	want := "helm --kube-context ctx --namespace shop-dev upgrade --values " +
 		filepath.Join(config.Directory, "static.yaml") + " --values " + rendered +
 		" --set-string image.tag=1.2.3 shop " + filepath.Join(config.Directory, "chart")

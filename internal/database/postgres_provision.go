@@ -249,6 +249,8 @@ func (request PostgresProvision) roleCommands(
 			}
 
 			script.WriteString("\\set " + field.name + " " + psqlQuoted(field.password) + "\n")
+
+			step = step.WithSecretValues([]byte(field.password))
 		}
 
 		step.Stdin = strings.NewReader(script.String())

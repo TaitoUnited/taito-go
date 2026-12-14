@@ -145,9 +145,10 @@ cd /home/me/acme/infra/app && TF_CLI_ARGS='' TF_CLI_ARGS_init='' terraform init 
 cd /home/me/acme/infra/app && terraform plan
 ```
 
-For `plan`, Taito clears `TF_CLI_ARGS` and `TF_CLI_ARGS_init` for the init
-command and leaves out `initOptions`, so that a plan cannot migrate or copy
-backend state.
+For `plan` and `output`, Taito clears `TF_CLI_ARGS` and `TF_CLI_ARGS_init` for
+the init command and leaves out `initOptions`, so that a plan or a read of the
+outputs cannot migrate or copy backend state, or upgrade the providers of the
+lock file.
 
 `module apply` runs `terraform init -reconfigure` and `terraform apply`.
 
@@ -163,7 +164,7 @@ backend state.
 | `projectVariables` | The variables of the project that the module gets as input variables, or `["*"]` for all.                                                      |
 | `secretVariables`  | Input variables that get the value of a secret.                                                                                                |
 | `render`           | YAML files rendered into one variables file. See [Render a variables file](#render-a-variables-file).                                          |
-| `initOptions`      | Extra options of `terraform init`, except for `plan`.                                                                                          |
+| `initOptions`      | Extra options of `terraform init`, except for `plan` and `output`.                                                                             |
 | `planOptions`      | Extra options of `terraform plan`.                                                                                                             |
 | `applyOptions`     | Extra options of `terraform apply`, for example `-auto-approve`.                                                                               |
 | `destroyOptions`   | Extra options of `terraform destroy` in teardown workflows.                                                                                    |

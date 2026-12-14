@@ -57,7 +57,10 @@ func Terraform(
 
 	initOptions := module.InitOptions
 
-	if operation == "plan" {
+	// A plan and a read of the outputs change nothing: an option of the
+	// module for init, such as -upgrade, which rewrites the lock file, is
+	// for the commands that apply.
+	if operation == "plan" || operation == "output" {
 		initOptions = nil
 	}
 

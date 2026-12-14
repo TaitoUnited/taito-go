@@ -188,6 +188,9 @@ func renderedPath(config project.Effective, kind, alias, extension string) strin
 	return filepath.Join(
 		config.Directory,
 		filepath.FromSlash(project.RenderedDirectory),
+		// One name for a module and an environment, so that a plan names
+		// the file that the run writes. Two runs at once share it: each
+		// removes it only while it is still the file that it wrote.
 		kind+"-"+alias+"-"+config.Environment+extension,
 	)
 }

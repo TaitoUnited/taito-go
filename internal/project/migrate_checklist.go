@@ -153,6 +153,25 @@ func OpenItems(items []ChecklistItem) []ChecklistItem {
 	)
 }
 
+// ChecklistMarker is the first line of a checklist file, by which config
+// migrate knows a file that it wrote and may replace.
+const ChecklistMarker = "<!-- taito-go config migrate: generated checklist, replaced by the next run -->"
+
+// IsChecklist tells whether data is a checklist file that config migrate
+// wrote: one with the marker, or one of before the marker, which starts
+// with the heading and has the sentence about being written again. A
+// document that only has a similar heading is not one.
+func IsChecklist(data []byte) bool {
+	text := string(data)
+
+	if strings.HasPrefix(text, ChecklistMarker+"\n") {
+		return true
+	}
+
+	return strings.HasPrefix(text, "# Migration checklist\n") &&
+		strings.Contains(text, "config migrate --check` writes this file again")
+}
+
 // ChecklistMarkdown renders the checklist file: a task list in Markdown,
 // each item with its ID in a comment, by which the next run finds the
 // items that are marked as done.
@@ -161,7 +180,7 @@ func ChecklistMarkdown(items []ChecklistItem) []byte {
 
 	open := len(OpenItems(items))
 
-	text.WriteString("# Migration checklist\n\n")
+	text.WriteString(ChecklistMarker + "\n# Migration checklist\n\n")
 	fmt.Fprintf(&text, "What is left of the migration to the Go version of Taito CLI: "+
 		"%d of %d items are open.\n", open, len(items))
 	text.WriteString("`" + cliname.Command + " config migrate --check` writes this file again. " +

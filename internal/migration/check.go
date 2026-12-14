@@ -315,6 +315,12 @@ func (compare comparison) sections(config project.Effective, bash map[string]str
 			compare.value("databases", name, bash[name], true, "", false)
 		}
 	}
+
+	// The links of taito-config.sh, when taito.yaml has none: link_urls is
+	// then not among the settings of taito.yaml either.
+	if _, found := settings["link_urls"]; !found && strings.TrimSpace(bash["link_urls"]) != "" {
+		compare.value("links", "link_urls", "(the links of taito-config.sh)", true, "", false)
+	}
 }
 
 // terraform compares, for each Terraform module, the input variables that

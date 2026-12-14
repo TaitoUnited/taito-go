@@ -92,7 +92,7 @@ func TestShortCommands(t *testing.T) {
 		{"stop", "compose stop"},
 		{"down --volumes", "compose down --volumes"},
 		{"restart:server", "compose restart server"},
-		{"restart:server:local", "compose restart server"},
+		{"restart:server:local", "compose restart --env local server"},
 		{"--env local restart:server", "--env local compose restart server"},
 		{"logs:server", "compose logs server"},
 		{"exec:server npm run lint -- --fix", "compose exec server npm run lint -- --fix"},

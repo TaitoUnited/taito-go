@@ -73,3 +73,37 @@ func TestWriteFilesKeepsWhatIsNotItsOwn(t *testing.T) {
 		t.Error("the written file and its directory stay")
 	}
 }
+
+// A written file that something replaced is not removed with the others.
+func TestRemoveFilesKeepsAReplacedFile(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "values.json")
+
+	written, err := WriteFiles(
+		[]File{{Path: path, Data: []byte("{}"), Root: root, Exclusive: true}},
+	)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Another program puts its own file there.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte("theirs"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	RemoveFiles(written)
+
+	if data, _ := os.ReadFile(path); string(data) != "theirs" {
+		t.Errorf("the file of another program is %q", data)
+	}
+
+	// The creation of an exclusive file does not replace it either.
+	if _, err := WriteFiles([]File{{Path: path, Data: []byte("{}"), Exclusive: true}}); err == nil {
+		t.Error("an exclusive file replaced a file")
+	}
+}

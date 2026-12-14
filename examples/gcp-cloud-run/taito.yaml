@@ -1,0 +1,123 @@
+# A small project on Google Cloud: a server on Cloud Run, a PostgreSQL
+# database on Cloud SQL, secrets in Secret Manager, and Terraform for the
+# infrastructure. The end-to-end suite of the repository runs it against a
+# sandbox project; see README.md.
+version: 1
+name: taito-e2e
+
+variables:
+  GCP_PROJECT: taito-teemu-sandbox
+  GCP_REGION: europe-north1
+  STATE_BUCKET: taito-teemu-sandbox-tfstate
+  SQL_INSTANCE: taito-e2e-pg
+  REGISTRY: europe-north1-docker.pkg.dev/taito-teemu-sandbox/taito-e2e
+  GREETING: hello from ${env.name}
+
+cloudRun:
+  project: ${var.GCP_PROJECT}
+  region: ${var.GCP_REGION}
+  targets:
+    server: taito-e2e-${env.name}-server
+
+images:
+  server:
+    bakeFile: docker-bake.hcl
+    bakeTarget: server
+    imageTagVariable: TAG
+
+databases:
+  main:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 5433
+    name: taito_e2e_${env.name}
+    create: true
+    initFile: database/init.sql
+    masterUser: postgres
+    masterPasswordSecret: pg-master
+    migrate:
+      deploy: db-migrate
+    proxy:
+      cloudSQL:
+        project: ${var.GCP_PROJECT}
+        region: ${var.GCP_REGION}
+        instance: ${var.SQL_INSTANCE}
+    roles:
+      manager:
+        user: taito_e2e_${env.name}_mgr
+        passwordSecret: db-manager-password
+      app:
+        user: taito_e2e_${env.name}_app
+        passwordSecret: db-app-password
+
+secretDefaults:
+  store: google
+  google:
+    project: taito-teemu-sandbox
+    name: taito-e2e-${env.name}-${secret.name}
+
+secrets:
+  db-manager-password:
+    generate: {type: string, length: 32}
+  db-app-password:
+    generate: {type: string, length: 32}
+  session-secret:
+    generate: {type: string, length: 48}
+  # The administrator password of the shared Cloud SQL instance, which the
+  # shared Terraform module creates. Every environment reads the same one.
+  pg-master:
+    google:
+      name: taito-e2e-pg-master
+
+tasks:
+  db-migrate:
+    command: [sh, -c, 'psql "$TAITO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema.sql']
+
+deployments:
+  terraform:
+    # What every environment shares: the image repository and the database
+    # server. Apply it once: taito-go deploy --env dev shared
+    shared:
+      directory: infra/shared
+      backend:
+        bucket: ${var.STATE_BUCKET}
+        prefix: taito-e2e/shared
+      variables:
+        project: ${var.GCP_PROJECT}
+        region: ${var.GCP_REGION}
+        sql_instance: ${var.SQL_INSTANCE}
+    app:
+      directory: infra/app
+      imageTagVariable: image_tag
+      backend:
+        bucket: ${var.STATE_BUCKET}
+        prefix: taito-e2e/${env.name}
+      variables:
+        project: ${var.GCP_PROJECT}
+        region: ${var.GCP_REGION}
+        env: ${env.name}
+        registry: ${var.REGISTRY}
+        sql_instance: ${var.SQL_INSTANCE}
+        greeting: ${var.GREETING}
+        secret_prefix: taito-e2e-${env.name}
+  workflows:
+    shared:
+      - terraform: shared
+    apply:
+      - terraform: app
+    deploy:
+      - terraform: app
+    down:
+      - terraform: app
+        action: destroy
+    destroy:
+      - terraform: app
+        action: destroy
+  lifecycle:
+    apply: apply
+    down: down
+    destroy: destroy
+
+environments:
+  dev: {}
+  "pr-*": {}

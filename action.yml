@@ -3,7 +3,7 @@
 # mode), which on GitHub's and Blacksmith's Ubuntu runners already has
 # gcloud, aws, az, kubectl, helm, terraform and Docker.
 #
-#   - uses: TaitoUnited/taito-go@v2.0.0
+#   - uses: TaitoUnited/taito-go@v1.0.0
 #   - run: taito-go doctor --strict --env dev
 #
 # The work is done by action/install and action/run, which
@@ -18,10 +18,10 @@ branding:
 inputs:
   version:
     description: >-
-      The Taito CLI release to install, such as 2.0.0 or v2.0.0, or latest.
+      The Taito CLI release to install, such as 1.0.0 or v1.0.0, or latest.
       By default, the release of the tag that the action is used at
-      (uses: TaitoUnited/taito-go@v2.0.0 installs 2.0.0); at any other ref,
-      such as a commit SHA, a branch or a major tag such as v2, the latest
+      (uses: TaitoUnited/taito-go@v1.0.0 installs 1.0.0); at any other ref,
+      such as a commit SHA, a branch or a major tag such as v1, the latest
       release that is not a pre-release, which at a major tag must have that
       major version. Pre-releases are installed only when named here.
     required: false
@@ -47,7 +47,7 @@ inputs:
   tools-image:
     description: >-
       The tools image for tools: container, such as
-      ghcr.io/taitounited/taito-tools:gcp-2.0.0. Sets TAITO_TOOLS_IMAGE.
+      ghcr.io/taitounited/taito-tools:gcp-1.0.0. Sets TAITO_TOOLS_IMAGE.
       Without it taito-go uses tools.image of taito.yaml, or the taito-tools
       image of its own version.
     required: false
@@ -59,6 +59,17 @@ inputs:
       with releases/download/vVERSION/ under it, or a file:// directory that
       holds the archive and the checksum file of the version. The archive is
       checked against the checksum file from the same place.
+    required: false
+    default: ""
+  token:
+    description: >-
+      A token that can read the releases of TaitoUnited/taito-go, needed
+      while that repository is private: a fine-grained personal access token
+      or a GitHub App token with read access to its contents, from a secret.
+      The github.token of another repository cannot read it. Without it the
+      action uses GH_TOKEN of the step, if set. With a token the action
+      downloads the release with gh through the GitHub API; the token is never
+      printed and goes nowhere else.
     required: false
     default: ""
 
@@ -82,6 +93,7 @@ runs:
         INPUT_TOOLS: ${{ inputs.tools }}
         INPUT_TOOLS_IMAGE: ${{ inputs.tools-image }}
         INPUT_RELEASE_URL: ${{ inputs.release-url }}
+        INPUT_TOKEN: ${{ inputs.token }}
         TAITO_ACTION_REF: ${{ github.action_ref }}
       run: bash "${GITHUB_ACTION_PATH}/action/install"
 

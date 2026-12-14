@@ -168,6 +168,75 @@ refused image-on-host "tools-image needs tools: container"
 install file-latest INPUT_RELEASE_URL="file://${archives}" && exit 1
 refused file-latest "a file:// release-url has no latest release"
 
+# With a token, the release comes from GitHub through gh, as a private
+# repository needs. The fake gh serves the archives when it gets the token,
+# and records its arguments; the token never reaches the log.
+mkdir "${fixture}/fake-gh"
+cat > "${fixture}/fake-gh/gh" << 'GH'
+#!/bin/bash
+set -euo pipefail
+printf '%s\n' "$*" >> "${GH_CALLS}"
+[[ ${GH_TOKEN:-} == secret-token-value && -z ${GH_HOST:-} ]] || { echo "HTTP 404: Not Found" >&2; exit 1; }
+case $1 in
+  api)
+    [[ $2 == repos/TaitoUnited/taito-go/releases/latest && $3 == --jq && $4 == .tag_name ]]
+    printf 'v%s\n' "${GH_VERSION}"
+    ;;
+  release)
+    shift 2
+    tag=$1 directory="" patterns=()
+    shift
+    while (($#)); do
+      case $1 in
+        --repo) [[ $2 == TaitoUnited/taito-go ]]; shift 2 ;;
+        --dir) directory=$2; shift 2 ;;
+        --pattern) patterns+=("$2"); shift 2 ;;
+        *) exit 2 ;;
+      esac
+    done
+    [[ ${tag} == "v${GH_VERSION}" ]] || { echo "release not found" >&2; exit 1; }
+    for pattern in "${patterns[@]}"; do
+      cp "${GH_ARCHIVES}/${pattern}" "${directory}/"
+    done
+    ;;
+  *) exit 2 ;;
+esac
+GH
+chmod +x "${fixture}/fake-gh/gh"
+github=(PATH="${fixture}/fake-gh:/usr/bin:/bin" GH_CALLS="${fixture}/gh-calls" GH_VERSION="${version}"
+  GH_ARCHIVES="${archives}" GH_HOST=example.com)
+
+install token "${github[@]}" INPUT_VERSION="${version}" INPUT_TOKEN=secret-token-value
+grep -Fxq "version=${version}" "${fixture}/token/output"
+grep -Eq "^release download v${version//./\\.} --repo TaitoUnited/taito-go --dir .+ --pattern ${sums//./\\.} --pattern ${asset//./\\.}$" \
+  "${fixture}/gh-calls"
+[[ $("$(cat "${fixture}/token/path")/taito-go" --version) == "taito-go ${version} "* ]]
+install gh-token "${github[@]}" GH_TOKEN=secret-token-value TAITO_ACTION_REF=main
+grep -Fxq "version=${version}" "${fixture}/gh-token/output"
+grep -Fxq "api repos/TaitoUnited/taito-go/releases/latest --jq .tag_name" "${fixture}/gh-calls"
+install wrong-token "${github[@]}" INPUT_VERSION="${version}" INPUT_TOKEN=other-token && exit 1
+refused wrong-token "check that the release is published and that the token can read the repository"
+install token-missing-release "${github[@]}" INPUT_VERSION=9.9.9 INPUT_TOKEN=secret-token-value && exit 1
+refused token-missing-release "could not download taito-go_9.9.9_SHA256SUMS and"
+# Without gh the token cannot be used. Skipped where gh is in /usr/bin or
+# /bin, as on GitHub's Ubuntu runners: the real gh would reach GitHub.
+if [[ ! -e /usr/bin/gh && ! -e /bin/gh ]]; then
+  install token-without-gh INPUT_VERSION="${version}" INPUT_TOKEN=secret-token-value && exit 1
+  refused token-without-gh "the token input needs the GitHub CLI (gh)"
+fi
+# A mirror or a file:// directory takes no token, and gh is not used.
+: > "${fixture}/gh-calls"
+install token-file "${github[@]}" INPUT_VERSION="${version}" INPUT_TOKEN=secret-token-value \
+  INPUT_RELEASE_URL="file://${archives}"
+grep -Fxq "version=${version}" "${fixture}/token-file/output"
+[[ ! -s "${fixture}/gh-calls" ]]
+for case in token gh-token wrong-token token-missing-release token-file; do
+  if grep -Fq secret-token-value "${fixture}/${case}/log" "${fixture}/${case}/env" "${fixture}/${case}/output"; then
+    printf 'Case %s: the token reached the log or the runner files.\n' "${case}" >&2
+    exit 1
+  fi
+done
+
 # The latest release, from a local server laid out like GitHub releases.
 if ! command -v python3 > /dev/null; then
   echo "Skipping the latest-release cases: python3 is not installed."

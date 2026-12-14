@@ -6,12 +6,17 @@
 #
 # Runs outside GitHub Actions too (test/github-action). It reads:
 #
-#   INPUT_VERSION      "", "latest", or a version such as 2.0.0 or v2.0.0
+#   INPUT_VERSION      "", "latest", or a version such as 1.0.0 or v1.0.0
 #   INPUT_TOOLS        "host" (default) or "container"
 #   INPUT_TOOLS_IMAGE  the tools image for "container"; "" lets taito-go choose
 #   INPUT_RELEASE_URL  "", or the base URL of the releases, for mirrors and
 #                      tests: https://, file:// or http:// on the loopback
 #                      address
+#   INPUT_TOKEN        "", or a token that can read the releases of the
+#                      repository; GH_TOKEN when it is empty. With a token
+#                      and the default release-url the release comes through
+#                      the GitHub API with gh, which a private repository
+#                      needs. The token is never printed.
 #   TAITO_ACTION_REF   the ref of the action (github.action_ref)
 #   RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP: set by the runner; without them the
 #   platform comes from uname and the installation goes to TAITO_INSTALL_DIR
@@ -70,6 +75,23 @@ platform() {
 
 base_url=${INPUT_RELEASE_URL:-${default_url}}
 base_url=${base_url%/}
+token=${INPUT_TOKEN:-${GH_TOKEN:-}}
+# use_api is true when the release comes through the GitHub API with gh: with
+# a token, from GitHub itself. A mirror or a file:// directory takes no token.
+use_api=false
+
+if [[ -n ${token} && ${base_url} == "${default_url}" ]]; then
+  use_api=true
+  command -v gh > /dev/null ||
+    fail "the token input needs the GitHub CLI (gh), which GitHub's runners have; install it on this runner"
+fi
+
+# github_cli runs gh against github.com with the token, and with no other
+# configuration of gh that the runner may have.
+github_cli() {
+  env -u GH_HOST -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN GH_TOKEN="${token}" GH_PROMPT_DISABLED=1 \
+    GH_NO_UPDATE_NOTIFIER=1 gh "$@"
+}
 curl_options=(--fail --silent --show-error --location --retry 3 --connect-timeout 30)
 
 case ${base_url} in
@@ -81,7 +103,8 @@ case ${base_url} in
 esac
 
 # latest asks GitHub where /releases/latest redirects to, which needs no API
-# call and no token. That is the newest release that is not a pre-release.
+# call and no token, or with a token asks the API. That is the newest
+# release that is not a pre-release.
 latest() {
   local effective tag
 
@@ -89,12 +112,18 @@ latest() {
     fail "set the version input: a file:// release-url has no latest release"
   fi
 
-  effective=$(curl "${curl_options[@]}" --output /dev/null --write-out '%{url_effective}' "${base_url}/releases/latest") ||
-    fail "could not find the latest release at ${base_url}/releases/latest; set the version input"
-  tag=${effective##*/releases/tag/}
+  if [[ ${use_api} == true ]]; then
+    tag=$(github_cli api "repos/${repository}/releases/latest" --jq .tag_name 2> /dev/null) ||
+      fail "could not find the latest release of ${repository} with the token; check that the token can read the repository, or set the version input"
+    effective="the API"
+  else
+    effective=$(curl "${curl_options[@]}" --output /dev/null --write-out '%{url_effective}' "${base_url}/releases/latest") ||
+      fail "could not find the latest release at ${base_url}/releases/latest; set the version input, and while ${repository} is private, the token input"
+    tag=${effective##*/releases/tag/}
+  fi
 
   if [[ ${tag} == "${effective}" || ! ${tag} =~ ^v[0-9] ]]; then
-    fail "${repository} has no published release that is not a pre-release; set the version input, such as version: 2.0.0-preview.1"
+    fail "${repository} has no published release that is not a pre-release; set the version input, such as version: 1.0.0-preview.1"
   fi
 
   # The tag becomes part of URLs, file names and the step outputs.
@@ -106,8 +135,8 @@ latest() {
 }
 
 # resolve_version chooses the version: the input, then a release tag that
-# the action was used at, such as @v2.0.0, and otherwise the latest release.
-# At a major or minor tag, such as @v2, the latest release must belong to it.
+# the action was used at, such as @v1.0.0, and otherwise the latest release.
+# At a major or minor tag, such as @v1, the latest release must belong to it.
 resolve_version() {
   local requested=${INPUT_VERSION:-} ref=${TAITO_ACTION_REF:-} found
 
@@ -209,11 +238,20 @@ trap 'rm -rf -- "${install}"' EXIT
 download="${install}/download"
 mkdir "${download}"
 
-printf 'Installing Taito CLI %s for %s from %s\n' "${version}" "${target}" "${release_url}"
-curl "${curl_options[@]}" --output "${download}/${sums}" "${release_url}/${sums}" ||
-  fail "could not download ${release_url}/${sums}; check that release ${version} exists"
-curl "${curl_options[@]}" --output "${download}/${asset}" "${release_url}/${asset}" ||
-  fail "could not download ${release_url}/${asset}"
+if [[ ${use_api} == true ]]; then
+  printf 'Installing Taito CLI %s for %s from the release v%s of %s with a token\n' "${version}" "${target}" "${version}" "${repository}"
+  github_cli release download "v${version}" --repo "${repository}" --dir "${download}" \
+    --pattern "${sums}" --pattern "${asset}" > /dev/null 2>&1 ||
+    fail "could not download ${sums} and ${asset} of the release v${version} of ${repository} with the token; check that the release is published and that the token can read the repository"
+  [[ -f ${download}/${sums} && -f ${download}/${asset} ]] ||
+    fail "the release v${version} of ${repository} has no ${sums} or ${asset}"
+else
+  printf 'Installing Taito CLI %s for %s from %s\n' "${version}" "${target}" "${release_url}"
+  curl "${curl_options[@]}" --output "${download}/${sums}" "${release_url}/${sums}" ||
+    fail "could not download ${release_url}/${sums}; check that release ${version} exists, and while ${repository} is private, set the token input"
+  curl "${curl_options[@]}" --output "${download}/${asset}" "${release_url}/${asset}" ||
+    fail "could not download ${release_url}/${asset}"
+fi
 
 expected=$(expected_sum "${download}/${sums}" "${asset}")
 actual=$(sha256 "${download}/${asset}")

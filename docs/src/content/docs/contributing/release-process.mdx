@@ -307,10 +307,77 @@ project needs.
 `ci.yaml` lints, checks and builds the site in `docs/` on every pull request
 and push to `main`.
 
-`.github/workflows/deploy-docs.yml` deploys it to GitHub Pages, and is
-switched off: its deploy job and upload step have `false &&` in their
-conditions. With those removed, it deploys only when it is run by hand from
-`main`.
+`.github/workflows/deploy-docs.yml` deploys it to
+`https://taitounited.github.io/taito-go/` on GitHub Pages. It runs only when
+you start it by hand, and it deploys only from `main` and only when the
+repository variable `PUBLISH_DOCS` is `true`. Without the variable a run only
+builds the site.
+
+### Hidden or open to search engines
+
+`DOCS_INDEXING` decides whether search engines may index the site. It is
+`off` by default, and the workflow reads it from the repository variable of
+the same name. While it is off, the build:
+
+- adds `<meta name="robots" content="noindex, nofollow, noarchive">` to every
+  page, the landing page and the 404 page included;
+- builds no sitemap and leaves out the canonical link and `og:url`;
+- writes a `robots.txt` that blocks every crawler except Googlebot, Bingbot
+  and Applebot.
+
+Search engines read `robots.txt` only at the root of a host, and the root of
+`taitounited.github.io` belongs to another repository. Under `/taito-go/` the
+meta tag is what keeps the pages out of search results, and the file takes
+effect only if the site moves to a host of its own. There it lets the three
+search engines that honour the meta tag fetch the pages on purpose: a search
+engine never sees the noindex of a page that `robots.txt` blocks, and can
+still list that page by its address when another site links to it.
+
+The build fails when a page lacks the tag or a sitemap exists while indexing
+is off, and when a page has a noindex tag or the sitemap is missing while it
+is on (`docs/src/plugins/indexing.mjs`). Search on the site works either way.
+To build the site as it will be published:
+
+```sh
+npm run build                     # hidden
+DOCS_INDEXING=on npm run build    # open to search engines
+```
+
+<Aside type="caution" title="Hidden is not private">
+  While indexing is off, well-behaved search engines leave the site out of their
+  results, and crawlers that read only `robots.txt`, such as most AI crawlers,
+  are not stopped under `/taito-go/`. Anyone with the address can read every
+  page, and a link from another public page, such as a README or an issue, makes
+  the site easier to find. To keep the docs private, put an access gate such as
+  Cloudflare Access in front of them, or use a private GitHub Pages site, which
+  needs GitHub Enterprise Cloud.
+</Aside>
+
+### Publish the site
+
+<Steps>
+
+1. Under Settings, Pages, set the source to **GitHub Actions**.
+
+2. Under Settings, Secrets and variables, Actions, Variables, add the
+   repository variable `PUBLISH_DOCS` with the value `true`. Leave
+   `DOCS_INDEXING` unset, so that the site is hidden.
+
+3. Under Actions, run **deploy docs** on `main`.
+
+4. Open `https://taitounited.github.io/taito-go/` and check that the source of
+   a page has the `robots` meta tag.
+
+</Steps>
+
+The site changes only when you run the workflow again.
+
+To open the site to search engines, set the repository variable
+`DOCS_INDEXING` to `on` and run the workflow again. Then submit
+`https://taitounited.github.io/taito-go/sitemap-index.xml` in Google Search
+Console and Bing Webmaster Tools: search engines do not find it through the
+`robots.txt` under `/taito-go/`. To take the site down, delete the variable
+`PUBLISH_DOCS` and unpublish the site under Settings, Pages.
 
 Run `make docs` before the release so the generated reference matches the
 code; see [Writing documentation](/contributing/writing-documentation/).

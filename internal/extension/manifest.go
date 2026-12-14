@@ -86,8 +86,8 @@ type Command struct {
 // Step adds a step to the workflow of a built-in command.
 type Step struct {
 	// Workflow is the command whose workflow the step joins: `deploy`,
-	// `environment apply`, `environment destroy`, `environment init`,
-	// `environment output` or `environment info` in a project, `zone
+	// `environment apply`, `environment down`, `environment destroy`,
+	// `environment init`, `environment output` or `environment info` in a project, `zone
 	// apply`, `zone destroy`, `zone init` or `zone status` in a zone, or
 	// a Taito CLI 1.x command such as `env apply` or `env-apply`.
 	Workflow string `yaml:"workflow" schema:"required,pattern=command"`

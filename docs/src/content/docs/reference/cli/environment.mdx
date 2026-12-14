@@ -86,7 +86,7 @@ It needs `--env`, also with `--plan`, as it always acts on a remote environment:
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
-Runs the hooks of plugins that name `environment down`; see [Add a hook](/extend/plugins/#add-a-hook).
+Runs the hooks of plugins that name `environment down`, and the plugin steps with `workflow: environment down` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
 
 **Options**
 

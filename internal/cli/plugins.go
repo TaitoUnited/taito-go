@@ -40,6 +40,7 @@ func markWorkflowCommands(root *cobra.Command) {
 var workflowCommands = []string{
 	"deploy",
 	"environment apply",
+	"environment down",
 	"environment destroy",
 	"environment init",
 	"environment output",

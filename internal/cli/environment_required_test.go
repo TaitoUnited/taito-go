@@ -100,6 +100,7 @@ func TestCommandsWithoutEnvNeverReachARemoteProvider(t *testing.T) {
 		{[]string{"deploy", "app"}, "deploy needs an environment; pass --env, as in taito-go deploy --env dev app"},
 		{[]string{"environment", "apply"}, "environment apply needs an environment; pass --env, as in taito-go environment apply --env dev"},
 		{[]string{"environment", "destroy"}, "environment destroy needs an environment"},
+		{[]string{"environment", "down"}, "environment down needs an environment"},
 		{[]string{"environment", "init"}, "environment init needs an environment"},
 		{[]string{"environment", "output"}, "environment output needs an environment"},
 		{[]string{"environment", "info"}, "environment info needs an environment"},

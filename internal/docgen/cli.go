@@ -136,7 +136,7 @@ var cliPages = []cliPage{
 			{"Connect and proxy", "guides/databases/connect/"},
 			{"Dump, import and restore", "guides/databases/dump-import-restore/"},
 			{"Create, drop and recreate", "guides/databases/create-drop-recreate/"},
-			{"Schema migrations with Sqitch", "guides/databases/migrations/"},
+			{"Schema migrations", "guides/databases/migrations/"},
 			{"databases reference", "reference/config/databases/"},
 		},
 	},

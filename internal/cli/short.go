@@ -13,111 +13,68 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/TaitoUnited/taito-go/internal/docgen"
+	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/project"
+	"github.com/TaitoUnited/taito-go/internal/shortform"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
-// shortWorkloads are the short commands of containers, by name: whether the
-// command runs only in the local Compose project, and whether it takes a
-// target.
-var shortWorkloads = map[string]struct{ local, target bool }{
-	"start":   {local: true, target: true},
-	"stop":    {local: true, target: true},
-	"down":    {local: true},
-	"restart": {target: true},
-	"status":  {target: true},
-	"logs":    {target: true},
-	"shell":   {target: true},
-	"exec":    {target: true},
-}
+// The short forms of the commands. A short form has the target and the
+// environment in the command, as in restart:server:dev, and is shorthand
+// for one command of the long form, kubernetes restart --env dev server.
+// shortCommand rewrites the arguments and the long form runs: there is one
+// implementation of each command. The table of the forms is in
+// internal/shortform; the help, the reference page and the completion
+// come from it.
+//
+// The grammar is WORDS[:TARGET][:ENV] [ARG ...]:
+//
+//   - WORDS are the words of a form of the table (db connect, also written
+//     db-connect), of a command of the long form (database connect) or the
+//     name of a task of the project.
+//   - The address follows the last word. A part of it that names an
+//     environment of taito.yaml, local, or a name that an environment
+//     pattern matches is the environment; another part is the target. A
+//     part that is both is refused, with both readings.
+//   - Only the words are read. The arguments after them are passed on as
+//     they are, whatever colons they hold.
 
-// shortDatabase maps the short database commands, taito db NAME, to the
-// words of the command after taito database.
-var shortDatabase = map[string][]string{
-	"connect": {"connect"}, "proxy": {"proxy"}, "status": {"status"}, "kill": {"kill"},
-	"dump": {"dump"}, "import": {"import"}, "restore": {"restore"},
-	"create": {"create"}, "drop": {"drop"}, "recreate": {"recreate"},
-	"add": {"migrate", "add"}, "deploy": {"migrate", "deploy"}, "revert": {"migrate", "revert"},
-	"rebase": {"migrate", "rebase"}, "log": {"migrate", "log"},
-}
-
-// shortEnvironments maps the short environment commands, taito env NAME,
-// to their commands.
-var shortEnvironments = map[string][]string{
-	"apply": {
-		"environment",
-		"apply",
-	},
-	"destroy": {"environment", "destroy"},
-	"init":    {"environment", "init"},
-	"output":  {"environment", "output"},
-	"info":    {"environment", "info"},
-}
-
-// shortSecrets maps the short secret commands, taito secret NAME, to their
-// commands.
-var shortSecrets = map[string][]string{
-	"show":   {"secret", "read"},
-	"update": {"secret", "write"},
-	"rotate": {"secret", "generate", "--replace"},
-}
-
-// shortGroups are the short commands of two words, by the first.
-var shortGroups = map[string]map[string][]string{
-	"db":     shortDatabase,
-	"env":    shortEnvironments,
-	"secret": shortSecrets,
-}
-
-// shortRetired are the names of Taito CLI 1.x that have no Go command, with
-// what to do instead. In a project without a legacy section or a
-// taito-config.sh they fail with it instead of reaching the compatibility
-// runtime, which does nothing in such a project.
-var shortRetired = map[string]string{
-	"secret export": "read a secret into a file with " + rootName + " secret read --env ENV NAME > FILE",
-	"secret copy": "copy a secret with " + rootName + " secret read --env SOURCE NAME | " +
-		rootName + " secret write --env TARGET NAME",
-	"env merge": "merge the branch of one environment into the next with git, such as git switch test && git merge dev",
-	"trouble":   "run " + rootName + " doctor, which checks the tools, the configuration and the plugins",
-}
-
-// shortTasks are the names of Taito CLI 1.x that ran the scripts of a
-// project. As short commands they run the project task of the same name,
-// and fail without one instead of doing nothing in the other route.
+// shortTasks are the names that ran the scripts of a project in Taito CLI
+// (Bash). As short forms they run the project task of the same name, and
+// say so when the project has none.
 var shortTasks = []string{"init", "install", "lint", "unit", "test"}
 
-// shortCommandHelp describes the short commands in the root help.
-const shortCommandHelp = `Short commands, in a project without a legacy section or a taito-config.sh
-  start[:TARGET], stop[:TARGET], down
-      The local Compose project: ` + rootName + ` compose start, stop and down; with
-      :ENV, that of an environment with compose.host
-  restart, status, logs, shell and exec, as NAME[:TARGET][:ENV]
-      ` + rootName + ` compose NAME without ENV or with an ENV that has
-      compose.host; otherwise ` + rootName + ` kubernetes NAME or ` + rootName + ` cloud-run
-      NAME, by where the environment has the target
-  db NAME[:TARGET][:ENV]
-      ` + rootName + ` database NAME; add, deploy, revert, rebase and log are those of
-      ` + rootName + ` database migrate. TARGET may be left out with one database.
-  env apply, destroy, init, output and info, as env NAME:ENV
-      ` + rootName + ` environment NAME
-  secret show[:ENV] SECRET, secret update[:ENV] SECRET, secret rotate[:ENV] SECRET
-      ` + rootName + ` secret read, ` + rootName + ` secret write and
-      ` + rootName + ` secret generate --replace
-  open LINK[:ENV]
-      ` + rootName + ` open LINK
-  TASK[:TARGET][:ENV]
-      ` + rootName + ` task run TASK, for a task of the project such as test or init.
-      With a target, the task TASK-TARGET, or else TASK with TARGET as its
-      first argument.
-`
+// annotationShort holds the short forms of a command, one per line, for
+// its help and its reference.
+const annotationShort = docgen.AnnotationShort
 
-// shortCommand translates a short command, in the address form of Taito
-// CLI 1.x, to the arguments of the Go command that does the same:
-// restart:server:dev becomes kubernetes restart --env dev server, db
-// recreate becomes database recreate with the only database, and test
-// becomes task run test in a project with that task. translated
-// is false for other arguments, and in a project that still has a legacy
-// section or a taito-config.sh, where the compatibility runtime runs the
-// command with the plugins of the project.
+// shortRequest is a command line that is being read as a short form.
+type shortRequest struct {
+	app  *App
+	root *cobra.Command
+	file project.File
+	// typed is the command words as typed, for messages.
+	typed string
+	// selected is the environment of --env among the global options, and
+	// global whether the option is there.
+	selected string
+	global   bool
+	// args are the arguments after the command words.
+	args []string
+}
+
+// reading is what an address means: a target, an environment, or both.
+type reading struct{ target, env string }
+
+// shortCommand translates a short form to the arguments of the command
+// that it stands for: restart:server:dev becomes kubernetes restart --env
+// dev server, db recreate becomes database recreate with the only
+// database, and test becomes task run test in a project with that task.
+//
+// translated is false for arguments that are no short form, which the
+// caller reports as an unknown command. An error with translated set is
+// that of a short form that cannot be expanded.
 func (app *App) shortCommand(
 	root *cobra.Command,
 	args []string,
@@ -129,363 +86,624 @@ func (app *App) shortCommand(
 		return nil, false, nil
 	}
 
-	name, address, _ := strings.Cut(rest[0], ":")
-	words, used := []string{name}, 1
-	_, workload := shortWorkloads[name]
+	file, err := app.load()
 
-	group, grouped := shortGroups[name]
-	kind := name
-
-	if grouped && address == "" && len(rest) > 1 {
-		var sub string
-
-		sub, address, _ = strings.Cut(rest[1], ":")
-		words, used = group[sub], 2
-		name += " " + sub
-	} else if !workload {
-		words = nil
+	// Without a configuration nothing tells a target from an environment.
+	if err != nil {
+		return nil, false, nil //nolint:nilerr // the caller reports the configuration
 	}
 
-	task := words == nil && !grouped && name != "" && !strings.HasPrefix(name, "-")
-	replacement, retired := shortRetired[name]
+	request := shortRequest{app: app, root: root, file: file}
+	request.selected, request.global = globalEnvironment(root, globals)
 
-	if words == nil && !task && !retired {
+	words, err := request.expand(rest)
+
+	if words == nil && err == nil {
 		return nil, false, nil
 	}
 
-	file, base, found := app.shortProject()
+	if err != nil {
+		var usage UsageError
 
-	if !found {
-		return nil, false, nil
-	}
-
-	fail := func(format string, values ...any) ([]string, bool, error) {
-		return nil, true, UsageError{
-			Command: rootName + " " + name,
-			Err:     fmt.Errorf(format, values...),
+		if !errors.As(err, &usage) {
+			err = UsageError{Command: rootName, Err: err}
 		}
-	}
 
-	// A 1.x name without a Go command fails with what replaces it, unless
-	// the project has a task of that name.
-	if _, defined := base.Tasks[name]; retired && !defined {
-		return nil, true, fmt.Errorf(
-			"%s is a command of Taito CLI 1.x that the Go commands do not have; %s",
-			name,
-			replacement,
-		)
-	}
-
-	target, env, err := shortAddress(address, file)
-
-	// A name that is no task of the project is a command of the other
-	// route, whatever its address looks like.
-	if _, defined := base.Tasks[name]; task && err != nil && !defined && name != "auth" &&
-		!slices.Contains(shortTasks, name) {
-		return nil, false, nil
-	}
-
-	if err != nil {
-		return fail("%w", err)
-	}
-
-	selected, global := globalEnvironment(root, globals)
-
-	// --env local is the same as no environment: the local Compose project.
-	if selected == project.LocalEnvironment {
-		selected = ""
-	}
-
-	if env != "" && global {
-		return fail("select the environment once: with --env or as :%s", env)
-	}
-
-	// The environment of --env chooses the platform as well, and stays
-	// where it is.
-	config, err := file.Resolve(env + selected)
-
-	if err != nil {
 		return nil, true, err
 	}
 
-	switch {
-	case task:
-		if words = shortTask(name, target, config); words == nil {
-			switch {
-			case name == "auth":
-				err = fmt.Errorf(
-					"there is no auth in the Go commands, which do not sign in for you: sign in with "+
-						"the tool of the provider, such as gcloud auth login, aws sso login, az login or docker login, "+
-						"and check the tools with %s doctor",
-					rootName,
-				)
-			case slices.Contains(shortTasks, name):
-				err = fmt.Errorf(
-					"%s has no task %s; define it under tasks, and see %s task list",
-					config.Path,
-					name,
-					rootName,
-				)
-			default:
-				return nil, false, nil
+	app.shortFor = strings.Join(rest[:len(rest)-len(request.args)], " ")
+	app.longForm = slices.Concat([]string{rootName}, words)
+
+	return slices.Concat(globals, words), true, nil
+}
+
+// addressedCommand translates a command of the long form whose last word
+// has an address, such as database connect:main:dev, which its group would
+// refuse as an unknown action. Other arguments are returned as they are.
+func (app *App) addressedCommand(root *cobra.Command, args []string) ([]string, error) {
+	rest := withoutGlobals(root, args)
+	globals := args[:len(args)-len(rest)]
+
+	// Other commands run without the configuration being read here.
+	if _, _, found := addressed(root, rest); !found {
+		return args, nil
+	}
+
+	file, err := app.load()
+
+	if err != nil {
+		return args, nil //nolint:nilerr // the command that runs reports the configuration
+	}
+
+	request := shortRequest{app: app, root: root, file: file}
+	request.selected, request.global = globalEnvironment(root, globals)
+
+	words, err := request.command(rest)
+
+	if err != nil || words == nil {
+		return args, err
+	}
+
+	app.shortFor = strings.Join(rest[:len(rest)-len(request.args)], " ")
+	app.longForm = slices.Concat([]string{rootName}, words)
+
+	return slices.Concat(globals, words), nil
+}
+
+// expand returns the words of the command that rest stands for, or nil
+// when rest is no short form.
+func (request *shortRequest) expand(rest []string) ([]string, error) {
+	base, err := request.file.Resolve("")
+
+	if err != nil {
+		return nil, nil //nolint:nilerr // the command that runs reports the configuration
+	}
+
+	// The longest name wins: db connect before a task named db.
+	for count := min(shortform.MaxWords, len(rest)); count >= 1; count-- {
+		parsed, err := shortform.Parse(rest, count)
+
+		if err != nil {
+			continue
+		}
+
+		request.typed, request.args = strings.Join(rest[:count], " "), rest[count:]
+		name := strings.Join(parsed.Words, " ")
+		_, task := base.Tasks[name]
+
+		// The name of a group of commands, such as config, is a form only
+		// with an address: without one its actions follow.
+		form, found := shortform.Find(parsed.Key())
+		group, _, _ := request.root.Find(parsed.Words)
+
+		if found && (len(parsed.Address) > 0 || group == request.root) {
+			words, err := request.resolve(
+				parsed.Address,
+				kindLabel(form.Target),
+				func(config project.Effective) []string { return shortTargets(form.Target, config) },
+				func(read reading) ([]string, error) { return request.form(form, read) },
+			)
+
+			var pending pendingError
+
+			// A form whose command is not built yet is the retired
+			// command, or the task of that name, until it is.
+			if !errors.As(err, &pending) {
+				return words, err
 			}
 		}
 
-		target = ""
-	case workload:
-		words, err = shortWorkload(name, target, env+selected, config)
-	case kind != "db":
-		err = shortGrouped(kind, name, target, env+selected, rest[used:], config)
-		words = slices.Clone(words)
-	default:
-		words = slices.Concat([]string{"database"}, words)
-
-		if target == "" {
-			target, err = onlyDatabase(name, env+selected, config)
+		if retired, found := shortform.FindRetired(parsed.Key()); found && !task {
+			return nil, UsageError{Command: rootName, Err: fmt.Errorf(
+				"there is no %s in this version of Taito CLI: %s",
+				retired.Name,
+				retired.Instead,
+			)}
 		}
 	}
 
-	if err != nil {
-		return fail("%w", err)
+	if words, err := request.command(rest); words != nil || err != nil {
+		return words, err
 	}
 
-	if env != "" {
-		words = shortEnvironment(words, env, task)
+	return request.task(rest, base)
+}
+
+// pendingError reports a form whose command does not exist yet.
+type pendingError struct{ form shortform.Form }
+
+func (err pendingError) Error() string {
+	return fmt.Sprintf("there is no command for %s yet", err.form.Name)
+}
+
+// usage reports a problem of the short form that was typed.
+func (request *shortRequest) usage(format string, values ...any) error {
+	return UsageError{Command: rootName, Err: fmt.Errorf(format, values...)}
+}
+
+// environment returns the environment that a reading runs in, which is
+// empty for local, and the option that selects it in the long form. An
+// environment in the address and --env together are refused: the command
+// would run in one of them.
+func (request *shortRequest) environment(read reading) (name string, option []string, err error) {
+	if read.env == "" {
+		if request.selected == project.LocalEnvironment {
+			return "", nil, nil
+		}
+
+		return request.selected, nil, nil
+	}
+
+	if request.global || leadingEnvironment(request.args) {
+		return "", nil, request.usage(
+			"%s and --env both select an environment; select it once",
+			request.typed,
+		)
+	}
+
+	if read.env == project.LocalEnvironment {
+		return "", nil, nil
+	}
+
+	return read.env, []string{"--env", read.env}, nil
+}
+
+// leadingEnvironment reports whether the options before the first
+// argument select an environment. Later ones belong to the command that
+// the arguments are passed to.
+func leadingEnvironment(args []string) bool {
+	for _, argument := range args {
+		if argument == "--" || !strings.HasPrefix(argument, "-") {
+			return false
+		}
+
+		if name, _, _ := strings.Cut(argument, "="); name == "--env" {
+			return true
+		}
+
+		// -e, alone or after other global options as in -ne.
+		if !strings.HasPrefix(argument, "--") &&
+			strings.HasPrefix(strings.TrimLeft(argument[1:], "nvq"), "e") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// targetLister lists the targets that a configuration has for a command.
+type targetLister func(project.Effective) []string
+
+// resolve reads the address as a target and an environment, and builds
+// the command of the reading. An address with two readings is refused
+// with the long form of each. label names the kind of the target, and
+// targets lists the ones that the project has.
+func (request *shortRequest) resolve(
+	address []string,
+	label string,
+	targets targetLister,
+	build func(reading) ([]string, error),
+) ([]string, error) {
+	if err := shortform.CheckAddress(address); err != nil {
+		return nil, request.usage("%s: %w", request.typed, err)
+	}
+
+	readings, err := request.readings(address, targets)
+
+	if err != nil {
+		return nil, request.usage("%s: %w", request.typed, err)
+	}
+
+	if len(readings) == 1 {
+		return build(readings[0])
+	}
+
+	var lines []string
+
+	for _, read := range readings {
+		if words, err := build(read); err == nil {
+			lines = append(lines, "  "+rootName+" "+strings.Join(words, " "))
+		}
+	}
+
+	if len(lines) == 0 {
+		return build(readings[0])
+	}
+
+	return nil, request.usage(
+		"%q in %s is both an environment and %s of the project; use the long form of the one you mean:\n%s",
+		address[0],
+		request.typed,
+		label,
+		strings.Join(lines, "\n"),
+	)
+}
+
+// kindLabel names a kind of target in a message.
+func kindLabel(kind string) string {
+	switch kind {
+	case shortform.Database:
+		return "a database"
+	case shortform.Link:
+		return "a link"
+	case shortform.Workflow:
+		return "a workflow"
+	default:
+		return "a target"
+	}
+}
+
+// readings splits an address by what its parts name. An environment is a
+// name that taito.yaml defines or matches with a pattern, or local; any
+// other part is the target. A lone part that is both has two readings.
+// With two parts, the one that is an environment is the environment, and
+// when both are, the first is the target if the project has it.
+func (request *shortRequest) readings(address []string, targets targetLister) ([]reading, error) {
+	file := request.file
+
+	switch len(address) {
+	case 0:
+		return []reading{{}}, nil
+	case 1:
+		part := address[0]
+
+		switch {
+		case !file.Defines(part):
+			return []reading{{target: part}}, nil
+		case request.known(targets, part, part):
+			return []reading{{env: part}, {target: part}}, nil
+		default:
+			return []reading{{env: part}}, nil
+		}
+	}
+
+	first, second := address[0], address[1]
+
+	switch firstEnv, secondEnv := file.Defines(first), file.Defines(second); {
+	case firstEnv && secondEnv && request.known(targets, first, second):
+		return []reading{{target: first, env: second}}, nil
+	case firstEnv && secondEnv && request.known(targets, second, first):
+		return []reading{{target: second, env: first}}, nil
+	case firstEnv && secondEnv:
+		return nil, errors.New("the address names two environments; use " + shortform.Grammar)
+	case secondEnv:
+		return []reading{{target: first, env: second}}, nil
+	case firstEnv:
+		return []reading{{target: second, env: first}}, nil
+	default:
+		return nil, fmt.Errorf(
+			"%q is not an environment of the project (%s); use %s",
+			second,
+			strings.Join(
+				slices.Concat(
+					[]string{project.LocalEnvironment},
+					file.Environments(),
+					file.Patterns(),
+				),
+				", ",
+			),
+			shortform.Grammar,
+		)
+	}
+}
+
+// known reports whether the project has a target with the name, in local
+// or in the environment.
+func (request *shortRequest) known(targets targetLister, name, env string) bool {
+	if targets == nil {
+		return false
+	}
+
+	for _, environment := range []string{"", env} {
+		config, err := request.file.Resolve(environment)
+
+		if err == nil && slices.Contains(targets(config), name) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// shortTargets lists the targets of a kind that config has.
+func shortTargets(kind string, config project.Effective) []string {
+	var names []string
+
+	switch kind {
+	case shortform.Container:
+		names = slices.Concat(
+			composeTargets(config), kubernetesTargets(config), cloudRunTargets(config),
+		)
+	case shortform.Database:
+		names = databaseTargets(config)
+	case shortform.Link:
+		names = linkTargets(config)
+	case shortform.Workflow:
+		names = workflowTargets(config)
+	}
+
+	slices.Sort(names)
+
+	return slices.Compact(names)
+}
+
+// taskSuffixes lists the targets of the task name: what follows NAME- in
+// the names of the tasks.
+func taskSuffixes(name string) targetLister {
+	return func(config project.Effective) []string {
+		var suffixes []string
+
+		for _, task := range taskTargets(config) {
+			if suffix, found := strings.CutPrefix(task, name+"-"); found {
+				suffixes = append(suffixes, suffix)
+			}
+		}
+
+		return suffixes
+	}
+}
+
+// form builds the command of a form of the table for a reading.
+func (request *shortRequest) form(form shortform.Form, read reading) ([]string, error) {
+	env, option, err := request.environment(read)
+
+	if err != nil {
+		return nil, err
+	}
+
+	config, err := request.file.Resolve(env)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if read.target != "" && form.Target == "" {
+		return nil, request.usage("%s takes no target; use %s", form.Name, form.Synopsis())
+	}
+
+	run, cmd, err := pickRun(request.root, form, config, env, read.target)
+
+	if err != nil {
+		return nil, err
+	}
+
+	target, takes := read.target, targetUse(cmd)
+
+	switch {
+	case target != "" && takes == targetNone:
+		return nil, request.usage(
+			"%s takes no target; use %s %s",
+			run.Command,
+			rootName,
+			strings.TrimSuffix(form.Name+":"+read.env, ":"),
+		)
+	case target == "" && form.DefaultTarget && takes == targetRequired:
+		if target, err = onlyTarget(form, read.env, config); err != nil {
+			return nil, request.usage("%w", err)
+		}
+	}
+
+	args := request.args
+
+	if form.Arguments == "SECRET" && len(args) == 0 {
+		return nil, request.usage("%w", nameTheSecret(form, read.env, config))
+	}
+
+	words := slices.Concat(run.Words(), run.Options, option)
+
+	// The first arguments that are not options become the options of the
+	// command that take them, unless the option is among the arguments.
+	for _, name := range run.ArgumentOptions {
+		index := slices.IndexFunc(
+			args,
+			func(argument string) bool { return !strings.HasPrefix(argument, "-") },
+		)
+
+		if index < 0 || slices.ContainsFunc(args, func(argument string) bool {
+			return argument == "--" || argument == name || strings.HasPrefix(argument, name+"=")
+		}) {
+			break
+		}
+
+		words = append(words, name, args[index])
+		args = slices.Delete(slices.Clone(args), index, index+1)
 	}
 
 	if target != "" {
 		words = append(words, target)
 	}
 
-	return slices.Concat(globals, words, rest[used:]), true, nil
+	return slices.Concat(words, args), nil
 }
 
-// shortProject loads the project of the short commands: one without a
-// legacy section and a taito-config.sh. found is false for other projects,
-// and for a configuration that does not load, which the other route
-// reports.
-func (app *App) shortProject() (file project.File, base project.Effective, found bool) {
-	file, err := app.load()
+// The use of a target by a command: its first argument.
+const (
+	targetNone = iota
+	targetOptional
+	targetRequired
+)
 
-	if err != nil {
-		return file, base, false
+// targetUse tells whether cmd takes a target, from its synopsis.
+func targetUse(cmd *cobra.Command) int {
+	fields := strings.Fields(cmd.Use)
+
+	switch {
+	case len(fields) < 2:
+		return targetNone
+	case strings.HasPrefix(fields[1], "["):
+		return targetOptional
+	default:
+		return targetRequired
 	}
-
-	base, err = file.Resolve("")
-
-	if err != nil || base.Legacy != nil {
-		return file, base, false
-	}
-
-	// A taito-config.sh next to taito.yaml, or nearer than it, is the
-	// configuration of a project that the compatibility runtime runs.
-	directory, err := filepath.Abs(app.Dir)
-
-	if err != nil {
-		return file, base, false
-	}
-
-	for {
-		if _, err := os.Stat(filepath.Join(directory, project.LegacyConfigName)); err == nil {
-			return file, base, false
-		}
-
-		parent := filepath.Dir(directory)
-
-		if directory == base.Directory || parent == directory {
-			break
-		}
-
-		directory = parent
-	}
-
-	return file, base, true
 }
 
-// writeShortSuggestions completes the short commands of the project: each
-// line is a command with its address, such as restart:server:dev, of which
-// the completion scripts offer one part at a time.
-func (app *App) writeShortSuggestions(root *cobra.Command, mode string, prefix []string) error {
-	// Completion does not fetch plugins.
-	app.cachedPlugins = true
+// findCommand returns the command of the long form with the words, or nil
+// when the tree has none.
+func findCommand(root *cobra.Command, words []string) *cobra.Command {
+	cmd, rest, err := root.Find(words)
 
-	file, base, found := app.shortProject()
-
-	if !found {
+	if err != nil || cmd == root || len(rest) > 0 || cmd.HasSubCommands() ||
+		cmd.Annotations[annotationNative] == "" {
 		return nil
 	}
 
-	filter := strings.Join(prefix, " ")
+	return cmd
+}
 
-	for _, suggestion := range shortSuggestions(root, file, base) {
-		if !strings.HasPrefix(suggestion[0], filter) {
+// composeServer reports whether the environment of config runs Docker
+// Compose on a server.
+func composeServer(config project.Effective) bool {
+	return config.Compose != nil && config.Compose.Host != ""
+}
+
+// applies reports whether a platform is that of the target in the
+// environment env of config.
+func applies(platform shortform.Platform, config project.Effective, env, target string) bool {
+	has := func(targets []string) bool { return target == "" || slices.Contains(targets, target) }
+
+	switch platform {
+	case shortform.Compose:
+		return env == "" || composeServer(config)
+	case shortform.Remote:
+		return env != "" && !composeServer(config)
+	case shortform.Kubernetes:
+		return env != "" && config.Kubernetes != nil && has(kubernetesTargets(config))
+	case shortform.CloudRun:
+		return env != "" && config.CloudRun != nil && has(cloudRunTargets(config))
+	default:
+		return true
+	}
+}
+
+// pickRun returns the command of a form for a target in an environment:
+// the first of its commands that exists and applies there.
+func pickRun(
+	root *cobra.Command,
+	form shortform.Form,
+	config project.Effective,
+	env, target string,
+) (shortform.Run, *cobra.Command, error) {
+	var (
+		platforms []string
+		pending   bool
+	)
+
+	for _, run := range form.Runs {
+		cmd := findCommand(root, run.Words())
+
+		if cmd == nil {
+			pending = pending || run.Pending
+
 			continue
 		}
 
-		if err := writeSuggestion(
-			app.Stdout, mode, suggestion[0], "Short for "+rootName+" "+suggestion[1],
-		); err != nil {
-			return err
+		if applies(run.On, config, env, target) {
+			return run, cmd, nil
+		}
+
+		if label := run.On.Label(); !slices.Contains(platforms, label) {
+			platforms = append(platforms, label)
 		}
 	}
 
-	return nil
-}
+	fail := func(format string, values ...any) (shortform.Run, *cobra.Command, error) {
+		return shortform.Run{}, nil, UsageError{
+			Command: rootName,
+			Err:     fmt.Errorf(format, values...),
+		}
+	}
+	runsOn := strings.Join(platforms, ", ")
 
-// shortSuggestions lists the short commands of a project, each with the
-// command that it runs, in a stable order.
-func shortSuggestions(root *cobra.Command, file project.File, base project.Effective) [][2]string {
-	var lines [][2]string
+	switch {
+	case len(platforms) == 0 && pending:
+		return shortform.Run{}, nil, pendingError{form}
+	case env == "":
+		return fail(
+			"%s runs on %s and needs an environment, as in %s %s",
+			form.Name, runsOn, rootName, strings.Replace(form.Synopsis(), "[:ENV]", ":ENV", 1),
+		)
+	case len(platforms) == 1 && platforms[0] == shortform.Compose.Label():
+		return fail(
+			"%s runs the local Compose project, or that of an environment with compose.host, "+
+				"and takes no other environment",
+			form.Name,
+		)
+	}
 
-	add := func(line, command string) { lines = append(lines, [2]string{line, command}) }
+	// Where the environment has the target, for which the form has no
+	// command.
+	for _, platform := range []shortform.Platform{shortform.Kubernetes, shortform.CloudRun} {
+		if applies(platform, config, env, target) {
+			return fail(
+				"there is no %s for %s, where the environment %s has %s; %s runs on %s",
+				form.Name,
+				platform.Label(),
+				env,
+				cmpOr(target, "its containers"),
+				form.Name,
+				runsOn,
+			)
+		}
+	}
 
-	// Environments that do not resolve offer nothing.
-	var (
-		environments []string
-		configs      = map[string]project.Effective{}
+	if target != "" && (config.Kubernetes != nil || config.CloudRun != nil) {
+		return fail(
+			"%q is not a target of kubernetes or cloudRun in the environment %s of %s",
+			target,
+			env,
+			config.Path,
+		)
+	}
+
+	return fail(
+		"the environment %s of %s has no kubernetes or cloudRun section",
+		env,
+		config.Path,
 	)
-
-	for _, env := range file.Environments() {
-		if config, err := file.Resolve(env); err == nil {
-			environments = append(environments, env)
-			configs[env] = config
-		}
-	}
-
-	for _, name := range []string{"start", "stop", "down", "restart", "status", "logs", "shell", "exec"} {
-		command := shortWorkloads[name]
-		add(name, "compose "+name)
-
-		if command.target {
-			for _, target := range composeTargets(base) {
-				add(name+":"+target, "compose "+name)
-			}
-		}
-
-		for _, env := range environments {
-			// An environment on a server runs every short command of
-			// Compose there, also for its Compose targets.
-			if config := configs[env]; config.Compose != nil && config.Compose.Host != "" {
-				add(name+":"+env, "compose "+name)
-
-				if command.target {
-					for _, target := range composeTargets(config) {
-						add(name+":"+target+":"+env, "compose "+name)
-					}
-				}
-
-				continue
-			}
-
-			if command.local {
-				continue
-			}
-
-			if words, err := shortWorkload(
-				name, "", env, configs[env],
-			); err == nil && (name == "status" || name == "restart" && words[0] == "cloud-run") {
-				add(name+":"+env, strings.Join(words, " "))
-			}
-
-			for _, target := range slices.Concat(kubernetesTargets(configs[env]), cloudRunTargets(configs[env])) {
-				if words, err := shortWorkload(name, target, env, configs[env]); err == nil {
-					add(name+":"+target+":"+env, strings.Join(words, " "))
-				}
-			}
-		}
-	}
-
-	addGroup := func(group string, local bool, addresses func(project.Effective) []string, arguments func(project.Effective) []string) {
-		for _, sub := range slices.Sorted(maps.Keys(shortGroups[group])) {
-			command := strings.Join(shortGroups[group][sub], " ")
-
-			if group == "db" {
-				command = "database " + command
-			}
-
-			for _, env := range slices.Concat([]string{""}, environments) {
-				config := base
-
-				if env != "" {
-					config = configs[env]
-				} else if !local {
-					continue
-				}
-
-				for _, address := range addresses(config) {
-					line := group + " " + sub
-
-					for _, part := range []string{address, env} {
-						if part != "" {
-							line += ":" + part
-						}
-					}
-
-					add(line, command)
-
-					for _, argument := range arguments(config) {
-						add(line+" "+argument, command)
-					}
-				}
-			}
-		}
-	}
-	none := func(project.Effective) []string { return nil }
-	plain := func(project.Effective) []string { return []string{""} }
-
-	addGroup("db", true, func(config project.Effective) []string {
-		if names := databaseTargets(config); len(names) != 1 {
-			return names
-		}
-
-		return []string{""}
-	}, none)
-	addGroup("env", false, plain, none)
-	addGroup("secret", false, plain, secretTargets)
-
-	for _, env := range environments {
-		for _, link := range linkTargets(configs[env]) {
-			add("open "+link+":"+env, "open")
-		}
-	}
-
-	for _, env := range slices.Concat([]string{""}, environments) {
-		config, suffix := base, ""
-
-		if env != "" {
-			config, suffix = configs[env], ":"+env
-		}
-
-		for _, task := range taskTargets(config) {
-			if !isNative(root, []string{task}) && shortGroups[task] == nil &&
-				!strings.Contains(task, ":") {
-				if _, workload := shortWorkloads[task]; !workload {
-					add(task+suffix, "task run "+task)
-				}
-			}
-		}
-	}
-
-	return lines
 }
 
-// shortGrouped checks a short environment or secret command, whose address
-// is an environment alone: the secret commands need the name of a secret,
-// which the commands of Taito CLI 1.x did not.
-func shortGrouped(
-	kind, name, target, env string,
-	arguments []string,
-	config project.Effective,
-) error {
-	if target != "" {
-		return fmt.Errorf("%s takes an environment and no target: %s %s:ENV", name, rootName, name)
+func cmpOr(value, fallback string) string {
+	if value == "" {
+		return fallback
 	}
 
-	if kind != "secret" || len(arguments) > 0 {
-		return nil
+	return `"` + value + `"`
+}
+
+// onlyTarget returns the target of a form without one in its address: the
+// only database or workflow of the project.
+func onlyTarget(form shortform.Form, env string, config project.Effective) (string, error) {
+	names := shortTargets(form.Target, config)
+	kind := strings.TrimPrefix(kindLabel(form.Target), "a ")
+
+	switch len(names) {
+	case 0:
+		return "", fmt.Errorf("%s has no %ss", config.Path, kind)
+	case 1:
+		return names[0], nil
 	}
 
-	address := name
+	address := names[0]
+
+	if env != "" {
+		address += ":" + env
+	}
+
+	return "", fmt.Errorf(
+		"the project has the %ss %s; name one, as in %s %s:%s",
+		kind,
+		strings.Join(names, ", "),
+		rootName,
+		form.Name,
+		address,
+	)
+}
+
+// nameTheSecret is the error of a short secret command without the name
+// of a secret, which its command needs.
+func nameTheSecret(form shortform.Form, env string, config project.Effective) error {
+	address := form.Name
 
 	if env != "" {
 		address += ":" + env
@@ -506,38 +724,141 @@ func shortGrouped(
 	)
 }
 
-// shortOpen translates open LINK:ENV, the address of Taito CLI 1.x, to
-// open --env ENV LINK. ENV is an environment of the project or local;
-// anything else stays a link name, for the open command to report.
-func (app *App) shortOpen(root *cobra.Command, args []string) []string {
-	rest := withoutGlobals(root, args)
-	globals := args[:len(args)-len(rest)]
+// maxCommandWords is more than the words of any command of the long form.
+const maxCommandWords = 4
 
-	if len(rest) != 2 || rest[0] != "open" || app.legacyOpen(args) {
-		return args
+// addressed finds the command of the long form that rest starts with,
+// when its last word has an address, as in database connect:main:dev.
+func addressed(root *cobra.Command, rest []string) (shortform.Parsed, *cobra.Command, bool) {
+	for count := min(maxCommandWords, len(rest)); count >= 1; count-- {
+		parsed, err := shortform.Parse(rest, count)
+
+		if err != nil || len(parsed.Address) == 0 {
+			continue
+		}
+
+		if cmd := findCommand(root, parsed.Words); cmd != nil {
+			return parsed, cmd, true
+		}
 	}
 
-	split := strings.LastIndex(rest[1], ":")
+	return shortform.Parsed{}, nil, false
+}
 
-	if split <= 0 {
-		return args
+// command builds the command of a command of the long form with an
+// address, such as database connect:main:dev: the target is its first
+// argument. It returns nil for other arguments.
+func (request *shortRequest) command(rest []string) ([]string, error) {
+	parsed, cmd, found := addressed(request.root, rest)
+
+	if !found {
+		return nil, nil
 	}
 
-	link, env := rest[1][:split], rest[1][split+1:]
-	file, err := app.load()
+	request.typed, request.args = strings.Join(rest[:parsed.Used], " "), rest[parsed.Used:]
+	words := parsed.Words
+
+	// The targets of the command are those that it completes.
+	return request.resolve(
+		parsed.Address,
+		"a target",
+		request.app.targets[cmd],
+		func(read reading) ([]string, error) {
+			_, option, err := request.environment(read)
+
+			if err != nil {
+				return nil, err
+			}
+
+			if read.target != "" && targetUse(cmd) == targetNone {
+				return nil, request.usage(
+					"%s takes no target; use %s",
+					strings.Join(words, " "),
+					strings.Join(words, " ")+"[:ENV]",
+				)
+			}
+
+			long := slices.Concat(words, option)
+
+			if read.target != "" {
+				long = append(long, read.target)
+			}
+
+			return slices.Concat(long, request.args), nil
+		},
+	)
+}
+
+// task builds the command of a task of the project that rest names:
+// task run NAME. It returns nil when the project has no such task, unless
+// the name is one that always was a task.
+func (request *shortRequest) task(rest []string, base project.Effective) ([]string, error) {
+	parsed, err := shortform.Parse(rest, 1)
 
 	if err != nil {
-		return args
+		return nil, nil //nolint:nilerr // not a short form
 	}
 
-	switch _, global := globalEnvironment(root, globals); {
-	case env == "local" && !global:
-		return slices.Concat(globals, []string{"open", link})
-	case file.Defines(env) && !global:
-		return slices.Concat(globals, []string{"open", "--env", env, link})
-	default:
-		return args
+	name := parsed.Words[0]
+	_, defined := base.Tasks[name]
+	expected := slices.Contains(shortTasks, name)
+
+	if !defined && !expected {
+		// A task that only an environment has counts too.
+		if valid := shortform.CheckAddress(
+			parsed.Address,
+		) == nil; len(parsed.Address) == 0 ||
+			!valid {
+			return nil, nil
+		}
+
+		// An address that does not resolve leaves no readings.
+		readings, _ := request.readings(parsed.Address, taskSuffixes(name))
+
+		if !slices.ContainsFunc(readings, func(read reading) bool {
+			config, err := request.file.Resolve(read.env)
+
+			return err == nil && shortTask(name, read.target, config) != nil
+		}) {
+			return nil, nil
+		}
 	}
+
+	request.typed, request.args = rest[0], rest[1:]
+
+	return request.resolve(
+		parsed.Address,
+		"a target of the task",
+		taskSuffixes(name),
+		func(read reading) ([]string, error) {
+			env, option, err := request.environment(read)
+
+			if err != nil {
+				return nil, err
+			}
+
+			config, err := request.file.Resolve(env)
+
+			if err != nil {
+				return nil, err
+			}
+
+			words := shortTask(name, read.target, config)
+
+			if words == nil {
+				return nil, request.usage(
+					"%s has no task %s; define it under tasks, and see %s task list",
+					config.Path,
+					name,
+					rootName,
+				)
+			}
+
+			// The environment goes before the name of the task, since what
+			// follows the name is passed on to the task.
+			return slices.Concat(slices.Insert(words, 2, option...), request.args), nil
+		},
+	)
 }
 
 // shortTask returns the command of a short task command, or nil when the
@@ -564,153 +885,484 @@ func shortTask(name, target string, config project.Effective) []string {
 	}
 }
 
-// shortEnvironment adds --env to the words of a command. In task run it
-// goes before the name of the task, since what follows the name is passed
-// on to the task.
-func shortEnvironment(words []string, env string, task bool) []string {
-	if task {
-		return slices.Insert(words, 2, "--env", env)
+// usesRuntime reports whether the commands that are not Go commands go to
+// the compatibility runtime in the working directory: it has no
+// taito.yaml, or one with a legacy section, or a taito-config.sh next to
+// taito.yaml or nearer than it. Elsewhere such a command is unknown.
+func (app *App) usesRuntime() bool {
+	directory, err := app.workDir()
+
+	if err != nil {
+		return true
 	}
 
-	return append(words, "--env", env)
+	if directory, err = filepath.Abs(directory); err != nil {
+		return true
+	}
+
+	file, err := app.load()
+
+	if errors.Is(err, project.ErrConfigNotFound) {
+		return true
+	}
+
+	top := ""
+
+	if err == nil {
+		top = filepath.Dir(file.Path)
+
+		base, err := file.Resolve("")
+
+		if err != nil && file.IsZone() {
+			base, err = file.ResolveBase(project.ZoneEnvironment)
+		}
+
+		if err == nil && base.Legacy != nil {
+			return true
+		}
+	}
+
+	// A taito-config.sh next to taito.yaml, or nearer than it, is the
+	// configuration of a project that the compatibility runtime runs.
+	for {
+		if _, err := os.Stat(filepath.Join(directory, project.LegacyConfigName)); err == nil {
+			return true
+		}
+
+		parent := filepath.Dir(directory)
+
+		if directory == top || parent == directory {
+			return false
+		}
+
+		directory = parent
+	}
 }
 
-// shortAddress splits the address of a short command, [TARGET][:ENV], by
-// what its parts name: an environment of the project, or a target. The
-// environment local is that of the commands without one.
-func shortAddress(address string, file project.File) (target, env string, err error) {
-	if address == "" {
-		return "", "", nil
+// unknownCommand is the error of a command that is neither a command nor
+// a short form, in a project that the compatibility runtime does not run.
+// It names the closest commands and short forms.
+func (app *App) unknownCommand(root *cobra.Command, args []string) error {
+	if _, err := app.load(); err != nil {
+		return err
 	}
 
-	local := false
+	rest := withoutGlobals(root, args)
 
-	for _, part := range strings.Split(address, ":") {
-		switch {
-		case part == "":
-			return "", "", errors.New("the address has an empty part; use NAME[:TARGET][:ENV]")
-		case file.Defines(part):
-			if env != "" || local {
-				return "", "", fmt.Errorf(
-					"the address names two environments; use NAME[:TARGET][:ENV]",
+	if len(rest) == 0 || strings.HasPrefix(rest[0], "-") {
+		return UsageError{Command: rootName, Err: fmt.Errorf(
+			"%s is not an option of %s; options of a command go after the command words",
+			strings.Join(args, " "),
+			rootName,
+		)}
+	}
+
+	word, _, _ := strings.Cut(rest[0], ":")
+	typed := []string{word}
+
+	if len(rest) > 1 && !strings.HasPrefix(rest[1], "-") {
+		second, _, _ := strings.Cut(rest[1], ":")
+		typed = append([]string{word + " " + second}, typed...)
+	}
+
+	cmd, remaining, err := root.Find(rest)
+	group := err == nil && cmd != root && cmd.HasSubCommands() && len(remaining) > 0
+	candidates := app.commandNames(root)
+
+	// For an unknown action of a group, such as secret shwo, the short
+	// forms of two words come first, and then the actions of the group.
+	if group {
+		candidates = slices.DeleteFunc(
+			candidates,
+			func(name string) bool { return !strings.HasPrefix(name, word+" ") },
+		)
+		typed = typed[:1]
+	}
+
+	hint := ""
+
+	for _, name := range typed {
+		if best := nearest(name, candidates); best != "" {
+			hint = fmt.Sprintf("; did you mean %q?", best)
+
+			break
+		}
+	}
+
+	if group && hint == "" {
+		return unknownAction(cmd, remaining[0])
+	}
+
+	return UsageError{Command: rootName, Err: fmt.Errorf(
+		"unknown command %q%s\nA command is a command of %s --help, one of its short forms, or a task of the project",
+		strings.Join(rest[:len(strings.Fields(typed[0]))], " "),
+		hint,
+		rootName,
+	)}
+}
+
+// nearest returns the candidate that name is most likely a typing error
+// of, or an empty string: at most two edits away for a name of five
+// characters or more, and one for a shorter name.
+func nearest(name string, candidates []string) string {
+	best, limit := "", 1
+
+	if len(name) >= 5 {
+		limit = 2
+	}
+
+	for _, candidate := range candidates {
+		if distance := extension.EditDistance(name, candidate); distance <= limit && distance > 0 {
+			best, limit = candidate, distance-1
+		}
+	}
+
+	return best
+}
+
+// commandNames lists what a command line may start with: the commands of
+// the long form, the short forms, and the tasks of the project.
+func (app *App) commandNames(root *cobra.Command) []string {
+	var names []string
+
+	for _, cmd := range entries(root) {
+		path := strings.TrimPrefix(cmd.CommandPath(), rootName+" ")
+		first, _, _ := strings.Cut(path, " ")
+		names = append(names, path, first)
+	}
+
+	for _, form := range shortform.Forms {
+		names = append(names, form.Name)
+	}
+
+	if file, err := app.load(); err == nil {
+		if base, err := file.Resolve(""); err == nil {
+			names = append(names, taskTargets(base)...)
+		}
+	}
+
+	slices.Sort(names)
+
+	return slices.Compact(names)
+}
+
+// noteLongForm prints the command that a short form stands for, with
+// --plan and --verbose, so that what runs is never a guess.
+func (app *App) noteLongForm() {
+	if app.shortFor == "" || !app.plan && !app.verbose {
+		return
+	}
+
+	writeNote(
+		app.Stderr,
+		ui.Muted,
+		"%s is short for %s",
+		app.shortFor,
+		strings.Join(app.longForm, " "),
+	)
+
+	app.shortFor = ""
+}
+
+// markShortForms notes the short forms of each command on it, for the
+// help and the reference.
+func markShortForms(root *cobra.Command) {
+	for _, form := range shortform.Forms {
+		for _, run := range form.Runs {
+			cmd := findCommand(root, run.Words())
+
+			if cmd == nil {
+				continue
+			}
+
+			line := rootName + " " + form.Synopsis()
+
+			if lines := strings.Split(
+				cmd.Annotations[annotationShort],
+				"\n",
+			); !slices.Contains(
+				lines,
+				line,
+			) {
+				cmd.Annotations[annotationShort] = strings.TrimPrefix(
+					cmd.Annotations[annotationShort]+"\n"+line, "\n",
 				)
 			}
+		}
+	}
+}
 
-			if local = part == "local"; !local {
-				env = part
+// shortHelp describes the short forms in the root help, from the table.
+func shortHelp(root *cobra.Command) string {
+	var help strings.Builder
+
+	help.WriteString("Short forms, with the target and the environment in the command\n")
+
+	entry := func(synopsis, runs string) {
+		fmt.Fprintf(&help, "  %s\n      %s\n", synopsis, runs)
+	}
+
+	for _, group := range shortform.Groups {
+		for _, form := range shortform.InGroup(group) {
+			var commands []string
+
+			for _, run := range form.Runs {
+				if findCommand(root, run.Words()) != nil {
+					commands = append(
+						commands,
+						strings.Join(slices.Concat([]string{run.Command}, run.Options), " "),
+					)
+				}
 			}
-		case target != "":
-			return "", "", fmt.Errorf(
-				"%q is not an environment of the project (%s); use NAME[:TARGET][:ENV]",
-				part,
-				strings.Join(
-					slices.Concat([]string{"local"}, file.Environments(), file.Patterns()),
-					", ",
-				),
-			)
-		default:
-			target = part
+
+			if len(commands) > 0 {
+				entry(form.Synopsis(), strings.Join(commands, ", "))
+			}
 		}
 	}
 
-	return target, env, nil
-}
-
-// shortWorkload returns the command of a short container command: that of
-// Compose without an environment, and otherwise that of the platform that
-// has the target in the environment.
-func shortWorkload(name, target, env string, config project.Effective) ([]string, error) {
-	command := shortWorkloads[name]
-
-	if target != "" && !command.target {
-		return nil, fmt.Errorf("%s takes no target", name)
-	}
-
-	// An environment on a server runs Compose there.
-	if env == "" || config.Compose != nil && config.Compose.Host != "" {
-		return []string{"compose", name}, nil
-	}
-
-	if command.local {
-		return nil, fmt.Errorf(
-			"%s runs the local Compose project, or that of an environment with compose.host, "+
-				"and takes no other environment",
-			name,
-		)
-	}
-
-	kubernetes := config.Kubernetes != nil
-	cloudRun := config.CloudRun != nil
-
-	if target != "" {
-		if kubernetes {
-			_, kubernetes = config.Kubernetes.Targets[target]
-		}
-
-		if cloudRun {
-			_, cloudRun = config.CloudRun.Targets[target]
-		}
-	}
-
-	switch {
-	case kubernetes && name == "status" && target != "":
-		return nil, fmt.Errorf(
-			"the status of Kubernetes is that of the environment; use %s status:%s",
-			rootName,
-			env,
-		)
-	case kubernetes:
-		return []string{"kubernetes", name}, nil
-	case cloudRun && name == "exec":
-		return nil, fmt.Errorf(
-			"there is no exec for Cloud Run; open a shell with %s shell:%s:%s",
-			rootName,
-			target,
-			env,
-		)
-	case cloudRun:
-		return []string{"cloud-run", name}, nil
-	case target != "":
-		return nil, fmt.Errorf(
-			"%q is not a target of kubernetes or cloudRun in the environment %s of %s",
-			target,
-			env,
-			config.Path,
-		)
-	default:
-		return nil, fmt.Errorf(
-			"the environment %s of %s has no kubernetes or cloudRun section",
-			env,
-			config.Path,
-		)
-	}
-}
-
-// onlyDatabase returns the database of a short command without a target:
-// the only one of the project.
-func onlyDatabase(name, env string, config project.Effective) (string, error) {
-	names := slices.Sorted(maps.Keys(config.Databases))
-
-	switch len(names) {
-	case 0:
-		return "", fmt.Errorf("%s has no databases", config.Path)
-	case 1:
-		return names[0], nil
-	}
-
-	address := names[0]
-
-	if env != "" {
-		address += ":" + env
-	}
-
-	return "", fmt.Errorf(
-		"the project has the databases %s; name one, as in %s %s:%s",
-		strings.Join(names, ", "),
-		rootName,
-		name,
-		address,
+	entry(shortform.CommandSynopsis, "COMMAND --env ENV TARGET, for every command above")
+	entry(shortform.TaskSynopsis, "task run TASK, for a task of the project")
+	help.WriteString(
+		"  A part of the address that names an environment of taito.yaml is the\n" +
+			"  environment; another part is the target. The words of a form may be\n" +
+			"  joined with a hyphen, as in db-deploy:dev.\n",
 	)
+
+	return help.String()
+}
+
+// shortOpen translates open LINK:ENV to open --env ENV LINK: the address
+// follows the argument of open. ENV is an environment of the project or
+// local; anything else stays a link name, for the open command to report.
+func (app *App) shortOpen(root *cobra.Command, args []string) []string {
+	rest := withoutGlobals(root, args)
+	globals := args[:len(args)-len(rest)]
+
+	if len(rest) != 2 || rest[0] != "open" || app.legacyOpen(args) {
+		return args
+	}
+
+	split := strings.LastIndex(rest[1], ":")
+
+	if split <= 0 {
+		return args
+	}
+
+	link, env := rest[1][:split], rest[1][split+1:]
+	file, err := app.load()
+
+	if err != nil {
+		return args
+	}
+
+	switch _, global := globalEnvironment(root, globals); {
+	case env == "local" && !global:
+		app.shortFor, app.longForm = "open "+rest[1], []string{rootName, "open", link}
+
+		return slices.Concat(globals, []string{"open", link})
+	case file.Defines(env) && !global:
+		app.shortFor = "open " + rest[1]
+		app.longForm = []string{rootName, "open", "--env", env, link}
+
+		return slices.Concat(globals, []string{"open", "--env", env, link})
+	default:
+		return args
+	}
+}
+
+// writeShortSuggestions completes the short forms of the project: each
+// line is a command with its address, such as restart:server:dev, of which
+// the completion scripts offer one part at a time.
+func (app *App) writeShortSuggestions(root *cobra.Command, mode string, prefix []string) error {
+	// Completion does not fetch plugins.
+	app.cachedPlugins = true
+
+	file, err := app.load()
+
+	if err != nil {
+		return nil //nolint:nilerr // without a project there are no short forms to complete
+	}
+
+	base, err := file.Resolve("")
+
+	if err != nil {
+		return nil //nolint:nilerr // a configuration that does not resolve offers nothing
+	}
+
+	filter := strings.Join(prefix, " ")
+
+	for _, suggestion := range shortSuggestions(root, file, base) {
+		if !strings.HasPrefix(suggestion[0], filter) {
+			continue
+		}
+
+		if err := writeSuggestion(
+			app.Stdout, mode, suggestion[0], "Short for "+rootName+" "+suggestion[1],
+		); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// shortEnvironment is an environment that the completion offers: the name
+// to show, which for a pattern such as pr-* is its prefix pr-, for the
+// user to finish, and the configuration that tells what the environment
+// has.
+type shortEnvironment struct {
+	name   string
+	config project.Effective
+}
+
+// shortEnvironments lists local, without a name, and the environments and
+// patterns of the project that resolve.
+func shortEnvironments(file project.File, base project.Effective) []shortEnvironment {
+	environments := []shortEnvironment{{config: base}}
+
+	for _, sample := range file.Samples("") {
+		if sample.Entry == project.LocalEnvironment {
+			continue
+		}
+
+		config, err := file.Resolve(sample.Name)
+
+		if err != nil {
+			continue
+		}
+
+		name := sample.Entry
+
+		if project.IsEnvironmentPattern(name) {
+			name = strings.TrimSuffix(name, "*")
+		}
+
+		environments = append(environments, shortEnvironment{name, config})
+	}
+
+	return environments
+}
+
+// shortSuggestions lists the short forms of a project, each with the
+// command that it runs, in a stable order. It reads the configuration
+// only: it runs no tools and reaches no network.
+func shortSuggestions(root *cobra.Command, file project.File, base project.Effective) [][2]string {
+	var lines [][2]string
+
+	add := func(line, command string) { lines = append(lines, [2]string{line, command}) }
+	environments := shortEnvironments(file, base)
+
+	address := func(name string, parts ...string) string {
+		for _, part := range parts {
+			if part != "" {
+				name += ":" + part
+			}
+		}
+
+		return name
+	}
+
+	for _, form := range shortform.Forms {
+		for _, env := range environments {
+			// The secret forms are offered with an environment, where the
+			// secrets of a store are.
+			if env.name == "" && (form.NeedsEnvironment || form.Group == "Secrets") {
+				continue
+			}
+
+			targets := []string{""}
+
+			if form.Target != "" {
+				targets = append(targets, shortTargets(form.Target, env.config)...)
+			}
+
+			// The only database or workflow needs no name.
+			if form.DefaultTarget && len(targets) == 2 {
+				targets = targets[:1]
+			}
+
+			for _, target := range targets {
+				run, cmd, err := pickRun(root, form, env.config, env.name, target)
+
+				if err != nil {
+					continue
+				}
+
+				switch takes := targetUse(cmd); {
+				case form.Target == "":
+				case form.TrailingAddress && target == "":
+					continue
+				case form.TrailingAddress:
+					add(address(form.Name+" "+target, env.name), run.Command)
+
+					continue
+				case target != "" && takes == targetNone:
+					continue
+				// In local the bare word is offered also for a command that
+				// needs a target, to go on from: Compose services need not
+				// be among compose.targets.
+				case target == "" && takes == targetRequired && !form.DefaultTarget && env.name != "":
+					continue
+				case target == "" && form.DefaultTarget && takes == targetRequired &&
+					len(shortTargets(form.Target, env.config)) != 1:
+					continue
+				}
+
+				line := address(form.Name, target, env.name)
+				add(line, run.Command)
+
+				if form.Group == "Secrets" {
+					for _, secret := range secretTargets(env.config) {
+						add(line+" "+secret, run.Command)
+					}
+				}
+			}
+		}
+	}
+
+	for _, env := range environments {
+		for _, task := range taskTargets(env.config) {
+			if _, form := shortform.Find(task); form || isNative(root, []string{task}) ||
+				strings.Contains(task, ":") {
+				continue
+			}
+
+			add(address(task, env.name), "task run "+task)
+		}
+	}
+
+	return lines
+}
+
+// shortFormWarnings lists the tasks of the project that a short form
+// hides: the form wins, and the task runs with task run.
+func shortFormWarnings(root *cobra.Command, file project.File) []string {
+	base, err := file.Resolve("")
+
+	if err != nil {
+		return nil
+	}
+
+	var warnings []string
+
+	for _, task := range taskTargets(base) {
+		form, found := shortform.Find(task)
+
+		if !found || !slices.ContainsFunc(form.Runs, func(run shortform.Run) bool {
+			return findCommand(root, run.Words()) != nil
+		}) {
+			continue
+		}
+
+		warnings = append(warnings, fmt.Sprintf(
+			"task %s has the name of the short form %s, which wins: %s %s runs %s %s; "+
+				"run the task with %s task run %s",
+			task, form.Name, rootName, task, rootName, form.Runs[0].Command, rootName, task,
+		))
+	}
+
+	return warnings
 }
 
 // globalEnvironment returns the environment that the global options

@@ -44,6 +44,8 @@ Like the other database commands, connect starts the `cloudSQL`, kubernetes or s
 
 Without `--env`, the database commands run in local and refuse a database with a `cloudSQL`, kubernetes or ssh proxy, or a password in a remote secret store: pass `--env` to reach it.
 
+Short form: `taito-go db connect[:DATABASE][:ENV] [-- CLIENT OPTION ...]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database connect`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -84,6 +86,8 @@ taito-go database status TARGET
 
 Status lists the sessions of a database. For PostgreSQL it shows the user, process ID, state, start time and how long the current query has run, from `pg_stat_activity`. For MySQL it shows the ID, user, client host, command, state and seconds in that state, from the process list; a user without the PROCESS privilege sees only its own sessions. It changes nothing; to end the sessions, use `taito-go database kill`.
 
+Short form: `taito-go db status[:DATABASE][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database status`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -109,6 +113,8 @@ taito-go database dump TARGET FILE
 ```
 
 Dump writes the contents of a database as SQL to `FILE`, with `pg_dump` for PostgreSQL and `mysqldump` for MySQL. An existing `FILE` is replaced only when the dump succeeds. Load the dump with `taito-go database import`.
+
+Short form: `taito-go db dump[:DATABASE][:ENV] FILE`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -137,6 +143,8 @@ taito-go database import TARGET FILE
 ```
 
 Import runs the SQL statements of `FILE` in a database with `psql` or `mysql`, and stops at the first statement that fails. The statements before it stay applied, unless `--single-transaction` rolls them all back (PostgreSQL only). Outside the local environment, it asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
+
+Short form: `taito-go db import[:DATABASE][:ENV] FILE`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -177,6 +185,8 @@ taito-go database restore TARGET FILE
 
 Restore restores an archive that `pg_dump --format=custom` wrote into a PostgreSQL database, with `pg_restore`. Outside the local environment, it asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required. For SQL dumps, use `taito-go database import`.
 
+Short form: `taito-go db restore[:DATABASE][:ENV] FILE`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database restore`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -213,6 +223,8 @@ Create creates the database of a target on its server: with `psql` for PostgreSQ
 
 When `roles.manager` of the database has a `passwordEnv` or `passwordSecret`, create also manages the users. It first creates the manager and the app and viewer that have a password setting, or gives existing ones their passwords, as `masterUser`, or as the user of the target without one. For PostgreSQL the manager then creates the database, which only the users may connect to, and what it creates later the app may read and write and the viewer read. For MySQL the same user as before creates the database and grants the privileges. Drop, recreate and kill then connect as the manager for PostgreSQL, and as `masterUser` for MySQL. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
+Short form: `taito-go db create[:DATABASE][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database create`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -246,6 +258,8 @@ taito-go database drop TARGET
 ```
 
 Drop drops the database of a target: with `psql` for PostgreSQL, connecting to the `maintenanceDatabase` of the target and ending the sessions of the database first, and with `mysql` for MySQL. The data is lost. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
+
+Short form: `taito-go db drop[:DATABASE][:ENV]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -281,6 +295,8 @@ taito-go database recreate TARGET
 
 Recreate drops a database and creates it again empty: for PostgreSQL it first ends the sessions of the database. The data is lost. Run the migrations again afterwards with `taito-go database migrate deploy`. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
+Short form: `taito-go db recreate[:DATABASE][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database recreate`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -315,6 +331,8 @@ taito-go database kill TARGET
 
 Kill ends every session of a database except its own, such as before a drop or after a client has hung. For PostgreSQL it runs `pg_terminate_backend` for each session. MySQL has no statement for the sessions of one database, so kill lists them from the process list and runs KILL CONNECTION for each; ending the sessions of other users takes the `CONNECTION_ADMIN` privilege. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
 
+Short form: `taito-go db kill[:DATABASE][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database kill`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -346,6 +364,8 @@ taito-go database users TARGET
 ```
 
 Users creates the users of a database that has managed users, those of roles with a `passwordEnv` or `passwordSecret`, or gives existing ones their passwords, and grants them their privileges on the database again, as create does, without creating the database. Run it after rotating a password, or after adding a role to a database that exists. The privileges reach the tables, sequences and functions that exist, and those that the manager creates later. It drops no users. It asks for confirmation unless `--yes` is given; without a terminal, `--yes` is required.
+
+Short form: `taito-go db users[:DATABASE][:ENV]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -382,6 +402,8 @@ taito-go database migrate add TARGET [SQITCH OPTION ...]
 
 Add creates the deploy, revert and verify scripts of a new change in the `migrationsDirectory` of a database, and adds the change to the Sqitch plan, with `sqitch add`. It does not connect to the database.
 
+Short form: `taito-go db add[:DATABASE][:ENV] NAME [SQITCH OPTION ...]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database migrate add`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -411,6 +433,8 @@ taito-go database migrate deploy TARGET [SQITCH OPTION ...]
 ```
 
 Deploy applies the changes of the Sqitch plan that the database does not have yet, with `sqitch deploy`. Use `--to` to stop at a change.
+
+Short form: `taito-go db deploy[:DATABASE][:ENV] [SQITCH OPTION ...]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -445,6 +469,8 @@ taito-go database migrate revert TARGET [SQITCH OPTION ...]
 
 Revert reverts deployed changes with `sqitch revert`: all of them, or those after the change that `--to` names. Sqitch asks for confirmation unless `-y` is given.
 
+Short form: `taito-go db revert[:DATABASE][:ENV] [SQITCH OPTION ...]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database migrate revert`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -475,6 +501,8 @@ taito-go database migrate rebase TARGET [SQITCH OPTION ...]
 
 Rebase reverts changes and deploys them again with `sqitch rebase`, such as after editing a change that only your local database has.
 
+Short form: `taito-go db rebase[:DATABASE][:ENV] [SQITCH OPTION ...]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `database migrate rebase`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -504,6 +532,8 @@ taito-go database migrate log TARGET [SQITCH OPTION ...]
 ```
 
 Log prints the deployment history of a database with `sqitch log`. It changes nothing.
+
+Short form: `taito-go db log[:DATABASE][:ENV] [SQITCH OPTION ...]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -541,6 +571,8 @@ With a command after `--`, the proxy runs until the command exits, and the comma
 For a Kubernetes proxy, `--plan` prints the pod lookup and names the pod POD in the port-forward command, because the proxy finds its pod when it runs.
 
 Without `--env`, the database commands run in local and refuse a database with a `cloudSQL`, kubernetes or ssh proxy, or a password in a remote secret store: pass `--env` to reach it.
+
+Short form: `taito-go db proxy[:DATABASE][:ENV] [PORT]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

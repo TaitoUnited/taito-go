@@ -104,8 +104,8 @@ secrets:
 		}
 	})
 
-	// The short commands of Taito CLI 1.x run the same commands.
-	t.Run("short commands", func(t *testing.T) {
+	// The short forms run the same commands.
+	t.Run("short forms", func(t *testing.T) {
 		if got := p.ok("", "exec:web", "printenv", "GREETING"); strings.TrimSpace(got) != "hello" {
 			t.Fatalf("exec:web: %q", got)
 		}
@@ -121,6 +121,38 @@ secrets:
 
 		if out := p.ok("", "status"); !strings.Contains(out, name+"-worker-1") {
 			t.Fatalf("status: %s", out)
+		}
+
+		// Two words, also joined with a hyphen, and arguments with colons.
+		p.write("short.txt", "copied by a short form\n")
+		p.ok("", "copy", "to:web", "short.txt", "/tmp/short.txt")
+		p.ok("", "copy-from:web", "/tmp/short.txt", "short-back.txt")
+
+		if got := p.read("short-back.txt"); got != "copied by a short form\n" {
+			t.Fatalf("file copied back: %q", got)
+		}
+
+		if got := p.ok("", "exec:web", "echo", "a:b:c"); strings.TrimSpace(got) != "a:b:c" {
+			t.Fatalf("an argument with colons: %q", got)
+		}
+
+		// A command of the long form takes the address too.
+		if got := p.ok(
+			"",
+			"compose",
+			"exec:web",
+			"printenv",
+			"GREETING",
+		); strings.TrimSpace(
+			got,
+		) != "hello" {
+			t.Fatalf("compose exec:web: %q", got)
+		}
+
+		// An unknown command fails at once, with the closest name.
+		if out := p.taito("", "statsu"); out.code != 2 ||
+			!strings.Contains(out.stderr, `unknown command "statsu"; did you mean "status"?`) {
+			t.Fatalf("an unknown command: %d\n%s", out.code, out.stderr)
 		}
 	})
 

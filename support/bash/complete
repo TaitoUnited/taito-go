@@ -40,7 +40,7 @@ _taito_go ()
   return 0
 }
 
-# Colons separate the parts of a short command such as db connect:dev, not
+# Colons separate the parts of a short form such as db connect:dev, not
 # words. Taito CLI 1.x completion changes this setting too.
 export COMP_WORDBREAKS=${COMP_WORDBREAKS//:/}
 complete -F _taito_go taito-go

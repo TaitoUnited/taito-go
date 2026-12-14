@@ -27,6 +27,17 @@ fails and asks for `--env`.
 [Command-line basics](/start/command-line-basics/) explains targets, `--env`
 and the other options that every command takes.
 
+At the prompt, most of these have a [short form](/reference/cli/short-forms/)
+with the target and the environment in the command:
+
+```sh
+taito-go start --detach      # taito-go compose start --detach
+taito-go logs:web            # taito-go compose logs web
+taito-go db connect:dev      # taito-go database connect --env dev app
+taito-go open app:dev        # taito-go open --env dev app
+taito-go deploy:dev          # taito-go deploy --env dev app
+```
+
 ## Set up
 
 Check that the configuration is valid and that your computer has the tools

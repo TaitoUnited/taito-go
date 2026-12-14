@@ -35,6 +35,8 @@ A workflow with a destroy, uninstall or compose down step asks for confirmation 
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go env apply:ENV`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `environment apply`, and the plugin steps with `workflow: environment apply` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
@@ -72,6 +74,8 @@ It always asks for confirmation first, whatever steps the workflow has, unless `
 Destroy leaves the secrets of the environment in their stores, so that applying the environment again finds them. `--secrets` deletes them too, once the workflow has succeeded, like `taito-go secret remove --all`: every secret of the environment except those that another environment has in the same store, such as the secrets of dev that pr-123 uses when pr-\* extends dev. The confirmation names the secrets that it deletes, and a note those that it keeps.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go env destroy:ENV`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -112,6 +116,8 @@ A workflow with a destroy, uninstall or compose down step asks for confirmation 
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go env init:ENV`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `environment init`, and the plugin steps with `workflow: environment init` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
@@ -146,6 +152,8 @@ A workflow with a destroy, uninstall or compose down step asks for confirmation 
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go env output:ENV`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `environment output`, and the plugin steps with `workflow: environment output` among its steps; see [Add a hook](/extend/plugins/#add-a-hook) and [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
@@ -179,6 +187,8 @@ With `--output` json it prints one object with a `steps` list: each step names i
 A workflow with a destroy, uninstall or compose down step asks for confirmation first, unless `--yes` is given. `--plan` only prints the commands.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go env info:ENV`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

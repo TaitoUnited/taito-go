@@ -29,7 +29,7 @@ The owner decided 1, 2, 4, 5, 6 and 10 on 2026-12-14; they are marked **Decided*
 
 Counted at `260e594`.
 
-- **Go:** `internal/bridge` is 21,759 lines of code and 13,759 lines of tests (35,518 of the 114,366 Go lines, 31%). Outside it, compatibility-only code adds roughly 2,000 lines more: the Bash extensions (`internal/extension/legacy.go`, `internal/extension/remote/legacy.go`, about 740 lines with tests), `taito-user-config.sh` (`internal/project/user_config.go`, `ops.LegacyComposeVariables`), `terraform.LegacyEnvironment`, the `legacy` section (`internal/project/legacy.go`, 291 lines, and its readers in `config.go`, `zone.go`, `tools.go`, `links.go`, `plugins/session.go`, `doctor*.go`, `zone.go` of the CLI), the routing to the runtime in `internal/cli/main.go` (`legacyOpen`, `legacyZone`, `--legacy-help`, the hidden bridge commands, `LaunchContainer`, `RunHost`), the gating of short commands on the `legacy` section (`shortProject`), `test/catalogue.go` and the depguard rule. In all, about a third of the Go code.
+- **Go:** `internal/bridge` is 21,759 lines of code and 13,759 lines of tests (35,518 of the 114,366 Go lines, 31%). Outside it, compatibility-only code adds roughly 2,000 lines more: the Bash extensions (`internal/extension/legacy.go`, `internal/extension/remote/legacy.go`, about 740 lines with tests), `taito-user-config.sh` (`internal/project/user_config.go`, `ops.LegacyComposeVariables`), `terraform.LegacyEnvironment`, the `legacy` section (`internal/project/legacy.go`, 291 lines, and its readers in `config.go`, `zone.go`, `tools.go`, `links.go`, `plugins/session.go`, `doctor*.go`, `zone.go` of the CLI), the routing to the runtime in `internal/cli/main.go` (`legacyOpen`, `legacyZone`, `--legacy-help`, the hidden bridge commands, `LaunchContainer`, `RunHost`), the fallback to the runtime for unknown commands (`usesRuntime`), `test/catalogue.go` and the depguard rule. In all, about a third of the Go code.
 - **Kept and reused:** the migration code, `internal/project/legacy_*.go` (about 4,900 lines and 2,400 lines of tests): the evaluation of `taito-config.sh`, environment patterns, the secret mapping and the reader scan, which becomes the checklist of project files to change. Rename the files (`migrate_*.go`) when the concept goes.
 - **Bash:** `legacy/` is 94 files, about 4,600 lines (plugins 1,399, `lib` 1,155, `help.txt` 871, `src` 599, `trouble.txt`, examples, `CHANGELOG.md`), with 5 Bats files of 397 lines under `legacy/plugins`.
 - **Test scripts:** the `providers` job of `ci.yaml` (`make test-bats`), `make catalogue-check` with `test/catalogue`, `test/catalogue.go` and `test/migration-status.md` (537 lines), `test/compose-preview` (208), the 1.x suites `test/basic`, `ci`, `db`, `env`, `git`, `npm`, `operation`, `util`, `zone` and `test/all`, most of `test/smoke`, and the runtime parts of `test/go-preview` (88 references to the runtime or launchers in 1,064 lines).
@@ -51,7 +51,7 @@ Must have before a project can leave the Bash version:
 - **Databases in `environment apply`:** create the database and its users and apply an init SQL file (`database/db.sql`), as `env apply` did (decision 10).
 - **Test suites in CI:** the Bash `util test` ran `TARGET/test-suites` with `docker compose run` against `docker-compose-cicd.yaml`. Tasks can do it if a task can run in a Compose service (`compose run`) with the variables of decision 1 and the secret files above.
 - **Remote `down`:** `down:pr-N` destroyed the deployment module. Map the address `down:ENV` to a `down` workflow (or the `destroy` action of the deployment workflow) for a remote environment.
-- **Address forms CI and scripts use:** `db-deploy:ENV`, `deployment-deploy:ENV TAG` and `deployment deploy:ENV TAG` (to `deploy --env ENV --image-tag TAG`), `test:TARGET:ENV` in a remote environment. See Phase C.
+- **Address forms CI and scripts use:** `db-deploy:ENV`, `deployment-deploy:ENV TAG` and `deployment deploy:ENV TAG` (to `deploy --env ENV --image-tag TAG`) expand now (Phase C). `test:TARGET:ENV` in a remote environment expands to the task `test-TARGET`, which needs the Compose tasks of Phase B.
 - **Tasks from `package.json`:** the `taito-*` and `taito-host-*` scripts and the `install-*` hooks become tasks, so that `init`, `install`, `lint`, `unit`, `test` and custom commands keep working as addresses.
 
 Nice to have: `curl:TARGET:ENV`, `develop` (a task in the migrated project), `clean`, `db details`, `db copy between`, `deployment start/cancel/verify`, `ci run` and `artifact` forms for projects whose CI built images through Taito, `dash`, `kill`.
@@ -121,15 +121,19 @@ Left in this phase:
 
 #### Phase C: the address form as a first-class feature
 
-What exists: `internal/cli/short.go` (732 lines) parses `NAME[:TARGET][:ENV]`, tells the environment from the target by the environments and patterns that `taito.yaml` defines (`shortAddress`; an environment name wins), maps the container, database, environment, secret, `open` and task names to Go commands, completes them and documents them in the root help and in "Short commands" of `start/command-line-basics.mdx`. It works only in a project without a `legacy` section or `taito-config.sh` (`shortProject`); elsewhere the command goes to the runtime.
+Done, except what depends on other phases. The short forms (`restart:server:dev`, `db connect:dev`, `db-deploy:dev`, `deployment-deploy:dev TAG`, `deploy:dev`, `copy to`, `forward`, `kill`, `config:dev`, any long command with an address, and tasks) expand to one long command from the table in `internal/shortform`, in every project. The help, the reference page `reference/cli/short-forms.mdx`, the completion and "Short forms" of `start/command-line-basics.mdx` come from the table. An ambiguous address is refused with both readings, `config validate` refuses a target or a database named like an environment, and in a project without a `legacy` section and a `taito-config.sh` an unknown command fails with the closest name instead of reaching the runtime.
 
-- Remove the gate and the "other route": an unknown command fails with suggestions (the nearest Go command, and for a Bash command name the Go form from the mapping table).
-- Add the forms that projects use: hyphenated names (`db-deploy`, `deployment-deploy`), `deployment deploy:ENV [TAG]` and `deploy:ENV [TAG]`, `down:ENV` for a remote environment, `copy to/from`, `forward`, `kill`, `config:ENV`, and `curl` if kept.
-- `config validate` refuses a target (Compose service, Kubernetes workload, Cloud Run service, database, task suffix) named like an environment or matching a pattern, so the address is never ambiguous.
-- Rename `shortRetired` messages into the unknown-command suggestions; drop "in a project without a legacy section" from the help.
-- Unblocks E (fluxio-itp's CI and docs use these forms) and F (the runtime is no longer the fallback).
-- Size M: the parser and completion exist; the work is the mappings, the error path, tests and docs.
-- Verify: `short_test.go`, completion tests, `./test/go-preview`.
+Left:
+
+- **Pending rows of the table** (`Pending: true` in `internal/shortform/shortform.go`). A row takes effect when the command tree has its command, and the reference lists it under "Not available yet" until then, so nothing needs to change when Phase B is merged; then remove the `Pending` marks, the `secret export` entry of `RetiredCommands`, and the `pendingCommand` guards in `short_test.go`:
+  - `down:ENV` in an environment without `compose.host` runs `environment down` (the name in the Phase B branch at `5ba6311`).
+  - `secret export[:ENV] [SECRET ...]` runs `secret export`. The Phase B branch keeps `secret export` without options in the runtime for a project with a `legacy` section (`legacySecretExport`), which looks at the long form only: decide whether the short form should follow it.
+- **What already expands but needs Phase B to do its work:** `db deploy:ENV` runs `database migrate deploy` (Sqitch only until `databases.NAME.migrate` names a task), and `test:TARGET:ENV` runs the task `test-TARGET` in `ENV` (useful in CI once a task can run in a Compose service).
+- **The runtime is still the fallback** in a directory without a `taito.yaml`, and in a project with a `legacy` section or a `taito-config.sh`, for a command that is neither a Go command nor a short form that expands (`App.usesRuntime` in `internal/cli/short.go`). There a short form that does not expand goes to the runtime instead of failing, and completion still asks the runtime for the Bash commands. Phase F removes it: delete `usesRuntime`, `legacyOpen` and the runtime branch of `run`, so that every directory gets the unknown-command error.
+- **Forms of the Bash version that were not added**, because no Go command does the same: `link NAME:ENV` (print one link), `curl`, `db details`, `db copy between`, `deployment wait/verify/revisions/revert` (`kubernetes wait` and `helm history/rollback` need a target or a release that the address does not name), `info:ENV`, `secrets:ENV`, `clean`, `util test`. Add a row to the table when a command exists.
+- **Precedence to confirm with the owner:** a short form wins over a project task of the same name (`config validate` warns), while in the Bash version a `taito-*` script of `package.json` overrode the built-in command. If migrated projects rely on overriding `start` or `db deploy` with a task, reverse it for tasks in `shortRequest.expand`.
+- **Task names with a colon** (`release:prod` in fluxio-itp's `package.json`) cannot be reached as a short form, where `:prod` is the environment: the migration should name such a task `release-prod` (Phase D).
+- The command mapping table of the migration guide (Bash form, short form, long command) is Phase G; generate it from `internal/shortform`.
 
 #### Phase D: a complete, one-way `config migrate`
 
@@ -627,7 +631,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   through `docker exec`, remotely as a Cloud Run job) overrode `db deploy`
   with a `taito-host-db-deploy` script of `package.json`, which the Go
   version does not read.
-- **Where:** `internal/database`, `shortDatabase` in `internal/cli/short.go`.
+- **Where:** `internal/database`, the `db` rows of `internal/shortform/shortform.go`.
 - **Fix:** a database setting that names a task for `migrate deploy`.
 
 #### No Systems Manager or Azure Bastion proxy (gap)

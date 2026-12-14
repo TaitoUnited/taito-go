@@ -38,6 +38,8 @@ Status lists the cron jobs and pods that match `kubernetes.selector` in the name
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go status[:TARGET][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `kubernetes status`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -68,6 +70,8 @@ taito-go kubernetes exec TARGET [INDEX] COMMAND [ARG ...]
 Exec runs a command in a pod of a target with `kubectl exec`, in the container of the target. Pods are numbered from 0 in name order of the running pods of the target; `INDEX` selects one and defaults to 0.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go exec[:TARGET][:ENV] [INDEX] COMMAND [ARG ...]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -104,6 +108,8 @@ Shell runs `/bin/sh` in a pod of a target, in the container of the target. Pods 
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go shell[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `kubernetes shell`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -132,6 +138,8 @@ taito-go kubernetes restart TARGET [INDEX]
 Restart deletes one pod of a target so that its controller starts a new one. It does not ask for confirmation. Pods are numbered from 0 in name order of the running pods of the target; `INDEX` selects one and defaults to 0. To restart every pod, roll out the controller again, for example with `taito-go helm upgrade`.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go restart[:TARGET][:ENV] [INDEX]`, `taito-go kill[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -162,6 +170,8 @@ taito-go kubernetes logs TARGET [INDEX] [CONTAINER]
 Logs describes a pod of a target, then prints its last 100 log lines and follows new ones until Ctrl-C. Without `INDEX` it picks a pod that is not running when there is one, so that a failing pod is shown first. `CONTAINER` selects another container than the container of the target.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go logs[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -195,6 +205,8 @@ Copy-to copies a local file or directory into a pod of a target with `kubectl cp
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go copy to[:TARGET][:ENV] [INDEX] SOURCE DESTINATION`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `kubernetes copy-to`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -225,6 +237,8 @@ taito-go kubernetes copy-from TARGET [INDEX] SOURCE DESTINATION
 Copy-from copies a file or directory of a pod of a target to a local path with `kubectl cp`. Pods are numbered from 0 in name order of the running pods of the target; `INDEX` selects one and defaults to 0.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go copy from[:TARGET][:ENV] [INDEX] SOURCE DESTINATION`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -257,6 +271,8 @@ Forward forwards a port of 127.0.0.1 to a port of a pod of a target with `kubect
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go forward[:TARGET][:ENV] [INDEX] LOCAL:REMOTE`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `kubernetes forward`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -288,6 +304,8 @@ Show prints the Deployment, StatefulSet or DaemonSet that the controller of a ta
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go show[:TARGET][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `kubernetes show`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -316,6 +334,8 @@ Edit opens the controller of a target in your editor with `kubectl edit`, and ap
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
 
+Short form: `taito-go edit[:TARGET][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `kubernetes edit`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -343,6 +363,8 @@ taito-go kubernetes scale TARGET REPLICAS
 Scale sets the number of replicas of the controller of a target with `kubectl scale`. It does not ask for confirmation. The next deployment of a chart that sets replicas changes the number again with Helm 3, and fails on the conflict with Helm 4 unless the release has `forceConflicts: true`.
 
 It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Short form: `taito-go scale[:TARGET][:ENV] REPLICAS`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

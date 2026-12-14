@@ -526,6 +526,10 @@ func (app *App) validateConfig(fetch bool) error {
 			err = app.validateExtensions(file)
 		}
 
+		if err == nil {
+			err = errors.Join(addressProblems(file)...)
+		}
+
 		for _, layer := range file.Layers() {
 			if layer.Kind != project.LayerProject {
 				report.Defaults = append(report.Defaults, layer)
@@ -538,6 +542,8 @@ func (app *App) validateConfig(fetch bool) error {
 			report.Warnings = append(report.Warnings, file.VariableWarnings()...)
 			report.Warnings = append(report.Warnings, composeVariableWarnings(file)...)
 			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
+			report.Warnings = append(report.Warnings, shortFormWarnings(newRoot(&App{}), file)...)
+			report.Warnings = append(report.Warnings, addressWarnings(file)...)
 
 			if _, err := os.Stat(
 				filepath.Join(filepath.Dir(file.Path), project.LegacyUserConfigName),

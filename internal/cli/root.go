@@ -21,6 +21,10 @@ const rootName = cliname.Command
 func init() {
 	// List commands and actions in the order they are declared.
 	cobra.EnableCommandSorting = false
+
+	cobra.AddTemplateFunc("indent", func(text string) string {
+		return "  " + strings.ReplaceAll(text, "\n", "\n  ")
+	})
 }
 
 // newRoot builds the native command tree for app.
@@ -120,6 +124,7 @@ func newRoot(app *App) *cobra.Command {
 	root.SetUsageTemplate(usageTemplate)
 
 	markWorkflowCommands(root)
+	markShortForms(root)
 
 	return root
 }
@@ -131,6 +136,8 @@ func (app *App) prepare(cmd *cobra.Command, args []string) error {
 	if isGroup(cmd) && len(args) > 0 {
 		return unknownAction(cmd, args[0])
 	}
+
+	app.noteLongForm()
 
 	if app.env != "" && !project.ValidName(app.env) {
 		return usageErrorf(cmd, "invalid environment name %q", app.env)
@@ -305,7 +312,7 @@ func writeRootHelp(out io.Writer, root *cobra.Command) error {
 		fmt.Fprintf(&help, "  %s\n      %s\n", synopsis(cmd), cmd.Short)
 	}
 
-	help.WriteString("\n" + shortCommandHelp)
+	help.WriteString("\n" + shortHelp(root))
 	help.WriteString("\nOptions for every Go command\n")
 	help.WriteString(root.PersistentFlags().FlagUsages())
 	help.WriteString("\nExisting Taito commands are available through the Bash launcher.\n")
@@ -335,7 +342,10 @@ Actions
 {{.Long}}{{end}}{{if .HasExample}}
 
 Examples
-{{.Example}}{{end}}{{if .HasAvailableLocalFlags}}
+{{.Example}}{{end}}{{with index .Annotations "taito/short"}}
+
+Short form
+{{indent .}}{{end}}{{if .HasAvailableLocalFlags}}
 
 Options
 {{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}{{end}}{{if .HasAvailableInheritedFlags}}

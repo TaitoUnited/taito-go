@@ -71,6 +71,8 @@ It also lists the files merged with `taito.yaml`, from `~/.taito/defaults.yaml` 
 
 With `--output` json it prints the resolved sections under `config`, with the field names of `taito.yaml`, the files under `layers` and the file of each setting that a defaults file set under `origins`. The plugins, legacy and zone sections are left out. Each variable is under `variables` with its value and source, and the values of Taito are under `taitoValues`.
 
+Short form: `taito-go config:ENV`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--output json`.
 
 Runs the hooks of plugins that name `config explain`; see [Add a hook](/extend/plugins/#add-a-hook).

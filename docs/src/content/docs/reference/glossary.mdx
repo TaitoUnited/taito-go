@@ -8,10 +8,10 @@ and links to the page that explains the term.
 
 ### Address
 
-The Taito CLI 1.x way to select the environment and target in the command
-name, as in `taito-go db connect:server:prod`. Go commands use an argument and
-`--env` instead: `taito-go database connect server --env prod`. See
-[Taito CLI 1.x](/legacy/taito-cli-1/).
+The target and the environment in the command itself, after colons, as in
+`taito-go db connect:server:prod`. It is the [short form](#short-form) of an
+argument and `--env`: `taito-go database connect --env prod server`. See
+[Short forms](/reference/cli/short-forms/).
 
 ### Anchor
 
@@ -88,8 +88,9 @@ and read and write secrets. See [Extension SDK](/extend/sdk/).
 
 A command listed in `taito-go --help`, such as `taito-go database connect` or
 `taito-go deploy`. Go commands read `taito.yaml`, take their options after the
-command words, and run their tools in the tools image or on your computer. Other commands
-are Taito CLI 1.x commands. See
+command words, and run their tools in the tools image or on your computer. A
+[short form](#short-form) stands for one of them. In a project with a `legacy`
+section or a `taito-config.sh`, other commands are Taito CLI 1.x commands. See
 [Command-line basics](/start/command-line-basics/) and the
 [CLI reference](/reference/cli/).
 
@@ -179,6 +180,13 @@ Where secrets are kept: Kubernetes secrets or Google Secret Manager in
 `taito.yaml`, or a store that a version 2 plugin provides with
 `providers.secretStore`. See [Secret stores](/guides/secrets/secret-stores/).
 
+### Short form
+
+A command with the target and the environment in it, such as
+`taito-go restart:server:dev`. Taito expands it to one Go command,
+`taito-go kubernetes restart --env dev server`, and runs that. See
+[Short forms](/reference/cli/short-forms/).
+
 ### Step
 
 One unit of work in the workflow of a command, run in order with the others.
@@ -187,9 +195,10 @@ of extensions. See [Providers and plugins](/concepts/providers-and-plugins/).
 
 ### Taito CLI 1.x command
 
-A command that is not a Go command, such as `taito-go env apply:dev`. The
-compatibility runtime runs it in the tools container with the plugins of
-`legacy.plugins`. See [Taito CLI 1.x](/legacy/taito-cli-1/) and the
+A command that is neither a Go command nor a short form that expands, such
+as `taito-go artifact release:server:dev`, in a project with a `legacy` section
+or a `taito-config.sh`. The compatibility runtime runs it in the tools
+container with the plugins of `legacy.plugins`. See [Taito CLI 1.x](/legacy/taito-cli-1/) and the
 [plugin catalogue](/reference/plugin-catalogue/).
 
 ### taito.yaml

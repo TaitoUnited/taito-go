@@ -43,6 +43,8 @@ Before it starts the containers it checks the variables that the Compose files r
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
+Short form: `taito-go start[:TARGET][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `compose start`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -86,6 +88,8 @@ Restart stops every service, or one, and starts it again with `docker compose up
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
+Short form: `taito-go restart[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `compose restart`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -125,6 +129,8 @@ Stop stops the containers of every service, or of one, without removing them. To
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
+Short form: `taito-go stop[:TARGET][:ENV]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `compose stop`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -161,6 +167,8 @@ taito-go compose status [SERVICE]
 Status lists the containers of every service, or of one, with their state and ports, as `docker compose ps` prints them.
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
+
+Short form: `taito-go status[:TARGET][:ENV]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -228,6 +236,8 @@ taito-go compose exec SERVICE COMMAND [ARG ...]
 Exec runs a command in the running container of a service with `docker compose exec`. The service must be running; to run a command in a new container, use `taito-go compose run`.
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
+
+Short form: `taito-go exec[:TARGET][:ENV] [INDEX] COMMAND [ARG ...]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -301,6 +311,8 @@ Shell runs `/bin/sh` in the running container of a service. Exit the shell to re
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
+Short form: `taito-go shell[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `compose shell`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -334,6 +346,8 @@ taito-go compose logs SERVICE
 Logs prints the last 400 log lines of a service and follows new ones until Ctrl-C.
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
+
+Short form: `taito-go logs[:TARGET][:ENV] [INDEX]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -369,6 +383,8 @@ taito-go compose copy-to SERVICE SOURCE DESTINATION
 Copy-to copies a local file or directory into the container of a service with `docker compose cp`.
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
+
+Short form: `taito-go copy to[:TARGET][:ENV] [INDEX] SOURCE DESTINATION`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -406,6 +422,8 @@ Copy-from copies a file or directory of the container of a service to a local pa
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
 
+Short form: `taito-go copy from[:TARGET][:ENV] [INDEX] SOURCE DESTINATION`. See [Short forms](/reference/cli/short-forms/).
+
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
 Runs the hooks of plugins that name `compose copy-from`; see [Add a hook](/extend/plugins/#add-a-hook).
@@ -441,6 +459,8 @@ taito-go compose down
 Down stops and removes the containers and networks of the project with `docker compose down`. Volumes, such as local database data, are kept unless `--volumes` is given. On a server it asks for confirmation unless `--yes` is given.
 
 Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
+
+Short form: `taito-go down[:ENV]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 

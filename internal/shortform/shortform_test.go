@@ -2,9 +2,12 @@ package shortform
 
 import (
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
 func TestParse(t *testing.T) {
@@ -144,5 +147,29 @@ func TestForms(t *testing.T) {
 	); !found ||
 		!strings.Contains(retired.Instead, "git") {
 		t.Errorf("env merge: %+v", retired)
+	}
+}
+
+// TestMigrationGuideMapsEveryForm keeps the command mapping of the
+// migration guide complete: every short form has a row.
+func TestMigrationGuideMapsEveryForm(t *testing.T) {
+	t.Parallel()
+
+	page, err := os.ReadFile("../../docs/src/content/docs/legacy/migrate.mdx")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, mapping, found := strings.Cut(string(page), "\n## Command mapping\n")
+
+	if !found {
+		t.Fatal("the migration guide has no Command mapping section")
+	}
+
+	for _, form := range Forms {
+		if !strings.Contains(mapping, "`"+cliname.Command+" "+form.Name) {
+			t.Errorf("the command mapping of the migration guide has no row for %q", form.Name)
+		}
 	}
 }

@@ -389,7 +389,7 @@ values in `taito.yaml`; see
 `legacyEnvironment: true` on a step, command or hook gives the executable the
 `taito_*` variables of Taito CLI 1.x. It is meant for scripts migrated from
 handler files; see
-[Migrate Bash extensions](/legacy/migrate/#phase-5-convert-bash-extensions).
+[Migrate Bash extensions](/legacy/migrate/#bash-plugins-and-extensions).
 
 - In the Go commands the executable gets the variables that `taito.yaml`
   gives: those of `legacy.variables`, `taito_project`, `taito_organization`,
@@ -575,7 +575,7 @@ as `taito-go env apply:dev`, run the same manifests with their own names:
   does not read secrets. Read the secret only in commands that fetch them,
   such as `env apply`.
 - **`NOTE: extension DIR uses legacy handler files`** Convert it with
-  [`taito-go extension migrate`](/legacy/migrate/#phase-5-convert-bash-extensions).
+  [`taito-go extension migrate`](/legacy/migrate/#bash-plugins-and-extensions).
 
 ## Next steps
 

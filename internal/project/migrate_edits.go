@@ -535,9 +535,8 @@ func (m *migrator) rewriteCalls(file string, number int, line string) string {
 			m.checklist.add(ChecklistItem{
 				ID:   fmt.Sprintf("call:%s:%s", file, strings.Join(call.words, "-")),
 				Kind: ItemEdit,
-				Title: "Replace the command '" + strings.TrimSpace(
-					line[call.start:call.end],
-				) + "' of the Bash version",
+				Title: "Replace the command 'taito " + strings.Join(call.words, " ") +
+					"' of the Bash version",
 				Uses: []Use{{File: file, Line: number, Text: strings.TrimSpace(line)}},
 				Why:  call.problem,
 				Do: "Rewrite the line with commands of the Go version (" + cliname.Command +

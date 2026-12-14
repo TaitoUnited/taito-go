@@ -34,9 +34,15 @@ func TestGuideAnchorsExist(t *testing.T) {
 	for _, link := range []string{
 		guidePhase, guideEnvironments, guideNamedEnvs, guideTemplate,
 		guideSections, guideSecrets, guideCompose, guideDefaultPassword,
-		// The next steps of the report of config migrate.
-		MigrationGuide + "#phase-1-convert-the-configuration",
-		MigrationGuide + "#phase-2-check-the-taito-cli-1x-commands",
+		guideVariables, guideCommands, guideTasks, guideTerraform, guideKubernetes,
+		guideImages, guideCI, guideDelete, guideDatabases, guideTests, guidePlugins,
+		guideDocs,
+		// The next steps of the reports of config migrate, and the warnings
+		// of config validate.
+		MigrationGuide + "#troubleshooting",
+		MigrationGuide + "#the-hybrid-state",
+		MigrationGuide + "#4-check-the-result",
+		MigrationGuide + "#delete-the-configuration-of-the-bash-version",
 	} {
 		if _, anchor, _ := strings.Cut(link, "#"); !anchors[anchor] {
 			t.Errorf("no heading of the guide has the anchor of %s", link)

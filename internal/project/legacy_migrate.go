@@ -1918,7 +1918,7 @@ const MigrationGuide = "https://taitounited.github.io/taito-go/legacy/migrate/"
 const (
 	// guidePhase is the phase that adds the sections that the Go commands
 	// read.
-	guidePhase           = MigrationGuide + "#phase-3-switch-to-the-go-commands"
+	guidePhase           = MigrationGuide + "#add-the-other-sections-by-hand"
 	guideEnvironments    = MigrationGuide + "#the-environments-note"
 	guideNamedEnvs       = MigrationGuide + "#environments-set-up-by-name"
 	guideTemplate        = MigrationGuide + "#patterns-of-the-project-template"

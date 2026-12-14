@@ -365,7 +365,7 @@ func migrationSteps(result migrationResult) ui.Block {
 			steps,
 			"Fix what the error above names, in "+project.LegacyConfigName+
 				" or in the draft on stdout.",
-			"Read the guide: "+project.MigrationGuide+"#phase-1-convert-the-configuration",
+			"Read the guide: "+project.MigrationGuide+"#troubleshooting",
 		)
 	case result.lost:
 		steps = append(
@@ -379,7 +379,7 @@ func migrationSteps(result migrationResult) ui.Block {
 			steps,
 			"Check "+project.ConfigName+": "+check,
 			"Check that the 1.x commands still work: "+project.MigrationGuide+
-				"#phase-2-check-the-taito-cli-1x-commands",
+				"#the-hybrid-state",
 		)
 	default:
 		write := migrateCommandLine(result.options)
@@ -392,7 +392,7 @@ func migrationSteps(result migrationResult) ui.Block {
 			steps,
 			"Write "+project.ConfigName+": "+write,
 			"Check it: "+check,
-			"Read the guide: "+project.MigrationGuide+"#phase-1-convert-the-configuration",
+			"Read the guide: "+project.MigrationGuide+"#troubleshooting",
 		)
 	}
 

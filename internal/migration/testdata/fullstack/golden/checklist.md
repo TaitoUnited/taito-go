@@ -18,7 +18,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Why: it was the user id of the developer, which the launcher of the Bash version exported; read a variable of your own with a default, such as ${HOST_UID:-1000}, and export HOST_UID in the shell where the id matters (Linux)
   - Do: Change each line so that it does not read taito_host_user_uid. The item goes when no file reads it, or when a file of the project sets it itself, as in taito_host_user_uid=VALUE.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#a-file-reads-a-setting
-- [ ] 3. Replace the command 'taito -z ${taito_options}' of the Bash version <!-- call:package.json:init -->
+- [ ] 3. Replace the command 'taito init' of the Bash version <!-- call:package.json:init -->
   - `package.json:6` `"taito-host-init": "taito -z ${taito_options} init:${taito_env} && npm run import-db-data",`
   - Why: the init of the Bash version prepared the databases of the environment: with the docker-compose plugin it created them, with the sqitch-db plugin it deployed the migrations, and --clean recreated them first. Run those commands instead, such as 'taito-go db recreate' and 'taito-go db deploy'
   - Do: Rewrite the line with commands of the Go version (taito-go --help lists them), or remove the call.
@@ -28,7 +28,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Why: it was the options of the running command; leave it out, as a command that a task runs does not repeat the options of its caller
   - Do: Change each line so that it does not read taito_options. The item goes when no file reads it, or when a file of the project sets it itself, as in taito_options=VALUE.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#a-file-reads-a-setting
-- [ ] 5. Replace the command 'taito' of the Bash version <!-- call:package.json:clean -->
+- [ ] 5. Replace the command 'taito clean' of the Bash version <!-- call:package.json:clean -->
   - `package.json:14` `"clean:all": "taito clean && echo cleaned"`
   - Why: the clean of the Bash version removed the containers, the images and the node_modules directories; run 'taito-go down' and remove the rest in the script
   - Do: Rewrite the line with commands of the Go version (taito-go --help lists them), or remove the call.

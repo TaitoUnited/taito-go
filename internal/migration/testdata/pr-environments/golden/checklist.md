@@ -7,7 +7,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 
 ## Edit
 
-- [ ] 1. Replace the command 'taito' of the Bash version <!-- call:.github/workflows/pipeline.yaml:deployment-verify -->
+- [ ] 1. Replace the command 'taito deployment-verify' of the Bash version <!-- call:.github/workflows/pipeline.yaml:deployment-verify -->
   - `.github/workflows/pipeline.yaml:30` `run: taito deployment-verify:${DEPLOY_ENV}`
   - Why: the Go version has no command or task named deployment-verify
   - Do: Rewrite the line with commands of the Go version (taito-go --help lists them), or remove the call.

@@ -44,9 +44,9 @@ From fluxio-itp (read-only; its `package.json`, `.github/workflows`, `scripts/`,
 
 Must have before a project can leave the Bash version:
 
-- **Terraform variables and backends.** Built in Phase A: `variables`, `secretVariables`, `projectVariables`, an inline `backend` and `render` of a Terraform deployment. fluxio-itp's two modules read 30+ `taito_*` variables and a merged JSON file that the Bash plugin rendered with `envsubst`; they are converted in Phase D and tried in Phase E.
+- **Terraform variables and backends.** Built in Phase A: `variables`, `secretVariables`, `projectVariables`, an inline `backend` and `render` of a Terraform deployment. fluxio-itp's two modules read 30+ `taito_*` variables and a merged JSON file that the Bash plugin rendered with `envsubst`; they are converted in Phase D and tried in Phase I.
 - **Values for Compose files.** Built in Phase A: the `variables` section and the `TAITO_*` values. fluxio-itp's `docker-compose.yaml` needs 12 values, of which 4 are `TAITO_*` values and 8 become variables (Phase D).
-- **Database migration by a project command.** Built in Phase B: `databases.NAME.migrate` names a task for each `database migrate` command. fluxio-itp migrates with Drizzle (locally `docker exec … npm run db:migrate`, remotely a Cloud Run job); its tasks are written in Phase D and tried in Phase E.
+- **Database migration by a project command.** Built in Phase B: `databases.NAME.migrate` names a task for each `database migrate` command. fluxio-itp migrates with Drizzle (locally `docker exec … npm run db:migrate`, remotely a Cloud Run job); its tasks are written in Phase D and tried in Phase I.
 - **Secrets:** built in Phase B: the `generate` types `file`, `htpasswd`, `htpasswd-plain` and `csrkey`, secrets in `environment apply`, `secretFiles` of tasks and `secret export --dir` for CI jobs (the Bash version exported `taito_cicd_secrets` and `taito_testing_secrets` to `tmp/secrets/ENV/`, which `docker-compose-cicd.yaml` mounts). `template` and `copy/` have no type; see Phase B.
 - **Databases in `environment apply`:** built in Phase B, with `initFile` for `database/db.sql`.
 - **Test suites in CI:** the Bash `util test` ran `TARGET/test-suites` with `docker compose run` against `docker-compose-cicd.yaml`. Built in Phase B: a task with `compose` runs in a Compose service, with `secretFiles`; it needs the variables of decision 1 (Phase A) for the Compose file.
@@ -82,12 +82,14 @@ Deliberately dropped: `auth` (sign in with the provider's tool), `upgrade` (the 
 | B | Command gaps: secrets, `environment apply`, database migration by task, task `compose`/`secretFiles`, remote `down` | L | — | A, C |
 | C | The address form as a first-class feature | M | — | A, B |
 | D | Complete `config migrate`: no `legacy` section, project file rewrites, checklist, verification | XL | A; B for secrets and tasks | H |
-| E | Prove it on a copy of fluxio-itp | M | D | G (naming) |
-| F | Remove the runtime | L | E | G |
+| F | Remove the runtime | L | D | G |
 | G | Docs | L | F for the final state | F |
-| H | Project and infrastructure templates on `taito.yaml` | L–XL | A, B | D, E |
+| H | Project and infrastructure templates on `taito.yaml` | L–XL | A, B | D, F |
+| I | Prove it in a real project | M | everything else | — |
 
-Before the first preview: A to F (decision 6). Before the first non-preview release: G, H for the main templates, and section 2. The rename to `taito` is not part of any phase (decision 4).
+Before the first preview: A to D and F (decision 6). Before the first non-preview release: G, H for the main templates, section 2, and I.
+
+**Order (owner decision, 2026-12-14):** proving the migration in a real project is the last step of all remaining work, not a gate for removing the runtime. Until then the proof is what runs without the owner: the unit tests, the integration suite and `make test-e2e-gcp` in the Google Cloud sandbox `taito-teemu-sandbox`. There was a Phase E, "prove it on fluxio-itp", between D and F; it is Phase I now. The rename to `taito` is not part of any phase (decision 4).
 
 #### Phase A: values for project files
 
@@ -114,7 +116,7 @@ Done, except what is listed here. What was built: the `generate` types `file`, `
 - **Join with Phase A:** tasks and Compose tasks get `TAITO_ENV`, `TAITO_PROJECT`, `TAITO_SECRET_FILES` and, from `database migrate`, `TAITO_DATABASE_*`. The Compose files of a `compose` task are interpolated with what `app.composeVariables` gives (`internal/cli/task.go`, `taskFor`), today the `legacy.variables`; when Phase A adds `variables` and the `TAITO_*` set there and to `taskVariables`, tasks have them without more work. Check that the names of Phase A do not collide with `TAITO_DATABASE_*` and `TAITO_SECRET_FILES`.
 - **Join with Phase C:** map `down:ENV` to `environment down --env ENV`, `db-deploy:ENV` and `db deploy:ENV` to `database migrate deploy --env ENV database`, `db-recreate:ENV` to `database recreate`, `db drop:ENV` to `database drop`, and keep `test:TARGET:ENV` on `task run --env ENV test-TARGET`. `secret export` without options still goes to the runtime in a project that has one (`legacySecretExport` in `internal/cli/secret_export.go`); remove that gate and its exception in `collision_test.go` in Phase F.
 - **`template`, `copy/` and `read/` have no `generate` type (decided here, owner may change):** `read/` and `provided` map to a secret without `generate`; `template-NAME` and `copy/NAMESPACE` stay on the review note of `config migrate`, with what to do instead (a task that renders the file and `secret write`; the same store entry named in both environments).
-- **Not verified in a real project:** everything in this phase ran in unit tests and in the integration suite (PostgreSQL, MySQL, Docker Compose, real git) only. On managed database servers the checks and `DROP ROLE` of apply and destroy are untried. Phase E tries them on the fluxio-itp copy.
+- **Not verified in a real project:** everything in this phase ran in unit tests and in the integration suite (PostgreSQL, MySQL, Docker Compose, real git) only. On managed database servers the checks and `DROP ROLE` of apply and destroy are untried. Phase I tries them on the fluxio-itp copy.
 
 #### Phase C: the address form as a first-class feature
 
@@ -150,18 +152,10 @@ Left, and decisions that the owner may want to change:
 - **A migrated project that still has its `taito-config.sh`** sends a command that is neither a Go command nor a short form that expands to the compatibility runtime (`usesRuntime` in `internal/cli/short.go`), so until step 7 of the guide such a command fails with a runtime message (`--plan must come before the command`) instead of the error that names the missing section. Changing the rule broke `test/go-preview`, whose fixtures are projects with both files; Phase F removes the fallback.
 - **`open NAME:ENV --plan`** does not expand with `--plan` after the address (`taito-go --plan open NAME:ENV` does); the guide says so. Fix it in the short form parser.
 - **Only GitHub Actions workflows are edited.** `cloudbuild.yaml`, `.gitlab-ci.yml`, `bitbucket-pipelines.yml`, `azure-pipelines.yml` and a `Jenkinsfile` go on the checklist. YAML and shell files under `.github/actions/` are edited like workflows, and an action that starts the image with `docker run` is listed on the CI item, not rewritten.
-- **The check compares configuration, not tools**: it does not run `docker compose config`, `terraform plan` or `helm template`. Phase E does that on the fluxio-itp copy.
+- **The check compares configuration, not tools**: it does not run `docker compose config`, `terraform plan` or `helm template`. Phase I does that in a real project.
 - **`taito-user-config.sh`** is not converted to `taito.user.yaml`; it is a checklist item, because the file is personal and not in Git.
 - **Other docs pages** still describe the migration as it was (a `legacy` section that the runtime reads), such as `legacy/taito-cli-1.mdx`, `concepts/secrets.mdx` and `contributing/development-setup.mdx`. Phase G rewrites them; the guide itself is current.
-- **Not verified in a real project:** the migration ran on the fixtures and on a copy of fluxio-itp with plans only. No migrated project has started its containers, applied an environment or run its CI workflow; that is Phase E.
-
-#### Phase E: prove it on fluxio-itp
-
-- On a copy (never the original, which is read-only for agents): `config migrate --write`, then `config validate`, `doctor`, `--plan` of every command its CI, `package.json` and docs use, the verification mode, and real local runs (`compose start`, `database` commands against the local database, the test tasks, `init`).
-- The owner runs one remote environment: `environment apply --env dev --plan`, then a PR environment created and destroyed with the rewritten CI workflow on a branch.
-- Compare the secret store names the Go commands use with those the Bash version stored (the old item "compare against commit `53c1e752`" belongs here).
-- Size M, plus the owner's time for the remote run.
-- Verify: the result is the list of remaining gaps; the phase is done when fluxio-itp runs without `taito-config.sh` and without the runtime.
+- **Not verified in a real project:** the migration ran on the fixtures and on a copy of fluxio-itp with plans only. No migrated project has started its containers, applied an environment or run its CI workflow; that is Phase I.
 
 #### Phase F: remove the runtime
 
@@ -174,7 +168,7 @@ In this order, each commit leaving `make verify` green:
 5. Rename `internal/project/legacy_*.go` to migration names; update `CLAUDE.md` (layout, the bridge rule, `ContractVersion`), `README.md` and `test/README.md`.
 
 - Size L: about 40,000 lines go, mostly deletion, but the test porting and the routing change need care.
-- Risks: deleting a behaviour that Phase D's verification still needs (do D first); docs that still describe the runtime (Phase G in parallel).
+- Risks: no real project has run a migration when the runtime goes, so what Phase I finds is fixed in the Go commands, not by falling back to the runtime; deleting a behaviour that Phase D's verification still needs (do D first); docs that still describe the runtime (Phase G in parallel).
 - Verify: `make verify`, `make test-integration`, `./test/package-preview`, `./test/github-action`, `make docs` (`TestReferenceIsCurrent`), the docs build.
 
 #### Phase G: docs
@@ -183,7 +177,7 @@ In this order, each commit leaving `make verify` green:
 - Rename "Taito CLI 1.x" to "Taito CLI (Bash)" or "the Bash version" (304 times in 87 pages); remove the compatibility runtime (106 mentions in 53 pages), the `legacy` section and its reference page, "Compatibility commands" in `contributing/architecture.mdx`, `kb/unexpected-1x-command.mdx`, the caution in `extend/templates.mdx` once Phase H is done, and the sidebar entries in `astro.config.mjs`.
 - Describe `variables`, `TAITO_*`, Terraform variables, rendered values, the new task settings and the address form.
 - Size L: many pages, mostly deletions and wording, plus a new guide.
-- Verify: the docs checks of `CLAUDE.md`, `make docs`, and a reread of the migration guide against the Phase E run.
+- Verify: the docs checks of `CLAUDE.md`, `make docs`, and a reread of the migration guide against the sandbox migration, and again after Phase I.
 
 #### Phase H: templates
 
@@ -191,6 +185,16 @@ In this order, each commit leaving `make verify` green:
 - Mostly outside this repository; the owner decides who does it.
 - Size L–XL: several templates, each a working project.
 - Verify: create a project from the template with the Go version only and run its local commands and `--plan` of its remote ones.
+
+#### Phase I: prove it in a real project
+
+The last step of all remaining work. Before it, each phase is proved in the Google Cloud sandbox and the integration suite, without the owner.
+
+- **In the sandbox, as part of the phases before:** a project of the Bash version (a fixture made from full-stack-template, with `taito-config.sh`, Compose files, Terraform modules and a CI workflow) migrated with `config migrate --write`, checked with `config migrate --check`, and run without `taito-config.sh`: `environment apply`, `deploy`, the database commands, `status`, `logs` and `environment destroy` in `taito-teemu-sandbox`, as an end-to-end test beside `examples/gcp-cloud-run`.
+- **Then the real project:** the owner migrates fluxio-itp by the guide, by hand or with an agent that they guide, to see how simple the migration is. Agents do not migrate it and never write to it. `config migrate --write`, `config validate`, `doctor`, `--plan` of every command its CI, `package.json` and docs use, real local runs (`compose start`, the database commands against the local database, the test tasks, `init`), one remote environment (`environment apply --env dev --plan`), and a PR environment created and destroyed with the rewritten CI workflow on a branch.
+- Compare the secret store names the Go commands use with those the Bash version stored (the old item "compare against commit `53c1e752`" belongs here).
+- Size M, plus the owner's time.
+- Verify: the result is the list of remaining gaps; the phase is done when fluxio-itp runs without `taito-config.sh`.
 
 ## 2. Verify in real projects
 
@@ -205,7 +209,7 @@ Most commands were verified with Go tests, Bats sandboxes and mocked tools only.
   - For both: a real `~/.ssh/config` with keys in `ssh-agent` or the macOS keychain, a jump host (`ProxyJump`), and the failure on the unknown host key of a first connection (Taito's own ssh calls run with `BatchMode=yes`, and a check with `BatchMode=yes` runs before the first Docker call; the ssh that `docker --host ssh://` runs has no `BatchMode` itself).
   - Then remove the Experimental badges: the provider page `providers/linux-ssh.mdx` and its row in "Provider status", the SSH tab of `guides/databases/tls-and-proxies.mdx` and the recipe `remote-database-proxy.mdx`.
 - **Zones:** `taito-go zone apply`, `status` and `destroy` of a real zone, with Terraform and Helm against a real cloud account (only a Terraform module without providers on local state has run them, in `test/integration/zone_test.go`), from a template of Phase H.
-- **One migrated project end to end:** Phase E.
+- **One migrated project end to end:** Phase I.
 - **Checks that need real systems:**
   - the GitHub Action (`action.yml`) on real GitHub and Blacksmith runners, after the first release: the download from the releases page, `github.action_ref` in a composite action (the version rule depends on it), the `/releases/latest` redirect, that `GITHUB_ENV` and `GITHUB_PATH` reach the later steps, and `taito-go doctor --strict --env` against the tools of the runner image. The `action` job of `ci.yaml` runs the action of the checkout against locally built archives, but has not run on GitHub yet;
   - the tools-image contract check for `--plan` against the published images.
@@ -345,7 +349,7 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
 - **Where:** `internal/project/environment_pattern.go`,
   `internal/project/legacy_patterns.go`.
 - **Fix:** create and destroy one PR environment of a migrated project with
-  `taito-go deploy` (Phase E).
+  `taito-go deploy` (Phase I).
 
 #### config migrate finds only common forms of environments set up by name (gap)
 

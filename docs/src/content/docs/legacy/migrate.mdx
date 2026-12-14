@@ -229,6 +229,8 @@ db_reportdb_port="5002"
 
 ```yaml title="taito.yaml"
 version: 1
+name: example-project
+
 databases:
   database:
     dialect: postgres
@@ -242,6 +244,7 @@ databases:
     instance: common-postgres
     name: reportdb_dev
     port: 5002
+
 legacy:
   plugins:
     - npm
@@ -256,14 +259,20 @@ legacy:
     taito_containers: client server storage
     taito_environments: dev prod
     taito_extensions: ./extension
+
 environments:
   dev: {}
+
   local:
+    deployments: null # local does not use the base deployments; replace null with local settings to run it locally
+    cloudRun: null # local does not use the base cloudRun; replace null with local settings to run it locally
+    kubernetes: null # local does not use the base kubernetes; replace null with local settings to run it locally
     databases:
       database:
         name: example_local
       reportdb:
         name: reportdb_local
+
   prod:
     databases:
       database:
@@ -274,6 +283,11 @@ environments:
 
 `taito_environments` stays in `legacy.variables` because `taito.yaml` would
 otherwise export `dev local prod` instead of the declared `dev prod`.
+
+The sections come in the order of the
+[taito.yaml reference](/reference/config/), with `legacy` and
+`environments` last, and a blank line separates the sections and the
+environments.
 
 </details>
 

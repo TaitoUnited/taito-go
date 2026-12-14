@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.yaml.in/yaml/v3"
 )
 
 func TestSecretValue(t *testing.T) {
@@ -1148,5 +1150,121 @@ func TestMigrateNotesPluginsWithoutSteps(t *testing.T) {
 
 	if !strings.Contains(string(migration.YAML), "gitlab-ci") {
 		t.Errorf("gitlab-ci left legacy.plugins:\n%s", migration.YAML)
+	}
+}
+
+func TestSpaceSections(t *testing.T) {
+	input := `version: 1
+name: orders
+databases:
+  app:
+    host: localhost
+legacy:
+  variables:
+    taito_secrets: |
+      a.secret
+      b.secret
+environments:
+  dev: {}
+  local:
+    cloudRun: null # off
+    links:
+      app:
+        url: http://localhost
+  # a comment above prod
+  prod:
+    legacy:
+      environment: prod
+`
+	want := `version: 1
+name: orders
+
+databases:
+  app:
+    host: localhost
+
+legacy:
+  variables:
+    taito_secrets: |
+      a.secret
+      b.secret
+
+environments:
+  dev: {}
+
+  local:
+    cloudRun: null # off
+    links:
+      app:
+        url: http://localhost
+
+  # a comment above prod
+  prod:
+    legacy:
+      environment: prod
+`
+
+	if got := string(SpaceSections([]byte(input))); got != want {
+		t.Errorf("SpaceSections:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestSectionOrder checks that sectionOrder names every key of taito.yaml,
+// so that a new section has its place in a migrated file.
+func TestSectionOrder(t *testing.T) {
+	for key := range yamlFields(reflect.TypeFor[config]()) {
+		if !slices.Contains(sectionOrder, key) {
+			t.Errorf("sectionOrder lacks %s", key)
+		}
+	}
+
+	got := sectionsInOrder(
+		[]string{"legacy", "secrets", "unknown", "environments", "name", "version", "links"},
+	)
+
+	if want := []string{
+		"version",
+		"name",
+		"secrets",
+		"links",
+		"legacy",
+		"environments",
+		"unknown",
+	}; !slices.Equal(
+		got,
+		want,
+	) {
+		t.Errorf("sectionsInOrder = %v; want %v", got, want)
+	}
+
+	var node yaml.Node
+
+	if err := yaml.Unmarshal(
+		[]byte("links: {}\ncloudRun: null\nextends: dev\nsecrets: {}\nkubernetes: null\n"),
+		&node,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	environment := node.Content[0]
+	orderSections(environment)
+
+	var keys []string
+
+	for index := 0; index < len(environment.Content); index += 2 {
+		keys = append(keys, environment.Content[index].Value)
+	}
+
+	if want := []string{
+		"extends",
+		"cloudRun",
+		"kubernetes",
+		"secrets",
+		"links",
+	}; !slices.Equal(
+		keys,
+		want,
+	) {
+		t.Errorf("orderSections = %v; want %v", keys, want)
 	}
 }

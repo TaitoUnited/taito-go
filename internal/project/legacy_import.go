@@ -163,7 +163,7 @@ func ImportLegacy(path string) ([]byte, []ImportNote, error) {
 	draft.Zone = zoneFromVariables(draft.Legacy.Variables)
 	result, err := yaml.Marshal(draft)
 
-	return result, notes, err
+	return SpaceSections(result), notes, err
 }
 
 func credentialSetting(name string) bool {

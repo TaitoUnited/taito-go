@@ -170,7 +170,8 @@ func TestMigratePatternEnvironments(t *testing.T) {
 	}
 
 	for _, line := range []string{"      environment: dev\n", "        db_database_name: orders_pr_${env.suffix}\n",
-		"        taito_domain: ${env.name}.dev.example.com\n"} {
+		"        taito_domain: ${env.name}.dev.example.com\n", "\n\nenvironments:\n  dev: {}\n\n  local:\n",
+		"\n\n  pr-*:\n    legacy:\n"} {
 		if !strings.Contains(string(migration.YAML), line) {
 			t.Errorf("taito.yaml lacks %q:\n%s", line, migration.YAML)
 		}

@@ -391,11 +391,11 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 		m.offLocal(local, kept[LocalEnvironment])
 	}
 
-	problems := []error{add("version", 1)}
+	sections := map[string]any{"version": 1}
 
 	// The project of 1.x names the project, when no environment changes it.
 	if name := migratedName(base, overrides); name != "" {
-		problems = append(problems, add("name", name))
+		sections["name"] = name
 	}
 
 	// taito.yaml replaces ${env.name} and ${env.suffix} in every string
@@ -412,17 +412,27 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 	keys := slices.Sorted(maps.Keys(overrides))
 
 	if entries := m.pluginEntries(converted, keys); len(entries) > 0 {
-		problems = append(problems, add("plugins", entries))
+		sections["plugins"] = entries
 	}
 
-	for _, key := range slices.Sorted(maps.Keys(base)) {
-		problems = append(problems, add(key, escapeValues(base[key])))
+	for key, value := range base {
+		sections[key] = escapeValues(value)
 	}
 
-	problems = append(problems, add("environments", overrides))
+	sections["environments"] = overrides
+
+	var problems []error
+
+	for _, key := range sectionsInOrder(slices.Collect(maps.Keys(sections))) {
+		problems = append(problems, add(key, sections[key]))
+	}
 
 	if err := errors.Join(problems...); err != nil {
 		return Migration{}, nil, err
+	}
+
+	for _, environment := range mappingValues(mappingValue(root, "environments")) {
+		orderSections(environment)
 	}
 
 	commentProxies(root)
@@ -493,9 +503,15 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	// The drafts are comments, so the configuration that verify loaded is
 	// what the commands read.
+	document := SpaceSections(data.Bytes())
+
+	if scaffold != "" {
+		document = append(append(document, '\n'), scaffold...)
+	}
+
 	migration := Migration{
 		Environments: environments,
-		YAML:         append(data.Bytes(), scaffold...),
+		YAML:         document,
 		Problem:      problem,
 		Patterns:     written,
 		Lost:         m.logic.unconverted(append(slices.Clone(written), m.leftOut()...)),
@@ -1922,4 +1938,132 @@ func (m *migrator) collect(environments []string) []MigrationNote {
 	})
 
 	return notes
+}
+
+// sectionOrder is the order of the keys of a migrated taito.yaml and of its
+// environments: what the project is, then the typed sections in the order
+// of the reference, then legacy, whose variables are the long tail of 1.x
+// settings, and environments last.
+var sectionOrder = []string{
+	"version", "name", "defaults", "zone", "plugins", "databases",
+	"secretDefaults", "secrets", "images", "deployments", "cloudRun",
+	"kubernetes", "compose", "tasks", "tools", "links", "legacy", "environments",
+}
+
+// sectionsInOrder sorts keys by sectionOrder, with the keys that it does
+// not list last, by name.
+func sectionsInOrder(keys []string) []string {
+	rank := func(key string) int {
+		if index := slices.Index(sectionOrder, key); index >= 0 {
+			return index
+		}
+
+		return len(sectionOrder)
+	}
+
+	return slices.SortedFunc(slices.Values(keys), func(a, b string) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(a, b))
+	})
+}
+
+// orderSections puts the keys of mapping, an environment, in
+// sectionOrder, after extends and the sections that it turns off with
+// null, such as the remote sections of local.
+func orderSections(mapping *yaml.Node) {
+	if mapping == nil || mapping.Kind != yaml.MappingNode {
+		return
+	}
+
+	pairs := map[string][2]*yaml.Node{}
+
+	var off, on []string
+
+	for index := 0; index+1 < len(mapping.Content); index += 2 {
+		key, value := mapping.Content[index], mapping.Content[index+1]
+		pairs[key.Value] = [2]*yaml.Node{key, value}
+
+		if value.Tag == "!!null" && key.Value != "extends" {
+			off = append(off, key.Value)
+		} else {
+			on = append(on, key.Value)
+		}
+	}
+
+	keys := slices.Concat(sectionsInOrder(off), sectionsInOrder(on))
+
+	if slices.Contains(keys, "extends") {
+		keys = append([]string{"extends"}, slices.DeleteFunc(keys, func(key string) bool {
+			return key == "extends"
+		})...)
+	}
+
+	mapping.Content = mapping.Content[:0]
+
+	for _, key := range keys {
+		mapping.Content = append(mapping.Content, pairs[key][0], pairs[key][1])
+	}
+}
+
+// SpaceSections inserts a blank line between the top-level keys of a
+// taito.yaml that the yaml encoder wrote, and between the entries of its
+// environments section, for readability. Keys that fit on one line each,
+// such as version and name, stay together, and a comment right above a key
+// stays with it. The encoder writes no blank lines of its own between
+// keys, so the document must not have them.
+func SpaceSections(data []byte) []byte {
+	// The lines of the document in groups: a group starts at a top-level
+	// key, or at an entry of environments, with the comments above it.
+	var groups [][]string
+
+	environments := false
+
+	for _, line := range strings.SplitAfter(string(data), "\n") {
+		top := keyLine(line, 0)
+
+		if top {
+			environments = strings.HasPrefix(line, "environments:")
+		}
+
+		entry := environments && keyLine(line, 2)
+
+		if (top || entry) && len(groups) > 0 {
+			last := groups[len(groups)-1]
+			indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
+			at := len(last)
+
+			for at > 0 && strings.HasPrefix(last[at-1], indent+"#") {
+				at--
+			}
+
+			groups[len(groups)-1] = last[:at]
+			groups = append(groups, slices.Clone(last[at:]))
+		}
+
+		if len(groups) == 0 {
+			groups = append(groups, nil)
+		}
+
+		groups[len(groups)-1] = append(groups[len(groups)-1], line)
+	}
+
+	var spaced strings.Builder
+
+	for index, group := range groups {
+		if index > 0 && keyLine(group[0], 0) == keyLine(groups[index-1][0], 0) &&
+			(len(group) > 1 || len(groups[index-1]) > 1) {
+			spaced.WriteString("\n")
+		}
+
+		spaced.WriteString(strings.Join(group, ""))
+	}
+
+	return []byte(spaced.String())
+}
+
+// keyLine tells whether line is a key of a block mapping indented by
+// indent spaces.
+func keyLine(line string, indent int) bool {
+	rest, found := strings.CutPrefix(line, strings.Repeat(" ", indent))
+
+	return found && rest != "" && !strings.ContainsAny(rest[:1], " #-\n")
 }

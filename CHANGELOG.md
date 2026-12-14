@@ -2,11 +2,11 @@
 
 The notable changes of each release of Taito CLI, the Go version. `taito-go version --notes` prints this file. The release notes of Taito CLI 1.x, the Bash version, are in [`legacy/CHANGELOG.md`](legacy/CHANGELOG.md) and in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli).
 
-This project adheres to [Semantic Versioning](https://semver.org/). The first release of the Go version is 2.0.0.
+This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
-## Unreleased
+## 1.0.0-preview.1
 
-The first release of the Go version, a rewrite of Taito CLI 1.x. It still runs the 1.x commands of existing projects through its compatibility runtime, so projects can move over one step at a time; see [Migrate to the Go version](https://taitounited.github.io/taito-go/legacy/migrate/).
+The first preview release of the Go version, a rewrite of Taito CLI 1.x. It still runs the 1.x commands of existing projects through its compatibility runtime, so projects can move over one step at a time; see [Migrate to the Go version](https://taitounited.github.io/taito-go/legacy/migrate/).
 
 The command is `taito-go`, so that it can be installed next to Taito CLI 1.x, which stays `taito`, and each project can use either one; see [Use both versions side by side](https://taitounited.github.io/taito-go/legacy/migrate/#use-both-versions-side-by-side). It becomes `taito` when Taito CLI 1.x is retired.
 

@@ -83,8 +83,8 @@ func (app *App) versionCommand() *cobra.Command {
 				return err
 			}
 
-			// The stamped release version, as taito --version prints it. The
-			// changelog's newest heading is the last 1.x release, not this build.
+			// The release version stamped at build time, as taito --version
+			// prints it, not a heading of the changelog.
 			report := struct {
 				SchemaVersion int    `json:"schemaVersion"`
 				Version       string `json:"version"`

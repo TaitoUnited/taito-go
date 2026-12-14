@@ -7,7 +7,7 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Deploy from GitLab CI/CD, Bitbucket Pipelines or Azure Pipelines. You run the
 job in the `taito-tools` image of your provider, such as
-`taito-tools:gcp-2.0.0`, and call `taito-go` from the job's script. Taito runs the
+`taito-tools:gcp-1.0.0`, and call `taito-go` from the job's script. Taito runs the
 tools of the image.
 
 ## Before you start
@@ -32,7 +32,7 @@ version.
 
 ```yaml title=".gitlab-ci.yml"
 deploy:
-  image: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+  image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
   services:
     - docker:dind
   variables:
@@ -58,7 +58,7 @@ deploy:
 <TabItem label="Bitbucket">
 
 ```yaml title="bitbucket-pipelines.yml"
-image: ghcr.io/taitounited/taito-tools:gcp-2.0.0
+image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
 
 pipelines:
   branches:
@@ -90,7 +90,7 @@ trigger:
 pool:
   vmImage: ubuntu-latest
 
-container: ghcr.io/taitounited/taito-tools:azure-2.0.0
+container: ghcr.io/taitounited/taito-tools:azure-1.0.0
 
 variables:
   ENV: dev

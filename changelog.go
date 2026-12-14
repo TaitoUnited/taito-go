@@ -5,7 +5,7 @@ package taitogo
 import _ "embed"
 
 // Changelog is CHANGELOG.md: the release notes that "taito-go version --notes"
-// prints, and the source of the version that "taito-go version" prints.
+// prints. "taito-go version" prints the version stamped at build time.
 //
 //go:embed CHANGELOG.md
 var Changelog []byte

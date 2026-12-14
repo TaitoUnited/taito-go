@@ -16,7 +16,7 @@ name: "tools image"
 # tag is pushed (a manual run on a tag does not publish) and the repository
 # variable PUBLISH_TOOLS_IMAGE is 'true', and only after the checks of
 # ci.yaml and the build job have passed. The tags are VARIANT-VERSION, such
-# as base-2.0.0, and for a version without a pre-release part also the
+# as base-1.0.0, and for a version without a pre-release part also the
 # moving tag VARIANT.
 
 on:
@@ -124,7 +124,7 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           moving=true
 
-          # A pre-release, such as 2.0.0-preview.1, leaves the moving tags.
+          # A pre-release, such as 1.0.0-preview.1, leaves the moving tags.
           if [[ ${version} == *-* ]]; then
             moving=false
           fi

@@ -85,7 +85,7 @@ jobs:
         run: |
           options=(--draft --verify-tag --title "Taito CLI ${VERSION}" --generate-notes)
 
-          # A version with a pre-release part, such as 2.0.0-preview.1.
+          # A version with a pre-release part, such as 1.0.0-preview.1.
           if [[ ${VERSION} == *-* ]]; then
             options+=(--prerelease)
           fi

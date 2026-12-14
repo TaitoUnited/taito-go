@@ -12,7 +12,7 @@ variable "REPOSITORY" {
   default = "taito-tools"
 }
 
-# VERSION, when set, tags each variant VARIANT-VERSION, such as base-2.0.0,
+# VERSION, when set, tags each variant VARIANT-VERSION, such as base-1.0.0,
 # and MOVING_TAGS adds the tag VARIANT. Without VERSION the tag is VARIANT.
 variable "VERSION" {
   default = ""

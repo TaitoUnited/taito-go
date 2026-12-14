@@ -1,0 +1,6 @@
+# Commits that only reformat code. git blame skips them with
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub reads this file automatically.
+
+# style: wrap Go lines at 100 columns
+1a6b84fdb21ac0611c867e396eb9ad2592206557

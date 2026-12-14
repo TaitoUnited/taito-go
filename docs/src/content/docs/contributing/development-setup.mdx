@@ -90,6 +90,13 @@ Run `make help` for the list.
   blank-line rules of `wsl_v5`. `make lint` fails on code that `make fmt`
   would change. Long string literals, comments and struct tags may stay
   longer.
+- Make `git blame` skip the commits that only reformatted code, which
+  `.git-blame-ignore-revs` lists:
+
+  ```sh
+  git config blame.ignoreRevsFile .git-blame-ignore-revs
+  ```
+
 - Add the schema header to a test `taito.yaml` to get completion and
   validation in editors with the YAML language server:
 

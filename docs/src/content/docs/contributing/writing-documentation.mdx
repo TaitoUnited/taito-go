@@ -225,8 +225,8 @@ keep the generated pages current.
   Bash version says `taito`), configuration is `taito.yaml`, and commands use
   flags (`taito-go database connect app --env dev`). The address forms of the
   Bash version (`db connect:dev`) are [short forms](/reference/cli/short-forms/):
-  use them only on that page and in the
-  [migration guide](/legacy/migrate/).
+  use them only on that page, in the Get started pages that teach them, and
+  in the [migration guide](/legacy/migrate/).
 - Call the original version "Taito CLI (Bash)" where a page first mentions
   it and "the Bash version" after that, never "Taito CLI 1.x": the Go version
   is 1.0.0, and the Bash version has 0.x releases.
@@ -282,7 +282,8 @@ site's own from `@components/…`.
 - A terminal sample is the real output of the command, saved with its colours
   in `docs/src/samples/NAME.ansi` and shown with
   `<Terminal sample="NAME" title="taito-go doctor" />`. Regenerate the samples
-  with `docs/scripts/samples.sh` when the output changes.
+  with `python3 docs/scripts/samples.py`, after `make build`, when the output
+  changes.
 
 ### Links
 

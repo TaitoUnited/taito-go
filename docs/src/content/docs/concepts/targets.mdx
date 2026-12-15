@@ -40,6 +40,9 @@ images:
   web: # taito-go image bake web
     bakeFile: docker-bake.hcl
     bakeTarget: web
+
+environments:
+  dev: {} # --env dev
 ```
 
 `taito-go database connect app` works the same way whether the database is

@@ -71,21 +71,26 @@ links:
 
 These are the sections that you can add:
 
-| Section        | Configures                                                                     |
-| -------------- | ------------------------------------------------------------------------------ |
-| `version`      | The format of the file. Currently `1`.                                         |
-| `compose`      | Docker Compose files, project name and service targets.                        |
-| `kubernetes`   | Kubernetes context, namespace, label selector and workload targets.            |
-| `cloudRun`     | Google Cloud Run project, region and service targets.                          |
-| `databases`    | Database connections, users, roles, migrations, TLS and proxies.               |
-| `secrets`      | Secrets and the stores that hold them.                                         |
-| `images`       | Container images: Buildx Bake files, targets and promotion.                    |
-| `deployments`  | Terraform modules, Helm releases, deployment workflows and lifecycle.          |
-| `tasks`        | Project tasks; see [Project tasks](/extend/tasks/).                            |
-| `plugins`      | Plugin manifests and their settings; see [Writing a plugin](/extend/plugins/). |
-| `links`        | Project links for `taito-go links` and `taito-go open`.                        |
-| `zone`         | Zone settings, for a zone project.                                             |
-| `environments` | Per-environment overrides of the sections above.                               |
+| Section          | Configures                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `version`        | The format of the file. Currently `1`.                                             |
+| `name`           | The name of the project.                                                           |
+| `defaults`       | The organization defaults that the file is merged onto.                            |
+| `variables`      | Values of the project that `taito.yaml` has no setting for, such as a domain name. |
+| `tools`          | The tool versions that `taito-go doctor` checks, and the tools image.              |
+| `compose`        | Docker Compose files, project name and service targets.                            |
+| `kubernetes`     | Kubernetes context, namespace, label selector and workload targets.                |
+| `cloudRun`       | Google Cloud Run project, region and service targets.                              |
+| `databases`      | Database connections, users, roles, migrations, TLS and proxies.                   |
+| `secrets`        | Secrets and the stores that hold them.                                             |
+| `secretDefaults` | The store and the settings that the secrets share.                                 |
+| `images`         | Container images: Buildx Bake files, targets and promotion.                        |
+| `deployments`    | Terraform modules, Helm releases, deployment workflows and lifecycle.              |
+| `tasks`          | Project tasks; see [Project tasks](/extend/tasks/).                                |
+| `plugins`        | Plugin manifests and their settings; see [Writing a plugin](/extend/plugins/).     |
+| `links`          | Project links for `taito-go links` and `taito-go open`.                            |
+| `zone`           | Zone settings, for a zone project.                                                 |
+| `environments`   | Per-environment overrides of the sections above.                                   |
 
 A complete example with every operational section is in
 [examples/go-operations/taito.yaml](https://github.com/TaitoUnited/taito-go/blob/main/examples/go-operations/taito.yaml).

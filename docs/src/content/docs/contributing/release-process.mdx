@@ -14,11 +14,9 @@ Taito CLI release consists of two kinds of artifacts:
   `taito-go` and the tools that its commands run.
 
 <Aside>
-  The Go version is still released as a preview: the archive and activation
-  scripts carry `preview` in their names. The command is named `taito-go` while
-  Taito CLI (Bash) is in use, so that both can be installed side by side.
-  Renaming it to `taito` is the owner's decision, and making these archives the
-  normal release is planned work.
+  The Go version is still released as a preview: `release/check-tag` allows only
+  versions such as `1.0.0-preview.1`. The command is named `taito-go`, so that
+  it can be installed next to Taito CLI (Bash), which stays `taito`.
 </Aside>
 
 ## Release notes
@@ -329,8 +327,7 @@ the archive, extracts the whole bundle and adds its `bin/` to `PATH`. `action/ru
 the `args` input. A release therefore needs:
 
 - **The archive and checksum names of `release/package`.** When they
-  change, such as when the binary is renamed to `taito`, change
-  `action/install` in the same commit.
+  change, change `action/install` in the same commit.
 - **A published release.** The action cannot see a draft. At a tag such as
   `v1.0.0`, the action installs the release of that tag; at any other ref it
   asks where `/releases/latest` redirects to, which skips pre-releases. With

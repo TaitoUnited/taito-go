@@ -65,7 +65,7 @@ the module directory.
 <Aside type="caution" title="Paths relative to the module are deprecated">
   Earlier versions resolved `state` and `backendConfigs` relative to the module
   directory. A path that does not exist relative to the project root but does
-  relative to the module directory is still used, with a note such as `taito:
+  relative to the module directory is still used, with a note such as `taito-go:
   deployments.terraform.app: backend config dev.backend.tfvars is read relative
   to the module directory, which is deprecated`. Write it relative to the
   project root, as the note says. A state file that does not exist yet is
@@ -141,14 +141,23 @@ and then `terraform plan`:
 ```text
 # Configuration  /home/me/acme/taito.yaml
 # Environment    dev
-cd /home/me/acme/infra/app && TF_CLI_ARGS='' TF_CLI_ARGS_init='' terraform init -reconfigure -backend-config=/home/me/acme/infra/app/dev.backend.tfvars
-cd /home/me/acme/infra/app && terraform plan
+cd /home/me/acme/infra/app && TF_DATA_DIR=.terraform/taito-go/dev terraform init -reconfigure -backend-config=/home/me/acme/infra/app/dev.backend.tfvars
+cd /home/me/acme/infra/app && TF_DATA_DIR=.terraform/taito-go/dev terraform plan
 ```
 
-For `plan` and `output`, Taito clears `TF_CLI_ARGS` and `TF_CLI_ARGS_init` for
-the init command and leaves out `initOptions`, so that a plan or a read of the
-outputs cannot migrate or copy backend state, or upgrade the providers of the
-lock file.
+Each environment has a data directory of its own, `.terraform/taito-go/ENV`
+in the module directory, which Taito sets as `TF_DATA_DIR`. Terraform keeps
+the selected backend there, so a command for `dev` cannot read or change the
+state of `stage` when both run in the same module directory. The first
+command of an environment downloads the providers into its directory; set
+`TF_PLUGIN_CACHE_DIR` to share them. Keep `.terraform/` in `.gitignore`.
+
+Terraform does not see the `TF_CLI_ARGS` and `TF_CLI_ARGS_NAME` variables of
+your shell: an exported `TF_CLI_ARGS_apply=-destroy` would turn an apply into
+a destroy. Put the options in `initOptions`, `planOptions`, `applyOptions` or
+`destroyOptions` instead. For `plan` and `output`, Taito also leaves out
+`initOptions`, so that a plan or a read of the outputs cannot upgrade the
+providers of the lock file.
 
 `module apply` runs `terraform init -reconfigure` and `terraform apply`.
 

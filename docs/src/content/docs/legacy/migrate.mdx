@@ -1136,6 +1136,9 @@ deployments:
     destroy:
       - action: uninstall
         helm: app
+    down:
+      - action: uninstall
+        helm: app
 
 kubernetes:
   context: gke_acme-zone_europe-west1_common-kube

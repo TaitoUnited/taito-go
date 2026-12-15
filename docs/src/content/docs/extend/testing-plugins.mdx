@@ -129,8 +129,8 @@ taito-go doctor --strict
 and checks the settings of every environment. It also places the steps of the
 enabled plugins like a command would:
 
-- An unknown `workflow`, or an anchor that no step matches, is an error with
-  the closest name as a suggestion.
+- An unknown `workflow`, or an anchor that no step matches, is a warning:
+  the configuration is valid, and the step never runs.
 - An anchor to a step of a plugin that the project does not enable is a
   warning when the step has an `order` to fall back to, and an error
   otherwise.

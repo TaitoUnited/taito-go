@@ -203,14 +203,22 @@ deployments:
   workflows:
     app:
       - terraform: service
+    teardown:
+      - terraform: service
+        action: destroy
   lifecycle:
     apply: app
+    destroy: teardown
 ```
 
 ```bash
 taito-go deploy --env dev --image-tag 1.0.0 app
 taito-go cloud-run status --env dev web
 ```
+
+The `teardown` workflow destroys the module, so that
+`taito-go environment destroy --env dev` below works with this configuration
+too.
 
 See [Deploy to Cloud Run](/guides/deploy/cloud-run/).
 

@@ -6,6 +6,23 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 
 ## Unreleased
 
+### Safety fixes
+
+These fix defects of `1.0.0-preview.1` that an independent review found.
+
+- **Terraform state of another environment.** Environments that share a module directory shared `.terraform`, so a run of one could change the backend of another between its `init` and its `apply` or `destroy`, and `environment output` of an environment without backend settings read the state that the last `init` selected. Each environment now has its own data directory, `.terraform/taito-go/ENV`, as `TF_DATA_DIR`, and `output` selects the backend first. The first command of an environment downloads the providers again.
+- **`TF_CLI_ARGS`.** Terraform no longer sees `TF_CLI_ARGS` and `TF_CLI_ARGS_NAME` of the caller: an exported `TF_CLI_ARGS_apply=-destroy` turned an apply into a destroy. Put options in `initOptions`, `planOptions`, `applyOptions` and `destroyOptions`.
+- **Shared databases and secrets on destroy.** `environment destroy --databases` and `--secrets` keep what another environment reaches in these cases too: one Cloud SQL instance or pod that two environments forward to different local ports, a resource whose name makes it that of an environment of a pattern (`shop_42` and `pr-42`), and a secret file that two paths reach through a linked directory. `--database-users` keeps the users that another environment names on the same server.
+- **Database drop through a foreign proxy.** `database drop`, `recreate` and `users --drop`, and `environment destroy --databases`, fail when the port of the proxy is open already, instead of using what listens there, which may be the proxy of another environment.
+- **Remote Docker context.** A compose command that stops or removes containers asks first when the Docker context is the engine of another computer, as it did with `DOCKER_HOST`.
+- **Secrets in diagnostics.** A secret that a tool writes to stderr in two pieces is removed. A task with `secretEnv` or `secretRefs` runs under Taito, which removes their values from what the task writes to stderr.
+- **Container mode.** A tool in a container gets its own variables of your shell, not the credentials of another tool: `psql` no longer gets `AWS_SECRET_ACCESS_KEY` or `TF_VAR_*`. On a bridge network a password that reads `localhost` is no longer rewritten.
+- **`secret export --all`** removes the files of an earlier export that the environment does not have, such as those of `prod` before an export of `dev` to the same directory.
+- **`config migrate`** masks a password with a dollar sign in an error, removes its temporary variable file also when `taito-config.sh` sets an `EXIT` trap, and finds pattern environments that a regular expression tests, such as `[[ $taito_target_env =~ ^pr-[0-9]+$ ]]`.
+- A task that a signal ended exits with 128 and the signal, such as 143, not 255.
+
+### Other changes
+
 - `taito-go database dump TARGET FILE -- OPTION ...` passes the options after `--` to `pg_dump` or `mysqldump`.
 - `taito-go db` and `taito-go env`, alone or with `--help`, show the actions of `database` and `environment`.
 - `taito-go start -b` runs in the background, as in the Bash version; `--detach` is the option of the Go version.
@@ -34,18 +51,18 @@ The command is `taito-go`, so that it can be installed next to Taito CLI (Bash),
 
 ### Commands
 
-- Commands are grouped by tool and take the environment as `--env`, such as `taito-go database connect --env dev app` for `taito db connect:app:dev`. A command without `--env` runs in `local` and never reaches a remote provider.
+- Commands are grouped by tool and take the environment as `--env`, such as `taito-go database connect --env dev app` for `taito db connect:app:dev`. A command without `--env` runs in `local`, where the built-in providers never reach a remote service; a task, a plugin, an image build and a zone workflow run what they are configured to run.
 - `--plan` prints the commands that a command would run, and `--output json` gives machine-readable output, on the commands that support them.
 - `taito-go doctor` checks the tools that the project needs, and `--strict` compares their versions with `tools.versions`.
 - Project tasks in `taito.yaml` replace `package.json` and `Makefile` scripts as custom commands. Tasks get the variables of `taito.yaml` and the `TAITO_*` values. A task with `compose` runs in a service of a Compose file, with `docker compose run` or `exec`, and `secretFiles` gives a task secrets as files in a private temporary directory, `TAITO_SECRET_FILES`, that is removed when the task ends.
 - `taito-go compose` runs local development, and deploys to a server over SSH with `compose.host`, with the secrets copied to the server.
 - `taito-go secret generate` and `taito-go secret remove` manage the secrets of an environment in their stores, including AWS and plugin stores; `taito-go environment destroy --secrets` removes them with the environment. The `generate` types `file`, `htpasswd`, `htpasswd-plain` and `csrkey` store a file, an htpasswd file and the private key of a certificate request. The Bash methods `template` and `copy/` have no type.
 - `taito-go secret export --env ENV --dir DIR` writes secrets to files with mode 0600 for a CI/CD job. It refuses a directory that others can read, and one in a Git working tree that Git does not ignore.
-- `taito-go environment apply` first generates the secrets that have a `generate` setting and no value, then creates the databases with `create: true`, with their users and the SQL file of `initFile`, and then runs its workflow, when `deployments.lifecycle.apply` sets one. It changes nothing that exists, shows each step in `--plan`, and skips them with `--skip-secrets` and `--skip-databases`. `taito-go environment destroy --databases` drops those databases, and `--database-users` their users.
+- `taito-go environment apply` first generates the secrets that have a `generate` setting and no value, then creates the databases with `create: true`, with their users and the SQL file of `initFile`, and then runs its workflow, when `deployments.lifecycle.apply` sets one. It keeps the secret values and the databases that exist, creates or updates the users of a managed database, shows each step in `--plan`, and skips them with `--skip-secrets` and `--skip-databases`. `taito-go environment destroy --databases` drops those databases, and `--database-users` their users.
 - `taito-go environment down` runs the workflow of `deployments.lifecycle.down`, which removes what is deployed and keeps the environment, its secrets and its databases.
 - `taito-go database` creates database users, and connects through a Cloud SQL proxy, a bastion tunnel or SSH. `database users --drop` drops the users of a dropped database. The statements that create users carry a verifier or a hash of each password, never the password.
 - `databases.NAME.migrate` names a task for each `taito-go database migrate` command, for projects that migrate with a tool other than Sqitch. The task gets the connection as `TAITO_DATABASE_*` variables, with the proxy of a remote database running. `database migrate status` and `verify` are new. Migrations connect as the manager of the database when `roles.manager` has a password setting.
-- `taito-go zone apply`, `destroy`, `init`, `status` and `doctor` run the workflows of an infrastructure zone.
+- `taito-go zone apply`, `destroy`, `init` and `status` run the workflows of an infrastructure zone, and `zone doctor` checks its configuration and tools.
 - Terraform state and `backendConfigs` paths are relative to the project root, and `--image-tag` reaches Terraform modules and Docker Bake through `imageTagVariable`.
 - The short forms of Taito CLI (Bash), such as `taito-go start`, `taito-go restart:server:dev` and `taito-go db connect:dev`, run their Go commands; `taito-go --help` lists them. A command that is neither a Go command nor a short form is an unknown command, and a directory with only a `taito-config.sh` stops with the command that migrates it. In the Go commands `-o` is `--output`, not the organization option of the Bash version.
 

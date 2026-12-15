@@ -66,8 +66,8 @@ taito-go links --env prod
 ```
 
 Without `--env`, a command runs in `local`: the base settings with the
-overrides of `environments.local`, if `taito.yaml` defines it. Such a command
-never reaches a remote provider. A command that would, such as
+overrides of `environments.local`, if `taito.yaml` defines it. In `local`,
+the built-in providers never reach a remote service. A command that would, such as
 `taito-go deploy app`, or `taito-go secret read` of a secret in Google Secret
 Manager, fails with exit status 2 and asks for `--env`:
 
@@ -75,6 +75,10 @@ Manager, fails with exit status 2 and asks for `--env`:
 taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env dev app
 Run 'taito-go deploy --help' for usage.
 ```
+
+The rule covers the built-in providers. Tasks, plugins, image builds and
+zone workflows run what the project wrote: a task that calls a cloud CLI, or
+a build that pushes to a registry, reaches that service without `--env` too.
 
 `--env local` selects the same settings and may reach a provider, such as a
 local Kubernetes cluster. Any other environment that `taito.yaml` neither
@@ -234,7 +238,7 @@ gets the `--` too.
 ## Plans and verbose output
 
 `--plan` prints the tool commands that a command would run, with their working
-directory, and runs nothing:
+directory, and skips the operation itself:
 
 ```bash
 taito-go deploy --env dev --plan app
@@ -248,7 +252,8 @@ cd /home/me/acme/infra/app && terraform apply -state=dev/terraform.tfstate
 cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev upgrade --install --wait --values /home/me/acme/charts/dev-values.yaml example-web /home/me/acme/charts/app
 ```
 
-Plan before you change a remote environment: run a command with `--plan`
+A plan can execute the `plan` program of a plugin step; see
+[Plugins](/extend/plugins/). Plan before you change a remote environment: run a command with `--plan`
 first whenever it has `--env`. Not every command can plan. Some, such as
 `links` and `doctor`, answer `does not support --plan`.
 
@@ -287,8 +292,8 @@ a terminal, and `CLICOLOR_FORCE=1` to keep them in a pipe.
 `--output json` prints machine-readable output from the commands that support
 it: plans (`--plan --output json`), `doctor`, `config validate`,
 `config explain`, `task list`, `links`, `version`, `random`, `database proxy`,
-`environment output`, `environment info`, `extension run` and
-`ext database env`. Other commands answer
+`environment output`, `environment info`, `zone status`, `zone doctor`,
+`extension run` and `ext database env`. Other commands answer
 `does not support --output json`.
 
 For example:
@@ -303,12 +308,14 @@ taito-go config validate --output json
 `{"valid": false, "error": "…"}`, and exits with status 1 for an invalid
 configuration without writing the error to stderr.
 
-A plan in JSON lists the steps with their directory and arguments:
+A plan in JSON lists the steps with their directory and arguments. The
+environment is `local` without `--env`:
 
 ```json
 {
   "schemaVersion": 1,
   "configPath": "/home/me/acme/taito.yaml",
+  "environment": "local",
   "steps": [
     {
       "directory": "/home/me/acme",

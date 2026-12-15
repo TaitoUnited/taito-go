@@ -50,6 +50,12 @@ With that file in place, you use the same commands in every project:
 ```bash
 taito-go compose start --detach     # start the local containers
 taito-go database connect app       # open psql on the app database
+```
+
+When the file also describes a `dev` environment and a deployment workflow
+named `app`, the same holds for remote environments:
+
+```bash
 taito-go deploy --env dev app       # run the app deployment workflow in dev
 ```
 

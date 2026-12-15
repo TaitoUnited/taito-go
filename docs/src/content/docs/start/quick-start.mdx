@@ -19,11 +19,13 @@ the site, connect to the database and run a project task.
 - Keep ports 8080 and 5433 free. To use others, change them in both files
   below.
 
-You need nothing else: Taito runs the PostgreSQL client of the database step
-in its tools image. In
-[host mode](/concepts/containers-and-tools/#tools-on-your-computer), install
-`psql` (or `pgcli`) yourself, for example with `brew install libpq` or
-`apt install postgresql-client`.
+With Taito installed from an archive, you need nothing else: Taito runs the
+PostgreSQL client of the database step in its tools image. A build from a
+source checkout, and
+[host mode](/concepts/containers-and-tools/#tools-on-your-computer), use the
+tools of your computer: install `psql` (or `pgcli`) yourself, for example with
+`brew install libpq` or `apt install postgresql-client`, or
+[name a tools image](/start/installation/#install).
 
 ## Create the project
 
@@ -227,7 +229,11 @@ you have used the everyday commands that every Taito project shares: only its
 `taito.yaml` differs.
 
 - [Your first remote environment](/start/first-remote-environment/): deploy to
-  a dev environment.
+  a dev environment, when you have a Kubernetes cluster and a Terraform
+  backend.
+- [The Notebook tutorial](/tutorial/01-start-a-new-project/): build a project
+  step by step, with a remote environment on a local cluster. It needs no
+  infrastructure of your own.
 - [Local development guides](/guides/local-development/start-and-stop/): logs,
   shells, copying files and cleaning up.
 - [Write taito.yaml](/guides/configure/write-taito-yaml/): the other sections

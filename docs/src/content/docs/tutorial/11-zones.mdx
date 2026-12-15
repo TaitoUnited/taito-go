@@ -51,14 +51,17 @@ the production zone.
 <Steps>
 
 1. Point the `dev` entry of `taito.yaml` at the cluster and the database
-   server of the development zone. Add the `kubernetes` override, and replace
-   the `databases` block:
+   server of the development zone. Add the `kubernetes` and `images`
+   overrides, and replace the `databases` block:
 
-   ```yaml title="taito.yaml" {3-4,11-15}
+   ```yaml title="taito.yaml" {3-7,14-18}
    environments:
      dev:
        kubernetes:
          context: gke_acme-dev_europe-north1_common-kube
+       images:
+         server:
+           bakeTarget: server-push
        databases:
          database:
            port: 6001
@@ -72,7 +75,8 @@ the production zone.
                instance: common-postgres
    ```
 
-   The Cloud SQL proxy takes the place of the Kubernetes proxy of the
+   The bake target `server-push` pushes the image to the zone's registry
+   instead of loading it into kind. The Cloud SQL proxy takes the place of the Kubernetes proxy of the
    practice database pod, because a database has exactly one proxy.
 
 2. Change `config_context` in `terraform/dev/main.tf` to the same context,
@@ -92,8 +96,8 @@ the production zone.
    database behind
    `Proxy Cloud SQL acme-dev/europe-north1/common-postgres`.
 
-4. With access to the zone, create the database user `notebook_app` on its
-   server, as in [chapter 8](/tutorial/08-production-setup/), and repeat the
+4. With access to the zone, create the database `notebook` and its user
+   `notebook_app` on its server, as in [chapter 8](/tutorial/08-production-setup/), and repeat the
    first release steps of that chapter with `--env dev`.
 
 </Steps>

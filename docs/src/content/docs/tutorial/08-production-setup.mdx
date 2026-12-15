@@ -182,27 +182,41 @@ annotation, gets a certificate for the host, and stores it in the secret
    taito-go environment apply --env prod
    ```
 
-2. Create the database user `notebook_app` on the database server with the
-   password from the secret, for example in your zone's Terraform or with
-   the provider's CLI. See
+2. Create the database `notebook` and its user `notebook_app` on the database
+   server, with the password from the secret, for example in your zone's
+   Terraform or with the provider's CLI. Make `notebook_app` the owner of the
+   database, so that the migrations may create tables in it. See
    [Database users and roles](/guides/databases/users-and-roles/).
 
-3. Decide the version. With Conventional Commits, semantic-release computes it
+3. Commit the changes of this chapter, so that the tag names the code that
+   you release:
+
+   ```bash
+   git add .
+   git commit -m 'feat: add the production environment'
+   ```
+
+4. Decide the version. With Conventional Commits, semantic-release computes it
    and tags the commit; for this first release, tag it yourself:
 
    ```bash
    git tag v1.0.0
-   git push origin v1.0.0
    ```
 
-4. Build the image for the version and push it to the production registry:
+   When the repository has a remote, push the commit and the tag:
+
+   ```bash
+   git push origin main v1.0.0
+   ```
+
+5. Build the image for the version and push it to the production registry:
 
    ```bash
    REGISTRY=europe-north1-docker.pkg.dev/acme-prod/notebook TAG=1.0.0 \
      taito-go image bake --env prod server
    ```
 
-5. Deploy the migrations, then the application, previewing each step:
+6. Deploy the migrations, then the application, previewing each step:
 
    ```bash
    taito-go database migrate deploy --env prod database
@@ -210,7 +224,7 @@ annotation, gets a certificate for the host, and stores it in the secret
    taito-go deploy --env prod --image-tag 1.0.0 app
    ```
 
-6. Check the result:
+7. Check the result:
 
    ```bash
    taito-go kubernetes status --env prod

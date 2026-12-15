@@ -125,14 +125,34 @@ chmod +x plugins/notify/bin/post
 
 <Steps>
 
-1. List the plugin in `taito.yaml` and give it its required setting:
+1. List the plugin in `taito.yaml` and give it its required setting. The step
+   joins the deploy workflows, so the project needs one with a Helm release,
+   and an environment to deploy to:
 
-   ```yaml title="taito.yaml"
+   ```yaml title="taito.yaml" {16-19}
    version: 1
+
+   kubernetes:
+     context: dev-ctx
+     namespace: acme-dev
+
+   deployments:
+     helm:
+       web:
+         name: acme-web
+         chart: charts/web
+         install: true
+     workflows:
+       app:
+         - helm: web
+
    plugins:
      - path: plugins/notify/taito-plugin.yaml
        settings:
          channel: '#dev'
+
+   environments:
+     dev: {}
    ```
 
 2. Validate the configuration. This checks the manifest, the settings, the
@@ -145,6 +165,9 @@ chmod +x plugins/notify/bin/post
    ```text
    Valid configuration: PATH
    ```
+
+   Without a workflow that the step can join, the command warns that the
+   step never runs.
 
 </Steps>
 
@@ -191,7 +214,6 @@ its command:
 # Plugin         notify step notify.post, after helm (step 2): Post to #dev
 cd /home/me/example && helm --kube-context dev-ctx --namespace acme-dev upgrade --install acme-web /home/me/example/charts/web
 cd /home/me/example && TAITO_EXTENSION_DIR=/home/me/example/plugins/notify /home/me/example/plugins/notify/bin/post app
-cd /home/me/example && TAITO_ENV=dev npm run smoke-test
 ```
 
 `taito-go deploy --env dev app` then runs the step after the Helm release.

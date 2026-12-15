@@ -157,8 +157,12 @@ A tool in the container gets what it has on your computer:
 - **Your home directory path as `HOME`**, empty except for the sign-in
   directories that the tool needs, so that your sign-ins work. See
   [Which sign-ins a tool gets](#which-sign-ins-a-tool-gets).
-- **The tool settings in your environment**, such as `KUBECONFIG`, `AWS_*`,
-  `GOOGLE_*`, `PG*` and `TF_*`.
+- **Its own settings in your environment**: `psql` gets `PG*`, `kubectl` and
+  `helm` get `KUBECONFIG`, `KUBE_*`, `HELM_*` and the variables of the cloud
+  CLIs that sign them in (`AWS_*`, `AZURE_*`, `ARM_*`, `CLOUDSDK_*`,
+  `GOOGLE_*`), and `terraform` gets those and `TF_*`. A tool does not get the
+  credentials of another: `psql` never sees `AWS_SECRET_ACCESS_KEY` or
+  `TF_VAR_password`. Every tool gets the proxy variables, `TERM` and `TZ`.
 - **Your terminal.**
 
 ### Which sign-ins a tool gets

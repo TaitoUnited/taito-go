@@ -10,8 +10,9 @@ macOS and Linux, and you install it from a preview archive or build it from a
 source checkout.
 
 Taito runs the tools that a project uses, such as `psql`, `kubectl` or `helm`,
-in a container of its tools image. You need to install only Docker and
-`taito-go`.
+in a container of its tools image. With a preview archive you need to install
+only Docker and `taito-go`. A build from a source checkout runs the tools of
+your computer until you name an image; see the Source checkout tab below.
 
 <Aside type="note" title="The command is taito-go">
   This version of Taito CLI is installed as `taito-go`, so that you can use it
@@ -121,6 +122,19 @@ run the ones installed on your computer instead, choose host mode. See
        ```
 
     </Steps>
+
+    A source build has no tools image of its own, so it runs the tools that
+    are installed on your computer, such as `psql` and `kubectl`, unless
+    `TAITO_TOOLS_IMAGE` or `tools.image` names an image. To run the tools in a
+    container as an archive does, name a released image in `~/.zshrc` or
+    `~/.bashrc`:
+
+    ```sh
+    export TAITO_TOOLS_IMAGE=ghcr.io/taitounited/taito-tools:base-1.0.0-preview.1
+    ```
+
+    See
+    [Choose where the tools run](/concepts/containers-and-tools/#choose-where-the-tools-run).
 
     To upgrade, run `git pull` and `make build` again. See
     [Development setup](/contributing/development-setup/) for the rest of the

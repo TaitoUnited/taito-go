@@ -202,7 +202,13 @@ so on stderr. Taito cannot tell where an open port leads: stop a proxy of
 another environment before you run a command against this one, or give each
 environment a port of its own in `databases.NAME.port`.
 
-Run `taito-go database proxy --plan app` to see the proxy command itself.
+A command that drops a database or its users, such as `database drop`,
+`database recreate` and `environment destroy --databases`, does not use a port
+that is open already: it fails and asks you to stop what listens there, and
+starts the proxy itself.
+
+Run `taito-go database proxy --env dev --plan app` to see the proxy command
+itself.
 
 ## Keep a proxy open
 
@@ -245,13 +251,14 @@ number:
 {
   "schemaVersion": 1,
   "configPath": "/home/me/example/taito.yaml",
+  "environment": "local",
   "host": "127.0.0.1",
   "port": 5432,
   "database": "example"
 }
 ```
 
-With `--env`, the JSON also has `environment`.
+`environment` is `local` without `--env`.
 
 ### Connect a GUI tool
 

@@ -137,12 +137,18 @@ taito-go environment destroy --env pr-123 --databases --secrets --plan
 </Aside>
 
 It keeps a database that another environment reaches too, and says so. The
-confirmation names the databases that it drops.
+confirmation names the databases that it drops. Two environments reach the
+same database when its name and its server are the same: the instance of a
+Cloud SQL proxy or the pod of a Kubernetes proxy, whatever local port each
+environment gives the proxy. For a pattern such as `pr-*`, Taito checks the
+environment that the name of the database would belong to: `shop_42` is also
+the database of `pr-42` when the pattern names its database
+`shop_${env.suffix}`.
 
 `--database-users` also drops the users of `roles` that Taito created, those
-with a `passwordEnv` or `passwordSecret`. PostgreSQL refuses to drop a user
-that owns objects or has privileges in another database, so leave the option
-out when environments share their users.
+with a `passwordEnv` or `passwordSecret`. It keeps the users that another
+environment names on the same server, such as those of `dev` in a pull request
+environment that has only a database of its own, and says so.
 
 ## Take the deployment down, and keep the environment
 

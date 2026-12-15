@@ -99,19 +99,8 @@ taito-go environment info --env dev --output json
   "schemaVersion": 1,
   "configPath": "/home/me/example/taito.yaml",
   "environment": "dev",
-  "workflow": "inspect",
+  "workflow": "status",
   "steps": [
-    {
-      "terraform": "app",
-      "action": "output",
-      "result": {
-        "url": {
-          "sensitive": false,
-          "type": "string",
-          "value": "https://dev.example.com"
-        }
-      }
-    },
     {
       "helm": "app",
       "action": "status",
@@ -123,6 +112,24 @@ taito-go environment info --env dev --output json
       }
     }
   ]
+}
+```
+
+`taito-go environment output --env dev --output json` prints the `outputs`
+workflow in the same way. The result of a Terraform `output` step holds the
+outputs of the module by name:
+
+```json
+{
+  "terraform": "infra",
+  "action": "output",
+  "result": {
+    "ingress_ip": {
+      "sensitive": false,
+      "type": "string",
+      "value": "203.0.113.10"
+    }
+  }
 }
 ```
 
@@ -146,6 +153,7 @@ taito-go environment info --env dev --plan --output json
   "schemaVersion": 1,
   "configPath": "/home/me/example/taito.yaml",
   "environment": "dev",
+  "workflow": "status",
   "steps": [
     {
       "directory": "/home/me/example",

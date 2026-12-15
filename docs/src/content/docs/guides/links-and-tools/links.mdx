@@ -66,7 +66,8 @@ app	https://dev.example.com	The application
 logs	https://console.cloud.google.com/logs/query?project=example-project	Logs
 ```
 
-For scripts and agents, print the links as a JSON object keyed by name:
+For scripts and agents, print the links as JSON. The `links` object is keyed
+by name, so a script reads the URL of `app` from `.links.app.url`:
 
 ```bash
 taito-go links --env dev --output json
@@ -74,14 +75,22 @@ taito-go links --env dev --output json
 
 ```json
 {
-  "admin": {
-    "url": "https://dev.example.com/admin",
-    "description": "Administration"
-  },
-  "app": { "url": "https://dev.example.com", "description": "The application" },
-  "logs": {
-    "url": "https://console.cloud.google.com/logs/query?project=example-project",
-    "description": "Logs"
+  "schemaVersion": 1,
+  "configPath": "/home/me/example/taito.yaml",
+  "environment": "dev",
+  "links": {
+    "admin": {
+      "url": "https://dev.example.com/admin",
+      "description": "Administration"
+    },
+    "app": {
+      "url": "https://dev.example.com",
+      "description": "The application"
+    },
+    "logs": {
+      "url": "https://console.cloud.google.com/logs/query?project=example-project",
+      "description": "Logs"
+    }
   }
 }
 ```

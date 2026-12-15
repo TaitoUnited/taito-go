@@ -108,7 +108,9 @@ Schema of taito.yaml: https://taitounited.github.io/taito-go/schema/taito.schema
    ```
 
 6. Before running a command that changes something, print its tool commands
-   with `--plan`. It runs nothing and reads no secrets:
+   with `--plan`. It skips the operation and reads no secrets. It can execute
+   the `plan` program of a plugin step, so review the plugins of a repository
+   that you do not know first:
 
    ```bash
    taito-go deploy --env dev --image-tag 1.4.2 --plan app
@@ -172,10 +174,12 @@ Tasks and plugin commands can do anything. Read their definition in
   Helm with `--dry-run`, and show the result before running it for real.
 - **Ask before changing a remote environment,** and never touch `prod` (or any
   environment the user did not name) without an explicit request.
-- **Name the environment.** A command without `--env` runs in `local` and
-  never reaches a remote provider: a remote command fails with exit status 2
-  and `needs an environment; pass --env`. Do not pick an environment to make
-  it pass; ask the user which one they mean.
+- **Name the environment.** A command without `--env` runs in `local`, and
+  the built-in providers never reach a remote service in it: a remote command
+  fails with exit status 2 and `needs an environment; pass --env`. Do not pick
+  an environment to make it pass; ask the user which one they mean. Tasks,
+  plugins, image builds and zone workflows are not covered: they run what the
+  project wrote, also without `--env`.
 - **Do not confirm on the user's behalf.** Workflows that destroy resources
   and the `database` `create`, `drop`, `recreate` and `kill` actions ask for
   confirmation, as do `import` and `restore` outside `local`. Without a
@@ -211,11 +215,14 @@ without the trailing slash, for Markdown; full text in `llms-full.txt`).
   `compose exec`, `compose run`, `kubernetes exec` and `database migrate`, put
   them before the target (`taito-go task run --env dev NAME ARGS`).
 - Environments: local (no `--env`, or `--env local`), dev, prod. Only declared
-  environments and local exist. Without `--env`, a command never reaches a
-  remote provider; when it asks for `--env`, ask me which environment I mean.
+  environments and local exist. Without `--env`, the built-in providers never
+  reach a remote service, but tasks, plugins, image builds and zone workflows
+  can; when a command asks for `--env`, ask me which environment I mean.
 - Before any command that changes an environment, run it with `--plan` (and
   `--dry-run` for deploy and environment commands) and ask me before running it.
-  Never act on prod unless I ask. Never pass `--yes` unless I ask.
+  Never act on prod unless I ask. Never pass `--yes` unless I ask. A plan
+  skips the operation, but it can execute the plan program of a plugin: read
+  the `plugins` of taito.yaml before planning in a repository you do not know.
 - Never print secret values: no `taito-go secret read` to stdout; use `--file` or pipes.
 - Do not sign in to cloud providers or clusters; tell me when authentication fails.
 ```

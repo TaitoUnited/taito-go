@@ -11,7 +11,7 @@ environment, and when a command does something you did not expect.
 ## Print the plan with --plan
 
 Add `--plan` (or `-n`) to a command. Taito prints each tool command with its
-working directory and runs nothing:
+working directory and skips the operation that you asked for:
 
 ```sh
 taito-go deploy --env dev --plan app
@@ -28,6 +28,10 @@ cd /home/me/acme && helm --kube-context example-cluster --namespace example-dev 
 Check the lines at the top first: the `taito.yaml` that Taito read and the
 environment it selected. In container mode the plan also names the tools
 image that the commands run in.
+
+A plan can execute the `plan` program of a plugin step, which describes the
+step. Review the plugins of a project before you plan commands in a
+repository that you do not know.
 
 A plan reads no secret values. For a task with `secretRefs` it shows the
 bindings only:
@@ -51,8 +55,9 @@ see [Fix '--plan is passed on to the command'](/kb/option-passed-on/).
 
 ## Get the plan as JSON
 
-For a script or an agent, add `--output json`. The plan lists the steps with
-their directory and arguments:
+For a script or an agent, add `--output json`. The plan names the environment,
+which is `local` without `--env`, and lists the steps with their directory and
+arguments:
 
 ```sh
 taito-go compose start --plan --output json
@@ -62,6 +67,7 @@ taito-go compose start --plan --output json
 {
   "schemaVersion": 1,
   "configPath": "/home/me/acme/taito.yaml",
+  "environment": "local",
   "steps": [
     {
       "directory": "/home/me/acme",

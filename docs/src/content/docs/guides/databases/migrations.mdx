@@ -26,7 +26,15 @@ settings of `taito.yaml`, and starts the proxy of a remote database.
   `--env`. `add` never connects, so it needs no proxy and no `--env`.
 - For Sqitch, the migrations directory is a Sqitch project: it has a `sqitch.conf` and a
   `sqitch.plan`. Create one with `sqitch init`, for example
-  `sqitch init example --engine pg` in the directory.
+  `sqitch init example --engine pg` in the directory. `sqitch init` is a
+  command of Sqitch itself and needs Sqitch on your computer. Without it, run
+  the Sqitch of the tools image in the directory:
+
+  ```bash
+  docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD:/project" \
+    ghcr.io/taitounited/taito-tools:base-1.0.0-preview.1 \
+    sqitch init example --engine pg
+  ```
 
 ## Point the database at its migrations
 

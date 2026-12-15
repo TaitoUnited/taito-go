@@ -50,6 +50,16 @@ covers it in depth.
    (cd database && sqitch init notebook --engine pg)
    ```
 
+   `sqitch init` is a command of Sqitch itself, so it needs Sqitch on your
+   computer. Without it, run the Sqitch of the tools image instead:
+
+   ```bash
+   mkdir database
+   docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD/database:/project" \
+     ghcr.io/taitounited/taito-tools:base-1.0.0-preview.1 \
+     sqitch init notebook --engine pg
+   ```
+
 2. Point the database at it in `taito.yaml`:
 
    ```yaml title="taito.yaml" ins={9}

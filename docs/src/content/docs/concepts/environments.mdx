@@ -62,7 +62,7 @@ taito-go database connect --env prod app
 Taito merges `environments.prod` onto the base settings, validates the result
 and runs the command with it. Without `--env`, a command runs in `local`: the
 base settings with the overrides of `environments.local`, if you define it.
-A command without `--env` never reaches a remote provider; see
+Without `--env`, the built-in providers never reach a remote service; see
 [Your local environment](#your-local-environment).
 
 <Figure caption="Taito merges the overrides of the selected environment, local without --env, onto the base settings, validates the result, and runs the command with it.">
@@ -99,8 +99,8 @@ databases on `127.0.0.1` and local links. The `compose` commands run in
 environment that sets `compose.host`, where it runs them on that server over
 SSH. They refuse `--env` of any other environment.
 
-A command without `--env` runs in `local`, and it never reaches a remote
-provider. If it would, it fails and asks for `--env`, before it runs
+A command without `--env` runs in `local`, and the built-in providers never
+reach a remote service in it. If one would, the command fails and asks for `--env`, before it runs
 anything, also with `--plan` and `--dry-run`:
 
 ```text
@@ -116,6 +116,10 @@ and `image promote`. Others need it when the configuration makes them remote:
 commands for a database with a Cloud SQL or Kubernetes proxy, an SSH tunnel or
 a password in such a store, and `task run` for a task that needs such a secret. An explicit
 `--env local` is allowed everywhere, such as to deploy to a local cluster.
+
+The rule covers the built-in providers. Tasks, plugins, image builds and
+zone workflows run what the project wrote: a task that calls a cloud CLI, or
+a build that pushes to a registry, reaches that service without `--env` too.
 
 When the base settings describe a remote environment, as in a project
 [migrated from the Bash version](/legacy/migrate/), `local` inherits them, and

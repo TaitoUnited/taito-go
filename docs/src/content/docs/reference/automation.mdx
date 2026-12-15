@@ -23,6 +23,8 @@ the commands that have a JSON form:
 | `taito-go links`                                           | The links of the project                         |
 | `taito-go database proxy`                                  | Where to connect to a locally published database |
 | `taito-go environment output`, `taito-go environment info` | The outputs and the state of an environment      |
+| `taito-go zone status`                                     | The outputs and the state of a zone              |
+| `taito-go zone doctor`                                     | The checks of a zone                             |
 | `taito-go random string`, `words`, `uuid`                  | The random value                                 |
 | `taito-go version`                                         | `version` and, when known, `revision`            |
 | `taito-go extension run`, `taito-go ext database env`      | For plugin authors                               |
@@ -73,8 +75,12 @@ JSON.
 ## Preview a command with `--plan`
 
 `--plan` (or `-n`) prints the tool commands that a command would run, with
-their working directory, and runs nothing. It reads no secrets: a plan shows
-secret bindings without their values.
+their working directory, and skips the operation itself. It reads no secrets:
+a plan shows secret bindings without their values.
+
+A plan can execute the `plan` program of a plugin step, which describes the
+step. Review the plugins of a project before you plan commands in a
+repository that you do not know.
 
 ```sh
 taito-go compose start --plan --output json
@@ -84,6 +90,7 @@ taito-go compose start --plan --output json
 {
   "schemaVersion": 1,
   "configPath": "/home/me/acme/taito.yaml",
+  "environment": "local",
   "steps": [
     {
       "directory": "/home/me/acme",
@@ -101,6 +108,10 @@ taito-go compose start --plan --output json
 }
 ```
 
+`environment` is `local` without `--env`. The document can have more fields,
+such as `inheritedVariables`, the names of the variables that the commands
+get from `taito.yaml`.
+
 Commands that run no tools, such as `links` and `doctor`, cannot plan. They
 exit with status 2 and `does not support --plan`, and their `--help` does not
 list the option. A mistyped action, such as `taito-go database conect --plan`,
@@ -112,8 +123,8 @@ renders Helm releases without applying them.
 
 ## Pass `--env` to every remote command
 
-A command without `--env` runs in `local` and never reaches a remote
-provider. A command that would, such as `taito-go deploy`, `taito-go kubernetes`,
+A command without `--env` runs in `local`, and the built-in providers never
+reach a remote service in it. A command that would, such as `taito-go deploy`, `taito-go kubernetes`,
 or `taito-go secret read` of a secret in Google Secret Manager, fails with exit
 status 2 before it runs anything, also with `--plan` and `--dry-run`:
 
@@ -121,6 +132,10 @@ status 2 before it runs anything, also with `--plan` and `--dry-run`:
 taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env dev app
 Run 'taito-go deploy --help' for usage.
 ```
+
+The rule covers the built-in providers. Tasks, plugins, image builds and
+zone workflows run what the project wrote: a task that calls a cloud CLI, or
+a build that pushes to a registry, reaches that service without `--env` too.
 
 In a script or a CI/CD pipeline, pass `--env` in every command that acts on an
 environment, and `--env local` for a local cluster. See

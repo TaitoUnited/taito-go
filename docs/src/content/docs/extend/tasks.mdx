@@ -203,6 +203,9 @@ fails before it starts when the variable is missing:
 taito-go: task "check-token" requires environment variable API_TOKEN
 ```
 
+Taito removes the values of `secretRefs` and `secretEnv` from what the task
+writes to stderr, where they show as `[secret]`.
+
 ## Give a task a secret as a file
 
 Some tools read a secret from a file: a service account key, a `.npmrc`, a

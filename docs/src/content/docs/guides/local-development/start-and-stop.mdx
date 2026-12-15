@@ -74,10 +74,19 @@ taito-go compose logs web
 
 ## Restart or stop
 
-Restart one service after you change its configuration:
+Restart one service, for example after you change a file that it reads at
+startup:
 
 ```bash
 taito-go compose restart web
+```
+
+A restart keeps the container, and with it the configuration that it was
+created with. After you edit `compose.yaml` or the image of the service,
+replace the container instead:
+
+```bash
+taito-go compose recreate web
 ```
 
 Stop one service, or the whole project:

@@ -366,7 +366,7 @@ func TestPullRequestEnvironment(t *testing.T) {
 		fetch(t, url, func(s status) bool { return s.Environment == env })
 	})
 
-	t.Run("dump, import and status go through the Cloud SQL proxy", func(t *testing.T) {
+	t.Run("dump, import, connect and status go through the Cloud SQL proxy", func(t *testing.T) {
 		dump := filepath.Join(t.TempDir(), "dump.sql")
 
 		box.taito("db", "dump:"+env, dump)
@@ -395,6 +395,15 @@ func TestPullRequestEnvironment(t *testing.T) {
 
 		if got.Environment != env {
 			t.Errorf("the server answered %+v", got)
+		}
+
+		// connect with a statement, which needs no terminal.
+		query := "SELECT 'text=' || text FROM greeting WHERE id = 1"
+
+		if out := box.taito("db", "connect:"+env, "--", "-c", query); !strings.Contains(
+			out, "text=imported",
+		) {
+			t.Errorf("connect did not read the row:\n%s", tail(out, 20))
 		}
 
 		if out := box.taito("db", "status:"+env); !strings.Contains(out, "taito_e2e_"+env) {

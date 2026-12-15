@@ -233,6 +233,9 @@ taito-go deploy --env dev destroy-infra
   and `--secrets` keeps those that another environment has in the same store.
   Delete a shared secret by name with `taito-go secret remove`, or in Terraform if
   it created it.
+- **An empty Kubernetes secret remains.** `--secrets` deletes the keys that
+  Taito stores and leaves the Kubernetes secret itself, which may hold keys of
+  others. Deleting the namespace removes it.
 
 ## Next steps
 

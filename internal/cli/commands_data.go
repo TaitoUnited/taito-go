@@ -1254,7 +1254,7 @@ func (app *App) secretCommands() []*cobra.Command {
 			short: "Delete secrets from their stores",
 			long: "Remove deletes the value of each secret that you name, or with --all of every secret of the\n" +
 				"environment, from its store: a Google Secret Manager secret with all of its versions, the key of a\n" +
-				"Kubernetes secret, which keeps its other keys, an AWS Secrets Manager secret, which AWS keeps for\n" +
+				"Kubernetes secret, which stays with its other keys, or empty without any, an AWS Secrets Manager secret, which AWS keeps for\n" +
 				"its recovery window of 30 days, a parameter of the SSM Parameter Store, or a file. A secret without\n" +
 				"a value is skipped. --all leaves out a secret that another environment, or a pattern such as\n" +
 				"pr-*, has in the same store, and says so. Remove asks for confirmation unless --yes is given; without a terminal, --yes is\n" +

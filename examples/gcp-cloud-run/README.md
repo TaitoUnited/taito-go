@@ -68,6 +68,28 @@ gcloud config set auth/impersonate_service_account taito-e2e@taito-teemu-sandbox
 gcloud auth application-default login --impersonate-service-account=taito-e2e@taito-teemu-sandbox.iam.gserviceaccount.com
 ```
 
+### Kubernetes
+
+The suite also runs `TestKubernetesEnvironment`: the Helm release of `test/e2e/testdata/gke`, with rendered values and a secret in the Kubernetes store, in a namespace of its own on the cluster `taito-e2e-gke` of the sandbox. It applies the environment, deploys another image tag, restarts a pod, rolls back and destroys, then deletes the namespace.
+
+The test runs the tools in container mode, as the image has the credential plugin of `kubectl` for Google Kubernetes Engine. It skips without the image; build it first:
+
+```sh
+docker/tools/build gcp
+```
+
+The cluster is not in Terraform. It was created once, and stays on:
+
+```sh
+gcloud services enable container.googleapis.com
+gcloud container clusters create taito-e2e-gke --zone europe-north1-a \
+  --num-nodes 1 --machine-type e2-medium --disk-size 30 --disk-type pd-standard \
+  --release-channel regular --labels taito-e2e=true \
+  --workload-pool taito-teemu-sandbox.svc.id.goog
+```
+
 ## What costs money
 
-The Cloud SQL instance is the only resource that costs while idle, roughly 10 € a month. `taito-go deploy --env dev shared` has no counterpart that destroys it; run `terraform destroy` in `infra/shared` to remove it.
+The cluster and the Cloud SQL instance cost while idle. The cluster is one `e2-medium` node with a 30 GB disk; Google Cloud's free tier covers the management fee of one zonal cluster per billing account. Remove it with `gcloud container clusters delete taito-e2e-gke --zone europe-north1-a`.
+
+The Cloud SQL instance costs roughly 10 € a month. `taito-go deploy --env dev shared` has no counterpart that destroys it; run `terraform destroy` in `infra/shared` to remove it.

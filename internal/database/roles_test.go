@@ -170,11 +170,19 @@ func TestRolesCreateTheMySQLUsersAndDatabase(t *testing.T) {
 
 	for _, want := range []string{
 		"SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES';",
-		`CREATE USER IF NOT EXISTS 'shop'@'%' IDENTIFIED BY 'mgr''secret\' WITH MAX_USER_CONNECTIONS 40;`,
-		`ALTER USER 'shop_viewer'@'%' IDENTIFIED BY 'viewer-secret';`,
+		`CREATE USER IF NOT EXISTS 'shop'@'%' IDENTIFIED WITH caching_sha2_password AS '$A$005$`,
+		`ALTER USER 'shop_viewer'@'%' IDENTIFIED WITH caching_sha2_password AS '$A$005$`,
+		"' WITH MAX_USER_CONNECTIONS 40;",
 	} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("SQL lacks %q:\n%s", want, sql)
+		}
+	}
+
+	// The statements carry hashes, never the passwords.
+	for _, password := range []string{"secret", "IDENTIFIED BY"} {
+		if strings.Contains(sql, password) {
+			t.Errorf("SQL has %q:\n%s", password, sql)
 		}
 	}
 

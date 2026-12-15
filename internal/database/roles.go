@@ -146,7 +146,9 @@ func (roles Roles) Users(passwords bool) (process.Command, error) {
 		sql.WriteString(mysqlNoBackslashEscapes + ";\n")
 
 		for _, role := range roles.managed() {
-			writeMySQLUser(&sql, role.Credentials)
+			if err := writeMySQLUser(&sql, role.Credentials); err != nil {
+				return process.Command{}, err
+			}
 		}
 
 		command := mysqlScript(admin, sql.String(), true)

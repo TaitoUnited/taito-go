@@ -56,18 +56,29 @@ func (role mysqlRole) grant(database string) string {
 
 // writeMySQLUser writes the statements that create the user of
 // credentials, or give an existing one its password, to sql; they run
-// after mysqlNoBackslashEscapes. The password is plain text in them: the
-// server rewrites it out of its general, slow and binary logs, but not
-// with --log-raw, and an audit plugin or a proxy in between may see it.
-func writeMySQLUser(sql *strings.Builder, credentials Credentials) {
-	account, password := mysqlAccount(credentials.User), mysqlLiteral(credentials.Password)
+// after mysqlNoBackslashEscapes. They carry the caching_sha2_password hash
+// of the password and not the password, so that no log, audit plugin or
+// proxy sees it. MySQL 8 and later take the hash; MariaDB has no such
+// plugin and refuses the statement.
+func writeMySQLUser(sql *strings.Builder, credentials Credentials) error {
+	hash, err := mysqlPasswordHash(credentials.Password)
+
+	if err != nil {
+		return err
+	}
+
+	account := mysqlAccount(credentials.User)
+	identified := "IDENTIFIED WITH caching_sha2_password AS " + mysqlLiteral(hash)
+
 	fmt.Fprintf(
 		sql,
-		"CREATE USER IF NOT EXISTS %s IDENTIFIED BY %s WITH MAX_USER_CONNECTIONS 40;\n",
+		"CREATE USER IF NOT EXISTS %s %s WITH MAX_USER_CONNECTIONS 40;\n",
 		account,
-		password,
+		identified,
 	)
-	fmt.Fprintf(sql, "ALTER USER %s IDENTIFIED BY %s;\n", account, password)
+	fmt.Fprintf(sql, "ALTER USER %s %s;\n", account, identified)
+
+	return nil
 }
 
 func mysqlLiteral(value string) string {

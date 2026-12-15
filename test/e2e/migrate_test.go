@@ -204,7 +204,7 @@ func TestMigratedProject(t *testing.T) {
 		}
 	})
 
-	t.Run("the image is built and pushed", func(t *testing.T) {
+	t.Run("the image is built and pushed", func(_ *testing.T) {
 		box.taito("image", "bake", "--image-tag", tag, "server")
 	})
 

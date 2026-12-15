@@ -862,4 +862,42 @@ func TestContainerRefusesTheCredentialsOfAnotherTool(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "credential directory") {
 		t.Errorf("psql with a file of ~/.aws: %v, %q", err, wrapped.Arguments)
 	}
+
+	// A link to the file, a link to the directory and a directory that
+	// holds the credential directory lead there as well.
+	links := t.TempDir()
+	config := filepath.Join(home, ".config", "gcloud")
+
+	if err := os.MkdirAll(config, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink(file, filepath.Join(links, "creds.sql")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink(credentials, filepath.Join(links, "dir")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, argument := range []string{
+		filepath.Join(links, "creds.sql"),
+		filepath.Join(links, "dir", "credentials"),
+		filepath.Join(home, ".config", "dump.sql"),
+	} {
+		wrapped, err := container.Wrap(New(t.TempDir(), "psql", "-f", argument), false, false)
+
+		if err == nil || !strings.Contains(err.Error(), "credential directory") {
+			t.Errorf("psql with %s: %v, %q", argument, err, wrapped.Arguments)
+		}
+	}
+
+	// gcloud gets its own directory, so a file beside it is no problem.
+	if _, err := container.Wrap(
+		New(t.TempDir(), "gcloud", "--file", filepath.Join(config, "key.json")),
+		false,
+		false,
+	); err != nil {
+		t.Errorf("gcloud with a file of its own directory: %v", err)
+	}
 }

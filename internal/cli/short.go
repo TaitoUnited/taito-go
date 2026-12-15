@@ -969,17 +969,24 @@ func shortTask(name, target string, config project.Effective) []string {
 // a short form.
 // It names the closest commands and short forms.
 func (app *App) unknownCommand(root *cobra.Command, args []string) error {
+	// Outside a project the word is still unknown, and the commands that
+	// need no project are its candidates. A directory of the Bash version
+	// keeps its own error, which names the migration.
 	file, err := app.load()
+	outside := errors.Is(err, project.ErrConfigNotFound) &&
+		!strings.Contains(err.Error(), project.LegacyConfigName)
 
-	if err != nil {
+	if err != nil && !outside {
 		return err
 	}
 
 	// The short forms are read with the base configuration, so when that
 	// is not valid, a short form is not unknown: the configuration is the
 	// error.
-	if _, err := file.Resolve(""); err != nil {
-		return err
+	if !outside {
+		if _, err := file.Resolve(""); err != nil {
+			return err
+		}
 	}
 
 	rest := withoutGlobals(root, args)

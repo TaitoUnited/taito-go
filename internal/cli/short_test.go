@@ -665,7 +665,7 @@ func TestShortCommandsLeaveTheRest(t *testing.T) {
 // with a usage error that names the closest command, and never reaches
 // the compatibility runtime. The runtime would run through the runner of
 // the test, which stays unused.
-func TestUnknownCommandsFailWithoutTheRuntime(t *testing.T) {
+func TestUnknownCommandsNameTheNearestCommand(t *testing.T) {
 	for _, test := range []struct{ args, want string }{
 		{"statr", `unknown command "statr"; did you mean "start"?`},
 		{"databse connect", `unknown command "databse connect"; did you mean "database connect"?`},
@@ -700,6 +700,13 @@ func TestUnknownCommandsFailWithoutTheRuntime(t *testing.T) {
 				test.want,
 			)
 		}
+	}
+
+	// Outside a project a mistyped word is unknown too, not a missing
+	// taito.yaml.
+	if out := runIn(t, t.TempDir(), "", nil, "docter"); out.err == nil ||
+		!strings.Contains(out.err.Error(), `unknown command "docter"; did you mean "doctor"?`) {
+		t.Errorf("outside a project: %v", out.err)
 	}
 
 	// The bare name of a group shows its actions.

@@ -688,6 +688,27 @@ func within(path string, directories []string) bool {
 	})
 }
 
+// reaches tells whether a mount of path would hold a file of directories:
+// path, with its symbolic links followed, is in one of them, or one of
+// them is in path.
+func reaches(path string, directories []string) bool {
+	resolved := func(path string) string {
+		if target, err := filepath.EvalSymlinks(path); err == nil {
+			return target
+		}
+
+		return path
+	}
+
+	target := resolved(path)
+
+	return slices.ContainsFunc(directories, func(directory string) bool {
+		directory = resolved(directory)
+
+		return within(target, []string{directory}) || within(directory, []string{target})
+	})
+}
+
 // bind returns the docker run option that mounts source of this computer
 // at target. It is --mount and not --volume, whose SOURCE:TARGET form
 // cannot name a path with a colon in it.
@@ -804,6 +825,22 @@ func (container Container) files(
 					command.Arguments[0],
 					value,
 					home,
+				)
+			}
+
+			return
+		}
+
+		// The mount follows symbolic links and brings what is under it:
+		// a link into a credential directory, or a directory that holds
+		// one, would give the tool the credentials all the same.
+		if container.Home != "" && reaches(path, withheld) {
+			if create {
+				err = fmt.Errorf(
+					"%s in the tools image cannot use %s: it leads to, or holds, a credential "+
+						"directory that Taito gives only to the tool it belongs to",
+					command.Arguments[0],
+					value,
 				)
 			}
 

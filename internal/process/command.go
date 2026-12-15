@@ -405,8 +405,27 @@ func (command Command) secretValues() [][]byte {
 		}
 	}
 
+	// A value that the command line itself shows, such as the password
+	// postgres of the user postgres of a local database, is in its
+	// ordinary diagnostics too: removing it would only garble them.
+	shown := func(value []byte) bool {
+		text := string(bytes.TrimSpace(value))
+
+		// An argument that the plan hides is a secret all the same.
+		if slices.Contains(command.Redact, text) {
+			return false
+		}
+
+		return slices.Contains(command.Arguments, text) ||
+			slices.ContainsFunc(command.Environment, func(entry string) bool {
+				_, shown, _ := strings.Cut(entry, "=")
+
+				return shown == text
+			})
+	}
+
 	return slices.DeleteFunc(values, func(value []byte) bool {
-		return len(bytes.TrimSpace(value)) < minimumSecret
+		return len(bytes.TrimSpace(value)) < minimumSecret || shown(value)
 	})
 }
 

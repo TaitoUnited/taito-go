@@ -85,3 +85,23 @@ func errorStderr(err error) string {
 
 	return ""
 }
+
+// A password that is also the user name on the command line stays in the
+// diagnostics, which name the user; a hidden argument does not.
+func TestShownValuesStayInDiagnostics(t *testing.T) {
+	command := New("", "psql", "-U", "postgres")
+	command.Secrets = []string{"PGPASSWORD=postgres"}
+
+	if got := string(command.redact([]byte(`role "postgres" does not exist`))); got !=
+		`role "postgres" does not exist` {
+		t.Errorf("shown value: %q", got)
+	}
+
+	command = New("", "tool", "--token", "hidden-token")
+	command.Secrets = []string{"TOKEN=hidden-token"}
+	command.Redact = []string{"hidden-token"}
+
+	if got := string(command.redact([]byte("bad hidden-token"))); got != "bad "+redacted {
+		t.Errorf("hidden argument: %q", got)
+	}
+}

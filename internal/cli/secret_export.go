@@ -353,6 +353,13 @@ func (app *App) writeSecretFiles(
 	}
 
 	if len(values) == 0 {
+		// The manifest must not keep the names of the files removed
+		// above: a file that a person later writes under one of them
+		// would count as a file of an export.
+		if record && len(owned) > 0 {
+			return nil, recordExportedFiles(directory, owned, nil)
+		}
+
 		return nil, nil
 	}
 

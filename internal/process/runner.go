@@ -240,7 +240,8 @@ func (file File) write() error {
 // created, and another replaces what is at its path in one step.
 func (file File) writeInRoot() (err error) {
 	outside := fmt.Errorf(
-		"%s is outside %s once symbolic links are followed",
+		"%s is outside %s once symbolic links are followed; a link with an absolute target "+
+			"counts as outside, also when it leads back in",
 		file.Path,
 		file.Root,
 	)

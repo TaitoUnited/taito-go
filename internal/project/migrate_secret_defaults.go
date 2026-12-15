@@ -17,7 +17,7 @@ import (
 // moves what the secrets of an environment share into secretDefaults: the
 // store that most of them use, with the settings that are the same for
 // all of them, and templates for those that contain the name of each
-// secret, such as fluxio-itp-dev_fluxio-itp-dev-${secret.group}_
+// secret, such as acme-dev_shop-dev-${secret.group}_
 // ${secret.property}. A secret that the defaults do not reproduce keeps
 // its store settings. The result is written only when it resolves every
 // environment, and two names of each pattern, to the same secrets as the

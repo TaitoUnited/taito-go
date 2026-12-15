@@ -590,6 +590,11 @@ func (p *project) containerMode(image string) (hostNetwork bool, reason string) 
 	}
 
 	if report.ToolsNetwork != "host" {
+		if os.Getenv(requireHostNetwork) == "true" {
+			p.t.Fatalf("the network of the tools is %q, and %s is set", report.ToolsNetwork,
+				requireHostNetwork)
+		}
+
 		return false, "tool containers do not reach this computer through the host network"
 	}
 
@@ -608,6 +613,12 @@ func toolsImage() string {
 // requireToolsImage names the variable that makes a missing taito-tools
 // image a failure instead of a skipped test, as in CI, which builds it.
 const requireToolsImage = "TAITO_INTEGRATION_REQUIRE_TOOLS_IMAGE"
+
+// requireHostNetwork names the variable that makes it a failure when the
+// tool containers do not get the host network, as in CI on Linux, where
+// they do: a regression of the detection would otherwise skip the tests of
+// container mode.
+const requireHostNetwork = "TAITO_INTEGRATION_REQUIRE_HOST_NETWORK"
 
 func hasImage(image string) bool {
 	return exec.Command("docker", "image", "inspect", image).Run() == nil

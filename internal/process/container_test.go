@@ -388,7 +388,11 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 		"SELECT 'localhost'",
 	)
 	command.Environment = []string{"MYSQL_HOST=127.0.0.1"}
-	command.Secrets = []string{"DATABASE_URL=postgres://app:secret@127.0.0.1/db"}
+	// A password that reads like a host is no address.
+	command.Secrets = []string{
+		"DATABASE_URL=postgres://app:secret@127.0.0.1/db",
+		"PGPASSWORD=localhost",
+	}
 
 	wrapped, err := container.Wrap(command, false, false)
 
@@ -399,7 +403,7 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 	got := strings.Join(wrapped.Arguments, " ")
 
 	for _, want := range []string{
-		"--env DATABASE_URL --env MYSQL_HOST --env NO_PROXY --env PGHOST ",
+		"--env DATABASE_URL --env MYSQL_HOST --env NO_PROXY --env PGHOST --env PGPASSWORD ",
 		"--network bridge --add-host host.docker.internal:host-gateway ",
 		"tools:1 --host host.docker.internal --port=5432 postgres://app@host.docker.internal:6000/db --command SELECT 'localhost'",
 	} {
@@ -412,6 +416,7 @@ func TestContainerBridgesTheLoopbackAddress(t *testing.T) {
 	// of the command, and never show.
 	secrets := []string{
 		"DATABASE_URL=postgres://app:secret@127.0.0.1/db",
+		"PGPASSWORD=localhost",
 		"DATABASE_URL=postgres://app:secret@host.docker.internal/db",
 		"MYSQL_HOST=host.docker.internal",
 		"PGHOST=host.docker.internal",

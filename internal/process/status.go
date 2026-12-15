@@ -3,6 +3,8 @@ package process
 import (
 	"errors"
 	"fmt"
+	"os/exec"
+	"syscall"
 )
 
 // ExitStatus is returned when a command ends with a status whose message,
@@ -30,6 +32,16 @@ func StatusOf(err error) error {
 
 	if err == nil || !errors.As(err, &coded) {
 		return err
+	}
+
+	// A child that a signal ended has the exit code -1, which a shell
+	// would show as 255: its status is 128 and the signal, as in a shell.
+	var exited *exec.ExitError
+
+	if errors.As(err, &exited) {
+		if status, ok := exited.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+			return ExitStatus(128 + int(status.Signal()))
+		}
 	}
 
 	return ExitStatus(coded.ExitCode())

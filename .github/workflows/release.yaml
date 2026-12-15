@@ -10,7 +10,8 @@ name: "release"
 # (release/release-notes), followed by the notes that GitHub generates; a
 # tag without such a section fails before the archives are built. A tag with a
 # pre-release part, such as v1.0.0-preview.1, makes a pre-release. A manual
-# run builds the archives as a workflow artifact only, to try the packaging.
+# run builds the archives as a workflow artifact only, to try the packaging,
+# also when it is started on a tag: only the push of a tag makes a release.
 
 on:
   push:
@@ -40,7 +41,7 @@ jobs:
           persist-credentials: false
 
       - name: Check that the tag may be released
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: release/check-tag "${GITHUB_REF_NAME}"
 
   checks:
@@ -97,7 +98,7 @@ jobs:
           fi
 
       - name: Read the release notes
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: release/release-notes "${VERSION}" > "${RUNNER_TEMP}/release-notes.md"
@@ -120,7 +121,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create a draft release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

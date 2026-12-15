@@ -294,8 +294,23 @@ func (container Container) bridgedValues(command Command, variables []string) []
 
 	var entries []string
 
+	// A credential is no address: a password that reads localhost stays
+	// what it is. A credential that is a URL, such as a database URL with
+	// its password, has a host to replace.
+	credential := func(name string) bool {
+		return SecretName(name) || slices.ContainsFunc(command.Secrets, func(entry string) bool {
+			return strings.HasPrefix(entry, name+"=")
+		})
+	}
+
 	for _, name := range variables {
-		if value, known := values[name]; known && toHostAlias(value) != value {
+		value, known := values[name]
+
+		if !known || credential(name) && !strings.Contains(value, "://") {
+			continue
+		}
+
+		if toHostAlias(value) != value {
 			entries = append(entries, name+"="+toHostAlias(value))
 		}
 	}

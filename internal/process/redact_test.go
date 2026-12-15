@@ -159,3 +159,15 @@ func TestRedactingWriterJoinsASplitSecret(t *testing.T) {
 		t.Errorf("held back %q", "Enter the value: "[len(out.String()):])
 	}
 }
+
+// A child that a signal ended has the status of a shell: 128 and the
+// signal, not 255.
+func TestStatusOfASignalledChild(t *testing.T) {
+	err := Exec{}.Run(context.Background(), New("", "sh", "-c", "kill -TERM $$"), IO{})
+
+	var status ExitStatus
+
+	if !errors.As(StatusOf(err), &status) || status != 143 {
+		t.Errorf("status %v (%T)", StatusOf(err), StatusOf(err))
+	}
+}

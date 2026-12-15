@@ -82,6 +82,9 @@ jobs:
       - name: Integration suite
         env:
           TAITO_INTEGRATION_REQUIRE_TOOLS_IMAGE: "true"
+          # The runner is Linux, where the containers of the tools get the
+          # host network: without it the container mode tests would skip.
+          TAITO_INTEGRATION_REQUIRE_HOST_NETWORK: "true"
         run: make test-integration
 
   # Installs taito-go with the GitHub Action of this checkout (action.yml), as

@@ -102,10 +102,13 @@ func TestDatabaseValidation(t *testing.T) {
 	base := "version: 1\ndatabases: {main: {dialect: postgres, host: h, name: n, "
 
 	for fields, want := range map[string]string{
-		"roles: {app: {user: a, secret: s, suffix: _a}}, ssl: {enabled: true}}}": "",
-		"roles: {owner: {user: a}}}}":                                            "field owner is not allowed here",
-		"roles: {app: {user: 'a b'}}}}":                                          "without whitespace",
-		"realPort: 70000}}":                                                      "TCP ports",
+		"roles: {app: {user: a}}}}":            "",
+		"roles: {app: {user: a, secret: s}}}}": "field secret is not allowed here",
+		"ssl: {enabled: true}}}":               "field ssl is not allowed here",
+		"realHost: 10.0.0.3}}":                 "field realHost is not allowed here",
+		"roles: {owner: {user: a}}}}":          "field owner is not allowed here",
+		"roles: {app: {user: 'a b'}}}}":        "without whitespace",
+		"port: 70000}}":                        "TCP ports",
 		"roles: {manager: {user: m, passwordEnv: M}, app: {user: a, passwordEnv: A}}, masterUser: root, masterPasswordEnv: R}}": "",
 		"roles: {manager: {passwordEnv: M}}}}":                                          "needs roles.manager.user",
 		"roles: {manager: {user: m, passwordEnv: 1M}}}}":                                "invalid roles.manager.passwordEnv variable",
@@ -116,7 +119,6 @@ func TestDatabaseValidation(t *testing.T) {
 		"roles: {default: {user: d, passwordEnv: D}}}}":                                 "cannot set a password for roles.default",
 		"masterPasswordEnv: R}}":                                                        "needs masterUser",
 		"masterUser: root, masterPasswordSecret: none}}":                                "needs a configured masterPasswordSecret",
-		"ssl: {enabled: maybe}}}":                                                       "cannot unmarshal",
 	} {
 		err := check(base + fields)
 
@@ -156,19 +158,12 @@ func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
 		Databases: map[string]Database{
 			"main": {Dialect: "postgres", Host: "h", Name: "n", User: "u"},
 			"roles": {
-				Dialect:            "mysql",
-				Host:               "h",
-				Port:               3307,
-				Name:               "r",
-				RealHost:           "10.0.0.3",
-				RealPort:           3306,
-				MasterPasswordHint: "${hint}",
-				Create:             &enabled,
-				Roles: DatabaseRoles{
-					Default: DatabaseRole{User: "d", Secret: "r-db-mgr.password"},
-					Viewer:  DatabaseRole{Suffix: "_v"},
-				},
-				SSL: DatabaseSSL{Proxy: &enabled},
+				Dialect: "mysql",
+				Host:    "h",
+				Port:    3307,
+				Name:    "r",
+				Create:  &enabled,
+				Roles:   DatabaseRoles{Default: DatabaseRole{User: "d"}},
 			},
 		},
 		Links: map[string]Link{
@@ -184,9 +179,8 @@ func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
 
 	for name, want := range map[string]string{
 		"db_main_type": "pg", "db_main_port": "5432", "db_main_username": "u", "db_main_default_username": "u", "db_main_ssl_enabled": "yes",
-		"db_roles_type": "mysql", "db_roles_port": "3307", "db_roles_real_host": "10.0.0.3", "db_roles_real_port": "3306",
-		"db_roles_master_password_hint": "${hint}", "db_roles_create": "true", "db_roles_default_username": "d",
-		"db_roles_default_secret": "r-db-mgr.password", "db_roles_viewer_user_suffix": "_v", "db_roles_proxy_ssl_enabled": "true",
+		"db_roles_type": "mysql", "db_roles_port": "3307",
+		"db_roles_create": "true", "db_roles_default_username": "d",
 		"taito_databases": "main roles", "link_urls": "* a#A=https://a.example\n* b:ENV=https://b.example B link",
 	} {
 		if variables[name] != want {
@@ -194,7 +188,7 @@ func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"db_roles_username", "db_roles_ssl_enabled", "db_roles_app_username", "db_main_instance", "db_roles_external_port"} {
+	for _, name := range []string{"db_roles_username", "db_roles_ssl_enabled", "db_roles_real_host", "db_roles_app_username", "db_main_instance", "db_roles_external_port"} {
 		if value, found := variables[name]; found {
 			t.Errorf("%s = %q is exported", name, value)
 		}

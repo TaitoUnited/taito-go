@@ -381,16 +381,30 @@ func (m *migrator) passwordSecrets(
 		connected := db.PasswordEnv != ""
 
 		for _, role := range []struct {
-			name   string
-			role   *DatabaseRole
-			secret string
+			name    string
+			setting string
+			role    *DatabaseRole
+			secret  string
 		}{
-			{"app", &db.Roles.App, cmp.Or(settings["db_"+alias+"_app_secret"], name+"-db-app.password")},
-			{"manager", &db.Roles.Manager, cmp.Or(settings["db_"+alias+"_mgr_secret"], name+"-db-mgr.password")},
-			{"viewer", &db.Roles.Viewer, settings["db_"+alias+"_viewer_secret"]},
-			{"default", &db.Roles.Default, settings["db_"+alias+"_default_secret"]},
+			{
+				"app", "app_secret", &db.Roles.App,
+				cmp.Or(settings["db_"+alias+"_app_secret"], name+"-db-app.password"),
+			},
+			{
+				"manager", "mgr_secret", &db.Roles.Manager,
+				cmp.Or(settings["db_"+alias+"_mgr_secret"], name+"-db-mgr.password"),
+			},
+			{"viewer", "viewer_secret", &db.Roles.Viewer, settings["db_"+alias+"_viewer_secret"]},
+			{
+				"default", "default_secret", &db.Roles.Default,
+				settings["db_"+alias+"_default_secret"],
+			},
 		} {
 			secret := mapping.aliases[role.secret]
+
+			if secret != "" && m.consumed != nil {
+				m.consumed["db_"+alias+"_"+role.setting] = true
+			}
 
 			switch {
 			case role.role.User == "" || secret == "":

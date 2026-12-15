@@ -322,9 +322,9 @@ The Cloud SQL Auth Proxy encrypts the connection to the instance itself, so a
 database behind it usually needs no client TLS settings.
 
 <Aside>
-  The commands do not use the `ssl` settings (`enabled`, `proxy`, `clientCert`
-  and `serverCert`), which `taito-go config migrate` keeps from the Bash
-  version. Use `postgresTLS` and `mysqlTLS`.
+  `taito-go config migrate` does not convert the `db_NAME_ssl_*` settings of the
+  Bash version. Write `postgresTLS` or `mysqlTLS` for a database that needs
+  client TLS settings.
 </Aside>
 
 ## Troubleshooting

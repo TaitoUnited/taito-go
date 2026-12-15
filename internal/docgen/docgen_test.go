@@ -361,7 +361,7 @@ func TestSchemaAcceptsWhatTheLoaderAccepts(t *testing.T) {
 	schema := compile(t, false)
 
 	for _, content := range []string{
-		"version: 1\ndatabases:\n  db: {dialect: postgres, host: x, name: y, port: 0, realPort: 0}\n",
+		"version: 1\ndatabases:\n  db: {dialect: postgres, host: x, name: y, port: 0}\n",
 		"version: 1\ncompose:\n  files: [./compose.yaml, .env/compose.yaml]\n",
 	} {
 		if err := loadExample(t, content); err != nil {

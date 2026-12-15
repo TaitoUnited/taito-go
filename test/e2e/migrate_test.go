@@ -25,8 +25,8 @@ var handEdits = [][2]string{
 		"        passwordSecret: db-app.password\n",
 	},
 	{
-		"      manager:\n        secret: e2e-bash-dev-db-mgr.password\n",
-		"      manager:\n        passwordSecret: db-mgr.password\n",
+		"      manager:\n        user: e2e_bash_dev\n",
+		"      manager:\n        passwordSecret: db-mgr.password\n        user: e2e_bash_dev\n",
 	},
 	{
 		"\nimages:\n",

@@ -89,19 +89,10 @@ type Database struct {
 	// The settings of the legacy database plugins, which they read as
 	// db_ALIAS_* settings.
 
-	// Instance is the database server of a zone.
-	Instance string `yaml:"instance,omitempty" schema:"pattern=noSpace"`
 	// Create tells `taito-go environment apply` to create the database when
 	// it does not exist, and to create or update its managed users, before
 	// the workflow runs; `taito-go environment destroy --databases` drops it.
 	Create *bool `yaml:"create,omitempty"`
-	// RealHost is the address of the database itself when `host` is the
-	// local end of a proxy, which `config migrate` keeps from the Bash
-	// version of Taito CLI. The commands do not use it.
-	RealHost string `yaml:"realHost,omitempty" schema:"pattern=noSpace"`
-	// RealPort is the port of realHost, which the commands do not use
-	// either. 0 is the same as leaving it out.
-	RealPort int `yaml:"realPort,omitempty" schema:"min=0,max=65535"`
 	// MasterUser is the administrator of the database server. `taito-go
 	// database create` creates the users of `roles` as this user, and
 	// otherwise as the user of the database commands.
@@ -114,18 +105,10 @@ type Database struct {
 	// password of `masterUser`. It cannot be combined with
 	// `masterPasswordEnv`.
 	MasterPasswordSecret string `yaml:"masterPasswordSecret,omitempty"`
-	// MasterPasswordHint tells where to find the password of masterUser.
-	MasterPasswordHint string `yaml:"masterPasswordHint,omitempty"`
-	// UserSuffix is appended to the names of the database users.
-	UserSuffix string `yaml:"userSuffix,omitempty" schema:"pattern=noSpace"`
 	// Roles are the users of the database. `taito-go database create` creates
 	// the ones that have a password setting, with the privileges of their
 	// role, when the manager has one.
 	Roles DatabaseRoles `yaml:"roles,omitempty"`
-	// SSL holds the TLS switches of the Bash version of Taito CLI, which
-	// `config migrate` keeps. The commands do not use them: `postgresTLS`
-	// and `mysqlTLS` configure their clients.
-	SSL DatabaseSSL `yaml:"ssl,omitempty"`
 
 	// Inherited tells that the environment takes the database from the
 	// base settings, and SharedWith names the other environments,
@@ -179,24 +162,6 @@ type DatabaseRole struct {
 	// cannot be combined with `connectPasswordEnv`, `passwordEnv` or
 	// `passwordSecret`.
 	ConnectPasswordSecret string `yaml:"connectPasswordSecret,omitempty"`
-	// Secret names the secret of the password in the Bash version of Taito
-	// CLI, which `config migrate` keeps. The commands do not use it.
-	Secret string `yaml:"secret,omitempty" schema:"pattern=noSpace"`
-	// Suffix is appended to the name of the user.
-	Suffix string `yaml:"suffix,omitempty" schema:"pattern=noSpace"`
-}
-
-// DatabaseSSL turns TLS features on or off for the legacy database
-// plugins.
-type DatabaseSSL struct {
-	// Enabled turns TLS on for database connections.
-	Enabled *bool `yaml:"enabled,omitempty"`
-	// Proxy turns TLS on for connections through the database proxy.
-	Proxy *bool `yaml:"proxy,omitempty"`
-	// ClientCert makes clients present a client certificate.
-	ClientCert *bool `yaml:"clientCert,omitempty"`
-	// ServerCert makes clients verify the server certificate.
-	ServerCert *bool `yaml:"serverCert,omitempty"`
 }
 
 // Managed tells whether Taito creates the user: it has a password setting.
@@ -863,24 +828,23 @@ func (db Database) validate(alias string, secrets map[string]Secret) error {
 		)
 	}
 
-	for _, port := range []int{db.Port, db.RealPort} {
-		if port < 0 || port > workload.MaxTCPPort {
-			return fmt.Errorf(
-				"databases entry %q needs TCP ports from 0 (the default) to %d",
-				alias,
-				workload.MaxTCPPort,
-			)
-		}
+	if db.Port < 0 || db.Port > workload.MaxTCPPort {
+		return fmt.Errorf(
+			"databases entry %q needs TCP ports from 0 (the default) to %d",
+			alias,
+			workload.MaxTCPPort,
+		)
 	}
 
 	roles := db.Roles
 
-	for _, value := range []string{db.User, db.Instance, db.RealHost, db.MasterUser, db.UserSuffix,
-		roles.App.User, roles.App.Secret, roles.App.Suffix, roles.Manager.User, roles.Manager.Secret, roles.Manager.Suffix,
-		roles.Viewer.User, roles.Viewer.Secret, roles.Viewer.Suffix, roles.Default.User, roles.Default.Secret, roles.Default.Suffix} {
+	for _, value := range []string{
+		db.User, db.MasterUser,
+		roles.App.User, roles.Manager.User, roles.Viewer.User, roles.Default.User,
+	} {
 		if strings.ContainsFunc(value, isSpace) || strings.ContainsRune(value, 0) {
 			return fmt.Errorf(
-				"databases entry %q needs users, secrets, suffixes, instance and realHost without whitespace",
+				"databases entry %q needs users without whitespace",
 				alias,
 			)
 		}

@@ -92,15 +92,8 @@ func TestDatabaseSection(t *testing.T) {
 	mysql.Dialect = "mysql"
 	user := main
 	user.User, user.Roles = "orders_dev", DatabaseRoles{}
-	enabled, disabled := true, false
 	legacy := main
-	legacy.Instance, legacy.RealPort, legacy.MasterPasswordHint = "common", 5432, "${hint}"
-	legacy.Roles.App = DatabaseRole{
-		User:   "orders_dev_app",
-		Secret: "orders-dev-db-app.password",
-		Suffix: "_app",
-	}
-	legacy.SSL = DatabaseSSL{Enabled: &disabled, Proxy: &enabled}
+	legacy.Roles.App = DatabaseRole{User: "orders_dev_app"}
 	settings := maps.Clone(complete)
 	maps.Copy(
 		settings,
@@ -132,7 +125,6 @@ func TestDatabaseSection(t *testing.T) {
 		{"unknown type", with("db_main_type", "mongo"), Database{}, "is not pg or mysql"},
 		{"no host", with("db_main_host", ""), Database{}, "are required"},
 		{"bad port", with("db_main_port", "x"), Database{}, "TCP ports"},
-		{"bad real port", with("db_main_real_port", "70000"), Database{}, "TCP ports"},
 	} {
 		got, problem := databaseSection("main", test.variables)
 
@@ -145,7 +137,8 @@ func TestDatabaseSection(t *testing.T) {
 
 // TestDatabasesExportTheSame keeps the databases in legacy.variables when
 // the section would export settings that taito-config.sh does not set, and
-// the settings that the section does not export in any case.
+// the settings that the section does not export in any case, such as
+// db_ALIAS_real_host, which no command of the Go version reads.
 func TestDatabasesExportTheSame(t *testing.T) {
 	variables := map[string]string{
 		"taito_databases":          " main ",
@@ -180,7 +173,7 @@ func TestDatabasesExportTheSame(t *testing.T) {
 		_, suffix := settings["db_main_username_suffix"]
 
 		if (databases != nil) != test.mapped || left == test.mapped ||
-			(settings["db_main_real_host"] == "") != test.mapped ||
+			settings["db_main_real_host"] != "10.0.0.3" ||
 			!suffix ||
 			settings["db_main_create"] != "yes" {
 			t.Errorf("%s: databases %v, left %v, notes %v", test.name, databases, settings, m.notes)

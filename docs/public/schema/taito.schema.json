@@ -576,11 +576,6 @@
           "pattern": "(?:^([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)(/([^./][^/]*|\\.[^./][^/]*|\\.\\.[^/]+|\\.)?)*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
-        "instance": {
-          "description": "The database server of a zone.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
         "maintenanceDatabase": {
           "description": "The PostgreSQL database that `taito-go database create`, `drop`, `recreate` and `kill` connect to, because a database cannot be created or dropped while connected to it.",
           "type": "string"
@@ -588,10 +583,6 @@
         "masterPasswordEnv": {
           "description": "Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password.",
           "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
-        "masterPasswordHint": {
-          "description": "Tells where to find the password of masterUser.",
           "type": "string"
         },
         "masterPasswordSecret": {
@@ -657,32 +648,12 @@
           "$ref": "#/$defs/DatabaseProxy",
           "description": "Tells how to reach a database that clients cannot reach directly. `taito-go database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
         },
-        "realHost": {
-          "description": "The address of the database itself when `host` is the local end of a proxy, which `config migrate` keeps from the Bash version of Taito CLI. The commands do not use it.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
-        "realPort": {
-          "description": "The port of realHost, which the commands do not use either. 0 is the same as leaving it out.",
-          "maximum": 65535,
-          "minimum": 0,
-          "type": "integer"
-        },
         "roles": {
           "$ref": "#/$defs/DatabaseRoles",
           "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one."
         },
-        "ssl": {
-          "$ref": "#/$defs/DatabaseSSL",
-          "description": "Holds the TLS switches of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use them: `postgresTLS` and `mysqlTLS` configure their clients."
-        },
         "user": {
           "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
-        "userSuffix": {
-          "description": "Appended to the names of the database users.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         }
@@ -747,18 +718,6 @@
           ],
           "description": "An SQL file, relative to the project root, that `taito-go database create` and `recreate` run in the new database, such as one that creates extensions."
         },
-        "instance": {
-          "anyOf": [
-            {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The database server of a zone."
-        },
         "maintenanceDatabase": {
           "anyOf": [
             {
@@ -781,17 +740,6 @@
             }
           ],
           "description": "Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password."
-        },
-        "masterPasswordHint": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Tells where to find the password of masterUser."
         },
         "masterPasswordSecret": {
           "anyOf": [
@@ -940,31 +888,6 @@
           ],
           "description": "Tells how to reach a database that clients cannot reach directly. `taito-go database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
         },
-        "realHost": {
-          "anyOf": [
-            {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The address of the database itself when `host` is the local end of a proxy, which `config migrate` keeps from the Bash version of Taito CLI. The commands do not use it."
-        },
-        "realPort": {
-          "anyOf": [
-            {
-              "maximum": 65535,
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The port of realHost, which the commands do not use either. 0 is the same as leaving it out."
-        },
         "roles": {
           "anyOf": [
             {
@@ -975,17 +898,6 @@
             }
           ],
           "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one."
-        },
-        "ssl": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/DatabaseSSLOverlay"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Holds the TLS switches of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use them: `postgresTLS` and `mysqlTLS` configure their clients."
         },
         "user": {
           "anyOf": [
@@ -998,18 +910,6 @@
             }
           ],
           "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`."
-        },
-        "userSuffix": {
-          "anyOf": [
-            {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Appended to the names of the database users."
         }
       },
       "type": "object"
@@ -1110,16 +1010,6 @@
           "description": "Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`.",
           "type": "string"
         },
-        "secret": {
-          "description": "Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
-        "suffix": {
-          "description": "Appended to the name of the user.",
-          "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-          "type": "string"
-        },
         "user": {
           "description": "The name of the user.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
@@ -1177,30 +1067,6 @@
             }
           ],
           "description": "Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`."
-        },
-        "secret": {
-          "anyOf": [
-            {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it."
-        },
-        "suffix": {
-          "anyOf": [
-            {
-              "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Appended to the name of the user."
         },
         "user": {
           "anyOf": [
@@ -1287,80 +1153,6 @@
             }
           ],
           "description": "Has read-only access."
-        }
-      },
-      "type": "object"
-    },
-    "DatabaseSSL": {
-      "additionalProperties": false,
-      "description": "DatabaseSSL turns TLS features on or off for the legacy database plugins.",
-      "properties": {
-        "clientCert": {
-          "description": "Makes clients present a client certificate.",
-          "type": "boolean"
-        },
-        "enabled": {
-          "description": "Turns TLS on for database connections.",
-          "type": "boolean"
-        },
-        "proxy": {
-          "description": "Turns TLS on for connections through the database proxy.",
-          "type": "boolean"
-        },
-        "serverCert": {
-          "description": "Makes clients verify the server certificate.",
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "DatabaseSSLOverlay": {
-      "additionalProperties": false,
-      "description": "DatabaseSSL turns TLS features on or off for the legacy database plugins.",
-      "properties": {
-        "clientCert": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Makes clients present a client certificate."
-        },
-        "enabled": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Turns TLS on for database connections."
-        },
-        "proxy": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Turns TLS on for connections through the database proxy."
-        },
-        "serverCert": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Makes clients verify the server certificate."
         }
       },
       "type": "object"

@@ -1,3 +1,5 @@
+db_database_instance
+db_database_real_port
 taito_provider
 taito_provider_region
 taito_provider_zone

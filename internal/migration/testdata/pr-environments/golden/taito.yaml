@@ -16,7 +16,6 @@ databases:
     create: true
     dialect: postgres
     host: 127.0.0.1
-    instance: billing-dev
     migrate:
       deploy: db-deploy
     name: billing_dev
@@ -27,15 +26,11 @@ databases:
         instance: billing-dev
         project: acme-dev
         region: europe-north1
-    realHost: 127.0.0.1
-    realPort: 5432
     roles:
       app:
         connectPasswordSecret: db-app.password
-        secret: billing-dev-db-app.password
         user: billing_dev_app
       manager:
-        secret: billing-dev-db-mgr.password
         user: billing_dev
 
 secretDefaults:
@@ -162,16 +157,13 @@ environments:
     databases:
       database:
         host: billing-database
-        instance: billing-local
         name: billing_local
         port: 5432
         proxy: null
         roles:
           app:
-            secret: billing-local-db-app.password
             user: billing_local_app
           manager:
-            secret: billing-local-db-mgr.password
             user: billing_local
     secretDefaults:
       store: file
@@ -235,7 +227,6 @@ environments:
       resource_namespace_id: acme-prod
     databases:
       database:
-        instance: billing-prod
         name: billing_prod
         proxy:
           cloudSQL:
@@ -243,10 +234,8 @@ environments:
             project: acme-prod
         roles:
           app:
-            secret: billing-prod-db-app.password
             user: billing_prod_app
           manager:
-            secret: billing-prod-db-mgr.password
             user: billing_prod
     secretDefaults:
       google:

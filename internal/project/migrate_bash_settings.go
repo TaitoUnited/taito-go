@@ -226,30 +226,14 @@ func CloudRunServiceVariable(target string) string {
 // when they are set.
 var (
 	databaseText = map[string]func(*Database) *string{
-		"instance":             func(db *Database) *string { return &db.Instance },
-		"real_host":            func(db *Database) *string { return &db.RealHost },
-		"master_username":      func(db *Database) *string { return &db.MasterUser },
-		"master_password_hint": func(db *Database) *string { return &db.MasterPasswordHint },
-		"username_suffix":      func(db *Database) *string { return &db.UserSuffix },
-		"username":             func(db *Database) *string { return &db.User },
-		"app_username":         func(db *Database) *string { return &db.Roles.App.User },
-		"app_secret":           func(db *Database) *string { return &db.Roles.App.Secret },
-		"app_user_suffix":      func(db *Database) *string { return &db.Roles.App.Suffix },
-		"mgr_username":         func(db *Database) *string { return &db.Roles.Manager.User },
-		"mgr_secret":           func(db *Database) *string { return &db.Roles.Manager.Secret },
-		"mgr_user_suffix":      func(db *Database) *string { return &db.Roles.Manager.Suffix },
-		"viewer_username":      func(db *Database) *string { return &db.Roles.Viewer.User },
-		"viewer_secret":        func(db *Database) *string { return &db.Roles.Viewer.Secret },
-		"viewer_user_suffix":   func(db *Database) *string { return &db.Roles.Viewer.Suffix },
-		"default_secret":       func(db *Database) *string { return &db.Roles.Default.Secret },
-		"default_user_suffix":  func(db *Database) *string { return &db.Roles.Default.Suffix },
+		"master_username": func(db *Database) *string { return &db.MasterUser },
+		"username":        func(db *Database) *string { return &db.User },
+		"app_username":    func(db *Database) *string { return &db.Roles.App.User },
+		"mgr_username":    func(db *Database) *string { return &db.Roles.Manager.User },
+		"viewer_username": func(db *Database) *string { return &db.Roles.Viewer.User },
 	}
 	databaseFlags = map[string]func(*Database) **bool{
-		"create":                  func(db *Database) **bool { return &db.Create },
-		"ssl_enabled":             func(db *Database) **bool { return &db.SSL.Enabled },
-		"proxy_ssl_enabled":       func(db *Database) **bool { return &db.SSL.Proxy },
-		"ssl_client_cert_enabled": func(db *Database) **bool { return &db.SSL.ClientCert },
-		"ssl_server_cert_enabled": func(db *Database) **bool { return &db.SSL.ServerCert },
+		"create": func(db *Database) **bool { return &db.Create },
 	}
 )
 
@@ -272,10 +256,6 @@ func (db Database) legacySettings() map[string]string {
 
 	if user := cmp.Or(db.Roles.Default.User, db.User); user != "" {
 		settings["default_username"] = user
-	}
-
-	if db.RealPort != 0 {
-		settings["real_port"] = strconv.Itoa(db.RealPort)
 	}
 
 	if db.Proxy != nil && db.Proxy.Local != nil && db.Proxy.Local.Port != 0 {

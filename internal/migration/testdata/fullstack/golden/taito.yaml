@@ -17,7 +17,6 @@ databases:
   database:
     dialect: postgres
     host: 127.0.0.1
-    instance: common-postgres
     name: orders_dev
     port: 5001
     proxy:
@@ -25,14 +24,10 @@ databases:
         instance: common-postgres
         project: acme-zone
         region: europe-west1
-    realHost: 10.0.0.3
-    realPort: 5432
     roles:
       app:
-        secret: orders-dev-db-app.password
         user: orders_dev_app
       manager:
-        secret: orders-dev-db-mgr.password
         user: orders_dev
 
 deployments:
@@ -147,10 +142,8 @@ environments:
         roles:
           app:
             connectPasswordSecret: db-app.password
-            secret: orders-local-db-app.password
             user: orders_local_app
           manager:
-            secret: orders-local-db-mgr.password
             user: orders_local
     secrets:
       db-app.password:
@@ -207,10 +200,8 @@ environments:
             project: acme-prod
         roles:
           app:
-            secret: orders-prod-db-app.password
             user: orders_prod_app
           manager:
-            secret: orders-prod-db-mgr.password
             user: orders_prod
     kubernetes:
       context: gke_acme-prod_europe-west1_common-kube

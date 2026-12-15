@@ -388,13 +388,14 @@ it maps: the secret of the user that the commands connect as becomes
 `connectPasswordSecret` of the role. The users of a project of the Bash
 version exist already, so the migration gives no role a `passwordSecret`, and
 `taito-go database users` has nothing to create until you give
-`roles.manager` one.
+`roles.manager` one. A new environment needs that; see
+[Databases](/legacy/migrate/#databases) in the migration guide.
 
-The migration also keeps `masterPasswordHint`, `userSuffix`, `realHost`,
-`realPort`, `ssl`, and `secret` and `suffix` of each role as the Bash version
-had them. The commands do not use these settings, and you can remove them.
-The commands read `roles.default.user` and `roles.manager.user` as fallbacks
-for `user`.
+The migration leaves out the settings that only the database plugins of the
+Bash version read, such as `db_NAME_real_host`, `db_NAME_instance`, the
+`ssl` flags, the user suffixes and the password hint of the master user. One
+that a file of the project reads is kept under `variables`. The commands read
+`roles.default.user` and `roles.manager.user` as fallbacks for `user`.
 
 ## Troubleshooting
 

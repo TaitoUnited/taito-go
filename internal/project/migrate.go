@@ -1405,7 +1405,7 @@ func databaseSection(alias string, variables map[string]string) (Database, strin
 	dialects := map[string]string{"pg": "postgres", "postgres": "postgres", "mysql": "mysql"}
 	ports := map[string]int{}
 
-	for _, name := range []string{"port", "external_port", "real_port"} {
+	for _, name := range []string{"port", "external_port"} {
 		port, err := strconv.Atoi(cmp.Or(value(name), "0"))
 
 		if err != nil || port < 0 || port > 65535 {
@@ -1425,11 +1425,10 @@ func databaseSection(alias string, variables map[string]string) (Database, strin
 	}
 
 	database := Database{
-		Dialect:  dialects[value("type")],
-		Host:     value("host"),
-		Port:     ports["port"],
-		Name:     value("name"),
-		RealPort: ports["real_port"],
+		Dialect: dialects[value("type")],
+		Host:    value("host"),
+		Port:    ports["port"],
+		Name:    value("name"),
 	}
 
 	for name, field := range databaseText {

@@ -153,7 +153,6 @@ Left from this phase:
 - **`extension migrate` drafts do not run as they are:** the handler scripts read `taito_*` variables and call the Bash library (`taito::call_next`, `taito::execute_on_host`), which no longer exist. The report says so. Decide whether the command is worth keeping.
 - **Names that still say "legacy"** in the migration code (`MigrateLegacy`, `LegacyVariable`, `LegacySetting`, `legacyAssignment`, …) and "runtime" in the version variables (`runtimeVersion`, `runtimeRevision`, `TAITO_RUNTIME_VERSION` of `release/build-binaries` and `docker/tools/build`). Rename them in the review of section 7.
 - **`migrate_readers.txt`**, the list of settings that the Bash plugins read, is frozen: its generator scanned `legacy/`, which is gone.
-- **Database settings that nothing reads any more:** `realHost`, `realPort`, `ssl`, `userSuffix`, `masterPasswordHint`, and `secret` and `suffix` of each role were read only by the Bash database plugins. `config migrate` still writes them, and the draft pass above compares them. The reference says that the commands do not use them. Remove them with the draft-internal `legacy` section.
 - **The CHANGELOG section of the first preview** no longer mentions the runtime, but it was written before Phases A to F; reread it against the code before the tag (decision 6).
 - **A second code review** of what is left (section 7), now that a third of the code is gone.
 

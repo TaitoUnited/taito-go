@@ -72,6 +72,9 @@ type kubeContainerState struct {
 	Waiting *struct {
 		Reason string `json:"reason"`
 	} `json:"waiting"`
+	Terminated *struct {
+		ExitCode int `json:"exitCode"`
+	} `json:"terminated"`
 }
 
 type Operation struct {
@@ -319,6 +322,13 @@ func (pod kubePod) healthy() bool {
 
 	for _, container := range pod.Status.Containers {
 		if waiting := container.State.Waiting; waiting != nil && waiting.Reason != "" {
+			return false
+		}
+
+		// A container that failed stays terminated for a moment before
+		// it waits for its next start, while the phase of the pod is
+		// still Running.
+		if ended := container.State.Terminated; ended != nil && ended.ExitCode != 0 {
 			return false
 		}
 	}

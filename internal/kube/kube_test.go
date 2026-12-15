@@ -3,6 +3,7 @@ package kube
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -187,5 +188,33 @@ func TestStatusReportsFailedTablesAfterPrintingTheRest(t *testing.T) {
 
 	if strings.Contains(out.String(), "other 1/1") {
 		t.Errorf("pod marker did not filter rows:\n%s", out.String())
+	}
+}
+
+func TestHealthyPod(t *testing.T) {
+	state := func(text string) kubePod {
+		var pod kubePod
+
+		if err := json.Unmarshal(
+			[]byte(`{"status": {"phase": "Running", "containerStatuses": [{"state": `+text+`}]}}`),
+			&pod,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		return pod
+	}
+
+	for text, want := range map[string]bool{
+		`{"running": {}}`: true,
+		`{"waiting": {"reason": "CrashLoopBackOff"}}`: false,
+		// Between a crash and the wait for the next start.
+		`{"terminated": {"exitCode": 1}}`: false,
+		// A container that finished its work next to one that runs.
+		`{"terminated": {"exitCode": 0}}`: true,
+	} {
+		if got := state(text).healthy(); got != want {
+			t.Errorf("%s: healthy %v, want %v", text, got, want)
+		}
 	}
 }

@@ -371,7 +371,14 @@ func RemoveFiles(files []File) {
 		// A file that WriteFiles wrote is removed only while it is still
 		// that file: one that replaced it belongs to someone else.
 		if file.written != nil {
-			if now, err := os.Lstat(file.Path); err != nil || !os.SameFile(now, file.written) {
+			// A file system may give a new file the inode of the one that
+			// was removed, as ext4 does, so the size and the time of the
+			// last change must be those of the written file as well.
+			now, err := os.Lstat(file.Path)
+
+			if err != nil || !os.SameFile(now, file.written) ||
+				now.Size() != file.written.Size() ||
+				!now.ModTime().Equal(file.written.ModTime()) {
 				continue
 			}
 		}

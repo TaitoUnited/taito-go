@@ -52,6 +52,7 @@ func TestMigratedProject(t *testing.T) {
 	}
 
 	fixture, err := filepath.Abs(filepath.Join("testdata", "bash-gcp"))
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +101,7 @@ func TestMigratedProject(t *testing.T) {
 		checklist, err := os.ReadFile(
 			filepath.Join(box.directory, ".taito", "migration-checklist.md"),
 		)
+
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,6 +119,7 @@ func TestMigratedProject(t *testing.T) {
 
 	t.Run("the checklist is done by hand and the Bash configuration deleted", func(t *testing.T) {
 		data, err := os.ReadFile(target)
+
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,6 +154,7 @@ func TestMigratedProject(t *testing.T) {
 	t.Cleanup(func() {
 		out, err := box.run(box.binary, "env", "destroy:"+env, "--yes",
 			"--databases", "--database-users", "--secrets")
+
 		if err != nil {
 			t.Errorf("destroy %s: %v\n%s", env, err, tail(out, 60))
 		}
@@ -218,6 +222,7 @@ func TestMigratedProject(t *testing.T) {
 		out := box.taito("deploy:"+env, tag, "--yes")
 
 		match := regexp.MustCompile(`url = "(https://[^"]+)"`).FindStringSubmatch(out)
+
 		if match == nil {
 			t.Fatalf("deploy printed no url:\n%s", tail(out, 20))
 		}

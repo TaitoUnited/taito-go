@@ -2,9 +2,10 @@ version: "2"
 
 run:
   timeout: 5m
-  # Lint the integration tests too.
+  # Lint the integration and end-to-end tests too.
   build-tags:
     - integration
+    - e2e
 
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
@@ -90,7 +91,7 @@ linters:
       - path: internal/database/proxy\.go
         linters: [forbidigo]
       # The integration tests run docker and the built binary from outside.
-      - path: test/integration/
+      - path: test/(integration|e2e)/
         linters: [forbidigo]
 
 formatters:

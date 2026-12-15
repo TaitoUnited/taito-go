@@ -49,6 +49,7 @@ func newSandbox(t *testing.T) *sandbox {
 	t.Helper()
 
 	home, err := os.UserHomeDir()
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +62,7 @@ func newSandbox(t *testing.T) *sandbox {
 	}
 
 	root, err := filepath.Abs(filepath.Join("..", ".."))
+
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +102,7 @@ func newSandbox(t *testing.T) *sandbox {
 	account := strings.TrimSpace(
 		box.tool("gcloud", "config", "get-value", "auth/impersonate_service_account"),
 	)
+
 	if account != sandboxAccount {
 		t.Fatalf("the gcloud directory %s acts as %q, not as %s", gcloud, account, sandboxAccount)
 	}
@@ -111,6 +114,7 @@ func newSandbox(t *testing.T) *sandbox {
 // whether it succeeded.
 func (box *sandbox) run(name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+
 	defer cancel()
 
 	var out bytes.Buffer
@@ -144,6 +148,7 @@ func (box *sandbox) taito(args ...string) string {
 	box.t.Helper()
 
 	out, err := box.run(box.binary, args...)
+
 	if err != nil {
 		box.t.Fatalf("taito-go %s: %v\n%s", strings.Join(args, " "), err, tail(out, 60))
 	}
@@ -153,6 +158,7 @@ func (box *sandbox) taito(args ...string) string {
 
 func tail(text string, lines int) string {
 	all := strings.Split(strings.TrimRight(text, "\n"), "\n")
+
 	if len(all) > lines {
 		all = all[len(all)-lines:]
 	}
@@ -181,6 +187,7 @@ func fetch(t *testing.T, url string, want func(status) bool) status {
 
 	for deadline := time.Now().Add(3 * time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Second) {
 		response, err := http.Get(url) //nolint:gosec // the URL of the test service
+
 		if err != nil {
 			note = err.Error()
 			continue
@@ -232,6 +239,7 @@ func TestPullRequestEnvironment(t *testing.T) {
 	t.Cleanup(func() {
 		out, err := box.run(box.binary, "environment", "destroy", "--env", env, "--yes",
 			"--databases", "--database-users", "--secrets")
+
 		if err != nil {
 			t.Errorf("destroy %s: %v\n%s", env, err, tail(out, 60))
 		}
@@ -293,6 +301,7 @@ func TestPullRequestEnvironment(t *testing.T) {
 		}
 
 		match := regexp.MustCompile(`url = "(https://[^"]+)"`).FindStringSubmatch(out)
+
 		if match == nil {
 			t.Fatalf("apply printed no url:\n%s", tail(out, 20))
 		}
@@ -321,7 +330,7 @@ func TestPullRequestEnvironment(t *testing.T) {
 		}
 	})
 
-	t.Run("the image is built and pushed", func(t *testing.T) {
+	t.Run("the image is built and pushed", func(_ *testing.T) {
 		box.taito("image", "bake", "--image-tag", tag, "server")
 	})
 
@@ -372,6 +381,7 @@ func TestPullRequestEnvironment(t *testing.T) {
 		box.taito("db", "dump:"+env, dump)
 
 		data, err := os.ReadFile(dump)
+
 		if err != nil || !strings.Contains(string(data), "stored in the database") {
 			t.Fatalf("the dump lacks the row of the migration: %v", err)
 		}
@@ -413,6 +423,7 @@ func TestPullRequestEnvironment(t *testing.T) {
 
 	t.Run("logs follows the service until it is stopped", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+
 		defer cancel()
 
 		var out bytes.Buffer

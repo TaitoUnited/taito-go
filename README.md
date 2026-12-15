@@ -20,7 +20,7 @@ To build and preview the site, see [docs/README.md](docs/README.md).
 
 ## Status
 
-The Go version is a preview: most of it has been verified with Go tests, mocked tools and backends in local containers only. [REMAINING-WORK.md](REMAINING-WORK.md) lists what is left before it replaces Taito CLI (Bash), including the known product gaps.
+The Go version is a preview: most of it has been verified with Go tests, mocked tools and backends in local containers only.
 
 ## Development
 

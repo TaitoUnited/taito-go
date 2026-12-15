@@ -149,8 +149,7 @@ deployments:
 	// is that of the tool container, so taito names the host instead.
 	t.Run("a local port without the host network", func(t *testing.T) {
 		// On Linux the name of the host is the gateway of the Docker
-		// network, where a port published at 127.0.0.1 does not listen;
-		// see "Tools in a container or on the host" in REMAINING-WORK.md.
+		// network, where a port published at 127.0.0.1 does not listen.
 		if runtime.GOOS == "linux" {
 			t.Skip("a bridge network on Linux does not reach ports published at 127.0.0.1")
 		}

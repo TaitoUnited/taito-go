@@ -13,4 +13,5 @@ taitoflag_*
 *.backup
 *.tgz
 /bin/taito-go
+/work/
 coverage.out

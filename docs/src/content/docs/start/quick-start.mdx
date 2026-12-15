@@ -3,11 +3,17 @@ title: Quick start
 description: Create a small project with taito.yaml and run it on your computer in about ten minutes.
 ---
 
-import { Steps } from '@astrojs/starlight/components';
+import { Aside, Steps } from '@astrojs/starlight/components';
 
 Go from an empty directory to a running local environment. You describe a web
 server and a database in `taito.yaml`, start them with Docker Compose, open
 the site, connect to the database and run a project task.
+
+<Aside type="tip" title="Does your project use Taito CLI (Bash)?">
+  Skip this page. Install Taito Go, and convert the project with `taito-go
+  config migrate`, as [Migrate from the Bash version](/legacy/migrate/)
+  describes.
+</Aside>
 
 ## Before you start
 

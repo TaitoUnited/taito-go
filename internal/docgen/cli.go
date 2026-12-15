@@ -971,6 +971,7 @@ var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not 
 	"secret remove [TARGET ...]":              "Secrets of `secrets` in taito.yaml. Leave them out with `--all`.",
 	"secret export [TARGET ...]":              "Secrets of `secrets` in taito.yaml. Leave them out with `--all`.",
 	"database connect [-- CLIENT OPTION ...]": "Options that are passed on to the client, such as `-c 'SELECT 1'` for psql.",
+	"database dump [-- DUMP OPTION ...]":      "Options that are passed on to pg_dump or mysqldump, such as `--schema-only`.",
 	"database dump FILE":                      "The file to write the dump to. An existing file is replaced only when the dump succeeds.",
 	"database import FILE":                    "The SQL file to run.",
 	"database restore FILE":                   "The archive to restore, from `pg_dump --format=custom`.",

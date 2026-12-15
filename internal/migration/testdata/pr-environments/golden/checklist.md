@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to the Go version of Taito CLI: 7 of 7 items are open.
+What is left of the migration to the Go version of Taito CLI: 8 of 8 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Guide: https://taitounited.github.io/taito-go/legacy/migrate/
@@ -31,10 +31,20 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 - [ ] 5. Run the CI/CD workflow once and check it <!-- ci-workflow -->
   - `.github/workflows/pipeline.yaml:8` `taito_image: ghcr.io/taitounited/taito-cli:ci-gcp`
   - `.github/workflows/pipeline.yaml:16` `image: ghcr.io/taitounited/taito-cli:ci-gcp`
-  - Why: the migration replaces the image of the Bash version with the taito-tools image and renames the commands, but only a run shows that the workflow works. The taito-tools image has taito-go and the tools of its commands, and not Node.js, which the images of the Bash version had: a task that runs a package.json script needs npm where taito-go runs. An action of the project that starts the image with docker run is not edited
-  - Do: Run each command of the workflow with --plan on your computer, then push a branch and watch the run. If a step needs npm, run taito-go on the runner with the GitHub Action (uses: TaitoUnited/taito-go@v1.0.0) instead of in the image, or make the task run its commands without npm.
+  - Why: the migration replaces the image of the Bash version with the taito-tools image and renames the commands, but only a run shows that the workflow works. The taito-tools image has taito-go and the tools of its commands, and not Node.js, which the images of the Bash version had: a task that runs a package.json script needs npm where taito-go runs, and a task with secretFiles cannot mount them when taito-go runs in a container and uses the Docker engine of the runner. An action of the project that starts the image with docker run is not edited
+  - Do: Run each command of the workflow with --plan on your computer, then push a branch and watch the run. If a step needs npm or mounts secret files, run taito-go on the runner with the GitHub Action (uses: TaitoUnited/taito-go@v1.0.0) instead of in the image, or make the task run its commands without npm.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
-- [ ] 6. Set the input variable taito_branch of the Terraform module gcp <!-- terraform-input:gcp:taito_branch -->
+- [ ] 6. Check the environment that CI/CD passes from a variable <!-- ci-branch-environment -->
+  - `.github/workflows/pipeline.yaml:22` `taito "env-apply:${DEPLOY_ENV}"`
+  - `.github/workflows/pipeline.yaml:23` `taito "db-recreate:${DEPLOY_ENV}"`
+  - `.github/workflows/pipeline.yaml:25` `taito "db-deploy:${DEPLOY_ENV}"`
+  - `.github/workflows/pipeline.yaml:26` `taito "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"`
+  - `.github/workflows/pipeline.yaml:28` `run: taito "test:server:${DEPLOY_ENV}"`
+  - `.github/workflows/pipeline.yaml:30` `run: taito deployment-verify:${DEPLOY_ENV}`
+  - Why: the Bash version took the name of a Git branch for an environment, and read master and main as prod. The Go version takes only the environments of taito.yaml: with master it fails with 'environment master is not defined', so a production deployment from the master branch would stop
+  - Do: Where the variable holds a branch name, map it to the environment before the command, such as with 'case "${BRANCH}" in master|main) DEPLOY_ENV=prod ;; *) DEPLOY_ENV=${BRANCH} ;; esac', and check the result with 'taito-go config explain --env "${DEPLOY_ENV}"'.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
+- [ ] 7. Set the input variable taito_branch of the Terraform module gcp <!-- terraform-input:gcp:taito_branch -->
   - `scripts/terraform/gcp/main.tf:10` `variable "taito_branch" { type = string }`
   - Why: the Bash version passed it to the module while a command ran, and the Go version does not: it was the Git branch of the environment, which the Bash version worked out from the name of the environment
   - Do: Add it under deployments.terraform.gcp.variables in taito.yaml, with another value under each environment that needs one. The item goes when every environment with the module sets it; mark it as done if you give the variable a default in the module instead.
@@ -42,7 +52,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 
 ## Delete after verifying
 
-- [ ] 7. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
+- [ ] 8. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
   - Why: nothing reads it after the migration, but 'taito-go config migrate --check' compares the project with it, so it stays until the check passes
   - Do: git rm -r scripts/taito scripts/terraform/gcp-deploy/templates/backend.tfvars scripts/terraform/gcp/templates/backend.tfvars taito-config.sh
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#delete-the-configuration-of-the-bash-version

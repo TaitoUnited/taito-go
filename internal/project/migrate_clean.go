@@ -568,6 +568,51 @@ var otherCI = []string{
 // file of a CI/CD system.
 var bashWord = regexp.MustCompile(`taitounited/taito-cli|(?:^|[\s"'\[,])taito(?:[\s"',\]]|$)`)
 
+// variableEnvironment matches a taito command whose environment comes
+// from a variable, as in deployment-deploy:${DEPLOY_ENV}.
+var variableEnvironment = regexp.MustCompile(`\btaito(?:-go)?\b[^#]*:\$\{?[A-Za-z_]`)
+
+// checkBranchEnvironments puts on the checklist the CI/CD commands that
+// take their environment from a variable. The Bash version read the name
+// of a branch as its environment, master and main as prod, and the Go
+// version takes only the names of taito.yaml.
+func (m *migrator) checkBranchEnvironments() {
+	var uses []Use
+
+	for _, file := range slices.Concat(m.usage.paths(kindWorkflow), otherCI) {
+		scanned := m.usage.files[file]
+
+		if scanned == nil {
+			continue
+		}
+
+		for index, line := range scanned.lines {
+			if variableEnvironment.MatchString(line) {
+				uses = append(uses, Use{File: file, Line: index + 1, Text: strings.TrimSpace(line)})
+			}
+		}
+	}
+
+	if len(uses) == 0 {
+		return
+	}
+
+	m.checklist.add(ChecklistItem{
+		ID:    "ci-branch-environment",
+		Kind:  ItemDecide,
+		Title: "Check the environment that CI/CD passes from a variable",
+		Uses:  uses,
+		Why: "the Bash version took the name of a Git branch for an environment, and read master " +
+			"and main as prod. The Go version takes only the environments of taito.yaml: with " +
+			"master it fails with 'environment master is not defined', so a production deployment " +
+			"from the master branch would stop",
+		Do: "Where the variable holds a branch name, map it to the environment before the command, " +
+			"such as with 'case \"${BRANCH}\" in master|main) DEPLOY_ENV=prod ;; *) DEPLOY_ENV=${BRANCH} ;; esac', " +
+			"and check the result with '" + cliname.Command + " config explain --env \"${DEPLOY_ENV}\"'.",
+		Guide: guideCI,
+	})
+}
+
 // checkCI puts the CI/CD of the project on the checklist: the workflows
 // of GitHub Actions that the migration edited, which only a run can
 // check, and the files of other systems, which it does not edit.
@@ -601,15 +646,20 @@ func (m *migrator) checkCI() {
 				"renames the commands, but only a run shows that the workflow works. The taito-tools " +
 				"image has " + cliname.Command + " and the tools of its commands, and not Node.js, " +
 				"which the images of the Bash version had: a task that runs a package.json script " +
-				"needs npm where " + cliname.Command + " runs. An action of the project that starts " +
-				"the image with docker run is not edited",
+				"needs npm where " + cliname.Command + " runs, and a task with secretFiles cannot " +
+				"mount them when " + cliname.Command + " runs in a container and uses the Docker engine " +
+				"of the runner. An action of the project that starts the image with docker run is not " +
+				"edited",
 			Do: "Run each command of the workflow with --plan on your computer, then push a branch " +
-				"and watch the run. If a step needs npm, run " + cliname.Command + " on the runner " +
+				"and watch the run. If a step needs npm or mounts secret files, run " + cliname.Command +
+				" on the runner " +
 				"with the GitHub Action (uses: TaitoUnited/taito-go@v" + m.toolsVersion +
 				") instead of in the image, or make the task run its commands without npm.",
 			Guide: guideCI,
 		})
 	}
+
+	m.checkBranchEnvironments()
 
 	for _, file := range otherCI {
 		scanned := m.usage.files[file]

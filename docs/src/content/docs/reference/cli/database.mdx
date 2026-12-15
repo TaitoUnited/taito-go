@@ -111,12 +111,12 @@ taito-go database status --env dev database
 Write a database to an SQL file.
 
 ```sh
-taito-go database dump TARGET FILE
+taito-go database dump TARGET FILE [-- DUMP OPTION ...]
 ```
 
-Dump writes the contents of a database as SQL to `FILE`, with `pg_dump` for PostgreSQL and `mysqldump` for MySQL. An existing `FILE` is replaced only when the dump succeeds. Load the dump with `taito-go database import`.
+Dump writes the contents of a database as SQL to `FILE`, with `pg_dump` for PostgreSQL and `mysqldump` for MySQL. An existing `FILE` is replaced only when the dump succeeds. Load the dump with `taito-go database import`. The options after -- go to `pg_dump` or `mysqldump` as they are.
 
-Short form: `taito-go db dump[:DATABASE][:ENV] FILE`. See [Short forms](/reference/cli/short-forms/).
+Short form: `taito-go db dump[:DATABASE][:ENV] FILE [-- DUMP OPTION ...]`. See [Short forms](/reference/cli/short-forms/).
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -128,12 +128,15 @@ Runs the hooks of plugins that name `database dump`; see [Add a hook](/extend/pl
 | --- | --- | --- |
 | `TARGET` | yes | A database of `databases` in taito.yaml. |
 | `FILE` | yes | The file to write the dump to. An existing file is replaced only when the dump succeeds. |
+| `[-- DUMP OPTION ...]` | no | Options that are passed on to pg\_dump or mysqldump, such as `--schema-only`. |
 
 **Examples**
 
 ```sh
 # Write the dev database as SQL to dev.sql
 taito-go database dump --env dev database dev.sql
+# Only the schema, with an option of pg_dump
+taito-go database dump --env dev database schema.sql -- --schema-only
 ```
 
 ## taito-go database import

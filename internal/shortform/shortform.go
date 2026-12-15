@@ -272,7 +272,7 @@ var Forms = []Form{
 	database("proxy", "proxy", "[PORT]"),
 	database("status", "status", ""),
 	database("kill", "kill", ""),
-	database("dump", "dump", "FILE"),
+	database("dump", "dump", "FILE [-- DUMP OPTION ...]"),
 	database("import", "import", "FILE"),
 	database("restore", "restore", "FILE"),
 	database("create", "create", ""),

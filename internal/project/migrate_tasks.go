@@ -293,12 +293,12 @@ func (m *migrator) installScript() string {
 
 	switch {
 	case dev && ci:
-		return `npm install && if [ "${CI:-}" = true ] || [ "${taito_mode:-}" = ci ]; ` +
+		return `npm install && if [ "${CI:-}" = true ]; ` +
 			`then npm run install-ci; else npm run install-dev; fi`
 	case dev:
 		return "npm install && npm run install-dev"
 	case ci:
-		return `npm install && if [ "${CI:-}" = true ] || [ "${taito_mode:-}" = ci ]; ` +
+		return `npm install && if [ "${CI:-}" = true ]; ` +
 			`then npm run install-ci; fi`
 	}
 

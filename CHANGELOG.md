@@ -4,6 +4,16 @@ The notable changes of each release of Taito CLI, the Go version. `taito-go vers
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+- `taito-go database dump TARGET FILE -- OPTION ...` passes the options after `--` to `pg_dump` or `mysqldump`.
+- `taito-go db` and `taito-go env`, alone or with `--help`, show the actions of `database` and `environment`.
+- `taito-go start -b` runs in the background, as in the Bash version; `--detach` is the option of the Go version.
+- `taito-go config migrate --force` without `--write` prints the `taito.yaml` that it would write over the one that exists.
+- `config migrate` puts the CI/CD commands that take their environment from a variable on the checklist: the Bash version read the branches `master` and `main` as `prod`, and the Go version does not.
+- `config migrate` from a build that is no release writes the version of the newest release to CI workflows, and the `install` task that it writes reads `CI` only, not `taito_mode`.
+- `config validate` no longer warns about a task that `databases.NAME.migrate` names, such as `db-deploy`: the short form runs it.
+
 ## 1.0.0-preview.1
 
 The first preview release of the Go version, a rewrite of Taito CLI (Bash). It does not run the commands, plugins or `taito-config.sh` of the Bash version: `taito-go config migrate` converts a project once, and the project then runs on the Go version only; see [Migrate from the Bash version](https://taitounited.github.io/taito-go/legacy/migrate/).

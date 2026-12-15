@@ -446,6 +446,11 @@ tasks:
 Run a task as `taito-go NAME`, `taito-go NAME:TARGET:ENV` or
 `taito-go task run NAME`. `taito-go task list` lists them.
 
+A script whose name ends in the name of an environment, such as
+`release:prod`, is the task `release-prod`: run it as `taito-go release-prod`.
+`taito-go release:prod` reads `prod` as the environment, and names both
+readings when the project also has a task `release`.
+
 - **"Write a task for the package.json script NAME"**: the name of the script
   is not a valid task name. Add a task with a name of lowercase letters,
   digits and dashes that runs it.
@@ -939,6 +944,20 @@ did that the new one does not:
         - run: taito-go deployment-deploy:dev "${GITHUB_SHA}"
   ```
 
+- **Branch names as environments.** The Bash version took the name of a Git
+  branch for an environment and read `master` and `main` as `prod`. The Go
+  version takes only the environments of `taito.yaml`, so a job that passes
+  the branch, as in `deployment-deploy:${DEPLOY_ENV}`, fails on `master` with
+  `environment master is not defined`. The item **"Check the environment that
+  CI/CD passes from a variable"** lists those lines. Map the branch first:
+
+  ```sh
+  case "${GITHUB_REF_NAME}" in
+    master | main) DEPLOY_ENV=prod ;;
+    *) DEPLOY_ENV=${GITHUB_REF_NAME} ;;
+  esac
+  ```
+
 - **Signing in.** The Bash version signed in to the cloud and fetched the
   cluster credentials in its own steps (`taito auth`, `ci-prepare`). Use the
   action of the provider, such as `google-github-actions/auth` and
@@ -1025,6 +1044,11 @@ taito-go env apply:pr-123 --plan
 taito-go status:dev
 taito-go db connect:dev
 ```
+
+`status`, `logs`, `shell` and `exec` of a remote environment fail with
+`no kubernetes or cloudRun section` until the checklist item of
+[Containers of remote environments](#containers-of-remote-environments) is
+done.
 
 ## 7. Finish the migration
 
@@ -1369,49 +1393,50 @@ runs in `local`.
 
 ### Containers
 
-| Bash version                              | Go version, short form                     | Long command                                                          |
-| ----------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| `taito start`                             | `taito-go start`                           | `taito-go compose start`                                              |
-| `taito stop`                              | `taito-go stop`                            | `taito-go compose stop`                                               |
-| `taito down`                              | `taito-go down`                            | `taito-go compose down`                                               |
-| `taito down:ENV`                          | `taito-go down:ENV`                        | `taito-go environment down --env ENV`                                 |
-| `taito restart[:TARGET][:ENV]`            | `taito-go restart[:TARGET][:ENV]`          | `taito-go compose restart`, `kubernetes restart`, `cloud-run restart` |
-| `taito status[:ENV]`                      | `taito-go status[:ENV]`                    | `taito-go compose status`, `kubernetes status`, `cloud-run status`    |
-| `taito logs:TARGET[:ENV]`                 | `taito-go logs:TARGET[:ENV]`               | `taito-go compose logs`, `kubernetes logs`, `cloud-run logs`          |
-| `taito shell:TARGET[:ENV]`                | `taito-go shell:TARGET[:ENV]`              | `taito-go compose shell`, `kubernetes shell`, `cloud-run shell`       |
-| `taito exec:TARGET[:ENV] COMMAND`         | `taito-go exec:TARGET[:ENV] COMMAND`       | `taito-go compose exec`, `kubernetes exec`                            |
-| `taito kill:TARGET[:ENV]`                 | `taito-go kill:TARGET:ENV`                 | `taito-go kubernetes restart`                                         |
-| `taito copy to:TARGET[:ENV] SRC DEST`     | `taito-go copy to:TARGET[:ENV] SRC DEST`   | `taito-go compose copy-to`, `kubernetes copy-to`                      |
-| `taito copy from:TARGET[:ENV] SRC DEST`   | `taito-go copy from:TARGET[:ENV] SRC DEST` | `taito-go compose copy-from`, `kubernetes copy-from`                  |
-| `taito forward:TARGET:ENV LOCAL [REMOTE]` | `taito-go forward:TARGET:ENV LOCAL:REMOTE` | `taito-go kubernetes forward`                                         |
-| `taito show:TARGET:ENV`                   | `taito-go show:TARGET:ENV`                 | `taito-go kubernetes show`                                            |
-| `taito edit:TARGET:ENV`                   | `taito-go edit:TARGET:ENV`                 | `taito-go kubernetes edit`                                            |
-| `taito scale:TARGET:ENV REPLICAS`         | `taito-go scale:TARGET:ENV REPLICAS`       | `taito-go kubernetes scale`                                           |
+| Bash version                              | Go version, short form                       | Long command                                                          |
+| ----------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
+| `taito start`                             | `taito-go start`                             | `taito-go compose start`                                              |
+| `taito start -b`                          | `taito-go start --detach` (`-b` still works) | `taito-go compose start --detach`                                     |
+| `taito stop`                              | `taito-go stop`                              | `taito-go compose stop`                                               |
+| `taito down`                              | `taito-go down`                              | `taito-go compose down`                                               |
+| `taito down:ENV`                          | `taito-go down:ENV`                          | `taito-go environment down --env ENV`                                 |
+| `taito restart[:TARGET][:ENV]`            | `taito-go restart[:TARGET][:ENV]`            | `taito-go compose restart`, `kubernetes restart`, `cloud-run restart` |
+| `taito status[:ENV]`                      | `taito-go status[:ENV]`                      | `taito-go compose status`, `kubernetes status`, `cloud-run status`    |
+| `taito logs:TARGET[:ENV]`                 | `taito-go logs:TARGET[:ENV]`                 | `taito-go compose logs`, `kubernetes logs`, `cloud-run logs`          |
+| `taito shell:TARGET[:ENV]`                | `taito-go shell:TARGET[:ENV]`                | `taito-go compose shell`, `kubernetes shell`, `cloud-run shell`       |
+| `taito exec:TARGET[:ENV] COMMAND`         | `taito-go exec:TARGET[:ENV] COMMAND`         | `taito-go compose exec`, `kubernetes exec`                            |
+| `taito kill:TARGET[:ENV]`                 | `taito-go kill:TARGET:ENV`                   | `taito-go kubernetes restart`                                         |
+| `taito copy to:TARGET[:ENV] SRC DEST`     | `taito-go copy to:TARGET[:ENV] SRC DEST`     | `taito-go compose copy-to`, `kubernetes copy-to`                      |
+| `taito copy from:TARGET[:ENV] SRC DEST`   | `taito-go copy from:TARGET[:ENV] SRC DEST`   | `taito-go compose copy-from`, `kubernetes copy-from`                  |
+| `taito forward:TARGET:ENV LOCAL [REMOTE]` | `taito-go forward:TARGET:ENV LOCAL:REMOTE`   | `taito-go kubernetes forward`                                         |
+| `taito show:TARGET:ENV`                   | `taito-go show:TARGET:ENV`                   | `taito-go kubernetes show`                                            |
+| `taito edit:TARGET:ENV`                   | `taito-go edit:TARGET:ENV`                   | `taito-go kubernetes edit`                                            |
+| `taito scale:TARGET:ENV REPLICAS`         | `taito-go scale:TARGET:ENV REPLICAS`         | `taito-go kubernetes scale`                                           |
 
 ### Databases
 
 Without a target, a database command uses the only database of the project,
 or the one named `database`.
 
-| Bash version                           | Go version, short form                    | Long command                                      |
-| -------------------------------------- | ----------------------------------------- | ------------------------------------------------- |
-| `taito db connect[:TARGET][:ENV]`      | `taito-go db connect[:TARGET][:ENV]`      | `taito-go database connect --env ENV TARGET`      |
-| `taito db proxy[:TARGET][:ENV] [PORT]` | `taito-go db proxy[:TARGET][:ENV] [PORT]` | `taito-go database proxy --env ENV TARGET [PORT]` |
-| `taito db status[:TARGET][:ENV]`       | `taito-go db status[:TARGET][:ENV]`       | `taito-go database status`                        |
-| `taito db kill[:TARGET][:ENV]`         | `taito-go db kill[:TARGET][:ENV]`         | `taito-go database kill`                          |
-| `taito db dump[:TARGET][:ENV] FILE`    | `taito-go db dump[:TARGET][:ENV] FILE`    | `taito-go database dump`                          |
-| `taito db import[:TARGET][:ENV] FILE`  | `taito-go db import[:TARGET][:ENV] FILE`  | `taito-go database import`                        |
-| `taito db restore[:TARGET][:ENV] FILE` | `taito-go db restore[:TARGET][:ENV] FILE` | `taito-go database restore`                       |
-| `taito db create[:TARGET][:ENV]`       | `taito-go db create[:TARGET][:ENV]`       | `taito-go database create`                        |
-| `taito db drop[:TARGET][:ENV]`         | `taito-go db drop[:TARGET][:ENV]`         | `taito-go database drop`                          |
-| `taito db recreate[:TARGET][:ENV]`     | `taito-go db recreate[:TARGET][:ENV]`     | `taito-go database recreate`                      |
-| None                                   | `taito-go db users[:TARGET][:ENV]`        | `taito-go database users`                         |
-| `taito db add[:TARGET] NAME`           | `taito-go db add[:TARGET] NAME`           | `taito-go database migrate add`                   |
-| `taito db deploy[:TARGET][:ENV]`       | `taito-go db deploy[:TARGET][:ENV]`       | `taito-go database migrate deploy`                |
-| `taito db revert[:TARGET][:ENV]`       | `taito-go db revert[:TARGET][:ENV]`       | `taito-go database migrate revert`                |
-| `taito db rebase[:TARGET][:ENV]`       | `taito-go db rebase[:TARGET][:ENV]`       | `taito-go database migrate rebase`                |
-| `taito db log[:TARGET][:ENV]`          | `taito-go db log[:TARGET][:ENV]`          | `taito-go database migrate log`                   |
-| `taito db details`, `db copy between`  | None                                      | Dump from one environment and import to another   |
+| Bash version                           | Go version, short form                                 | Long command                                                         |
+| -------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `taito db connect[:TARGET][:ENV]`      | `taito-go db connect[:TARGET][:ENV]`                   | `taito-go database connect --env ENV TARGET`                         |
+| `taito db proxy[:TARGET][:ENV] [PORT]` | `taito-go db proxy[:TARGET][:ENV] [PORT]`              | `taito-go database proxy --env ENV TARGET [PORT]`                    |
+| `taito db status[:TARGET][:ENV]`       | `taito-go db status[:TARGET][:ENV]`                    | `taito-go database status`                                           |
+| `taito db kill[:TARGET][:ENV]`         | `taito-go db kill[:TARGET][:ENV]`                      | `taito-go database kill`                                             |
+| `taito db dump[:TARGET][:ENV] FILE`    | `taito-go db dump[:TARGET][:ENV] FILE [-- OPTION ...]` | `taito-go database dump`; the options go to `pg_dump` or `mysqldump` |
+| `taito db import[:TARGET][:ENV] FILE`  | `taito-go db import[:TARGET][:ENV] FILE`               | `taito-go database import`                                           |
+| `taito db restore[:TARGET][:ENV] FILE` | `taito-go db restore[:TARGET][:ENV] FILE`              | `taito-go database restore`                                          |
+| `taito db create[:TARGET][:ENV]`       | `taito-go db create[:TARGET][:ENV]`                    | `taito-go database create`                                           |
+| `taito db drop[:TARGET][:ENV]`         | `taito-go db drop[:TARGET][:ENV]`                      | `taito-go database drop`                                             |
+| `taito db recreate[:TARGET][:ENV]`     | `taito-go db recreate[:TARGET][:ENV]`                  | `taito-go database recreate`                                         |
+| None                                   | `taito-go db users[:TARGET][:ENV]`                     | `taito-go database users`                                            |
+| `taito db add[:TARGET] NAME`           | `taito-go db add[:TARGET] NAME`                        | `taito-go database migrate add`                                      |
+| `taito db deploy[:TARGET][:ENV]`       | `taito-go db deploy[:TARGET][:ENV]`                    | `taito-go database migrate deploy`                                   |
+| `taito db revert[:TARGET][:ENV]`       | `taito-go db revert[:TARGET][:ENV]`                    | `taito-go database migrate revert`                                   |
+| `taito db rebase[:TARGET][:ENV]`       | `taito-go db rebase[:TARGET][:ENV]`                    | `taito-go database migrate rebase`                                   |
+| `taito db log[:TARGET][:ENV]`          | `taito-go db log[:TARGET][:ENV]`                       | `taito-go database migrate log`                                      |
+| `taito db details`, `db copy between`  | None                                                   | Dump from one environment and import to another                      |
 
 A command written with dashes, as CI workflows write it, works too:
 `taito-go db-deploy:dev`.

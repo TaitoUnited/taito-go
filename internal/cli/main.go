@@ -256,6 +256,19 @@ func run(ctx context.Context, app *App, args []string) error {
 		return root.ExecuteContext(ctx)
 	}
 
+	// db and env alone are the first words of short forms: they show the
+	// actions of the group that the forms expand to.
+	if words := withoutGlobals(root, native); len(words) > 0 && len(words) <= 2 {
+		long := map[string]string{"db": "database", "env": "environment"}[words[0]]
+		asked := len(words) == 1 || words[1] == "--help" || words[1] == "-h"
+
+		if long != "" && asked {
+			root.SetArgs([]string{long, "--help"})
+
+			return root.ExecuteContext(ctx)
+		}
+	}
+
 	return app.unknownCommand(root, native)
 }
 

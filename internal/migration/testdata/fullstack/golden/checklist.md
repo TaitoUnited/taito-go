@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to the Go version of Taito CLI: 16 of 16 items are open.
+What is left of the migration to the Go version of Taito CLI: 17 of 17 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Guide: https://taitounited.github.io/taito-go/legacy/migrate/
@@ -80,10 +80,15 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Why: documentation is prose, which the migration does not rewrite
   - Do: Replace taito with taito-go and check each command against the mapping table of the guide. Most short forms, such as start, logs:server:dev and db connect:dev, stay as they are.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#documentation
+- [ ] 16. Check the environment that CI/CD passes from a variable <!-- ci-branch-environment -->
+  - `cloudbuild.yaml:4` `args: ["taito", "ci-run:$BRANCH_NAME", "$COMMIT_SHA"]`
+  - Why: the Bash version took the name of a Git branch for an environment, and read master and main as prod. The Go version takes only the environments of taito.yaml: with master it fails with 'environment master is not defined', so a production deployment from the master branch would stop
+  - Do: Where the variable holds a branch name, map it to the environment before the command, such as with 'case "${BRANCH}" in master|main) DEPLOY_ENV=prod ;; *) DEPLOY_ENV=${BRANCH} ;; esac', and check the result with 'taito-go config explain --env "${DEPLOY_ENV}"'.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
 
 ## Delete after verifying
 
-- [ ] 16. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
+- [ ] 17. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
   - Why: nothing reads it after the migration, but 'taito-go config migrate --check' compares the project with it, so it stays until the check passes
   - Do: git rm -r scripts/taito taito-config.sh
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#delete-the-configuration-of-the-bash-version

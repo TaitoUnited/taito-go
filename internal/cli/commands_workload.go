@@ -47,6 +47,10 @@ func (app *App) composeCommand() *cobra.Command {
 	}
 	projectFlags := func(flags *pflag.FlagSet, request *compose.Request, options *composeOptions) {
 		flags.BoolVar(&request.Detach, "detach", false, "run containers in the background")
+		// start -b of the Bash version, which scripts and habits still have.
+		flags.BoolVarP(&request.Detach, "background", "b", false,
+			"the --detach of the Bash version")
+		_ = flags.MarkHidden("background")
 		flags.BoolVar(&request.Clean, "clean", false,
 			"recreate containers, images and anonymous volumes")
 		flags.BoolVar(&options.prod, "prod", false,

@@ -120,14 +120,16 @@ func (app *App) databaseCommand() *cobra.Command {
 		described(
 			"Dump writes the contents of a database as SQL to FILE, with pg_dump for PostgreSQL and mysqldump\n"+
 				"for MySQL. An existing FILE is replaced only when the dump succeeds. Load the dump with\n"+
-				"'"+rootName+" database import'.",
+				"'"+rootName+" database import'. The options after -- go to pg_dump or mysqldump as they are.",
 			action(
-				"dump TARGET FILE",
+				"dump TARGET FILE [-- DUMP OPTION ...]",
 				"Write a database to an SQL file",
-				cobra.ExactArgs(2),
+				databaseDumpArgs,
 				examples(
 					"# Write the dev database as SQL to dev.sql",
 					rootName+" database dump --env dev database dev.sql",
+					"# Only the schema, with an option of pg_dump",
+					rootName+" database dump --env dev database schema.sql -- --schema-only",
 				),
 			),
 		),
@@ -264,6 +266,14 @@ func databaseConnectArgs(cmd *cobra.Command, args []string) error {
 	args, _, _ = splitAtDash(cmd, args)
 
 	return cobra.ExactArgs(1)(cmd, args)
+}
+
+// databaseDumpArgs accepts the target and the file of dump, and options
+// of the dump program after --.
+func databaseDumpArgs(cmd *cobra.Command, args []string) error {
+	args, _, _ = splitAtDash(cmd, args)
+
+	return cobra.ExactArgs(2)(cmd, args)
 }
 
 // databaseOptions are the options of the database commands.

@@ -8,11 +8,13 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 
+	taitogo "github.com/TaitoUnited/taito-go"
 	"github.com/TaitoUnited/taito-go/internal/fsutil"
 	"github.com/TaitoUnited/taito-go/internal/migration"
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -21,15 +23,25 @@ import (
 )
 
 // toolsImageVersion is the version of the taito-tools image that a
-// migration writes to CI workflows: that of this release, or of the first
-// release for a build that is not one.
+// migration writes to CI workflows: that of this release, or for a build
+// that is not one, of the newest release in the release notes, so that the
+// image exists.
 func toolsImageVersion() string {
 	if releaseVersionPattern.MatchString(runtimeVersion) {
 		return runtimeVersion
 	}
 
+	// The newest release that the embedded release notes name.
+	if match := changelogVersion.FindSubmatch(taitogo.Changelog); match != nil {
+		return string(match[1])
+	}
+
 	return "1.0.0"
 }
+
+// changelogVersion matches the heading of the first release in
+// CHANGELOG.md.
+var changelogVersion = regexp.MustCompile(`(?m)^## (\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\s*$`)
 
 // knownCommand tells whether the words name a command of the long form,
 // such as database import.
@@ -309,7 +321,9 @@ func (app *App) migrateProject(
 
 	switch {
 	case !options.write:
-		if !exists {
+		// With --force the preview is of what --write --force would
+		// write over the file that exists.
+		if !result.kept {
 			_, err = app.Stdout.Write(migrated.YAML)
 		}
 	case migrated.Problem != nil || lost:
@@ -676,7 +690,8 @@ func cleanMigrationReport(result migrationResult, tree, verbose bool) []ui.Block
 		header.Add(project.ConfigName, result.target+
 			" kept as it is; --force writes it again and discards your changes to it")
 	case result.kept:
-		header.Add(project.ConfigName, result.target+" exists; this run changes nothing")
+		header.Add(project.ConfigName, result.target+
+			" exists; this run changes nothing, and --force prints what the migration would write")
 	case !result.options.write:
 		header.Add(project.ConfigName, "not written: printed to stdout; pass --write to write it")
 	case migrated.Problem != nil:

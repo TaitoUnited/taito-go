@@ -70,7 +70,7 @@ tasks:
     command:
       - sh
       - -c
-      - npm install && if [ "${CI:-}" = true ] || [ "${taito_mode:-}" = ci ]; then npm run install-ci; else npm run install-dev; fi
+      - npm install && if [ "${CI:-}" = true ]; then npm run install-ci; else npm run install-dev; fi
     description: Installs the libraries of the project on this computer
   lint:
     command:

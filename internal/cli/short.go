@@ -1397,6 +1397,17 @@ func shortFormWarnings(root *cobra.Command, file project.File) []string {
 			continue
 		}
 
+		// A task that the database names under migrate is what the form
+		// runs: db deploy runs database migrate deploy, which runs it.
+		if slices.ContainsFunc(
+			slices.Collect(maps.Values(base.Databases)),
+			func(db project.Database) bool {
+				return slices.Contains(slices.Collect(maps.Values(db.Migrate)), task)
+			},
+		) && strings.HasPrefix(form.Runs[0].Command, "database migrate ") {
+			continue
+		}
+
 		warnings = append(warnings, fmt.Sprintf(
 			"task %s has the name of the short form %s, which wins: %s %s runs %s %s; "+
 				"run the task with %s task run %s",

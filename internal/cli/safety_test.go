@@ -105,7 +105,9 @@ func TestDatabaseArgumentsAfterTheSeparatorDoNotPanic(t *testing.T) {
 	} {
 		out := invoke(t, config, args...)
 
-		if out.err == nil || !strings.Contains(out.err.Error(), "before --") {
+		// dump takes its target and file before --, and options after it.
+		if out.err == nil || !strings.Contains(out.err.Error(), "before --") &&
+			!strings.Contains(out.err.Error(), "expected database dump TARGET FILE") {
 			t.Errorf("%v: err = %v", args, out.err)
 		}
 	}

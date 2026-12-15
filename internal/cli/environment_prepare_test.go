@@ -409,3 +409,53 @@ func TestDatabaseUsersDrop(t *testing.T) {
 		t.Error("dropped the users of a database without managed users")
 	}
 }
+
+// A project whose deployments only deploy has no apply workflow; apply
+// then prepares the secrets and the databases, and fails only when there
+// is nothing to do at all.
+func TestEnvironmentApplyWithoutAWorkflow(t *testing.T) {
+	directory := prepareProject(t)
+	config := strings.Replace(
+		prepareConfig,
+		"lifecycle: {apply: apply, down: down, destroy: down}",
+		"lifecycle: {down: down}",
+		1,
+	)
+	writeFile(t, filepath.Join(directory, "taito.yaml"), config)
+
+	out := runIn(
+		t, directory, "", databaseServer("reports"), "environment", "apply", "--env", "dev",
+	)
+	lines := strings.Join(out.runner.Lines(), "\n")
+
+	if out.err != nil || !strings.Contains(lines, `CREATE DATABASE "shop_dev"`) ||
+		strings.Contains(lines, "./release") {
+		t.Fatalf("apply without a workflow: %v\n%s\n%s", out.err, out.stderr, lines)
+	}
+
+	if _, err := os.Stat(filepath.Join(directory, "secrets", "dev", "manager")); err != nil {
+		t.Errorf("the secrets were not generated: %v", err)
+	}
+
+	out = runIn(t, directory, "", nil, "environment", "apply", "--env", "dev", "--plan")
+
+	if out.err != nil ||
+		!strings.Contains(out.stdout, "No workflow: deployments.lifecycle.apply is not set") {
+		t.Errorf("plan: %v\n%s", out.err, out.stdout)
+	}
+
+	out = runIn(t, directory, "", nil, "environment", "apply", "--env", "dev",
+		"--skip-secrets", "--skip-databases")
+
+	if out.err == nil || !strings.Contains(out.err.Error(), "has nothing to apply in dev") ||
+		len(out.runner.Calls) != 0 {
+		t.Errorf("nothing to apply: %v", out.err)
+	}
+
+	out = runIn(t, directory, "", nil, "environment", "destroy", "--env", "dev", "--yes")
+
+	if out.err == nil ||
+		!strings.Contains(out.err.Error(), "configure deployments.lifecycle.destroy") {
+		t.Errorf("destroy without a workflow: %v", out.err)
+	}
+}

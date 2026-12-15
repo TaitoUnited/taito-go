@@ -1,0 +1,27 @@
+# The Compose file that the docker-compose plugin of the Bash version runs
+# in local.
+services:
+  e2e-bash-server:
+    container_name: e2e-bash-server
+    build:
+      context: ./server
+    ports:
+      - '127.0.0.1:9999:8080'
+    environment:
+      APP_ENV: ${taito_env}
+      GREETING: ${greeting}
+      DATABASE_SOCKET: e2e-bash-database
+      DATABASE_NAME: ${db_database_name}
+      DATABASE_USER: ${db_database_app_username}
+      DATABASE_PASSWORD: ${taito_default_password}
+      SESSION_SECRET: ${taito_default_password}
+
+  e2e-bash-database:
+    container_name: e2e-bash-database
+    image: postgres:17
+    ports:
+      - '127.0.0.1:${db_database_external_port}:5432'
+    environment:
+      POSTGRES_DB: ${db_database_name}
+      POSTGRES_USER: ${db_database_app_username}
+      POSTGRES_PASSWORD: ${taito_default_password}

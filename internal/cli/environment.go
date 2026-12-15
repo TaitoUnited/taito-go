@@ -123,7 +123,10 @@ func (app *App) environmentCommand() *cobra.Command {
 
 				workflow := config.Deployments.Lifecycle[name]
 
-				if workflow == "" {
+				// Apply without a workflow still generates the secrets and
+				// creates the databases; runWorkflow fails when it has
+				// neither to do.
+				if workflow == "" && name != "apply" {
 					return fmt.Errorf("configure deployments.lifecycle.%s in %s", name, config.Path)
 				}
 
@@ -141,7 +144,8 @@ func (app *App) environmentCommand() *cobra.Command {
 			"apply",
 			"Create or update an environment",
 			"Apply runs the workflow that deployments.lifecycle.apply names, usually Terraform modules and Helm\n"+
-				"releases that create or update the infrastructure and deployments of the environment.",
+				"releases that create or update the infrastructure and deployments of the environment. Without\n"+
+				"that workflow it only prepares the secrets and the databases.",
 			false,
 			examples(
 				rootName+" environment apply --env dev",
@@ -285,19 +289,28 @@ func (app *App) runWorkflow(
 
 	variables := ops.ComposeEnvironment(config)
 
-	plan, err := ops.WorkflowWith(
-		config,
-		name,
-		ops.WorkflowOptions{
-			DryRun:   options.dryRun,
-			ImageTag: options.imageTag,
-			Compose:  variables,
-			Approve:  options.yes,
-		},
+	var (
+		plan ops.WorkflowPlan
+		err  error
 	)
 
-	if err != nil {
-		return err
+	// Only environment apply comes without a workflow: it then does what
+	// it does before one.
+	if name != "" {
+		plan, err = ops.WorkflowWith(
+			config,
+			name,
+			ops.WorkflowOptions{
+				DryRun:   options.dryRun,
+				ImageTag: options.imageTag,
+				Compose:  variables,
+				Approve:  options.yes,
+			},
+		)
+
+		if err != nil {
+			return err
+		}
 	}
 
 	for _, note := range plan.Notes {
@@ -425,6 +438,16 @@ func (app *App) runWorkflow(
 		if prepared, err = app.environmentPreparation(config, options); err != nil {
 			return err
 		}
+	}
+
+	if name == "" && prepared.empty() {
+		return fmt.Errorf(
+			"%s has nothing to apply in %s: configure deployments.lifecycle.apply, a secret with "+
+				"generate or a database with create in %s",
+			rootName+" environment apply",
+			config.Environment,
+			config.Path,
+		)
 	}
 
 	// The databases that destroy --databases drops, and the secrets that

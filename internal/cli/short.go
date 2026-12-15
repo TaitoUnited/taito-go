@@ -969,7 +969,16 @@ func shortTask(name, target string, config project.Effective) []string {
 // a short form.
 // It names the closest commands and short forms.
 func (app *App) unknownCommand(root *cobra.Command, args []string) error {
-	if _, err := app.load(); err != nil {
+	file, err := app.load()
+
+	if err != nil {
+		return err
+	}
+
+	// The short forms are read with the base configuration, so when that
+	// is not valid, a short form is not unknown: the configuration is the
+	// error.
+	if _, err := file.Resolve(""); err != nil {
 		return err
 	}
 

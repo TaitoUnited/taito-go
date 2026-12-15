@@ -1,0 +1,9 @@
+# Rendered for each environment with the settings in place of ${NAME}, and
+# read by scripts/terraform/gcp-deploy.
+settings:
+  greeting: ${greeting}
+  database: ${db_database_name}
+  appUser: ${db_database_app_username}
+  secrets:
+    databasePassword: ${db_database_app_secret}
+    session: ${taito_project}-${taito_env}-session.secret

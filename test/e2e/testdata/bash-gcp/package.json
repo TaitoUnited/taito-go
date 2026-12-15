@@ -1,0 +1,9 @@
+{
+  "name": "e2e-bash",
+  "private": true,
+  "scripts": {
+    "taito-host-init": "echo init",
+    "lint": "echo lint",
+    "taito-host-db-deploy": "psql \"$TAITO_DATABASE_URL\" -v ON_ERROR_STOP=1 -f database/schema.sql"
+  }
+}

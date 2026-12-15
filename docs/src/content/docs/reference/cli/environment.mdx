@@ -28,7 +28,7 @@ Create or update an environment.
 taito-go environment apply
 ```
 
-Apply runs the workflow that `deployments.lifecycle.apply` names, usually Terraform modules and Helm releases that create or update the infrastructure and deployments of the environment.
+Apply runs the workflow that `deployments.lifecycle.apply` names, usually Terraform modules and Helm releases that create or update the infrastructure and deployments of the environment. Without that workflow it only prepares the secrets and the databases.
 
 Before the workflow, apply prepares what the workflow and the deployments need, in this order:
 

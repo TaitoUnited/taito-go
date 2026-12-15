@@ -8,4 +8,4 @@ Run `./test/package-preview` with the pinned release compiler to build and check
 
 `make test-integration` runs `taito-go` with real tools against backends in local Docker containers: databases, a k3s cluster, Terraform with local state and Docker Compose. It pulls public images and reaches no cloud.
 
-`make test-e2e-gcp` runs the end-to-end suite against the Google Cloud sandbox of `examples/gcp-cloud-run`. It needs the credentials of that sandbox; see the [testing page](../docs/src/content/docs/contributing/testing.mdx).
+`make test-e2e-gcp` runs the end-to-end suite against the Google Cloud sandbox of `examples/gcp-cloud-run`: the example itself, and `test/e2e/testdata/bash-gcp`, a project of Taito CLI (Bash) that the suite migrates with `config migrate --write` and then applies, deploys and destroys. It needs the credentials of that sandbox; see the [testing page](../docs/src/content/docs/contributing/testing.mdx).

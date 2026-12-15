@@ -421,5 +421,28 @@ func (m *migrator) passwordSecrets(
 		}
 
 		databases[alias] = db
+
+		// The users exist where the Bash version created them, and nowhere
+		// else: a new environment needs them, and Taito creates only
+		// managed users.
+		if db.Create != nil && *db.Create && environment != LocalEnvironment {
+			m.checklist.add(ChecklistItem{
+				ID:    "database-users:" + alias,
+				Kind:  ItemDecide,
+				Title: "Decide who creates the users of the database " + alias + " in a new environment",
+				Why: "the migration writes the users as users that exist, with passwordSecret of the " +
+					"database and connectPasswordSecret of a role, so that no command changes them. " +
+					"In an environment that does not exist yet, '" + cliname.Command +
+					" environment apply' then creates the database as a user that is not there, and " +
+					"fails; the Bash version created the users as the master user, whose password it " +
+					"asked for",
+				Do: "To let Taito create them, as '" + cliname.Command + " database users' does: give " +
+					"roles.manager and roles.app a passwordSecret in place of passwordSecret of the " +
+					"database and connectPasswordSecret, and keep the password of masterUser in a " +
+					"secret that masterPasswordSecret names. If something else creates the users, " +
+					"such as Terraform, mark this as done.",
+				Guide: guideDatabases,
+			})
+		}
 	}
 }

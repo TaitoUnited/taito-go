@@ -511,6 +511,40 @@ other [database commands](/reference/cli/database/) read it.
   port that a container of the environment connects to. The check compares
   them with `db_NAME_host` and `db_NAME_port` of the Bash version.
 
+**"Decide who creates the users of the database NAME in a new environment"**:
+the migration writes the users as users that exist, so that no command
+changes them: `passwordSecret` of the database and `connectPasswordSecret` of
+a role. A new environment, such as the next pull request environment, has no
+users yet, and the Bash version created them as the master user. To let
+`taito-go env apply` do the same, make the users managed and name the secret
+of the master password:
+
+```yaml title="taito.yaml"
+databases:
+  database:
+    masterUser: postgres
+    masterPasswordSecret: postgres-master
+    roles:
+      manager:
+        user: orders_dev
+        passwordSecret: db-mgr.password
+      app:
+        user: orders_dev_app
+        passwordSecret: db-app.password
+
+secrets:
+  postgres-master:
+    google:
+      name: common-postgres-master
+      project: acme-zone
+```
+
+Remove `passwordSecret` of the database and `connectPasswordSecret` of the
+roles when you do. In an environment whose users exist, `env apply` then sets
+their passwords to those of the secrets, which they have already. Check with
+`taito-go env apply:dev --plan`. If Terraform or a person creates the users,
+mark the item done.
+
 See [Migrations](/guides/databases/migrations/) and [Users and roles](/guides/databases/users-and-roles/).
 
 ### The secrets section

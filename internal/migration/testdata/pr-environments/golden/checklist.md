@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to the Go version of Taito CLI: 6 of 6 items are open.
+What is left of the migration to the Go version of Taito CLI: 7 of 7 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Guide: https://taitounited.github.io/taito-go/legacy/migrate/
@@ -16,21 +16,25 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 
 ## Decide
 
-- [ ] 2. Add the section of the platform that runs the containers of the remote environments <!-- remote-containers -->
+- [ ] 2. Decide who creates the users of the database database in a new environment <!-- database-users:database -->
+  - Why: the migration writes the users as users that exist, with passwordSecret of the database and connectPasswordSecret of a role, so that no command changes them. In an environment that does not exist yet, 'taito-go environment apply' then creates the database as a user that is not there, and fails; the Bash version created the users as the master user, whose password it asked for
+  - Do: To let Taito create them, as 'taito-go database users' does: give roles.manager and roles.app a passwordSecret in place of passwordSecret of the database and connectPasswordSecret, and keep the password of masterUser in a secret that masterPasswordSecret names. If something else creates the users, such as Terraform, mark this as done.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#databases
+- [ ] 3. Add the section of the platform that runs the containers of the remote environments <!-- remote-containers -->
   - Why: status, logs, shell, exec and restart of a remote environment, as in taito-go logs:server:dev, read a kubernetes or cloudRun section, or compose with a host, and the migration found the settings of none: dev has no kubectl, helm or gcp-run plugin and no Compose server
   - Do: If you use those commands, add the section: for Cloud Run, cloudRun with the project, the region and a service for each target. If you do not, mark this as done.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#containers-of-remote-environments
-- [ ] 3. Run the test tasks once against a remote environment <!-- test-tasks -->
+- [ ] 4. Run the test tasks once against a remote environment <!-- test-tasks -->
   - Why: the tasks test-server stand for 'util test' of the Bash version, which also tagged the image PROJECT-TARGET-tester:latest for the Compose service, passed the test_all_* and test_TARGET_* settings to the container, and exported the secrets of CI/CD to tmp/secrets/ENV. The tasks mount the secrets from ${TAITO_SECRET_FILES} instead, and leave the image and the settings to the Compose file
   - Do: Run 'taito-go test:TARGET:ENV --plan', then without --plan where the images exist. Docker must see the directory of TAITO_SECRET_FILES: run taito-go on the CI runner itself, not in a container that uses the Docker engine of the runner.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#test-suites
-- [ ] 4. Run the CI/CD workflow once and check it <!-- ci-workflow -->
+- [ ] 5. Run the CI/CD workflow once and check it <!-- ci-workflow -->
   - `.github/workflows/pipeline.yaml:8` `taito_image: ghcr.io/taitounited/taito-cli:ci-gcp`
   - `.github/workflows/pipeline.yaml:16` `image: ghcr.io/taitounited/taito-cli:ci-gcp`
   - Why: the migration replaces the image of the Bash version with the taito-tools image and renames the commands, but only a run shows that the workflow works. The taito-tools image has taito-go and the tools of its commands, and not Node.js, which the images of the Bash version had: a task that runs a package.json script needs npm where taito-go runs. An action of the project that starts the image with docker run is not edited
   - Do: Run each command of the workflow with --plan on your computer, then push a branch and watch the run. If a step needs npm, run taito-go on the runner with the GitHub Action (uses: TaitoUnited/taito-go@v1.0.0) instead of in the image, or make the task run its commands without npm.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
-- [ ] 5. Set the input variable taito_branch of the Terraform module gcp <!-- terraform-input:gcp:taito_branch -->
+- [ ] 6. Set the input variable taito_branch of the Terraform module gcp <!-- terraform-input:gcp:taito_branch -->
   - `scripts/terraform/gcp/main.tf:10` `variable "taito_branch" { type = string }`
   - Why: the Bash version passed it to the module while a command ran, and the Go version does not: it was the Git branch of the environment, which the Bash version worked out from the name of the environment
   - Do: Add it under deployments.terraform.gcp.variables in taito.yaml, with another value under each environment that needs one. The item goes when every environment with the module sets it; mark it as done if you give the variable a default in the module instead.
@@ -38,7 +42,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 
 ## Delete after verifying
 
-- [ ] 6. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
+- [ ] 7. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
   - Why: nothing reads it after the migration, but 'taito-go config migrate --check' compares the project with it, so it stays until the check passes
   - Do: git rm -r scripts/taito scripts/terraform/gcp-deploy/templates/backend.tfvars scripts/terraform/gcp/templates/backend.tfvars taito-config.sh
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#delete-the-configuration-of-the-bash-version

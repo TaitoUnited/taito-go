@@ -140,7 +140,7 @@ Left, and decisions that the owner may want to change:
 - **Only GitHub Actions workflows are edited.** `cloudbuild.yaml`, `.gitlab-ci.yml`, `bitbucket-pipelines.yml`, `azure-pipelines.yml` and a `Jenkinsfile` go on the checklist. YAML and shell files under `.github/actions/` are edited like workflows, and an action that starts the image with `docker run` is listed on the CI item, not rewritten.
 - **The check compares configuration, not tools**: it does not run `docker compose config`, `terraform plan` or `helm template`. Phase I does that in a real project.
 - **`taito-user-config.sh`** is not converted to `taito.user.yaml`; it is a checklist item, because the file is personal and not in Git.
-- **Not verified in a real project:** the migration ran on the fixtures and on a copy of a real project with plans only. No migrated project has started its containers, applied an environment or run its CI workflow; that is Phase I.
+- **Verified in the sandbox, not in a real project:** `TestMigratedProject` of `make test-e2e-gcp` migrates the fixture `test/e2e/testdata/bash-gcp` and applies, deploys and destroys it in the sandbox without `taito-config.sh`. The fixture is small: one Terraform module, Cloud SQL, Secret Manager and Cloud Run. No migrated project has run its Compose services, its test tasks, Helm or its CI workflow for real; that is Phase I.
 
 #### Phase F: remove the runtime
 
@@ -164,7 +164,9 @@ Done. `legacy/migrate.mdx` is the one page about the Bash version ("Migrate from
 Left from this phase:
 
 - **The caution in `extend/templates.mdx`** and the notes in the quick start, the tutorial and the zone pages that the published templates are made for the Bash version: remove them when Phase H is done.
-- **Reread the migration guide** against a migration in the sandbox, and again after Phase I.
+- **Reread the migration guide** after Phase I. The sandbox migration added the section on the database users of a new environment.
+- **A migrated variable that holds the name of a secret**, such as `db_database_app_secret`, gets the warning "its name looks like a credential" from every `config validate`. Either the warning should look at more than the name, or the migration should say why it can be ignored.
+- **The proxy notes of `environment apply`**: after Taito starts the proxy of a database, each later command of the same run prints "Port … is open already … Stop it first if it is the proxy of another environment", which reads as a problem. One run should say it once, and not about its own proxy.
 - **Zone monitoring and maintenance** (`guides/zones/monitoring.mdx`, `maintain.mdx`) lost what the Bash zone plugins did (notification channels, `pool drain`, secret rotation) and now say only what the zone's own Terraform and Helm do. Give them worked examples when the zone templates exist (Phase H).
 - **The Go comments** that are not part of the reference still say "Taito CLI 1.x" and "legacy" (about 40 places); rename them with the names of the Phase F list.
 
@@ -172,7 +174,7 @@ Left from this phase:
 
 The last step before the templates. Before it, each phase is proved in the Google Cloud sandbox and the integration suite, without the owner.
 
-- **In the sandbox, as part of the phases before:** a project of the Bash version (a fixture made from full-stack-template, with `taito-config.sh`, Compose files, Terraform modules and a CI workflow) migrated with `config migrate --write`, checked with `config migrate --check`, and run without `taito-config.sh`: `environment apply`, `deploy`, the database commands, `status`, `logs` and `environment destroy` in `taito-teemu-sandbox`, as an end-to-end test beside `examples/gcp-cloud-run`.
+- **In the sandbox (done):** `TestMigratedProject` in `test/e2e/migrate_test.go` migrates the fixture `test/e2e/testdata/bash-gcp` (modelled on full-stack-template: `taito-config.sh`, a Compose file, a Terraform module with rendered values, `package.json` scripts and a CI workflow) with `config migrate --write`, checks it with `--check`, does the checklist by hand, deletes the configuration of the Bash version, and runs `env apply`, `image bake`, `db deploy`, `deploy`, `status`, `down` and `env destroy` in `taito-teemu-sandbox`. It found and fixed three gaps: `environment apply` needed a workflow even when it only had secrets and databases to create, nothing told that the users of a new environment need managed roles, and a short form with an invalid base configuration was reported as an unknown command. Not covered: `logs` (it follows until stopped), the Compose services in `local`, Helm, and the CI workflow.
 - **Then a real project:** the owner migrates a real project by the guide, by hand or with an agent that they guide, to see how simple the migration is. Agents do not migrate it. `config migrate --write`, `config validate`, `doctor`, `--plan` of every command its CI, `package.json` and docs use, real local runs (`compose start`, the database commands against the local database, the test tasks, `init`), one remote environment (`environment apply --env dev --plan`), and a PR environment created and destroyed with the rewritten CI workflow on a branch.
 - Compare the secret store names the Go commands use with those the Bash version stored (the old item "compare against commit `53c1e752`" belongs here).
 - Size M, plus the owner's time.

@@ -436,6 +436,10 @@ func writePlanBefore(out io.Writer, plan processPlan) error {
 		}
 	}
 
+	if plan.Workflow == "" {
+		return comment("No workflow: deployments.lifecycle.apply is not set")
+	}
+
 	return comment("Workflow %s", plan.Workflow)
 }
 

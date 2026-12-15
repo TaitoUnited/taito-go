@@ -285,8 +285,12 @@ See [How CI pipelines call Taito](/guides/ci-cd/overview/).
 - **`environment "pr-123" is not defined`** Add the environment under
   `environments` in `taito.yaml`, even as `pr-123: {}`, or a pattern such as
   `"pr-*"` that matches it.
-- **`configure deployments.lifecycle.apply in …/taito.yaml`** The command has
-  no workflow. Add the key under `deployments.lifecycle`.
+- **`configure deployments.lifecycle.destroy in …/taito.yaml`** The command
+  has no workflow. Add the key under `deployments.lifecycle`.
+- **`taito-go environment apply has nothing to apply in dev`** The environment
+  has no `apply` workflow, no secret with `generate` and no database with
+  `create`, or the options skipped them. Without a workflow, apply only
+  generates the secrets and creates the databases.
 - **`use --plan to preview workflow "…" with a teardown step`** `--dry-run`
   cannot simulate `destroy` or `uninstall` steps. Use `--plan`.
 - **`pass --yes to confirm when stdin is not a terminal`** The workflow

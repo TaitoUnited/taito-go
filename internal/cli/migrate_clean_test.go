@@ -115,7 +115,7 @@ func TestMigrateCleanProject(t *testing.T) {
 			"docker-compose-cicd.yaml:14 - file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/"+
 				"${taito_env}/${db_database_mgr_secret} + file: ${TAITO_SECRET_FILES}/db-mgr.password",
 		) ||
-		!strings.Contains(report, "Checklist (6)") {
+		!strings.Contains(report, "Checklist (7)") {
 		t.Fatalf("dry run: %v\n%s", out.err, out.stderr)
 	}
 
@@ -180,7 +180,7 @@ func TestMigrateCleanProject(t *testing.T) {
 
 	checklist, err := os.ReadFile(list)
 
-	if err != nil || !strings.Contains(string(checklist), "6 of 6 items are open") ||
+	if err != nil || !strings.Contains(string(checklist), "7 of 7 items are open") ||
 		!strings.Contains(string(checklist), "git rm -r scripts/taito") {
 		t.Fatalf("checklist: %v\n%s", err, checklist)
 	}
@@ -206,7 +206,7 @@ func TestMigrateCleanProject(t *testing.T) {
 	if report := flat(out.stdout); out.err != nil ||
 		!strings.Contains(report, "Environments dev, local, prod, pr-1") ||
 		!strings.Contains(report, "Differences none") ||
-		!strings.Contains(report, "No differences. 6 checklist items are open.") {
+		!strings.Contains(report, "No differences. 7 checklist items are open.") {
 		t.Fatalf("check: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}
 
@@ -281,8 +281,8 @@ func TestMigrateCleanProject(t *testing.T) {
 	// file stays until the file is fixed.
 	marked := strings.Replace(
 		string(checklist),
-		"- [ ] 3. Run the test tasks",
-		"- [x] 3. Run the test tasks",
+		"- [ ] 4. Run the test tasks",
+		"- [x] 4. Run the test tasks",
 		1,
 	)
 	marked = strings.Replace(
@@ -302,7 +302,7 @@ func TestMigrateCleanProject(t *testing.T) {
 	if report := flat(out.stderr); out.err != nil ||
 		!strings.Contains(report, "kept as it is; --force writes it again") ||
 		!strings.Contains(report, "File edits none") ||
-		!strings.Contains(report, "Checklist 5 items for you") {
+		!strings.Contains(report, "Checklist 6 items for you") {
 		t.Fatalf("second write: %v\n%s", out.err, out.stderr)
 	}
 
@@ -312,7 +312,7 @@ func TestMigrateCleanProject(t *testing.T) {
 
 	if again, err := os.ReadFile(list); err != nil ||
 		!strings.Contains(string(again), "- [x] ") ||
-		!strings.Contains(string(again), "5 of 6 items are open") {
+		!strings.Contains(string(again), "6 of 7 items are open") {
 		t.Fatalf("checklist after marks: %v\n%s", err, again)
 	}
 

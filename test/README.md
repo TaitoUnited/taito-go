@@ -4,7 +4,7 @@ Run `make verify` for the linter, the Go tests and the preview tests. None of th
 
 `./test/go-preview` builds `taito-go` into a temporary directory and runs it with mocked executables: the GitHub Action argument parser, `config migrate` on a fixture project of Taito CLI (Bash), tasks, the Compose commands and a plugin with hooks, steps, a command and a secret store. It also runs `test/go-native-providers`, which checks configuration, plans and execution of the provider commands against recorded tool calls. The plugin part needs `jq` and is skipped without it.
 
-Run `./test/package-preview` with the pinned release compiler to build and checksum the preview archives and check installation, upgrade and rollback in an isolated directory. `./test/github-action` installs such an archive the way the GitHub Action does. Both package the last commit, not the work tree.
+Run `./test/package` with the pinned release compiler to build and checksum the preview archives and check installation, upgrade and rollback in an isolated directory. `./test/github-action` installs such an archive the way the GitHub Action does. Both package the last commit, not the work tree.
 
 `make test-integration` runs `taito-go` with real tools against backends in local Docker containers: databases, a k3s cluster, Terraform with local state and Docker Compose. It pulls public images and reaches no cloud.
 

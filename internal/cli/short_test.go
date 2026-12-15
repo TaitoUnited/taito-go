@@ -1016,7 +1016,7 @@ func TestPreferOwnLauncher(t *testing.T) {
 		t.Errorf("already first: %s", got)
 	}
 
-	// A link to the binary, as activate-preview makes, counts as the binary.
+	// A link to the binary, as activate makes, counts as the binary.
 	link := filepath.Join(t.TempDir(), rootName)
 
 	if err := os.Symlink(binary, link); err != nil {

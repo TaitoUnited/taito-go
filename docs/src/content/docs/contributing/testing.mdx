@@ -21,7 +21,7 @@ targets on every pull request and push to `main`, in four jobs:
 
 1. `make lint`, `make coverage`, `make vuln` and `make test-smoke`
 2. `make tools-image` and `make test-integration`
-3. on Linux and macOS: the release archives with `release/package-preview`,
+3. on Linux and macOS: the release archives with `release/package`,
    `./test/github-action` against them, and the GitHub Action of the checkout
    (`uses: ./`), which installs them and runs `taito-go doctor --strict`
 4. the [documentation checks](#documentation-checks)
@@ -51,7 +51,7 @@ go test ./internal/project/...
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `./test/go-preview`          | Runs the binary with mocked executables (a fake `docker` records its arguments). Covers how the GitHub Action splits its `args` input (`action/run`), `taito-go config migrate` on a project of Taito CLI (Bash), tasks, the `compose` commands, and a plugin with hooks, steps, a command and a secret store (which needs `jq`).                                                                                    |
 | `./test/go-native-providers` | Run by `go-preview`: configuration, planning and execution in a project path with spaces.                                                                                                                                                                                                                                                                                                                            |
-| `./test/github-action`       | Installs real release archives with `action/install`, the script of the GitHub Action: the version rule, the latest release from a local server, a checksum mismatch and a missing checksum that must fail closed, and what the action hands to later steps. Builds the archives with `release/package-preview` (which needs the Go of `release/go-version`), or takes `DIRECTORY VERSION` of archives built before. |
+| `./test/github-action`       | Installs real release archives with `action/install`, the script of the GitHub Action: the version rule, the latest release from a local server, a checksum mismatch and a missing checksum that must fail closed, and what the action hands to later steps. Builds the archives with `release/package` (which needs the Go of `release/go-version`), or takes `DIRECTORY VERSION` of archives built before. |
 
 `make test-smoke` runs `./test/go-preview`. `./test/github-action` runs only in CI and by hand, because it needs the Go version of releases. Each script
 runs in a temporary directory with an isolated `HOME` and `PATH`, so your own
@@ -118,7 +118,7 @@ and `make verify` skip them, while `make lint` checks them.
 
 These are not part of `make verify`:
 
-- `./test/package-preview` builds release archives with the pinned compiler,
+- `./test/package` builds release archives with the pinned compiler,
   verifies their checksums, and checks installation, upgrade and rollback in an
   isolated directory. It packages the last commit, not the work tree. See
   [Release process](/contributing/release-process/).

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# != 2 || ! $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
-  echo "Usage: release/package-preview VERSION OUTPUT_DIRECTORY" >&2
+  echo "Usage: release/package VERSION OUTPUT_DIRECTORY" >&2
   exit 2
 fi
 
@@ -20,7 +20,7 @@ trap 'rm -rf -- "${scratch}"' EXIT
 mkdir "${scratch}/source" "${scratch}/binaries" "${scratch}/artifacts"
 revision=$(git -C "${repo}" rev-parse HEAD)
 
-git -C "${repo}" archive "${revision}" -- cmd/taito internal pkg changelog.go go.mod go.sum release/activate-preview release/build-binaries release/go-version support/bash/complete support/zsh-completion/_taito-go LICENSE CHANGELOG.md |
+git -C "${repo}" archive "${revision}" -- cmd/taito internal pkg changelog.go go.mod go.sum release/activate release/build-binaries release/go-version support/bash/complete support/zsh-completion/_taito-go LICENSE CHANGELOG.md |
   tar -xf - -C "${scratch}/source"
 
 cd "${scratch}/source"
@@ -34,7 +34,7 @@ for platform in "${platforms[@]}"; do
   cp -R support "${bundle}/support"
   cp LICENSE CHANGELOG.md "${bundle}/"
   cp internal/secret/generate/WORDLIST-LICENSE "${bundle}/"
-  cp release/activate-preview "${bundle}/activate-preview"
+  cp release/activate "${bundle}/activate"
   cp "${scratch}/binaries/${platform}" "${bundle}/bin/taito-go"
   printf '%s\n' "${version}" > "${bundle}/VERSION"
   printf '%s\n' "${revision}" > "${bundle}/SOURCE"

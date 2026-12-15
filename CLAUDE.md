@@ -54,6 +54,6 @@ Run the ones that cover what you changed.
   `verify.log` is ignored by Git.
 
 - **Integration, after changing a command that the suite covers** (the `database`, `environment`, `terraform`, `kubernetes`, `helm`, `secret`, `compose` and `task` commands so far): `make test-integration`. It needs Docker.
-- **Preview and packaging:** `bash test/go-preview`; after changing the release scripts or the action, `./test/package-preview` and `./test/github-action`, which package the last commit
+- **Preview and packaging:** `bash test/go-preview`; after changing the release scripts or the action, `./test/package` and `./test/github-action`, which package the last commit
 - **Docs, in `docs/`:** `npm run build` (it validates links), `npx astro check`, `npm run lint`, `npm run format:check`
 - **After changing commands, flags or the config model:** `make docs`. A test (`TestReferenceIsCurrent`) fails when the generated reference is out of date.

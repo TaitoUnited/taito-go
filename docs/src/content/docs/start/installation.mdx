@@ -80,12 +80,12 @@ run the ones installed on your computer instead, choose host mode. See
        tar -xzf taito-go_VERSION_darwin_arm64.tar.gz -C ~/.local/share/taito
        ```
 
-    3. Activate the release. `activate-preview` checks the bundle and links
+    3. Activate the release. `activate` checks the bundle and links
        its binary into `~/.local/bin` as `taito-go`:
 
        ```sh
        release=~/.local/share/taito/taito-go_VERSION_darwin_arm64
-       "$release/activate-preview" "$release" ~/.local/bin
+       "$release/activate" "$release" ~/.local/bin
        ```
 
        ```text
@@ -212,7 +212,7 @@ link moves to the new release:
 
 ```sh
 release=~/.local/share/taito/taito-go_NEW_VERSION_darwin_arm64
-"$release/activate-preview" "$release" ~/.local/bin
+"$release/activate" "$release" ~/.local/bin
 ```
 
 To roll back, run the same commands with the previous directory. Update the
@@ -233,10 +233,10 @@ settings, so remove it only if you no longer use either version.
 
 ## Troubleshooting
 
-- **`Expected an extracted Taito Go preview bundle.`** `activate-preview` got
+- **`Expected an extracted Taito Go release.`** `activate` got
   a directory that is not an extracted archive. Pass the directory that `tar`
   created, which contains `bin/` and `VERSION`.
-- **`Existing path is not a preview symlink`** `~/.local/bin/taito-go` is a
+- **`Existing path is not a link to a release of Taito Go`** `~/.local/bin/taito-go` is a
   regular file. Remove it, or activate into another directory.
 - **`taito-go: command not found`** `~/.local/bin` is not on `PATH`. Add it, and
   open a new terminal.

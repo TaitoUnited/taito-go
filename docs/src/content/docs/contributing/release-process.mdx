@@ -8,7 +8,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 Follow this page to cut a release, or to try a change to the packaging. A
 Taito CLI release consists of two kinds of artifacts:
 
-- **Release archives** for macOS and Linux, built by `release/package-preview`.
+- **Release archives** for macOS and Linux, built by `release/package`.
   Each holds the binary, the completion files and the release notes.
 - **The tools image** (`taito-tools`), built from `docker/tools`, which holds
   `taito-go` and the tools that its commands run.
@@ -73,14 +73,14 @@ the packaging.
 2. Build the archives from a clean commit:
 
    ```sh
-   release/package-preview 1.0.0 dist/release
+   release/package 1.0.0 dist/release
    ```
 
    The script exports the committed tree of `HEAD` with `git archive`, so
    uncommitted changes are not included. It writes, for each platform:
    - `taito-go_VERSION_OS_ARCH.tar.gz`, containing `bin/taito-go`, the
      Bash and Zsh completion files under
-     `support/`, `activate-preview`, `LICENSE`, `CHANGELOG.md`,
+     `support/`, `activate`, `LICENSE`, `CHANGELOG.md`,
      `WORDLIST-LICENSE`, `VERSION` and `SOURCE` (the commit). `bin/` has no
      `taito`, so that Taito CLI (Bash) keeps that name on `PATH`;
    - `taito-go_VERSION_SHA256SUMS`, the SHA-256 checksums of the archives.
@@ -91,10 +91,10 @@ the packaging.
 3. Test packaging, installation, upgrade and rollback:
 
    ```sh
-   ./test/package-preview
+   ./test/package
    ```
 
-   It builds two versions with `release/package-preview` into a temporary
+   It builds two versions with `release/package` into a temporary
    directory, checks their checksums, and activates, upgrades and rolls back
    in a temporary directory. It also checks `taito-go --version`, the bundled
    completion files and release notes, and that `bin/` holds only
@@ -110,10 +110,10 @@ activate the extracted directory, as users do:
 ```sh
 shasum -a 256 -c taito-go_1.0.0_SHA256SUMS
 tar -xzf taito-go_1.0.0_darwin_arm64.tar.gz
-taito-go_1.0.0_darwin_arm64/activate-preview taito-go_1.0.0_darwin_arm64 "$HOME/.local/bin"
+taito-go_1.0.0_darwin_arm64/activate taito-go_1.0.0_darwin_arm64 "$HOME/.local/bin"
 ```
 
-`activate-preview RELEASE BIN_DIRECTORY` checks that the directory is a release
+`activate RELEASE BIN_DIRECTORY` checks that the directory is a release
 bundle and that its binary runs, and then atomically points the symlink
 `BIN_DIRECTORY/taito-go` at it.
 
@@ -128,8 +128,8 @@ To roll back, activate the previous extracted directory again.
 Two workflows run on a `v*` tag:
 
 - **`release.yaml`** runs the checks of `ci.yaml`, reads the notes of the
-  version from `CHANGELOG.md`, runs `./test/package-preview`, builds the
-  archives with `release/package-preview` with the Go version of
+  version from `CHANGELOG.md`, runs `./test/package`, builds the
+  archives with `release/package` with the Go version of
   `release/go-version`, uploads them as a workflow artifact and attaches them
   with their checksums to a **draft** GitHub release, which you review and
   publish by hand. A tag with a pre-release part, such as
@@ -180,8 +180,8 @@ tab: it uploads the archives as a workflow artifact and creates no release.
    version of the tag:
 
    ```sh
-   release/package-preview 1.0.0-preview.1 /tmp/taito-release
-   ./test/package-preview
+   release/package 1.0.0-preview.1 /tmp/taito-release
+   ./test/package
    ./test/github-action /tmp/taito-release 1.0.0-preview.1
    ```
 
@@ -352,7 +352,7 @@ the runner and the checksum file from
 the archive, extracts the whole bundle and adds its `bin/` to `PATH`. `action/run` runs
 the `args` input. A release therefore needs:
 
-- **The archive and checksum names of `release/package-preview`.** When they
+- **The archive and checksum names of `release/package`.** When they
   change, such as when the binary is renamed to `taito`, change
   `action/install` in the same commit.
 - **A published release.** The action cannot see a draft. At a tag such as
@@ -371,7 +371,7 @@ the `args` input. A release therefore needs:
   At a major tag the action installs the latest release, and fails when that
   release has another major version.
 
-`./test/github-action` installs archives built by `release/package-preview`
+`./test/github-action` installs archives built by `release/package`
 with `action/install`, and the `action` job of `ci.yaml` runs the action of
 the checkout against them on Linux and macOS.
 

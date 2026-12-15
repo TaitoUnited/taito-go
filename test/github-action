@@ -4,7 +4,7 @@
 # closed, and what the action hands to the later steps of a job.
 #
 #   ./test/github-action                   builds the archives with
-#                                          release/package-preview (needs the
+#                                          release/package (needs the
 #                                          Go of release/go-version)
 #   ./test/github-action DIRECTORY VERSION uses archives built before
 #
@@ -32,7 +32,7 @@ if [[ $# == 2 ]]; then
 elif [[ $# == 0 ]]; then
   version=0.0.0-action.1
   archives="${fixture}/archives"
-  GOTOOLCHAIN=local "${repo}/release/package-preview" "${version}" "${archives}" > /dev/null
+  GOTOOLCHAIN=local "${repo}/release/package" "${version}" "${archives}" > /dev/null
 else
   echo "Usage: test/github-action [ARCHIVE_DIRECTORY VERSION]" >&2
   exit 2

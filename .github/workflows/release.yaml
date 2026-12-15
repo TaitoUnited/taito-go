@@ -1,7 +1,7 @@
 ---
 name: "release"
 
-# Packages the release archives (release/package-preview) for macOS and
+# Packages the release archives (release/package) for macOS and
 # Linux, amd64 and arm64, with their checksums.
 #
 # A v* tag runs the checks, builds the archives and attaches them to a draft
@@ -89,12 +89,12 @@ jobs:
       # Builds two archives into a temporary directory and tests activation,
       # upgrade and rollback with the pinned Go.
       - name: Test packaging and activation
-        run: ./test/package-preview
+        run: ./test/package
 
       - name: Package the archives
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: release/package-preview "${VERSION}" dist
+        run: release/package "${VERSION}" dist
 
       - name: Upload the archives
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

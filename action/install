@@ -26,7 +26,7 @@ set -euo pipefail
 
 repository=TaitoUnited/taito-go
 default_url="https://github.com/${repository}"
-# The versions that release/package-preview accepts.
+# The versions that release/package accepts.
 version_pattern='^[a-zA-Z0-9][a-zA-Z0-9._-]*$'
 
 fail() {
@@ -224,7 +224,7 @@ release_url="${base_url}/releases/download/v${version}"
 
 if [[ ${base_url} == file://* ]]; then
   # A directory with the files of a release, such as the output directory
-  # of release/package-preview.
+  # of release/package.
   release_url=${base_url}
 fi
 

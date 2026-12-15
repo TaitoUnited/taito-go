@@ -2,14 +2,14 @@
 set -euo pipefail
 
 if [[ $# != 2 ]]; then
-  echo "Usage: release/activate-preview EXTRACTED_RELEASE BIN_DIRECTORY" >&2
+  echo "Usage: release/activate EXTRACTED_RELEASE BIN_DIRECTORY" >&2
   exit 2
 fi
 
 release=$(cd -- "$1" && pwd -P)
 launcher="${release}/bin/taito-go"
 if [[ ! -x ${launcher} || ! -f "${release}/LICENSE" || ! -f "${release}/VERSION" ]]; then
-  echo "Expected an extracted Taito Go preview bundle." >&2
+  echo "Expected an extracted Taito Go release." >&2
   exit 1
 fi
 
@@ -22,11 +22,11 @@ if [[ -L ${link} ]]; then
   # A symlink into a bundle, or a dangling one left by a deleted bundle.
   if [[ ${previous} != */bin/taito-go ]] ||
     [[ -e ${link} &&! -f "${previous%/bin/taito-go}/VERSION" ]]; then
-    printf 'Existing symlink points outside a preview bundle: %s\n' "${link}" >&2
+    printf 'Existing symlink points outside a release of Taito Go: %s\n' "${link}" >&2
     exit 1
   fi
 elif [[ -e ${link} ]]; then
-  printf 'Existing path is not a preview symlink: %s\n' "${link}" >&2
+  printf 'Existing path is not a link to a release of Taito Go: %s\n' "${link}" >&2
   exit 1
 fi
 

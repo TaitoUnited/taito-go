@@ -47,10 +47,10 @@ go test ./internal/project/...
 
 ## Preview tests
 
-| Script                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./test/go-preview`          | Runs the binary with mocked executables (a fake `docker` records its arguments). Covers how the GitHub Action splits its `args` input (`action/run`), `taito-go config migrate` on a project of Taito CLI (Bash), tasks, the `compose` commands, and a plugin with hooks, steps, a command and a secret store (which needs `jq`).                                                                                    |
-| `./test/go-native-providers` | Run by `go-preview`: configuration, planning and execution in a project path with spaces.                                                                                                                                                                                                                                                                                                                            |
+| Script                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `./test/go-preview`          | Runs the binary with mocked executables (a fake `docker` records its arguments). Covers how the GitHub Action splits its `args` input (`action/run`), `taito-go config migrate` on a project of Taito CLI (Bash), tasks, the `compose` commands, and a plugin with hooks, steps, a command and a secret store (which needs `jq`).                                                                            |
+| `./test/go-native-providers` | Run by `go-preview`: configuration, planning and execution in a project path with spaces.                                                                                                                                                                                                                                                                                                                    |
 | `./test/github-action`       | Installs real release archives with `action/install`, the script of the GitHub Action: the version rule, the latest release from a local server, a checksum mismatch and a missing checksum that must fail closed, and what the action hands to later steps. Builds the archives with `release/package` (which needs the Go of `release/go-version`), or takes `DIRECTORY VERSION` of archives built before. |
 
 `make test-smoke` runs `./test/go-preview`. `./test/github-action` runs only in CI and by hand, because it needs the Go version of releases. Each script
@@ -126,7 +126,9 @@ These are not part of `make verify`:
   Google Cloud sandbox project. It needs the credentials of that project.
   One test runs `examples/gcp-cloud-run`; another migrates
   `test/e2e/testdata/bash-gcp`, a project of the Bash version, and runs the
-  result.
+  result; a third runs the Helm release of `test/e2e/testdata/gke` on the
+  Kubernetes cluster of the sandbox, in container mode with the
+  `taito-tools:gcp` image.
 
 ## Documentation checks
 

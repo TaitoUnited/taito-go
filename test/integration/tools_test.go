@@ -117,19 +117,36 @@ func startBackend(
 	docker(t, "network", "create", "--label", "taito-integration=true", network)
 	t.Cleanup(func() { _ = exec.Command("docker", "network", "rm", network).Run() })
 
+	// Without --rm, so that the log of a backend that exits is there to
+	// read; the cleanup removes the container.
 	args := []string{
-		"run", "--detach", "--rm", "--name", container, "--label", "taito-integration=true",
+		"run", "--detach", "--name", container, "--label", "taito-integration=true",
 		"--network", network, "--network-alias", backendHost,
 	}
-	docker(t, slices.Concat(args, options, []string{image}, command)...)
-	t.Cleanup(func() { _ = exec.Command("docker", "rm", "--force", "--volumes", container).Run() })
+	start := func() { docker(t, slices.Concat(args, options, []string{image}, command)...) }
+	remove := func() { _ = exec.Command("docker", "rm", "--force", "--volumes", container).Run() }
+
+	start()
+	t.Cleanup(remove)
 
 	probe := func() bool {
 		return exec.Command("docker", append([]string{"exec", container}, ready...)...).Run() == nil
 	}
+	running := func() bool {
+		out, err := exec.Command(
+			"docker", "inspect", "--format", "{{.State.Running}}", container,
+		).Output()
+
+		return err == nil && strings.TrimSpace(string(out)) == "true"
+	}
+	logs := func() string {
+		out, _ := exec.Command("docker", "logs", "--tail", "30", container).CombinedOutput()
+
+		return string(out)
+	}
 	deadline := time.Now().Add(3 * time.Minute)
 
-	for {
+	for restarts := 0; ; {
 		if probe() {
 			time.Sleep(time.Second)
 
@@ -138,13 +155,20 @@ func startBackend(
 			}
 		}
 
+		// A backend such as k3s can exit while it starts on a busy
+		// computer: start it once more before giving up.
+		if !running() {
+			if restarts++; restarts > 2 {
+				t.Fatalf("container %s (%s) exited:\n%s", container, image, logs())
+			}
+
+			t.Logf("container %s (%s) exited; starting it again:\n%s", container, image, logs())
+			remove()
+			start()
+		}
+
 		if time.Now().After(deadline) {
-			t.Fatalf(
-				"container %s (%s) is not ready:\n%s",
-				container,
-				image,
-				docker(t, "logs", "--tail", "30", container),
-			)
+			t.Fatalf("container %s (%s) is not ready:\n%s", container, image, logs())
 		}
 
 		time.Sleep(500 * time.Millisecond)

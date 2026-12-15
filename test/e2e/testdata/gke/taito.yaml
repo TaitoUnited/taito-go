@@ -1,0 +1,50 @@
+# A small project on Google Kubernetes Engine: one Helm release with values
+# that Taito renders, and a secret in the Kubernetes store. The end-to-end
+# suite runs it on the cluster taito-e2e-gke of the sandbox project.
+version: 1
+name: taito-e2e-gke
+
+variables:
+  REPLICAS: "1"
+  GREETING: hello from ${env.name}
+
+kubernetes:
+  context: gke_taito-teemu-sandbox_europe-north1-a_taito-e2e-gke
+  namespace: taito-e2e-${env.name}
+  selector: project=taito-e2e
+  targets:
+    web:
+      selector: app=web
+      container: main
+      controller: deployment/web
+
+secrets:
+  session:
+    generate: {type: string, length: 32}
+    kubernetes:
+      name: web-secrets
+      key: SESSION_KEY
+
+deployments:
+  helm:
+    app:
+      name: web
+      chart: charts/app
+      install: true
+      wait: true
+      imageTagValue: image.tag
+      render:
+        files: [scripts/helm.yaml]
+  workflows:
+    provision:
+      - helm: app
+    teardown:
+      - helm: app
+        action: uninstall
+  lifecycle:
+    apply: provision
+    destroy: teardown
+
+environments:
+  dev: {}
+  "pr-*": {}

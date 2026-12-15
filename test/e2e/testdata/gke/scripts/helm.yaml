@@ -1,0 +1,2 @@
+replicas: ${REPLICAS}
+greeting: ${GREETING}

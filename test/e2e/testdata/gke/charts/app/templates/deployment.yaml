@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: {app: web, taito-e2e: "true"}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web, project: taito-e2e}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: main
+          image: busybox:1.37
+          command:
+            - sh
+            - -c
+            - mkdir /www && echo served > /www/index.html && echo started && exec httpd -f -p 8080 -h /www
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+          env:
+            - name: RELEASE_TAG
+              value: {{ .Values.image.tag | quote }}
+            - name: GREETING
+              value: {{ .Values.greeting | quote }}
+            - name: SESSION_KEY
+              valueFrom:
+                secretKeyRef: {name: web-secrets, key: SESSION_KEY}

@@ -160,7 +160,9 @@ cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrad
 <Aside>
   `--dry-run` renders on the client (`--dry-run=client`) and hides the contents
   of Secret resources (`--hide-secret`). It does not contact the cluster for
-  lookups, so charts that use `lookup` render without the live values.
+  lookups, so charts that use `lookup` render without the live values. A chart
+  with dependencies renders from `charts/`: when a version of `Chart.lock` is
+  missing there, the dry run downloads it with `helm dependency build`.
 </Aside>
 
 ## Roll back after a failed deployment

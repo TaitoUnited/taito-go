@@ -78,6 +78,10 @@ func TestUpgradeFetchesDeclaredDependencies(t *testing.T) {
 	write := func(name, content string) {
 		t.Helper()
 
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(chart, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
 		if err := os.WriteFile(filepath.Join(chart, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -126,5 +130,35 @@ func TestUpgradeFetchesDeclaredDependencies(t *testing.T) {
 
 	if got := upgrade("--dry-run=client"); got != "helm dependency build chart" {
 		t.Errorf("locked dry run: %q", got)
+	}
+
+	// A dry run writes nothing when charts/ has the locked versions.
+	write(
+		"Chart.lock",
+		"dependencies:\n  - name: redis\n    repository: https://charts.example\n    version: 1.0.0\n",
+	)
+
+	if got := upgrade("--dry-run=client"); got != "helm dependency build chart" {
+		t.Errorf("dry run without the archive: %q", got)
+	}
+
+	write("charts/redis-1.0.0.tgz", "archive")
+
+	if got := upgrade("--dry-run=client"); got != "" {
+		t.Errorf("dry run with the archive: %q", got)
+	}
+
+	if got := upgrade(); got != "helm dependency build chart" {
+		t.Errorf("upgrade with the archive: %q", got)
+	}
+
+	// The archive of a local chart may be older than its directory.
+	write(
+		"Chart.lock",
+		"dependencies:\n  - name: redis\n    repository: file://../redis\n    version: 1.0.0\n",
+	)
+
+	if got := upgrade("--dry-run=client"); got != "helm dependency build chart" {
+		t.Errorf("dry run with a local dependency: %q", got)
 	}
 }

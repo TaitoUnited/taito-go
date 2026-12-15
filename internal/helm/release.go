@@ -91,8 +91,10 @@ func (release Release) Commands(operation string, args []string) ([]process.Comm
 // Charts without dependencies need none. With a Chart.lock, "dependency
 // build" installs the locked versions without rewriting the lock. Without
 // one, "dependency update" resolves and writes it, except in a dry run,
-// which then relies on the charts/ directory as it is. Both refresh the
-// repository indexes themselves.
+// which then relies on the charts/ directory as it is. A dry run also
+// leaves the build out when charts/ has every locked version already, so
+// that it writes nothing; when one is missing, the render needs it and the
+// build downloads it. Both refresh the repository indexes themselves.
 func (release Release) dependencies(chart string, dryRun bool) ([]process.Command, error) {
 	directory := chart
 
@@ -127,6 +129,10 @@ func (release Release) dependencies(chart string, dryRun bool) ([]process.Comman
 
 	switch _, err := os.Stat(filepath.Join(directory, "Chart.lock")); {
 	case err == nil:
+		if dryRun && dependenciesPresent(directory) {
+			return nil, nil
+		}
+
 		return []process.Command{helm.Command("dependency", "build", chart)}, nil
 	case !errors.Is(err, os.ErrNotExist):
 		return nil, fmt.Errorf("inspect Helm chart lock: %w", err)
@@ -135,4 +141,47 @@ func (release Release) dependencies(chart string, dryRun bool) ([]process.Comman
 	default:
 		return []process.Command{helm.Command("dependency", "update", chart)}, nil
 	}
+}
+
+// dependenciesPresent tells whether charts/ of the chart in directory has
+// the archive of every dependency of its Chart.lock. A dependency of a
+// local directory (file://) is never present: its archive may be older
+// than the directory.
+func dependenciesPresent(directory string) bool {
+	data, err := os.ReadFile(filepath.Join(directory, "Chart.lock"))
+
+	if err != nil {
+		return false
+	}
+
+	var lock struct {
+		Dependencies []struct {
+			Name       string `yaml:"name"`
+			Version    string `yaml:"version"`
+			Repository string `yaml:"repository"`
+		} `yaml:"dependencies"`
+	}
+
+	if err := yaml.Unmarshal(data, &lock); err != nil || len(lock.Dependencies) == 0 {
+		return false
+	}
+
+	for _, dependency := range lock.Dependencies {
+		archive := filepath.Join(
+			directory,
+			"charts",
+			dependency.Name+"-"+dependency.Version+".tgz",
+		)
+
+		if strings.HasPrefix(dependency.Repository, "file:") || dependency.Name == "" ||
+			filepath.Base(archive) != dependency.Name+"-"+dependency.Version+".tgz" {
+			return false
+		}
+
+		if info, err := os.Stat(archive); err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+	}
+
+	return true
 }

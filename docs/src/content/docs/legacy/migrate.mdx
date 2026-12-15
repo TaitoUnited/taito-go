@@ -27,6 +27,24 @@ change and undo all of it.
   of this page.
 </Aside>
 
+To hand the migration to an AI agent, install Taito Go, and give the agent
+this prompt in the project directory:
+
+```text title="Prompt for an AI agent"
+Migrate this project from Taito CLI (Bash) to Taito Go. First read
+https://taitounited.github.io/taito-go/legacy/migrate.md and follow it from
+top to bottom.
+
+- If `taito-go version` fails, stop and tell me to install Taito Go.
+- Work on a new Git branch, and commit after each step of the guide.
+- Run `taito-go config migrate` without `--write` first, and show me its
+  summary before you write anything.
+- Never run a command against a remote environment without `--plan`, and do
+  not sign in anywhere. Ask me at each checklist item under "Decide".
+- Do not delete taito-config.sh or scripts/taito/ before the check prints
+  "Differences none" and I agree.
+```
+
 ## What changes
 
 | In the Bash version                                             | In the Go version                                                                     |

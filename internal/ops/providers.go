@@ -414,9 +414,19 @@ func (providers Providers) DatabaseConnection(
 		return database.Connection{}, err
 	}
 
+	// The user of the database commands has the password settings of the
+	// database, and without them those of its role, such as a manager
+	// that Taito creates.
+	passwordEnv, passwordSecret := db.PasswordEnv, db.PasswordSecret
+
+	if passwordEnv == "" && passwordSecret == "" {
+		role, _ := db.Role(db.ConnectionUser())
+		passwordEnv, passwordSecret = role.Password()
+	}
+
 	// A plan, which reads no password, fails like the command would.
-	if db.PasswordSecret != "" && !credentials {
-		if err := CheckSecret(config, db.PasswordSecret); err != nil {
+	if passwordSecret != "" && !credentials {
+		if err := CheckSecret(config, passwordSecret); err != nil {
 			return database.Connection{}, err
 		}
 	}
@@ -425,7 +435,7 @@ func (providers Providers) DatabaseConnection(
 	connection := database.Connection{
 		Directory: config.Directory, Name: db.Name, Host: host, Port: strconv.Itoa(port),
 		Credentials:        database.Credentials{User: db.ConnectionUser()},
-		PasswordConfigured: db.PasswordEnv != "" || db.PasswordSecret != "",
+		PasswordConfigured: passwordEnv != "" || passwordSecret != "",
 		OptionFile:         db.Dialect == "mysql" && mysqlOptionFile(providers.lookupEnv),
 	}
 
@@ -436,8 +446,8 @@ func (providers Providers) DatabaseConnection(
 			ctx,
 			config,
 			alias,
-			db.PasswordEnv,
-			db.PasswordSecret,
+			passwordEnv,
+			passwordSecret,
 		); err != nil {
 			return database.Connection{}, err
 		}

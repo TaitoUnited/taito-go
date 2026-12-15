@@ -366,6 +366,67 @@ func TestPullRequestEnvironment(t *testing.T) {
 		fetch(t, url, func(s status) bool { return s.Environment == env })
 	})
 
+	t.Run("dump, import and status go through the Cloud SQL proxy", func(t *testing.T) {
+		dump := filepath.Join(t.TempDir(), "dump.sql")
+
+		box.taito("db", "dump:"+env, dump)
+
+		data, err := os.ReadFile(dump)
+		if err != nil || !strings.Contains(string(data), "stored in the database") {
+			t.Fatalf("the dump lacks the row of the migration: %v", err)
+		}
+
+		// A statement of its own, since the dump would create the table
+		// again.
+		change := filepath.Join(t.TempDir(), "change.sql")
+		statement := "UPDATE greeting SET text = 'imported' WHERE id = 1;\n"
+
+		if err := os.WriteFile(change, []byte(statement), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		if out := box.taito("db", "import:"+env, change, "--yes"); !strings.Contains(
+			out, "UPDATE 1",
+		) {
+			t.Errorf("the import did not update the row:\n%s", tail(out, 20))
+		}
+
+		got := fetch(t, url, func(s status) bool { return s.Database == "imported" })
+
+		if got.Environment != env {
+			t.Errorf("the server answered %+v", got)
+		}
+
+		if out := box.taito("db", "status:"+env); !strings.Contains(out, "taito_e2e_"+env) {
+			t.Errorf("status does not list a session of the database:\n%s", tail(out, 20))
+		}
+	})
+
+	t.Run("logs follows the service until it is stopped", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+		defer cancel()
+
+		var out bytes.Buffer
+
+		cmd := exec.CommandContext(ctx, box.binary, "logs:server:"+env)
+		cmd.Dir, cmd.Env = box.directory, box.env
+		cmd.Stdout, cmd.Stderr = &out, &out
+		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+		cmd.WaitDelay = 10 * time.Second
+
+		// The command follows the logs, so the test ends it: it must
+		// still be running then, and have reached the service.
+		err := cmd.Run()
+
+		if ctx.Err() == nil {
+			t.Fatalf("logs ended by itself: %v\n%s", err, tail(out.String(), 20))
+		}
+
+		if !strings.Contains(out.String(), "SERVICE: "+prefix+"-server") {
+			t.Errorf("logs did not reach the service:\n%s", tail(out.String(), 20))
+		}
+	})
+
 	t.Run("down removes the service and keeps the database and secrets", func(t *testing.T) {
 		box.taito("down:"+env, "--yes")
 

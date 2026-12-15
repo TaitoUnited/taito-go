@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -457,5 +458,25 @@ func TestEnvironmentApplyWithoutAWorkflow(t *testing.T) {
 	if out.err == nil ||
 		!strings.Contains(out.err.Error(), "configure deployments.lifecycle.destroy") {
 		t.Errorf("destroy without a workflow: %v", out.err)
+	}
+}
+
+// A database without a password setting of its own connects as the
+// manager with the password of that role, in every command, not only in
+// the ones that create it.
+func TestDatabaseCommandsUseThePasswordOfTheManager(t *testing.T) {
+	directory := prepareProject(t)
+	writeFile(
+		t,
+		filepath.Join(directory, "secrets", "dev", "manager"),
+		"manager password 123456",
+	)
+
+	out := runIn(t, directory, "", nil, "database", "status", "--env", "dev", "database")
+
+	if out.err != nil || len(out.runner.Calls) != 1 ||
+		!slices.Contains(out.runner.Calls[0].Secrets, "PGPASSWORD=manager password 123456") ||
+		!strings.Contains(out.runner.Text(), "-U shop_dev ") {
+		t.Errorf("status: %v\n%s", out.err, out.runner.Text())
 	}
 }

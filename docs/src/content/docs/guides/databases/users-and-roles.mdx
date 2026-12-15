@@ -83,8 +83,10 @@ The user is the first one that is set:
 4. `name`, the database name
 
 The password comes from `passwordEnv` or `passwordSecret`. A database can set
-only one of them. With neither, Taito passes no password: `psql` and `pg_dump`
-use `~/.pgpass` or prompt, and `mysql` prompts.
+only one of them. With neither, it is the password of the role whose user it
+is, such as `roles.manager.passwordSecret` when the commands connect as the
+manager. Without that too, Taito passes no password: `psql` and `pg_dump` use
+`~/.pgpass` or prompt, and `mysql` prompts.
 
 Taito passes the password to the client in an environment variable
 (`PGPASSWORD`, `MYSQL_PWD` or `SQITCH_PASSWORD`), never on the command line.

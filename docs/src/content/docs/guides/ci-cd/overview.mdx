@@ -118,13 +118,17 @@ Arguments after the database target go to Sqitch; see
 ## Tools in CI
 
 A pipeline needs `taito-go` and the tools that its commands run. Get them in one
-of two ways:
+of three ways:
 
 - **Install `taito-go` on the runner, and use the runner's tools.** GitHub's
-  Ubuntu runners, and Blacksmith's, already have `gcloud`, `aws`, `az`,
-  `kubectl`, `helm`, `terraform` and Docker. The Taito Go action installs the
-  release and runs the tools from `PATH`, so the job pulls no image; see
-  [GitHub Actions](/guides/ci-cd/github-actions/).
+  Ubuntu runners have `gcloud`, `aws`, `az`, `kubectl`, `helm` and Docker, but
+  since the Ubuntu 24.04 image no Terraform, and never the Cloud SQL proxy.
+  The Taito Go action installs the release and runs the tools from `PATH`, so
+  the job pulls no image; see [GitHub Actions](/guides/ci-cd/github-actions/).
+- **Install `taito-go` on the runner, and run the tools in the `taito-tools`
+  image**, with `tools: container` of the action. Tasks, `npm` and Docker
+  Compose stay on the runner, and every tool of a Taito command comes from
+  the image, in fixed versions.
 - **Run the job in the `taito-tools` image.** It holds `taito-go` and the tools
   that its commands run, in fixed versions, and `taito-go` in it runs those tools
   directly. Use it on runners without the tools, such as Google Cloud Build,

@@ -23,6 +23,7 @@ These fix defects of `1.0.0-preview.1` that an independent review found.
 
 ### Other changes
 
+- **Migration: tools in CI.** The migration guide and the checklist name the action with `tools: container` as the way to run `taito-go` on the runner and its tools in the `taito-tools` image. The docs no longer say that GitHub's runners have Terraform: the Ubuntu 24.04 image and later have none, and no image has the Cloud SQL proxy.
 - **Migration: the `-untested` image tag.** The Terraform and Helm plugins of the Bash version added `-untested` to the image tag of a deployment in CI when `ci_exec_build` was `true`. `config migrate` now puts the deployments of the CI files on the checklist for such a project, because the Go version deploys the tag it is given.
 - **Migration: the CI item stays.** "Run the CI/CD workflow once and check it" no longer leaves the checklist when the workflow moves from the image to the action; it leaves when it is marked as done.
 - **Migration: additions.** `config migrate --check` counts a setting that a section of `taito.yaml` has and `taito-config.sh` never had as an addition, not as a difference to accept, and it prints the `--accept` arguments for the differences that are left.

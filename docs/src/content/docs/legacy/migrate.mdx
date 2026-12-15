@@ -969,13 +969,20 @@ the workflow pass and marks it as done: it does not go when you replace the
 image with the action. Before you push, read the workflow for what the old image
 did that the new one does not:
 
-- **Node.js.** The `taito-tools` image has `taito-go` and the tools of the
-  providers, but no Node.js or npm. A job that runs `npm` or a task that runs
-  a `package.json` script needs `actions/setup-node`, or runs on the runner.
-- **The runner instead of the image.** The simplest job has no container: it
-  installs `taito-go` with the action and uses the tools of the runner, which
-  on GitHub's Ubuntu runners include `gcloud`, `aws`, `az`, `kubectl`,
-  `helm`, `terraform` and Docker. Tasks that mount secret files need this.
+- **Where `taito-go` and the tools run.** The job of the Bash version ran in
+  one image that had everything. The Go version gives you three ways, and
+  the migration writes the first, because it changes the least:
+
+  | Way                                 | `taito-go` runs | Tools of its commands run  | `npm` and tasks with secret files |
+  | ----------------------------------- | --------------- | -------------------------- | --------------------------------- |
+  | The job in the `taito-tools` image  | In the image    | In the image               | No: see below                     |
+  | The action, with `tools: container` | On the runner   | In the `taito-tools` image | Yes, on the runner                |
+  | The action alone                    | On the runner   | On the runner              | Yes, on the runner                |
+
+  **Use the action with `tools: container`** unless you have a reason for
+  another. It is the closest to the image of the Bash version: the tools have
+  the versions of the image, and tasks, `npm` and Docker Compose run on the
+  runner.
 
   ```yaml title=".github/workflows/deploy.yaml"
   jobs:
@@ -984,9 +991,31 @@ did that the new one does not:
       steps:
         - uses: actions/checkout@v4
         - uses: TaitoUnited/taito-go@v1.0.0
+          with:
+            tools: container
+            tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+        # Sign in to the cloud provider here
         - run: taito-go db-deploy:dev
         - run: taito-go deployment-deploy:dev "${GITHUB_SHA}"
   ```
+
+  Taito then runs Terraform, the Cloud SQL proxy, `psql`, `gcloud`, `kubectl`
+  and `helm` in the image, which Docker pulls on first use. Do not install
+  them with a script of your own. What a script of the project calls
+  itself, such as `terraform` in a shell script or `psql` in a `package.json`
+  script, still comes from the runner. See
+  [Containers and tools](/concepts/containers-and-tools/) and
+  [GitHub Actions](/guides/ci-cd/github-actions/#when-to-use-the-tools-image-in-ci).
+
+- **The job in the image** has no Node.js or npm, so a job that runs `npm` or
+  a task that runs a `package.json` script needs `actions/setup-node`. A task
+  with `secretFiles` cannot mount them there: `taito-go` in a container uses
+  the Docker engine of the runner, which does not see the files of the
+  container.
+- **The action alone** uses the tools of the runner. GitHub's Ubuntu runners
+  have `gcloud`, `aws`, `az`, `kubectl`, `helm`, Docker and Node.js, but
+  since the Ubuntu 24.04 image no Terraform, and never the Cloud SQL proxy.
+  Use it when the project needs neither, or when the runner has them.
 
 - **Branch names as environments.** The Bash version took the name of a Git
   branch for an environment and read `master` and `main` as `prod`. The Go

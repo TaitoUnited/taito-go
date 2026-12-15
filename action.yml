@@ -1,9 +1,14 @@
 # Installs Taito Go on a GitHub Actions runner as taito-go and, with args,
-# runs one taito-go command. It pulls no image: the tools run from the runner (host
-# mode), which on GitHub's and Blacksmith's Ubuntu runners already has
-# gcloud, aws, az, kubectl, helm, terraform and Docker.
+# runs one taito-go command. By default it pulls no image: the tools run from
+# the runner (host mode), which on GitHub's Ubuntu runners has gcloud, aws,
+# az, kubectl, helm and Docker, but since the Ubuntu 24.04 image no Terraform,
+# and never the Cloud SQL proxy. With tools: container the tools run in the
+# taito-tools image, which has them all, and taito-go stays on the runner.
 #
 #   - uses: TaitoUnited/taito-go@v1.0.0
+#     with:
+#       tools: container
+#       tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
 #   - run: taito-go doctor --strict --env dev
 #
 # The work is done by action/install and action/run, which

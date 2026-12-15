@@ -762,9 +762,11 @@ func (m *migrator) checkCI() {
 				"edited",
 			Do: "Run each command of the workflow with --plan on your computer, then push a branch " +
 				"and watch the run. If a step needs npm or mounts secret files, run " + cliname.Command +
-				" on the runner " +
-				"with the GitHub Action (uses: TaitoUnited/taito-go@v" + m.toolsVersion +
-				") instead of in the image, or make the task run its commands without npm.",
+				" on the runner with the GitHub Action (uses: TaitoUnited/taito-go@v" + m.toolsVersion +
+				") instead of in the image, with 'tools: container' and the image as 'tools-image': " +
+				"the tools of the commands then still run in the image, so that you install no " +
+				"Terraform or Cloud SQL proxy on the runner yourself. Mark this as done when the run " +
+				"has passed.",
 			Guide: guideCI,
 		})
 	}

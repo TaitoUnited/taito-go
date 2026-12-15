@@ -6,9 +6,12 @@ description: Install taito-go in GitHub Actions with the Taito Go action, run th
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Run `taito-go` in GitHub Actions, or on Blacksmith runners, with the Taito Go
-action. It installs the `taito-go` release on the runner in a few seconds and
-pulls no image: the tools come from the runner, which already has `gcloud`,
-`aws`, `az`, `kubectl`, `helm`, `terraform` and Docker.
+action. It installs the `taito-go` release on the runner in a few seconds.
+By default it pulls no image: the tools come from the runner. GitHub's Ubuntu
+runners have `gcloud`, `aws`, `az`, `kubectl`, `helm` and Docker, but since
+the Ubuntu 24.04 image no Terraform, and never the Cloud SQL proxy. When a
+command needs a tool that the runner lacks, run the tools in the tools image
+with [`tools: container`](#when-to-use-the-tools-image-in-ci).
 
 ## Before you start
 
@@ -241,7 +244,10 @@ GitHub mounts the Docker socket of the runner into the job container, so
 
 You can also keep `taito-go` on the runner and run only the tools in the image,
 with `tools: container`. Taito then runs each tool in a container of the
-tools image, which Docker pulls on first use. Without `tools-image`, Taito
+tools image, which Docker pulls on first use. Tasks, `npm` and Docker Compose
+stay on the runner, so tasks with secret files work, and you install no
+Terraform or Cloud SQL proxy yourself. A tool that a script of the project
+calls directly still comes from the runner. Without `tools-image`, Taito
 uses `tools.image` of `taito.yaml`, or the `taito-tools` image of its own
 version:
 

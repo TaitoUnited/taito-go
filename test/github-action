@@ -100,11 +100,13 @@ grep -Fq TAITO_TOOLS_IMAGE "${fixture}/explicit/env" && exit 1
 grep -Fq "Checksum " "${fixture}/explicit/log"
 [[ ! -e $(dirname -- "$(dirname -- "${bin}")")/download ]] || failed "${LINENO}"
 [[ $("${bin}/taito-go" --version) == "taito-go ${version} "* ]] || failed "${LINENO}"
-# The directory that goes on PATH has no taito, which is Taito CLI 1.x.
+# The directory that goes on PATH has no taito, which is Taito CLI (Bash).
 for file in "${bin}"/*; do
   [[ ${file##*/} == taito-go* ]] || failed "${LINENO}"
 done
-if env -i PATH="${bin}:/usr/bin:/bin" bash -c 'command -v taito'; then
+# Without the startup files of the developer, which bash reads when its
+# input is a socket and which may add a taito of their own to PATH.
+if env -i PATH="${bin}:/usr/bin:/bin" bash --norc --noprofile -c 'command -v taito' < /dev/null; then
   echo "Expected no taito on the PATH that the action sets." >&2
   exit 1
 fi

@@ -2,6 +2,8 @@ package project
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -330,5 +332,215 @@ environments:
 			want == "" && ref.SharedWith != "" {
 			t.Errorf("secret %s shared with %q; want %q", alias, ref.SharedWith, want)
 		}
+	}
+}
+
+// shared resolves the environment name of config and marks what it shares.
+func shared(t *testing.T, config, name string) Effective {
+	t.Helper()
+
+	file, err := parseConfig([]byte(config))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resolved, err := file.Resolve(name)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	file.MarkShared(&resolved)
+
+	return resolved
+}
+
+// One Cloud SQL database that two environments forward to different local
+// ports is one database.
+func TestMarkSharedIgnoresTheLocalEndOfAProxy(t *testing.T) {
+	const config = `version: 1
+databases:
+  main:
+    dialect: postgres
+    host: 127.0.0.1
+    port: 6543
+    name: shared
+    proxy: {cloudSQL: {project: p, region: r, instance: i}}
+environments:
+  dev: {}
+  stage:
+    databases:
+      main: {port: 6544}
+  prod:
+    databases:
+      main: {port: 6544, proxy: {cloudSQL: {instance: other}}}
+`
+
+	if db := shared(t, config, "stage").Databases["main"]; db.SharedWith != "dev, local" {
+		t.Errorf("stage shares the database with %q", db.SharedWith)
+	}
+
+	if db := shared(t, config, "prod").Databases["main"]; db.SharedWith != "" {
+		t.Errorf("prod has its own instance, shared with %q", db.SharedWith)
+	}
+}
+
+// A pattern environment whose name gives it the database and the secret of
+// another environment shares them, whatever a sample name of the pattern
+// has. An environment of the pattern keeps what its own name gives it.
+func TestMarkSharedFindsTheEnvironmentOfAPattern(t *testing.T) {
+	const config = `version: 1
+databases:
+  main: {dialect: postgres, host: db.example.com, name: shop_42}
+secrets:
+  token: {google: {project: demo, name: token-42}}
+  fixed: {google: {project: demo, name: fixed}}
+environments:
+  dev: {}
+  prod:
+    databases:
+      main: {name: shop_prod}
+    secrets:
+      token: {google: {name: token-prod}}
+      fixed: {google: {name: fixed-prod}}
+  "pr-*":
+    databases:
+      main: {name: 'shop_${env.suffix}'}
+    secrets:
+      token: {google: {name: 'token-${env.suffix}'}}
+`
+
+	dev := shared(t, config, "dev")
+
+	if db := dev.Databases["main"]; db.SharedWith != "local, pr-42" {
+		t.Errorf("dev shares the database with %q", db.SharedWith)
+	}
+
+	if ref := dev.Secrets["token"]; ref.SharedWith != "local, pr-42" {
+		t.Errorf("dev shares the secret with %q", ref.SharedWith)
+	}
+
+	if ref := dev.Secrets["fixed"]; ref.SharedWith != "local, pr-*" {
+		t.Errorf("dev shares the fixed secret with %q", ref.SharedWith)
+	}
+
+	pr := shared(t, config, "pr-7")
+
+	if db := pr.Databases["main"]; db.SharedWith != "" {
+		t.Errorf("pr-7 shares its own database with %q", db.SharedWith)
+	}
+
+	if ref := pr.Secrets["token"]; ref.SharedWith != "" {
+		t.Errorf("pr-7 shares its own secret with %q", ref.SharedWith)
+	}
+
+	if ref := pr.Secrets["fixed"]; ref.SharedWith != "dev, local, pr-*" {
+		t.Errorf("pr-7 shares the fixed secret with %q", ref.SharedWith)
+	}
+
+	if db := shared(t, config, "pr-42").Databases["main"]; db.SharedWith != "dev, local" {
+		t.Errorf("pr-42 shares the database with %q", db.SharedWith)
+	}
+
+	// prod has names that pr-prod would have: a name of the pattern.
+	if db := shared(t, config, "prod").Databases["main"]; db.SharedWith != "pr-prod" {
+		t.Errorf("prod shares the database with %q", db.SharedWith)
+	}
+}
+
+// A pull request environment with a database of its own and the users of
+// dev shares the users, not the database.
+func TestMarkSharedFindsTheUsersOfAnotherEnvironment(t *testing.T) {
+	const config = `version: 1
+databases:
+  main:
+    dialect: postgres
+    host: db.example.com
+    name: shop_dev
+    roles:
+      manager: {user: shop_dev, passwordEnv: MANAGER_PASSWORD}
+      app: {user: shop_dev_app, passwordEnv: APP_PASSWORD}
+environments:
+  dev: {}
+  stage:
+    databases:
+      main:
+        name: shop_stage
+        roles:
+          manager: {user: shop_stage}
+          app: {user: shop_stage_app}
+  other:
+    databases:
+      main: {host: other.example.com}
+  "pr-*":
+    databases:
+      main: {name: 'shop_${env.suffix}'}
+`
+
+	if db := shared(t, config, "pr-43").Databases["main"]; db.SharedWith != "" ||
+		db.UsersSharedWith != "dev, local, other, pr-*" &&
+			db.UsersSharedWith != "dev, local, pr-*" {
+		t.Errorf("pr-43: database with %q, users with %q", db.SharedWith, db.UsersSharedWith)
+	}
+
+	if db := shared(t, config, "stage").Databases["main"]; db.UsersSharedWith != "" {
+		t.Errorf("stage has users of its own, shared with %q", db.UsersSharedWith)
+	}
+
+	// The same names on another server are other users.
+	if db := shared(t, config, "other").Databases["main"]; db.UsersSharedWith != "" {
+		t.Errorf("other has a server of its own, users shared with %q", db.UsersSharedWith)
+	}
+}
+
+// Two paths to one file through a linked directory are one secret.
+func TestMarkSharedFollowsLinkedDirectories(t *testing.T) {
+	directory := t.TempDir()
+
+	if err := os.Mkdir(filepath.Join(directory, "shared"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink("shared", filepath.Join(directory, "dev")); err != nil {
+		t.Skip(err)
+	}
+
+	path := filepath.Join(directory, "taito.yaml")
+
+	if err := os.WriteFile(path, []byte(`version: 1
+secrets:
+  token: {file: {path: shared/token}}
+  own: {file: {path: shared/own}}
+environments:
+  stage: {}
+  dev:
+    secrets:
+      token: {file: {path: dev/token}}
+      own: {file: {path: other/own}}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := LoadFile(path)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := file.Resolve("dev")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	file.MarkShared(&config)
+
+	if ref := config.Secrets["token"]; ref.SharedWith != "local, stage" {
+		t.Errorf("the linked file is shared with %q", ref.SharedWith)
+	}
+
+	if ref := config.Secrets["own"]; ref.SharedWith != "" {
+		t.Errorf("the own file is shared with %q", ref.SharedWith)
 	}
 }

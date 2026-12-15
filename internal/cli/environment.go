@@ -461,6 +461,12 @@ func (app *App) runWorkflow(
 		if dropped, err = app.droppedDatabases(config); err != nil {
 			return err
 		}
+
+		if options.databaseUsers {
+			if err := app.noteKeptUsers(config, dropped); err != nil {
+				return err
+			}
+		}
 	}
 
 	if options.secrets {

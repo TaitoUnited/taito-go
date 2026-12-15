@@ -115,6 +115,11 @@ type Database struct {
 	// comma-separated, that reach the same database; see Secret.
 	Inherited  bool   `yaml:"-" json:"-"`
 	SharedWith string `yaml:"-" json:"-"`
+	// UsersSharedWith names the other environments, comma-separated, whose
+	// settings name a user of this database on the same server, such as a
+	// pull request environment that has a database of its own and the
+	// users of dev.
+	UsersSharedWith string `yaml:"-" json:"-"`
 }
 
 // DatabaseRoles are the users of a database, by the role each has.

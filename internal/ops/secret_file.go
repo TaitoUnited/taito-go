@@ -53,7 +53,7 @@ func secretFilePath(
 		return "", fmt.Errorf("secret %q: %w", alias, err)
 	}
 
-	resolved, err := evalExisting(path)
+	resolved, err := project.ResolveExisting(path)
 
 	if err != nil {
 		return "", fmt.Errorf("secret %q: %w", alias, err)
@@ -64,29 +64,6 @@ func secretFilePath(
 	}
 
 	return path, nil
-}
-
-// evalExisting resolves the symbolic links of the longest part of path
-// that exists, and keeps the rest as it is.
-func evalExisting(path string) (string, error) {
-	resolved, err := filepath.EvalSymlinks(path)
-
-	switch {
-	case err == nil:
-		return resolved, nil
-	case !errors.Is(err, fs.ErrNotExist):
-		return "", err
-	}
-
-	parent := filepath.Dir(path)
-
-	if parent == path {
-		return path, nil
-	}
-
-	resolved, err = evalExisting(parent)
-
-	return filepath.Join(resolved, filepath.Base(path)), err
 }
 
 // relativeSecretFile is the path of a secret file for messages: relative

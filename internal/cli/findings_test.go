@@ -94,3 +94,55 @@ func TestToolsImageVersionOfADevelopmentBuild(t *testing.T) {
 		t.Errorf("version %q", got)
 	}
 }
+
+// A pull request environment with a database of its own and the users of
+// dev drops the database and keeps the users.
+func TestEnvironmentDestroyKeepsTheUsersOfAnotherEnvironment(t *testing.T) {
+	const config = `version: 1
+databases:
+  main:
+    dialect: postgres
+    host: db.example.com
+    name: shop_dev
+    create: true
+    roles:
+      manager: {user: shop_dev, passwordEnv: MANAGER_PASSWORD}
+      app: {user: shop_dev_app, passwordEnv: APP_PASSWORD}
+tasks:
+  noop: {command: ["true"]}
+deployments:
+  workflows:
+    teardown:
+      - task: noop
+  lifecycle:
+    destroy: teardown
+environments:
+  dev: {}
+  stage:
+    databases:
+      main:
+        name: shop_stage
+        roles:
+          manager: {user: shop_stage}
+          app: {user: shop_stage_app}
+  "pr-*":
+    databases:
+      main: {name: 'shop_pr_${env.suffix}'}
+`
+
+	args := []string{"environment", "destroy", "--databases", "--database-users", "--plan", "--env"}
+	out := invoke(t, config, append(args, "pr-43")...)
+
+	if out.err != nil || !strings.Contains(out.stdout, `DROP DATABASE IF EXISTS "shop_pr_43"`) ||
+		strings.Contains(out.stdout, "DROP ROLE") ||
+		!strings.Contains(flat(out.stderr), `Kept the users of database "shop_pr_43": dev, `) {
+		t.Errorf("pr-43: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+
+	out = invoke(t, config, append(args, "stage")...)
+
+	if out.err != nil || !strings.Contains(out.stdout, `DROP DATABASE IF EXISTS "shop_stage"`) ||
+		!strings.Contains(out.stdout, `DROP ROLE IF EXISTS "shop_stage_app"`) {
+		t.Errorf("stage: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+}

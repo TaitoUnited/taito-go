@@ -439,6 +439,28 @@ func (app *App) droppedDatabases(config project.Effective) ([]string, error) {
 	return dropped, nil
 }
 
+// noteKeptUsers names on stderr the dropped databases whose managed users
+// environment destroy --database-users keeps: those that the settings of
+// another environment name on the same server, such as a pull request
+// environment with a database of its own and the users of dev.
+func (app *App) noteKeptUsers(config project.Effective, dropped []string) error {
+	for _, alias := range dropped {
+		db := config.Databases[alias]
+
+		if !db.Roles.Manager.Managed() || db.UsersSharedWith == "" {
+			continue
+		}
+
+		if err := ui.Write(app.Stderr, ui.Text(fmt.Sprintf(
+			"Kept the users of database %q: %s has them too.", db.Name, db.UsersSharedWith,
+		))); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // dropSteps returns the commands that drop the databases, and with users
 // their managed users, for a plan or, with credentials, to run.
 func (app *App) dropSteps(
@@ -450,7 +472,11 @@ func (app *App) dropSteps(
 	providers := app.providers()
 	steps, err := providers.DatabaseLifecycle(ctx, config, alias, "drop", credentials)
 
-	if err != nil || !users || !config.Databases[alias].Roles.Manager.Managed() {
+	db := config.Databases[alias]
+
+	// The users that another environment names on the same server stay:
+	// see noteKeptUsers.
+	if err != nil || !users || !db.Roles.Manager.Managed() || db.UsersSharedWith != "" {
 		return steps, err
 	}
 

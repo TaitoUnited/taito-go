@@ -1,11 +1,13 @@
 package project
 
 import (
-	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"net"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -31,63 +33,36 @@ func (file File) MarkShared(config *Effective) {
 	}
 
 	overlay := file.environments[config.Environment]
-	secrets := map[string][]string{}
-	databases := map[string][]string{}
-
-	samples := file.Samples(config.Environment)
-
-	// Local is an environment without an entry too: then it is the base.
-	if !slices.Contains(file.Environments(), LocalEnvironment) {
-		samples = append(samples, Sample{Name: LocalEnvironment, Entry: LocalEnvironment})
+	shared := sharing{
+		file:      file,
+		config:    *config,
+		secrets:   map[string][]string{},
+		databases: map[string][]string{},
+		users:     map[string][]string{},
+		resolved:  map[string]*locations{},
 	}
 
-	slices.SortStableFunc(samples, func(a, b Sample) int {
-		return cmp.Or(
-			cmp.Compare(
-				boolOrder(IsEnvironmentPattern(a.Entry)),
-				boolOrder(IsEnvironmentPattern(b.Entry)),
-			),
-			cmp.Compare(a.Entry, b.Entry),
-		)
-	})
+	names := slices.Clone(file.Environments())
 
-	for _, sample := range samples {
-		if sample.Name == config.Environment {
+	// Local is an environment without an entry too: then it is the base.
+	if !slices.Contains(names, LocalEnvironment) {
+		names = append(names, LocalEnvironment)
+	}
+
+	slices.Sort(names)
+
+	for _, name := range names {
+		if name == config.Environment {
 			continue
 		}
 
-		other, err := file.Resolve(sample.Name)
-
-		if err != nil {
-			continue
+		if theirs := shared.locate(name); theirs != nil {
+			shared.add(name, func(location string) bool { return theirs.has(location) })
 		}
+	}
 
-		// By location, whatever the other environment calls it: two
-		// names of one secret or database are one secret or database.
-		theirSecrets := map[string]bool{}
-
-		for alias, theirs := range other.Secrets {
-			theirSecrets[secretLocation(other, alias, theirs)] = true
-		}
-
-		for alias, ref := range config.Secrets {
-			if location := secretLocation(*config, alias, ref); location != "" &&
-				theirSecrets[location] {
-				secrets[alias] = append(secrets[alias], sample.Entry)
-			}
-		}
-
-		theirDatabases := map[string]bool{}
-
-		for _, theirs := range other.Databases {
-			theirDatabases[databaseLocation(other, theirs)] = true
-		}
-
-		for alias, db := range config.Databases {
-			if theirDatabases[databaseLocation(*config, db)] {
-				databases[alias] = append(databases[alias], sample.Entry)
-			}
-		}
+	for _, pattern := range file.Patterns() {
+		shared.addPattern(pattern)
 	}
 
 	// Copies, as config may share its maps with another resolution.
@@ -97,14 +72,184 @@ func (file File) MarkShared(config *Effective) {
 	for alias, ref := range config.Secrets {
 		key, complete := walk(overlay, []string{"secrets", alias})
 		ref.Inherited = (!complete || key == nil) && !setsSecretDefaults(overlay, ref)
-		ref.SharedWith = strings.Join(secrets[alias], ", ")
+		ref.SharedWith = strings.Join(shared.secrets[alias], ", ")
 		config.Secrets[alias] = ref
 	}
 
 	for alias, db := range config.Databases {
 		db.Inherited = !setsDatabaseLocation(overlay, alias)
-		db.SharedWith = strings.Join(databases[alias], ", ")
+		db.SharedWith = strings.Join(shared.databases[alias], ", ")
+		db.UsersSharedWith = strings.Join(shared.users[alias], ", ")
 		config.Databases[alias] = db
+	}
+}
+
+// locations are the secrets, the databases and the database users of one
+// environment, each as a string that is the same in two environments when
+// they reach the same thing.
+type locations map[string]bool
+
+func (set locations) has(location string) bool { return location != "" && set[location] }
+
+func locate(config Effective) locations {
+	set := locations{}
+
+	for alias, ref := range config.Secrets {
+		set[secretLocation(config, alias, ref)] = true
+	}
+
+	for _, db := range config.Databases {
+		set[databaseLocation(config, db)] = true
+
+		for _, user := range databaseUsers(db) {
+			set[userLocation(config, db, user)] = true
+		}
+	}
+
+	return set
+}
+
+// sharing collects, for the secrets and databases of config, the other
+// environments of file that reach them too.
+type sharing struct {
+	file      File
+	config    Effective
+	secrets   map[string][]string
+	databases map[string][]string
+	users     map[string][]string
+	resolved  map[string]*locations
+}
+
+// locate returns the locations of the environment name, or nil when it
+// does not resolve.
+func (shared *sharing) locate(name string) locations {
+	if set, found := shared.resolved[name]; found {
+		if set == nil {
+			return nil
+		}
+
+		return *set
+	}
+
+	other, err := shared.file.Resolve(name)
+
+	if err != nil {
+		shared.resolved[name] = nil
+
+		return nil
+	}
+
+	set := locate(other)
+	shared.resolved[name] = &set
+
+	return set
+}
+
+// add records entry for each secret, database and database user of the
+// environment that theirs reports as one of another environment.
+func (shared *sharing) add(entry string, theirs func(location string) bool) {
+	record := func(list map[string][]string, alias string) {
+		if !slices.Contains(list[alias], entry) {
+			list[alias] = append(list[alias], entry)
+		}
+	}
+
+	for alias, ref := range shared.config.Secrets {
+		if theirs(secretLocation(shared.config, alias, ref)) {
+			record(shared.secrets, alias)
+		}
+	}
+
+	for alias, db := range shared.config.Databases {
+		if theirs(databaseLocation(shared.config, db)) {
+			record(shared.databases, alias)
+		}
+
+		for _, user := range databaseUsers(db) {
+			if theirs(userLocation(shared.config, db, user)) {
+				record(shared.users, alias)
+
+				break
+			}
+		}
+	}
+}
+
+// sharedSampleSuffix is the suffix of the name that stands for the environments
+// of a pattern: where it shows in a location, the location is one for
+// each environment of the pattern.
+const sharedSampleSuffix = "90817263"
+
+// addPattern records what the environments of pattern, such as pr-*,
+// share with the environment. A location that is the same for every
+// environment of the pattern, such as the database of dev that the pattern
+// inherits, is recorded under the pattern. One that has the name in it,
+// such as a database shop_${env.suffix}, is the template of a location:
+// when a location of the environment fits it, as shop_42 does, the
+// environment of the pattern that the location belongs to, pr-42, is
+// resolved and compared, and recorded by its name. A sample name would
+// not find it: pr-1 has shop_1.
+func (shared *sharing) addPattern(pattern string) {
+	prefix := strings.TrimSuffix(pattern, "*")
+	sample := prefix + sharedSampleSuffix
+
+	if sample == shared.config.Environment || shared.file.PatternOf(sample) != pattern {
+		return
+	}
+
+	theirs := shared.locate(sample)
+
+	if theirs == nil {
+		return
+	}
+
+	var templates []*regexp.Regexp
+
+	for location := range theirs {
+		if parts := strings.Split(location, sharedSampleSuffix); len(parts) > 1 {
+			for index, part := range parts {
+				parts[index] = regexp.QuoteMeta(part)
+			}
+
+			templates = append(
+				templates,
+				regexp.MustCompile("^"+strings.Join(parts, "(.+?)")+"$"),
+			)
+		}
+	}
+
+	// The same for every environment of the pattern.
+	fixed := func(location string) bool {
+		return theirs.has(location) && !strings.Contains(location, sharedSampleSuffix)
+	}
+
+	shared.add(pattern, fixed)
+
+	// The names of the pattern that the locations of the environment
+	// would belong to. An environment of the pattern itself has locations
+	// that fit its own templates: those are its own.
+	names := map[string]bool{}
+
+	shared.add("", func(location string) bool {
+		for _, template := range templates {
+			if match := template.FindStringSubmatch(location); match != nil {
+				names[prefix+match[1]] = true
+			}
+		}
+
+		return false
+	})
+
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if name == shared.config.Environment || shared.file.PatternOf(name) != pattern {
+			continue
+		}
+
+		if theirs := shared.locate(name); theirs != nil {
+			shared.add(name, func(location string) bool {
+				return theirs.has(location) && !fixed(location)
+			})
+		}
 	}
 }
 
@@ -165,7 +310,7 @@ func secretLocation(config Effective, alias string, ref Secret) string {
 			ref.AWS.Name,
 		)
 	case ref.File != nil:
-		return "file " + filepath.Clean(filepath.FromSlash(ref.File.Path))
+		return "file " + fileLocation(config.Directory, ref.File.Path)
 	case ref.Plugin != nil:
 		return "plugin " + ref.Plugin.Store + " " + ref.Plugin.Location + " " +
 			ref.Plugin.StoreName(alias)
@@ -174,30 +319,115 @@ func secretLocation(config Effective, alias string, ref Secret) string {
 	return ""
 }
 
+// fileLocation identifies the file at path, relative to the project
+// directory, with its symbolic links followed as far as it exists: two
+// paths through a linked directory are one file. A path that cannot be
+// read stays as it is written.
+func fileLocation(directory, path string) string {
+	cleaned := filepath.Clean(filepath.FromSlash(path))
+
+	if directory == "" {
+		return cleaned
+	}
+
+	resolved, err := ResolveExisting(filepath.Join(directory, cleaned))
+
+	if err != nil {
+		return cleaned
+	}
+
+	if root, err := filepath.EvalSymlinks(directory); err == nil {
+		if relative, err := filepath.Rel(root, resolved); err == nil {
+			return relative
+		}
+	}
+
+	return resolved
+}
+
+// ResolveExisting follows the symbolic links of the longest part of path
+// that exists, and keeps the rest as it is.
+func ResolveExisting(path string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+
+	switch {
+	case err == nil:
+		return resolved, nil
+	case !errors.Is(err, os.ErrNotExist):
+		return "", err
+	}
+
+	parent := filepath.Dir(path)
+
+	if parent == path {
+		return path, nil
+	}
+
+	resolved, err = ResolveExisting(parent)
+
+	return filepath.Join(resolved, filepath.Base(path)), err
+}
+
 // databaseLocation identifies the database that db reaches in the
-// environment of config.
+// environment of config: its server and its name.
 func databaseLocation(config Effective, db Database) string {
-	location := fmt.Sprintf("%s %s %d %s", db.Dialect, hostIdentity(db.Host), db.TCPPort(), db.Name)
+	return "database " + databaseServer(config, db) + " " + db.Name
+}
+
+// userLocation identifies a user of the server of db.
+func userLocation(config Effective, db Database, user string) string {
+	return "user " + databaseServer(config, db) + " " + user
+}
+
+// databaseUsers lists the names of the users that the settings of db
+// name: the user of the commands and those of the roles.
+func databaseUsers(db Database) []string {
+	var users []string
+
+	for _, user := range []string{
+		db.User,
+		db.Roles.App.User,
+		db.Roles.Manager.User,
+		db.Roles.Viewer.User,
+		db.Roles.Default.User,
+	} {
+		if user != "" && !slices.Contains(users, user) {
+			users = append(users, user)
+		}
+	}
+
+	return users
+}
+
+// databaseServer identifies the database server that db is on in the
+// environment of config, by its far end. Behind a Cloud SQL or Kubernetes
+// proxy that is the instance or the pod: host and port are the local end
+// of the proxy there, which two environments may set differently for one
+// server. Behind an SSH proxy it is the address as the SSH server sees it.
+func databaseServer(config Effective, db Database) string {
+	address := fmt.Sprintf("%s %s %d", db.Dialect, hostIdentity(db.Host), db.TCPPort())
 
 	switch proxy := db.Proxy; {
 	case proxy == nil:
 	case proxy.CloudSQL != nil:
-		location += " cloudsql " + proxy.CloudSQL.Project + " " + proxy.CloudSQL.Region + " " + proxy.CloudSQL.Instance
+		return db.Dialect + " cloudsql " + proxy.CloudSQL.Project + " " +
+			proxy.CloudSQL.Region + " " + proxy.CloudSQL.Instance
 	case proxy.Kubernetes != nil && config.Kubernetes != nil:
-		location += fmt.Sprintf(
-			" kubernetes %s %s %s %d",
+		return fmt.Sprintf(
+			"%s kubernetes %s %s %s %d",
+			db.Dialect,
 			config.Kubernetes.Context,
 			config.Kubernetes.Namespace,
 			proxy.Kubernetes.Target,
 			proxy.Kubernetes.Port,
 		)
 	case proxy.SSH != nil:
-		location += " ssh " + proxy.SSH.Server
+		return address + " ssh " + proxy.SSH.Server
 	case proxy.Local != nil:
-		location += fmt.Sprintf(" local %d", proxy.Local.Port)
+		return address + fmt.Sprintf(" local %d", proxy.Local.Port)
 	}
 
-	return location
+	return address
 }
 
 // hostIdentity is host as one spelling of the server that it names: a
@@ -211,13 +441,4 @@ func hostIdentity(host string) string {
 	}
 
 	return strings.TrimSuffix(strings.ToLower(host), ".")
-}
-
-// boolOrder sorts false before true.
-func boolOrder(value bool) int {
-	if value {
-		return 1
-	}
-
-	return 0
 }

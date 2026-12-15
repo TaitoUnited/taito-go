@@ -268,6 +268,12 @@ func (p *project) tool(name, image, network string, variables ...string) {
 		p.t.Fatal(err)
 	}
 
+	if name == "terraform" {
+		// The directory where taito tells Terraform to keep the selected
+		// backend, which is one for each environment.
+		variables = append(variables, "TF_DATA_DIR", "TF_CLI_ARGS_apply")
+	}
+
 	var pass strings.Builder
 
 	for _, variable := range variables {

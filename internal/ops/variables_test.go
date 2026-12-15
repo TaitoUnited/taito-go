@@ -118,6 +118,7 @@ func TestTerraformGetsVariablesBackendAndRenderedValues(t *testing.T) {
 
 	for _, command := range commands {
 		shown := []string{
+			"TF_DATA_DIR=.terraform/taito-go/dev",
 			"TF_VAR_domain=dev.example.com",
 			`TF_VAR_labels={"team":"web"}`,
 			"TF_VAR_taito_env=shared",
@@ -174,7 +175,8 @@ func TestTerraformGetsVariablesBackendAndRenderedValues(t *testing.T) {
 	if err != nil || len(commands) != 2 ||
 		!strings.Contains(commands[0].String(), "terraform init -reconfigure") ||
 		!strings.Contains(commands[0].String(), "-backend-config=prefix=shop/dev") ||
-		commands[1].Environment != nil || commands[1].Inherited != nil || commands[1].Files != nil {
+		!slices.Equal(commands[1].Environment, []string{"TF_DATA_DIR=.terraform/taito-go/dev"}) ||
+		commands[1].Inherited != nil || commands[1].Files != nil {
 		t.Errorf("output %+v, %v", commands, err)
 	}
 

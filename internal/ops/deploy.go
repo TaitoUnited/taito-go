@@ -72,6 +72,7 @@ func Terraform(
 
 	request := terraform.Deployment{
 		Directory:    directory,
+		DataDir:      terraformDataDir(config),
 		State:        files.State,
 		LocalBackend: files.State != "" && terraform.DeclaresLocalBackend(directory),
 		Backend:      backend,
@@ -94,22 +95,20 @@ func Terraform(
 
 		command, err := request.Action(operation, options)
 
-		if err != nil || len(backend) == 0 || files.State != "" {
+		if err != nil || files.State != "" {
 			return []process.Command{command}, err
 		}
 
-		// With a backend the outputs are those of the backend of the last
-		// init, which may be another environment's: the directory is one
-		// for all of them. So the backend of this environment is selected
-		// first, as before an apply.
+		// Without a state file the outputs are those of the backend that
+		// the last init selected in the data directory, which may be none
+		// on this computer, or one that taito.yaml has changed since. So
+		// the backend of this environment is selected first, as before an
+		// apply, also when it is the one that the module declares.
 		commands, err := request.Initialize(true, false)
 
 		if err != nil {
 			return nil, err
 		}
-
-		// As for a dry run: the init of a read must not migrate state.
-		commands[0].Environment = []string{"TF_CLI_ARGS=", "TF_CLI_ARGS_init="}
 
 		return append(commands, command), nil
 	}
@@ -160,6 +159,19 @@ func Terraform(
 	}
 
 	return commands, nil
+}
+
+// terraformDataDir is the TF_DATA_DIR of the environment of config,
+// relative to the module directory. Terraform keeps the selected backend
+// there, and the module directory is one for every environment.
+func terraformDataDir(config project.Effective) string {
+	name := config.Environment
+
+	if name == "" {
+		name = "default"
+	}
+
+	return filepath.Join(".terraform", "taito-go", name)
 }
 
 // TerraformNotes are the deprecation notes of the module alias, such as a

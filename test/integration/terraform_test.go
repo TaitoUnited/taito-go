@@ -328,6 +328,80 @@ deployments:
 	}
 }
 
+// Two environments share a module directory and differ by the backend: the
+// one that the module declares, and one that taito.yaml sets. Each reads
+// and changes its own state, whichever ran last, and an option that the
+// caller exports for Terraform does not turn an apply into a destroy.
+func TestTerraformEnvironmentsKeepTheirOwnBackend(t *testing.T) {
+	t.Parallel()
+
+	p := newProject(t, `version: 1
+deployments:
+  terraform:
+    app:
+      directory: infra
+      applyOptions: [-auto-approve, -input=false]
+      variables:
+        which: ${env.name}
+  workflows:
+    provision:
+      - terraform: app
+    inspect:
+      - terraform: app
+        action: output
+  lifecycle:
+    apply: provision
+    output: inspect
+environments:
+  dev: {}
+  stage:
+    deployments:
+      terraform:
+        app:
+          backend:
+            path: stage.tfstate
+`)
+	p.write("infra/main.tf", `terraform {
+  backend "local" {
+    path = "dev.tfstate"
+  }
+}
+
+variable "which" { type = string }
+
+resource "terraform_data" "which" {
+  input = var.which
+}
+
+output "which_env" {
+  value = terraform_data.which.output
+}
+`)
+	p.tool("terraform", terraformImage, "none", "TF_CLI_ARGS", "TF_CLI_ARGS_init", "TF_VAR_which")
+
+	for _, environment := range []string{"dev", "stage"} {
+		p.ok("", "environment", "apply", "--env", environment, "--yes")
+	}
+
+	for _, environment := range []string{"dev", "stage", "dev"} {
+		if out := p.ok(
+			"", "environment", "output", "--env", environment,
+		); !strings.Contains(out, `which_env = "`+environment+`"`) {
+			t.Fatalf("output of %s: %s", environment, out)
+		}
+	}
+
+	p.setenv("TF_CLI_ARGS_apply", "-destroy")
+	p.setenv("TF_CLI_ARGS", "-destroy")
+
+	out := p.ok("", "environment", "apply", "--env", "dev", "--yes")
+
+	if strings.Contains(out, "destroyed") && !strings.Contains(out, "0 destroyed") ||
+		!strings.Contains(p.read("infra/dev.tfstate"), `"terraform_data"`) {
+		t.Fatalf("an apply with TF_CLI_ARGS_apply=-destroy: %s", out)
+	}
+}
+
 // A module with a remote backend, the http backend against the state
 // server of testdata/stateserver in a container, gets its address from a
 // backend config at the project root; the state and the locks go to the

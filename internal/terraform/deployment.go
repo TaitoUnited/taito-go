@@ -15,8 +15,14 @@ import (
 // local state file: with LocalBackend, the path of the local backend that
 // the module declares, given to terraform init; without, the deprecated
 // -state option of each command, which works without a backend block.
+//
+// DataDir is the directory, relative to Directory, where Terraform keeps
+// the backend that init selected, as TF_DATA_DIR. Environments that share
+// a module directory each have their own, so that a run of one cannot
+// change the backend of another between its init and its apply.
 type Deployment struct {
 	Directory    string
+	DataDir      string
 	State        string
 	LocalBackend bool
 	Backend      []string
@@ -34,12 +40,6 @@ func (deployment Deployment) Commands(
 
 	if err != nil {
 		return nil, err
-	}
-
-	if operation == "plan" {
-		// Terraform reads these variables before explicit CLI options. Clear
-		// them for init so a dry run cannot migrate or copy backend state.
-		commands[0].Environment = []string{"TF_CLI_ARGS=", "TF_CLI_ARGS_init="}
 	}
 
 	if operation == "" {
@@ -94,7 +94,9 @@ func (deployment Deployment) Initialize(reconfigure, importState bool) ([]proces
 		}
 
 		if err == nil && info.Mode().IsRegular() {
-			commands = append(commands, process.New(deployment.Directory, "./import_state"))
+			importer := process.New(deployment.Directory, "./import_state")
+			importer.Environment = deployment.environment()
+			commands = append(commands, importer)
 		}
 	}
 
@@ -110,8 +112,29 @@ func (deployment Deployment) Action(operation string, options []string) (process
 	}
 }
 
+// command returns a Terraform call that takes its arguments from Taito
+// only. Terraform adds the words of TF_CLI_ARGS and TF_CLI_ARGS_NAME to
+// the command line, so that an inherited TF_CLI_ARGS_apply=-destroy would
+// turn an apply into a destroy, and TF_CLI_ARGS_init=-migrate-state would
+// copy state between backends: the program does not see them.
 func (deployment Deployment) command(args ...string) process.Command {
-	return process.New(deployment.Directory, "terraform").With(args...)
+	command := process.New(deployment.Directory, "terraform").With(args...)
+	command.Environment = deployment.environment()
+	command.Unset = []string{"TF_CLI_ARGS"}
+
+	if len(args) > 0 {
+		command.Unset = append(command.Unset, "TF_CLI_ARGS_"+args[0])
+	}
+
+	return command
+}
+
+func (deployment Deployment) environment() []string {
+	if deployment.DataDir == "" {
+		return nil
+	}
+
+	return []string{"TF_DATA_DIR=" + deployment.DataDir}
 }
 
 // localBackend matches a backend "local" block at the start of a line, as

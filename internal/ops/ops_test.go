@@ -70,8 +70,8 @@ func TestWorkflowDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := `cd /p/tf && TF_CLI_ARGS='' TF_CLI_ARGS_init='' terraform init -reconfigure
-cd /p/tf && terraform plan -var=image_tag=v1
+	want := `cd /p/tf && TF_DATA_DIR=.terraform/taito-go/default terraform init -reconfigure
+cd /p/tf && TF_DATA_DIR=.terraform/taito-go/default terraform plan -var=image_tag=v1
 cd /p && helm --kube-context ctx --namespace ns upgrade --dry-run=client --hide-secret --install --values /p/v.yaml demo /p/chart`
 
 	if len(plan.Steps) != 2 {
@@ -473,7 +473,7 @@ func TestWorkflowApprovesTerraform(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if got := text(plan.Steps[0].Commands); !strings.HasSuffix(got, "&& "+test.want) {
+		if got := text(plan.Steps[0].Commands); !strings.HasSuffix(got, " "+test.want) {
 			t.Errorf("%s: commands:\n%s\nwant the last to be %s", test.name, got, test.want)
 		}
 	}

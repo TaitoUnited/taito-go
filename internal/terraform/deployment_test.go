@@ -42,8 +42,42 @@ func TestPlanIsolatesInitFromCLIArgs(t *testing.T) {
 		t.Fatalf("commands:\n%s", got)
 	}
 
-	if !slices.Equal(commands[0].Environment, []string{"TF_CLI_ARGS=", "TF_CLI_ARGS_init="}) {
-		t.Fatalf("init environment = %q", commands[0].Environment)
+	// Terraform adds the words of these variables to the command line: an
+	// inherited -migrate-state or -destroy must not reach it.
+	if !slices.Equal(commands[0].Unset, []string{"TF_CLI_ARGS", "TF_CLI_ARGS_init"}) ||
+		!slices.Equal(commands[1].Unset, []string{"TF_CLI_ARGS", "TF_CLI_ARGS_plan"}) {
+		t.Fatalf("unset = %q, %q", commands[0].Unset, commands[1].Unset)
+	}
+}
+
+// Environments that share a module directory do not share the backend
+// that init selected: each command of a run names the data directory.
+func TestCommandsNameTheDataDirectory(t *testing.T) {
+	directory := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(directory, "import_state"), nil, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	deployment := Deployment{
+		Directory:   directory,
+		DataDir:     ".terraform/taito-go/dev",
+		ImportState: true,
+	}
+	commands, err := deployment.Commands("apply", nil)
+
+	if err != nil || len(commands) != 3 {
+		t.Fatalf("commands %v, %v", commands, err)
+	}
+
+	for _, command := range commands {
+		if !slices.Equal(command.Environment, []string{"TF_DATA_DIR=.terraform/taito-go/dev"}) {
+			t.Errorf("%s: environment %q", command.String(), command.Environment)
+		}
+	}
+
+	if !slices.Equal(commands[2].Unset, []string{"TF_CLI_ARGS", "TF_CLI_ARGS_apply"}) {
+		t.Errorf("unset = %q", commands[2].Unset)
 	}
 }
 

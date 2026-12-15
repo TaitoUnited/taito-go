@@ -50,7 +50,7 @@ func (app *App) composeCommand() *cobra.Command {
 		flags.BoolVar(&request.Clean, "clean", false,
 			"recreate containers, images and anonymous volumes")
 		flags.BoolVar(&options.prod, "prod", false,
-			"set the dockerfile variable to Dockerfile.build, as 1.x did")
+			"set the dockerfile variable to Dockerfile.build")
 		build(flags, request)
 		confirm(flags, options)
 	}
@@ -73,8 +73,7 @@ func (app *App) composeCommand() *cobra.Command {
 				"On a server Compose builds no images unless --build is given, so that the server runs only\n" +
 				"images from their registry, as a deployment does; on this computer it builds the images that\n" +
 				"are missing, and every image with --build. --prod sets the dockerfile variable of the Compose\n" +
-				"files to Dockerfile.build instead of Dockerfile, to build the production images, as Taito CLI 1.x\n" +
-				"did.\n\n" +
+				"files to Dockerfile.build instead of Dockerfile, to build the production images.\n\n" +
 				"Before it starts the containers it checks the variables that the Compose files read: on a server\n" +
 				"it refuses one that is not set, and on this computer it warns.",
 			example: examples(

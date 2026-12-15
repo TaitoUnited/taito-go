@@ -4,7 +4,7 @@ What is left before the Go version of Taito CLI replaces the Bash version. The G
 
 **Direction (owner decision, December 2026):** the Go version is no longer compatible with the Bash version. It does not run Bash commands, plugins or `taito-config.sh`. Instead, `taito-go config migrate` moves a project to the Go version cleanly and completely, once, and the project then runs on the Go version only. A project is on one version or the other, never both. The colon form of commands (`restart:server:dev`, `db connect:dev`) stays, as a feature of the Go version itself, because it is shorter to type, not as compatibility. The word "legacy" goes from the code, the configuration and the docs; the Bash version is called "Taito CLI (Bash)" or "the Bash version" (its releases are numbered 0.x, the last being 0.321.0 in `legacy/CHANGELOG.md`, so "Taito CLI 1.x" was never its version anyway).
 
-The compatibility runtime is gone (Phase F): `internal/bridge`, `legacy/`, the Bash plugins and extensions, the `legacy` section of `taito.yaml` and the Bash test suites. The docs still describe parts of it; Phase G rewrites them, and "Docs ahead of the code" and the Phase F notes below say what differs until then.
+The compatibility runtime is gone (Phase F): `internal/bridge`, `legacy/`, the Bash plugins and extensions, the `legacy` section of `taito.yaml` and the Bash test suites. The docs no longer describe it (Phase G).
 
 ## 0. Decisions for the owner
 
@@ -14,7 +14,7 @@ The owner decided 1, 2, 4, 5, 6 and 10 on 2026-12-14; they are marked **Decided*
 2. **Does `config migrate` edit project files?** **Decided:** yes, with `--write` only, in a Git working tree without uncommitted changes, and only the edits it can make mechanically (variable names in Compose files, `package.json` scripts that become tasks, Terraform YAML placeholders, the image and commands of CI workflows). Everything else goes on a checklist that the report prints.
 3. **Is `taito-config.sh` read after the migration?** **Built as recommended: no.** Only `config migrate` reads it (it needs Bash for that; `config import` is gone). Every other command in a directory with `taito-config.sh` and no `taito.yaml` stops with a message that names `config migrate`. `taito-user-config.sh` is a checklist item of the migration, and `~/.taito/taito-config.sh` is converted with `config migrate --user-defaults`.
 4. **When does `taito-go` become `taito`?** **Decided:** the command stays `taito-go` until the owner asks for the rename. Both versions may run side by side for a long time, and some projects may never migrate. No phase or release depends on the rename; "To rename `taito-go` to `taito`" under section 6 says what it involves.
-5. **Version number and naming.** **Decided:** the Go version keeps 1.0.0, and the Bash version is called "Taito CLI (Bash)" everywhere (its versions are 0.x). The naming sweep is part of Phase G.
+5. **Version number and naming.** **Decided:** the Go version keeps 1.0.0, and the Bash version is called "Taito CLI (Bash)" everywhere (its versions are 0.x). The docs, the README, the CHANGELOG and the help texts use the name (Phase G); the comments in the Go code still say "Taito CLI 1.x" in places.
 6. **The first preview tag.** **Decided:** no `v1.0.0-preview.1`. The first preview is tagged after Phase F, when the runtime is gone, so no release advertises the compatibility runtime. The release preparation (CHANGELOG section, release notes from it, the default image, the action's `token` input, the runbook) stays and is reused; the CHANGELOG section is rewritten for that preview.
 7. **Zones and infrastructure templates of the Bash version.** **Recommendation: no support.** The Go zone commands run only the `deployments.lifecycle` workflows of a zone's `taito.yaml`. Zones made from Bash templates stay with the Bash version until their templates are rewritten (Phase H). `zone create`, `zone maintenance` and `pool drain` become tasks of the new templates or are dropped. Removal of the runtime does not wait for the templates.
 8. **Bash plugins and extensions.** **Built as recommended: dropped entirely, with the extension adapter and the Bash library.** Only version 2 plugins remain. `extension migrate` stays and drafts version 2 manifests from Bash handler files; the scripts it points to still read `taito_*` variables that nothing sets, so a draft is a start, not a working plugin. `legacyEnvironment` of plugin executables is gone.
@@ -140,7 +140,6 @@ Left, and decisions that the owner may want to change:
 - **Only GitHub Actions workflows are edited.** `cloudbuild.yaml`, `.gitlab-ci.yml`, `bitbucket-pipelines.yml`, `azure-pipelines.yml` and a `Jenkinsfile` go on the checklist. YAML and shell files under `.github/actions/` are edited like workflows, and an action that starts the image with `docker run` is listed on the CI item, not rewritten.
 - **The check compares configuration, not tools**: it does not run `docker compose config`, `terraform plan` or `helm template`. Phase I does that in a real project.
 - **`taito-user-config.sh`** is not converted to `taito.user.yaml`; it is a checklist item, because the file is personal and not in Git.
-- **Other docs pages** still describe the migration as it was (a `legacy` section that the runtime reads), such as `legacy/taito-cli-1.mdx`, `concepts/secrets.mdx` and `contributing/development-setup.mdx`. Phase G rewrites them; the guide itself is current.
 - **Not verified in a real project:** the migration ran on the fixtures and on a copy of fluxio-itp with plans only. No migrated project has started its containers, applied an environment or run its CI workflow; that is Phase I.
 
 #### Phase F: remove the runtime
@@ -154,17 +153,20 @@ Left from this phase:
 - **`extension migrate` drafts do not run as they are:** the handler scripts read `taito_*` variables and call the Bash library (`taito::call_next`, `taito::execute_on_host`), which no longer exist. The report says so. Decide whether the command is worth keeping.
 - **Names that still say "legacy"** in the migration code (`MigrateLegacy`, `LegacyVariable`, `LegacySetting`, `legacyAssignment`, …) and "runtime" in the version variables (`runtimeVersion`, `runtimeRevision`, `TAITO_RUNTIME_VERSION` of `release/build-binaries` and `docker/tools/build`). Rename them in the review of section 7.
 - **`migrate_readers.txt`**, the list of settings that the Bash plugins read, is frozen: its generator scanned `legacy/`, which is gone.
-- **The docs** still describe the runtime, the `legacy` section, Bash extensions, `config import`, `ext run-on-host`, `legacyEnvironment` and `taito-user-config.sh` in about 55 pages (Phase G). The contributor pages (architecture, development setup, testing, release process) are current. `reference/plugin-catalogue.mdx` describes the plugins of the Bash version under a caution and is linked from 16 pages; remove it and `kb/unexpected-1x-command.mdx` with their links.
+- **Database settings that nothing reads any more:** `realHost`, `realPort`, `ssl`, `userSuffix`, `masterPasswordHint`, and `secret` and `suffix` of each role were read only by the Bash database plugins. `config migrate` still writes them, and the draft pass above compares them. The reference says that the commands do not use them. Remove them with the draft-internal `legacy` section.
 - **The CHANGELOG section of the first preview** no longer mentions the runtime, but it was written before Phases A to F; reread it against the code before the tag (decision 6).
 - **A second code review** of what is left (section 7), now that a third of the code is gone.
 
 #### Phase G: docs
 
-- One page, "Migrate from the Bash version", replaces `legacy/taito-cli-1.mdx` and `legacy/migrate.mdx`: before you start, run `config migrate`, review the report and the diff, work through the checklist, switch CI, delete `taito-config.sh`; the command mapping table (Bash form, address form, Go command); troubleshooting. No phases of running both.
-- Rename "Taito CLI 1.x" to "Taito CLI (Bash)" or "the Bash version" (304 times in 87 pages); remove the compatibility runtime (106 mentions in 53 pages), the `legacy` section and its reference page, "Compatibility commands" in `contributing/architecture.mdx`, `kb/unexpected-1x-command.mdx`, the caution in `extend/templates.mdx` once Phase H is done, and the sidebar entries in `astro.config.mjs`.
-- Describe `variables`, `TAITO_*`, Terraform variables, rendered values, the new task settings and the address form.
-- Size L: many pages, mostly deletions and wording, plus a new guide.
-- Verify: the docs checks of `CLAUDE.md`, `make docs`, and a reread of the migration guide against the sandbox migration, and again after Phase I.
+Done. `legacy/migrate.mdx` is the one page about the Bash version ("Migrate from the Bash version"); `legacy/taito-cli-1.mdx`, `kb/unexpected-1x-command.mdx` and `reference/plugin-catalogue.mdx` are removed with their links and sidebar entries. No page describes the runtime, the `legacy` section (except as what a `taito.yaml` of an earlier preview has, and how to convert it), Bash plugins, `config import`, `ext run-on-host`, `legacyEnvironment`, `-o ORGANIZATION` or the `zone create`, `zone maintenance` and `pool drain` commands. "Taito CLI 1.x" is "Taito CLI (Bash)" or "the Bash version" everywhere, also in the README, the CHANGELOG and the help texts; the rule is in `contributing/writing-documentation.mdx`.
+
+Left from this phase:
+
+- **The caution in `extend/templates.mdx`** and the notes in the quick start, the tutorial and the zone pages that the published templates are made for the Bash version: remove them when Phase H is done.
+- **Reread the migration guide** against a migration in the sandbox, and again after Phase I.
+- **Zone monitoring and maintenance** (`guides/zones/monitoring.mdx`, `maintain.mdx`) lost what the Bash zone plugins did (notification channels, `pool drain`, secret rotation) and now say only what the zone's own Terraform and Helm do. Give them worked examples when the zone templates exist (Phase H).
+- **The Go comments** that are not part of the reference still say "Taito CLI 1.x" and "legacy" (about 40 places); rename them with the names of the Phase F list.
 
 #### Phase H: templates
 
@@ -210,7 +212,7 @@ The docs describe the Go version as it will be released, so that they need no re
 - **The GitHub Action and CI:** the CI/CD guides say that `uses: TaitoUnited/taito-go@v1.0.0` installs that release and that other CI services run the job in `ghcr.io/taitounited/taito-tools:VARIANT-VERSION`. No release and no tools image exist yet, and the version `1.0.0` in the examples is a placeholder for the first release that is not a preview. The Blacksmith section repeats what Blacksmith's documentation says (same runner image, Docker image cache per organization, evicted after 8 days); it is not verified by us. The guides also rely on the `taito-tools` image having no entry point of its own (Cloud Build steps set `entrypoint: taito-go`, GitLab and Azure set none).
 - **Verified providers:** the "Provider status" table in `concepts/providers-and-plugins.mdx` lists Docker Compose, Kubernetes, Google Cloud and Google Cloud Run as verified. Verify each in a real project first (Docker Compose and Kubernetes also run in the integration suite).
 
-Not written ahead, because the design is open: the direction of this file (no runtime, the complete migration, `variables`) until the decisions of section 0 are made; then Phase G writes it, and what is not true yet goes here. Also everything under "Product gaps", which the docs describe as it works today.
+The direction of this file (no runtime, the complete migration, `variables`) is in the docs (Phase G). Everything under "Product gaps", which the docs describe as it works today.
 
 ### Experimental providers
 
@@ -276,7 +278,7 @@ Still to build, in order:
    - **`--plan`** does not say whether Docker has the tools image; `doctor` does.
    - **Tests:** Helm, the Cloud SQL proxy and a terminal in container mode, and Docker Desktop.
 3. **The default image.** The mode is settled: `TAITO_TOOLS`, then `tools.mode` of `~/.taito/settings.yaml`, and otherwise the tools image when one is set (`TAITO_TOOLS_IMAGE`, `tools.image` of the project or of the settings file) and `PATH` when none is or Docker is missing. The variant is settled too: `{variant}` in an image becomes `tools.variant`, or the variant of the clouds that any environment of the project uses (`project.File.Clouds`). `defaultToolsRepository` in `internal/cli/tools.go` is `ghcr.io/taitounited/taito-tools`, so the default of a release build (a version such as `1.0.0` or `1.0.0-preview.1`) is `REPOSITORY:{variant}-VERSION`; a development build and the `0.0.0-…` packaging tests have no default and run the tools from `PATH`. Still open: the variant detection does not see the providers of Terraform modules or an AKS context (Azure shows only in `zone` and in the `legacy` section, which goes in Phase F), for which `tools.variant` is the answer; and a command that writes the settings file (`taito-go config tools`).
-4. **Docs:** installation and "Containers and tools" already describe container mode as the default (see "Docs ahead of the code"). The CI/CD guides use the binary and the tools of the runner on GitHub Actions and Blacksmith, and the `taito-tools` image elsewhere. "The tools image of Taito CLI 1.x commands" in `concepts/containers-and-tools.mdx` still sends CI users to the `ci` images; Phase G removes it.
+4. **Docs:** installation and "Containers and tools" already describe container mode as the default (see "Docs ahead of the code"). The CI/CD guides use the binary and the tools of the runner on GitHub Actions and Blacksmith, and the `taito-tools` image elsewhere.
 
 ## 5. Open questions
 
@@ -722,8 +724,8 @@ Severity: **bug** (wrong or misleading behaviour), **gap** (a missing feature th
   bundle, the checkout, the GitHub Action and the completion files put
   nothing named `taito` on `PATH`; the docs and every message say
   `taito-go`. `cliname.Command` is the one source of the name. See "Use both versions side by side" in
-  `legacy/migrate.mdx`, which Phase G replaces: with the new direction both
-  commands live side by side per project, not per command.
+  `legacy/migrate.mdx`: both commands live side by side per project, not per
+  command.
 - **Open:** sign the bundles in `release.yaml`.
 - **To rename `taito-go` to `taito`:** set `cliname.Command`; rename the binary in `make build`,
   `release/package-preview`, `release/activate-preview`, `action/install`,

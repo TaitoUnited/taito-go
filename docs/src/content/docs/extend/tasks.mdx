@@ -351,24 +351,25 @@ A plugin limited to some `environments` offers its tasks only there. See
 To see where each task comes from (the project, an environment override or a
 plugin), run `taito-go config explain`.
 
-## Coming from Taito CLI 1.x scripts
+## Coming from scripts of the Bash version
 
-Taito CLI 1.x ran `package.json` or `Makefile` scripts as custom commands
+Taito CLI (Bash) ran `package.json` or `Makefile` scripts as custom commands
 through its `npm` and `make` plugins, and scripts named `taito-COMMAND`
 overrode built-in commands. In the Go version:
 
-- **Tasks replace custom scripts.** Move a script such as
-  `"db-seed": "psql ... < seed.sql"` to a task. You can keep calling
-  `npm run` from the task where that is simpler:
-  `command: [npm, run, db-seed]`.
-- **The `npm` plugin still runs `package.json` scripts**, including `taito-`
-  and `taito-host-` overrides, for the Taito CLI 1.x commands of the
-  compatibility runtime. The `make` plugin has no Go implementation.
+- **Tasks replace custom scripts.** `taito-go config migrate` writes a task
+  for each `package.json` script that the Bash version ran as a command, and
+  the task calls the script: `command: [npm, run, db-seed]`. Move a `Makefile`
+  target to a task by hand.
+- **A task does not override a built-in command.** `taito-go start` runs
+  `compose start` also when the project has a task `start`; run that task
+  with `taito-go task run start`. Other tasks run by their name, as in
+  `taito-go lint`.
 - **Tasks have no per-environment script names** such as `db-connect:dev`.
   Use an environment override instead.
 
-See [Migrate to the Go version](/legacy/migrate/) for the rest of the
-migration.
+See [Migrate from the Bash version](/legacy/migrate/#tasks-from-packagejson)
+for the rest of the migration.
 
 ## Troubleshooting
 

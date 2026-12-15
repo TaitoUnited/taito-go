@@ -21,11 +21,10 @@ type Database struct {
 	// Host is the address that clients connect to. With a `cloudSQL` or
 	// `kubernetes` proxy it is the local end of the proxy, such as
 	// `127.0.0.1`. With a `local` proxy it is the address inside the network
-	// of the database, such as a Docker Compose service name, which the
-	// Taito CLI 1.x plugins use; the Go database commands connect to
-	// `127.0.0.1` and the published port instead. With an `ssh` proxy it is
+	// of the database, such as a Docker Compose service name; the database
+	// commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is
 	// the address of the database as the SSH server sees it, such as
-	// `127.0.0.1` for a database on the server itself; the Go database
+	// `127.0.0.1` for a database on the server itself; the database
 	// commands connect to the local end of the tunnel.
 	Host string `yaml:"host" schema:"required"`
 	// Port is the TCP port of `host`. 0 is the same as leaving it out.
@@ -37,9 +36,8 @@ type Database struct {
 	// User is the user of database connections. When `roles.manager` has
 	// `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`,
 	// `recreate` and `kill` connect as the manager for PostgreSQL, and as
-	// `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x
-	// plugins pick a user for each operation, and the Go commands connect as
-	// the default user, then the manager, except that `create`, `drop`,
+	// `masterUser`, when set, for MySQL instead. Without `user` the commands
+	// connect as the default user, then the manager, except that `create`, `drop`,
 	// `recreate` and `kill` connect to PostgreSQL as the manager outside
 	// `local`.
 	User string `yaml:"user,omitempty" schema:"pattern=noSpace" default:"roles.default.user, then roles.manager.user, then name"`
@@ -97,10 +95,12 @@ type Database struct {
 	// it does not exist, and to create or update its managed users, before
 	// the workflow runs; `taito-go environment destroy --databases` drops it.
 	Create *bool `yaml:"create,omitempty"`
-	// RealHost is the address of the database itself, for the Taito CLI 1.x
-	// plugins, when `host` is the local end of a proxy.
+	// RealHost is the address of the database itself when `host` is the
+	// local end of a proxy, which `config migrate` keeps from the Bash
+	// version of Taito CLI. The commands do not use it.
 	RealHost string `yaml:"realHost,omitempty" schema:"pattern=noSpace"`
-	// RealPort is the port of realHost. 0 is the same as leaving it out.
+	// RealPort is the port of realHost, which the commands do not use
+	// either. 0 is the same as leaving it out.
 	RealPort int `yaml:"realPort,omitempty" schema:"min=0,max=65535"`
 	// MasterUser is the administrator of the database server. `taito-go
 	// database create` creates the users of `roles` as this user, and
@@ -120,11 +120,11 @@ type Database struct {
 	UserSuffix string `yaml:"userSuffix,omitempty" schema:"pattern=noSpace"`
 	// Roles are the users of the database. `taito-go database create` creates
 	// the ones that have a password setting, with the privileges of their
-	// role, when the manager has one. The Taito CLI 1.x database plugins
-	// create and use them too.
+	// role, when the manager has one.
 	Roles DatabaseRoles `yaml:"roles,omitempty"`
-	// SSL turns TLS on or off for the Taito CLI 1.x database plugins;
-	// `postgresTLS` and `mysqlTLS` configure the clients of the Go commands.
+	// SSL holds the TLS switches of the Bash version of Taito CLI, which
+	// `config migrate` keeps. The commands do not use them: `postgresTLS`
+	// and `mysqlTLS` configure their clients.
 	SSL DatabaseSSL `yaml:"ssl,omitempty"`
 
 	// Inherited tells that the environment takes the database from the
@@ -179,8 +179,8 @@ type DatabaseRole struct {
 	// cannot be combined with `connectPasswordEnv`, `passwordEnv` or
 	// `passwordSecret`.
 	ConnectPasswordSecret string `yaml:"connectPasswordSecret,omitempty"`
-	// Secret names the secret of the password in the secrets of Taito CLI
-	// 1.x.
+	// Secret names the secret of the password in the Bash version of Taito
+	// CLI, which `config migrate` keeps. The commands do not use it.
 	Secret string `yaml:"secret,omitempty" schema:"pattern=noSpace"`
 	// Suffix is appended to the name of the user.
 	Suffix string `yaml:"suffix,omitempty" schema:"pattern=noSpace"`
@@ -511,8 +511,8 @@ type Secret struct {
 	// Store with `parameterStore`.
 	AWS *AWSSecret `yaml:"aws,omitempty"`
 	// File stores the value in a file of the project, such as one under the
-	// `secrets` directory that Taito CLI 1.x uses for the local
-	// environment. Keep the file out of Git.
+	// `secrets` directory that the Bash version of Taito CLI uses for the
+	// local environment. Keep the file out of Git.
 	File *FileSecret `yaml:"file"`
 	// Plugin stores the value in a secret store that a plugin of `plugins`
 	// provides with `providers.secretStore` in its manifest, such as a

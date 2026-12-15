@@ -167,7 +167,6 @@ output style as the built-in steps:
 | `taito-go ext secret get NAME`                                          | Prints the value of a secret that the step declares in `secretEnv`.                                                                                                    |
 | `taito-go ext secret set NAME`                                          | Sets a secret of the project to the value on stdin (one trailing newline dropped), like a `secret` output.                                                             |
 | `taito-go ext database env [--role app\|manager] [--password] [TARGET]` | Prints the connection settings of a database as `export database_SETTING=VALUE` lines for `type`, `name`, `host`, `port` and `username`, or JSON with `--output json`. |
-| `taito-go ext run-on-host [--background] COMMAND [ARG ...]`             | Runs a command on the host from the tools container.                                                                                                                   |
 
 The reference of every helper command is [`taito-go ext`](/reference/cli/ext/).
 
@@ -190,25 +189,13 @@ application user, or with `--role manager` the manager user, which owns the
 schema, such as for migrations.
 
 `database_host` and `database_port` are the `host` and `port` of the
-database, which the Taito CLI 1.x plugins use too. For a database with a
+database. For a database with a
 `local` proxy they are the address inside the Compose network, where a step of
 a local database command runs, not the `127.0.0.1` and published port that
-the Go database commands connect to.
+the database commands connect to.
 
 `--password` adds `database_password`: declare the secret of the password
 (`passwordSecret` or `managerPasswordSecret` in the context) in `secretEnv`.
-
-### Run a command on the host
-
-`run-on-host` in the tools container queues the command for the host: it runs
-in the terminal after the command has finished successfully. With
-`--background` it runs at once in a background shell on the host.
-
-- On the host and in CI/CD the command runs at once.
-- In a remote environment with `taito_host`, docker commands run at once on
-  that host over ssh, in `taito_host_dir`.
-- The arguments are quoted, so pass a shell script as
-  `run-on-host bash -c 'SCRIPT'`.
 
 ## Steps in other languages
 

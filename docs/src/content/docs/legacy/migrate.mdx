@@ -1,5 +1,5 @@
 ---
-title: Migrate to the Go version
+title: Migrate from the Bash version
 description: Move a project from Taito CLI (Bash) to the Go version with taito-go config migrate, from taito-config.sh to a taito.yaml that needs nothing of the Bash version.
 ---
 
@@ -1438,31 +1438,26 @@ project has several: `taito-go deploy:release:prod TAG`.
 
 ## Use both versions side by side
 
-Until Taito CLI (Bash) is retired, the two versions have different command
-names: the Bash version is `taito`, installed as before, and the Go version
-is `taito-go`. You can keep both on one computer. Both use the `~/.taito`
-directory, for different files.
+The two versions have different command names: the Bash version is `taito`,
+installed as before, and the Go version is `taito-go`. You can keep both on
+one computer. Both use the `~/.taito` directory, for different files.
 
 Each project uses one of them: a project with `taito-config.sh` and no
 `taito.yaml` is a project of the Bash version, and a migrated project is a
 project of the Go version. Migrate a project in one branch and merge it when
-it works, so that no branch needs both.
-
-When the Bash version is retired, the Go version becomes `taito`, and
-projects change `taito-go` back to `taito`. Until they do, a link or alias
-named `taito-go` keeps them working.
+it works, so that no branch needs both. The documentation of the Bash
+version is at
+[taitounited.github.io/taito-cli](https://taitounited.github.io/taito-cli/).
 
 ## The hybrid state
 
 Earlier previews of the Go version wrote a `taito.yaml` with a `legacy`
 section, which kept the settings of the Bash version for a compatibility
-runtime that ran the old commands. That runtime is going away, and a project
-should not stay in between. `taito-go config validate` reports both
-leftovers:
+runtime that ran the old commands. This version has no such runtime, and it
+refuses a `taito.yaml` with the section:
 
 ```text
-taito-go: taito.yaml has a legacy section, which only the commands of Taito CLI (Bash) read: …
-taito-go: taito-config.sh, the configuration of Taito CLI (Bash), is still here and nothing reads it: …
+taito-go: taito.yaml:12:1: the legacy section is not supported: it held the settings of the Bash version of Taito CLI, …
 ```
 
 To finish such a project, migrate it again from `taito-config.sh`, which
@@ -1475,32 +1470,6 @@ taito-go config migrate --write --force
 Copy what you had added to the old `taito.yaml` by hand from `git diff`. If
 `taito-config.sh` was already deleted, restore it and `scripts/taito/` from
 the Git history first, for example with `git checkout COMMIT -- taito-config.sh scripts/taito`.
-
-## If you cannot run the script: config import
-
-`taito-go config import` drafts `taito.yaml` without running `taito-config.sh`.
-It reads literal assignments, including quoted multiline values. The draft
-keeps the settings in a `legacy` section, which the Go version does not use,
-so it is a list of what the project sets and not a working configuration:
-
-```sh
-taito-go config import > taito.draft.yaml
-```
-
-Diagnostics on stderr name each assignment that it could not resolve, such
-as:
-
-```text
-taito-config.sh:18: db_database_name: translate the variable expansion to an environment override or task
-```
-
-At the first construct that could change which later assignments run, such as
-a `case` block or a `source`, it stops and asks you to review the rest of the
-file by hand. Use it only when `taito-config.sh` cannot run on your computer, for example
-because it reads files that you do not have. Write `taito.yaml` by hand from
-the draft, with [Settings and their new names](#settings-and-their-new-names)
-and [Write taito.yaml](/guides/configure/write-taito-yaml/): conditional
-settings go to `environments`, and logic to [tasks](/extend/tasks/).
 
 ## Troubleshooting
 
@@ -1528,13 +1497,6 @@ settings go to `environments`, and logic to [tasks](/extend/tasks/).
   design; accept it.
 - **`the environment dev … has no kubernetes or cloudRun section`** See
   [Containers of remote environments](#containers-of-remote-environments).
-- **`--plan must come before the command, or it would run for real`** While
-  `taito-config.sh` is still in the project, a command that the Go version
-  does not know goes to the compatibility runtime of the preview releases.
-  The command has no counterpart for this project as it is: for `status:dev`
-  or `logs:server:dev` see
-  [Containers of remote environments](#containers-of-remote-environments);
-  for another command see the [command mapping](#command-mapping).
 - **An item under "Edit" does not leave the checklist.** The line still
   reads the old name or runs `taito`. Run `taito-go config migrate --check`
   again after the fix; the item names the exact line.
@@ -1556,6 +1518,7 @@ See also [Troubleshooting](/guides/troubleshooting/).
 - [Project tasks](/extend/tasks/): replace `package.json` scripts with tasks
   of their own.
 - [CI/CD](/guides/ci-cd/overview/): the workflow of each CI service.
-- [Taito CLI (Bash)](/legacy/taito-cli-1/): how the two versions differ.
+- [Comparisons](/start/comparisons/#taito-cli-bash): how the two versions
+  differ.
 - [`taito-go config migrate`](/reference/cli/config/#taito-go-config-migrate):
   the reference.

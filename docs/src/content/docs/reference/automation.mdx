@@ -106,10 +106,6 @@ exit with status 2 and `does not support --plan`, and their `--help` does not
 list the option. A mistyped action, such as `taito-go database conect --plan`,
 is reported first, with the actions of the command.
 
-A Taito CLI 1.x command that no enabled plugin implements fails with
-`--plan` too: it exits with status 1 and `Unknown command`, as it would
-without `--plan`.
-
 `taito-go deploy`, `taito-go environment apply` and `taito-go helm upgrade` also take
 `--dry-run`. It goes further than a plan: it runs `terraform plan` and
 renders Helm releases without applying them.

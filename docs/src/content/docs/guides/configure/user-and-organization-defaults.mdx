@@ -56,7 +56,7 @@ environments:
 
 `--env prod` resolves to the namespace `shop-prod` in the context of `prod`.
 A defaults file is `version: 1` and any section of `taito.yaml` except `name`,
-`defaults`, `environments`, `zone` and `legacy`, which make the project what it
+`defaults`, `environments` and `zone`, which make the project what it
 is. `~/.taito/defaults.yaml` cannot set `plugins` either: see
 [Keep your own defaults](#keep-your-own-defaults). Variables, such as
 `${project.name}` and `${env.name}`, take the values of
@@ -75,8 +75,7 @@ to the project root, as in `taito.yaml`.
   project or organization sets, such as a link to your team's handbook. CI/CD
   does not read it.
 - **`taito.user.yaml`** changes `local` of one project for you, such as the
-  port of a local database. It replaces `taito-user-config.sh` of Taito CLI
-  1.x.
+  port of a local database.
 
 ## Share organization defaults
 
@@ -156,8 +155,8 @@ in `taito.yaml` or in the organization defaults instead. Set `TAITO_USER_DEFAULT
 that one instead, or to `none` to read none. If `TAITO_HOME` is set, Taito
 reads `.taito/defaults.yaml` there.
 
-To draft the file from the `~/.taito/taito-config.sh` of Taito CLI 1.x, see
-[Taito CLI 1.x configuration files](#taito-cli-1x-configuration-files).
+To draft the file from the `~/.taito/taito-config.sh` of the Bash version,
+see [Draft your user defaults](#draft-your-user-defaults).
 
 ## Override local for yourself
 
@@ -171,11 +170,8 @@ databases:
 ```
 
 It applies to `local` only, after `environments.local`, so `--env dev` is not
-affected. It cannot set `plugins`, which every environment shares, and of the
-`legacy` section only `legacy.variables`, the variables that the `taito-go
-compose` commands give Docker Compose. The Taito CLI 1.x commands keep reading
-`taito-user-config.sh` instead. `taito-go config validate` warns when Git does not
-ignore the file.
+affected. It cannot set `plugins`, which every environment shares.
+`taito-go config validate` warns when Git does not ignore the file.
 
 ## Make the configuration the same for everyone
 
@@ -246,50 +242,21 @@ your computer:
 Problems in a defaults file name that file, such as
 `/home/me/.taito/defaults.yaml:3:3: field verions is not allowed here`.
 
-## Taito CLI 1.x configuration files
+## Draft your user defaults
 
-The Taito CLI 1.x commands (those not in `taito-go --help`) read their own files,
-in this order:
+Taito CLI (Bash) kept your defaults in `~/.taito/taito-config.sh`.
+`taito-go config migrate --user-defaults` runs that file and prints a draft
+of `~/.taito/defaults.yaml`; `--write` writes it. The file of the Bash
+version also holds settings of its launcher (`taito_image`,
+`taito_global_plugins`), of project templates (`template_default_*`) and of
+single projects, none of which belong in the user defaults, so the draft
+lists each setting, without its value, with what to do with it.
 
-| File                                                | Scope                              |
-| --------------------------------------------------- | ---------------------------------- |
-| `~/.taito/taito-config.sh`                          | Your defaults for every project.   |
-| `~/.taito/taito-config-ORGANIZATION.sh`             | Read only with `-o ORGANIZATION`.  |
-| `taito.yaml` `legacy` section, or `taito-config.sh` | The project.                       |
-| `taito-user-config.sh` in the project root          | Your own settings for one project. |
-
-They read the organization defaults through `taito.yaml`, but not
-`~/.taito/defaults.yaml` or `taito.user.yaml`. The `taito-go compose` commands
-also apply the literal assignments of `taito-user-config.sh` in `local`, and
-`taito-go config validate` suggests moving them to `taito.user.yaml`.
-
-### Draft your user defaults
-
-`taito-go config migrate --user-defaults` runs `~/.taito/taito-config.sh` and
-prints a draft of `~/.taito/defaults.yaml`; `--write` writes it. The 1.x file
-holds settings of the 1.x runtime (`taito_image`, `taito_global_plugins`), of
-project templates (`template_default_*`) and of single projects, none of which
-belong in the user defaults, so the draft lists each setting, without its
-value, with what to do with it.
-
-`taito-go config migrate` of a project reads `~/.taito/taito-config.sh` before the
-project's `taito-config.sh`, as the runtime does, and leaves out settings that
-only the user file sets. Use `--no-user-config` to ignore the user file.
-
-### Select a 1.x organization
-
-`taito-go -o acme COMMAND` selects `~/.taito/taito-config-acme.sh` for Taito CLI
-1.x commands only. A missing organization file is an error:
-`ERROR: Taito config file not found`. For the commands in `taito-go --help`, `-o`
-means `--output`; their organization defaults come from `defaults.organization`.
-
-`~/.taito/taito-config.sh` also sets options of the compatibility runtime
-itself, such as `taito_image` for the tools image, and the global plugins and
-extensions (`taito_global_plugins`, `taito_global_extensions`).
-`taito-go extension fetch` downloads the git and archive extensions of
-`taito_global_extensions` and of the project's `taito_extensions` into
-`~/.taito/extensions`; nothing downloads them when a command runs, and
-`taito-go doctor` shows which extensions it finds there.
+`taito-go config migrate` of a project reads `~/.taito/taito-config.sh`
+before the project's `taito-config.sh`, as the Bash version does, and leaves
+out settings that only the user file sets. Use `--no-user-config` to ignore
+the user file. No other command reads these files, nor a
+`taito-user-config.sh` of a project: move its settings to `taito.user.yaml`.
 
 ## Troubleshooting
 
@@ -305,9 +272,9 @@ user defaults set`** See
 - **A value differs between your computer and CI/CD.** Your
   `~/.taito/defaults.yaml` or `taito.user.yaml` sets it. Run
   `taito-go config explain` to see which file.
-- **`unknown output format "acme" (use text or json)`** `-o` after a command
-  name is `--output`. Put `-o ORGANIZATION` first, and only for Taito CLI 1.x
-  commands.
+- **`unknown output format "acme" (use text or json)`** `-o` is `--output`.
+  The Go version has no `-o ORGANIZATION`: the organization defaults come
+  from `defaults.organization` of `taito.yaml`.
 
 ## Next steps
 
@@ -315,7 +282,7 @@ user defaults set`** See
   rules and the variables.
 - [Validate and explain configuration](/guides/configure/validate-and-explain/):
   check the merged configuration.
-- [Migrate to the Go version](/legacy/migrate/): move values out of
+- [Migrate from the Bash version](/legacy/migrate/): move values out of
   `taito-config.sh`.
 - [`defaults`](/reference/config/defaults/) and
   [`name`](/reference/config/name/): the reference.

@@ -103,7 +103,7 @@ func (app *App) configCommands() []*cobra.Command {
 				"and the settings that each one set.\n\n" +
 				"With --output json it prints the resolved sections under 'config', with the field names of\n" +
 				"taito.yaml, the files under 'layers' and the file of each setting that a defaults file set under\n" +
-				"'origins'. The plugins, legacy and zone sections are left out. Each variable is under\n" +
+				"'origins'. The plugins and zone sections are left out. Each variable is under\n" +
 				"'variables' with its value and source, and the values of Taito are under 'taitoValues'.",
 			example: examples(
 				rootName+" config explain",
@@ -154,8 +154,7 @@ func (app *App) configCommands() []*cobra.Command {
 				"not accepted with --accept. Run it after each fix until both lists are empty.\n\n" +
 				"~/.taito/taito-config.sh is read first, unless --no-user-config is given. With --user-defaults\n" +
 				"migrate runs that file instead and drafts ~/.taito/defaults.yaml, the user defaults of the Go\n" +
-				"version; --write writes it. Without --user-defaults it never writes outside the project. To\n" +
-				"draft taito.yaml without running the script, use '" + rootName + " config import'.",
+				"version; --write writes it. Without --user-defaults it never writes outside the project.",
 			example: examples(
 				"# See what the migration would do: taito.yaml on stdout, the report on stderr",
 				rootName+" config migrate > /dev/null",

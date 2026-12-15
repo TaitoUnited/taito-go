@@ -51,8 +51,8 @@ func (app *App) extSecretCommand() *cobra.Command {
 			short: "Set a secret of the project to the value on stdin",
 			long: "Set reads a value from stdin and records it as the new value of a secret of the step, without\n" +
 				"passing it through arguments; one trailing newline is dropped. The workflow saves it to the secret\n" +
-				"store after the step, as the Taito CLI 1.x 'taito env apply' does. The value is stored as given: the secret\n" +
-				"method of the configuration, such as random, does not apply.",
+				"store after the step. The value is stored as given: the secret method of the configuration, such\n" +
+				"as random, does not apply.",
 			example: examples(
 				"vault read -field=token secret/ci | " + rootName + " ext secret set vault-token",
 			),

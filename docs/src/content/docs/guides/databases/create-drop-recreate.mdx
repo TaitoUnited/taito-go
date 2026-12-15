@@ -25,7 +25,7 @@ its server, and `taito-go database kill` disconnects its sessions.
   it needs the `CREATE` and `DROP` privileges.
 - You know which user Taito connects as. For PostgreSQL it is `user` when the
   database sets it, otherwise `roles.manager.user`, the owner of the
-  database, as in Taito CLI 1.x, and without a manager the user of the other
+  database, and without a manager the user of the other
   database commands. When `roles.manager` has `passwordEnv` or
   `passwordSecret`, the manager comes before `user`. In `local`, a manager
   without either gives way to the user of the other database commands: a

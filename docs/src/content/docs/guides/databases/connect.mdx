@@ -65,7 +65,7 @@ Here the local database is the Docker Compose service `example-database`, which
 publishes port 5432 on your computer. A `local` proxy says so: the database
 commands connect to `127.0.0.1` and the port of `proxy.local`, because the
 service name resolves only inside the Compose network. `host` and `port` stay
-the address inside that network, which the Taito CLI 1.x plugins use.
+the address inside that network.
 
 In `dev` the database is a Cloud SQL instance that `cloud-sql-proxy` forwards
 to local port 5433, so that both can run at the same time.

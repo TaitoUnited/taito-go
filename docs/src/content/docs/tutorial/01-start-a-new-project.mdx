@@ -259,8 +259,7 @@ Your project now has these files:
 </Steps>
 
 A tool that `taito-go doctor` marks `not found on PATH` needs to be installed
-before the chapter that uses it. You can ignore the `Compatibility runtime`
-line: this tutorial does not use it.
+before the chapter that uses it.
 
 ## Start from a template instead
 
@@ -270,9 +269,10 @@ For a real project you would usually start from a
 which comes with application code, CI/CD and infrastructure. This tutorial
 builds the project by hand, so that you see every part.
 
-The templates still ship a Taito CLI 1.x `taito-config.sh`.
-`taito-go config migrate --write` converts it to a `taito.yaml`, and
-[Migrate to the Go version](/legacy/migrate/) explains what to review.
+The templates are still configured for Taito CLI (Bash), with a
+`taito-config.sh`. `taito-go config migrate --write` converts a project made
+from one, and [Migrate from the Bash version](/legacy/migrate/) explains
+what to review.
 
 ## Exercises
 

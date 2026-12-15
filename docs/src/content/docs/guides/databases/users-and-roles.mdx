@@ -164,7 +164,7 @@ taito-go database migrate deploy app-admin
 ## Create the users with the database
 
 `taito-go database create` can create the users of a database and grant them
-their privileges, by the conventions of Taito CLI 1.x, and
+their privileges, and
 `taito-go database users` creates or updates them for a database that exists.
 Give the manager `passwordEnv` or `passwordSecret` to turn this on:
 
@@ -331,7 +331,7 @@ The command also sets limits and one extra privilege:
   the other users. A server that does not let `masterUser` grant it prints an
   error, and the command goes on.
 
-Unlike Taito CLI 1.x, the command does not set the collation of the
+The command does not set the collation of the
 database. It runs the SQL file that `initFile` names; see
 [Start a new database from an SQL file](/guides/databases/create-drop-recreate/#start-a-new-database-from-an-sql-file).
 
@@ -348,8 +348,7 @@ On PostgreSQL, an unmanaged manager, one with `roles.manager.user` but neither
 users, and the client asks for the password of the manager. In `local` the
 commands connect as the user of the other database commands instead, with its
 password: a local database, such as the one that Docker Compose creates with
-`POSTGRES_USER`, usually has only that user, and Taito CLI 1.x, which
-connected as the manager there too, found no password for it.
+`POSTGRES_USER`, usually has only that user.
 
 ### Connect as a manager that exists
 
@@ -381,24 +380,21 @@ privileges on the tables. Add a target for it as in
 [Use another user for administrative work](#use-another-user-for-administrative-work),
 with `user` and the `passwordEnv` or `passwordSecret` of the manager.
 
-## Settings for Taito CLI 1.x
+## Users of a migrated project
 
-`masterPasswordHint`, `userSuffix`, and `secret` and `suffix` of each role are
-read only by the plugins of the compatibility runtime, which create and use the
-users in the Taito CLI 1.x commands. `secret` is the name of the password
-secret in the secret list of that runtime.
-
-The settings are exported to the runtime as `db_ALIAS_*` variables; see
-[Migrate to the Go version](/legacy/migrate/). The Go commands also read
-`roles.default.user` and `roles.manager.user` as fallbacks for `user`.
-
-`taito-go config migrate` maps the password secret of each role whose secret it
-maps: the secret of the user that the commands connect as becomes
+`taito-go config migrate` maps the password secret of each role whose secret
+it maps: the secret of the user that the commands connect as becomes
 `passwordSecret` of the database, and that of another role with a user
-`connectPasswordSecret` of the role. The users of a 1.x project exist
-already, so the migration gives no role a `passwordSecret`, and
-`taito-go database users` has nothing to create until you give `roles.manager`
-one.
+`connectPasswordSecret` of the role. The users of a project of the Bash
+version exist already, so the migration gives no role a `passwordSecret`, and
+`taito-go database users` has nothing to create until you give
+`roles.manager` one.
+
+The migration also keeps `masterPasswordHint`, `userSuffix`, `realHost`,
+`realPort`, `ssl`, and `secret` and `suffix` of each role as the Bash version
+had them. The commands do not use these settings, and you can remove them.
+The commands read `roles.default.user` and `roles.manager.user` as fallbacks
+for `user`.
 
 ## Troubleshooting
 

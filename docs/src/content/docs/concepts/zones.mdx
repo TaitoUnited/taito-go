@@ -116,14 +116,11 @@ A zone uses the same tools as a project:
 - **Terraform** state and `backendConfigs` paths are relative to the zone
   directory, as they are to the project root.
 
-<Aside title="Zones of Taito CLI 1.x">
-  A zone created from a Taito CLI 1.x infrastructure template lists zone
-  plugins, such as `terraform-zone` and `kubectl-zone`, in `legacy.plugins`.
-  Where such a zone sets no `deployments.lifecycle` entry for a command,
-  `taito-go zone apply`, `destroy`, `init` and `status` run the 1.x command of
-  the compatibility runtime, as `taito-go zone create`, `zone maintenance` and
-  `pool drain` always do. A zone needs `deployments.lifecycle` or
-  `legacy.plugins`.
+<Aside title="Zones of Taito CLI (Bash)">
+  A zone created from an infrastructure template of the Bash version is
+  configured with `taito-config.sh` and zone plugins, such as `terraform-zone`
+  and `kubectl-zone`. The Go version does not run them: keep such a zone on the
+  Bash version, or write its `deployments.lifecycle` workflows.
 </Aside>
 
 ## How a project uses a zone

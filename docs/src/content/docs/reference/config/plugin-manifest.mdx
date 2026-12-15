@@ -77,7 +77,7 @@ Commands that run before or after commands, or services that run while they do: 
 | --- | --- | --- | --- | --- |
 | `commands` | list of strings | - | - | Limits the hook to commands by name, such as `deploy` or `environment apply`; empty means every command. Items: lowercase words of letters, digits and `-`, separated by single spaces, such as `vault login`. |
 | `phase` | string | - | `before` | Runs the hook before or after the command. One of `before`, `after`. |
-| `order` | integer | - | - | Places the hook among the built-in hooks of Taito CLI 1.x commands by their former numbers; without it, hooks run first (or last with phase after). The Go commands ignore it. From 0 to 99. |
+| `order` | integer | - | - | The number of a hook file of the Bash version of Taito CLI, which `extension migrate` records. The commands ignore it. From 0 to 99. |
 | `service` | list of strings | - | - | A command line that runs in the background while the command runs, such as a proxy. Set `run` or `service`, not both. At least 1 item. |
 | `ready` | object | - | - | Tells when the service can be used. |
 | `when` | object | - | - | Limits the hook to some environments. |

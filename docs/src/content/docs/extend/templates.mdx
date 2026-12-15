@@ -14,9 +14,9 @@ You clone a template and configure it as its README describes. Infrastructure
 templates do the same for [infrastructure zones](/concepts/zones/).
 
 <Aside type="caution">
-  The published templates are still configured for Taito CLI 1.x: they ship a
-  `taito-config.sh`, not a `taito.yaml`. The Go version runs their 1.x commands
-  through its compatibility runtime.
+  The published templates are still configured for Taito CLI (Bash): they ship a
+  `taito-config.sh`, not a `taito.yaml`. The Go version does not read it, so
+  convert a project made from a template first, as below.
 </Aside>
 
 ## Before you start
@@ -44,29 +44,24 @@ templates do the same for [infrastructure zones](/concepts/zones/).
 
 ## Convert the template to taito.yaml
 
-To use the structured Go commands, convert the configuration of the
+The Go version reads only `taito.yaml`, so convert the configuration of the
 template.
 
 <Steps>
 
-1. Convert `taito-config.sh` to `taito.yaml`. Review the report on stderr,
-   then write the file:
+1. Commit the project as the template made it, so that the migration has a
+   clean work tree to edit.
+
+2. See what the migration would do, then let it write `taito.yaml` and edit
+   the project files:
 
    ```sh
    taito-go config migrate
    taito-go config migrate --write
    ```
 
-   See [Migrate to the Go version](/legacy/migrate/) for what the report means
-   and what to review.
-
-2. Add a `compose` section, which the Go `compose` commands need and the
-   migration does not create. An empty section uses the Compose file that
-   Docker Compose finds, such as `docker-compose.yaml`:
-
-   ```yaml title="taito.yaml"
-   compose: {}
-   ```
+   See [Migrate from the Bash version](/legacy/migrate/) for what the report
+   means and for the checklist that it prints.
 
 3. Validate the configuration and start the project locally:
 
@@ -175,17 +170,18 @@ GitHub repository.
 
 ## Troubleshooting
 
-- **`no taito.yaml found from DIR`** The project has only `taito-config.sh`.
-  Run `taito-go config migrate --write`.
+- **`no taito.yaml found from DIR: …/taito-config.sh is the configuration of the Bash version of Taito CLI`**
+  The project has only `taito-config.sh`. Run
+  `taito-go config migrate --write`.
 - **`configure compose in …/taito.yaml to use the host Compose commands`**
-  Add a `compose` section to `taito.yaml`; see
-  [Convert the template to taito.yaml](#convert-the-template-to-taitoyaml).
+  The migration wrote no `compose` section; its report says why. Add one; see
+  [The compose section](/legacy/migrate/#the-compose-section).
 
 ## Next steps
 
 - [Quick start](/start/quick-start/): the first commands in a new project.
-- [Migrate to the Go version](/legacy/migrate/): what `taito-go config migrate`
-  converts and what to review.
+- [Migrate from the Bash version](/legacy/migrate/): what
+  `taito-go config migrate` converts and what to review.
 - [Create a zone](/guides/zones/create/): set up the infrastructure that the
   project runs on.
 - [Write taito.yaml](/guides/configure/write-taito-yaml/) and the

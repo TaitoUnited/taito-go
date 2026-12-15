@@ -118,8 +118,8 @@ environments:
 ```
 
 `local` inherits every base setting that it does not override. When the base
-settings describe a remote environment, as in a project migrated from Taito
-CLI 1.x, a command without `--env` still never reaches it: a command that
+settings describe a remote environment, as in a project migrated from the
+Bash version, a command without `--env` still never reaches it: a command that
 would, such as `taito-go deploy app`, fails and asks for `--env`. With
 `--env local`, though, `local` reaches what it inherits, so turn off what it
 does not use. A migrated project already sets `kubernetes`, `cloudRun` and

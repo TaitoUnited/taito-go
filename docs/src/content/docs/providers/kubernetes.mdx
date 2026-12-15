@@ -14,24 +14,22 @@ only the login and the context name.
 
 ## What works
 
-| Task                          | Support          | Commands and notes                                                                            |
-| ----------------------------- | ---------------- | --------------------------------------------------------------------------------------------- |
-| Authenticate                  | Provider tools   | The cloud provider's CLI writes the kubeconfig context                                        |
-| Build and push images         | Go command       | `image bake`, to any registry that Docker can push to                                         |
-| Promote images                | Go command       | `image promote`                                                                               |
-| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy`                                                                |
-| Cloud Run services            | Not applicable   | Google Cloud only                                                                             |
-| Terraform                     | Go command       | `terraform module`, `deploy`, `environment`                                                   |
-| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments                       |
-| Databases                     | Go command       | Databases in the cluster through a `kubernetes` proxy (`kubectl port-forward`)                |
-| Secret store                  | Go command       | Kubernetes secrets with `secrets.NAME.kubernetes`; `secret read`, `write`, `generate`         |
-| CI/CD tools image             | `base`           | Or the variant of your cloud provider; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
-| Zones                         | 1.x runtime only | The `kubectl-zone` and `helm-zone` plugins; see [Create a zone](/guides/zones/create/)        |
+| Task                          | Support        | Commands and notes                                                                            |
+| ----------------------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools | The cloud provider's CLI writes the kubeconfig context                                        |
+| Build and push images         | Go command     | `image bake`, to any registry that Docker can push to                                         |
+| Promote images                | Go command     | `image promote`                                                                               |
+| Kubernetes workloads and Helm | Go command     | `kubernetes`, `helm`, `deploy`                                                                |
+| Cloud Run services            | Not applicable | Google Cloud only                                                                             |
+| Terraform                     | Go command     | `terraform module`, `deploy`, `environment`                                                   |
+| Docker Compose                | Not applicable | Use [Docker Compose](/providers/docker-compose/) for local environments                       |
+| Databases                     | Go command     | Databases in the cluster through a `kubernetes` proxy (`kubectl port-forward`)                |
+| Secret store                  | Go command     | Kubernetes secrets with `secrets.NAME.kubernetes`; `secret read`, `write`, `generate`         |
+| CI/CD tools image             | `base`         | Or the variant of your cloud provider; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
+| Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it. **1.x
-runtime only** means it runs through a Taito CLI 1.x plugin in the
-compatibility runtime. **Provider tools** means you use the provider's own
-tool.
+**Go command** means a `taito-go` command of the Go version does it.
+**Provider tools** means you use the provider's own tool.
 
 ## Before you start
 
@@ -162,15 +160,6 @@ secrets:
 
 Applications read the same secret as environment variables or files. See
 [Secret stores](/guides/secrets/secret-stores/).
-
-## Use the 1.x plugins
-
-Taito CLI 1.x projects use the `kubectl` and `helm` plugins, and zones the
-`kubectl-zone` and `helm-zone` plugins, through the compatibility runtime. The
-Kubernetes Dashboard, `top` and secret deletion exist only there.
-
-See the [plugin catalogue](/reference/plugin-catalogue/#kubectl) and the
-[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
 
 ## Limits and troubleshooting
 

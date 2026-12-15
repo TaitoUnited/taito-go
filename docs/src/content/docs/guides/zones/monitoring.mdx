@@ -3,19 +3,10 @@ title: Monitor a zone
 description: Set up logging, metrics, uptime checks and alerts for a zone, and check its status from the command line.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
-
 Set up alerts for a zone and check its state from your terminal. Taito has no
-monitoring system of its own: the zone's infrastructure template sets up the
-cloud provider's logging, metrics and uptime checks with Terraform. Taito
-guides you through the manual parts and gives you quick status checks.
-
-<Aside>
-  The notification-channel guidance and `taito_uptime_provider` below belong to
-  the `gcp-zone` plugin of a zone from a Taito CLI 1.x template, whose `zone
-  apply` runs through the compatibility runtime; see [Infrastructure
-  zones](/concepts/zones/#zone-commands).
-</Aside>
+monitoring system of its own: the zone's Terraform sets up the cloud
+provider's logging, metrics and uptime checks, and Taito gives you quick
+status checks.
 
 ## Before you start
 
@@ -39,39 +30,14 @@ shows the workloads of one environment.
 What you do depends on the provider:
 
 - **Google Cloud:** Cloud Logging and Cloud Monitoring are on by default.
-  Uptime checks and alert policies come from the zone's Terraform, and
-  `zone apply` guides you through the notification channels, as described
-  below.
-- **AWS, Azure and DigitalOcean:** the zone plugins have no monitoring steps.
-  Configure CloudWatch, Azure Monitor or DigitalOcean Monitoring in the zone's
-  Terraform.
+  Add uptime checks, alert policies and notification channels to the zone's
+  Terraform. A channel that needs a token, such as Slack, is easier to
+  create by hand in the console.
+- **AWS, Azure and DigitalOcean:** configure CloudWatch, Azure Monitor or
+  DigitalOcean Monitoring in the zone's Terraform.
 - **Kubernetes add-ons:** Prometheus or an OpenTelemetry collector are Helm
-  charts. List them in the zone's Helm configuration, so that `zone apply`
-  installs them.
-
-On Google Cloud:
-
-<Steps>
-
-1. Set `taito_uptime_provider: gcp` in `legacy.variables` of the zone's
-   `taito.yaml`.
-
-2. Apply the zone. It asks to configure the notification channels and opens
-   the console pages for each part:
-
-   ```sh
-   taito-go zone apply
-   ```
-
-3. Create the channels that `taito_messaging_builds_channel`,
-   `taito_messaging_critical_channel` and `taito_messaging_monitoring_channel`
-   name. You create them by hand, not with Terraform, because of how Slack
-   tokens are handled.
-
-</Steps>
-
-The provider's monitoring service now has notification channels, alert
-policies and uptime checks for the public endpoints.
+  charts. Add them to `deployments.helm` of the zone and to its `apply`
+  workflow, so that `zone apply` installs them.
 
 Monitor what your users see first: uptime of the public URLs, error rates and
 latency. Then add infrastructure alerts for node pressure, disk usage,
@@ -91,10 +57,6 @@ the namespace.
 
 ## Troubleshooting
 
-- **`Not using GCP for uptime monitoring`** Set `taito_uptime_provider` to
-  `gcp` in `legacy.variables`.
-- **`Uptime channels already configured`** `taito_uptime_channels` is set, so
-  the guide is skipped.
 - **No alerts arrive.** Check that the alert policies use the notification
   channels, and send a test notification from the console.
 

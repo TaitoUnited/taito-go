@@ -28,24 +28,22 @@ Docker and an SSH user, nothing else.
 
 ## What works
 
-| Task                          | Support          | Commands and notes                                                                     |
-| ----------------------------- | ---------------- | -------------------------------------------------------------------------------------- |
-| Authenticate                  | Provider tools   | An SSH key in `~/.ssh` or your SSH agent, and `~/.ssh/config`                          |
-| Build and push images         | Go command       | `image bake`, to the registry that the server pulls from                               |
-| Promote images                | Go command       | `image promote`                                                                        |
-| Kubernetes workloads and Helm | Not applicable   | See [Kubernetes](/providers/kubernetes/)                                               |
-| Cloud Run services            | Not applicable   | Google Cloud only                                                                      |
-| Terraform                     | Go command       | `terraform module`, `deploy`, `environment`, if you manage the servers with it         |
-| Docker Compose                | Go command       | `deploy` with a `compose` step; `compose` commands with `--env`                        |
-| Databases                     | Go command       | `database` commands through an SSH tunnel that Taito opens, with an `ssh` proxy        |
-| Secret store                  | Go command       | `compose.secrets` copies secrets of any store to files on the server                   |
-| CI/CD tools image             | `base`           | See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)                                 |
-| Zones                         | 1.x runtime only | `zone.provider: linux` with `ansible-zone`; see [Create a zone](/guides/zones/create/) |
+| Task                          | Support        | Commands and notes                                                                            |
+| ----------------------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools | An SSH key in `~/.ssh` or your SSH agent, and `~/.ssh/config`                                 |
+| Build and push images         | Go command     | `image bake`, to the registry that the server pulls from                                      |
+| Promote images                | Go command     | `image promote`                                                                               |
+| Kubernetes workloads and Helm | Not applicable | See [Kubernetes](/providers/kubernetes/)                                                      |
+| Cloud Run services            | Not applicable | Google Cloud only                                                                             |
+| Terraform                     | Go command     | `terraform module`, `deploy`, `environment`, if you manage the servers with it                |
+| Docker Compose                | Go command     | `deploy` with a `compose` step; `compose` commands with `--env`                               |
+| Databases                     | Go command     | `database` commands through an SSH tunnel that Taito opens, with an `ssh` proxy               |
+| Secret store                  | Go command     | `compose.secrets` copies secrets of any store to files on the server                          |
+| CI/CD tools image             | `base`         | See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)                                        |
+| Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it. **1.x
-runtime only** means it runs through a Taito CLI 1.x plugin in the
-compatibility runtime. **Provider tools** means you use the system's own
-tool.
+**Go command** means a `taito-go` command of the Go version does it.
+**Provider tools** means you use the system's own tool.
 
 ## What it does not do
 
@@ -250,20 +248,6 @@ has a port, such as `ssh://deploy@app1.example.com:2222`, give the server a
 See the [SSH tunnel](/guides/databases/tls-and-proxies/#choose-a-proxy-provider)
 for everything the tunnel does.
 
-## Use the 1.x plugins
-
-In Taito CLI 1.x projects, the `ssh` plugin, usually with `docker-compose`,
-adds `shell` on the host, `ssh run` and an SSH tunnel for `db proxy`. It also
-runs the Docker commands of remote environments on the host in
-`taito_host_dir`.
-
-The plugin runs only through the compatibility runtime and reads `taito_host`,
-`taito_host_dir` and `ssh_db_proxy` from `legacy.variables`. When you
-switch to the Go commands, set `compose.host` from `taito_host`, and replace
-`ssh_db_proxy` with an `ssh` proxy of the database. See the
-[plugin catalogue](/reference/plugin-catalogue/#ssh) and the
-[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
-
 ## Limits and troubleshooting
 
 - There is no Go command for a shell on the server. Use `ssh` directly.
@@ -294,6 +278,6 @@ connection unexpectedly` from the client.** The server cannot reach `host`
   the whole task, step by step.
 - [Docker Compose](/providers/docker-compose/): everything Taito does with
   Compose.
-- [Migrate to the Go version](/legacy/migrate/): move a 1.x project that uses
+- [Migrate from the Bash version](/legacy/migrate/): move a project that uses
   the `ssh` plugin.
 - [`compose` in taito.yaml](/reference/config/compose/): the reference.

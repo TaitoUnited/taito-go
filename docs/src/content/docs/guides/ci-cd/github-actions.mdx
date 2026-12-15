@@ -79,13 +79,6 @@ The action does three things for the later steps of the job:
   their default answer; see
   [How Taito behaves in CI](/guides/ci-cd/overview/#how-taito-behaves-in-ci).
 
-<Aside>
-  Taito CLI 1.x commands, which projects with a `taito-config.sh` still use, run
-  through the compatibility runtime in the `ghcr.io/taitounited/taito-cli:cli`
-  image, also in CI. The commands in `taito-go --help` run the tools of the
-  runner.
-</Aside>
-
 Run `taito-go doctor --strict` first, with the `--env` of the job: it lists the
 tools that the environment needs, compares each version with
 `tools.versions`, and fails the job when one is missing or differs. The next

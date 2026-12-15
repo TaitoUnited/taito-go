@@ -53,17 +53,6 @@ The command ran. If the program was meant to get the option, you can ignore
 the warning, or put `--` before the target to silence it. Otherwise move the
 option before the target and run the command again.
 
-## The command is a Taito CLI 1.x command
-
-A `--plan` after a Taito CLI 1.x command, such as
-`taito-go env apply:dev --plan`, is refused with
-`--plan must come before the command, or it would run for real`. Use the
-corrected command that the error shows:
-
-```sh
-taito-go --plan env apply:dev
-```
-
 ## Next steps
 
 - [Command-line basics](/start/command-line-basics/): where options go in a

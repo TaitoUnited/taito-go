@@ -64,7 +64,7 @@
           "type": "array"
         },
         "order": {
-          "description": "Places the hook among the built-in hooks of Taito CLI 1.x commands by their former numbers; without it, hooks run first (or last with phase after). The Go commands ignore it.",
+          "description": "The number of a hook file of the Bash version of Taito CLI, which `extension migrate` records. The commands ignore it.",
           "maximum": 99,
           "minimum": 0,
           "type": "integer"

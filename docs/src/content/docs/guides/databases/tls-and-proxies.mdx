@@ -215,9 +215,9 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
     ```
 
     Here `host` and `port` are the address of the Compose service inside the
-    Compose network, which the Taito CLI 1.x plugins use. The Go database
-    commands run on your computer, or in a tools container on its network,
-    where the service name does not resolve, so they connect to
+    Compose network. The database commands run on your computer, or in a
+    tools container on its network, where the service name does not resolve,
+    so they connect to
     `127.0.0.1:6000`. TLS settings apply unchanged. `proxy.local.port`
     defaults to the port of the database.
 
@@ -322,9 +322,9 @@ The Cloud SQL Auth Proxy encrypts the connection to the instance itself, so a
 database behind it usually needs no client TLS settings.
 
 <Aside>
-  The `ssl` settings (`enabled`, `proxy`, `clientCert` and `serverCert`) only
-  switch TLS for the plugins of the compatibility runtime. The Go commands
-  ignore them and use `postgresTLS` and `mysqlTLS`.
+  The commands do not use the `ssl` settings (`enabled`, `proxy`, `clientCert`
+  and `serverCert`), which `taito-go config migrate` keeps from the Bash
+  version. Use `postgresTLS` and `mysqlTLS`.
 </Aside>
 
 ## Troubleshooting

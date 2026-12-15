@@ -77,12 +77,12 @@ This site documents the Go version of Taito CLI. It is a single `taito-go`
 binary, configured with `taito.yaml`, whose commands use flags, such as
 `taito-go database connect app --env dev`.
 
-Taito CLI 1.x was a Bash tool configured with `taito-config.sh`. The Go
-version still runs its commands through a compatibility runtime, so existing
-projects keep working while they move to `taito.yaml`. Its command is
-`taito`, so the Go version is `taito-go` until 1.x is retired, and you can
-install both. See [Taito CLI 1.x](/legacy/taito-cli-1/) and
-[Migrate to the Go version](/legacy/migrate/).
+The original Taito CLI is a Bash tool configured with `taito-config.sh`; these
+docs call it Taito CLI (Bash). The Go version does not run its commands or
+read its configuration: `taito-go config migrate` converts a project. The
+command of the Bash version is `taito` and that of the Go version is
+`taito-go`, so you can install both. See
+[Migrate from the Bash version](/legacy/migrate/).
 
 ## When not to use Taito
 

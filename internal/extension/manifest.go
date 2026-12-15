@@ -111,9 +111,8 @@ type Hook struct {
 	Commands []string `yaml:"commands,omitempty" schema:"items=command"`
 	// Phase runs the hook before or after the command.
 	Phase string `yaml:"phase,omitempty" schema:"enum=before|after" default:"before"`
-	// Order places the hook among the built-in hooks of Taito CLI 1.x
-	// commands by their former numbers; without it, hooks run first (or
-	// last with phase after). The Go commands ignore it.
+	// Order is the number of a hook file of the Bash version of Taito CLI,
+	// which `extension migrate` records. The commands ignore it.
 	Order *int `yaml:"order,omitempty" schema:"min=0,max=99"`
 	// Service is a command line that runs in the background while the
 	// command runs, such as a proxy. Set `run` or `service`, not both.

@@ -268,9 +268,6 @@ In a terminal, Taito colors its own output and adds a few symbols:
 - **`# removes data`** ends a step of a plan (`--plan`) that deletes what
   running it again does not bring back, such as `terraform destroy` or a
   `DROP DATABASE`. The comment keeps the line valid shell.
-- **Questions, `--verbose` traces and the `ERROR:` and `WARNING:` lines** of
-  Taito CLI 1.x commands are styled too: traces are dimmed, and the messages
-  get their mark.
 
 In a locale that is not UTF-8, the symbols, tables and trees use ASCII
 characters.
@@ -366,7 +363,7 @@ Taito exits with one of these statuses:
 
 See [Exit codes and errors](/reference/exit-codes/).
 
-## Tools, and the Taito CLI 1.x commands
+## Tools
 
 The commands in `taito-go --help` run tools such as `psql`, `kubectl` or
 `terraform` in a container of the tools image, or the ones installed on your
@@ -374,12 +371,7 @@ computer if you choose host mode. Docker and Docker Compose always run on your
 computer. `taito-go doctor` shows which tools the project needs and where they
 run.
 
-In a project that still has a `legacy` section in `taito.yaml` or a
-`taito-config.sh`, a command that is neither in `taito-go --help` nor a short
-form that expands goes to the compatibility runtime, which runs the Taito CLI
-1.x command in the Taito CLI container image. `taito-go --legacy-help` lists
-them. See [Containers and tools](/concepts/containers-and-tools/) and
-[Migrate to the Go version](/legacy/migrate/).
+See [Containers and tools](/concepts/containers-and-tools/).
 
 ## Next steps
 

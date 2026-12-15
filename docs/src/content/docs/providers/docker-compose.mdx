@@ -30,8 +30,8 @@ project name and the service targets, and the `taito-go compose` commands run
 | CI/CD tools image             | `base`         | The CI service provides the Docker daemon; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
 | Zones                         | Not applicable | Compose runs on an existing Docker engine                                                         |
 
-**Go command** means a `taito-go` command of the Go version does it. **Provider
-tools** means you use Docker's own tool.
+**Go command** means a `taito-go` command of the Go version does it.
+**Provider tools** means you use Docker's own tool.
 
 ## Before you start
 
@@ -146,29 +146,6 @@ your shell and `.env`.
 `taito-go config validate` reads the Compose files and warns about a variable
 that a file reads without a default and `taito.yaml` does not set.
 
-A project with a `legacy` section, usually migrated from Taito CLI 1.x, also
-gets the variables that 1.x gave Compose, under the variables of `taito.yaml`:
-`variables` and the values of Taito win over a `legacy` setting of the same
-name. Its Compose files read them, as in
-`./secrets/${taito_env}/${db_database_app_secret}`. Every `taito-go compose`
-command gives Docker Compose:
-
-- **The settings of the environment:** `legacy.variables`, `taito_project`,
-  and the typed sections under their 1.x names, such as `db_database_name`
-  and `db_database_port`, as the compatibility runtime exports them.
-- **`taito_env` and `taito_target_env`:** the environment, `local` without
-  `--env`.
-- **`dockerfile`:** `Dockerfile`, or `Dockerfile.build` with `--prod` of
-  `start` and `restart`.
-- **`taito_host_user`, `taito_host_user_uid` and `taito_host_user_gid`:**
-  your user and group IDs, which the 1.x templates pass to builds as
-  `USER_UID`.
-
-In `local`, `legacy.variables` of your `taito.user.yaml`, and then the
-literal assignments of a `taito-user-config.sh`, override these settings, as
-the latter file did in 1.x; see
-[Start a project migrated from Taito CLI 1.x](/guides/local-development/start-and-stop/#start-a-project-migrated-from-taito-cli-1x).
-
 Before the commands that create containers (`start` and `restart` of the
 whole project, `start --clean`, `run` and a deployment), Taito runs
 `docker compose config --quiet` and looks for the variables that Compose
@@ -197,14 +174,6 @@ takes secrets from environment variables, as Compose itself supports. Keep
 the files out of Git with the line `/secrets/` in `.gitignore`;
 `taito-go config validate` warns when Git does not ignore one. See
 [Secret stores](/guides/secrets/secret-stores/).
-
-## Use the 1.x plugins
-
-In Taito CLI 1.x projects, the `docker-compose` plugin implements the local
-environment commands, such as `taito-go start`, and keeps local secrets in `./secrets/ENV`, through the
-compatibility runtime. These are the files that a `file` store names, so
-`taito-go config migrate` maps the local secrets to them. See the
-[plugin catalogue](/reference/plugin-catalogue/#docker-compose).
 
 ## Limits and troubleshooting
 

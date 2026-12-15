@@ -33,12 +33,11 @@ Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.
 
 ## Where each kind of command runs its tools
 
-| Command kind                                      | Where the tools run                                               | Configured by                                          |
-| ------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| Commands in `taito-go --help`, in container mode  | In a container of the tools image, with `docker run`              | `tools.image`, `TAITO_TOOLS`, `~/.taito/settings.yaml` |
-| The same commands in host mode                    | On your computer, from `PATH`                                     | `TAITO_TOOLS`, `~/.taito/settings.yaml`                |
-| Tasks with an `image`                             | In a container of that image, with `docker run`                   | `tasks.NAME.image`                                     |
-| Taito CLI 1.x commands (`taito-go --legacy-help`) | In the Taito CLI tools image, `ghcr.io/taitounited/taito-cli:cli` | `legacy` or `taito-config.sh`                          |
+| Command kind                                     | Where the tools run                                  | Configured by                                          |
+| ------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
+| Commands in `taito-go --help`, in container mode | In a container of the tools image, with `docker run` | `tools.image`, `TAITO_TOOLS`, `~/.taito/settings.yaml` |
+| The same commands in host mode                   | On your computer, from `PATH`                        | `TAITO_TOOLS`, `~/.taito/settings.yaml`                |
+| Tasks with an `image`                            | In a container of that image, with `docker run`      | `tasks.NAME.image`                                     |
 
 The commands in `taito-go --help` run their tools in the tools image. Each
 developer can choose host mode instead, and Taito uses it when Docker is not
@@ -107,13 +106,13 @@ Taito chooses one variant for the whole project, from the clouds that its
 base settings and any of its environments use. Switching between environments
 with `--env` therefore never pulls another image.
 
-| The project uses                                                                                                             | Variant                 |
-| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `cloudRun`, a Cloud SQL proxy, a secret in Google Secret Manager, or a GKE `kubernetes.context` (`gke_...`)                  | `gcp`                   |
-| An EKS `kubernetes.context` (`arn:aws:eks:...`)                                                                              | `aws`                   |
-| `zone.provider`, the `legacy` variable `taito_provider` or a `legacy` plugin such as `gcp-db`, of Google Cloud, AWS or Azure | `gcp`, `aws` or `azure` |
-| More than one of these clouds                                                                                                | `all`                   |
-| None of them                                                                                                                 | `base`                  |
+| The project uses                                                                                            | Variant                 |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `cloudRun`, a Cloud SQL proxy, a secret in Google Secret Manager, or a GKE `kubernetes.context` (`gke_...`) | `gcp`                   |
+| An EKS `kubernetes.context` (`arn:aws:eks:...`)                                                             | `aws`                   |
+| `zone.provider` of Google Cloud, AWS or Azure                                                               | `gcp`, `aws` or `azure` |
+| More than one of these clouds                                                                               | `all`                   |
+| None of them                                                                                                | `base`                  |
 
 Set `tools.variant` when the project needs a cloud CLI that Taito cannot see
 in `taito.yaml`, such as the CLI that the providers of a Terraform module run:
@@ -317,35 +316,6 @@ The project directory is mounted at `/project`, and the task runs as your
 user and group IDs with `HOME=/tmp`. Its secrets are passed as environment
 variables by name. See [Project tasks](/extend/tasks/).
 
-## The tools image of Taito CLI 1.x commands
-
-Taito CLI 1.x ran the whole CLI in one image with every provider tool. The
-compatibility runtime keeps that model, so existing projects keep working
-unchanged.
-
-Taito CLI 1.x commands run in the `ghcr.io/taitounited/taito-cli:cli` image,
-which contains the tools of every supported cloud provider. The launcher
-mounts these, so that your sign-ins work inside the container:
-
-- the project, at `/project`;
-- `~/.ssh`, `~/.taito`, `~/.terraform.d` and `~/.kube`;
-- the configuration directories of the cloud CLIs: `~/.config/gcloud`,
-  `~/.aws`, `~/.azure` and `~/.config/doctl`.
-
-Commands that must run on your computer, such as opening a browser or
-starting Docker Compose, are passed back to the host.
-
-To use another image, such as one with your organization's extra tools, set
-`taito_image` in `~/.taito/taito-config.sh` or in the project configuration.
-The `--amd64` and `--arm64` launcher options choose the image platform.
-
-When `taito-go` itself runs inside a Taito CLI image, as in CI/CD, it runs the
-Taito CLI 1.x commands directly instead of starting another container.
-
-CI/CD pipelines use the smaller `ci` images, such as `ci`, `ci-deploy`,
-`ci-gcp`, `ci-aws`, `ci-azure`, `ci-do`, `ci-openshift` and `ci-all`. See
-[How CI pipelines call Taito](/guides/ci-cd/overview/).
-
 ## Check the tools with taito-go doctor
 
 `taito-go doctor` inspects the project and reports which tools it needs and
@@ -362,11 +332,10 @@ taito-go doctor --env prod
 Taito CLI
 ├── Platform               darwin/arm64
 ├── Directory              /home/me/shop
-├── Config                 no taito-config.sh found
-├── Go config              /home/me/shop/taito.yaml
-├── Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
-├── Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
-╰── Tools variant          gcp: the project uses Google Cloud in cloudRun
+├── Config         /home/me/shop/taito.yaml
+├── Environment    local
+├── Tools          container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0, host network)
+╰── Tools variant  gcp: the project uses Google Cloud in cloudRun
 
 ╭───┬────────────────┬───────────────────────┬──────────╮
 │   │ Tool           │ Location              │ Notes    │
@@ -381,9 +350,8 @@ Taito CLI
 ✓ Every tool that the project needs was found
 ```
 
-It also reports configuration errors, the version 2 extensions and remote
-plugins that the project uses, and whether the compatibility runtime is
-found.
+It also reports configuration errors and the remote plugins that the project
+uses.
 
 In host mode, the tools are looked up on `PATH`. For a missing one, doctor
 tells how to install it: a Homebrew command on macOS where a formula has the
@@ -429,7 +397,6 @@ The list depends on the configuration of the selected environment:
 | A MySQL database                                 | `mysql`, `mysqldump`                           |
 | A database with `migrationsDirectory`            | `sqitch`                                       |
 | A database with a Cloud SQL proxy                | `cloud-sql-proxy`                              |
-| A `taito-config.sh`, or no `taito.yaml`          | `bash`, `docker`                               |
 
 ### Use doctor in scripts and CI/CD
 
@@ -480,16 +447,13 @@ be listed.
   section of `taito.yaml` adds its tools to the list.
 - **[Environments](/concepts/environments/):** `taito-go doctor --env NAME`
   checks the tools of one environment, which can differ from the base.
-- **[Command-line basics](/start/command-line-basics/):** commands not in
-  `taito-go --help` go to the compatibility runtime and its container.
 
 ## Next steps
 
 - [Installation](/start/installation/): install `taito-go`, and in host mode the
   tools, with your package manager.
 - [Project tasks](/extend/tasks/): run a task in a container of its own image.
-- [Troubleshooting](/guides/troubleshooting/): fix missing tools and runtime
-  errors.
+- [Troubleshooting](/guides/troubleshooting/): fix missing tools.
 - [`taito-go doctor`](/reference/cli/doctor/),
   [`tools`](/reference/config/tools/) and
   [`tasks`](/reference/config/tasks/): the reference.

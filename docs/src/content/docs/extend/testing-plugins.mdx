@@ -147,28 +147,3 @@ and hooks run, without running them:
 ```sh
 taito-go deploy --env dev --plan app
 ```
-
-For a Taito CLI 1.x command, `--plan` must come before the command, as in
-`taito-go --plan env apply:dev`: after it, Taito refuses the command and runs
-nothing.
-
-## Troubleshooting
-
-- **A setting is `null` or empty in the step.** Add it to `settings` of the
-  context file; `extension run` does not apply defaults.
-- **`the command did not fetch secret "NAME"`** Set the variable of the
-  secret's `secretEnv` entry in the environment of `taito-go extension run`.
-- **`no step "NAME" in the env-apply workflow`** The anchor is not in the
-  workflow of the plugins that the project enables; see
-  [Add a step to a workflow](/extend/plugins/#add-a-step-to-a-workflow).
-- **The step works in `extension run` but not in a command.** Check
-  `taito-go --plan COMMAND` for whether the step is in the workflow and
-  `when.environments` matches.
-
-## Next steps
-
-- [Extension SDK and helper commands](/extend/sdk/): the Go API that
-  `exttest` tests.
-- [Writing a plugin](/extend/plugins/): the manifest and the step protocol.
-- [`taito-go extension run`](/reference/cli/extension/#taito-go-extension-run): the
-  reference.

@@ -15,12 +15,11 @@ taito-go doctor
 
 ```text
 Taito CLI
-├── Platform               darwin/arm64
-├── Directory              /home/me/shop
-├── Config                 no taito-config.sh found
-├── Go config              /home/me/shop/taito.yaml
-├── Compatibility runtime  /home/me/.local/share/taito/taito-go_1.0.0_darwin_arm64/legacy/src/taito
-╰── Tools                  container (image ghcr.io/taitounited/taito-tools:all-1.0.0, host network)
+├── Platform     darwin/arm64
+├── Directory    /home/me/shop
+├── Config       /home/me/shop/taito.yaml
+├── Environment  local
+╰── Tools        container (image ghcr.io/taitounited/taito-tools:all-1.0.0, host network)
 
 ╭───┬────────────────┬───────────────────────┬──────────╮
 │   │ Tool           │ Location              │ Notes    │
@@ -37,7 +36,7 @@ Taito CLI
 
 The tree at the top tells where the tools run: in a container of the tools
 image, or on your computer. The table has one row per tool. Doctor also
-reports configuration errors and whether the compatibility runtime is found.
+reports configuration errors.
 
 ## Check one environment
 

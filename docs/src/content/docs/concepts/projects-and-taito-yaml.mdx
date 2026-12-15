@@ -73,7 +73,6 @@ project uses.
 | `links`        | URLs of the project.                                            | `taito-go links`, `taito-go open`               |
 | `environments` | Per-environment overrides of the sections above.                | `--env NAME`                                    |
 | `zone`         | Makes the directory an infrastructure zone.                     | Zone commands                                   |
-| `legacy`       | Settings of the Taito CLI 1.x compatibility runtime.            | Taito CLI 1.x commands                          |
 
 ## What a checked format gives you
 
@@ -134,15 +133,13 @@ project root too. Paths inside the files that a tool reads, such as the
 
 ## taito.yaml and taito-config.sh
 
-Taito CLI 1.x projects are configured with `taito-config.sh`, a Bash script.
-The Go version reads `taito.yaml`.
+Projects of Taito CLI (Bash) are configured with `taito-config.sh`, a Bash
+script. The Go version reads only `taito.yaml`: in a project that has only a
+`taito-config.sh`, its commands stop and name `taito-go config migrate`.
 
-`taito-go config migrate` converts a `taito-config.sh` into a `taito.yaml`.
-Settings without a typed section yet go to the `legacy` section, which the
-Taito CLI 1.x commands read in place of `taito-config.sh`.
-
-A project can have both files while it moves. See
-[Migrate to the Go version](/legacy/migrate/).
+`taito-go config migrate` converts the project: it writes `taito.yaml`,
+edits the project files that read the old settings, and lists what is left
+for you. See [Migrate from the Bash version](/legacy/migrate/).
 
 ## Next steps
 

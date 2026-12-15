@@ -31,7 +31,7 @@ Check that taito.yaml loads and that the tools the project needs are installed.
 
 ## [taito-go config](/reference/cli/config/)
 
-Validate and explain taito.yaml, and convert a Taito CLI 1.x taito-config.sh to it.
+Validate and explain taito.yaml, and convert a taito-config.sh of Taito CLI (Bash) to it.
 
 | Command | Description | Supports |
 | --- | --- | --- |
@@ -206,7 +206,7 @@ Generate random values, and print the project README and the version of Taito CL
 
 ## [taito-go extension](/reference/cli/extension/)
 
-Fetch remote plugins, draft manifests for Taito CLI 1.x plugins and test plugin steps.
+Fetch remote plugins, draft manifests for plugins of Taito CLI (Bash) and test plugin steps.
 
 | Command | Description | Supports |
 | --- | --- | --- |
@@ -234,5 +234,5 @@ Most commands have a short form with the target and the environment in the comma
 
 ## Unknown commands
 
-A command that is neither a command of these pages, a short form nor a command of a plugin fails with exit status 2 and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI 1.x, every command that needs the configuration stops and names `taito-go config migrate`: see [Migrate from Taito CLI 1.x](/legacy/migrate/).
+A command that is neither a command of these pages, a short form nor a command of a plugin fails with exit status 2 and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI (Bash), every command that needs the configuration stops and names `taito-go config migrate`: see [Migrate from the Bash version](/legacy/migrate/).
 

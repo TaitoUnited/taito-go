@@ -104,32 +104,18 @@ command instead of running it:
 taito-go open --env prod --plan admin
 ```
 
-## Open links in a project with Taito CLI 1.x settings
+## Links that have no local URL
 
-In a project with a `legacy` block, or with a `taito-config.sh` and no `links`
-section, `taito-go open NAME` without any option runs in the compatibility
-runtime, which opens the links in its own way. Add an option, such as
-`--env`, to use the `links` section directly:
-
-```bash
-taito-go open --env dev app
-```
-
-`taito-go config migrate` sets `envSuffix: required` on a link that 1.x listed as
-`NAME:ENV`, such as `logs:ENV`, because `local` has no URL for it.
-`taito-go open` refuses such a link in `local`, that is without `--env` or with
-`--env local`:
+Set `envSuffix: required` on a link that exists only in remote
+environments, such as the logs of a cloud console. `taito-go open` refuses
+such a link in `local`, that is without `--env` or with `--env local`:
 
 ```text
 taito-go: link logs has no local URL; select another environment with --env, as in taito-go open --env dev logs
 ```
 
-`taito-go links` lists it like any other link. The `label` field and
-`envSuffix: optional` only affect how the compatibility runtime names and
-lists a link. So `taito-go open` opens a link with `envSuffix: optional`, which
-1.x listed as `NAME[:ENV]`, also in `local`, with the URL that `local`
-resolves to, as 1.x did. In a migrated project that is often a URL of `dev`,
-such as a cloud console.
+`taito-go links` lists it like any other link. `taito-go config migrate` sets
+the field on a link that the Bash version listed as `NAME:ENV`.
 
 ## Print the project README
 
@@ -163,7 +149,7 @@ source prints `development`.
   revision that the binary was built from.
 - `taito-go version --notes` prints the release notes of the installed version
   and earlier ones. They are built into the binary. The release notes of
-  Taito CLI 1.x are in the
+  Taito CLI (Bash) are in the
   [taito-cli repository](https://github.com/TaitoUnited/taito-cli).
 
 For a bug report, include the output of `taito-go version` and

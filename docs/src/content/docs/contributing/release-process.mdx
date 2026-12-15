@@ -16,9 +16,9 @@ Taito CLI release consists of two kinds of artifacts:
 <Aside>
   The Go version is still released as a preview: the archive and activation
   scripts carry `preview` in their names. The command is named `taito-go` while
-  Taito CLI 1.x is in use, so that both can be installed side by side. Renaming
-  it to `taito` when 1.x is retired, and making these archives the normal
-  release, is planned work.
+  Taito CLI (Bash) is in use, so that both can be installed side by side.
+  Renaming it to `taito` is the owner's decision, and making these archives the
+  normal release is planned work.
 </Aside>
 
 ## Release notes
@@ -82,7 +82,7 @@ the packaging.
      Bash and Zsh completion files under
      `support/`, `activate-preview`, `LICENSE`, `CHANGELOG.md`,
      `WORDLIST-LICENSE`, `VERSION` and `SOURCE` (the commit). `bin/` has no
-     `taito`, so that Taito CLI 1.x keeps that name on `PATH`;
+     `taito`, so that Taito CLI (Bash) keeps that name on `PATH`;
    - `taito-go_VERSION_SHA256SUMS`, the SHA-256 checksums of the archives.
 
    It refuses to overwrite artifacts that already exist in the output
@@ -380,7 +380,7 @@ the checkout against them on Linux and macOS.
 `docker/tools` builds the image: `taito-go` and the tools that its commands
 run. It has no `taito` command.
 
-The `taito-cli` images of Taito CLI 1.x are still published from the
+The `taito-cli` images of Taito CLI (Bash) are still published from the
 taito-cli repository, for projects that have not migrated.
 
 ```sh

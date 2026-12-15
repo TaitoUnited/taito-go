@@ -568,7 +568,7 @@
           "type": "string"
         },
         "host": {
-          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel.",
+          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name; the database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the database commands connect to the local end of the tunnel.",
           "type": "string"
         },
         "initFile": {
@@ -658,26 +658,26 @@
           "description": "Tells how to reach a database that clients cannot reach directly. `taito-go database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed."
         },
         "realHost": {
-          "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy.",
+          "description": "The address of the database itself when `host` is the local end of a proxy, which `config migrate` keeps from the Bash version of Taito CLI. The commands do not use it.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "realPort": {
-          "description": "The port of realHost. 0 is the same as leaving it out.",
+          "description": "The port of realHost, which the commands do not use either. 0 is the same as leaving it out.",
           "maximum": 65535,
           "minimum": 0,
           "type": "integer"
         },
         "roles": {
           "$ref": "#/$defs/DatabaseRoles",
-          "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
+          "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one."
         },
         "ssl": {
           "$ref": "#/$defs/DatabaseSSL",
-          "description": "Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands."
+          "description": "Holds the TLS switches of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use them: `postgresTLS` and `mysqlTLS` configure their clients."
         },
         "user": {
-          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`.",
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
@@ -733,7 +733,7 @@
               "type": "null"
             }
           ],
-          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel."
+          "description": "The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name; the database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the database commands connect to the local end of the tunnel."
         },
         "initFile": {
           "anyOf": [
@@ -950,7 +950,7 @@
               "type": "null"
             }
           ],
-          "description": "The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy."
+          "description": "The address of the database itself when `host` is the local end of a proxy, which `config migrate` keeps from the Bash version of Taito CLI. The commands do not use it."
         },
         "realPort": {
           "anyOf": [
@@ -963,7 +963,7 @@
               "type": "null"
             }
           ],
-          "description": "The port of realHost. 0 is the same as leaving it out."
+          "description": "The port of realHost, which the commands do not use either. 0 is the same as leaving it out."
         },
         "roles": {
           "anyOf": [
@@ -974,7 +974,7 @@
               "type": "null"
             }
           ],
-          "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too."
+          "description": "The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one."
         },
         "ssl": {
           "anyOf": [
@@ -985,7 +985,7 @@
               "type": "null"
             }
           ],
-          "description": "Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands."
+          "description": "Holds the TLS switches of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use them: `postgresTLS` and `mysqlTLS` configure their clients."
         },
         "user": {
           "anyOf": [
@@ -997,7 +997,7 @@
               "type": "null"
             }
           ],
-          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`."
+          "description": "The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`."
         },
         "userSuffix": {
           "anyOf": [
@@ -1111,7 +1111,7 @@
           "type": "string"
         },
         "secret": {
-          "description": "Names the secret of the password in the secrets of Taito CLI 1.x.",
+          "description": "Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it.",
           "pattern": "(?:^\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
@@ -1188,7 +1188,7 @@
               "type": "null"
             }
           ],
-          "description": "Names the secret of the password in the secrets of Taito CLI 1.x."
+          "description": "Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it."
         },
         "suffix": {
           "anyOf": [
@@ -3025,7 +3025,7 @@
         },
         "file": {
           "$ref": "#/$defs/FileSecret",
-          "description": "Stores the value in a file of the project, such as one under the `secrets` directory that Taito CLI 1.x uses for the local environment. Keep the file out of Git."
+          "description": "Stores the value in a file of the project, such as one under the `secrets` directory that the Bash version of Taito CLI uses for the local environment. Keep the file out of Git."
         },
         "generate": {
           "$ref": "#/$defs/SecretGenerate",
@@ -3324,7 +3324,7 @@
               "type": "null"
             }
           ],
-          "description": "Stores the value in a file of the project, such as one under the `secrets` directory that Taito CLI 1.x uses for the local environment. Keep the file out of Git."
+          "description": "Stores the value in a file of the project, such as one under the `secrets` directory that the Bash version of Taito CLI uses for the local environment. Keep the file out of Git."
         },
         "generate": {
           "anyOf": [

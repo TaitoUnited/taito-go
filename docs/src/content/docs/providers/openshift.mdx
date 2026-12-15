@@ -24,24 +24,22 @@ Everything on the [Kubernetes](/providers/kubernetes/) page applies.
 
 ## What works
 
-| Task                          | Support          | Commands and notes                                                                                            |
-| ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| Authenticate                  | Provider tools   | `oc login`; the `auth` command exists only in 1.x                                                             |
-| Build and push images         | Go command       | `image bake`, to any registry that Docker can push to                                                         |
-| Promote images                | Go command       | `image promote`                                                                                               |
-| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy`; Deployments, StatefulSets and DaemonSets                                      |
-| Cloud Run services            | Not applicable   | Google Cloud only                                                                                             |
-| Terraform                     | Go command       | `terraform module`, `deploy`, `environment`                                                                   |
-| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments                                       |
-| Databases                     | Go command       | Databases in the cluster through a `kubernetes` proxy                                                         |
-| Secret store                  | Go command       | Kubernetes secrets with `secrets.NAME.kubernetes`                                                             |
-| CI/CD tools image             | None             | The image has no `oc`: add it to an image of your own; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
-| Zones                         | 1.x runtime only | `zone.provider: openshift`; see [Create a zone](/guides/zones/create/)                                        |
+| Task                          | Support        | Commands and notes                                                                                            |
+| ----------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools | `oc login`                                                                                                    |
+| Build and push images         | Go command     | `image bake`, to any registry that Docker can push to                                                         |
+| Promote images                | Go command     | `image promote`                                                                                               |
+| Kubernetes workloads and Helm | Go command     | `kubernetes`, `helm`, `deploy`; Deployments, StatefulSets and DaemonSets                                      |
+| Cloud Run services            | Not applicable | Google Cloud only                                                                                             |
+| Terraform                     | Go command     | `terraform module`, `deploy`, `environment`                                                                   |
+| Docker Compose                | Not applicable | Use [Docker Compose](/providers/docker-compose/) for local environments                                       |
+| Databases                     | Go command     | Databases in the cluster through a `kubernetes` proxy                                                         |
+| Secret store                  | Go command     | Kubernetes secrets with `secrets.NAME.kubernetes`                                                             |
+| CI/CD tools image             | None           | The image has no `oc`: add it to an image of your own; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
+| Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/)                 |
 
-**Go command** means a `taito-go` command of the Go version does it. **1.x
-runtime only** means it runs through a Taito CLI 1.x plugin in the
-compatibility runtime. **Provider tools** means you use the provider's own
-tool.
+**Go command** means a `taito-go` command of the Go version does it.
+**Provider tools** means you use the provider's own tool.
 
 ## Before you start
 
@@ -118,13 +116,6 @@ taito-go kubernetes status --env dev
 
 Use OpenShift (Kubernetes) secrets with `secrets.NAME.kubernetes`; see
 [Kubernetes](/providers/kubernetes/#store-secrets).
-
-## Use the 1.x plugins
-
-In Taito CLI 1.x projects, the `openshift` plugin provides `auth` and logs
-`oc` in before other commands, through the compatibility runtime. See the
-[plugin catalogue](/reference/plugin-catalogue/#openshift) and the
-[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/).
 
 ## Limits and troubleshooting
 

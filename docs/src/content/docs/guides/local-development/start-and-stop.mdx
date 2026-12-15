@@ -108,9 +108,8 @@ To rebuild the images without replacing the volumes, add `--build` instead:
 taito-go compose start --detach --build
 ```
 
-In a project migrated from Taito CLI 1.x, whose Compose file builds from
-`${dockerfile}`, `--prod` builds the production images from
-`Dockerfile.build` instead of `Dockerfile`:
+When the Compose file builds from `${dockerfile}`, `--prod` builds the
+production images from `Dockerfile.build` instead of `Dockerfile`:
 
 ```bash
 taito-go compose start --prod --build
@@ -154,51 +153,10 @@ Before `start` and `restart` of the whole project, Taito also runs
 read and nothing sets, and warns about them; the plan does not list this
 check. On a server the same check stops the command instead.
 
-## Start a project migrated from Taito CLI 1.x
+## Run in local
 
-A project with a `legacy` section in `taito.yaml` keeps its settings in
-`legacy.variables`, and its Compose file reads them, such as
-`${db_database_name}` and `${taito_env}`. The `taito-go compose` commands give
-Docker Compose the settings of `local`, with `taito_env`, `dockerfile` and
-your user ID, as Taito CLI 1.x did. See
-[Give Compose its variables](/providers/docker-compose/#give-compose-its-variables)
-for the full list.
-
-Your own `taito-user-config.sh` in the project directory, which 1.x read
-after the project settings, still overrides them for the `taito-go compose`
-commands in `local`. Taito reads its literal assignments, such as
-`db_database_port=6001`, without running the file. A line that expands a
-variable is skipped, and the first line that is not an assignment, such as
-an `if`, ends the reading; Taito names each such line in a warning:
-
-```text
-taito-go: /home/me/example/taito-user-config.sh line 4: not an assignment; the lines from here on are not read; Docker Compose gets only literal assignments of this file, NAME=value; move the setting into taito.yaml, or set it in your shell
-```
-
-The other commands, such as `taito-go database connect`, do not read
-`taito-user-config.sh`: a database port that you change there reaches Docker
-Compose, but not them. Move your settings to `taito.user.yaml`, which every
-command reads for `local`: typed settings, such as `databases.NAME.port`,
-and the variables that Compose gets, under `legacy.variables`:
-
-```yaml title="taito.user.yaml"
-version: 1
-legacy:
-  variables:
-    db_database_port: '6001'
-```
-
-`taito-go config validate` reminds you while `taito-user-config.sh` exists. See
-[Override local for yourself](/guides/configure/user-and-organization-defaults/#override-local-for-yourself).
-
-`~/.taito/taito-config.sh` and the organization settings of 1.x are not
-read; the Go commands read `~/.taito/defaults.yaml` and the organization
-defaults of `taito.yaml` instead. `taito-go config migrate` writes the project
-settings as they are after `~/.taito/taito-config.sh`, and leaves out what
-only that file sets.
-
-The commands run in `local`, as the `docker-compose` plugin of Taito CLI 1.x
-did. Without `--env` and with `--env local` they are the same:
+The commands run in `local`. Without `--env` and with `--env local` they are
+the same:
 
 ```bash
 taito-go compose start --detach
@@ -215,16 +173,16 @@ section that `local` inherits from the base configuration, such as a Helm
 release, makes the command that uses it ask for `--env` instead of acting on
 `dev`.
 
-The local secrets of a migrated project stay in the files under `secrets/`
-where Taito CLI 1.x keeps them, and `taito-go config migrate` maps them to
-`file` stores, so `taito-go secret read` and the tasks that use them work
-without `--env`. Keep `secrets/` in `.gitignore`: `taito-go config validate`
+Docker Compose gets the [`variables`](/concepts/variables/) of `local` and
+the values that Taito provides; see
+[Give Compose its variables](/providers/docker-compose/#give-compose-its-variables).
+To change one for yourself, such as the port of a local database, set it in
+`taito.user.yaml`; see
+[Override local for yourself](/guides/configure/user-and-organization-defaults/#override-local-for-yourself).
+
+Keep the secret files of `local` in `.gitignore`: `taito-go config validate`
 warns when Git does not ignore the file of a secret. See
 [Secret stores](/guides/secrets/secret-stores/#keep-secret-files-out-of-git).
-
-A project without a `legacy` section gets no variables from Taito. Docker
-Compose reads them from your shell and from the `.env` file next to the
-Compose file.
 
 ## Give local its own Compose settings
 

@@ -13,8 +13,8 @@ the site, connect to the database and run a project task.
 
 - [Install Taito CLI](/start/installation/), and Docker with Docker Compose 2
   or newer. Start Docker.
-- The command is `taito-go`, so that it can run next to Taito CLI 1.x, which
-  stays `taito`. See
+- The command is `taito-go`, so that it can run next to Taito CLI (Bash),
+  which stays `taito`. See
   [Use both versions side by side](/legacy/migrate/#use-both-versions-side-by-side).
 - Keep ports 8080 and 5433 free. To use others, change them in both files
   below.
@@ -198,10 +198,10 @@ Add `--verbose` to print each tool command as it runs.
 [full-stack-template](https://github.com/TaitoUnited/full-stack-template),
 give you a complete application with CI/CD and infrastructure.
 
-The templates still ship a Taito CLI 1.x `taito-config.sh`. Convert it with
-`taito-go config migrate --write` as
-[Migrate to the Go version](/legacy/migrate/) describes, then add a `compose`
-section like the one above.
+The templates are still configured for Taito CLI (Bash), with a
+`taito-config.sh`. Convert a project made from one with
+`taito-go config migrate --write`, as
+[Migrate from the Bash version](/legacy/migrate/) describes.
 
 ## Troubleshooting
 
@@ -215,10 +215,6 @@ section like the one above.
 - **`psql: exec: "psql": executable file not found in $PATH`** Install the
   PostgreSQL client. With Homebrew's `libpq`, also add its `bin` directory to
   `PATH`, as `brew info libpq` shows.
-- **A Taito CLI 1.x help text appears, or `find the compatibility runtime`**
-  An option of a command came before the command words. Write
-  `taito-go compose start --detach`, not `taito-go --detach compose start`. See
-  [Command-line basics](/start/command-line-basics/#global-options).
 - **A port is already in use.** Change the published ports in `compose.yaml`,
   and the `port` of the database or the link URL in `taito.yaml` to match.
 - **`Cannot connect to the Docker daemon`** Start Docker and run the command

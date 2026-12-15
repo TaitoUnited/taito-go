@@ -3,17 +3,11 @@ title: Maintain and upgrade a zone
 description: Upgrade the Terraform modules of a zone, replace node pools, rotate zone secrets and watch certificates.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Steps } from '@astrojs/starlight/components';
 
 Keep a zone up to date by changing its code, reviewing the plan and applying
 it with `taito-go zone apply`. A zone is code: Terraform modules, Helm charts and
 Kubernetes resources in a Git repository.
-
-<Aside>
-  `zone maintenance` and `pool drain` are Taito CLI 1.x commands of the zone
-  plugins, which a zone from a 1.x template runs through the compatibility
-  runtime; see [Infrastructure zones](/concepts/zones/#zone-commands).
-</Aside>
 
 ## Before you start
 
@@ -81,16 +75,10 @@ To replace a node pool by hand:
 
 </Steps>
 
-In a zone from a 1.x template on Google Cloud (GKE), the 1.x command
-`taito-go pool drain pool-1` cordons and drains a whole pool, and asks before
-each phase.
-
 ## Rotate zone secrets
 
 Rotate the secrets that the zone's Terraform or charts create in the same
-code, and apply the zone. Restart the workloads that read them afterwards. In
-a zone from a 1.x template, `taito-go zone maintenance` asks which zone secrets to
-regenerate and saves them to Kubernetes.
+code, and apply the zone. Restart the workloads that read them afterwards.
 
 Database master passwords are set on the first apply, and stay in the
 Terraform state. Change them in the cloud console afterwards.
@@ -98,9 +86,7 @@ Terraform state. Change them in the cloud console afterwards.
 ## Watch the certificates
 
 Real certificates come from what the zone installs, such as cert-manager or
-managed certificates, and renew without Taito. Monitor their expiry dates. In
-a zone from a 1.x template, `zone apply` also stores a self-signed default
-certificate, so that HTTPS listeners start before real certificates exist.
+managed certificates, and renew without Taito. Monitor their expiry dates.
 
 ## Go through the periodic checklist
 

@@ -149,27 +149,7 @@ taito-go: taito.yaml:20:19: environment "prod": plugin notify: setting dryRun: w
 ```
 
 The settings are resolved once per command, when Taito plans it. Steps get
-them in `settings` of the [context](/extend/plugins/#the-step-protocol), also
-those that a Bash handler runs in a child process.
-
-## Combine with Taito CLI 1.x plugins
-
-A project can also enable plugins with `legacy.plugins` (or `taito_plugins`
-of `taito-config.sh`) and extensions with `taito_extensions`.
-`taito-go extension fetch` downloads the git and archive extensions of
-`taito_extensions` into `~/.taito/extensions`; no other command downloads
-them.
-
-- **Order.** Plugins of `taito.yaml` come after the plugins of
-  `taito_plugins` and `taito_global_plugins`: their hooks run after the hooks
-  of those plugins, and steps anchored to the same step run after theirs.
-- **No duplicates.** A manifest that `taito_plugins` already enables is not
-  added twice. It gets its settings from `taito.yaml` in the environments of
-  the entry.
-- **Only `taito.yaml` gives settings.** An extension that `taito_plugins`
-  enables gets the defaults of its settings. An extension with required
-  settings must therefore also be listed in `taito.yaml`. Otherwise every
-  command fails, and `taito-go config validate` and `taito-go doctor` report it.
+them in `settings` of the [context](/extend/plugins/#the-step-protocol).
 
 ## Troubleshooting
 

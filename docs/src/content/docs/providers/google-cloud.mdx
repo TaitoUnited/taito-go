@@ -13,23 +13,22 @@ For Cloud Run services, see [Google Cloud Run](/providers/google-cloud-run/).
 
 ## What works
 
-| Task                          | Support          | Commands and notes                                                                          |
-| ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------- |
-| Authenticate                  | Provider tools   | `gcloud auth login`; the `auth` command exists only in 1.x                                  |
-| Build and push images         | Go command       | `image bake`, to Artifact Registry                                                          |
-| Promote images                | Go command       | `image promote`, between Artifact Registry repositories or tags                             |
-| Kubernetes workloads and Helm | Go command       | `kubernetes`, `helm`, `deploy` on GKE                                                       |
-| Cloud Run services            | Go command       | `cloud-run`; see [Google Cloud Run](/providers/google-cloud-run/)                           |
-| Terraform                     | Go command       | `terraform module`, `deploy`, `environment` with the `google` provider                      |
-| Docker Compose                | Not applicable   | Use [Docker Compose](/providers/docker-compose/) for local environments                     |
-| Databases                     | Go command       | Cloud SQL for PostgreSQL and MySQL through a `cloudSQL` proxy                               |
-| Secret store                  | Go command       | Secret Manager with `secrets.NAME.google`; `secret read`, `secret write`, `secret generate` |
-| CI/CD tools image             | `gcp`            | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)  |
-| Zones                         | 1.x runtime only | `zone.provider: gcp`; see [Create a zone](/guides/zones/create/)                            |
+| Task                          | Support        | Commands and notes                                                                            |
+| ----------------------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools | `gcloud auth login`                                                                           |
+| Build and push images         | Go command     | `image bake`, to Artifact Registry                                                            |
+| Promote images                | Go command     | `image promote`, between Artifact Registry repositories or tags                               |
+| Kubernetes workloads and Helm | Go command     | `kubernetes`, `helm`, `deploy` on GKE                                                         |
+| Cloud Run services            | Go command     | `cloud-run`; see [Google Cloud Run](/providers/google-cloud-run/)                             |
+| Terraform                     | Go command     | `terraform module`, `deploy`, `environment` with the `google` provider                        |
+| Docker Compose                | Not applicable | Use [Docker Compose](/providers/docker-compose/) for local environments                       |
+| Databases                     | Go command     | Cloud SQL for PostgreSQL and MySQL through a `cloudSQL` proxy                                 |
+| Secret store                  | Go command     | Secret Manager with `secrets.NAME.google`; `secret read`, `secret write`, `secret generate`   |
+| CI/CD tools image             | `gcp`          | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)    |
+| Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it. **1.x
-runtime only** means it runs through a Taito CLI 1.x plugin in the
-compatibility runtime. **Provider tools** means you use Google's own tool.
+**Go command** means a `taito-go` command of the Go version does it.
+**Provider tools** means you use Google's own tool.
 
 ## Before you start
 
@@ -169,18 +168,6 @@ Reading needs the Secret Manager Secret Accessor role, and writing Secret
 Manager Secret Version Adder. Creating a secret also needs the
 `secretmanager.secrets.create` permission. See
 [Secret stores](/guides/secrets/secret-stores/).
-
-## Use the 1.x plugins
-
-Taito CLI 1.x projects and zones list Google Cloud plugins in
-`legacy.plugins`: `gcp`, `gcp-ci`, `gcp-secrets`, `gcp-storage`,
-`gcp-monitoring`, `gcp-run` and `gcp-zone`. They run only through the
-compatibility runtime.
-
-See the [plugin catalogue](/reference/plugin-catalogue/#gcp) for what each
-adds, and the
-[Taito CLI 1.x documentation](https://taitounited.github.io/taito-cli/) for
-details.
 
 ## Limits and troubleshooting
 

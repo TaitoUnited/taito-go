@@ -6,8 +6,8 @@ description: How this documentation site is organized, how to write and preview 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 This site is built with [Astro Starlight](https://starlight.astro.build/) from
-the `docs/` directory. It documents the Go version of Taito CLI; the Taito CLI
-1.x docs live at [taitounited.github.io/taito-cli](https://taitounited.github.io/taito-cli/).
+the `docs/` directory. It documents the Go version of Taito CLI; the docs of
+Taito CLI (Bash) live at [taitounited.github.io/taito-cli](https://taitounited.github.io/taito-cli/).
 
 ## Where pages live
 
@@ -24,8 +24,8 @@ URL: `guides/databases/connect.mdx` is served at
 | `tutorial/`         | Tutorial                         | The course, `NN-name.mdx`                                           |
 | `kb/`               | Knowledge base → Troubleshooting | One article per problem or question                                 |
 | `recipes/`          | Knowledge base → Recipes         | Short, copyable answers                                             |
-| `legacy/`           | Knowledge base → Migration       | Taito CLI 1.x and the migration guide                               |
-| `reference/`        | Reference → More                 | Automation, exit codes, plugin catalogue, glossary                  |
+| `legacy/`           | Knowledge base → Migration       | The migration guide from Taito CLI (Bash)                           |
+| `reference/`        | Reference → More                 | Automation, exit codes, glossary                                    |
 | `reference/cli/`    | Reference → CLI commands         | **Generated.** One page per command group, plus global options      |
 | `reference/config/` | Reference → taito.yaml           | **Generated.** One page per `taito.yaml` section, plus the manifest |
 | `extend/`           | Extend → Extend Taito            | Tasks, plugins, remote plugins, SDK, templates                      |
@@ -175,8 +175,7 @@ section and no troubleshooting.
 ### Reference
 
 Reference pages are generated (see below), with these exceptions written by
-hand: the [plugin catalogue](/reference/plugin-catalogue/),
-[exit codes and errors](/reference/exit-codes/),
+hand: [exit codes and errors](/reference/exit-codes/),
 [automation](/reference/automation/) and the [glossary](/reference/glossary/).
 A generated command page has the synopsis, description, options, examples and
 a link to the global options. A generated configuration page has a field table
@@ -222,12 +221,15 @@ keep the generated pages current.
 
 ## Style guide
 
-- Document the Go version: the command is `taito-go` (it becomes `taito` when
-  Taito CLI 1.x is retired, and only text about 1.x says `taito`), configuration is
-  `taito.yaml`, and commands use flags (`taito-go database connect app --env dev`),
-  not Taito CLI 1.x addresses (`db connect:dev`). Only the
-  [legacy pages](/legacy/migrate/) and clearly labelled compatibility notes,
-  such as the plugin steps that join 1.x workflows, use 1.x addresses.
+- Document the Go version: the command is `taito-go` (only text about the
+  Bash version says `taito`), configuration is `taito.yaml`, and commands use
+  flags (`taito-go database connect app --env dev`). The address forms of the
+  Bash version (`db connect:dev`) are [short forms](/reference/cli/short-forms/):
+  use them only on that page and in the
+  [migration guide](/legacy/migrate/).
+- Call the original version "Taito CLI (Bash)" where a page first mentions
+  it and "the Bash version" after that, never "Taito CLI 1.x": the Go version
+  is 1.0.0, and the Bash version has 0.x releases.
 - Use the terms of the [glossary](/reference/glossary/) and sentence-case
   headings. Headings are anchors and search results, so they name the task or
   the thing.

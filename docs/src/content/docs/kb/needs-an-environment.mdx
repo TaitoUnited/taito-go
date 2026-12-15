@@ -42,7 +42,7 @@ environment other than `local`. A secret in a Kubernetes secret says
 ## Why Taito asks for --env
 
 `local` is the base settings with the overrides of `environments.local`. In a
-project [migrated from Taito CLI 1.x](/legacy/migrate/), the base settings are
+project [migrated from the Bash version](/legacy/migrate/), the base settings are
 the configuration of `dev`, so `local` inherits what `environments.local` does
 not override, such as a secret in Google Secret Manager. The migration
 overrides the Cloud SQL proxy and sets `kubernetes`, `cloudRun` and
@@ -182,7 +182,7 @@ other environment, pass its name with `--env`.
 
 - [Environments and overrides](/concepts/environments/#your-local-environment):
   what `local` is, and how it inherits the base settings.
-- [Migrate to the Go version](/legacy/migrate/): override what `local` has of
+- [Migrate from the Bash version](/legacy/migrate/): override what `local` has of
   its own after a migration.
 - [Exit codes and errors](/reference/exit-codes/) and
   [global options](/reference/cli/global-options/): the reference.

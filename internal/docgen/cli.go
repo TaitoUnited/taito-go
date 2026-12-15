@@ -58,13 +58,13 @@ var cliPages = []cliPage{
 		file:        "config",
 		title:       rootName + " config",
 		commands:    []string{"config"},
-		description: "Validate and explain taito.yaml, and convert a Taito CLI 1.x taito-config.sh to it.",
+		description: "Validate and explain taito.yaml, and convert a taito-config.sh of Taito CLI (Bash) to it.",
 		intro: "`validate` and `explain` read `taito.yaml` and change nothing. " +
-			"`migrate` converts a Taito CLI 1.x project, with its `taito-config.sh`, to `taito.yaml`.",
+			"`migrate` converts a project of Taito CLI (Bash), with its `taito-config.sh`, to `taito.yaml`.",
 		related: []link{
 			{"Validate and explain configuration", "guides/configure/validate-and-explain/"},
 			{"Write taito.yaml", "guides/configure/write-taito-yaml/"},
-			{"Migrate from Taito CLI 1.x", "legacy/migrate/"},
+			{"Migrate from the Bash version", "legacy/migrate/"},
 			{"taito.yaml reference", "reference/config/"},
 		},
 	},
@@ -239,7 +239,7 @@ var cliPages = []cliPage{
 		file:        "extension",
 		title:       rootName + " extension",
 		commands:    []string{"extension"},
-		description: "Fetch remote plugins, draft manifests for Taito CLI 1.x plugins and test plugin steps.",
+		description: "Fetch remote plugins, draft manifests for plugins of Taito CLI (Bash) and test plugin steps.",
 		intro: "Use `fetch` to fill the plugin cache ahead of time, such as in a CI/CD image, and `migrate` and `run` " +
 			"when you write or convert a plugin.",
 		related: []link{
@@ -433,9 +433,9 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 	index.heading("Unknown commands")
 	index.markdown(
 		"A command that is neither a command of these pages, a short form nor a command of a plugin fails with exit status 2 " +
-			"and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI 1.x, " +
+			"and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI (Bash), " +
 			"every command that needs the configuration stops and names `" + rootName + " config migrate`: " +
-			"see [Migrate from Taito CLI 1.x](" + SiteBase + "legacy/migrate/).",
+			"see [Migrate from the Bash version](" + SiteBase + "legacy/migrate/).",
 	)
 	pages["index.mdx"] = index.String()
 	pages["global-options.mdx"] = globalOptions(root)

@@ -1,6 +1,6 @@
 ---
 title: Comparisons
-description: Compare Taito with Makefiles, task runners, Tilt, Skaffold, the tools it runs and Taito CLI 1.x.
+description: Compare Taito with Makefiles, task runners, Tilt, Skaffold, the tools it runs and Taito CLI (Bash).
 ---
 
 Taito overlaps with several tools that you may already use. This page says
@@ -103,27 +103,31 @@ something else, run the tool yourself. The Helm charts and Terraform modules
 are ordinary ones, and a printed plan gives you the command line to start
 from.
 
-## Taito CLI 1.x
+## Taito CLI (Bash)
 
-Taito CLI 1.x is the original, Bash-based version. This site documents the Go
+Taito CLI (Bash) is the original version. This site documents the Go
 version, which replaces it.
 
-| Taito CLI 1.x (Bash)                                    | Taito CLI (Go)                                                               |
+| Taito CLI (Bash)                                        | Taito CLI (Go)                                                               |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `taito-config.sh`, evaluated as a shell script          | `taito.yaml`, validated with line and column errors                          |
 | Environment and target in the address: `db connect:dev` | Structured commands with flags: `taito-go database connect TARGET --env dev` |
 | `case $taito_env` blocks for environment differences    | `environments` blocks merged onto the base settings                          |
+| The whole CLI runs in a container with every tool       | One binary, with the tools in a smaller tools image or on your computer      |
+| Plugins of Bash handler files and `taito::call_next`    | Version 2 plugin manifests with steps, hooks and settings, in any language   |
 | No preview of what a command runs                       | `--plan` and `--output json` on the commands that support them               |
 
-The Go version still runs most 1.x commands through a compatibility runtime,
-so existing projects keep working while you move them to `taito.yaml`. See
-[Taito CLI 1.x](/legacy/taito-cli-1/) for the full list of differences.
+The Go version does not run the commands or plugins of the Bash version.
+`taito-go config migrate` converts a project to `taito.yaml`, and the address
+forms, such as `db connect:dev`, still work as
+[short forms](/reference/cli/short-forms/). See
+[Migrate from the Bash version](/legacy/migrate/).
 
 ## Next steps
 
 - [Why Taito](/start/why-taito/): the problem that Taito solves, and when it
   is not the right tool.
 - [Project tasks](/extend/tasks/): run your existing scripts through Taito.
-- [Migrate to the Go version](/legacy/migrate/): move a 1.x project to
+- [Migrate from the Bash version](/legacy/migrate/): move a project to
   `taito.yaml`.
 - [CLI commands](/reference/cli/): the reference of every command.

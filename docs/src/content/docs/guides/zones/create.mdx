@@ -125,16 +125,13 @@ commands use the settings of `taito.yaml` as they are.
 
 In CI/CD, pass `--yes`, so that Terraform does not ask.
 
-<Aside title="Zones from Taito CLI 1.x templates">
-  `taito-go zone create gcp` copies an [infrastructure
-  template](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure)
-  of Taito CLI 1.x. Its zone runs the zone plugins of `legacy.plugins`, such as
-  `terraform-zone` and `kubectl-zone`: `zone apply` is then the interactive 1.x
-  command of the compatibility runtime, which renders the `*.yaml` files of the
-  zone into Terraform variables, and answers the questions of each plugin step.
-  `taito-go config migrate --write` moves its settings to the `zone` section.
-  See the [Taito CLI 1.x
-  documentation](https://taitounited.github.io/taito-cli/) for the plugins.
+<Aside title="Zones from templates of Taito CLI (Bash)">
+  The published [infrastructure
+  templates](https://github.com/TaitoUnited/taito-templates/tree/master/infrastructure)
+  are made for Taito CLI (Bash): their zones are configured with
+  `taito-config.sh` and zone plugins, which the Go version does not run. Keep
+  such a zone on the Bash version until you have written its
+  `deployments.lifecycle` workflows.
 </Aside>
 
 ## Troubleshooting
@@ -144,7 +141,7 @@ In CI/CD, pass `--yes`, so that Terraform does not ask.
 - **`a zone has no environments`** Leave out `--env`.
 - **`configure deployments.lifecycle.apply`** Add the workflow that the
   command runs.
-- **`a zone requires deployments.lifecycle, the workflows of the zone commands, or legacy.plugins`**
+- **`a zone requires deployments.lifecycle, the workflows of the zone commands`**
   Add `deployments.lifecycle`.
 - **`zone.name "Acme" must start with a letter and contain only lowercase letters, digits and dashes`**
   Rename the zone.

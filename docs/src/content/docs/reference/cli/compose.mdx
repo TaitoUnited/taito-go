@@ -37,7 +37,7 @@ taito-go compose start [SERVICE]
 
 Start runs `docker compose up` for every service, or for one, in the foreground until Ctrl-C. `--detach` runs the containers in the background instead; on a server they always run in the background. `--clean` first recreates the containers and their anonymous volumes, rebuilding the images on this computer, and removes containers of services that the Compose files no longer define; on a server it asks for confirmation unless `--yes` is given.
 
-On a server Compose builds no images unless `--build` is given, so that the server runs only images from their registry, as a deployment does; on this computer it builds the images that are missing, and every image with `--build`. `--prod` sets the dockerfile variable of the Compose files to Dockerfile.build instead of Dockerfile, to build the production images, as Taito CLI 1.x did.
+On a server Compose builds no images unless `--build` is given, so that the server runs only images from their registry, as a deployment does; on this computer it builds the images that are missing, and every image with `--build`. `--prod` sets the dockerfile variable of the Compose files to Dockerfile.build instead of Dockerfile, to build the production images.
 
 Before it starts the containers it checks the variables that the Compose files read: on a server it refuses one that is not set, and on this computer it warns.
 
@@ -62,7 +62,7 @@ Runs the hooks of plugins that name `compose start`; see [Add a hook](/extend/pl
 | `--build` | - | boolean | - | Build the images first, also on a server. |
 | `--clean` | - | boolean | - | Recreate containers, images and anonymous volumes. |
 | `--detach` | - | boolean | - | Run containers in the background. |
-| `--prod` | - | boolean | - | Set the dockerfile variable to Dockerfile.build, as 1.x did. |
+| `--prod` | - | boolean | - | Set the dockerfile variable to Dockerfile.build. |
 | `--yes` | - | boolean | - | Confirm the change on a server without asking. |
 
 **Examples**
@@ -107,7 +107,7 @@ Runs the hooks of plugins that name `compose restart`; see [Add a hook](/extend/
 | `--build` | - | boolean | - | Build the images first, also on a server. |
 | `--clean` | - | boolean | - | Recreate containers, images and anonymous volumes. |
 | `--detach` | - | boolean | - | Run containers in the background. |
-| `--prod` | - | boolean | - | Set the dockerfile variable to Dockerfile.build, as 1.x did. |
+| `--prod` | - | boolean | - | Set the dockerfile variable to Dockerfile.build. |
 | `--yes` | - | boolean | - | Confirm the change on a server without asking. |
 
 **Examples**

@@ -13,7 +13,7 @@ only the sections that your project uses.
   model.
 - If your project has a `taito-config.sh`, generate a first version with
   `taito-go config migrate` instead. See
-  [Migrate to the Go version](/legacy/migrate/).
+  [Migrate from the Bash version](/legacy/migrate/).
 
 ## Create the file
 
@@ -86,7 +86,6 @@ These are the sections that you can add:
 | `links`        | Project links for `taito-go links` and `taito-go open`.                        |
 | `zone`         | Zone settings, for a zone project.                                             |
 | `environments` | Per-environment overrides of the sections above.                               |
-| `legacy`       | Settings for Taito CLI 1.x compatibility commands.                             |
 
 A complete example with every operational section is in
 [examples/go-operations/taito.yaml](https://github.com/TaitoUnited/taito-go/blob/main/examples/go-operations/taito.yaml).

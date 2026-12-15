@@ -18,10 +18,10 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `dialect` | string | yes | - | The database engine. One of `postgres`, `mysql`. |
-| `host` | string | yes | - | The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name, which the Taito CLI 1.x plugins use; the Go database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the Go database commands connect to the local end of the tunnel. |
+| `host` | string | yes | - | The address that clients connect to. With a `cloudSQL` or `kubernetes` proxy it is the local end of the proxy, such as `127.0.0.1`. With a `local` proxy it is the address inside the network of the database, such as a Docker Compose service name; the database commands connect to `127.0.0.1` and the published port instead. With an `ssh` proxy it is the address of the database as the SSH server sees it, such as `127.0.0.1` for a database on the server itself; the database commands connect to the local end of the tunnel. |
 | `port` | integer | - | 5432 for postgres, 3306 for mysql | The TCP port of `host`. 0 is the same as leaving it out. With a `local` or `ssh` proxy the Go database commands connect to the port of the proxy. From 0 to 65535. |
 | `name` | string | yes | - | The name of the database on the server. |
-| `user` | string | - | roles.default.user, then roles.manager.user, then name | The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the Taito CLI 1.x plugins pick a user for each operation, and the Go commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`. Format: no whitespace. |
+| `user` | string | - | roles.default.user, then roles.manager.user, then name | The user of database connections. When `roles.manager` has `passwordEnv` or `passwordSecret`, `taito-go database create`, `drop`, `recreate` and `kill` connect as the manager for PostgreSQL, and as `masterUser`, when set, for MySQL instead. Without `user` the commands connect as the default user, then the manager, except that `create`, `drop`, `recreate` and `kill` connect to PostgreSQL as the manager outside `local`. Format: no whitespace. |
 | `passwordEnv` | string | - | - | Names the environment variable that holds the password of `user`, or without `user` of the user that the commands connect as by default. The database commands fail when it is not set. A command that connects as another user, such as `taito-go database create` as the manager, uses the password setting of that user's role in `roles`, or without one leaves the password out, and the client asks for it. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password of `user`; the database commands read it from its store. It cannot be combined with `passwordEnv`. |
 | `migrationsDirectory` | string | - | - | The Sqitch project of the `taito-go database migrate` commands, relative to the project root. Format: a path relative to the project root, without `..`. |
@@ -33,15 +33,15 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | `proxy` | object | - | - | Tells how to reach a database that clients cannot reach directly. `taito-go database proxy` forwards it to a local port. The other database commands connect to `host` and `port`, and start the proxy for the time they run when `host` is this computer and the port is closed. With a `local` or `ssh` proxy they connect to `127.0.0.1` and the port of the proxy, and start an `ssh` proxy when that port is closed. |
 | `instance` | string | - | - | The database server of a zone. Format: no whitespace. |
 | `create` | boolean | - | - | Tells `taito-go environment apply` to create the database when it does not exist, and to create or update its managed users, before the workflow runs; `taito-go environment destroy --databases` drops it. |
-| `realHost` | string | - | - | The address of the database itself, for the Taito CLI 1.x plugins, when `host` is the local end of a proxy. Format: no whitespace. |
-| `realPort` | integer | - | - | The port of `realHost`. 0 is the same as leaving it out. From 0 to 65535. |
+| `realHost` | string | - | - | The address of the database itself when `host` is the local end of a proxy, which `config migrate` keeps from the Bash version of Taito CLI. The commands do not use it. Format: no whitespace. |
+| `realPort` | integer | - | - | The port of `realHost`, which the commands do not use either. 0 is the same as leaving it out. From 0 to 65535. |
 | `masterUser` | string | - | - | The administrator of the database server. `taito-go database create` creates the users of `roles` as this user, and otherwise as the user of the database commands. Format: no whitespace. |
 | `masterPasswordEnv` | string | - | - | Names the environment variable that holds the password of `masterUser`. Without it and `masterPasswordSecret`, the database client asks for the password. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `masterPasswordSecret` | string | - | - | Names a secret of `secrets` that holds the password of `masterUser`. It cannot be combined with `masterPasswordEnv`. |
 | `masterPasswordHint` | string | - | - | Tells where to find the password of `masterUser`. |
 | `userSuffix` | string | - | - | Appended to the names of the database users. Format: no whitespace. |
-| `roles` | object | - | - | The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too. |
-| `ssl` | object | - | - | Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands. |
+| `roles` | object | - | - | The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. |
+| `ssl` | object | - | - | Holds the TLS switches of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use them: `postgresTLS` and `mysqlTLS` configure their clients. |
 
 - `passwordSecret` must name a secret of `secrets`, and cannot be combined with `passwordEnv`.
 - `maintenanceDatabase` and `postgresTLS` are for `postgres`, `mysqlTLS` for `mysql`.
@@ -126,7 +126,7 @@ Forwards the database through an SSH server with an SSH tunnel, `ssh -L`, from `
 
 ## databases.NAME.roles
 
-The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one. The Taito CLI 1.x database plugins create and use them too.
+The users of the database. `taito-go database create` creates the ones that have a password setting, with the privileges of their role, when the manager has one.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
@@ -146,7 +146,7 @@ The user of the application: it reads and writes data.
 | `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`. |
 | `connectPasswordEnv` | string | - | - | Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `connectPasswordSecret` | string | - | - | Names a secret of `secrets` that holds the password of a user that exists already, like `connectPasswordEnv`. It cannot be combined with `connectPasswordEnv`, `passwordEnv` or `passwordSecret`. |
-| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
+| `secret` | string | - | - | Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.roles.manager
@@ -160,7 +160,7 @@ Owns the database and its schema, and runs migrations. `taito-go database create
 | `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`. |
 | `connectPasswordEnv` | string | - | - | Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `connectPasswordSecret` | string | - | - | Names a secret of `secrets` that holds the password of a user that exists already, like `connectPasswordEnv`. It cannot be combined with `connectPasswordEnv`, `passwordEnv` or `passwordSecret`. |
-| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
+| `secret` | string | - | - | Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.roles.viewer
@@ -174,7 +174,7 @@ Has read-only access.
 | `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`. |
 | `connectPasswordEnv` | string | - | - | Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `connectPasswordSecret` | string | - | - | Names a secret of `secrets` that holds the password of a user that exists already, like `connectPasswordEnv`. It cannot be combined with `connectPasswordEnv`, `passwordEnv` or `passwordSecret`. |
-| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
+| `secret` | string | - | - | Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.roles.default
@@ -188,12 +188,12 @@ The user of connections that name no other user.
 | `passwordSecret` | string | - | - | Names a secret of `secrets` that holds the password that `taito-go database create` gives the user. It cannot be combined with `passwordEnv`. |
 | `connectPasswordEnv` | string | - | - | Names the environment variable that holds the password of a user that exists already and that Taito does not create, such as a manager that an administrator created. The database commands connect as the user with it, and `taito-go database connect --user` too; `taito-go database create` leaves the user alone. It cannot be combined with `passwordEnv` or `passwordSecret`. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `connectPasswordSecret` | string | - | - | Names a secret of `secrets` that holds the password of a user that exists already, like `connectPasswordEnv`. It cannot be combined with `connectPasswordEnv`, `passwordEnv` or `passwordSecret`. |
-| `secret` | string | - | - | Names the secret of the password in the secrets of Taito CLI 1.x. Format: no whitespace. |
+| `secret` | string | - | - | Names the secret of the password in the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it. Format: no whitespace. |
 | `suffix` | string | - | - | Appended to the name of the user. Format: no whitespace. |
 
 ## databases.NAME.ssl
 
-Turns TLS on or off for the Taito CLI 1.x database plugins; `postgresTLS` and `mysqlTLS` configure the clients of the Go commands.
+Holds the TLS switches of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use them: `postgresTLS` and `mysqlTLS` configure their clients.
 
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |

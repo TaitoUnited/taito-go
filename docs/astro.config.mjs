@@ -45,7 +45,6 @@ const KB_SIDEBAR = [
       'kb/defaults-make-local-remote',
       'kb/target-not-configured',
       'kb/missing-tool',
-      'kb/unexpected-1x-command',
       'kb/option-passed-on',
       'kb/plan-or-json-not-supported',
       'kb/database-connection-fails',
@@ -79,7 +78,7 @@ const KB_SIDEBAR = [
   },
   {
     label: 'Migration',
-    items: ['legacy/taito-cli-1', 'legacy/migrate'],
+    items: ['legacy/migrate'],
   },
 ];
 
@@ -137,10 +136,10 @@ export default defineConfig({
           projectName: 'Taito CLI',
           description,
           details: [
-            'These docs describe the Go version of Taito CLI. The command is `taito`, and a project is configured in `taito.yaml` at its root. The Bash version (Taito CLI 1.x, `taito-config.sh`) is documented separately.',
+            'These docs describe the Go version of Taito CLI. The command is `taito-go`, and a project is configured in `taito.yaml` at its root. The Bash version (`taito`, configured with `taito-config.sh`) is documented separately; the Go version does not run its commands.',
             'Notes for agents:',
             [
-              '- Global options (`--env`, `--plan`, `--output`, `--verbose`) go after the command words, as in `taito-go links --env dev`; they also work before them (`taito-go --env dev links`), but any other option before the command words sends the command to the Taito CLI 1.x compatibility runtime. For commands that pass arguments on (`task run`, `compose exec`, `compose run`, `kubernetes exec`, `database migrate`), they go before the target; `--plan`, or `--env` with a declared environment, after the target is refused (exit status 2), and a `--` before the target passes everything after it on unchanged.',
+              '- Global options (`--env`, `--plan`, `--output`, `--verbose`) go after the command words, as in `taito-go links --env dev`; they also work before them (`taito-go --env dev links`), but any other option before the command words is a usage error (exit status 2). For commands that pass arguments on (`task run`, `compose exec`, `compose run`, `kubernetes exec`, `database migrate`), they go before the target; `--plan`, or `--env` with a declared environment, after the target is refused (exit status 2), and a `--` before the target passes everything after it on unchanged.',
               '- Environments must be declared under `environments` in `taito.yaml`. Discover a project with `taito-go --help`, `taito-go COMMAND --help`, `taito-go config explain --env NAME`, `taito-go config validate` and `taito-go doctor`; preview with `--plan` before running commands that change an environment.',
               `- JSON Schema of taito.yaml: ${docsUrl}schema/taito.schema.json. JSON Schema of plugin manifests (taito-plugin.yaml): ${docsUrl}schema/taito-plugin.schema.json.`,
               `- Every command is in the CLI reference (${docsUrl}reference/cli/) and every taito.yaml setting in the configuration reference (${docsUrl}reference/config/). Start with the guides for tasks and the concepts for the model.`,
@@ -185,7 +184,7 @@ export default defineConfig({
               label: 'Extending',
               paths: ['extend/**', 'legacy/**'],
               description:
-                'project tasks, plugins, the extension SDK, and migrating from Taito CLI 1.x',
+                'project tasks, plugins, the extension SDK, and migrating from Taito CLI (Bash)',
             },
             {
               label: 'Tutorial',
@@ -384,7 +383,6 @@ export default defineConfig({
                   items: [
                     'reference/automation',
                     'reference/exit-codes',
-                    'reference/plugin-catalogue',
                     'reference/glossary',
                   ],
                 },

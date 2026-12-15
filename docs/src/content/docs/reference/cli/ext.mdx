@@ -147,7 +147,7 @@ Set a secret of the project to the value on stdin.
 taito-go ext secret set NAME
 ```
 
-Set reads a value from stdin and records it as the new value of a secret of the step, without passing it through arguments; one trailing newline is dropped. The workflow saves it to the secret store after the step, as the Taito CLI 1.x `taito env apply` does. The value is stored as given: the secret method of the configuration, such as random, does not apply.
+Set reads a value from stdin and records it as the new value of a secret of the step, without passing it through arguments; one trailing newline is dropped. The workflow saves it to the secret store after the step. The value is stored as given: the secret method of the configuration, such as random, does not apply.
 
 **Arguments**
 

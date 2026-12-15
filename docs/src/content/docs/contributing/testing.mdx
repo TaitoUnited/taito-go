@@ -41,7 +41,7 @@ go test ./internal/project/...
   (for example `examples/go-operations/taito.yaml` and
   `examples/go-tasks/taito.yaml`). `internal/project/testdata/bash-project`
   and the directories under `internal/migration/testdata` are projects of
-  Taito CLI 1.x for the tests of `taito-go config migrate`.
+  Taito CLI (Bash) for the tests of `taito-go config migrate`.
 - `--plan` and `--output=json` must work for every Go command that runs tools,
   so a new command's test usually checks its plan.
 
@@ -49,7 +49,7 @@ go test ./internal/project/...
 
 | Script                       | What it checks                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./test/go-preview`          | Runs the binary with mocked executables (a fake `docker` records its arguments). Covers how the GitHub Action splits its `args` input (`action/run`), `taito-go config migrate` on a project of Taito CLI 1.x, tasks, the `compose` commands, and a plugin with hooks, steps, a command and a secret store (which needs `jq`).                                                                                       |
+| `./test/go-preview`          | Runs the binary with mocked executables (a fake `docker` records its arguments). Covers how the GitHub Action splits its `args` input (`action/run`), `taito-go config migrate` on a project of Taito CLI (Bash), tasks, the `compose` commands, and a plugin with hooks, steps, a command and a secret store (which needs `jq`).                                                                                    |
 | `./test/go-native-providers` | Run by `go-preview`: configuration, planning and execution in a project path with spaces.                                                                                                                                                                                                                                                                                                                            |
 | `./test/github-action`       | Installs real release archives with `action/install`, the script of the GitHub Action: the version rule, the latest release from a local server, a checksum mismatch and a missing checksum that must fail closed, and what the action hands to later steps. Builds the archives with `release/package-preview` (which needs the Go of `release/go-version`), or takes `DIRECTORY VERSION` of archives built before. |
 

@@ -21,9 +21,9 @@ do before they do it.
 - The agent runs in a shell where `taito-go` is on the `PATH`, with the same
   tools and credentials that you would use. Taito uses your existing cloud
   sign-ins and `kubectl` contexts, so the agent can reach whatever you can.
-- The command is `taito-go`, so that it can run next to Taito CLI 1.x, which
-  is `taito`; see [Installation](/start/installation/). The prompt below
-  tells the agent to use `taito-go`.
+- The command is `taito-go`, so that it can run next to Taito CLI (Bash),
+  which is `taito`; see [Installation](/start/installation/). The prompt
+  below tells the agent to use `taito-go`.
 
 ## Give your agent a prompt
 
@@ -32,8 +32,9 @@ that stay in the repository, use the [AGENTS.md snippet](#agentsmd-snippet)
 instead.
 
 ```text
-This project uses Taito CLI, run as `taito-go` (`taito` is the older Taito
-CLI 1.x). Its configuration is `taito.yaml` at the project root. Before you use Taito, get to know the project:
+This project uses Taito CLI, run as `taito-go` (`taito` is the older Bash
+version).
+ Its configuration is `taito.yaml` at the project root. Before you use Taito, get to know the project:
 
 1. Run `taito-go --help`, and `taito-go COMMAND --help` for each command you need.
 2. Run `taito-go config explain` and `taito-go config explain --env ENV` to see
@@ -127,8 +128,8 @@ and answer `does not support --plan`.
 
 - **Options go after the command words:** `taito-go links --env dev`. Only the
   global options (`--env`, `--plan`, `--output`, `--verbose`) also work before
-  them. A command line that starts with any other option goes to the Taito CLI
-  1.x compatibility runtime instead.
+  them. A command line that starts with any other option fails with exit
+  status 2.
 - **For commands that pass arguments on, options go before the target:**
   `task run`, `compose exec`, `compose run`, `kubernetes exec` and the
   `database migrate` actions pass everything after the target to the tool, so
@@ -197,8 +198,9 @@ Add this to the agent instructions of your project, such as `AGENTS.md` or
 ```md title="AGENTS.md"
 ## Taito CLI
 
-This project uses Taito CLI, run as `taito-go` (not `taito`, which is Taito
-CLI 1.x); its configuration is `taito.yaml`.
+This project uses Taito CLI, run as `taito-go` (not `taito`, which is the
+older Bash version);
+its configuration is `taito.yaml`.
 Docs: https://taitounited.github.io/taito-go/ (add `.md` to a page path,
 without the trailing slash, for Markdown; full text in `llms-full.txt`).
 

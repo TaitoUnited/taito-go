@@ -118,7 +118,7 @@ a password in such a store, and `task run` for a task that needs such a secret. 
 `--env local` is allowed everywhere, such as to deploy to a local cluster.
 
 When the base settings describe a remote environment, as in a project
-[migrated from Taito CLI 1.x](/legacy/migrate/), `local` inherits them, and
+[migrated from the Bash version](/legacy/migrate/), `local` inherits them, and
 the rule keeps it from acting on that environment by accident. Add a `local`
 entry that overrides what `local` has of its own, such as a local database
 or a [file store](/guides/secrets/secret-stores/) for its secrets. With or

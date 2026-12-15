@@ -10,7 +10,7 @@ a real project. You do not have to uninstall the released Taito CLI.
 
 The Go version is developed in the
 [taito-go repository](https://github.com/TaitoUnited/taito-go). The Bash
-version, Taito CLI 1.x, is in
+version, Taito CLI (Bash), is in
 [taito-cli](https://github.com/TaitoUnited/taito-cli).
 
 ## Before you start
@@ -52,7 +52,7 @@ pinned versions with `go run`.
 </Steps>
 
 `make build` writes `bin/taito-go`. The command is named `taito-go`, so that it can run next to
-Taito CLI 1.x, which is `taito`; see
+Taito CLI (Bash), which is `taito`; see
 [Use both versions side by side](/legacy/migrate/#use-both-versions-side-by-side).
 
 `make verify` needs no cloud credentials, cluster or database: every check
@@ -130,9 +130,9 @@ Run `make build` again after every `git pull` or local change. Keep remote
 environments and `zone` commands for later: much of their cloud, secret and
 CI/CD code has been tested only with mocked tools.
 
-A project of Taito CLI 1.x has a `taito-config.sh` and no `taito.yaml`. Your
+A project of Taito CLI (Bash) has a `taito-config.sh` and no `taito.yaml`. Your
 build does not run it: convert a copy of the project first, as
-[Migrate from Taito CLI 1.x](/legacy/migrate/) tells.
+[Migrate from the Bash version](/legacy/migrate/) tells.
 
 ### Which taito-go a script calls
 
@@ -140,7 +140,7 @@ Project scripts and Taito itself call `taito-go` again on the host, for
 example a `taito-host-init` script in `package.json`. Those calls reach your
 build too: `taito-go` puts the `bin` directory of its checkout first on `PATH`
 for the commands that it starts. A script that calls `taito` gets Taito CLI
-1.x, if it is installed.
+(Bash), if it is installed.
 
 A script that you start yourself, such as `npm run test:server`, calls the
 `taito-go` that comes first on your `PATH`.
@@ -149,10 +149,10 @@ A script that you start yourself, such as `npm run test:server`, calls the
 
 - **A command is unknown.** The binary has only the commands of the
   [CLI reference](/reference/cli/) and their
-  [short forms](/reference/cli/short-forms/). Commands of Taito CLI 1.x that
+  [short forms](/reference/cli/short-forms/). Commands of the Bash version that
   were retired on purpose, such as `taito-go feat`, print what to use instead.
 - **`taito-config.sh is the configuration of the Bash version`** The project
-  is a project of Taito CLI 1.x. Convert it with `taito-go config migrate`.
+  is a project of the Bash version. Convert it with `taito-go config migrate`.
 - **The tools run in the wrong place.** `TAITO_TOOLS` chooses between the
   tools of the host and those of the tools image; see
   [Containers and tools](/concepts/containers-and-tools/).

@@ -30,9 +30,9 @@ environment it uses: the `--env` value, or `local` without it.
    taito-go doctor --env dev
    ```
 
-   `taito-go doctor` reports configuration errors, missing tools and whether the
-   Taito CLI 1.x compatibility runtime is found. `--strict` also checks tool
-   versions and exits with status 1 on any problem.
+   `taito-go doctor` reports configuration errors and missing tools.
+   `--strict` also checks tool versions and exits with status 1 on any
+   problem.
 
 3. See what the command would run, without running it:
 
@@ -83,7 +83,6 @@ with every cause and its fix:
 - [Fix 'compose commands run in local, or in an environment with compose.host'](/kb/compose-needs-a-host/)
 - [Fix 'configure database target "NAME" in taito.yaml'](/kb/target-not-configured/)
 - [Fix a missing tool or a wrong tool version](/kb/missing-tool/)
-- [A command runs in the Taito CLI 1.x runtime unexpectedly](/kb/unexpected-1x-command/)
 - [Fix '--plan is passed on to the command, not used by taito-go'](/kb/option-passed-on/)
 - [Fix 'does not support --plan' or '--output json'](/kb/plan-or-json-not-supported/)
 - [Fix a database connection that fails](/kb/database-connection-fails/)
@@ -104,19 +103,11 @@ with every cause and its fix:
 | `step N of M failed: TOOL …`                                           | A step of a workflow failed and the rest were skipped. The tool's own error is printed above it. Rerun with `--verbose`.                                         |
 | `Cancelled`                                                            | You answered no to a confirmation. Nothing was changed by that step.                                                                                             |
 
-## Installation and the compatibility runtime
+## Installation
 
-These messages concern the Taito CLI 1.x commands, which run through the
-compatibility runtime in the tools container.
-
-| Message                                                                                         | Cause and fix                                                                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `find the compatibility runtime: … (build the preview under bin/ or set TAITO_LEGACY_ROOT …)`   | The binary is not inside an extracted release. Run it through the link that `activate-preview` created, or set `TAITO_LEGACY_ROOT` to the release directory.                                                                                                              |
-| `… implements Taito contract version 'X', but this Taito CLI needs version 'Y'`                 | The host binary and the Linux runtime in the container come from different releases. Reinstall one release and activate it.                                                                                                                                               |
-| `the tools image IMAGE runs Taito CLI contract X, but --plan needs contract Y of this taito-go` | `--plan` reaches the runtime of the tools image, which is older than taito and would take `--plan` for a command name. Nothing ran. Pull a current image with `docker pull IMAGE`, or set `taito_image` in `~/.taito/taito-config.sh` to an image built for this release. |
-| `Unknown option: '--plan'. This Taito CLI runtime does not know it.`                            | The runtime that got the option is older than taito. Use a tools image of the same release as taito.                                                                                                                                                                      |
-| `The taito-go runtime was not found`                                                            | The tools container has no matching Linux runtime. Reinstall the release; when developing Taito, run `make build`.                                                                                                                                                        |
-| Docker errors, hangs before any output                                                          | Docker is not running or is stuck. Restart Docker; on macOS and Windows, restarting the computer often helps.                                                                                                                                                             |
+| Message                                | Cause and fix                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Docker errors, hangs before any output | Docker is not running or is stuck. Restart Docker; on macOS and Windows, restarting the computer often helps. |
 
 ## Interrupted commands and cleanup
 

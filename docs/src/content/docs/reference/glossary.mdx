@@ -15,33 +15,20 @@ argument and `--env`: `taito-go database connect --env prod server`. See
 
 ### Anchor
 
-The built-in step that a step of a version 2 plugin runs `before` or `after`,
-given as a step name (`secrets.generate`) or as plugin and name
-(`generate-secrets/secrets.generate`). See [Writing a plugin](/extend/plugins/) and
-the [plugin catalogue](/reference/plugin-catalogue/#steps-and-anchors).
+The step of a workflow that a step of a version 2 plugin runs `before` or
+`after`, such as `helm.web`. `--plan` of the command lists the steps. See
+[Writing a plugin](/extend/plugins/).
 
 ### Base settings
 
 The top-level sections of `taito.yaml`, outside `environments`. Every
 environment starts from them. See [Environments](/concepts/environments/).
 
-### Built-in plugin
-
-A Taito CLI 1.x plugin, such as `kubectl` or `postgres-db`, that the Go
-version implements in Go. A project enables built-in plugins in
-`legacy.plugins`. See the [plugin catalogue](/reference/plugin-catalogue/).
-
 ### CI mode
 
 The mode that `taito_mode=ci` selects: questions take their default answers
 and links are printed instead of opened. See
 [Global options](/reference/cli/global-options/#environment-variables).
-
-### Compatibility runtime
-
-The part of Taito that runs Taito CLI 1.x commands: it reads `taito-config.sh`
-or the `legacy` section, and runs the workflow of the command from the enabled
-plugins. See [Taito CLI 1.x](/legacy/taito-cli-1/).
 
 ### Context file
 
@@ -71,12 +58,12 @@ settings in one environment. See
 
 ### Extension
 
-In Taito CLI 1.x, a directory of Bash plugins and commands outside the Taito
-CLI repository. The Go version runs them through the compatibility runtime and
-can draft version 2 manifests for them with `taito-go extension migrate`. The
+In Taito CLI (Bash), a directory of Bash plugins and commands outside the
+Taito CLI repository. The Go version does not run them:
+`taito-go extension migrate` drafts version 2 manifests for them. The
 `taito-go extension` commands also fetch and test version 2 plugins. See
-[Migrate to the Go version](/legacy/migrate/) and
-[`taito-go extension`](/reference/cli/extension/).
+[Migrate from the Bash version](/legacy/migrate/#bash-plugins-and-extensions)
+and [`taito-go extension`](/reference/cli/extension/).
 
 ### Extension SDK
 
@@ -89,17 +76,15 @@ and read and write secrets. See [Extension SDK](/extend/sdk/).
 A command listed in `taito-go --help`, such as `taito-go database connect` or
 `taito-go deploy`. Go commands read `taito.yaml`, take their options after the
 command words, and run their tools in the tools image or on your computer. A
-[short form](#short-form) stands for one of them. In a project with a `legacy`
-section or a `taito-config.sh`, other commands are Taito CLI 1.x commands. See
+[short form](#short-form) stands for one of them. See
 [Command-line basics](/start/command-line-basics/) and the
 [CLI reference](/reference/cli/).
 
 ### Handler file
 
-A Bash script of a Taito CLI 1.x plugin named after its command and order,
-such as `env-apply-50`, that continues the chain with `taito::call_next`.
-Version 2 plugins use steps instead. See
-[Architecture](/contributing/architecture/).
+A Bash script of a plugin of Taito CLI (Bash), named after its command and
+order, such as `env-apply-50`. Version 2 plugins use steps instead, and
+`taito-go extension migrate` drafts them from handler files.
 
 ### Hook
 
@@ -110,9 +95,9 @@ background service, such as a proxy, that runs while they do. See
 ### Legacy block
 
 The `legacy` section that earlier previews of the Go version wrote to
-`taito.yaml` for the commands of Taito CLI 1.x. This version does not run
+`taito.yaml` for the commands of Taito CLI (Bash). This version does not run
 those commands and refuses a `taito.yaml` that has the section. Convert the
-project again; see [Migrate to the Go version](/legacy/migrate/).
+project again; see [Migrate from the Bash version](/legacy/migrate/#the-hybrid-state).
 
 ### Link
 
@@ -151,7 +136,7 @@ gives under `plugins` in `taito.yaml`, per environment if needed. See
 
 ### Project
 
-A directory with `taito.yaml` (or `taito-config.sh`), usually a Git
+A directory with `taito.yaml`, usually a Git
 repository. Taito finds the nearest one from the current directory upward.
 See [Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
 
@@ -190,16 +175,14 @@ A command with the target and the environment in it, such as
 ### Step
 
 One unit of work in the workflow of a command, run in order with the others.
-Steps come from built-in plugins, version 2 plugins and the Bash handler files
-of extensions. See [Providers and plugins](/concepts/providers-and-plugins/).
+Steps come from the workflows of `taito.yaml` and from version 2 plugins. See
+[Providers and plugins](/concepts/providers-and-plugins/).
 
-### Taito CLI 1.x command
+### Taito CLI (Bash)
 
-A command that is neither a Go command nor a short form that expands, such
-as `taito-go artifact release:server:dev`, in a project with a `legacy` section
-or a `taito-config.sh`. The compatibility runtime runs it in the tools
-container with the plugins of `legacy.plugins`. See [Taito CLI 1.x](/legacy/taito-cli-1/) and the
-[plugin catalogue](/reference/plugin-catalogue/).
+The original version of Taito CLI, also called the Bash version: the command
+`taito`, configured with `taito-config.sh`. The Go version does not run its
+commands; see [Migrate from the Bash version](/legacy/migrate/).
 
 ### taito.yaml
 
@@ -209,8 +192,9 @@ The project configuration file of the Go version. See
 
 ### taito-config.sh
 
-The project configuration of Taito CLI 1.x, a shell script. Convert it with
-`taito-go config migrate`; see [Migrate to the Go version](/legacy/migrate/).
+The project configuration of Taito CLI (Bash), a shell script. Convert it
+with `taito-go config migrate`; see
+[Migrate from the Bash version](/legacy/migrate/).
 
 ### Target
 
@@ -230,9 +214,8 @@ A repository that a new project or zone starts from. See
 
 ### Tools container
 
-The Taito CLI Docker image, with the tools of every supported provider, in
-which Taito CLI 1.x commands run. Go commands run the tools installed on your
-computer (the host) instead. See
+A container of the tools image, in which the commands run tools such as
+`psql`, `kubectl` and `terraform`, unless you choose host mode. See
 [Containers and tools](/concepts/containers-and-tools/).
 
 ### Version 1 and version 2 plugins

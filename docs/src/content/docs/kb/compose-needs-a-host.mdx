@@ -21,9 +21,7 @@ A `compose` step of a workflow fails the same way, with
 Without `compose.host`, Docker Compose would run on the Docker engine of your
 computer, with the same project and container names in every environment.
 With the settings of `dev`, `taito-go compose start` would recreate your local
-containers with the values of `dev`, such as `taito_env=dev`. Taito CLI 1.x
-ran Compose only where the `docker-compose` plugin was enabled, usually
-`local`.
+containers with the values of `dev`, such as `TAITO_ENV=dev`.
 
 ## You meant the local containers
 

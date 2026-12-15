@@ -12,10 +12,9 @@ func TestVersionNotesAreThoseOfTheGoVersion(t *testing.T) {
 		t.Fatal(out.err)
 	}
 
-	// The 1.x release notes moved to legacy/CHANGELOG.md, for the
-	// compatibility runtime.
+	// The release notes of the Bash version are in its own repository.
 	if !strings.Contains(out.stdout, "Taito CLI, the Go version") ||
-		!strings.Contains(out.stdout, "legacy/CHANGELOG.md") ||
+		!strings.Contains(out.stdout, "github.com/TaitoUnited/taito-cli") ||
 		strings.Contains(out.stdout, "## 0.321.0") {
 		t.Fatalf("notes:\n%s", out.stdout)
 	}

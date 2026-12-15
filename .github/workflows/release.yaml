@@ -28,7 +28,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Stops a tag that may not be released, before the checks run. A manual
+  # run has no tag to check and creates no release.
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag may be released
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: release/check-tag "${GITHUB_REF_NAME}"
+
   checks:
+    needs: tag
     uses: ./.github/workflows/ci.yaml
 
   archives:

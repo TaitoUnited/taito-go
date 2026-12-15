@@ -1,0 +1,20 @@
+#!/bin/bash
+# Checks that a tag may be released. Until the owner decides that 1.0.0 is
+# ready, only preview versions are: v1.0.0-preview.N. The release and tools
+# image workflows run it before anything else, so that a tag such as v1.0.0
+# pushed by mistake publishes nothing.
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: release/check-tag TAG" >&2
+  exit 2
+fi
+
+tag=$1
+
+if [[ ! ${tag} =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[1-9][0-9]*$ ]]; then
+  echo "${tag} is not a preview version such as v1.0.0-preview.1; only previews are released for now (release/check-tag)." >&2
+  exit 1
+fi
+
+echo "${tag} is a preview version."

@@ -13,9 +13,9 @@ name: "tools image"
 # also in one build, so that the variants share the blobs of base and of
 # each provider there. The layers are compressed with zstd, which Docker
 # Engine 23.0 and containerd 1.5 or later can pull. It runs only when a v*
-# tag is pushed (a manual run on a tag does not publish) and the repository
-# variable PUBLISH_TOOLS_IMAGE is 'true', and only after the checks of
-# ci.yaml and the build job have passed. The tags are VARIANT-VERSION, such
+# tag is pushed (a manual run on a tag does not publish), only for a tag
+# that release/check-tag allows, which for now is a preview version, and
+# only after the checks of ci.yaml and the build job have passed. The tags are VARIANT-VERSION, such
 # as base-1.0.0, and for a version without a pre-release part also the
 # moving tag VARIANT.
 
@@ -96,17 +96,33 @@ jobs:
             echo "::endgroup::"
           done
 
+  # Stops a tag that may not be released, before the checks and the publish
+  # job run.
+  tag:
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag may be released
+        run: release/check-tag "${GITHUB_REF_NAME}"
+
   # The checks of ci.yaml, run only when the tag is about to be published.
   checks:
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_TOOLS_IMAGE == 'true' }}
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: tag
     uses: ./.github/workflows/ci.yaml
 
   publish:
     # The same condition as checks. Without a condition of its own a job
     # needs every job in needs to succeed, so a failed or skipped checks or
     # build job also skips this one.
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.PUBLISH_TOOLS_IMAGE == 'true' }}
-    needs: [checks, build]
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [tag, checks, build]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:

@@ -81,4 +81,13 @@ YAML
 (cd "${fixture}/tasks" && env -i HOME="${fixture}/home" PATH="${fixture}/old-bin:/usr/bin:/bin" TAITO_TOOLS=host \
   "${installed}" task run which) > "${fixture}/which"
 printf '%s\n' "${bundle}/bin/taito-go" 1.x | diff - "${fixture}/which"
+# Only preview versions may be released for now.
+"${repo}/release/check-tag" v1.0.0-preview.1 > /dev/null
+for tag in v1.0.0 v1.0.0-rc.1 v1.0.0-preview.0 1.0.0-preview.1 v1.0.0-preview.1-x; do
+  if "${repo}/release/check-tag" "${tag}" > /dev/null 2>&1; then
+    printf 'Expected release/check-tag to refuse %s.\n' "${tag}" >&2
+    exit 1
+  fi
+done
+
 echo "Package checksums, installation, upgrade, and rollback passed."

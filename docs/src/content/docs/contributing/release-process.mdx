@@ -135,11 +135,14 @@ Two workflows run on a `v*` tag:
   publish by hand. A tag with a pre-release part, such as
   `v1.0.0-preview.1`, makes a pre-release.
 - **`tools-image.yaml`** builds the five variants of the tools image for
-  `linux/amd64` and prints the versions of their tools. When the repository
-  variable `PUBLISH_TOOLS_IMAGE` is `true`, it also runs the checks of
-  `ci.yaml` and then publishes the variants for `linux/amd64` and
-  `linux/arm64`; see [Build and publish the image in
+  `linux/amd64` and prints the versions of their tools. On a `v*` tag it also
+  runs the checks of `ci.yaml` and then publishes the variants for
+  `linux/amd64` and `linux/arm64`; see [Build and publish the image in
   CI](#build-and-publish-the-image-in-ci).
+- **`release/check-tag`** runs first in both workflows and fails a tag that
+  may not be released. Until 1.0.0 is ready it allows only preview versions,
+  such as `v1.0.0-preview.1`, so a tag such as `v1.0.0` pushed by mistake
+  publishes nothing. Change the script when 1.0.0 is to be released.
 
 To try the packaging without a tag, run **release** by hand from the Actions
 tab: it uploads the archives as a workflow artifact and creates no release.
@@ -185,18 +188,12 @@ tab: it uploads the archives as a workflow artifact and creates no release.
    ./test/github-action /tmp/taito-release 1.0.0-preview.1
    ```
 
-5. To publish the tools image with the release, set the repository variable
-   `PUBLISH_TOOLS_IMAGE` to `true` under Settings, Secrets and variables,
-   Actions, Variables, or with the GitHub CLI:
+5. Check that the tag may be released. The tag also publishes the tools
+   image of the version, which container mode pulls:
 
    ```sh
-   gh variable set PUBLISH_TOOLS_IMAGE --repo TaitoUnited/taito-go --body true
+   release/check-tag v1.0.0-preview.1
    ```
-
-   The workflow reads the variable when the tag is pushed, so set it first.
-   A release without the image leaves `taito-go` without the image of its
-   own version: container mode then fails until you set `tools.image` or
-   `TAITO_TOOLS_IMAGE`.
 
 </Steps>
 
@@ -274,12 +271,6 @@ A pre-release stays out of `/releases/latest`, so the action installs it only
 where `version` names it or at its own tag. GitHub links the image to the
 repository from the annotations of its index. The new package is private:
 see [Make the image public](#make-the-image-public).
-
-Set `PUBLISH_TOOLS_IMAGE` back, if you do not want the next tag to publish:
-
-```sh
-gh variable delete PUBLISH_TOOLS_IMAGE --repo TaitoUnited/taito-go
-```
 
 ### Roll back a bad release
 
@@ -462,10 +453,10 @@ Engine 23.0 or containerd 1.5 or later.
 Only that publish job can write packages. A manual run on a tag never
 publishes.
 
-<Aside type="caution" title="Publishing is switched off">
-  The workflow publishes only when the repository variable `PUBLISH_TOOLS_IMAGE`
-  is `true` (Settings, Secrets and variables, Actions, Variables). Without it a
-  tag only builds the images for `linux/amd64`.
+<Aside type="caution" title="Only preview versions for now">
+  The workflow publishes on every `v*` tag that `release/check-tag` allows,
+  which for now is a preview version such as `v1.0.0-preview.1`. Pushing the tag
+  is the decision to publish.
 </Aside>
 
 `defaultToolsRepository` in `internal/cli/tools.go` is

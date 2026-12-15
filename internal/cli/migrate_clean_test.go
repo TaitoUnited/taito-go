@@ -415,7 +415,7 @@ func TestMigrationCheckFindsWhatTaitoYAMLLost(t *testing.T) {
 	without := string(data)
 
 	for _, links := range []string{
-		"\nlinks:\n  app:\n    description: Application\n    envSuffix: optional\n" +
+		"\nlinks:\n  app:\n    description: Application\n" +
 			"    url: https://billing-dev.dev.example.com\n",
 		"    links:\n      app:\n        url: https://billing-local.dev.example.com\n",
 	} {

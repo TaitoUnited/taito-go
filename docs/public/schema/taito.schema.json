@@ -2428,16 +2428,10 @@
           "type": "string"
         },
         "envSuffix": {
-          "description": "Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. `optional` is kept from `link_urls` of the Bash version of Taito CLI and changes nothing.",
+          "description": "Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link.",
           "enum": [
-            "optional",
             "required"
           ],
-          "type": "string"
-        },
-        "label": {
-          "description": "The label that the link had in `link_urls` of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it.",
-          "pattern": "(?:^[^\\s*=#]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "url": {
@@ -2477,7 +2471,6 @@
           "anyOf": [
             {
               "enum": [
-                "optional",
                 "required"
               ],
               "type": "string"
@@ -2486,19 +2479,7 @@
               "type": "null"
             }
           ],
-          "description": "Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. `optional` is kept from `link_urls` of the Bash version of Taito CLI and changes nothing."
-        },
-        "label": {
-          "anyOf": [
-            {
-              "pattern": "(?:^[^\\s*=#]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "The label that the link had in `link_urls` of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it."
+          "description": "Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link."
         },
         "url": {
           "anyOf": [

@@ -115,7 +115,6 @@ tasks:
 links:
   app:
     description: Application
-    envSuffix: optional
     url: https://orders-dev.example.com
   git:
     description: Git repository

@@ -19,8 +19,7 @@ Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
 | --- | --- | --- | --- | --- |
 | `url` | string | yes | - | An absolute HTTP or HTTPS URL without user information. |
 | `description` | string | - | - | Shown next to the URL by `taito-go links`. |
-| `label` | string | - | - | The label that the link had in `link_urls` of the Bash version of Taito CLI, which `config migrate` keeps. The commands do not use it. Format: no whitespace, `*`, `=` or `#`. |
-| `envSuffix` | string | - | - | Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. `optional` is kept from `link_urls` of the Bash version of Taito CLI and changes nothing. One of `optional`, `required`. |
+| `envSuffix` | string | - | - | Tells whether the link has a URL in every environment. With `required`, `taito-go open` needs `--env` with an environment other than local, which has no URL for the link. One of `required`. |
 
 ## Example
 

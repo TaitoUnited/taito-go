@@ -432,14 +432,14 @@ func TestDefaultPassword(t *testing.T) {
 }
 
 // TestLinkPlaceholders converts link_urls without the (:ENV) placeholders
-// of the descriptions, keeps envSuffix from the names, and the self-check
+// of the descriptions, keeps envSuffix of the names with :ENV, and the self-check
 // accepts the result.
 func TestLinkPlaceholders(t *testing.T) {
 	text := "* app[:ENV]=https://app.example Application (:ENV)\n* logs:ENV=https://logs.example Logs ([:ENV])\n* git=https://git.example Git"
 	links, problem := convertLinks(text)
 
 	if problem != "" || !reflect.DeepEqual(links, map[string]Link{
-		"app":  {URL: "https://app.example", Description: "Application", EnvSuffix: "optional"},
+		"app":  {URL: "https://app.example", Description: "Application"},
 		"logs": {URL: "https://logs.example", Description: "Logs", EnvSuffix: "required"},
 		"git":  {URL: "https://git.example", Description: "Git"},
 	}) {

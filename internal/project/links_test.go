@@ -43,10 +43,9 @@ func TestLinksFromURLs(t *testing.T) {
 		"client": {
 			URL:         "https://c.example/x?a=1&b=2",
 			Description: "Web GUI (:ENV)",
-			EnvSuffix:   "optional",
 		},
 		"logs":  {URL: "https://l.example", Description: "Logs", EnvSuffix: "required"},
-		"admin": {URL: "https://c.example/admin", Label: "administration", EnvSuffix: "optional"},
+		"admin": {URL: "https://c.example/admin"},
 		"git":   {URL: "https://github.com/acme/orders", Description: "Git repository"},
 	}
 
@@ -56,14 +55,21 @@ func TestLinksFromURLs(t *testing.T) {
 
 	exported := linkURLs(links)
 
-	if exported != "* admin[:ENV]#administration=https://c.example/admin\n* client[:ENV]=https://c.example/x?a=1&b=2 Web GUI (:ENV)\n"+
+	// The label and the [:ENV] of the Bash version, which no command reads,
+	// are not kept.
+	if exported != "* admin=https://c.example/admin\n* client=https://c.example/x?a=1&b=2 Web GUI (:ENV)\n"+
 		"* git=https://github.com/acme/orders Git repository\n* logs:ENV=https://l.example Logs" {
 		t.Errorf("link_urls %q", exported)
 	}
 
-	if !SameLinkURLs(text, exported) ||
-		SameLinkURLs(text, strings.Replace(exported, "Logs", "Log", 1)) {
-		t.Error("SameLinkURLs does not compare the entries")
+	// The comparison is with the original after the same conversion, which
+	// also drops the placeholder of a description.
+	exported = strings.Replace(exported, " (:ENV)", "", 1)
+
+	if !sameLinkURLs(exported, text) ||
+		sameLinkURLs(strings.Replace(exported, "Logs", "Log", 1), text) ||
+		sameLinkURLs(strings.Replace(exported, "logs:ENV", "logs", 1), text) {
+		t.Error("sameLinkURLs does not compare the entries")
 	}
 
 	for value, want := range map[string]string{
@@ -85,8 +91,8 @@ func TestLinksFromURLs(t *testing.T) {
 
 func TestLinkValidation(t *testing.T) {
 	for config, want := range map[string]string{
-		"links: {a: {url: 'https://a.example', envSuffix: always}}":    "set envSuffix to optional or required",
-		"links: {a: {url: 'https://a.example', label: 'two words'}}":   "use a label without whitespace",
+		"links: {a: {url: 'https://a.example', envSuffix: always}}":    "set envSuffix to required",
+		"links: {a: {url: 'https://a.example', envSuffix: optional}}":  "set envSuffix to required",
 		"links: {a: {url: 'https://a.example/x y'}}":                   "absolute HTTP or HTTPS URL",
 		"links: {a: {url: 'https://a.example', description: 'a * b'}}": "",
 	} {
@@ -168,7 +174,7 @@ func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
 		},
 		Links: map[string]Link{
 			"b": {URL: "https://b.example", Description: "B\n  link", EnvSuffix: "required"},
-			"a": {URL: "https://a.example", Label: "A"},
+			"a": {URL: "https://a.example"},
 		},
 	}
 	variables, err := config.bashVariables(nil)
@@ -181,7 +187,7 @@ func TestBashVariablesOfDatabasesAndLinks(t *testing.T) {
 		"db_main_type": "pg", "db_main_port": "5432", "db_main_username": "u", "db_main_default_username": "u", "db_main_ssl_enabled": "yes",
 		"db_roles_type": "mysql", "db_roles_port": "3307",
 		"db_roles_create": "true", "db_roles_default_username": "d",
-		"taito_databases": "main roles", "link_urls": "* a#A=https://a.example\n* b:ENV=https://b.example B link",
+		"taito_databases": "main roles", "link_urls": "* a=https://a.example\n* b:ENV=https://b.example B link",
 	} {
 		if variables[name] != want {
 			t.Errorf("%s = %q, want %q", name, variables[name], want)

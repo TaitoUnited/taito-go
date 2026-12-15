@@ -140,7 +140,6 @@ tasks:
 links:
   app:
     description: Application
-    envSuffix: optional
     url: https://billing-dev.dev.example.com
 
 environments:

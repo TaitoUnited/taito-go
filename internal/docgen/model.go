@@ -233,7 +233,6 @@ var extraPatterns = map[string]pattern{
 		`^[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9][a-zA-Z0-9_-]*)*$`,
 		"dot-separated names, such as `image.tag`",
 	},
-	"label": {`^[^\s*=#]*$`, "no whitespace, `*`, `=` or `#`"},
 	"secretEnv": {
 		`^[A-Za-z_][A-Za-z0-9_]*=.+$`,
 		"`VARIABLE=SECRET`, where SECRET names a secret of the project",

@@ -16,20 +16,18 @@ type Link struct {
 	URL string `yaml:"url" json:"url" schema:"required,format=uri"`
 	// Description is shown next to the URL by `taito-go links`.
 	Description string `yaml:"description,omitempty" json:"description,omitempty"`
-	// Label is the label that the link had in `link_urls` of the Bash
-	// version of Taito CLI, which `config migrate` keeps. The commands do
-	// not use it.
-	Label string `yaml:"label,omitempty" json:"label,omitempty" schema:"pattern=label"`
 	// EnvSuffix tells whether the link has a URL in every environment.
 	// With `required`, `taito-go open` needs `--env` with an environment
-	// other than local, which has no URL for the link. `optional` is kept
-	// from `link_urls` of the Bash version of Taito CLI and changes
-	// nothing.
-	EnvSuffix string `yaml:"envSuffix,omitempty" json:"envSuffix,omitempty" schema:"enum=optional|required"`
+	// other than local, which has no URL for the link.
+	EnvSuffix string `yaml:"envSuffix,omitempty" json:"envSuffix,omitempty" schema:"enum=required"`
 }
 
 // linkSuffixes are the markers of link_urls entries by envSuffix.
-var linkSuffixes = map[string]string{"": "", "optional": "[:ENV]", "required": ":ENV"}
+var linkSuffixes = map[string]string{"": "", "required": ":ENV"}
+
+// linkMarkers are the envSuffix of the markers of link_urls entries.
+// NAME[:ENV], a link of every environment, is a link without an envSuffix.
+var linkMarkers = map[string]string{"": "", "[:ENV]": "", ":ENV": "required"}
 
 func validateLinks(links map[string]Link, legacy bool) error {
 	var problems []error
@@ -54,13 +52,8 @@ func validateLinks(links map[string]Link, legacy bool) error {
 		}
 
 		if _, found := linkSuffixes[link.EnvSuffix]; !found {
-			problem := errors.New("set envSuffix to optional or required")
+			problem := errors.New("set envSuffix to required, or leave it out")
 			problems = append(problems, entry(problem, "links", name, "envSuffix"))
-		}
-
-		if strings.ContainsFunc(link.Label, isSpace) || strings.ContainsAny(link.Label, "*=#") {
-			problem := errors.New("use a label without whitespace, *, = or #")
-			problems = append(problems, entry(problem, "links", name, "label"))
 		}
 
 		// link_urls separates its entries with *.
@@ -151,13 +144,7 @@ func linkURLs(links map[string]Link) string {
 			continue
 		}
 
-		line := "* " + name + linkSuffixes[link.EnvSuffix]
-
-		if link.Label != "" {
-			line += "#" + link.Label
-		}
-
-		line += "=" + link.URL
+		line := "* " + name + linkSuffixes[link.EnvSuffix] + "=" + link.URL
 
 		if description := strings.Join(strings.Fields(link.Description), " "); description != "" {
 			line += " " + description
@@ -178,19 +165,8 @@ func linksFromURLs(text string) (map[string]Link, string) {
 	for _, entry := range entries {
 		name := entry.Command()
 		marker := strings.TrimPrefix(entry.Prototype, name)
-		suffix, known := "", false
-
-		for key, value := range linkSuffixes {
-			if value == marker {
-				suffix, known = key, true
-			}
-		}
-
+		suffix, known := linkMarkers[marker]
 		link := Link{URL: entry.URL, Description: entry.Description, EnvSuffix: suffix}
-
-		if entry.Label != entry.Prototype {
-			link.Label = entry.Label
-		}
 
 		switch _, seen := links[name]; {
 		case seen:

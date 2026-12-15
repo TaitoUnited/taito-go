@@ -106,6 +106,26 @@ databases:
 		t.Errorf("stderr: %q", out.stderr)
 	}
 
+	// A drop does not go through a port that something else opened: it
+	// may be the proxy of another environment.
+	for _, args := range [][]string{
+		{"database", "drop", "--env", "local", "--yes", "app"},
+		{"database", "recreate", "--env", "local", "--yes", "app"},
+	} {
+		out, forwarded = invokeProxy(true, args...)
+
+		if out.err == nil || !strings.Contains(out.err.Error(), "Taito did not open it") ||
+			forwarded != "" || len(out.runner.Lines()) != 0 {
+			t.Errorf("%v on an open port: %v, proxy %q, commands %q",
+				args, out.err, forwarded, out.runner.Lines())
+		}
+	}
+
+	if out, _ = invokeProxy(true, "database", "status", "--env", "local", "app"); out.err != nil ||
+		!strings.Contains(out.stderr, "is open already") {
+		t.Errorf("status on an open port: %v\n%s", out.err, out.stderr)
+	}
+
 	// A step inside the proxy of its own run uses it without a note: the
 	// open port is no proxy of another environment.
 	t.Run("nested", func(t *testing.T) {

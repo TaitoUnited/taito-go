@@ -95,7 +95,14 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				return err
 			}
 
-			return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
+			ctx := cmd.Context()
+
+			switch operation {
+			case "drop", "recreate", "drop-users":
+				ctx = destructive(ctx)
+			}
+
+			return app.throughProxy(ctx, config, alias, func(ctx context.Context) error {
 				// MySQL lists the sessions to kill, and kills them.
 				if config.Databases[alias].Dialect == "mysql" && cmd.Name() == "kill" {
 					return database.RunMySQLKill(ctx, app.Runner, app.streams(), steps[0], steps[1])

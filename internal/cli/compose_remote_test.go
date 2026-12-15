@@ -504,16 +504,51 @@ func TestComposeOnAServerConfirmsDestructiveCommands(t *testing.T) {
 		t.Errorf("restart: %v\n%s", out.err, out.runner.Text())
 	}
 
-	// Local commands never ask.
+	// Local commands never ask: docker tells that its context is the
+	// engine of this computer.
 	for _, args := range [][]string{{"compose", "down"}, {"compose", "stop"}, {"compose", "stop", "web"}} {
-		if out := invokeRemoteCompose(
-			t,
-			false,
-			"",
-			args...); out.err != nil ||
-			len(out.runner.Calls) != 1 {
-			t.Errorf("local %q: %v", args, out.err)
+		runner := &processtest.Runner{}
+		runner.On("docker", "context", "inspect").Returns("unix:///var/run/docker.sock\n")
+
+		if out := invokeRemoteComposeWith(t, runner, false, "", args...); out.err != nil ||
+			len(out.runner.Calls) != 2 ||
+			!strings.HasPrefix(out.runner.Lines()[0], "docker context inspect ") {
+			t.Errorf("local %q: %v\n%s", args, out.err, out.runner.Text())
 		}
+	}
+
+	// A context that is the engine of another computer is asked about, as
+	// DOCKER_HOST is: docker would send the command there.
+	t.Setenv("DOCKER_HOST", "")
+
+	remote := func() *processtest.Runner {
+		runner := &processtest.Runner{}
+		runner.On("docker", "context", "inspect").Returns("ssh://deploy@stage\n")
+
+		return runner
+	}
+
+	out = invokeRemoteComposeWith(t, remote(), false, "", "compose", "down", "--volumes")
+
+	if out.err == nil || len(out.runner.Calls) != 1 ||
+		!strings.Contains(out.err.Error(), "--yes") {
+		t.Errorf("down on a remote context without --yes: %v\n%s", out.err, out.runner.Text())
+	}
+
+	out = invokeRemoteComposeWith(t, remote(), true, "n\n", "compose", "down", "--volumes")
+
+	if want := "the Docker engine ssh://deploy@stage, which the Docker context selects"; !strings.Contains(
+		out.stderr+out.stdout,
+		want,
+	) ||
+		len(out.runner.Calls) != 1 {
+		t.Errorf("question lacks %q:\n%s%s", want, out.stdout, out.stderr)
+	}
+
+	if out = invokeRemoteComposeWith(
+		t, remote(), false, "", "compose", "down", "--volumes", "--yes",
+	); out.err != nil || len(out.runner.Calls) != 1 {
+		t.Errorf("down --yes: %v\n%s", out.err, out.runner.Text())
 	}
 }
 

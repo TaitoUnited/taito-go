@@ -387,6 +387,18 @@ var listening = func(address string) bool {
 // that it is ready: a container runtime may open it a moment later.
 var proxyPortWait = 10 * time.Second
 
+// ownProxyOnly marks, in a context, a command that destroys data: it runs
+// through a proxy that this run starts, and not through whatever listens
+// on the port already, which may be the proxy of another environment that
+// was left running.
+type ownProxyOnly struct{}
+
+// destructive returns ctx for a command that drops a database or its
+// users.
+func destructive(ctx context.Context) context.Context {
+	return context.WithValue(ctx, ownProxyOnly{}, true)
+}
+
 // throughProxy runs a database command with the proxy of the database
 // forwarding it, and stops the proxy afterwards. It starts no proxy when
 // the database has none or a local one, when the host that the commands
@@ -421,6 +433,17 @@ func (app *App) throughProxy(
 	// leads, so it says that it did not start it: a proxy of another
 	// environment that was left running on the same port leads there.
 	if listening(address) {
+		// What drops a database does not go where Taito cannot tell.
+		if strict, _ := ctx.Value(ownProxyOnly{}).(bool); strict {
+			return fmt.Errorf(
+				"port %s is open already, and Taito did not open it: what listens there may be "+
+					"the proxy of another environment, and this command drops database %q of %s or "+
+					"its users. "+
+					"Stop it and run the command again; Taito starts the proxy itself",
+				address, db.Name, config.Environment,
+			)
+		}
+
 		if err := ui.Write(app.Stderr, ui.Status{Tone: ui.Warn, Text: fmt.Sprintf(
 			"Port %s is open already: using what listens there as the proxy of database %q (%s). "+
 				"Stop it first if it is the proxy of another environment.",

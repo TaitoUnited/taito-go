@@ -2,8 +2,10 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"os"
@@ -415,6 +417,29 @@ func (app *App) confirmCompose(
 	config project.Effective,
 	request compose.Request,
 ) error {
+	// What the command does to the containers, with %s for where: only a
+	// command that stops, removes or replaces them is asked about.
+	change := ""
+
+	switch {
+	case request.Action == "down" && request.RemoveVolumes:
+		change = "Stop and remove the containers, networks and volumes of %s"
+	case request.Action == "down":
+		change = "Stop and remove the containers and networks of %s"
+	case request.Action == "clean" && request.Build:
+		change = "Rebuild and replace the container of " + request.Service + " in %s"
+	case request.Action == "clean":
+		change = "Replace the container of " + request.Service + " in %s"
+	case request.Action == "stop" && request.Service != "":
+		change = "Stop the containers of " + request.Service + " in %s"
+	case request.Action == "stop":
+		change = "Stop the containers of %s"
+	case request.Clean:
+		change = "Recreate the containers and anonymous volumes of %s"
+	default:
+		return nil
+	}
+
 	where := ""
 
 	switch engine := remoteDockerEngine(os.Getenv("DOCKER_HOST")); {
@@ -425,36 +450,37 @@ func (app *App) confirmCompose(
 		// shell selected: it is asked about like a server.
 		where = fmt.Sprintf("%s on the Docker engine %s, which DOCKER_HOST selects",
 			config.Environment, engine)
-	default:
+	case os.Getenv("DOCKER_HOST") == "":
+		// Without DOCKER_HOST docker uses its context: that of
+		// DOCKER_CONTEXT, or the one that docker context use selected.
+		if engine := remoteDockerEngine(app.dockerContextHost(cmd.Context())); engine != "" {
+			where = fmt.Sprintf("%s on the Docker engine %s, which the Docker context selects",
+				config.Environment, engine)
+		}
+	}
+
+	if where == "" {
 		return nil
 	}
 
-	change := ""
+	// The place is the last word of each: a service name is not a format.
+	return app.confirmChange(cmd, strings.TrimSuffix(change, "%s")+where)
+}
 
-	switch {
-	case request.Action == "down" && request.RemoveVolumes:
-		change = "Stop and remove the containers, networks and volumes of " + where
-	case request.Action == "down":
-		change = "Stop and remove the containers and networks of " + where
-	case request.Action == "clean" && request.Build:
-		change = fmt.Sprintf(
-			"Rebuild and replace the container of %s in %s",
-			request.Service,
-			where,
-		)
-	case request.Action == "clean":
-		change = fmt.Sprintf("Replace the container of %s in %s", request.Service, where)
-	case request.Action == "stop" && request.Service != "":
-		change = fmt.Sprintf("Stop the containers of %s in %s", request.Service, where)
-	case request.Action == "stop":
-		change = "Stop the containers of " + where
-	case request.Clean:
-		change = "Recreate the containers and anonymous volumes of " + where
-	default:
-		return nil
+// dockerContextHost returns the address of the Docker engine of the
+// context that docker uses, or "" when docker does not tell.
+func (app *App) dockerContextHost(ctx context.Context) string {
+	inspect := process.New(
+		app.Dir, "docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}",
+	)
+
+	output, err := app.Runner.Output(ctx, inspect, io.Discard)
+
+	if err != nil {
+		return ""
 	}
 
-	return app.confirmChange(cmd, change)
+	return strings.TrimSpace(string(output))
 }
 
 // remoteDockerEngine returns host when it is the Docker engine of another

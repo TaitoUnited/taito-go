@@ -499,9 +499,14 @@ func (app *App) dropDatabases(
 			return err
 		}
 
-		if err := app.throughProxy(ctx, config, alias, func(ctx context.Context) error {
-			return process.RunAll(ctx, app.Runner, steps, app.streams())
-		}); err != nil {
+		if err := app.throughProxy(
+			destructive(ctx),
+			config,
+			alias,
+			func(ctx context.Context) error {
+				return process.RunAll(ctx, app.Runner, steps, app.streams())
+			},
+		); err != nil {
 			return err
 		}
 

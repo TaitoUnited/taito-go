@@ -1,9 +1,13 @@
 ---
 // Diagram: A command becomes tool calls: you run a command, Taito reads taito.yaml and the environment, plans the tool commands, and the tools run.
+// The four steps are numbered cards: the command as a small terminal, what
+// Taito reads and runs as chips, and the lines between them flow towards
+// the tools unless the reader prefers reduced motion.
 ---
 
 <svg
-  viewBox="0 0 720 170"
+  class="commandflow"
+  viewBox="0 0 720 194"
   role="img"
   aria-label="A command becomes tool calls: you run a command, Taito reads taito.yaml and the environment, plans the tool commands, and the tools run."
 >
@@ -11,68 +15,271 @@
     <marker
       id="commandflow-arrow"
       viewBox="0 0 10 10"
-      refX="9"
+      refX="8"
       refY="5"
-      markerWidth="7"
-      markerHeight="7"
+      markerWidth="6"
+      markerHeight="6"
       orient="auto-start-reverse"
     >
-      <path class="dg-head" d="M0 0 10 5 0 10z"></path>
+      <path class="cf-head" d="M0 0 10 5 0 10z"></path>
     </marker>
+    <linearGradient id="commandflow-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop class="cf-sheen-top" offset="0"></stop>
+      <stop class="cf-sheen-bottom" offset="1"></stop>
+    </linearGradient>
   </defs>
-  <rect class="dg-accent" x="10" y="30" width="160" height="110" rx="8"></rect>
-  <text class="dg-strong" x="90" y="58" text-anchor="middle">
+  <rect
+    class="cf-card cf-card-accent"
+    x="10"
+    y="22"
+    width="154"
+    height="150"
+    rx="12"
+  ></rect>
+  <rect class="cf-sheen" x="10" y="22" width="154" height="150" rx="12"></rect>
+  <circle class="cf-badge cf-badge-accent" cx="35" cy="48" r="11"></circle>
+  <text class="cf-step" x="35" y="52" text-anchor="middle">
+    1
+  </text>
+  <text class="dg-strong cf-title" x="54" y="53">
     You run
   </text>
-  <text class="dg-code" x="90" y="90" text-anchor="middle">
-    taito-go deploy
-  </text>
-  <text class="dg-code" x="90" y="112" text-anchor="middle">
-    --env dev app
-  </text>
   <path
-    class="dg-line"
-    d="M172 85H197"
+    class="cf-flow"
+    d="M167 97H189"
     marker-end="url(#commandflow-arrow)"
   ></path>
-  <rect class="dg-box" x="190" y="30" width="160" height="110" rx="8"></rect>
-  <text class="dg-strong" x="270" y="58" text-anchor="middle">
+  <rect class="cf-card" x="192" y="22" width="154" height="150" rx="12"></rect>
+  <rect class="cf-sheen" x="192" y="22" width="154" height="150" rx="12"></rect>
+  <circle class="cf-badge" cx="217" cy="48" r="11"></circle>
+  <text class="cf-step" x="217" y="52" text-anchor="middle">
+    2
+  </text>
+  <text class="dg-strong cf-title" x="236" y="53">
     Taito reads
   </text>
-  <text class="dg-text" x="270" y="90" text-anchor="middle">
-    taito.yaml and
-  </text>
-  <text class="dg-text" x="270" y="112" text-anchor="middle">
-    environments.dev
-  </text>
   <path
-    class="dg-line"
-    d="M352 85H377"
+    class="cf-flow"
+    d="M349 97H371"
     marker-end="url(#commandflow-arrow)"
   ></path>
-  <rect class="dg-box" x="370" y="30" width="160" height="110" rx="8"></rect>
-  <text class="dg-strong" x="450" y="58" text-anchor="middle">
+  <rect class="cf-card" x="374" y="22" width="154" height="150" rx="12"></rect>
+  <rect class="cf-sheen" x="374" y="22" width="154" height="150" rx="12"></rect>
+  <circle class="cf-badge" cx="399" cy="48" r="11"></circle>
+  <text class="cf-step" x="399" y="52" text-anchor="middle">
+    3
+  </text>
+  <text class="dg-strong cf-title" x="418" y="53">
     Taito plans
   </text>
-  <text class="dg-text" x="450" y="90" text-anchor="middle">
-    the tool commands
-  </text>
-  <text class="dg-muted" x="450" y="112" text-anchor="middle">
-    (--plan stops here)
-  </text>
   <path
-    class="dg-line"
-    d="M532 85H557"
+    class="cf-flow"
+    d="M531 97H553"
     marker-end="url(#commandflow-arrow)"
   ></path>
-  <rect class="dg-box" x="550" y="30" width="160" height="110" rx="8"></rect>
-  <text class="dg-strong" x="630" y="58" text-anchor="middle">
+  <rect class="cf-card" x="556" y="22" width="154" height="150" rx="12"></rect>
+  <rect class="cf-sheen" x="556" y="22" width="154" height="150" rx="12"></rect>
+  <circle class="cf-badge" cx="581" cy="48" r="11"></circle>
+  <text class="cf-step" x="581" y="52" text-anchor="middle">
+    4
+  </text>
+  <text class="dg-strong cf-title" x="600" y="53">
     The tools run
   </text>
-  <text class="dg-text" x="630" y="90" text-anchor="middle">
-    helm, terraform,
+  <rect class="cf-terminal" x="19" y="74" width="136" height="84" rx="7"></rect>
+  <circle class="cf-dot" cx="30" cy="85" r="2.5"></circle>
+  <circle class="cf-dot" cx="39" cy="85" r="2.5"></circle>
+  <circle class="cf-dot" cx="48" cy="85" r="2.5"></circle>
+  <text class="cf-terminal-text" x="28" y="114">
+    <tspan class="cf-prompt">$</tspan> taito-go deploy
   </text>
-  <text class="dg-text" x="630" y="112" text-anchor="middle">
-    kubectl, docker
+  <text
+    class="cf-terminal-text"
+    x="28"
+    y="134"
+    xml:space="preserve"
+  >    --env dev app</text>
+  <rect class="dg-chip" x="206" y="80" width="81" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="246.5" y="95" text-anchor="middle">
+    taito.yaml
+  </text>
+  <text class="dg-muted" x="206" y="123">
+    with the overrides of
+  </text>
+  <rect class="dg-chip" x="206" y="132" width="121" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="266.5" y="147" text-anchor="middle">
+    environments.dev
+  </text>
+  <text class="dg-text cf-body" x="388" y="96">
+    the tool commands
+  </text>
+  <text class="dg-muted" x="388" y="123">
+    and stops here with
+  </text>
+  <rect
+    class="cf-chip-plan"
+    x="388"
+    y="132"
+    width="54"
+    height="22"
+    rx="5"
+  ></rect>
+  <text class="cf-chip-plan-text" x="415" y="147" text-anchor="middle">
+    --plan
+  </text>
+  <rect class="dg-chip" x="570" y="80" width="41" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="590.5" y="95" text-anchor="middle">
+    helm
+  </text>
+  <rect class="dg-chip" x="617" y="80" width="74" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="654" y="95" text-anchor="middle">
+    terraform
+  </text>
+  <rect class="dg-chip" x="570" y="108" width="61" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="600.5" y="123" text-anchor="middle">
+    kubectl
+  </text>
+  <rect class="dg-chip" x="637" y="108" width="54" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="664" y="123" text-anchor="middle">
+    docker
+  </text>
+  <rect class="dg-chip" x="570" y="136" width="41" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="590.5" y="151" text-anchor="middle">
+    psql
+  </text>
+  <rect class="dg-chip" x="617" y="136" width="54" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="644" y="151" text-anchor="middle">
+    gcloud
+  </text>
+  <rect class="dg-chip" x="677" y="136" width="21" height="22" rx="5"></rect>
+  <text class="dg-chip-text" x="687.5" y="151" text-anchor="middle">
+    …
   </text>
 </svg>
+
+<style is:global>
+  .commandflow .cf-card {
+    fill: var(--sl-color-gray-6);
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .commandflow .cf-card-accent {
+    fill: var(--sl-color-accent-low);
+    stroke: var(--sl-color-accent);
+    stroke-width: 1.5;
+    filter: drop-shadow(
+      0 0 9px color-mix(in srgb, var(--sl-color-accent) 55%, transparent)
+    );
+  }
+
+  /* A light from above on each card. */
+  .commandflow .cf-sheen {
+    fill: url(#commandflow-sheen);
+    pointer-events: none;
+  }
+
+  .commandflow .cf-sheen-top {
+    stop-color: var(--sl-color-white);
+    stop-opacity: 0.07;
+  }
+
+  .commandflow .cf-sheen-bottom {
+    stop-color: var(--sl-color-white);
+    stop-opacity: 0;
+  }
+
+  .commandflow .cf-badge {
+    fill: var(--sl-color-gray-5);
+  }
+
+  .commandflow .cf-badge-accent {
+    fill: var(--sl-color-accent);
+  }
+
+  .commandflow .cf-step {
+    fill: var(--sl-color-white);
+    font-family: var(--__sl-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  [data-theme='light'] .commandflow .cf-badge-accent + .cf-step {
+    fill: #ffffff;
+  }
+
+  .commandflow .cf-title {
+    font-size: 14.5px;
+  }
+
+  .commandflow .cf-body {
+    font-size: 13.5px;
+  }
+
+  .commandflow .cf-terminal {
+    fill: var(--taito-terminal-bg);
+    stroke: var(--taito-terminal-line);
+  }
+
+  .commandflow .cf-dot {
+    fill: var(--taito-terminal-line);
+  }
+
+  .commandflow .cf-terminal-text {
+    fill: var(--taito-terminal-fg);
+    font-family: var(--__sl-font-mono);
+    font-size: 11px;
+  }
+
+  .commandflow .cf-prompt {
+    fill: #3ddc84;
+  }
+
+  .commandflow .dg-chip {
+    fill: var(--sl-color-black);
+    stroke: var(--sl-color-gray-5);
+  }
+
+  .commandflow .dg-chip-text {
+    fill: var(--sl-color-gray-1);
+    font-family: var(--__sl-font-mono);
+    font-size: 11px;
+  }
+
+  .commandflow .cf-chip-plan {
+    fill: var(--sl-color-accent-low);
+    stroke: var(--sl-color-accent);
+    stroke-dasharray: 3 3;
+  }
+
+  .commandflow .cf-chip-plan-text {
+    fill: var(--sl-color-accent-high);
+    font-family: var(--__sl-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .commandflow .cf-flow {
+    fill: none;
+    stroke: var(--sl-color-accent);
+    stroke-width: 2;
+    stroke-dasharray: 3 4;
+    stroke-linecap: round;
+    animation: commandflow-flow 0.9s linear infinite;
+  }
+
+  .commandflow .cf-head {
+    fill: var(--sl-color-accent);
+  }
+
+  @keyframes commandflow-flow {
+    to {
+      stroke-dashoffset: -14;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .commandflow .cf-flow {
+      animation: none;
+    }
+  }
+</style>

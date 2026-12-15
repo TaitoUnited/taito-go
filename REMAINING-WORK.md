@@ -231,7 +231,7 @@ AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH carry an **Experime
 - **Golden files** for plans and JSON output, with an update flag, where tests now match substrings.
 - **Tool versions:** the suite runs its tools from their own images by default, and from a `taito-tools` image with `TAITO_TOOLS_IMAGE`. Make the `taito-tools` image the default when CI can build or pull it, and keep the separate images only for what it lacks (Helm 3).
 - **CI:** `ci.yaml` runs `make test-integration` on GitHub's Linux runners. The suite was written on macOS with OrbStack, so check its first runs there, and add a run with the `taito-tools` image.
-- **Cloud sandbox:** `make test-e2e-gcp` covers the Cloud SQL proxy (create, users, migrate, dump, import, status), Secret Manager, Cloud Run (deploy, status, restart, logs, down) and a migrated project. Left: `cloud-run shell` and `database connect`, which need a terminal, and a run in container mode with the `taito-tools` image. `make lint` does not read the `e2e` build tag, so `test/e2e` is not linted.
+- **Cloud sandbox:** `make test-e2e-gcp` covers the Cloud SQL proxy (create, users, migrate, dump, import, status), Secret Manager, Cloud Run (deploy, status, restart, logs, down) and a migrated project. `TestPullRequestEnvironment` also passes in container mode (`TAITO_TOOLS=container` with a locally built `taito-tools:gcp`, 2026-12-15), which found that the image lacked the gcloud component that `logs` needs; `make test-e2e-gcp` itself runs the tools of the computer. Left: `cloud-run shell` and `database connect`, which need a terminal. `make lint` does not read the `e2e` build tag, so `test/e2e` is not linted.
 
 ## 3. Packaging and release
 

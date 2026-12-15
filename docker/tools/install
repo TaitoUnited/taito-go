@@ -138,7 +138,9 @@ install_gcp() {
   repository google-cloud https://packages.cloud.google.com/apt/doc/apt-key.gpg \
     35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 \
     "https://packages.cloud.google.com/apt cloud-sdk main"
-  packages google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin
+  # log-streaming is what gcloud beta run services logs tail, the logs
+  # command of a Cloud Run service, needs.
+  packages google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin google-cloud-cli-log-streaming
 
   # Taito copies files with gcloud storage, so gsutil and bq go. The
   # bundled Python stays: its cryptography and gRPC serve gcloud commands.

@@ -79,8 +79,8 @@ func TestExamplesUseExistingCommands(t *testing.T) {
 // TestCommandNameComesFromTheConstant fails when help, usage lines,
 // examples or the generated reference name a command of the Go command
 // tree as taito COMMAND, instead of rootName COMMAND: the Go version is
-// taito-go, and Taito CLI 1.x, which may be installed next to it, is
-// taito. Text about the commands of Taito CLI 1.x, such as
+// taito-go, and Taito CLI (Bash), which may be installed next to it, is
+// taito. Text about the commands of Taito CLI (Bash), such as
 // 'taito env apply', names no command of the Go command tree.
 func TestCommandNameComesFromTheConstant(t *testing.T) {
 	root := newRoot(&App{})
@@ -136,7 +136,7 @@ func TestStaleCommandNameFindsTheOldName(t *testing.T) {
 
 	for text, want := range map[string]bool{
 		"Run 'taito config validate'": true, "  taito database connect app": true, "taito --help": true,
-		rootName + " config validate": false, "Taito CLI 1.x 'taito env apply'": false, "~/.taito config": false,
+		rootName + " config validate": false, "Taito CLI (Bash) 'taito env apply'": false, "~/.taito config": false,
 		"taito.yaml": false, "taito-config.sh": false,
 	} {
 		if got := stale.MatchString(text); got != want {

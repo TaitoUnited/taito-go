@@ -13,7 +13,7 @@ import (
 )
 
 // The migration writes the secrets of each environment explicitly first,
-// each with its store settings, as 1.x names them. compactSecrets then
+// each with its store settings, as Bash names them. compactSecrets then
 // moves what the secrets of an environment share into secretDefaults: the
 // store that most of them use, with the settings that are the same for
 // all of them, and templates for those that contain the name of each

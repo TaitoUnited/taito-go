@@ -15,7 +15,7 @@ import (
 // The migration evaluates taito-config.sh only for the environments of
 // taito_environments and local, so the logic that configures other
 // environments by their name, such as pr-123 or f-login, is lost. These
-// heuristics find the common forms of that logic in 1.x projects:
+// heuristics find the common forms of that logic in Bash projects:
 //
 //   - environmentFile: an env-NAME.sh file next to a sourced file, which no
 //     migrated environment sourced and whose NAME is not an environment of
@@ -70,18 +70,18 @@ type environmentSample struct {
 	runs        map[string]LegacyRun
 	differs     []string
 	problem     error
-	// template tells that only the generic files of the 1.x project
+	// template tells that only the generic files of the Bash project
 	// template set the pattern up, as an environment of its own; see
 	// templateOnly.
 	template bool
 }
 
 // templateFiles is the directory of the generic configuration files of
-// the 1.x project templates, such as scripts/taito/config/main.sh, which
+// the Bash project templates, such as scripts/taito/config/main.sh, which
 // `taito upgrade` replaces: the project's own settings are elsewhere.
 const templateFiles = "scripts/taito/config/"
 
-// templateOnly tells whether only the generic code of the 1.x project
+// templateOnly tells whether only the generic code of the Bash project
 // template sets up the environments of sample, such as the f-* (feature
 // branch) and h-* (hotfix branch) environments of full-stack-template,
 // which a project gets whether it uses them or not. That is so when none
@@ -366,7 +366,7 @@ func (m *migrator) noteEnvironmentLogic(converted []string, rejected map[string]
 			NoteReview,
 			"environments",
 			fmt.Sprintf(
-				"left out %s: only the generic files of the 1.x project template (%s) set them up, "+
+				"left out %s: only the generic files of the Bash project template (%s) set them up, "+
 					"as environments of their own that taito_environments does not list, and the project has no settings of its own for them; "+
 					"add them with --include-template-patterns",
 				strings.Join(left, ", "),

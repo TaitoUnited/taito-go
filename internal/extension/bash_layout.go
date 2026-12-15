@@ -141,10 +141,10 @@ func inspectPlugin(name, directory string) (Plugin, error) {
 	return plugin, nil
 }
 
-// PluginsWithoutSteps are the names of Taito CLI 1.x plugins that the
-// compatibility runtime accepts in taito_plugins and legacy.plugins but
-// that add no steps: neither Go steps nor handler files implement them,
-// as their 1.x directories were empty or held only a README. config
+// PluginsWithoutSteps are the names of Taito CLI (Bash) plugins that
+// taito_plugins may name but that add no steps: no handler files implement
+// them,
+// as their Bash directories were empty or held only a README. config
 // validate, doctor and config migrate warn about them.
 var PluginsWithoutSteps = []string{
 	"aws-storage",
@@ -181,7 +181,7 @@ func Directory(spec, home, project string) string {
 }
 
 // Downloaded returns the directory of a git or archive extension spec
-// relative to ~/.taito/extensions, where taito::core::download of the 1.x
+// relative to ~/.taito/extensions, where taito::core::download of the Bash version
 // launcher puts it, and whether the spec is one of these. A git spec, such
 // as git@github.com:org/repo.git/folder, is cloned to REPO and its
 // extension is in REPO/FOLDER; an archive spec, such as
@@ -205,7 +205,7 @@ func Downloaded(spec string) (string, bool) {
 	}
 }
 
-// GitSpec is a git extension spec of the 1.x launcher split into its parts.
+// GitSpec is a git extension spec of the Bash launcher split into its parts.
 type GitSpec struct {
 	// URL is the repository to clone, such as git@github.com:org/repo.git.
 	URL string
@@ -220,7 +220,7 @@ type GitSpec struct {
 
 // ParseGitSpec splits a git spec, such as
 // git@github.com:org/repo.git/folder, like taito::core::parse_git_repo_url
-// and parse_git_repo_name of the 1.x launcher. The folder is what follows
+// and parse_git_repo_name of the Bash launcher. The folder is what follows
 // the .git that ends the name. The launcher has no syntax for a branch or
 // tag: it clones the default branch.
 func ParseGitSpec(spec string) GitSpec {

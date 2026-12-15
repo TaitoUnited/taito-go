@@ -266,7 +266,7 @@ func TestDatabaseConnectionUser(t *testing.T) {
 }
 
 // TestDatabaseLifecycleUser runs create, drop, recreate and kill on
-// PostgreSQL as the manager, like Taito CLI 1.x, even when the manager has
+// PostgreSQL as the manager, like Taito CLI (Bash), even when the manager has
 // no password setting, outside local; an explicit user comes first. The password settings
 // of the database belong to its user, so the manager gets none and psql
 // asks for it. MySQL keeps the user of the other commands.

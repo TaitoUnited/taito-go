@@ -59,7 +59,7 @@ func TestSectionScaffoldIsCommentedAndValidWhenUncommented(t *testing.T) {
 		t.Fatalf("commented drafts were read: %v, %+v", err, config)
 	}
 
-	// Uncommented, they are valid sections that name what 1.x used.
+	// Uncommented, they are valid sections that name what the Bash version used.
 	var uncommented strings.Builder
 
 	for _, line := range strings.Split(scaffold, "\n") {

@@ -64,7 +64,7 @@ type Migration struct {
 	// their name, such as pr-123, that the patterns do not cover: those
 	// environments stop working with taito.yaml.
 	Lost []string
-	// LeftOut are the patterns that only the 1.x project template sets up,
+	// LeftOut are the patterns that only the Bash project template sets up,
 	// such as f-*, which the migration leaves out on purpose: they are not
 	// lost.
 	LeftOut []string
@@ -83,7 +83,7 @@ type MigrateOptions struct {
 	// Environments limits the environments; local is always one of them.
 	Environments []string
 	// TemplatePatterns also writes the environment patterns that only the
-	// generic files of the 1.x project template set up, such as f-* and
+	// generic files of the Bash project template set up, such as f-* and
 	// h-*, which are left out by default.
 	TemplatePatterns bool
 	// KnownCommand tells whether the Go version has the command of the
@@ -260,7 +260,7 @@ type migrator struct {
 	// rejected tells why the patterns of logic that are not written were
 	// rejected, by pattern.
 	rejected map[string]string
-	// templatePatterns writes the patterns that only the 1.x project
+	// templatePatterns writes the patterns that only the Bash project
 	// template sets up too, see templateOnly.
 	templatePatterns bool
 	// composeWritten tells that the migration wrote a compose section.
@@ -272,7 +272,7 @@ type migrator struct {
 	// taito_secrets whose store the migration cannot tell.
 	unmappedSecrets bool
 	// localOff are the remote sections that environments.local sets to
-	// null, and localKubernetes tells that 1.x uses Kubernetes in local, so
+	// null, and localKubernetes tells that the Bash version uses Kubernetes in local, so
 	// that kubernetes is not one of them.
 	localOff        []string
 	localKubernetes bool
@@ -491,7 +491,7 @@ func convertLegacy(m migrator, runs map[string]LegacyRun) (Migration, map[string
 
 	sections := map[string]any{"version": 1}
 
-	// The project of 1.x names the project, when no environment changes it.
+	// The project of the Bash version names the project, when no environment changes it.
 	if name := migratedName(base, overrides); name != "" {
 		sections["name"] = name
 	}
@@ -704,7 +704,7 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 
 		switch {
 		case name == "taito_env":
-			// 1.x runs some environments with the settings of another, such as
+			// The Bash version runs some environments with the settings of another, such as
 			// pr-123 as dev: legacy.environment exports it.
 			if value != environment && ValidName(value) {
 				kept[name] = value
@@ -762,8 +762,8 @@ func (m *migrator) clean(environment string, run LegacyRun) map[string]string {
 }
 
 // defaultPassword is the password of the local databases and services of
-// 1.x projects, such as secret1234: not a credential, but a default that
-// Compose files and the compatibility runtime read.
+// Bash projects, such as secret1234: not a credential, but a default that
+// Compose files read.
 const defaultPassword = "taito_default_password"
 
 // literalSetting tells whether a sourced file sets name to value as a
@@ -1046,7 +1046,7 @@ func (m *migrator) document(
 			m.note(
 				NoteReview,
 				plugin,
-				"Taito CLI 1.x had no implementation of this plugin, so it does nothing; "+
+				"Taito CLI (Bash) had no implementation of this plugin, so it does nothing; "+
 					"it stays in legacy.plugins, remove it there",
 				environment,
 			)
@@ -1243,7 +1243,7 @@ func (m *migrator) cloudRun(
 // them can be converted and the section exports the same db_ALIAS_
 // settings as taito-config.sh: the section replaces taito_databases.
 // settings are all the settings of the environment, and plugins its
-// legacy plugins, which tell whether 1.x starts the Cloud SQL proxy.
+// legacy plugins, which tell whether the Bash version starts the Cloud SQL proxy.
 func (m *migrator) databases(
 	environment string,
 	variables, settings map[string]string,
@@ -1333,7 +1333,7 @@ func (m *migrator) databases(
 	return sections
 }
 
-// cloudSQL returns the Cloud SQL proxy that the gcp plugin of 1.x starts
+// cloudSQL returns the Cloud SQL proxy that the gcp plugin of the Bash version starts
 // for a database: the plugin is enabled in the environment, the provider
 // is gcp, neither gcp_db_proxy_enabled nor the Kubernetes proxy turns it
 // off, the database is not a container and it has an instance. It replaces
@@ -1515,7 +1515,7 @@ func (m *migrator) links(environment string, variables map[string]string) map[st
 }
 
 // linkPlaceholder is the (:ENV) or ([:ENV]) of a link_urls description,
-// which 1.x prints as is. The envSuffix of the link, from the NAME[:ENV]
+// which the Bash version prints as is. The envSuffix of the link, from the NAME[:ENV]
 // or NAME:ENV of the entry, still tells that the link takes an environment.
 var linkPlaceholder = regexp.MustCompile(`\s*\(\[?:ENV\]?\)`)
 
@@ -1570,11 +1570,11 @@ func commentProxies(root *yaml.Node) {
 // remoteSections are the sections that reach a remote provider and that
 // environments.local turns off when the base configuration is that of a
 // remote environment. images and secrets are not among them: image bake is
-// local, and local has its own file entries for the secrets of 1.x.
+// local, and local has its own file entries for the secrets of the Bash version.
 var remoteSections = []string{"cloudRun", "deployments", "kubernetes"}
 
 // offLocal sets the remote sections that local does not override to null,
-// other than kubernetes when the kubectl or helm plugin of 1.x applies to
+// other than kubernetes when the kubectl or helm plugin of the Bash version applies to
 // local: then local uses Kubernetes, which the user configures for it.
 // variables are the settings of local.
 func (m *migrator) offLocal(local map[string]any, variables map[string]string) {
@@ -1950,7 +1950,7 @@ func (m *migrator) noteSections(kept map[string]map[string]string, base string) 
 		sections = append(
 			sections,
 			"compose (docker-compose plugin; the Go compose commands run in local, or on a server in an "+
-				"environment that sets compose.host, and give Docker Compose the legacy.variables of the environment, as 1.x did: "+
+				"environment that sets compose.host, and give Docker Compose the legacy.variables of the environment, as the Bash version did: "+
 				guideComposeVariables+")",
 		)
 	}
@@ -2213,7 +2213,7 @@ func storeFirst(mapping *yaml.Node) {
 
 // sectionOrder is the order of the keys of a migrated taito.yaml and of its
 // environments: what the project is, then the typed sections in the order
-// of the reference, then legacy, whose variables are the long tail of 1.x
+// of the reference, then legacy, whose variables are the long tail of the Bash version
 // settings, and environments last.
 var sectionOrder = []string{
 	"version", "name", "defaults", "zone", "variables", "plugins", "databases",

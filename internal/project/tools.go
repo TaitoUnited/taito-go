@@ -137,7 +137,7 @@ type CloudUse struct {
 // Clouds returns the clouds whose CLI config needs, in the order gcp, aws,
 // azure: the Google Cloud CLI for Cloud Run, the Cloud SQL proxy, Google
 // Secret Manager and a GKE context, the AWS CLI for an EKS context, and
-// each for a zone or 1.x settings of its provider.
+// each for a zone or Bash settings of its provider.
 func (config Effective) Clouds() []CloudUse {
 	found := map[string][]string{}
 	add := func(cloud, setting string) { found[cloud] = append(found[cloud], setting) }

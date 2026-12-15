@@ -210,7 +210,7 @@ func (db Database) ConnectionUser() string {
 // LifecycleUser is the user that `taito-go database create`, `drop`,
 // `recreate` and `kill` connect to a PostgreSQL database as in environment
 // when the manager has no password setting: user, then the manager, then
-// the user of the other commands. Like Taito CLI 1.x they run as the
+// the user of the other commands. Like Taito CLI (Bash) they run as the
 // manager, the owner of the database, rather than as the default user, who
 // is often the application. An explicit user still comes first: it is the
 // user of every connection, whose password `passwordEnv` and
@@ -221,7 +221,7 @@ func (db Database) ConnectionUser() string {
 // or connectPasswordSecret, gives way to the user of the other commands,
 // with its password: a local database, such as the one
 // that Docker Compose creates with POSTGRES_USER, usually has only that
-// user, and local has no password of the manager. Taito CLI 1.x connected
+// user, and local has no password of the manager. Taito CLI (Bash) connected
 // as the manager there too, with an empty password.
 func (db Database) LifecycleUser(environment string) string {
 	if environment == LocalEnvironment && !db.Roles.Manager.HasPassword() {
@@ -238,7 +238,7 @@ const LocalAddress = "127.0.0.1"
 // host and the TCP port, or for a database with a local or SSH proxy, which
 // the commands reach on this computer, the loopback address and the port of
 // the proxy. Host stays the address of the database as its own network
-// sees it: inside the network of a local database, for the Taito CLI 1.x
+// sees it: inside the network of a local database, for the Taito CLI (Bash)
 // plugins, and on the SSH server for an SSH proxy.
 func (db Database) ClientEndpoint() (string, int) {
 	switch {

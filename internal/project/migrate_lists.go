@@ -13,7 +13,7 @@ type wordList struct {
 	// value of only whitespace differs from an empty one.
 	blank bool
 	// target tells that the list names targets of a type, which
-	// taito::is_target_of_type, exported to the handlers of 1.x extensions,
+	// taito::is_target_of_type, exported to the handlers of Bash extensions,
 	// finds by matching " WORD " in " VALUE ": a word next to a line break
 	// or a tab does not match.
 	target bool

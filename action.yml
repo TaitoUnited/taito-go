@@ -78,7 +78,7 @@ outputs:
     description: "The installed Taito CLI version."
     value: ${{ steps.install.outputs.version }}
   bin:
-    description: "The directory of taito-go, which the action adds to PATH. It holds no taito, which stays Taito CLI 1.x."
+    description: "The directory of taito-go, which the action adds to PATH. It holds no taito, which stays Taito CLI (Bash)."
     value: ${{ steps.install.outputs.bin }}
 
 runs:

@@ -46,7 +46,7 @@ var secretStores = []string{"kubernetes", "google", "aws", "file", "plugin"}
 
 // The variables of the store settings of a secret: the name of its entry
 // under secrets, such as storage.accessKeyId, and the parts before and
-// after its first dot, as Taito CLI 1.x split a name into the name of a
+// after its first dot, as Taito CLI (Bash) split a name into the name of a
 // secret and a key in it (storage and accessKeyId). A name without a dot is
 // both. The forms that start with `$${secret.` stay literal, without one
 // `$`.

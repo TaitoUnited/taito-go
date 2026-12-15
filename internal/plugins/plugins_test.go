@@ -60,7 +60,7 @@ func TestHooksStepsAndCommands(t *testing.T) {
 		t.Errorf("deploy hooks: %v, %v, %v", names(before), names(after), names(services))
 	}
 
-	// Hooks name Go commands strictly: env apply is the 1.x name.
+	// Hooks name Go commands strictly: env apply is the Bash name.
 	if before, after, _ := Hooks(
 		plugins,
 		"environment apply",

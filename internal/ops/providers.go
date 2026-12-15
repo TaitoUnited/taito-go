@@ -101,7 +101,7 @@ func (providers Providers) google(config project.Effective, project string) secr
 }
 
 // aws returns the client of a secret in AWS Secrets Manager or the SSM
-// Parameter Store. Like Taito CLI 1.x, it leaves the profile out when
+// Parameter Store. Like Taito CLI (Bash), it leaves the profile out when
 // AWS_ACCESS_KEY_ID holds a key, such as in CI, where --profile would
 // take precedence over the key.
 func (providers Providers) aws(store *project.AWSSecret) secret.AWS {
@@ -534,7 +534,7 @@ func (providers Providers) DatabaseConnectionAs(
 }
 
 // managedPasswordLength is the shortest password of a user that taito
-// creates outside local, as Taito CLI 1.x required of MySQL users. A local
+// creates outside local, as Taito CLI (Bash) required of MySQL users. A local
 // database takes any password.
 const managedPasswordLength = 20
 

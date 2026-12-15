@@ -9,7 +9,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/cliname"
 )
 
-// UserDefaultsGroup is a group of the settings of a Taito CLI 1.x
+// UserDefaultsGroup is a group of the settings of a Taito CLI (Bash)
 // ~/.taito/taito-config.sh, by what becomes of them in the Go version.
 type UserDefaultsGroup struct {
 	// Reason tells what becomes of the settings of the group.
@@ -46,8 +46,8 @@ var userDefaultsReasons = []struct {
 		},
 	},
 	{
-		"defaults of the Taito CLI 1.x project templates (taito project create); taito.yaml has no such settings",
-		"Defaults of the 1.x project templates",
+		"defaults of the Taito CLI (Bash) project templates (taito project create); taito.yaml has no such settings",
+		"Defaults of the Bash project templates",
 		"taito.yaml has no such settings.",
 		func(name string) bool { return strings.HasPrefix(name, "template_") },
 	},
@@ -66,9 +66,9 @@ var userDefaultsReasons = []struct {
 }
 
 // MigrateUserDefaults drafts ~/.taito/defaults.yaml from the variables that
-// a Taito CLI 1.x ~/.taito/taito-config.sh sets. None of them has a
-// setting of the user defaults to map to: the 1.x user file holds settings
-// of the 1.x runtime, of project templates, and of projects that each
+// a Taito CLI (Bash) ~/.taito/taito-config.sh sets. None of them has a
+// setting of the user defaults to map to: the Bash user file holds settings
+// of the Bash runtime, of project templates, and of projects that each
 // project's taito.yaml sets. So the draft is version 1 with the settings
 // listed in comments by group, without their values, which may be
 // credentials, and the groups say what to do with each.

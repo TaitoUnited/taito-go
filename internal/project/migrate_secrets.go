@@ -20,7 +20,7 @@ type legacySecret struct {
 
 // legacySecrets parses the taito_secrets of an environment, with
 // taito_local_secrets in local and taito_remote_secrets elsewhere, which
-// the runtime of 1.x adds, as the compatibility runtime does: an entry is
+// the runtime of the Bash version adds: an entry is
 // NAME:METHOD or METHOD:NAME, the shorter part being the method, and the
 // name may end in /NAMESPACE.
 func legacySecrets(environment string, settings map[string]string) []legacySecret {
@@ -55,7 +55,7 @@ func legacySecrets(environment string, settings map[string]string) []legacySecre
 	return secrets
 }
 
-// split splits the name of a secret like the stores of 1.x: underscores
+// split splits the name of a secret like the stores of the Bash version: underscores
 // read as dashes, and the first dot separates the group from the property;
 // a name without a dot is both.
 func (secret legacySecret) split() (group, property string, ok bool) {
@@ -68,7 +68,7 @@ func (secret legacySecret) split() (group, property string, ok bool) {
 	return group, property, group != "" && property != ""
 }
 
-// alias is the name of the secret in taito.yaml: its name in 1.x without
+// alias is the name of the secret in taito.yaml: its name in the Bash version without
 // the PROJECT-ENV- prefix that the names of most secrets have, so that an
 // environment names its own secret alike, such as session.secret for
 // orders-dev-session.secret and orders-local-session.secret.
@@ -91,20 +91,20 @@ func (secret legacySecret) alias(project, environment string) string {
 }
 
 // secretMapping is the secrets section of an environment, by alias, and
-// the aliases of the 1.x names, which the database roles look up.
+// the aliases of the Bash names, which the database roles look up.
 type secretMapping struct {
 	sections map[string]any
 	aliases  map[string]string
 }
 
 // secrets converts taito_secrets to the secrets section, where the store
-// that 1.x uses for the environment is unambiguous: the files of the
+// that the Bash version uses for the environment is unambiguous: the files of the
 // docker-compose plugin in local; Google Secret Manager with the
 // gcp-secrets plugin, and AWS Secrets Manager or the SSM Parameter Store
 // with the aws-secrets or aws-secrets-ssm plugin, when it is not a backup
 // and no kubectl plugin keeps the secrets too. Each secret gets the
 // generate setting of its method, where Taito has one. taito_secrets
-// stays in legacy.variables, as the 1.x commands read it.
+// stays in legacy.variables, as the Bash commands read it.
 func (m *migrator) secrets(
 	environment string,
 	settings map[string]string,
@@ -132,7 +132,7 @@ func (m *migrator) secrets(
 
 	for _, secret := range secrets {
 		group, property, ok := secret.split()
-		// An environment that 1.x runs as another, such as pr-123 as dev,
+		// An environment that the Bash version runs as another, such as pr-123 as dev,
 		// names its secrets after that one.
 		alias := secret.alias(project, cmp.Or(settings["taito_env"], environment))
 		id := secret.namespace + "_" + group + "_" + property
@@ -197,7 +197,7 @@ func (m *migrator) secrets(
 	case files:
 		m.noteWith(noteDetail{summary: "files under secrets/" + environment, guide: guideSecrets},
 			NoteMapped, "secrets", "from taito_secrets: files under secrets/"+environment+
-				", where the docker-compose plugin of 1.x keeps them, so that both versions read the same files", environment)
+				", where the docker-compose plugin of the Bash version keeps them, so that both versions read the same files", environment)
 	case google:
 		m.noteWith(
 			noteDetail{summary: "Google Secret Manager", guide: guideSecrets},
@@ -237,7 +237,7 @@ func (m *migrator) secrets(
 			"from the methods of taito_secrets: random as a string of 48 characters, "+
 				"random-N, random-words-N, random-uuid, manual or manual-N as a value that you type, and file, "+
 				"htpasswd, htpasswd-plain and csrkey as they are; "+cliname.Command+" secret generate "+
-				"makes a random value in local too, where 1.x used taito_default_password",
+				"makes a random value in local too, where the Bash version used taito_default_password",
 			environment,
 		)
 	}
@@ -267,7 +267,7 @@ func (m *migrator) secrets(
 		m.unmappedSecrets = true
 		m.noteWith(
 			noteDetail{
-				summary: "1.x stores " + joinAnd(
+				summary: "The Bash version stores " + joinAnd(
 					encoded,
 				) + " in base64. Add them under secrets by hand " +
 					"once their values are stored as they are.",
@@ -304,7 +304,7 @@ func (m *migrator) secrets(
 	return mapping
 }
 
-// literalMethod tells whether the secret plugins of 1.x store the values
+// literalMethod tells whether the secret plugins of the Bash version store the values
 // of method as they are, rather than in base64.
 func literalMethod(method string) bool {
 	return method == "" || method == "provided" || strings.HasPrefix(method, "random") ||
@@ -358,7 +358,7 @@ func legacyGenerate(method string) map[string]any {
 	return generate
 }
 
-// passwordSecrets sets the password settings of each database, when 1.x
+// passwordSecrets sets the password settings of each database, when the Bash version
 // reads the password of a role from a secret that the environment maps:
 // db_ALIAS_ROLE_secret, by default NAME-db-app.password and
 // NAME-db-mgr.password. The secret of the connection user becomes the

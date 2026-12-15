@@ -332,7 +332,7 @@ func TestLocalTurnsOffRemoteSections(t *testing.T) {
 		t.Errorf("nulls %v:\n%s", found, migration.YAML)
 	}
 
-	// 1.x uses Kubernetes in local, so local keeps the base kubernetes and
+	// The Bash version uses Kubernetes in local, so local keeps the base kubernetes and
 	// the review says so.
 	migration = convert(
 		map[string]LegacyRun{"dev": run("kubectl helm"), "local": run("kubectl helm:local")},
@@ -420,7 +420,7 @@ func TestDefaultPassword(t *testing.T) {
 		}
 
 		// The note does not call it a local setting: legacy.variables
-		// applies it to every environment, as 1.x does.
+		// applies it to every environment, as the Bash version does.
 		for key := range m.notes {
 			if test.kept &&
 				(key[1] != "taito_default_password" || !strings.Contains(key[2], "applies to every environment") ||
@@ -515,7 +515,7 @@ func TestNotesNameUntrackedFiles(t *testing.T) {
 	}
 }
 
-// TestCloudSQLProxy maps the Cloud SQL proxy that the gcp plugin of 1.x
+// TestCloudSQLProxy maps the Cloud SQL proxy that the gcp plugin of the Bash version
 // starts, and leaves the local proxy of local.
 func TestCloudSQLProxy(t *testing.T) {
 	root := t.TempDir()
@@ -624,7 +624,7 @@ func TestCloudSQLProxy(t *testing.T) {
 	}
 }
 
-// A 1.x plugin without an implementation stays in legacy.plugins, with a
+// A Bash plugin without an implementation stays in legacy.plugins, with a
 // note to remove it.
 func TestMigrateNotesPluginsWithoutSteps(t *testing.T) {
 	runs := map[string]LegacyRun{

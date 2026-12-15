@@ -34,7 +34,7 @@ type bashSettings struct {
 	Organization string `yaml:"organization,omitempty"`
 	// Environment is taito_env of the Bash runtime when it differs from the
 	// name of the environment, such as `dev` for PR environments that
-	// share the resources of dev, as 1.x projects set up in
+	// share the resources of dev, as Bash projects set up in
 	// taito-config.sh. taito_target_env stays the name given with --env.
 	Environment string `yaml:"environment,omitempty" schema:"pattern=name" default:"the name of the environment"`
 	// Plugins lists the Bash plugins of the project in the order that they
@@ -155,7 +155,7 @@ func (config Effective) bashVariables(environments []string) (map[string]string,
 	}
 
 	// Validation rejects an alias that no db_ALIAS_ setting can name when
-	// taito.yaml has a legacy section. Without one the 1.x commands still
+	// taito.yaml has a legacy section. Without one the Bash commands still
 	// get the databases whose aliases they can name.
 	databases := slices.DeleteFunc(
 		slices.Sorted(maps.Keys(config.Databases)),

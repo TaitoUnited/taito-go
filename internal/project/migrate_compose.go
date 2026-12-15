@@ -10,11 +10,11 @@ import (
 )
 
 // legacyComposeFile is the Compose file of the docker-compose plugin of
-// 1.x, which runs `docker compose -f docker-compose.yaml` whatever other
+// the Bash version, which runs `docker compose -f docker-compose.yaml` whatever other
 // Compose files the project has.
 const legacyComposeFile = "docker-compose.yaml"
 
-// compose converts what the docker-compose plugin of 1.x uses in local,
+// compose converts what the docker-compose plugin of the Bash version uses in local,
 // the environment that it runs Compose in, to a compose section: the file
 // of the plugin, and the targets of taito_containers, which the plugin
 // runs as the service PROJECT-TARGET. A target whose service the file
@@ -35,7 +35,7 @@ func (m *migrator) compose(variables map[string]string) section {
 			noteDetail{guide: guideCompose},
 			NoteReview,
 			"compose",
-			"docker_compose_local_services makes the docker-compose plugin of 1.x run a copy of "+
+			"docker_compose_local_services makes the docker-compose plugin of the Bash version run a copy of "+
 				legacyComposeFile+" without those services, which the compose section cannot express; add compose by hand",
 			LocalEnvironment,
 		)
@@ -58,7 +58,7 @@ func (m *migrator) compose(variables map[string]string) section {
 			noteDetail{guide: guideCompose},
 			NoteReview,
 			"compose",
-			"the docker-compose plugin of 1.x runs "+legacyComposeFile+", which is missing or has no services; "+
+			"the docker-compose plugin of the Bash version runs "+legacyComposeFile+", which is missing or has no services; "+
 				"add compose by hand",
 			LocalEnvironment,
 		)
@@ -97,7 +97,7 @@ func (m *migrator) compose(variables map[string]string) section {
 		},
 		NoteMapped,
 		"compose",
-		"files from the docker-compose plugin of 1.x, which runs "+legacyComposeFile+
+		"files from the docker-compose plugin of the Bash version, which runs "+legacyComposeFile+
 			", and targets from taito_containers, which it runs as the services PROJECT-TARGET of that file; the compose "+
 			"commands give Docker Compose the variables section and the TAITO_* values: "+guideComposeVariables,
 		LocalEnvironment,

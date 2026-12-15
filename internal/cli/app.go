@@ -570,7 +570,7 @@ func isGroup(cmd *cobra.Command) bool {
 }
 
 // annotationContainerHelp marks a container whose bare name shows its help,
-// because the Bash CLI has no command of that name.
+// as it has no command of its own.
 const annotationContainerHelp = "taito/container-help"
 
 // container groups commands under a name without a command of its own:

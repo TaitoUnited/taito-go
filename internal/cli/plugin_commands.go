@@ -16,7 +16,7 @@ import (
 
 // reservedCommand reports whether the first word of a plugin command is
 // taken by Taito: a Go command, a command group of the Go commands and of
-// Taito CLI 1.x, such as secret, or a short form. Built-in commands
+// Taito CLI (Bash), such as secret, or a short form. Built-in commands
 // win, so such a plugin command is refused.
 func reservedCommand(root *cobra.Command, name string) bool {
 	first, _, _ := strings.Cut(name, " ")
@@ -62,8 +62,8 @@ func pluginCommandClashes(root *cobra.Command, loaded []plugins.Plugin) []error 
 
 // pluginCommand adds the command of a plugin of taito.yaml that args name
 // to root, and reports whether it did. A command of the address form of
-// Taito CLI 1.x, such as vault login:dev, is left to the compatibility
-// runtime, which runs plugin commands too.
+// Taito CLI (Bash), such as vault login:dev, is not a plugin
+// command.
 func (app *App) pluginCommand(root *cobra.Command, args []string) bool {
 	words := withoutGlobals(root, args)
 

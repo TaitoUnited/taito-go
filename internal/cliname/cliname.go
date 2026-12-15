@@ -2,9 +2,9 @@
 // line. Help, usage lines, examples, messages and the generated reference
 // use it, so that one constant decides the name.
 //
-// The Go version is taito-go while Taito CLI 1.x is still in use, so that
-// both can be installed on one machine and in one PATH: 1.x stays taito.
-// When 1.x is retired, Command becomes taito.
+// The Go version is taito-go while Taito CLI (Bash) is still in use, so that
+// both can be installed on one machine and in one PATH: the Bash version stays taito.
+// When the Bash version is retired, Command becomes taito.
 package cliname
 
 // Command is the command that runs Taito CLI.

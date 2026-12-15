@@ -12,7 +12,7 @@ import (
 )
 
 // Roles creates the users of a database and the database with their
-// privileges, by the conventions of Taito CLI 1.x: the manager owns the
+// privileges, by the conventions of Taito CLI (Bash): the manager owns the
 // database and runs migrations, the application reads and writes data, and
 // the viewer reads it.
 type Roles struct {

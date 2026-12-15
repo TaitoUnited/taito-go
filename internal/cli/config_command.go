@@ -35,7 +35,7 @@ type migrateOptions struct {
 	// taito-config.sh sets up by name.
 	acceptLost bool
 	// templatePatterns also converts the environment patterns that only the
-	// generic files of the 1.x project template set up, such as f-*.
+	// generic files of the Bash project template set up, such as f-*.
 	templatePatterns bool
 	// userDefaults migrates ~/.taito/taito-config.sh to
 	// ~/.taito/defaults.yaml instead of a project.

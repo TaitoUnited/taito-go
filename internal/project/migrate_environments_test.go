@@ -306,7 +306,7 @@ func TestMigrateLeavesOutTemplatePatterns(t *testing.T) {
 		return note.Kind == NoteReview && note.Subject == "environments" &&
 			strings.HasPrefix(
 				note.Message,
-				"left out f-*: only the generic files of the 1.x project template "+
+				"left out f-*: only the generic files of the Bash project template "+
 					"(scripts/taito/config/main.sh)",
 			) &&
 			strings.HasSuffix(note.Message, "add them with --include-template-patterns")

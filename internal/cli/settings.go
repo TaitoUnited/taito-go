@@ -55,8 +55,8 @@ func settingsPath() string {
 // ~/.taito/defaults.yaml, also in CI/CD, or is none to read none.
 const userDefaultsVariable = "TAITO_USER_DEFAULTS"
 
-// continuousIntegration reports whether Taito runs in CI/CD: taito_mode=ci, as Taito CLI
-// 1.x pipelines set, or CI=true, which most CI services set.
+// continuousIntegration reports whether Taito runs in CI/CD: taito_mode=ci, as the pipelines
+// of Taito CLI (Bash) set, or CI=true, which most CI services set.
 func continuousIntegration() bool {
 	switch strings.ToLower(os.Getenv("CI")) {
 	case "true", "1", "yes":

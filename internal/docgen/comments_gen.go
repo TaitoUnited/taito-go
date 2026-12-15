@@ -259,7 +259,7 @@ var docComments = map[string]string{
 	"project.Zone.Region":                        "Region is the region of the provider.",
 	"project.Zone.StateBucket":                   "StateBucket holds the Terraform state of the zone.",
 	"project.bashSettings":                       "bashSettings are the settings of taito-config.sh in a draft of config migrate, which checks its conversion by comparing what the draft stands for with what taito-config.sh exports. A taito.yaml cannot have them.",
-	"project.bashSettings.Environment":           "Environment is taito_env of the Bash runtime when it differs from the name of the environment, such as `dev` for PR environments that share the resources of dev, as 1.x projects set up in taito-config.sh. taito_target_env stays the name given with --env.",
+	"project.bashSettings.Environment":           "Environment is taito_env of the Bash runtime when it differs from the name of the environment, such as `dev` for PR environments that share the resources of dev, as Bash projects set up in taito-config.sh. taito_target_env stays the name given with --env.",
 	"project.bashSettings.Organization":          "Organization is the organization of the project, taito_organization of the Bash runtime.",
 	"project.bashSettings.Plugins":               "Plugins lists the Bash plugins of the project in the order that they run, such as `docker` or `gcp-db:-local`.",
 	"project.bashSettings.Project":               "Project is the project name, taito_project of the Bash runtime.",

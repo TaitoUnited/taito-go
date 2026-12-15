@@ -671,7 +671,7 @@ func (file File) resolve(name, key string) (Effective, error) {
 	}
 
 	// Each developer's overrides of local come last, as
-	// taito-user-config.sh did in Taito CLI 1.x.
+	// taito-user-config.sh did in Taito CLI (Bash).
 	if name == LocalEnvironment && file.overrides != nil {
 		overlay, errs := vars.substitute(file.overrides)
 		node, label = merge(node, overlay), name

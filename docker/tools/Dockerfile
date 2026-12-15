@@ -2,8 +2,8 @@
 #
 # The taito-tools image: taito-go and the tools that its commands run. In
 # container mode taito-go runs each tool in this image, and CI/CD runs
-# taito-go itself in it. taito is a second name for taito-go in the image,
-# which has no Taito CLI 1.x, for the scripts of projects that call taito. Build it with docker/tools/build from the repository root.
+# taito-go itself in it. The image has no taito command: that name stays
+# Taito CLI (Bash). Build it with docker/tools/build from the repository root.
 #
 # Targets: base (Docker client, kubectl, Helm, Terraform, database clients),
 # gcp, aws and azure (base and the tools of one provider), and all (base and

@@ -14,7 +14,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
-// LegacyEvaluator runs a taito-config.sh the way the compatibility runtime
+// LegacyEvaluator runs a taito-config.sh the way the Bash version
 // sources it, in a clean environment, to read the settings it produces.
 type LegacyEvaluator struct {
 	// File is the taito-config.sh; its directory is the project directory

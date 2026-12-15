@@ -174,7 +174,7 @@ func TestTasksGetTheProjectName(t *testing.T) {
 	}
 }
 
-// TestMigrateUserDefaultsReadsTaitoHome reads the 1.x user configuration
+// TestMigrateUserDefaultsReadsTaitoHome reads the Bash user configuration
 // where the runtime reads it: in TAITO_HOME, not in HOME.
 func TestMigrateUserDefaultsReadsTaitoHome(t *testing.T) {
 	userDefaults(t, "version: 1\n")

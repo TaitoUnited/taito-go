@@ -12,11 +12,11 @@ import (
 
 // sectionScaffold drafts the images and deployments sections that the
 // migration does not write, from the files and settings that the docker,
-// helm and terraform plugins of 1.x read, as YAML comments at the end of
-// taito.yaml. Comments, as these sections would not do what 1.x did: the
-// Go images section builds a target of a Bake file, which 1.x projects do
-// not have, Helm gets values files without the substitutions of 1.x, and
-// Terraform gets neither the TF_VAR_ settings nor the backend that 1.x
+// helm and terraform plugins of the Bash version read, as YAML comments at the end of
+// taito.yaml. Comments, as these sections would not do what the Bash version did: the
+// Go images section builds a target of a Bake file, which Bash projects do
+// not have, Helm gets values files without the substitutions of the Bash version, and
+// Terraform gets neither the TF_VAR_ settings nor the backend that the Bash version
 // chose. Nothing of it deploys until the user uncomments it. variables are
 // those of the base configuration, plugins the enabled plugins.
 func sectionScaffold(
@@ -51,8 +51,8 @@ func sectionScaffold(
 	head := []string{
 		"",
 		"Drafts of the images and deployments sections, from the docker, helm and",
-		"terraform plugins of Taito CLI 1.x. They are comments: as they are, they",
-		"would not build or deploy what 1.x did. Follow the notes in them, check",
+		"terraform plugins of Taito CLI (Bash). They are comments: as they are, they",
+		"would not build or deploy what the Bash version did. Follow the notes in them, check",
 		"each with '" + cliname.Command + " config explain' and a --plan, and then uncomment it.",
 		"",
 	}
@@ -93,7 +93,7 @@ func imageScaffold(directory string, variables map[string]string) []string {
 		lines = append(
 			lines,
 			"  "+container+":",
-			"    # 1.x built ./"+container+" with "+dockerfile+" and pushed it to taito_container_registry.",
+			"    # The Bash version built ./"+container+" with "+dockerfile+" and pushed it to taito_container_registry.",
 			"    # Write a docker-bake.hcl target "+container+" that does the same, with the tag in a",
 			"    # variable such as TAG; imageTagVariable lets '"+cliname.Command+" image bake --image-tag' set it.",
 			"    bakeFile: docker-bake.hcl",
@@ -131,8 +131,8 @@ func helmScaffold(directory string, variables map[string]string) []string {
 	lines := []string{
 		"  helm:",
 		"    app:",
-		"      # 1.x deployed scripts/helm as the release PROJECT-ENV, with the values of",
-		"      # scripts/helm.yaml and scripts/helm-ENV.yaml after replacing every 1.x",
+		"      # The Bash version deployed scripts/helm as the release PROJECT-ENV, with the values of",
+		"      # scripts/helm.yaml and scripts/helm-ENV.yaml after replacing every Bash",
 		"      # setting in them. Helm gets the values files unchanged here: replace those",
 		"      # settings with literal values or per-environment files first.",
 		"      name: " + name,
@@ -181,7 +181,7 @@ func terraformScaffold(directory string) []string {
 
 	return append([]string{
 		"  terraform:",
-		"    # 1.x passed the settings as TF_VAR_ variables, with the values of",
+		"    # The Bash version passed the settings as TF_VAR_ variables, with the values of",
 		"    # scripts/terraform.yaml and scripts/terraform-ENV.yaml, and chose the backend",
 		"    # from taito_state_bucket. Here a module gets neither: give it backendConfigs",
 		"    # and the variables that it needs before applying it.",

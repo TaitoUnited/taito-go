@@ -95,7 +95,7 @@ environments:
 		t.Fatalf("open ran %v", args)
 	}
 
-	// The address of Taito CLI 1.x gets the Go form as a hint.
+	// The address of Taito CLI (Bash) gets the Go form as a hint.
 	if out = invoke(
 		t, config, "open", "--plan", "app:dev",
 	); out.err == nil || !strings.Contains(out.err.Error(), "taito-go open --env dev app") {
@@ -116,7 +116,7 @@ environments:
 	}
 }
 
-// A link that Taito CLI 1.x listed as NAME:ENV needs an environment other
+// A link that Taito CLI (Bash) listed as NAME:ENV needs an environment other
 // than local, which has no URL for it.
 func TestOpenNeedsEnvironmentOfRequiredLink(t *testing.T) {
 	config := "version: 1\nlinks:\n  logs: {url: 'https://logs.example.com', envSuffix: required}\n  app: {url: 'https://example.com'}\n" +
@@ -154,7 +154,7 @@ func TestOpenNeedsEnvironmentOfRequiredLink(t *testing.T) {
 }
 
 // A command without --env runs in local, also when the base settings are
-// those of another environment, as in a project migrated from 1.x.
+// those of another environment, as in a project migrated from the Bash version.
 func TestCommandWithoutEnvironmentRunsInLocal(t *testing.T) {
 	config := "version: 1\ndatabases:\n  app: {dialect: postgres, host: 127.0.0.1, port: 5001, name: shop_dev, user: shop_dev}\n" +
 		"environments:\n  dev: {}\n  local:\n    databases:\n      app: {port: 5432, name: shop_local, user: shop_local}\n"

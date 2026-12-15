@@ -196,9 +196,8 @@ func hideUnsupported(root, cmd *cobra.Command) func() {
 }
 
 // isNative reports whether args address a native command, after any global
-// options that precede the command words. Everything else, including bare
-// names such as "config" that also exist in the Bash CLI, goes to the Bash
-// launcher.
+// options that precede the command words. Everything else is a short form,
+// a task or an unknown command.
 func isNative(root *cobra.Command, args []string) bool {
 	args = withoutGlobals(root, args)
 

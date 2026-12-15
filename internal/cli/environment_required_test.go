@@ -12,8 +12,8 @@ import (
 )
 
 // remoteFixture has a target for every command that reaches a remote
-// environment, in the base settings, as in a project migrated from Taito
-// CLI 1.x, whose base is the configuration of dev.
+// environment, in the base settings, as in a project migrated from the
+// Bash version, whose base is the configuration of dev.
 const remoteFixture = `version: 1
 kubernetes:
   context: remote-ctx

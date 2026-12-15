@@ -25,7 +25,7 @@ type ComposeVariables struct {
 }
 
 // Production sets dockerfile to Dockerfile.build, as start --prod of the
-// docker-compose plugin of Taito CLI 1.x did, so that Compose files that
+// docker-compose plugin of Taito CLI (Bash) did, so that Compose files that
 // read ${dockerfile} build the production images.
 func (variables *ComposeVariables) Production() {
 	variables.Shown = slices.DeleteFunc(slices.Clone(variables.Shown), func(entry string) bool {

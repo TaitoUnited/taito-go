@@ -79,7 +79,7 @@ func TestDirectory(t *testing.T) {
 		{"~/ext", "/home/ext"},
 		{"./ext", "/project/ext"},
 		{"/opt/ext", "/opt/ext"},
-		// The 1.x launcher downloads only git@ specs; others are paths.
+		// The Bash launcher downloads only git@ specs; others are paths.
 		{"https://github.com/acme/ext.git/sub", "https://github.com/acme/ext.git/sub"},
 	} {
 		if got := Directory(test.spec, "/home", "/project"); got != test.want {

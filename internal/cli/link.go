@@ -125,7 +125,7 @@ func (app *App) openCommand() *cobra.Command {
 			link, found := config.Links[args[0]]
 
 			if name, env, address := strings.Cut(args[0], ":"); !found && address {
-				// The address of Taito CLI 1.x, open NAME:ENV.
+				// The address of Taito CLI (Bash), open NAME:ENV.
 				if _, known := config.Links[name]; known {
 					return nil, fmt.Errorf(
 						"link %q is not configured in %s; select the environment with --env: "+rootName+" open --env %s %s",
@@ -141,7 +141,7 @@ func (app *App) openCommand() *cobra.Command {
 				return nil, fmt.Errorf("link %q is not configured in %s", args[0], config.Path)
 			}
 
-			// Taito CLI 1.x required the environment of such a link, as in
+			// Taito CLI (Bash) required the environment of such a link, as in
 			// open logs:dev, and local has no URL for it.
 			if link.EnvSuffix == "required" && config.Environment == project.LocalEnvironment {
 				return nil, fmt.Errorf(

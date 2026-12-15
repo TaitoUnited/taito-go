@@ -571,23 +571,17 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 			path := filepath.Join(home, filepath.FromSlash(credential.path))
 
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
-				volume := path + ":" + path
-
-				if credential.readOnly {
-					volume += ":ro"
-				}
-
-				args = append(args, "--volume", volume)
+				args = append(args, bind(path, path, credential.readOnly)...)
 				mounted = append(mounted, path)
 			}
 		}
 	}
 
-	args = append(args, "--volume", project+":"+project)
+	args = append(args, bind(project, project, false)...)
 	mounted = append(mounted, project)
 
 	if !within(directory, mounted) {
-		args = append(args, "--volume", directory+":"+directory)
+		args = append(args, bind(directory, directory, false)...)
 		mounted = append(mounted, directory)
 	}
 
@@ -604,11 +598,11 @@ func (container Container) Wrap(command Command, input, terminal bool) (Command,
 	}
 
 	for _, path := range files {
-		args = append(args, "--volume", path+":"+path)
+		args = append(args, bind(path, path, false)...)
 	}
 
 	if container.Passwd != "" {
-		args = append(args, "--volume", container.Passwd+":/etc/passwd:ro")
+		args = append(args, bind(container.Passwd, "/etc/passwd", true)...)
 	}
 
 	network := container.network()
@@ -694,6 +688,31 @@ func within(path string, directories []string) bool {
 	})
 }
 
+// bind returns the docker run option that mounts source of this computer
+// at target. It is --mount and not --volume, whose SOURCE:TARGET form
+// cannot name a path with a colon in it.
+func bind(source, target string, readOnly bool) []string {
+	// The value is a line of CSV: a field with a comma or a quote is
+	// quoted, with its quotes doubled.
+	field := func(key, value string) string {
+		text := key + "=" + value
+
+		if strings.ContainsAny(text, ",\"") {
+			text = `"` + strings.ReplaceAll(text, `"`, `""`) + `"`
+		}
+
+		return text
+	}
+
+	mount := "type=bind," + field("source", source) + "," + field("target", target)
+
+	if readOnly {
+		mount += ",readonly"
+	}
+
+	return []string{"--mount", mount}
+}
+
 // withheld returns the credential directories that the tool that arguments
 // run does not get, by their paths.
 func (container Container) withheld(arguments []string) []string {
@@ -744,6 +763,19 @@ func (container Container) files(
 		}
 
 		path = filepath.Clean(path)
+
+		// An argument gets no more than a setting does: not the
+		// credentials of another tool.
+		if create && container.Home != "" && within(path, withheld) {
+			err = fmt.Errorf(
+				"%s in the tools image cannot use %s: it is in a credential directory that "+
+					"Taito gives only to the tool it belongs to",
+				command.Arguments[0],
+				value,
+			)
+
+			return
+		}
 
 		if _, err := os.Stat(path); err != nil {
 			if !create {

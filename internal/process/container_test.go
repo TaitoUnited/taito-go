@@ -89,12 +89,19 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 		"HOME=" + home,
 		"--tmpfs",
 		home + ":exec,mode=1777",
-		"--volume",
-		filepath.Join(home, ".config/gcloud") + ":" + filepath.Join(home, ".config/gcloud"),
-		"--volume",
-		filepath.Join(home, ".kube") + ":" + filepath.Join(home, ".kube"),
-		"--volume",
-		project + ":" + project,
+		"--mount",
+		"type=bind,source=" + filepath.Join(home, ".config/gcloud") +
+			",target=" + filepath.Join(home, ".config/gcloud"),
+		"--mount",
+		"type=bind,source=" + filepath.Join(
+			home,
+			".kube",
+		) + ",target=" + filepath.Join(
+			home,
+			".kube",
+		),
+		"--mount",
+		"type=bind,source=" + project + ",target=" + project,
 		"--env",
 		"KUBECONFIG",
 		"--env",
@@ -139,8 +146,8 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 
 	if err != nil || slices.Contains(wrapped.Arguments, "--interactive") ||
 		slices.Contains(wrapped.Arguments, "--tty") ||
-		!slices.Contains(wrapped.Arguments, elsewhere+":"+elsewhere) ||
-		!slices.Contains(wrapped.Arguments, project+":"+project) {
+		!slices.Contains(volumes(wrapped), elsewhere+":"+elsewhere) ||
+		!slices.Contains(volumes(wrapped), project+":"+project) {
 		t.Errorf("psql outside the project: %v, %q", err, wrapped.Arguments)
 	}
 }
@@ -197,13 +204,19 @@ func TestContainerSequenceGivesInputToTheLastCommand(t *testing.T) {
 	}
 }
 
+// volumes returns the bind mounts of command as SOURCE:TARGET, with :ro
+// for a read-only one.
 func volumes(command Command) []string {
 	var mounts []string
 
 	for index, argument := range command.Arguments {
-		if argument == "--volume" {
-			mounts = append(mounts, command.Arguments[index+1])
+		if argument != "--mount" {
+			continue
 		}
+
+		mount := strings.TrimPrefix(command.Arguments[index+1], "type=bind,source=")
+		mount = strings.Replace(mount, ",target=", ":", 1)
+		mounts = append(mounts, strings.Replace(mount, ",readonly", ":ro", 1))
 	}
 
 	return mounts
@@ -560,8 +573,10 @@ func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
 		found := 0
 
 		for index, argument := range command.Arguments {
-			if (argument == "--tmpfs" || argument == "--volume") &&
-				strings.HasPrefix(command.Arguments[index+1], target+":") {
+			value := command.Arguments[index+min(1, len(command.Arguments)-index-1)]
+
+			if argument == "--tmpfs" && strings.HasPrefix(value, target+":") ||
+				argument == "--mount" && strings.HasSuffix(value, ",target="+target) {
 				found++
 			}
 		}
@@ -574,7 +589,7 @@ func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
 
 	if err != nil || count(wrapped, home) != 1 || slices.Contains(wrapped.Arguments, "--tmpfs") ||
 		!slices.Contains(
-			wrapped.Arguments,
+			volumes(wrapped),
 			home+":"+home,
 		) || !slices.Contains(wrapped.Arguments, "HOME="+home) {
 		t.Errorf("in the home directory: %v, %q", err, wrapped.Arguments)
@@ -610,9 +625,9 @@ func TestContainerMountsTheHomeDirectoryOnce(t *testing.T) {
 	)
 
 	if err != nil || count(wrapped, home) != 1 ||
-		!slices.Contains(wrapped.Arguments, existing+":"+existing) ||
+		!slices.Contains(volumes(wrapped), existing+":"+existing) ||
 		!slices.Contains(
-			wrapped.Arguments,
+			volumes(wrapped),
 			filepath.Join(home, "dumps")+":"+filepath.Join(home, "dumps"),
 		) {
 		t.Errorf("files in the home directory: %v, %q", err, wrapped.Arguments)
@@ -806,5 +821,45 @@ func TestContainerRefusesAnImageThatIsAnOption(t *testing.T) {
 		if err := container.prepare(t.Context(), New(project, "psql")); err == nil || prepared {
 			t.Errorf("image %q: prepare error %v, prepared %v", image, err, prepared)
 		}
+	}
+}
+
+// A path with a colon, a comma or a quote in it is mounted as it is, which
+// --volume SOURCE:TARGET cannot do.
+func TestContainerMountsPathsWithSeparators(t *testing.T) {
+	for source, want := range map[string]string{
+		"/work/a:b":   "type=bind,source=/work/a:b,target=/work/a:b",
+		"/work/a,b":   `type=bind,"source=/work/a,b","target=/work/a,b",readonly`,
+		`/work/a"b`:   `type=bind,"source=/work/a""b","target=/work/a""b"`,
+		"/work/plain": "type=bind,source=/work/plain,target=/work/plain",
+	} {
+		got := bind(source, source, strings.Contains(source, ","))
+
+		if len(got) != 2 || got[0] != "--mount" || got[1] != want {
+			t.Errorf("bind(%q) = %q, want %q", source, got, want)
+		}
+	}
+}
+
+// An argument cannot name a file in the credential directory of another
+// tool, which a setting cannot either.
+func TestContainerRefusesTheCredentialsOfAnotherTool(t *testing.T) {
+	container, home, _ := testContainer(t, nil)
+	credentials := filepath.Join(home, ".aws")
+
+	if err := os.MkdirAll(credentials, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	file := filepath.Join(credentials, "credentials")
+
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	wrapped, err := container.Wrap(New(t.TempDir(), "psql", "-f", file), false, false)
+
+	if err == nil || !strings.Contains(err.Error(), "credential directory") {
+		t.Errorf("psql with a file of ~/.aws: %v, %q", err, wrapped.Arguments)
 	}
 }

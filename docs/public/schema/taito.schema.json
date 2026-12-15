@@ -481,7 +481,7 @@
       "properties": {
         "directory": {
           "description": "An absolute path on the server, such as `/srv/acme/secrets`. Taito writes each secret to `DIRECTORY/NAME`, where NAME is its name under `secrets`, as the SSH user of `host`, with mode 0600 in a directory with mode 0700.",
-          "pattern": "(?:^/\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "pattern": "(?:^/[^\\s\\\\]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
         "group": {
@@ -511,7 +511,7 @@
         "directory": {
           "anyOf": [
             {
-              "pattern": "(?:^/\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "pattern": "(?:^/[^\\s\\\\]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
               "type": "string"
             },
             {

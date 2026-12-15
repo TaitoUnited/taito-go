@@ -34,6 +34,7 @@ func TestComposeRegistryAndGroupValidation(t *testing.T) {
 		base + "      registry: {server: 'https://r.example.com', username: deploy, passwordSecret: registry}\n":                                                       "compose.registry.server",
 		base + "      registry: {server: r.example.com, username: 'a:b', passwordSecret: registry}\n":                                                                  "compose.registry.username",
 		base + "      registry: {server: r.example.com, username: deploy, passwordSecret: missing}\n":                                                                  `compose.registry.passwordSecret refers to unknown secret "missing"`,
+		base + "      secrets: {directory: '/srv/s\\x'}\n":                                                                                                             "compose.secrets.directory",
 		base + "      secrets: {directory: /srv/s, group: '$(id)'}\n":                                                                                                  "compose.secrets.group",
 		"version: 1\nsecrets:\n  r: {file: {path: r}}\nenvironments:\n  dev:\n    compose:\n      registry: {server: r.example.com, username: u, passwordSecret: r}\n": "compose.registry needs compose.host",
 	} {

@@ -69,6 +69,19 @@ func TestContainerModeRunsToolsInTheImage(t *testing.T) {
 		t.Fatalf("scale with %s: %v\n%s", toolsImageVariable, out.err, out.runner.Text())
 	}
 
+	// An image from the variable that docker would read as an option, or
+	// as more than one word, is refused before docker runs.
+	for _, image := range []string{"--privileged", "local/tools:dev --privileged"} {
+		t.Setenv(toolsImageVariable, image)
+
+		out = invoke(t, config, "kubernetes", "scale", "--env", "local", "web", "3")
+
+		if out.err == nil || !strings.Contains(out.err.Error(), "is not an image reference") ||
+			len(out.runner.Calls) != 0 {
+			t.Errorf("image %q: %v\n%s", image, out.err, out.runner.Text())
+		}
+	}
+
 	// Without an image a tool cannot run, and a command without tools can.
 	t.Setenv(toolsImageVariable, "")
 

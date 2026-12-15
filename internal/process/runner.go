@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -163,17 +164,20 @@ func WriteFiles(files []File) ([]File, error) {
 			return written, err
 		}
 
-		if err := os.MkdirAll(filepath.Dir(file.Path), 0o700); err != nil {
-			return written, fmt.Errorf("prepare the directory of %s: %w", file.Path, err)
-		}
+		if file.Root != "" {
+			// Through the root, so that a directory that becomes a link
+			// after the check cannot lead the write outside it.
+			if err := file.writeInRoot(); err != nil {
+				return written, err
+			}
+		} else {
+			if err := os.MkdirAll(filepath.Dir(file.Path), 0o700); err != nil {
+				return written, fmt.Errorf("prepare the directory of %s: %w", file.Path, err)
+			}
 
-		// The directories may have been links that were not there before.
-		if err := file.check(); err != nil {
-			return written, err
-		}
-
-		if err := file.write(); err != nil {
-			return written, err
+			if err := file.write(); err != nil {
+				return written, err
+			}
 		}
 
 		// What is at the path now is the file of this run.
@@ -225,6 +229,80 @@ func (file File) write() error {
 		_ = os.Remove(file.Path)
 
 		return fmt.Errorf("write %s: %w", file.Path, err)
+	}
+
+	return nil
+}
+
+// writeInRoot writes the file of a Root, with its directories, through an
+// os.Root: every step resolves its path inside the root, so no symbolic
+// link leads outside it, whenever the link appears. An Exclusive file is
+// created, and another replaces what is at its path in one step.
+func (file File) writeInRoot() (err error) {
+	outside := fmt.Errorf(
+		"%s is outside %s once symbolic links are followed",
+		file.Path,
+		file.Root,
+	)
+	name, relErr := filepath.Rel(file.Root, file.Path)
+
+	if relErr != nil || !filepath.IsLocal(name) {
+		return outside
+	}
+
+	root, err := os.OpenRoot(file.Root)
+
+	if err != nil {
+		return fmt.Errorf("open %s: %w", file.Root, err)
+	}
+
+	defer func() { _ = root.Close() }()
+
+	// os.Root reports a path that leaves it without a sentinel error.
+	report := func(action string, err error) error {
+		if strings.Contains(err.Error(), "path escapes from parent") {
+			return outside
+		}
+
+		return fmt.Errorf("%s %s: %w", action, file.Path, err)
+	}
+
+	if directory := filepath.Dir(name); directory != "." {
+		if err := root.MkdirAll(directory, 0o700); err != nil {
+			return report("prepare the directory of", err)
+		}
+	}
+
+	target := name
+
+	if !file.Exclusive {
+		target = name + ".tmp-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+
+	out, err := root.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+
+	if err != nil {
+		if file.Exclusive && errors.Is(err, os.ErrExist) {
+			return file.exists()
+		}
+
+		return report("write", err)
+	}
+
+	_, err = out.Write(file.Data)
+
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+
+	if err == nil && target != name {
+		err = root.Rename(target, name)
+	}
+
+	if err != nil {
+		_ = root.Remove(target)
+
+		return report("write", err)
 	}
 
 	return nil

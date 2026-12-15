@@ -107,3 +107,22 @@ func TestRemoveFilesKeepsAReplacedFile(t *testing.T) {
 		t.Error("an exclusive file replaced a file")
 	}
 }
+
+// A file of a root that is not Exclusive replaces what is at its path, and
+// leaves no temporary file beside it.
+func TestWriteFilesReplacesInARoot(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, ".taito", "rendered", "values.json")
+
+	for _, data := range []string{"one", "two"} {
+		written, err := WriteFiles([]File{{Path: path, Data: []byte(data), Root: root}})
+
+		if got, _ := os.ReadFile(path); err != nil || len(written) != 1 || string(got) != data {
+			t.Fatalf("write %q: %v, %q", data, err, got)
+		}
+	}
+
+	if entries, _ := os.ReadDir(filepath.Dir(path)); len(entries) != 1 {
+		t.Errorf("the directory has %d entries, want the file only", len(entries))
+	}
+}

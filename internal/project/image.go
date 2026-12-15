@@ -74,6 +74,10 @@ func (image Image) validate(alias string) error {
 	return nil
 }
 
+// ValidImageReference tells whether image can be passed to docker as an
+// image: one word that is not an option.
+func ValidImageReference(image string) bool { return validImageReference(image) }
+
 func validImageReference(image string) bool {
 	return image != "" && !strings.HasPrefix(image, "-") &&
 		!strings.ContainsAny(image, " \t\r\n\x00")

@@ -528,6 +528,16 @@ func (app *App) chooseToolsImage() (toolsImageChoice, error) {
 		)
 	}
 
+	// taito.yaml is validated when it is read; the variable and the user
+	// settings are checked here, before docker gets the image.
+	if !project.ValidImageReference(choice.Image) {
+		return choice, fmt.Errorf(
+			"%s %q is not an image reference: it cannot start with - or contain whitespace",
+			choice.Source,
+			choice.Image,
+		)
+	}
+
 	if !strings.Contains(choice.Image, variantPlaceholder) {
 		return choice, nil
 	}

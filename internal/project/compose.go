@@ -21,8 +21,10 @@ var composeProjectName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 // compose.ParseHost checks it fully.
 var composeHostPattern = regexp.MustCompile(`^ssh://\S+$`)
 
-// hostPathPattern is an absolute path on a server, without whitespace.
-var hostPathPattern = regexp.MustCompile(`^/\S*$`)
+// hostPathPattern is an absolute path on a server, without whitespace and
+// without a backslash, which the login shells of servers do not read alike
+// inside quotes.
+var hostPathPattern = regexp.MustCompile(`^/[^\s\\]*$`)
 
 // Compose is the Docker Compose project of the compose commands.
 type Compose struct {
@@ -158,7 +160,7 @@ func (config *Compose) validate() error {
 			path.Clean(secrets.Directory) != secrets.Directory ||
 			secrets.Directory == "/" {
 			problem := fmt.Errorf(
-				"compose.secrets.directory %q must be an absolute path on the server, without whitespace, such as /srv/app/secrets",
+				"compose.secrets.directory %q must be an absolute path on the server, without whitespace or \\, such as /srv/app/secrets",
 				secrets.Directory,
 			)
 			problems = append(problems, entry(problem, "compose", "secrets", "directory"))

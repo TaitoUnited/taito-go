@@ -594,6 +594,46 @@ tasks:
 			t.Fatalf("RELEASE_TAG in the pod: %q", got)
 		}
 
+		// Helm of the image reads the chart of the project and the
+		// release in the cluster.
+		for name, content := range chartFiles {
+			p.write(name, content)
+		}
+
+		if out := p.ok(
+			"", "helm", "upgrade", "--env", "local", "--dry-run", "app",
+		); !strings.Contains(out, "kind: Deployment") {
+			t.Fatalf("dry run in the tools image:\n%s", out)
+		}
+
+		if out := p.ok("", "helm", "history", "--env", "local", "app"); !strings.Contains(
+			out, "deployed",
+		) {
+			t.Fatalf("history in the tools image:\n%s", out)
+		}
+
+		// On a terminal the tool container gets one too: a shell in the
+		// pod and psql at its prompt answer what is typed.
+		shown := p.terminal(t, [][2]string{
+			{"", "echo shell-$((6 * 7))"},
+			{"shell-42", "exit"},
+		}, "kubernetes", "shell", "--env", "local", "web")
+
+		if !strings.Contains(shown, "shell-42") {
+			t.Fatalf("shell on a terminal:\n%s", shown)
+		}
+
+		shown = p.terminal(t, [][2]string{
+			// The pager would take what is typed next.
+			{"", `\pset pager off`},
+			{"Pager usage is off", "SELECT 'tty=' || 6 * 7;"},
+			{"tty=42", `\q`},
+		}, "database", "connect", "--env", "local", "app")
+
+		if !strings.Contains(shown, "tty=42") {
+			t.Fatalf("psql on a terminal:\n%s", shown)
+		}
+
 		port := freePort(t)
 		forwarding := p.start("kubernetes", "forward", "--env", "local", "web", port+":8080")
 		forwarding.waitFor("Forwarding from 127.0.0.1:" + port)

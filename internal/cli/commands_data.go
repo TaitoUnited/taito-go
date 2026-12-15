@@ -399,6 +399,13 @@ func (app *App) throughProxy(
 		return run(ctx)
 	}
 
+	// The proxy that an enclosing call of this run started serves this
+	// one too, as in environment apply, which checks, creates and fills a
+	// database through one proxy.
+	if own, _ := ctx.Value(ownProxy{}).(string); own == address {
+		return run(ctx)
+	}
+
 	// An open port is taken as the proxy of the database, as that of
 	// 'database proxy' in another terminal is. Taito cannot tell where it
 	// leads, so it says that it did not start it: a proxy of another
@@ -448,9 +455,13 @@ func (app *App) throughProxy(
 			return err
 		}
 
-		return run(ctx)
+		return run(context.WithValue(ctx, ownProxy{}, address))
 	})
 }
+
+// ownProxy is the key of the address of the proxy that throughProxy
+// started, in the context of what runs through it.
+type ownProxy struct{}
 
 // onThisComputer reports whether host is this computer, where the proxy
 // of a database listens.

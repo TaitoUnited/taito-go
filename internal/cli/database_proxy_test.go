@@ -106,6 +106,70 @@ databases:
 		t.Errorf("stderr: %q", out.stderr)
 	}
 
+	// A step inside the proxy of its own run uses it without a note: the
+	// open port is no proxy of another environment.
+	t.Run("nested", func(t *testing.T) {
+		previous := listening
+		listening = func(string) bool {
+			_, err := os.Stat(started)
+			return err == nil
+		}
+
+		defer func() {
+			listening = previous
+
+			_ = os.Remove(started)
+		}()
+
+		directory := t.TempDir()
+
+		if err := os.WriteFile(
+			filepath.Join(directory, "taito.yaml"),
+			[]byte(config),
+			0o600,
+		); err != nil {
+			t.Fatal(err)
+		}
+
+		var stderr bytes.Buffer
+
+		runner := &processtest.Runner{}
+		runner.On("kubectl", "--context", "ctx", "--namespace", "ns", "get", "pods").
+			Returns(`{"items": [{"metadata": {"name": "postgres-0"}, "spec": {"containers": [{"name": "db"}]}, "status": {"phase": "Running"}}]}`)
+
+		app := &App{Stdout: &stderr, Stderr: &stderr, Runner: runner, Dir: directory}
+		file, err := app.load()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		effective, err := file.Resolve("local")
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		inner := false
+		err = app.throughProxy(
+			context.Background(),
+			effective,
+			"app",
+			func(ctx context.Context) error {
+				return app.throughProxy(ctx, effective, "app", func(context.Context) error {
+					inner = true
+
+					return nil
+				})
+			},
+		)
+
+		if err != nil || !inner || strings.Contains(stderr.String(), "open already") ||
+			strings.Count(stderr.String(), "Starting the proxy") != 1 {
+			t.Errorf("nested: %v, %q", err, stderr.String())
+		}
+	})
+
 	// No proxy starts when the port is open, under 'taito database proxy',
 	// for a host that is not this computer, or for a plan.
 	t.Run("skipped", func(t *testing.T) {

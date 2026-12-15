@@ -150,12 +150,12 @@ Done. A command that is not a command of the Go version is an unknown command ev
 
 Left from this phase:
 
-- **The migrator still writes a `legacy` section in a draft that never leaves it** (`bashSettings` in `internal/project/migrate_bash_settings.go`, loaded with the unexported `LoadOptions.draft`): the first pass of `convertWithPatterns` compares the variables of that draft with what `taito-config.sh` exports to decide which environment patterns are safe. It works and is tested, but the draft pass could compare the evaluated settings directly, which would remove the section from the model.
+- **The migrator still writes a `legacy` section in a draft that never leaves it** (`bashSettings` in `internal/project/migrate_bash_settings.go`, loaded with the unexported `LoadOptions.draft`): the first pass of `convertWithPatterns` compares the variables of that draft with what `taito-config.sh` exports to decide which environment patterns are safe. It works and is tested, but the draft pass could compare the evaluated settings directly, which would remove the section from the model. Do it after the test in a real project: it reworks the pass that decides the environment patterns, and nothing a user sees changes.
 - **A setting that nothing reads any more:** `steps[].order` and `hooks[].order` of a plugin manifest were read only by the Bash runtime, and `extension migrate` still writes them. Remove them, or give them a meaning, with the decision on `extension migrate` below. (`links[].label` and `links[].envSuffix: optional` are removed: `config migrate` drops them, and a `taito.yaml` that sets them fails validation.)
 - **`extension migrate` drafts do not run as they are:** the handler scripts read `taito_*` variables and call the Bash library (`taito::call_next`, `taito::execute_on_host`), which no longer exist. The report says so. Decide whether the command is worth keeping.
 - **Names that still say "legacy"** in the migration code (`MigrateLegacy`, `LegacyVariable`, `LegacySetting`, `legacyAssignment`, …) and "runtime" in the version variables (`runtimeVersion`, `runtimeRevision`, `TAITO_RUNTIME_VERSION` of `release/build-binaries` and `docker/tools/build`). Rename them in the review of section 7.
 - **`migrate_readers.txt`**, the list of settings that the Bash plugins read, is frozen: its generator scanned `legacy/`, which is gone.
-- **The CHANGELOG section of the first preview** no longer mentions the runtime, but it was written before Phases A to F; reread it against the code before the tag (decision 6).
+- **The CHANGELOG section of the first preview** was reread against the code on 2026-12-15 (commands, flags and the settings it names); reread it once more at the tag (decision 6).
 - **A second code review** of what is left (section 7), now that a third of the code is gone.
 
 #### Phase G: docs

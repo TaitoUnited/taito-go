@@ -67,7 +67,7 @@ integration suite in `test/integration` covers that, without any cloud:
 make test-integration   # go test -tags integration -count=1 ./test/integration/...
 ```
 
-It needs only Docker and an `ssh` client, and takes under a minute. The k3s
+It needs only Docker and an `ssh` client, and takes about two minutes. The k3s
 container and the Compose server run privileged. The suite builds the `taito-go` binary and runs it as a user would,
 in a temporary project:
 
@@ -99,9 +99,15 @@ in a temporary project:
   on the loopback address of its `kubectl` container, so the container gets
   a name and the client of the test joins its network.
 
-The images are constants in `test/integration/tools_test.go`. Set
-`TAITO_TOOLS_IMAGE` to run the tools from a `taito-tools` image instead; see
+The tools run from the `taito-tools:base` image when the computer has it, so
+that the suite checks the tools that a release ships: build it with
+`make tools-image`, or name another image in `TAITO_TOOLS_IMAGE`; see
 [Release process](/contributing/release-process/#the-taito-tools-image).
+Without the image the tools run from pinned images of their own, the
+constants in `test/integration/tools_test.go`, and the tests of container
+mode are skipped. The Helm 3 cases always use their own image. CI sets
+`TAITO_INTEGRATION_REQUIRE_TOOLS_IMAGE=true`, which makes a missing image a
+failure.
 
 The suite covers the `taito-go database` commands, the Terraform and Helm steps
 of the `taito-go environment` workflows, the `compose` steps of `taito-go deploy`

@@ -77,7 +77,11 @@ jobs:
       - name: Build the taito-tools image
         run: make tools-image
 
+      # The tools of the suite run from the image built above; without it
+      # the container mode tests would be skipped.
       - name: Integration suite
+        env:
+          TAITO_INTEGRATION_REQUIRE_TOOLS_IMAGE: "true"
         run: make test-integration
 
   # Installs taito-go with the GitHub Action of this checkout (action.yml), as

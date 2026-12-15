@@ -340,11 +340,7 @@ func TestDatabaseThroughSSHTunnel(t *testing.T) {
 func TestDatabaseThroughSSHTunnelInContainerMode(t *testing.T) {
 	t.Parallel()
 
-	image := toolsImage()
-
-	if exec.Command("docker", "image", "inspect", image).Run() != nil {
-		t.Skipf("no %s image; build it with make tools-image", image)
-	}
+	image := needToolsImage(t)
 
 	p, port := sshTunnelProject(t, func(port string) string {
 		return strings.Replace(

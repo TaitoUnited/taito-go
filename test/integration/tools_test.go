@@ -250,13 +250,15 @@ func (p *project) setenv(name, value string) {
 // environment variables passed on. The program gets the arguments of taito
 // unchanged.
 //
-// With TAITO_TOOLS_IMAGE set, the tools run from that image instead of
-// their own images, which checks a taito-tools image (docker/tools/build).
-// The Helm 3 cases keep their image: taito-tools has one Helm.
+// The tools run from the taito-tools image when this computer has it
+// (make tools-image), or from the one that TAITO_TOOLS_IMAGE names, which
+// checks the image that a release ships. Without it they run from their
+// own pinned images. The Helm 3 cases keep their image: taito-tools has
+// one Helm.
 func (p *project) tool(name, image, network string, variables ...string) {
 	p.t.Helper()
 
-	if tools := os.Getenv("TAITO_TOOLS_IMAGE"); tools != "" && image != helm3Image {
+	if tools := presentToolsImage(); tools != "" && image != helm3Image {
 		image = tools
 	}
 
@@ -563,7 +565,11 @@ func freePort(t *testing.T) string {
 func (p *project) containerMode(image string) (hostNetwork bool, reason string) {
 	p.t.Helper()
 
-	if exec.Command("docker", "image", "inspect", image).Run() != nil {
+	if !hasImage(image) {
+		if os.Getenv(requireToolsImage) == "true" {
+			p.t.Fatalf("no %s image, and %s is set", image, requireToolsImage)
+		}
+
 		return false, "no " + image + " image; build it with make tools-image"
 	}
 
@@ -591,4 +597,42 @@ func toolsImage() string {
 	}
 
 	return "taito-tools:base"
+}
+
+// requireToolsImage names the variable that makes a missing taito-tools
+// image a failure instead of a skipped test, as in CI, which builds it.
+const requireToolsImage = "TAITO_INTEGRATION_REQUIRE_TOOLS_IMAGE"
+
+func hasImage(image string) bool {
+	return exec.Command("docker", "image", "inspect", image).Run() == nil
+}
+
+// presentToolsImage is the taito-tools image when this computer has it,
+// and empty otherwise.
+var presentToolsImage = sync.OnceValue(func() string {
+	if image := toolsImage(); hasImage(image) {
+		return image
+	}
+
+	return ""
+})
+
+// needToolsImage skips a test of container mode without the taito-tools
+// image, or fails it when the image is required.
+func needToolsImage(t *testing.T) string {
+	t.Helper()
+
+	image := toolsImage()
+
+	if hasImage(image) {
+		return image
+	}
+
+	if os.Getenv(requireToolsImage) == "true" {
+		t.Fatalf("no %s image, and %s is set", image, requireToolsImage)
+	}
+
+	t.Skipf("no %s image; build it with make tools-image", image)
+
+	return ""
 }

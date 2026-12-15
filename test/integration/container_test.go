@@ -4,7 +4,6 @@ package integration
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -18,11 +17,7 @@ import (
 func TestContainerMode(t *testing.T) {
 	t.Parallel()
 
-	image := toolsImage()
-
-	if exec.Command("docker", "image", "inspect", image).Run() != nil {
-		t.Skipf("no %s image; build it with make tools-image", image)
-	}
+	image := needToolsImage(t)
 
 	// The database is also published at a port of this computer, as a
 	// database of Docker Compose is.

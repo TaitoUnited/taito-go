@@ -417,6 +417,99 @@ tasks:
 		}
 	})
 
+	t.Run("status of every namespace", func(t *testing.T) {
+		out := p.ok("", "kubernetes", "status", "--env", "local", "--all-namespaces")
+
+		// The pods are listed with their namespace.
+		if !strings.Contains(out, "NAMESPACE") || !strings.Contains(out, "demo-") {
+			t.Fatalf("status --all-namespaces: %s", out)
+		}
+	})
+
+	// A project without kubernetes.selector sees its whole namespace, and
+	// the nodes with --all. Its pods are a failing one next to a healthy
+	// one, and one with two containers.
+	t.Run("without a selector", func(t *testing.T) {
+		const namespace = "others"
+
+		other := newProject(t, `version: 1
+name: others
+kubernetes:
+  context: default
+  namespace: `+namespace+`
+  targets:
+    job:
+      selector: app=job
+    pair:
+      selector: app=pair
+      container: main
+`)
+		other.write("kubeconfig", access)
+		other.setenv("KUBECONFIG", filepath.Join(other.root, "kubeconfig"))
+		other.tool("kubectl", kubectlImage, network, "KUBECONFIG")
+
+		inCluster("create", "namespace", namespace)
+		inCluster(
+			"run", "job-a-healthy", "--namespace", namespace, "--image", "busybox:1.37",
+			"--labels", "app=job", "--", "sh", "-c", "echo healthy-line; exec sleep 3600",
+		)
+		inCluster(
+			"run", "job-z-failing", "--namespace", namespace, "--image", "busybox:1.37",
+			"--labels", "app=job", "--", "sh", "-c", "echo failing-line; exit 1",
+		)
+		inCluster(
+			"run", "pair", "--namespace", namespace, "--image", "busybox:1.37",
+			"--labels", "app=pair", "--overrides", `{"spec": {"containers": [
+				{"name": "main", "image": "busybox:1.37",
+				 "command": ["sh", "-c", "echo main-line; exec sleep 3600"]},
+				{"name": "sidecar", "image": "busybox:1.37",
+				 "command": ["sh", "-c", "echo sidecar-line; exec sleep 3600"]}]}}`,
+		)
+		inCluster(
+			"wait", "--namespace", namespace, "--for=condition=Ready", "--timeout=120s",
+			"pod/job-a-healthy", "pod/pair",
+		)
+		inCluster(
+			"wait", "--namespace", namespace, "--timeout=120s", "pod/job-z-failing",
+			"--for=jsonpath={.status.containerStatuses[0].state.waiting.reason}=CrashLoopBackOff",
+		)
+
+		out := other.ok("", "kubernetes", "status", "--env", "local", "--all")
+
+		for _, want := range []string{"Node details\n", "job-a-healthy", "job-z-failing", "pair"} {
+			if !strings.Contains(out, want) {
+				t.Fatalf("status --all without a selector has no %q: %s", want, out)
+			}
+		}
+
+		// Every namespace needs a selector to search with.
+		if out := other.taito(
+			"", "kubernetes", "status", "--env", "local", "--all-namespaces",
+		); out.code == 0 || !strings.Contains(out.stderr, "kubernetes.selector") {
+			t.Fatalf("status --all-namespaces without a selector: %d\n%s", out.code, out.stderr)
+		}
+
+		// Without an index, logs shows the pod that is not running.
+		logs := other.start("kubernetes", "logs", "--env", "local", "job")
+		logs.waitFor("failing-line\n")
+
+		if out := logs.interrupt(); !strings.Contains(out.stdout, "job-z-failing") ||
+			strings.Contains(out.stdout, "\nhealthy-line\n") {
+			t.Fatalf("logs of the failing pod:\nstdout: %s\nstderr: %s", out.stdout, out.stderr)
+		}
+
+		logs = other.start("kubernetes", "logs", "--env", "local", "pair", "0", "sidecar")
+		logs.waitFor("sidecar-line\n")
+
+		if out := logs.interrupt(); out.code != 130 ||
+			strings.Contains(out.stdout, "\nmain-line\n") {
+			t.Fatalf(
+				"logs of another container: exit status %d\nstdout: %s\nstderr: %s",
+				out.code, out.stdout, out.stderr,
+			)
+		}
+	})
+
 	t.Run("shell", func(t *testing.T) {
 		out := p.ok("echo shell-in-$RELEASE_TAG\n", "kubernetes", "shell", "--env", "local", "web")
 
@@ -702,11 +795,7 @@ tasks:
 			t.Skip("a bridge network on Linux does not reach ports published at 127.0.0.1")
 		}
 
-		image := toolsImage()
-
-		if exec.Command("docker", "image", "inspect", image).Run() != nil {
-			t.Skipf("no %s image; build it with make tools-image", image)
-		}
+		image := needToolsImage(t)
 
 		p := newProject(t, strings.Replace(config, "__NAMESPACE__", kubernetesNamespace, 1))
 		p.containerMode(image)

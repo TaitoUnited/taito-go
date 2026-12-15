@@ -1,6 +1,6 @@
 # Release notes
 
-The notable changes of each release of Taito CLI, the Go version. `taito-go version --notes` prints this file. The release notes of Taito CLI (Bash) are in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli).
+The notable changes of each release of Taito Go. `taito-go version --notes` prints this file. The release notes of Taito CLI (Bash) are in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli).
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 

@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to the Go version of Taito CLI: 17 of 17 items are open.
+What is left of the migration to Taito Go: 17 of 17 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Guide: https://taitounited.github.io/taito-go/legacy/migrate/

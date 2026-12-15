@@ -1,12 +1,12 @@
 ---
 title: Architecture
-description: Learn how Taito CLI routes and runs a command, and which package holds what.
+description: Learn how Taito Go routes and runs a command, and which package holds what.
 ---
 
 Read this page before you change how a command is routed, planned or run. It
 tells you which package to open.
 
-Taito CLI is one Go binary, built from `cmd/taito`. Its commands are the
+Taito Go is one Go binary, built from `cmd/taito`. Its commands are the
 structured commands of the [CLI reference](/reference/cli/), such as
 `taito-go database connect` or `taito-go environment apply`. They read
 `taito.yaml`, plan external tool calls and run them, on the host or in the

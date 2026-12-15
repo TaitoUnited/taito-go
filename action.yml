@@ -1,4 +1,4 @@
-# Installs Taito CLI on a GitHub Actions runner as taito-go and, with args,
+# Installs Taito Go on a GitHub Actions runner as taito-go and, with args,
 # runs one taito-go command. It pulls no image: the tools run from the runner (host
 # mode), which on GitHub's and Blacksmith's Ubuntu runners already has
 # gcloud, aws, az, kubectl, helm, terraform and Docker.
@@ -9,8 +9,8 @@
 # The work is done by action/install and action/run, which
 # test/github-action and test/go-preview also run outside GitHub Actions.
 # See docs/src/content/docs/guides/ci-cd/github-actions.mdx.
-name: "Taito CLI"
-description: "Install Taito CLI as taito-go and run taito-go commands on GitHub Actions"
+name: "Taito Go"
+description: "Install Taito Go as taito-go and run taito-go commands on GitHub Actions"
 branding:
   icon: "terminal"
   color: "blue"
@@ -18,7 +18,7 @@ branding:
 inputs:
   version:
     description: >-
-      The Taito CLI release to install, such as 1.0.0 or v1.0.0, or latest.
+      The Taito Go release to install, such as 1.0.0 or v1.0.0, or latest.
       By default, the release of the tag that the action is used at
       (uses: TaitoUnited/taito-go@v1.0.0 installs 1.0.0); at any other ref,
       such as a commit SHA, a branch or a major tag such as v1, the latest
@@ -75,7 +75,7 @@ inputs:
 
 outputs:
   version:
-    description: "The installed Taito CLI version."
+    description: "The installed Taito Go version."
     value: ${{ steps.install.outputs.version }}
   bin:
     description: "The directory of taito-go, which the action adds to PATH. It holds no taito, which stays Taito CLI (Bash)."

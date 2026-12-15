@@ -5,7 +5,7 @@ description: Install the taito-go command on macOS or Linux, set up shell comple
 
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Install Taito CLI before you run your first project. It is a single binary for
+Install Taito Go before you run your first project. It is a single binary for
 macOS and Linux, and you install it from a preview archive or build it from a
 source checkout.
 
@@ -15,11 +15,10 @@ only Docker and `taito-go`. A build from a source checkout runs the tools of
 your computer until you name an image; see the Source checkout tab below.
 
 <Aside type="note" title="The command is taito-go">
-  This version of Taito CLI is installed as `taito-go`, so that you can use it
-  next to Taito CLI (Bash), which stays `taito` (usually in `~/.taito-cli/bin`).
-  Each project uses one of them, and you can switch between projects freely. See
-  [Use both versions side by
-  side](/legacy/migrate/#use-both-versions-side-by-side).
+  Taito Go is installed as `taito-go`, so that you can use it next to Taito CLI
+  (Bash), which stays `taito` (usually in `~/.taito-cli/bin`). Each project uses
+  one of them, and you can switch between projects freely. See [Use both
+  versions side by side](/legacy/migrate/#use-both-versions-side-by-side).
 </Aside>
 
 If you work on no projects of the Bash version, you can add
@@ -204,7 +203,7 @@ The image is public at `ghcr.io/taitounited/taito-tools`, and Docker pulls the
 variant that the project needs the first time a command runs a tool. No
 sign-in is needed.
 
-In CI/CD, the Taito CLI action installs the release on GitHub Actions and
+In CI/CD, the Taito Go action installs the release on GitHub Actions and
 Blacksmith runners, and other CI services run the job in the `taito-tools`
 image. See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci).
 

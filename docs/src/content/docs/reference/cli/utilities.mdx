@@ -1,6 +1,6 @@
 ---
 title: "taito-go random, readme and version"
-description: "Generate random values, and print the project README and the version of Taito CLI."
+description: "Generate random values, and print the project README and the version of Taito Go."
 sidebar:
   order: 23
 ---
@@ -15,7 +15,7 @@ sidebar:
 | [`taito-go random words`](#taito-go-random-words) | Print a random passphrase. | JSON |
 | [`taito-go random uuid`](#taito-go-random-uuid) | Print a random UUID. | JSON |
 | [`taito-go readme`](#taito-go-readme) | Print the project README. | - |
-| [`taito-go version`](#taito-go-version) | Print the version of Taito CLI. | JSON |
+| [`taito-go version`](#taito-go-version) | Print the version of Taito Go. | JSON |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -109,13 +109,13 @@ taito-go readme | less
 
 ## taito-go version
 
-Print the version of Taito CLI.
+Print the version of Taito Go.
 
 ```sh
 taito-go version
 ```
 
-Version prints the release version of Taito CLI: in a terminal with the name of Taito CLI in large letters, and elsewhere as the version alone. `--notes` prints the release notes instead. With `--output` json it prints an object with `version` and, when known, the `revision` that the binary was built from.
+Version prints the release version of Taito Go: in a terminal with the name of Taito Go in large letters, and elsewhere as the version alone. `--notes` prints the release notes instead. With `--output` json it prints an object with `version` and, when known, the `revision` that the binary was built from.
 
 Supports `--output json`.
 

@@ -21,12 +21,12 @@ func configReference() (map[string]string, error) {
 
 	index.frontMatterLabel(
 		"taito.yaml",
-		"Every section and setting of taito.yaml, the project configuration of Taito CLI, with a complete example.",
+		"Every section and setting of taito.yaml, the project configuration of Taito Go, with a complete example.",
 		"Overview",
 		0,
 	)
 	index.paragraph(
-		"`taito.yaml` configures a project for Taito CLI: its environments, databases, secrets, images, deployments, " +
+		"`taito.yaml` configures a project for Taito Go: its environments, databases, secrets, images, deployments, " +
 			"tasks and links, and the plugins that extend Taito. Taito reads the nearest `taito.yaml` from the working directory up, " +
 			"so commands work from any subdirectory of the project.",
 	)
@@ -507,7 +507,7 @@ func manifestPage() string {
 
 	p.frontMatter(
 		"taito-plugin.yaml",
-		"Every field of taito-plugin.yaml, the manifest that declares the tasks, commands, steps, hooks and settings of a Taito CLI plugin.",
+		"Every field of taito-plugin.yaml, the manifest that declares the tasks, commands, steps, hooks and settings of a Taito Go plugin.",
 		100,
 	)
 	p.paragraph(

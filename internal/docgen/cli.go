@@ -228,7 +228,7 @@ var cliPages = []cliPage{
 		file:        "utilities",
 		title:       rootName + " random, readme and version",
 		commands:    []string{"random", "readme", "version"},
-		description: "Generate random values, and print the project README and the version of Taito CLI.",
+		description: "Generate random values, and print the project README and the version of Taito Go.",
 		intro:       "`" + rootName + " random` and `" + rootName + " version` work anywhere; `" + rootName + " readme` needs a project.",
 		related: []link{
 			{"Command-line basics", "start/command-line-basics/"},
@@ -264,7 +264,7 @@ var cliPages = []cliPage{
 	},
 }
 
-// rootName is the command that runs Taito CLI.
+// rootName is the command that runs Taito Go.
 const rootName = cliname.Command
 
 // commandPath is the path of cmd as users type it, with rootName as the
@@ -344,7 +344,7 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 		0,
 	)
 	index.paragraph(
-		"These pages describe every command of `taito`, the Taito CLI command. Each command has its synopsis, " +
+		"These pages describe every command of `taito`, the Taito Go command. Each command has its synopsis, " +
 			"what it does and changes, its arguments and options, and examples. Run `" + rootName + " COMMAND --help` for the same help in the terminal.",
 	)
 	index.heading("Reading the synopsis")

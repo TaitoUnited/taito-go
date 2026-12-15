@@ -1,6 +1,6 @@
-# Taito CLI, Go version
+# Taito Go
 
-The Go rewrite of Taito CLI, imported from the `taito-go` branch of TaitoUnited/taito-cli at commit `190047b4`. The Bash version, Taito CLI (Bash), stays in the taito-cli repository and is out of scope here.
+Taito Go is the Go rewrite of Taito CLI, imported from the `taito-go` branch of TaitoUnited/taito-cli at commit `190047b4`. The Bash version, Taito CLI (Bash), stays in the taito-cli repository and is out of scope here.
 
 Read first: [README.md](README.md), the work files in `work/` (see "Work files" below) and the contributor pages in `docs/src/content/docs/contributing/` (development-setup, architecture, testing, writing-documentation, release-process).
 
@@ -24,7 +24,7 @@ Read first: [README.md](README.md), the work files in `work/` (see "Work files" 
 - **Commits:** conventional commit messages, no attribution lines.
 - **Testing:** Go unit tests, mocked tools, and the integration suite (`make test-integration`), which runs real tools against backends in local Docker containers. Never run commands that could reach real clouds, remote clusters or shared databases; pulling public test images is fine. The one exception, approved by the owner on 2026-12-14: the Google Cloud project `taito-teemu-sandbox`, a sandbox for end-to-end tests. Reach it only through the gcloud directory `~/.config/gcloud-taito-go` (`CLOUDSDK_CONFIG`, and `GOOGLE_APPLICATION_CREDENTIALS` for Terraform), check the project and account before changing anything, label what you create with `taito-e2e`, and remove what a test run leaves behind.
 - **Go style:** code must pass `make lint`, including the `wsl_v5` spacing rule and the golines wrapping at 100 columns (a tab counts as 4). Run `make fmt` before committing; it applies both. Where a mechanical wrap reads badly, restructure by hand, for example by moving a long composite literal out of an `if` into a variable.
-- **Docs:** the docs describe the Go version as it will be released: write decided behaviour as if it were done, and list what is not true yet under "Docs ahead of the code" in `work/backlog.md`. Providers not verified against the real service carry an Experimental badge. Call the original version "Taito CLI (Bash)" or "the Bash version", never "Taito CLI 1.x". Links meant for its users deliberately point to taito-cli and taitounited.github.io/taito-cli; leave them.
+- **Docs:** the docs describe the Go version as it will be released: write decided behaviour as if it were done, and list what is not true yet under "Docs ahead of the code" in `work/backlog.md`. Providers not verified against the real service carry an Experimental badge. Call this product "Taito Go" ("the Go version" where it is compared with the original), never "Taito CLI". Call the original version "Taito CLI (Bash)" or "the Bash version", never "Taito CLI 1.x". Links meant for its users deliberately point to taito-cli and taitounited.github.io/taito-cli; leave them.
 - **Work files:** keep `work/` current, as "Work files" below says.
 - **Owner decisions:** ask before publishing anything. Pushing a `v*` tag publishes: it creates a draft release and pushes the tools image. `release/check-tag` allows only preview versions (`v1.0.0-preview.N`) until the owner decides that 1.0.0 is ready; do not change it without asking. The docs site deploys on every push to `main` that changes the docs and stays hidden from search engines until the owner sets the repository variable `DOCS_INDEXING` to `on`; ask before opening it to search engines.
 

@@ -1,11 +1,11 @@
 ---
 title: GitHub Actions
-description: Install taito-go in GitHub Actions with the Taito CLI action, run the tools of the runner, and deploy with taito-go commands.
+description: Install taito-go in GitHub Actions with the Taito Go action, run the tools of the runner, and deploy with taito-go commands.
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
-Run `taito-go` in GitHub Actions, or on Blacksmith runners, with the Taito CLI
+Run `taito-go` in GitHub Actions, or on Blacksmith runners, with the Taito Go
 action. It installs the `taito-go` release on the runner in a few seconds and
 pulls no image: the tools come from the runner, which already has `gcloud`,
 `aws`, `az`, `kubectl`, `helm`, `terraform` and Docker.
@@ -97,9 +97,9 @@ repository. Each step prints the output of the tools that Taito runs. A failed
 command fails its step, and GitHub skips the rest of the job. Add `--verbose`
 to a command to print each tool command before it runs.
 
-## Choose the Taito CLI version
+## Choose the Taito Go version
 
-`uses: TaitoUnited/taito-go@v1.0.0` installs Taito CLI 1.0.0: at a release
+`uses: TaitoUnited/taito-go@v1.0.0` installs Taito Go 1.0.0: at a release
 tag, the action installs the release of that tag. Set `version` to install
 another one:
 
@@ -124,7 +124,7 @@ Pin the action to a release tag or to a full commit SHA, so that a change to
 the action cannot change your pipeline without notice. GitHub recommends a
 full commit SHA (`@` and 40 hexadecimal characters) for third-party actions,
 because a tag can be moved. At a commit SHA, also set `version`, so that the
-Taito CLI version stays pinned too:
+Taito Go version stays pinned too:
 
 ```yaml
 # Replace FULL_COMMIT_SHA with the commit of the v1.0.0 tag
@@ -219,7 +219,7 @@ Use it as the job container when the tools of the runner do not do:
 
 Pick the variant of your provider: `gcp`, `aws`, `azure`, or `all`, and
 `base` for Kubernetes and Docker Compose without a cloud CLI. Use the tag of
-your Taito CLI version, such as `gcp-1.0.0`. `taito-go` in the image runs in
+your Taito Go version, such as `gcp-1.0.0`. `taito-go` in the image runs in
 host mode, with the tools of the image, so the job needs no action:
 
 ```yaml title=".github/workflows/deploy.yaml" {4,6}
@@ -381,7 +381,7 @@ name or by a pattern such as `pr-*`; see
   job again; if it fails again, report it.
 - **`… has no published release that is not a pre-release`** Set `version` to
   the pre-release that you want.
-- **`Taito CLI has no Windows release`** Run the job on `ubuntu-latest` or
+- **`Taito Go has no Windows release`** Run the job on `ubuntu-latest` or
   another Linux or macOS runner.
 - **`args: … is not supported; use a run step`** `args` has shell syntax, such
   as `$(…)` or `>`. Move the command to a `run` step.

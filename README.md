@@ -1,16 +1,16 @@
-# Taito CLI
+# Taito Go
 
 > Taito is a Finnish word meaning "ability" or "skill".
 
-Taito CLI gives every project the same set of commands for local development, environments, databases, secrets and deployments, whatever the technology or infrastructure underneath. Developers and CI/CD pipelines run the same familiar commands from project to project.
+Taito Go gives every project the same set of commands for local development, environments, databases, secrets and deployments, whatever the technology or infrastructure underneath. Developers and CI/CD pipelines run the same familiar commands from project to project.
 
-This repository is the **Go version** of Taito CLI: one binary, `taito-go`, configured by a validated `taito.yaml` file. It is named `taito-go` so that it can be installed next to Taito CLI (Bash), which stays `taito`. It runs its commands with the tools installed on your computer, or with those of the `taito-tools` image. It does not run the Bash version projects (`taito-config.sh`): `taito-go config migrate` converts a project once, and until then the project keeps using `taito`. The Bash version lives in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli) and is documented at <https://taitounited.github.io/taito-cli/>.
+Taito Go is the **Go rewrite** of [Taito CLI](https://github.com/TaitoUnited/taito-cli): one binary, `taito-go`, configured by a validated `taito.yaml` file. It is named `taito-go` so that it can be installed next to Taito CLI (Bash), which stays `taito`. It runs its commands with the tools installed on your computer, or with those of the `taito-tools` image. It does not run the Bash version projects (`taito-config.sh`): `taito-go config migrate` converts a project once, and until then the project keeps using `taito`. The Bash version lives in the [taito-cli repository](https://github.com/TaitoUnited/taito-cli) and is documented at <https://taitounited.github.io/taito-cli/>.
 
 ## Documentation
 
 The documentation site is in [`docs/`](docs/). Start with:
 
-- [What is Taito CLI](docs/src/content/docs/start/what-is-taito.mdx)
+- [What is Taito Go](docs/src/content/docs/start/what-is-taito.mdx)
 - [Installation](docs/src/content/docs/start/installation.mdx) and [Quick start](docs/src/content/docs/start/quick-start.mdx)
 - [Write taito.yaml](docs/src/content/docs/guides/configure/write-taito-yaml.mdx)
 - [Migrate from the Bash version](docs/src/content/docs/legacy/migrate.mdx)
@@ -36,4 +36,4 @@ See the contributor guide: [Development setup](docs/src/content/docs/contributin
 
 ## License
 
-Taito CLI is licensed under the [MIT license](LICENSE) and maintained by [Taito United](https://www.taitounited.fi/).
+Taito Go is licensed under the [MIT license](LICENSE) and maintained by [Taito United](https://www.taitounited.fi/).

@@ -231,7 +231,7 @@ func TestShortCommandErrors(t *testing.T) {
 		{"unit:server", "has no task unit"},
 		{"test:a:b", `"b" is not an environment`},
 		{"env merge:dev", "merge the branch of one environment into the next with git"},
-		{"env-merge:dev", "there is no env merge in this version"},
+		{"env-merge:dev", "there is no env merge in Taito Go"},
 		{"secret copy:dev", "taito-go secret read --env SOURCE NAME | taito-go secret write --env TARGET NAME"},
 		{"trouble", "run taito-go doctor"},
 	} {

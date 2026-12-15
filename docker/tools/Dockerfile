@@ -71,7 +71,7 @@ ARG TERRAFORM_SHA256_AMD64=c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edde
 ARG TERRAFORM_SHA256_ARM64=f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39e5884a985db
 LABEL org.opencontainers.image.title="taito-tools" \
       org.opencontainers.image.source="https://github.com/TaitoUnited/taito-go" \
-      org.opencontainers.image.description="Taito CLI and the tools that its commands run"
+      org.opencontainers.image.description="Taito Go and the tools that its commands run"
 # The install script is mounted, not copied: the image does not need it.
 RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
     taito-tools-install base

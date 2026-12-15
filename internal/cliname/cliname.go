@@ -1,4 +1,4 @@
-// Package cliname holds the name that Taito CLI is run as on the command
+// Package cliname holds the name that Taito Go is run as on the command
 // line. Help, usage lines, examples, messages and the generated reference
 // use it, so that one constant decides the name.
 //
@@ -7,5 +7,5 @@
 // When the Bash version is retired, Command becomes taito.
 package cliname
 
-// Command is the command that runs Taito CLI.
+// Command is the command that runs Taito Go.
 const Command = "taito-go"

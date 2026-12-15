@@ -1,6 +1,6 @@
-# Taito CLI documentation site
+# Taito Go documentation site
 
-Documentation for the Go version of Taito CLI, built with [Astro Starlight](https://starlight.astro.build/). Requires Node 22.12 or newer.
+Documentation for Taito Go, built with [Astro Starlight](https://starlight.astro.build/). Requires Node 22.12 or newer.
 
 ## Development
 
@@ -38,7 +38,7 @@ Every page is an `.mdx` file under [`src/content/docs/`](src/content/docs/). The
 | `guides/`           | Guides                        | Task-oriented guides, one subdirectory per subgroup           |
 | `providers/`        | Cloud providers and platforms | One page per provider                                         |
 | `extend/`           | Extend Taito                  | Tasks, plugins, remote plugins, SDK, templates                |
-| `legacy/`           | Legacy version                | Taito CLI 1.x and the migration guide                         |
+| `legacy/`           | Legacy version                | Taito CLI (Bash) and the migration guide                      |
 | `reference/`        | Reference                     | Plugin catalogue, exit codes, glossary                        |
 | `reference/cli/`    | Reference → CLI commands      | **Generated.** Do not edit by hand                            |
 | `reference/config/` | Reference → taito.yaml        | **Generated.** Do not edit by hand                            |
@@ -66,7 +66,7 @@ description: Open a database shell or a local proxy to a local or remote databas
 
 Writing:
 
-- Document the Go version: the command is `taito-go` (it becomes `taito` when Taito CLI 1.x is retired, and only text about 1.x says `taito`), configuration is `taito.yaml`, and commands use flags (`taito-go database connect app --env dev`), not Taito CLI 1.x addresses (`db connect:dev`).
+- Document the Go version: the command is `taito-go` (only text about the Bash version says `taito`), configuration is `taito.yaml`, and commands use flags (`taito-go database connect app --env dev`), not the addresses of the Bash version (`db connect:dev`).
 - Link to other pages with root-relative links without the base, such as `[Write taito.yaml](/guides/configure/write-taito-yaml/)`. `src/plugins/remark-base-links.mjs` adds the base, and the build fails on a broken link or anchor. Page-relative links are not checked, so avoid them (only the landing page uses them, for its hero and cards).
 - Use Starlight components (`Steps`, `Tabs`, `Aside`, `CardGrid`) from `@astrojs/starlight/components`, and `sh` or `yaml` code blocks with a `title` for file contents.
 - Explain a concept once, on its concept page, and link to it.

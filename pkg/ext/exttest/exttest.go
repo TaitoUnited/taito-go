@@ -1,4 +1,4 @@
-// Package exttest runs Taito CLI extension steps in unit tests.
+// Package exttest runs Taito Go extension steps in unit tests.
 package exttest
 
 import (

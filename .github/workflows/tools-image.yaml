@@ -203,6 +203,6 @@ jobs:
             *.platform=linux/amd64,linux/arm64
             *.output=type=registry,compression=zstd,compression-level=19,force-compression=true,oci-mediatypes=true
             *.annotations=index,manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            *.annotations=index,manifest:org.opencontainers.image.description=Taito CLI and the tools that its commands run
+            *.annotations=index,manifest:org.opencontainers.image.description=Taito Go and the tools that its commands run
             *.annotations=index,manifest:org.opencontainers.image.licenses=MIT
             *.annotations=index,manifest:org.opencontainers.image.version=${{ steps.settings.outputs.version }}

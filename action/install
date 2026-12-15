@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a Taito CLI release for the GitHub Action (action.yml): picks the
+# Installs a Taito Go release for the GitHub Action (action.yml): picks the
 # version, downloads the release archive of this runner and the checksum file
 # of the release, checks the archive against it and extracts it. Fails
 # closed: nothing is installed unless the checksum matches.
@@ -37,7 +37,7 @@ fail() {
   message=${message//'%'/%25}
   message=${message//$'\r'/%0D}
   message=${message//$'\n'/%0A}
-  printf '::error title=Taito CLI::%s\n' "${message}" >&2
+  printf '::error title=Taito Go::%s\n' "${message}" >&2
   exit 1
 }
 
@@ -60,14 +60,14 @@ platform() {
     Linux | linux) os=linux ;;
     macOS | Darwin) os=darwin ;;
     Windows | MINGW* | MSYS* | CYGWIN*)
-      fail "Taito CLI has no Windows release; run the job on a Linux or macOS runner, such as runs-on: ubuntu-latest" ;;
-    *) fail "no Taito CLI release for the operating system ${os}" ;;
+      fail "Taito Go has no Windows release; run the job on a Linux or macOS runner, such as runs-on: ubuntu-latest" ;;
+    *) fail "no Taito Go release for the operating system ${os}" ;;
   esac
 
   case ${arch} in
     X64 | x86_64 | amd64) arch=amd64 ;;
     ARM64 | arm64 | aarch64) arch=arm64 ;;
-    *) fail "no Taito CLI release for the architecture ${arch}; use an x64 or arm64 runner" ;;
+    *) fail "no Taito Go release for the architecture ${arch}; use an x64 or arm64 runner" ;;
   esac
 
   printf '%s_%s\n' "${os}" "${arch}"
@@ -242,14 +242,14 @@ download="${install}/download"
 mkdir "${download}"
 
 if [[ ${use_api} == true ]]; then
-  printf 'Installing Taito CLI %s for %s from the release v%s of %s with a token\n' "${version}" "${target}" "${version}" "${repository}"
+  printf 'Installing Taito Go %s for %s from the release v%s of %s with a token\n' "${version}" "${target}" "${version}" "${repository}"
   github_cli release download "v${version}" --repo "${repository}" --dir "${download}" \
     --pattern "${sums}" --pattern "${asset}" > /dev/null 2>&1 ||
     fail "could not download ${sums} and ${asset} of the release v${version} of ${repository} with the token; check that the release is published and that the token can read the repository"
   [[ -f ${download}/${sums} && -f ${download}/${asset} ]] ||
     fail "the release v${version} of ${repository} has no ${sums} or ${asset}"
 else
-  printf 'Installing Taito CLI %s for %s from %s\n' "${version}" "${target}" "${release_url}"
+  printf 'Installing Taito Go %s for %s from %s\n' "${version}" "${target}" "${release_url}"
   curl "${curl_options[@]}" --output "${download}/${sums}" "${release_url}/${sums}" ||
     fail "could not download ${release_url}/${sums}; check that release ${version} exists, and while ${repository} is private, set the token input"
   curl "${curl_options[@]}" --output "${download}/${asset}" "${release_url}/${asset}" ||

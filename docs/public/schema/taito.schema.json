@@ -3979,7 +3979,7 @@
   "$id": "https://taitounited.github.io/taito-go/schema/taito.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The project configuration of Taito CLI.",
+  "description": "The project configuration of Taito Go.",
   "properties": {
     "cloudRun": {
       "$ref": "#/$defs/CloudRun",

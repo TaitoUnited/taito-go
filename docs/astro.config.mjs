@@ -28,7 +28,7 @@ const docsUrl = `${site.replace(/\/$/, '')}${base.replace(/\/$/, '')}/`;
 const indexing = docsIndexing(process.env.DOCS_INDEXING);
 
 const description =
-  'Taito CLI is an extensible toolkit for DevOps and NoOps: one set of commands for local development, environments, databases, secrets and deployments across cloud providers.';
+  'Taito Go is an extensible toolkit for DevOps and NoOps: one set of commands for local development, environments, databases, secrets and deployments across cloud providers.';
 
 // The sidebar of the knowledge base topic.
 const KB_SIDEBAR = [
@@ -96,7 +96,7 @@ export default defineConfig({
     // Before Starlight, which adds @astrojs/sitemap unless it is already there.
     ...(indexing ? [] : [noSitemap()]),
     starlight({
-      title: 'Taito CLI',
+      title: 'Taito Go',
       description,
       social: [
         {
@@ -133,10 +133,10 @@ export default defineConfig({
         // cannot go through remarkBaseLinks.
         starlightLinksValidator({ errorOnRelativeLinks: false }),
         starlightLlmsTxt({
-          projectName: 'Taito CLI',
+          projectName: 'Taito Go',
           description,
           details: [
-            'These docs describe the Go version of Taito CLI. The command is `taito-go`, and a project is configured in `taito.yaml` at its root. The Bash version (`taito`, configured with `taito-config.sh`) is documented separately; the Go version does not run its commands.',
+            'These docs describe Taito Go. The command is `taito-go`, and a project is configured in `taito.yaml` at its root. The Bash version (`taito`, configured with `taito-config.sh`) is documented separately; the Go version does not run its commands.',
             'Notes for agents:',
             [
               '- Global options (`--env`, `--plan`, `--output`, `--verbose`) go after the command words, as in `taito-go links --env dev`; they also work before them (`taito-go --env dev links`), but any other option before the command words is a usage error (exit status 2). For commands that pass arguments on (`task run`, `compose exec`, `compose run`, `kubernetes exec`, `database migrate`), they go before the target; `--plan`, or `--env` with a declared environment, after the target is refused (exit status 2), and a `--` before the target passes everything after it on unchanged.',

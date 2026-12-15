@@ -29,16 +29,16 @@ change and undo all of it.
 
 ## What changes
 
-| In the Bash version                                              | In the Go version                                                                     |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| The command `taito`                                              | The command `taito-go`                                                                |
-| `taito-config.sh` and `scripts/taito/`, run as Bash              | `taito.yaml`, which is data: the base configuration and the overrides of environments |
-| Settings such as `taito_domain`, exported to every project file  | `variables`, such as `domain`, and the `TAITO_*` values that Taito provides           |
-| Plugins of `taito_plugins`, each reading its own settings        | Sections: `compose`, `databases`, `secrets`, `kubernetes`, `images`, `deployments`    |
-| `package.json` scripts named `taito-NAME`, run as commands       | `tasks`, which run the same scripts                                                   |
-| Commands such as `taito db connect:dev`                          | The same short forms, `taito-go db connect:dev`, and long commands with `--env`       |
-| CI/CD jobs in the `taito-cli` images                             | The Taito CLI action on the runner, or the `taito-tools` image                        |
-| Tools run in the container of Taito CLI, with its own kubeconfig | Tools run on your computer or in the tools image, with your own sign-ins              |
+| In the Bash version                                             | In the Go version                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| The command `taito`                                             | The command `taito-go`                                                                |
+| `taito-config.sh` and `scripts/taito/`, run as Bash             | `taito.yaml`, which is data: the base configuration and the overrides of environments |
+| Settings such as `taito_domain`, exported to every project file | `variables`, such as `domain`, and the `TAITO_*` values that Taito provides           |
+| Plugins of `taito_plugins`, each reading its own settings       | Sections: `compose`, `databases`, `secrets`, `kubernetes`, `images`, `deployments`    |
+| `package.json` scripts named `taito-NAME`, run as commands      | `tasks`, which run the same scripts                                                   |
+| Commands such as `taito db connect:dev`                         | The same short forms, `taito-go db connect:dev`, and long commands with `--env`       |
+| CI/CD jobs in the `taito-cli` images                            | The Taito Go action on the runner, or the `taito-tools` image                         |
+| Tools run in the container of Taito Go, with its own kubeconfig | Tools run on your computer or in the tools image, with your own sign-ins              |
 
 After the migration the project has no `taito-config.sh`, and its `taito.yaml`
 has no `legacy` section.
@@ -190,7 +190,7 @@ comes from. Then commit:
 
 ```sh
 git add --all
-git commit --message "chore: migrate to the Go version of Taito CLI"
+git commit --message "chore: migrate to Taito Go"
 ```
 
 ## 4. Check the result

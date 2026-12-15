@@ -1,4 +1,4 @@
-// Package ext is the Go SDK for Taito CLI extensions.
+// Package ext is the Go SDK for Taito Go extensions.
 //
 // An extension step is an executable. Taito runs it with two environment
 // variables:

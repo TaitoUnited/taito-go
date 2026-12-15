@@ -1,5 +1,5 @@
 #!/bin/bash -e
-# Completion of taito-go, the Go version of Taito CLI. The function names
+# Completion of taito-go, Taito Go. The function names
 # differ from those of the Taito CLI 1.x completion (_taito), so that both
 # can be sourced in the same shell.
 

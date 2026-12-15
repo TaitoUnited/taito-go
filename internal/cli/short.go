@@ -194,7 +194,7 @@ func (request *shortRequest) expand(rest []string) ([]string, error) {
 
 		if retired, found := shortform.FindRetired(parsed.Key()); found && !task {
 			return nil, UsageError{Command: rootName, Err: fmt.Errorf(
-				"there is no %s in this version of Taito CLI: %s",
+				"there is no %s in Taito Go: %s",
 				retired.Name,
 				retired.Instead,
 			)}

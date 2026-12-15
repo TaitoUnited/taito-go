@@ -41,7 +41,7 @@ func ConfigSchema() ([]byte, error) {
 		root,
 		"taito.schema.json",
 		"taito.yaml",
-		"The project configuration of Taito CLI.",
+		"The project configuration of Taito Go.",
 		s.defs,
 	)
 }
@@ -55,7 +55,7 @@ func ManifestSchema() ([]byte, error) {
 		root,
 		"taito-plugin.schema.json",
 		"taito-plugin.yaml",
-		"The manifest of a Taito CLI plugin.",
+		"The manifest of a Taito Go plugin.",
 		s.defs,
 	)
 }

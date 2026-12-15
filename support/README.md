@@ -1,6 +1,6 @@
 # Shell support
 
-Completion for `taito-go`, the Go version of Taito CLI. It completes only
+Completion for `taito-go`, Taito Go. It completes only
 `taito-go`, and its names differ from those of the Taito CLI 1.x completion
 (`_taito`), so you can load both. The installation page of the docs shows
 the paths in a release bundle.

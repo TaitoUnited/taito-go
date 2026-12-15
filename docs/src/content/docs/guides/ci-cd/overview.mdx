@@ -122,7 +122,7 @@ of two ways:
 
 - **Install `taito-go` on the runner, and use the runner's tools.** GitHub's
   Ubuntu runners, and Blacksmith's, already have `gcloud`, `aws`, `az`,
-  `kubectl`, `helm`, `terraform` and Docker. The Taito CLI action installs the
+  `kubectl`, `helm`, `terraform` and Docker. The Taito Go action installs the
   release and runs the tools from `PATH`, so the job pulls no image; see
   [GitHub Actions](/guides/ci-cd/github-actions/).
 - **Run the job in the `taito-tools` image.** It holds `taito-go` and the tools
@@ -141,7 +141,7 @@ The image is `ghcr.io/taitounited/taito-tools`, in one variant per provider:
 | `azure` | `base`, `az`, `kubelogin`                                                                                               |
 | `all`   | Everything above                                                                                                        |
 
-Tag it with the variant and your Taito CLI version, such as `gcp-1.0.0`, so
+Tag it with the variant and your Taito Go version, such as `gcp-1.0.0`, so
 that the tools change only when you upgrade. The tag without a version, such
 as `gcp`, follows the latest release. The image has no `doctl` or `oc`: for
 DigitalOcean or OpenShift, build an image of your own on top of it.
@@ -178,9 +178,9 @@ pipeline before a deployment can fail halfway.
   names look secret, and secret task variables, as masked in plans and
   verbose traces. CI logs can still show what the tools themselves print.
 
-## CI/CD without Taito CLI
+## CI/CD without Taito Go
 
-If you cannot run Taito CLI in a pipeline, run each step once with `--plan`.
+If you cannot run Taito Go in a pipeline, run each step once with `--plan`.
 It prints the tool commands, with the values from `taito.yaml`, without running
 them. Use them as the steps of your pipeline:
 

@@ -15,7 +15,7 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
-// rootName is the command that runs Taito CLI, as help and messages show it.
+// rootName is the command that runs Taito Go, as help and messages show it.
 const rootName = cliname.Command
 
 func init() {
@@ -32,7 +32,7 @@ func newRoot(app *App) *cobra.Command {
 	app.targets = map[*cobra.Command]func(project.Effective) []string{}
 	root := &cobra.Command{
 		Use:           rootName,
-		Short:         "Taito CLI",
+		Short:         "Taito Go",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		// A word that names no command is refused in run; see isNative.
@@ -328,8 +328,8 @@ func writeRootHelp(out io.Writer, root *cobra.Command) error {
 // brandName is the name of the program, and brandWord what its banner
 // spells in a terminal.
 const (
-	brandName = "Taito CLI"
-	brandWord = "taito cli"
+	brandName = "Taito Go"
+	brandWord = "taito go"
 )
 
 const usageTemplate = `Usage: {{.UseLine}}{{if .HasAvailableSubCommands}}

@@ -18,7 +18,7 @@ import (
 // runs no Bash commands, so a taito.yaml cannot have the section.
 var errLegacySection = errors.New(
 	"the legacy section is not supported: it held the settings of the Bash version of " +
-		"Taito CLI, whose commands this version does not run. Remove the section, or in a " +
+		"Taito Go, whose commands this version does not run. Remove the section, or in a " +
 		"project that still has its taito-config.sh, write taito.yaml again with '" +
 		cliname.Command + " config migrate --write --force'",
 )

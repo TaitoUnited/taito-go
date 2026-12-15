@@ -55,20 +55,20 @@ func TestFieldsAlignEachGroup(t *testing.T) {
 	t.Parallel()
 
 	fields := &Fields{}
-	fields.Heading("Taito CLI")
+	fields.Heading("Taito Go")
 	fields.Add("Platform", "darwin/arm64")
 	fields.Toned(Bad, "psql", "not found")
 	fields.Heading("Plan")
 	fields.Add("# Environment", "dev")
 	fields.Add("# Port", 5433)
 
-	check(t, plain(t, fields), "Taito CLI\n"+
+	check(t, plain(t, fields), "Taito Go\n"+
 		"Platform  darwin/arm64\n"+
 		"psql      not found\n"+
 		"Plan\n"+
 		"# Environment  dev\n"+
 		"# Port         5433\n")
-	check(t, styled(t, fields), "\x1b[1mTaito CLI\x1b[m\n"+
+	check(t, styled(t, fields), "\x1b[1mTaito Go\x1b[m\n"+
 		"Platform  darwin/arm64\n"+
 		"psql      \x1b[31mnot found\x1b[m\n"+
 		"\x1b[1mPlan\x1b[m\n"+
@@ -154,14 +154,14 @@ func TestFieldsAsATree(t *testing.T) {
 	t.Parallel()
 
 	fields := &Fields{Tree: true}
-	fields.Heading("Taito CLI")
+	fields.Heading("Taito Go")
 	fields.Add("Platform", "darwin/arm64")
 	fields.Toned(Bad, "Config", "not found")
 
-	check(t, plain(t, fields), "Taito CLI\n"+
+	check(t, plain(t, fields), "Taito Go\n"+
 		"├── Platform  darwin/arm64\n"+
 		"╰── Config    not found\n")
-	check(t, styled(t, fields), "\x1b[1mTaito CLI\x1b[m\n"+
+	check(t, styled(t, fields), "\x1b[1mTaito Go\x1b[m\n"+
 		"\x1b[2m├──\x1b[m \x1b[36mPlatform\x1b[m  darwin/arm64\n"+
 		"\x1b[2m╰──\x1b[m \x1b[36mConfig\x1b[m    \x1b[31mnot found\x1b[m\n")
 }
@@ -257,7 +257,7 @@ func TestHelpIsStyledByTheShapeOfItsLines(t *testing.T) {
 func TestBanner(t *testing.T) {
 	t.Parallel()
 
-	check(t, plain(t, Banner{Word: "taito", Plain: "Taito CLI"}), "Taito CLI\n")
+	check(t, plain(t, Banner{Word: "taito", Plain: "Taito Go"}), "Taito Go\n")
 	check(t, plain(t, Banner{Word: "taito"}), "")
 	check(t, styled(t, Banner{Word: "it!"}), ""+
 		"\x1b[1;32m██  ██████\x1b[m\n"+
@@ -297,11 +297,11 @@ func TestLinesFallBackToASCII(t *testing.T) {
 		"+------+--------------+\n")
 
 	fields := &Fields{Tree: true}
-	fields.Heading("Taito CLI")
+	fields.Heading("Taito Go")
 	fields.Add("Platform", "darwin/arm64")
 	fields.Add("Config", "taito.yaml")
 
-	check(t, plain(t, fields), "Taito CLI\n|-- Platform  darwin/arm64\n`-- Config    taito.yaml\n")
+	check(t, plain(t, fields), "Taito Go\n|-- Platform  darwin/arm64\n`-- Config    taito.yaml\n")
 	check(t, plain(t, Bullets("web")), "* web\n")
 }
 

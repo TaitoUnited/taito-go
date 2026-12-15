@@ -16,7 +16,7 @@ func TestRenderStylesEachLine(t *testing.T) {
 	}{
 		"plain":  {tone: Plain, text: "a\tb", want: "a\tb"},
 		"bad":    {tone: Bad, text: "missing", want: "\x1b[31mmissing\x1b[m"},
-		"strong": {tone: Strong, text: "Taito CLI", want: "\x1b[1mTaito CLI\x1b[m"},
+		"strong": {tone: Strong, text: "Taito Go", want: "\x1b[1mTaito Go\x1b[m"},
 		"tab":    {tone: Good, text: "a\tb", want: "\x1b[32ma\tb\x1b[m"},
 		"lines":  {tone: Warn, text: "one\n\nthree", want: "\x1b[33mone\x1b[m\n\n\x1b[33mthree\x1b[m"},
 		"empty":  {tone: Muted, text: "", want: ""},

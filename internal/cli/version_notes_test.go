@@ -13,7 +13,7 @@ func TestVersionNotesAreThoseOfTheGoVersion(t *testing.T) {
 	}
 
 	// The release notes of the Bash version are in its own repository.
-	if !strings.Contains(out.stdout, "Taito CLI, the Go version") ||
+	if !strings.Contains(out.stdout, "Taito Go") ||
 		!strings.Contains(out.stdout, "github.com/TaitoUnited/taito-cli") ||
 		strings.Contains(out.stdout, "## 0.321.0") {
 		t.Fatalf("notes:\n%s", out.stdout)

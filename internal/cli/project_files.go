@@ -54,10 +54,10 @@ func (app *App) versionCommand() *cobra.Command {
 
 	return app.command(spec{
 		use:   "version",
-		short: "Print the version of Taito CLI",
+		short: "Print the version of Taito Go",
 		args:  cobra.NoArgs,
 		json:  true,
-		long: "Version prints the release version of Taito CLI: in a terminal with the name of Taito CLI in\n" +
+		long: "Version prints the release version of Taito Go: in a terminal with the name of Taito Go in\n" +
 			"large letters, and elsewhere as the version alone. --notes prints the release notes instead.\n" +
 			"With --output json it prints an object with 'version' and, when known, the 'revision' that the\n" +
 			"binary was built from.",

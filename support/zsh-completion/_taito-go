@@ -1,5 +1,5 @@
 #compdef taito-go
-# Completion of taito-go, the Go version of Taito CLI. The names differ from
+# Completion of taito-go, Taito Go. The names differ from
 # those of the Taito CLI 1.x completion (_taito), so that both can be on
 # fpath.
 

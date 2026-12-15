@@ -127,7 +127,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          options=(--draft --verify-tag --title "Taito CLI ${VERSION}"
+          options=(--draft --verify-tag --title "Taito Go ${VERSION}"
             --notes-file "${RUNNER_TEMP}/release-notes.md" --generate-notes)
 
           # A version with a pre-release part, such as 1.0.0-preview.1. A

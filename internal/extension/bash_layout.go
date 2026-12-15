@@ -1,4 +1,4 @@
-// Package extension reads Taito CLI extensions: directories of plugins that
+// Package extension reads Taito Go extensions: directories of plugins that
 // add commands, workflow steps and hooks to projects.
 //
 // Legacy extensions are directories of executables named after the

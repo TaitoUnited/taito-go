@@ -14,7 +14,7 @@ We answer within five working days, and tell you whether we can reproduce the pr
 
 ## What counts
 
-Taito CLI runs other tools with your credentials: Docker, Terraform, Helm, kubectl, database clients and the command-line tools of cloud providers. Problems we want to hear about include:
+Taito Go runs other tools with your credentials: Docker, Terraform, Helm, kubectl, database clients and the command-line tools of cloud providers. Problems we want to hear about include:
 
 - a secret value that Taito prints, logs, passes as a command-line argument or writes to a file that others can read
 - a `taito.yaml`, plugin manifest or project file that makes Taito run a command its author did not intend
@@ -26,6 +26,6 @@ A project's own `taito.yaml`, tasks and plugins run commands by design: a projec
 
 ## Supported versions
 
-Taito CLI is in preview. Fixes go to the `main` branch and the next release; earlier previews get no updates.
+Taito Go is in preview. Fixes go to the `main` branch and the next release; earlier previews get no updates.
 
 The Bash version of Taito CLI lives in [TaitoUnited/taito-cli](https://github.com/TaitoUnited/taito-cli); report its problems there.

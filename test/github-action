@@ -158,9 +158,9 @@ refused missing "could not download file://${archives}/taito-go_9.9.9_SHA256SUMS
 
 # Inputs that the action refuses.
 install windows RUNNER_OS=Windows RUNNER_ARCH=X64 INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
-refused windows "Taito CLI has no Windows release"
+refused windows "Taito Go has no Windows release"
 install x86 RUNNER_OS=Linux RUNNER_ARCH=X86 INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}" && exit 1
-refused x86 "no Taito CLI release for the architecture X86"
+refused x86 "no Taito Go release for the architecture X86"
 install plain-http INPUT_VERSION="${version}" INPUT_RELEASE_URL="http://example.com/taito" && exit 1
 refused plain-http "release-url must start with https://"
 install bad-version INPUT_VERSION='1.0.0;id' INPUT_RELEASE_URL="file://${archives}" && exit 1

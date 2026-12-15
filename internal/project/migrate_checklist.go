@@ -181,7 +181,7 @@ func ChecklistMarkdown(items []ChecklistItem) []byte {
 	open := len(OpenItems(items))
 
 	text.WriteString(ChecklistMarker + "\n# Migration checklist\n\n")
-	fmt.Fprintf(&text, "What is left of the migration to the Go version of Taito CLI: "+
+	fmt.Fprintf(&text, "What is left of the migration to Taito Go: "+
 		"%d of %d items are open.\n", open, len(items))
 	text.WriteString("`" + cliname.Command + " config migrate --check` writes this file again. " +
 		"An item about a file leaves the list when the\nfile is fixed. An item under " +

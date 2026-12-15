@@ -1,12 +1,12 @@
 ---
 title: Release process
-description: Build, package, verify and publish a Taito CLI release and the tools image.
+description: Build, package, verify and publish a Taito Go release and the tools image.
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Follow this page to cut a release, or to try a change to the packaging. A
-Taito CLI release consists of two kinds of artifacts:
+Taito Go release consists of two kinds of artifacts:
 
 - **Release archives** for macOS and Linux, built by `release/package`.
   Each holds the binary, the completion files and the release notes.
@@ -200,7 +200,7 @@ tab: it uploads the archives as a workflow artifact and creates no release.
 Tag the commit with an annotated tag and push only the tag:
 
 ```sh
-git tag -a v1.0.0-preview.1 -m "Taito CLI 1.0.0-preview.1"
+git tag -a v1.0.0-preview.1 -m "Taito Go 1.0.0-preview.1"
 git push origin v1.0.0-preview.1
 ```
 

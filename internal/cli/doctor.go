@@ -705,7 +705,7 @@ func toolsStatus(wrong int) ui.Status {
 
 // general adds what the report says about the project.
 func (report doctorReport) general(text *ui.Fields) {
-	text.Heading("Taito CLI")
+	text.Heading("Taito Go")
 	text.Add("Platform", report.Platform)
 	text.Add("Directory", report.Directory)
 

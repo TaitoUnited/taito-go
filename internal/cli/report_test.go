@@ -20,7 +20,7 @@ func writeTestReport(t *testing.T, out *bytes.Buffer, styled bool) {
 		text = newReport(ui.Colours(out))
 	}
 
-	text.text("Taito CLI")
+	text.text("Taito Go")
 	text.line("Platform", "darwin/arm64")
 	text.toned(ui.Good, "docker compose", "/usr/local/bin/docker")
 	text.toned(ui.Bad, "psql", "not found on PATH")
@@ -40,7 +40,7 @@ func TestReportAlignsEachColumn(t *testing.T) {
 
 	writeTestReport(t, &out, false)
 
-	want := "Taito CLI\n" +
+	want := "Taito Go\n" +
 		"Platform        darwin/arm64\n" +
 		"docker compose  /usr/local/bin/docker\n" +
 		"psql            not found on PATH\n" +
@@ -60,7 +60,7 @@ func TestReportStylesATerminal(t *testing.T) {
 
 	writeTestReport(t, &out, true)
 
-	want := "\x1b[1mTaito CLI\x1b[m\n" +
+	want := "\x1b[1mTaito Go\x1b[m\n" +
 		"Platform        darwin/arm64\n" +
 		"docker compose  \x1b[32m/usr/local/bin/docker\x1b[m\n" +
 		"psql            \x1b[31mnot found on PATH\x1b[m\n" +
@@ -167,7 +167,7 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantPlain := "Taito CLI\n" +
+	wantPlain := "Taito Go\n" +
 		"Platform   darwin/arm64\n" +
 		"Directory  /home/me/shop\n" +
 		"Config     no taito.yaml found\n" +
@@ -191,7 +191,7 @@ func TestDoctorShowsToolsAsATableInATerminal(t *testing.T) {
 		"\n" +
 		"✗ 2 tools that the project needs are missing or wrong\n"
 
-	wantProject := "Taito CLI\n" +
+	wantProject := "Taito Go\n" +
 		"├── Platform   darwin/arm64\n" +
 		"├── Directory  /home/me/shop\n" +
 		"├── Config     no taito.yaml found\n" +

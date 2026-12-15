@@ -1,5 +1,5 @@
 $ taito-go doctor
-[1mTaito CLI[m
+[1mTaito Go[m
 [2m├──[m [36mPlatform[m     linux/amd64
 [2m├──[m [36mDirectory[m    /home/me/shop
 [2m├──[m [36mConfig[m       /home/me/shop/taito.yaml

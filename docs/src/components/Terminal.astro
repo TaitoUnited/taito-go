@@ -1,7 +1,8 @@
 ---
 // What Taito prints in a terminal, with its colours. `sample` names a file
 // in src/samples/ (NAME.ansi), which docs/scripts/samples.py writes from the
-// real output of the command. The first line of a sample is the command.
+// real output of the command. The first line of a sample is the command,
+// which is coloured here; the colours of the output are those of Taito.
 interface Props {
   sample: string;
   title?: string;
@@ -58,10 +59,30 @@ function toHtml(text: string): string {
   return html;
 }
 
+/**
+ * Colours the command line as a shell would: the prompt sign, the program
+ * and the flags. The output keeps the colours that Taito printed.
+ */
+function promptHtml(line: string): string {
+  return line
+    .split(/(\s+)/)
+    .map((word, index) => {
+      if (word.trim() === '') return word;
+      let name = 'arg';
+      if (index === 0 && word === '$') name = 'sign';
+      else if (index === 2) name = 'program';
+      else if (word.startsWith('-')) name = 'flag';
+      return `<span class="t-${name}">${escape(word)}</span>`;
+    })
+    .join('');
+}
+
 const [command, ...output] = source.replace(/\n$/, '').split('\n');
+// An empty line sets the command apart from what it printed.
+while (output.length > 0 && output[0].trim() === '') output.shift();
 const html =
-  `<span class="t-prompt">${escape(command)}</span>\n` +
-  toHtml(output.join('\n'));
+  `${promptHtml(command)}\n` +
+  (output.length > 0 ? '\n' + toHtml(output.join('\n')) : '');
 ---
 
 <figure class="terminal not-content">
@@ -125,8 +146,22 @@ const html =
     color: inherit;
   }
 
-  .terminal .t-prompt {
-    color: var(--taito-terminal-dim);
+  .terminal .t-sign {
+    color: #3fcf7f;
+    user-select: none;
+  }
+
+  .terminal .t-program {
+    color: #7fe3ad;
+    font-weight: 700;
+  }
+
+  .terminal .t-arg {
+    color: var(--taito-terminal-fg);
+  }
+
+  .terminal .t-flag {
+    color: #e3b341;
   }
 
   .terminal .t-bold {

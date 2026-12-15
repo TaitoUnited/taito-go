@@ -166,7 +166,14 @@ const samples = import.meta.glob<string>('../samples/*.ansi', {
 function sample(name: string): string {
   const source = samples[`../samples/${name}.ansi`] ?? '';
   const codes = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
-  return source.replace(codes, '').replace(/\n$/, '');
+  const [command, ...output] = source
+    .replace(codes, '')
+    .replace(/\n$/, '')
+    .split('\n');
+  // An empty line sets the command apart from what it printed, as in the
+  // Terminal component.
+  while (output.length > 0 && output[0].trim() === '') output.shift();
+  return output.length > 0 ? `${command}\n\n${output.join('\n')}` : command;
 }
 
 function heading(name: string, attributes: string): string {

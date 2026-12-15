@@ -23,6 +23,7 @@ These fix defects of `1.0.0-preview.1` that an independent review found.
 
 ### Other changes
 
+- **UpCloud** is a provider, experimental: a [provider page](https://taitounited.github.io/taito-go/providers/upcloud/) for Managed Kubernetes, Managed Databases and Terraform. In container mode Terraform gets the `UPCLOUD_*` variables, and a plan marks `upctl ... delete` as destructive. No tools image has `upctl`, because no Taito command runs it.
 - **Removed: DigitalOcean and OpenShift.** `zone.provider` no longer accepts `do` and `openshift`, and their provider pages are gone. Neither had commands of its own: a cluster of either still works through `kubernetes`, as any cluster that kubectl reaches. A plan no longer marks `doctl ... delete` and `oc ... delete` as destructive.
 - `taito-go database dump TARGET FILE -- OPTION ...` passes the options after `--` to `pg_dump` or `mysqldump`.
 - `taito-go db` and `taito-go env`, alone or with `--help`, show the actions of `database` and `environment`.

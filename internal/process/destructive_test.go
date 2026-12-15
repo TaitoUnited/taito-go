@@ -17,6 +17,8 @@ func TestDestructive(t *testing.T) {
 		{[]string{"kubectl", "delete", "pods", "-l", "release=x"}, true},
 		{[]string{"kubectl", "get", "pods"}, false},
 		{[]string{"gcloud", "secrets", "delete", "x", "--quiet"}, true},
+		{[]string{"upctl", "database", "delete", "x"}, true},
+		{[]string{"upctl", "kubernetes", "config", "x"}, false},
 		{[]string{"aws", "secretsmanager", "delete-secret", "--secret-id", "x"}, true},
 		{[]string{"aws", "secretsmanager", "get-secret-value"}, false},
 		{[]string{"docker", "compose", "down", "--volumes"}, true},

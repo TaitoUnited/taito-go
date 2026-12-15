@@ -5,8 +5,8 @@ description: Use Taito with any Kubernetes cluster that kubectl reaches, with He
 
 On Kubernetes you can check, debug and scale workloads, deploy Helm releases,
 reach databases through a port forward and manage Kubernetes secrets. Taito
-works with any cluster that kubectl can reach: GKE, EKS, AKS and
-self-hosted clusters.
+works with any cluster that kubectl can reach: GKE, EKS, AKS,
+UpCloud Managed Kubernetes and self-hosted clusters.
 
 The `kubernetes` section of `taito.yaml` names the kubectl context, the
 namespace, and the targets that commands address. The cloud provider pages add
@@ -42,6 +42,7 @@ only the login and the context name.
   gcloud container clusters get-credentials acme-cluster --location europe-north1   # GKE
   aws eks update-kubeconfig --name acme-cluster --alias acme-dev                    # EKS
   az aks get-credentials --resource-group acme --name acme-cluster                  # AKS
+  upctl kubernetes config acme-cluster --output yaml --write "$HOME/.kube/config"   # UpCloud
   ```
 
 - Check the context names with `kubectl config get-contexts`.

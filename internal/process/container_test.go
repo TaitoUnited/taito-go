@@ -919,6 +919,7 @@ func TestContainerPassesEachToolItsOwnVariables(t *testing.T) {
 		"PGPASSWORD=p",
 		"PGSSLMODE=require",
 		"TF_VAR_password=t",
+		"UPCLOUD_TOKEN=u",
 	}
 
 	passed := func(command Command) []string {
@@ -954,7 +955,7 @@ func TestContainerPassesEachToolItsOwnVariables(t *testing.T) {
 		}},
 		"terraform": {New(project, "terraform", "plan"), []string{
 			"AWS_SECRET_ACCESS_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "HTTPS_PROXY", "KUBECONFIG",
-			"TF_VAR_password",
+			"TF_VAR_password", "UPCLOUD_TOKEN",
 		}},
 		"gcloud": {New(project, "gcloud", "auth", "list"), []string{
 			"GOOGLE_APPLICATION_CREDENTIALS", "HTTPS_PROXY", "KUBECONFIG",

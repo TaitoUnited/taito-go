@@ -1,0 +1,161 @@
+---
+title: UpCloud
+description: Use Taito with UpCloud Managed Kubernetes, Managed Databases and Terraform.
+sidebar:
+  badge:
+    text: Experimental
+    variant: caution
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+On UpCloud you can operate Managed Kubernetes workloads with kubectl and
+Helm, apply Terraform with the `UpCloudLtd/upcloud` provider, and connect to
+Managed Databases over TLS. Taito runs these tools with the generic sections
+of `taito.yaml`. No Taito command runs `upctl`, the UpCloud CLI: you use it
+once, to get the kubeconfig of a cluster.
+
+<Aside type="caution" title="Experimental">
+  Taito Go is tested for UpCloud with mocked tools and local containers, and has
+  not been verified against the real service. See [Provider
+  status](/concepts/providers-and-plugins/#provider-status).
+</Aside>
+
+## What works
+
+| Task                          | Support        | Commands and notes                                                                            |
+| ----------------------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| Authenticate                  | Provider tools | `UPCLOUD_TOKEN` in your environment, for Terraform and `upctl`                                |
+| Build and push images         | Go command     | `image bake`, to the registry that you log in to with `docker login`                          |
+| Promote images                | Go command     | `image promote`                                                                               |
+| Kubernetes workloads and Helm | Go command     | `kubernetes`, `helm`, `deploy` on UpCloud Managed Kubernetes                                  |
+| Cloud Run services            | Not applicable | Google Cloud only                                                                             |
+| Terraform                     | Go command     | `terraform module`, `deploy`, `environment` with the `UpCloudLtd/upcloud` provider            |
+| Docker Compose                | Go command     | On a cloud server over SSH; see [Linux hosts over SSH](/providers/linux-ssh/)                 |
+| Databases                     | Go command     | Managed Databases for PostgreSQL and MySQL that your machine reaches, with TLS                |
+| Secret store                  | Not supported  | UpCloud has no secret store. Use Kubernetes secrets                                           |
+| CI/CD tools image             | `base`         | The image has no `upctl`; Taito needs none                                                    |
+| Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
+
+**Go command** means a `taito-go` command of the Go version does it.
+**Provider tools** means you use UpCloud's own tool.
+
+## Before you start
+
+Install kubectl and the tools that `taito-go doctor --env dev` lists, and
+[`upctl`](https://upcloudltd.github.io/upcloud-cli/latest/) to get the
+kubeconfig of a cluster. Create an API token in the UpCloud Control Panel.
+Then authenticate:
+
+```sh
+# upctl and Terraform's upcloud provider read the token from the environment
+export UPCLOUD_TOKEN=...
+
+# A kubeconfig context for a Managed Kubernetes cluster
+upctl kubernetes config acme-cluster --output yaml --write "$HOME/.kube/config"
+kubectl config get-contexts
+```
+
+`--write` takes an absolute path and merges the cluster into a kubeconfig
+that exists. The kubeconfig holds a client certificate of the cluster, so
+kubectl and Helm need no sign-in after that, and no `upctl`.
+
+In CI, store the token as a secret of the CI service and export it as
+`UPCLOUD_TOKEN`. The tools image has no `upctl`: install it on the runner, or
+store the kubeconfig itself as a secret and point `KUBECONFIG` at it. See
+[CI secrets and image registries](/guides/ci-cd/secrets-and-registries/).
+
+## Configure taito.yaml
+
+This example uses a Managed Kubernetes context and a Managed Database for
+PostgreSQL, which accepts only TLS connections:
+
+```yaml title="taito.yaml"
+version: 1
+
+kubernetes:
+  context: acme-cluster-admin@acme-cluster
+  namespace: acme-dev
+  selector: app.kubernetes.io/part-of=acme
+
+databases:
+  app:
+    dialect: postgres
+    host: public-acme-abcdefghijkl.db.upclouddatabases.com
+    port: 11550
+    name: acme
+    user: acme_app
+    passwordEnv: APP_DB_PASSWORD
+    postgresTLS:
+      mode: require
+
+deployments:
+  terraform:
+    infra:
+      directory: scripts/terraform
+
+# Every environment that --env selects must be declared.
+environments:
+  dev: {}
+```
+
+| Section                 | UpCloud use                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `kubernetes`            | `context` is the name that `kubectl config get-contexts` shows for the cluster.                    |
+| `deployments.terraform` | Terraform modules that use the `UpCloudLtd/upcloud` provider.                                      |
+| `deployments.helm`      | Helm releases on Managed Kubernetes.                                                               |
+| `images`                | Images in the registry of your choice.                                                             |
+| `databases`             | Managed Databases, with the host and port that the service shows, and `postgresTLS` or `mysqlTLS`. |
+
+In the `taito.yaml` of a [zone](/concepts/zones/), `zone.provider` is
+`upcloud` and `zone.region` an UpCloud zone, such as `fi-hel1` or `de-fra1`.
+
+## Everyday commands
+
+Check the workloads that match `kubernetes.selector`:
+
+```sh
+taito-go kubernetes status --env dev
+```
+
+Connect to the database. The public host name of a Managed Database starts
+with `public-`; allow your IP address in the service first:
+
+```sh
+export APP_DB_PASSWORD=...
+taito-go database connect --env dev app
+```
+
+Apply the Terraform module:
+
+```sh
+taito-go terraform module plan --env dev infra
+```
+
+In [container mode](/concepts/containers-and-tools/), Terraform gets the
+`UPCLOUD_*` variables of your environment, and no other tool does.
+
+## Store secrets
+
+UpCloud has no secret store. Use **Kubernetes secrets** on Managed
+Kubernetes, with `secrets.NAME.kubernetes`; see
+[Kubernetes](/providers/kubernetes/#store-secrets).
+
+## Limits and troubleshooting
+
+- Taito has no commands for cloud servers, load balancers or object storage.
+  Manage them with Terraform or `upctl`.
+- A Managed Database without public access is reachable only from its
+  private network. Use an
+  [`ssh` proxy](/guides/databases/tls-and-proxies/#reach-a-private-database-through-a-bastion)
+  through a cloud server in the same network, or a `kubernetes` proxy to a pod
+  that can reach it.
+- A plan marks an `upctl ... delete` command of a task as destructive.
+
+## Next steps
+
+- [Kubernetes](/providers/kubernetes/): the cluster commands.
+- [Deploy with Terraform](/guides/deploy/terraform/): modules, state and
+  environments.
+- [TLS and proxies](/guides/databases/tls-and-proxies/): database
+  connections.

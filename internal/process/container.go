@@ -139,8 +139,9 @@ var (
 // credentials, and not those of another tool. A database client does not
 // get AWS_SECRET_ACCESS_KEY or TF_VAR_password because the shell has them.
 // kubectl and helm get those of the cloud CLIs that their exec plugins
-// run, and Terraform those of its providers. A tool that is not listed
-// gets them all.
+// run, and Terraform those of its providers, with UPCLOUD_ for the UpCloud
+// provider, which has no CLI in the image. A tool that is not listed gets
+// them all.
 var toolVariables = map[string][]string{
 	"aws":             {"AWS_", "KUBECONFIG"},
 	"az":              {"ARM_", "AZURE_", "KUBECONFIG"},
@@ -155,7 +156,7 @@ var toolVariables = map[string][]string{
 	"pg_restore":      postgresVariable,
 	"psql":            postgresVariable,
 	"sqitch":          {"MYSQL_", "PG", "SQITCH_"},
-	"terraform":       append([]string{"TF_"}, clusterVariables...),
+	"terraform":       append([]string{"TF_", "UPCLOUD_"}, clusterVariables...),
 }
 
 // variablesOf returns the prefixes of the variables of taito that the

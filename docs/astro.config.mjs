@@ -329,6 +329,7 @@ export default defineConfig({
                     'providers/docker-compose',
                     'providers/aws',
                     'providers/azure',
+                    'providers/upcloud',
                     'providers/linux-ssh',
                   ],
                 },

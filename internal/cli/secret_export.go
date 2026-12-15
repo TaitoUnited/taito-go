@@ -175,6 +175,15 @@ func (app *App) exportSecrets(cmd *cobra.Command, aliases []string, options expo
 		return err
 	}
 
+	// With --all the directory holds the secrets of this environment, and
+	// no file of an earlier export of another: prod-token does not stay
+	// beside the secrets of dev.
+	if options.all {
+		if err := app.removeEarlierExports(directory, written); err != nil {
+			return err
+		}
+	}
+
 	if len(written) == 0 {
 		return ui.Write(app.Stderr, ui.Text("No secret has a value; nothing to export."))
 	}
@@ -184,6 +193,44 @@ func (app *App) exportSecrets(cmd *cobra.Command, aliases []string, options expo
 		countNoun(len(written), "secret"),
 		directory,
 		directory,
+	)))
+}
+
+// removeEarlierExports removes the files of directory that an earlier
+// export wrote and that are not among written, the files of this one, and
+// names them on stderr. Only the files of the manifest are removed.
+func (app *App) removeEarlierExports(directory string, written []string) error {
+	var removed []string
+
+	for _, name := range exportedFiles(directory) {
+		if slices.Contains(written, name) || name == exportManifest ||
+			!filepath.IsLocal(name) {
+			continue
+		}
+
+		if err := os.Remove(filepath.Join(directory, name)); err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+
+			return fmt.Errorf("remove the file %s of an earlier export: %w", name, err)
+		}
+
+		removed = append(removed, name)
+	}
+
+	if len(removed) == 0 {
+		return nil
+	}
+
+	if err := recordExportedFiles(directory, nil, written); err != nil {
+		return err
+	}
+
+	return ui.Write(app.Stderr, ui.Text(fmt.Sprintf(
+		"Removed %s of an earlier export that this environment does not have: %s.",
+		countNoun(len(removed), "file"),
+		strings.Join(removed, ", "),
 	)))
 }
 

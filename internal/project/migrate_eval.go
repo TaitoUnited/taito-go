@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -54,10 +55,12 @@ type LegacyRun struct {
 // functions and subshells (set -T) collects, in the same format. The output
 // of the scripts goes to stderr. The records go through a temporary file:
 // a builtin printf that a SIGCHLD interrupts while it writes to a full pipe
-// fails with EINTR, while cat restarts the write.
+// fails with EINTR, while cat restarts the write. The file, the third
+// argument, is Evaluate's to create and remove: it holds every variable
+// of the configuration, and a trap of the script would be lost to an EXIT
+// trap that the configuration sets.
 const legacyDump = `exec 4>&1 1>&2
-__taito_migrate_out=$(mktemp) || exit 1
-trap 'rm -f "${__taito_migrate_out}"' EXIT
+__taito_migrate_out=$3
 exec 3>"${__taito_migrate_out}"
 __taito_migrate_dump () {
   local __taito_migrate_name
@@ -122,11 +125,24 @@ func (evaluator LegacyEvaluator) Evaluate(
 		userConfig = filepath.Join(evaluator.Home, ".taito", LegacyConfigName)
 	}
 
+	dump, err := os.CreateTemp("", "taito-migrate-*")
+
+	if err != nil {
+		return LegacyRun{}, err
+	}
+
+	defer func() { _ = os.Remove(dump.Name()) }()
+
+	if err := dump.Close(); err != nil {
+		return LegacyRun{}, err
+	}
+
 	// The variables that the runtime sets before it sources the files.
 	command := process.New(directory, "env", "-i",
 		"PATH="+evaluator.Path, "HOME="+evaluator.Home, "taito_home_path="+evaluator.Home,
 		"taito_project_path="+directory, "taito_env="+environment, "taito_target_env="+environment,
-		bash, "--noprofile", "--norc", "-c", legacyDump, "taito-config", userConfig, file)
+		bash, "--noprofile", "--norc", "-c", legacyDump, "taito-config", userConfig, file,
+		dump.Name())
 	command.Label = "bash " + LegacyConfigName
 
 	if evaluator.Timeout > 0 {

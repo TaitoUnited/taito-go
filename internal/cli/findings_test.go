@@ -1,8 +1,14 @@
 package cli
 
 import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/TaitoUnited/taito-go/internal/process"
 )
 
 const findingsConfig = `version: 1
@@ -144,5 +150,49 @@ environments:
 	if out.err != nil || !strings.Contains(out.stdout, `DROP DATABASE IF EXISTS "shop_stage"`) ||
 		!strings.Contains(out.stdout, `DROP ROLE IF EXISTS "shop_stage_app"`) {
 		t.Errorf("stage: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+}
+
+// A task gets its secrets under taito, which removes them from what the
+// task writes to stderr: those of secretEnv, which the caller set, like
+// the ones that taito reads.
+func TestTaskSecretsStayOutOfDiagnostics(t *testing.T) {
+	directory := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(directory, "taito.yaml"), []byte(`version: 1
+tasks:
+  show:
+    command: [sh, -c, 'echo "error $EXTERNAL_TOKEN" >&2']
+    secretEnv: [EXTERNAL_TOKEN]
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("EXTERNAL_TOKEN", "external-dummy-value")
+
+	replaced := false
+	previous := execProcess
+	execProcess = func(string, []string, []string) error {
+		replaced = true
+
+		return nil
+	}
+
+	defer func() { execProcess = previous }()
+
+	var stdout, stderr bytes.Buffer
+
+	app := &App{
+		Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr,
+		Runner: process.Exec{}, Dir: directory,
+	}
+
+	if err := run(context.Background(), app, []string{"task", "run", "show"}); err != nil {
+		t.Fatal(err, stderr.String())
+	}
+
+	if replaced || strings.Contains(stderr.String(), "external-dummy-value") ||
+		!strings.Contains(stderr.String(), "error [secret]") {
+		t.Errorf("replaced %t, stderr %q", replaced, stderr.String())
 	}
 }

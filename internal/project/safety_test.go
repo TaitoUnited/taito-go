@@ -78,6 +78,11 @@ func TestMaskCredentials(t *testing.T) {
 		"db_password_file: /run/secrets/db": "db_password_file: /run/secrets/db",
 		"AWS_SECRET_ACCESS_KEY=abcd/efgh":   "AWS_SECRET_ACCESS_KEY=[secret]",
 		`"client_secret": "abc", "ttl": 5`:  `"client_secret": [secret], "ttl": 5`,
+		// A dollar sign inside a value does not make it a reference.
+		`DB_PASSWORD="dummy$example!"`:               `DB_PASSWORD=[secret]`,
+		"db_password: pa$$word":                      "db_password: [secret]",
+		`db_mgr_secret="${taito_project}-db.passwd"`: `db_mgr_secret="${taito_project}-db.passwd"`,
+		"API_TOKEN=$(cat token)":                     "API_TOKEN=$(cat token)",
 	} {
 		if got := MaskCredentials(line); got != want {
 			t.Errorf("MaskCredentials(%q) = %q; want %q", line, got, want)

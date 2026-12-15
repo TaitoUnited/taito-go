@@ -122,26 +122,54 @@ func credentialsOf(arguments []string) []credential {
 	return credentials
 }
 
+// commonVariables are the prefixes of the environment variables of taito
+// that every tool in a container gets as well.
+var commonVariables = []string{"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "TERM", "TZ"}
+
+// Prefixes of the variables of a group of tools.
+var (
+	cloudVariables   = []string{"ARM_", "AWS_", "AZURE_", "CLOUDSDK_", "GOOGLE_"}
+	clusterVariables = append([]string{"HELM_", "KUBECONFIG", "KUBE_"}, cloudVariables...)
+	postgresVariable = []string{"PG"}
+	mysqlVariable    = []string{"MYSQL_"}
+)
+
 // toolVariables are the prefixes of the environment variables of taito
-// that the tools in a container get as well.
-var toolVariables = []string{
-	"ARM_",
-	"AWS_",
-	"AZURE_",
-	"CLOUDSDK_",
-	"GOOGLE_",
-	"HELM_",
-	"HTTPS_PROXY",
-	"HTTP_PROXY",
-	"KUBECONFIG",
-	"KUBE_",
-	"MYSQL_",
-	"NO_PROXY",
-	"PG",
-	"SQITCH_",
-	"TERM",
-	"TF_",
-	"TZ",
+// that each tool gets besides commonVariables: its own settings and
+// credentials, and not those of another tool. A database client does not
+// get AWS_SECRET_ACCESS_KEY or TF_VAR_password because the shell has them.
+// kubectl and helm get those of the cloud CLIs that their exec plugins
+// run, and Terraform those of its providers. A tool that is not listed
+// gets them all.
+var toolVariables = map[string][]string{
+	"aws":             {"AWS_", "KUBECONFIG"},
+	"az":              {"ARM_", "AZURE_", "KUBECONFIG"},
+	"cloud-sql-proxy": {"CLOUDSDK_", "GOOGLE_"},
+	"gcloud":          {"CLOUDSDK_", "GOOGLE_", "KUBECONFIG"},
+	"helm":            clusterVariables,
+	"kubectl":         clusterVariables,
+	"kubelogin":       {"ARM_", "AZURE_", "KUBECONFIG"},
+	"mysql":           mysqlVariable,
+	"mysqldump":       mysqlVariable,
+	"pg_dump":         postgresVariable,
+	"pg_restore":      postgresVariable,
+	"psql":            postgresVariable,
+	"sqitch":          {"MYSQL_", "PG", "SQITCH_"},
+	"terraform":       append([]string{"TF_"}, clusterVariables...),
+}
+
+// variablesOf returns the prefixes of the variables of taito that the
+// tool program gets.
+func variablesOf(program string) []string {
+	prefixes, known := toolVariables[program]
+
+	if !known {
+		prefixes = slices.Concat(
+			clusterVariables, postgresVariable, mysqlVariable, []string{"SQITCH_", "TF_"},
+		)
+	}
+
+	return slices.Concat(commonVariables, prefixes)
 }
 
 // Container runs the tools of the tools image in containers of it, and
@@ -966,11 +994,17 @@ func (container Container) values(command Command, secrets bool) map[string]stri
 func (container Container) variables(command Command) []string {
 	var names []string
 
+	prefixes := commonVariables
+
+	if len(command.Arguments) > 0 {
+		prefixes = variablesOf(filepath.Base(command.Arguments[0]))
+	}
+
 	for _, entry := range command.environ(container.Environ) {
 		name, _, _ := strings.Cut(entry, "=")
 
 		if slices.ContainsFunc(
-			toolVariables,
+			prefixes,
 			func(prefix string) bool { return strings.HasPrefix(name, prefix) },
 		) {
 			names = append(names, name)

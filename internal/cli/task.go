@@ -325,11 +325,12 @@ func (plan taskPlan) process(invocation []string) process.Command {
 }
 
 // replaces reports whether taito can replace itself with the task: the
-// task leaves nothing for taito to clean up, and runs no Docker Compose,
-// which taito gives variables that are not printed.
+// task leaves nothing for taito to clean up, runs no Docker Compose, which
+// taito gives variables that are not printed, and gets no secret, which
+// taito removes from what the task writes to stderr.
 func (plan taskPlan) replaces() bool {
 	return plan.compose == nil && len(plan.secretFiles) == 0 && len(plan.variables) == 0 &&
-		len(plan.secrets) == 0
+		len(plan.secrets) == 0 && len(plan.secretEnv) == 0 && len(plan.secretRefs) == 0
 }
 
 // taskFor is planTask with what the App adds: the variables that Docker
@@ -503,6 +504,15 @@ func (app *App) prepareTask(
 
 	for _, name := range sortedKeys(secrets) {
 		command.Secrets = append(command.Secrets, name+"="+secrets[name])
+	}
+
+	// The variables of secretEnv are secrets that the caller set: the task
+	// has them already, and as Secrets they are removed from what it
+	// writes to stderr, like the secrets that taito read.
+	for _, name := range plan.secretEnv {
+		if _, read := secrets[name]; !read {
+			command.Secrets = append(command.Secrets, name+"="+os.Getenv(name))
+		}
 	}
 
 	return command, cleanup, nil

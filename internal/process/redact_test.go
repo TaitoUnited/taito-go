@@ -105,3 +105,57 @@ func TestShownValuesStayInDiagnostics(t *testing.T) {
 		t.Errorf("hidden argument: %q", got)
 	}
 }
+
+// A program writes in pieces: a secret that is split between two of them,
+// at any byte, is removed all the same, and nothing else is lost.
+func TestRedactingWriterJoinsASplitSecret(t *testing.T) {
+	command := New("", "tool")
+	command.Secrets = []string{"PGPASSWORD=privateexample"}
+
+	const text = "error: password privateexample rejected, private data kept\n"
+
+	want := strings.Replace(text, "privateexample", redacted, 1)
+
+	for cut := 0; cut <= len(text); cut++ {
+		var out bytes.Buffer
+
+		writer := newRedactingWriter(&out, command)
+
+		for _, piece := range []string{text[:cut], text[cut:]} {
+			if count, err := writer.Write([]byte(piece)); err != nil || count != len(piece) {
+				t.Fatalf("write %q: %d, %v", piece, count, err)
+			}
+		}
+
+		writer.flush()
+
+		if out.String() != want {
+			t.Errorf("cut at %d: %q", cut, out.String())
+		}
+	}
+
+	// A byte at a time.
+	var out bytes.Buffer
+
+	writer := newRedactingWriter(&out, command)
+
+	for index := range len(text) {
+		_, _ = writer.Write([]byte{text[index]})
+	}
+
+	writer.flush()
+
+	if out.String() != want {
+		t.Errorf("a byte at a time: %q", out.String())
+	}
+
+	// What is no start of a secret is written at once: a prompt is not
+	// held back.
+	out.Reset()
+
+	_, _ = writer.Write([]byte("Enter the value: "))
+
+	if out.String() != "Enter the value: " {
+		t.Errorf("held back %q", "Enter the value: "[len(out.String()):])
+	}
+}

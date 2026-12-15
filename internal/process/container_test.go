@@ -105,8 +105,6 @@ func TestContainerWrapsToolsOfTheImage(t *testing.T) {
 		"--env",
 		"KUBECONFIG",
 		"--env",
-		"PGPASSWORD",
-		"--env",
 		"TF_DATA_DIR",
 		"--env",
 		"TF_VAR_a",
@@ -281,12 +279,13 @@ func TestContainerMountsTheFilesOfACommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// psql gets no credential directory, nor the kubeconfig in one.
+	// psql gets no credential directory, nor a kubeconfig: KUBECONFIG is
+	// no variable of a database client.
 	got := volumes(wrapped)
 	want := []string{
 		project,
 		// The file that exists, then the directory of the one that does not.
-		dump, filepath.Join(outside, "dumps"), kubeconfig,
+		dump, filepath.Join(outside, "dumps"),
 	}
 
 	for index, path := range want {
@@ -899,5 +898,65 @@ func TestContainerRefusesTheCredentialsOfAnotherTool(t *testing.T) {
 		false,
 	); err != nil {
 		t.Errorf("gcloud with a file of its own directory: %v", err)
+	}
+}
+
+// A tool gets the variables of the shell that are its own, and not the
+// credentials of another tool because the shell has them. What the command
+// itself sets always goes.
+func TestContainerPassesEachToolItsOwnVariables(t *testing.T) {
+	container, _, project := testContainer(t, nil)
+	container.Environ = []string{
+		"AWS_SECRET_ACCESS_KEY=a",
+		"GOOGLE_APPLICATION_CREDENTIALS=/missing/key.json",
+		"HTTPS_PROXY=http://proxy",
+		"KUBECONFIG=/missing/config",
+		"PGPASSWORD=p",
+		"PGSSLMODE=require",
+		"TF_VAR_password=t",
+	}
+
+	passed := func(command Command) []string {
+		t.Helper()
+
+		wrapped, err := container.Wrap(command, false, false)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var names []string
+
+		for index, argument := range wrapped.Arguments {
+			if argument == "--env" && !strings.HasPrefix(wrapped.Arguments[index+1], "HOME=") {
+				names = append(names, wrapped.Arguments[index+1])
+			}
+		}
+
+		return names
+	}
+
+	psql := New(project, "psql", "-c", "select 1")
+	psql.Environment = []string{"TAITO_ENV=dev"}
+
+	for name, test := range map[string]struct {
+		command Command
+		want    []string
+	}{
+		"psql": {psql, []string{"HTTPS_PROXY", "PGPASSWORD", "PGSSLMODE", "TAITO_ENV"}},
+		"kubectl": {New(project, "kubectl", "get", "pods"), []string{
+			"AWS_SECRET_ACCESS_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "HTTPS_PROXY", "KUBECONFIG",
+		}},
+		"terraform": {New(project, "terraform", "plan"), []string{
+			"AWS_SECRET_ACCESS_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "HTTPS_PROXY", "KUBECONFIG",
+			"TF_VAR_password",
+		}},
+		"gcloud": {New(project, "gcloud", "auth", "list"), []string{
+			"GOOGLE_APPLICATION_CREDENTIALS", "HTTPS_PROXY", "KUBECONFIG",
+		}},
+	} {
+		if got := passed(test.command); !slices.Equal(got, test.want) {
+			t.Errorf("%s gets %q, want %q", name, got, test.want)
+		}
 	}
 }

@@ -445,6 +445,16 @@ func (command Command) redact(text []byte) []byte {
 		return text
 	}
 
+	for _, part := range command.redactions() {
+		text = bytes.ReplaceAll(text, part, []byte(redacted))
+	}
+
+	return text
+}
+
+// redactions lists what redact removes, the longest first, so that a part
+// does not break up a whole.
+func (command Command) redactions() [][]byte {
 	var parts [][]byte
 
 	for _, value := range command.secretValues() {
@@ -475,26 +485,60 @@ func (command Command) redact(text []byte) []byte {
 		}
 	}
 
-	// The longest first, so that a part does not break up a whole.
+	parts = slices.DeleteFunc(parts, func(part []byte) bool { return len(part) == 0 })
 	slices.SortFunc(parts, func(a, b []byte) int { return len(b) - len(a) })
 
-	for _, part := range parts {
-		text = bytes.ReplaceAll(text, part, []byte(redacted))
-	}
-
-	return text
+	return parts
 }
 
 // redactingWriter writes to out with the secret inputs of command removed.
+// A program writes its output in pieces, and a secret may be split between
+// two of them: the end of a piece that is the start of a secret is held
+// back until the next piece, or until flush, tells what it is.
 type redactingWriter struct {
 	out     io.Writer
-	command Command
+	parts   [][]byte
+	pending []byte
 }
 
-func (writer redactingWriter) Write(data []byte) (int, error) {
-	if _, err := writer.out.Write(writer.command.redact(slices.Clone(data))); err != nil {
+func newRedactingWriter(out io.Writer, command Command) *redactingWriter {
+	return &redactingWriter{out: out, parts: command.redactions()}
+}
+
+func (writer *redactingWriter) Write(data []byte) (int, error) {
+	text := slices.Concat(writer.pending, data)
+
+	for _, part := range writer.parts {
+		text = bytes.ReplaceAll(text, part, []byte(redacted))
+	}
+
+	// The longest end of the text that a secret starts with.
+	held := 0
+
+	for _, part := range writer.parts {
+		for length := min(len(part)-1, len(text)); length > held; length-- {
+			if bytes.HasSuffix(text, part[:length]) {
+				held = length
+
+				break
+			}
+		}
+	}
+
+	writer.pending = slices.Clone(text[len(text)-held:])
+
+	if _, err := writer.out.Write(text[:len(text)-held]); err != nil {
 		return 0, err
 	}
 
 	return len(data), nil
+}
+
+// flush writes what Write held back: the program has ended, so it is no
+// start of a secret.
+func (writer *redactingWriter) flush() {
+	if len(writer.pending) > 0 {
+		_, _ = writer.out.Write(writer.pending)
+		writer.pending = nil
+	}
 }

@@ -170,3 +170,82 @@ func TestSecretExportPlanReadsNothing(t *testing.T) {
 		t.Error("the plan created the directory")
 	}
 }
+
+// A directory that is exported to again with --all holds the secrets of
+// the environment of the last export only: a file of another environment
+// from an earlier export goes, and a file that no export wrote stays.
+func TestSecretExportAllRemovesTheFilesOfAnotherEnvironment(t *testing.T) {
+	t.Setenv("taito_mode", "")
+
+	directory := t.TempDir()
+	writeFile(t, filepath.Join(directory, "taito.yaml"), `version: 1
+secrets:
+  shared: {file: {path: 'secrets/${env.name}/shared'}}
+environments:
+  dev:
+    secrets:
+      dev-token: {file: {path: secrets/dev/token}}
+  prod:
+    secrets:
+      prod-token: {file: {path: secrets/prod/token}}
+`)
+
+	for _, name := range []string{"dev/shared", "dev/token", "prod/shared", "prod/token"} {
+		writeFile(t, filepath.Join(directory, "secrets", name), name)
+	}
+
+	target := filepath.Join(t.TempDir(), "out")
+
+	out := generateRun(t, directory, "secret", "export", "--env", "prod", "--dir", target, "--all")
+
+	if out.err != nil {
+		t.Fatal(out.err, out.stderr)
+	}
+
+	writeFile(t, filepath.Join(target, "notes"), "mine")
+
+	// A named export adds to the directory.
+	out = generateRun(
+		t,
+		directory,
+		"secret",
+		"export",
+		"--env",
+		"dev",
+		"--dir",
+		target,
+		"dev-token",
+	)
+
+	if _, err := os.Stat(filepath.Join(target, "prod-token")); out.err != nil || err != nil {
+		t.Fatalf("a named export removed a file: %v, %v", out.err, err)
+	}
+
+	out = generateRun(t, directory, "secret", "export", "--env", "dev", "--dir", target, "--all")
+
+	if out.err != nil ||
+		!strings.Contains(out.stderr, "Removed 1 file of an earlier export") ||
+		!strings.Contains(out.stderr, "prod-token") {
+		t.Fatalf("--all: %v\n%s", out.err, out.stderr)
+	}
+
+	if _, err := os.Stat(filepath.Join(target, "prod-token")); err == nil {
+		t.Error("the secret of prod stays in the directory")
+	}
+
+	for name, want := range map[string]string{
+		"shared": "dev/shared", "dev-token": "dev/token", "notes": "mine",
+	} {
+		if data, err := os.ReadFile(
+			filepath.Join(target, name),
+		); err != nil ||
+			string(data) != want {
+			t.Errorf("%s: %q, %v", name, data, err)
+		}
+	}
+
+	if manifest, _ := os.ReadFile(filepath.Join(target, exportManifest)); string(manifest) !=
+		"dev-token\nshared\n" {
+		t.Errorf("manifest %q", manifest)
+	}
+}

@@ -571,7 +571,10 @@ func (runner Exec) Run(ctx context.Context, command Command, streams IO) error {
 	cmd.Stdout, cmd.Stderr = streams.Stdout, streams.Stderr
 
 	if command.carriesSecrets() && streams.Stderr != nil {
-		cmd.Stderr = redactingWriter{streams.Stderr, command}
+		filter := newRedactingWriter(streams.Stderr, command)
+		cmd.Stderr = filter
+
+		defer filter.flush()
 	}
 
 	return runner.supervise(ctx, command, cmd, nil)
@@ -588,7 +591,10 @@ func (runner Exec) Output(ctx context.Context, command Command, stderr io.Writer
 		cmd.Stderr = stderr
 
 		if command.carriesSecrets() {
-			cmd.Stderr = redactingWriter{stderr, command}
+			filter := newRedactingWriter(stderr, command)
+			cmd.Stderr = filter
+
+			defer filter.flush()
 		}
 	} else {
 		cmd.Stderr = &captured

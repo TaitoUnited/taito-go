@@ -620,20 +620,130 @@ func (m *migrator) checkBranchEnvironments() {
 // docker itself.
 var imageRunner = regexp.MustCompile(`taito_image\b.*\}|--entrypoint\b`)
 
-func (m *migrator) checkCI() {
+// goRunner matches a line of a workflow that installs the Go version with
+// its action or runs its command. The workflow stays on the checklist
+// with them, so that the item does not go when the image does: only the
+// person who ran the workflow can mark it as done.
+var goRunner = regexp.MustCompile(
+	`(?i)\buses:\s*TaitoUnited/taito-go@|(?:^|[\s"'\[,;&|(])` + cliname.Command + `(?:[\s"',\]]|$)`,
+)
+
+// deployCommand matches a taito command that deploys, in either version.
+var deployCommand = regexp.MustCompile(
+	`\btaito(?:-go)?\b[^#]*[\s"'](?:deployment-deploy|deployment deploy|deploy)(?:[:\s"']|$)`,
+)
+
+// checkUntestedTag puts on the checklist the image tag of the deployments
+// of CI/CD. The Terraform and Helm plugins of the Bash version added
+// -untested to the tag when they ran in CI with ci_exec_build=true and
+// without the file taitoflag_images_exist, so a pipeline that pushes
+// TAG-untested and promotes it to TAG after its tests deployed the
+// untested image without naming it. The Go version deploys the tag it is
+// given.
+func (m *migrator) checkUntestedTag() {
+	// A sample of a pattern stands for the pattern.
+	names := map[string]string{}
+
+	for _, sample := range m.logic.samples {
+		names[sample.name] = sample.pattern
+		names[sample.check] = sample.pattern
+	}
+
+	var environments []string
+
+	for _, environment := range slices.Sorted(maps.Keys(m.full)) {
+		variables := m.full[environment]
+		name := environment
+
+		if pattern := names[environment]; pattern != "" {
+			name = pattern
+		}
+
+		if variables["ci_exec_build"] != "true" {
+			continue
+		}
+
+		for _, spec := range strings.Fields(variables["taito_plugins"]) {
+			plugin, _, _ := strings.Cut(spec, ":")
+
+			if (plugin == "terraform" || plugin == "helm") &&
+				pluginEnabled([]any{spec}, plugin, environment) {
+				if !slices.Contains(environments, name) {
+					environments = append(environments, name)
+				}
+
+				break
+			}
+		}
+	}
+
+	if len(environments) == 0 {
+		return
+	}
+
 	var uses []Use
+
+	for _, file := range slices.Concat(m.usage.paths(kindWorkflow), otherCI) {
+		scanned := m.usage.files[file]
+
+		if scanned == nil {
+			continue
+		}
+
+		for index, line := range scanned.lines {
+			if deployCommand.MatchString(line) {
+				uses = append(uses, Use{File: file, Line: index + 1, Text: strings.TrimSpace(line)})
+			}
+		}
+	}
+
+	m.checklist.add(ChecklistItem{
+		ID:    "ci-untested-tag",
+		Kind:  ItemDecide,
+		Title: "Give the deployments of CI/CD the image tag with -untested themselves",
+		Uses:  uses,
+		Why: "ci_exec_build is true in " + joinAnd(
+			environments,
+		) + ". There a deployment of the Bash " +
+			"version in CI added -untested to the image tag, unless the tag had it or the file " +
+			"taitoflag_images_exist existed, because the build pushes TAG-untested and the pipeline " +
+			"promotes it to TAG after the tests. The Go version deploys the tag it is given, so the " +
+			"same command would deploy TAG, an image that does not exist yet. '" + cliname.Command +
+			" config migrate --check' cannot see this: the tag is a value of the run",
+		Do: "Where the pipeline deploys before it promotes the image, pass the tag with the suffix, " +
+			"such as '" + cliname.Command + " deploy --env \"${DEPLOY_ENV}\" --image-tag " +
+			"\"${IMAGE_TAG}-untested\"', and pass the plain tag where it deploys an image that is " +
+			"promoted already. Check each with --plan. If the pipeline never built with the suffix, " +
+			"mark this as done.",
+		Guide: guideImageTag,
+	})
+}
+
+func (m *migrator) checkCI() {
+	var uses, commands []Use
 
 	for _, file := range m.usage.paths(kindWorkflow) {
 		for index, line := range m.usage.files[file].lines {
 			// An action of the project that starts the image itself names it
 			// through a variable, and often sets the entry point.
 			own := !strings.HasPrefix(file, ".github/workflows/") && imageRunner.MatchString(line)
+			use := Use{File: file, Line: index + 1, Text: strings.TrimSpace(line)}
 
-			if own || taitoImage.MatchString(line) ||
-				strings.Contains(line, "taitounited/taito-tools") {
-				uses = append(uses, Use{File: file, Line: index + 1, Text: strings.TrimSpace(line)})
+			switch {
+			case own,
+				taitoImage.MatchString(line),
+				strings.Contains(line, "taitounited/taito-tools"):
+				uses = append(uses, use)
+			case goRunner.MatchString(line), bashWord.MatchString(line):
+				commands = append(commands, use)
 			}
 		}
+	}
+
+	// Without a line that names an image, the lines that run Taito keep
+	// the item: it goes when it is marked as done, not when the image does.
+	if len(uses) == 0 {
+		uses = commands
 	}
 
 	if len(uses) > 0 {
@@ -660,6 +770,7 @@ func (m *migrator) checkCI() {
 	}
 
 	m.checkBranchEnvironments()
+	m.checkUntestedTag()
 
 	for _, file := range otherCI {
 		scanned := m.usage.files[file]

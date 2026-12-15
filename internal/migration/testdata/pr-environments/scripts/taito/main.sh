@@ -30,6 +30,10 @@ taito_container_registry=europe-north1-docker.pkg.dev/acme-dev/$taito_project
 taito_domain=$taito_project-$taito_target_env.dev.example.com
 taito_default_password=secret1234
 
+# The pipeline builds the image as TAG-untested and promotes it after the
+# tests, except in prod, which deploys an image that is promoted already.
+ci_exec_build=true
+
 db_database_type=pg
 db_database_name=${taito_project}_${taito_target_env//-/_}
 db_database_host=127.0.0.1
@@ -50,6 +54,7 @@ case $taito_env in
     taito_resource_namespace_id=acme-prod
     taito_container_registry=europe-north1-docker.pkg.dev/acme-prod/$taito_project
     taito_domain=billing.example.com
+    ci_exec_build=false
     ;;
   local)
     db_database_host=$taito_project-database

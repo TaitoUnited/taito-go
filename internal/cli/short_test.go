@@ -787,6 +787,17 @@ func TestShortCommandRuns(t *testing.T) {
 		t.Fatalf("open app:dev: %v\n%s%s", out.err, out.stdout, out.stderr)
 	}
 
+	// Options may follow the address of open, as they follow other commands.
+	if out = invoke(
+		t, shortConfig, "open", "app:dev", "--plan",
+	); out.err != nil || !strings.Contains(out.stdout, "http://localhost:8080") {
+		t.Fatalf("open app:dev --plan: %v\n%s%s", out.err, out.stdout, out.stderr)
+	}
+
+	if out = invoke(t, shortConfig, "open", "app:dev", "extra"); out.err == nil {
+		t.Fatalf("open with two links: %s", out.stdout)
+	}
+
 	if out = invoke(
 		t, shortConfig, "--plan", "secret", "show:dev", "api-key",
 	); out.err != nil ||

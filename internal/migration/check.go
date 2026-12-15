@@ -54,6 +54,11 @@ type Result struct {
 	Compared int
 	// Differences are the values that differ, in order.
 	Differences []Difference
+	// Additions are the settings of the sections of taito.yaml that
+	// taito-config.sh did not have at all, such as the services of a
+	// cloudRun section that a person wrote after the migration. They are
+	// not differences: the Bash version had no value to disagree with.
+	Additions []Difference
 }
 
 // Open returns the differences that are not accepted.
@@ -297,6 +302,12 @@ func (compare comparison) sections(config project.Effective, bash map[string]str
 				settings[name] != "",
 			)
 		case name == "taito_environments":
+		case !bashSet && settings[name] != "":
+			compare.result.Compared++
+			compare.result.Additions = append(compare.result.Additions, Difference{
+				Environment: compare.environment, Area: "sections", Name: name,
+				Go: settings[name], GoSet: true,
+			})
 		default:
 			compare.value("sections", name, bashValue, bashSet, settings[name], true)
 		}
@@ -534,14 +545,17 @@ func flatten(prefix string, value any, values map[string]string) {
 	}
 }
 
-// Sort puts the differences in the order of a report: by environment,
-// area and name.
+// Sort puts the differences and the additions in the order of a report:
+// by environment, area and name.
 func (result *Result) Sort() {
-	slices.SortStableFunc(result.Differences, func(a, b Difference) int {
+	order := func(a, b Difference) int {
 		return cmp.Or(
 			strings.Compare(a.Environment, b.Environment),
 			strings.Compare(path.Clean(a.Area), path.Clean(b.Area)),
 			strings.Compare(a.Name, b.Name),
 		)
-	})
+	}
+
+	slices.SortStableFunc(result.Differences, order)
+	slices.SortStableFunc(result.Additions, order)
 }

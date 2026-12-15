@@ -245,3 +245,106 @@ func TestGoldenMigrations(t *testing.T) {
 		})
 	}
 }
+
+// The item that asks for a run of the CI/CD workflow stays when the
+// workflow no longer names an image: with the action of the Go version it
+// lists the lines that run Taito, until a person marks it as done.
+func TestCIItemStaysWithTheAction(t *testing.T) {
+	root := fixture(t, "pr-environments")
+	workflow := `name: Pipeline
+on: [push]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: TaitoUnited/taito-go@v1.0.0
+      - run: taito-go deploy --env dev --image-tag "${IMAGE_TAG}-untested"
+`
+
+	path := filepath.Join(root, ".github", "workflows", "pipeline.yaml")
+
+	if err := os.WriteFile(path, []byte(workflow), 0o644); err != nil { //nolint:gosec // a fixture
+		t.Fatal(err)
+	}
+
+	var item *project.ChecklistItem
+
+	for _, candidate := range migrate(t, root).Checklist {
+		if candidate.ID == "ci-workflow" {
+			item = &candidate
+		}
+	}
+
+	if item == nil {
+		t.Fatal("the checklist has no ci-workflow item")
+	}
+
+	var lines []int
+
+	for _, use := range item.Uses {
+		lines = append(lines, use.Line)
+	}
+
+	if !slices.Equal(lines, []int{8, 9}) {
+		t.Errorf("lines %v, want the action and the command", lines)
+	}
+}
+
+// A cloudRun section that a person adds after the migration, as the
+// checklist asks, sets settings that taito-config.sh never had. The check
+// counts them as additions, not as differences to accept.
+func TestCheckCountsNewSectionsAsAdditions(t *testing.T) {
+	root := fixture(t, "pr-environments")
+	migrated := migrate(t, root)
+	section := `
+cloudRun:
+  project: ${var.resource_namespace_id}
+  region: europe-north1
+  targets:
+    server: billing-${env.name}-server
+`
+	yaml := strings.Replace(
+		string(migrated.YAML),
+		"\nenvironments:\n",
+		section+"\nenvironments:\n",
+		1,
+	)
+	yaml = strings.Replace(yaml, "\n  local:\n", "\n  local:\n    cloudRun: null\n", 1)
+
+	if !strings.Contains(yaml, "cloudRun: null") || !strings.Contains(yaml, "\ncloudRun:\n") {
+		t.Fatalf("the fixture has no environments.local:\n%s", migrated.YAML)
+	}
+
+	if err := os.WriteFile(
+		filepath.Join(root, project.ConfigName),
+		[]byte(yaml),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := project.ApplyEdits(root, migrated.Edits); err != nil {
+		t.Fatal(err)
+	}
+
+	result := check(t, root)
+
+	if open := result.Open(); len(open) > 0 {
+		t.Errorf("the check found differences: %+v", open)
+	}
+
+	var names []string
+
+	for _, addition := range result.Additions {
+		names = append(names, addition.Key())
+	}
+
+	if !slices.Contains(names, "dev/sections/gcp_run_service_server") ||
+		slices.ContainsFunc(
+			names,
+			func(name string) bool { return strings.HasPrefix(name, "local/") },
+		) {
+		t.Errorf("additions %v, want the service of the remote environments", names)
+	}
+}

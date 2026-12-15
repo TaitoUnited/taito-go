@@ -1,7 +1,7 @@
 <!-- taito-go config migrate: generated checklist, replaced by the next run -->
 # Migration checklist
 
-What is left of the migration to Taito Go: 8 of 8 items are open.
+What is left of the migration to Taito Go: 9 of 9 items are open.
 `taito-go config migrate --check` writes this file again. An item about a file leaves the list when the
 file is fixed. An item under "Decide" leaves it when you mark it as done here: replace `[ ]` with `[x]`.
 Guide: https://taitounited.github.io/taito-go/legacy/migrate/
@@ -44,7 +44,12 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - Why: the Bash version took the name of a Git branch for an environment, and read master and main as prod. The Go version takes only the environments of taito.yaml: with master it fails with 'environment master is not defined', so a production deployment from the master branch would stop
   - Do: Where the variable holds a branch name, map it to the environment before the command, such as with 'case "${BRANCH}" in master|main) DEPLOY_ENV=prod ;; *) DEPLOY_ENV=${BRANCH} ;; esac', and check the result with 'taito-go config explain --env "${DEPLOY_ENV}"'.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#switch-the-ci-workflow
-- [ ] 7. Set the input variable taito_branch of the Terraform module gcp <!-- terraform-input:gcp:taito_branch -->
+- [ ] 7. Give the deployments of CI/CD the image tag with -untested themselves <!-- ci-untested-tag -->
+  - `.github/workflows/pipeline.yaml:26` `taito "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"`
+  - Why: ci_exec_build is true in dev and pr-*. There a deployment of the Bash version in CI added -untested to the image tag, unless the tag had it or the file taitoflag_images_exist existed, because the build pushes TAG-untested and the pipeline promotes it to TAG after the tests. The Go version deploys the tag it is given, so the same command would deploy TAG, an image that does not exist yet. 'taito-go config migrate --check' cannot see this: the tag is a value of the run
+  - Do: Where the pipeline deploys before it promotes the image, pass the tag with the suffix, such as 'taito-go deploy --env "${DEPLOY_ENV}" --image-tag "${IMAGE_TAG}-untested"', and pass the plain tag where it deploys an image that is promoted already. Check each with --plan. If the pipeline never built with the suffix, mark this as done.
+  - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#the-untested-image-tag
+- [ ] 8. Set the input variable taito_branch of the Terraform module gcp <!-- terraform-input:gcp:taito_branch -->
   - `scripts/terraform/gcp/main.tf:10` `variable "taito_branch" { type = string }`
   - Why: the Bash version passed it to the module while a command ran, and the Go version does not: it was the Git branch of the environment, which the Bash version worked out from the name of the environment
   - Do: Add it under deployments.terraform.gcp.variables in taito.yaml, with another value under each environment that needs one. The item goes when every environment with the module sets it; mark it as done if you give the variable a default in the module instead.
@@ -52,7 +57,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 
 ## Delete after verifying
 
-- [ ] 8. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
+- [ ] 9. Delete the configuration of the Bash version <!-- delete:bash-configuration -->
   - Why: nothing reads it after the migration, but 'taito-go config migrate --check' compares the project with it, so it stays until the check passes
   - Do: git rm -r scripts/taito scripts/terraform/gcp-deploy/templates/backend.tfvars scripts/terraform/gcp/templates/backend.tfvars taito-config.sh
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#delete-the-configuration-of-the-bash-version

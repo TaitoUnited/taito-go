@@ -1175,13 +1175,24 @@ func shortHelp(root *cobra.Command) string {
 }
 
 // shortOpen translates open LINK:ENV to open --env ENV LINK: the address
-// follows the argument of open. ENV is an environment of the project or
+// follows the argument of open, and options may follow the address. ENV is an environment of the project or
 // local; anything else stays a link name, for the open command to report.
 func (app *App) shortOpen(root *cobra.Command, args []string) []string {
 	rest := withoutGlobals(root, args)
 	globals := args[:len(args)-len(rest)]
 
-	if len(rest) != 2 || rest[0] != "open" {
+	if len(rest) < 2 || rest[0] != "open" {
+		return args
+	}
+
+	// Options may follow the address, as in open app:dev --plan. A word
+	// that is not an option is not: open takes one link.
+	trailing := rest[2:]
+
+	if slices.ContainsFunc(trailing, func(word string) bool {
+		return !strings.HasPrefix(word, "-") || word == "--" ||
+			word == "--env" || strings.HasPrefix(word, "--env=")
+	}) {
 		return args
 	}
 
@@ -1202,12 +1213,12 @@ func (app *App) shortOpen(root *cobra.Command, args []string) []string {
 	case env == "local" && !global:
 		app.shortFor, app.longForm = "open "+rest[1], []string{rootName, "open", link}
 
-		return slices.Concat(globals, []string{"open", link})
+		return slices.Concat(globals, []string{"open", link}, trailing)
 	case file.Defines(env) && !global:
 		app.shortFor = "open " + rest[1]
 		app.longForm = []string{rootName, "open", "--env", env, link}
 
-		return slices.Concat(globals, []string{"open", "--env", env, link})
+		return slices.Concat(globals, []string{"open", "--env", env, link}, trailing)
 	default:
 		return args
 	}

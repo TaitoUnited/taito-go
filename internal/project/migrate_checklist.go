@@ -65,6 +65,7 @@ const (
 	guideKubernetes = MigrationGuide + "#kubernetes-and-helm"
 	guideImages     = MigrationGuide + "#images"
 	guideCI         = MigrationGuide + "#switch-the-ci-workflow"
+	guideImageTag   = MigrationGuide + "#the-untested-image-tag"
 	guideDelete     = MigrationGuide + "#delete-the-configuration-of-the-bash-version"
 	guideDatabases  = MigrationGuide + "#databases"
 	guideTests      = MigrationGuide + "#test-suites"

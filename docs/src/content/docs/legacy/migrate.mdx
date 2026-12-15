@@ -269,6 +269,23 @@ For each difference, do one of these:
   taito-go config migrate --check --accept '*/compose:*/DEBUG' --accept 'prod/links/*'
   ```
 
+The report writes the `--accept` arguments for the differences that are
+left, so that you can copy them. `Differences none, and 9 accepted` passes
+the check as `Differences none` does.
+
+A setting that a section of `taito.yaml` has and `taito-config.sh` never had
+is not a difference. The check counts it on a line of its own, and
+`--verbose` lists them:
+
+```text
+Additions     9 settings that taito-config.sh did not have
+```
+
+You get additions when you write a section by hand, such as the `cloudRun`
+section that
+[Containers of remote environments](#containers-of-remote-environments) asks
+for. They need no `--accept`.
+
 The command exits with 1 while a difference is neither fixed nor accepted,
 and with 0 otherwise, so you can use it in a script. It also writes the
 checklist again and prints the open items. It replaces a checklist that it
@@ -433,13 +450,19 @@ commands out, and leave out a command that the script already runs:
 ```
 
 Check a rewritten command with `--plan`, which prints what it would run and
-runs nothing. `--plan` goes after the command or right after `taito-go`;
-with `open NAME:ENV` put it first:
+runs nothing. Put `--plan` right after `taito-go`: there it works with every
+command, also with a task that takes arguments of its own:
 
 ```sh
-taito-go db deploy:dev --plan
+taito-go --plan db deploy:dev
 taito-go --plan open app:dev
+taito-go --plan test:server:local unit
 ```
+
+After a command without arguments it works too, as in
+`taito-go db deploy:dev --plan`. After the name of a task it does not: what
+follows a task is passed on to the command of the task. Taito then runs
+nothing and prints the command with `--plan` in its place.
 
 ### Tasks from package.json
 
@@ -794,7 +817,8 @@ migration writes `kubernetes` from the `kubectl` and `helm` plugins and
 **"Add the section of the platform that runs the containers of the remote
 environments"**: the project has containers and none of those plugins, for
 example because Terraform deploys them to Cloud Run. If the team uses those
-commands, add the section; if not, mark the item done. For Cloud Run:
+commands, add the section; if not, mark the item done. The check counts the
+settings of a section that you add as additions, not as differences. For Cloud Run:
 
 ```yaml title="taito.yaml"
 cloudRun:
@@ -941,7 +965,8 @@ becomes `taito-go`:
 ```
 
 **"Run the CI/CD workflow once and check it"** stays until a person has seen
-the workflow pass. Before you push, read the workflow for what the old image
+the workflow pass and marks it as done: it does not go when you replace the
+image with the action. Before you push, read the workflow for what the old image
 did that the new one does not:
 
 - **Node.js.** The `taito-tools` image has `taito-go` and the tools of the
@@ -989,7 +1014,9 @@ did that the new one does not:
   that uses the Docker engine of the runner from inside the image cannot
   mount the secret files of a task; run `taito-go` on the runner instead.
 - **`ci_exec_*` settings**, which told the Bash version which steps to run in
-  an environment, have no counterpart: the workflow decides.
+  an environment, have no counterpart: the workflow decides. One of them
+  changed the image tag; see
+  [The untested image tag](#the-untested-image-tag).
 
 **Other CI services.** For `cloudbuild.yaml`, `.gitlab-ci.yml`,
 `bitbucket-pipelines.yml`, `azure-pipelines.yml` and a `Jenkinsfile` the item
@@ -998,6 +1025,37 @@ hand. See [CI/CD](/guides/ci-cd/overview/) for an example of each service.
 
 Try the workflow on the migration branch against an environment that you can
 recreate, such as a pull request environment, before `dev`.
+
+### The untested image tag
+
+A pipeline of the Bash version builds an image as `TAG-untested`, deploys and
+tests it, and then promotes it to `TAG`. The deployment did not name the
+suffix: in CI, with `ci_exec_build=true`, the Terraform and Helm plugins added
+`-untested` to the tag themselves, unless the tag had it or the file
+`taitoflag_images_exist` existed.
+
+The Go version deploys the tag it is given. After the migration the same
+line deploys `TAG`, an image that does not exist before the promotion:
+
+```sh
+taito-go "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
+```
+
+**"Give the deployments of CI/CD the image tag with -untested themselves"**
+lists the deployments of the CI files when an environment has
+`ci_exec_build=true`. The check cannot see this difference, because the tag
+is a value of the run. Name the suffix where the pipeline deploys an image
+before it promotes it, and pass the plain tag where it deploys an image that
+is promoted already, such as in an environment with `ci_exec_build=false`:
+
+```sh
+taito-go "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}-untested"
+```
+
+Check the line with `--plan`, which shows the tag that reaches Terraform or
+Helm. To copy the tested image to its final tag, see
+[Promote images](/guides/build-and-release/promote-images/). If the pipeline
+never built with the suffix, mark the item done.
 
 ### Delete the configuration of the Bash version
 
@@ -1071,7 +1129,8 @@ done.
 
 ## 7. Finish the migration
 
-When the check prints `Differences none` and the checklist has only the item
+When the check prints `Differences none`, with or without accepted
+differences, and the checklist has only the item
 under "Delete after verifying", delete what the item names. Its command is
 exact for your project:
 

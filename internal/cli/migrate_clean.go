@@ -511,6 +511,13 @@ func checkReport(
 		header.Toned(ui.Good, "Differences", "none")
 	}
 
+	if len(result.Additions) > 0 {
+		header.Add("Additions", fmt.Sprintf(
+			"%d settings that %s did not have",
+			len(result.Additions), project.LegacyConfigName,
+		))
+	}
+
 	items := project.OpenItems(migrated.Checklist)
 	tone := ui.Good
 
@@ -569,6 +576,27 @@ func checkReport(
 				Tone: ui.Muted,
 			})
 		}
+
+		if accept := acceptArguments(open); accept != "" {
+			blocks = append(blocks, ui.Paragraph{
+				Text: "To accept them all: " + accept,
+				Tone: ui.Muted,
+			})
+		}
+	}
+
+	if len(result.Additions) > 0 && verbose {
+		table := &ui.Table{Header: []string{"ENV/AREA/NAME", "TAITO.YAML"}, Border: true}
+
+		for _, addition := range result.Additions {
+			table.Row(addition.Key(), shownValue(addition.Go, addition.GoSet))
+		}
+
+		blocks = append(blocks, ui.Text(""), ui.Heading("Additions"), table, ui.Paragraph{
+			Text: "A section of taito.yaml sets these, and " + project.LegacyConfigName +
+				" had no such setting. They are not differences and need no --accept.",
+			Tone: ui.Muted,
+		})
 	}
 
 	if len(items) > 0 {
@@ -594,6 +622,36 @@ func checkReport(
 	}
 
 	return append(blocks, ui.Text(""), status)
+}
+
+// maxAcceptArguments limits the differences that the report writes
+// --accept arguments for.
+const maxAcceptArguments = 12
+
+// acceptArguments are the --accept arguments that accept the open
+// differences, with * for the environment where every environment has the
+// difference under the same name, or nothing when they are too many to
+// read.
+func acceptArguments(open []migration.Difference) string {
+	var keys []string
+
+	for _, difference := range open {
+		key := "*/" + difference.Area + "/" + difference.Name
+
+		if !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+	}
+
+	if len(keys) == 0 || len(keys) > maxAcceptArguments {
+		return ""
+	}
+
+	for index, key := range keys {
+		keys[index] = "--accept '" + key + "'"
+	}
+
+	return strings.Join(keys, " ")
 }
 
 // shownValue is a value in the table of differences.

@@ -23,6 +23,7 @@ These fix defects of `1.0.0-preview.1` that an independent review found.
 
 ### Other changes
 
+- **Removed: DigitalOcean and OpenShift.** `zone.provider` no longer accepts `do` and `openshift`, and their provider pages are gone. Neither had commands of its own: a cluster of either still works through `kubernetes`, as any cluster that kubectl reaches. A plan no longer marks `doctl ... delete` and `oc ... delete` as destructive.
 - `taito-go database dump TARGET FILE -- OPTION ...` passes the options after `--` to `pg_dump` or `mysqldump`.
 - `taito-go db` and `taito-go env`, alone or with `--help`, show the actions of `database` and `environment`.
 - `taito-go start -b` runs in the background, as in the Bash version; `--detach` is the option of the Go version.

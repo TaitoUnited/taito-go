@@ -33,8 +33,8 @@ What you do depends on the provider:
   Add uptime checks, alert policies and notification channels to the zone's
   Terraform. A channel that needs a token, such as Slack, is easier to
   create by hand in the console.
-- **AWS, Azure and DigitalOcean:** configure CloudWatch, Azure Monitor or
-  DigitalOcean Monitoring in the zone's Terraform.
+- **AWS and Azure:** configure CloudWatch or Azure Monitor in the zone's
+  Terraform.
 - **Kubernetes add-ons:** Prometheus or an OpenTelemetry collector are Helm
   charts. Add them to `deployments.helm` of the zone and to its `apply`
   workflow, so that `zone apply` installs them.

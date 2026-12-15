@@ -3952,10 +3952,8 @@
           "enum": [
             "aws",
             "azure",
-            "do",
             "gcp",
             "linux",
-            "openshift",
             "upcloud"
           ],
           "type": "string"

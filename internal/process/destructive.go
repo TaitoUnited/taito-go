@@ -29,7 +29,7 @@ func Destructive(command Command) bool {
 		return has("destroy") || has("apply") && has("-destroy")
 	case "helm":
 		return has("uninstall", "delete")
-	case "kubectl", "oc", "gcloud", "az", "doctl":
+	case "kubectl", "gcloud", "az":
 		return has("delete")
 	case "aws":
 		return slices.ContainsFunc(

@@ -17,7 +17,7 @@ type Zone struct {
 	Name string `yaml:"name" schema:"required,pattern=zone"`
 	// Provider is the cloud provider plugin family, for example `gcp` or
 	// `aws`.
-	Provider string `yaml:"provider" schema:"required,enum=aws|azure|do|gcp|linux|openshift|upcloud"`
+	Provider string `yaml:"provider" schema:"required,enum=aws|azure|gcp|linux|upcloud"`
 	// Region is the region of the provider.
 	Region string `yaml:"region,omitempty"`
 	// Location is the availability zone of the provider.
@@ -29,7 +29,7 @@ type Zone struct {
 var zoneName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 
 // ZoneProviders lists the provider families with zone plugins.
-var ZoneProviders = []string{"aws", "azure", "do", "gcp", "linux", "openshift", "upcloud"}
+var ZoneProviders = []string{"aws", "azure", "gcp", "linux", "upcloud"}
 
 func (zone *Zone) validate() error {
 	if zone == nil {

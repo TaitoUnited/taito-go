@@ -329,8 +329,6 @@ export default defineConfig({
                     'providers/docker-compose',
                     'providers/aws',
                     'providers/azure',
-                    'providers/digitalocean',
-                    'providers/openshift',
                     'providers/linux-ssh',
                   ],
                 },

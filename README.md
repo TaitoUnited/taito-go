@@ -39,7 +39,7 @@ The source of the site is in [`docs/`](docs/); to build and preview it, see [doc
 Taito Go is in preview: the releases are `1.0.0-preview.N`, and commands and configuration can still change before 1.0.0. The [release notes](CHANGELOG.md) list what each preview changes.
 
 - **Verified against the real service:** Docker Compose, Kubernetes with Helm, and Google Cloud (Cloud Run, GKE, Cloud SQL, Secret Manager, Terraform), with PostgreSQL. The migration from the Bash version is verified the same way.
-- **Experimental:** AWS, Azure, DigitalOcean, OpenShift and Linux hosts over SSH. They are tested with mocked tools and with backends in local containers, which proves that Taito calls the tools as intended, but not that every call works against the real service. See [Provider status](https://taitounited.github.io/taito-go/concepts/providers-and-plugins/#provider-status).
+- **Experimental:** AWS, Azure and Linux hosts over SSH. They are tested with mocked tools and with backends in local containers, which proves that Taito calls the tools as intended, but not that every call works against the real service. See [Provider status](https://taitounited.github.io/taito-go/concepts/providers-and-plugins/#provider-status).
 
 Report problems as [issues](https://github.com/TaitoUnited/taito-go/issues), and security problems as [SECURITY.md](SECURITY.md) says.
 

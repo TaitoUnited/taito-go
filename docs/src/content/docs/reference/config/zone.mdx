@@ -16,7 +16,7 @@ Only the base configuration sets `zone`; environments cannot override it.
 | Field | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `name` | string | yes | - | Identifies the zone, for example the Google Cloud project ID. Format: lowercase letters, digits and `-`, starting with a letter, at most 63 characters. |
-| `provider` | string | yes | - | The cloud provider plugin family, for example `gcp` or `aws`. One of `aws`, `azure`, `do`, `gcp`, `linux`, `openshift`, `upcloud`. |
+| `provider` | string | yes | - | The cloud provider plugin family, for example `gcp` or `aws`. One of `aws`, `azure`, `gcp`, `linux`, `upcloud`. |
 | `region` | string | - | - | The region of the provider. |
 | `location` | string | - | - | The availability zone of the provider. |
 | `stateBucket` | string | - | - | Holds the Terraform state of the zone. |

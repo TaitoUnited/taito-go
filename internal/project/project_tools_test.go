@@ -107,7 +107,7 @@ func TestToolsVariantOfProject(t *testing.T) {
 
 // TestToolsVariantOfZone takes the cloud of a zone from its provider.
 func TestToolsVariantOfZone(t *testing.T) {
-	for provider, want := range map[string]string{"gcp": ToolsGCP, "aws": ToolsAWS, "azure": ToolsAzure, "do": ToolsBase} {
+	for provider, want := range map[string]string{"gcp": ToolsGCP, "aws": ToolsAWS, "azure": ToolsAzure, "linux": ToolsBase} {
 		config := Effective{Zone: &Zone{Name: "z", Provider: provider}}
 
 		if got := ToolsVariant(config.Clouds()); got != want {

@@ -138,7 +138,7 @@ cp -R "${repo}/internal/project/testdata/bash-project" "${sandbox}/bash-migratio
   grep -Fq 'path: secrets/local/orders-local-${secret.name}' taito.yaml
   planned=$("${sandbox}/taito-go" secret read --plan session.secret)
   grep -Fq "secrets/local/orders-local-session.secret" <<<"${planned}"
-  grep -Eq 'taito_host_uname|'"${sandbox}" taito.yaml && exit 1
+  if grep -Eq 'taito_host_uname|'"${sandbox}" taito.yaml; then exit 1; fi
 )
 # A project of the Bash version stops every command that needs the
 # configuration, with the command that migrates it.

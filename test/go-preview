@@ -151,10 +151,12 @@ touch "${sandbox}/bash-project/taito-config.sh"
   [[ ${code} != 0 ]]
   grep -Fq 'is the configuration of the Bash version of Taito CLI' "${sandbox}/bash-project-output"
   grep -Fq 'taito-go config migrate' "${sandbox}/bash-project-output"
-  # A command of the Bash version is an unknown command, not a fallback.
+  # A command of the Bash version is no fallback: it gets the same error,
+  # and nothing runs.
   code=0
   "${isolated[@]}" DOCKER_ARGS="${sandbox}/bash-project-docker" "${sandbox}/taito-go" build > "${sandbox}/bash-project-output" 2>&1 || code=$?
-  [[ ${code} == 2 && ! -e "${sandbox}/bash-project-docker" ]]
+  [[ ${code} == 1 && ! -e "${sandbox}/bash-project-docker" ]]
+  grep -Fq 'taito-go config migrate' "${sandbox}/bash-project-output"
   # A taito.yaml of an earlier preview, with a legacy section, is refused.
   printf '%s\n' 'version: 1' 'legacy:' '  plugins: [docker]' > taito.yaml
   code=0

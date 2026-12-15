@@ -46,7 +46,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
 # The MySQL client of Oracle, which has the --ssl-mode option that taito
 # uses. Oracle has Debian packages for amd64 only, so the programs come from
 # its image, which has both architectures.
-FROM mysql:8.4@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378 AS mysql
+FROM mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac AS mysql
 
 # system is base without taito, so that a new taito does not install the
 # provider tools again.

@@ -290,6 +290,12 @@ func TestPullRequestEnvironment(t *testing.T) {
 	t.Run("apply creates the secrets, the database and the service", func(t *testing.T) {
 		out := box.taito("environment", "apply", "--env", env, "--yes")
 
+		// The steps share the proxy that the run started, without a note
+		// about an open port.
+		if strings.Contains(out, "is open already") {
+			t.Errorf("apply warned about its own proxy:\n%s", tail(out, 40))
+		}
+
 		for _, want := range []string{
 			`Stored a new value of secret "db-app-password"`,
 			`Created database "taito_e2e_` + env + `"`,

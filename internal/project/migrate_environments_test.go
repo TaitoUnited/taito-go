@@ -16,6 +16,7 @@ func TestDetectEnvironmentLogic(t *testing.T) {
 		"taito-config.sh": ". scripts/taito/main.sh\n",
 		"scripts/taito/main.sh": `if [[ ${taito_target_env} == "pr-"* ]]; then taito_env=dev; fi
 if [[ $taito_env == "dev" ]] || [[ $taito_env == f-* ]]; then :; fi
+if [[ $taito_target_env =~ ^preview-[0-9]+$ ]]; then :; fi
 case $taito_env in
   prod) ;;
   h-*) ;;
@@ -59,7 +60,7 @@ esac
 	) ||
 		!reflect.DeepEqual(
 			logic.tests,
-			map[string][]string{"scripts/taito/main.sh": {"f-*", "h-*", "pr-*"}},
+			map[string][]string{"scripts/taito/main.sh": {"f-*", "h-*", "pr-*", "preview-*"}},
 		) {
 		t.Fatalf("logic %+v", logic)
 	}

@@ -20,21 +20,30 @@ import (
 //   - environmentFile: an env-NAME.sh file next to a sourced file, which no
 //     migrated environment sourced and whose NAME is not an environment of
 //     taito_environments, such as scripts/taito/env-pr.sh;
+//
 //   - environmentTest: a test of taito_env or taito_target_env against a
 //     glob with a literal prefix in a sourced file, such as
 //     [[ ${taito_target_env} == "pr-"* ]];
+//
 //   - caseLabel: a case label with a literal prefix, such as f-*), in a
 //     sourced file that has a case statement on taito_env or
 //     taito_target_env (the label may belong to another case statement of
 //     the same file).
 //
+//   - environmentMatch: a regular expression that starts with a literal
+//     prefix, such as [[ ${taito_target_env} =~ ^pr-[0-9]+$ ]].
+//
 // They miss logic written in other ways, such as a regular expression
-// match, and they may report a test that only picks a value. Either way
+// without a literal prefix, and they may report a test that only picks a
+// value. Either way
 // the report asks for a review.
 var (
 	environmentFile = regexp.MustCompile(`^env-([A-Za-z0-9_-]+)\.sh$`)
 	environmentTest = regexp.MustCompile(
 		`\$\{?(?:taito_target_env|taito_env)\}?"?\s*(?:==?|!=)\s*"?([A-Za-z0-9][A-Za-z0-9_-]*)"?\*`,
+	)
+	environmentMatch = regexp.MustCompile(
+		`\$\{?(?:taito_target_env|taito_env)\}?"?\s*=~\s*["']?\^?([A-Za-z0-9][A-Za-z0-9_]*-)`,
 	)
 	environmentCase = regexp.MustCompile(
 		`\bcase\s+"?\$\{?(?:taito_target_env|taito_env)\}?"?\s+in\b`,
@@ -224,6 +233,10 @@ func detectEnvironmentLogic(
 		found := map[string]bool{}
 
 		for _, match := range environmentTest.FindAllStringSubmatch(text, -1) {
+			found[match[1]+"*"] = true
+		}
+
+		for _, match := range environmentMatch.FindAllStringSubmatch(text, -1) {
 			found[match[1]+"*"] = true
 		}
 

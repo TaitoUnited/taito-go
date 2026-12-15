@@ -12,6 +12,13 @@
 # skipped without it.
 set -euo pipefail
 
+# bash 3.2, the one of macOS, does not stop at a [[ ]] that fails, so each
+# check names what follows a failure.
+failed() {
+  printf '%s: the check at line %s failed\n' "${0##*/}" "$1" >&2
+  exit 1
+}
+
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 fixture=$(mktemp -d)
 server=""
@@ -48,7 +55,7 @@ esac
 
 asset="taito-go_${version}_${platform}.tar.gz"
 sums="taito-go_${version}_SHA256SUMS"
-[[ -f "${archives}/${asset}" && -f "${archives}/${sums}" ]]
+[[ -f "${archives}/${asset}" && -f "${archives}/${sums}" ]] || failed "${LINENO}"
 
 # install runs action/install as a step of a job would, in a clean
 # environment, with the runner files of case $1. The other arguments are
@@ -75,8 +82,8 @@ refused() {
     exit 1
   fi
 
-  [[ ! -s "${fixture}/$1/path" && ! -s "${fixture}/$1/output" ]]
-  [[ -z $(ls -A "${fixture}/$1/temp") ]]
+  [[ ! -s "${fixture}/$1/path" && ! -s "${fixture}/$1/output" ]] || failed "${LINENO}"
+  [[ -z $(ls -A "${fixture}/$1/temp") ]] || failed "${LINENO}"
 }
 
 mkdir "${fixture}/home"
@@ -84,18 +91,18 @@ mkdir "${fixture}/home"
 # An explicit version from a file:// directory.
 install explicit INPUT_VERSION="${version}" INPUT_RELEASE_URL="file://${archives}"
 bin=$(cat "${fixture}/explicit/path")
-[[ ${bin} == "${fixture}/explicit/temp/taito."*"/taito-go_${version}_${platform}/bin" ]]
+[[ ${bin} == "${fixture}/explicit/temp/taito."*"/taito-go_${version}_${platform}/bin" ]] || failed "${LINENO}"
 grep -Fxq "version=${version}" "${fixture}/explicit/output"
 grep -Fxq "bin=${bin}" "${fixture}/explicit/output"
 grep -Fxq "TAITO_TOOLS=host" "${fixture}/explicit/env"
 grep -Fxq "taito_mode=ci" "${fixture}/explicit/env"
 grep -Fq TAITO_TOOLS_IMAGE "${fixture}/explicit/env" && exit 1
 grep -Fq "Checksum " "${fixture}/explicit/log"
-[[ ! -e $(dirname -- "$(dirname -- "${bin}")")/download ]]
-[[ $("${bin}/taito-go" --version) == "taito-go ${version} "* ]]
+[[ ! -e $(dirname -- "$(dirname -- "${bin}")")/download ]] || failed "${LINENO}"
+[[ $("${bin}/taito-go" --version) == "taito-go ${version} "* ]] || failed "${LINENO}"
 # The directory that goes on PATH has no taito, which is Taito CLI 1.x.
 for file in "${bin}"/*; do
-  [[ ${file##*/} == taito-go* ]]
+  [[ ${file##*/} == taito-go* ]] || failed "${LINENO}"
 done
 if env -i PATH="${bin}:/usr/bin:/bin" bash -c 'command -v taito'; then
   echo "Expected no taito on the PATH that the action sets." >&2
@@ -178,7 +185,7 @@ printf '%s\n' "$*" >> "${GH_CALLS}"
 [[ ${GH_TOKEN:-} == secret-token-value && -z ${GH_HOST:-} ]] || { echo "HTTP 404: Not Found" >&2; exit 1; }
 case $1 in
   api)
-    [[ $2 == repos/TaitoUnited/taito-go/releases/latest && $3 == --jq && $4 == .tag_name ]]
+    [[ $2 == repos/TaitoUnited/taito-go/releases/latest && $3 == --jq && $4 == .tag_name ]] || failed "${LINENO}"
     printf 'v%s\n' "${GH_VERSION}"
     ;;
   release)
@@ -209,7 +216,7 @@ install token "${github[@]}" INPUT_VERSION="${version}" INPUT_TOKEN=secret-token
 grep -Fxq "version=${version}" "${fixture}/token/output"
 grep -Eq "^release download v${version//./\\.} --repo TaitoUnited/taito-go --dir .+ --pattern ${sums//./\\.} --pattern ${asset//./\\.}$" \
   "${fixture}/gh-calls"
-[[ $("$(cat "${fixture}/token/path")/taito-go" --version) == "taito-go ${version} "* ]]
+[[ $("$(cat "${fixture}/token/path")/taito-go" --version) == "taito-go ${version} "* ]] || failed "${LINENO}"
 install gh-token "${github[@]}" GH_TOKEN=secret-token-value TAITO_ACTION_REF=main
 grep -Fxq "version=${version}" "${fixture}/gh-token/output"
 grep -Fxq "api repos/TaitoUnited/taito-go/releases/latest --jq .tag_name" "${fixture}/gh-calls"
@@ -228,7 +235,7 @@ fi
 install token-file "${github[@]}" INPUT_VERSION="${version}" INPUT_TOKEN=secret-token-value \
   INPUT_RELEASE_URL="file://${archives}"
 grep -Fxq "version=${version}" "${fixture}/token-file/output"
-[[ ! -s "${fixture}/gh-calls" ]]
+[[ ! -s "${fixture}/gh-calls" ]] || failed "${LINENO}"
 for case in token gh-token wrong-token token-missing-release token-file; do
   if grep -Fq secret-token-value "${fixture}/${case}/log" "${fixture}/${case}/env" "${fixture}/${case}/output"; then
     printf 'Case %s: the token reached the log or the runner files.\n' "${case}" >&2

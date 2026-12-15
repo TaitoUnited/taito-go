@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
+# bash 3.2, the one of macOS, does not stop at a [[ ]] that fails, so each
+# check names what follows a failure.
+failed() {
+  printf '%s: the check at line %s failed\n' "${0##*/}" "$1" >&2
+  exit 1
+}
+
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "${sandbox}"' EXIT
@@ -65,7 +72,7 @@ for refused in 'x $(id)' 'x `id`' 'x ; id' 'x > out' 'x $UNSET' 'x ${FILE:-y}' '
     printf 'Expected the action to refuse args: %s\n' "${refused}" >&2
     exit 1
   fi
-  [[ ! -s "${sandbox}/action-args" ]]
+  [[ ! -s "${sandbox}/action-args" ]] || failed "${LINENO}"
 done
 action_args 'x $UNSET' || :
 grep -Fq 'the environment variable UNSET is not set' "${sandbox}/action-error"
@@ -86,7 +93,7 @@ cp -R "${repo}/internal/project/testdata/bash-project" "${sandbox}/bash-migratio
   # --allow-dirty.
   "${isolated[@]}" "${sandbox}/taito-go" config migrate --write > /dev/null 2> "${sandbox}/migrate-refused" && exit 1
   grep -Fq 'is not in a Git work tree' "${sandbox}/migrate-refused"
-  [[ ! -e taito.yaml ]]
+  [[ ! -e taito.yaml ]] || failed "${LINENO}"
   # The project sets up pr-* environments by name, which become a pattern,
   # and local runs the Compose file of the docker-compose plugin. The
   # taito.yaml has no legacy section: the settings that project files read
@@ -148,20 +155,20 @@ touch "${sandbox}/bash-project/taito-config.sh"
   cd -- "${sandbox}/bash-project"
   code=0
   "${isolated[@]}" "${sandbox}/taito-go" config validate > "${sandbox}/bash-project-output" 2>&1 || code=$?
-  [[ ${code} != 0 ]]
+  [[ ${code} != 0 ]] || failed "${LINENO}"
   grep -Fq 'is the configuration of the Bash version of Taito CLI' "${sandbox}/bash-project-output"
   grep -Fq 'taito-go config migrate' "${sandbox}/bash-project-output"
   # A command of the Bash version is no fallback: it gets the same error,
   # and nothing runs.
   code=0
   "${isolated[@]}" DOCKER_ARGS="${sandbox}/bash-project-docker" "${sandbox}/taito-go" build > "${sandbox}/bash-project-output" 2>&1 || code=$?
-  [[ ${code} == 1 && ! -e "${sandbox}/bash-project-docker" ]]
+  [[ ${code} == 1 && ! -e "${sandbox}/bash-project-docker" ]] || failed "${LINENO}"
   grep -Fq 'taito-go config migrate' "${sandbox}/bash-project-output"
   # A taito.yaml of an earlier preview, with a legacy section, is refused.
   printf '%s\n' 'version: 1' 'legacy:' '  plugins: [docker]' > taito.yaml
   code=0
   "${isolated[@]}" "${sandbox}/taito-go" config validate > "${sandbox}/bash-project-output" 2>&1 || code=$?
-  [[ ${code} != 0 ]]
+  [[ ${code} != 0 ]] || failed "${LINENO}"
   grep -Fq 'the legacy section is not supported' "${sandbox}/bash-project-output"
 )
 echo "Go preview migration and Bash project contracts passed."
@@ -205,21 +212,21 @@ grep -q '^greet' "${sandbox}/preview-output"
 "${sandbox}/taito-go" task run --plan greet 'Taito developer' > "${sandbox}/preview-output"
 grep -Fq "'Taito developer'" "${sandbox}/preview-output"
 result=$("${sandbox}/taito-go" task run greet 'Taito developer')
-[[ ${result} == 'Hello, Taito developer' ]]
+[[ ${result} == 'Hello, Taito developer' ]] || failed "${LINENO}"
 result=$("${sandbox}/taito-go" task run --env=dev greet 'Taito developer')
-[[ ${result} == 'Hello from dev, Taito developer' ]]
+[[ ${result} == 'Hello from dev, Taito developer' ]] || failed "${LINENO}"
 "${sandbox}/taito-go" config explain --env=dev > "${sandbox}/preview-output"
 grep -Fq 'environments.dev.tasks.greet' "${sandbox}/preview-output"
 "${sandbox}/taito-go" task run --plan fixture > /dev/null
-[[ ! -e ran ]]
+[[ ! -e ran ]] || failed "${LINENO}"
 exit_code=0
 "${sandbox}/taito-go" task run fixture || exit_code=$?
-[[ ${exit_code} == 43 && -f ran ]]
+[[ ${exit_code} == 43 && -f ran ]] || failed "${LINENO}"
 "${sandbox}/taito-go" task list > "${sandbox}/preview-output"
 grep -q '^sample.show-project' "${sandbox}/preview-output"
 plugin_output=$("${sandbox}/taito-go" task run sample.show-project)
 project=$(cd .. && pwd -P)
-[[ ${plugin_output} == "Project directory: ${project}" ]]
+[[ ${plugin_output} == "Project directory: ${project}" ]] || failed "${LINENO}"
 "${sandbox}/taito-go" config explain > "${sandbox}/preview-output"
 grep -Fq 'extensions/sample/taito-plugin.yaml' "${sandbox}/preview-output"
 "${sandbox}/taito-go" task run --plan container 'two words' > "${sandbox}/preview-output"
@@ -229,7 +236,7 @@ if "${isolated[@]}" DOCKER_ARGS="${sandbox}/go-task-docker" "${sandbox}/taito-go
   exit 1
 fi
 grep -Fq 'requires environment variable FIXTURE_TASK_TOKEN' "${sandbox}/preview-output"
-[[ ! -e "${sandbox}/go-task-docker" ]]
+[[ ! -e "${sandbox}/go-task-docker" ]] || failed "${LINENO}"
 "${isolated[@]}" FIXTURE_TASK_TOKEN='synthetic task token' DOCKER_ARGS="${sandbox}/go-task-docker" \
   "${sandbox}/taito-go" task run container 'two words'
 grep -Fxq -- "/project/nested" "${sandbox}/go-task-docker"
@@ -276,7 +283,7 @@ diff -u "${sandbox}/native-compose-expected" "${sandbox}/native-compose-args"
 rm -f -- "${sandbox}/native-compose-args"
 code=0
 run_native_compose exec --env=ci jobs printenv --env=application > "${sandbox}/preview-output" 2>&1 || code=$?
-[[ ${code} == 2 && ! -e "${sandbox}/native-compose-args" ]]
+[[ ${code} == 2 && ! -e "${sandbox}/native-compose-args" ]] || failed "${LINENO}"
 grep -Fq "compose commands run in local, or in an environment with compose.host; leave out --env ci" "${sandbox}/preview-output"
 # dev runs Compose here against the Docker engine of its server, also when
 # the shell selects another one.
@@ -346,7 +353,7 @@ CONFIG
   run_plugin config validate > /dev/null
   plugin_secret=synthetic-plugin-secret-value
   printf '%s' "${plugin_secret}" | run_plugin secret write --env dev api.key > "${sandbox}/plugin-output" 2>&1
-  [[ $(run_plugin secret read --env dev api.key) == "${plugin_secret}" ]]
+  [[ $(run_plugin secret read --env dev api.key) == "${plugin_secret}" ]] || failed "${LINENO}"
 
   # --plan lists the plugin items and runs none of them.
   : > "${sandbox}/plugin-log"
@@ -355,7 +362,7 @@ CONFIG
   grep -Fq 'fixture step fixture.notify, after task.build (step 3)' "${sandbox}/plugin-plan"
   grep -Fq 'Notify #dev' "${sandbox}/plugin-plan"
   grep -Fq 'API_KEY=***' "${sandbox}/plugin-plan"
-  [[ ! -s "${sandbox}/plugin-log" ]]
+  [[ ! -s "${sandbox}/plugin-log" ]] || failed "${LINENO}"
 
   # deploy runs the hooks, the tasks and the steps in order; the step gets
   # the secret in its environment and nothing prints it.
@@ -369,18 +376,18 @@ CONFIG
   : > "${sandbox}/plugin-log"
   status_code=0
   FIXTURE_FAIL=before run_plugin deploy --env dev app > "${sandbox}/plugin-output" 2>&1 || status_code=$?
-  [[ ${status_code} == 3 ]]
+  [[ ${status_code} == 3 ]] || failed "${LINENO}"
   grep -Fq 'plugin fixture hook.hook' "${sandbox}/plugin-output"
   printf '%s\n' 'hook before deploy dev' | diff - "${sandbox}/plugin-log"
 
   # The command of the plugin runs with the hooks.
   : > "${sandbox}/plugin-log"
-  [[ $(run_plugin fixture hello --env dev a b) == 'hello a b from dev' ]]
+  [[ $(run_plugin fixture hello --env dev a b) == 'hello a b from dev' ]] || failed "${LINENO}"
   printf '%s\n' 'hook before fixture-hello dev' 'command hello a b' 'hook after fixture-hello dev' |
     diff - "${sandbox}/plugin-log"
 
   run_plugin secret remove --env dev --yes api.key > "${sandbox}/plugin-output" 2>&1
-  [[ ! -e "${plugin_project}/store/api.key" ]]
+  [[ ! -e "${plugin_project}/store/api.key" ]] || failed "${LINENO}"
   if grep -rFq "${plugin_secret}" "${sandbox}/plugin-log" "${sandbox}/plugin-plan" "${sandbox}/plugin-output"; then
     echo "The plugin secret appeared in output." >&2
     exit 1

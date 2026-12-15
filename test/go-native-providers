@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
+# bash 3.2, the one of macOS, does not stop at a [[ ]] that fails, so each
+# check names what follows a failure.
+failed() {
+  printf '%s: the check at line %s failed\n' "${0##*/}" "$1" >&2
+  exit 1
+}
+
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 sandbox=$(mktemp -d)
 trap 'rm -rf -- "${sandbox}"' EXIT
@@ -163,7 +170,7 @@ case ${tool} in
     ;;
   terraform)
     if [[ $1 == init && ${MOCK_SAFE_INIT:-} == true ]]; then
-      [[ -z ${TF_CLI_ARGS:-} && -z ${TF_CLI_ARGS_init:-} ]]
+      [[ -z ${TF_CLI_ARGS:-} && -z ${TF_CLI_ARGS_init:-} ]] || failed "${LINENO}"
     fi
     if [[ $1 == plan && ${MOCK_PLAN_EXIT:-} ]]; then
       exit "${MOCK_PLAN_EXIT}"
@@ -171,14 +178,14 @@ case ${tool} in
     ;;
   docker)
     if [[ " $* " == *" --env PROJECT_TOKEN "* ]]; then
-      [[ ${PROJECT_TOKEN} == local-fixture ]]
+      [[ ${PROJECT_TOKEN} == local-fixture ]] || failed "${LINENO}"
     fi
     ;;
   psql)
-    [[ ${PGPASSWORD} == fixture_password && ${PGSSLMODE} == verify-full ]]
+    [[ ${PGPASSWORD} == fixture_password && ${PGSSLMODE} == verify-full ]] || failed "${LINENO}"
     ;;
   sqitch)
-    [[ ${SQITCH_PASSWORD} == fixture_password && ${PGSSLMODE} == verify-full ]]
+    [[ ${SQITCH_PASSWORD} == fixture_password && ${PGSSLMODE} == verify-full ]] || failed "${LINENO}"
     ;;
 
 esac
@@ -215,9 +222,9 @@ grep -Fxq 'cloud-run status --env=dev worker' "${sandbox}/completion"
   COMP_WORDS=("$2" task run secret)
   COMP_CWORD=3
   _taito_go
-  [[ $(complete -p taito-go) == *" _taito_go taito-go" ]]
+  [[ $(complete -p taito-go) == *" _taito_go taito-go" ]] || failed "${LINENO}"
   if complete -p taito 2> /dev/null; then exit 1; fi
-  [[ ${COMPREPLY[0]} == secret-check ]]
+  [[ ${COMPREPLY[0]} == secret-check ]] || failed "${LINENO}"
 ' -- "${repo}/support/bash/complete" "${taito}"
 if [[ -x /bin/zsh ]]; then
   /bin/zsh -fc '
@@ -226,7 +233,7 @@ if [[ -x /bin/zsh ]]; then
     source "$1"
   ' -- "${repo}/support/zsh-completion/_taito-go" "${taito}" | grep -Fxq 'secret-check'
 fi
-[[ ! -e "${PROVIDER_LOG}" ]]
+[[ ! -e "${PROVIDER_LOG}" ]] || failed "${LINENO}"
 grep -Fq '"app","printf","%s","hello world"' "${sandbox}/compose-plan"
 grep -Eq -- "'-backend-config=/[^']*/backend with spaces\.tfvars'" "${sandbox}/terraform-plan"
 grep -Fq -- '"--dry-run=client","--hide-secret"' "${sandbox}/helm-plan"
@@ -294,7 +301,7 @@ grep -Fxq -- 'plan' "${PROVIDER_LOG}"
 grep -Fxq -- '--dry-run=client' "${PROVIDER_LOG}"
 grep -Fxq -- '-var=image_tag=fixture-build' "${PROVIDER_LOG}"
 grep -Fxq -- 'image.tag=fixture-build' "${PROVIDER_LOG}"
-[[ $(grep -xE 'terraform|helm' "${PROVIDER_LOG}" | head -n1) == terraform ]]
+[[ $(grep -xE 'terraform|helm' "${PROVIDER_LOG}" | head -n1) == terraform ]] || failed "${LINENO}"
 if grep -Fxq -- 'apply' "${PROVIDER_LOG}"; then
   echo 'Terraform applied changes during a deployment dry run.' >&2
   exit 1
@@ -303,7 +310,7 @@ fi
 : > "${PROVIDER_LOG}"
 deploy_status=0
 MOCK_PLAN_EXIT=43 "${taito}" deploy --env dev app --dry-run || deploy_status=$?
-[[ ${deploy_status} == 43 ]]
+[[ ${deploy_status} == 43 ]] || failed "${LINENO}"
 if grep -Fxq -- 'helm' "${PROVIDER_LOG}"; then
   echo 'Helm ran after Terraform failed.' >&2
   exit 1
@@ -314,7 +321,7 @@ if "${taito}" database status --env local app > "${sandbox}/db-error" 2>&1; then
   echo 'Expected the database command to require APP_DB_PASSWORD.' >&2
   exit 1
 fi
-[[ ! -s "${PROVIDER_LOG}" ]]
+[[ ! -s "${PROVIDER_LOG}" ]] || failed "${LINENO}"
 grep -Fq 'APP_DB_PASSWORD' "${sandbox}/db-error"
 # The database commands start the proxy of the database when its port is
 # closed. The mock proxy opens no port, so they run as under a proxy here;
@@ -340,7 +347,7 @@ grep -Fxq -- 'fixture:europe-north1:demo-sql' "${PROVIDER_LOG}"
 "${taito}" secret read --env dev token "--file=${sandbox}/secret output"
 printf 'fixture\0\n' | cmp - "${sandbox}/secret output"
 "${taito}" secret read --env dev empty > "${sandbox}/empty"
-[[ ! -s "${sandbox}/empty" ]]
+[[ ! -s "${sandbox}/empty" ]] || failed "${LINENO}"
 grep -Fxq -- 'demo-dev' "${PROVIDER_LOG}"
 printf 'fixture\0\n' | "${taito}" secret write --env dev token
 grep -Fxq -- '--patch-file=/dev/stdin' "${PROVIDER_LOG}"
@@ -360,7 +367,7 @@ if printf 'x' | "${taito}" secret write --env local empty 2> "${sandbox}/local-e
   exit 1
 fi
 grep -Fq 'which local inherits from the base settings like dev does' "${sandbox}/local-error"
-[[ ! -s "${PROVIDER_LOG}" ]]
+[[ ! -s "${PROVIDER_LOG}" ]] || failed "${LINENO}"
 
 # Without --env, a command never reaches a remote provider: it runs in
 # local, and asks for --env instead.
@@ -369,9 +376,9 @@ for command in 'deploy app' 'kubernetes status' 'helm history app' 'secret read 
   status=0
   # shellcheck disable=SC2086
   "${taito}" ${command} --plan > /dev/null 2> "${sandbox}/no-env" || status=$?
-  [[ ${status} == 2 ]]
+  [[ ${status} == 2 ]] || failed "${LINENO}"
   grep -Fq 'pass --env' "${sandbox}/no-env"
 done
-[[ ! -s "${PROVIDER_LOG}" ]]
+[[ ! -s "${PROVIDER_LOG}" ]] || failed "${LINENO}"
 
 echo 'Go native provider resolution, planning, and execution contracts passed.'

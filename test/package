@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
+# bash 3.2, the one of macOS, does not stop at a [[ ]] that fails, so each
+# check names what follows a failure.
+failed() {
+  printf '%s: the check at line %s failed\n' "${0##*/}" "$1" >&2
+  exit 1
+}
+
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 fixture=$(mktemp -d)
 trap 'rm -rf -- "${fixture}"' EXIT
@@ -25,14 +32,14 @@ installed="${fixture}/bin/taito-go"
 for version in test-1 test-2 test-1; do
   bundle="${fixture}/taito-go_${version}_${platform}"
   "${bundle}/activate" "${bundle}" "${fixture}/bin"
-  [[ $(readlink "${installed}") == "${bundle}/bin/taito-go" ]]
-  [[ $("${installed}" --version) == "taito-go ${version} ($(cat "${bundle}/SOURCE"))" ]]
-  [[ -f "${bundle}/support/bash/complete" && -f "${bundle}/support/zsh-completion/_taito-go" ]]
+  [[ $(readlink "${installed}") == "${bundle}/bin/taito-go" ]] || failed "${LINENO}"
+  [[ $("${installed}" --version) == "taito-go ${version} ($(cat "${bundle}/SOURCE"))" ]] || failed "${LINENO}"
+  [[ -f "${bundle}/support/bash/complete" && -f "${bundle}/support/zsh-completion/_taito-go" ]] || failed "${LINENO}"
   # Nothing that goes on PATH is named taito, which is Taito CLI 1.x, and
   # the bundle has no Bash runtime.
-  [[ ! -e "${fixture}/bin/taito" && ! -e "${bundle}/legacy" ]]
-  [[ $(ls "${bundle}/bin") == taito-go ]]
-  [[ -f "${bundle}/WORDLIST-LICENSE" ]]
+  [[ ! -e "${fixture}/bin/taito" && ! -e "${bundle}/legacy" ]] || failed "${LINENO}"
+  [[ $(ls "${bundle}/bin") == taito-go ]] || failed "${LINENO}"
+  [[ -f "${bundle}/WORDLIST-LICENSE" ]] || failed "${LINENO}"
   "${installed}" version --notes > "${fixture}/release-notes"
   cmp "${bundle}/CHANGELOG.md" "${fixture}/release-notes"
   "${installed}" doctor --output=json | grep -F '"schemaVersion"' > /dev/null
@@ -48,7 +55,7 @@ activate="${repo}/release/activate"
 mkdir -p "${fixture}/dangling-bin" "${fixture}/foreign-bin" "${fixture}/other/bin"
 ln -s "${fixture}/deleted-bundle/bin/taito-go" "${fixture}/dangling-bin/taito-go"
 "${activate}" "${bundle}" "${fixture}/dangling-bin"
-[[ $(readlink "${fixture}/dangling-bin/taito-go") == "${bundle}/bin/taito-go" ]]
+[[ $(readlink "${fixture}/dangling-bin/taito-go") == "${bundle}/bin/taito-go" ]] || failed "${LINENO}"
 touch "${fixture}/other/bin/taito-go"
 for target in /usr/bin/true "${fixture}/other/bin/taito-go" "${fixture}/missing/taito"; do
   ln -sfn "${target}" "${fixture}/foreign-bin/taito-go"

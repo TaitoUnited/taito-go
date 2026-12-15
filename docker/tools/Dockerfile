@@ -58,6 +58,17 @@ ARG KUBECTL_VERSION=1.37.3
 ARG HELM_VERSION=4.3.3
 ARG TERRAFORM_VERSION=1.17.3
 ARG POSTGRESQL_VERSION=18
+# The SHA-256 of each download, so that the image does not trust a checksum
+# from the server that serves the file. Copy them from the publisher when
+# you change a version: dl.k8s.io/release/vVERSION/bin/linux/ARCH/kubectl.sha256,
+# get.helm.sh/helm-vVERSION-linux-ARCH.tar.gz.sha256sum and
+# releases.hashicorp.com/terraform/VERSION/terraform_VERSION_SHA256SUMS.
+ARG KUBECTL_SHA256_AMD64=9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c
+ARG KUBECTL_SHA256_ARM64=da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f
+ARG HELM_SHA256_AMD64=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+ARG HELM_SHA256_ARM64=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
+ARG TERRAFORM_SHA256_AMD64=c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
+ARG TERRAFORM_SHA256_ARM64=f776c79bfd8ab9c2ddef36a2a2c27b8b44f9cd0ab56f7e6ce1e39e5884a985db
 LABEL org.opencontainers.image.title="taito-tools" \
       org.opencontainers.image.source="https://github.com/TaitoUnited/taito-go" \
       org.opencontainers.image.description="Taito CLI and the tools that its commands run"
@@ -102,6 +113,9 @@ RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-to
 FROM system AS azure-tools
 ARG TARGETARCH
 ARG KUBELOGIN_VERSION=0.2.22
+# From kubelogin-linux-ARCH.zip.sha256 of the release on GitHub.
+ARG KUBELOGIN_SHA256_AMD64=716cbcb1880bca8f0e976b8917d06fcfe04de2c1e737eaaabbb26e2782330119
+ARG KUBELOGIN_SHA256_ARM64=306a31d80af443d06fb71e04d2feaf65a6c9cf2e7e806e87b895b77fe2093ea6
 RUN --mount=type=bind,source=docker/tools/install,target=/usr/local/bin/taito-tools-install \
     taito-tools-install azure
 

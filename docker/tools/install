@@ -31,12 +31,34 @@ fetch() {
   curl --fail --silent --show-error --location --retry 3 --output "$2" "$1"
 }
 
-# repository NAME KEY_URL LINE adds an APT repository with its signing key.
+# repository NAME KEY_URL FINGERPRINT LINE adds an APT repository with its
+# signing key, which must be the key with FINGERPRINT and no other: the
+# server that serves the key is not trusted to choose it.
 repository() {
   fetch "$2" "/tmp/$1.key"
+  fingerprints=$(gpg --batch --show-keys --with-colons "/tmp/$1.key" |
+    awk -F: '$1 == "pub" { primary = 1 } $1 == "fpr" && primary { print $10; primary = 0 }' | tr '\n' ' ')
+  if [ "${fingerprints}" != "$3 " ]; then
+    echo "unexpected signing key of the $1 repository: ${fingerprints}" >&2
+    exit 1
+  fi
   gpg --batch --yes --dearmor --output "${keyrings}/$1.gpg" "/tmp/$1.key"
-  echo "deb [arch=${TARGETARCH} signed-by=${keyrings}/$1.gpg] $3" > "/etc/apt/sources.list.d/$1.list"
+  echo "deb [arch=${TARGETARCH} signed-by=${keyrings}/$1.gpg] $4" > "/etc/apt/sources.list.d/$1.list"
   rm "/tmp/$1.key"
+}
+
+# verify FILE NAME checks FILE against the SHA-256 that the Dockerfile sets
+# for this architecture in NAME_SHA256_AMD64 or NAME_SHA256_ARM64.
+verify() {
+  case ${TARGETARCH} in
+    amd64) expected=$(eval "echo \"\${$2_SHA256_AMD64:-}\"") ;;
+    arm64) expected=$(eval "echo \"\${$2_SHA256_ARM64:-}\"") ;;
+  esac
+  if [ -z "${expected}" ]; then
+    echo "no SHA-256 is set for $1 on ${TARGETARCH}" >&2
+    exit 1
+  fi
+  echo "${expected}  $1" | sha256sum --check --quiet
 }
 
 packages() {
@@ -81,8 +103,10 @@ install_base() {
   install -d "${keyrings}"
 
   repository docker https://download.docker.com/linux/debian/gpg \
+    9DC858229FC7DD38854AE2D88D81803C0EBFCD88 \
     "https://download.docker.com/linux/debian ${codename} stable"
   repository pgdg https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8 \
     "https://apt.postgresql.org/pub/repos/apt ${codename}-pgdg main"
   # Sqitch with its PostgreSQL and MySQL drivers. The Dockerfile copies the
   # mysql and mysqldump programs in; libncurses6 is what they still need.
@@ -92,27 +116,27 @@ install_base() {
 
   cd /tmp
   fetch "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" kubectl
-  fetch "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl.sha256" kubectl.sha256
-  echo "$(cat kubectl.sha256)  kubectl" | sha256sum --check --quiet
+  verify kubectl KUBECTL
   install -m 755 kubectl /usr/local/bin/kubectl
 
   helm="helm-v${HELM_VERSION}-linux-${TARGETARCH}.tar.gz"
   fetch "https://get.helm.sh/${helm}" "${helm}"
-  fetch "https://get.helm.sh/${helm}.sha256sum" helm.sha256sum
-  sha256sum --check --quiet helm.sha256sum
+  verify "${helm}" HELM
   tar -xzf "${helm}" "linux-${TARGETARCH}/helm"
   install -m 755 "linux-${TARGETARCH}/helm" /usr/local/bin/helm
 
   terraform="terraform_${TERRAFORM_VERSION}_linux_${TARGETARCH}.zip"
   fetch "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/${terraform}" "${terraform}"
-  fetch "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS" terraform.sums
-  grep " ${terraform}\$" terraform.sums | sha256sum --check --quiet
+  verify "${terraform}" TERRAFORM
   unzip -q "${terraform}" terraform
   install -m 755 terraform /usr/local/bin/terraform
 }
 
 install_gcp() {
+  # Google replaces this key from time to time: when the build stops here,
+  # check the new fingerprint against cloud.google.com/sdk/docs/install.
   repository google-cloud https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+    35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 \
     "https://packages.cloud.google.com/apt cloud-sdk main"
   packages google-cloud-cli google-cloud-cli-gke-gcloud-auth-plugin
 
@@ -132,11 +156,7 @@ install_gcp() {
 
   cd /tmp
   fetch "https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v${CLOUD_SQL_PROXY_VERSION}/cloud-sql-proxy.linux.${TARGETARCH}" cloud-sql-proxy
-  case ${TARGETARCH} in
-    amd64) proxy_sha256=${CLOUD_SQL_PROXY_SHA256_AMD64} ;;
-    arm64) proxy_sha256=${CLOUD_SQL_PROXY_SHA256_ARM64} ;;
-  esac
-  echo "${proxy_sha256}  cloud-sql-proxy" | sha256sum --check --quiet
+  verify cloud-sql-proxy CLOUD_SQL_PROXY
   install -D -m 755 cloud-sql-proxy "${stage}/usr/local/bin/cloud-sql-proxy"
 }
 
@@ -173,6 +193,7 @@ install_azure() {
   # Microsoft has no repository for every Debian release; the package
   # brings its own Python, so the one for Debian 12 works on later ones.
   repository azure-cli https://packages.microsoft.com/keys/microsoft.asc \
+    BC528686B50D79E339D3721CEB3E94ADBE1229CF \
     "https://packages.microsoft.com/repos/azure-cli bookworm main"
   packages azure-cli
 
@@ -184,8 +205,7 @@ install_azure() {
 
   cd /tmp
   fetch "https://github.com/Azure/kubelogin/releases/download/v${KUBELOGIN_VERSION}/kubelogin-linux-${TARGETARCH}.zip" kubelogin.zip
-  fetch "https://github.com/Azure/kubelogin/releases/download/v${KUBELOGIN_VERSION}/kubelogin-linux-${TARGETARCH}.zip.sha256" kubelogin.zip.sha256
-  echo "$(cut -d' ' -f1 kubelogin.zip.sha256)  kubelogin.zip" | sha256sum --check --quiet
+  verify kubelogin.zip KUBELOGIN
   unzip -q kubelogin.zip
   install -D -m 755 "bin/linux_${TARGETARCH}/kubelogin" "${stage}/usr/local/bin/kubelogin"
 }

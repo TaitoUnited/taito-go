@@ -60,30 +60,26 @@ func newRoot(app *App) *cobra.Command {
 	flags.BoolP("quiet", "q", false, "accepted for compatibility with the Bash CLI")
 	_ = flags.MarkHidden("quiet")
 
+	// The order is the order of the help and of the reference: what a
+	// developer runs every day first, then deployment, then the commands
+	// about the configuration and for the authors of plugins.
 	root.AddCommand(
-		app.doctorCommand(),
-		app.extensionCommand(),
-		app.extCommand(),
-		container(
-			"config",
-			"Validate, explain and migrate taito.yaml",
-			app.configCommands()...),
+		app.composeCommand(),
+		app.databaseCommand(),
 		app.taskCommand(),
 		app.linksCommand(),
 		app.openCommand(),
-		app.composeCommand(),
-		app.cloudRunCommand(),
 		app.kubernetesCommand(),
+		app.cloudRunCommand(),
 		app.deployCommand(),
 		app.environmentCommand(),
+		app.imageCommand(),
+		app.helmCommand(),
 		container(
 			"terraform",
 			"Plan or apply a configured Terraform module",
 			app.terraformCommand(),
 		),
-		app.helmCommand(),
-		app.imageCommand(),
-		app.databaseCommand(),
 		container(
 			"secret",
 			"Read and write the secrets of taito.yaml",
@@ -92,6 +88,13 @@ func newRoot(app *App) *cobra.Command {
 			"zone",
 			"Apply, check and destroy the shared infrastructure of a zone",
 			app.zoneCommands()...),
+		container(
+			"config",
+			"Validate, explain and migrate taito.yaml",
+			app.configCommands()...),
+		app.doctorCommand(),
+		app.extensionCommand(),
+		app.extCommand(),
 		app.randomCommand(),
 		app.readmeCommand(),
 		app.versionCommand(),

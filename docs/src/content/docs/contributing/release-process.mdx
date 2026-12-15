@@ -272,9 +272,8 @@ gh release edit v1.0.0-preview.1 --repo TaitoUnited/taito-go --draft=false
 
 A pre-release stays out of `/releases/latest`, so the action installs it only
 where `version` names it or at its own tag. GitHub links the image to the
-repository from the annotations of its index, and the package inherits the
-access of the repository; see [A private repository](#a-private-repository)
-for who can pull it.
+repository from the annotations of its index. The new package is private:
+see [Make the image public](#make-the-image-public).
 
 Set `PUBLISH_TOOLS_IMAGE` back, if you do not want the next tag to publish:
 
@@ -316,33 +315,19 @@ remove it all and tag again:
 
 </Steps>
 
-## A private repository
+## Make the image public
 
-While `TaitoUnited/taito-go` is private, its releases, its action and its
-image need access that a public repository would not:
+The repository is public, so its releases and its action need no access of
+their own. The image does: the publish job creates the package with the
+`GITHUB_TOKEN` of the workflow, and a new package is private. After the first
+publish, change its visibility to public in Package settings, Danger zone, of
+`taito-tools`. Until then only members who can read the repository pull it,
+after `docker login ghcr.io` with a token that has the `read:packages` scope,
+and the installation page and the CI/CD guides, which say that the image
+needs no sign-in, are not true.
 
-- **Release archives.** `https://github.com/TaitoUnited/taito-go/releases/download/…`
-  answers 404 without a GitHub session, so `curl` and the install steps fail
-  outside the browser. Members download with `gh release download`; see
-  [Installation](/start/installation/).
-- **The action.** Other repositories can use it only when Settings, Actions,
-  General, Access allows the repositories of the organization. It downloads
-  the release with its `token` input or `GH_TOKEN`: the `github.token` of
-  another repository cannot read this one, so projects need a fine-grained
-  personal access token or a GitHub App token with read access to its
-  contents. See
-  [Install a release of a private repository](/guides/ci-cd/github-actions/#install-a-release-of-a-private-repository).
-- **The tools image.** The publish job creates the package with the
-  `GITHUB_TOKEN` of the workflow, which links it to this repository. A new
-  package is private and inherits the access of the repository, so members
-  who can read the repository pull it after `docker login ghcr.io` with a
-  personal access token (classic) or `gh auth token` with `read:packages`.
-  For the workflows of other repositories, add them under Manage Actions
-  access of the package, or change its visibility to internal or public in
-  Package settings, Danger zone.
-- **The docs site.** GitHub Pages of a private repository is public; only
-  GitHub Enterprise Cloud has private Pages. See
-  [Hidden or open to search engines](#hidden-or-open-to-search-engines).
+The action still has a `token` input, for a fork or a mirror of the
+repository that is private.
 
 ## The GitHub Action
 

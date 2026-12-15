@@ -12,11 +12,11 @@ sidebar:
 | Command | What it does | Supports |
 | --- | --- | --- |
 | [`taito-go deploy`](#taito-go-deploy) | Run a deployment workflow. | plan |
-| [`taito-go terraform module plan`](#taito-go-terraform-module-plan) | Show the changes that Terraform would make to a module. | plan |
-| [`taito-go terraform module apply`](#taito-go-terraform-module-apply) | Apply the changes of a Terraform module. | plan |
 | [`taito-go helm history`](#taito-go-helm-history) | List the revisions of a Helm release. | plan |
 | [`taito-go helm rollback`](#taito-go-helm-rollback) | Roll a Helm release back to a revision. | plan |
 | [`taito-go helm upgrade`](#taito-go-helm-upgrade) | Install or upgrade a Helm release. | plan |
+| [`taito-go terraform module plan`](#taito-go-terraform-module-plan) | Show the changes that Terraform would make to a module. | plan |
+| [`taito-go terraform module apply`](#taito-go-terraform-module-apply) | Apply the changes of a Terraform module. | plan |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -69,64 +69,6 @@ taito-go deploy --env prod --image-tag 1.4.2 app
 taito-go deploy --env dev --plan app
 # Deploy with Docker Compose to the server of compose.host of prod
 taito-go deploy --env prod --yes app
-```
-
-## taito-go terraform module plan
-
-Show the changes that Terraform would make to a module.
-
-```sh
-taito-go terraform module plan MODULE
-```
-
-Plan runs `terraform init` and `terraform plan` in the directory of a module of `deployments.terraform`, with its backend configs, state file and `planOptions`. Terraform reads the state and calls its providers, but changes nothing; `--plan` only prints the commands.
-
-It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
-
-Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
-
-Runs the hooks of plugins that name `terraform module plan`; see [Add a hook](/extend/plugins/#add-a-hook).
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `MODULE` | yes | A module of `deployments.terraform`. |
-
-**Examples**
-
-```sh
-taito-go terraform module plan --env dev app
-```
-
-## taito-go terraform module apply
-
-Apply the changes of a Terraform module.
-
-```sh
-taito-go terraform module apply MODULE
-```
-
-Apply runs `terraform init`, the `import_state` script of the module when `importState` is set, and `terraform apply` in the directory of a module of `deployments.terraform`. Terraform shows the changes and asks for confirmation unless the `applyOptions` of the module include `-auto-approve`.
-
-It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
-
-Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
-
-Runs the hooks of plugins that name `terraform module apply`; see [Add a hook](/extend/plugins/#add-a-hook).
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `MODULE` | yes | A module of `deployments.terraform`. |
-
-**Examples**
-
-```sh
-taito-go terraform module apply --env dev app
-# Print the terraform init and apply commands only
-taito-go terraform module apply --env dev --plan app
 ```
 
 ## taito-go helm history
@@ -221,6 +163,64 @@ Runs the hooks of plugins that name `helm upgrade`; see [Add a hook](/extend/plu
 taito-go helm upgrade --env dev app
 # Render the release without installing it
 taito-go helm upgrade --env dev --dry-run app
+```
+
+## taito-go terraform module plan
+
+Show the changes that Terraform would make to a module.
+
+```sh
+taito-go terraform module plan MODULE
+```
+
+Plan runs `terraform init` and `terraform plan` in the directory of a module of `deployments.terraform`, with its backend configs, state file and `planOptions`. Terraform reads the state and calls its providers, but changes nothing; `--plan` only prints the commands.
+
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `terraform module plan`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `MODULE` | yes | A module of `deployments.terraform`. |
+
+**Examples**
+
+```sh
+taito-go terraform module plan --env dev app
+```
+
+## taito-go terraform module apply
+
+Apply the changes of a Terraform module.
+
+```sh
+taito-go terraform module apply MODULE
+```
+
+Apply runs `terraform init`, the `import_state` script of the module when `importState` is set, and `terraform apply` in the directory of a module of `deployments.terraform`. Terraform shows the changes and asks for confirmation unless the `applyOptions` of the module include `-auto-approve`.
+
+It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `terraform module apply`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Arguments**
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `MODULE` | yes | A module of `deployments.terraform`. |
+
+**Examples**
+
+```sh
+taito-go terraform module apply --env dev app
+# Print the terraform init and apply commands only
+taito-go terraform module apply --env dev --plan app
 ```
 
 ## Related

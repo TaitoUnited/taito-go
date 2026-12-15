@@ -63,10 +63,10 @@ inputs:
     default: ""
   token:
     description: >-
-      A token that can read the releases of TaitoUnited/taito-go, needed
-      while that repository is private: a fine-grained personal access token
-      or a GitHub App token with read access to its contents, from a secret.
-      The github.token of another repository cannot read it. Without it the
+      A token that can read the releases of the repository of the action,
+      needed only when that repository is private, such as a private fork: a
+      fine-grained personal access token or a GitHub App token with read
+      access to its contents, from a secret. Without it the
       action uses GH_TOKEN of the step, if set. With a token the action
       downloads the release with gh through the GitHub API; the token is never
       printed and goes nowhere else.

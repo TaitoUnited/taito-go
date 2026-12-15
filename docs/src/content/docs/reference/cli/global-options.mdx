@@ -26,11 +26,8 @@ Put global options after the command words, as in `taito-go links --env dev` or 
 
 These commands pass the arguments after their first argument on to another tool, and stop reading taito-go options there. Put them before the first argument.
 
-- [`taito-go extension run MANIFEST STEP [ARG ...]`](/reference/cli/extension/#taito-go-extension-run)
-- [`taito-go task run NAME [ARG ...]`](/reference/cli/task/#taito-go-task-run)
 - [`taito-go compose exec SERVICE COMMAND [ARG ...]`](/reference/cli/compose/#taito-go-compose-exec)
 - [`taito-go compose run SERVICE COMMAND [ARG ...]`](/reference/cli/compose/#taito-go-compose-run)
-- [`taito-go kubernetes exec TARGET [INDEX] COMMAND [ARG ...]`](/reference/cli/kubernetes/#taito-go-kubernetes-exec)
 - [`taito-go database migrate add TARGET [ARG ...]`](/reference/cli/database/#taito-go-database-migrate-add)
 - [`taito-go database migrate deploy TARGET [ARG ...]`](/reference/cli/database/#taito-go-database-migrate-deploy)
 - [`taito-go database migrate revert TARGET [ARG ...]`](/reference/cli/database/#taito-go-database-migrate-revert)
@@ -38,6 +35,9 @@ These commands pass the arguments after their first argument on to another tool,
 - [`taito-go database migrate log TARGET [ARG ...]`](/reference/cli/database/#taito-go-database-migrate-log)
 - [`taito-go database migrate status TARGET [ARG ...]`](/reference/cli/database/#taito-go-database-migrate-status)
 - [`taito-go database migrate verify TARGET [ARG ...]`](/reference/cli/database/#taito-go-database-migrate-verify)
+- [`taito-go task run NAME [ARG ...]`](/reference/cli/task/#taito-go-task-run)
+- [`taito-go kubernetes exec TARGET [INDEX] COMMAND [ARG ...]`](/reference/cli/kubernetes/#taito-go-kubernetes-exec)
+- [`taito-go extension run MANIFEST STEP [ARG ...]`](/reference/cli/extension/#taito-go-extension-run)
 
 After the first argument, `--plan`, and `--env` with an environment of taito.yaml, are refused with exit status 2, so that a misplaced option never runs the command for real or in the wrong environment. Other taito-go options there get a warning and are passed on. A `--` before the first argument passes everything after it on unchanged.
 

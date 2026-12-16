@@ -28,4 +28,5 @@ Compare  https://github.com/acme/shop/compare/356fd1903e7e...dbcf1f29a55e
 [2mMoving main to dbcf1f29a55e ...[m
 [32m✓[m Promoted dev to prod: main is at dbcf1f29a55e
 The pipeline of main deploys it. Check that it succeeds.
-Then check https://shop.example.com
+Pipeline  https://github.com/acme/shop/actions?query=branch%3Amain
+Link      https://shop.example.com

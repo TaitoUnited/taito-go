@@ -12,6 +12,7 @@ import (
 
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/project"
 )
 
 const promoteConfig = `version: 1
@@ -174,7 +175,7 @@ func TestPromoteMovesTheBranchAfterTheReview(t *testing.T) {
 		"Infrastructure", "no changes",
 		"Add a table", "Show the table",
 		"https://shop.example.com",
-		"Then check https://shop.example.com",
+		"Link  https://shop.example.com",
 		"Promoted dev to prod: main is at " + dev[:12],
 	} {
 		if !strings.Contains(out.stdout, want) {
@@ -617,5 +618,37 @@ func TestPromoteCountsTheCommitsThatItDoesNotList(t *testing.T) {
 				t.Errorf("error %v, output lacks %q:\n%s", out.err, test.want, out.stdout)
 			}
 		})
+	}
+}
+
+func TestPipelinesLink(t *testing.T) {
+	workflow := &project.PromoteGitHubActions{Workflow: "pipeline.yaml"}
+
+	for name, test := range map[string]struct {
+		address, branch string
+		actions         *project.PromoteGitHubActions
+		want            string
+	}{
+		"GitHub": {
+			"git@github.com:acme/shop.git", "main", nil,
+			"https://github.com/acme/shop/actions?query=branch%3Amain",
+		},
+		"GitHub with a workflow": {
+			"https://github.com/acme/shop.git", "release/1", workflow,
+			"https://github.com/acme/shop/actions/workflows/pipeline.yaml?query=branch%3Arelease%2F1",
+		},
+		"GitLab": {
+			"git@gitlab.com:acme/team/shop.git", "main", workflow,
+			"https://gitlab.com/acme/team/shop/-/pipelines?ref=main",
+		},
+		"Bitbucket": {
+			"git@bitbucket.org:acme/shop.git", "main", nil,
+			"https://bitbucket.org/acme/shop/pipelines/results/branch/main/page/1",
+		},
+		"another service": {"https://git.example.com/acme/shop.git", "main", workflow, ""},
+	} {
+		if got := pipelinesLink(test.address, test.branch, test.actions); got != test.want {
+			t.Errorf("%s: %q, want %q", name, got, test.want)
+		}
 	}
 }

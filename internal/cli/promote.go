@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -104,6 +105,9 @@ type promotion struct {
 	// compare is the address of the page that compares the two commits
 	// on the hosting service of the remote, or empty.
 	compare string
+	// pipelines is the address of the page that lists the pipeline runs
+	// of the target branch on that service, or empty.
+	pipelines string
 }
 
 // commitPattern is the name of a commit as Git prints it.
@@ -184,13 +188,27 @@ func (app *App) promote(
 		return app.watchPromotion(ctx, promotion)
 	}
 
-	text := "The pipeline of " + promotion.target + " deploys it. Check that it succeeds."
+	blocks := []ui.Block{ui.Text(
+		"The pipeline of " + promotion.target + " deploys it. Check that it succeeds.",
+	)}
 
-	if address := promotion.link(); address != "" {
-		text += "\nThen check " + address
+	// Where to look: the runs of the pipeline, without waiting for the new
+	// one to appear, and the environment itself.
+	links := &ui.Fields{}
+
+	if promotion.pipelines != "" {
+		links.Add("Pipeline", promotion.pipelines)
 	}
 
-	return ui.Write(app.Stdout, ui.Text(text))
+	if address := promotion.link(); address != "" {
+		links.Add("Link", address)
+	}
+
+	if !links.Empty() {
+		blocks = append(blocks, links)
+	}
+
+	return ui.Write(app.Stdout, blocks...)
 }
 
 // newPromotion reads what to promote from the settings and the options.
@@ -466,6 +484,9 @@ func (app *App) readChanges(ctx context.Context, promotion *promotion) error {
 		promotion.compare = compareLink(
 			address, short(promotion.previous), short(promotion.commit),
 		)
+		promotion.pipelines = pipelinesLink(
+			address, promotion.target, promotion.settings.GitHubActions(),
+		)
 	}
 
 	return nil
@@ -477,6 +498,35 @@ var hostedAddress = regexp.MustCompile(
 	`^(?:https://(?:[^@/]+@)?|ssh://git@|git@)(github\.com|gitlab\.com|bitbucket\.org)[:/]` +
 		`([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)/?$`,
 )
+
+// pipelinesLink returns the address of the page that lists the pipeline
+// runs of branch in the repository at address, newest first, or nothing
+// for a remote on another service. On GitHub it lists the runs of the
+// workflow that actions names, and of every workflow without one.
+func pipelinesLink(address, branch string, actions *project.PromoteGitHubActions) string {
+	match := hostedAddress.FindStringSubmatch(address)
+
+	if match == nil {
+		return ""
+	}
+
+	repository := "https://" + match[1] + "/" + strings.TrimSuffix(match[2], ".git")
+
+	switch match[1] {
+	case "gitlab.com":
+		return repository + "/-/pipelines?ref=" + url.QueryEscape(branch)
+	case "bitbucket.org":
+		return repository + "/pipelines/results/branch/" + url.PathEscape(branch) + "/page/1"
+	}
+
+	page := repository + "/actions"
+
+	if actions != nil && actions.Workflow != "" {
+		page += "/workflows/" + url.PathEscape(actions.Workflow)
+	}
+
+	return page + "?query=" + url.QueryEscape("branch:"+branch)
+}
 
 // compareLink returns the address of the page that compares two commits
 // of the repository at address, on GitHub, GitLab or Bitbucket, or nothing

@@ -1100,7 +1100,8 @@ func (app *App) noteLongForm() {
 		ui.Muted,
 		"%s is short for %s",
 		app.shortFor,
-		strings.Join(app.longForm, " "),
+		// The colour tells where the command starts and ends.
+		ui.Accent.Render(strings.Join(app.longForm, " ")),
 	)
 
 	// In a terminal an empty line sets the note apart from the plan.

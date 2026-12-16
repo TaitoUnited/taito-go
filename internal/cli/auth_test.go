@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"bytes"
+	"context"
+	"io"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/TaitoUnited/taito-go/internal/process/processtest"
+	"github.com/TaitoUnited/taito-go/internal/ui"
 )
 
 const authConfig = `version: 1
@@ -279,6 +283,18 @@ func TestShortFormNoteIsSetApartFromThePlan(t *testing.T) {
 
 	if text := stripStyles(terminal.stderr); !strings.HasSuffix(text, "--plan\n\n") {
 		t.Errorf("in a terminal: %q", text)
+	}
+
+	// The command that the form stands for is in the accent colour.
+	var stderr bytes.Buffer
+
+	writer := ui.Colours(&stderr)
+	app := shortApp(t, authConfig)
+	app.Stdout, app.Stderr, app.Runner = io.Discard, writer, authRunner()
+
+	if err := run(context.Background(), app, []string{"auth:dev", "--plan"}); err != nil ||
+		!strings.Contains(stderr.String(), "\x1b[36mtaito-go auth --env dev --plan\x1b[m") {
+		t.Errorf("the note: %v, %q", err, stderr.String())
 	}
 
 	piped := invoke(t, authConfig, "auth:dev", "--plan")

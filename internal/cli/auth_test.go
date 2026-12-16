@@ -271,3 +271,19 @@ func TestAuthPlanInATerminal(t *testing.T) {
 		}
 	}
 }
+
+// In a terminal an empty line sets the note of a short form apart from
+// the plan; in a pipe, where the two are separate streams, there is none.
+func TestShortFormNoteIsSetApartFromThePlan(t *testing.T) {
+	terminal := invokeInTerminal(t, authConfig, "auth:dev", "--plan")
+
+	if text := stripStyles(terminal.stderr); !strings.HasSuffix(text, "--plan\n\n") {
+		t.Errorf("in a terminal: %q", text)
+	}
+
+	piped := invoke(t, authConfig, "auth:dev", "--plan")
+
+	if !strings.HasSuffix(piped.stderr, "--plan\n") || strings.HasSuffix(piped.stderr, "\n\n") {
+		t.Errorf("in a pipe: %q", piped.stderr)
+	}
+}

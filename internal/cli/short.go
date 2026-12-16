@@ -1103,6 +1103,11 @@ func (app *App) noteLongForm() {
 		strings.Join(app.longForm, " "),
 	)
 
+	// In a terminal an empty line sets the note apart from the plan.
+	if app.plan && ui.Terminal(app.Stdout) {
+		_ = ui.Write(app.Stderr, ui.Text(""))
+	}
+
 	app.shortFor = ""
 }
 

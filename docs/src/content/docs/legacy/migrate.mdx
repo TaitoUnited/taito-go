@@ -430,7 +430,7 @@ replacement in the [command mapping](#command-mapping). The common ones:
 | `taito ci …`, `artifact …`, `build …` | The steps written out; see [Switch the CI workflow](#switch-the-ci-workflow)                                  |
 | `taito util test:TARGET:ENV`          | `taito-go test:TARGET:ENV`, when the project has the task `test-TARGET`; see [Test suites](#test-suites)      |
 | `taito auth:ENV`                      | `taito-go auth:ENV`, which runs the sign-in of the provider: `gcloud auth login`, `aws sso login`, `az login` |
-| `taito env merge`                     | `git switch test && git merge dev`                                                                            |
+| `taito env merge:dev prod`            | `taito-go promote:prod --from dev`, which checks, asks and moves the branch; or `git merge`                   |
 
 When the item says that **the script is what the task runs**, a
 `package.json` script calls the command that now runs that script, such as
@@ -1597,13 +1597,14 @@ project has several: `taito-go deploy:release:prod TAG`.
 
 ### Commands without a replacement
 
-| Bash version                                                            | Instead                                                         |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `taito auth:ENV`                                                        | `taito-go auth:ENV`                                             |
-| `taito upgrade`                                                         | Install a new release; see [Installation](/start/installation/) |
-| `taito env merge`, `conventions`                                        | Git                                                             |
-| `taito -z`, `-q`, `-c`, `-d`, `-r`, `-o ORG`, `-- COMMAND`              | No such options. `-o` is `--output` in the Go version.          |
-| `taito dash`, `top`, `storage mount`, `cdn invalidate`, `project apply` | The tool of the provider, or a task                             |
+| Bash version                                                            | Instead                                                                                                           |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `taito auth:ENV`                                                        | `taito-go auth:ENV`                                                                                               |
+| `taito upgrade`                                                         | Install a new release; see [Installation](/start/installation/)                                                   |
+| `taito env merge:SOURCE DESTINATION`                                    | `taito-go promote:DESTINATION --from SOURCE`; see [Promote a branch](/guides/build-and-release/promote-branches/) |
+| `taito conventions`                                                     | Git                                                                                                               |
+| `taito -z`, `-q`, `-c`, `-d`, `-r`, `-o ORG`, `-- COMMAND`              | No such options. `-o` is `--output` in the Go version.                                                            |
+| `taito dash`, `top`, `storage mount`, `cdn invalidate`, `project apply` | The tool of the provider, or a task                                                                               |
 
 ## Use both versions side by side
 

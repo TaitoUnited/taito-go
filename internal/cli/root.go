@@ -74,6 +74,7 @@ func newRoot(app *App) *cobra.Command {
 		app.deployCommand(),
 		app.environmentCommand(),
 		app.authCommand(),
+		app.promoteCommand(),
 		app.imageCommand(),
 		app.helmCommand(),
 		container(

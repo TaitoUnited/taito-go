@@ -2216,9 +2216,27 @@ func storeFirst(mapping *yaml.Node) {
 // of the reference, then legacy, whose variables are the long tail of the Bash version
 // settings, and environments last.
 var sectionOrder = []string{
-	"version", "name", "defaults", "zone", "variables", "plugins", "databases",
-	"secretDefaults", "secrets", "images", "deployments", "cloudRun",
-	"kubernetes", "compose", "tasks", "tools", "links", "legacy", "environments",
+	"version",
+	"name",
+	"defaults",
+	"zone",
+	"variables",
+	"plugins",
+	"databases",
+	"secretDefaults",
+	"secrets",
+	"images",
+	"deployments",
+	"cloudRun",
+	"kubernetes",
+	"compose",
+	"tasks",
+	"tools",
+	"links",
+	"branch",
+	"promote",
+	"legacy",
+	"environments",
 }
 
 // sectionsInOrder sorts keys by sectionOrder, with the keys that it does

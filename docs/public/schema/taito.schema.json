@@ -1463,6 +1463,18 @@
       "additionalProperties": false,
       "description": "Settings of one environment, deep-merged onto the base configuration.",
       "properties": {
+        "branch": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[A-Za-z0-9_][A-Za-z0-9._/-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Git branch of the environment, such as `main` for prod, in a project whose CI/CD deploys an environment when its branch gets commits. Set it under `environments.NAME`."
+        },
         "cloudRun": {
           "anyOf": [
             {
@@ -1600,6 +1612,17 @@
             "object",
             "null"
           ]
+        },
+        "promote": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromoteOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Configures `taito-go promote`, which moves the branch of the environment to the commit of the branch of another environment. Set it under `environments.NAME`."
         },
         "secretDefaults": {
           "anyOf": [
@@ -2731,6 +2754,249 @@
             }
           ],
           "description": "The PostgreSQL sslmode, which Taito passes as PGSSLMODE."
+        }
+      },
+      "type": "object"
+    },
+    "Promote": {
+      "additionalProperties": false,
+      "description": "Promote configures `taito-go promote`, which moves the branch of the environment to the commit of the branch of another environment.",
+      "properties": {
+        "checks": {
+          "description": "Questions that a person answers before the promotion when the files that they name changed.",
+          "items": {
+            "$ref": "#/$defs/PromoteCheck"
+          },
+          "type": "array"
+        },
+        "from": {
+          "description": "The environment whose branch is promoted, such as `dev`. It needs a `branch` of its own.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "method": {
+          "default": "fast-forward",
+          "description": "How the branch moves. With `fast-forward` the branch must be an ancestor of the branch that is promoted, and it moves to that commit without a merge commit.",
+          "enum": [
+            "fast-forward"
+          ],
+          "type": "string"
+        },
+        "remote": {
+          "description": "The Git remote that has both branches.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "requires": {
+          "$ref": "#/$defs/PromoteRequires",
+          "description": "What a CI/CD service must tell before the promotion."
+        },
+        "watch": {
+          "description": "Follows the pipeline of the branch after the promotion and fails when it fails. It needs `requires.githubActions`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "type": "object"
+    },
+    "PromoteCheck": {
+      "additionalProperties": false,
+      "description": "PromoteCheck is a question about a kind of change, such as a database migration.",
+      "properties": {
+        "confirm": {
+          "description": "The question to answer when a file of the check changed.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Shown in the summary of the promotion.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "The files of the check, relative to the root of the repository, with `/` between directories: `*` stands for a part of a name, `**` for any number of directories, and a path that ends in `/` for everything under a directory.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "paths"
+      ],
+      "type": "object"
+    },
+    "PromoteGitHubActions": {
+      "additionalProperties": false,
+      "description": "PromoteGitHubActions requires that a workflow of GitHub Actions succeeded for the commit that is promoted.",
+      "properties": {
+        "idle": {
+          "description": "Requires that no run of the workflow is in progress on the branch of the environment.",
+          "type": "boolean"
+        },
+        "job": {
+          "description": "The name of a job of that run that must have succeeded too, such as the job that releases the images.",
+          "type": "string"
+        },
+        "workflow": {
+          "description": "The file name of the workflow, such as `pipeline.yaml`. Its latest run for the commit on the branch of `from` must have succeeded.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflow"
+      ],
+      "type": "object"
+    },
+    "PromoteGitHubActionsOverlay": {
+      "additionalProperties": false,
+      "description": "PromoteGitHubActions requires that a workflow of GitHub Actions succeeded for the commit that is promoted.",
+      "properties": {
+        "idle": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Requires that no run of the workflow is in progress on the branch of the environment."
+        },
+        "job": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of a job of that run that must have succeeded too, such as the job that releases the images."
+        },
+        "workflow": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The file name of the workflow, such as `pipeline.yaml`. Its latest run for the commit on the branch of `from` must have succeeded."
+        }
+      },
+      "type": "object"
+    },
+    "PromoteOverlay": {
+      "additionalProperties": false,
+      "description": "Promote configures `taito-go promote`, which moves the branch of the environment to the commit of the branch of another environment.",
+      "properties": {
+        "checks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PromoteCheck"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Questions that a person answers before the promotion when the files that they name changed."
+        },
+        "from": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The environment whose branch is promoted, such as `dev`. It needs a `branch` of its own."
+        },
+        "method": {
+          "anyOf": [
+            {
+              "enum": [
+                "fast-forward"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "fast-forward",
+          "description": "How the branch moves. With `fast-forward` the branch must be an ancestor of the branch that is promoted, and it moves to that commit without a merge commit."
+        },
+        "remote": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Git remote that has both branches."
+        },
+        "requires": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromoteRequiresOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a CI/CD service must tell before the promotion."
+        },
+        "watch": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Follows the pipeline of the branch after the promotion and fails when it fails. It needs `requires.githubActions`."
+        }
+      },
+      "type": "object"
+    },
+    "PromoteRequires": {
+      "additionalProperties": false,
+      "description": "PromoteRequires is what a CI/CD service must tell before a promotion.",
+      "properties": {
+        "githubActions": {
+          "$ref": "#/$defs/PromoteGitHubActions",
+          "description": "Requires a workflow run of GitHub Actions, read with the `gh` command."
+        }
+      },
+      "type": "object"
+    },
+    "PromoteRequiresOverlay": {
+      "additionalProperties": false,
+      "description": "PromoteRequires is what a CI/CD service must tell before a promotion.",
+      "properties": {
+        "githubActions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PromoteGitHubActionsOverlay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Requires a workflow run of GitHub Actions, read with the `gh` command."
         }
       },
       "type": "object"
@@ -3979,6 +4245,11 @@
   "additionalProperties": false,
   "description": "The project configuration of Taito Go.",
   "properties": {
+    "branch": {
+      "description": "The Git branch of the environment, such as `main` for prod, in a project whose CI/CD deploys an environment when its branch gets commits. Set it under `environments.NAME`.",
+      "pattern": "(?:^[A-Za-z0-9_][A-Za-z0-9._/-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+      "type": "string"
+    },
     "cloudRun": {
       "$ref": "#/$defs/CloudRun",
       "description": "Selects the Google Cloud Run services of the `taito-go cloud-run` commands."
@@ -4060,6 +4331,10 @@
         "$ref": "#/$defs/PluginEntry"
       },
       "type": "array"
+    },
+    "promote": {
+      "$ref": "#/$defs/Promote",
+      "description": "Configures `taito-go promote`, which moves the branch of the environment to the commit of the branch of another environment. Set it under `environments.NAME`."
     },
     "secretDefaults": {
       "$ref": "#/$defs/SecretDefaults",

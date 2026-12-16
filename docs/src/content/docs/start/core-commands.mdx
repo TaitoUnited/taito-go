@@ -130,6 +130,8 @@ inspect what runs there. Every command here, except `image bake` and
 - `taito-go image bake`: build an image with Docker Bake.
 - `taito-go image promote`: copy a built image to its release reference.
 - `taito-go image load`: load image archives into the local Docker engine.
+- `taito-go promote`: move the Git branch of an environment to the commit that
+  another environment has tested, so that CI/CD deploys it.
 - `taito-go deploy`: run a deployment workflow.
 - `taito-go terraform module plan`, `apply`: show or apply the changes of a
   Terraform module.
@@ -145,6 +147,7 @@ inspect what runs there. Every command here, except `image bake` and
   Google Cloud Run services.
 
 Reference: [`taito-go image`](/reference/cli/image/),
+[`taito-go promote`](/reference/cli/promote/),
 [`taito-go deploy`](/reference/cli/deploy/),
 [`taito-go terraform`](/reference/cli/terraform/),
 [`taito-go helm`](/reference/cli/helm/),

@@ -703,6 +703,31 @@ var sectionGuides = map[string]sectionGuide{
 			{"Project links", "guides/links-and-tools/links/"},
 		},
 	},
+	"branch": {
+		intro: "Name the Git branch of an environment when CI/CD deploys the environment on a push to that branch. " +
+			"[`" + rootName + " promote`](" + SiteBase + "reference/cli/promote/) reads it to know which branches to compare and move. " +
+			"Set it under `environments.NAME`; other commands do not use it.",
+		related: []link{
+			{
+				"Promote a branch to the next environment",
+				"guides/build-and-release/promote-branches/",
+			},
+			{rootName + " promote", "reference/cli/promote/"},
+		},
+	},
+	"promote": {
+		intro: "Describe how the branch of another environment is promoted to the branch of this one: where from, which " +
+			"changes need a second look, and what CI/CD must tell first. " +
+			"[`" + rootName + " promote`](" + SiteBase + "reference/cli/promote/) checks all of it and then moves the branch. " +
+			"Set it under `environments.NAME`, next to `branch`. It is not `images.NAME.promote`, which copies an image.",
+		related: []link{
+			{
+				"Promote a branch to the next environment",
+				"guides/build-and-release/promote-branches/",
+			},
+			{rootName + " promote", "reference/cli/promote/"},
+		},
+	},
 	"tools": {
 		intro: "Pin the tool versions that the project needs, so that everyone finds out when theirs differ, and name the " +
 			"tools image for developers who run the tools in a container. " +

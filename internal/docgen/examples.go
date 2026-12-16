@@ -413,6 +413,33 @@ environments:
       app:
         url: https://my-project-dev.example.com
 `,
+	"branch": `version: 1
+environments:
+  dev:
+    branch: dev
+  prod:
+    branch: main
+`,
+	"promote": `version: 1
+environments:
+  dev:
+    branch: dev
+  prod:
+    branch: main
+    promote:
+      from: dev
+      checks:
+        - name: Database
+          paths: [server/db/]
+          confirm: Have you reviewed the migrations and the backups?
+        - name: Infrastructure
+          paths: [terraform/**, taito.yaml, .github/workflows/*]
+      requires:
+        githubActions:
+          workflow: pipeline.yaml
+          job: Release
+          idle: true
+`,
 	"tools": `version: 1
 tools:
   image: ghcr.io/example/tools:2026.12

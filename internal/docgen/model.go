@@ -186,6 +186,7 @@ func patternOf(owner reflect.Type, name string) pattern {
 
 var projectPatternTexts = map[string]string{ //nolint:gosec // descriptions of patterns, such as secretGroup, not credentials
 	"name":            "letters, digits, `.`, `_` and `-`, starting with a letter or digit",
+	"branch":          "the name of a Git branch: letters, digits, `.`, `_`, `-` and `/`, starting with a letter, digit or `_`",
 	"environment":     "an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`",
 	"variable":        "an environment variable name: letters, digits and `_`, not starting with a digit",
 	"projectVariable": "letters, digits and `_`, not starting with a digit or, in any case, with `TAITO_`; not a variable that the tools read themselves, such as `PATH`, `HOME` or one that starts with `COMPOSE_`, `DOCKER_`, `TF_` or `HELM_`",

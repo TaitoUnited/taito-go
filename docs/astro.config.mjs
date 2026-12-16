@@ -285,6 +285,7 @@ export default defineConfig({
                   items: [
                     'guides/build-and-release/build-images',
                     'guides/build-and-release/promote-images',
+                    'guides/build-and-release/promote-branches',
                     'guides/build-and-release/load-images',
                     'guides/build-and-release/versioning',
                   ],

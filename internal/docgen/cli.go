@@ -229,6 +229,25 @@ var cliPages = []cliPage{
 		},
 	},
 	{
+		file:        "promote",
+		title:       rootName + " promote",
+		commands:    []string{"promote"},
+		description: "Promote the Git branch of one environment to the branch of the next, after checks and a review.",
+		intro: "`" + rootName + " promote --env prod` is for a project whose CI/CD deploys an environment when its branch " +
+			"gets commits. It checks that the branch of `promote.from` can be promoted, shows what would change, asks for " +
+			"confirmation and moves the branch, so that the pipeline deploys it. The checks of GitHub Actions are " +
+			"experimental.",
+		related: []link{
+			{
+				"Promote a branch to the next environment",
+				"guides/build-and-release/promote-branches/",
+			},
+			{"promote reference", "reference/config/promote/"},
+			{"branch reference", "reference/config/branch/"},
+			{"Promote images between environments", "guides/build-and-release/promote-images/"},
+		},
+	},
+	{
 		file:        "environment",
 		title:       rootName + " environment",
 		commands:    []string{"environment"},

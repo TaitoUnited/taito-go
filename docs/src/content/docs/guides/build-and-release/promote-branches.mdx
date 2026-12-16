@@ -1,0 +1,219 @@
+---
+title: Promote a branch to the next environment
+description: Release what one environment has tested by moving the Git branch of the next environment to the same commit, after checks and a review.
+---
+
+import { Aside, Badge, Steps } from '@astrojs/starlight/components';
+
+Many projects deploy by branch: CI/CD deploys the dev environment when the
+`dev` branch gets commits, and production when `main` does. Releasing then
+means moving `main` to a commit that `dev` has tested.
+`taito-go promote --env prod` does that with the checks that are easy to
+forget by hand: it compares the branches, asks your CI/CD service whether the
+commit passed, shows what would be released, and pushes exactly the commit
+that you reviewed.
+
+## Before you start
+
+- CI/CD deploys each environment from a branch of its own. Taito does not set
+  that up: it only moves the branch.
+- You have `git`, and you may push to the branch of the environment.
+- For the pipeline checks you have the GitHub CLI, `gh`, signed in with
+  `gh auth login`.
+
+## Name the branches
+
+Give each environment its branch, and say where the branch of an environment
+is promoted from:
+
+```yaml title="taito.yaml" {4,6-8}
+version: 1
+environments:
+  dev:
+    branch: dev
+  prod:
+    branch: main
+    promote:
+      from: dev
+```
+
+A project with more environments chains them: `test` promotes from `dev`,
+and `prod` from `test`.
+
+## Promote
+
+<Steps>
+
+1. Look at what would be promoted. `--check` runs every check and prints the
+   summary, and changes nothing:
+
+   ```bash
+   taito-go promote --env prod --check
+   ```
+
+   ```text
+   Promote dev to prod
+   From      dev (dev) at 7e0b7146db58fba616fd129a94362a907fd2be1d
+   To        prod (main) at 005da43855b24f7e32d9459e6058d761abfad10f
+   Changes   2 commits, 2 files
+   Pipeline  not checked: promote.requires names no CI/CD service
+
+   Commits
+   • 7e0b7146db58 Show the table
+   • 8034fafdedb7 Add a table
+   ```
+
+2. Promote. The command prints the same summary and asks before it pushes:
+
+   ```bash
+   taito-go promote --env prod
+   ```
+
+   ```text
+   Promote 7e0b7146db58 (2 commits) to prod, which moves main? [y/N]
+   ```
+
+3. Check that the pipeline of the branch succeeds. With `--watch` the command
+   follows it for you; see [Follow the pipeline](#follow-the-pipeline).
+
+</Steps>
+
+The alias is `taito-go promote:prod`. `--from test` promotes from another
+environment than `promote.from` names, and `--plan` prints the Git commands
+without running any.
+
+## What the command checks
+
+- **The branches are fetched first**, so that the comparison is with what the
+  remote has now, not with your local branches.
+- **The branch can move forward.** The branch of the environment must be an
+  ancestor of the branch that is promoted. When it has commits of its own,
+  such as a hotfix, the command stops: bring them into the other branch
+  first. It never forces a branch.
+- **Nothing moved since the review.** Before the push the command reads both
+  branches from the remote again. The push itself names the commit that you
+  reviewed and is refused by the remote when the branch is no longer where
+  it was.
+- **Your working directory is left alone.** Nothing is checked out or merged
+  locally, so uncommitted changes are safe.
+
+A push that fails without a clear answer may still have arrived. The command
+then asks the remote where the branch is, and says whether the promotion
+happened, did not happen, or cannot be told. In the last case, look at the
+branch and its pipeline before you run the command again.
+
+## Ask about risky changes
+
+Some changes need a second look before a release, such as a database
+migration or a change to the infrastructure. Name them as checks, by the
+paths of their files:
+
+```yaml title="taito.yaml" {8-14}
+version: 1
+environments:
+  dev:
+    branch: dev
+  prod:
+    branch: main
+    promote:
+      from: dev
+      checks:
+        - name: Database
+          paths: [server/db/]
+          confirm: Have you reviewed the migrations and the backups?
+        - name: Infrastructure
+          paths: [terraform/**, taito.yaml, .github/workflows/*]
+```
+
+The summary lists every check as `changed` or `no changes`. A check whose
+files changed asks its question before the final confirmation, and a "no"
+stops the promotion. Without `confirm`, the question is
+"NAME changed. Continue?".
+
+In a path, `*` stands for a part of a name, `**` for any number of
+directories, and a path that ends in `/` for everything under a directory.
+Paths are relative to the root of the repository.
+
+## Require a pipeline result
+
+<Badge text="Experimental" variant="caution" />
+
+The commit that you promote should have passed the pipeline of the
+environment that it comes from. With GitHub Actions, the command asks for
+you:
+
+```yaml title="taito.yaml" {8-12}
+version: 1
+environments:
+  dev:
+    branch: dev
+  prod:
+    branch: main
+    promote:
+      from: dev
+      requires:
+        githubActions:
+          workflow: pipeline.yaml
+          job: Release
+          idle: true
+```
+
+- `workflow` is the file name of the workflow. Its latest run for the commit,
+  started by a push to the branch of `from`, must have succeeded.
+- `job` names a job of that run that must have succeeded too. Use it when
+  the workflow can succeed without the job that matters, such as a release
+  job that is skipped after a failed test.
+- `idle` requires that no run of the workflow is in progress on the branch
+  of the environment, so that two releases do not overlap.
+
+The command reads GitHub Actions with `gh api`, in the repository of the
+working directory. It checks again right before the push, and stops when the
+pipeline of the commit ran again in between.
+
+<Aside>
+  Without `requires`, the command checks the branches only, and the summary says
+  `Pipeline not checked`. Other CI/CD services have no check yet.
+</Aside>
+
+## Follow the pipeline
+
+<Badge text="Experimental" variant="caution" />
+
+`--watch` follows the run that the push starts on the branch of the
+environment, prints its address, and fails when the run does not succeed:
+
+```bash
+taito-go promote --env prod --watch
+```
+
+Set `promote.watch: true` to follow every promotion. Both need
+`requires.githubActions`, which names the workflow. Ctrl-C stops the
+following, not the pipeline.
+
+## Troubleshooting
+
+- **`main cannot move forward to dev`:** `main` has commits that `dev`
+  lacks. Merge `main` into `dev`, let its pipeline pass, and promote again.
+- **`the push to main was rejected`:** the remote refused it, often because
+  the branch is protected and needs a pull request. Nothing was promoted.
+  Open a pull request from the other branch instead; `promote` has no pull
+  request mode yet.
+- **`pipeline.yaml has not run for …`:** the run of the commit is missing or
+  still in progress. Wait for it, and check that `workflow` names the file
+  that runs on a push to the branch.
+- **`pass --yes to confirm when stdin is not a terminal`:** the command asks
+  a person. `--yes` answers every question, also those of the checks; use it
+  only where the review has happened elsewhere. In CI/CD the command
+  refuses to run.
+
+## Next steps
+
+- [Promote images between environments](/guides/build-and-release/promote-images/):
+  copy the tested image instead of rebuilding it.
+- [Versioning and image tags](/guides/build-and-release/versioning/): tag
+  what you release.
+- [CI/CD overview](/guides/ci-cd/overview/): the pipelines that the branches
+  trigger.
+- [`taito-go promote`](/reference/cli/promote/),
+  [`promote` settings](/reference/config/promote/) and
+  [`branch`](/reference/config/branch/): the reference.

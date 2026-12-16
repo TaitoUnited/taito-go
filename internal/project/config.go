@@ -86,6 +86,14 @@ type config struct {
 	// and dashboards, that `taito-go links` lists and `taito-go open` opens, by
 	// name.
 	Links map[string]Link `yaml:"links" schema:"keys=name"`
+	// Branch is the Git branch of the environment, such as `main` for
+	// prod, in a project whose CI/CD deploys an environment when its branch
+	// gets commits. Set it under `environments.NAME`.
+	Branch string `yaml:"branch" schema:"pattern=branch"`
+	// Promote configures `taito-go promote`, which moves the branch of the
+	// environment to the commit of the branch of another environment. Set
+	// it under `environments.NAME`.
+	Promote *Promote `yaml:"promote"`
 	// Zone makes the directory an infrastructure zone instead of a project.
 	Zone *Zone `yaml:"zone"`
 	// Bash holds the settings of taito-config.sh in the draft with which
@@ -258,6 +266,10 @@ type Effective struct {
 	// in the order of plugins.
 	Plugins []Plugin
 	Links   map[string]Link
+	// Branch is the Git branch of the environment, and Promote how the
+	// branch of another environment is promoted to it.
+	Branch  string
+	Promote *Promote
 	Tools   *Tools
 	Zone    *Zone
 	// bash is set only in the drafts of config migrate.
@@ -771,6 +783,8 @@ func (file File) resolve(name, key string) (Effective, error) {
 		DisabledTasks:   disabled,
 		Plugins:         plugins,
 		Links:           data.Links,
+		Branch:          data.Branch,
+		Promote:         data.Promote,
 		Tools:           data.Tools,
 		Zone:            data.Zone,
 		bash:            data.Bash,
@@ -913,6 +927,8 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		data.Zone.validate(),
 		data.validateZone(),
 		validateLinks(data.Links, data.Bash != nil),
+		validateBranch(data.Branch),
+		data.Promote.validate(environment, data.Branch, file.Environments()),
 		data.validateLegacyDatabases(),
 		data.Kubernetes.validate(),
 		validateSecrets(data.Secrets, data.SecretDefaults),

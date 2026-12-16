@@ -43,6 +43,8 @@ Run `taito-go config validate` to check the file and every environment from the 
 | [`tasks`](/reference/config/tasks/) | Project commands, such as linting or loading test data, that `taito-go task run` runs, by name. |
 | [`tools`](/reference/config/tools/) | Tells which versions of the tools the project needs, for `taito-go doctor` to check. |
 | [`links`](/reference/config/links/) | URLs of the project, such as the application, admin pages and dashboards, that `taito-go links` lists and `taito-go open` opens, by name. |
+| [`branch`](/reference/config/branch/) | The Git branch of the environment, such as `main` for prod, in a project whose CI/CD deploys an environment when its branch gets commits. |
+| [`promote`](/reference/config/promote/) | Configures `taito-go promote`, which moves the branch of the environment to the commit of the branch of another environment. |
 | [`zone`](/reference/config/zone/) | Makes the directory an infrastructure zone instead of a project. |
 
 ## Validation

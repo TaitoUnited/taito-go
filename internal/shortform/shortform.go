@@ -289,6 +289,10 @@ var Forms = []Form{
 		Name: "auth", Group: "Environments and deployment",
 		Runs: []Run{{Command: "auth"}},
 	},
+	{
+		Name: "promote", Group: "Environments and deployment", NeedsEnvironment: true,
+		Runs: []Run{{Command: "promote"}},
+	},
 	environment("apply"),
 	environment("destroy"),
 	environment("init"),
@@ -329,8 +333,8 @@ var RetiredCommands = []Retired{
 	},
 	{
 		"env merge",
-		"merge the branch of one environment into the next with git, such as " +
-			"git switch test && git merge dev",
+		"promote the branch of one environment to the next with " + cliname.Command +
+			" promote --env ENV, or merge with git",
 	},
 	{
 		"readme",

@@ -4,15 +4,22 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
-## Unreleased
+## 1.0.0-preview.3
 
-- **`taito-go auth --env ENV`**, with the alias `taito-go auth:ENV`, signs you in to what the environment uses, with the provider's own commands: `gcloud auth login` and `gcloud auth application-default login`, `aws sso login` or `az login`, the command that adds a GKE or EKS context to the kubeconfig, and the sign-in of Docker to Artifact Registry, ECR and Azure Container Registry. It skips what is in order (`--reset` runs it all), prints the commands with `--plan`, and uses the sign-in without a browser when the tools run in a container. Taito stores no credentials. The steps for AWS and Azure are experimental. See [Sign in to an environment](https://taitounited.github.io/taito-go/guides/environments/sign-in/).
+The third preview. It adds two commands, `promote` and `auth`, and renames short forms to command aliases.
+
+### Commands
+
 - **`taito-go promote --env ENV`**, with the alias `taito-go promote:ENV`, is for projects whose CI/CD deploys an environment when its Git branch gets commits. It moves the branch of the environment (`environments.NAME.branch`) to the commit of the branch of `promote.from`, such as `dev` to `main`: it fetches both branches, requires a fast-forward, shows the newest commits, the number of changed files and a link that compares the two commits on GitHub, GitLab or Bitbucket, asks the questions of `promote.checks` for the paths that changed and for a final confirmation, and pushes exactly the reviewed commit. `--check` stops after the summary and `--plan` prints the commands. A check can carry `instructions`, which are shown when its question is declined, and `promote.link` names a link whose address the summary shows. After the push it links to the pipeline runs of the branch. With `promote.requires.githubActions` it first requires that the workflow, and optionally a job, succeeded for the commit, and `--watch` follows the pipeline after the push; both read GitHub Actions with `gh` and are experimental. It replaces `taito env merge` of the Bash version. See [Promote a branch to the next environment](https://taitounited.github.io/taito-go/guides/build-and-release/promote-branches/).
+- **`taito-go auth --env ENV`**, with the alias `taito-go auth:ENV`, signs you in to what the environment uses, with the provider's own commands: `gcloud auth login` and `gcloud auth application-default login`, `aws sso login` or `az login`, the command that adds a GKE or EKS context to the kubeconfig, and the sign-in of Docker to Artifact Registry, ECR and Azure Container Registry. It skips what is in order (`--reset` runs it all), prints the commands with `--plan`, and uses the sign-in without a browser when the tools run in a container. Taito stores no credentials. The steps for AWS and Azure are experimental. See [Sign in to an environment](https://taitounited.github.io/taito-go/guides/environments/sign-in/).
 - **Plans read better in a terminal.** `--plan` shows the settings under a heading, the directory once, and the steps numbered, with the program in bold and its options coloured. In a pipe or a file the plan is unchanged: command lines, with the rest in comments.
-- **`taito-go readme` is removed.** Open the `README.md` of the project instead. The command fails with that advice, unless the project has a task named `readme`.
-- The CLI reference has a page of its own for `taito-go terraform`, `taito-go helm`, `taito-go random` and `taito-go version`.
-- **Short forms are now called command aliases.** `taito-go restart:server:dev` is an alias of `taito-go kubernetes restart --env dev server`. Help, messages and the docs use the new name, the reference page is [Command aliases](https://taitounited.github.io/taito-go/reference/cli/command-aliases/), and each command of the CLI reference shows its aliases in a box under its heading. The aliases themselves are unchanged.
 - `taito-go doctor --strict --env ENV` shows whether you are signed in to what the environment uses (`Sign-in`). One that is not in order is a warning and does not fail `--strict`, and CI/CD skips the check.
+- **`taito-go readme` is removed.** Open the `README.md` of the project instead. The command fails with that advice, unless the project has a task named `readme`.
+
+### Help and documentation
+
+- **Short forms are now called command aliases.** `taito-go restart:server:dev` is an alias of `taito-go kubernetes restart --env dev server`. Help, messages and the docs use the new name, the reference page is [Command aliases](https://taitounited.github.io/taito-go/reference/cli/command-aliases/), and each command of the CLI reference shows its aliases in a box under its heading. The aliases themselves are unchanged.
+- The CLI reference has a page of its own for `taito-go terraform`, `taito-go helm`, `taito-go random` and `taito-go version`.
 
 ## 1.0.0-preview.2
 

@@ -44,7 +44,8 @@ is not a secret store of Taito.
 
 Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli),
 kubectl, `kubelogin`, and the tools that `taito-go doctor --env dev` lists. Then
-authenticate:
+authenticate. `taito-go auth --env dev` runs `az login` and `az acr login`;
+the subscription and the cluster credentials are yours:
 
 ```sh
 # The Azure CLI and Terraform's azurerm provider

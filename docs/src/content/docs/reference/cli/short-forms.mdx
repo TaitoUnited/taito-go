@@ -89,6 +89,7 @@ The database may be left out when the project has one: `taito-go db connect:dev`
 
 | Short form | Runs | Where | Command |
 | --- | --- | --- | --- |
+| `taito-go auth[:ENV]` | `taito-go auth --env ENV` | - | [`taito-go auth`](/reference/cli/auth/#taito-go-auth) |
 | `taito-go env apply:ENV` | `taito-go environment apply --env ENV` | - | [`taito-go environment apply`](/reference/cli/environment/#taito-go-environment-apply) |
 | `taito-go env destroy:ENV` | `taito-go environment destroy --env ENV` | - | [`taito-go environment destroy`](/reference/cli/environment/#taito-go-environment-destroy) |
 | `taito-go env init:ENV` | `taito-go environment init --env ENV` | - | [`taito-go environment init`](/reference/cli/environment/#taito-go-environment-init) |
@@ -134,7 +135,6 @@ These commands of the Bash version have no command in this version. They fail wi
 
 | Command | Instead |
 | --- | --- |
-| `taito-go auth` | Taito does not sign in for you. Sign in with the tool of the provider, such as gcloud auth login, aws sso login, az login or docker login, and check the tools with taito-go doctor. |
 | `taito-go secret copy` | Copy a secret with taito-go secret read --env SOURCE NAME \| taito-go secret write --env TARGET NAME. |
 | `taito-go env merge` | Merge the branch of one environment into the next with git, such as git switch test && git merge dev. |
 | `taito-go trouble` | Run taito-go doctor, which checks the tools, the configuration and the plugins. |

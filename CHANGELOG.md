@@ -4,6 +4,11 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+- **`taito-go auth --env ENV`**, with the short form `taito-go auth:ENV`, signs you in to what the environment uses, with the provider's own commands: `gcloud auth login` and `gcloud auth application-default login`, `aws sso login` or `az login`, the command that adds a GKE or EKS context to the kubeconfig, and the sign-in of Docker to Artifact Registry, ECR and Azure Container Registry. It skips what is in order (`--reset` runs it all), prints the commands with `--plan`, and uses the sign-in without a browser when the tools run in a container. Taito stores no credentials. The steps for AWS and Azure are experimental. See [Sign in to an environment](https://taitounited.github.io/taito-go/guides/environments/sign-in/).
+- `taito-go doctor --strict --env ENV` shows whether you are signed in to what the environment uses (`Sign-in`). One that is not in order is a warning and does not fail `--strict`, and CI/CD skips the check.
+
 ## 1.0.0-preview.2
 
 The second preview. It fixes the defects that a review of the first preview found, and what two migrations of real projects showed. The product is now called Taito Go; the command stays `taito-go`.

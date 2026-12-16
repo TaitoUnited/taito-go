@@ -15,7 +15,7 @@ func (app *App) doctorCommand() *cobra.Command {
 		short: "Check the project configuration and the tools it needs",
 		long: "Doctor finds the nearest taito.yaml, checks that it loads, and reports where each tool that the\n" +
 			"project needs is installed, such as docker, kubectl, terraform or psql. It changes nothing. It runs\n" +
-			"the tools only for their versions, with --strict. In container mode it checks that Docker has the\n" +
+			"the tools only with --strict, for their versions and sign-ins. In container mode it checks that Docker has the\n" +
 			"tools image, which it never pulls, and if so starts short-lived containers of it to check which\n" +
 			"tools the image has and how they reach the ports of this computer. With --env it checks the tools\n" +
 			"of that environment.\n\n" +
@@ -23,7 +23,9 @@ func (app *App) doctorCommand() *cobra.Command {
 			"taito.yaml, with the version that the project requires.\n\n" +
 			"Doctor exits with status 0 even when tools are missing. With --strict it also checks tool versions\n" +
 			"and exits with status 1 when a tool is missing, too old or not the version that the project\n" +
-			"requires, which suits CI/CD.",
+			"requires, which suits CI/CD. With --strict and --env it also shows, outside CI/CD, whether you\n" +
+			"are signed in to what the environment uses; a sign-in that is not in order is a warning, and\n" +
+			rootName + " auth puts it in order.",
 		example: examples(
 			rootName+" doctor",
 			"# Check the tools that the dev environment needs",

@@ -76,9 +76,11 @@ The lines above the message list the problems; fix each as described above.
 
 ## The tool is installed, but the command still fails
 
-Doctor checks that the tools exist, not that you are signed in. An
-authentication or permission error needs the sign-in of the provider's own
-CLI, such as `gcloud auth login` or `aws sso login`.
+`taito-go doctor --strict --env dev` also shows whether you are signed in to
+what the environment uses (`Sign-in`). Sign in with `taito-go auth --env dev`, which
+runs the sign-in of the provider's own CLI, such as `gcloud auth login` or
+`aws sso login`. A permission error after that means that your account lacks
+a role.
 
 ## Next steps
 

@@ -87,11 +87,12 @@ project directory at its own path, your user, your terminal, and those of
 `--plan` shows the tool commands as they are, and names the image that they
 run in.
 
-## Sign in outside the container
+## Sign in without a browser
 
 `gcloud auth login` and `aws sso login` in a container cannot open your
-browser. Sign in with the tools on your computer, or with their options for a
-sign-in without a browser.
+browser. `taito-go auth --env dev` therefore runs them with their option for a
+sign-in without a browser: open the address that it prints and paste the
+code. See [Sign in to an environment](/guides/environments/sign-in/).
 
 ## Reach local ports from the tools
 

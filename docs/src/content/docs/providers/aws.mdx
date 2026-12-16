@@ -43,7 +43,10 @@ Kubernetes.
 ## Before you start
 
 Install the [AWS CLI v2](https://docs.aws.amazon.com/cli/), kubectl, and the
-other tools that `taito-go doctor --env dev` lists. Then authenticate them:
+other tools that `taito-go doctor --env dev` lists. Then authenticate them.
+`taito-go auth --env dev` runs `aws sso login`, `aws eks update-kubeconfig`
+for a context that is the ARN of the cluster, and the `docker login` of ECR;
+the first sign-in and a context with an alias are yours:
 
 ```sh
 # Credentials for the AWS CLI, Terraform and kubectl (or aws sso login)

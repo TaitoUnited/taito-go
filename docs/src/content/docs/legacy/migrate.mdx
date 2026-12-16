@@ -422,15 +422,15 @@ call that it left alone, because the Go version has no such command or the
 command does something else. The item says what the old command did. Find the
 replacement in the [command mapping](#command-mapping). The common ones:
 
-| Command of the Bash version           | Replace it with                                                                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `taito init`, `init --clean`          | What it did for the project: `taito-go db recreate` or `taito-go db create`, then `taito-go db deploy`   |
-| `taito clean`                         | `taito-go down`, and remove images and `node_modules` in the script                                      |
-| `taito deployment verify`, `wait`     | `taito-go kubernetes wait --env ENV TARGET`, or the check of your own                                    |
-| `taito ci …`, `artifact …`, `build …` | The steps written out; see [Switch the CI workflow](#switch-the-ci-workflow)                             |
-| `taito util test:TARGET:ENV`          | `taito-go test:TARGET:ENV`, when the project has the task `test-TARGET`; see [Test suites](#test-suites) |
-| `taito auth:ENV`                      | Sign in with the tool of the provider: `gcloud auth login`, `aws sso login`, `az login`                  |
-| `taito env merge`                     | `git switch test && git merge dev`                                                                       |
+| Command of the Bash version           | Replace it with                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `taito init`, `init --clean`          | What it did for the project: `taito-go db recreate` or `taito-go db create`, then `taito-go db deploy`        |
+| `taito clean`                         | `taito-go down`, and remove images and `node_modules` in the script                                           |
+| `taito deployment verify`, `wait`     | `taito-go kubernetes wait --env ENV TARGET`, or the check of your own                                         |
+| `taito ci …`, `artifact …`, `build …` | The steps written out; see [Switch the CI workflow](#switch-the-ci-workflow)                                  |
+| `taito util test:TARGET:ENV`          | `taito-go test:TARGET:ENV`, when the project has the task `test-TARGET`; see [Test suites](#test-suites)      |
+| `taito auth:ENV`                      | `taito-go auth:ENV`, which runs the sign-in of the provider: `gcloud auth login`, `aws sso login`, `az login` |
+| `taito env merge`                     | `git switch test && git merge dev`                                                                            |
 
 When the item says that **the script is what the task runs**, a
 `package.json` script calls the command that now runs that script, such as
@@ -1177,8 +1177,8 @@ need `taito-config.sh`. Delete `.taito/migration-checklist.md` too.
 Tell the others who work on the project:
 
 - Install `taito-go`, and use it in this project in place of `taito`.
-- Sign in with the tools of the provider, and get the cluster credentials
-  once, if the project has Kubernetes.
+- Sign in with `taito-go auth:ENV`, as with `taito auth:ENV` before. It
+  runs the sign-in of the provider and gets the cluster credentials.
 - Move settings from `taito-user-config.sh` to `taito.user.yaml`.
 
 ## Roll back
@@ -1597,13 +1597,13 @@ project has several: `taito-go deploy:release:prod TAG`.
 
 ### Commands without a replacement
 
-| Bash version                                                            | Instead                                                                   |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `taito auth:ENV`                                                        | Sign in with the tool of the provider; `taito-go doctor` checks the tools |
-| `taito upgrade`                                                         | Install a new release; see [Installation](/start/installation/)           |
-| `taito env merge`, `conventions`                                        | Git                                                                       |
-| `taito -z`, `-q`, `-c`, `-d`, `-r`, `-o ORG`, `-- COMMAND`              | No such options. `-o` is `--output` in the Go version.                    |
-| `taito dash`, `top`, `storage mount`, `cdn invalidate`, `project apply` | The tool of the provider, or a task                                       |
+| Bash version                                                            | Instead                                                         |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `taito auth:ENV`                                                        | `taito-go auth:ENV`                                             |
+| `taito upgrade`                                                         | Install a new release; see [Installation](/start/installation/) |
+| `taito env merge`, `conventions`                                        | Git                                                             |
+| `taito -z`, `-q`, `-c`, `-d`, `-r`, `-o ORG`, `-- COMMAND`              | No such options. `-o` is `--output` in the Go version.          |
+| `taito dash`, `top`, `storage mount`, `cdn invalidate`, `project apply` | The tool of the provider, or a task                             |
 
 ## Use both versions side by side
 

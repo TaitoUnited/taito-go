@@ -23,9 +23,10 @@ description once.
 - Have a Terraform module for the infrastructure of the environment and a Helm
   chart for the application, in the project repository. This guide uses
   `terraform/` and `helm/`.
-- Install `terraform`, `helm` and `kubectl`, and sign in to your cloud
-  provider with its own CLI, such as `gcloud auth login`. Taito uses your
-  existing credentials and `kubectl` context. It does not sign in for you.
+- Install `terraform`, `helm` and `kubectl`. Taito uses the credentials of
+  these tools and your `kubectl` context, and stores none itself. You sign
+  in below with `taito-go auth`, which runs the sign-in of the provider's
+  CLI, such as `gcloud auth login`.
 - Read [Environments and overrides](/concepts/environments/) for how the
   `environments` section works.
 
@@ -246,8 +247,8 @@ resources. In CI/CD, or when stdin is not a terminal, pass `--yes`. See
   Helm releases deploy into the namespace of the `kubernetes` section. Add
   it.
 - **Authentication errors from `kubectl`, `helm`, `terraform` or `gcloud`.**
-  Sign in with the provider's CLI and check the context with
-  `kubectl config current-context`. Run the command with `--verbose` to see
+  Sign in with `taito-go auth --env dev`, and check the context with
+  `kubectl config get-contexts`. Run the command with `--verbose` to see
   the failing tool command.
 - **`pass --yes to confirm when stdin is not a terminal`** A destroying
   workflow needs `--yes` in scripts and CI/CD.

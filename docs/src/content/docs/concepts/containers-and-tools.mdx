@@ -250,8 +250,8 @@ run in (`Tools image`). `TAITO_TOOLS_RUN_OPTIONS` adds options to
 
 <Aside type="caution">
   `gcloud auth login` and `aws sso login` in a container cannot open your
-  browser. Sign in with tools on your computer, or with their options for a
-  sign-in without a browser.
+  browser. `taito-go auth` runs them with their option for a sign-in without a
+  browser; see [Sign in to an environment](/guides/environments/sign-in/).
 </Aside>
 
 ## Tools on your computer
@@ -260,8 +260,8 @@ In host mode, `taito-go` starts the tools directly, as child processes in the
 current terminal. Taito passes your terminal, environment, credentials and
 kubeconfig through unchanged.
 
-You install the tools that your projects need, in the versions they need, and
-sign in with the provider's own CLI.
+You install the tools that your projects need, in the versions they need.
+`taito-go auth` signs you in with the provider's own CLI.
 
 Choose host mode when you would rather manage the tools yourself, when a
 cluster or a state file requires tool versions that no image has, or when
@@ -378,9 +378,9 @@ A tool that the image lacks shows `not in the tools image`. In
 `--output json`, each tool of the image has the image in `image`.
 
 <Aside>
-  `taito-go doctor` checks that the tools exist, not that you are signed in. A
-  command that fails with an authentication error needs the provider's own
-  sign-in, such as `gcloud auth login` or `aws sso login`.
+  `taito-go doctor --strict --env dev` also shows whether you are signed in to
+  what the environment uses. `taito-go auth --env dev` signs you in with the
+  provider's own commands, such as `gcloud auth login` or `aws sso login`.
 </Aside>
 
 ### Which tools a project needs

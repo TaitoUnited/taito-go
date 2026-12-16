@@ -285,6 +285,10 @@ var Forms = []Form{
 	database("rebase", "migrate rebase", "[SQITCH OPTION ...]"),
 	database("log", "migrate log", "[SQITCH OPTION ...]"),
 
+	{
+		Name: "auth", Group: "Environments and deployment",
+		Runs: []Run{{Command: "auth"}},
+	},
 	environment("apply"),
 	environment("destroy"),
 	environment("init"),
@@ -314,12 +318,6 @@ var Forms = []Form{
 // RetiredCommands are the commands of Taito CLI (Bash) that this version
 // leaves out on purpose. A project task of the same name runs instead.
 var RetiredCommands = []Retired{
-	{
-		"auth",
-		"Taito does not sign in for you. Sign in with the tool of the provider, such as " +
-			"gcloud auth login, aws sso login, az login or docker login, and check the tools with " +
-			cliname.Command + " doctor",
-	},
 	{
 		"secret export",
 		"read a secret into a file with " + cliname.Command + " secret read --env ENV NAME > FILE",

@@ -19,11 +19,11 @@ Check the project configuration and the tools it needs.
 taito-go doctor
 ```
 
-Doctor finds the nearest `taito.yaml`, checks that it loads, and reports where each tool that the project needs is installed, such as `docker`, `kubectl`, `terraform` or `psql`. It changes nothing. It runs the tools only for their versions, with `--strict`. In container mode it checks that Docker has the tools image, which it never pulls, and if so starts short-lived containers of it to check which tools the image has and how they reach the ports of this computer. With `--env` it checks the tools of that environment.
+Doctor finds the nearest `taito.yaml`, checks that it loads, and reports where each tool that the project needs is installed, such as `docker`, `kubectl`, `terraform` or `psql`. It changes nothing. It runs the tools only with `--strict`, for their versions and sign-ins. In container mode it checks that Docker has the tools image, which it never pulls, and if so starts short-lived containers of it to check which tools the image has and how they reach the ports of this computer. With `--env` it checks the tools of that environment.
 
 For a missing tool it tells how to install it. It also lists the tools of `tools.versions` in `taito.yaml`, with the version that the project requires.
 
-Doctor exits with status 0 even when tools are missing. With `--strict` it also checks tool versions and exits with status 1 when a tool is missing, too old or not the version that the project requires, which suits CI/CD.
+Doctor exits with status 0 even when tools are missing. With `--strict` it also checks tool versions and exits with status 1 when a tool is missing, too old or not the version that the project requires, which suits CI/CD. With `--strict` and `--env` it also shows, outside CI/CD, whether you are signed in to what the environment uses; a sign-in that is not in order is a warning, and taito-go auth puts it in order.
 
 Supports `--output json`.
 

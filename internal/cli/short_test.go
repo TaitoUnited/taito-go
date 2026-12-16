@@ -226,7 +226,6 @@ func TestShortCommandErrors(t *testing.T) {
 		{"env apply:server:dev", "env apply takes no target; use env apply:ENV"},
 		{"config explain:server:dev", "config explain takes no target"},
 		{"secret show:dev", "name the secret, as in taito-go secret show:dev api-key; the secrets are api-key, session"},
-		{"auth:dev", "Sign in with the tool of the provider"},
 		{"init --clean", "has no task init"},
 		{"unit:server", "has no task unit"},
 		{"test:a:b", `"b" is not an environment`},

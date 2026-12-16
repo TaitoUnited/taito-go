@@ -73,6 +73,7 @@ func newRoot(app *App) *cobra.Command {
 		app.cloudRunCommand(),
 		app.deployCommand(),
 		app.environmentCommand(),
+		app.authCommand(),
 		app.imageCommand(),
 		app.helmCommand(),
 		container(

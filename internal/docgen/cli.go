@@ -183,6 +183,19 @@ var cliPages = []cliPage{
 		},
 	},
 	{
+		file:        "auth",
+		title:       rootName + " auth",
+		commands:    []string{"auth"},
+		description: "Sign in to the cloud, the cluster and the registries of an environment with the provider's own tools.",
+		intro: "`" + rootName + " auth --env dev` runs the sign-in commands of `gcloud`, `aws`, `az` and `docker` for what the " +
+			"environment has in `taito.yaml`, and skips what is in order. Taito stores no credentials.",
+		related: []link{
+			{"Sign in to an environment", "guides/environments/sign-in/"},
+			{"Containers and tools", "concepts/containers-and-tools/"},
+			{"Secrets and registries in CI", "guides/ci-cd/secrets-and-registries/"},
+		},
+	},
+	{
 		file:        "environment",
 		title:       rootName + " environment",
 		commands:    []string{"environment"},

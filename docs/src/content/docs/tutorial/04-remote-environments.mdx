@@ -264,7 +264,8 @@ an [infrastructure zone](/tutorial/11-zones/) provides.
 
 <Steps>
 
-1. Sign in with the provider's CLI, find the context with
+1. Sign in with the provider's CLI (once `taito.yaml` names the cluster,
+   `taito-go auth --env dev` does it), find the context with
    `kubectl config get-contexts`, and create the namespace with
    `kubectl --context YOUR-CONTEXT create namespace notebook-dev`.
 

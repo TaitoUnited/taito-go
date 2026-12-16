@@ -255,6 +255,7 @@ export default defineConfig({
                 {
                   label: 'Environments',
                   items: [
+                    'guides/environments/sign-in',
                     'guides/environments/create',
                     'guides/environments/inspect',
                     'guides/environments/destroy',

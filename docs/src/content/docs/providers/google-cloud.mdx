@@ -37,7 +37,9 @@ the tools of the features you use: `kubectl` and `gke-gcloud-auth-plugin` for
 GKE, `cloud-sql-proxy` for Cloud SQL, Terraform, Helm and Docker.
 `taito-go doctor --env dev` lists the tools that your configuration needs.
 
-Taito never logs in for you. Authenticate each tool:
+`taito-go auth --env dev` runs these for what the environment has in
+`taito.yaml`; see [Sign in to an environment](/guides/environments/sign-in/).
+Taito stores no credentials. The commands are:
 
 ```sh
 # gcloud: Secret Manager, Cloud Run and Cloud SQL lookups

@@ -1,0 +1,131 @@
+---
+title: Sign in to an environment
+description: Sign in to the cloud, the cluster and the registries of an environment with taito-go auth, which runs the sign-in commands of gcloud, aws, az and docker.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Sign in to everything that an environment uses with one command.
+`taito-go auth` reads from `taito.yaml` which cloud, cluster and registries the
+environment has, and runs the sign-in commands of the provider's own tools.
+You need it on a new computer, when you join a project, and when a sign-in
+has expired.
+
+## Before you start
+
+- The project has a `taito.yaml` with the environment. See
+  [Environments and overrides](/concepts/environments/).
+- You have the tools of the environment, or run them in the tools image.
+  `taito-go doctor --env dev` lists them.
+- Your account has access to the project of the cloud provider. Taito does
+  not grant access.
+
+## Sign in
+
+```sh
+taito-go auth --env dev
+```
+
+The short form is `taito-go auth:dev`. Each step that is in order already is
+skipped, so it is safe to run the command again:
+
+```text
+Google Cloud: in order
+› Google Cloud application default credentials
+…
+Google Cloud application default credentials: done
+Kubernetes context gke_acme-dev_europe-north1_common: in order
+```
+
+To sign in again where a sign-in is still valid, for example with another
+account, add `--reset`:
+
+```sh
+taito-go auth --env dev --reset
+```
+
+## What the command runs
+
+`--plan` prints the commands without running them:
+
+```sh
+taito-go auth --env dev --plan
+```
+
+The steps depend on what the environment has in `taito.yaml`:
+
+| The environment has                                                      | The command runs                                                          | Skipped when                                  |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------- |
+| Cloud Run, a Cloud SQL proxy, a Secret Manager secret or a GKE context   | `gcloud auth login`                                                       | `gcloud` has a valid token                    |
+| Google Cloud, with Terraform modules or a Cloud SQL proxy                | `gcloud auth application-default login`, then `set-quota-project`         | The application default credentials are valid |
+| A `kubernetes.context` such as `gke_PROJECT_LOCATION_CLUSTER`            | `gcloud container clusters get-credentials`                               | The context is in your kubeconfig             |
+| An AWS secret or an EKS context                                          | `aws sso login`                                                           | `aws sts get-caller-identity` succeeds        |
+| A `kubernetes.context` such as `arn:aws:eks:REGION:ACCOUNT:cluster/NAME` | `aws eks update-kubeconfig`                                               | The context is in your kubeconfig             |
+| `tools.variant: azure`, or an Azure registry                             | `az login`                                                                | `az account show` succeeds                    |
+| A registry in `images.NAME.promote`                                      | `gcloud auth configure-docker`, `docker login` for ECR, or `az acr login` | Never: the passwords expire in hours          |
+
+A profile of an AWS secret (`secrets.NAME.aws.profile`) is passed to the `aws`
+commands. The steps for AWS and Azure are experimental, as those providers
+are.
+
+<Aside>
+  Taito stores no credentials. Each tool keeps its own, where it always does:
+  `~/.config/gcloud`, `~/.aws`, `~/.azure`, your kubeconfig and the Docker
+  configuration.
+</Aside>
+
+### What you still do yourself
+
+- **A Kubernetes context whose name does not tell the cluster**, such as one
+  of AKS or a context with an alias. The command checks that the context
+  exists, and fails with the command to run when it does not, such as
+  `az aks get-credentials`. See the page of your provider, such as
+  [Azure](/providers/azure/).
+- **A registry that the configuration does not name.** Only the registries
+  of `images.NAME.promote` are read. Sign in to others with `docker login`.
+- **The default project or subscription of the CLI.** Taito passes the
+  project of `taito.yaml` to every command, so the default does not matter
+  to it.
+
+## With the tools in a container
+
+When the tools run in the tools image, the cloud CLI cannot open your
+browser. The command then uses the sign-in without a browser:
+`gcloud auth login --no-launch-browser`, `aws sso login --use-device-code` or
+`az login --use-device-code`. Open the address that it prints, and paste the
+code. The credentials are written to the directories of your computer, which
+the container mounts. See
+[Containers and tools](/concepts/containers-and-tools/).
+
+Docker itself runs on your computer and cannot call a CLI that is in the
+image. For a registry the command therefore gives `docker login` a token
+from the CLI. A token of Artifact Registry is valid for an hour.
+
+## In CI/CD
+
+`taito-go auth` signs a person in, and fails in CI/CD (`taito_mode=ci`). Sign
+in there with the sign-in action or step of the provider, before the
+`taito-go` commands. See
+[Secrets and registries in CI](/guides/ci-cd/secrets-and-registries/).
+
+## Troubleshooting
+
+- **`auth needs an environment`** The provider comes from the environment.
+  Pass `--env`, as in `taito-go auth --env dev`.
+- **`Nothing to sign in to`** The environment names no cloud, cluster or
+  registry in `taito.yaml`. Check it with `taito-go config explain --env dev`.
+- **`aws sso login` fails with a missing SSO configuration.** The profile
+  has no IAM Identity Center settings. Run `aws configure sso`, or use access
+  keys with `aws configure`.
+- **A command still fails with a permission error after signing in.** The
+  account lacks a role in the project. `taito-go doctor --strict --env dev`
+  shows which sign-ins are in order.
+
+## Next steps
+
+- [Create an environment](/guides/environments/create/): apply the
+  environment that you signed in to.
+- [Google Cloud](/providers/google-cloud/), [AWS](/providers/aws/) and
+  [Azure](/providers/azure/): what each provider needs of roles and tools.
+- [`taito-go auth` reference](/reference/cli/auth/): the options of the
+  command.

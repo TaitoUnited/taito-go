@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -66,6 +67,18 @@ type doctorReport struct {
 	// RemotePlugins are the git and archive plugins of taito.yaml; missing
 	// ones are fetched when a command needs them.
 	RemotePlugins []remotePlugin `json:"remotePlugins,omitempty"`
+	// SignIns tell whether the person is signed in to what the environment
+	// of --env uses, which --strict checks outside CI/CD. One that is not
+	// is a warning, never a problem.
+	SignIns []signInCheck `json:"signIns,omitempty"`
+}
+
+// signInCheck is a step of auth that doctor checked.
+type signInCheck struct {
+	Name string `json:"name"`
+	OK   bool   `json:"ok"`
+	// Fix is the command that puts it in order.
+	Fix string `json:"fix,omitempty"`
 }
 
 // versionCheck reads a tool's version and reports a problem when it is too
@@ -152,6 +165,7 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 
 	var required map[string]string
 	var cloudRun bool
+	var signIns []ops.SignInStep
 
 	if report.NativeConfig != "" || app.env != "" {
 		config, err := app.resolve()
@@ -161,6 +175,13 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		} else {
 			report.Environment = config.Environment
 			cloudRun = config.CloudRun != nil
+
+			// Like the versions, the sign-ins are read from the tools, so
+			// only --strict checks them.
+			if strict && app.env != "" && !ciMode() {
+				signIns = app.signInSteps(config)
+			}
+
 			tools = append(tools, projectTools(config)...)
 
 			if config.Tools != nil {
@@ -229,6 +250,8 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 		report.Tools = append(report.Tools, tool)
 	}
 
+	report.checkSignIns(ctx, app, signIns)
+
 	if err := app.write(report, report.writeText); err != nil || !strict {
 		return err
 	}
@@ -238,6 +261,31 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 	}
 
 	return nil
+}
+
+// checkSignIns runs the checks of the steps of auth whose tool was found.
+func (report *doctorReport) checkSignIns(ctx context.Context, app *App, steps []ops.SignInStep) {
+	for _, step := range steps {
+		if step.Check == nil || report.missing(step.Check[0]) {
+			continue
+		}
+
+		_, err := app.Runner.Output(ctx, process.New(report.Directory, step.Check...), io.Discard)
+		check := signInCheck{Name: step.Title, OK: err == nil}
+
+		if err != nil {
+			check.Fix = rootName + " auth --env " + report.Environment
+		}
+
+		report.SignIns = append(report.SignIns, check)
+	}
+}
+
+// missing reports whether the tool of the report with name was not found.
+func (report *doctorReport) missing(name string) bool {
+	return slices.ContainsFunc(report.Tools, func(tool toolCheck) bool {
+		return tool.Name == name && (tool.Path == "" || tool.Problem != "")
+	})
 }
 
 // discover finds the configuration of the project.
@@ -644,11 +692,13 @@ func (report doctorReport) writeText(out io.Writer) error {
 		}
 
 		report.extensions(general)
+		report.signIns(general)
 
 		return ui.Write(out, general)
 	}
 
 	general.Tree = true
+	report.signIns(general)
 	blocks := []ui.Block{general}
 
 	if len(report.Tools) > 0 {
@@ -748,6 +798,17 @@ func (report doctorReport) general(text *ui.Fields) {
 		text.Add("Tools", fmt.Sprintf("%s (%s)", report.ToolsMode, report.ToolsReason))
 	default:
 		text.Add("Tools", report.ToolsMode)
+	}
+}
+
+// signIns adds what the report says about the sign-ins of the person.
+func (report doctorReport) signIns(text *ui.Fields) {
+	for _, check := range report.SignIns {
+		if check.OK {
+			text.Toned(ui.Good, "Sign-in", check.Name)
+		} else {
+			text.Toned(ui.Warn, "Sign-in", check.Name+": not in order; run '"+check.Fix+"'")
+		}
 	}
 }
 

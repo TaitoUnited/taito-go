@@ -491,9 +491,9 @@ other branch it only builds the site.
 
 ### Hidden or open to search engines
 
-`DOCS_INDEXING` decides whether search engines may index the site. It is
-`off` by default, and the workflow reads it from the repository variable of
-the same name. While it is off, the build:
+`DOCS_INDEXING` decides whether search engines may index the site. A build is
+hidden unless it is `on`, and the workflow reads it from the repository
+variable of the same name, which is `on`. While it is off, the build:
 
 - adds `<meta name="robots" content="noindex, nofollow, noarchive">` to every
   page, the landing page and the 404 page included;
@@ -533,16 +533,16 @@ DOCS_INDEXING=on npm run build    # open to search engines
 
 GitHub Pages must be set up once: under Settings, Pages, set the source to
 **GitHub Actions**. After that, every push to `main` that changes the docs
-publishes them. Leave the repository variable `DOCS_INDEXING` unset, so that
-the site stays hidden from search engines.
+publishes them.
 
-After the first deployment, open `https://taitounited.github.io/taito-go/` and
-check that the source of a page has the `robots` meta tag.
+The site is open to search engines: the repository variable `DOCS_INDEXING`
+is `on` (Settings, Secrets and variables, Actions, Variables). To hide the
+site again, delete the variable or set it to `off`, and run **deploy docs** on
+`main`, since changing a variable does not start the workflow. Then open
+`https://taitounited.github.io/taito-go/` and check that the source of a page
+has the `robots` meta tag.
 
-To open the site to search engines, set the repository variable
-`DOCS_INDEXING` to `on` (Settings, Secrets and variables, Actions, Variables)
-and run **deploy docs** on `main`, since changing a variable does not start
-the workflow. Then submit
+After the site is opened, submit
 `https://taitounited.github.io/taito-go/sitemap-index.xml` in Google Search
 Console and Bing Webmaster Tools: search engines do not find it through the
 `robots.txt` under `/taito-go/`.

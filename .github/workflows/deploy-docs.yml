@@ -15,8 +15,8 @@ name: "deploy docs"
 # The repository variable DOCS_INDEXING ('off' when unset) says whether
 # search engines may index the site. While it is off, every page carries a
 # noindex robots meta tag and there is no sitemap; the build fails if a page
-# lacks the tag (docs/src/plugins/indexing.mjs). Set it to 'on' to open the
-# site up.
+# lacks the tag (docs/src/plugins/indexing.mjs). It is 'on': the site is
+# open to search engines.
 
 on:
   push:

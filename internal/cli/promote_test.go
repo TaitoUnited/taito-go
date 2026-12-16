@@ -306,7 +306,7 @@ func promoteRunner() *processtest.Runner {
 	runner.On("git", "rev-list").Returns("1\n")
 	runner.On("git", "diff").Returns("client/app.js\x00")
 	runner.On("git", "log").Returns(promoteCommit + "\tShow the table\n")
-	runner.On("git", "remote", "get-url").
+	runner.On("git", "config", "--get", "remote.origin.url").
 		Returns("https://user:secret@github.com/example/shop.git\n")
 	runner.On("git", "ls-remote").Returns(
 		promoteCommit + "\trefs/heads/dev\n" + promotePrevious + "\trefs/heads/main\n",
@@ -348,7 +348,7 @@ func TestPromoteAsksGitHubActionsFirst(t *testing.T) {
 
 	for _, want := range []string{
 		"pipeline.yaml succeeded for this commit",
-		"https://github.com/example/shop/compare/" + promotePrevious + "..." + promoteCommit,
+		"https://github.com/example/shop/compare/" + promotePrevious[:12] + "..." + promoteCommit[:12],
 		"https://github.com/example/shop/actions/runs/7",
 	} {
 		if !strings.Contains(out.stdout, want) {
@@ -577,5 +577,45 @@ func TestPromoteRefusals(t *testing.T) {
 
 	if out.err == nil || !strings.Contains(out.err.Error(), "promote is run by a person") {
 		t.Errorf("CI/CD: %v", out.err)
+	}
+}
+
+func TestCompareLink(t *testing.T) {
+	for address, want := range map[string]string{
+		"https://github.com/acme/shop.git":          "https://github.com/acme/shop/compare/old...new",
+		"https://user:secret@github.com/acme/shop":  "https://github.com/acme/shop/compare/old...new",
+		"git@github.com:acme/shop.git":              "https://github.com/acme/shop/compare/old...new",
+		"ssh://git@github.com/acme/shop.git":        "https://github.com/acme/shop/compare/old...new",
+		"git@gitlab.com:acme/team/shop.git":         "https://gitlab.com/acme/team/shop/-/compare/old...new",
+		"https://gitlab.com/acme/shop.git":          "https://gitlab.com/acme/shop/-/compare/old...new",
+		"git@bitbucket.org:acme/shop.git":           "https://bitbucket.org/acme/shop/branches/compare/new%0Dold",
+		"https://git.example.com/acme/shop.git":     "",
+		"/srv/git/shop.git":                         "",
+		"https://github.com.example.com/a/shop.git": "",
+	} {
+		if got := compareLink(address, "old", "new"); got != want {
+			t.Errorf("%s: %q, want %q", address, got, want)
+		}
+	}
+}
+
+// More commits than the summary lists are counted, with where to see them.
+func TestPromoteCountsTheCommitsThatItDoesNotList(t *testing.T) {
+	for name, test := range map[string]struct{ address, want string }{
+		"with a comparison":    {"git@github.com:example/shop.git", "and 4 more, in the comparison below"},
+		"without a comparison": {"/srv/git/shop.git", "and 4 more: git log 222222222222..111111111111"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner := &processtest.Runner{}
+			runner.On("git", "rev-list").Returns("12\n")
+			runner.On("git", "config", "--get", "remote.origin.url").Returns(test.address + "\n")
+			runner.Responses = append(runner.Responses, promoteRunner().Responses...)
+
+			out := invokeWith(t, runner, promoteConfig, "promote", "--env", "prod", "--check")
+
+			if out.err != nil || !strings.Contains(out.stdout, test.want) {
+				t.Errorf("error %v, output lacks %q:\n%s", out.err, test.want, out.stdout)
+			}
+		})
 	}
 }

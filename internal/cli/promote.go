@@ -101,8 +101,9 @@ type promotion struct {
 	flagged []project.PromoteCheck
 	// run is the workflow run that the gate accepted, or nil without one.
 	run *actionsRun
-	// repository is the address of the repository on GitHub, or empty.
-	repository string
+	// compare is the address of the page that compares the two commits
+	// on the hosting service of the remote, or empty.
+	compare string
 }
 
 // commitPattern is the name of a commit as Git prints it.
@@ -457,29 +458,47 @@ func (app *App) readChanges(ctx context.Context, promotion *promotion) error {
 		}
 	}
 
-	if address, err := app.git(ctx, *promotion, "remote", "get-url", promotion.remote); err == nil {
-		promotion.repository = githubRepository(address)
+	// The address as the configuration has it, before url.insteadOf.
+	if address, err := app.git(
+		ctx, *promotion, "config", "--get", "remote."+promotion.remote+".url",
+	); err == nil {
+		// Short ids keep the link on one line of a terminal.
+		promotion.compare = compareLink(
+			address, short(promotion.previous), short(promotion.commit),
+		)
 	}
 
 	return nil
 }
 
-// githubAddress matches the address of a repository on github.com, as
-// HTTPS, SSH or the short SSH form. Its user information is left out.
-var githubAddress = regexp.MustCompile(
-	`^(?:https://(?:[^@/]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)` +
-		`([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$`,
+// hostedAddress matches the address of a repository on a hosting service,
+// as HTTPS, SSH or the short SSH form. Its user information is left out.
+var hostedAddress = regexp.MustCompile(
+	`^(?:https://(?:[^@/]+@)?|ssh://git@|git@)(github\.com|gitlab\.com|bitbucket\.org)[:/]` +
+		`([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)/?$`,
 )
 
-// githubRepository returns the web address of a repository on GitHub, or
-// nothing for another remote. An address may carry credentials, so it is
-// never shown as it is.
-func githubRepository(address string) string {
-	if match := githubAddress.FindStringSubmatch(address); match != nil {
-		return "https://github.com/" + match[1]
+// compareLink returns the address of the page that compares two commits
+// of the repository at address, on GitHub, GitLab or Bitbucket, or nothing
+// for another remote. An address may carry credentials, so it is never
+// shown as it is.
+func compareLink(address, previous, commit string) string {
+	match := hostedAddress.FindStringSubmatch(address)
+
+	if match == nil {
+		return ""
 	}
 
-	return ""
+	repository := "https://" + match[1] + "/" + strings.TrimSuffix(match[2], ".git")
+
+	switch match[1] {
+	case "gitlab.com":
+		return repository + "/-/compare/" + previous + "..." + commit
+	case "bitbucket.org":
+		return repository + "/branches/compare/" + commit + "%0D" + previous
+	default:
+		return repository + "/compare/" + previous + "..." + commit
+	}
 }
 
 func short(commit string) string {
@@ -580,17 +599,23 @@ func (app *App) showPromotion(ctx context.Context, promotion promotion) error {
 		ui.Bullets(commits...),
 	}
 
-	if promotion.commits > shown {
-		blocks = append(blocks, ui.Text(fmt.Sprintf("  and %d more", promotion.commits-shown)))
+	if more := promotion.commits - shown; more > 0 && promotion.compare != "" {
+		blocks = append(blocks, ui.Text(ui.Muted.Render(
+			fmt.Sprintf("  and %d more, in the comparison below", more),
+		)))
+	} else if more > 0 {
+		blocks = append(blocks, ui.Text(ui.Muted.Render(fmt.Sprintf(
+			"  and %d more: git log %s..%s",
+			more,
+			short(promotion.previous),
+			short(promotion.commit),
+		))))
 	}
 
 	links := &ui.Fields{}
 
-	if promotion.repository != "" {
-		links.Add(
-			"Compare",
-			promotion.repository+"/compare/"+promotion.previous+"..."+promotion.commit,
-		)
+	if promotion.compare != "" {
+		links.Add("Compare", promotion.compare)
 	}
 
 	if promotion.run != nil && promotion.run.URL != "" {

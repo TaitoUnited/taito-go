@@ -67,6 +67,22 @@ environments:
           paths: [terraform/**, taito.yaml]
 """
 
+# The commits of the dev branch of the promote samples: more than the
+# summary lists.
+PROMOTE_COMMITS = [
+    ("server/db/deploy/orders.sql", "Add the orders table"),
+    ("server/src/orders.ts", "List the orders of a customer"),
+    ("server/src/orders.test.ts", "Test the order list"),
+    ("client/src/orders.tsx", "Show the orders page"),
+    ("client/src/order.tsx", "Show one order"),
+    ("client/src/menu.tsx", "Link the orders page from the menu"),
+    ("server/src/export.ts", "Export the orders as CSV"),
+    ("client/src/export.tsx", "Add the export button"),
+    ("server/src/orders.ts", "Sort the orders by date"),
+    ("client/src/orders.tsx", "Show an empty state without orders"),
+    ("docs/orders.md", "Describe the orders page"),
+]
+
 # Sample name, arguments, the answers to its questions, and what to do to
 # the repository before it.
 PROMOTE_SAMPLES = [
@@ -181,14 +197,16 @@ def promote_samples(work, env):
     project.mkdir(parents=True)
     git(upstream, env, "init", "--quiet", "--bare", "--initial-branch=main")
     git(project, env, "init", "--quiet", "--initial-branch=main")
-    git(project, env, "remote", "add", "origin", str(upstream))
+    # The remote has the address of a repository on GitHub, which the
+    # summary links to, and Git reaches the directory instead.
+    git(project, env, "remote", "add", "origin", "https://github.com/acme/shop.git")
+    git(project, env, "config", f"url.{upstream}.insteadOf", "https://github.com/acme/shop.git")
     (project / "taito.yaml").write_text(PROMOTE_CONFIG)
     commit(project, env, "README.md", "Start the shop")
     git(project, env, "push", "--quiet", "origin", "main")
     git(project, env, "switch", "--quiet", "--create", "dev")
-    commit(project, env, "server/db/deploy/orders.sql", "Add the orders table")
-    commit(project, env, "server/src/orders.ts", "List the orders of a customer")
-    commit(project, env, "client/src/orders.tsx", "Show the orders page")
+    for file, message in PROMOTE_COMMITS:
+        commit(project, env, file, message)
     git(project, env, "push", "--quiet", "origin", "dev")
     start = subprocess.run(["git", "rev-parse", "main"], cwd=project, env=env, capture_output=True, text=True).stdout.strip()
 

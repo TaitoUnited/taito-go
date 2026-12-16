@@ -85,6 +85,12 @@ environments:
 
    <Terminal sample="promote-check" title="taito-go promote:prod --check" />
 
+   The summary lists the eight newest commits and counts the rest. For a
+   remote on GitHub, GitLab or Bitbucket, `Compare` is the address of the
+   page that shows every commit and the whole diff; open it to review what
+   you are about to promote. For another remote, the summary gives the
+   `git log` command instead.
+
 2. Promote. The command prints the same summary and asks before it pushes:
 
    ```bash

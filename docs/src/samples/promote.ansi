@@ -1,23 +1,31 @@
 $ taito-go promote:prod
 [2mFetching dev and main ...[m
 [1mPromote dev to [m[33m[1mprod[m[m
-[2m├──[m [36mFrom[m            dev (dev) at f9b35b3ad5a52ad7f5550e1e764aef09d2a306ca
+[2m├──[m [36mFrom[m            dev (dev) at dbcf1f29a55e986a500ed232df1553971e36dcca
 [2m├──[m [36mTo[m              [33mprod[m (main) at 356fd1903e7e91d6f748c7e17e1d54829ad6f9fa
 [2m├──[m [36mLink[m            https://shop.example.com
-[2m├──[m [36mChanges[m         3 commits, 3 files
+[2m├──[m [36mChanges[m         11 commits, 9 files
 [2m├──[m [36mPipeline[m        [33mnot checked: promote.requires names no CI/CD service[m
 [2m├──[m [36mDatabase[m        [33mchanged[m
 [2m╰──[m [36mInfrastructure[m  no changes
 
 [1mCommits[m
-[2m•[m [2mf9b35b3ad5a5[m Show the orders page
-[2m•[m [2m175db1cb9cdf[m List the orders of a customer
-[2m•[m [2md58911ce2b72[m Add the orders table
+[2m•[m [2mdbcf1f29a55e[m Describe the orders page
+[2m•[m [2m0d9180867fe2[m Show an empty state without orders
+[2m•[m [2mf4e9dcdf8890[m Sort the orders by date
+[2m•[m [2maaf08ea7a15f[m Add the export button
+[2m•[m [2mce26a7c23bf0[m Export the orders as CSV
+[2m•[m [2m62b60e593886[m Link the orders page from the menu
+[2m•[m [2md4b9e92849c1[m Show one order
+[2m•[m [2m5fd68397e4bc[m Show the orders page
+[2m  and 3 more, in the comparison below[m
+
+Compare  https://github.com/acme/shop/compare/356fd1903e7e...dbcf1f29a55e
 
 [1mHave you reviewed the migrations and the backups?[m [2m[y/N][m y
-[1mPromote f9b35b3ad5a5 (3 commits) to[m[33m[1m prod,[m[m[1m which moves main?[m [2m[y/N][m y
+[1mPromote dbcf1f29a55e (11 commits) to[m[33m[1m prod,[m[m[1m which moves main?[m [2m[y/N][m y
 [2mChecking that nothing changed since the review ...[m
-[2mMoving main to f9b35b3ad5a5 ...[m
-[32m✓[m Promoted dev to prod: main is at f9b35b3ad5a5
+[2mMoving main to dbcf1f29a55e ...[m
+[32m✓[m Promoted dev to prod: main is at dbcf1f29a55e
 The pipeline of main deploys it. Check that it succeeds.
 Then check https://shop.example.com

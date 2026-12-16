@@ -39,8 +39,7 @@ head.splice(
 );
 
 // The image of link previews, in Slack and on social sites, which need its
-// full address. scripts/og-image.mjs writes the page that it is a
-// screenshot of.
+// full address.
 const image = new URL(`${base}/og.png`, Astro.site).href;
 
 head.push(

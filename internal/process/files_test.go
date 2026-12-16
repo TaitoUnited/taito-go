@@ -112,7 +112,7 @@ func TestRemoveFilesKeepsAReplacedFile(t *testing.T) {
 // leaves no temporary file beside it.
 func TestWriteFilesReplacesInARoot(t *testing.T) {
 	root := t.TempDir()
-	path := filepath.Join(root, ".taito", "rendered", "values.json")
+	path := filepath.Join(root, ".taito", "tmp", "rendered", "values.json")
 
 	for _, data := range []string{"one", "two"} {
 		written, err := WriteFiles([]File{{Path: path, Data: []byte(data), Root: root}})

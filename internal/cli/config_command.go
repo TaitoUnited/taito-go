@@ -86,6 +86,11 @@ func (app *App) explainConfig(config project.Effective) error {
 		report.line("Project", config.Name)
 	}
 
+	// The parts of the configuration, by their path in the project.
+	if parts := relativeParts(config.Directory, config.Parts); len(parts) > 0 {
+		report.line("Parts", strings.Join(parts, ", "))
+	}
+
 	// The files merged with taito.yaml, and what each one set.
 	for _, layer := range config.Layers {
 		if layer.Kind == project.LayerProject {
@@ -410,6 +415,74 @@ type validationReport struct {
 	// Defaults are the defaults and overrides files that were merged with
 	// taito.yaml, from the lowest precedence to the highest.
 	Defaults []project.Layer `json:"defaults,omitempty"`
+	// Parts are the files of .taito that were joined with
+	// taito.yaml, by their path in the project.
+	Parts []string `json:"parts,omitempty"`
+}
+
+// relativeParts returns the parts of a configuration by their path in the
+// project, with slashes.
+func relativeParts(directory string, parts []string) []string {
+	relative := make([]string, 0, len(parts))
+
+	for _, part := range parts {
+		if path, err := filepath.Rel(directory, part); err == nil {
+			part = path
+		}
+
+		relative = append(relative, filepath.ToSlash(part))
+	}
+
+	return relative
+}
+
+// ignoredParts reports the parts that Git ignores: they would be missing
+// from the repository, and so in CI/CD and for everyone else, where the
+// configuration would be read without them.
+func (app *App) ignoredParts(file project.File) error {
+	directory := filepath.Dir(file.Path)
+	repository := git.Repository{Directory: directory, Runner: app.Runner}
+
+	var problems []error
+
+	for _, part := range relativeParts(directory, file.Parts()) {
+		if ignored, known := repository.Ignored(context.Background(), part); known && ignored {
+			problems = append(problems, fmt.Errorf(
+				"%s: Git ignores this part of the configuration, so it would be missing from the "+
+					"repository; %s", filepath.Join(directory, filepath.FromSlash(part)), ignoreAdvice,
+			))
+		}
+	}
+
+	return errors.Join(problems...)
+}
+
+// ignoreAdvice tells which rule of .gitignore a project needs.
+const ignoreAdvice = "ignore only /" + project.IgnoredDirectory + "/ in .gitignore, not all of " +
+	project.PartsDirectory
+
+// oldIgnoreRule returns a warning when the .gitignore of the project of
+// directory ignores all of .taito, as the migrations of the first previews
+// wrote it: a part of the configuration added there would not be committed.
+func oldIgnoreRule(directory string) string {
+	data, err := os.ReadFile(filepath.Join(directory, ".gitignore"))
+
+	if err != nil {
+		return ""
+	}
+
+	for number, line := range strings.Split(string(data), "\n") {
+		if project.OldIgnoreRule(line) {
+			return fmt.Sprintf(
+				".gitignore:%d ignores all of %s, where the parts of the configuration are kept; %s",
+				number+1,
+				project.PartsDirectory,
+				ignoreAdvice,
+			)
+		}
+	}
+
+	return ""
 }
 
 // unignoredOverrides warns when Git does not ignore taito.user.yaml, the
@@ -499,6 +572,10 @@ func (app *App) validateConfig(fetch bool) error {
 		}
 
 		if err == nil {
+			err = app.ignoredParts(file)
+		}
+
+		if err == nil {
 			err = errors.Join(addressProblems(file)...)
 		}
 
@@ -508,12 +585,19 @@ func (app *App) validateConfig(fetch bool) error {
 			}
 		}
 
+		report.Parts = relativeParts(filepath.Dir(file.Path), file.Parts())
+
 		if err == nil {
 			report.Warnings = append(app.unignoredSecretFiles(file), file.ComposeWarnings()...)
 			report.Warnings = append(report.Warnings, file.LongNameProblems()...)
 			report.Warnings = append(report.Warnings, file.VariableWarnings()...)
 			report.Warnings = append(report.Warnings, composeVariableWarnings(file)...)
 			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
+
+			if warning := oldIgnoreRule(filepath.Dir(file.Path)); warning != "" {
+				report.Warnings = append(report.Warnings, warning)
+			}
+
 			report.Warnings = append(report.Warnings, shortFormWarnings(newRoot(&App{}), file)...)
 			report.Warnings = append(report.Warnings, addressWarnings(file)...)
 			report.Warnings = append(report.Warnings, bashLeftovers(file)...)
@@ -543,6 +627,10 @@ func (app *App) validateConfig(fetch bool) error {
 		}
 
 		blocks := []ui.Block{ui.Status{Tone: ui.Good, Text: "Valid configuration: " + file.Path}}
+
+		for _, part := range report.Parts {
+			blocks = append(blocks, ui.Text("  with part: "+part))
+		}
 
 		for _, layer := range report.Defaults {
 			blocks = append(blocks, ui.Text("  with "+layer.Description()+": "+layer.Path))
@@ -587,6 +675,9 @@ type explanation struct {
 	// the other settings come from taito.yaml.
 	Layers  []project.Layer   `json:"layers"`
 	Origins map[string]string `json:"origins,omitempty"`
+	// Parts are the files of .taito that were joined with
+	// taito.yaml, by their path in the project.
+	Parts []string `json:"parts,omitempty"`
 	// Variables are the variables section of the environment, by name:
 	// each value, with the references between variables replaced, and
 	// where it comes from, a defaults or overrides file or the section of
@@ -695,6 +786,7 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 		Directory:     config.Directory,
 		Layers:        config.Layers,
 		Origins:       config.Origins,
+		Parts:         relativeParts(config.Directory, config.Parts),
 		TaitoValues:   config.TaitoValues(),
 		Config:        map[string]any{},
 	}

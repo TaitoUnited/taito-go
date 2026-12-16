@@ -54,7 +54,7 @@ func (item ChecklistItem) Auto() bool { return item.Kind != ItemDecide }
 
 // ChecklistName is the checklist file of a migration, relative to the
 // project. It is under .taito, which Git ignores in a migrated project.
-const ChecklistName = ".taito/migration-checklist.md"
+const ChecklistName = IgnoredDirectory + "/migration-checklist.md"
 
 // The sections of the migration guide that checklist items link to.
 const (

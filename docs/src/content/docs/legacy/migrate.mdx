@@ -22,9 +22,9 @@ change and undo all of it.
   prints, and stop where the page says to ask a person: before anything that
   reaches a remote environment, and at a checklist item under "Decide". Never
   run a command without `--plan` against a remote environment during the
-  migration. The checklist file, `.taito/migration-checklist.md`, is your work
-  list: each item names its files and lines, the reason, the edit and a section
-  of this page.
+  migration. The checklist file, `.taito/tmp/migration-checklist.md`, is your
+  work list: each item names its files and lines, the reason, the edit and a
+  section of this page.
 </Aside>
 
 To hand the migration to an AI agent, install Taito Go, and give the agent
@@ -104,7 +104,7 @@ Environments  dev, local, prod
 Settings      11 kinds mapped to sections, 6 left out, 5 notes to review
 File edits    29 lines in 6 files, with --write
 Checklist     16 items for you: below; --write also writes it to
-              /home/me/orders/.taito/migration-checklist.md
+              /home/me/orders/.taito/tmp/migration-checklist.md
 ```
 
 Below the summary it lists, in this order:
@@ -142,8 +142,8 @@ This writes and edits, and prints the same report:
   the YAML files under `scripts/` that Helm and Terraform render, shell
   scripts, `package.json`, and the workflows under `.github/workflows/`. See
   [What the migration edits](#what-the-migration-edits).
-- **`.gitignore`**, which gets `/.taito/`.
-- **`.taito/migration-checklist.md`**, the checklist. Git ignores it.
+- **`.gitignore`**, which gets `/.taito/tmp/`.
+- **`.taito/tmp/migration-checklist.md`**, the checklist. Git ignores it.
 
 It does not change or delete `taito-config.sh` and `scripts/taito/`. They stay
 until the end, because [the check](#4-check-the-result) compares the project
@@ -152,7 +152,7 @@ with them.
 ```text
 File edits    29 lines in 6 files; review them with git diff
 Checklist     16 items for you:
-              /home/me/orders/.taito/migration-checklist.md
+              /home/me/orders/.taito/tmp/migration-checklist.md
 ```
 
 You can run the command again at any time. It keeps the `taito.yaml` that
@@ -229,7 +229,7 @@ Environments  dev, local, prod, pr-1
 Compared      1233 values
 Differences   none
 Checklist     10 open of 10:
-              /home/me/orders/.taito/migration-checklist.md
+              /home/me/orders/.taito/tmp/migration-checklist.md
 ```
 
 It compares:
@@ -316,7 +316,7 @@ are installed. Neither changes anything.
 
 ## 5. Work through the checklist
 
-Open `.taito/migration-checklist.md`. Each item has the files and lines, the
+Open `.taito/tmp/migration-checklist.md`. Each item has the files and lines, the
 reason, what to do and a link to a section below:
 
 ```md
@@ -1172,7 +1172,7 @@ git commit --message "chore: remove the configuration of Taito CLI (Bash)"
 
 `taito-go config validate` now prints no warning about the Bash version.
 `taito-go config migrate` and its check no longer run in the project: they
-need `taito-config.sh`. Delete `.taito/migration-checklist.md` too.
+need `taito-config.sh`. Delete `.taito/tmp/migration-checklist.md` too.
 
 Tell the others who work on the project:
 
@@ -1188,7 +1188,7 @@ you run a command without `--plan` against a remote environment.
 
 | When                                  | How                                                                                         |
 | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Before you commit                     | `git checkout -- . && git clean -f taito.yaml`, and delete `.taito/`                        |
+| Before you commit                     | `git checkout -- . && git clean -f taito.yaml`, and delete `.taito/tmp/`                    |
 | After commits on the migration branch | Switch back to the main branch; delete the migration branch when you give up                |
 | After the merge                       | `git revert` the commits. The Bash version works again as soon as `taito-config.sh` is back |
 
@@ -1334,7 +1334,7 @@ prints them all.
 | Shell scripts                                           | `${OLD}` and `$OLD` to the new name; `taito COMMAND` to `taito-go COMMAND`                      |
 | `package.json`                                          | The same, in the scripts                                                                        |
 | `.github/workflows/*.yaml`                              | The image of the Bash version to the `taito-tools` image; `taito COMMAND` to `taito-go COMMAND` |
-| `.gitignore`                                            | Adds `/.taito/`                                                                                 |
+| `.gitignore`                                            | Adds `/.taito/tmp/`                                                                             |
 
 An edit changes one line and nothing else on it. A line that the migration
 does not understand fully is left alone and put on the checklist. It never
@@ -1479,7 +1479,7 @@ neither does the migration.
 | `--allow-dirty`               | With `--write`, edits files although the work tree has uncommitted changes or is not in Git            |
 | `--check`                     | Compares the migrated project with `taito-config.sh`; see [step 4](#4-check-the-result)                |
 | `--accept 'ENV/AREA/NAME'`    | With `--check`, accepts a difference; `*` matches any text; repeat it for several                      |
-| `--checklist FILE`            | Writes the checklist to FILE instead of `.taito/migration-checklist.md`                                |
+| `--checklist FILE`            | Writes the checklist to FILE instead of `.taito/tmp/migration-checklist.md`                            |
 | `--env dev,prod`              | Migrates only the named environments, and `local`                                                      |
 | `--file PATH`                 | Names another `taito-config.sh`                                                                        |
 | `--no-user-config`            | Skips `~/.taito/taito-config.sh`                                                                       |

@@ -61,11 +61,14 @@ func (app *App) configCommands() []*cobra.Command {
 				"It also checks that the steps of enabled version 2 plugins name known workflows and anchors.\n" +
 				"Remote plugins that are not in the cache get a note on stderr and only their source is checked;\n" +
 				"--fetch fetches them first so that their manifests are checked too.\n\n" +
+				"It validates taito.yaml with its parts, the files of the " + project.PartsDirectory +
+				" directory that hold a section each,\n" +
+				"and lists them.\n\n" +
 				"It validates taito.yaml as merged with its defaults: ~/.taito/defaults.yaml, the organization\n" +
 				"defaults that the defaults section names and, for local, taito.user.yaml, and lists the files.\n" +
 				"With --defaults it checks one defaults file alone instead, outside a project: its keys, types\n" +
 				"and variables.\n\n" +
-				"With --output json it prints an object with 'valid', 'configPath', 'defaults' and, for an invalid\n" +
+				"With --output json it prints an object with 'valid', 'configPath', 'parts', 'defaults' and, for an invalid\n" +
 				"configuration, 'error', and exits with status 1 when the configuration is invalid.",
 			example: examples(
 				rootName+" config validate",
@@ -101,7 +104,8 @@ func (app *App) configCommands() []*cobra.Command {
 				"It prints each variable of the environment with the place that set it, and the TAITO_* values\n" +
 				"that Taito provides to Compose files, tasks, plugins, Terraform modules and rendered values\n" +
 				"files. Their values are printed, so keep credentials under secrets.\n\n" +
-				"It also lists the files merged with taito.yaml, from ~/.taito/defaults.yaml to taito.user.yaml,\n" +
+				"It lists the parts of the configuration, the files of the " + project.PartsDirectory +
+				" directory. It also lists the files merged with taito.yaml, from ~/.taito/defaults.yaml to taito.user.yaml,\n" +
 				"and the settings that each one set.\n\n" +
 				"With --output json it prints the resolved sections under 'config', with the field names of\n" +
 				"taito.yaml, the files under 'layers' and the file of each setting that a defaults file set under\n" +
@@ -124,6 +128,39 @@ func (app *App) configCommands() []*cobra.Command {
 			},
 		}),
 		app.command(spec{
+			use:   "print",
+			short: "Print taito.yaml with its parts as one file",
+			long: "Print writes the configuration of the project as one taito.yaml: the file with the parts of the\n" +
+				project.PartsDirectory + " directory joined, as they are written, with their comments. Defaults are not\n" +
+				"merged and variables are not replaced; see config explain for what an environment resolves to.\n\n" +
+				"Use it to read a split configuration as a whole, to give it to a tool that reads one file, or\n" +
+				"to go back to one file: save the output as taito.yaml and delete the directory. It checks the\n" +
+				"base configuration as every command does, and changes nothing.",
+			example: examples(
+				rootName+" config print",
+				"# Search the whole configuration",
+				rootName+" config print | grep -n domain",
+			),
+			args: cobra.NoArgs,
+			run: func(*cobra.Command, []string) error {
+				file, err := app.load()
+
+				if err != nil {
+					return err
+				}
+
+				joined, err := file.Joined()
+
+				if err != nil {
+					return err
+				}
+
+				_, err = app.Stdout.Write(joined)
+
+				return err
+			},
+		}),
+		app.command(spec{
 			use:   "migrate",
 			short: "Migrate a project of Taito CLI (Bash) to taito.yaml",
 			long: "Migrate converts a project of Taito CLI (Bash) to the Go version. It runs taito-config.sh with\n" +
@@ -142,7 +179,7 @@ func (app *App) configCommands() []*cobra.Command {
 				"Without --write, migrate changes nothing: it prints taito.yaml to stdout and a report to stderr,\n" +
 				"with every edit as file:line and the checklist. --write writes taito.yaml next to\n" +
 				"taito-config.sh, edits the Compose files, values files, shell scripts, package.json and GitHub\n" +
-				"workflows that read settings or run the taito command of the Bash version, adds /.taito/ to\n" +
+				"workflows that read settings or run the taito command of the Bash version, adds /" + project.IgnoredDirectory + "/ to\n" +
 				".gitignore, and writes the checklist to " + project.ChecklistName + ". It needs a Git work tree\n" +
 				"without uncommitted changes, so that 'git diff' shows what it did and 'git checkout' undoes it;\n" +
 				"--allow-dirty writes anyway. An existing taito.yaml is kept, with your changes to it, unless\n" +

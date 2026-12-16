@@ -45,6 +45,15 @@ func configReference() (map[string]string, error) {
 	index.paragraph(
 		"Run `" + rootName + " config validate` to check the file and every environment from the command line.",
 	)
+	index.heading("Parts")
+	index.markdown(
+		"A project can keep sections in files of their own, the parts, in the `" + project.PartsDirectory +
+			"` directory next to `taito.yaml`: `" + project.PartsDirectory + "/databases.yaml` holds the `databases` " +
+			"section, and `" + project.PartsDirectory + "/environments/prod.yaml` the settings of the environment " +
+			"`prod`. Taito joins them with `taito.yaml` and checks the result as one configuration. `version`, `name` " +
+			"and `defaults` stay in `taito.yaml`. See [Split taito.yaml into parts](" + SiteBase +
+			"guides/configure/split-taito-yaml/).",
+	)
 	index.heading("Sections")
 
 	var rows [][]string

@@ -237,6 +237,7 @@ export default defineConfig({
                   items: [
                     'guides/configure/write-taito-yaml',
                     'guides/configure/environment-overrides',
+                    'guides/configure/split-taito-yaml',
                     'guides/configure/user-and-organization-defaults',
                     'guides/configure/validate-and-explain',
                     'guides/links-and-tools/links',

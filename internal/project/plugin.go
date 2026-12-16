@@ -130,7 +130,7 @@ func (file *File) loadPlugins(entries []PluginEntry) error {
 	environments := file.keys()
 
 	for _, entry := range entries {
-		src := source{path: file.Path, origins: file.origins}
+		src := source{path: file.Path, origins: file.origins, parts: file.partNodes}
 		origin, err := remote.Parse(entry.Path)
 
 		if err != nil {
@@ -309,7 +309,13 @@ func (file *File) checkOverrides(plugins []string) error {
 		}
 	}
 
-	return source{path: file.Path, origins: file.origins}.report(errors.Join(problems...))
+	return source{
+		path:    file.Path,
+		origins: file.origins,
+		parts:   file.partNodes,
+	}.report(
+		errors.Join(problems...),
+	)
 }
 
 // resolvePlugins returns the plugins that apply to environment, with the

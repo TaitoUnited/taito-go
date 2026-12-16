@@ -109,7 +109,7 @@ func TestMigrateCleanProject(t *testing.T) {
 			report,
 			"taito.yaml not written: printed to stdout; pass --write to write it",
 		) ||
-		!strings.Contains(report, "File edits that --write makes (34)") ||
+		!strings.Contains(report, "File edits that --write makes (35)") ||
 		!strings.Contains(
 			report,
 			"docker-compose-cicd.yaml:14 - file: ${DOCKER_HOST_PATH:-.}/tmp/secrets/"+
@@ -162,7 +162,7 @@ func TestMigrateCleanProject(t *testing.T) {
 	out = taito("config", "migrate", "--no-user-config", "--write")
 
 	if report := flat(out.stderr); out.err != nil || out.stdout != "" ||
-		!strings.Contains(report, "File edits 34 lines in 6 files; review them with git diff") ||
+		!strings.Contains(report, "File edits 35 lines in 7 files; review them with git diff") ||
 		!strings.Contains(
 			report,
 			"Compare with the Bash version: taito-go config migrate --check",
@@ -185,7 +185,7 @@ func TestMigrateCleanProject(t *testing.T) {
 		t.Fatalf("checklist: %v\n%s", err, checklist)
 	}
 
-	// The checklist is not committed: .gitignore has /.taito/.
+	// The checklist is not committed: .gitignore has /.taito/tmp/.
 	status := process.New(directory, "git", "status", "--porcelain")
 
 	if output, err := (process.Exec{}).Output(t.Context(), status, nil); err != nil ||

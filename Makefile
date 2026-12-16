@@ -58,7 +58,6 @@ tools-image: ## Build the taito-tools image for this computer (needs docker); VA
 docs: ## Regenerate the reference pages and JSON Schemas of the docs site
 	go generate ./internal/docgen
 	go run ./cmd/taito docs reference --out docs/src/content/docs/reference
-	go run ./cmd/taito docs schema --out docs/public/schema/taito.schema.json
-	go run ./cmd/taito docs schema --plugin --out docs/public/schema/taito-plugin.schema.json
+	go run ./cmd/taito docs schema --all docs/public/schema
 
 verify: lint test test-smoke ## Run the linter, the Go tests and the preview tests

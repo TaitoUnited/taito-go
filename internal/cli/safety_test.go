@@ -307,7 +307,7 @@ func TestChecklistIsNotWrittenOverAnotherFile(t *testing.T) {
 	}
 
 	if err := writeChecklist(
-		filepath.Join(directory, ".taito", "migration-checklist.md"),
+		filepath.Join(directory, ".taito", "tmp", "migration-checklist.md"),
 		nil,
 	); err == nil ||
 		!strings.Contains(err.Error(), "symbolic link") {

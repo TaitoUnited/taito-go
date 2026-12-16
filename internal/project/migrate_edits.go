@@ -601,8 +601,26 @@ func (m *migrator) renameReferences(
 	return renamed.String()
 }
 
-// ignoreEdits adds .taito, where Taito keeps rendered files, fetched
-// plugins and the migration checklist, to .gitignore.
+// IgnoredDirectory is the directory of a project where Taito keeps what is
+// not committed: rendered files and the migration checklist. The rest of
+// PartsDirectory, which it is in, holds the parts of the configuration.
+const IgnoredDirectory = PartsDirectory + "/tmp"
+
+// ignoreRule is the line of .gitignore for IgnoredDirectory.
+const ignoreRule = "/" + IgnoredDirectory + "/"
+
+// OldIgnoreRule reports whether a line of .gitignore ignores the whole of
+// PartsDirectory, as the migrations of the first previews wrote it. Such a
+// rule hides the parts of the configuration from Git.
+func OldIgnoreRule(line string) bool {
+	return slices.Contains(
+		[]string{".taito", ".taito/", "/.taito", "/.taito/", ".taito/*", "/.taito/*"},
+		strings.TrimSpace(line),
+	)
+}
+
+// ignoreEdits adds IgnoredDirectory to .gitignore, in place of a rule that
+// ignores all of PartsDirectory.
 func (m *migrator) ignoreEdits() []FileEdit {
 	data, err := os.ReadFile(filepath.Join(m.directory, ".gitignore"))
 
@@ -616,16 +634,25 @@ func (m *migrator) ignoreEdits() []FileEdit {
 		lines = nil
 	}
 
-	for _, line := range lines {
-		if slices.Contains(
-			[]string{".taito", ".taito/", "/.taito", "/.taito/"},
-			strings.TrimSpace(line),
-		) {
+	var edits []FileEdit
+
+	for index, line := range lines {
+		switch {
+		case strings.TrimSpace(line) == ignoreRule:
 			return nil
+		case OldIgnoreRule(line):
+			edits = append(
+				edits,
+				FileEdit{File: ".gitignore", Line: index + 1, Old: line, New: ignoreRule},
+			)
 		}
 	}
 
-	return []FileEdit{{File: ".gitignore", Line: len(lines) + 1, New: "/.taito/"}}
+	if len(edits) > 0 {
+		return edits[:1]
+	}
+
+	return []FileEdit{{File: ".gitignore", Line: len(lines) + 1, New: ignoreRule}}
 }
 
 // ApplyEdits makes the edits in the files under directory. It fails,

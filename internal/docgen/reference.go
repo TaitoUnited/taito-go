@@ -95,6 +95,28 @@ func Schema(plugin bool) ([]byte, error) {
 	return ConfigSchema()
 }
 
+// SchemaFiles returns every schema of the docs site by file name.
+func SchemaFiles() (map[string][]byte, error) {
+	files := map[string][]byte{}
+
+	for name, generate := range map[string]func() ([]byte, error){
+		"taito.schema.json":        ConfigSchema,
+		"taito-plugin.schema.json": ManifestSchema,
+		PartSchemaFile:             PartSchema,
+		EnvironmentSchemaFile:      EnvironmentSchema,
+	} {
+		schema, err := generate()
+
+		if err != nil {
+			return nil, err
+		}
+
+		files[name] = schema
+	}
+
+	return files, nil
+}
+
 // Diff compares generated pages with those in directory and describes the
 // files that differ, are missing or are extra.
 func Diff(pages map[string]string, directory string) []string {

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -13,7 +14,7 @@ import (
 // docsCommand generates the reference of the docs site. It is hidden: make
 // docs runs it, and a test checks that the committed pages are current.
 func (app *App) docsCommand() *cobra.Command {
-	var directory, file string
+	var directory, file, all string
 	var plugin bool
 
 	cmd := app.group("docs", "Generate the reference documentation",
@@ -47,8 +48,29 @@ func (app *App) docsCommand() *cobra.Command {
 			flags: func(flags *pflag.FlagSet) {
 				flags.StringVar(&file, "out", "", "the file to write (default: stdout)")
 				flags.BoolVar(&plugin, "plugin", false, "write the schema of plugin manifests")
+				flags.StringVar(&all, "all", "", "write every schema into this directory instead")
 			},
 			run: func(*cobra.Command, []string) error {
+				if all != "" {
+					schemas, err := docgen.SchemaFiles()
+
+					if err != nil {
+						return err
+					}
+
+					for name, schema := range schemas {
+						if err := os.WriteFile(
+							filepath.Join(all, name),
+							schema,
+							0o644,
+						); err != nil {
+							return fmt.Errorf("write schema: %w", err)
+						}
+					}
+
+					return nil
+				}
+
 				schema, err := docgen.Schema(plugin)
 
 				if err != nil {

@@ -299,7 +299,7 @@ func TestTerraformPlanShowsVariablesWithoutSecrets(t *testing.T) {
 	}
 
 	rendered := filepath.Join(
-		directory, ".taito", "rendered",
+		directory, ".taito", "tmp", "rendered",
 		"terraform-main-dev.tfvars.json",
 	)
 
@@ -329,7 +329,7 @@ func TestTerraformPlanShowsVariablesWithoutSecrets(t *testing.T) {
 		"--output", "json",
 	)
 	rendered = filepath.Join(
-		directory, ".taito", "rendered",
+		directory, ".taito", "tmp", "rendered",
 		"terraform-main-dev.tfvars.json",
 	)
 
@@ -383,6 +383,7 @@ func TestTerraformRunReadsSecretsAndRendersValues(t *testing.T) {
 		runner.path = filepath.Join(
 			directory,
 			".taito",
+			"tmp",
 			"rendered",
 			"terraform-main-dev.tfvars.json",
 		)

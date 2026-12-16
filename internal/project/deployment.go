@@ -93,11 +93,11 @@ type TerraformRender struct {
 	// Output is where the merged JSON file is written, relative to the
 	// project root, for a module that reads the file itself, such as with
 	// `jsondecode(file(...))`. Without it the file is written under
-	// `.taito/rendered` in the project and passed to `terraform plan`,
+	// `.taito/tmp/rendered` in the project and passed to `terraform plan`,
 	// `apply` and `destroy` as `-var-file`, so that its top-level keys are
 	// input variables of the module. Either way the file exists only
 	// while a command of the module runs.
-	Output string `yaml:"output" schema:"pattern=relativePath" default:".taito/rendered/terraform-NAME-ENV.tfvars.json, passed as -var-file"`
+	Output string `yaml:"output" schema:"pattern=relativePath" default:".taito/tmp/rendered/terraform-NAME-ENV.tfvars.json, passed as -var-file"`
 }
 
 // HelmRender renders a values file for a Helm release. The YAML files of
@@ -112,14 +112,14 @@ type HelmRender struct {
 	// most general to the most specific, such as `scripts/helm.yaml` and
 	// `scripts/helm-${env.name}.yaml`. A file that does not exist is
 	// skipped, but one of them must exist. The merged file is written
-	// under `.taito/rendered` in the project while the command runs, and
+	// under `.taito/tmp/rendered` in the project while the command runs, and
 	// passed to Helm after the files of `values`.
 	Files []string `yaml:"files" schema:"required,minItems=1,items=relativePath"`
 }
 
 // RenderedDirectory is where the rendered values files of Terraform
 // modules and Helm releases are written, relative to the project root.
-const RenderedDirectory = ".taito/rendered"
+const RenderedDirectory = IgnoredDirectory + "/rendered"
 
 // HelmRelease is a Helm release that workflows and the `taito-go helm` commands
 // manage, in the namespace of the `kubernetes` section.

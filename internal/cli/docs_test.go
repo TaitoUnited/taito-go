@@ -29,13 +29,13 @@ func TestReferenceIsCurrent(t *testing.T) {
 		t.Errorf("reference page %s: %s", problem, regenerate)
 	}
 
-	for file, plugin := range map[string]bool{"taito.schema.json": false, "taito-plugin.schema.json": true} {
-		want, err := docgen.Schema(plugin)
+	schemas, err := docgen.SchemaFiles()
 
-		if err != nil {
-			t.Fatal(err)
-		}
+	if err != nil {
+		t.Fatal(err)
+	}
 
+	for file, want := range schemas {
 		got, err := os.ReadFile(filepath.Join("..", "..", "docs", "public", "schema", file))
 
 		if err != nil || string(got) != string(want) {

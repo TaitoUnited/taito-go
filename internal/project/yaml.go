@@ -237,12 +237,18 @@ type source struct {
 	// origins are the nodes that come from other files than path, such as
 	// a defaults file, by node, with the path of their file.
 	origins map[*yaml.Node]string
+	// parts are the nodes of the parts of the configuration, likewise.
+	parts map[*yaml.Node]string
 }
 
 // file returns the file that node is in.
 func (src source) file(node *yaml.Node) string {
 	if origin, found := src.origins[node]; found {
 		return origin
+	}
+
+	if part, found := src.parts[node]; found {
+		return part
 	}
 
 	return src.path
@@ -283,7 +289,7 @@ func (src source) report(err error) error {
 // was checked.
 func (file File) report(environment string, node *yaml.Node, err error) error {
 	if err == nil || environment == "" {
-		return source{file.Path, node, file.origins}.report(err)
+		return source{file.Path, node, file.origins, file.partNodes}.report(err)
 	}
 
 	problems := flatten(err)
@@ -297,7 +303,7 @@ func (file File) report(environment string, node *yaml.Node, err error) error {
 		problems[index] = fmt.Errorf("%s: %w", label, problem)
 	}
 
-	return source{file.Path, node, file.origins}.report(errors.Join(problems...))
+	return source{file.Path, node, file.origins, file.partNodes}.report(errors.Join(problems...))
 }
 
 func flatten(err error) []error {

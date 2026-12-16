@@ -23,9 +23,19 @@ type object = map[string]any
 // required and null removes a setting.
 type schemas struct{ defs object }
 
-// ConfigSchema returns the JSON Schema of taito.yaml.
-func ConfigSchema() ([]byte, error) {
-	s := &schemas{defs: object{}}
+// The schema files, besides those of taito.yaml and taito-plugin.yaml.
+const (
+	// PartSchemaFile is the schema of a part of the configuration, a file
+	// of .taito with a section of taito.yaml.
+	PartSchemaFile = "taito-part.schema.json"
+	// EnvironmentSchemaFile is the schema of a file of taito/environments,
+	// with the settings of one environment.
+	EnvironmentSchemaFile = "taito-environment.schema.json"
+)
+
+// configRoot is the schema of the mapping of taito.yaml, with the
+// definition of an environment in the definitions of s.
+func configRoot(s *schemas) object {
 	root := s.structure(project.ConfigType(), false)
 	root["properties"].(object)["environments"] = object{
 		"description": environmentsDoc,
@@ -37,11 +47,61 @@ func ConfigSchema() ([]byte, error) {
 	}
 	s.defs["Environment"] = s.environment()
 
+	return root
+}
+
+// ConfigSchema returns the JSON Schema of taito.yaml.
+func ConfigSchema() ([]byte, error) {
+	s := &schemas{defs: object{}}
+
 	return document(
-		root,
+		configRoot(s),
 		"taito.schema.json",
 		"taito.yaml",
 		"The project configuration of Taito Go.",
+		s.defs,
+	)
+}
+
+// PartSchema returns the JSON Schema of a part of the configuration: the
+// sections of taito.yaml that a part can hold, none of them required.
+// Which sections one file may set depends on its name, which a schema
+// cannot tell; Taito checks that.
+func PartSchema() ([]byte, error) {
+	s := &schemas{defs: object{}}
+	root := configRoot(s)
+	sections := project.PartSections()
+
+	delete(root, "required")
+
+	for name := range root["properties"].(object) {
+		if !slices.Contains(sections, name) {
+			delete(root["properties"].(object), name)
+		}
+	}
+
+	return document(
+		root,
+		PartSchemaFile,
+		"A part of taito.yaml",
+		"A file of the "+project.PartsDirectory+" directory of a project, which holds a section of taito.yaml.",
+		s.defs,
+	)
+}
+
+// EnvironmentSchema returns the JSON Schema of a file of the environments
+// directory of the parts: the settings of one environment.
+func EnvironmentSchema() ([]byte, error) {
+	s := &schemas{defs: object{}}
+	root := s.environment()
+	root["type"] = []any{"object", "null"}
+
+	return document(
+		root,
+		EnvironmentSchemaFile,
+		"An environment of taito.yaml",
+		"A file of "+project.PartsDirectory+"/environments in a project, which holds the settings of the "+
+			"environment that it is named after.",
 		s.defs,
 	)
 }

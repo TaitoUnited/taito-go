@@ -64,7 +64,7 @@ environments:
             Take a backup first, then promote again:
               taito-go db dump:prod backup.sql
         - name: Infrastructure
-          paths: [terraform/**, taito.yaml]
+          paths: [terraform/**, taito.yaml, .taito/**]
 """
 
 # The commits of the dev branch of the promote samples: more than the

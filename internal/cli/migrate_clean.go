@@ -224,14 +224,26 @@ func checkChecklistPath(path string) error {
 		return fmt.Errorf("%s is a symbolic link; give --checklist a file", path)
 	}
 
+	// The directories of the default path, from the file up, and the one
+	// directory of another path.
 	directory := filepath.Dir(path)
 
-	if info, err := os.Lstat(directory); err == nil && info.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf(
-			"%s is a symbolic link, so the checklist would be written elsewhere; "+
-				"give --checklist a file",
-			directory,
-		)
+	for range strings.Count(project.ChecklistName, "/") {
+		if info, err := os.Lstat(directory); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf(
+				"%s is a symbolic link, so the checklist would be written elsewhere; "+
+					"give --checklist a file",
+				directory,
+			)
+		}
+
+		if !strings.HasSuffix(
+			filepath.ToSlash(path), "/"+project.ChecklistName,
+		) {
+			break
+		}
+
+		directory = filepath.Dir(directory)
 	}
 
 	return nil

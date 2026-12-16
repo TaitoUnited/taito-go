@@ -6,6 +6,7 @@ import (
 	"io"
 	"maps"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -42,6 +43,9 @@ type doctorReport struct {
 	Directory     string `json:"directory"`
 	NativeConfig  string `json:"config,omitempty"`
 	ConfigError   string `json:"configError,omitempty"`
+	// IgnoreWarning tells that .gitignore ignores all of .taito, where
+	// the parts of the configuration are kept.
+	IgnoreWarning string `json:"ignoreWarning,omitempty"`
 	Environment   string `json:"environment,omitempty"`
 	// BashConfig is a taito-config.sh of the Bash version of Taito CLI,
 	// which config migrate converts.
@@ -166,6 +170,10 @@ func (app *App) doctor(ctx context.Context, strict bool) error {
 	var required map[string]string
 	var cloudRun bool
 	var signIns []ops.SignInStep
+
+	if report.NativeConfig != "" {
+		report.IgnoreWarning = oldIgnoreRule(filepath.Dir(report.NativeConfig))
+	}
 
 	if report.NativeConfig != "" || app.env != "" {
 		config, err := app.resolve()
@@ -777,6 +785,10 @@ func (report doctorReport) general(text *ui.Fields) {
 
 	if report.ConfigError != "" {
 		text.Toned(ui.Bad, "Config", report.ConfigError)
+	}
+
+	if report.IgnoreWarning != "" {
+		text.Toned(ui.Warn, "Git", report.IgnoreWarning)
 	}
 
 	switch {

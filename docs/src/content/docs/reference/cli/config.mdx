@@ -15,6 +15,7 @@ import CommandAlias from '@components/CommandAlias.astro';
 | --- | --- | --- |
 | [`taito-go config validate`](#taito-go-config-validate) | Validate taito.yaml, every environment and the plugin manifests. | JSON |
 | [`taito-go config explain`](#taito-go-config-explain) | Show the configuration that commands use in an environment. | JSON |
+| [`taito-go config print`](#taito-go-config-print) | Print taito.yaml with its parts as one file. | - |
 | [`taito-go config migrate`](#taito-go-config-migrate) | Migrate a project of Taito CLI (Bash) to taito.yaml. | - |
 
 Every command also takes the [global options](/reference/cli/global-options/).
@@ -31,9 +32,11 @@ Validate checks `taito.yaml`, every environment in it and the manifests of its p
 
 It also checks that the steps of enabled version 2 plugins name known workflows and anchors. Remote plugins that are not in the cache get a note on stderr and only their source is checked; `--fetch` fetches them first so that their manifests are checked too.
 
+It validates `taito.yaml` with its parts, the files of the .taito directory that hold a section each, and lists them.
+
 It validates `taito.yaml` as merged with its defaults: `~/.taito/defaults.yaml`, the organization defaults that the defaults section names and, for local, `taito.user.yaml`, and lists the files. With `--defaults` it checks one defaults file alone instead, outside a project: its keys, types and variables.
 
-With `--output` json it prints an object with `valid`, `configPath`, `defaults` and, for an invalid configuration, `error`, and exits with status 1 when the configuration is invalid.
+With `--output` json it prints an object with `valid`, `configPath`, `parts`, `defaults` and, for an invalid configuration, `error`, and exits with status 1 when the configuration is invalid.
 
 Supports `--output json`.
 
@@ -66,7 +69,7 @@ Explain prints the configuration as the selected environment resolves it: the Co
 
 It prints each variable of the environment with the place that set it, and the TAITO\_\* values that Taito provides to Compose files, tasks, plugins, Terraform modules and rendered values files. Their values are printed, so keep credentials under secrets.
 
-It also lists the files merged with `taito.yaml`, from `~/.taito/defaults.yaml` to `taito.user.yaml`, and the settings that each one set.
+It lists the parts of the configuration, the files of the .taito directory. It also lists the files merged with `taito.yaml`, from `~/.taito/defaults.yaml` to `taito.user.yaml`, and the settings that each one set.
 
 With `--output` json it prints the resolved sections under `config`, with the field names of `taito.yaml`, the files under `layers` and the file of each setting that a defaults file set under `origins`. The plugins and zone sections are left out. Each variable is under `variables` with its value and source, and the values of Taito are under `taitoValues`.
 
@@ -83,6 +86,26 @@ taito-go config explain --env dev --output json
 taito-go config explain --env dev
 ```
 
+## taito-go config print
+
+Print taito.yaml with its parts as one file.
+
+```sh
+taito-go config print
+```
+
+Print writes the configuration of the project as one `taito.yaml`: the file with the parts of the .taito directory joined, as they are written, with their comments. Defaults are not merged and variables are not replaced; see config explain for what an environment resolves to.
+
+Use it to read a split configuration as a whole, to give it to a tool that reads one file, or to go back to one file: save the output as `taito.yaml` and delete the directory. It checks the base configuration as every command does, and changes nothing.
+
+**Examples**
+
+```sh
+taito-go config print
+# Search the whole configuration
+taito-go config print | grep -n domain
+```
+
 ## taito-go config migrate
 
 Migrate a project of Taito CLI (Bash) to taito.yaml.
@@ -95,7 +118,7 @@ Migrate converts a project of Taito CLI (Bash) to the Go version. It runs `taito
 
 `taito.yaml` gets databases, secrets, links, the Compose project of local, Kubernetes, images, the Terraform modules and the Helm release with their workflows, and tasks for the `package.json` scripts that the Bash version ran as commands. A setting that a project file reads becomes a variable, without the taito\_ prefix, or one of the TAITO\_\* values that Taito provides. Settings that nothing reads are left out and listed, as are credentials and values that look like secrets; `--verbose` names them. Environments that `taito-config.sh` sets up by name, such as pr-123, become patterns, such as pr-\*.
 
-Without `--write`, migrate changes nothing: it prints `taito.yaml` to stdout and a report to stderr, with every edit as file:line and the checklist. `--write` writes `taito.yaml` next to `taito-config.sh`, edits the Compose files, values files, shell scripts, `package.json` and GitHub workflows that read settings or run the taito command of the Bash version, adds `/.taito`/ to .gitignore, and writes the checklist to .taito/migration-checklist.md. It needs a Git work tree without uncommitted changes, so that `git diff` shows what it did and `git checkout` undoes it; `--allow-dirty` writes anyway. An existing `taito.yaml` is kept, with your changes to it, unless `--force` is given; the edits and the checklist are redone on every run. `taito-config.sh` is never changed or deleted: the checklist tells when to delete it.
+Without `--write`, migrate changes nothing: it prints `taito.yaml` to stdout and a report to stderr, with every edit as file:line and the checklist. `--write` writes `taito.yaml` next to `taito-config.sh`, edits the Compose files, values files, shell scripts, `package.json` and GitHub workflows that read settings or run the taito command of the Bash version, adds `/.taito/tmp`/ to .gitignore, and writes the checklist to .taito/tmp/migration-checklist.md. It needs a Git work tree without uncommitted changes, so that `git diff` shows what it did and `git checkout` undoes it; `--allow-dirty` writes anyway. An existing `taito.yaml` is kept, with your changes to it, unless `--force` is given; the edits and the checklist are redone on every run. `taito-config.sh` is never changed or deleted: the checklist tells when to delete it.
 
 `--check` compares the migrated project with `taito-config.sh`, for every environment and one name of every pattern, without running a tool: the variables that the Compose files read, the secrets and their stores, the database settings, links, Kubernetes namespaces, and the input variables, backend and rendered values of the Terraform modules and Helm releases. It prints a table of the differences and the open checklist items, and exits with 1 when a difference is not accepted with `--accept`. Run it after each fix until both lists are empty.
 
@@ -109,7 +132,7 @@ Without `--write`, migrate changes nothing: it prints `taito.yaml` to stdout and
 | `--accept-lost-environments` | - | boolean | - | With `--write`, write `taito.yaml` although environments that `taito-config.sh` sets up by name stop working. |
 | `--allow-dirty` | - | boolean | - | With `--write`, change project files although the Git work tree has uncommitted changes. |
 | `--check` | - | boolean | - | Compare the migrated project with `taito-config.sh` instead of migrating. |
-| `--checklist` | - | string | - | Write the checklist to this file (default: .taito/migration-checklist.md in the project). |
+| `--checklist` | - | string | - | Write the checklist to this file (default: .taito/tmp/migration-checklist.md in the project). |
 | `--env` | `-e` | list of strings, comma-separated | - | Migrate only these environments (comma-separated). |
 | `--file` | - | string | - | The `taito-config.sh` to migrate (default: the nearest one). |
 | `--force` | - | boolean | - | With `--write`, replace an existing `taito.yaml` instead of keeping it. |

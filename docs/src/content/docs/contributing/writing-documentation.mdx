@@ -191,12 +191,11 @@ make docs
 
 It runs:
 
-| Command                                                                                     | Writes                                                                                |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `go generate ./internal/docgen`                                                             | `internal/docgen/comments_gen.go`: the doc comments of the configuration types.       |
-| `go run ./cmd/taito docs reference --out docs/src/content/docs/reference`                   | `cli/*.mdx` and `config/*.mdx`, removing other `.mdx` files in those two directories. |
-| `go run ./cmd/taito docs schema --out docs/public/schema/taito.schema.json`                 | The JSON Schema of `taito.yaml`.                                                      |
-| `go run ./cmd/taito docs schema --plugin --out docs/public/schema/taito-plugin.schema.json` | The JSON Schema of `taito-plugin.yaml` manifests.                                     |
+| Command                                                                   | Writes                                                                                                |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `go generate ./internal/docgen`                                           | `internal/docgen/comments_gen.go`: the doc comments of the configuration types.                       |
+| `go run ./cmd/taito docs reference --out docs/src/content/docs/reference` | `cli/*.mdx` and `config/*.mdx`, removing other `.mdx` files in those two directories.                 |
+| `go run ./cmd/taito docs schema --all docs/public/schema`                 | The JSON Schemas of `taito.yaml`, its parts and environment files, and `taito-plugin.yaml` manifests. |
 
 `taito-go docs` is a hidden command. Its sources are:
 

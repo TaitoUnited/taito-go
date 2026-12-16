@@ -1042,7 +1042,7 @@ kubernetes:
 
 		if !strings.Contains(
 			plan,
-			"--values "+filepath.Join(p.root, ".taito", "rendered", "helm-app-local.yaml"),
+			"--values "+filepath.Join(p.root, ".taito", "tmp", "rendered", "helm-app-local.yaml"),
 		) {
 			t.Fatalf("plan: %s", plan)
 		}

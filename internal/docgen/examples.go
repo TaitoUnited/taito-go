@@ -437,7 +437,7 @@ environments:
           paths: [server/db/]
           confirm: Have you reviewed the migrations and the backups?
         - name: Infrastructure
-          paths: [terraform/**, taito.yaml, .github/workflows/*]
+          paths: [terraform/**, taito.yaml, .taito/**, .github/workflows/*]
           confirm: Is the infrastructure of production applied?
           instructions: |
             Apply it from a clean checkout, then promote again:

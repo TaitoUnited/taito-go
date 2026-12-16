@@ -124,7 +124,7 @@ func Terraform(
 	if settings := module.Render; settings != nil {
 		// Without output the module gets the file as -var-file; with it,
 		// the module reads the file itself.
-		path, parents := renderedPath(config, "terraform", alias, ".tfvars.json"), 2
+		path, parents := renderedPath(config, "terraform", alias, ".tfvars.json"), renderedParents
 
 		if settings.Output != "" {
 			path, parents = filepath.Join(config.Directory, settings.Output), 0
@@ -296,7 +296,9 @@ func HelmUpgrade(
 
 	if target.Render != nil {
 		path := renderedPath(config, "helm", alias, ".yaml")
-		file, err := renderedFile(config, imageTag, target.Render.Files, path, 2, render.YAML)
+		file, err := renderedFile(
+			config, imageTag, target.Render.Files, path, renderedParents, render.YAML,
+		)
 
 		if err != nil {
 			return nil, fmt.Errorf("deployments.helm.%s.render: %w", alias, err)

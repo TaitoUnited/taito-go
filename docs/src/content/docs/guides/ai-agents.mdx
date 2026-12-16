@@ -67,6 +67,10 @@ Documentation: https://taitounited.github.io/taito-go/llms.txt
 Schema of taito.yaml: https://taitounited.github.io/taito-go/schema/taito.schema.json
 ```
 
+A project may keep sections of `taito.yaml` in the `.taito` directory; see
+[Split taito.yaml into parts](/guides/configure/split-taito-yaml/). An agent
+reads the whole configuration as one file with `taito-go config print`.
+
 ## How an agent discovers a project
 
 <Steps>

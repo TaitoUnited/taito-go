@@ -83,4 +83,4 @@ scripts/helm.yaml:11
   - DATABASE_NAME: ${db_database_name}
   + DATABASE_NAME: ${TAITO_DATABASE_DATABASE_NAME}
 .gitignore:4
-  + /.taito/
+  + /.taito/tmp/

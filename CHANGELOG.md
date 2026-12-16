@@ -4,6 +4,13 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Configuration
+
+- **`taito.yaml` can be split into parts.** A file of the `.taito` directory next to `taito.yaml` holds one section, named after it: `.taito/databases.yaml` holds `databases`, and `.taito/secrets.yaml` may hold `secretDefaults` too. Each environment can have a file of its own, `.taito/environments/NAME.yaml`, with what is under `environments.NAME`. Taito joins the parts with `taito.yaml` and checks the result as one configuration; a section, and an environment, is set in one file, and a problem names the part and its line. `version`, `name` and `defaults` stay in `taito.yaml`. `taito-go config validate` and `config explain` list the parts, and the new `taito-go config print` writes the configuration as one file. The parts have JSON Schemas of their own for editors. See [Split taito.yaml into parts](https://taitounited.github.io/taito-go/guides/configure/split-taito-yaml/).
+- **Breaking: Taito keeps its own files in `.taito/tmp/`**, not in `.taito/`, which now holds the parts of the configuration. Rendered values files are written to `.taito/tmp/rendered/`, and `config migrate` writes the checklist to `.taito/tmp/migration-checklist.md` and adds `/.taito/tmp/` to `.gitignore`. In a project that ignores all of `.taito`, as the earlier previews set it up, change the line `/.taito/` of `.gitignore` to `/.taito/tmp/`: `taito-go config validate` and `taito-go doctor` warn about the old line, and `config validate` fails when Git ignores a part. A `deployments` setting that names a file under `.taito/rendered` must name the new directory.
+
 ## 1.0.0-preview.3
 
 The third preview. It adds two commands, `promote` and `auth`, and renames short forms to command aliases.

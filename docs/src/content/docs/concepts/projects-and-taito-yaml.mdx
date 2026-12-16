@@ -74,6 +74,16 @@ project uses.
 | `environments` | Per-environment overrides of the sections above.                | `--env NAME`                                    |
 | `zone`         | Makes the directory an infrastructure zone.                     | Zone commands                                   |
 
+## A configuration in several files
+
+A large project can move sections of `taito.yaml` to files of their own in
+the `.taito` directory next to it, such as `.taito/databases.yaml`, and give
+each environment a file in `.taito/environments/`. Taito joins them with
+`taito.yaml` before it checks anything, so the result is one configuration
+with the same rules. `taito.yaml` itself stays in the project root, with
+`version` and `name`. See
+[Split taito.yaml into parts](/guides/configure/split-taito-yaml/).
+
 ## What a checked format gives you
 
 - **The same command works in every project.** The project-specific parts are

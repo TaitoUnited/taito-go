@@ -1,0 +1,228 @@
+---
+title: Split taito.yaml into parts
+description: Keep the sections of a large taito.yaml, and its environments, in files of their own in the .taito directory.
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+
+Keep a large configuration readable by moving sections of `taito.yaml` to
+files of their own, the parts, in the `.taito` directory next to it. Taito
+joins the parts with `taito.yaml` and checks the result as one
+configuration, so every command works as before.
+
+## Before you start
+
+- You have a `taito.yaml` that works. See
+  [Write taito.yaml](/guides/configure/write-taito-yaml/).
+- Splitting is optional. A small project is easier to read as one file.
+
+## How the files are laid out
+
+<FileTree>
+
+- taito.yaml `version` and `name` stay here
+- .taito/
+  - variables.yaml
+  - databases.yaml
+  - secrets.yaml
+  - links.yaml
+  - environments/
+    - dev.yaml
+    - prod.yaml
+
+</FileTree>
+
+- **`taito.yaml` stays in the project root.** Taito finds the project by it,
+  and `version`, `name` and `defaults` are set only there.
+- **A part is named after its section:** `.taito/databases.yaml` holds
+  `databases`. Any top-level section can be a part; see the
+  [list of sections](/reference/config/).
+- **Split as much as you like.** Move one section or all of them. The
+  sections that you leave in `taito.yaml` work as before.
+- **A section is set in one file.** A section in both `taito.yaml` and a
+  part is an error, so there is no order of precedence to learn.
+
+## Move a section to a part
+
+Cut the section from `taito.yaml`, with its key, and paste it into a file
+named after it:
+
+```yaml title=".taito/databases.yaml"
+databases:
+  main:
+    dialect: postgres
+    host: 127.0.0.1
+    name: shop
+    user: shop_app
+    passwordEnv: SHOP_DB_PASSWORD
+```
+
+A part is a fragment of `taito.yaml`: it starts with the key of its section,
+exactly as the section was written. `taito.yaml` keeps what you did not
+move:
+
+```yaml title="taito.yaml"
+# The sections of this project are in the .taito directory.
+version: 1
+name: shop
+```
+
+The part of `secrets` may also hold `secretDefaults`, so that the secrets
+and their defaults are in one file:
+
+```yaml title=".taito/secrets.yaml"
+secretDefaults:
+  store: file
+  file:
+    path: secrets/${env.name}/${secret.name}
+secrets:
+  db-password: {}
+```
+
+Variables work across files: a part can use `${var.NAME}` of a variable
+that `taito.yaml` or another part sets.
+
+## Give each environment a file
+
+The `environments` section is often the largest. Move it to
+`.taito/environments.yaml` as any other section, or give each environment a
+file in `.taito/environments/`, named after the environment. Such a file
+holds what is under `environments.NAME` in `taito.yaml`, without the two
+outer keys:
+
+```yaml title=".taito/environments/prod.yaml"
+branch: main
+promote:
+  from: dev
+links:
+  app:
+    url: https://${var.DOMAIN}
+databases:
+  main:
+    host: prod-db.internal
+```
+
+- An environment is set in one place: in `taito.yaml`, in
+  `.taito/environments.yaml` or in its own file. You can mix the three, such
+  as a file for `prod` and a pattern such as `pr-*` in `taito.yaml`.
+- A file with only comments is an environment without overrides.
+
+## Check the result
+
+Validate after each move. The command lists the parts that it read:
+
+```sh
+taito-go config validate
+```
+
+```text
+Valid configuration: /home/me/shop/taito.yaml
+  with part: .taito/databases.yaml
+  with part: .taito/environments/dev.yaml
+  with part: .taito/environments/prod.yaml
+  with part: .taito/links.yaml
+  with part: .taito/secrets.yaml
+  with part: .taito/variables.yaml
+```
+
+A problem names the part and the line that it is in:
+
+```text
+taito-go: /home/me/shop/.taito/links.yaml:1:1: links is also set in /home/me/shop/taito.yaml at line 5; keep it in one file
+```
+
+`taito-go config explain --env prod` shows what the environment resolves
+to, as for one file, and lists the parts.
+
+## Read the configuration as one file
+
+`config print` writes `taito.yaml` with its parts joined, as you wrote them,
+with the comments:
+
+```sh
+taito-go config print
+```
+
+Use it to search the whole configuration, or to give it to a tool that
+reads one file. Defaults are not merged and variables are not replaced;
+[`config explain`](/guides/configure/validate-and-explain/) shows that.
+
+To go back to one file, save the output and delete the parts:
+
+```sh
+taito-go config print > taito.joined.yaml
+mv taito.joined.yaml taito.yaml
+rm -r .taito/*.yaml .taito/environments
+```
+
+## Editor support
+
+Each kind of file has a JSON Schema. Start a file with the comment of its
+kind, and an editor that uses the YAML language server checks and completes
+it:
+
+```yaml title=".taito/databases.yaml"
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito-part.schema.json
+```
+
+```yaml title=".taito/environments/prod.yaml"
+# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito-environment.schema.json
+```
+
+The schema of a part accepts every section, as an editor cannot tell which
+one a file is for. `taito-go config validate` checks that.
+
+## What to update elsewhere
+
+The configuration is now more than one file, so update what names
+`taito.yaml` alone:
+
+- **Path filters of CI/CD**, such as `paths` of a GitHub Actions workflow:
+  add `.taito/**`.
+- **`promote.checks`** that watch the configuration: add `.taito/**` to
+  `paths`. See
+  [Promote a branch to the next environment](/guides/build-and-release/promote-branches/).
+- **Code owners and review rules** for `taito.yaml`.
+
+## Check what Git ignores
+
+The parts are committed, and only `.taito/tmp/`, where Taito keeps rendered
+files and the migration checklist, is ignored:
+
+```text title=".gitignore"
+/.taito/tmp/
+```
+
+<Aside type="caution">
+  A project that was migrated with `1.0.0-preview.3` or an earlier preview
+  ignores all of `.taito`, with the line `/.taito/`. Change that line to
+  `/.taito/tmp/` before you add parts, or Git leaves them out and CI/CD reads
+  the configuration without them.
+</Aside>
+
+Taito checks this for you:
+
+- `taito-go config validate` fails when Git ignores a part.
+- `taito-go config validate` and `taito-go doctor` warn about a line that
+  ignores all of `.taito`, also before you have any parts.
+
+## Rules
+
+| Rule                                                   | What happens otherwise                   |
+| ------------------------------------------------------ | ---------------------------------------- |
+| `version`, `name` and `defaults` are in `taito.yaml`   | An error that names the part             |
+| A part is named after a section, `.yaml` or `.yml`     | An error that lists the sections         |
+| A part sets only its section                           | An error that says where the key belongs |
+| A section, and an environment, is in one file          | An error that names both files           |
+| A part has content                                     | An error; remove an empty part           |
+| Files that are not `.yaml` or `.yml`, such as a README | They are ignored                         |
+| The file that `defaults.organization` names            | It is not a part, also in `.taito`       |
+| Git does not ignore a part                             | `config validate` fails                  |
+| `.taito/tmp/` and other directories                    | They are ignored, except `environments`  |
+
+## Related
+
+- [`taito-go config`](/reference/cli/config/)
+- [taito.yaml reference](/reference/config/)
+- [Environment overrides](/guides/configure/environment-overrides/)
+- [User and organization defaults](/guides/configure/user-and-organization-defaults/)

@@ -22,6 +22,10 @@ Editors that use the YAML language server, such as VS Code with the YAML extensi
 
 Run `taito-go config validate` to check the file and every environment from the command line.
 
+## Parts
+
+A project can keep sections in files of their own, the parts, in the `.taito` directory next to `taito.yaml`: `.taito/databases.yaml` holds the `databases` section, and `.taito/environments/prod.yaml` the settings of the environment `prod`. Taito joins them with `taito.yaml` and checks the result as one configuration. `version`, `name` and `defaults` stay in `taito.yaml`. See [Split taito.yaml into parts](/guides/configure/split-taito-yaml/).
+
 ## Sections
 
 | Section | Description |

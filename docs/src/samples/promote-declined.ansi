@@ -1,8 +1,8 @@
 $ taito-go promote:prod
 [2mFetching dev and main ...[m
 [1mPromote dev to [m[33m[1mprod[m[m
-[2m├──[m [36mFrom[m            dev (dev) at dbcf1f29a55e986a500ed232df1553971e36dcca
-[2m├──[m [36mTo[m              [33mprod[m (main) at 356fd1903e7e91d6f748c7e17e1d54829ad6f9fa
+[2m├──[m [36mFrom[m            dev (dev) at ce2682fd215289f438f9dc0a8a02a2f0aec0b9b5
+[2m├──[m [36mTo[m              [33mprod[m (main) at c7fe6bb083a2b7f9e40babf8dcdaf3a2bea83076
 [2m├──[m [36mLink[m            [4;4mh[m[4;4mt[m[4;4mt[m[4;4mp[m[4;4ms[m[4;4m:[m[4;4m/[m[4;4m/[m[4;4ms[m[4;4mh[m[4;4mo[m[4;4mp[m[4;4m.[m[4;4me[m[4;4mx[m[4;4ma[m[4;4mm[m[4;4mp[m[4;4ml[m[4;4me[m[4;4m.[m[4;4mc[m[4;4mo[m[4;4mm[m
 [2m├──[m [36mChanges[m         11 commits, 9 files
 [2m├──[m [36mPipeline[m        [33mnot checked: promote.requires names no CI/CD service[m
@@ -10,17 +10,17 @@ $ taito-go promote:prod
 [2m╰──[m [36mInfrastructure[m  no changes
 
 [1mCommits[m
-[2m•[m [2mdbcf1f29a55e[m Describe the orders page
-[2m•[m [2m0d9180867fe2[m Show an empty state without orders
-[2m•[m [2mf4e9dcdf8890[m Sort the orders by date
-[2m•[m [2maaf08ea7a15f[m Add the export button
-[2m•[m [2mce26a7c23bf0[m Export the orders as CSV
-[2m•[m [2m62b60e593886[m Link the orders page from the menu
-[2m•[m [2md4b9e92849c1[m Show one order
-[2m•[m [2m5fd68397e4bc[m Show the orders page
+[2m•[m [2mce2682fd2152[m Describe the orders page
+[2m•[m [2mce6d7ecb17b4[m Show an empty state without orders
+[2m•[m [2mbdd1003bd455[m Sort the orders by date
+[2m•[m [2m9c90f7a644ba[m Add the export button
+[2m•[m [2m0305c6306066[m Export the orders as CSV
+[2m•[m [2m9d1676230005[m Link the orders page from the menu
+[2m•[m [2mc285958dfc46[m Show one order
+[2m•[m [2m148c7efb2b09[m Show the orders page
 [2m  and 3 more, in the comparison below[m
 
-Compare  [4;4mh[m[4;4mt[m[4;4mt[m[4;4mp[m[4;4ms[m[4;4m:[m[4;4m/[m[4;4m/[m[4;4mg[m[4;4mi[m[4;4mt[m[4;4mh[m[4;4mu[m[4;4mb[m[4;4m.[m[4;4mc[m[4;4mo[m[4;4mm[m[4;4m/[m[4;4ma[m[4;4mc[m[4;4mm[m[4;4me[m[4;4m/[m[4;4ms[m[4;4mh[m[4;4mo[m[4;4mp[m[4;4m/[m[4;4mc[m[4;4mo[m[4;4mm[m[4;4mp[m[4;4ma[m[4;4mr[m[4;4me[m[4;4m/[m[4;4m3[m[4;4m5[m[4;4m6[m[4;4mf[m[4;4md[m[4;4m1[m[4;4m9[m[4;4m0[m[4;4m3[m[4;4me[m[4;4m7[m[4;4me[m[4;4m.[m[4;4m.[m[4;4m.[m[4;4md[m[4;4mb[m[4;4mc[m[4;4mf[m[4;4m1[m[4;4mf[m[4;4m2[m[4;4m9[m[4;4ma[m[4;4m5[m[4;4m5[m[4;4me[m
+Compare  [4;4mh[m[4;4mt[m[4;4mt[m[4;4mp[m[4;4ms[m[4;4m:[m[4;4m/[m[4;4m/[m[4;4mg[m[4;4mi[m[4;4mt[m[4;4mh[m[4;4mu[m[4;4mb[m[4;4m.[m[4;4mc[m[4;4mo[m[4;4mm[m[4;4m/[m[4;4ma[m[4;4mc[m[4;4mm[m[4;4me[m[4;4m/[m[4;4ms[m[4;4mh[m[4;4mo[m[4;4mp[m[4;4m/[m[4;4mc[m[4;4mo[m[4;4mm[m[4;4mp[m[4;4ma[m[4;4mr[m[4;4me[m[4;4m/[m[4;4mc[m[4;4m7[m[4;4mf[m[4;4me[m[4;4m6[m[4;4mb[m[4;4mb[m[4;4m0[m[4;4m8[m[4;4m3[m[4;4ma[m[4;4m2[m[4;4m.[m[4;4m.[m[4;4m.[m[4;4mc[m[4;4me[m[4;4m2[m[4;4m6[m[4;4m8[m[4;4m2[m[4;4mf[m[4;4md[m[4;4m2[m[4;4m1[m[4;4m5[m[4;4m2[m
 
 [1mHave you reviewed the migrations and the backups?[m [2m[y/N][m n
 [33m▲[m Cancelled: main was not changed

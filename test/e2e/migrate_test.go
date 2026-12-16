@@ -99,7 +99,7 @@ func TestMigratedProject(t *testing.T) {
 		}
 
 		checklist, err := os.ReadFile(
-			filepath.Join(box.directory, ".taito", "migration-checklist.md"),
+			filepath.Join(box.directory, ".taito", "tmp", "migration-checklist.md"),
 		)
 
 		if err != nil {

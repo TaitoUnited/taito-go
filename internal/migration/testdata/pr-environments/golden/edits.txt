@@ -100,3 +100,6 @@ scripts/terraform.yaml:9
 scripts/terraform.yaml:11
   - SESSION_KEY: ${taito_project}-${taito_env}-session.secret
   + SESSION_KEY: ${TAITO_PROJECT}-${env}-session.secret
+.gitignore:4
+  - /.taito/
+  + /.taito/tmp/

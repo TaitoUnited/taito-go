@@ -373,3 +373,55 @@ func TestSchemaAcceptsWhatTheLoaderAccepts(t *testing.T) {
 		}
 	}
 }
+
+// The schemas of the parts accept what Taito joins with taito.yaml, and
+// tell an editor about a setting that does not exist.
+func TestPartSchemas(t *testing.T) {
+	compileSchema := func(generate func() ([]byte, error)) *jsonschema.Schema {
+		data, err := generate()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		document, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		compiler := jsonschema.NewCompiler()
+
+		if err := compiler.AddResource("schema.json", document); err != nil {
+			t.Fatal(err)
+		}
+
+		schema, err := compiler.Compile("schema.json")
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return schema
+	}
+
+	part, environment := compileSchema(PartSchema), compileSchema(EnvironmentSchema)
+
+	for name, test := range map[string]struct {
+		schema *jsonschema.Schema
+		yaml   string
+		valid  bool
+	}{
+		"a section":             {part, "links:\n  app: {url: \"http://localhost\"}\n", true},
+		"secrets with defaults": {part, "secretDefaults: {store: file}\nsecrets: {token: {}}\n", true},
+		"the environments":      {part, "environments:\n  dev: {branch: dev}\n", true},
+		"the header":            {part, "version: 1\n", false},
+		"an unknown setting":    {part, "links:\n  app: {colour: red}\n", false},
+		"an environment":        {environment, "branch: main\npromote: {from: dev}\n", true},
+		"a section of the root": {environment, "zone: {}\n", false},
+	} {
+		if err := validateYAML(test.schema, []byte(test.yaml)); (err == nil) != test.valid {
+			t.Errorf("%s: valid %v, want %v: %v", name, err == nil, test.valid, err)
+		}
+	}
+}

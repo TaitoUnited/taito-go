@@ -106,8 +106,8 @@ cp -R "${repo}/internal/project/testdata/bash-project" "${sandbox}/bash-migratio
   grep -Fxq '        url: https://orders-${env.name}.example.com' taito.yaml
   grep -Fxq '        server: orders-server' taito.yaml
   grep -Fxq '      POSTGRES_PASSWORD: ${default_password}' docker-compose.yaml
-  grep -Fxq '/.taito/' .gitignore
-  grep -Fq 'git rm -r scripts/taito taito-config.sh' .taito/migration-checklist.md
+  grep -Fxq '/.taito/tmp/' .gitignore
+  grep -Fq 'git rm -r scripts/taito taito-config.sh' .taito/tmp/migration-checklist.md
   # validate tells that the configuration of the Bash version is still here.
   "${sandbox}/taito-go" config validate > /dev/null 2> "${sandbox}/migrate-validate"
   grep -Fq 'taito-config.sh, the configuration of Taito CLI (Bash), is still here' "${sandbox}/migrate-validate"

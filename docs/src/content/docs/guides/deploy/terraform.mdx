@@ -321,8 +321,8 @@ variable "settings" { type = any }
   anything runs.
 - An unquoted value keeps its YAML type after the replacement: `${REPLICAS}`
   is a number, `"${REPLICAS}"` a string.
-- The file is written to `.taito/rendered/` in the project, readable only by
-  you, and removed when the command ends. Add `/.taito/` to `.gitignore`.
+- The file is written to `.taito/tmp/rendered/` in the project, readable only by
+  you, and removed when the command ends. Add `/.taito/tmp/` to `.gitignore`.
   `--plan` names it with its sources.
 
 With `render.output`, Taito writes the JSON to that path instead and passes

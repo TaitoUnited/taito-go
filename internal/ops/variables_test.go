@@ -104,6 +104,7 @@ func TestTerraformGetsVariablesBackendAndRenderedValues(t *testing.T) {
 	rendered := filepath.Join(
 		config.Directory,
 		".taito",
+		"tmp",
 		"rendered",
 		"terraform-main-dev.tfvars.json",
 	)
@@ -153,7 +154,7 @@ func TestTerraformGetsVariablesBackendAndRenderedValues(t *testing.T) {
 		}
 
 		if len(command.Files) != 1 || command.Files[0].Path != rendered ||
-			command.Files[0].Parents != 2 || len(command.Files[0].Sources) != 2 {
+			command.Files[0].Parents != 3 || len(command.Files[0].Sources) != 2 {
 			t.Fatalf("files %+v", command.Files)
 		}
 	}
@@ -277,7 +278,7 @@ func TestHelmGetsRenderedValues(t *testing.T) {
 	}
 
 	rendered := filepath.Join(
-		config.Directory, ".taito", "rendered",
+		config.Directory, ".taito", "tmp", "rendered",
 		"helm-app-dev.yaml",
 	)
 	want := "helm --kube-context ctx --namespace shop-dev upgrade --values " +

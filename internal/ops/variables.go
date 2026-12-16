@@ -182,6 +182,11 @@ func renderedFile(
 	}, nil
 }
 
+// renderedParents is the number of directories of RenderedDirectory, which
+// are removed with a rendered file when they are empty: a project with
+// parts of the configuration in the first of them keeps it.
+var renderedParents = strings.Count(project.RenderedDirectory, "/") + 1
+
 // renderedPath is where the rendered values of the module or release
 // alias of kind are written for the environment of config.
 func renderedPath(config project.Effective, kind, alias, extension string) string {

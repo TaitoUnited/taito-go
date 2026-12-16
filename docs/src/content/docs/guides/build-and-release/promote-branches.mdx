@@ -69,7 +69,7 @@ environments:
             Take a backup first, then promote again:
               taito-go db dump:prod backup.sql
         - name: Infrastructure
-          paths: [terraform/**, taito.yaml]
+          paths: [terraform/**, taito.yaml, .taito/**]
 ```
 
 ## Promote
@@ -165,7 +165,7 @@ environments:
           paths: [server/db/]
           confirm: Have you reviewed the migrations and the backups?
         - name: Infrastructure
-          paths: [terraform/**, taito.yaml, .github/workflows/*]
+          paths: [terraform/**, taito.yaml, .taito/**, .github/workflows/*]
 ```
 
 The summary lists every check as `changed` or `no changes`. A check whose

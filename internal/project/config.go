@@ -193,6 +193,12 @@ type File struct {
 	// defaults, and overrides the settings of taito.user.yaml, which are
 	// merged onto local last.
 	projectRoot, overrides *yaml.Node
+	// parts are the files of PartsDirectory that were joined with
+	// taito.yaml, and partNodes their nodes, with the path of their file.
+	parts     []string
+	partNodes map[*yaml.Node]string
+	// document is taito.yaml as it was read, with the parts joined.
+	document *yaml.Node
 }
 
 // LoadOptions selects how a configuration loads its remote plugins and
@@ -241,6 +247,9 @@ type Effective struct {
 	// such as tools.versions.terraform, with the file.
 	Layers  []Layer
 	Origins map[string]string
+	// Parts are the files of .taito that were joined with
+	// taito.yaml.
+	Parts []string
 	// Variables are the variables section of the environment, with the
 	// references between the variables replaced, and VariableSources
 	// where each got its value: a defaults or overrides file, or the
@@ -359,6 +368,16 @@ func parse(path string, data []byte, options LoadOptions) (File, error) {
 			positioned(document, errors.New("the configuration must be a mapping")),
 		)
 	}
+
+	// The parts are joined first: the rest reads one configuration. A
+	// draft of config migrate is checked alone.
+	if !options.draft {
+		if err := file.addParts(document); err != nil {
+			return File{}, err
+		}
+	}
+
+	file.document = document
 
 	root := *document
 	root.Content = nil
@@ -768,6 +787,7 @@ func (file File) resolve(name, key string) (Effective, error) {
 		Version:         data.Version,
 		Name:            file.name,
 		Layers:          file.layersOf(name),
+		Parts:           file.Parts(),
 		Origins:         origins,
 		Variables:       variables,
 		VariableSources: file.variableSources(name, chain, variables, origins),

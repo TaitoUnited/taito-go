@@ -97,7 +97,6 @@ func newRoot(app *App) *cobra.Command {
 		app.extensionCommand(),
 		app.extCommand(),
 		app.randomCommand(),
-		app.readmeCommand(),
 		app.versionCommand(),
 		app.docsCommand(),
 	)

@@ -1,6 +1,6 @@
 ---
-title: "taito-go deploy, terraform and helm"
-description: "Run deployment workflows, and plan, apply, upgrade and roll back their Terraform modules and Helm releases."
+title: "taito-go deploy"
+description: "Run a deployment workflow: its Terraform modules, Helm releases, Docker Compose steps and tasks, in order."
 sidebar:
   order: 15
 ---
@@ -9,16 +9,7 @@ sidebar:
 
 import CommandAlias from '@components/CommandAlias.astro';
 
-`taito-go deploy` runs a workflow of `deployments.workflows`; `taito-go terraform module` and `taito-go helm` run one module or release of the `deployments` section. They change remote infrastructure: give `--env`, and check the commands with `--plan` first.
-
-| Command | What it does | Supports |
-| --- | --- | --- |
-| [`taito-go deploy`](#taito-go-deploy) | Run a deployment workflow. | plan |
-| [`taito-go helm history`](#taito-go-helm-history) | List the revisions of a Helm release. | plan |
-| [`taito-go helm rollback`](#taito-go-helm-rollback) | Roll a Helm release back to a revision. | plan |
-| [`taito-go helm upgrade`](#taito-go-helm-upgrade) | Install or upgrade a Helm release. | plan |
-| [`taito-go terraform module plan`](#taito-go-terraform-module-plan) | Show the changes that Terraform would make to a module. | plan |
-| [`taito-go terraform module apply`](#taito-go-terraform-module-apply) | Apply the changes of a Terraform module. | plan |
+`taito-go deploy` runs a workflow of `deployments.workflows`. To run one Terraform module or one Helm release of the `deployments` section on its own, use [`taito-go terraform`](/reference/cli/terraform/) and [`taito-go helm`](/reference/cli/helm/). A deployment changes remote infrastructure: give `--env`, and check the commands with `--plan` first.
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -69,162 +60,10 @@ taito-go deploy --env dev --plan app
 taito-go deploy --env prod --yes app
 ```
 
-## taito-go helm history
-
-List the revisions of a Helm release.
-
-```sh
-taito-go helm history RELEASE
-```
-
-History lists the revisions of a release of `deployments.helm` with `helm history`, in the Kubernetes namespace of the environment. It changes nothing.
-
-It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
-
-Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
-
-Runs the hooks of plugins that name `helm history`; see [Add a hook](/extend/plugins/#add-a-hook).
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `RELEASE` | yes | A release of `deployments.helm`. |
-
-**Examples**
-
-```sh
-taito-go helm history --env dev app
-```
-
-## taito-go helm rollback
-
-Roll a Helm release back to a revision.
-
-```sh
-taito-go helm rollback RELEASE REVISION
-```
-
-Rollback rolls a release of `deployments.helm` back to an earlier revision with `helm rollback`. `taito-go helm history` lists the revisions. It does not ask for confirmation.
-
-It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
-
-Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
-
-Runs the hooks of plugins that name `helm rollback`; see [Add a hook](/extend/plugins/#add-a-hook).
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `RELEASE` | yes | A release of `deployments.helm`. |
-| `REVISION` | yes | The revision to roll back to, from `taito-go helm history`. |
-
-**Examples**
-
-```sh
-# Roll back to revision 3 from helm history
-taito-go helm rollback --env dev app 3
-```
-
-## taito-go helm upgrade
-
-Install or upgrade a Helm release.
-
-```sh
-taito-go helm upgrade RELEASE
-```
-
-Upgrade runs `helm upgrade` for a release of `deployments.helm`, with its chart, values files and options, in the Kubernetes namespace of the environment. With `install: true`, it installs a release that does not exist yet. `--dry-run` renders the release on the client without installing it. To pass an image tag, use `taito-go deploy` with `--image-tag`.
-
-It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
-
-Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
-
-Runs the hooks of plugins that name `helm upgrade`; see [Add a hook](/extend/plugins/#add-a-hook).
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `RELEASE` | yes | A release of `deployments.helm`. |
-
-**Options**
-
-| Option | Short | Type | Default | Description |
-| --- | --- | --- | --- | --- |
-| `--dry-run` | - | boolean | - | Render the release on the client without installing it. |
-
-**Examples**
-
-```sh
-taito-go helm upgrade --env dev app
-# Render the release without installing it
-taito-go helm upgrade --env dev --dry-run app
-```
-
-## taito-go terraform module plan
-
-Show the changes that Terraform would make to a module.
-
-```sh
-taito-go terraform module plan MODULE
-```
-
-Plan runs `terraform init` and `terraform plan` in the directory of a module of `deployments.terraform`, with its backend configs, state file and `planOptions`. Terraform reads the state and calls its providers, but changes nothing; `--plan` only prints the commands.
-
-It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
-
-Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
-
-Runs the hooks of plugins that name `terraform module plan`; see [Add a hook](/extend/plugins/#add-a-hook).
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `MODULE` | yes | A module of `deployments.terraform`. |
-
-**Examples**
-
-```sh
-taito-go terraform module plan --env dev app
-```
-
-## taito-go terraform module apply
-
-Apply the changes of a Terraform module.
-
-```sh
-taito-go terraform module apply MODULE
-```
-
-Apply runs `terraform init`, the `import_state` script of the module when `importState` is set, and `terraform apply` in the directory of a module of `deployments.terraform`. Terraform shows the changes and asks for confirmation unless the `applyOptions` of the module include `-auto-approve`.
-
-It needs `--env`, also with `--plan`, as it always acts on a remote environment: without `--env` it fails. `--env` local selects a local one, such as a local cluster.
-
-Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
-
-Runs the hooks of plugins that name `terraform module apply`; see [Add a hook](/extend/plugins/#add-a-hook).
-
-**Arguments**
-
-| Argument | Required | Description |
-| --- | --- | --- |
-| `MODULE` | yes | A module of `deployments.terraform`. |
-
-**Examples**
-
-```sh
-taito-go terraform module apply --env dev app
-# Print the terraform init and apply commands only
-taito-go terraform module apply --env dev --plan app
-```
-
 ## Related
 
+- [taito-go terraform](/reference/cli/terraform/)
+- [taito-go helm](/reference/cli/helm/)
 - [Deployment workflows](/guides/deploy/workflows/)
-- [Terraform modules](/guides/deploy/terraform/)
-- [Helm releases](/guides/deploy/helm/)
 - [deployments reference](/reference/config/deployments/)
 

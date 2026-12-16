@@ -164,7 +164,6 @@ func TestHelpListsOnlySupportedGlobalOptions(t *testing.T) {
 		not  []string
 	}{
 		{args: []string{"doctor", "--help"}, want: []string{"--env", "--verbose", "--output"}, not: []string{"--plan"}},
-		{args: []string{"readme", "--help"}, want: []string{"--env"}, not: []string{"--plan", "--output"}},
 		{args: []string{"task", "list", "--help"}, want: []string{"--output"}, not: []string{"--plan"}},
 		{args: []string{"task", "run", "--help"}, want: []string{"--plan", "--output"}},
 		{

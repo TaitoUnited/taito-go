@@ -145,18 +145,32 @@ Build container images with Docker Bake, promote them between registries and loa
 | [`taito-go image promote`](/reference/cli/image/#taito-go-image-promote) | Copy a built image to its release reference. | plan |
 | [`taito-go image load`](/reference/cli/image/#taito-go-image-load) | Load image archives into the local Docker engine. | plan |
 
-## [taito-go deploy, terraform and helm](/reference/cli/deploy/)
+## [taito-go deploy](/reference/cli/deploy/)
 
-Run deployment workflows, and plan, apply, upgrade and roll back their Terraform modules and Helm releases.
+Run a deployment workflow: its Terraform modules, Helm releases, Docker Compose steps and tasks, in order.
 
 | Command | Description | Supports |
 | --- | --- | --- |
 | [`taito-go deploy`](/reference/cli/deploy/#taito-go-deploy) | Run a deployment workflow. | plan |
-| [`taito-go helm history`](/reference/cli/deploy/#taito-go-helm-history) | List the revisions of a Helm release. | plan |
-| [`taito-go helm rollback`](/reference/cli/deploy/#taito-go-helm-rollback) | Roll a Helm release back to a revision. | plan |
-| [`taito-go helm upgrade`](/reference/cli/deploy/#taito-go-helm-upgrade) | Install or upgrade a Helm release. | plan |
-| [`taito-go terraform module plan`](/reference/cli/deploy/#taito-go-terraform-module-plan) | Show the changes that Terraform would make to a module. | plan |
-| [`taito-go terraform module apply`](/reference/cli/deploy/#taito-go-terraform-module-apply) | Apply the changes of a Terraform module. | plan |
+
+## [taito-go terraform](/reference/cli/terraform/)
+
+Plan and apply one Terraform module of the deployments section.
+
+| Command | Description | Supports |
+| --- | --- | --- |
+| [`taito-go terraform module plan`](/reference/cli/terraform/#taito-go-terraform-module-plan) | Show the changes that Terraform would make to a module. | plan |
+| [`taito-go terraform module apply`](/reference/cli/terraform/#taito-go-terraform-module-apply) | Apply the changes of a Terraform module. | plan |
+
+## [taito-go helm](/reference/cli/helm/)
+
+Install, upgrade and roll back one Helm release of the deployments section, and list its revisions.
+
+| Command | Description | Supports |
+| --- | --- | --- |
+| [`taito-go helm history`](/reference/cli/helm/#taito-go-helm-history) | List the revisions of a Helm release. | plan |
+| [`taito-go helm rollback`](/reference/cli/helm/#taito-go-helm-rollback) | Roll a Helm release back to a revision. | plan |
+| [`taito-go helm upgrade`](/reference/cli/helm/#taito-go-helm-upgrade) | Install or upgrade a Helm release. | plan |
 
 ## [taito-go auth](/reference/cli/auth/)
 
@@ -200,17 +214,23 @@ List the links of a project, such as its application and dashboards, and open th
 | [`taito-go links`](/reference/cli/links/#taito-go-links) | List the links of the project. | JSON |
 | [`taito-go open`](/reference/cli/links/#taito-go-open) | Open a link of the project in the browser. | plan |
 
-## [taito-go random, readme and version](/reference/cli/utilities/)
+## [taito-go random](/reference/cli/random/)
 
-Generate random values, and print the project README and the version of Taito Go.
+Print a random string, passphrase or UUID from a cryptographically secure source.
 
 | Command | Description | Supports |
 | --- | --- | --- |
-| [`taito-go random string`](/reference/cli/utilities/#taito-go-random-string) | Print a random string. | JSON |
-| [`taito-go random words`](/reference/cli/utilities/#taito-go-random-words) | Print a random passphrase. | JSON |
-| [`taito-go random uuid`](/reference/cli/utilities/#taito-go-random-uuid) | Print a random UUID. | JSON |
-| [`taito-go readme`](/reference/cli/utilities/#taito-go-readme) | Print the project README. | - |
-| [`taito-go version`](/reference/cli/utilities/#taito-go-version) | Print the version of Taito Go. | JSON |
+| [`taito-go random string`](/reference/cli/random/#taito-go-random-string) | Print a random string. | JSON |
+| [`taito-go random words`](/reference/cli/random/#taito-go-random-words) | Print a random passphrase. | JSON |
+| [`taito-go random uuid`](/reference/cli/random/#taito-go-random-uuid) | Print a random UUID. | JSON |
+
+## [taito-go version](/reference/cli/version/)
+
+Print the version of Taito Go and the release notes of the installed version.
+
+| Command | Description | Supports |
+| --- | --- | --- |
+| [`taito-go version`](/reference/cli/version/#taito-go-version) | Print the version of Taito Go. | JSON |
 
 ## [taito-go extension](/reference/cli/extension/)
 

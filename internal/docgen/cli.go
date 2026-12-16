@@ -169,16 +169,49 @@ var cliPages = []cliPage{
 	},
 	{
 		file:        "deploy",
-		title:       rootName + " deploy, terraform and helm",
-		commands:    []string{"deploy", "terraform", "helm"},
-		description: "Run deployment workflows, and plan, apply, upgrade and roll back their Terraform modules and Helm releases.",
-		intro: "`" + rootName + " deploy` runs a workflow of `deployments.workflows`; `" + rootName + " terraform module` and `" + rootName + " helm` run " +
-			"one module or release of the `deployments` section. They change remote infrastructure: give `--env`, and " +
-			"check the commands with `--plan` first.",
+		title:       rootName + " deploy",
+		commands:    []string{"deploy"},
+		description: "Run a deployment workflow: its Terraform modules, Helm releases, Docker Compose steps and tasks, in order.",
+		intro: "`" + rootName + " deploy` runs a workflow of `deployments.workflows`. To run one Terraform module or " +
+			"one Helm release of the `deployments` section on its own, use [`" + rootName + " terraform`](" +
+			SiteBase + "reference/cli/terraform/) and [`" + rootName + " helm`](" + SiteBase + "reference/cli/helm/). " +
+			"A deployment changes remote infrastructure: give `--env`, and check the commands with `--plan` first.",
 		related: []link{
+			{rootName + " terraform", "reference/cli/terraform/"},
+			{rootName + " helm", "reference/cli/helm/"},
 			{"Deployment workflows", "guides/deploy/workflows/"},
+			{"deployments reference", "reference/config/deployments/"},
+		},
+	},
+	{
+		file:        "terraform",
+		title:       rootName + " terraform",
+		commands:    []string{"terraform"},
+		description: "Plan and apply one Terraform module of the deployments section.",
+		intro: "`" + rootName + " terraform module` runs one module of `deployments.terraform` on its own, with the " +
+			"backend, variables and credentials that `taito.yaml` gives it. [`" + rootName + " deploy`](" + SiteBase +
+			"reference/cli/deploy/) runs the modules of a workflow in order. The commands change remote " +
+			"infrastructure: give `--env`, and check the changes with `plan` first.",
+		related: []link{
+			{rootName + " deploy", "reference/cli/deploy/"},
 			{"Terraform modules", "guides/deploy/terraform/"},
+			{"Deployment workflows", "guides/deploy/workflows/"},
+			{"deployments reference", "reference/config/deployments/"},
+		},
+	},
+	{
+		file:        "helm",
+		title:       rootName + " helm",
+		commands:    []string{"helm"},
+		description: "Install, upgrade and roll back one Helm release of the deployments section, and list its revisions.",
+		intro: "`" + rootName + " helm` runs one release of `deployments.helm` on its own, with the chart, values and " +
+			"cluster that `taito.yaml` gives it. [`" + rootName + " deploy`](" + SiteBase + "reference/cli/deploy/) " +
+			"runs the releases of a workflow in order. The commands change a remote cluster: give `--env`, and check " +
+			"the commands with `--plan` first.",
+		related: []link{
+			{rootName + " deploy", "reference/cli/deploy/"},
 			{"Helm releases", "guides/deploy/helm/"},
+			{"Deployment workflows", "guides/deploy/workflows/"},
 			{"deployments reference", "reference/config/deployments/"},
 		},
 	},
@@ -238,14 +271,26 @@ var cliPages = []cliPage{
 		},
 	},
 	{
-		file:        "utilities",
-		title:       rootName + " random, readme and version",
-		commands:    []string{"random", "readme", "version"},
-		description: "Generate random values, and print the project README and the version of Taito Go.",
-		intro:       "`" + rootName + " random` and `" + rootName + " version` work anywhere; `" + rootName + " readme` needs a project.",
+		file:        "random",
+		title:       rootName + " random",
+		commands:    []string{"random"},
+		description: "Print a random string, passphrase or UUID from a cryptographically secure source.",
+		intro: "`" + rootName + " random` works anywhere, without a project, and stores nothing. To make a random " +
+			"value and store it as a secret, use `" + rootName + " secret generate`.",
 		related: []link{
-			{"Command-line basics", "start/command-line-basics/"},
 			{"Generate and rotate secrets", "guides/secrets/generated-secrets/"},
+			{rootName + " secret", "reference/cli/secret/"},
+		},
+	},
+	{
+		file:        "version",
+		title:       rootName + " version",
+		commands:    []string{"version"},
+		description: "Print the version of Taito Go and the release notes of the installed version.",
+		intro:       "`" + rootName + " version` works anywhere, without a project.",
+		related: []link{
+			{"Installation", "start/installation/"},
+			{"Command-line basics", "start/command-line-basics/"},
 		},
 	},
 	{

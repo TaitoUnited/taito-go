@@ -1,14 +1,14 @@
 ---
-title: Links, README and version
-description: List and open the links of a project, print its README, and check the installed Taito version.
+title: Links and version
+description: List and open the links of a project, and check the installed Taito version.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 Keep the URLs of your project, such as the application, its admin page, logs
 and dashboards, in `taito.yaml`, and open them by name in any environment.
-This page also covers `taito-go readme` and `taito-go version`, which tell you about
-the project and the installed Taito Go.
+This page also covers `taito-go version`, which tells you about the installed
+Taito Go.
 
 ## Add the links
 
@@ -126,22 +126,6 @@ taito-go: link logs has no local URL; select another environment with --env, as 
 `taito-go links` lists it like any other link. `taito-go config migrate` sets
 the field on a link that the Bash version listed as `NAME:ENV`.
 
-## Print the project README
-
-Print `README.md` of the project that you are in, from any of its
-subdirectories:
-
-```bash
-taito-go readme | less
-```
-
-Many project templates describe their development workflow there, so it is a
-quick way to find the project-specific commands.
-
-Taito reads `README.md` from the nearest directory upwards that has
-`taito.yaml` or `taito-config.sh`, or from the current directory outside a
-project. It does not look for other names, such as `readme.md` or `README`.
-
 ## Check the installed version
 
 Print the installed release:
@@ -187,5 +171,5 @@ For a bug report, include the output of `taito-go version` and
   and status of an environment.
 - [Installation](/start/installation/): install or upgrade Taito.
 - [`taito-go links` and `taito-go open`](/reference/cli/links/),
-  [`taito-go readme` and `taito-go version`](/reference/cli/utilities/) and
+  [`taito-go version`](/reference/cli/version/) and
   [`links` settings](/reference/config/links/): the reference.

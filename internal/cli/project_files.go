@@ -3,51 +3,13 @@ package cli
 import (
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	taitogo "github.com/TaitoUnited/taito-go"
-	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
 )
-
-func (app *App) readmeCommand() *cobra.Command {
-	return app.command(spec{
-		use:   "readme",
-		short: "Print the project README",
-		args:  cobra.NoArgs,
-		long: "Readme prints the README.md of the project: the one in the nearest directory, from the working\n" +
-			"directory up, that has a taito.yaml or taito-config.sh.",
-		example: examples(
-			rootName+" readme",
-			rootName+" readme | less",
-		),
-		run: func(*cobra.Command, []string) error {
-			directory, err := app.workDir()
-
-			if err == nil {
-				directory, err = project.Directory(directory)
-			}
-
-			if err != nil {
-				return err
-			}
-
-			data, err := os.ReadFile(filepath.Join(directory, "README.md"))
-
-			if err != nil {
-				return fmt.Errorf("read project README: %w", err)
-			}
-
-			_, err = app.Stdout.Write(data)
-
-			return err
-		},
-	})
-}
 
 func (app *App) versionCommand() *cobra.Command {
 	var notes bool

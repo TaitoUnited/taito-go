@@ -333,6 +333,10 @@ var RetiredCommands = []Retired{
 			"git switch test && git merge dev",
 	},
 	{
+		"readme",
+		"open the README.md of the project",
+	},
+	{
 		"trouble",
 		"run " + cliname.Command + " doctor, which checks the tools, the configuration and the plugins",
 	},

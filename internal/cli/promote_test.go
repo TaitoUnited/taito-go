@@ -175,6 +175,7 @@ func TestPromoteMovesTheBranchAfterTheReview(t *testing.T) {
 		"Infrastructure", "no changes",
 		"Add a table", "Show the table",
 		"https://shop.example.com",
+		"Check the deployment",
 		"Link  https://shop.example.com",
 		"Promoted dev to prod: main is at " + dev[:12],
 	} {

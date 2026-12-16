@@ -41,6 +41,8 @@ const (
 	// Option text is an option of a command line that is shown, such as
 	// --project in a step of a plan.
 	Option
+	// Link text is an address to open.
+	Link
 )
 
 // base leaves the text as it is: lipgloss would turn tabs into spaces.
@@ -57,6 +59,7 @@ var styles = map[Tone]lipgloss.Style{
 	Warn:   base.Foreground(lipgloss.Yellow),
 	Bad:    base.Foreground(lipgloss.Red),
 	Option: base.Foreground(lipgloss.Magenta),
+	Link:   base.Underline(true),
 }
 
 // Render returns text in the style of the tone. Write the result to a

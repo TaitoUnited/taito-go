@@ -23,6 +23,7 @@ if (source === undefined) {
 const CLASSES: Record<string, string> = {
   '1': 'bold',
   '2': 'dim',
+  '4': 'underline',
   '31': 'red',
   '32': 'green',
   '33': 'yellow',
@@ -186,5 +187,9 @@ const html =
 
   .terminal .t-cyan {
     color: #56c8d8;
+  }
+  .terminal .t-underline {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 </style>

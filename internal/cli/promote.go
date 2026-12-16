@@ -179,7 +179,8 @@ func (app *App) promote(
 
 	if err := ui.Write(app.Stdout, ui.Status{Tone: ui.Good, Text: fmt.Sprintf(
 		"Promoted %s to %s: %s is at %s",
-		promotion.from, config.Environment, promotion.target, short(promotion.commit),
+		promotion.from, ui.Warn.Render(config.Environment),
+		promotion.target, short(promotion.commit),
 	)}); err != nil {
 		return err
 	}
@@ -188,27 +189,25 @@ func (app *App) promote(
 		return app.watchPromotion(ctx, promotion)
 	}
 
-	blocks := []ui.Block{ui.Text(
-		"The pipeline of " + promotion.target + " deploys it. Check that it succeeds.",
-	)}
-
 	// Where to look: the runs of the pipeline, without waiting for the new
 	// one to appear, and the environment itself.
-	links := &ui.Fields{}
+	links := &ui.Fields{Tree: true}
 
 	if promotion.pipelines != "" {
-		links.Add("Pipeline", promotion.pipelines)
+		links.Toned(ui.Link, "Pipeline", promotion.pipelines)
 	}
 
 	if address := promotion.link(); address != "" {
-		links.Add("Link", address)
+		links.Toned(ui.Link, "Link", address)
 	}
 
-	if !links.Empty() {
-		blocks = append(blocks, links)
+	if links.Empty() {
+		return ui.Write(app.Stdout, ui.Text(ui.Muted.Render(
+			"The pipeline of "+promotion.target+" deploys it. Check that it succeeds.",
+		)))
 	}
 
-	return ui.Write(app.Stdout, blocks...)
+	return ui.Write(app.Stdout, ui.Text(""), ui.Heading("Check the deployment"), links)
 }
 
 // newPromotion reads what to promote from the settings and the options.
@@ -596,7 +595,7 @@ func (app *App) showPromotion(ctx context.Context, promotion promotion) error {
 	)
 
 	if address := promotion.link(); address != "" {
-		fields.Add("Link", address)
+		fields.Toned(ui.Link, "Link", address)
 	}
 
 	fields.Add(
@@ -665,11 +664,11 @@ func (app *App) showPromotion(ctx context.Context, promotion promotion) error {
 	links := &ui.Fields{}
 
 	if promotion.compare != "" {
-		links.Add("Compare", promotion.compare)
+		links.Toned(ui.Link, "Compare", promotion.compare)
 	}
 
 	if promotion.run != nil && promotion.run.URL != "" {
-		links.Add("Pipeline run", promotion.run.URL)
+		links.Toned(ui.Link, "Pipeline run", promotion.run.URL)
 	}
 
 	if !links.Empty() {
@@ -1154,7 +1153,10 @@ func (app *App) watchPromotion(ctx context.Context, promotion promotion) error {
 			if !announced && run.URL != "" {
 				announced = true
 
-				if err := ui.Write(app.Stdout, ui.Text("Pipeline run: "+run.URL)); err != nil {
+				if err := ui.Write(
+					app.Stdout,
+					ui.Text("Pipeline run: "+ui.Link.Render(run.URL)),
+				); err != nil {
 					return err
 				}
 			}

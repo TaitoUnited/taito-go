@@ -1,0 +1,52 @@
+---
+name: "publish release"
+
+# Publishes the draft release of a pre-release tag, such as
+# v1.0.0-preview.1, when both workflows of the tag have passed: release.yaml,
+# which makes the draft with the archives, and tools-image.yaml, which pushes
+# the tools image. It runs after each of them and publishes on the second
+# run (release/publish-prerelease), so a release is never public without its
+# image. The draft of a version without a pre-release part stays a draft,
+# which a maintainer reviews and publishes by hand.
+#
+# A workflow_run workflow runs the file of the default branch, with the
+# scripts of the default branch: a tag cannot change what publishes it.
+
+on:
+  workflow_run:
+    workflows: ["release", "tools image"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+# One run of a tag at a time: the two workflows can end together.
+concurrency:
+  group: publish-release-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Only after a run that the push of a v* tag started and that passed.
+    if: >-
+      ${{ github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success'
+      && startsWith(github.event.workflow_run.head_branch, 'v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # reads the runs of the two workflows
+      contents: write # gh release edit publishes the draft
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: release/publish-prerelease "${TAG}" "${COMMIT}"

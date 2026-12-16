@@ -90,4 +90,61 @@ for tag in v1.0.0 v1.0.0-rc.1 v1.0.0-preview.0 1.0.0-preview.1 v1.0.0-preview.1-
   fi
 done
 
-echo "Package checksums, installation, upgrade, and rollback passed."
+
+# A pre-release is published only when both workflows of its tag passed.
+# gh is a script that answers from files and records the release it edits.
+mkdir "${fixture}/gh"
+cat > "${fixture}/gh/gh" << 'GH'
+#!/bin/bash
+case "$1 $2" in
+  "api repos/acme/shop/commits/"*) cat "${GH_STATE}/tagged" ;;
+  "api repos/acme/shop/actions/workflows/release.yaml/"*) cat "${GH_STATE}/release" ;;
+  "api repos/acme/shop/actions/workflows/tools-image.yaml/"*) cat "${GH_STATE}/image" ;;
+  "release view") cat "${GH_STATE}/draft" ;;
+  "release edit") echo "$*" >> "${GH_STATE}/edited" ;;
+  *) echo "unexpected: gh $*" >&2; exit 1 ;;
+esac
+GH
+chmod +x "${fixture}/gh/gh"
+commit=1111111111111111111111111111111111111111
+publish() {
+  GH_STATE="${fixture}/gh" GH_REPO=acme/shop GH_TOKEN=none PATH="${fixture}/gh:${PATH}" \
+    "${repo}/release/publish-prerelease" "$@" 2>&1
+}
+# The answers of gh: the commit of the tag, the result of each workflow and
+# the state of the release.
+answers() {
+  rm -f "${fixture}/gh/edited"
+  printf '%s\n' "$1" > "${fixture}/gh/tagged"
+  printf '%s\n' "$2" > "${fixture}/gh/release"
+  printf '%s\n' "$3" > "${fixture}/gh/image"
+  printf '%s\n' "$4" > "${fixture}/gh/draft"
+}
+
+answers "${commit}" "completed success" "completed success" "true true"
+publish v1.0.0-preview.3 "${commit}" | grep -q 'Published the pre-release' || failed "${LINENO}"
+grep -q 'release edit v1.0.0-preview.3 --draft=false' "${fixture}/gh/edited" || failed "${LINENO}"
+
+answers "${commit}" "completed success" "in_progress null" "true true"
+publish v1.0.0-preview.3 "${commit}" | grep -q 'tools-image.yaml has not passed' || failed "${LINENO}"
+[[ ! -e ${fixture}/gh/edited ]] || failed "${LINENO}"
+
+answers "${commit}" "completed failure" "completed success" "true true"
+publish v1.0.0-preview.3 "${commit}" | grep -q 'release.yaml has not passed' || failed "${LINENO}"
+[[ ! -e ${fixture}/gh/edited ]] || failed "${LINENO}"
+
+answers "${commit}" "completed success" "completed success" "false true"
+publish v1.0.0-preview.3 "${commit}" | grep -q 'published already' || failed "${LINENO}"
+[[ ! -e ${fixture}/gh/edited ]] || failed "${LINENO}"
+
+# A moved tag, a draft that is not a pre-release and a tag that may not be
+# released fail and publish nothing.
+answers 2222222222222222222222222222222222222222 "completed success" "completed success" "true true"
+if publish v1.0.0-preview.3 "${commit}" > /dev/null; then failed "${LINENO}"; fi
+answers "${commit}" "completed success" "completed success" "true false"
+if publish v1.0.0-preview.3 "${commit}" > /dev/null; then failed "${LINENO}"; fi
+answers "${commit}" "completed success" "completed success" "true true"
+if publish v1.0.0 "${commit}" > /dev/null; then failed "${LINENO}"; fi
+[[ ! -e ${fixture}/gh/edited ]] || failed "${LINENO}"
+
+echo "Package checksums, installation, upgrade, rollback and release publishing passed."

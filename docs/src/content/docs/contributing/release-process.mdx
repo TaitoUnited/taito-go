@@ -123,20 +123,25 @@ To roll back, activate the previous extracted directory again.
 
 ## Publish a release
 
-Two workflows run on a `v*` tag:
+Two workflows run on a `v*` tag, and a third after them:
 
 - **`release.yaml`** runs the checks of `ci.yaml`, reads the notes of the
   version from `CHANGELOG.md`, runs `./test/package`, builds the
   archives with `release/package` with the Go version of
   `release/go-version`, uploads them as a workflow artifact and attaches them
-  with their checksums to a **draft** GitHub release, which you review and
-  publish by hand. A tag with a pre-release part, such as
-  `v1.0.0-preview.1`, makes a pre-release.
+  with their checksums to a **draft** GitHub release. A tag with a
+  pre-release part, such as `v1.0.0-preview.1`, makes a pre-release.
 - **`tools-image.yaml`** builds the five variants of the tools image for
   `linux/amd64` and prints the versions of their tools. On a `v*` tag it also
   runs the checks of `ci.yaml` and then publishes the variants for
   `linux/amd64` and `linux/arm64`; see [Build and publish the image in
   CI](#build-and-publish-the-image-in-ci).
+- **`publish-release.yaml`** runs after each of the two and publishes the
+  draft of a pre-release when both have passed for the tag
+  (`release/publish-prerelease`), so that a release is never public without
+  its image. When either fails, the draft stays a draft. The draft of a
+  version without a pre-release part, such as `1.0.0`, is never published
+  automatically: you review and publish it by hand.
 - **`release/check-tag`** runs first in both workflows and fails a tag that
   may not be released. Until 1.0.0 is ready it allows only preview versions,
   such as `v1.0.0-preview.1`, so a tag such as `v1.0.0` pushed by mistake
@@ -217,9 +222,13 @@ the `amd64` build; its time limit is 3 hours.
 
 ### Check the results
 
+A pre-release is public by now, published when both workflows passed. The
+draft of another version waits for you: `gh release download` reads a draft
+with your sign-in.
+
 <Steps>
 
-1. Check the draft release, and download and try an archive of it:
+1. Check the release, and download and try an archive of it:
 
    ```sh
    gh release view v1.0.0-preview.1 --repo TaitoUnited/taito-go
@@ -258,8 +267,10 @@ the `amd64` build; its time limit is 3 hours.
 
 ### Publish the release
 
-When the draft is right, publish it. The archives keep their names, so links
-to them stay valid:
+A pre-release needs nothing here. Publish the draft of another version when
+it is right, or that of a pre-release whose workflow you ran again after
+`publish-release.yaml` gave up. The archives keep their names, so links to
+them stay valid:
 
 ```sh
 gh release edit v1.0.0-preview.1 --repo TaitoUnited/taito-go --draft=false
@@ -274,8 +285,9 @@ see [Make the image public](#make-the-image-public).
 
 A release that is wrong is replaced by the next one, such as
 `1.0.0-preview.2`: never move a published tag, because the action and users
-who downloaded it rely on it. Before you publish the draft, you can still
-remove it all and tag again:
+who downloaded it rely on it. While the release is a draft, which for a
+pre-release is until both workflows have passed, you can still remove it all
+and tag again:
 
 <Steps>
 

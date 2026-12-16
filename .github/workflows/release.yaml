@@ -5,7 +5,9 @@ name: "release"
 # Linux, amd64 and arm64, with their checksums.
 #
 # A v* tag runs the checks, builds the archives and attaches them to a draft
-# GitHub release, which a maintainer reviews and publishes by hand. The
+# GitHub release. publish-release.yaml publishes the draft of a pre-release
+# when the tools image workflow has passed too; a maintainer reviews and
+# publishes the draft of any other version by hand. The
 # notes of the release are the section of the version in CHANGELOG.md
 # (release/release-notes), followed by the notes that GitHub generates; a
 # tag without such a section fails before the archives are built. A tag with a

@@ -1,0 +1,68 @@
+#!/bin/bash
+# Publishes the draft release of a pre-release tag, once both workflows of
+# the tag have passed: release.yaml, which made the draft with the archives,
+# and tools-image.yaml, which pushed the tools image. Until then it changes
+# nothing and succeeds, so the workflow that runs it after each of the two
+# publishes on the second run. A version without a pre-release part, such as
+# 1.0.0, is never published here: a maintainer publishes its draft by hand.
+#
+#   release/publish-prerelease TAG COMMIT
+#
+# COMMIT is the commit that the workflows ran for. It needs gh with
+# GH_TOKEN and GH_REPO, as in a workflow.
+set -euo pipefail
+
+if [[ $# -ne 2 || ! $2 =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Usage: release/publish-prerelease TAG COMMIT" >&2
+  exit 2
+fi
+
+tag=$1
+commit=$2
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+
+# Only a tag that may be released, which also makes it safe in a filter.
+"${repo}/release/check-tag" "${tag}" > /dev/null
+
+if [[ ${tag} != *-* ]]; then
+  echo "${tag} is not a pre-release: publish its draft by hand."
+  exit 0
+fi
+
+# The tag must still name the commit that the workflows built.
+tagged=$(gh api "repos/${GH_REPO}/commits/${tag}" --jq .sha)
+
+if [[ ${tagged} != "${commit}" ]]; then
+  echo "${tag} is at ${tagged}, not at ${commit}, which the workflows built." >&2
+  exit 1
+fi
+
+for workflow in release.yaml tools-image.yaml; do
+  # The newest run that the push of the tag started for this commit.
+  result=$(gh api \
+    "repos/${GH_REPO}/actions/workflows/${workflow}/runs?event=push&head_sha=${commit}&per_page=100" \
+    --jq "[.workflow_runs[] | select(.head_branch == \"${tag}\")]
+      | sort_by(.run_number) | last | \"\(.status) \(.conclusion)\"")
+
+  if [[ ${result} != "completed success" ]]; then
+    echo "${workflow} has not passed for ${tag} (${result}): the release stays a draft."
+    exit 0
+  fi
+done
+
+state=$(gh release view "${tag}" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
+
+case "${state}" in
+  "true true") ;;
+  "false "*)
+    echo "The release of ${tag} is published already."
+    exit 0
+    ;;
+  *)
+    echo "The draft of ${tag} is not marked as a pre-release: publish it by hand." >&2
+    exit 1
+    ;;
+esac
+
+gh release edit "${tag}" --draft=false
+echo "Published the pre-release of ${tag}."

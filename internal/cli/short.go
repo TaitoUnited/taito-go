@@ -313,7 +313,7 @@ func (request *shortRequest) resolve(
 	}
 
 	return nil, request.usage(
-		"%q in %s is both an environment and %s of the project; use the long form of the one you mean:\n%s",
+		"%q in %s is both an environment and %s of the project; use the full command of the one you mean:\n%s",
 		address[0],
 		request.typed,
 		label,
@@ -1036,7 +1036,7 @@ func (app *App) unknownCommand(root *cobra.Command, args []string) error {
 	}
 
 	return UsageError{Command: rootName, Err: fmt.Errorf(
-		"unknown command %q%s\nA command is a command of %s --help, one of its short forms, or a task of the project",
+		"unknown command %q%s\nA command is a command of %s --help, one of its aliases, or a task of the project",
 		strings.Join(rest[:len(strings.Fields(typed[0]))], " "),
 		hint,
 		rootName,
@@ -1144,7 +1144,7 @@ func markShortForms(root *cobra.Command) {
 func shortHelp(root *cobra.Command) string {
 	var help strings.Builder
 
-	help.WriteString("Short forms, with the target and the environment in the command\n")
+	help.WriteString("Command aliases, with the target and the environment in the command\n")
 
 	entry := func(synopsis, runs string) {
 		fmt.Fprintf(&help, "  %s\n      %s\n", synopsis, runs)
@@ -1173,7 +1173,7 @@ func shortHelp(root *cobra.Command) string {
 	entry(shortform.TaskSynopsis, "task run TASK, for a task of the project")
 	help.WriteString(
 		"  A part of the address that names an environment of taito.yaml is the\n" +
-			"  environment; another part is the target. The words of a form may be\n" +
+			"  environment; another part is the target. The words of an alias may be\n" +
 			"  joined with a hyphen, as in db-deploy:dev.\n",
 	)
 
@@ -1426,7 +1426,7 @@ func shortFormWarnings(root *cobra.Command, file project.File) []string {
 		}
 
 		warnings = append(warnings, fmt.Sprintf(
-			"task %s has the name of the short form %s, which wins: %s %s runs %s %s; "+
+			"task %s has the name of the alias %s, which wins: %s %s runs %s %s; "+
 				"run the task with %s task run %s",
 			task, form.Name, rootName, task, rootName, form.Runs[0].Command, rootName, task,
 		))

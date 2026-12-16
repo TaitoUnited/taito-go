@@ -55,7 +55,7 @@ top to bottom.
 | Settings such as `taito_domain`, exported to every project file | `variables`, such as `domain`, and the `TAITO_*` values that Taito provides           |
 | Plugins of `taito_plugins`, each reading its own settings       | Sections: `compose`, `databases`, `secrets`, `kubernetes`, `images`, `deployments`    |
 | `package.json` scripts named `taito-NAME`, run as commands      | `tasks`, which run the same scripts                                                   |
-| Commands such as `taito db connect:dev`                         | The same short forms, `taito-go db connect:dev`, and long commands with `--env`       |
+| Commands such as `taito db connect:dev`                         | The same aliases, `taito-go db connect:dev`, and full commands with `--env`           |
 | CI/CD jobs in the `taito-cli` images                            | The Taito Go action on the runner, or the `taito-tools` image                         |
 | Tools run in the container of Taito Go, with its own kubeconfig | Tools run on your computer or in the tools image, with your own sign-ins              |
 
@@ -197,7 +197,7 @@ Valid configuration: /home/me/orders/taito.yaml
   make sure that the value is not a real password. A variable such as
   `db_database_app_secret` holds the name of a secret, not its value, so its
   warning needs nothing.
-- `task db-deploy has the name of the short form db deploy, which wins` is
+- `task db-deploy has the name of the alias db deploy, which wins` is
   what you want when `databases.NAME.migrate` names that task:
   `taito-go db deploy` runs it.
 - The `taito-config.sh` warning stays until
@@ -404,7 +404,7 @@ Project files read settings by name: `${taito_domain}` in a Compose file,
 
 The migration rewrites `taito COMMAND` to `taito-go COMMAND` in shell
 scripts, `package.json` and GitHub workflows when the command works the same
-way. Short forms stay as they are:
+way. Aliases stay as they are:
 
 ```diff
 -    "info:local": "taito db connect:local",
@@ -938,7 +938,7 @@ lists the Markdown files that show `taito` commands: the README, files under
 Documentation is prose, which the migration does not rewrite.
 
 Replace `taito` with `taito-go`. Most commands stay as they are, because the
-short forms have the names of the Bash version: `taito-go start`,
+aliases have the names of the Bash version: `taito-go start`,
 `taito-go logs:server:dev`, `taito-go db connect:dev`. Check the others
 against the [command mapping](#command-mapping). The item goes when no
 listed line shows a command of the Bash version; mark it done if a line
@@ -1122,7 +1122,7 @@ taito-go test:server:dev --plan
 ```
 
 Run the ones that your `package.json`, CI workflow and README use. A plan
-that fails names what is missing in `taito.yaml`. A plan of a short form
+that fails names what is missing in `taito.yaml`. A plan of an alias
 first prints the long command that it stands for:
 
 ```text
@@ -1494,8 +1494,8 @@ See [`taito-go config migrate`](/reference/cli/config/#taito-go-config-migrate).
 
 The commands of the Bash version put the target and the environment in an
 address, such as `db connect:server:dev`. The Go version keeps these as
-[short forms](/start/command-line-basics/#short-forms), so most commands
-change only their first word. Each short form stands for a long command,
+[aliases](/start/command-line-basics/#command-aliases), so most commands
+change only their first word. Each alias stands for a full command,
 which takes the environment as `--env`. A command without an environment
 runs in `local`.
 
@@ -1503,7 +1503,7 @@ runs in `local`.
 
 ### Containers
 
-| Bash version                              | Go version, short form                       | Long command                                                          |
+| Bash version                              | Go version, alias                            | Full command                                                          |
 | ----------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
 | `taito start`                             | `taito-go start`                             | `taito-go compose start`                                              |
 | `taito start -b`                          | `taito-go start --detach` (`-b` still works) | `taito-go compose start --detach`                                     |
@@ -1528,7 +1528,7 @@ runs in `local`.
 Without a target, a database command uses the only database of the project,
 or the one named `database`.
 
-| Bash version                           | Go version, short form                                 | Long command                                                         |
+| Bash version                           | Go version, alias                                      | Full command                                                         |
 | -------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
 | `taito db connect[:TARGET][:ENV]`      | `taito-go db connect[:TARGET][:ENV]`                   | `taito-go database connect --env ENV TARGET`                         |
 | `taito db proxy[:TARGET][:ENV] [PORT]` | `taito-go db proxy[:TARGET][:ENV] [PORT]`              | `taito-go database proxy --env ENV TARGET [PORT]`                    |
@@ -1553,7 +1553,7 @@ A command written with dashes, as CI workflows write it, works too:
 
 ### Environments and deployment
 
-| Bash version                                                    | Go version, short form                                              | Long command                                                 |
+| Bash version                                                    | Go version, alias                                                   | Full command                                                 |
 | --------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `taito env apply:ENV`                                           | `taito-go env apply:ENV`                                            | `taito-go environment apply --env ENV`                       |
 | `taito env destroy:ENV`                                         | `taito-go env destroy:ENV`                                          | `taito-go environment destroy --env ENV`                     |
@@ -1575,7 +1575,7 @@ project has several: `taito-go deploy:release:prod TAG`.
 
 ### Secrets, links and configuration
 
-| Bash version                         | Go version, short form                             | Long command                                                              |
+| Bash version                         | Go version, alias                                  | Full command                                                              |
 | ------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------- |
 | `taito secret show:ENV NAME`         | `taito-go secret show:ENV NAME`                    | `taito-go secret read --env ENV NAME`                                     |
 | `taito secret update:ENV NAME`       | `taito-go secret update:ENV NAME`                  | `taito-go secret write --env ENV NAME` (value from stdin)                 |

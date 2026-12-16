@@ -393,6 +393,7 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 		// The description is the lede of the page, under its title, so
 		// the text starts with the introduction.
 		p.frontMatter(entry.title, entry.description, order+10)
+		p.WriteString(aliasImport)
 		p.markdown(entry.intro)
 
 		var (
@@ -442,22 +443,29 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 		}
 
 		p.related(entry.related)
-		pages[entry.file+".mdx"] = p.String()
+		// A page without a box does not import it.
+		body := p.String()
+
+		if !strings.Contains(body, "<CommandAlias") {
+			body = strings.Replace(body, aliasImport, "", 1)
+		}
+
+		pages[entry.file+".mdx"] = body
 
 		index.heading(fmt.Sprintf("[%s](%sreference/cli/%s/)", entry.title, SiteBase, entry.file))
 		index.paragraph(entry.description)
 		index.table([]string{"Command", "Description", "Supports"}, rows)
 	}
 
-	index.heading(fmt.Sprintf("[Short forms](%sreference/cli/%s/)", SiteBase, shortFormsPage))
+	index.heading(fmt.Sprintf("[Command aliases](%sreference/cli/%s/)", SiteBase, shortFormsPage))
 	index.markdown(
-		"Most commands have a short form with the target and the environment in the command, such as `" + rootName +
+		"Most commands have an alias with the target and the environment in the command, such as `" + rootName +
 			" restart:server:dev` or `" + rootName + " db connect:dev`. " +
-			"See [Short forms](" + SiteBase + "reference/cli/" + shortFormsPage + "/) for every form and the command that it runs.",
+			"See [Command aliases](" + SiteBase + "reference/cli/" + shortFormsPage + "/) for every alias and the command that it runs.",
 	)
 	index.heading("Unknown commands")
 	index.markdown(
-		"A command that is neither a command of these pages, a short form nor a command of a plugin fails with exit status 2 " +
+		"A command that is neither a command of these pages, an alias nor a command of a plugin fails with exit status 2 " +
 			"and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI (Bash), " +
 			"every command that needs the configuration stops and names `" + rootName + " config migrate`: " +
 			"see [Migrate from the Bash version](" + SiteBase + "legacy/migrate/).",
@@ -490,25 +498,26 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 	p.heading(commandPath(cmd))
 	p.paragraph(cmd.Short + ".")
 
-	// The short form is in a box right under the heading, where a reader
-	// who knows the command of Taito CLI (Bash) looks for it. The styles
-	// are those of .short-form in docs/src/styles/custom.css, and the
-	// Markdown version of the page drops the wrapper.
+	// A command with aliases shows them in a box under its heading, with
+	// the command and the options that an alias stands for above them.
+	// The box is the component docs/src/components/CommandAlias.astro; the
+	// Markdown version of the page writes it as a code block and a line.
 	if short := cmd.Annotations[AnnotationShort]; short != "" {
-		forms := strings.Split(short, "\n")
+		full, plain := fullCommand(cmd)
+		p.markdown(fmt.Sprintf(
+			"<CommandAlias command={%s} aliases={%s} />",
+			jsValue(full),
+			jsValue(strings.Split(short, "\n")),
+		))
 
-		for index, form := range forms {
-			forms[index] = "`" + form + "`"
+		// The box shows the command as the alias runs it. Where that has
+		// an option that the command does not need, the usage follows.
+		if !plain {
+			p.code("sh", synopsis(cmd))
 		}
-
-		p.markdown(
-			"<div class=\"short-form\">\n\n**Short form** " + strings.Join(forms, " or ") +
-				" · [About short forms](" + SiteBase + "reference/cli/" + shortFormsPage +
-				"/)\n\n</div>",
-		)
+	} else {
+		p.code("sh", synopsis(cmd))
 	}
-
-	p.code("sh", synopsis(cmd))
 
 	for _, paragraph := range paragraphs(cmd.Long) {
 		p.markdown(helpText(paragraph, argumentNames(cmd)))

@@ -19,7 +19,7 @@ tools container.
 ```text
 taito-go ARGS
  ├─ --version, -h, --help, help   → version or root help
- ├─ a short form (restart:server:dev) → rewritten to its command (internal/cli/short.go)
+ ├─ an alias (restart:server:dev) → rewritten to its command (internal/cli/short.go)
  ├─ a command of the cobra tree   → internal/cli → internal/ops → provider packages
  ├─ a command of a plugin         → internal/plugins
  └─ anything else                 → an error that names the closest command
@@ -47,11 +47,11 @@ A command runs in four stages:
    `environment` and `steps`) and stops. Otherwise a `process.Runner` runs the
    commands.
 
-A [short form](/reference/cli/short-forms/), such as `restart:server:dev`, is
+An [alias](/reference/cli/command-aliases/), such as `restart:server:dev`, is
 rewritten to the arguments of its command before the first stage, in
-`internal/cli/short.go`. The table of the short forms is in
+`internal/cli/short.go`. The table of the aliases is in
 `internal/shortform`: the root help, the help of each command, the reference
-page and shell completion are made from it. To add a short form, add a row to
+page and shell completion are made from it. To add an alias, add a row to
 the table and run `make docs`. `TestShortFormsMapToCommands` fails when a row
 names a command or an option that does not exist; a row for a command that is
 still being built is marked `Pending`, and takes effect when the command
@@ -122,7 +122,7 @@ signal, so `taito-go` starts no more commands and runs its deferred cleanup.
 | `internal/process`                                                            | Describes and runs external programs: runners, signals, background commands, tracing. `processtest` records calls in tests.                  |
 | `internal/ui`                                                                 | Formats what Taito itself prints: headings, notes, fields, tables, lists and trees, styled with Lip Gloss in a terminal and plain elsewhere. |
 | `internal/extension`, `internal/extension/remote`, `internal/plugins`         | Plugin manifests and settings, `extension migrate`, fetching remote plugins into the cache, and running the items of plugins.                |
-| `internal/shortform`                                                          | The table of the short forms and their parser.                                                                                               |
+| `internal/shortform`                                                          | The table of the aliases and their parser.                                                                                                   |
 | `internal/migration`                                                          | The comparison of a migrated project with `taito-config.sh` (`config migrate --check`).                                                      |
 | `internal/extprotocol`                                                        | The wire format of the step and secret store protocols, shared by `taito-go` and the SDK.                                                    |
 | `pkg/ext`                                                                     | The public extension SDK; see [Extension SDK](/extend/sdk/).                                                                                 |
@@ -145,7 +145,7 @@ signal, so `taito-go` starts no more commands and runs its deferred cleanup.
 - **A new `taito.yaml` setting:** add the field to the types in
   `internal/project` with a doc comment; the comment becomes the field
   description on the generated configuration page.
-- **A new short form:** add a row to the table in `internal/shortform`.
+- **A new alias:** add a row to the table in `internal/shortform`.
 - **A setting of the Bash version that `config migrate` should convert:** add it
   to the `internal/project/migrate*.go` files, with a case in the fixture
   projects under `internal/project/testdata/bash-project` and

@@ -1,0 +1,196 @@
+---
+// A command of the CLI reference with its aliases, as a small terminal:
+// the command with the options that an alias stands for, and under it the
+// aliases. internal/docgen writes the tag into the generated pages, and
+// src/pages/[...slug].md.ts writes it as Markdown.
+interface Props {
+  command: string;
+  aliases: string[];
+}
+
+const { command, aliases } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const escape = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const TOKEN = /(--[a-z][\w-]*)|([A-Z][A-Z0-9_]*)|([a-z][a-z0-9-]*)|(\s+|.)/g;
+
+/** Colours the program, the command words, the options and the names. */
+function toHtml(line: string): string {
+  let words = 0;
+  return line.replace(TOKEN, (token, option, name, word) => {
+    if (option) return `<span class="ca-option">${escape(token)}</span>`;
+    if (name) return `<span class="ca-name">${escape(token)}</span>`;
+    if (word) {
+      words += 1;
+      return `<span class="${words === 1 ? 'ca-program' : 'ca-word'}">${escape(token)}</span>`;
+    }
+    return escape(token);
+  });
+}
+---
+
+<div class="command-alias not-content">
+  <div class="ca-bar">
+    <span class="ca-dots" aria-hidden="true"></span>
+    <a href={`${base}/reference/cli/command-aliases/`}>About command aliases</a>
+  </div>
+  <dl>
+    <div class="ca-row">
+      <dt>Command</dt>
+      <dd>
+        <code set:html={toHtml(command)} />
+      </dd>
+    </div>
+    <div class="ca-row ca-alias">
+      <dt>{aliases.length > 1 ? 'Aliases' : 'Alias'}</dt>
+      <dd>
+        {aliases.map((alias) => (
+          <code set:html={toHtml(alias)} />
+        ))}
+      </dd>
+    </div>
+  </dl>
+</div>
+
+<style is:global>
+  .command-alias {
+    --ca-bg: #1e2a24;
+    --ca-bar: #121915;
+    --ca-line: #2f3e36;
+    --ca-fg: #d6deeb;
+    --ca-label: #84958b;
+    --ca-accent: #a5ecc4;
+    --ca-program: #82aaff;
+    --ca-word: #ecc48d;
+    --ca-option: #c792ea;
+    --ca-name: #a5ecc4;
+    margin-block: 1rem;
+    border: 1px solid var(--ca-line);
+    background: var(--ca-bg);
+    color: var(--ca-fg);
+  }
+
+  :root[data-theme='light'] .command-alias {
+    --ca-bg: #f4f8f5;
+    --ca-bar: #e8f0eb;
+    --ca-line: #bcc8c1;
+    --ca-fg: #403f53;
+    --ca-label: #5d6b63;
+    --ca-accent: #007a39;
+    --ca-program: #3b61b0;
+    --ca-word: #8a5a00;
+    --ca-option: #7c4dab;
+    --ca-name: #007a39;
+  }
+
+  .command-alias .ca-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 34px;
+    padding: 0 0.9rem;
+    border-bottom: 1px solid var(--ca-line);
+    background: var(--ca-bar);
+  }
+
+  /* The three dots of a terminal window, as the code blocks have them. */
+  .command-alias .ca-dots {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    margin-inline-end: 2rem;
+    background: color-mix(in srgb, var(--ca-line) 75%, transparent);
+    box-shadow:
+      1rem 0 0 color-mix(in srgb, var(--ca-line) 75%, transparent),
+      2rem 0 0 color-mix(in srgb, var(--ca-line) 75%, transparent);
+  }
+
+  .command-alias .ca-bar a {
+    font-size: var(--sl-text-xs);
+    color: var(--ca-accent);
+  }
+
+  .command-alias dl {
+    margin: 0;
+  }
+
+  .command-alias .ca-row {
+    display: flex;
+    align-items: baseline;
+  }
+
+  .command-alias .ca-row + .ca-row {
+    border-top: 1px solid var(--ca-line);
+  }
+
+  .command-alias dt {
+    flex: none;
+    width: 6rem;
+    padding: 0.75rem 0 0.75rem 0.9rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ca-label);
+  }
+
+  .command-alias .ca-alias dt {
+    color: var(--ca-accent);
+  }
+
+  .command-alias dd {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0.65rem 0.9rem;
+    overflow-x: auto;
+  }
+
+  .command-alias code {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: var(--sl-text-code);
+    white-space: nowrap;
+  }
+
+  .command-alias code + code {
+    margin-top: 0.3rem;
+  }
+
+  .command-alias .ca-program {
+    color: var(--ca-program);
+  }
+
+  .command-alias .ca-word {
+    color: var(--ca-word);
+  }
+
+  .command-alias .ca-option {
+    color: var(--ca-option);
+  }
+
+  .command-alias .ca-name {
+    color: var(--ca-name);
+  }
+
+  @media (max-width: 30rem) {
+    .command-alias .ca-row {
+      display: block;
+    }
+
+    .command-alias dt {
+      width: auto;
+      padding-bottom: 0;
+    }
+
+    .command-alias dd {
+      padding-top: 0.25rem;
+    }
+  }
+</style>

@@ -1,6 +1,7 @@
 package docgen
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,12 +11,86 @@ import (
 	"github.com/TaitoUnited/taito-go/internal/shortform"
 )
 
-// AnnotationShort holds the short forms of a command, one per line.
+// AnnotationShort holds the aliases (short forms) of a command, one per
+// line.
 const AnnotationShort = "taito/short"
 
-// shortFormsPage is the file name of the reference page of the short
-// forms, without its extension.
-const shortFormsPage = "short-forms"
+// shortFormsPage is the file name of the reference page of the command
+// aliases, without its extension.
+const shortFormsPage = "command-aliases"
+
+// aliasImport imports the box of a command and its aliases into a page.
+const aliasImport = "import CommandAlias from '@components/CommandAlias.astro';\n\n"
+
+// jsValue writes value as a JavaScript expression for an MDX attribute.
+func jsValue(value any) string {
+	var text strings.Builder
+
+	encoder := json.NewEncoder(&text)
+	encoder.SetEscapeHTML(false)
+
+	if err := encoder.Encode(value); err != nil {
+		panic(err)
+	}
+
+	return strings.TrimSpace(text.String())
+}
+
+// fullCommand is the usage of cmd with the options that its aliases stand
+// for: --env for the environment of the address, and the options of the
+// first alias. plain tells that it has no option that the command works
+// without, so that it is the usage of the command too.
+func fullCommand(cmd *cobra.Command) (text string, plain bool) {
+	command := strings.TrimPrefix(commandPath(cmd), rootName+" ")
+	words := []string{rootName, command}
+	plain = true
+
+	environment := "[--env ENV]"
+
+	var options []string
+
+	if forms := shortform.Of(command); len(forms) > 0 {
+		form := forms[0]
+		run := form.Runs[slices.IndexFunc(form.Runs, func(run shortform.Run) bool {
+			return run.Command == command
+		})]
+
+		words = append(words, run.Options...)
+		plain = len(run.Options) == 0
+
+		if form.NeedsEnvironment {
+			environment = "--env ENV"
+		}
+
+		arguments := strings.Fields(form.Arguments)
+
+		for index, option := range run.ArgumentOptions {
+			if index >= len(arguments) {
+				break
+			}
+
+			name := strings.Trim(arguments[index], "[]")
+
+			if name == arguments[index] {
+				options = append(options, option+" "+name)
+			} else {
+				options = append(options, "["+option+" "+name+"]")
+			}
+		}
+	}
+
+	if cmd.Annotations[AnnotationRemote] != "" {
+		environment = "--env ENV"
+	}
+
+	words = append(append(words, environment), options...)
+
+	if _, arguments, ok := strings.Cut(cmd.Use, " "); ok {
+		words = append(words, arguments)
+	}
+
+	return strings.Join(words, " "), plain
+}
 
 // documented returns the documented command with the words, or nil.
 func documented(root *cobra.Command, words string) *cobra.Command {
@@ -70,12 +145,13 @@ func shortForms(root *cobra.Command) string {
 	var p page
 
 	p.frontMatter(
-		"Short forms",
-		"Every short form of a "+rootName+" command, such as restart:server:dev, with the command that it stands for.",
+		"Command aliases",
+		"Every alias of a "+rootName+" command, such as restart:server:dev, with the command that it stands for.",
 		2,
 	)
 	p.paragraph(
-		"A short form has the target and the environment in the command: `" + rootName + " restart:server:dev` " +
+		"A command alias is a short way to write a command, with the target and the environment in it: `" +
+			rootName + " restart:server:dev` " +
 			"instead of `" + rootName + " kubernetes restart --env dev server`. It is shorthand and nothing more. " +
 			"Taito expands it to the command in the right column and runs that command, so both behave the same, " +
 			"take the same options and print the same errors.",
@@ -84,13 +160,13 @@ func shortForms(root *cobra.Command) string {
 	p.heading("The address")
 
 	for _, item := range []string{
-		"**`WORDS`** are the words of a short form of the tables below, of any command of this reference, or the name of a task of the project.",
+		"**`WORDS`** are the words of an alias of the tables below, of any command of this reference, or the name of a task of the project.",
 		"**`ENV`** is a part of the address that names an environment: one that `taito.yaml` defines, one that a pattern such as `pr-*` matches, or `local`.",
 		"**`TARGET`** is any other part: a name under `compose.targets`, `kubernetes.targets`, `cloudRun.targets`, `databases` and so on, as the command takes it.",
 		"Both parts are optional. Write the target first: `restart:server:dev`. The other order works too, since the names tell which is which.",
 		"Without a target, a command that takes an optional one acts on all of them, as `" + rootName + " restart:prod` restarts every Cloud Run service.",
-		"Without an environment the command runs in `local`. A short form whose command needs `--env` needs the environment too.",
-		"The words of a short form may be joined with a hyphen: `db-deploy:dev` is `db deploy:dev`. Scripts use it to keep a command in one word.",
+		"Without an environment the command runs in `local`. An alias whose command needs `--env` needs the environment too.",
+		"The words of an alias may be joined with a hyphen: `db-deploy:dev` is `db deploy:dev`. Scripts use it to keep a command in one word.",
 		"Only the command words are read. Everything after them is passed to the command as it is, so arguments keep their colons: " +
 			"`" + rootName + " forward:server:dev 9000:8080`, `" + rootName + " exec:server:dev curl http://localhost:8080`.",
 	} {
@@ -99,13 +175,13 @@ func shortForms(root *cobra.Command) string {
 
 	p.WriteString("\n")
 	p.markdown(
-		"An address part that names both an environment and a target is refused with exit status 2, and the message shows the long form of " +
+		"An address part that names both an environment and a target is refused with exit status 2, and the message shows the full command of " +
 			"both readings. [`" + rootName + " config validate`](" + SiteBase + "reference/cli/config/#" + rootName + "-config-validate) " +
 			"refuses a Compose, Kubernetes or Cloud Run target and a database that is named like an environment, so that this does not happen.",
 	)
 	p.markdown(
 		"`--env` and an environment in the address together are refused too: select the environment once. " +
-			"With `--plan` or `--verbose`, Taito prints the command that a short form stands for before it runs.",
+			"With `--plan` or `--verbose`, Taito prints the command that an alias stands for before it runs.",
 	)
 
 	var pending [][]string
@@ -141,12 +217,12 @@ func shortForms(root *cobra.Command) string {
 		}
 
 		p.heading(group)
-		p.table([]string{"Short form", "Runs", "Where", "Command"}, rows)
+		p.table([]string{"Alias", "Runs", "Where", "Command"}, rows)
 
 		switch group {
 		case "Containers":
 			p.markdown(
-				"**Where** tells which command a form runs. Without an environment, and in an environment with `compose.host`, " +
+				"**Where** tells which command an alias runs. Without an environment, and in an environment with `compose.host`, " +
 					"it is the Docker Compose command. In another environment it is the command of the platform that has the target: " +
 					"`kubernetes` first, then `cloudRun`.",
 			)
@@ -161,7 +237,7 @@ func shortForms(root *cobra.Command) string {
 			)
 		case "Secrets":
 			p.markdown(
-				"The secret forms take the name of a secret as their argument.",
+				"The secret aliases take the name of a secret as their argument.",
 			)
 		case "Links and configuration":
 			p.markdown(
@@ -171,7 +247,7 @@ func shortForms(root *cobra.Command) string {
 	}
 
 	p.heading("Commands and tasks")
-	p.table([]string{"Short form", "Runs"}, [][]string{
+	p.table([]string{"Alias", "Runs"}, [][]string{
 		{
 			codeCell(rootName + " " + shortform.CommandSynopsis),
 			cell(
@@ -188,14 +264,14 @@ func shortForms(root *cobra.Command) string {
 		},
 	})
 	p.markdown(
-		"A command wins over a short form of the same name, and a short form over a task: run a task that a short form hides with " +
+		"A command wins over an alias of the same name, and an alias over a task: run a task that an alias hides with " +
 			"[`" + rootName + " task run`](" + SiteBase + "reference/cli/task/#" + rootName + "-task-run).",
 	)
 
 	if len(pending) > 0 {
 		p.heading("Not available yet")
-		p.paragraph("These forms have no command yet.")
-		p.table([]string{"Short form", "Where"}, pending)
+		p.paragraph("These aliases have no command yet.")
+		p.table([]string{"Alias", "Where"}, pending)
 	}
 
 	p.heading("Commands of Taito CLI (Bash) that are gone")
@@ -223,10 +299,10 @@ func shortForms(root *cobra.Command) string {
 	p.table([]string{"Command", "Instead"}, retired)
 	p.heading("In scripts")
 	p.markdown(
-		"Use the long form in scripts, CI/CD workflows and documentation, and the short form at the prompt. " +
-			"The long form does not depend on the names of the project: `" + rootName + " kubernetes restart --env dev server` " +
+		"Use the full command in scripts, CI/CD workflows and documentation, and the alias at the prompt. " +
+			"The full command does not depend on the names of the project: `" + rootName + " kubernetes restart --env dev server` " +
 			"means the same after someone adds an environment or a target, and fails with a clear message when the target is gone, " +
-			"while the meaning of `restart:server:dev` comes from what `taito.yaml` defines when it runs. The long form is also " +
+			"while the meaning of `restart:server:dev` comes from what `taito.yaml` defines when it runs. The full command is also " +
 			"what `--plan`, `--verbose` and error messages show, so a log reads the same as the script.",
 	)
 	p.related([]link{

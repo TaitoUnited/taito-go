@@ -1,6 +1,6 @@
 ---
 title: Command-line basics
-description: Learn the shape of Taito commands, their targets, environments, short forms, global options and output.
+description: Learn the shape of Taito commands, their targets, environments, aliases, global options and output.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -91,9 +91,9 @@ defined environments: dev, prod; add a new one, or a pattern such as pr-*, under
 
 See [Environments and overrides](/concepts/environments/).
 
-## Short forms
+## Command aliases
 
-Most commands have a short form, with the target and the environment in the
+Most commands have an alias, with the target and the environment in the
 command itself, separated by colons:
 
 ```text
@@ -112,10 +112,10 @@ taito-go open app:dev           # taito-go open --env dev app
 taito-go test:web               # taito-go task run test-web
 ```
 
-A short form is shorthand and nothing more. Taito expands it to the command
+An alias is shorthand and nothing more. Taito expands it to the command
 on the right and runs that, so both take the same options and arguments, print
 the same errors and have the same help. `--plan` and `--verbose` print the
-command that a short form stands for:
+command that an alias stands for:
 
 ```bash
 taito-go --plan db connect:dev
@@ -129,7 +129,7 @@ The address follows these rules:
 
 - **The environment** is the part that names an environment of `taito.yaml`,
   one that a pattern such as `pr-*` matches, or `local`. Without one the
-  command runs in `local`. A short form whose command needs `--env`, such as
+  command runs in `local`. An alias whose command needs `--env`, such as
   `taito-go env apply`, needs the environment too.
 - **The target** is the other part. Without one, a command with an optional
   target acts on all of them: `taito-go restart:prod` restarts every Cloud Run
@@ -142,14 +142,14 @@ The address follows these rules:
   `taito-go db connect:dev`. With several, name it:
   `taito-go db connect:reports:dev`. The same goes for the workflow of
   `taito-go deploy:dev`.
-- **A task** of the project runs by its name when no command or short form has
+- **A task** of the project runs by its name when no command or alias has
   that name: `taito-go test`, `taito-go lint`, `taito-go seed:dev`. With a
   target, Taito runs the task `TASK-TARGET` when the project has one, and
   otherwise the task `TASK` with the target as its first argument. See
   [Tasks](/extend/tasks/).
 - **Every command** takes the address after its last word:
   `taito-go database connect:app:dev`, `taito-go config explain:dev`.
-- **A hyphen** may join the words of a short form: `taito-go db-deploy:dev` is
+- **A hyphen** may join the words of an alias: `taito-go db-deploy:dev` is
   `taito-go db deploy:dev`.
 - **Arguments** after the command words are passed on as they are, with their
   colons: `taito-go forward:web:dev 9000:8080`,
@@ -159,7 +159,7 @@ Taito never guesses. A part that names both an environment and a target is
 refused, and the message shows both commands:
 
 ```text
-taito-go: "dev" in db connect:dev is both an environment and a database of the project; use the long form of the one you mean:
+taito-go: "dev" in db connect:dev is both an environment and a database of the project; use the full command of the one you mean:
   taito-go database connect --env dev dev
   taito-go database connect dev
 ```
@@ -170,14 +170,14 @@ get there. `--env` together with an environment in the address is refused
 too.
 
 <Aside type="tip">
-  Use short forms at the prompt, and the long form in scripts, CI/CD workflows
-  and documentation. The long form means the same whatever `taito.yaml` defines,
-  while `restart:web:dev` depends on `dev` being an environment and `web` a
-  target when it runs. The long form is also what plans, traces and error
-  messages show.
+  Use aliases at the prompt, and the full command in scripts, CI/CD workflows
+  and documentation. The full command means the same whatever `taito.yaml`
+  defines, while `restart:web:dev` depends on `dev` being an environment and
+  `web` a target when it runs. The full command is also what plans, traces and
+  error messages show.
 </Aside>
 
-See [Short forms](/reference/cli/short-forms/) for every short form and the
+See [Command aliases](/reference/cli/command-aliases/) for every alias and the
 command that it runs.
 
 ## Global options
@@ -344,15 +344,15 @@ taito-go database connect --help   # the arguments, options and examples of one 
 ```
 
 A command that Taito does not know fails with exit status 2 and names the
-closest command, short form or task:
+closest command, alias or task:
 
 ```text
 taito-go: unknown command "db conect:dev"; did you mean "db connect"?
-A command is a command of taito-go --help, one of its short forms, or a task of the project
+A command is a command of taito-go --help, one of its aliases, or a task of the project
 Run 'taito-go --help' for usage.
 ```
 
-Shell completion suggests the commands, the short forms, and the targets,
+Shell completion suggests the commands, the aliases, and the targets,
 environments, databases, secrets, links and tasks of the current project. For
 a pattern such as `pr-*` it offers the prefix `pr-`, for you to finish. It
 reads `taito.yaml` only, and runs no tools. Set it up as
@@ -386,7 +386,7 @@ See [Containers and tools](/concepts/containers-and-tools/).
 - [Environments and overrides](/concepts/environments/): how `--env` changes
   the settings of a command.
 - [Core commands](/start/core-commands/): the commands you use most.
-- [Short forms](/reference/cli/short-forms/): every short form and its
+- [Command aliases](/reference/cli/command-aliases/): every alias and its
   command.
 - [Global options](/reference/cli/global-options/) and
   [Exit codes and errors](/reference/exit-codes/): the reference.

@@ -461,7 +461,7 @@ func TestConfigValidateRefusesAmbiguousTargets(t *testing.T) {
 	if out = invoke(t, tasks, "config", "validate"); out.err != nil ||
 		!strings.Contains(
 			out.stderr,
-			"task logs has the name of the short form logs, which wins",
+			"task logs has the name of the alias logs, which wins",
 		) ||
 		!strings.Contains(
 			out.stderr,
@@ -582,7 +582,7 @@ func TestShortFormsInHelp(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"Short forms, with the target and the environment in the command",
+		"Command aliases, with the target and the environment in the command",
 		"db connect[:DATABASE][:ENV] [-- CLIENT OPTION ...]\n      database connect",
 		"restart[:TARGET][:ENV] [INDEX]\n      compose restart, kubernetes restart, cloud-run restart",
 		"secret rotate[:ENV] SECRET\n      secret generate --replace",
@@ -608,7 +608,7 @@ func TestShortFormsInHelp(t *testing.T) {
 
 	if !strings.Contains(
 		out.stdout,
-		"Short form\n  taito-go db deploy[:DATABASE][:ENV] [SQITCH OPTION ...]\n",
+		"Alias\n  taito-go db deploy[:DATABASE][:ENV] [SQITCH OPTION ...]\n",
 	) {
 		t.Errorf("database migrate deploy --help: %s", out.stdout)
 	}
@@ -617,12 +617,12 @@ func TestShortFormsInHelp(t *testing.T) {
 
 	if !strings.Contains(
 		out.stdout,
-		"Short form\n  taito-go restart[:TARGET][:ENV] [INDEX]\n  taito-go kill[:TARGET][:ENV] [INDEX]\n",
+		"Alias\n  taito-go restart[:TARGET][:ENV] [INDEX]\n  taito-go kill[:TARGET][:ENV] [INDEX]\n",
 	) {
 		t.Errorf("kubernetes restart --help: %s", out.stdout)
 	}
 
-	if out = invoke(t, "", "doctor", "--help"); strings.Contains(out.stdout, "Short form") {
+	if out = invoke(t, "", "doctor", "--help"); strings.Contains(out.stdout, "Alias\n") {
 		t.Errorf("doctor --help: %s", out.stdout)
 	}
 }
@@ -673,7 +673,7 @@ func TestUnknownCommandsNameTheNearestCommand(t *testing.T) {
 		{"restrat:server:dev", `unknown command "restrat:server:dev"; did you mean "restart"?`},
 		{"sed", `unknown command "sed"; did you mean "seed"?`},
 		{"zone:a:b", `unknown command "zone:a:b"`},
-		{"xyzzy --flag", `unknown command "xyzzy"` + "\nA command is a command of taito-go --help, one of its short forms, or a task"},
+		{"xyzzy --flag", `unknown command "xyzzy"` + "\nA command is a command of taito-go --help, one of its aliases, or a task"},
 		{"db details", `unknown command "db details"`},
 		{"secret list", `unknown secret action "list"`},
 		{"config show", `unknown config action "show"`},

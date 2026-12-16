@@ -344,7 +344,7 @@ Actions
 Examples
 {{.Example}}{{end}}{{with index .Annotations "taito/short"}}
 
-Short form
+Alias
 {{indent .}}{{end}}{{if .HasAvailableLocalFlags}}
 
 Options

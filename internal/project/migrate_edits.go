@@ -308,7 +308,7 @@ func (m *migrator) bashCommand(
 	case m.tasks[name] && short && m.shadowed(name):
 		return nil, "", "in the Bash version the package.json script " + m.taskScripts[name] +
 			" replaced this command; in the Go version '" + cliname.Command + " " + name +
-			"' is the short form of '" + cliname.Command + " " + form.Runs[0].Command +
+			"' is an alias of '" + cliname.Command + " " + form.Runs[0].Command +
 			"', so the task runs as '" + cliname.Command + " task run " + name + "'", true
 	case m.tasks[name]:
 		return words, name, "", true

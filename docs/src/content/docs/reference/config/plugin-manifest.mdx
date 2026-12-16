@@ -21,7 +21,7 @@ Executables that start with `./` are relative to the plugin directory. Editors t
 | --- | --- | --- | --- | --- |
 | `version` | integer | yes | - | The manifest format: 1 declares tasks only, 2 also commands, steps, hooks, providers and settings. One of `1`, `2`. |
 | `name` | string | yes | - | The plugin name. It qualifies the tasks of the plugin, as in `NAME.TASK`, and selects the plugin in `environments.ENV.plugins`. Format: lowercase letters, digits, `_` and `-`, starting with a letter or digit. |
-| `commands` | map of objects | - | - | Adds new commands, by command name such as `vault login`, which runs as `taito-go vault login`. Built-in commands win: a command whose first word is a built-in command or a short form is an error. |
+| `commands` | map of objects | - | - | Adds new commands, by command name such as `vault login`, which runs as `taito-go vault login`. Built-in commands win: a command whose first word is a built-in command or a command alias is an error. |
 | `steps` | list of objects | - | - | Adds steps to the deployment workflows of `deploy`, the `environment` commands and the `zone` commands, and to the commands that plugins add. |
 | `hooks` | list of objects | - | - | Commands that run before or after commands, or services that run while they do: the commands whose reference page says so, and the commands of plugins. |
 | `providers` | object | - | - | Implementations of built-in interfaces, such as secret stores. |
@@ -32,7 +32,7 @@ Executables that start with `./` are relative to the plugin directory. Editors t
 
 ## commands.NAME
 
-Adds new commands, by command name such as `vault login`, which runs as `taito-go vault login`. Built-in commands win: a command whose first word is a built-in command or a short form is an error.
+Adds new commands, by command name such as `vault login`, which runs as `taito-go vault login`. Built-in commands win: a command whose first word is a built-in command or a command alias is an error.
 
 Names: lowercase words of letters, digits and `-`, separated by single spaces, such as `vault login`.
 

@@ -66,7 +66,7 @@ func TestDatabaseDumpPassesOptions(t *testing.T) {
 // the short form does not hide it.
 func TestMigrateTaskIsNotShadowed(t *testing.T) {
 	if out := invoke(t, findingsConfig, "config", "validate"); out.err != nil ||
-		strings.Contains(out.stderr, "db-deploy has the name of the short form") {
+		strings.Contains(out.stderr, "db-deploy has the name of the alias") {
 		t.Errorf("validate: %v\n%s", out.err, out.stderr)
 	}
 
@@ -79,7 +79,7 @@ func TestMigrateTaskIsNotShadowed(t *testing.T) {
 		"  other:\n    command: [./deploy.sh]\n"
 
 	if out := invoke(t, other, "config", "validate"); out.err != nil ||
-		!strings.Contains(out.stderr, "db-deploy has the name of the short form") {
+		!strings.Contains(out.stderr, "db-deploy has the name of the alias") {
 		t.Errorf("a task that migrate does not name: %v\n%s", out.err, out.stderr)
 	}
 }

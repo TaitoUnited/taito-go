@@ -9,9 +9,9 @@ and links to the page that explains the term.
 ### Address
 
 The target and the environment in the command itself, after colons, as in
-`taito-go db connect:server:prod`. It is the [short form](#short-form) of an
-argument and `--env`: `taito-go database connect --env prod server`. See
-[Short forms](/reference/cli/short-forms/).
+`taito-go db connect:server:prod`. It is the part of a
+[command alias](#command-alias) that stands for an argument and `--env`: `taito-go database connect --env prod server`. See
+[Command aliases](/reference/cli/command-aliases/).
 
 ### Anchor
 
@@ -29,6 +29,13 @@ environment starts from them. See [Environments](/concepts/environments/).
 The mode that `taito_mode=ci` selects: questions take their default answers
 and links are printed instead of opened. See
 [Global options](/reference/cli/global-options/#environment-variables).
+
+### Command alias
+
+A short way to write a command, with the target and the environment in it,
+such as `taito-go restart:server:dev`. Taito expands it to one Go command,
+`taito-go kubernetes restart --env dev server`, and runs that. See
+[Command aliases](/reference/cli/command-aliases/).
 
 ### Context file
 
@@ -76,7 +83,7 @@ and read and write secrets. See [Extension SDK](/extend/sdk/).
 A command listed in `taito-go --help`, such as `taito-go database connect` or
 `taito-go deploy`. Go commands read `taito.yaml`, take their options after the
 command words, and run their tools in the tools image or on your computer. A
-[short form](#short-form) stands for one of them. See
+[command alias](#command-alias) stands for one of them. See
 [Command-line basics](/start/command-line-basics/) and the
 [CLI reference](/reference/cli/).
 
@@ -164,13 +171,6 @@ secret store and passed to commands as an environment variable. See
 Where secrets are kept: Kubernetes secrets or Google Secret Manager in
 `taito.yaml`, or a store that a version 2 plugin provides with
 `providers.secretStore`. See [Secret stores](/guides/secrets/secret-stores/).
-
-### Short form
-
-A command with the target and the environment in it, such as
-`taito-go restart:server:dev`. Taito expands it to one Go command,
-`taito-go kubernetes restart --env dev server`, and runs that. See
-[Short forms](/reference/cli/short-forms/).
 
 ### Step
 

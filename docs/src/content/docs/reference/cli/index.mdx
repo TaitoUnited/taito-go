@@ -236,11 +236,11 @@ Helper commands that plugin steps call to print messages, ask questions, read se
 | [`taito-go ext secret set`](/reference/cli/ext/#taito-go-ext-secret-set) | Set a secret of the project to the value on stdin. | - |
 | [`taito-go ext database env`](/reference/cli/ext/#taito-go-ext-database-env) | Print the connection settings of a database as shell exports. | JSON |
 
-## [Short forms](/reference/cli/short-forms/)
+## [Command aliases](/reference/cli/command-aliases/)
 
-Most commands have a short form with the target and the environment in the command, such as `taito-go restart:server:dev` or `taito-go db connect:dev`. See [Short forms](/reference/cli/short-forms/) for every form and the command that it runs.
+Most commands have an alias with the target and the environment in the command, such as `taito-go restart:server:dev` or `taito-go db connect:dev`. See [Command aliases](/reference/cli/command-aliases/) for every alias and the command that it runs.
 
 ## Unknown commands
 
-A command that is neither a command of these pages, a short form nor a command of a plugin fails with exit status 2 and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI (Bash), every command that needs the configuration stops and names `taito-go config migrate`: see [Migrate from the Bash version](/legacy/migrate/).
+A command that is neither a command of these pages, an alias nor a command of a plugin fails with exit status 2 and names the closest command. In a directory whose nearest configuration is a `taito-config.sh` of Taito CLI (Bash), every command that needs the configuration stops and names `taito-go config migrate`: see [Migrate from the Bash version](/legacy/migrate/).
 

@@ -9,7 +9,7 @@ Read first: [README.md](README.md), the work files in `work/` (see "Work files" 
 - `cmd/taito`: entry point; calls `cli.Main`. `make build` writes `bin/taito-go`.
 - `internal/cliname`: the command name, `taito-go` while Taito CLI (Bash), which is `taito`, is still in use. Help, examples, messages and the generated reference take it from `cliname.Command` (`rootName` in `internal/cli` and `internal/docgen`); never write `taito COMMAND` in a user-facing string.
 - `internal/cli`: cobra command tree, routing, help, plans.
-- `internal/shortform`: the table of short forms (`db connect:dev`) and their parser. Help, completion and the reference page are generated from it; a short form only expands to a long command, so add the command first and then its row.
+- `internal/shortform`: the table of command aliases (`db connect:dev`), which the code calls short forms, and their parser. Help, completion and the reference page are generated from it; an alias only expands to a command, so add the command first and then its row.
 - `internal/project`: the `taito.yaml` model, validation, `config migrate` (the `migrate*.go` files, which convert a project of the Bash version and are the only code that knows its settings).
 - `internal/ops`: turns the resolved configuration into command plans. Provider packages (`internal/compose`, `kube`, `database`, `terraform`, `helm`, …) build the tool calls.
 - `internal/process`: runs every external program; tests use the recording runner in `internal/process/processtest`.

@@ -138,8 +138,18 @@ function convertProse(text: string, context: LinkContext): string {
         (_, indent: string, name: string, attributes: string, inner: string) =>
           `${indent}${heading(name, attributes)}\n\n${reindent(inner, indent)}\n`
       )
-      // The box of a short form in the command reference
-      .replace(/^[ \t]*<\/?div\b[^>]*>[ \t]*$/gm, '')
+      // The box of a command and its aliases in the command reference
+      .replace(
+        /^<CommandAlias command=\{(".*?")\} aliases=\{(\[.*\])\} \/>$/gm,
+        (_, command: string, aliases: string) =>
+          `\`\`\`sh\n${JSON.parse(command)}\n\`\`\`\n\nAlias: ${(
+            JSON.parse(aliases) as string[]
+          )
+            .map((alias) => `\`${alias}\``)
+            .join(
+              ' or '
+            )}. See [Command aliases](/reference/cli/command-aliases/).`
+      )
       // Wrapper components without content of their own
       .replace(
         /^[ \t]*<\/?(Steps|Tabs|TabItem|CardGrid|Card|Aside|FileTree)\b[^>]*>[ \t]*$/gm,

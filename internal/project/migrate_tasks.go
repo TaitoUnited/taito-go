@@ -274,7 +274,7 @@ func (m *migrator) planTasks() {
 			Title: "Decide how to run the task " + name + ", which has the name of a command",
 			Uses:  []Use{m.scripts.use(m.taskScripts[name])},
 			Why: "in the Bash version the script " + m.taskScripts[name] + " replaced the command " + name +
-				"; in the Go version '" + cliname.Command + " " + name + "' is the short form of '" +
+				"; in the Go version '" + cliname.Command + " " + name + "' is an alias of '" +
 				cliname.Command + " " + form.Runs[0].Command + "', which wins over a task",
 			Do: "Run the task with '" + cliname.Command + " task run " + name + "', or rename it under tasks " +
 				"in taito.yaml, such as " + name + "-project, and update the documentation of the project.",

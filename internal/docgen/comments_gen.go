@@ -21,7 +21,7 @@ var docComments = map[string]string{
 	"extension.Hook.Service":                     "Service is a command line that runs in the background while the command runs, such as a proxy. Set `run` or `service`, not both.",
 	"extension.Hook.When":                        "When limits the hook to some environments.",
 	"extension.Manifest":                         "Manifest is a taito-plugin.yaml file. Version 1 declares tasks only; version 2 also adds commands, workflow steps, hooks and providers. Tasks are read by the project package, which validates them with the rest of the project configuration.",
-	"extension.Manifest.Commands":                "Commands adds new commands, by command name such as `vault login`, which runs as `taito-go vault login`. Built-in commands win: a command whose first word is a built-in command or a short form is an error.",
+	"extension.Manifest.Commands":                "Commands adds new commands, by command name such as `vault login`, which runs as `taito-go vault login`. Built-in commands win: a command whose first word is a built-in command or a command alias is an error.",
 	"extension.Manifest.Hooks":                   "Hooks are commands that run before or after commands, or services that run while they do: the commands whose reference page says so, and the commands of plugins.",
 	"extension.Manifest.Name":                    "Name is the plugin name. It qualifies the tasks of the plugin, as in `NAME.TASK`, and selects the plugin in `environments.ENV.plugins`.",
 	"extension.Manifest.Path":                    "Path is the manifest file and Directory the directory that relative executables are resolved against.",

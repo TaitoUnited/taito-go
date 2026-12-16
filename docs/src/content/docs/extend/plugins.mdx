@@ -284,7 +284,7 @@ The hooks of plugins that name `vault login` run around it, and `--plan`
 prints its command line without running it.
 
 - **Built-in commands win.** A plugin command whose first word is a built-in
-  command or a short form, such as `secret sync` or `db reset`, is an error
+  command or an alias, such as `secret sync` or `db reset`, is an error
   in `taito-go config validate`:
   `command "secret sync": "secret" is a built-in command of taito-go, which wins; rename the command`.
 - **Two plugins** cannot declare the same command.
@@ -351,7 +351,7 @@ reference page says whether its command runs hooks; the `secret`, `config
 validate`, `doctor` and `extension` commands run none.
 A hook without `commands` runs around all of them; `commands` names the
 commands as you type them after `taito-go`, such as `environment apply` or
-`database connect`. Short forms, such as `taito-go env apply:dev`, run the
+`database connect`. Aliases, such as `taito-go env apply:dev`, run the
 hooks of the command that they stand for.
 
 - **Before hooks** run after the command has made its checks and asked its

@@ -31,7 +31,7 @@ func addressProblems(file project.File) []error {
 			}
 
 			problems = append(problems, fmt.Errorf(
-				"%s: %s%s.%s: the %s %s, so that the short form %s %s:%s has two readings; rename one of them",
+				"%s: %s%s.%s: the %s %s, so that the alias %s %s:%s has two readings; rename one of them",
 				file.Path,
 				prefix,
 				section,

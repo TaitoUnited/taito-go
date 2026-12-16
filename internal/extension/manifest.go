@@ -28,7 +28,7 @@ type Manifest struct {
 	Name string `yaml:"name" schema:"required,pattern=name"`
 	// Commands adds new commands, by command name such as `vault login`,
 	// which runs as `taito-go vault login`. Built-in commands win: a command
-	// whose first word is a built-in command or a short form is an error.
+	// whose first word is a built-in command or a command alias is an error.
 	Commands map[string]Command `yaml:"commands" schema:"keys=command"`
 	// Steps adds steps to the deployment workflows of `deploy`, the
 	// `environment` commands and the `zone` commands, and to the commands

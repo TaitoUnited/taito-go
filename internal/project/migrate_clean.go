@@ -428,7 +428,7 @@ func (m *migrator) checkUses() {
 			Uses:  uses,
 			Why:   "documentation is prose, which the migration does not rewrite",
 			Do: "Replace taito with " + cliname.Command + " and check each command against the mapping " +
-				"table of the guide. Most short forms, such as start, logs:server:dev and db connect:dev, " +
+				"table of the guide. Most aliases, such as start, logs:server:dev and db connect:dev, " +
 				"stay as they are.",
 			Guide: guideDocs,
 		})

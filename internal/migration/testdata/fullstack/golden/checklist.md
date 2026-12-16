@@ -78,7 +78,7 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
 - [ ] 15. Update the documentation that shows commands of the Bash version <!-- docs -->
   - `README.md:3` `Start the project with 'taito start' and open it with 'taito open app'. (2 lines)`
   - Why: documentation is prose, which the migration does not rewrite
-  - Do: Replace taito with taito-go and check each command against the mapping table of the guide. Most short forms, such as start, logs:server:dev and db connect:dev, stay as they are.
+  - Do: Replace taito with taito-go and check each command against the mapping table of the guide. Most aliases, such as start, logs:server:dev and db connect:dev, stay as they are.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#documentation
 - [ ] 16. Check the environment that CI/CD passes from a variable <!-- ci-branch-environment -->
   - `cloudbuild.yaml:4` `args: ["taito", "ci-run:$BRANCH_NAME", "$COMMIT_SHA"]`

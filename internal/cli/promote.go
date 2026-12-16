@@ -183,9 +183,13 @@ func (app *App) promote(
 		return app.watchPromotion(ctx, promotion)
 	}
 
-	return ui.Write(app.Stdout, ui.Text(
-		"The pipeline of "+promotion.target+" deploys it. Check that it succeeds.",
-	))
+	text := "The pipeline of " + promotion.target + " deploys it. Check that it succeeds."
+
+	if address := promotion.link(); address != "" {
+		text += "\nThen check " + address
+	}
+
+	return ui.Write(app.Stdout, ui.Text(text))
 }
 
 // newPromotion reads what to promote from the settings and the options.
@@ -517,8 +521,15 @@ func (app *App) showPromotion(ctx context.Context, promotion promotion) error {
 	fields.Add("From", promotion.from+" ("+promotion.source+") at "+promotion.commit)
 	fields.Add(
 		"To",
-		promotion.config.Environment+" ("+promotion.target+") at "+promotion.previous,
+		ui.Warn.Render(
+			promotion.config.Environment,
+		)+" ("+promotion.target+") at "+promotion.previous,
 	)
+
+	if address := promotion.link(); address != "" {
+		fields.Add("Link", address)
+	}
+
 	fields.Add(
 		"Changes",
 		plural(promotion.commits, "commit")+", "+plural(len(promotion.files), "file"),
@@ -561,7 +572,8 @@ func (app *App) showPromotion(ctx context.Context, promotion promotion) error {
 	}
 
 	blocks := []ui.Block{
-		ui.Heading("Promote " + promotion.from + " to " + promotion.config.Environment),
+		ui.Text(ui.Strong.Render("Promote "+promotion.from+" to ") +
+			ui.Warn.Render(ui.Strong.Render(promotion.config.Environment))),
 		fields,
 		ui.Text(""),
 		ui.Heading("Commits"),
@@ -600,16 +612,53 @@ func (app *App) confirmPromotion(cmd *cobra.Command, promotion promotion, yes bo
 	}
 
 	for _, check := range promotion.flagged {
-		if err := app.confirmChange(cmd, strings.TrimSuffix(check.Question(), "?")); err != nil {
+		confirmed, err := app.ask(cmd, question{text: check.Question(), terminal: true})
+
+		if err != nil {
 			return err
+		}
+
+		if !confirmed {
+			return app.cancelPromotion(promotion, check)
 		}
 	}
 
-	return app.confirmChange(cmd, fmt.Sprintf(
-		"Promote %s (%s) to %s, which moves %s",
-		short(promotion.commit), plural(promotion.commits, "commit"),
-		promotion.config.Environment, promotion.target,
-	))
+	confirmed, err := app.ask(cmd, question{
+		text: fmt.Sprintf(
+			"Promote %s (%s) to %s, which moves %s?",
+			short(promotion.commit), plural(promotion.commits, "commit"),
+			promotion.config.Environment, promotion.target,
+		),
+		terminal: true,
+		mark:     " " + promotion.config.Environment + ",",
+	})
+
+	if err != nil || confirmed {
+		return err
+	}
+
+	return app.cancelPromotion(promotion, project.PromoteCheck{})
+}
+
+// cancelPromotion ends a promotion that the person declined, with the
+// instructions of the check that was declined.
+func (app *App) cancelPromotion(promotion promotion, check project.PromoteCheck) error {
+	blocks := []ui.Block{ui.Status{
+		Tone: ui.Warn, Text: "Cancelled: " + promotion.target + " was not changed",
+	}}
+
+	if instructions := strings.TrimSpace(check.Instructions); instructions != "" {
+		blocks = append(blocks, ui.Text(""), ui.Heading(check.Name), ui.Text(instructions))
+	}
+
+	_ = ui.Write(app.Stderr, blocks...)
+
+	return errCancelled
+}
+
+// link is the address of the link that promote.link names.
+func (promotion promotion) link() string {
+	return promotion.config.Links[promotion.settings.Link].URL
 }
 
 // remoteCommits reads the commits of both branches from the remote itself.

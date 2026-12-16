@@ -175,10 +175,22 @@ func (step PlanStep) Render(terminal bool) string {
 // not end its line, so that the answer is typed after it.
 type Question struct {
 	Text, Choices string
+	// Mark is a part of Text to set apart in the warning colour, such as
+	// the environment that the answer changes.
+	Mark string
 }
 
 func (question Question) Render(bool) string {
 	text := Strong.Render(question.Text) + " "
+
+	if before, after, found := strings.Cut(
+		question.Text,
+		question.Mark,
+	); found &&
+		question.Mark != "" {
+		text = Strong.Render(before) + Warn.Render(Strong.Render(question.Mark)) +
+			Strong.Render(after) + " "
+	}
 
 	if question.Choices != "" {
 		text += Muted.Render(question.Choices) + " "

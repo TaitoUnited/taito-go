@@ -1,0 +1,3 @@
+$ taito-go promote:prod
+[2mFetching dev and main ...[m
+[31m✗[m [1;31mtaito-go:[m main cannot move forward to dev: it has commits that dev lacks. Bring them into dev first, such as with a pull request from main; promote never forces a branch

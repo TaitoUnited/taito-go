@@ -22,6 +22,8 @@ type question struct {
 	// terminal requires stdin to be a terminal and a person: without one,
 	// and in CI/CD, cmd fails with a usage error that asks for --yes.
 	terminal bool
+	// mark is a part of text to show in the warning colour.
+	mark string
 }
 
 // ask asks q on stderr and reads the answer from stdin.
@@ -45,7 +47,10 @@ func (app *App) ask(cmd *cobra.Command, q question) (bool, error) {
 		options = "[Y/n]"
 	}
 
-	if err := ui.Write(app.Stderr, ui.Question{Text: q.text, Choices: options}); err != nil {
+	if err := ui.Write(
+		app.Stderr,
+		ui.Question{Text: q.text, Choices: options, Mark: q.mark},
+	); err != nil {
 		return false, err
 	}
 

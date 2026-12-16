@@ -21,6 +21,7 @@ Environments can override the section; see [environments](/reference/config/envi
 | `method` | string | - | `fast-forward` | How the branch moves. With `fast-forward` the branch must be an ancestor of the branch that is promoted, and it moves to that commit without a merge commit. One of `fast-forward`. |
 | `remote` | string | - | `origin` | The Git remote that has both branches. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `watch` | boolean | - | - | Follows the pipeline of the branch after the promotion and fails when it fails. It needs `requires.githubActions`. |
+| `link` | string | - | - | The name of a link of `links` to show in the summary and after the promotion, such as the address of the application in the environment. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `checks` | list of objects | - | - | Questions that a person answers before the promotion when the files that they name changed. |
 | `requires` | object | - | - | What a CI/CD service must tell before the promotion. |
 
@@ -33,6 +34,7 @@ Questions that a person answers before the promotion when the files that they na
 | `name` | string | yes | - | Shown in the summary of the promotion. |
 | `paths` | list of strings | yes | - | The files of the check, relative to the root of the repository, with `/` between directories: `*` stands for a part of a name, `**` for any number of directories, and a path that ends in `/` for everything under a directory. At least 1 item. |
 | `confirm` | string | - | NAME changed. Continue? | The question to answer when a file of the check changed. |
+| `instructions` | string | - | - | Shown when the answer to the question is no: what to do before promoting again, such as the command that applies the infrastructure. |
 
 ## promote.requires
 
@@ -61,14 +63,22 @@ environments:
     branch: dev
   prod:
     branch: main
+    links:
+      app:
+        url: https://shop.example.com
     promote:
       from: dev
+      link: app
       checks:
         - name: Database
           paths: [server/db/]
           confirm: Have you reviewed the migrations and the backups?
         - name: Infrastructure
           paths: [terraform/**, taito.yaml, .github/workflows/*]
+          confirm: Is the infrastructure of production applied?
+          instructions: |
+            Apply it from a clean checkout, then promote again:
+              taito-go env apply:prod
       requires:
         githubActions:
           workflow: pipeline.yaml

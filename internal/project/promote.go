@@ -32,6 +32,10 @@ type Promote struct {
 	// Watch follows the pipeline of the branch after the promotion and
 	// fails when it fails. It needs `requires.githubActions`.
 	Watch bool `yaml:"watch" json:"watch,omitempty"`
+	// Link is the name of a link of `links` to show in the summary and
+	// after the promotion, such as the address of the application in the
+	// environment.
+	Link string `yaml:"link" json:"link,omitempty" schema:"pattern=name"`
 	// Checks are questions that a person answers before the promotion when
 	// the files that they name changed.
 	Checks []PromoteCheck `yaml:"checks" json:"checks,omitempty"`
@@ -51,6 +55,10 @@ type PromoteCheck struct {
 	Paths []string `yaml:"paths" json:"paths" schema:"required,minItems=1"`
 	// Confirm is the question to answer when a file of the check changed.
 	Confirm string `yaml:"confirm" json:"confirm,omitempty" default:"NAME changed. Continue?"`
+	// Instructions are shown when the answer to the question is no: what
+	// to do before promoting again, such as the command that applies the
+	// infrastructure.
+	Instructions string `yaml:"instructions" json:"instructions,omitempty"`
 }
 
 // PromoteRequires is what a CI/CD service must tell before a promotion.
@@ -94,7 +102,11 @@ func validateBranch(branch string) error {
 	return entry(errors.New("use the name of a Git branch, such as main or release/1.x"), "branch")
 }
 
-func (promote *Promote) validate(environment, branch string, environments []string) error {
+func (promote *Promote) validate(
+	environment, branch string,
+	environments []string,
+	links map[string]Link,
+) error {
 	if promote == nil {
 		return nil
 	}
@@ -121,6 +133,12 @@ func (promote *Promote) validate(environment, branch string, environments []stri
 	if branch == "" {
 		problems = append(problems, entry(
 			errors.New("set branch, the branch of the environment, next to promote"), "promote",
+		))
+	}
+
+	if _, found := links[promote.Link]; promote.Link != "" && !found {
+		problems = append(problems, entry(
+			fmt.Errorf("%s is not a link of links", promote.Link), "promote", "link",
 		))
 	}
 

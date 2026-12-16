@@ -15,17 +15,25 @@ import (
 )
 
 const promoteConfig = `version: 1
+links:
+  app:
+    url: http://localhost:8080
 environments:
   dev:
     branch: dev
   prod:
     branch: main
+    links:
+      app:
+        url: https://shop.example.com
     promote:
       from: dev
+      link: app
       checks:
         - name: Database
           paths: [server/db/]
           confirm: Have you reviewed the migrations?
+          instructions: Take a backup with the db dump command, then promote again.
         - name: Infrastructure
           paths: ["terraform/**", taito.yaml]
 `
@@ -165,6 +173,8 @@ func TestPromoteMovesTheBranchAfterTheReview(t *testing.T) {
 		"Database", "changed",
 		"Infrastructure", "no changes",
 		"Add a table", "Show the table",
+		"https://shop.example.com",
+		"Then check https://shop.example.com",
 		"Promoted dev to prod: main is at " + dev[:12],
 	} {
 		if !strings.Contains(out.stdout, want) {
@@ -197,7 +207,10 @@ func TestPromoteChangesNothingWithoutAYes(t *testing.T) {
 		args    []string
 		want    string
 	}{
-		"the check is declined":     {"n\n", []string{"promote", "--env", "prod"}, "Cancelled"},
+		"the check is declined": {
+			"n\n", []string{"promote", "--env", "prod"},
+			"Cancelled: main was not changed\n\nDatabase\nTake a backup with the db dump command",
+		},
 		"the promotion is declined": {"y\nn\n", []string{"promote", "--env", "prod"}, "Cancelled"},
 		"check only":                {"", []string{"promote", "--env", "prod", "--check"}, "Checked only"},
 		"the alias, check only":     {"", []string{"promote:prod", "--check"}, "Checked only"},

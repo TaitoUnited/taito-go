@@ -928,7 +928,7 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		data.validateZone(),
 		validateLinks(data.Links, data.Bash != nil),
 		validateBranch(data.Branch),
-		data.Promote.validate(environment, data.Branch, file.Environments()),
+		data.Promote.validate(environment, data.Branch, file.Environments(), data.Links),
 		data.validateLegacyDatabases(),
 		data.Kubernetes.validate(),
 		validateSecrets(data.Secrets, data.SecretDefaults),

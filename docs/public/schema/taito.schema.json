@@ -2774,6 +2774,11 @@
           "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
+        "link": {
+          "description": "The name of a link of `links` to show in the summary and after the promotion, such as the address of the application in the environment.",
+          "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
         "method": {
           "default": "fast-forward",
           "description": "How the branch moves. With `fast-forward` the branch must be an ancestor of the branch that is promoted, and it moves to that commit without a merge commit.",
@@ -2807,6 +2812,10 @@
       "properties": {
         "confirm": {
           "description": "The question to answer when a file of the check changed.",
+          "type": "string"
+        },
+        "instructions": {
+          "description": "Shown when the answer to the question is no: what to do before promoting again, such as the command that applies the infrastructure.",
           "type": "string"
         },
         "name": {
@@ -2919,6 +2928,18 @@
             }
           ],
           "description": "The environment whose branch is promoted, such as `dev`. It needs a `branch` of its own."
+        },
+        "link": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of a link of `links` to show in the summary and after the promotion, such as the address of the application in the environment."
         },
         "method": {
           "anyOf": [

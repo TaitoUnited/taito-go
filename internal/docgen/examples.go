@@ -426,14 +426,22 @@ environments:
     branch: dev
   prod:
     branch: main
+    links:
+      app:
+        url: https://shop.example.com
     promote:
       from: dev
+      link: app
       checks:
         - name: Database
           paths: [server/db/]
           confirm: Have you reviewed the migrations and the backups?
         - name: Infrastructure
           paths: [terraform/**, taito.yaml, .github/workflows/*]
+          confirm: Is the infrastructure of production applied?
+          instructions: |
+            Apply it from a clean checkout, then promote again:
+              taito-go env apply:prod
       requires:
         githubActions:
           workflow: pipeline.yaml

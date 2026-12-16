@@ -50,6 +50,10 @@ func TestPromoteSettingsAreValidated(t *testing.T) {
 			"environments:\n  prod:\n    branch: --force\n",
 			"use the name of a Git branch",
 		},
+		"a link that is not defined": {
+			"environments:\n  dev:\n    branch: dev\n  prod:\n    branch: main\n    promote:\n      from: dev\n      link: app\n",
+			"app is not a link of links",
+		},
 		"another method": {
 			"environments:\n  dev:\n    branch: dev\n  prod:\n    branch: main\n    promote:\n      from: dev\n      method: merge\n",
 			"set method to fast-forward",

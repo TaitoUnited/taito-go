@@ -4,6 +4,7 @@ description: Release what one environment has tested by moving the Git branch of
 ---
 
 import { Aside, Badge, Steps } from '@astrojs/starlight/components';
+import Terminal from '@components/Terminal.astro';
 
 Many projects deploy by branch: CI/CD deploys the dev environment when the
 `dev` branch gets commits, and production when `main` does. Releasing then
@@ -40,6 +41,37 @@ environments:
 A project with more environments chains them: `test` promotes from `dev`,
 and `prod` from `test`.
 
+The examples on this page use this configuration, which the sections below
+explain:
+
+```yaml title="taito.yaml"
+version: 1
+name: shop
+links:
+  app:
+    url: http://localhost:8080
+environments:
+  dev:
+    branch: dev
+  prod:
+    branch: main
+    links:
+      app:
+        url: https://shop.example.com
+    promote:
+      from: dev
+      link: app
+      checks:
+        - name: Database
+          paths: [server/db/]
+          confirm: Have you reviewed the migrations and the backups?
+          instructions: |
+            Take a backup first, then promote again:
+              taito-go db dump:prod backup.sql
+        - name: Infrastructure
+          paths: [terraform/**, taito.yaml]
+```
+
 ## Promote
 
 <Steps>
@@ -51,17 +83,7 @@ and `prod` from `test`.
    taito-go promote --env prod --check
    ```
 
-   ```text
-   Promote dev to prod
-   From      dev (dev) at 7e0b7146db58fba616fd129a94362a907fd2be1d
-   To        prod (main) at 005da43855b24f7e32d9459e6058d761abfad10f
-   Changes   2 commits, 2 files
-   Pipeline  not checked: promote.requires names no CI/CD service
-
-   Commits
-   • 7e0b7146db58 Show the table
-   • 8034fafdedb7 Add a table
-   ```
+   <Terminal sample="promote-check" title="taito-go promote:prod --check" />
 
 2. Promote. The command prints the same summary and asks before it pushes:
 
@@ -69,9 +91,11 @@ and `prod` from `test`.
    taito-go promote --env prod
    ```
 
-   ```text
-   Promote 7e0b7146db58 (2 commits) to prod, which moves main? [y/N]
-   ```
+   <Terminal sample="promote" title="taito-go promote:prod" />
+
+   The environment that changes is shown in the warning colour, in the
+   heading and in the last question. Answer `n`, or press Enter, and nothing
+   is pushed.
 
 3. Check that the pipeline of the branch succeeds. With `--watch` the command
    follows it for you; see [Follow the pipeline](#follow-the-pipeline).
@@ -96,6 +120,14 @@ without running any.
   it was.
 - **Your working directory is left alone.** Nothing is checked out or merged
   locally, so uncommitted changes are safe.
+
+A branch that cannot move forward stops the command before any question:
+
+<Terminal sample="promote-diverged" title="taito-go promote:prod" />
+
+And when both branches are at the same commit, there is nothing to do:
+
+<Terminal sample="promote-again" title="taito-go promote:prod" />
 
 A push that fails without a clear answer may still have arrived. The command
 then asks the remote where the branch is, and says whether the promotion
@@ -126,13 +158,45 @@ environments:
 ```
 
 The summary lists every check as `changed` or `no changes`. A check whose
-files changed asks its question before the final confirmation, and a "no"
-stops the promotion. Without `confirm`, the question is
-"NAME changed. Continue?".
+files changed asks its question before the final confirmation. Without
+`confirm`, the question is "NAME changed. Continue?".
+
+A "no" stops the promotion. Give a check `instructions` to say what to do
+first; they are printed when its question is declined:
+
+```yaml title="taito.yaml" {4-6}
+- name: Database
+  paths: [server/db/]
+  confirm: Have you reviewed the migrations and the backups?
+  instructions: |
+    Take a backup first, then promote again:
+      taito-go db dump:prod backup.sql
+```
+
+<Terminal sample="promote-declined" title="taito-go promote:prod" />
 
 In a path, `*` stands for a part of a name, `**` for any number of
 directories, and a path that ends in `/` for everything under a directory.
 Paths are relative to the root of the repository.
+
+## Show where to look afterwards
+
+Name a link of [`links`](/reference/config/links/) with `promote.link`. The
+summary shows its address in the environment, so that you see what you are
+about to change, and the command repeats it after the push as the place to
+check:
+
+```yaml title="taito.yaml" {5-7,10}
+environments:
+  prod:
+    branch: main
+    links:
+      app:
+        url: https://shop.example.com
+    promote:
+      from: dev
+      link: app
+```
 
 ## Require a pipeline result
 

@@ -1,0 +1,3 @@
+$ taito-go promote:prod
+[2mFetching dev and main ...[m
+[32m✓[m dev and main are at the same commit. Nothing to promote.

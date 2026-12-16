@@ -6,12 +6,18 @@ in a copy of scripts/sample-project, with colours forced, and saves what they
 print. Paths of this computer are replaced by neutral ones, and the columns of
 tables are padded again after that.
 
+The promote samples run in a Git repository that is made here, with a
+remote in a directory next to it. Their questions are answered through a
+pseudo-terminal, as a person would.
+
 Usage: python3 docs/scripts/samples.py
 """
 
 import os
 import pathlib
+import pty
 import re
+import select
 import shutil
 import subprocess
 import tempfile
@@ -31,6 +37,44 @@ SAMPLES = [
     ("task-list", ["task", "list"]),
     ("validate", ["config", "validate"]),
     ("error", ["links", "--env", "pr-123"]),
+]
+
+# The taito.yaml of the promote samples.
+PROMOTE_CONFIG = """version: 1
+name: shop
+links:
+  app:
+    url: http://localhost:8080
+environments:
+  dev:
+    branch: dev
+  prod:
+    branch: main
+    links:
+      app:
+        url: https://shop.example.com
+    promote:
+      from: dev
+      link: app
+      checks:
+        - name: Database
+          paths: [server/db/]
+          confirm: Have you reviewed the migrations and the backups?
+          instructions: |
+            Take a backup first, then promote again:
+              taito-go db dump:prod backup.sql
+        - name: Infrastructure
+          paths: [terraform/**, taito.yaml]
+"""
+
+# Sample name, arguments, the answers to its questions, and what to do to
+# the repository before it.
+PROMOTE_SAMPLES = [
+    ("promote-check", ["promote:prod", "--check"], [], None),
+    ("promote-declined", ["promote:prod"], ["n"], None),
+    ("promote-diverged", ["promote:prod"], [], "hotfix"),
+    ("promote", ["promote:prod"], ["y", "y"], "undo-hotfix"),
+    ("promote-again", ["promote:prod"], [], None),
 ]
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -79,6 +123,90 @@ def repad(lines):
     return result
 
 
+def git(directory, env, *args):
+    subprocess.run(["git", *args], cwd=directory, env=env, check=True, capture_output=True)
+
+
+def commit(directory, env, file, message):
+    path = directory / file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(message + "\n")
+    git(directory, env, "add", "--all")
+    git(directory, env, "commit", "--quiet", "--message", message)
+
+
+def answer(command, directory, env, answers):
+    """Runs command in a pseudo-terminal and types the answers to its questions."""
+    answers = list(answers)
+    master, slave = pty.openpty()
+    process = subprocess.Popen(command, cwd=directory, env=env, stdin=slave, stdout=slave, stderr=slave)
+    os.close(slave)
+    output, asked = b"", 0
+    while True:
+        ready, _, _ = select.select([master], [], [], 0.2)
+        if ready:
+            try:
+                data = os.read(master, 4096)
+            except OSError:
+                data = b""
+            if not data:
+                break
+            output += data
+        elif process.poll() is not None:
+            break
+        if output.count(b"[y/N]") > asked and answers:
+            asked += 1
+            os.write(master, (answers.pop(0) + "\n").encode())
+    process.wait()
+    os.close(master)
+    return output.decode().replace("\r\n", "\n")
+
+
+def promote_samples(work, env):
+    """Writes the promote samples, from a repository with a dev and a main branch."""
+    # Fixed names and dates make the commits the same on every run.
+    env = dict(
+        env,
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_SYSTEM=os.devnull,
+        GIT_AUTHOR_NAME="Ada",
+        GIT_AUTHOR_EMAIL="ada@example.com",
+        GIT_COMMITTER_NAME="Ada",
+        GIT_COMMITTER_EMAIL="ada@example.com",
+        GIT_AUTHOR_DATE="2026-12-01T12:00:00Z",
+        GIT_COMMITTER_DATE="2026-12-01T12:00:00Z",
+    )
+    upstream, project = work / "upstream", work / "promote" / "shop"
+    upstream.mkdir()
+    project.mkdir(parents=True)
+    git(upstream, env, "init", "--quiet", "--bare", "--initial-branch=main")
+    git(project, env, "init", "--quiet", "--initial-branch=main")
+    git(project, env, "remote", "add", "origin", str(upstream))
+    (project / "taito.yaml").write_text(PROMOTE_CONFIG)
+    commit(project, env, "README.md", "Start the shop")
+    git(project, env, "push", "--quiet", "origin", "main")
+    git(project, env, "switch", "--quiet", "--create", "dev")
+    commit(project, env, "server/db/deploy/orders.sql", "Add the orders table")
+    commit(project, env, "server/src/orders.ts", "List the orders of a customer")
+    commit(project, env, "client/src/orders.tsx", "Show the orders page")
+    git(project, env, "push", "--quiet", "origin", "dev")
+    start = subprocess.run(["git", "rev-parse", "main"], cwd=project, env=env, capture_output=True, text=True).stdout.strip()
+
+    for name, args, answers, before in PROMOTE_SAMPLES:
+        if before == "hotfix":
+            git(project, env, "switch", "--quiet", "main")
+            commit(project, env, "server/src/fix.ts", "Fix the checkout")
+            git(project, env, "push", "--quiet", "origin", "main")
+            git(project, env, "switch", "--quiet", "dev")
+        elif before == "undo-hotfix":
+            git(project, env, "push", "--quiet", "--force", "origin", start + ":refs/heads/main")
+            git(project, env, "branch", "--force", "main", start)
+        text = answer([str(TAITO), *args], project, env, answers)
+        text = text.replace(str(project), "/home/me/shop")
+        (OUT / f"{name}.ansi").write_text("$ taito-go " + " ".join(args) + "\n" + text.strip("\n") + "\n")
+        print(f"{name}.ansi")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
@@ -100,6 +228,7 @@ def main():
             lines = repad(text.strip("\n").split("\n"))
             (OUT / f"{name}.ansi").write_text("$ taito-go " + " ".join(args) + "\n" + "\n".join(lines) + "\n")
             print(f"{name}.ansi")
+        promote_samples(work, env)
 
 
 if __name__ == "__main__":

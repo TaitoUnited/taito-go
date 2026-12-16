@@ -1,0 +1,22 @@
+$ taito-go promote:prod
+[2mFetching dev and main ...[m
+[1mPromote dev to [m[33m[1mprod[m[m
+[2m├──[m [36mFrom[m            dev (dev) at f9b35b3ad5a52ad7f5550e1e764aef09d2a306ca
+[2m├──[m [36mTo[m              [33mprod[m (main) at 356fd1903e7e91d6f748c7e17e1d54829ad6f9fa
+[2m├──[m [36mLink[m            https://shop.example.com
+[2m├──[m [36mChanges[m         3 commits, 3 files
+[2m├──[m [36mPipeline[m        [33mnot checked: promote.requires names no CI/CD service[m
+[2m├──[m [36mDatabase[m        [33mchanged[m
+[2m╰──[m [36mInfrastructure[m  no changes
+
+[1mCommits[m
+[2m•[m [2mf9b35b3ad5a5[m Show the orders page
+[2m•[m [2m175db1cb9cdf[m List the orders of a customer
+[2m•[m [2md58911ce2b72[m Add the orders table
+
+[1mHave you reviewed the migrations and the backups?[m [2m[y/N][m n
+[33m▲[m Cancelled: main was not changed
+
+[1mDatabase[m
+Take a backup first, then promote again:
+  taito-go db dump:prod backup.sql

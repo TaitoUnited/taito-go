@@ -375,7 +375,19 @@ func cliReference(root *cobra.Command) (map[string]string, error) {
 			"Other commands reject these options with exit status 2.",
 	)
 
-	for order, entry := range cliPages {
+	// The sidebar lists the pages by title, so that a command is found by
+	// its name. The index keeps the order of cliPages, which is by use.
+	titles := make([]string, len(cliPages))
+
+	for index, entry := range cliPages {
+		titles[index] = entry.title
+	}
+
+	slices.Sort(titles)
+
+	for _, entry := range cliPages {
+		order := slices.Index(titles, entry.title)
+
 		var p page
 
 		// The description is the lede of the page, under its title, so
@@ -477,12 +489,11 @@ func slug(heading string) string { return strings.ReplaceAll(heading, " ", "-") 
 func writeCommand(p *page, cmd *cobra.Command) error {
 	p.heading(commandPath(cmd))
 	p.paragraph(cmd.Short + ".")
-	p.code("sh", synopsis(cmd))
 
-	for _, paragraph := range paragraphs(cmd.Long) {
-		p.markdown(helpText(paragraph, argumentNames(cmd)))
-	}
-
+	// The short form is in a box right under the heading, where a reader
+	// who knows the command of Taito CLI (Bash) looks for it. The styles
+	// are those of .short-form in docs/src/styles/custom.css, and the
+	// Markdown version of the page drops the wrapper.
 	if short := cmd.Annotations[AnnotationShort]; short != "" {
 		forms := strings.Split(short, "\n")
 
@@ -491,12 +502,16 @@ func writeCommand(p *page, cmd *cobra.Command) error {
 		}
 
 		p.markdown(
-			"Short form: " + strings.Join(
-				forms,
-				", ",
-			) + ". See [Short forms](" + SiteBase + "reference/cli/" +
-				shortFormsPage + "/).",
+			"<div class=\"short-form\">\n\n**Short form** " + strings.Join(forms, " or ") +
+				" · [About short forms](" + SiteBase + "reference/cli/" + shortFormsPage +
+				"/)\n\n</div>",
 		)
+	}
+
+	p.code("sh", synopsis(cmd))
+
+	for _, paragraph := range paragraphs(cmd.Long) {
+		p.markdown(helpText(paragraph, argumentNames(cmd)))
 	}
 
 	switch {

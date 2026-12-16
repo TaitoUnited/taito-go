@@ -24,7 +24,10 @@ change and undo all of it.
   run a command without `--plan` against a remote environment during the
   migration. The checklist file, `.taito/tmp/migration-checklist.md`, is your
   work list: each item names its files and lines, the reason, the edit and a
-  section of this page.
+  section of this page. Two things to remember: ask the person whether
+  `taito.yaml` stays one file or is split into [parts](#one-file-or-parts), and
+  do not stop at tasks that run a `taito-host-NAME` script, since the checklist
+  has you [move those scripts into tasks](#tasks-from-packagejson).
 </Aside>
 
 To hand the migration to an AI agent, install Taito Go, and give the agent
@@ -42,6 +45,11 @@ top to bottom.
   summary before you write anything.
 - Never run a command against a remote environment without `--plan`, and do
   not sign in anywhere. Ask me at each checklist item under "Decide".
+- Ask me whether to keep taito.yaml as one file or to split it into parts in
+  .taito/. Do not choose for me.
+- Finish the checklist items about package.json scripts: a taito-host-NAME
+  or taito-NAME script ends up as a task in taito.yaml and is deleted from
+  package.json.
 - Do not delete taito-config.sh or scripts/taito/ before the check prints
   "Differences none" and I agree.
 ```
@@ -158,7 +166,9 @@ Checklist     16 items for you:
 You can run the command again at any time. It keeps the `taito.yaml` that
 exists, with the changes you have made to it, and redoes the file edits and
 the checklist; a second run right after the first edits nothing. To write
-`taito.yaml` again from `taito-config.sh`, add `--force`.
+`taito.yaml` again from `taito-config.sh`, add `--force`. Do that before you
+delete `taito-host-NAME` scripts from `package.json`: the tasks are written
+from the scripts, so a task whose script is gone is not written again.
 
 | Message                                                         | What to do                                                                                    |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -466,17 +476,48 @@ nothing and prints the command with `--plan` in its place.
 
 ### Tasks from package.json
 
-The Bash version ran some `package.json` scripts as commands: `taito init`
-ran `taito-host-init`, and `taito lint` ran `lint`. The migration writes a
-[task](/extend/tasks/) for each, so that `taito-go init` and `taito-go lint`
-keep working. The scripts stay in `package.json`; the task runs the script:
+The Bash version ran some `package.json` scripts as commands: `taito uikit`
+ran `taito-host-uikit`, and `taito lint` ran `lint`. The migration writes a
+[task](/extend/tasks/) for each, so that `taito-go uikit` and `taito-go lint`
+keep working.
+
+A `taito-host-NAME` or `taito-NAME` script exists only for the Bash version,
+so its task takes over what the script ran, and the script goes:
+
+```json title="package.json"
+"taito-host-uikit": "cd client && npm run uikit:preview",
+"taito-host-release:prod": "node ./scripts/release/index.ts",
+```
 
 ```yaml title="taito.yaml"
 tasks:
-  init:
-    command: [npm, run, taito-host-init, --]
-    description: Runs the package.json script taito-host-init
+  uikit:
+    command: [npm, run, uikit:preview, --]
+    workingDirectory: client
+    description: Runs npm run uikit:preview in client
+  release-prod:
+    command: [node, ./scripts/release/index.ts]
+    description: Runs node ./scripts/release/index.ts
 ```
+
+The migration writes such a task when the script is a command without shell
+syntax. Other scripts get a task that runs the script with `npm run`, and a
+checklist item:
+
+| Script                                                              | Task that the migration writes                        |
+| ------------------------------------------------------------------- | ----------------------------------------------------- |
+| A command, such as `node ./scripts/release/index.ts`                | The command                                           |
+| `cd DIRECTORY && COMMAND`                                           | The command, with `workingDirectory`                  |
+| `npm run NAME`, `npm-run-all NAME`                                  | What the script `NAME` runs, or `npm run NAME`        |
+| `npm-run-all A B`                                                   | `[sh, -c, 'npm run A && npm run B']`                  |
+| Commands chained with `&&`                                          | `[sh, -c, '...']`, with the arguments on the last one |
+| A condition, a pipe, `;`, a quote, a `${setting}`, `npm-run-all -p` | `[npm, run, taito-host-NAME, --]`: move it by hand    |
+| A command of the Bash version, such as `taito init`                 | `[npm, run, taito-host-NAME, --]`: move it by hand    |
+
+A script of your own, such as `lint`, stays in `package.json`, and its task
+runs it: `command: [npm, run, lint, --]`.
+
+Which script becomes which task:
 
 | Script in `package.json`                                       | Task                                                           |
 | -------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -492,6 +533,30 @@ A script whose name ends in the name of an environment, such as
 `release:prod`, is the task `release-prod`: run it as `taito-go release-prod`.
 `taito-go release:prod` reads `prod` as the environment, and names both
 readings when the project also has a task `release`.
+
+- **"Delete the package.json scripts that tasks replaced"**: the tasks no
+  longer need these scripts, and the migration does not delete lines of
+  `package.json`. The item gives the command, such as
+  `npm pkg delete "scripts.taito-host-uikit"`. When it also lists lines of
+  other files, they still run one of the scripts: change them to run the
+  task first, such as `taito-go uikit`.
+- **"Move the package.json scripts of the Bash version into tasks"**: the
+  scripts that the migration could not read as a command. For each, write
+  what it runs under its task, check it with `taito-go NAME --plan`, and
+  delete the script:
+
+  ```yaml title="taito.yaml"
+  tasks:
+    lint:
+      command:
+        - sh
+        - -c
+        - taito-go lint-client && taito-go lint-server
+      description: Lints the client and the server
+  ```
+
+  A script that you want to keep in `package.json` is renamed without the
+  `taito-` prefix, and the task runs it under the new name.
 
 - **"Write a task for the package.json script NAME"**: the name of the script
   is not a valid task name. Add a task with a name of lowercase letters,
@@ -930,6 +995,25 @@ into `taito.yaml`, so the project no longer depends on that file. To draft
 `~/.taito/defaults.yaml` from it, run
 `taito-go config migrate --user-defaults`.
 
+### One file or parts
+
+**"Decide whether to keep taito.yaml as one file or split it into parts"**:
+the migration writes one `taito.yaml`. A section or an environment can also
+be in a file of its own, such as `.taito/databases.yaml` and
+`.taito/environments/prod.yaml`; see
+[Split taito.yaml into parts](/guides/configure/split-taito-yaml/). The item
+is on the checklist when `taito.yaml` has 150 lines or more.
+
+Both ways work the same, so this is a choice for the people of the project.
+An AI agent asks, and does not choose.
+
+- **One file**: mark the item as done.
+- **Parts**: finish the checklist and [check the result](#4-check-the-result)
+  first, so that the check compares one file. Then move each section that
+  you chose, with its key, to `.taito/SECTION.yaml`, run
+  `taito-go config validate`, and mark the item as done.
+  `taito-go config migrate --check` reads the parts too.
+
 ### Documentation
 
 **"Update the documentation that shows commands of the Bash version"**
@@ -1252,8 +1336,8 @@ kubernetes:
   namespace: orders-dev
 
 tasks:
-  init:
-    command: [npm, run, taito-host-init, --]
+  release-prod:
+    command: [node, ./scripts/release/index.ts]
   lint:
     command: [npm, run, lint, --]
 

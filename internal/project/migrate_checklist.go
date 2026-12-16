@@ -72,6 +72,7 @@ const (
 	guidePlugins    = MigrationGuide + "#bash-plugins-and-extensions"
 	guideDocs       = MigrationGuide + "#documentation"
 	guideContainers = MigrationGuide + "#containers-of-remote-environments"
+	guideParts      = MigrationGuide + "#one-file-or-parts"
 )
 
 // checklist collects the items of a migration by ID.

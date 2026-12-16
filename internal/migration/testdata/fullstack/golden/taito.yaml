@@ -88,11 +88,9 @@ tasks:
     description: Runs the package.json script lint:server
   release-prod:
     command:
-      - npm
-      - run
-      - taito-host-release:prod
-      - --
-    description: Runs the package.json script taito-host-release:prod
+      - echo
+      - release
+    description: Runs echo release
   test-server:
     command:
       - sh

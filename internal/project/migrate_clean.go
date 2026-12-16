@@ -53,6 +53,9 @@ type cleanState struct {
 	tasks map[string]bool
 	// taskScripts are the scripts of package.json that tasks run, by task.
 	taskScripts map[string]string
+	// directTasks are the tasks that run what their script ran, without
+	// the script, by task.
+	directTasks map[string]directTask
 	// testTasks are the targets whose test suites become a task.
 	testTasks map[string]testTask
 	// modules are the Terraform modules of the project, by name.

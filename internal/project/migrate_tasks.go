@@ -256,6 +256,8 @@ func (m *migrator) planTasks() {
 		m.tasks["install"] = true
 	}
 
+	m.planDirectTasks()
+
 	for _, name := range slices.Sorted(maps.Keys(m.tasks)) {
 		form, found := shortform.Find(name)
 
@@ -322,6 +324,30 @@ func (m *migrator) tasksSection(environment string, full map[string]string) map[
 			"description": "Runs the package.json script " + script,
 			"command":     []any{npm, "run", script, "--"},
 		}
+
+		direct, found := m.directTasks[name]
+
+		if !found {
+			continue
+		}
+
+		command := make([]any, len(direct.command))
+
+		for index, word := range direct.command {
+			command[index] = word
+		}
+
+		if direct.command[0] == "npm" {
+			command[0] = npm
+		}
+
+		task := map[string]any{"description": "Runs " + direct.text(), "command": command}
+
+		if direct.directory != "" {
+			task["workingDirectory"] = direct.directory
+		}
+
+		tasks[name] = task
 	}
 
 	if script := m.installScript(); script != "" && m.taskScripts["install"] == "" {

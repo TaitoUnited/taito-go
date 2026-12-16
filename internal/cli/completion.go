@@ -346,7 +346,15 @@ var (
 		func(config project.Effective) map[string]project.Secret { return config.Secrets },
 	)
 	taskTargets = targetsOf(
-		func(config project.Effective) map[string]project.ResolvedTask { return config.Tasks },
+		func(config project.Effective) map[string]project.ResolvedTask {
+			tasks := maps.Clone(config.Tasks)
+
+			maps.DeleteFunc(tasks, func(_ string, task project.ResolvedTask) bool {
+				return task.Internal
+			})
+
+			return tasks
+		},
 	)
 	imageTargets = targetsOf(
 		func(config project.Effective) map[string]project.Image { return config.Images },

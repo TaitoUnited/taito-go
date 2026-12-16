@@ -18,7 +18,10 @@ func TestPluginTaskCommandStaysInThePluginDirectory(t *testing.T) {
 		return project.Effective{
 			Path: filepath.Join(root, "taito.yaml"), Directory: root, Environment: "local",
 			Tasks: map[string]project.ResolvedTask{
-				"acme:lint": {Task: project.Task{Command: command}, Manifest: manifest},
+				"acme:lint": {
+					Task:     project.Task{Command: project.ListCommand(command...)},
+					Manifest: manifest,
+				},
 			},
 		}
 	}

@@ -386,7 +386,30 @@ secrets:
 tasks:
   lint:
     description: Lint the sources
-    command: [npm, run, lint]
+    command: npm run lint && npm run typecheck
+  check:
+    description: Lint and test at the same time
+    deps: [generate]
+    commands:
+      - parallel:
+          - task: lint
+          - for: [client, server]
+            command: npm test
+            workingDirectory: ${ITEM}
+  generate:
+    internal: true
+    command: npm run codegen
+  release:
+    description: Release a version
+    requires:
+      - VERSION
+      - name: CHANNEL
+        values: [stable, beta]
+    preconditions:
+      - command: git diff --quiet
+        message: Commit your changes before a release
+    confirm: Release to production?
+    command: [node, scripts/release.ts]
   publish:
     description: Publish the client package
     workingDirectory: client

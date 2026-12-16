@@ -142,7 +142,16 @@ Tasks that the plugin adds to the projects that use it, in the format of the tas
 | `description` | string | - | - | Shown by `taito-go task list`. |
 | `workingDirectory` | string | - | the project root | Where the task runs, relative to the project root. |
 | `compose` | object | - | - | Runs the task in a service of a Compose file, with `docker compose run` or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`. |
-| `command` | list of strings | - | - | The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended. A task with `compose` may leave it out, to run the command of the service. At least 1 item. |
+| `command` | string or list of strings | - | - | What the task runs: a string, which runs in a shell with `sh -c`, or a list of an executable and its arguments, which runs without a shell. Arguments given to `taito-go task run` are appended. A task has `command` or `commands`; a task with `compose` may leave both out, to run the command of the service. |
+| `commands` | list of string, lists of strings or object | - | - | The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the last step. At least 1 item. |
+| `deps` | list of strings | - | - | Tasks that run before this one, in the order written. A task runs once as a dependency, however many tasks of the run name it. Items: the name of a task, which may hold `${ITEM}` in a step with `for`. No duplicates. |
+| `env` | map of strings | - | - | Sets environment variables for the steps of the task, over the variables of the project. Keep secrets in `secretRefs`. Names: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `requires` | list of strings or objects | - | - | Lists environment variables that must be set when the task runs, each as a name or as a mapping with the values that it may have. A value is given as `NAME=value` before the other arguments of `taito-go task run`, or in the environment. |
+| `preconditions` | list of string, lists of strings or object | - | - | Checks that run before the dependencies and the steps. The task does not start when one fails. |
+| `confirm` | string | - | - | A question that is asked before the task runs, such as `Release to production?`. The task runs on yes, and with `--yes`. |
+| `finally` | list of string, lists of strings or object | - | - | Steps that run after the steps of the task, also when one of them failed, such as to remove what the task created. |
+| `aliases` | list of strings | - | - | Other names of the task. Items: letters, digits, `.`, `_` and `-`, starting with a letter or digit. No duplicates. |
+| `internal` | boolean | - | - | Hides the task from `taito-go task list` and refuses to run it by name: other tasks run it. |
 | `secretEnv` | list of strings | - | - | Lists environment variables that must be set when the task runs; their values are passed on to it, and the task fails to start without them. Items: an environment variable name: letters, digits and `_`, not starting with a digit. No duplicates. |
 | `secretRefs` | map of strings | - | - | Maps environment variables of the task to names of secrets, whose values Taito reads from their store when the task runs. Names: an environment variable name: letters, digits and `_`, not starting with a digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
 | `secretFiles` | map of strings | - | - | Maps file names, of letters, digits, `.`, `_` and `-`, to names of secrets. Before the task starts, Taito reads the secrets from their stores and writes each to its file, with mode 0600, in a temporary directory that only you can read, and removes the directory when the task ends. The task finds the directory in the environment variable `TAITO_SECRET_FILES`, which a Compose file of a `compose` task can read too, such as in `file: ${TAITO_SECRET_FILES}/database-password` of a secret. In a container of `image`, the directory is mounted read-only. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
@@ -161,6 +170,74 @@ Runs the task in a service of a Compose file, with `docker compose run` or exec 
 | `files` | list of strings | - | compose.files of the environment | The Compose files, relative to the project root, such as one for the test runners of CI/CD. Items: a path relative to the project root, without `..`. |
 | `projectName` | string | - | compose.projectName with the files of the environment; otherwise chosen by Docker Compose: COMPOSE\_PROJECT\_NAME or the directory name | The Compose project name. Format: lowercase letters, digits, `_` and `-`, starting with a letter or digit. |
 | `exec` | boolean | - | - | Runs the command in the running container of the service, with `docker compose exec`, and needs a `command`. Without it, the task runs in a new container, with `docker compose run` `--rm`, which starts the services that the service depends on and removes the container afterwards. |
+
+## tasks.NAME.commands[]
+
+The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the last step.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `command` | string or list of strings | - | - | The command of the step, as a string or a list, like `command` of a task. |
+| `task` | string | - | - | The name of another task to run in place of a command. Format: the name of a task, which may hold `${ITEM}` in a step with `for`. |
+| `parallel` | list of string, lists of strings or object | - | - | Commands and tasks that run at the same time, each written like a step. The step ends when all of them have ended, and fails when one of them failed. The output of each is prefixed with its name. At least 1 item. |
+| `failFast` | boolean | - | - | Stops the others of `parallel` when one of them fails. |
+| `for` | list of strings | - | - | Runs the step once for each item of the list. The item is `${ITEM}` in `task`, `workingDirectory`, the values of `env` and a command given as a list, and the environment variable `ITEM` of the command. At least 1 item. |
+| `env` | map of strings | - | - | Sets environment variables for the step, over those of the task. A task that the step runs with `task` gets them too. Names: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `workingDirectory` | string | - | that of the task | Where the step runs, relative to the project root. |
+| `if` | string | - | - | A shell command that decides whether the step runs: the step is skipped when it fails. |
+| `platforms` | list of strings | - | - | Limits the step to these operating systems; it is skipped on the others. Items: `darwin`, `linux` or `windows`. No duplicates. |
+| `ignoreError` | boolean | - | - | Lets the task go on when the step fails. |
+| `timeout` | string | - | - | Stops the step, and fails it, after this time, such as `90s` or `10m`. Format: a time with a unit, such as `90s`, `10m` or `1h30m`. |
+
+## tasks.NAME.commands[].parallel[]
+
+Commands and tasks that run at the same time, each written like a step. The step ends when all of them have ended, and fails when one of them failed. The output of each is prefixed with its name.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `command` | string or list of strings | - | - | The command of the step, as a string or a list, like `command` of a task. |
+| `task` | string | - | - | The name of another task to run in place of a command. Format: the name of a task, which may hold `${ITEM}` in a step with `for`. |
+| `for` | list of strings | - | - | Runs the step once for each item of the list. The item is `${ITEM}` in `task`, `workingDirectory`, the values of `env` and a command given as a list, and the environment variable `ITEM` of the command. At least 1 item. |
+| `env` | map of strings | - | - | Sets environment variables for the step, over those of the task. A task that the step runs with `task` gets them too. Names: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `workingDirectory` | string | - | that of the task | Where the step runs, relative to the project root. |
+| `if` | string | - | - | A shell command that decides whether the step runs: the step is skipped when it fails. |
+| `platforms` | list of strings | - | - | Limits the step to these operating systems; it is skipped on the others. Items: `darwin`, `linux` or `windows`. No duplicates. |
+| `ignoreError` | boolean | - | - | Lets the task go on when the step fails. |
+| `timeout` | string | - | - | Stops the step, and fails it, after this time, such as `90s` or `10m`. Format: a time with a unit, such as `90s`, `10m` or `1h30m`. |
+
+## tasks.NAME.requires[]
+
+Lists environment variables that must be set when the task runs, each as a name or as a mapping with the values that it may have. A value is given as `NAME=value` before the other arguments of `taito-go task run`, or in the environment.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes | - | The name of the environment variable. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `values` | list of strings | - | - | The values that the variable may have. At least 1 item. No duplicates. |
+
+## tasks.NAME.preconditions[]
+
+Checks that run before the dependencies and the steps. The task does not start when one fails.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `command` | string or list of strings | yes | - | The check, as a string or a list, like `command` of a task. The task does not start when it fails. |
+| `message` | string | - | - | Printed when the check fails. |
+
+## tasks.NAME.finally[]
+
+Steps that run after the steps of the task, also when one of them failed, such as to remove what the task created.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `command` | string or list of strings | - | - | The command of the step, as a string or a list, like `command` of a task. |
+| `task` | string | - | - | The name of another task to run in place of a command. Format: the name of a task, which may hold `${ITEM}` in a step with `for`. |
+| `for` | list of strings | - | - | Runs the step once for each item of the list. The item is `${ITEM}` in `task`, `workingDirectory`, the values of `env` and a command given as a list, and the environment variable `ITEM` of the command. At least 1 item. |
+| `env` | map of strings | - | - | Sets environment variables for the step, over those of the task. A task that the step runs with `task` gets them too. Names: an environment variable name: letters, digits and `_`, not starting with a digit. |
+| `workingDirectory` | string | - | that of the task | Where the step runs, relative to the project root. |
+| `if` | string | - | - | A shell command that decides whether the step runs: the step is skipped when it fails. |
+| `platforms` | list of strings | - | - | Limits the step to these operating systems; it is skipped on the others. Items: `darwin`, `linux` or `windows`. No duplicates. |
+| `ignoreError` | boolean | - | - | Lets the task go on when the step fails. |
+| `timeout` | string | - | - | Stops the step, and fails it, after this time, such as `90s` or `10m`. Format: a time with a unit, such as `90s`, `10m` or `1h30m`. |
 
 ## Example
 

@@ -27,7 +27,23 @@ func TestProjectConfigValidation(t *testing.T) {
 		"version: 1\nversion: 1":      "taito.yaml:2:1: mapping key \"version\" already defined at line 1",
 		"version: 1\n---\nversion: 1": "single YAML document",
 		"version: 1\nenvironments: {dev: {}}\nenvironments: {prod: {}}":                                         "taito.yaml:3:1: mapping key \"environments\" already defined at line 2",
-		"version: 1\ntasks: {x: {command: 'echo hello'}}":                                                       "cannot unmarshal",
+		"version: 1\ntasks: {x: {command: {a: b}}}":                                                             "field a is not allowed here",
+		"version: 1\ntasks: {x: {command: ' '}}":                                                                "task \"x\" needs a command that is not empty",
+		"version: 1\ntasks: {x: {command: a, commands: [b]}}":                                                   "sets both command and commands",
+		"version: 1\ntasks: {x: {commands: [{task: y}]}}":                                                       "taito.yaml:2:9: runs the unknown task \"y\"",
+		"version: 1\ntasks: {x: {deps: [y], command: a}, y: {deps: [x]}}":                                       "runs itself: x → y → x",
+		"version: 1\ntasks: {x: {deps: [x], command: a}}":                                                       "deps names the task itself",
+		"version: 1\ntasks: {x: {commands: [{parallel: [a], command: b}]}}":                                     "step 1 sets parallel with command, task or for",
+		"version: 1\ntasks: {x: {commands: [{parallel: [{}]}]}}":                                                "an entry of parallel needs one of command and task",
+		"version: 1\ntasks: {x: {commands: [{command: a, failFast: true}]}}":                                    "failFast, which is for a step with parallel",
+		"version: 1\ntasks: {x: {commands: [{command: a, timeout: soon}]}}":                                     "not a time such as 90s or 10m",
+		"version: 1\ntasks: {x: {commands: [{command: a, platforms: [bsd]}]}}":                                  "the unknown platform \"bsd\"",
+		"version: 1\ntasks: {x: {commands: [{command: a, workingDirectory: ../o}]}}":                            "a workingDirectory relative to the project root",
+		"version: 1\ntasks: {x: {commands: [{command: a, colour: red}]}}":                                       "field colour is not allowed here",
+		"version: 1\ntasks: {x: {command: a, env: {1A: b}}}":                                                    "an invalid env name \"1A\"",
+		"version: 1\ntasks: {x: {command: a, requires: [A, A]}}":                                                "requires lists A more than once",
+		"version: 1\ntasks: {x: {command: a, aliases: [y]}, y: {command: b}}":                                   "the alias \"y\" is the name of another task",
+		"version: 1\ntasks: {x: {command: a, aliases: [z]}, y: {command: b, aliases: [z]}}":                     "the alias \"z\" is also an alias of task \"x\"",
 		"version: 1\ntasks: {x: {command: []}}":                                                                 "taito.yaml:2:9: task \"x\" needs a command",
 		"version: 1\ntasks: {x: {command: [echo], workingDirectory: ../outside}}":                               "relative to the project root",
 		"version: 1\nenvironments: {ci: {compose: {files: [../outside.yaml]}}}":                                 "taito.yaml:2:31: environment \"ci\": compose.files",
@@ -156,7 +172,8 @@ environments:
 
 	build := dev.Tasks["build"]
 
-	if !slices.Equal(build.Command, []string{"make", "fast"}) || build.Description != "compile" ||
+	if !slices.Equal(build.Command.Args, []string{"make", "fast"}) ||
+		build.Description != "compile" ||
 		build.WorkingDirectory != "src" {
 		t.Errorf("build = %+v", build)
 	}
@@ -189,7 +206,7 @@ environments:
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(base.Tasks["build"].Command, []string{"make", "default"}) ||
+	if !slices.Equal(base.Tasks["build"].Command.Args, []string{"make", "default"}) ||
 		base.Databases["main"].Host != "localhost" ||
 		base.Databases["main"].Proxy == nil ||
 		len(base.Compose.Files) != 2 {
@@ -267,7 +284,7 @@ func TestLocalPluginsApplyWithoutEnvironment(t *testing.T) {
 
 	local, err := file.Resolve("")
 
-	if err != nil || len(local.Plugins) != 1 || local.Tasks["dev-tools.seed"].Command == nil {
+	if err != nil || len(local.Plugins) != 1 || local.Tasks["dev-tools.seed"].Command.Empty() {
 		t.Fatalf("local plugins %+v, tasks %+v, error %v", local.Plugins, local.Tasks, err)
 	}
 

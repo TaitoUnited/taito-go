@@ -10,8 +10,9 @@ project, such as generating code or seeding test data, and as steps of
 [deployment workflows](/guides/deploy/workflows/). You do not need a plugin
 for them.
 
-A task runs an executable with explicit arguments, without a shell unless you
-ask for one. It works the same on every machine and in CI/CD.
+A task is one command, or several steps: commands and other tasks that run
+one after another or at the same time. It works the same on every machine
+and in CI/CD.
 
 ## Before you start
 
@@ -88,16 +89,323 @@ cd /home/me/example && printf 'Hello, %s\n' World
 The plan shows the configuration, the environment and the task, then the
 command line with its directory.
 
+## Write the command
+
+A command is a string or a list:
+
+```yaml title="taito.yaml"
+tasks:
+  lint:
+    command: npm run lint && npm run typecheck
+  release:
+    command: [node, scripts/release.ts]
+```
+
+| Form   | How it runs                                 | Arguments of `task run`                    |
+| ------ | ------------------------------------------- | ------------------------------------------ |
+| String | In a shell, with `sh -c`                    | Added to the end, or where the string says |
+| List   | The executable with its arguments, no shell | Added to the end                           |
+
+- **Use a string** for most tasks. `&&`, pipes, `$NAME` and quotes work as in
+  a terminal.
+- **Use a list** when an argument has spaces or shell characters that must
+  stay as they are, as in `[printf, 'Hello, %s\n']`.
+- **Arguments go to the end of a string**, as with `npm run`:
+  `taito-go lint --fix` runs `npm run lint && npm run typecheck --fix`. To
+  put them elsewhere, write `"$@"` or `$1` in the string; then nothing is
+  added to the end.
+
+<Aside>
+  Write `$NAME` or `${NAME}` for an environment variable in a string. Only
+  `${var.NAME}`, `${env.NAME}` and `${project.NAME}` are replaced by Taito,
+  when it reads `taito.yaml`.
+</Aside>
+
+## Run several steps
+
+Give a task `commands` in place of `command`. The steps run in order, and the
+task stops at the first step that fails:
+
+```yaml title="taito.yaml"
+tasks:
+  init:
+    commands:
+      - taito-go db deploy
+      - [node, scripts/seed.ts]
+      - task: generate
+  generate:
+    command: npm run codegen
+```
+
+- **A step is a command**, as a string or a list, **or a mapping.** A
+  mapping has `command`, or `task` to run another task.
+- **A task has `command` or `commands`**, not both.
+- **Arguments go to the last step.**
+- **`workingDirectory`, `image`, `compose` and the secrets of the task apply
+  to every step.** A task that a step runs uses its own.
+- **`--plan` prints every step**, with the steps of the tasks that it runs.
+- **In a terminal a dimmed line says which step starts**, such as
+  `› init · step 2 of 3 · node scripts/seed.ts`. The lines go to standard
+  error, and a pipe or CI/CD gets only the output of the steps.
+
+## Run steps at the same time
+
+A step with `parallel` runs its entries at the same time, and ends when all
+of them have ended:
+
+```yaml title="taito.yaml"
+tasks:
+  lint:
+    commands:
+      - parallel:
+          - task: lint-client
+          - task: lint-server
+          - npm run lint:docs
+      - echo Linted
+```
+
+```text
+› lint · step 1 of 2 · parallel: lint-client, lint-server, npm
+lint-client | src/App.tsx:12 unused variable
+lint-server | ok
+npm         | ok
+  ✗ lint-client  1.2s
+  ✓ lint-server  900ms
+  ✓ npm          400ms
+```
+
+- **Every entry runs to its end**, so you see all the failures of one run.
+  The step fails when an entry failed, and the task stops there.
+- **`failFast: true`** on the step stops the others at the first failure.
+- **Each line of output starts with the name of its entry:** the task, the
+  item of `for`, or the first word of the command. In a terminal each name
+  has a colour of its own.
+- **In a terminal a list tells how each entry ended**, with the time it
+  took. In a pipe and in CI/CD you get one line instead:
+  `taito-go: failed in parallel: lint-client`.
+- **An entry is written like a step**, but cannot hold `parallel` itself. Put
+  steps that belong together in a task, and run it with `task`.
+- **A step with `parallel` takes no arguments.**
+
+## Run a step for each item
+
+`for` runs a step once for each item of a list:
+
+```yaml title="taito.yaml"
+tasks:
+  lint:
+    commands:
+      - parallel:
+          - for: [client, server, pdfservice]
+            command: npm run lint && npm run typecheck
+            workingDirectory: ${ITEM}
+```
+
+- **`${ITEM}` is the item** in `workingDirectory`, `task`, the values of
+  `env` and a command given as a list.
+- **The command gets it as the environment variable `ITEM`.**
+- **In `commands` the items run in order; in `parallel` at the same time**,
+  with the item before each line of output.
+
+## Run other tasks first
+
+`deps` names tasks that run before the task:
+
+```yaml title="taito.yaml"
+tasks:
+  generate:
+    command: npm run codegen
+  unit:
+    deps: [generate]
+    command: npm run test:unit
+  e2e:
+    deps: [generate]
+    command: npm run test:e2e
+  test:
+    commands:
+      - task: unit
+      - task: e2e
+```
+
+`taito-go test` runs `generate` once, not twice.
+
+- **Dependencies run in the order written**, one after another, before the
+  steps of the task.
+- **A task runs once as a dependency** in one `task run`, however many tasks
+  name it. A task that a step runs with `task` always runs.
+- **A task that fails as a dependency stops the task.**
+- **`taito-go config validate` reports a task that runs itself** through
+  other tasks.
+
+## Set variables
+
+`env` sets environment variables for a task, and for one step:
+
+```yaml title="taito.yaml"
+tasks:
+  e2e:
+    env:
+      BASE_URL: https://${var.domain}
+    commands:
+      - npm run e2e
+      - command: npm run e2e:report
+        env:
+          REPORT_FORMAT: html
+```
+
+From the weakest to the strongest:
+
+| Source                           | Example                                 |
+| -------------------------------- | --------------------------------------- |
+| The variables of the project     | `variables.domain`                      |
+| `env` of the task                | `BASE_URL`                              |
+| `env` of the step                | `REPORT_FORMAT`                         |
+| `NAME=value` given to `task run` | See [Require a value](#require-a-value) |
+| The secrets of the task          | `secretRefs`                            |
+
+A task that a step runs gets the variables of that step, over its own `env`.
+Keep secrets out of `env`; see [Give a task a secret](#give-a-task-a-secret).
+
+## Require a value
+
+`requires` lists environment variables that the task needs:
+
+```yaml title="taito.yaml"
+tasks:
+  release:
+    requires:
+      - VERSION
+      - name: CHANNEL
+        values: [stable, beta]
+    command: node scripts/release.ts
+```
+
+```sh
+taito-go task run release VERSION=1.4.0 CHANNEL=beta
+```
+
+- **Give a value as `NAME=value`** before the other arguments, or set it in
+  the environment, such as in CI/CD.
+- **Only the names of `requires` are read this way.** Another argument with
+  `=` is passed on to the command.
+- **A missing value, or one that is not in `values`, stops the task** before
+  anything runs. This includes the tasks that it runs.
+
+```text
+taito-go: task "release": CHANNEL is "nightly"; the values are stable, beta
+```
+
+## Check before the task starts
+
+`preconditions` are commands that must succeed before the dependencies and
+the steps run:
+
+```yaml title="taito.yaml"
+tasks:
+  release:
+    preconditions:
+      - command: git diff --quiet
+        message: Commit your changes before a release
+    command: node scripts/release.ts
+```
+
+```text
+taito-go: task "release" does not run: Commit your changes before a release
+```
+
+A precondition can also be a command alone, without a message.
+
+## Ask before the task runs
+
+`confirm` asks a question, and the task runs on yes:
+
+```yaml title="taito.yaml"
+tasks:
+  release:
+    confirm: Release to production?
+    command: node scripts/release.ts
+```
+
+- **`--yes` answers yes:** `taito-go task run --yes release`.
+- **Without a terminal, and in CI/CD, the task needs `--yes`.**
+- **The questions of the tasks that it runs are asked first too**, before
+  anything runs.
+
+## Clean up after a task
+
+`finally` holds steps that run after the steps of the task, also when one of
+them failed or the task was interrupted:
+
+```yaml title="taito.yaml"
+tasks:
+  e2e:
+    commands:
+      - docker compose up --detach mailbox
+      - npm run e2e
+    finally:
+      - docker compose rm --stop --force mailbox
+```
+
+The exit status is that of the step that failed.
+
+## Options of a step
+
+A step written as a mapping takes these too:
+
+| Field              | Meaning                                                               |
+| ------------------ | --------------------------------------------------------------------- |
+| `workingDirectory` | Where the step runs, relative to the project root                     |
+| `if`               | A shell command; the step is skipped when it fails                    |
+| `platforms`        | `darwin`, `linux` or `windows`; the step is skipped on the others     |
+| `ignoreError`      | The task goes on when the step fails                                  |
+| `timeout`          | Stops the step, and fails it, after this time, such as `90s` or `10m` |
+
+```yaml title="taito.yaml"
+tasks:
+  setup:
+    commands:
+      - command: brew bundle
+        platforms: [darwin]
+      - command: npm run download-fixtures
+        if: test ! -d fixtures
+        timeout: 5m
+```
+
+## Other names and internal tasks
+
+```yaml title="taito.yaml"
+tasks:
+  unit:
+    aliases: [test-unit, ut]
+    command: npm run test:unit
+  generate:
+    internal: true
+    command: npm run codegen
+```
+
+- **`aliases`** are other names of the task: `taito-go ut` runs `unit`.
+- **`internal: true`** hides the task from `taito-go task list` and refuses
+  to run it by name. Other tasks run it, with `task` and `deps`.
+
 ## Task fields
 
 | Field              | Meaning                                                                                                 |
 | ------------------ | ------------------------------------------------------------------------------------------------------- |
-| `command`          | The executable and its arguments, as a list. Required, except with `compose`.                           |
+| `command`          | What the task runs: a string, or a list of an executable and its arguments.                             |
+| `commands`         | The steps of a task with several, in place of `command`.                                                |
+| `deps`             | Tasks that run before the task, each once.                                                              |
 | `description`      | Shown by `taito-go task list`.                                                                          |
 | `workingDirectory` | A project-relative directory to run in. Defaults to the project root.                                   |
+| `env`              | Environment variables of the task.                                                                      |
+| `requires`         | Environment variables that must be set, with the values that they may have.                             |
+| `preconditions`    | Commands that must succeed before the task starts.                                                      |
+| `confirm`          | A question that is asked before the task runs.                                                          |
+| `finally`          | Steps that run after the task, also when it failed.                                                     |
+| `aliases`          | Other names of the task.                                                                                |
+| `internal`         | Hides the task, which other tasks run.                                                                  |
 | `image`            | Run with `docker run` in this image instead of on the host, with the project mounted at `/project`.     |
-| `secretEnv`        | Environment variables that must be set when the task runs; their values are passed on to it.            |
 | `compose`          | Run in a service of a Compose file, with `docker compose run` or `exec`, instead of on the host.        |
+| `secretEnv`        | Secret environment variables that must be set when the task runs; their values are passed on to it.     |
 | `secretRefs`       | Environment variables bound to secrets of the `secrets` section, which Taito reads when the task runs.  |
 | `secretFiles`      | Files that Taito writes from secrets for the time the task runs, in the directory `TAITO_SECRET_FILES`. |
 
@@ -362,8 +670,8 @@ overrode built-in commands. In the Go version:
 
 - **Tasks replace custom scripts.** `taito-go config migrate` writes a task
   for each `package.json` script that the Bash version ran as a command, and
-  the task calls the script: `command: [npm, run, db-seed]`. Move a `Makefile`
-  target to a task by hand.
+  the task runs what the script ran, or the script: `command: npm run db-seed --`.
+  Move a `Makefile` target to a task by hand.
 - **A task does not override a built-in command.** `taito-go start` runs
   `compose start` also when the project has a task `start`; run that task
   with `taito-go task run start`. Other tasks run by their name, as in
@@ -383,6 +691,15 @@ for the rest of the migration.
 - **`… is passed on to the command; put it before NAME to use it as a taito-go option`**
   A warning: the task got `--output`, or `--env` with a value that is not an
   environment. Move it before the task name to use it as a Taito option.
+- **`task "NAME" requires NAME: pass NAME=VALUE before the other arguments`**
+  The task lists the value under `requires`. Give it as the message says, or
+  set it in the environment.
+- **`the arguments would go to a step with parallel, which takes none`** The
+  last step of the task is `parallel`. Run the task without arguments, or
+  give it a last step that takes them.
+- **`task "NAME" has steps, dependencies or checks, and a workflow step runs a task of one command`**
+  A [workflow](/guides/deploy/workflows/) step runs a task of one command.
+  Give the workflow a task whose command is `taito-go task run NAME`.
 - **`task "NAME" requires environment variable VARIABLE`** Set the variable
   of the `secretEnv` entry, or use `secretRefs` to read it from a secret
   store.

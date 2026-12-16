@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -35,6 +36,28 @@ type taskEntry struct {
 	Image string `json:"image,omitempty"`
 	// Sources tell where the task is defined.
 	Sources []string `json:"sources,omitempty"`
+	// Aliases are the other names of the task, and Requires the values
+	// that it needs, as NAME or NAME=VALUE|VALUE.
+	Aliases  []string `json:"aliases,omitempty"`
+	Requires []string `json:"requires,omitempty"`
+}
+
+// requirementNames are the values that a task requires, each as NAME, or
+// as NAME=VALUE|VALUE when it lists its values.
+func requirementNames(task project.Task) []string {
+	var names []string
+
+	for _, requirement := range task.Requires {
+		name := requirement.Name
+
+		if len(requirement.Values) > 0 {
+			name += "=" + strings.Join(requirement.Values, "|")
+		}
+
+		names = append(names, name)
+	}
+
+	return names
 }
 
 func (app *App) listTasks(config project.Effective) error {
@@ -47,6 +70,13 @@ func (app *App) listTasks(config project.Effective) error {
 
 	for _, name := range sortedKeys(config.Tasks) {
 		task := config.Tasks[name]
+
+		// An alias is listed with its task, and an internal task is run by
+		// other tasks only.
+		if task.AliasOf != "" || task.Internal {
+			continue
+		}
+
 		list.Tasks = append(
 			list.Tasks,
 			taskEntry{
@@ -54,6 +84,8 @@ func (app *App) listTasks(config project.Effective) error {
 				Description: task.Description,
 				Image:       task.Image,
 				Sources:     task.Sources,
+				Aliases:     task.Aliases,
+				Requires:    requirementNames(task.Task),
 			},
 		)
 	}
@@ -70,10 +102,24 @@ func (app *App) listTasks(config project.Effective) error {
 			for _, task := range list.Tasks {
 				name := ui.Muted.Render(ui.Bullet()) + " " + ui.Accent.Render(task.Name)
 
-				if task.Description == "" {
+				description := task.Description
+
+				if len(task.Requires) > 0 {
+					description = strings.TrimSpace(
+						description + " " + ui.Muted.Render(strings.Join(task.Requires, " ")),
+					)
+				}
+
+				if len(task.Aliases) > 0 {
+					description = strings.TrimSpace(description + " " + ui.Muted.Render(
+						"(also "+strings.Join(task.Aliases, ", ")+")",
+					))
+				}
+
+				if description == "" {
 					table.Row(name)
 				} else {
-					table.Row(name, task.Description)
+					table.Row(name, description)
 				}
 			}
 
@@ -99,6 +145,10 @@ func (app *App) listTasks(config project.Effective) error {
 }
 
 func (app *App) writeTaskPlan(plan taskPlan) error {
+	if plan.compound {
+		return app.writeCompoundPlan(plan)
+	}
+
 	invocation, err := plan.invocation(false)
 
 	if err != nil {
@@ -196,6 +246,10 @@ type taskReport struct {
 	// Proxy tells whether the command starts the proxy of a database for
 	// the task, as in the plans of the database commands.
 	Proxy string `json:"proxy,omitempty"`
+	// Steps are the commands of a task with several, in the order in
+	// which they run, and Confirm the questions that are asked first.
+	Steps   []taskStepReport `json:"steps,omitempty"`
+	Confirm []string         `json:"confirm,omitempty"`
 }
 
 // taskPlan is a task invocation in the configuration it was planned for.
@@ -226,6 +280,18 @@ type taskPlan struct {
 	secretNames []string
 	// proxy is the proxy note of a plan.
 	proxy string
+	// task is the task of the plan. A compound task has steps, which
+	// compileTask reads, and arguments are the arguments for them, given
+	// the NAME=value arguments that set a required value, and confirm asks
+	// its question.
+	task project.ResolvedTask
+	// env are the NAME=VALUE entries of env of the task and its step, and
+	// of the NAME=value arguments.
+	env       []string
+	compound  bool
+	arguments []string
+	given     []string
+	confirm   func(question string) error
 }
 
 // secretFilesMount is where a container task finds its secretFiles.
@@ -254,6 +320,7 @@ func (plan taskPlan) taskVariables() []string {
 	}
 
 	variables = append(variables, plan.variables...)
+	variables = append(variables, plan.env...)
 
 	if len(plan.secretFiles) > 0 {
 		directory := cmp.Or(plan.secretDirectory, secretFilesPlaceholder)
@@ -323,30 +390,24 @@ func (plan taskPlan) process(invocation []string) process.Command {
 // taito gives variables that are not printed, and gets no secret, which
 // taito removes from what the task writes to stderr.
 func (plan taskPlan) replaces() bool {
-	return plan.compose == nil && len(plan.secretFiles) == 0 && len(plan.variables) == 0 &&
+	return !plan.compound && len(plan.env) == 0 &&
+		plan.compose == nil && len(plan.secretFiles) == 0 && len(plan.variables) == 0 &&
 		len(plan.secrets) == 0 && len(plan.secretEnv) == 0 && len(plan.secretRefs) == 0
 }
 
 // taskFor is planTask with what the App adds: the variables that Docker
 // Compose gets for a task that runs in a service.
 func (app *App) taskFor(config project.Effective, args []string) (taskPlan, error) {
-	plan, err := planTask(config, args)
-
-	if err != nil || plan.compose == nil {
-		return plan, err
-	}
-
-	plan.composeVariables = ops.ComposeEnvironment(config)
-
-	return plan, nil
+	return planTask(config, args)
 }
 
-func planTask(config project.Effective, args []string) (taskPlan, error) {
-	name := args[0]
+// findTask returns the task of name in the configuration, and its own
+// name when name is an alias.
+func findTask(config project.Effective, name string) (project.ResolvedTask, string, error) {
 	task, found := config.Tasks[name]
 
 	if disabled, ok := config.DisabledTasks[name]; ok && !found {
-		return taskPlan{}, fmt.Errorf(
+		return task, name, fmt.Errorf(
 			"task %q is from plugin %s, which is not enabled in %s; it is enabled in %s",
 			name,
 			disabled.Plugin,
@@ -356,7 +417,7 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 	}
 
 	if !found {
-		return taskPlan{}, fmt.Errorf(
+		return task, name, fmt.Errorf(
 			"task %q is not defined in %s for %s",
 			name,
 			config.Path,
@@ -364,46 +425,106 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 		)
 	}
 
-	command := append(slices.Clone(task.Command), args[1:]...)
+	if task.AliasOf != "" {
+		name = task.AliasOf
+	}
 
-	if task.Manifest != "" && extension.PluginRelative(command[0]) {
-		// A relative command stays in the plugin directory, which may be
-		// a fetched copy of the plugin, as the executables of manifests do.
-		if extension.OutsidePlugin(command[0]) {
-			return taskPlan{}, fmt.Errorf(
-				"the command %q of task %q is outside the directory of its plugin; ./ paths are relative to %s",
-				command[0],
+	return task, name, nil
+}
+
+// positional finds a reference to the arguments in a shell command, such
+// as "$@" or $1.
+var positional = regexp.MustCompile(`\$(?:[@*1-9]|\{[@*1-9][^}]*\})`)
+
+// taskCommand returns the words that run a command of task name with
+// args: a list as it is, with the arguments after it, and a string in a
+// shell, which gets the arguments as "$@" at the end of the string unless
+// the string says where they go.
+func taskCommand(
+	config project.Effective,
+	name string,
+	task project.ResolvedTask,
+	command project.Command,
+	args []string,
+) ([]string, error) {
+	if command.Shell != "" {
+		script := command.Shell
+
+		if len(args) > 0 && !positional.MatchString(script) {
+			script += ` "$@"`
+		}
+
+		if len(args) == 0 {
+			return []string{"sh", "-c", script}, nil
+		}
+
+		return append([]string{"sh", "-c", script, name}, args...), nil
+	}
+
+	words := append(slices.Clone(command.Args), args...)
+
+	if len(words) == 0 || task.Manifest == "" || !extension.PluginRelative(words[0]) {
+		return words, nil
+	}
+
+	// A relative command stays in the plugin directory, which may be a
+	// fetched copy of the plugin, as the executables of manifests do.
+	if extension.OutsidePlugin(words[0]) {
+		return nil, fmt.Errorf(
+			"the command %q of task %q is outside the directory of its plugin; ./ paths are relative to %s",
+			words[0],
+			name,
+			filepath.Dir(task.Manifest),
+		)
+	}
+
+	words[0] = filepath.Join(filepath.Dir(task.Manifest), filepath.FromSlash(words[0]))
+
+	if task.Image != "" {
+		relative, err := filepath.Rel(config.Directory, words[0])
+
+		if err != nil || !filepath.IsLocal(relative) {
+			return nil, fmt.Errorf(
+				"executable for container task %q must be within the project",
 				name,
-				filepath.Dir(task.Manifest),
 			)
 		}
 
-		command[0] = filepath.Join(filepath.Dir(task.Manifest), filepath.FromSlash(command[0]))
+		words[0] = path.Join("/project", filepath.ToSlash(relative))
+	}
 
-		if task.Image != "" {
-			relative, err := filepath.Rel(config.Directory, command[0])
+	return words, nil
+}
 
-			if err != nil || !filepath.IsLocal(relative) {
-				return taskPlan{}, fmt.Errorf(
-					"executable for container task %q must be within the project",
-					name,
-				)
-			}
+// commandPlan is the plan of one command of task name.
+func commandPlan(
+	config project.Effective,
+	name string,
+	task project.ResolvedTask,
+	command project.Command,
+	args []string,
+) (taskPlan, error) {
+	words, err := taskCommand(config, name, task, command, args)
 
-			command[0] = path.Join("/project", filepath.ToSlash(relative))
-		}
+	if err != nil {
+		return taskPlan{}, err
 	}
 
 	plan := taskPlan{
 		name:        name,
 		image:       task.Image,
 		directory:   task.Directory(config.Directory),
-		command:     command,
+		command:     words,
 		secretEnv:   task.SecretEnv,
 		secretRefs:  task.SecretRefs,
 		secretFiles: task.SecretFiles,
 		compose:     task.Compose,
 		config:      config,
+		task:        task,
+	}
+
+	if plan.compose != nil {
+		plan.composeVariables = ops.ComposeEnvironment(config)
 	}
 
 	// A variable of taito.yaml would replace the value that the caller
@@ -418,6 +539,118 @@ func planTask(config project.Effective, args []string) (taskPlan, error) {
 			)
 		}
 	}
+
+	return plan, nil
+}
+
+// assignments takes the NAME=value arguments that come before the other
+// arguments and set a value that the task requires.
+func assignments(task project.Task, args []string) (values, rest []string) {
+	for len(args) > 0 {
+		name, _, assigned := strings.Cut(args[0], "=")
+
+		if !assigned || !slices.ContainsFunc(task.Requires, func(r project.Requirement) bool {
+			return r.Name == name
+		}) {
+			break
+		}
+
+		values, args = append(values, args[0]), args[1:]
+	}
+
+	return values, args
+}
+
+// required checks the values that task name requires: env are the
+// NAME=value entries that the task gets, the last of a name first, and the
+// environment of taito has the others.
+func required(name string, task project.Task, env []string) error {
+	for _, requirement := range task.Requires {
+		value, found := os.LookupEnv(requirement.Name)
+
+		for _, entry := range env {
+			if key, given, _ := strings.Cut(entry, "="); key == requirement.Name {
+				value, found = given, true
+			}
+		}
+
+		switch {
+		case !found:
+			return fmt.Errorf(
+				"task %q requires %s: pass %s=VALUE before the other arguments, or set it in the environment%s",
+				name,
+				requirement.Name,
+				requirement.Name,
+				allowedValues(requirement),
+			)
+		case len(requirement.Values) > 0 && !slices.Contains(requirement.Values, value):
+			return fmt.Errorf(
+				"task %q: %s is %q%s",
+				name, requirement.Name, value, allowedValues(requirement),
+			)
+		}
+	}
+
+	return nil
+}
+
+func allowedValues(requirement project.Requirement) string {
+	if len(requirement.Values) == 0 {
+		return ""
+	}
+
+	return "; the values are " + strings.Join(requirement.Values, ", ")
+}
+
+// envEntries are the NAME=value entries of env, by name.
+func envEntries(env map[string]string) []string {
+	entries := make([]string, 0, len(env))
+
+	for _, name := range sortedKeys(env) {
+		entries = append(entries, name+"="+env[name])
+	}
+
+	return entries
+}
+
+// planTask plans the task that args names, with the arguments after its
+// name. The plan of a task with one command holds the command; that of a
+// compound task holds what its steps share, and compileTask reads them.
+func planTask(config project.Effective, args []string) (taskPlan, error) {
+	task, name, err := findTask(config, args[0])
+
+	if err != nil {
+		return taskPlan{}, err
+	}
+
+	if task.Internal {
+		return taskPlan{}, fmt.Errorf(
+			"task %q is internal: other tasks run it, and it does not run by name", name,
+		)
+	}
+
+	given, rest := assignments(task.Task, args[1:])
+
+	if err := required(name, task.Task, given); err != nil {
+		return taskPlan{}, err
+	}
+
+	command := task.Command
+
+	if task.Compound() {
+		command = project.Command{}
+	}
+
+	plan, err := commandPlan(config, name, task, command, rest)
+
+	if err != nil {
+		return taskPlan{}, err
+	}
+
+	plan.compound = task.Compound()
+	plan.arguments = rest
+	plan.given = given
+	plan.env = append(envEntries(task.Env), given...)
 
 	return plan, nil
 }
@@ -516,6 +749,10 @@ func (app *App) prepareTask(
 // files when it ends, also when taito is interrupted. The error is the
 // exit status of the task.
 func (app *App) runTask(ctx context.Context, plan taskPlan) error {
+	if plan.compound {
+		return app.runCompound(ctx, plan)
+	}
+
 	command, cleanup, err := app.prepareTask(ctx, plan, process.Interactive(app.Stdout))
 
 	defer cleanup()

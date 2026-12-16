@@ -17,13 +17,13 @@ Guide: https://taitounited.github.io/taito-go/legacy/migrate/
   - `package.json:4` `"taito-host-db-deploy": if [ ${taito_env} = 'local' ]; then npm run db-deploy:local; else bash scripts/migrate-job.sh...`
   - `package.json:7` `"taito-host-pr-cleanup": taito down:pr-${PR_NUMBER} && taito db drop:pr-${PR_NUMBER}`
   - Why: their tasks still run them with npm run: each has a condition, a pipe, a setting, a command of the Bash version or scripts run in parallel, which the migration does not turn into the command of a task
-  - Do: For each script, write what it runs under its task in taito.yaml, with command and workingDirectory, and [sh, -c, '...'] for shell syntax; check it with 'taito-go NAME --plan'; then delete the script. A script that the project keeps for itself is renamed without the taito- prefix, and the task runs it under the new name.
+  - Do: For each script, write what it runs under its task in taito.yaml, with command and workingDirectory, or as commands with task and parallel steps; check it with 'taito-go NAME --plan'; then delete the script. A script that the project keeps for itself is renamed without the taito- prefix, and the task runs it under the new name.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#tasks-from-packagejson
 
 ## Decide
 
 - [ ] 3. Decide whether to keep taito.yaml as one file or split it into parts <!-- config-parts -->
-  - Why: the migration writes one taito.yaml, which has 260 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
+  - Why: the migration writes one taito.yaml, which has 244 lines here; a section or an environment can also be in a file of its own in .taito, such as .taito/databases.yaml, and which way reads better is up to the people of the project
   - Do: Ask the owner of the project; do not choose for them. To split, wait until 'taito-go config migrate --check' passes, move each chosen section with its key to .taito/SECTION.yaml, and run 'taito-go config validate'. Mark this as done either way.
   - Guide: https://taitounited.github.io/taito-go/legacy/migrate/#one-file-or-parts
 - [ ] 4. Decide who creates the users of the database database in a new environment <!-- database-users:database -->

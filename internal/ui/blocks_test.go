@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"github.com/charmbracelet/x/ansi"
 	"strings"
 	"testing"
 )
@@ -362,4 +363,43 @@ func TestTraceAndQuestion(t *testing.T) {
 		styled(t, Question{Text: "Go?", Choices: "[Y/n]"}),
 		"\x1b[1mGo?\x1b[m \x1b[2m[Y/n]\x1b[m ",
 	)
+}
+
+func TestStepLineAndOutcomesShowInATerminalOnly(t *testing.T) {
+	blocks := []Block{
+		StepLine{Name: "lint", Number: 2, Total: 3, Text: "parallel: client, server"},
+		Outcomes{
+			{Name: "client", Tone: Bad, Detail: "1.2s"},
+			{Name: "docs", Tone: Good, Detail: "400ms"},
+		},
+	}
+
+	var plain, styled strings.Builder
+
+	for _, block := range blocks {
+		plain.WriteString(block.Render(false))
+		styled.WriteString(block.Render(true))
+	}
+
+	if plain.String() != "" {
+		t.Errorf("plain %q", plain.String())
+	}
+
+	want := "› lint · step 2 of 3 · parallel: client, server\n  ✗ client  1.2s\n  ✓ docs    400ms\n"
+
+	if got := ansi.Strip(styled.String()); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestLinePrefixHasAColourPerPlace(t *testing.T) {
+	first, second := LinePrefix(0, "a", 3), LinePrefix(1, "a", 3)
+
+	if first == second || ansi.Strip(first) != "a   | " {
+		t.Errorf("first %q, second %q", first, second)
+	}
+
+	if LinePrefix(len(series), "a", 3) != first {
+		t.Error("the colours do not start over")
+	}
 }

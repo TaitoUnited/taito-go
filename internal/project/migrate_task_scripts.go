@@ -18,15 +18,18 @@ import (
 type directTask struct {
 	// directory is the working directory, relative to the project, or "".
 	directory string
-	command   []string
+	// command is the command of the task, as a string, and steps are the
+	// steps of a task that has several, as they are written to taito.yaml.
+	command string
+	steps   []any
 }
 
 // text is what the task runs, for its description.
 func (task directTask) text() string {
-	text := strings.TrimSuffix(strings.Join(task.command, " "), " --")
+	text := strings.TrimSuffix(task.command, " --")
 
-	if len(task.command) > 2 && task.command[0] == "sh" {
-		text = strings.TrimSuffix(task.command[2], ` "$@"`)
+	if len(task.steps) > 0 {
+		text = "what the script of package.json ran, with its scripts at the same time"
 	}
 
 	if task.directory != "" {
@@ -43,6 +46,11 @@ var (
 	// another, where 'NAME {@}' passes the arguments on to the script.
 	scriptRunner = regexp.MustCompile(
 		`^(?:npm-run-all|run-s)((?: +(?:'[A-Za-z][\w:.-]* \{@\}'|[A-Za-z][\w:.-]*))+)(?: +--)?$`,
+	)
+	// parallelRunner is a call of npm-run-all that runs scripts at the
+	// same time, where -c lets the others end when one fails.
+	parallelRunner = regexp.MustCompile(
+		`^(?:npm-run-all|run-p)((?: +(?:-[pc]+|--parallel|--continue-on-error))*)((?: +[A-Za-z][\w:.-]*)+)$`,
 	)
 	// shellCommands are words that do not start a command of a task.
 	shellCommands = []string{"taito", "cd", "npm-run-all", "run-s", "run-p", "export", "exec"}
@@ -77,7 +85,19 @@ func (m *migrator) directTask(body string, depth int) (directTask, bool) {
 	}
 
 	if len(parts) == 1 {
+		if task, parallel := m.parallelTask(nil, parts[0], directory); parallel {
+			return task, true
+		}
+
 		return m.directCommand(parts[0], directory, depth)
+	}
+
+	if task, parallel := m.parallelTask(
+		parts[:len(parts)-1],
+		parts[len(parts)-1],
+		directory,
+	); parallel {
+		return task, true
 	}
 
 	// A chain runs in a shell, which gives the arguments of the task to
@@ -91,9 +111,53 @@ func (m *migrator) directTask(body string, depth int) (directTask, bool) {
 		}
 	}
 
-	script := strings.Join(parts, " && ") + ` "$@"`
+	return directTask{directory: directory, command: strings.Join(parts, " && ")}, true
+}
 
-	return directTask{directory: directory, command: []string{"sh", "-c", script, "task"}}, true
+// parallelTask reads a call of npm-run-all that runs scripts at the same
+// time, after commands without shell syntax, as the steps of a task: a
+// script that is a task of its own runs as that task.
+func (m *migrator) parallelTask(before []string, command, directory string) (directTask, bool) {
+	match := parallelRunner.FindStringSubmatch(command)
+
+	if match == nil ||
+		!strings.HasPrefix(command, "run-p") && !strings.Contains(match[1], "p") {
+		return directTask{}, false
+	}
+
+	steps := make([]any, 0, len(before)+1)
+
+	for _, part := range before {
+		if !plainCommand(strings.Fields(part)) {
+			return directTask{}, false
+		}
+
+		steps = append(steps, part)
+	}
+
+	var entries []any
+
+	for _, name := range strings.Fields(match[2]) {
+		task := taskName(name)
+
+		switch {
+		case directory == "" && bashScript(name) && m.taskScripts[task] == name:
+			entries = append(entries, map[string]any{"task": task})
+		case directory == "" && bashScript(name):
+			return directTask{}, false
+		default:
+			entries = append(entries, "npm run "+name)
+		}
+	}
+
+	group := map[string]any{"parallel": entries}
+
+	// npm-run-all stops the others at the first failure, without -c.
+	if !strings.Contains(match[1], "c") {
+		group["failFast"] = true
+	}
+
+	return directTask{directory: directory, steps: append(steps, group)}, true
 }
 
 // plainCommand tells whether the words are a command without shell syntax.
@@ -142,10 +206,7 @@ func (m *migrator) directCommand(command, directory string, depth int) (directTa
 			runs[index] = "npm run " + name
 		}
 
-		return directTask{
-			directory: directory,
-			command:   []string{"sh", "-c", strings.Join(runs, " && ")},
-		}, true
+		return directTask{directory: directory, command: strings.Join(runs, " && ")}, true
 	}
 
 	fields := strings.Fields(command)
@@ -159,7 +220,7 @@ func (m *migrator) directCommand(command, directory string, depth int) (directTa
 		return m.directScript(fields[2], directory, depth)
 	}
 
-	return directTask{directory: directory, command: fields}, true
+	return directTask{directory: directory, command: strings.Join(fields, " ")}, true
 }
 
 // directScript is the task that runs the script name of the package.json
@@ -178,7 +239,7 @@ func (m *migrator) directScript(name, directory string, depth int) (directTask, 
 		}
 	}
 
-	return directTask{directory: directory, command: []string{"npm", "run", name, "--"}}, true
+	return directTask{directory: directory, command: "npm run " + name + " --"}, true
 }
 
 // planDirectTasks decides which tasks run what their script ran, and
@@ -247,7 +308,7 @@ func (m *migrator) planDirectTasks() {
 				"command of the Bash version or scripts run in parallel, which the migration does not " +
 				"turn into the command of a task",
 			Do: "For each script, write what it runs under its task in taito.yaml, with command and " +
-				"workingDirectory, and [sh, -c, '...'] for shell syntax; check it with '" + cliname.Command +
+				"workingDirectory, or as commands with task and parallel steps; check it with '" + cliname.Command +
 				" NAME --plan'; then delete the script. A script that the project keeps for itself is " +
 				"renamed without the taito- prefix, and the task runs it under the new name.",
 			Guide: guideTasks,

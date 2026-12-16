@@ -299,7 +299,7 @@ var fieldHeader = []string{"Field", "Type", "Required", "Default", "Description"
 func writeTables(p *page, path string, f field, top bool) {
 	t, path := container(f.typ, path)
 
-	if t.Kind() != reflect.Struct || t == manifestTasks {
+	if t.Kind() != reflect.Struct || t == manifestTasks || t == commandType {
 		if top {
 			p.heading(path)
 			p.table(fieldHeader, [][]string{fieldRow(f)})
@@ -399,6 +399,13 @@ func typeName(t reflect.Type) string {
 	}
 
 	t = elem(t)
+
+	switch {
+	case t == commandType:
+		return "string or list of strings"
+	case slices.Contains(stepTypes, t):
+		return "string, list of strings or object"
+	}
 
 	switch t.Kind() {
 	case reflect.Struct:

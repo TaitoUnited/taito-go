@@ -492,11 +492,11 @@ so its task takes over what the script ran, and the script goes:
 ```yaml title="taito.yaml"
 tasks:
   uikit:
-    command: [npm, run, uikit:preview, --]
+    command: npm run uikit:preview --
     workingDirectory: client
     description: Runs npm run uikit:preview in client
   release-prod:
-    command: [node, ./scripts/release/index.ts]
+    command: node ./scripts/release/index.ts
     description: Runs node ./scripts/release/index.ts
 ```
 
@@ -504,18 +504,35 @@ The migration writes such a task when the script is a command without shell
 syntax. Other scripts get a task that runs the script with `npm run`, and a
 checklist item:
 
-| Script                                                              | Task that the migration writes                        |
-| ------------------------------------------------------------------- | ----------------------------------------------------- |
-| A command, such as `node ./scripts/release/index.ts`                | The command                                           |
-| `cd DIRECTORY && COMMAND`                                           | The command, with `workingDirectory`                  |
-| `npm run NAME`, `npm-run-all NAME`                                  | What the script `NAME` runs, or `npm run NAME`        |
-| `npm-run-all A B`                                                   | `[sh, -c, 'npm run A && npm run B']`                  |
-| Commands chained with `&&`                                          | `[sh, -c, '...']`, with the arguments on the last one |
-| A condition, a pipe, `;`, a quote, a `${setting}`, `npm-run-all -p` | `[npm, run, taito-host-NAME, --]`: move it by hand    |
-| A command of the Bash version, such as `taito init`                 | `[npm, run, taito-host-NAME, --]`: move it by hand    |
+| Script                                               | Task that the migration writes                                                    |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A command, such as `node ./scripts/release/index.ts` | `command` with the same string                                                    |
+| `cd DIRECTORY && COMMAND`                            | The command, with `workingDirectory`                                              |
+| `npm run NAME`, `npm-run-all NAME`                   | What the script `NAME` runs, or `npm run NAME --`                                 |
+| `npm-run-all A B`                                    | `npm run A && npm run B`                                                          |
+| Commands chained with `&&`                           | The chain as one string                                                           |
+| `npm-run-all -p A B`, `run-p A B`                    | `commands` with a `parallel` step, where a script that is a task runs as the task |
+| A condition, a pipe, `;`, a quote, a `${setting}`    | `npm run taito-host-NAME --`: move it by hand                                     |
+| A command of the Bash version, such as `taito init`  | `npm run taito-host-NAME --`: move it by hand                                     |
+
+The scripts that ran others at the same time become steps:
+
+```json title="package.json"
+"taito-host-lint": "npm-run-all -p -c taito-host-lint:client taito-host-lint:server",
+```
+
+```yaml title="taito.yaml"
+tasks:
+  lint:
+    commands:
+      - parallel:
+          - task: lint-client
+          - task: lint-server
+```
 
 A script of your own, such as `lint`, stays in `package.json`, and its task
-runs it: `command: [npm, run, lint, --]`.
+runs it: `command: npm run lint --`. The `--` at the end passes the arguments
+of the task on to the script.
 
 Which script becomes which task:
 
@@ -547,13 +564,17 @@ readings when the project also has a task `release`.
 
   ```yaml title="taito.yaml"
   tasks:
-    lint:
-      command:
-        - sh
-        - -c
-        - taito-go lint-client && taito-go lint-server
-      description: Lints the client and the server
+    db-deploy:
+      commands:
+        - command: npm run db-deploy:local
+          if: test "$TAITO_ENV" = local
+        - command: npm run db-deploy:job
+          if: test "$TAITO_ENV" != local
+      description: Migrates the database
   ```
+
+  See [Project tasks](/extend/tasks/) for steps, `parallel`, `deps` and the
+  rest.
 
   A script that you want to keep in `package.json` is renamed without the
   `taito-` prefix, and the task runs it under the new name.
@@ -1337,9 +1358,9 @@ kubernetes:
 
 tasks:
   release-prod:
-    command: [node, ./scripts/release/index.ts]
+    command: node ./scripts/release/index.ts
   lint:
-    command: [npm, run, lint, --]
+    command: npm run lint --
 
 links:
   app:

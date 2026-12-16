@@ -322,7 +322,7 @@ func (m *migrator) tasksSection(environment string, full map[string]string) map[
 	for name, script := range m.taskScripts {
 		tasks[name] = map[string]any{
 			"description": "Runs the package.json script " + script,
-			"command":     []any{npm, "run", script, "--"},
+			"command":     npm + " run " + script + " --",
 		}
 
 		direct, found := m.directTasks[name]
@@ -331,17 +331,16 @@ func (m *migrator) tasksSection(environment string, full map[string]string) map[
 			continue
 		}
 
-		command := make([]any, len(direct.command))
+		task := map[string]any{"description": "Runs " + direct.text()}
 
-		for index, word := range direct.command {
-			command[index] = word
+		switch {
+		case len(direct.steps) > 0:
+			task["commands"] = direct.steps
+		case npm != "npm" && strings.HasPrefix(direct.command, "npm run "):
+			task["command"] = npm + strings.TrimPrefix(direct.command, "npm")
+		default:
+			task["command"] = direct.command
 		}
-
-		if direct.command[0] == "npm" {
-			command[0] = npm
-		}
-
-		task := map[string]any{"description": "Runs " + direct.text(), "command": command}
 
 		if direct.directory != "" {
 			task["workingDirectory"] = direct.directory
@@ -353,7 +352,7 @@ func (m *migrator) tasksSection(environment string, full map[string]string) map[
 	if script := m.installScript(); script != "" && m.taskScripts["install"] == "" {
 		tasks["install"] = map[string]any{
 			"description": "Installs the libraries of the project on this computer",
-			"command":     []any{"sh", "-c", script},
+			"command":     script,
 		}
 	}
 
@@ -365,7 +364,7 @@ func (m *migrator) tasksSection(environment string, full map[string]string) map[
 			test.executable + ` "$suite" ${2:+"$2"} || exit 1;; esac; done`
 		task := map[string]any{
 			"description": "Runs the test suites of " + target + "/test-suites",
-			"command":     []any{"sh", "-c", script, "test"},
+			"command":     script,
 		}
 
 		switch {
@@ -373,7 +372,7 @@ func (m *migrator) tasksSection(environment string, full map[string]string) map[
 			task["compose"] = map[string]any{"service": test.local, "exec": true}
 		case environment != LocalEnvironment && test.service != "":
 			task["compose"] = map[string]any{"service": test.service, "files": []any{test.file}}
-			task["command"] = []any{"sh", "-c", "sleep 5; " + script, "test"}
+			task["command"] = "sleep 5; " + script
 
 			if secrets := m.mounted[test.file]; len(secrets) > 0 {
 				files := map[string]any{}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 )
 
@@ -197,4 +198,89 @@ func (question Question) Render(bool) string {
 	}
 
 	return text
+}
+
+// series are the colours that tell apart things that run at the same
+// time, such as the entries of a parallel step, in the order of use.
+var series = []lipgloss.Style{
+	base.Foreground(lipgloss.Cyan),
+	base.Foreground(lipgloss.Magenta),
+	base.Foreground(lipgloss.Yellow),
+	base.Foreground(lipgloss.Blue),
+	base.Foreground(lipgloss.Green),
+	base.Foreground(lipgloss.BrightCyan),
+	base.Foreground(lipgloss.BrightMagenta),
+	base.Foreground(lipgloss.BrightBlue),
+}
+
+// LinePrefix returns what comes before each line of output of the entry
+// at index among things that run at the same time: its label, padded to
+// width, in the colour of its place, and a dimmed separator. Write it to
+// a Writer, which removes the styles where they would not show.
+func LinePrefix(index int, label string, width int) string {
+	return render(series[index%len(series)], Pad(label, width)) + Muted.Render(" | ")
+}
+
+// StepLine announces the next step of something that runs in steps, such
+// as a task: its name, the place of the step and what the step is. It
+// shows in a terminal only, so that the output of the steps stays as it
+// is where a program reads it.
+type StepLine struct {
+	Name          string
+	Number, Total int
+	Text          string
+}
+
+func (line StepLine) Render(terminal bool) string {
+	if !terminal {
+		return ""
+	}
+
+	text := Muted.Render(Pointer()+" ") + Accent.Render(line.Name) +
+		Muted.Render(fmt.Sprintf(" · step %d of %d", line.Number, line.Total))
+
+	if line.Text != "" {
+		text += Muted.Render(" · " + line.Text)
+	}
+
+	return text + "\n"
+}
+
+// Outcome is how one of several things that ran at the same time ended.
+type Outcome struct {
+	Name string
+	// Tone is Good, Warn or Bad, and Detail what to say after the name,
+	// such as how long it took.
+	Tone   Tone
+	Detail string
+}
+
+// Outcomes lists how things that ran at the same time ended, each with
+// the mark of its tone. It shows in a terminal only.
+type Outcomes []Outcome
+
+func (outcomes Outcomes) Render(terminal bool) string {
+	if !terminal {
+		return ""
+	}
+
+	width := 0
+
+	for _, outcome := range outcomes {
+		width = max(width, Width(outcome.Name))
+	}
+
+	var text strings.Builder
+
+	for _, outcome := range outcomes {
+		text.WriteString("  " + marked(true, outcome.Tone) + Pad(outcome.Name, width))
+
+		if outcome.Detail != "" {
+			text.WriteString("  " + Muted.Render(outcome.Detail))
+		}
+
+		text.WriteString("\n")
+	}
+
+	return text.String()
 }

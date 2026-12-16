@@ -259,6 +259,13 @@ func (s *schemas) value(t reflect.Type, r rules, owner reflect.Type, overlay boo
 
 	t = elem(t)
 
+	switch {
+	case t == commandType:
+		return object{"anyOf": commandForms()}
+	case slices.Contains(stepTypes, t):
+		return object{"anyOf": append(commandForms(), s.ref(t, false))}
+	}
+
 	switch t.Kind() {
 	case reflect.Struct:
 		return s.ref(t, overlay)
@@ -343,6 +350,15 @@ func (s *schemas) value(t reflect.Type, r rules, owner reflect.Type, overlay boo
 		return schema
 	default:
 		return object{}
+	}
+}
+
+// commandForms are the two ways to write a command: a string, which a
+// shell runs, and a list of an executable and its arguments.
+func commandForms() []any {
+	return []any{
+		object{"type": "string", "minLength": 1},
+		object{"type": "array", "items": object{"type": "string"}, "minItems": 1},
 	}
 }
 

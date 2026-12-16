@@ -119,10 +119,44 @@ type Task struct {
 	// compose run or exec on the Docker engine of this computer, instead of
 	// on the host. It cannot be combined with `image`.
 	Compose *TaskCompose `yaml:"compose,omitempty"`
-	// Command is the executable and its arguments, as a list. Arguments
-	// given to `taito-go task run` are appended. A task with `compose` may
-	// leave it out, to run the command of the service.
-	Command []string `yaml:"command" schema:"minItems=1"`
+	// Command is what the task runs: a string, which runs in a shell with
+	// `sh -c`, or a list of an executable and its arguments, which runs
+	// without a shell. Arguments given to `taito-go task run` are
+	// appended. A task has `command` or `commands`; a task with `compose`
+	// may leave both out, to run the command of the service.
+	Command Command `yaml:"command,omitempty"`
+	// Commands are the steps of the task, which run one after another:
+	// each is a command, as a string or a list, or a mapping with `task`,
+	// to run another task, or `parallel`, to run several at the same time.
+	// The task stops at the first step that fails. Arguments given to
+	// `taito-go task run` go to the last step.
+	Commands []Step `yaml:"commands,omitempty" schema:"minItems=1"`
+	// Deps are tasks that run before this one, in the order written. A
+	// task runs once as a dependency, however many tasks of the run name
+	// it.
+	Deps []string `yaml:"deps,omitempty" schema:"items=taskReference,unique"`
+	// Env sets environment variables for the steps of the task, over the
+	// variables of the project. Keep secrets in `secretRefs`.
+	Env map[string]string `yaml:"env,omitempty" schema:"keys=variable"`
+	// Requires lists environment variables that must be set when the task
+	// runs, each as a name or as a mapping with the values that it may
+	// have. A value is given as `NAME=value` before the other arguments
+	// of `taito-go task run`, or in the environment.
+	Requires []Requirement `yaml:"requires,omitempty"`
+	// Preconditions are checks that run before the dependencies and the
+	// steps. The task does not start when one fails.
+	Preconditions []Precondition `yaml:"preconditions,omitempty"`
+	// Confirm is a question that is asked before the task runs, such as
+	// `Release to production?`. The task runs on yes, and with `--yes`.
+	Confirm string `yaml:"confirm,omitempty"`
+	// Finally are steps that run after the steps of the task, also when
+	// one of them failed, such as to remove what the task created.
+	Finally []Action `yaml:"finally,omitempty"`
+	// Aliases are other names of the task.
+	Aliases []string `yaml:"aliases,omitempty" schema:"items=name,unique"`
+	// Internal hides the task from `taito-go task list` and refuses to
+	// run it by name: other tasks run it.
+	Internal bool `yaml:"internal,omitempty"`
 	// SecretEnv lists environment variables that must be set when the task
 	// runs; their values are passed on to it, and the task fails to start
 	// without them.
@@ -289,6 +323,9 @@ type ResolvedTask struct {
 	Task
 	Manifest string
 	Sources  []string
+	// AliasOf is the name of the task that this entry is an alias of, or
+	// "" for the task under its own name.
+	AliasOf string
 }
 
 // LoadFrom reads the nearest taito.yaml from directory upwards.
@@ -777,6 +814,18 @@ func (file File) resolve(name, key string) (Effective, error) {
 		tasks[taskName] = resolved
 	}
 
+	// An alias is an entry of its own, so that everything that looks a
+	// task up by name finds it.
+	for _, taskName := range slices.Sorted(maps.Keys(tasks)) {
+		for _, alias := range tasks[taskName].Aliases {
+			if _, taken := tasks[alias]; !taken && tasks[taskName].AliasOf == "" {
+				aliased := tasks[taskName]
+				aliased.AliasOf = taskName
+				tasks[alias] = aliased
+			}
+		}
+	}
+
 	origins := file.originsOf(node)
 
 	return Effective{
@@ -965,6 +1014,14 @@ func (file File) validate(environment, label string, node *yaml.Node, data confi
 		problems = append(problems, data.Tasks[taskName].validateSecretRefs(taskName, data.Secrets))
 	}
 
+	problems = append(problems, validateTaskGraph(data.Tasks, func(name string) bool {
+		task, plugin := file.tasks[name]
+
+		// A plugin that is not fetched may have the task.
+		return plugin && (label == "" || task.applies(environment)) ||
+			len(file.unfetched) > 0 && strings.Contains(name, ".")
+	})...)
+
 	for _, qualified := range slices.Sorted(maps.Keys(file.tasks)) {
 		task := file.tasks[qualified]
 
@@ -1093,9 +1150,22 @@ func validateTasks(tasks map[string]Task) error {
 func (task Task) validate(name string) error {
 	service := task.Compose != nil && !task.Compose.Exec
 
-	if len(task.Command) == 0 && !service ||
-		len(task.Command) > 0 && strings.TrimSpace(task.Command[0]) == "" {
-		return fmt.Errorf("task %q needs a command with an executable as its first item", name)
+	switch {
+	case !task.Command.Empty() && len(task.Commands) > 0:
+		return fmt.Errorf("task %q sets both command and commands; choose one", name)
+	case task.Command.Empty() && len(task.Commands) == 0 && !service && len(task.Deps) == 0:
+		return fmt.Errorf(
+			"task %q needs a command, as a string or as a list with an executable as its first item",
+			name,
+		)
+	case !task.Command.Empty():
+		if err := task.Command.validate(); err != nil {
+			return fmt.Errorf("task %q needs %w", name, err)
+		}
+	}
+
+	if err := task.validateSteps(name); err != nil {
+		return err
 	}
 
 	if compose := task.Compose; compose != nil {
@@ -1138,12 +1208,6 @@ func (task Task) validate(name string) error {
 
 	if task.Image != "" && !validImageReference(task.Image) {
 		return fmt.Errorf("task %q needs a Docker image reference without whitespace", name)
-	}
-
-	for _, arg := range task.Command {
-		if strings.ContainsRune(arg, 0) {
-			return fmt.Errorf("task %q has a command item containing a null byte", name)
-		}
 	}
 
 	seen := make(map[string]bool, len(task.SecretEnv))

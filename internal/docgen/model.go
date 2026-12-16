@@ -136,6 +136,16 @@ func typeDoc(t reflect.Type) string { return docComments[typeKey(t)] }
 
 var nodeType = reflect.TypeFor[yaml.Node]()
 
+// The types of taito.yaml that are written in more than one form: a
+// command is a string or a list, and a step a command or a mapping.
+var (
+	commandType = reflect.TypeFor[project.Command]()
+	stepTypes   = []reflect.Type{
+		reflect.TypeFor[project.Step](), reflect.TypeFor[project.Action](),
+		reflect.TypeFor[project.Precondition](),
+	}
+)
+
 // manifestTasks is the type of the tasks of a plugin manifest, which the
 // manifest keeps as a YAML node for the project package to decode.
 var manifestTasks = reflect.TypeFor[map[string]project.Task]()
@@ -186,6 +196,9 @@ func patternOf(owner reflect.Type, name string) pattern {
 
 var projectPatternTexts = map[string]string{ //nolint:gosec // descriptions of patterns, such as secretGroup, not credentials
 	"name":            "letters, digits, `.`, `_` and `-`, starting with a letter or digit",
+	"taskReference":   "the name of a task, which may hold `${ITEM}` in a step with `for`",
+	"platform":        "`darwin`, `linux` or `windows`",
+	"duration":        "a time with a unit, such as `90s`, `10m` or `1h30m`",
 	"branch":          "the name of a Git branch: letters, digits, `.`, `_`, `-` and `/`, starting with a letter, digit or `_`",
 	"environment":     "an environment name, or a pattern: a prefix that ends in `-`, `.` or `_`, and a trailing `*`, such as `pr-*`",
 	"variable":        "an environment variable name: letters, digits and `_`, not starting with a digit",

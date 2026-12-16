@@ -109,25 +109,13 @@ deployments:
 
 tasks:
   db-deploy:
-    command:
-      - npm
-      - run
-      - taito-host-db-deploy
-      - --
+    command: npm run taito-host-db-deploy --
     description: Runs the package.json script taito-host-db-deploy
   pr-cleanup:
-    command:
-      - npm
-      - run
-      - taito-host-pr-cleanup
-      - --
+    command: npm run taito-host-pr-cleanup --
     description: Runs the package.json script taito-host-pr-cleanup
   test-server:
-    command:
-      - sh
-      - -c
-      - sleep 5; filter="${1:-}"; for suite in integration; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
-      - test
+    command: sleep 5; filter="${1:-}"; for suite in integration; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
     compose:
       files:
         - docker-compose-cicd.yaml
@@ -176,11 +164,7 @@ environments:
         server: billing-server
     tasks:
       test-server:
-        command:
-          - sh
-          - -c
-          - filter="${1:-}"; for suite in integration; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
-          - test
+        command: filter="${1:-}"; for suite in integration; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
         compose:
           exec: true
           files: null

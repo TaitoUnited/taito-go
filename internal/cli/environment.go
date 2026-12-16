@@ -413,6 +413,16 @@ func (app *App) runWorkflow(
 			return err
 		}
 
+		if task.compound {
+			return fmt.Errorf(
+				"task %q has steps, dependencies or checks, and a workflow step runs a task of one "+
+					"command; give the workflow a task with one command that runs '%s task run %s'",
+				step.Task,
+				rootName,
+				step.Task,
+			)
+		}
+
 		task.imageTag = options.imageTag
 
 		arguments, err := task.invocation(!app.plan && process.Interactive(app.Stdout))

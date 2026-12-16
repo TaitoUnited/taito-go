@@ -362,6 +362,10 @@ func (app *App) explainConfig(config project.Effective) error {
 		task := config.Tasks[name]
 		execution := "host"
 
+		if task.AliasOf != "" {
+			continue
+		}
+
 		if image := task.Image; image != "" {
 			execution = image
 		}
@@ -743,6 +747,10 @@ func (app *App) explainConfigJSON(config project.Effective) error {
 	tasks := make(map[string]explainedTask, len(config.Tasks))
 
 	for name, task := range config.Tasks {
+		if task.AliasOf != "" {
+			continue
+		}
+
 		tasks[name] = explainedTask{Task: task.Task, Manifest: task.Manifest, Sources: task.Sources}
 	}
 

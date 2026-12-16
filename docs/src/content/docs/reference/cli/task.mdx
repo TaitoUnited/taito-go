@@ -47,7 +47,7 @@ Run a project or plugin task.
 taito-go task run NAME [ARG ...]
 ```
 
-Run runs a task with the command, working directory and container image that `taito.yaml` or the plugin manifest configures. Arguments after `NAME` are appended to the command. Before the task starts, Taito checks that the variables of `secretEnv` are set and reads the secrets of `secretRefs` from their stores. Without `--env`, a task that needs a secret in Google Secret Manager or Kubernetes fails, also with `--plan`; pass `--env` to read it. The exit status is that of the task.
+Run runs a task with the command or the steps, the working directory and the container image that `taito.yaml` or the plugin manifest configures. Arguments after `NAME` are appended to the command, or to the last step; `NAME`=VALUE arguments before them set the values that the task lists under requires. The tasks of deps run first, each once, and a task with confirm asks its question unless `--yes` is given. With `--plan` every step is printed. Before a command starts, Taito checks that the variables of `secretEnv` are set and reads the secrets of `secretRefs` from their stores. Without `--env`, a task that needs a secret in Google Secret Manager or Kubernetes fails, also with `--plan`; pass `--env` to read it. The exit status is that of the task.
 
 Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
 
@@ -61,6 +61,12 @@ Put taito-go options, such as `--env`, before `NAME`: Taito stops reading option
 | --- | --- | --- |
 | `NAME` | yes | A task of `tasks` in taito.yaml, or `PLUGIN.TASK` of a plugin. `taito-go task list` lists them. |
 | `[ARG ...]` | no | Arguments that are appended to the command of the task. |
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | - | boolean | - | Answer yes to the confirm question of the task. |
 
 **Examples**
 

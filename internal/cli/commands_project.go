@@ -266,6 +266,8 @@ func (app *App) configCommands() []*cobra.Command {
 }
 
 func (app *App) taskCommand() *cobra.Command {
+	var yes bool
+
 	return app.group("task", "List and run project and plugin tasks",
 		app.command(spec{
 			use:   "list",
@@ -288,8 +290,11 @@ func (app *App) taskCommand() *cobra.Command {
 		app.command(spec{
 			use:   "run NAME [ARG ...]",
 			short: "Run a project or plugin task",
-			long: "Run runs a task with the command, working directory and container image that taito.yaml or the\n" +
-				"plugin manifest configures. Arguments after NAME are appended to the command. Before the task\n" +
+			long: "Run runs a task with the command or the steps, the working directory and the container image\n" +
+				"that taito.yaml or the plugin manifest configures. Arguments after NAME are appended to the\n" +
+				"command, or to the last step; NAME=VALUE arguments before them set the values that the task\n" +
+				"lists under requires. The tasks of deps run first, each once, and a task with confirm asks\n" +
+				"its question unless --yes is given. With --plan every step is printed. Before a command\n" +
 				"starts, Taito checks that the variables of secretEnv are set and reads the secrets of secretRefs\n" +
 				"from their stores. Without --env, a task that needs a secret in Google Secret Manager or\n" +
 				"Kubernetes fails, also with --plan; pass --env to read it. The exit status is that of the task.",
@@ -303,10 +308,27 @@ func (app *App) taskCommand() *cobra.Command {
 			passthrough: true,
 			plan:        true,
 			targets:     taskTargets,
+			flags: func(flags *pflag.FlagSet) {
+				flags.BoolVar(&yes, "yes", false, "answer yes to the confirm question of the task")
+			},
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
 				plan, err := app.taskFor(config, args)
 
 				if err != nil {
+					return err
+				}
+
+				plan.confirm = func(text string) error {
+					if yes {
+						return nil
+					}
+
+					agreed, err := app.ask(cmd, question{text: text, terminal: true})
+
+					if err == nil && !agreed {
+						err = errCancelled
+					}
+
 					return err
 				}
 

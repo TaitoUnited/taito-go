@@ -53,6 +53,78 @@
       },
       "type": "object"
     },
+    "Action": {
+      "additionalProperties": false,
+      "description": "Action is one thing that a step runs: a command or another task.",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "description": "The command of the step, as a string or a list, like `command` of a task."
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Sets environment variables for the step, over those of the task. A task that the step runs with `task` gets them too.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+          },
+          "type": "object"
+        },
+        "for": {
+          "description": "Runs the step once for each item of the list. The item is `${ITEM}` in `task`, `workingDirectory`, the values of `env` and a command given as a list, and the environment variable `ITEM` of the command.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "if": {
+          "description": "A shell command that decides whether the step runs: the step is skipped when it fails.",
+          "type": "string"
+        },
+        "ignoreError": {
+          "description": "Lets the task go on when the step fails.",
+          "type": "boolean"
+        },
+        "platforms": {
+          "description": "Limits the step to these operating systems; it is skipped on the others.",
+          "items": {
+            "pattern": "(?:^(?:darwin|linux|windows)$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "task": {
+          "description": "The name of another task to run in place of a command.",
+          "pattern": "(?:^(?:[A-Za-z0-9._-]|\\$\\{ITEM\\})+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Stops the step, and fails it, after this time, such as `90s` or `10m`.",
+          "pattern": "(?:^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "workingDirectory": {
+          "description": "Where the step runs, relative to the project root.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "CloudRunOverlay": {
       "additionalProperties": false,
       "description": "CloudRun selects the Google Cloud Run services of a project.",
@@ -1663,6 +1735,36 @@
       },
       "type": "object"
     },
+    "Precondition": {
+      "additionalProperties": false,
+      "description": "Precondition is a check that must pass before a task runs: a command, or a mapping with the command and the message of a failure.",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "description": "The check, as a string or a list, like `command` of a task. The task does not start when it fails."
+        },
+        "message": {
+          "description": "Printed when the check fails.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
     "PromoteCheck": {
       "additionalProperties": false,
       "description": "PromoteCheck is a question about a kind of change, such as a database migration.",
@@ -1845,6 +1947,38 @@
         }
       },
       "type": "object"
+    },
+    "Requirement": {
+      "anyOf": [
+        {
+          "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "description": "The name of the environment variable.",
+              "pattern": "(?:^[a-zA-Z_][a-zA-Z0-9_]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            "values": {
+              "description": "The values that the variable may have.",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "Requirement is an environment variable that a task needs."
     },
     "SSHProxyOverlay": {
       "additionalProperties": false,
@@ -2115,6 +2249,105 @@
       },
       "type": "object"
     },
+    "Step": {
+      "additionalProperties": false,
+      "description": "Step is a step of the commands of a task: a command, another task, or steps that run at the same time.",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "description": "The command of the step, as a string or a list, like `command` of a task."
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Sets environment variables for the step, over those of the task. A task that the step runs with `task` gets them too.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+          },
+          "type": "object"
+        },
+        "failFast": {
+          "description": "Stops the others of `parallel` when one of them fails.",
+          "type": "boolean"
+        },
+        "for": {
+          "description": "Runs the step once for each item of the list. The item is `${ITEM}` in `task`, `workingDirectory`, the values of `env` and a command given as a list, and the environment variable `ITEM` of the command.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "if": {
+          "description": "A shell command that decides whether the step runs: the step is skipped when it fails.",
+          "type": "string"
+        },
+        "ignoreError": {
+          "description": "Lets the task go on when the step fails.",
+          "type": "boolean"
+        },
+        "parallel": {
+          "description": "Commands and tasks that run at the same time, each written like a step. The step ends when all of them have ended, and fails when one of them failed. The output of each is prefixed with its name.",
+          "items": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "$ref": "#/$defs/Action"
+              }
+            ]
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "platforms": {
+          "description": "Limits the step to these operating systems; it is skipped on the others.",
+          "items": {
+            "pattern": "(?:^(?:darwin|linux|windows)$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "task": {
+          "description": "The name of another task to run in place of a command.",
+          "pattern": "(?:^(?:[A-Za-z0-9._-]|\\$\\{ITEM\\})+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Stops the step, and fails it, after this time, such as `90s` or `10m`.",
+          "pattern": "(?:^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "workingDirectory": {
+          "description": "Where the step runs, relative to the project root.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "TaskComposeOverlay": {
       "additionalProperties": false,
       "description": "TaskCompose tells how a task runs in a service of a Compose file.",
@@ -2176,11 +2409,65 @@
       "additionalProperties": false,
       "description": "Task is a project command that `taito-go task run` runs.",
       "properties": {
-        "command": {
+        "aliases": {
           "anyOf": [
             {
               "items": {
+                "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
                 "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Other names of the task."
+        },
+        "command": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the task runs: a string, which runs in a shell with `sh -c`, or a list of an executable and its arguments, which runs without a shell. Arguments given to `taito-go task run` are appended. A task has `command` or `commands`; a task with `compose` may leave both out, to run the command of the service."
+        },
+        "commands": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "$ref": "#/$defs/Step"
+                  }
+                ]
               },
               "minItems": 1,
               "type": "array"
@@ -2189,7 +2476,7 @@
               "type": "null"
             }
           ],
-          "description": "The executable and its arguments, as a list. Arguments given to `taito-go task run` are appended. A task with `compose` may leave it out, to run the command of the service."
+          "description": "The steps of the task, which run one after another: each is a command, as a string or a list, or a mapping with `task`, to run another task, or `parallel`, to run several at the same time. The task stops at the first step that fails. Arguments given to `taito-go task run` go to the last step."
         },
         "compose": {
           "anyOf": [
@@ -2202,6 +2489,33 @@
           ],
           "description": "Runs the task in a service of a Compose file, with docker compose run or exec on the Docker engine of this computer, instead of on the host. It cannot be combined with `image`."
         },
+        "confirm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A question that is asked before the task runs, such as `Release to production?`. The task runs on yes, and with `--yes`."
+        },
+        "deps": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "(?:^(?:[A-Za-z0-9._-]|\\$\\{ITEM\\})+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tasks that run before this one, in the order written. A task runs once as a dependency, however many tasks of the run name it."
+        },
         "description": {
           "anyOf": [
             {
@@ -2212,6 +2526,59 @@
             }
           ],
           "description": "Shown by `taito-go task list`."
+        },
+        "env": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sets environment variables for the steps of the task, over the variables of the project. Keep secrets in `secretRefs`."
+        },
+        "finally": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "$ref": "#/$defs/Action"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Steps that run after the steps of the task, also when one of them failed, such as to remove what the task created."
         },
         "image": {
           "anyOf": [
@@ -2224,6 +2591,60 @@
             }
           ],
           "description": "Runs the task with docker run in a container of this image, with the project mounted at /project, instead of on the host."
+        },
+        "internal": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hides the task from `taito-go task list` and refuses to run it by name: other tasks run it."
+        },
+        "preconditions": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "$ref": "#/$defs/Precondition"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Checks that run before the dependencies and the steps. The task does not start when one fails."
+        },
+        "requires": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Requirement"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Lists environment variables that must be set when the task runs, each as a name or as a mapping with the values that it may have. A value is given as `NAME=value` before the other arguments of `taito-go task run`, or in the environment."
         },
         "secretEnv": {
           "anyOf": [

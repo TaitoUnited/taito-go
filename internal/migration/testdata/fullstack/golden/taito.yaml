@@ -60,54 +60,29 @@ kubernetes:
 
 tasks:
   init:
-    command:
-      - npm
-      - run
-      - taito-host-init
-      - --
+    command: npm run taito-host-init --
     description: Runs the package.json script taito-host-init
   install:
-    command:
-      - sh
-      - -c
-      - npm install && if [ "${CI:-}" = true ]; then npm run install-ci; else npm run install-dev; fi
+    command: npm install && if [ "${CI:-}" = true ]; then npm run install-ci; else npm run install-dev; fi
     description: Installs the libraries of the project on this computer
   lint:
-    command:
-      - npm
-      - run
-      - lint
-      - --
+    command: npm run lint --
     description: Runs the package.json script lint
   lint-server:
-    command:
-      - npm
-      - run
-      - lint:server
-      - --
+    command: npm run lint:server --
     description: Runs the package.json script lint:server
   release-prod:
-    command:
-      - echo
-      - release
+    command: echo release
     description: Runs echo release
   test-server:
-    command:
-      - sh
-      - -c
-      - sleep 5; filter="${1:-}"; for suite in unit api; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
-      - test
+    command: sleep 5; filter="${1:-}"; for suite in unit api; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
     compose:
       files:
         - docker-compose-cicd.yaml
       service: orders-server-cicd
     description: Runs the test suites of server/test-suites
   unit-server:
-    command:
-      - npm
-      - run
-      - unit:server
-      - --
+    command: npm run unit:server --
     description: Runs the package.json script unit:server
 
 links:
@@ -169,11 +144,7 @@ environments:
         server: orders-server
     tasks:
       test-server:
-        command:
-          - sh
-          - -c
-          - filter="${1:-}"; for suite in unit api; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
-          - test
+        command: filter="${1:-}"; for suite in unit api; do case "$suite" in *"$filter"*) echo "TEST server suite=$suite"; ./test.sh "$suite" ${2:+"$2"} || exit 1;; esac; done
         compose:
           exec: true
           files: null

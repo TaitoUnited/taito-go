@@ -2,7 +2,8 @@
 // The default head, with the web fonts and their preload links
 // (Fonts.astro), the favicon that matches the theme of the operating
 // system (src/pages/favicon-[theme].svg.ts) in place of the single default
-// one, and a link to the Markdown version of the page.
+// one, the image of link previews, and a link to the Markdown version of
+// the page.
 //
 // While DOCS_INDEXING is off (src/plugins/indexing.mjs), every page also gets
 // a noindex robots meta tag and loses the tags that advertise its address: the
@@ -35,6 +36,35 @@ head.splice(
   icon < 0 ? 0 : 1,
   favicon('light'),
   favicon('dark')
+);
+
+// The image of link previews, in Slack and on social sites, which need its
+// full address. scripts/og-image.mjs writes the page that it is a
+// screenshot of.
+const image = new URL(`${base}/og.png`, Astro.site).href;
+
+head.push(
+  { tag: 'meta', attrs: { property: 'og:image', content: image }, content: '' },
+  {
+    tag: 'meta',
+    attrs: { property: 'og:image:width', content: '1200' },
+    content: '',
+  },
+  {
+    tag: 'meta',
+    attrs: { property: 'og:image:height', content: '630' },
+    content: '',
+  },
+  {
+    tag: 'meta',
+    attrs: {
+      property: 'og:image:alt',
+      content:
+        'Taito Go: one set of commands for every project, with taito-go commands in a terminal',
+    },
+    content: '',
+  },
+  { tag: 'meta', attrs: { name: 'twitter:image', content: image }, content: '' }
 );
 
 const hidden = import.meta.env.DOCS_INDEXING !== 'on';

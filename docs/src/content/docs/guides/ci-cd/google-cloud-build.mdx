@@ -40,7 +40,7 @@ server, so there are no keys to store.
 
    steps:
      - id: credentials
-       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
        entrypoint: bash
        args:
          - -c
@@ -50,23 +50,23 @@ server, so there are no keys to store.
            taito-go doctor --strict --env $_ENV
 
      - id: build
-       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
        entrypoint: taito-go
        env: [TAG=$COMMIT_SHA]
        args: [image, bake, --env, $_ENV, web]
 
      - id: migrate
-       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
        entrypoint: taito-go
        args: [database, migrate, deploy, --env, $_ENV, app]
 
      - id: deploy
-       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
        entrypoint: taito-go
        args: [deploy, --env, $_ENV, --image-tag, $COMMIT_SHA, app]
 
      - id: wait
-       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+       name: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
        entrypoint: taito-go
        args: [kubernetes, wait, --env, $_ENV, web, 5m]
    ```
@@ -108,7 +108,7 @@ Client role:
 
 ```yaml title="cloudbuild.yaml"
 - id: migrate
-  name: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+  name: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
   entrypoint: taito-go
   args: [database, migrate, deploy, --env, $_ENV, app]
 ```

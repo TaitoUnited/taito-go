@@ -1061,7 +1061,7 @@ becomes `taito-go`:
 
 ```diff
 -      image: ghcr.io/taitounited/taito-cli:ci-gcp
-+      image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
++      image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
 …
 -          taito "db-deploy:${DEPLOY_ENV}"
 -          taito "deployment-deploy:${DEPLOY_ENV}" "${IMAGE_TAG}"
@@ -1095,10 +1095,10 @@ did that the new one does not:
       runs-on: ubuntu-latest
       steps:
         - uses: actions/checkout@v4
-        - uses: TaitoUnited/taito-go@v1.0.0
+        - uses: TaitoUnited/taito-go@v1.0.0-preview.3
           with:
             tools: container
-            tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0
+            tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.3
         # Sign in to the cloud provider here
         - run: taito-go db-deploy:dev
         - run: taito-go deployment-deploy:dev "${GITHUB_SHA}"

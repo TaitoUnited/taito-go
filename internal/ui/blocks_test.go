@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -314,9 +315,36 @@ func TestPlanStepMarksADestructiveStepInATerminal(t *testing.T) {
 	check(
 		t,
 		styled(t, step),
-		"\x1b[2mcd /p && \x1b[mterraform destroy  \x1b[33m# removes data\x1b[m\n",
+		"\x1b[2mcd /p && \x1b[m\x1b[1mterraform\x1b[m destroy  \x1b[33m# removes data\x1b[m\n",
 	)
-	check(t, styled(t, PlanStep{Command: "terraform plan"}), "terraform plan\n")
+	check(t, styled(t, PlanStep{Command: "terraform plan"}), "\x1b[1mterraform\x1b[m plan\n")
+}
+
+// In a terminal a step has its number, the program in bold, the options
+// in their colour and its notes below it. Elsewhere it is the command.
+func TestPlanStepIsMadeToReadInATerminal(t *testing.T) {
+	t.Parallel()
+
+	step := PlanStep{
+		Command: "TF_VAR_tag=1 gcloud auth login --no-launch-browser - a-b",
+		Number:  2,
+		Notes:   []string{"skipped when signed in", "then the quota project"},
+	}
+
+	check(t, plain(t, step), "TF_VAR_tag=1 gcloud auth login --no-launch-browser - a-b\n")
+
+	got := styled(t, step)
+
+	for _, want := range []string{
+		"\x1b[36m 2. \x1b[m",
+		"\x1b[2mTF_VAR_tag=1\x1b[m \x1b[1mgcloud\x1b[m auth login \x1b[35m--no-launch-browser\x1b[m - a-b\n",
+		"skipped when signed in\x1b[m\n    \x1b[2m",
+		"then the quota project\x1b[m\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the step lacks %q:\n%q", want, got)
+		}
+	}
 }
 
 func TestTraceAndQuestion(t *testing.T) {

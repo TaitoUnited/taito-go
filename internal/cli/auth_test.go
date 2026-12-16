@@ -241,3 +241,33 @@ func TestDoctorReportsSignIns(t *testing.T) {
 		t.Errorf("doctor checks sign-ins in CI/CD:\n%s", out.stdout)
 	}
 }
+
+// In a terminal the plan is made to read: the settings under a heading,
+// the directory once, the steps numbered and each note below its step.
+func TestAuthPlanInATerminal(t *testing.T) {
+	out := invokeInTerminal(t, authConfig, "auth", "--env", "dev", "--plan")
+
+	if out.err != nil {
+		t.Fatal(out.err, out.stderr)
+	}
+
+	text := stripStyles(out.stdout)
+
+	for _, want := range []string{
+		"Plan\n",
+		" Directory ",
+		" 1. gcloud auth login\n",
+		" skipped when gcloud auth print-access-token --quiet succeeds; --reset runs it anyway\n 2. ",
+		" 3. gcloud auth application-default set-quota-project demo-dev\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the plan lacks %q:\n%s", want, text)
+		}
+	}
+
+	for _, unwanted := range []string{"# ", "cd ", "gcloud auth login is skipped"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("the plan has %q:\n%s", unwanted, text)
+		}
+	}
+}

@@ -69,6 +69,12 @@ type processPlan struct {
 	// Command is the command whose hooks the plugins are, for the text
 	// plan.
 	Command string `json:"-"`
+	// StepNotes are notes about single steps, by the index of the step,
+	// for a terminal, which shows them below the step. A plan with them
+	// has the same in Notes as sentences, which a terminal then leaves
+	// out, and in Loose the notes about no step.
+	StepNotes map[int][]string `json:"-"`
+	Loose     []string         `json:"-"`
 }
 
 func newProcessPlan(
@@ -199,9 +205,24 @@ func (app *App) planToolsImage(steps []process.Command) toolsImageChoice {
 // image, if the tools of the steps run in one, and the proxy of a database
 // command as comments, followed by one shell-quoted line per step.
 func writeProcessPlan(out io.Writer, plan processPlan) error {
-	header := newReport(out)
+	// In a terminal the plan is made to read: the settings as the
+	// branches of a heading, and the steps numbered. Elsewhere it is
+	// valid shell, with the rest in comments.
+	header := newPlanHeader(out)
+	terminal := header.terminal
+
 	header.line("# Configuration", plan.ConfigPath)
 	header.line("# Environment", plan.Environment)
+
+	// A terminal names the directory of the steps once, when they share
+	// it, in place of a cd before each.
+	shared := ""
+
+	if terminal {
+		if shared = sharedDirectory(plan.Steps); shared != "" {
+			header.line("# Directory", shared)
+		}
+	}
 
 	if plan.ToolsImage != "" {
 		header.line(
@@ -299,17 +320,45 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 		return err
 	}
 
-	if err := writePlanBefore(out, plan); err != nil {
-		return err
-	}
-
-	for _, step := range plan.Steps {
-		if err := writePlanStep(out, step); err != nil {
+	if terminal && len(plan.Steps) > 0 {
+		if err := ui.Write(out, ui.Text("")); err != nil {
 			return err
 		}
 	}
 
-	for _, line := range slices.Concat(plan.Notes, afterSteps(plan.After)) {
+	if err := writePlanBefore(out, plan); err != nil {
+		return err
+	}
+
+	notes := plan.Notes
+
+	for index, step := range plan.Steps {
+		block := planStep(step)
+
+		if terminal {
+			block.Number, block.Notes = index+1, plan.StepNotes[index]
+
+			if shared != "" {
+				block.Directory = ""
+			}
+		}
+
+		if err := ui.Write(out, block); err != nil {
+			return err
+		}
+	}
+
+	if terminal && plan.StepNotes != nil {
+		notes = plan.Loose
+	}
+
+	notes = slices.Concat(notes, afterSteps(plan.After))
+
+	if terminal && len(notes) > 0 {
+		return ui.Write(out, ui.Text(""), ui.Bullets(notes...))
+	}
+
+	for _, line := range notes {
 		text := newReport(out)
 		text.text("# " + line)
 
@@ -321,11 +370,85 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 	return nil
 }
 
+// sharedDirectory returns the directory that every one of steps runs in,
+// or "" when they differ or there is none.
+func sharedDirectory(steps []process.Command) string {
+	if len(steps) == 0 || steps[0].Directory == "" {
+		return ""
+	}
+
+	for _, step := range steps {
+		if step.Directory != steps[0].Directory ||
+			!strings.HasPrefix(step.String(), "cd "+process.Quote(step.Directory)+" && ") {
+			return ""
+		}
+	}
+
+	return steps[0].Directory
+}
+
+// planHeader writes the settings of a plan: as comments, and in a
+// terminal as the fields of the heading.
+type planHeader struct {
+	report
+	terminal bool
+}
+
+// newPlanHeader returns the header of a plan that is written to out.
+func newPlanHeader(out io.Writer) planHeader {
+	header := planHeader{report: newReport(out), terminal: ui.Terminal(out)}
+
+	if header.terminal {
+		header.fields.Tree = true
+		header.text("Plan")
+	}
+
+	return header
+}
+
+// step writes the only step of a plan after the header.
+func (header planHeader) step(step process.Command) error {
+	block := planStep(step)
+
+	if header.terminal {
+		block.Number = 1
+
+		if shared := sharedDirectory([]process.Command{step}); shared != "" {
+			header.line("# Directory", shared)
+
+			block.Directory = ""
+		}
+	}
+
+	if err := header.flush(); err != nil {
+		return err
+	}
+
+	if header.terminal {
+		return ui.Write(header.out, ui.Text(""), block)
+	}
+
+	return ui.Write(header.out, block)
+}
+
+func (header planHeader) line(label string, value any) {
+	if header.terminal {
+		label = strings.TrimPrefix(label, "# ")
+	}
+
+	header.report.line(label, value)
+}
+
 // writePlanStep prints step as a shell-quoted line. In a terminal the
 // change of directory before the command is dimmed, so that the command
 // stands out, and a step that removes data ends in a comment that says
 // so (ui.PlanStep).
 func writePlanStep(out io.Writer, step process.Command) error {
+	return ui.Write(out, planStep(step))
+}
+
+// planStep is the block of step in a plan.
+func planStep(step process.Command) ui.PlanStep {
 	line := step.String()
 	prefix := "cd " + process.Quote(step.Directory) + " && "
 	block := ui.PlanStep{Command: line, Destructive: process.Destructive(step)}
@@ -334,7 +457,7 @@ func writePlanStep(out io.Writer, step process.Command) error {
 		block.Directory, block.Command = prefix, command
 	}
 
-	return ui.Write(out, block)
+	return block
 }
 
 // variantNote is image, with the variant of the taito-tools image and why

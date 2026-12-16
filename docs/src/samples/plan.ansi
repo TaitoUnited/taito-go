@@ -1,5 +1,8 @@
 $ taito-go compose start --plan --detach
-[2m# Configuration  /home/me/shop/taito.yaml[m
-[2m# Environment    local[m
-[2m# Variables      2 from taito.yaml, values not shown (names with --output json, values with config explain)[m
-[2mcd /home/me/shop && [mdocker compose --project-name shop -f /home/me/shop/compose.yaml up --detach
+[1mPlan[m
+[2m├──[m [36mConfiguration[m  /home/me/shop/taito.yaml
+[2m├──[m [36mEnvironment[m    local
+[2m├──[m [36mDirectory[m      /home/me/shop
+[2m╰──[m [36mVariables[m      2 from taito.yaml, values not shown (names with --output json, values with config explain)
+
+[36m 1. [m[1mdocker[m compose [35m--project-name[m shop [35m-f[m /home/me/shop/compose.yaml up [35m--detach[m

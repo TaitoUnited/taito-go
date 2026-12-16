@@ -138,7 +138,7 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 	}
 
 	return app.write(report, func(out io.Writer) error {
-		text := newReport(out)
+		text := newPlanHeader(out)
 		text.line("# Configuration", report.ConfigPath)
 		text.line("# Environment", report.Environment)
 		text.line("# Task", report.Name)
@@ -170,13 +170,7 @@ func (app *App) writeTaskPlan(plan taskPlan) error {
 			text.line("# Secret ref", name+" → "+report.SecretRefs[name])
 		}
 
-		if err := text.flush(); err != nil {
-			return err
-		}
-
-		err := writePlanStep(out, plan.process(invocation))
-
-		return err
+		return text.step(plan.process(invocation))
 	})
 }
 

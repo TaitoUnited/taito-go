@@ -38,6 +38,9 @@ const (
 	Warn
 	// Bad text reports a problem.
 	Bad
+	// Option text is an option of a command line that is shown, such as
+	// --project in a step of a plan.
+	Option
 )
 
 // base leaves the text as it is: lipgloss would turn tabs into spaces.
@@ -53,6 +56,7 @@ var styles = map[Tone]lipgloss.Style{
 	Good:   base.Foreground(lipgloss.Green),
 	Warn:   base.Foreground(lipgloss.Yellow),
 	Bad:    base.Foreground(lipgloss.Red),
+	Option: base.Foreground(lipgloss.Magenta),
 }
 
 // Render returns text in the style of the tone. Write the result to a

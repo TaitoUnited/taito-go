@@ -7,6 +7,7 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 ## Unreleased
 
 - **`taito-go auth --env ENV`**, with the short form `taito-go auth:ENV`, signs you in to what the environment uses, with the provider's own commands: `gcloud auth login` and `gcloud auth application-default login`, `aws sso login` or `az login`, the command that adds a GKE or EKS context to the kubeconfig, and the sign-in of Docker to Artifact Registry, ECR and Azure Container Registry. It skips what is in order (`--reset` runs it all), prints the commands with `--plan`, and uses the sign-in without a browser when the tools run in a container. Taito stores no credentials. The steps for AWS and Azure are experimental. See [Sign in to an environment](https://taitounited.github.io/taito-go/guides/environments/sign-in/).
+- **Plans read better in a terminal.** `--plan` shows the settings under a heading, the directory once, and the steps numbered, with the program in bold and its options coloured. In a pipe or a file the plan is unchanged: command lines, with the rest in comments.
 - `taito-go doctor --strict --env ENV` shows whether you are signed in to what the environment uses (`Sign-in`). One that is not in order is a warning and does not fail `--strict`, and CI/CD skips the check.
 
 ## 1.0.0-preview.2

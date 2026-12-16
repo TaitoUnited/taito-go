@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -189,11 +190,13 @@ func (app *App) signInPlan(
 ) processPlan {
 	var commands []process.Command
 
-	var notes []string
+	var notes, loose []string
+
+	stepNotes := map[int][]string{}
 
 	for _, step := range steps {
 		if step.Run == nil {
-			notes = append(notes, fmt.Sprintf(
+			loose = append(loose, fmt.Sprintf(
 				"%s is checked with %s. Taito cannot add it: %s.",
 				step.Title, process.QuoteArgs(step.Check), step.Manual,
 			))
@@ -201,35 +204,43 @@ func (app *App) signInPlan(
 			continue
 		}
 
+		index := len(commands)
 		commands = append(commands, process.New(config.Directory, step.Run...))
 
 		for _, then := range step.Then {
 			commands = append(commands, process.New(config.Directory, then...))
+			stepNotes[len(commands)-1] = []string{"after the sign-in above; a failure is a warning"}
 		}
 
 		switch {
 		case step.Password != nil:
+			password := process.QuoteArgs(step.Password)
+			stepNotes[index] = []string{"reads its password from the output of " + password}
 			notes = append(notes, fmt.Sprintf(
 				"%s reads its password from the output of %s.",
-				process.QuoteArgs(step.Run), process.QuoteArgs(step.Password),
+				process.QuoteArgs(step.Run), password,
 			))
 		case step.Check != nil && !reset:
+			check := process.QuoteArgs(step.Check)
+			stepNotes[index] = []string{
+				"skipped when " + check + " succeeds; --reset runs it anyway",
+			}
 			notes = append(notes, fmt.Sprintf(
 				"%s is skipped when %s succeeds; --reset runs it anyway.",
-				process.QuoteArgs(step.Run), process.QuoteArgs(step.Check),
+				process.QuoteArgs(step.Run), check,
 			))
 		}
 	}
 
-	plan := newProcessPlan(config, app.planToolsImage(commands), commands)
-	plan.Notes = notes
-
 	if len(steps) == 0 {
-		plan.Notes = []string{fmt.Sprintf(
+		loose = []string{fmt.Sprintf(
 			"Nothing to sign in to: the %s environment names no cloud, cluster or registry.",
 			config.Environment,
 		)}
 	}
+
+	plan := newProcessPlan(config, app.planToolsImage(commands), commands)
+	plan.Notes, plan.StepNotes, plan.Loose = slices.Concat(notes, loose), stepNotes, loose
 
 	return plan
 }

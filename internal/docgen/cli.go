@@ -838,7 +838,7 @@ func globalOptions(root *cobra.Command) string {
 	p.heading("Plan and JSON output")
 	p.paragraph(
 		"`--plan` works with the commands that support it, and `--output json` with the commands that have a JSON form; " +
-			"the [command reference](" + SiteBase + "reference/cli/) says which. Other commands reject them with exit status 2.",
+			"the [command reference](" + SiteBase + "reference/cli/) says which. Other commands reject them with exit status 2. In a terminal a plan is laid out for reading: the settings under a heading, and the steps numbered. In a pipe or a file it is shell: each step is a command line, and the rest are comments.",
 	)
 	p.heading("Environment variables")
 

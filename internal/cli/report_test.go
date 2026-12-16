@@ -130,7 +130,7 @@ func TestPlanStepDimsTheDirectory(t *testing.T) {
 		t.Errorf("plain step = %q, want %q", got, want)
 	}
 
-	if got, want := styled.String(), "\x1b[2mcd /home/me/acme && \x1b[mdocker compose up\n"; got != want {
+	if got, want := styled.String(), "\x1b[2mcd /home/me/acme && \x1b[m\x1b[1mdocker\x1b[m compose up\n"; got != want {
 		t.Errorf("styled step = %q, want %q", got, want)
 	}
 }

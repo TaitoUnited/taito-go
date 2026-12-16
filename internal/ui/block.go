@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -102,19 +104,67 @@ func (trace Trace) Render(bool) string { return Muted.Render("+ "+string(trace))
 
 // PlanStep is the line of a plan that shows a command that the plan would
 // run: the change of directory before it, if any, and the command,
-// shell-quoted. In a terminal the change of directory is dimmed, so that
-// the command stands out, and a Destructive step, which removes data,
-// ends in a comment that says so. The comment keeps the line valid shell.
+// shell-quoted. Outside a terminal that is all, so that the line is valid
+// shell. In a terminal the step is made to read: its Number comes first,
+// if it has one, the change of directory is dimmed, the program is bold
+// and its options are in the colour of options, a Destructive step, which
+// removes data, ends in a comment that says so, and the Notes follow the
+// step as its branches.
 type PlanStep struct {
 	Directory, Command string
 	Destructive        bool
+	// Number is the place of the step among the steps of the plan, from
+	// 1, or 0 for a step that is not counted.
+	Number int
+	// Notes tell what decides whether the step runs, or what it reads.
+	Notes []string
+}
+
+// assignment is a variable that a command line sets before its program.
+var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+
+// commandLine styles the words of a shell-quoted command: the program in
+// bold and the options in their colour.
+func commandLine(command string) string {
+	words := strings.Split(command, " ")
+	program := false
+
+	for index, word := range words {
+		switch {
+		case word == "":
+		case !program && assignment.MatchString(word):
+			words[index] = Muted.Render(word)
+		case !program:
+			program = true
+			words[index] = Strong.Render(word)
+		case strings.HasPrefix(word, "-") && len(word) > 1:
+			words[index] = Option.Render(word)
+		}
+	}
+
+	return strings.Join(words, " ")
 }
 
 func (step PlanStep) Render(terminal bool) string {
-	line := Muted.Render(step.Directory) + step.Command
+	if !terminal {
+		return step.Directory + step.Command + "\n"
+	}
 
-	if terminal && step.Destructive {
+	number := ""
+
+	if step.Number > 0 {
+		number = fmt.Sprintf("%2d. ", step.Number)
+	}
+
+	line := Accent.Render(number) + Muted.Render(step.Directory) + commandLine(step.Command)
+
+	if step.Destructive {
 		line += "  " + Warn.Render("# removes data")
+	}
+
+	for index, note := range step.Notes {
+		line += "\n" + strings.Repeat(" ", len(number)) +
+			Muted.Render(branchLine(index == len(step.Notes)-1)+" "+note)
 	}
 
 	return line + "\n"

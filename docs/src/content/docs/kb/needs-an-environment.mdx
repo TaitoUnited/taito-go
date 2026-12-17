@@ -48,14 +48,15 @@ not override, such as a secret in Google Secret Manager. The migration
 overrides the Cloud SQL proxy and sets `kubernetes`, `cloudRun` and
 `deployments` to `null` there, but a section that you write yourself may
 not.
+
 Without this rule, `taito-go deploy app` would deploy to `dev` while it says
 "Environment local". Taito asks instead of guessing which environment you
 meant.
 
 Some commands always act on a remote environment and always need `--env`:
-`deploy`, `environment`, `terraform module`, `helm`, `cloud-run`, `kubernetes`,
-`compose copy-secrets` and `image promote`. Others need it only when the configuration makes them
-remote:
+`deploy`, `environment`, `terraform module`, `helm`, `cloud-run`,
+`kubernetes`, `compose copy-secrets` and `image promote`. Others need it only
+when the configuration makes them remote:
 
 - **`secret read`, `write`, `generate` and `remove`** need it for a secret
   in Google Secret Manager, AWS or a Kubernetes secret, and so does a database
@@ -67,9 +68,9 @@ remote:
   `database migrate add` never connects, so it needs none.
 - **`task run`** needs it only for a secret in a remote store.
 
-The `compose` commands never ask: without `--env` they run the local
+The other `compose` commands never ask: without `--env` they run the local
 project, and they reach a server only with `--env` of an environment that
-sets `compose.host`. `compose copy-secrets` always needs `--env`.
+sets `compose.host`.
 
 ## You meant a remote environment
 
@@ -139,10 +140,11 @@ Without `--env`, Taito asks for an environment only for a database behind a
 remote proxy. A direct connection to a host name with a domain, such as
 `db.example.com`, or to an address that is not a loopback address, counts as
 remote too, but only when `local` inherits it from the base settings and
-another environment uses the same database; see the next section. A host name
-without a domain, such as the service name of a Docker Compose database,
-counts as local. Check with `taito-go config explain` that `local` points at
-your own database.
+another environment uses the same database; see the next section.
+
+A host name without a domain, such as the service name of a Docker Compose
+database, counts as local. Check with `taito-go config explain` that `local`
+points at your own database.
 
 ## Local inherits a remote secret or database
 
@@ -171,9 +173,11 @@ taito-go: secret "token" is stored in Google Secret Manager, which local inherit
 
 This error is not a usage error; it exits with status 1, like the other
 errors of the configuration, such as `configure secret target "…"` for a
-secret that the environment does not have. Give `local` an
-entry of its own, as in [You meant a local secret](#you-meant-a-local-secret)
-or [You meant a local database](#you-meant-a-local-database). An entry that
+secret that the environment does not have.
+
+Give `local` an entry of its own, as in
+[You meant a local secret](#you-meant-a-local-secret) or
+[You meant a local database](#you-meant-a-local-database). An entry that
 `environments.local` sets itself is allowed, even when it is remote, such as
 a shared development database that you name there on purpose. To act on the
 other environment, pass its name with `--env`.

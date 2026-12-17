@@ -148,9 +148,11 @@ cd /home/me/acme/infra/app && TF_DATA_DIR=.terraform/taito-go/dev terraform plan
 Each environment has a data directory of its own, `.terraform/taito-go/ENV`
 in the module directory, which Taito sets as `TF_DATA_DIR`. Terraform keeps
 the selected backend there, so a command for `dev` cannot read or change the
-state of `stage` when both run in the same module directory. The first
-command of an environment downloads the providers into its directory; set
-`TF_PLUGIN_CACHE_DIR` to share them. Keep `.terraform/` in `.gitignore`.
+state of `stage` when both run in the same module directory.
+
+The first command of an environment downloads the providers into its
+directory; set `TF_PLUGIN_CACHE_DIR` to share them. Keep `.terraform/` in
+`.gitignore`.
 
 Terraform does not see the `TF_CLI_ARGS` and `TF_CLI_ARGS_NAME` variables of
 your shell: an exported `TF_CLI_ARGS_apply=-destroy` would turn an apply into
@@ -396,11 +398,6 @@ TAITO_* value`** A file of `render` reads `${REGION}`. Define the variable,
   `projectVariables`.
 - **`Error: Failed to read variables file`** The path of `-var-file` in the
   option lists is relative to the module directory, not to the project root.
-- **`Warning: Deprecated flag: -state`** The module has no backend block. Add
-  `backend "local" {}`, as in
-  [Keep the state in a local file](#keep-the-state-in-a-local-file).
-- **`… is read relative to the module directory, which is deprecated`**
-  Write the path relative to the project root, as the note shows.
 
 ## Next steps
 

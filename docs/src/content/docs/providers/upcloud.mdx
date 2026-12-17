@@ -29,7 +29,6 @@ once, to get the kubeconfig of a cluster.
 | Build and push images         | Go command     | `image bake`, to the registry that you log in to with `docker login`                          |
 | Promote images                | Go command     | `image promote`                                                                               |
 | Kubernetes workloads and Helm | Go command     | `kubernetes`, `helm`, `deploy` on UpCloud Managed Kubernetes                                  |
-| Cloud Run services            | Not applicable | Google Cloud only                                                                             |
 | Terraform                     | Go command     | `terraform module`, `deploy`, `environment` with the `UpCloudLtd/upcloud` provider            |
 | Docker Compose                | Go command     | On a cloud server over SSH; see [Linux hosts over SSH](/providers/linux-ssh/)                 |
 | Databases                     | Go command     | Managed Databases for PostgreSQL and MySQL that your machine reaches, with TLS                |
@@ -37,7 +36,7 @@ once, to get the kubeconfig of a cluster.
 | CI/CD tools image             | `base`         | The image has no `upctl`; Taito needs none                                                    |
 | Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it.
+**Go command** means a `taito-go` command does it.
 **Provider tools** means you use UpCloud's own tool.
 
 ## Before you start

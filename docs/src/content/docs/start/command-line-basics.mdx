@@ -112,10 +112,9 @@ taito-go open app:dev           # taito-go open --env dev app
 taito-go test:web               # taito-go task run test-web
 ```
 
-An alias is shorthand and nothing more. Taito expands it to the command
-on the right and runs that, so both take the same options and arguments, print
-the same errors and have the same help. `--plan` and `--verbose` print the
-command that an alias stands for:
+Taito expands an alias to the command on the right and runs that, so both
+take the same options and arguments, print the same errors and have the same
+help. `--plan` and `--verbose` print the command that an alias stands for:
 
 ```bash
 taito-go --plan db connect:dev
@@ -169,13 +168,11 @@ and a database that is named like an environment, so that a project does not
 get there. `--env` together with an environment in the address is refused
 too.
 
-<Aside type="tip">
-  Use aliases at the prompt, and the full command in scripts, CI/CD workflows
-  and documentation. The full command means the same whatever `taito.yaml`
-  defines, while `restart:web:dev` depends on `dev` being an environment and
-  `web` a target when it runs. The full command is also what plans, traces and
-  error messages show.
-</Aside>
+Use aliases at the prompt, and the full command in scripts, CI/CD workflows
+and documentation. The full command means the same whatever `taito.yaml`
+defines, while `restart:web:dev` depends on `dev` being an environment and
+`web` a target when it runs. It is also what plans, traces and error messages
+show.
 
 See [Command aliases](/reference/cli/command-aliases/) for every alias and the
 command that it runs.
@@ -360,8 +357,6 @@ reads `taito.yaml` only, and runs no tools. Set it up as
 
 ## Exit status
 
-Taito exits with one of these statuses:
-
 - **`0`** on success.
 - **The status of the tool** that failed.
 - **`1`** for other errors.
@@ -386,7 +381,6 @@ See [Containers and tools](/concepts/containers-and-tools/).
 - [Environments and overrides](/concepts/environments/): how `--env` changes
   the settings of a command.
 - [Core commands](/start/core-commands/): the commands you use most.
-- [Command aliases](/reference/cli/command-aliases/): every alias and its
-  command.
-- [Global options](/reference/cli/global-options/) and
+- [Command aliases](/reference/cli/command-aliases/),
+  [Global options](/reference/cli/global-options/) and
   [Exit codes and errors](/reference/exit-codes/): the reference.

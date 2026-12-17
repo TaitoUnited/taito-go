@@ -27,7 +27,7 @@ For Cloud Run services, see [Google Cloud Run](/providers/google-cloud-run/).
 | CI/CD tools image             | `gcp`          | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)    |
 | Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it.
+**Go command** means a `taito-go` command does it.
 **Provider tools** means you use Google's own tool.
 
 ## Before you start
@@ -133,9 +133,8 @@ taito-go secret read --env dev db-password
 taito-go kubernetes status --env dev
 ```
 
-The database commands start the Cloud SQL Auth Proxy for the time they run,
-unless the port of the database is already open, for example because
-`taito-go database proxy` runs in another terminal.
+The database commands start no proxy when the port of the database is already
+open, for example because `taito-go database proxy` runs in another terminal.
 
 Every command that reaches Google Cloud needs `--env`: a database with a
 `cloudSQL` proxy, a secret in Secret Manager, and the `kubernetes`,

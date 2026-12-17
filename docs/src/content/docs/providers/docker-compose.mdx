@@ -10,7 +10,6 @@ on that server instead, and `taito-go deploy` deploys it there; see
 [Deploy to a server with Docker Compose](/guides/deploy/compose-server/). The
 server path is experimental, as [Linux hosts over SSH](/providers/linux-ssh/)
 says: it has not been verified against a real server.
-With `--env` of any other environment the commands fail, also with `--plan`.
 
 The `compose` section of `taito.yaml` names the Compose files, the Compose
 project name and the service targets, and the `taito-go compose` commands run
@@ -24,7 +23,6 @@ project name and the service targets, and the `taito-go compose` commands run
 | Build and push images         | Go command     | `image bake`; `compose recreate` rebuilds one service                                             |
 | Promote images                | Go command     | `image promote`                                                                                   |
 | Kubernetes workloads and Helm | Not applicable | See [Kubernetes](/providers/kubernetes/)                                                          |
-| Cloud Run services            | Not applicable | Google Cloud only                                                                                 |
 | Terraform                     | Not applicable | Compose environments need no provisioning                                                         |
 | Docker Compose                | Go command     | `compose start`, `stop`, `status`, `exec`, `logs`, `down` and more; `deploy`                      |
 | Databases                     | Go command     | A `local` proxy to a published port; on a server, an `ssh` proxy                                  |
@@ -32,7 +30,7 @@ project name and the service targets, and the `taito-go compose` commands run
 | CI/CD tools image             | `base`         | The CI service provides the Docker daemon; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci) |
 | Zones                         | Not applicable | Compose runs on an existing Docker engine                                                         |
 
-**Go command** means a `taito-go` command of the Go version does it.
+**Go command** means a `taito-go` command does it.
 **Provider tools** means you use Docker's own tool.
 
 ## Before you start
@@ -86,6 +84,7 @@ Without `--env` the commands read the base settings with the overrides of
 effect only with `host`, which also takes `imageTagVariable`, `secrets` and
 `registry`; `taito-go config validate` warns about one without `host`. See
 [Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
+
 Compose and Kubernetes can describe the same targets: use Compose for
 `local`, and Kubernetes, Cloud Run or a Compose server for the remote
 environments, with
@@ -155,9 +154,8 @@ whole project, `start --clean`, `run` and a deployment), Taito runs
 reports as not set. In `local` it warns; on a server it stops, because
 Compose would start the containers there with blank values.
 
-`--plan` counts the variables of `taito.yaml` without printing their values.
-`--plan --output json` names them under `inheritedVariables`, and
-`taito-go config explain` prints the values.
+`--plan` counts the variables of `taito.yaml` without printing their values;
+see [What plans show](/concepts/variables/#what-plans-show).
 
 ## Store secrets
 
@@ -200,7 +198,7 @@ for the settings and an example.
 - The commands run in `local`, or in an environment with `compose.host`, and
   fail with
   [compose commands run in local, or in an environment with compose.host](/kb/compose-needs-a-host/)
-  for another environment. For the containers of Kubernetes or Cloud Run, use
+  for another environment, also with `--plan`. For the containers of Kubernetes or Cloud Run, use
   the `kubernetes` or `cloud-run` commands.
 - In `local`, the commands run Compose on the Docker engine that your shell
   points to, as set by `DOCKER_HOST` or the Docker context. With
@@ -223,8 +221,6 @@ together`.** Both set the same port, variable or secret of a service. See
 
 ## Next steps
 
-- [Start and stop](/guides/local-development/start-and-stop/): start the
-  project and check its containers.
 - [Configure Compose services from taito.yaml](/guides/local-development/compose-services/):
   stop repeating secrets and database ports in the Compose file.
 - [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):

@@ -23,17 +23,17 @@ its server, and `taito-go database kill` disconnects its sessions.
 - The connection user may create and drop databases. In PostgreSQL it needs
   the `CREATEDB` privilege, and ownership of the database to drop it. In MySQL
   it needs the `CREATE` and `DROP` privileges.
-- You know which user Taito connects as. For PostgreSQL it is `user` when the
-  database sets it, otherwise `roles.manager.user`, the owner of the
-  database, and without a manager the user of the other
-  database commands. When `roles.manager` has `passwordEnv` or
-  `passwordSecret`, the manager comes before `user`. In `local`, a manager
-  without either gives way to the user of the other database commands: a
-  local database, such as the one that Docker Compose creates with
-  `POSTGRES_USER`, usually has only that user. For MySQL it is the user of the
-  other database commands, or `masterUser` when `roles.manager` has a password
-  setting. See
-  [Database users and roles](/guides/databases/users-and-roles/).
+- You know which user Taito connects as; see
+  [Database users and roles](/guides/databases/users-and-roles/):
+  - **PostgreSQL:** `user` when the database sets it, otherwise
+    `roles.manager.user`, the owner of the database, and without a manager
+    the user of the other database commands. A manager with `passwordEnv` or
+    `passwordSecret` comes before `user`. In `local`, a manager without
+    either gives way to the user of the other database commands: a local
+    database, such as the one that Docker Compose creates with
+    `POSTGRES_USER`, usually has only that user.
+  - **MySQL:** the user of the other database commands, or `masterUser` when
+    `roles.manager` has a password setting.
 - You can give the password. The password settings of the database
   (`passwordEnv`, `passwordSecret`) belong to its `user`. When Taito connects
   as a manager without `passwordEnv` or `passwordSecret`, outside `local`, the
@@ -147,8 +147,7 @@ taito-go database recreate --yes app
 
 ## Recreate a remote database
 
-Select the environment with `--env`. The command starts the proxy of the
-database and stops it afterwards:
+Select the environment with `--env`:
 
 ```bash
 taito-go database recreate --env dev app

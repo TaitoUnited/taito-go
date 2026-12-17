@@ -182,8 +182,6 @@ The project has three new entries:
 
 </Steps>
 
-Here is what each part does:
-
 - **`kubernetes`** selects the cluster and namespace, and names the server's
   pods as the target `server`. The labels are the ones that `helm create`
   charts set.
@@ -358,7 +356,7 @@ workflow, including signing in to the cloud provider.
 ## Exercises
 
 The API server now runs in the `dev` namespace of a Kubernetes cluster, and
-one command deploys any version of it. Try these before you move on.
+one command deploys any version of it.
 
 1. Run `taito-go deploy --env dev --image-tag 1.0.1 --plan app` and then the
    same command with `--dry-run` instead of `--plan`. `--plan` only prints the

@@ -3,7 +3,7 @@ title: 11. Zones and next steps
 description: Connect the notebook environments to an infrastructure zone, and find where to go after the tutorial.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Steps } from '@astrojs/starlight/components';
 
 Throughout this tutorial the production cluster, the registry and the
 database server already existed. In most organizations they come from an
@@ -106,12 +106,9 @@ the production zone.
 
 A zone is created from an infrastructure template and maintained by the
 people who run the shared infrastructure, usually not by each project team.
-
-<Aside>
-  `taito-go zone apply`, `destroy`, `init` and `status` run the workflows of the
-  zone's `deployments.lifecycle`, as `taito-go environment` does for a project,
-  and take no `--env`.
-</Aside>
+`taito-go zone apply`, `destroy`, `init` and `status` run the workflows of the
+zone's `deployments.lifecycle`, as `taito-go environment` does for a project,
+and take no `--env`.
 
 The zone guides cover the routines:
 
@@ -123,8 +120,7 @@ The zone guides cover the routines:
 
 ## Exercises
 
-You now know which `taito.yaml` settings tie a project to its zone. Try these
-to close the course.
+You now know which `taito.yaml` settings tie a project to its zone.
 
 1. Draw the zones of your organization, and the notebook environments that
    would run in each one.

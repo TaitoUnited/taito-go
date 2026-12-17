@@ -29,8 +29,6 @@ also with `--plan`. Without it, the command fails and asks for one.
 
 ## Map targets to services
 
-Configure the project, region and targets:
-
 ```yaml title="taito.yaml" {3-8}
 version: 1
 
@@ -70,6 +68,7 @@ command then fails.
 
 Without a target, `status` and `restart` use every service of
 `cloudRun.targets`, once even if several targets name the same service.
+`logs` and `shell` need a target.
 
 ## Follow the logs
 
@@ -140,15 +139,6 @@ Project        acme-dev
 Region         europe-north1
 Services       ["acme-dev-api" "acme-dev-web"]
 ```
-
-All four commands at a glance:
-
-| Command            | What it does                                                            | Target        |
-| ------------------ | ----------------------------------------------------------------------- | ------------- |
-| `status [TARGET]`  | Show readiness and the latest ready revision.                           | optional: all |
-| `restart [TARGET]` | Roll out a new revision of the deployed image digest.                   | optional: all |
-| `logs TARGET`      | Follow the service logs until you press Ctrl-C.                         | one service   |
-| `shell TARGET`     | Open a shell in an instance of the serving revision over Cloud Run SSH. | one service   |
 
 ## Troubleshooting
 

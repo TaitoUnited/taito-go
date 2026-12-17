@@ -113,9 +113,6 @@ compose:
         API_KEY: api-key
 ```
 
-Here the server reads the database password from
-`/run/secrets/DATABASE_PASSWORD`, and the API key from the variable `API_KEY`.
-
 Prefer `secretFiles`. Anyone who may run `docker inspect` on the container can
 read its environment variables, and a file is not shown there.
 
@@ -224,13 +221,14 @@ with `--write`.
 
    It finds the secrets of services whose files are those of `file` secrets
    of `taito.yaml`, and the published port of a service that is the `host` of
-   a database with a `local` proxy. It suggests `databaseVariables: false`
-   when the Compose file sets the variables of the image itself, as here,
-   and then the database service keeps its secret file too. This differs
-   from the example at the top of this page, where Taito sets the variables.
-   To get that, remove `databaseVariables: false` and the `secretFiles` of
-   the database after the next step, and the variables of the image from the
-   Compose file.
+   a database with a `local` proxy.
+
+   It suggests `databaseVariables: false` when the Compose file sets the
+   variables of the image itself, as here, and then the database service
+   keeps its secret file too. To let Taito set the variables, as in the
+   example at the top of this page, remove `databaseVariables: false` and the
+   `secretFiles` of the database after the next step, and the variables of
+   the image from the Compose file.
 
 2. Make the changes. Commit your work first, so that `git diff` shows what
    the command did:

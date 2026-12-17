@@ -19,8 +19,7 @@ the site, connect to the database and run a project task.
 
 - [Install Taito Go](/start/installation/), and Docker with Docker Compose 2
   or newer. Start Docker.
-- The command is `taito-go`, so that it can run next to Taito CLI (Bash),
-  which stays `taito`. See
+- The command is `taito-go`; Taito CLI (Bash) stays `taito`. See
   [Use both versions side by side](/legacy/migrate/#use-both-versions-side-by-side).
 - Keep ports 8080 and 5433 free. To use others, change them in both files
   below.
@@ -141,8 +140,6 @@ tools of your computer: install `psql` (or `pgcli`) yourself, for example with
 
 3. **Open the site**
 
-   List the project links, and open the site in your browser:
-
    ```bash
    taito-go links
    taito-go open web
@@ -230,19 +227,14 @@ The templates are still configured for Taito CLI (Bash), with a
 
 ## Next steps
 
-You now have a project directory with `compose.yaml` and `taito.yaml`, and
-you have used the everyday commands that every Taito project shares: only its
-`taito.yaml` differs.
-
 - [Your first remote environment](/start/first-remote-environment/): deploy to
   a dev environment, when you have a Kubernetes cluster and a Terraform
   backend.
 - [The Notebook tutorial](/tutorial/01-start-a-new-project/): build a project
   step by step, with a remote environment on a local cluster. It needs no
   infrastructure of your own.
-- [Local development guides](/guides/local-development/start-and-stop/): logs,
-  shells, copying files and cleaning up.
-- [Write taito.yaml](/guides/configure/write-taito-yaml/): the other sections
-  of the file.
+- [Local development guides](/guides/local-development/start-and-stop/) and
+  [Write taito.yaml](/guides/configure/write-taito-yaml/): logs, shells and
+  cleaning up, and the other sections of the file.
 - [Command-line basics](/start/command-line-basics/) and the
   [CLI reference](/reference/cli/): targets, `--env` and every command.

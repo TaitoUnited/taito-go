@@ -54,10 +54,8 @@ target on to the tool; see
 When you want the pipeline to do more, add a step to the existing commands
 instead of a new pipeline step. For example, add a
 [project task](/extend/tasks/) to a deployment workflow, or a
-[plugin](/extend/plugins/) step.
-
-The pipeline then stays a list of standard commands that anyone can run by
-hand.
+[plugin](/extend/plugins/) step. The pipeline then stays a list of standard
+commands that anyone can run by hand.
 
 ## Databases behind a proxy
 
@@ -154,9 +152,9 @@ script in it. If the pipeline pulls the image on every build, cache it in the
 CI service or mirror it in your own registry.
 
 Whichever you choose, start the pipeline with
-`taito-go doctor --strict --env "$ENV"`. It checks that every tool that the
-environment needs is there, in the version of `tools.versions`, and fails the
-pipeline before a deployment can fail halfway.
+`taito-go doctor --strict --env "$ENV"`. It fails the pipeline when a tool
+that the environment needs is missing or differs from `tools.versions`,
+before a deployment can fail halfway.
 
 ## How Taito behaves in CI
 

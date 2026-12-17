@@ -26,9 +26,9 @@ settings of `taito.yaml`, and starts the proxy of a remote database.
   `--env`. `add` never connects, so it needs no proxy and no `--env`.
 - For Sqitch, the migrations directory is a Sqitch project: it has a `sqitch.conf` and a
   `sqitch.plan`. Create one with `sqitch init`, for example
-  `sqitch init example --engine pg` in the directory. `sqitch init` is a
-  command of Sqitch itself and needs Sqitch on your computer. Without it, run
-  the Sqitch of the tools image in the directory:
+  `sqitch init example --engine pg` in the directory. That needs Sqitch on
+  your computer. Without it, run the Sqitch of the tools image in the
+  directory:
 
   ```bash
   docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD:/project" \
@@ -60,8 +60,7 @@ Add a change to the plan:
 taito-go database migrate add app users -n 'Add users table'
 ```
 
-Sqitch creates the deploy, revert and verify scripts of the change and adds it
-to the plan:
+Sqitch creates the deploy, revert and verify scripts of the change:
 
 <FileTree>
 
@@ -77,8 +76,7 @@ to the plan:
 
 </FileTree>
 
-Then write the SQL in `database/deploy/users.sql`, `database/revert/users.sql`
-and `database/verify/users.sql`.
+Then write the SQL of the three scripts.
 
 ## Deploy the changes
 
@@ -106,8 +104,7 @@ and `database/verify/users.sql`.
    taito-go database migrate log app
    ```
 
-3. Deploy to a remote environment. The command starts the proxy of the
-   database and stops it afterwards:
+3. Deploy to a remote environment:
 
    ```bash
    taito-go database migrate deploy --env dev app
@@ -287,7 +284,7 @@ sqitch -h HOST -p PORT -d NAME -u USER ACTION [SQITCH OPTION ...]
 
 ## Run migrations in a deployment workflow
 
-Run migrations as part of a deployment with a task step:
+Add a task step to the workflow:
 
 ```yaml title="taito.yaml" {5-8,17}
 kubernetes:

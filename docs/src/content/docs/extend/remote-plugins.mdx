@@ -111,7 +111,7 @@ Pin to a full commit or a checksum for reproducible builds. Use a tag for
 readability, and a branch only while you develop the plugin.
 
 `taito-go extension fetch --update` fetches branches, tags and abbreviated
-commits again, which moves them to their current commits. A full commit (40,
+commits again. A full commit (40,
 or for SHA-256 repositories 64, hex digits) or a checksum cannot change, so
 `--update` leaves it as cached and reports it as
 `pinned to commit X, up to date` (or `pinned to sha256 X, up to date`). It
@@ -187,11 +187,8 @@ Fetching runs nothing from the fetched files:
   the URL. Configure a git credential helper or an ssh key instead.
 - **A branch pin does not pick up new commits.** Run
   `taito-go extension fetch --update`.
-- **Git fails in CI/CD without asking for a password.** Git cannot prompt
-  without a terminal. Configure the credential helper or ssh key in the
-  pipeline.
-- **`note: plugin … is not fetched; its manifest was not checked`** Run
-  `taito-go extension fetch` or `taito-go config validate --fetch`.
+- **Git fails in CI/CD without asking for a password.** See
+  [Use a private repository](#use-a-private-repository).
 
 ## Next steps
 

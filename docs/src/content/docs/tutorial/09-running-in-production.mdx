@@ -51,8 +51,6 @@ command as it runs. Commands that destroy resources ask for confirmation.
    taito-go kubernetes show --env prod server
    ```
 
-   The history lists your releases with their revisions.
-
 3. Follow the logs of the first pod, and of the second:
 
    ```bash
@@ -184,8 +182,7 @@ For more on running services in production,
 ## Exercises
 
 You now have a routine for daily checks, the production dashboards one
-`taito-go open` away, and practice in recovering from a bad release. Try these
-before you move on.
+`taito-go open` away, and practice in recovering from a bad release.
 
 1. Open a shell in a production pod with `taito-go kubernetes shell --env prod server`,
    check the process list with `ps`, and leave without changing anything.

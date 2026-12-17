@@ -10,24 +10,24 @@ Move a project from Taito CLI (Bash), the version that reads
 the whole way: follow it from top to bottom, and the project runs on
 `taito-go` alone.
 
-`taito-go config migrate --write` does most of the work. It writes
-`taito.yaml`, edits the project files that read the old settings or run the
-old command, and lists what it could not do as a checklist. You finish the
+`taito-go config migrate --write` writes `taito.yaml`, edits the project
+files that read the old settings or run the old command, and lists what it
+could not do as a checklist. You finish the
 checklist, check the result against `taito-config.sh`, and delete the old
 configuration. The whole migration is one Git branch, so you can review every
 change and undo all of it.
 
 <Aside type="tip" title="If you are an AI agent">
-  This page has everything you need. Run the commands in order, read what each
-  prints, and stop where the page says to ask a person: before anything that
-  reaches a remote environment, and at a checklist item under "Decide". Never
-  run a command without `--plan` against a remote environment during the
-  migration. The checklist file, `.taito/tmp/migration-checklist.md`, is your
-  work list: each item names its files and lines, the reason, the edit and a
-  section of this page. Two things to remember: ask the person whether
-  `taito.yaml` stays one file or is split into [parts](#one-file-or-parts), and
-  do not stop at tasks that run a `taito-host-NAME` script, since the checklist
-  has you [move those scripts into tasks](#tasks-from-packagejson).
+  Run the commands in order, read what each prints, and stop where the page says
+  to ask a person: before anything that reaches a remote environment, and at a
+  checklist item under "Decide". Never run a command without `--plan` against a
+  remote environment during the migration. The checklist file,
+  `.taito/tmp/migration-checklist.md`, is your work list: each item names its
+  files and lines, the reason, the edit and a section of this page. Ask the
+  person whether `taito.yaml` stays one file or is split into
+  [parts](#one-file-or-parts), and do not stop at tasks that run a
+  `taito-host-NAME` script, since the checklist has you [move those scripts into
+  tasks](#tasks-from-packagejson).
 </Aside>
 
 To hand the migration to an AI agent, install Taito Go, and give the agent
@@ -73,8 +73,7 @@ has no `legacy` section.
 ## Before you start
 
 - **Install the Go version.** See [Installation](/start/installation/). Check
-  it with `taito-go version`. You can keep Taito CLI (Bash) installed: the two
-  have different names; see
+  it with `taito-go version`. You can keep Taito CLI (Bash) installed; see
   [Use both versions side by side](#use-both-versions-side-by-side).
 - **Have Bash and Git.** The migration runs `taito-config.sh` with Bash, as
   the Bash version does, and it edits files only in a Git work tree. It runs
@@ -356,8 +355,6 @@ taito-go config migrate --write
 Use `--write` after you fix a line that the migration can now edit, or when
 you want the file edits redone. Commit as you go. `--checklist FILE` writes
 the list somewhere else, for example to a file that you do commit.
-
-The sections below say what to do for each kind of item.
 
 ### A file reads a setting
 
@@ -682,7 +679,7 @@ See [Migrations](/guides/databases/migrations/) and [Users and roles](/guides/da
 
 ### The secrets section
 
-the Bash version names each secret after its project and environment, so the migration
+The Bash version names each secret after its project and environment, so the migration
 first writes the store settings of every secret of every environment. When
 at least two secrets of an environment share a store and their names follow
 one pattern, it moves the shared settings to `secretDefaults`, with
@@ -723,11 +720,10 @@ environments:
 ```
 
 A secret that does not fit the pattern keeps its own store settings. The
-migration resolves every environment, and two names of each pattern, with
-and without `secretDefaults`, and writes them only when each secret resolves
-to the same store, generate settings and sharing; otherwise a
-`secretDefaults` review note says why, and every secret keeps its store
-settings. `taito-go config explain` shows each secret resolved.
+migration writes `secretDefaults` only when each secret resolves to the same
+store, generate settings and sharing with and without them, in every
+environment and for two names of each pattern. Otherwise a `secretDefaults`
+review note says why, and every secret keeps its store settings. `taito-go config explain` shows each secret resolved.
 
 The names keep the `.PROPERTY` suffix of the Bash version, such as `.secret`
 and `.password`, so the values that the stores hold now are found. See
@@ -903,8 +899,7 @@ migration writes `kubernetes` from the `kubectl` and `helm` plugins and
 **"Add the section of the platform that runs the containers of the remote
 environments"**: the project has containers and none of those plugins, for
 example because Terraform deploys them to Cloud Run. If the team uses those
-commands, add the section; if not, mark the item done. The check counts the
-settings of a section that you add as additions, not as differences. For Cloud Run:
+commands, add the section; if not, mark the item done. For Cloud Run:
 
 ```yaml title="taito.yaml"
 cloudRun:
@@ -1265,7 +1260,7 @@ only if the project runs that locally.
 ## 6. Try the project
 
 The check compares values; now run the commands. Start with plans, which
-print what a command would run and run nothing:
+run nothing:
 
 ```sh
 taito-go start --plan
@@ -1527,9 +1522,8 @@ a pull request or `f-login` for a feature branch: an `env-pr.sh` file, or a
 test such as `[[ ${taito_target_env} == "pr-"* ]]` that gives them their own
 database name, state path and domain. The migration converts this logic to
 an [environment pattern](/concepts/environments/#pull-request-and-feature-environments)
-when it can check that the pattern gives the same settings.
-
-The migration looks for the logic in two forms:
+when it can check that the pattern gives the same settings. It looks for the
+logic in two forms:
 
 - `env-NAME.sh` files next to the sourced files that no migrated environment
   sourced, unless NAME is an environment of `taito_environments`;
@@ -1577,10 +1571,10 @@ and compares the result with what `taito-config.sh` set. It does not write the p
   five patterns.
 
 An `environments.PATTERN` review note gives the reason. The Go version
-refuses an environment that `taito.yaml` neither
-defines nor matches, so such environments stop working once `taito.yaml`
-exists. That is why `--write` refuses to write it unless you pass
-`--accept-lost-environments`. Write the pattern by hand instead.
+refuses an environment that `taito.yaml` neither defines nor matches, so such
+environments stop working once `taito.yaml` exists. That is why `--write`
+refuses to write `taito.yaml` unless you pass `--accept-lost-environments`.
+Write the pattern by hand instead.
 
 #### Patterns of the project template
 
@@ -1801,8 +1795,6 @@ the Git history first, for example with `git checkout COMMIT -- taito-config.sh 
 
 - **`no taito-config.sh found from …`** Run the command in the project
   directory, or pass `--file`.
-- **`the work tree has changes that are not committed`** Commit or stash
-  them, or pass `--allow-dirty`.
 - **Review note `taito-config.sh lists no environments; select them with --env`**
   The script does not set `taito_environments`. Run again with
   `--env dev,prod`.
@@ -1821,8 +1813,6 @@ the Git history first, for example with `git checkout COMMIT -- taito-config.sh 
   of `taito-config.sh` or `scripts/taito/` that sets the old one. A value
   built from the command that was running, such as the image tag, differs by
   design; accept it.
-- **`the environment dev … has no kubernetes or cloudRun section`** See
-  [Containers of remote environments](#containers-of-remote-environments).
 - **An item under "Edit" does not leave the checklist.** The line still
   reads the old name or runs `taito`. Run `taito-go config migrate --check`
   again after the fix; the item names the exact line.
@@ -1841,8 +1831,6 @@ See also [Troubleshooting](/guides/troubleshooting/).
 
 - [Write taito.yaml](/guides/configure/write-taito-yaml/): change and extend
   the configuration.
-- [Project tasks](/extend/tasks/): replace `package.json` scripts with tasks
-  of their own.
 - [CI/CD](/guides/ci-cd/overview/): the workflow of each CI service.
 - [Comparisons](/start/comparisons/#taito-cli-bash): how the two versions
   differ.

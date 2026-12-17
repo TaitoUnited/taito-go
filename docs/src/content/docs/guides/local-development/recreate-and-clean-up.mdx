@@ -111,12 +111,9 @@ disk space.
   with `--build`, but a cached layer can hide a change. Rebuild without the
   cache with `docker compose build --no-cache SERVICE`, then run
   `taito-go compose recreate SERVICE`.
-- **Database data disappeared.** `down --volumes` removes both the named and
-  the anonymous volumes of the project, and `start --clean` replaces the
-  anonymous ones. Keep data in a named volume and use plain
-  `taito-go compose down`.
-- **`recreate` needs a service.** It takes exactly one service. To recreate
-  every service, use `taito-go compose start --clean`.
+- **Database data disappeared.** `down --volumes` removes the named volumes
+  too, and `start --clean` replaces the anonymous ones. Keep data in a named
+  volume and use plain `taito-go compose down`.
 
 ## Next steps
 

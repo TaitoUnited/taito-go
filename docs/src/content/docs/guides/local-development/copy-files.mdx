@@ -51,8 +51,7 @@ taito-go compose copy-from --index 1 web /app/logs ./logs-replica-2
 
 ## See what a command runs
 
-Add `--plan` to print the Docker Compose command without running it. For a
-project whose Compose service is called `web`:
+Add `--plan` to print the Docker Compose command without running it:
 
 ```bash
 taito-go compose copy-from --plan web /app/coverage ./coverage

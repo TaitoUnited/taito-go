@@ -60,9 +60,8 @@ where they are and how the parts are named.
 
 That is why the same commands work in every project:
 `taito-go compose start`, `taito-go database connect database`,
-`taito-go deploy --env dev app`. Read
-[Projects and taito.yaml](/concepts/projects-and-taito-yaml/) for the full
-picture.
+`taito-go deploy --env dev app`. See
+[Projects and taito.yaml](/concepts/projects-and-taito-yaml/).
 
 The notebook project has three parts:
 
@@ -277,7 +276,7 @@ what to review.
 ## Exercises
 
 You now have a `notebook` directory with the application, a Compose file and
-a `taito.yaml` that Taito accepts. Try these before you move on.
+a `taito.yaml` that Taito accepts.
 
 1. Break the file on purpose: change `dialect: postgres` to
    `dialect: oracle`, run `taito-go config validate`, and read the error. Then

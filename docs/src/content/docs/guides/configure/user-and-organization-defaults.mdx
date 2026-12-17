@@ -55,13 +55,15 @@ environments:
 ```
 
 `--env prod` resolves to the namespace `shop-prod` in the context of `prod`.
+
 A defaults file is `version: 1` and any section of `taito.yaml` except `name`,
-`defaults`, `environments` and `zone`, which make the project what it
-is. `~/.taito/defaults.yaml` cannot set `plugins` either: see
-[Keep your own defaults](#keep-your-own-defaults). Variables, such as
-`${project.name}` and `${env.name}`, take the values of
-the project and the environment that is being resolved, and paths are relative
-to the project root, as in `taito.yaml`.
+`defaults`, `environments` and `zone`, which make the project what it is.
+`~/.taito/defaults.yaml` cannot set `plugins` either: see
+[Keep your own defaults](#keep-your-own-defaults).
+
+Variables, such as `${project.name}` and `${env.name}`, take the values of the
+project and the environment that is being resolved. Paths are relative to the
+project root, as in `taito.yaml`.
 
 ## Choose the right file
 
@@ -148,12 +150,16 @@ links:
 ```
 
 Every project that does not set `links.handbook` itself now has the link in
-`taito-go links`. The file cannot list `plugins`: their hooks and steps change
-what commands such as `taito-go deploy` do, and CI/CD does not read the file, so
-a deployment from your computer would differ from one in CI/CD. List a plugin
-in `taito.yaml` or in the organization defaults instead. Set `TAITO_USER_DEFAULTS` to the path of another file to read
-that one instead, or to `none` to read none. If `TAITO_HOME` is set, Taito
-reads `.taito/defaults.yaml` there.
+`taito-go links`.
+
+The file cannot list `plugins`: their hooks and steps change what commands
+such as `taito-go deploy` do, and CI/CD does not read the file, so a deployment
+from your computer would differ from one in CI/CD. List a plugin in
+`taito.yaml` or in the organization defaults instead.
+
+Set `TAITO_USER_DEFAULTS` to the path of another file to read that one
+instead, or to `none` to read none. If `TAITO_HOME` is set, Taito reads
+`.taito/defaults.yaml` there.
 
 To draft the file from the `~/.taito/taito-config.sh` of the Bash version,
 see [Draft your user defaults](#draft-your-user-defaults).
@@ -176,7 +182,7 @@ affected. It cannot set `plugins`, which every environment shares.
 ## Make the configuration the same for everyone
 
 To read neither `~/.taito/defaults.yaml` nor `taito.user.yaml` in a project,
-turn the developer's files off:
+turn them off:
 
 ```yaml title="taito.yaml" {2-3}
 version: 1
@@ -246,11 +252,13 @@ Problems in a defaults file name that file, such as
 
 Taito CLI (Bash) kept your defaults in `~/.taito/taito-config.sh`.
 `taito-go config migrate --user-defaults` runs that file and prints a draft
-of `~/.taito/defaults.yaml`; `--write` writes it. The file of the Bash
-version also holds settings of its launcher (`taito_image`,
-`taito_global_plugins`), of project templates (`template_default_*`) and of
-single projects, none of which belong in the user defaults, so the draft
-lists each setting, without its value, with what to do with it.
+of `~/.taito/defaults.yaml`; `--write` writes it.
+
+The file of the Bash version also holds settings of its launcher
+(`taito_image`, `taito_global_plugins`), of project templates
+(`template_default_*`) and of single projects. None of them belong in the user
+defaults, so the draft lists each such setting, without its value, with what
+to do with it.
 
 `taito-go config migrate` of a project reads `~/.taito/taito-config.sh`
 before the project's `taito-config.sh`, as the Bash version does, and leaves

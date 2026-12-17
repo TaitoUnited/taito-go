@@ -91,7 +91,7 @@ dump succeeds. A failed dump never replaces an earlier one.
 
 `taito-go database import TARGET FILE` runs the statements of `FILE`, which is
 relative to the current directory. To load data into a remote environment,
-select it with `--env`. The command starts the proxy of the database itself:
+select it with `--env`:
 
 ```bash
 taito-go database import --env dev app tmp/fixtures.sql
@@ -128,19 +128,16 @@ does a file that runs statements that cannot run in a transaction, such as
 ## Restore a PostgreSQL archive
 
 `taito-go database restore TARGET FILE` loads an archive made with
-`pg_dump --format=custom`, `directory` or `tar`. Load a plain SQL dump, such
-as one from `taito-go database dump`, with `import` instead.
+`pg_dump --format=custom`, `directory` or `tar`. MySQL has no archive format.
 
-`taito-go database dump` always writes plain SQL. To make a custom-format
-archive, run `pg_dump` yourself while the proxy is up, then restore the
-archive with Taito:
+`taito-go database dump` always writes plain SQL, which you load with `import`
+instead. To make a custom-format archive, run `pg_dump` yourself while the
+proxy is up, then restore the archive with Taito:
 
 ```bash
 taito-go database proxy --env dev app -- pg_dump --format=custom -h 127.0.0.1 -p 5433 -U example_app -d example_dev -f tmp/dev.dump
 taito-go database restore app tmp/dev.dump
 ```
-
-<Aside>`restore` supports PostgreSQL only. MySQL has no archive format.</Aside>
 
 ## What each command runs
 

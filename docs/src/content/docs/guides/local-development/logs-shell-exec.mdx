@@ -18,8 +18,6 @@ running container, or run one in a new container.
 
 ## Follow the logs
 
-Follow the logs of a service:
-
 ```bash
 taito-go compose logs web
 ```
@@ -77,8 +75,8 @@ taito-go compose logs --index 1 web
 ```
 
 <Aside>
-  Put options before the service name. Everything after the service name goes to
-  the command in the container.
+  Put options before the service name: `taito-go compose exec --index 1 web ls`.
+  Everything after the service name goes to the command in the container.
 </Aside>
 
 ## See what a command runs
@@ -121,9 +119,6 @@ See [Kubernetes operations](/guides/deploy/kubernetes/) and
 - **`/bin/sh` is not found.** The image has no shell, for example a
   distroless image. Run a command that the image has with `taito-go compose exec`
   or `taito-go compose run`.
-- **Options go to the wrong command.** Options after the service name belong
-  to the command in the container. Write `taito-go compose exec --index 1 web ls`,
-  not `taito-go compose exec web --index 1 ls`.
 - **The output has no colors or the prompt is missing.** The output is not a
   terminal, so Taito passed `-T`. Run the command directly in a terminal.
 - **`--plan is passed on to the command, not used by taito-go`** `--plan`, or

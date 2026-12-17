@@ -82,10 +82,10 @@ The action does three things for the later steps of the job:
   their default answer; see
   [How Taito behaves in CI](/guides/ci-cd/overview/#how-taito-behaves-in-ci).
 
-Run `taito-go doctor --strict` first, with the `--env` of the job: it lists the
-tools that the environment needs, compares each version with
-`tools.versions`, and fails the job when one is missing or differs. The next
-steps then do not fail halfway through a deployment because of a tool.
+Run `taito-go doctor --strict` first, with the `--env` of the job. It fails
+the job when a tool that the environment needs is missing or differs from
+`tools.versions`, so that the next steps do not fail halfway through a
+deployment because of a tool.
 
 `TAG` is a variable of the Bake file, which Bake reads from the environment.
 With `imageTagVariable: TAG` on the image,
@@ -96,15 +96,13 @@ itself; see
 [Databases behind a proxy](/guides/ci-cd/overview/#databases-behind-a-proxy).
 
 Push the workflow, and follow the run in the **Actions** tab of the
-repository. Each step prints the output of the tools that Taito runs. A failed
-command fails its step, and GitHub skips the rest of the job. Add `--verbose`
-to a command to print each tool command before it runs.
+repository. A failed command fails its step, and GitHub skips the rest of the
+job. Add `--verbose` to a command to print each tool command before it runs.
 
 ## Choose the Taito Go version
 
-`uses: TaitoUnited/taito-go@v1.0.0-preview.5` installs Taito Go 1.0.0-preview.5: at a release
-tag, the action installs the release of that tag. Set `version` to install
-another one:
+At a release tag, the action installs the release of that tag. Set `version`
+to install another one:
 
 ```yaml
 - uses: TaitoUnited/taito-go@v1.0.0-preview.5
@@ -142,8 +140,8 @@ on x64 or arm64.
 ## Run one command with `args`
 
 You can also give the action a command to run, in `args`: the `taito-go`
-command line without `taito-go`. This is handy for a single check, such as in a
-pull request workflow:
+command line without `taito-go`. Use it for a single check, such as in a pull
+request workflow:
 
 ```yaml title=".github/workflows/test.yaml"
 name: test
@@ -220,10 +218,10 @@ Use it as the job container when the tools of the runner do not do:
   CLIs. On Google Cloud Build, GitLab CI, Bitbucket Pipelines and Jenkins, the
   image is the usual way; see the guides of those services.
 
-Pick the variant of your provider: `gcp`, `aws`, `azure`, or `all`, and
-`base` for Kubernetes and Docker Compose without a cloud CLI. Use the tag of
-your Taito Go version, such as `gcp-1.0.0-preview.5`. `taito-go` in the image runs in
-host mode, with the tools of the image, so the job needs no action:
+Pick the [variant](/guides/ci-cd/overview/#tools-in-ci) of your provider, with
+the tag of your Taito Go version, such as `gcp-1.0.0-preview.5`. `taito-go` in
+the image runs in host mode, with the tools of the image, so the job needs no
+action:
 
 ```yaml title=".github/workflows/deploy.yaml" {4,6}
 jobs:
@@ -244,10 +242,7 @@ GitHub mounts the Docker socket of the runner into the job container, so
 
 You can also keep `taito-go` on the runner and run only the tools in the image,
 with `tools: container`. Taito then runs each tool in a container of the
-tools image, which Docker pulls on first use. Tasks, `npm` and Docker Compose
-stay on the runner, so tasks with secret files work, and you install no
-Terraform or Cloud SQL proxy yourself. A tool that a script of the project
-calls directly still comes from the runner. Without `tools-image`, Taito
+tools image, which Docker pulls on first use. Without `tools-image`, Taito
 uses `tools.image` of `taito.yaml`, or the `taito-tools` image of its own
 version:
 
@@ -258,7 +253,10 @@ version:
     tools-image: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5
 ```
 
-See [Containers and tools](/concepts/containers-and-tools/).
+Tasks, `npm` and Docker Compose stay on the runner, so tasks with secret
+files work, and you install no Terraform or Cloud SQL proxy yourself. A tool
+that a script of the project calls directly still comes from the runner. See
+[Containers and tools](/concepts/containers-and-tools/).
 
 ## Authenticate to the cloud provider
 

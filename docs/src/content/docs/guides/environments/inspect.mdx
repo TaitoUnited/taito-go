@@ -7,9 +7,8 @@ import { Aside } from '@astrojs/starlight/components';
 
 See what a remote environment consists of and whether it is healthy.
 `taito-go environment output` and `taito-go environment info` run read-only
-workflows that you choose, such as Terraform outputs and Helm release status,
-so everyone on your team inspects an environment the same way. Both need
-`--env`; without it, they fail and ask for one.
+workflows that you choose, such as Terraform outputs and Helm release status.
+Both need `--env`; without it, they fail and ask for one.
 
 ## Before you start
 
@@ -172,8 +171,6 @@ taito-go environment info --env dev --plan --output json
 ```
 
 ## Look at other parts of an environment
-
-Other commands show other parts of an environment:
 
 ```bash
 taito-go config explain --env dev      # the resolved settings and targets

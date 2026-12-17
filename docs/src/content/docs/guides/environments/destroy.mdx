@@ -7,9 +7,10 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 Remove a remote environment that you no longer need.
 `taito-go environment destroy` runs the teardown workflow that
-`deployments.lifecycle.destroy` names, for example uninstalling the Helm release and destroying the Terraform
-resources of the environment. It needs `--env`, also with `--plan`; without
-it, the command fails before it removes anything.
+`deployments.lifecycle.destroy` names, for example uninstalling the Helm
+release and destroying the Terraform resources of the environment. It needs
+`--env`, also with `--plan`; without it, the command fails before it removes
+anything.
 
 ## Before you start
 
@@ -22,8 +23,8 @@ it, the command fails before it removes anything.
 
 ## Add a teardown workflow
 
-Add a teardown workflow and map it to `destroy`. Remove the workloads before
-the infrastructure that they run on:
+Map `destroy` to a workflow that removes the workloads before the
+infrastructure that they run on:
 
 ```yaml title="taito.yaml" {15-22}
 version: 1
@@ -137,13 +138,14 @@ taito-go environment destroy --env pr-123 --databases --secrets --plan
 </Aside>
 
 It keeps a database that another environment reaches too, and says so. The
-confirmation names the databases that it drops. Two environments reach the
-same database when its name and its server are the same: the instance of a
-Cloud SQL proxy or the pod of a Kubernetes proxy, whatever local port each
-environment gives the proxy. For a pattern such as `pr-*`, Taito checks the
-environment that the name of the database would belong to: `shop_42` is also
-the database of `pr-42` when the pattern names its database
-`shop_${env.suffix}`.
+confirmation names the databases that it drops.
+
+Two environments reach the same database when its name and its server are the
+same: the instance of a Cloud SQL proxy or the pod of a Kubernetes proxy,
+whatever local port each environment gives the proxy. For a pattern such as
+`pr-*`, Taito checks the environment that the name of the database would
+belong to: `shop_42` is also the database of `pr-42` when the pattern names
+its database `shop_${env.suffix}`.
 
 `--database-users` also drops the users of `roles` that Taito created, those
 with a `passwordEnv` or `passwordSecret`. It keeps the users that another
@@ -189,8 +191,8 @@ explicitly:
 taito-go environment destroy --env dev --yes
 ```
 
-`--yes` lets Terraform destroy without its own prompt. To never have the
-prompt, add `-auto-approve` to the module's `destroyOptions`:
+To never have Terraform's own prompt, also without `--yes`, add
+`-auto-approve` to the module's `destroyOptions`:
 
 ```yaml title="taito.yaml" {5}
 deployments:

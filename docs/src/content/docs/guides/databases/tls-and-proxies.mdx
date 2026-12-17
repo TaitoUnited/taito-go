@@ -10,9 +10,9 @@ Give a database a `proxy` when your computer cannot reach it directly, and
 a database under `databases`, and you usually set them per environment.
 
 A database with a `cloudSQL`, `kubernetes` or `ssh` proxy is remote, so the
-database commands need `--env` for it. Without `--env`, they run in `local` and fail
-with `database "app" is reached through a Cloud SQL proxy; pass --env to reach
-it`. The examples on this page use `dev`.
+database commands need `--env` for it; see
+[Pass --env for a remote database](/guides/databases/connect/#pass-env-for-a-remote-database).
+The examples on this page use `dev`.
 
 ## Before you start
 
@@ -360,11 +360,9 @@ database behind it usually needs no client TLS settings.
 
 - [Connect and proxy](/guides/databases/connect/): use the proxy with the
   database commands and your own tools.
-- [Google Cloud](/providers/google-cloud/): what else Taito does with Cloud
-  SQL and gcloud.
-- [Kubernetes](/providers/kubernetes/): configure the cluster and the targets
-  that a Kubernetes proxy uses.
-- [Linux hosts over SSH](/providers/linux-ssh/): run the project on a server
-  whose database an SSH tunnel reaches.
+- [Google Cloud](/providers/google-cloud/),
+  [Kubernetes](/providers/kubernetes/) and
+  [Linux hosts over SSH](/providers/linux-ssh/): what else Taito does on the
+  provider behind each proxy.
 - [`taito-go database` commands](/reference/cli/database/) and
   [`databases` settings](/reference/config/databases/): the reference.

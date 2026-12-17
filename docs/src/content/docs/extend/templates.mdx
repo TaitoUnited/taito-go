@@ -44,9 +44,6 @@ templates do the same for [infrastructure zones](/concepts/zones/).
 
 ## Convert the template to taito.yaml
 
-The Go version reads only `taito.yaml`, so convert the configuration of the
-template.
-
 <Steps>
 
 1. Commit the project as the template made it, so that the migration has a
@@ -70,8 +67,7 @@ template.
    taito-go compose start
    ```
 
-   `taito-go config validate` prints `Valid configuration: PATH`, and
-   `taito-go compose start` starts the services of the project's Compose file.
+   `taito-go config validate` prints `Valid configuration: PATH`.
 
 </Steps>
 

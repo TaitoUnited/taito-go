@@ -8,13 +8,13 @@ import { Aside, FileTree } from '@astrojs/starlight/components';
 Keep a large configuration readable by moving sections of `taito.yaml` to
 files of their own, the parts, in the `.taito` directory next to it. Taito
 joins the parts with `taito.yaml` and checks the result as one
-configuration, so every command works as before.
+configuration, so every command works as before. Splitting is optional: a
+small project is easier to read as one file.
 
 ## Before you start
 
 - You have a `taito.yaml` that works. See
   [Write taito.yaml](/guides/configure/write-taito-yaml/).
-- Splitting is optional. A small project is easier to read as one file.
 
 ## How the files are laid out
 
@@ -37,8 +37,8 @@ configuration, so every command works as before.
 - **A part is named after its section:** `.taito/databases.yaml` holds
   `databases`. Any top-level section can be a part; see the
   [list of sections](/reference/config/).
-- **Split as much as you like.** Move one section or all of them. The
-  sections that you leave in `taito.yaml` work as before.
+- **Split as much as you like.** The sections that you leave in `taito.yaml`
+  work as before.
 - **A section is set in one file.** A section in both `taito.yaml` and a
   part is an error, so there is no order of precedence to learn.
 
@@ -57,9 +57,7 @@ databases:
     passwordEnv: SHOP_DB_PASSWORD
 ```
 
-A part is a fragment of `taito.yaml`: it starts with the key of its section,
-exactly as the section was written. `taito.yaml` keeps what you did not
-move:
+`taito.yaml` keeps what you did not move:
 
 ```yaml title="taito.yaml"
 # The sections of this project are in the .taito directory.
@@ -84,11 +82,10 @@ that `taito.yaml` or another part sets.
 
 ## Give each environment a file
 
-The `environments` section is often the largest. Move it to
-`.taito/environments.yaml` as any other section, or give each environment a
-file in `.taito/environments/`, named after the environment. Such a file
-holds what is under `environments.NAME` in `taito.yaml`, without the two
-outer keys:
+Move the `environments` section to `.taito/environments.yaml` as any other
+section, or give each environment a file in `.taito/environments/`, named
+after the environment. Such a file holds what is under `environments.NAME` in
+`taito.yaml`, without the two outer keys:
 
 ```yaml title=".taito/environments/prod.yaml"
 branch: main
@@ -174,8 +171,7 @@ one a file is for. `taito-go config validate` checks that.
 
 ## What to update elsewhere
 
-The configuration is now more than one file, so update what names
-`taito.yaml` alone:
+Update what names `taito.yaml` alone:
 
 - **Path filters of CI/CD**, such as `paths` of a GitHub Actions workflow:
   add `.taito/**`.

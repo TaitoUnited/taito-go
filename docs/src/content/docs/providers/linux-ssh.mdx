@@ -34,7 +34,6 @@ Docker and an SSH user, nothing else.
 | Build and push images         | Go command     | `image bake`, to the registry that the server pulls from                                      |
 | Promote images                | Go command     | `image promote`                                                                               |
 | Kubernetes workloads and Helm | Not applicable | See [Kubernetes](/providers/kubernetes/)                                                      |
-| Cloud Run services            | Not applicable | Google Cloud only                                                                             |
 | Terraform                     | Go command     | `terraform module`, `deploy`, `environment`, if you manage the servers with it                |
 | Docker Compose                | Go command     | `deploy` with a `compose` step; `compose` commands with `--env`                               |
 | Databases                     | Go command     | `database` commands through an SSH tunnel that Taito opens, with an `ssh` proxy               |
@@ -42,7 +41,7 @@ Docker and an SSH user, nothing else.
 | CI/CD tools image             | `base`         | See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)                                        |
 | Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it.
+**Go command** means a `taito-go` command does it.
 **Provider tools** means you use the system's own tool.
 
 ## What it does not do
@@ -154,9 +153,10 @@ The secrets stay in their store, such as Google Secret Manager. Before `up`,
 `compose.secrets.directory` on the server, as a file named after the secret,
 with mode 0600 in a directory with mode 0700, owned by the SSH user. With
 `compose.secrets.group`, the group may read them too (0640 and 0750), for a
-container that runs as another user. The values go to one `ssh` on its stdin
-and never appear in arguments, plans or logs. Mount the directory into the
-containers:
+container that runs as another user.
+
+The values go to one `ssh` on its stdin and never appear in arguments, plans
+or logs. Mount the directory into the containers:
 
 ```yaml title="compose.prod.yaml"
 services:
@@ -169,10 +169,9 @@ See [Mount the secrets](/guides/deploy/compose-server/#mount-the-secrets).
 
 ## Reach the database
 
-A database that runs in the Compose project of the server is reached through
-an SSH tunnel to the same server. Publish its port on the loopback address of
-the server, and give the database an `ssh` proxy. The database commands open
-the tunnel themselves and close it when they finish.
+You reach a database that runs in the Compose project of the server through
+an SSH tunnel to the same server. The database commands open the tunnel
+themselves and close it when they finish.
 
 <Steps>
 
@@ -227,7 +226,7 @@ the tunnel themselves and close it when they finish.
    taito-go database connect --env prod app
    ```
 
-   It opens the tunnel, then a client, and closes the tunnel when you quit:
+   It opens the tunnel, then a client:
 
    ```text
    Opening an SSH tunnel to database "app" through deploy@app1.example.com on 127.0.0.1:6432.

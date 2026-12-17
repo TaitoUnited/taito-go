@@ -118,8 +118,7 @@ needs no `proxy`. Set `host` and `port` to its address.
 
 ### Pass options to the client
 
-Give options of the client after `--`, such as a query to run instead of an
-interactive session:
+Give options of the client after `--`, such as a query to run:
 
 ```bash
 taito-go database connect --env dev app -- -c 'SELECT count(*) FROM orders'
@@ -219,9 +218,8 @@ itself.
 ## Keep a proxy open
 
 Run `taito-go database proxy` in its own terminal when a client that is not a
-`taito-go database` command needs the database. It also saves time when you run
-many database commands, because they do not wait for the proxy to start each
-time:
+`taito-go database` command needs the database. It also saves time with many
+database commands, which then do not wait for the proxy to start:
 
 ```bash
 taito-go database proxy --env dev app
@@ -273,7 +271,7 @@ database name and the user. `taito-go config explain --env dev` shows them.
 
 ### Listen on another local port
 
-Pass a port after the target to listen on another local port than `port`:
+Pass the port after the target:
 
 ```bash
 taito-go database proxy --env dev app 6000
@@ -299,10 +297,10 @@ Ctrl-C in an interactive client reaches only the client, not the proxy. A
 
 ## List the sessions of a database
 
-`taito-go database status` lists the sessions of the database. For PostgreSQL
-it shows the user, process ID, state, start time and how long the current
-query has run; for MySQL the ID, user, host, command, state and time of each
-session from `information_schema.PROCESSLIST`, without the queries.
+For PostgreSQL, `taito-go database status` shows the user, process ID, state,
+start time and how long the current query has run. For MySQL it shows the ID,
+user, host, command, state and time of each session from
+`information_schema.PROCESSLIST`, without the queries.
 
 ```bash
 taito-go database status --env dev app

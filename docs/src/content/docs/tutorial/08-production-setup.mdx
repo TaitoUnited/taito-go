@@ -161,11 +161,9 @@ the Terraform module `infra (terraform/prod, …)`, the bake target
 
 ## Set up the domain and the certificate
 
-Taito does not manage DNS or certificates; the cluster does. With an ingress
-controller and cert-manager in the cluster, you only need a DNS record.
-
-Point a DNS record for `api.notebook.example.com` to the address of the
-ingress controller. A zone usually manages the DNS zone of the domain.
+Taito does not manage DNS or certificates; the cluster does. Point a DNS
+record for `api.notebook.example.com` to the address of the ingress
+controller. A zone usually manages the DNS zone of the domain.
 
 When you deploy, cert-manager sees the `cert-manager.io/cluster-issuer`
 annotation, gets a certificate for the host, and stores it in the secret
@@ -262,10 +260,9 @@ There are two common ways to test a release before it reaches production:
 <Tabs>
 <TabItem label="Build once, promote">
 
-When `dev` runs in the cloud too, you can build each image once and promote
-the tested image to production instead of building it again.
-`taito-go image promote` copies an image from one reference to another without
-rebuilding it:
+When `dev` runs in the cloud too, you can build each image once.
+`taito-go image promote` copies the tested image from one reference to another
+without rebuilding it:
 
 ```yaml title="taito.yaml"
 environments:
@@ -298,7 +295,7 @@ and to production only after it passes. See
 
 Notebook `1.0.0` now runs in production on its own domain, and
 `taito-go config explain --env prod` shows every way production differs from
-`dev`. Try these before you move on.
+`dev`.
 
 1. Run `taito-go environment destroy --env prod --plan`. Which resources would
    the teardown remove, and what would Taito ask before running it?

@@ -29,7 +29,6 @@ is not a secret store of Taito.
 | Build and push images         | Go command     | `image bake`, to Azure Container Registry                                                     |
 | Promote images                | Go command     | `image promote`                                                                               |
 | Kubernetes workloads and Helm | Go command     | `kubernetes`, `helm`, `deploy` on AKS                                                         |
-| Cloud Run services            | Not applicable | Google Cloud only                                                                             |
 | Terraform                     | Go command     | `terraform module`, `deploy`, `environment` with the `azurerm` provider                       |
 | Docker Compose                | Not applicable | Use [Docker Compose](/providers/docker-compose/) for local environments                       |
 | Databases                     | Go command     | Azure Database for PostgreSQL and MySQL that your machine reaches, with TLS                   |
@@ -37,7 +36,7 @@ is not a secret store of Taito.
 | CI/CD tools image             | `azure`        | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)    |
 | Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it.
+**Go command** means a `taito-go` command does it.
 **Provider tools** means you use Azure's own tool.
 
 ## Before you start
@@ -132,7 +131,6 @@ choose one of these:
 
 ## Limits and troubleshooting
 
-- `taito-go secret` commands cannot reach Key Vault.
 - To reach a private Azure database, use an
   [`ssh` proxy](/guides/databases/tls-and-proxies/#reach-a-private-database-through-a-bastion)
   through a virtual machine in the same network, a VPN, or a `kubernetes`

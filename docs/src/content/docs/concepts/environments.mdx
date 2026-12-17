@@ -95,13 +95,15 @@ To see the result of the merge before a command uses it, run
 Commands without `--env` run in `local`, and `--env local` is the same. Without
 a `local` entry under `environments`, `local` is the base settings, so the
 base settings usually describe local development: the Compose project,
-databases on `127.0.0.1` and local links. The `compose` commands run in
-`local`, where Docker Compose runs the containers on your computer, and in an
-environment that sets `compose.host`, where it runs them on that server over
-SSH. They refuse `--env` of any other environment.
+databases on `127.0.0.1` and local links.
 
-A command without `--env` runs in `local`, and the built-in providers never
-reach a remote service in it. If one would, the command fails and asks for `--env`, before it runs
+The `compose` commands run in `local`, where Docker Compose runs the
+containers on your computer, and in an environment that sets `compose.host`,
+where it runs them on that server over SSH. They refuse `--env` of any other
+environment.
+
+Without `--env`, the built-in providers never reach a remote service. A
+command that would reach one fails and asks for `--env` before it runs
 anything, also with `--plan` and `--dry-run`:
 
 ```text
@@ -109,14 +111,19 @@ taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env d
 Run 'taito-go deploy --help' for usage.
 ```
 
-The error is a usage error with exit status 2. Some commands always act on a
-remote environment, so they always need `--env`: `deploy`, `environment`,
-`terraform module`, `helm`, `cloud-run`, `kubernetes`, `compose copy-secrets`
-and `image promote`. Others need it when the configuration makes them remote:
-`secret` for a secret in Google Secret Manager, AWS or a Kubernetes secret, the `database`
-commands for a database with a Cloud SQL or Kubernetes proxy, an SSH tunnel or
-a password in such a store, and `task run` for a task that needs such a secret. An explicit
-`--env local` is allowed everywhere, such as to deploy to a local cluster.
+The error is a usage error with exit status 2.
+
+- **Always need `--env`**, because they always act on a remote environment:
+  `deploy`, `environment`, `terraform module`, `helm`, `cloud-run`,
+  `kubernetes`, `compose copy-secrets` and `image promote`.
+- **Need `--env` when the configuration makes them remote:** `secret` for a
+  secret in Google Secret Manager, AWS or a Kubernetes secret, the `database`
+  commands for a database with a Cloud SQL or Kubernetes proxy, an SSH tunnel
+  or a password in such a store, and `task run` for a task that needs such a
+  secret.
+
+An explicit `--env local` is allowed everywhere, such as to deploy to a local
+cluster.
 
 The rule covers the built-in providers. Tasks, plugins, image builds and
 zone workflows run what the project wrote: a task that calls a cloud CLI, or
@@ -126,12 +133,13 @@ When the base settings describe a remote environment, as in a project
 [migrated from the Bash version](/legacy/migrate/), `local` inherits them, and
 the rule keeps it from acting on that environment by accident. Add a `local`
 entry that overrides what `local` has of its own, such as a local database
-or a [file store](/guides/secrets/secret-stores/) for its secrets. With or
-without `--env local`, `local` also refuses a remote secret or database that
-it inherits and another environment, or a pattern such as `pr-*`, has too,
-such as a database at a remote host; see
-[Remote secrets that local inherits](/concepts/secrets/#remote-secrets-that-local-inherits). See
-[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+or a [file store](/guides/secrets/secret-stores/) for its secrets.
+
+With or without `--env local`, `local` also refuses a remote secret or
+database that it inherits and another environment, or a pattern such as
+`pr-*`, has too, such as a database at a remote host; see
+[Remote secrets that local inherits](/concepts/secrets/#remote-secrets-that-local-inherits)
+and [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 
 ### Named remote environments
 
@@ -158,9 +166,9 @@ as `ssh://deploy@app1.example.com`. See
 A pattern defines short-lived environments whose names CI chooses, such as one
 per pull request. Its key is a prefix that ends in `-`, `.` or `_`, followed by
 `*`: `pr-*` matches `pr-123` and `pr-feature-x`, names whose part after the
-prefix starts with a letter or digit, but not `pr--x` or `pr-..`. The settings use
-`${env.name}` for the whole name and `${env.suffix}` for the part that the `*`
-matched:
+prefix starts with a letter or digit, but not `pr--x` or `pr-..`. The settings
+use `${env.name}` for the whole name and `${env.suffix}` for the part that the
+`*` matched:
 
 ```yaml title="taito.yaml"
 environments:
@@ -209,13 +217,14 @@ override only the release name. See the examples in
 [Environment overrides](/guides/configure/environment-overrides/).
 
 A pattern environment that `extends: dev` and keeps the secrets of `dev`
-shares them with `dev`. The commands that delete or replace the secrets of
-an environment as a whole, `taito-go environment destroy --secrets`,
-`taito-go secret remove --all` and `taito-go secret generate --all --replace`,
-leave out a secret that another environment, or a pattern, has in the same
-store, and name it: destroying `pr-123` never deletes a secret of `dev`, and
-destroying `dev` keeps the ones that `pr-*` uses. A secret that you name is
-acted on, shared or not.
+shares them with `dev`. Three commands delete or replace the secrets of an
+environment as a whole: `taito-go environment destroy --secrets`,
+`taito-go secret remove --all` and `taito-go secret generate --all --replace`.
+They leave out a secret that another environment, or a pattern, has in the
+same store, and name it. Destroying `pr-123` never deletes a secret of `dev`,
+and destroying `dev` keeps the ones that `pr-*` uses.
+
+A secret that you name is acted on, shared or not.
 
 ## How environments relate to other concepts
 

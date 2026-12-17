@@ -9,23 +9,18 @@ Install Taito Go before you run your first project. It is a single binary for
 macOS and Linux. You install it with one command, by hand from a preview
 archive, or by building it in a source checkout.
 
-Taito runs the tools that a project uses, such as `psql`, `kubectl` or `helm`,
-in a container of its tools image. With a release you need to install only
-Docker and `taito-go`. A build from a source checkout runs the tools of
-your computer until you name an image; see the Source checkout tab below.
-
 <Aside type="note" title="The command is taito-go">
   Taito Go is installed as `taito-go`, so that you can use it next to Taito CLI
   (Bash), which stays `taito` (usually in `~/.taito-cli/bin`). Each project uses
-  one of them, and you can switch between projects freely. See [Use both
-  versions side by side](/legacy/migrate/#use-both-versions-side-by-side).
+  one of them; see [Use both versions side by
+  side](/legacy/migrate/#use-both-versions-side-by-side).
 </Aside>
 
 If you work on no projects of the Bash version, you can add
-`alias taito=taito-go` to `~/.zshrc` or `~/.bashrc`. An alias works only in
-the commands that you type: scripts, `package.json` scripts, tasks and CI/CD
-still call `taito-go`. Leave the alias out while you still work on projects
-of the Bash version, because it hides their `taito` in your terminal.
+`alias taito=taito-go` to `~/.zshrc` or `~/.bashrc`. Otherwise leave it out,
+because it hides their `taito` in your terminal. An alias works only in the
+commands that you type: scripts, `package.json` scripts, tasks and CI/CD still
+call `taito-go`.
 
 ## Before you start
 
@@ -43,10 +38,14 @@ of the Bash version, because it hides their `taito` in your terminal.
   `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc` if it is
   missing.
 
-You need nothing else for the provider tools, such as `psql`, `kubectl`,
-`helm`, `terraform`, `gcloud` or `sqitch`: Taito runs them in a container. To
-run the ones installed on your computer instead, choose host mode. See
+You need nothing else for the tools that a project uses, such as `psql`,
+`kubectl`, `helm`, `terraform`, `gcloud` or `sqitch`: Taito runs them in a
+container of its tools image. To run the ones installed on your computer
+instead, choose host mode. See
 [Containers and tools](/concepts/containers-and-tools/).
+
+A build from a source checkout runs the tools of your computer until you name
+an image; see the Source checkout tab below.
 
 ## Install
 
@@ -240,11 +239,9 @@ completion of Taito CLI (Bash), which completes `taito`.
 ## The tools image
 
 The commands listed by `taito-go --help` run their tools in the `taito-tools`
-image.
-
-The image is public at `ghcr.io/taitounited/taito-tools`, and Docker pulls the
-variant that the project needs the first time a command runs a tool. No
-sign-in is needed.
+image. It is public at `ghcr.io/taitounited/taito-tools`, so you need no
+sign-in, and Docker pulls the variant that the project needs the first time a
+command runs a tool.
 
 In CI/CD, the Taito Go action installs the release on GitHub Actions and
 Blacksmith runners, and other CI services run the job in the `taito-tools`
@@ -313,7 +310,5 @@ settings, so remove it only if you no longer use either version.
   Taito CLI (Bash), if that is why you installed Taito Go.
 - [Command-line basics](/start/command-line-basics/): how commands, targets
   and environments work.
-- [Containers and tools](/concepts/containers-and-tools/): where the tools
-  run, and how to choose host mode.
 - [`taito-go doctor`](/reference/cli/doctor/) and
   [`taito-go version`](/reference/cli/version/): the reference.

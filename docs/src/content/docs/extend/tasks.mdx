@@ -14,16 +14,12 @@ A task is one command, or several steps: commands and other tasks that run
 one after another or at the same time. It works the same on every machine
 and in CI/CD.
 
-## Before you start
-
-Your project has a `taito.yaml`. See
-[Write taito.yaml](/guides/configure/write-taito-yaml/).
-
 ## Add and run a task
 
 <Steps>
 
-1. Add a task under `tasks`:
+1. Add a task under `tasks` in your
+   [`taito.yaml`](/guides/configure/write-taito-yaml/):
 
    ```yaml title="taito.yaml" {2-5}
    version: 1
@@ -85,9 +81,6 @@ taito-go task run --plan greet World
 # Task           greet
 cd /home/me/example && printf 'Hello, %s\n' World
 ```
-
-The plan shows the configuration, the environment and the task, then the
-command line with its directory.
 
 ## Write the command
 

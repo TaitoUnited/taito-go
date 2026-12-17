@@ -9,10 +9,6 @@ Write a plugin when several projects need the same commands, steps or secret
 store. A plugin is a directory with a `taito-plugin.yaml` manifest and the
 executables that it runs, and you can write the executables in any language.
 
-The manifest declares what the plugin adds to a project: tasks, new commands,
-steps in deployment workflows, hooks around commands, secret stores and the
-settings that projects give it.
-
 Before you write one, check the
 [published extensions](https://github.com/search?q=topic%3Ataito-extension&type=Repositories).
 A [project task](/extend/tasks/) may also be enough, and a task needs no
@@ -24,10 +20,10 @@ manifest.
   [Providers and plugins](/concepts/providers-and-plugins/).
 - Your project has a `taito.yaml`. See
   [Write taito.yaml](/guides/configure/write-taito-yaml/).
-- Keep the field-by-field reference of the manifest at hand:
-  [Plugin manifest](/reference/config/plugin-manifest/).
 
 ## What a plugin can add
+
+The manifest declares what the plugin adds to a project:
 
 | Manifest section | Adds                                                                                            |
 | ---------------- | ----------------------------------------------------------------------------------------------- |
@@ -221,8 +217,6 @@ cd /home/me/example && TAITO_EXTENSION_DIR=/home/me/example/plugins/notify /home
 
 ## A manifest with every section
 
-This manifest uses every section:
-
 ```yaml title="taito-plugin.yaml"
 version: 2
 name: acme-vault
@@ -344,12 +338,14 @@ The steps of a workflow are named by their kind and name: `terraform.app`,
 ## Add a hook
 
 Hooks run around the Go commands of a project or zone: `taito-go deploy`, the
-`environment` commands, `zone apply`, `destroy`, `init` and `status`, the `database`, `compose`, `kubernetes`, `cloud-run`,
-`terraform module`, `helm` and `image` commands, `taito-go task`, `taito-go open`,
-`taito-go links`, `taito-go config explain` and the commands of plugins. Each
-reference page says whether its command runs hooks; the `secret`, `config
-validate`, `doctor` and `extension` commands run none.
-A hook without `commands` runs around all of them; `commands` names the
+`environment` commands, `zone apply`, `destroy`, `init` and `status`, the
+`database`, `compose`, `kubernetes`, `cloud-run`, `terraform module`, `helm`
+and `image` commands, `taito-go task`, `taito-go open`, `taito-go links`,
+`taito-go config explain` and the commands of plugins. Each reference page
+says whether its command runs hooks; the `secret`, `config validate`,
+`doctor` and `extension` commands run none.
+
+A hook without `commands` runs around all of them. `commands` names the
 commands as you type them after `taito-go`, such as `environment apply` or
 `database connect`. Aliases, such as `taito-go env apply:dev`, run the
 hooks of the command that they stand for.
@@ -383,8 +379,7 @@ secret in a remote store needs `--env`. Plans show the variable as
 `VARIABLE=***`, and no output or log contains the value.
 
 A step that names a secret that the project does not declare fails before
-anything runs. A `secret` output stores the value in the store of the secret
-right away.
+anything runs.
 
 ## Declare settings
 
@@ -547,8 +542,6 @@ The provider answers on stdout with `{"value": "...", "found": true}`.
 
 ## Next steps
 
-- [Plugin settings and environments](/extend/plugin-settings/): enable the
-  plugin in a project and give it settings.
 - [Testing a plugin](/extend/testing-plugins/): test a step without a real
   command.
 - [Extension SDK and helper commands](/extend/sdk/): write steps in Go, or

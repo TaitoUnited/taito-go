@@ -15,12 +15,9 @@ project uses.
 Every project tends to grow its own scripts for everyday tasks: start the
 containers, open a database shell on the dev server, read a secret, run the
 deployment. The scripts differ between projects, so you learn a new set of
-commands each time you move to another project or help a colleague with
-theirs.
-
-Many of these tasks also take several steps. To connect to a remote database,
-you find the right host, start a proxy, fetch the password and start a client
-with the right options.
+commands each time you move to another project. Many of the tasks also take
+several steps: to connect to a remote database, you find the host, start a
+proxy, fetch the password and start a client.
 
 [Why Taito](/start/why-taito/) makes the longer argument.
 
@@ -92,14 +89,11 @@ command of the Bash version is `taito` and that of the Go version is
 
 ## When not to use Taito
 
-- **A single project with one simple deployment.** If a short `Makefile` or a
-  few `package.json` scripts already cover everything, Taito adds a layer
-  without much benefit.
-- **You need a tool's full feature set.** Taito covers common operations, not
-  every option of every tool. Run the tool directly, or add a
-  [task](/extend/tasks/) for it.
-- **Windows without WSL.** Taito runs on macOS and Linux. On Windows, use
-  WSL 2.
+Taito adds little to a single project that a short `Makefile` or a few
+`package.json` scripts already cover. It covers common operations, not every
+option of every tool, and it runs on macOS and Linux: on Windows, use WSL 2.
+See
+[When Taito is not the right tool](/start/why-taito/#when-taito-is-not-the-right-tool).
 
 ## Next steps
 

@@ -75,8 +75,6 @@ images:
    taito-go image bake web
    ```
 
-   Buildx prints its progress.
-
 </Steps>
 
 Where the image goes depends on the Bake target. With the default `docker`
@@ -249,7 +247,7 @@ every month.
 - **`ERROR: Cache export is not supported for the docker driver`** Create a
   builder with the `docker-container` driver and set it as `builder`.
 - **Push fails with `unauthorized`.** Log in to the registry with the
-  provider's credential helper. Taito does not log in for you.
+  provider's credential helper.
 
 ## Next steps
 

@@ -78,8 +78,7 @@ server, so there are no keys to store.
 
 </Steps>
 
-Each step's log shows the output of the tools that Taito runs. Cloud Build
-stops at the first failed step.
+Cloud Build stops at the first failed step.
 
 ## Match the kubeconfig context
 
@@ -102,18 +101,10 @@ an earlier step and set `images.NAME.builder`.
 
 ## Migrate a Cloud SQL database
 
-If the database has a `proxy.cloudSQL` section, the migration starts the
-Cloud SQL Auth Proxy itself. Grant the build's service account the Cloud SQL
-Client role:
-
-```yaml title="cloudbuild.yaml"
-- id: migrate
-  name: ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5
-  entrypoint: taito-go
-  args: [database, migrate, deploy, --env, $_ENV, app]
-```
-
-See [TLS and database proxies](/guides/databases/tls-and-proxies/).
+If the database has a `proxy.cloudSQL` section, the `migrate` step above
+starts the Cloud SQL Auth Proxy itself. Grant the build's service account the
+Cloud SQL Client role. See
+[TLS and database proxies](/guides/databases/tls-and-proxies/).
 
 ## Shorten the image pull
 

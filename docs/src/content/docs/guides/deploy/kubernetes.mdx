@@ -93,8 +93,7 @@ taito-go kubernetes logs --env dev web 0 sidecar
 ## Put options before the target
 
 `exec` passes everything after `COMMAND` to the command in the pod, so put
-Taito options such as `--env` and `--plan` before the target. The examples on
-this page do that for every command.
+Taito options such as `--env` and `--plan` before the target.
 
 If `--plan`, or `--env` with an environment of `taito.yaml`, comes after the
 target, Taito runs nothing and shows the corrected command. For
@@ -154,9 +153,6 @@ Container      app
 Arguments      ["printenv"]
 ```
 
-The `Selector` line shows the target selector combined with
-`kubernetes.selector`.
-
 `--plan --output json` prints the plan as JSON, including the kubectl command
 for controller operations:
 
@@ -180,9 +176,6 @@ taito-go kubernetes scale --env dev --plan --output json web 3
 | `edit TARGET`                                 | Edit the target's controller with `kubectl edit`.                                                             |
 | `scale TARGET REPLICAS`                       | Scale the target's controller.                                                                                |
 | `wait TARGET [TIMEOUT]`                       | Wait for the controller's rollout; the default timeout is `2m`.                                               |
-
-`show`, `edit`, `scale` and `wait` need the target's `controller`
-(`deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`).
 
 <Aside>
   `restart` deletes one pod. To restart every pod of a controller, run `kubectl

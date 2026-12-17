@@ -22,12 +22,9 @@ taito-go zone status
 ```
 
 It runs the `info` workflow of the zone, such as the Terraform outputs and the
-status of its Helm releases. `taito-go kubernetes status --env ENV` in a project
-shows the workloads of one environment.
+status of its Helm releases.
 
 ## Set up alerts and uptime checks
-
-What you do depends on the provider:
 
 - **Google Cloud:** Cloud Logging and Cloud Monitoring are on by default.
   Add uptime checks, alert policies and notification channels to the zone's

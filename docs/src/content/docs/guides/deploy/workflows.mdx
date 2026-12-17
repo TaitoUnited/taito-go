@@ -76,9 +76,6 @@ environments:
       namespace: acme-dev
 ```
 
-Here the `app` workflow applies the Terraform module `app`, upgrades the Helm
-release `web`, and then runs the task `smoke-test`.
-
 <Figure caption="taito-go deploy --env dev app runs the steps of the app workflow in order: the Terraform module app, the Helm release web, then the task smoke-test. A step that fails stops the workflow.">
   <DeployWorkflow />
 </Figure>
@@ -90,8 +87,6 @@ Add `--plan` to print the commands without running anything:
 ```sh
 taito-go deploy --env dev --plan app
 ```
-
-The plan lists every command, with the directory it runs in:
 
 ```text
 # Configuration  /home/me/acme/taito.yaml
@@ -108,8 +103,8 @@ To ask the providers what would change, use `--dry-run`. It runs
 `--dry-run` cannot preview task, `compose: up`, `destroy`, `uninstall` or
 `compose: down` steps, because their effects cannot be simulated. It skips
 task and `compose: up` steps with a note, and it refuses a workflow with a
-teardown step. To preview the
-Terraform and Helm steps of such a workflow, run them one at a time:
+teardown step. To preview the Terraform and Helm steps of such a workflow,
+run them one at a time:
 
 ```sh
 taito-go terraform module plan --env dev app
@@ -204,8 +199,6 @@ deployments:
     info: inspect
     destroy: teardown
 ```
-
-Each environment command then runs its workflow:
 
 ```sh
 taito-go environment apply --env dev

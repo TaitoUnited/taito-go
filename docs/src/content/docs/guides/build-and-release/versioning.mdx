@@ -11,7 +11,6 @@ release where to put it.
 
 Taito leaves version numbers and release notes to your release tooling, such
 as [semantic-release](https://github.com/semantic-release/semantic-release).
-This page shows how the two fit together.
 
 ## Before you start
 
@@ -90,8 +89,6 @@ Check that both steps get the tag:
 ```sh
 taito-go deploy --env dev --image-tag 1.4.2 --plan app
 ```
-
-The plan shows the tag as a Terraform variable and as a Helm value:
 
 ```text
 cd /home/me/acme/infra/app && terraform init -reconfigure

@@ -8,14 +8,9 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 Install, upgrade and roll back the Helm releases of your project without
 typing the chart, values files, context and namespace each time. You name the
 releases in `deployments.helm`, and the `taito-go helm` commands run Helm against
-the Kubernetes context and namespace of the `kubernetes` section:
-
-- `taito-go helm upgrade RELEASE` installs or upgrades the release.
-- `taito-go helm history RELEASE` lists its revisions.
-- `taito-go helm rollback RELEASE REVISION` rolls it back.
-
-`RELEASE` is the key of the entry in `deployments.helm`, not the Helm release
-name.
+the Kubernetes context and namespace of the `kubernetes` section. In the
+commands, `RELEASE` is the key of the entry in `deployments.helm`, not the
+Helm release name.
 
 The `taito-go helm` commands act on a cluster, so they need `--env`, also with
 `--plan`. Without it, they fail and ask for one. For a local cluster, such as
@@ -138,8 +133,6 @@ chart and not in the values.
    taito-go helm history --env dev web
    ```
 
-   You see Helm's revision table:
-
    ```text
    REVISION  UPDATED                   STATUS      CHART      APP VERSION  DESCRIPTION
    1         Mon Dec  1 10:12:03 2026  superseded  web-0.1.0  1.0.0        Install complete
@@ -157,13 +150,13 @@ To see the Helm command instead of running it, add `--plan` to
 cd /home/me/acme && helm --kube-context acme-cluster --namespace acme-dev upgrade --install --wait --values /home/me/acme/charts/values.yaml --values /home/me/acme/charts/dev-values.yaml acme-web /home/me/acme/charts/web
 ```
 
-<Aside>
-  `--dry-run` renders on the client (`--dry-run=client`) and hides the contents
-  of Secret resources (`--hide-secret`). It does not contact the cluster for
-  lookups, so charts that use `lookup` render without the live values. A chart
-  with dependencies renders from `charts/`: when a version of `Chart.lock` is
-  missing there, the dry run downloads it with `helm dependency build`.
-</Aside>
+`--dry-run` renders on the client (`--dry-run=client`) and hides the contents
+of Secret resources (`--hide-secret`). It does not contact the cluster, so
+charts that use `lookup` render without the live values.
+
+A chart with dependencies renders from `charts/`: when a version of
+`Chart.lock` is missing there, the dry run downloads it with
+`helm dependency build`.
 
 ## Roll back after a failed deployment
 

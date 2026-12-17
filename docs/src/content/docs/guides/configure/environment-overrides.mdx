@@ -108,9 +108,8 @@ details.
 
 ### A separate local environment
 
-Without a `local` entry, the base settings are the local environment. To keep
-local-only values out of the base, add a `local` entry. Commands without
-`--env` use it, as does `--env local`:
+To keep local-only values out of the base settings, add a `local` entry.
+Commands without `--env` use it, as does `--env local`:
 
 ```yaml title="taito.yaml"
 environments:
@@ -123,9 +122,10 @@ environments:
 `local` inherits every base setting that it does not override. When the base
 settings describe a remote environment, as in a project migrated from the
 Bash version, a command without `--env` still never reaches it: a command that
-would, such as `taito-go deploy app`, fails and asks for `--env`. With
-`--env local`, though, `local` reaches what it inherits, so turn off what it
-does not use. A migrated project already sets `kubernetes`, `cloudRun` and
+would, such as `taito-go deploy app`, fails and asks for `--env`.
+
+With `--env local`, though, `local` reaches what it inherits, so turn off what
+it does not use. A migrated project already sets `kubernetes`, `cloudRun` and
 `deployments` to `null` under `local`; see
 [Add the other sections by hand](/legacy/migrate/#add-the-other-sections-by-hand).
 Override under `local` what it has of its own, such as a local database or a
@@ -182,16 +182,15 @@ environments:
 ```
 
 `--env pr-123` runs in the namespace `example-pr-123` of the dev cluster. To
-check a name
-before CI uses it, run `taito-go config explain --env pr-123`. See
+check a name before CI uses it, run `taito-go config explain --env pr-123`. See
 [Pull request and feature environments](/concepts/environments/#pull-request-and-feature-environments)
 for the rules.
 
 ### A canary next to production
 
-A canary or alternative environment can reuse the resources of production and
-override only what makes it different. For example, it can change the name
-and values of a Helm release that the base settings define:
+A canary can reuse the resources of production and override only what makes
+it different, such as the name and values of a Helm release that the base
+settings define:
 
 ```yaml title="taito.yaml" {9-10}
 environments:
@@ -221,9 +220,6 @@ environments:
   `${env.name}`, or use `${env.suffix}`.
 - **`environment "NAME" cannot set version`** Remove `version` from the
   environment. Only the top level sets it.
-- **An error names an environment that you did not select.** You ran
-  `taito-go config validate`, which checks every environment. Fix the override it
-  points at.
 - **A value is not what you expect.** Run `taito-go config explain --env NAME`.
   Lists replace the base list instead of extending it.
 

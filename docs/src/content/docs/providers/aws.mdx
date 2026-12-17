@@ -29,7 +29,6 @@ Kubernetes.
 | Build and push images         | Go command     | `image bake`, to ECR                                                                          |
 | Promote images                | Go command     | `image promote`, between ECR repositories or tags                                             |
 | Kubernetes workloads and Helm | Go command     | `kubernetes`, `helm`, `deploy` on EKS                                                         |
-| Cloud Run services            | Not applicable | Google Cloud only                                                                             |
 | Terraform                     | Go command     | `terraform module`, `deploy`, `environment` with the `aws` provider                           |
 | Docker Compose                | Not applicable | Use [Docker Compose](/providers/docker-compose/) for local environments                       |
 | Databases                     | Go command     | RDS and Aurora that your machine reaches, or through a `kubernetes` proxy                     |
@@ -37,7 +36,7 @@ Kubernetes.
 | CI/CD tools image             | `aws`          | The runner tools in GitHub Actions; see [Tools in CI](/guides/ci-cd/overview/#tools-in-ci)    |
 | Zones                         | Go command     | The `zone` commands run the workflows of the zone; see [Create a zone](/guides/zones/create/) |
 
-**Go command** means a `taito-go` command of the Go version does it.
+**Go command** means a `taito-go` command does it.
 **Provider tools** means you use AWS's own tool.
 
 ## Before you start

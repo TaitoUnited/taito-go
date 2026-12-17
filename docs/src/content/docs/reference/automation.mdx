@@ -3,10 +3,9 @@ title: Automation and scripting
 description: Use Taito from scripts, CI/CD pipelines and AI agents with JSON output, plans, plain piped output and exit statuses.
 ---
 
-Taito is built to be called by other programs as well as by you. This page
-collects what a script, a CI/CD pipeline or an AI agent relies on: output
-formats, behavior without a terminal, exit statuses and the machine-readable
-forms of the configuration and of these docs.
+Look up what a script, a CI/CD pipeline or an AI agent relies on when it
+calls Taito: output formats, behavior without a terminal, exit statuses and
+the machine-readable forms of the configuration and of these docs.
 
 ## Get JSON with `--output json`
 
@@ -108,9 +107,8 @@ taito-go compose start --plan --output json
 }
 ```
 
-`environment` is `local` without `--env`. The document can have more fields,
-such as `inheritedVariables`, the names of the variables that the commands
-get from `taito.yaml`.
+The document can have more fields, such as `inheritedVariables`, the names
+of the variables that the commands get from `taito.yaml`.
 
 Commands that run no tools, such as `links` and `doctor`, cannot plan. They
 exit with status 2 and `does not support --plan`, and their `--help` does not
@@ -202,8 +200,7 @@ A build that knows its revision adds it in parentheses: `taito-go VERSION (REVIS
 
 `taito-go version` is for reading. In a terminal it shows the name of Taito Go
 in large letters above the version; elsewhere it prints the version alone. In
-a script, use `taito-go version --output json`, which prints an object with
-`version` and, when known, `revision`.
+a script, use `taito-go version --output json`.
 
 ## Check the exit status
 

@@ -88,11 +88,10 @@ deployments:
 | `secrets.group`     | A group on the server that may read the secrets, for containers that run as another user.      |
 | `registry`          | The private registry of the images, and the secret with its password.                          |
 
-`host` belongs under an environment other than `local`. In the base settings,
-or under `environments.local`, it is an error: `local` always runs on the
-Docker engine of your computer, and the base settings are what `local` runs.
-The `prod` environment inherits `files` and the other settings of the base
-`compose` section, but not a host.
+Set `host` only under an environment other than `local`. In the base
+settings, which `local` runs, or under `environments.local`, it is an error:
+`local` always runs on the Docker engine of your computer. An environment
+inherits `files` and the other base `compose` settings, but not a host.
 
 The configured host wins over `DOCKER_HOST` and the Docker context of your
 shell, so a leftover `DOCKER_HOST` cannot send a deployment elsewhere. The
@@ -286,9 +285,8 @@ server checks two things, which the plan does not list:
   secrets there are. The server needs `base64`, which coreutils and BusyBox
   provide.
 - **ssh never asks.** Taito runs it with `BatchMode=yes` and
-  `ConnectTimeout=15`, so a key with a passphrase that is not in `ssh-agent`,
-  or an unknown host key, fails the copy instead of waiting. Host keys are
-  checked as always.
+  `ConnectTimeout=15`, so a passphrase or an unknown host key fails the copy
+  instead of waiting. Host keys are checked as always.
 - **Files are replaced at once.** Taito writes a temporary file and renames
   it, so a container never reads half a value.
 - **Old secrets are removed.** Taito records the names that it wrote in
@@ -333,8 +331,7 @@ taito-go compose restart --env prod
   offers them. `taito-go stop:prod` and `taito-go down:prod` ask like the long
   commands.
 
-Without `--env`, every `taito-go compose` command runs the local project as
-before.
+Without `--env`, every `taito-go compose` command runs the local project.
 
 ## Reach the database
 
@@ -415,9 +412,8 @@ prod --volumes --yes` also removes the volumes.
 
 ## Speed up the SSH connections
 
-Each Docker call opens its own SSH connection, and Compose may open several.
-A deployment opens about six. To reuse one connection, let `ssh` share it,
-in your `~/.ssh/config`:
+Each Docker call opens its own SSH connection, and Compose may open several:
+a deployment opens about six. To reuse one connection, let `ssh` share it:
 
 ```text title="~/.ssh/config"
 Host app1.example.com

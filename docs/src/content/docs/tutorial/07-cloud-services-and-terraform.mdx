@@ -306,10 +306,8 @@ in a Terraform variable (`imageTagVariable`), and the `cloudRun` section lets
 ## Exercises
 
 `taito-go environment apply --env dev` now creates the infrastructure of `dev`
-from code: Terraform creates the namespace and the database password, and you
-deploy the application and the database pod separately.
-`taito-go environment destroy --env dev` removes the release and the
-infrastructure. Try these before you move on.
+from code, and `taito-go environment destroy --env dev` removes the release
+and the infrastructure.
 
 1. Add a link named `bucket` to the `dev` entry that opens the bucket in the
    cloud console, and open it with `taito-go open --env dev bucket`.

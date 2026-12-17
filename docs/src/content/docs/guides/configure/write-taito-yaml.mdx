@@ -106,10 +106,9 @@ environments:
       namespace: example-dev
 ```
 
-Here `dev` uses its own Kubernetes namespace, and everything else comes from
-the base settings. The `compose` commands run in `local`, and in an
-environment that sets `compose.host`, on that server; elsewhere a `compose`
-override has no effect. See
+Everything else comes from the base settings. The `compose` commands run in
+`local`, and in an environment that sets `compose.host`, on that server;
+elsewhere a `compose` override has no effect. See
 [Environment overrides](/guides/configure/environment-overrides/).
 
 ## Validate the file
@@ -169,13 +168,9 @@ command.
 - **`set version to 1`** The file has no `version: 1` at the top level.
 - **`… must be a path relative to the project root`** Paths in `taito.yaml`
   cannot be absolute or leave the project directory.
-- **A command uses the wrong value.** Run `taito-go config explain --env ENV` to
-  see the settings after the environment overrides.
 
 ## Next steps
 
-- [Environment overrides](/guides/configure/environment-overrides/): give
-  `dev` and `prod` their own values.
 - [Validate and explain configuration](/guides/configure/validate-and-explain/):
   what the checks cover, and how to read the output.
 - [Split taito.yaml into parts](/guides/configure/split-taito-yaml/): keep

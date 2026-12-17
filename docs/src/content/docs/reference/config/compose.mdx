@@ -22,6 +22,7 @@ Environments can override the section; see [environments](/reference/config/envi
 | `imageTagVariable` | string | - | - | The variable that gets the `--image-tag` of `taito-go deploy` and the `taito-go environment` commands in the environment of Docker Compose, for the `up` steps of workflows. Compose files read it as `${NAME}`, such as `image: registry.example.com/app:${IMAGE_TAG}`. Format: an environment variable name: letters, digits and `_`, not starting with a digit. |
 | `secrets` | object | - | - | Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`. |
 | `registry` | object | - | - | Gives the Docker engine of `host` the credentials of a private registry for the pulls of `taito-go deploy` and of the `taito-go compose` commands that start containers. Compose sends the credentials of this computer with each pull, so you need it only when `docker login` on this computer is not an option, such as when the password is a secret of the environment. It requires `host`. |
+| `services` | map of objects | - | - | Gives services of the Compose files settings from `taito.yaml`, by service name, so that the Compose files do not repeat them: secrets as files or environment variables, and the published port and image variables of a database. Taito writes them to a Compose file of its own, which it passes to Docker Compose after the files of `files` while a command runs. A service without an entry is left as the Compose files define it. It applies in `local`; an environment with `host` does not use it. |
 
 ## compose.secrets
 
@@ -42,6 +43,19 @@ Gives the Docker engine of `host` the credentials of a private registry for the 
 | `server` | string | yes | - | The host of the registry, with its port if any, as the image names of the Compose files start with it, such as `registry.example.com` or `europe-north1-docker.pkg.dev`. Format: the host of a registry, with an optional `:PORT`, such as `registry.example.com`. |
 | `username` | string | yes | - | The user of the registry, such as `_json_key` for a Google service account key. |
 | `passwordSecret` | string | yes | - | The secret under `secrets` that holds the password or token. Taito reads it before the `docker` calls of a command and writes it, for them only, to a Docker configuration that it removes afterwards; it never appears in arguments, plans or logs. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+
+## compose.services.NAME
+
+Gives services of the Compose files settings from `taito.yaml`, by service name, so that the Compose files do not repeat them: secrets as files or environment variables, and the published port and image variables of a database. Taito writes them to a Compose file of its own, which it passes to Docker Compose after the files of `files` while a command runs. A service without an entry is left as the Compose files define it. It applies in `local`; an environment with `host` does not use it.
+
+Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit.
+
+| Field | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `secretFiles` | map of strings | - | - | Maps file names, of letters, digits, `.`, `_` and `-`, to names of secrets. The container gets each as the file `/run/secrets/FILE`. A secret of a `file` store is mounted from its file; Taito reads any other secret from its store when a command creates containers, and Docker Compose writes it into the container. Names: letters, digits, `.`, `_` and `-`, starting with a letter or digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `secretRefs` | map of strings | - | - | Maps environment variables of the container to names of secrets, whose values Taito reads from their store when a command creates containers. Anyone who may inspect the container can read an environment variable; prefer `secretFiles`. Names: an environment variable name: letters, digits and `_`, not starting with a digit. Values: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `database` | string | - | - | Names the database under `databases` that the service runs. Taito publishes its port on `127.0.0.1`: the port of `proxy.local`, or else `port`, which the database commands connect to. Format: letters, digits, `.`, `_` and `-`, starting with a letter or digit. |
+| `databaseVariables` | boolean | - | `true` | Sets the variables of the official `postgres`, `mysql` and `mariadb` images for the database of `database`: its name, the user of database connections and, when the password of that user is a secret, the file of the password. Set it to `false` for another image, or to keep the variables in the Compose file. |
 
 ## Example
 

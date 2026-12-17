@@ -59,6 +59,48 @@ type Compose struct {
 	// `docker login` on this computer is not an option, such as when the
 	// password is a secret of the environment. It requires `host`.
 	Registry *ComposeRegistry `yaml:"registry"`
+	// Services gives services of the Compose files settings from
+	// `taito.yaml`, by service name, so that the Compose files do not
+	// repeat them: secrets as files or environment variables, and the
+	// published port and image variables of a database. Taito writes them
+	// to a Compose file of its own, which it passes to Docker Compose after
+	// the files of `files` while a command runs. A service without an
+	// entry is left as the Compose files define it. It applies in `local`;
+	// an environment with `host` does not use it.
+	Services map[string]ComposeService `yaml:"services" schema:"keys=name"`
+}
+
+// ComposeService is what Taito adds to one service of the Compose files.
+type ComposeService struct {
+	// SecretFiles maps file names, of letters, digits, `.`, `_` and `-`,
+	// to names of secrets. The container gets each as the file
+	// `/run/secrets/FILE`. A secret of a `file` store is mounted from its
+	// file; Taito reads any other secret from its store when a command
+	// creates containers, and Docker Compose writes it into the container.
+	SecretFiles map[string]string `yaml:"secretFiles" schema:"keys=name,values=name"`
+	// SecretRefs maps environment variables of the container to names of
+	// secrets, whose values Taito reads from their store when a command
+	// creates containers. Anyone who may inspect the container can read
+	// an environment variable; prefer `secretFiles`.
+	SecretRefs map[string]string `yaml:"secretRefs" schema:"keys=variable,values=name"`
+	// Database names the database under `databases` that the service
+	// runs. Taito publishes its port on `127.0.0.1`: the port of
+	// `proxy.local`, or else `port`, which the database commands connect
+	// to.
+	Database string `yaml:"database" schema:"pattern=name"`
+	// DatabaseVariables sets the variables of the official `postgres`,
+	// `mysql` and `mariadb` images for the database of `database`: its
+	// name, the user of database connections and, when the password of
+	// that user is a secret, the file of the password. Set it to `false`
+	// for another image, or to keep the variables in the Compose file.
+	DatabaseVariables *bool `yaml:"databaseVariables" default:"true"`
+}
+
+// SetsDatabaseVariables tells whether Taito sets the image variables of
+// the database of the service.
+func (service ComposeService) SetsDatabaseVariables() bool {
+	return service.Database != "" &&
+		(service.DatabaseVariables == nil || *service.DatabaseVariables)
 }
 
 // ComposeRegistry is a private registry that the server of a Compose
@@ -181,6 +223,10 @@ func (config *Compose) validate() error {
 		}
 	}
 
+	for _, name := range slices.Sorted(maps.Keys(config.Services)) {
+		problems = append(problems, config.Services[name].validate(name)...)
+	}
+
 	if registry := config.Registry; registry != nil {
 		if err := compose.ValidateRegistryServer(registry.Server); err != nil {
 			problems = append(
@@ -205,6 +251,78 @@ func (config *Compose) validate() error {
 	}
 
 	return errors.Join(problems...)
+}
+
+// validate checks the names of the settings of the service name.
+func (service ComposeService) validate(name string) []error {
+	var problems []error
+
+	if !ValidName(name) {
+		problem := fmt.Errorf(
+			"compose.services entry %q must be a Compose service name using letters, digits, dots, underscores, or hyphens and starting with a letter or digit",
+			name,
+		)
+
+		return []error{entry(problem, "compose", "services", name)}
+	}
+
+	for _, file := range slices.Sorted(maps.Keys(service.SecretFiles)) {
+		if !ValidName(file) || !ValidName(service.SecretFiles[file]) {
+			problem := fmt.Errorf(
+				"compose.services.%s needs a plain file name and a secret name in secretFiles entry %q",
+				name,
+				file,
+			)
+			problems = append(
+				problems,
+				entry(problem, "compose", "services", name, "secretFiles", file),
+			)
+		}
+	}
+
+	for _, variable := range slices.Sorted(maps.Keys(service.SecretRefs)) {
+		path := []string{"compose", "services", name, "secretRefs", variable}
+
+		if !ValidName(service.SecretRefs[variable]) {
+			problem := fmt.Errorf(
+				"compose.services.%s needs a secret name in secretRefs entry %q",
+				name,
+				variable,
+			)
+			problems = append(problems, entry(problem, path...))
+		}
+
+		if !environmentVariableName.MatchString(variable) {
+			problem := fmt.Errorf(
+				"compose.services.%s.secretRefs entry %q must be an environment variable name",
+				name,
+				variable,
+			)
+			problems = append(problems, entry(problem, path...))
+		}
+	}
+
+	if service.Database != "" && !ValidName(service.Database) {
+		problem := fmt.Errorf(
+			"compose.services.%s.database %q must be the name of a database",
+			name,
+			service.Database,
+		)
+		problems = append(problems, entry(problem, "compose", "services", name, "database"))
+	}
+
+	if service.DatabaseVariables != nil && service.Database == "" {
+		problem := fmt.Errorf(
+			"compose.services.%s.databaseVariables needs database, the database that the service runs",
+			name,
+		)
+		problems = append(
+			problems,
+			entry(problem, "compose", "services", name, "databaseVariables"),
+		)
+	}
+
+	return problems
 }
 
 // validateComposeEnvironment checks the parts of the compose section that
@@ -248,6 +366,8 @@ func (config config) validateComposeEnvironment(environment string) error {
 			seen[name] = true
 		}
 	}
+
+	problems = append(problems, config.validateComposeServices()...)
 
 	if registry := config.Compose.Registry; registry != nil && registry.PasswordSecret != "" {
 		if _, found := config.Secrets[registry.PasswordSecret]; !found {
@@ -300,4 +420,74 @@ func (file File) ComposeWarnings() []string {
 	}
 
 	return warnings
+}
+
+// validateComposeServices checks that the secrets and databases that
+// compose.services names exist in the environment, and that one service
+// runs a database.
+func (config config) validateComposeServices() []error {
+	var problems []error
+
+	runs := map[string]string{}
+
+	for _, name := range slices.Sorted(maps.Keys(config.Compose.Services)) {
+		service := config.Compose.Services[name]
+
+		for _, file := range slices.Sorted(maps.Keys(service.SecretFiles)) {
+			if alias := service.SecretFiles[file]; !config.hasSecret(alias) {
+				problem := fmt.Errorf(
+					"compose.services.%s refers to unknown secret %q for the file %s",
+					name, alias, file,
+				)
+				problems = append(
+					problems,
+					entry(problem, "compose", "services", name, "secretFiles", file),
+				)
+			}
+		}
+
+		for _, variable := range slices.Sorted(maps.Keys(service.SecretRefs)) {
+			path := []string{"compose", "services", name, "secretRefs", variable}
+
+			if alias := service.SecretRefs[variable]; !config.hasSecret(alias) {
+				problem := fmt.Errorf(
+					"compose.services.%s refers to unknown secret %q for %s",
+					name, alias, variable,
+				)
+				problems = append(problems, entry(problem, path...))
+			}
+		}
+
+		if service.Database == "" {
+			continue
+		}
+
+		path := []string{"compose", "services", name, "database"}
+
+		if _, found := config.Databases[service.Database]; !found {
+			problem := fmt.Errorf(
+				"compose.services.%s.database refers to unknown database %q",
+				name, service.Database,
+			)
+			problems = append(problems, entry(problem, path...))
+		}
+
+		if other, taken := runs[service.Database]; taken {
+			problem := fmt.Errorf(
+				"compose.services.%s.database names %q, which the service %s runs already",
+				name, service.Database, other,
+			)
+			problems = append(problems, entry(problem, path...))
+		}
+
+		runs[service.Database] = name
+	}
+
+	return problems
+}
+
+func (config config) hasSecret(alias string) bool {
+	_, found := config.Secrets[alias]
+
+	return found
 }

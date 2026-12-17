@@ -67,6 +67,11 @@ commands connect to `127.0.0.1` and the port of `proxy.local`, because the
 service name resolves only inside the Compose network. `host` and `port` stay
 the address inside that network.
 
+To keep the published port in one place, let Taito publish it: name the
+database under `compose.services` of the service, and remove the port from
+the Compose file. See
+[Configure Compose services from taito.yaml](/guides/local-development/compose-services/).
+
 In `dev` the database is a Cloud SQL instance that `cloud-sql-proxy` forwards
 to local port 5433, so that both can run at the same time.
 

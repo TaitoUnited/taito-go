@@ -72,6 +72,7 @@ databases:
 | `files`       | Compose files, relative to the project root. Default: Compose's own lookup of `compose.yaml` or `docker-compose.yml`. |
 | `projectName` | The Compose project name. Default: `COMPOSE_PROJECT_NAME` or the directory name.                                      |
 | `targets`     | Maps target names to Compose service names. Commands also accept service names directly.                              |
+| `services`    | Gives services their secrets and the port of a database from `taito.yaml`; see below.                                 |
 | `host`        | Under an environment other than `local` only: the server, `ssh://[USER@]HOST[:PORT]` or an alias of `~/.ssh/config`.  |
 
 `databases.NAME.proxy.local` marks a database that Compose publishes on a
@@ -169,11 +170,45 @@ secrets:
       path: secrets/local/shop-local-gemini-api-key.secret
 ```
 
-The Compose file reads the same file, for example as a Compose secret, or
-takes secrets from environment variables, as Compose itself supports. Keep
-the files out of Git with the line `/secrets/` in `.gitignore`;
+Give the secret to a service with `compose.services`, as the next section
+shows, or let the Compose file read the same file itself, as a Compose
+secret. Keep the files out of Git with the line `/secrets/` in `.gitignore`;
 `taito-go config validate` warns when Git does not ignore one. See
 [Secret stores](/guides/secrets/secret-stores/).
+
+## Configure services from taito.yaml
+
+A Compose file often repeats what `taito.yaml` has: the path of each secret
+file, and the port of the local database. With `compose.services` you name
+them once. It is optional, and you can move one service at a time:
+
+```yaml title="taito.yaml"
+compose:
+  services:
+    database:
+      database: app
+    server:
+      secretFiles:
+        DATABASE_PASSWORD: db-password
+      secretRefs:
+        API_KEY: gemini-api-key
+```
+
+| Field               | Use                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| `secretFiles`       | Secrets that the container reads as files: `/run/secrets/FILE`, by file name.                  |
+| `secretRefs`        | Secrets that the container gets as environment variables, by variable name.                    |
+| `database`          | The database under `databases` that the service runs. Taito publishes its port on `127.0.0.1`. |
+| `databaseVariables` | `false` keeps the variables of the database image, such as `POSTGRES_DB`, in the Compose file. |
+
+Taito writes these to a Compose file of its own, passes it to Docker Compose
+after yours, and removes it when the command ends. The file holds names and
+paths, never a secret value. `--plan` lists what each service gets, and
+`taito-go compose config` prints the merged configuration.
+
+It applies in `local`. The Compose files of a server, in an environment with
+`host`, set their secrets and ports themselves. See
+[Configure Compose services from taito.yaml](/guides/local-development/compose-services/).
 
 ## Limits and troubleshooting
 
@@ -194,6 +229,9 @@ the files out of Git with the line `/secrets/` in `.gitignore`;
   neither your shell, `.env` nor `taito.yaml` sets, and Compose uses a blank
   value, also when it recreates containers. Set the variable in `.env`, or
   give it a default, such as `${NAME:-value}`.
+- **`compose.services of taito.yaml and the Compose files do not fit
+together`.** Both set the same port, variable or secret of a service. See
+  [the knowledge base article](/kb/compose-services-overlap/).
 - **An option such as `--env` reaches the container command instead of
   Taito.** `exec` and `run` pass everything after the service on, so put Taito
   options before the service.
@@ -202,6 +240,8 @@ the files out of Git with the line `/secrets/` in `.gitignore`;
 
 - [Start and stop](/guides/local-development/start-and-stop/): start the
   project and check its containers.
+- [Configure Compose services from taito.yaml](/guides/local-development/compose-services/):
+  stop repeating secrets and database ports in the Compose file.
 - [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):
   rebuild services and remove volumes.
 - [Deploy to a server with Docker Compose](/guides/deploy/compose-server/):

@@ -41,6 +41,7 @@ const KB_SIDEBAR = [
       'kb/needs-an-environment',
       'kb/configure-compose',
       'kb/compose-needs-a-host',
+      'kb/compose-services-overlap',
       'kb/ssh-cannot-reach-docker-server',
       'kb/defaults-make-local-remote',
       'kb/target-not-configured',
@@ -248,6 +249,7 @@ export default defineConfig({
                   label: 'Develop locally',
                   items: [
                     'guides/local-development/start-and-stop',
+                    'guides/local-development/compose-services',
                     'guides/local-development/logs-shell-exec',
                     'guides/local-development/copy-files',
                     'guides/local-development/recreate-and-clean-up',

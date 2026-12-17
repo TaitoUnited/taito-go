@@ -4,8 +4,10 @@ package integration
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -419,4 +421,164 @@ environments:
 	}
 
 	p.ok("", "compose", "down")
+}
+
+const servicesComposeFile = `services:
+  server:
+    image: busybox:1.37
+    command: [sleep, infinity]
+    stop_signal: SIGKILL
+  database:
+    image: busybox:1.37
+    command: [sleep, infinity]
+    stop_signal: SIGKILL
+`
+
+// compose.services gives the services of the Compose file their secrets,
+// and a database its published port and the variables of its image,
+// through a Compose file that Taito writes for the time of each command.
+func TestComposeServices(t *testing.T) {
+	t.Parallel()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	port := listener.Addr().(*net.TCPAddr).Port
+	_ = listener.Close()
+
+	name := fmt.Sprintf("taito-integration-services-%d", os.Getpid())
+	p := newProject(t, fmt.Sprintf(`version: 1
+name: shop
+databases:
+  app:
+    dialect: postgres
+    host: database
+    name: shop
+    user: shop_app
+    passwordSecret: db-password
+    proxy:
+      local:
+        port: %d
+secrets:
+  db-password:
+    file: {path: secrets/local/db-password}
+  api-key:
+    file: {path: secrets/local/api-key}
+compose:
+  projectName: %s
+  services:
+    database:
+      database: app
+    server:
+      secretFiles:
+        DATABASE_PASSWORD: db-password
+      secretRefs:
+        API_KEY: api-key
+tasks:
+  show:
+    compose: {service: server}
+    command: [sh, -c, 'cat /run/secrets/DATABASE_PASSWORD; echo " $API_KEY"']
+`, port, name))
+	p.write("compose.yaml", servicesComposeFile)
+	p.write("secrets/local/db-password", "local-password")
+	p.write("secrets/local/api-key", "local-key")
+	p.dockerClient()
+
+	t.Cleanup(func() {
+		_ = exec.Command("docker", "compose", "--project-name", name, "down", "--volumes", "--timeout", "0").
+			Run()
+	})
+
+	p.ok("", "config", "validate")
+	p.ok("", "compose", "start", "--detach")
+
+	// The secrets reach the service as a file and as a variable.
+	if got := p.ok(
+		"",
+		"compose",
+		"exec",
+		"server",
+		"sh",
+		"-c",
+		`cat /run/secrets/DATABASE_PASSWORD; echo " $API_KEY"`,
+	); strings.TrimSpace(got) != "local-password local-key" {
+		t.Fatalf("secrets of server: %q", got)
+	}
+
+	// The database gets the variables of its image, the file of its
+	// password, and its port on the loopback address.
+	if got := p.ok(
+		"",
+		"compose",
+		"exec",
+		"database",
+		"sh",
+		"-c",
+		`echo "$POSTGRES_DB $POSTGRES_USER $(cat "$POSTGRES_PASSWORD_FILE")"`,
+	); strings.TrimSpace(got) != "shop shop_app local-password" {
+		t.Fatalf("variables of database: %q", got)
+	}
+
+	if status := p.ok("", "compose", "status"); !strings.Contains(
+		status, fmt.Sprintf("127.0.0.1:%d->5432/tcp", port),
+	) {
+		t.Fatalf("status: %s", status)
+	}
+
+	// A second start finds the same configuration and recreates nothing.
+	if out := p.taito("", "compose", "start", "--detach"); out.code != 0 ||
+		strings.Contains(out.stderr, "Recreate") {
+		t.Fatalf("second start: exit status %d\n%s", out.code, out.stderr)
+	}
+
+	// A task that runs in a new container of the service gets them too.
+	if got := p.ok(
+		"",
+		"task",
+		"run",
+		"show",
+	); strings.TrimSpace(
+		got,
+	) != "local-password local-key" {
+		t.Fatalf("task show: %q", got)
+	}
+
+	// config prints the merged configuration, without the value of the
+	// secret of a variable.
+	config := p.ok("", "compose", "config")
+
+	if !strings.Contains(config, "POSTGRES_DB: shop") || strings.Contains(config, "local-key") {
+		t.Fatalf("config: %s", config)
+	}
+
+	// The generated file is gone after each command.
+	if _, err := os.Stat(
+		filepath.Join(p.root, ".taito/tmp/rendered/compose-local.yaml"),
+	); !os.IsNotExist(
+		err,
+	) {
+		t.Fatalf("the generated Compose file is left: %v", err)
+	}
+
+	// What the Compose file sets too is an error, not a silent override.
+	p.write("compose.yaml", strings.Replace(
+		servicesComposeFile,
+		"  database:\n",
+		"  database:\n    ports: ['"+fmt.Sprint(port)+":5432']\n",
+		1,
+	))
+
+	if out := p.taito("", "compose", "status"); out.code == 0 ||
+		!strings.Contains(
+			out.stderr,
+			"publishes the port 5432, which compose.services.database publishes too",
+		) {
+		t.Fatalf("overlap: exit status %d\n%s", out.code, out.stderr)
+	}
+
+	p.write("compose.yaml", servicesComposeFile)
+	p.ok("", "compose", "down", "--volumes")
 }

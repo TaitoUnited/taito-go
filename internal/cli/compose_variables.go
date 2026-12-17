@@ -58,7 +58,7 @@ func composeVariableWarnings(file project.File) []string {
 		files := config.Compose.Files
 
 		if len(files) == 0 {
-			files = defaultComposeFile(config.Directory)
+			files = ops.DefaultComposeFiles(config.Directory)
 		}
 
 		for _, path := range files {
@@ -115,17 +115,43 @@ func composeVariableWarnings(file project.File) []string {
 	return warnings
 }
 
-// defaultComposeFile returns the file that Docker Compose reads in
-// directory when compose.files names none: the first of its default
-// names that exists.
-func defaultComposeFile(directory string) []string {
-	for _, name := range []string{
-		"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml",
-	} {
-		if _, err := os.Stat(filepath.Join(directory, name)); err == nil {
-			return []string{name}
-		}
+// composeServiceProblems checks compose.services of local against the
+// Compose files, as the compose commands do: a service that the files
+// lack, and a port, variable or secret that both set.
+func composeServiceProblems(file project.File) error {
+	// Validation has reported a local that does not resolve.
+	if config, resolveErr := file.Resolve(project.LocalEnvironment); resolveErr == nil {
+		_, err := ops.ComposeGenerated(config)
+
+		return err
 	}
 
 	return nil
+}
+
+// composeServiceWarnings names the environments that run Docker Compose
+// on a server and have compose.services, which applies in local only.
+func composeServiceWarnings(file project.File) []string {
+	var environments []string
+
+	for _, sample := range file.Samples("") {
+		config, err := file.Resolve(sample.Name)
+
+		if err == nil && config.Compose != nil && config.Compose.Host != "" &&
+			len(config.Compose.Services) > 0 {
+			environments = append(environments, sample.Name)
+		}
+	}
+
+	if len(environments) == 0 {
+		return nil
+	}
+
+	return []string{
+		fmt.Sprintf(
+			"compose.services is not used in %s, where Docker Compose runs on the server of compose.host: "+
+				"the Compose files of a server set their secrets, ports and variables themselves",
+			strings.Join(environments, ", "),
+		),
+	}
 }

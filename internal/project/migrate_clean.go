@@ -530,6 +530,20 @@ func (m *migrator) checkLeftovers() {
 		})
 	}
 
+	if m.composeWritten {
+		m.checklist.add(ChecklistItem{
+			ID:    "compose-services",
+			Kind:  ItemDecide,
+			Title: "Optional: let taito.yaml give the Compose services their secrets and database port",
+			Why: "the Compose file repeats secret files and ports that taito.yaml has too; the migration " +
+				"leaves it as it is, which keeps working",
+			Do: "Run '" + cliname.Command + " compose suggest' to see what compose.services can provide " +
+				"instead and which lines of the Compose file it replaces. Adopt as much of it as you like, " +
+				"or nothing, and mark this as done.",
+			Guide: guideComposeServices,
+		})
+	}
+
 	m.checkCI()
 
 	if isFile(filepath.Join(m.directory, LegacyUserConfigName)) {

@@ -1,0 +1,317 @@
+---
+title: Configure Compose services from taito.yaml
+description: Give the services of your Compose files their secrets and the port of a database from taito.yaml, so that the Compose files do not repeat them.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+A Compose file often repeats what `taito.yaml` knows already: the path of each
+secret file, and the port, name and user of the local database. With
+`compose.services` you write them once, in `taito.yaml`, and Taito gives them
+to the services.
+
+This is optional. A project without `compose.services` works as before, and
+you can move one service, or one secret, at a time.
+
+## Before you start
+
+- Your project starts with `taito-go compose start`. See
+  [Start, stop and restart](/guides/local-development/start-and-stop/).
+- The secrets that the services need are under `secrets` in `taito.yaml`. See
+  [Secret stores](/guides/secrets/secret-stores/).
+
+## What it replaces
+
+This Compose file names a port and two secret files that `taito.yaml` has too:
+
+```yaml title="docker-compose.yaml"
+services:
+  database:
+    image: postgres:17
+    ports:
+      - '127.0.0.1:6000:5432'
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop_app
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    secrets:
+      - db-password
+  server:
+    build: ./server
+    secrets:
+      - db-password
+      - api-key
+
+secrets:
+  db-password:
+    file: ./secrets/local/db-password
+  api-key:
+    file: ./secrets/local/api-key
+```
+
+With `compose.services`, `taito.yaml` says which service gets what:
+
+```yaml title="taito.yaml" {22-30}
+version: 1
+name: shop
+
+databases:
+  app:
+    dialect: postgres
+    host: database
+    name: shop
+    user: shop_app
+    passwordSecret: db-password
+    proxy:
+      local:
+        port: 6000
+
+secrets:
+  db-password:
+    file: { path: secrets/local/db-password }
+  api-key:
+    file: { path: secrets/local/api-key }
+
+compose:
+  services:
+    database:
+      database: app
+    server:
+      secretFiles:
+        db-password: db-password
+        api-key: api-key
+```
+
+And the Compose file keeps what only it knows:
+
+```yaml title="docker-compose.yaml"
+services:
+  database:
+    image: postgres:17
+  server:
+    build: ./server
+```
+
+## Give a service its secrets
+
+Each entry under `compose.services` is named after a service of the Compose
+files. A service has two ways to get a secret:
+
+- **`secretFiles`** maps a file name to a secret. The container reads the
+  secret as the file `/run/secrets/FILE`.
+- **`secretRefs`** maps an environment variable of the container to a secret.
+
+```yaml title="taito.yaml"
+compose:
+  services:
+    server:
+      secretFiles:
+        DATABASE_PASSWORD: db-password
+      secretRefs:
+        API_KEY: api-key
+```
+
+Here the server reads the database password from
+`/run/secrets/DATABASE_PASSWORD`, and the API key from the variable `API_KEY`.
+
+Prefer `secretFiles`. Anyone who may run `docker inspect` on the container can
+read its environment variables, and a file is not shown there.
+
+A secret can come from any store. Taito mounts a secret of a `file` store from
+its file. It reads any other secret, such as one of Google Secret Manager,
+from its store when a command creates containers, and Docker Compose writes
+the value into the container. Nothing is written to your computer.
+
+## Let a service run a database
+
+`database` names the database under `databases` that the service runs:
+
+```yaml title="taito.yaml"
+compose:
+  services:
+    database:
+      database: app
+```
+
+Taito then does two things for the service:
+
+- **It publishes the port** on `127.0.0.1`: the port of `proxy.local`, or else
+  `port`. That is the port that `taito-go database connect` and the other
+  database commands connect to, so the two cannot differ.
+- **It sets the variables of the official image**: the name of the database,
+  the user of database connections and, when the password of that user is a
+  secret, the file of the password.
+
+| Dialect    | Variables                                                                       |
+| ---------- | ------------------------------------------------------------------------------- |
+| `postgres` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD_FILE`                        |
+| `mysql`    | `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD_FILE`, for `mysql` or `mariadb` |
+
+For the MySQL user `root`, Taito sets `MYSQL_ROOT_PASSWORD_FILE` instead of
+the user and its password, because the image creates `root` itself.
+
+Set `databaseVariables: false` to keep the variables in the Compose file, or
+when the service runs another image:
+
+```yaml title="taito.yaml"
+compose:
+  services:
+    database:
+      database: app
+      databaseVariables: false
+```
+
+The application still reads the address of the database from the
+[`TAITO_DATABASE_*` values](/concepts/variables/#values-that-taito-provides),
+under the variable names that it expects:
+
+```yaml title="docker-compose.yaml"
+services:
+  server:
+    environment:
+      DATABASE_HOST: ${TAITO_DATABASE_APP_HOST}
+      DATABASE_NAME: ${TAITO_DATABASE_APP_NAME}
+      DATABASE_USER: ${TAITO_DATABASE_APP_USER}
+```
+
+## Move an existing project
+
+`taito-go compose suggest` reads your Compose files and prints what
+`compose.services` can provide instead. It changes no file.
+
+<Steps>
+
+1. Print the suggestion:
+
+   ```bash
+   taito-go compose suggest
+   ```
+
+   ```text
+   Add to taito.yaml
+   compose:
+     services:
+       database:
+         secretFiles:
+           db-password: db-password
+         database: app
+         databaseVariables: false
+       server:
+         secretFiles:
+           api-key: api-key
+           db-password: db-password
+
+   Remove from the Compose files
+   docker-compose.yaml:5  the port 6000 of the service database
+   docker-compose.yaml:11  the secret db-password of the service database
+   docker-compose.yaml:15  the secret db-password of the service server
+   docker-compose.yaml:16  the secret api-key of the service server
+   docker-compose.yaml:19-20  the secret db-password under secrets
+   docker-compose.yaml:21-22  the secret api-key under secrets
+   ```
+
+   It finds the secrets of services whose files are those of `file` secrets
+   of `taito.yaml`, and the published port of a service that is the `host` of
+   a database with a `local` proxy. It suggests `databaseVariables: false`
+   when the Compose file sets the variables of the image itself, as here. To
+   let Taito set them, leave that line and the `secretFiles` of the database
+   out, and remove the variables of the image from the Compose file too.
+
+2. Add the section to `taito.yaml`, or only the services and secrets that you
+   want to move, and remove the listed lines from the Compose file. Remove a
+   list that this leaves empty too, such as `secrets:` with nothing under it.
+
+3. Check the result:
+
+   ```bash
+   taito-go config validate
+   taito-go compose config
+   ```
+
+   `config validate` fails when `taito.yaml` and a Compose file still set the
+   same thing, and `compose config` prints what Docker Compose gets.
+
+4. Start the project again, so that the containers are created with the new
+   configuration:
+
+   ```bash
+   taito-go compose start --detach
+   ```
+
+</Steps>
+
+## See what Taito adds
+
+Taito writes what `compose.services` adds to a Compose file of its own,
+`.taito/tmp/rendered/compose-local.yaml`, passes it to Docker Compose after
+your files, and removes it when the command ends. The file holds names and
+paths, never a secret value. You have three ways to see it:
+
+- **`--plan`** on any `compose` command names the file and lists what each
+  service gets:
+
+  ```bash
+  taito-go compose start --plan
+  ```
+
+  ```text
+  # Rendered         /home/me/shop/.taito/tmp/rendered/compose-local.yaml ← compose.services of taito.yaml (from step 1, removed afterwards)
+  # Compose service  database: port 127.0.0.1:6000 → 5432; variables POSTGRES_DB, POSTGRES_PASSWORD_FILE, POSTGRES_USER; secret file /run/secrets/db-password ← db-password
+  # Compose service  server: secret file /run/secrets/api-key ← api-key; secret file /run/secrets/db-password ← db-password
+  ```
+
+- **`taito-go config explain`** prints the same `Compose service` lines.
+- **`taito-go compose config`** prints the configuration that Docker Compose
+  resolves from your files and the one of Taito together.
+
+## What you should know
+
+- **It applies in `local`.** An environment with `compose.host` runs Compose
+  on a server and does not use `compose.services`: the Compose files of a
+  server set their secrets, ports and variables themselves, as
+  [Deploy to a server with Docker Compose](/guides/deploy/compose-server/)
+  describes. `taito-go config validate` says so for each such environment.
+- **Plain `docker compose` does not get the additions.** Run the project with
+  the `taito-go compose` commands, which also give Compose the
+  [variables](/concepts/variables/) of `taito.yaml`.
+- **Taito names the Compose files.** Docker Compose looks for no file once it
+  gets one by name, so with `compose.services` Taito passes the files of
+  `compose.files`, or the ones that Compose would have found: `compose.yaml`
+  or `docker-compose.yml`, and the override file next to it.
+- **A changed secret reaches a container when it is created.** After
+  `taito-go secret write`, run `taito-go compose recreate SERVICE`.
+- **Tasks get the same.** A task with `compose` that runs in the Compose
+  project of the environment gets the additions too.
+
+<Aside type="caution">
+  A value in `taito.yaml` and the same thing in a Compose file is an error, not
+  a silent override. See [Fix 'compose.services and the Compose files do not fit
+  together'](/kb/compose-services-overlap/).
+</Aside>
+
+## Troubleshooting
+
+- **`compose.services.NAME names the service NAME, which the Compose files do
+not define`.** The entry is named after a target, or after a service that
+  was renamed. Use the service name of the Compose file.
+- **`compose.services.NAME.database names "app", which is not on this
+computer in local`.** The database of `local` is the remote one of the base
+  settings. Give `local` a database of its own under
+  `environments.local.databases`, with the service name as `host` and a
+  `local` proxy.
+- **`compose.services needs the Compose files by name, and COMPOSE_FILE
+selects them`.** List the files under `compose.files` instead of in
+  `COMPOSE_FILE`.
+- **A container does not see a new secret or port.** It was created before
+  the change. Run `taito-go compose recreate SERVICE`.
+
+## Next steps
+
+- [Secret stores](/guides/secrets/secret-stores/): where the secrets of each
+  environment are kept.
+- [Connect to a database](/guides/databases/connect/): the port that the
+  database commands connect to.
+- [Docker Compose](/providers/docker-compose/): everything Taito does with
+  Compose.
+- [`compose` in taito.yaml](/reference/config/compose/#composeservicesname):
+  the reference of `compose.services`.

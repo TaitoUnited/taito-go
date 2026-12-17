@@ -67,6 +67,18 @@ func ComposeProject(config project.Effective) (compose.Project, error) {
 		result.Host = &host
 	}
 
+	additions, err := ComposeGenerated(config)
+
+	if err != nil {
+		return compose.Project{}, err
+	}
+
+	if additions != nil {
+		result.Files = additions.Files
+		result.Generated = []process.File{additions.File}
+		result.SecretRefs = additions.SecretRefs
+	}
+
 	return result, nil
 }
 

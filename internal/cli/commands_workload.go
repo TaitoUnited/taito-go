@@ -233,6 +233,19 @@ func (app *App) composeCommand() *cobra.Command {
 			),
 		},
 		{
+			use:   "config",
+			short: "Print the Compose configuration that the commands use",
+			args:  cobra.NoArgs,
+			long: "Config prints the configuration that Docker Compose resolves for the project, as docker compose\n" +
+				"config does: the Compose files merged, with their variables replaced by the variables section and\n" +
+				"the TAITO_* values, and with what compose.services of " + project.ConfigName + " adds to the services. It reads\n" +
+				"no secret: a secret of compose.services shows as the file or the variable that holds it, and\n" +
+				"a variable of secretRefs as empty.",
+			example: examples(
+				rootName + " compose config",
+			),
+		},
+		{
 			use:   "down",
 			short: "Stop and remove the containers of the project",
 			args:  cobra.NoArgs,
@@ -262,7 +275,7 @@ func (app *App) composeCommand() *cobra.Command {
 
 		var targets func(project.Effective) []string
 
-		if name != "down" {
+		if name != "down" && name != "config" {
 			targets = composeTargets
 		}
 
@@ -297,6 +310,7 @@ func (app *App) composeCommand() *cobra.Command {
 	}
 
 	commands = append(commands, app.composeSecretsCommand())
+	commands = append(commands, app.composeSuggestCommand())
 
 	cmd := app.group(
 		"compose",
@@ -379,7 +393,16 @@ func (app *App) runComposeCommand(
 
 	streams, hint := app.hintedStreams(commands)
 
-	return hint(process.RunEach(cmd.Context(), app.Runner, commands, streams, prepare))
+	return hint(process.RunEach(cmd.Context(), app.Runner, commands, streams,
+		func(index int, command *process.Command) error {
+			if err := prepare(index, command); err != nil {
+				return err
+			}
+
+			// The secrets of compose.services, for a command that creates
+			// containers.
+			return app.resolveSecretRefs(cmd.Context(), config, command)
+		}))
 }
 
 // composeEnvironmentHelp ends the help of the compose commands.

@@ -146,8 +146,16 @@ func (plan taskPlan) composeInvocation(tty bool) []string {
 		args = append(args, "--project-name", name)
 	}
 
+	if plan.composeAdditions != nil {
+		files = plan.composeAdditions.Files
+	}
+
 	for _, file := range files {
 		args = append(args, "-f", filepath.Join(plan.config.Directory, filepath.FromSlash(file)))
+	}
+
+	if plan.composeAdditions != nil {
+		args = append(args, "-f", plan.composeAdditions.File.Path)
 	}
 
 	if settings.Exec {

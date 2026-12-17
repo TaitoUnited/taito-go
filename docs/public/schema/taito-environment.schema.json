@@ -313,6 +313,30 @@
           ],
           "description": "Copies secrets of the environment to files on the server of `host`, which the Compose files mount. It requires `host`."
         },
+        "services": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ComposeServiceOverlay"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Gives services of the Compose files settings from `taito.yaml`, by service name, so that the Compose files do not repeat them: secrets as files or environment variables, and the published port and image variables of a database. Taito writes them to a Compose file of its own, which it passes to Docker Compose after the files of `files` while a command runs. A service without an entry is left as the Compose files define it. It applies in `local`; an environment with `host` does not use it."
+        },
         "targets": {
           "anyOf": [
             {
@@ -426,6 +450,86 @@
             }
           ],
           "description": "The secrets of `secrets` to copy."
+        }
+      },
+      "type": "object"
+    },
+    "ComposeServiceOverlay": {
+      "additionalProperties": false,
+      "description": "ComposeService is what Taito adds to one service of the Compose files.",
+      "properties": {
+        "database": {
+          "anyOf": [
+            {
+              "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Names the database under `databases` that the service runs. Taito publishes its port on `127.0.0.1`: the port of `proxy.local`, or else `port`, which the database commands connect to."
+        },
+        "databaseVariables": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sets the variables of the official `postgres`, `mysql` and `mariadb` images for the database of `database`: its name, the user of database connections and, when the password of that user is a secret, the file of the password. Set it to `false` for another image, or to keep the variables in the Compose file."
+        },
+        "secretFiles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps file names, of letters, digits, `.`, `_` and `-`, to names of secrets. The container gets each as the file `/run/secrets/FILE`. A secret of a `file` store is mounted from its file; Taito reads any other secret from its store when a command creates containers, and Docker Compose writes it into the container."
+        },
+        "secretRefs": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "pattern": "(?:^[a-zA-Z0-9][a-zA-Z0-9._-]*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "propertyNames": {
+                "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Maps environment variables of the container to names of secrets, whose values Taito reads from their store when a command creates containers. Anyone who may inspect the container can read an environment variable; prefer `secretFiles`."
         }
       },
       "type": "object"

@@ -268,6 +268,10 @@ type taskPlan struct {
 	// composeVariables what Docker Compose gets for its files.
 	compose          *project.TaskCompose
 	composeVariables ops.ComposeVariables
+	// composeAdditions is what compose.services adds to the Compose
+	// project of the environment, for a task that runs in it rather than
+	// in files of its own.
+	composeAdditions *ops.ComposeAdditions
 	// secretFiles maps file names to secrets, and secretDirectory is the
 	// directory that holds them once the task is prepared.
 	secretFiles     map[string]string
@@ -380,6 +384,15 @@ func (plan taskPlan) process(invocation []string) process.Command {
 			slices.Clone(plan.composeVariables.Shown),
 			command.Environment...)
 		command.Inherited = plan.composeVariables.Inherited
+
+		if additions := plan.composeAdditions; additions != nil {
+			command.Files = []process.File{additions.File}
+
+			// A new container gets its secrets; exec uses the one that runs.
+			if !plan.compose.Exec {
+				command.SecretRefs = slices.Clone(additions.SecretRefs)
+			}
+		}
 	}
 
 	return command
@@ -525,6 +538,12 @@ func commandPlan(
 
 	if plan.compose != nil {
 		plan.composeVariables = ops.ComposeEnvironment(config)
+
+		if len(plan.compose.Files) == 0 {
+			if plan.composeAdditions, err = ops.ComposeGenerated(config); err != nil {
+				return taskPlan{}, fmt.Errorf("task %q: %w", name, err)
+			}
+		}
 	}
 
 	// A variable of taito.yaml would replace the value that the caller
@@ -728,6 +747,23 @@ func (app *App) prepareTask(
 	}
 
 	command := plan.process(invocation)
+
+	// The Compose file of compose.services, and the secrets that it reads.
+	if len(command.Files) > 0 {
+		written, err := process.WriteFiles(command.Files)
+		previous := cleanup
+		cleanup = func() { process.RemoveFiles(written); previous() }
+
+		if err != nil {
+			return process.Command{}, cleanup, err
+		}
+
+		command.Files = nil
+	}
+
+	if err := app.resolveSecretRefs(ctx, plan.config, &command); err != nil {
+		return process.Command{}, cleanup, err
+	}
 
 	for _, name := range sortedKeys(secrets) {
 		command.Secrets = append(command.Secrets, name+"="+secrets[name])

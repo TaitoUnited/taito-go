@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
 	"github.com/TaitoUnited/taito-go/internal/project"
 	"github.com/TaitoUnited/taito-go/internal/ui"
@@ -44,6 +45,10 @@ type processPlan struct {
 	// Rendered are the values files that Taito renders for steps from the
 	// files of a render setting, and removes after the step.
 	Rendered []planRendered `json:"rendered,omitempty"`
+	// ComposeServices tell what compose.services adds to each service of
+	// the Compose project, in the generated file of Rendered: ports,
+	// variables and secrets by name, never a value.
+	ComposeServices []string `json:"composeServices,omitempty"`
 	// Plugins are the steps that plugins add: hooks, services and steps
 	// of the workflow, by the index of the step.
 	Plugins []planPlugin `json:"plugins,omitempty"`
@@ -86,8 +91,28 @@ func newProcessPlan(
 		SchemaVersion: 1, ConfigPath: config.Path, Environment: config.Environment,
 		ToolsImage: image.Image, ToolsVariant: image.Variant, ToolsVariantReason: image.Reason,
 		InheritedVariables: inheritedVariables(steps), DockerHost: dockerHost(steps), Steps: steps,
-		Rendered: renderedFiles(steps),
+		Rendered: renderedFiles(steps), ComposeServices: composeServiceNotes(config, steps),
 	}
+}
+
+// composeServiceNotes describes the file of compose.services when a step
+// reads it.
+func composeServiceNotes(config project.Effective, steps []process.Command) []string {
+	additions, err := ops.ComposeGenerated(config)
+
+	if err != nil || additions == nil {
+		return nil
+	}
+
+	if !slices.ContainsFunc(steps, func(step process.Command) bool {
+		return slices.ContainsFunc(step.Files, func(file process.File) bool {
+			return file.Path == additions.File.Path
+		})
+	}) {
+		return nil
+	}
+
+	return ops.ComposeServiceNotes(additions)
 }
 
 // workflowTask is what a task step of a workflow gets of secrets: the
@@ -265,6 +290,10 @@ func writeProcessPlan(out io.Writer, plan processPlan) error {
 				file.Step+1,
 			),
 		)
+	}
+
+	for _, note := range plan.ComposeServices {
+		header.line("# Compose service", note)
 	}
 
 	if plan.Proxy != "" {

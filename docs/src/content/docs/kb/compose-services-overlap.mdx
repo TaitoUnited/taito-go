@@ -1,0 +1,70 @@
+---
+title: Fix 'compose.services and the Compose files do not fit together'
+description: You see this error when taito.yaml and a Compose file set the same port, variable or secret of a service, or when compose.services names a service that the Compose files lack.
+---
+
+`compose.services` in `taito.yaml` gives the services of your Compose files
+their secrets and the port of a database. Taito checks it against the Compose
+files before every `compose` command and in `taito-go config validate`, and
+lists each problem:
+
+```text
+taito-go: compose.services of taito.yaml and the Compose files do not fit together:
+- docker-compose.yaml: the service database publishes the port 5432, which compose.services.database publishes too: remove one of them
+- docker-compose.yaml: the service server has the secret file /run/secrets/api-key, which compose.services.server adds too: remove one of them
+```
+
+Docker Compose would merge the two without a word: the value of `taito.yaml`
+would win, or a port would be published twice. So Taito stops instead.
+
+## Both set the same thing
+
+Each line names the file, the service and what both set. Keep it in one
+place:
+
+- **A port.** Remove the entry under `ports` of the service in the Compose
+  file. Taito publishes the port that the database commands connect to. To
+  keep the port in the Compose file instead, remove `database` from the
+  service under `compose.services`.
+- **A variable of a database image**, such as `POSTGRES_DB`. Remove it from
+  the Compose file, or set `databaseVariables: false` for the service to keep
+  the variables there.
+- **A variable of `secretRefs`.** Remove it from `environment` in the Compose
+  file, or from `secretRefs`.
+- **A secret file.** Remove the entry under `secrets` of the service in the
+  Compose file, or the file from `secretFiles`.
+- **`FILE defines the secret NAME`.** The Compose file has a top-level secret
+  with the name of a secret of `taito.yaml` that a service gets. Remove it
+  from the `secrets` at the end of the Compose file. If another service of
+  the Compose file still uses it, move that service to `compose.services`
+  too, or rename the secret in the Compose file.
+
+`taito-go compose suggest` lists the lines of the Compose files that
+`compose.services` can replace.
+
+## compose.services names a service that the files lack
+
+```text
+- compose.services.web names the service web, which the Compose files do not define: docker-compose.yaml
+```
+
+The entries of `compose.services` are named after services of the Compose
+files, not after the targets of `compose.targets`. Use the service name, and
+check that `compose.files` lists the file that defines it.
+
+## Check the result
+
+```bash
+taito-go config validate
+taito-go compose config
+```
+
+`compose config` prints the configuration that Docker Compose resolves from
+your files and from `compose.services` together.
+
+## Next steps
+
+- [Configure Compose services from taito.yaml](/guides/local-development/compose-services/):
+  how `compose.services` works.
+- [`compose` in taito.yaml](/reference/config/compose/#composeservicesname):
+  the reference.

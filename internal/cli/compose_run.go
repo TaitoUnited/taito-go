@@ -162,6 +162,15 @@ func (app *App) checkComposeVariables(
 ) error {
 	var stderr bytes.Buffer
 
+	// The file of compose.services, which the check reads too.
+	written, err := process.WriteFiles(check.Files)
+
+	defer process.RemoveFiles(written)
+
+	if err != nil {
+		return err
+	}
+
 	if _, err := process.Use(app.Runner).Output(ctx, check, &stderr); err != nil {
 		return fmt.Errorf("docker compose config: %w\n%s", err, strings.TrimSpace(stderr.String()))
 	}

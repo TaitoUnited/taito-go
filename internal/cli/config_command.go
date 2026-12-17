@@ -157,6 +157,21 @@ func (app *App) explainConfig(config project.Effective) error {
 			report.line("Compose host", compose.Host)
 		}
 
+		switch additions, err := ops.ComposeGenerated(config); {
+		case err != nil:
+			report.line("Compose service", "not resolved: "+err.Error())
+		case additions != nil:
+			for _, note := range ops.ComposeServiceNotes(additions) {
+				report.line("Compose service", note)
+			}
+		case len(compose.Services) > 0:
+			report.line(
+				"Compose service",
+				"compose.services is not used on a server: the Compose files of "+
+					config.Environment+" set everything themselves",
+			)
+		}
+
 		if secrets := compose.Secrets; secrets != nil {
 			for _, name := range secrets.SecretNames(config.Secrets) {
 				report.line("Compose secret", name+" → "+path.Join(secrets.Directory, name))
@@ -583,6 +598,10 @@ func (app *App) validateConfig(fetch bool) error {
 			err = errors.Join(addressProblems(file)...)
 		}
 
+		if err == nil {
+			err = composeServiceProblems(file)
+		}
+
 		for _, layer := range file.Layers() {
 			if layer.Kind != project.LayerProject {
 				report.Defaults = append(report.Defaults, layer)
@@ -596,6 +615,7 @@ func (app *App) validateConfig(fetch bool) error {
 			report.Warnings = append(report.Warnings, file.LongNameProblems()...)
 			report.Warnings = append(report.Warnings, file.VariableWarnings()...)
 			report.Warnings = append(report.Warnings, composeVariableWarnings(file)...)
+			report.Warnings = append(report.Warnings, composeServiceWarnings(file)...)
 			report.Warnings = append(report.Warnings, app.unignoredOverrides(file)...)
 
 			if warning := oldIgnoreRule(filepath.Dir(file.Path)); warning != "" {

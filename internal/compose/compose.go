@@ -22,6 +22,13 @@ type Project struct {
 	// Host is the Docker engine of a server, or nil for that of this
 	// computer: the one of DOCKER_HOST or the Docker context.
 	Host *Host
+	// Generated are Compose files that Taito writes for the time a command
+	// runs, and passes after Files.
+	Generated []process.File
+	// SecretRefs are NAME=SECRET entries: variables that the generated
+	// files read, with the secrets whose values they hold. The commands
+	// that create containers get them; see process.Command.SecretRefs.
+	SecretRefs []string
 }
 
 // DockerEndpointVariables are the variables of the Docker CLI that select
@@ -76,7 +83,7 @@ type Request struct {
 
 func (request Request) validate() error {
 	switch request.Action {
-	case "start", "stop", "restart", "status", "down", "clean":
+	case "start", "stop", "restart", "status", "down", "clean", "config":
 	case "deploy":
 		for _, service := range request.Services {
 			if service == "" || strings.HasPrefix(service, "-") ||
@@ -153,6 +160,10 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		compose.Args = append(compose.Args, "-f", file)
 	}
 
+	for _, file := range request.Project.Generated {
+		compose.Args = append(compose.Args, "-f", file.Path)
+	}
+
 	if request.Dockerfile != "" {
 		compose.Environment = append(compose.Environment, "dockerfile="+request.Dockerfile)
 	}
@@ -160,6 +171,11 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 	invocation := func(args ...string) process.Command {
 		command := compose.Command(args...)
 		command.Label = "docker compose " + args[0]
+		command.Files = slices.Clone(request.Project.Generated)
+
+		if CreatesContainers(args[0]) {
+			command.SecretRefs = slices.Clone(request.Project.SecretRefs)
+		}
 
 		return command
 	}
@@ -183,6 +199,8 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		}
 
 		return []process.Command{invocation("ps")}, nil
+	case "config":
+		return []process.Command{invocation("config")}, nil
 	case "deploy":
 		// The images come from their registry: the server builds nothing.
 		services := request.Services
@@ -321,6 +339,13 @@ func (request Request) buildOption(rebuild bool) string {
 	}
 
 	return ""
+}
+
+// CreatesContainers tells whether a docker compose command may create a
+// container, which gets the values of its secrets then: up and run. The
+// others, such as start, exec and logs, use the containers that exist.
+func CreatesContainers(subcommand string) bool {
+	return subcommand == "up" || subcommand == "run"
 }
 
 // Check returns the command that interpolates the Compose files with the

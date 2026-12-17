@@ -24,8 +24,10 @@ The commands run `docker compose` from the project root, with the project name a
 | [`taito-go compose logs`](#taito-go-compose-logs) | Follow the logs of a service. | plan |
 | [`taito-go compose copy-to`](#taito-go-compose-copy-to) | Copy a local file or directory into a container. | plan |
 | [`taito-go compose copy-from`](#taito-go-compose-copy-from) | Copy a file or directory from a container. | plan |
+| [`taito-go compose config`](#taito-go-compose-config) | Print the Compose configuration that the commands use. | plan |
 | [`taito-go compose down`](#taito-go-compose-down) | Stop and remove the containers of the project. | plan |
 | [`taito-go compose copy-secrets`](#taito-go-compose-copy-secrets) | Copy the secrets of an environment to its Compose server. | plan |
+| [`taito-go compose suggest`](#taito-go-compose-suggest) | Suggest compose.services settings from the Compose files. | - |
 
 Every command also takes the [global options](/reference/cli/global-options/).
 
@@ -414,6 +416,28 @@ Runs the hooks of plugins that name `compose copy-from`; see [Add a hook](/exten
 taito-go compose copy-from server /app/coverage ./coverage
 ```
 
+## taito-go compose config
+
+Print the Compose configuration that the commands use.
+
+```sh
+taito-go compose config
+```
+
+Config prints the configuration that Docker Compose resolves for the project, as `docker compose config` does: the Compose files merged, with their variables replaced by the variables section and the TAITO\_\* values, and with what `compose.services` of `taito.yaml` adds to the services. It reads no secret: a secret of `compose.services` shows as the file or the variable that holds it, and a variable of `secretRefs` as empty.
+
+Without `--env` it runs in local, on the Docker engine of this computer. With `--env` of an environment that sets `compose.host`, it runs Docker Compose here against the Docker engine of that server, over SSH, after checking once that ssh reaches the server without asking for anything. With `--env` of another environment it fails, also with `--plan`.
+
+Supports `--plan`, which prints what the command would run without running it; add `--output json` for a plan in JSON.
+
+Runs the hooks of plugins that name `compose config`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Examples**
+
+```sh
+taito-go compose config
+```
+
 ## taito-go compose down
 
 Stop and remove the containers of the project.
@@ -467,6 +491,24 @@ Runs the hooks of plugins that name `compose copy-secrets`; see [Add a hook](/ex
 taito-go compose copy-secrets --env prod
 # List the secrets and the files on the server without reading them
 taito-go compose copy-secrets --env prod --plan
+```
+
+## taito-go compose suggest
+
+Suggest compose.services settings from the Compose files.
+
+```sh
+taito-go compose suggest
+```
+
+Suggest reads the Compose files of local and finds what they repeat from `taito.yaml`: the secrets of services whose files are those of file secrets, and the published port of a service that runs a database with a local proxy. It prints the `compose.services` section that provides them instead, and the lines to remove from the Compose files. It changes no file: adopt as much of the suggestion as you like, one service at a time. `taito-go config validate` then tells when `taito.yaml` and a Compose file still set the same thing.
+
+Runs the hooks of plugins that name `compose suggest`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Examples**
+
+```sh
+taito-go compose suggest
 ```
 
 ## Related

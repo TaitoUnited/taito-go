@@ -73,6 +73,8 @@ const (
 	guideDocs       = MigrationGuide + "#documentation"
 	guideContainers = MigrationGuide + "#containers-of-remote-environments"
 	guideParts      = MigrationGuide + "#one-file-or-parts"
+	// guideComposeServices is the section about compose.services.
+	guideComposeServices = MigrationGuide + "#let-taitoyaml-configure-the-compose-services"
 )
 
 // checklist collects the items of a migration by ID.

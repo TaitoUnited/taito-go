@@ -503,12 +503,22 @@ taito-go compose suggest
 
 Suggest reads the Compose files of local and finds what they repeat from `taito.yaml`: the secrets of services whose files are those of file secrets, and the published port of a service that runs a database with a local proxy. It prints the `compose.services` section that provides them instead, and the lines to remove from the Compose files. It changes no file: adopt as much of the suggestion as you like, one service at a time. `taito-go config validate` then tells when `taito.yaml` and a Compose file still set the same thing.
 
+With `--write` it makes the changes: it adds the services to the compose section of local, in `taito.yaml` or the part that has it, and removes the lines from the Compose files, with a list that this leaves empty. It keeps the comments and the layout of the files. It then checks the configuration, and puts the files back as they were when the check fails. Review the result with git diff.
+
 Runs the hooks of plugins that name `compose suggest`; see [Add a hook](/extend/plugins/#add-a-hook).
+
+**Options**
+
+| Option | Short | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--write` | - | boolean | - | Make the changes in `taito.yaml` and the Compose files. |
 
 **Examples**
 
 ```sh
 taito-go compose suggest
+# Make the changes
+taito-go compose suggest --write
 ```
 
 ## Related

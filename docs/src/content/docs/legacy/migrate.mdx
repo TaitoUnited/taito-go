@@ -1584,16 +1584,22 @@ now has too. You can stop repeating them, now or later, with
 the Compose services their secrets and database port" for this decision.
 
 Print what `compose.services` can provide instead, and the lines of the
-Compose file that it replaces:
+Compose file that it replaces. This changes no file:
 
 ```bash
 taito-go compose suggest
 ```
 
-The command changes no file. To adopt the suggestion, or a part of it, add its
-`services` under the `compose` section that the migration wrote, which is
-under `environments.local`, and remove the listed lines from
-`docker-compose.yaml`:
+To adopt the suggestion, commit the migration first and run the command with
+`--write`:
+
+```bash
+taito-go compose suggest --write
+```
+
+It adds the services under the `compose` section that the migration wrote,
+which is under `environments.local`, removes the lines from
+`docker-compose.yaml`, and checks the configuration:
 
 ```yaml title="taito.yaml" {7-11}
 environments:
@@ -1609,9 +1615,9 @@ environments:
             DATABASE_PASSWORD: db-app.password
 ```
 
-Then run `taito-go config validate`, which fails when `taito.yaml` and the
-Compose file still set the same thing, and start the project. To keep the
-Compose file as it is, mark the item as done. See
+Review the result with `git diff` and start the project. To move only a part,
+make the changes by hand from the printed suggestion. To keep the Compose
+file as it is, mark the item as done. See
 [Configure Compose services from taito.yaml](/guides/local-development/compose-services/).
 
 ### Options of config migrate

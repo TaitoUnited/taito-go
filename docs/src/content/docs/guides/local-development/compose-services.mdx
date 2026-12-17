@@ -176,12 +176,13 @@ services:
 
 ## Move an existing project
 
-`taito-go compose suggest` reads your Compose files and prints what
-`compose.services` can provide instead. It changes no file.
+`taito-go compose suggest` reads your Compose files and finds what
+`compose.services` can provide instead. It prints the changes, and makes them
+with `--write`.
 
 <Steps>
 
-1. Print the suggestion:
+1. Print the suggestion. This changes no file:
 
    ```bash
    taito-go compose suggest
@@ -202,10 +203,14 @@ services:
            db-password: db-password
 
    Remove from the Compose files
+   docker-compose.yaml:4  ports of the service database, which is left empty
    docker-compose.yaml:5  the port 6000 of the service database
+   docker-compose.yaml:10  secrets of the service database, which is left empty
    docker-compose.yaml:11  the secret db-password of the service database
+   docker-compose.yaml:14  secrets of the service server, which is left empty
    docker-compose.yaml:15  the secret db-password of the service server
    docker-compose.yaml:16  the secret api-key of the service server
+   docker-compose.yaml:18  secrets, which is left empty
    docker-compose.yaml:19-20  the secret db-password under secrets
    docker-compose.yaml:21-22  the secret api-key under secrets
    ```
@@ -213,26 +218,42 @@ services:
    It finds the secrets of services whose files are those of `file` secrets
    of `taito.yaml`, and the published port of a service that is the `host` of
    a database with a `local` proxy. It suggests `databaseVariables: false`
-   when the Compose file sets the variables of the image itself, as here. To
-   let Taito set them, leave that line and the `secretFiles` of the database
-   out, and remove the variables of the image from the Compose file too.
+   when the Compose file sets the variables of the image itself, as here.
 
-2. Add the section to `taito.yaml`, or only the services and secrets that you
-   want to move, and remove the listed lines from the Compose file. Remove a
-   list that this leaves empty too, such as `secrets:` with nothing under it.
+2. Make the changes. Commit your work first, so that `git diff` shows what
+   the command did:
+
+   ```bash
+   taito-go compose suggest --write
+   ```
+
+   ```text
+   Changed
+   taito.yaml  added compose.services
+   docker-compose.yaml  removed 12 lines
+   ```
+
+   The command adds the services to the `compose` section of `local`, in
+   `taito.yaml` or the [part](/guides/configure/split-taito-yaml/) that has
+   it, and removes the lines from the Compose files. It keeps the comments
+   and the layout of both. It then checks the configuration, and puts the
+   files back as they were if the check fails.
+
+   To move only some services or secrets, make those changes by hand
+   instead, from the printed suggestion.
 
 3. Check the result:
 
    ```bash
-   taito-go config validate
+   git diff
    taito-go compose config
    ```
 
-   `config validate` fails when `taito.yaml` and a Compose file still set the
-   same thing, and `compose config` prints what Docker Compose gets.
+   `compose config` prints what Docker Compose gets from your files and
+   `compose.services` together.
 
-4. Start the project again, so that the containers are created with the new
-   configuration:
+4. Start the project. Compose recreates the containers whose configuration
+   changed:
 
    ```bash
    taito-go compose start --detach
@@ -302,6 +323,11 @@ computer in local`.** The database of `local` is the remote one of the base
 - **`compose.services needs the Compose files by name, and COMPOSE_FILE
 selects them`.** List the files under `compose.files` instead of in
   `COMPOSE_FILE`.
+- **`compose suggest --write changed nothing`.** The message tells why. A
+  list written on one line, such as `secrets: [a, b]`, cannot lose one entry
+  line by line, and neither can a `compose` section written as
+  `compose: {files: [...]}`. Write it with one entry on a line and run the
+  command again, or make the change by hand.
 - **A container does not see a new secret or port.** It was created before
   the change. Run `taito-go compose recreate SERVICE`.
 

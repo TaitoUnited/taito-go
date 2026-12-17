@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/TaitoUnited/taito-go/internal/process"
+	"github.com/TaitoUnited/taito-go/internal/process/processtest"
 )
 
 // composeServicesConfig has a database and two file secrets that
@@ -503,5 +504,138 @@ docker-compose.yaml:19-20  the secret API_KEY under secrets
 
 	if got.err != nil || !strings.HasPrefix(got.stdout, "Nothing to move") {
 		t.Errorf("output %q, error %v", got.stdout, got.err)
+	}
+}
+
+// suggestWrite runs compose suggest --write in a project with the files,
+// and returns the result and the files as they are afterwards.
+func suggestWrite(t *testing.T, files map[string]string) (result, map[string]string) {
+	t.Helper()
+
+	directory := t.TempDir()
+
+	for name, content := range files {
+		path := filepath.Join(directory, name)
+
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, []byte(content), 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var stdout, stderr strings.Builder
+
+	runner := &processtest.Runner{}
+	app := &App{
+		Stdin: strings.NewReader(
+			"",
+		),
+		Stdout: &stdout,
+		Stderr: &stderr,
+		Runner: runner,
+		Dir:    directory,
+	}
+	err := run(t.Context(), app, []string{"compose", "suggest", "--write"})
+	after := map[string]string{}
+
+	for name := range files {
+		data, readErr := os.ReadFile(filepath.Join(directory, name))
+
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+
+		after[name] = string(data)
+
+		if info, _ := os.Stat(filepath.Join(directory, name)); info.Mode().Perm() != 0o640 {
+			t.Errorf("%s has the mode %v", name, info.Mode().Perm())
+		}
+	}
+
+	return result{stdout.String(), stderr.String(), err, runner}, after
+}
+
+const suggestWriteCompose = `services:
+  database:
+    image: postgres
+    ports:
+      - "127.0.0.1:6000:5432"
+  server:
+    image: app
+    secrets:
+      - DATABASE_PASSWORD
+
+secrets:
+  DATABASE_PASSWORD:
+    file: ./secrets/${TAITO_ENV}/db-password
+`
+
+func TestComposeSuggestWrite(t *testing.T) {
+	config, _, _ := strings.Cut(composeServicesConfig, "  services:")
+	config = strings.Replace(config, "compose:\n", "compose: {}\n", 1)
+
+	got, files := suggestWrite(t, composeServicesFiles(config, suggestWriteCompose))
+
+	if got.err != nil {
+		t.Fatal(got.err, got.stderr)
+	}
+
+	if want := "Changed\ntaito.yaml  added compose.services\ndocker-compose.yaml  removed 7 lines\n"; !strings.HasPrefix(
+		got.stdout,
+		want,
+	) {
+		t.Errorf("output:\n%s", got.stdout)
+	}
+
+	if want := "compose:\n  services:\n    database:\n      database: app\n" +
+		"    server:\n      secretFiles:\n        DATABASE_PASSWORD: db-password\n"; !strings.HasSuffix(
+		files["taito.yaml"], want,
+	) {
+		t.Errorf("taito.yaml:\n%s", files["taito.yaml"])
+	}
+
+	if want := "services:\n  database:\n    image: postgres\n  server:\n    image: app\n"; files["docker-compose.yaml"] != want {
+		t.Errorf("docker-compose.yaml:\n%s", files["docker-compose.yaml"])
+	}
+
+	// Nothing is left to move, and nothing to write.
+	again := composeServicesFiles(files["taito.yaml"], files["docker-compose.yaml"])
+
+	if got, files := suggestWrite(t, again); got.err != nil ||
+		!strings.HasPrefix(
+			got.stdout,
+			"Nothing to move",
+		) || files["taito.yaml"] != again["taito.yaml"] {
+		t.Errorf("second run: %q, error %v", got.stdout, got.err)
+	}
+}
+
+func TestComposeSuggestWritePutsTheFilesBack(t *testing.T) {
+	// The server has a variable in both files, which the suggestion does
+	// not resolve: the configuration would not be valid.
+	config, _, _ := strings.Cut(composeServicesConfig, "    database:\n      database: app\n")
+	config += "    server:\n      secretRefs:\n        API_KEY: api-key\n"
+	compose := strings.Replace(suggestWriteCompose, "    image: app\n",
+		"    image: app\n    environment:\n      API_KEY: other\n", 1)
+	before := composeServicesFiles(config, compose)
+
+	got, files := suggestWrite(t, before)
+
+	if got.err == nil ||
+		!strings.Contains(
+			got.err.Error(),
+			"changed nothing: the configuration would not be valid",
+		) ||
+		!strings.Contains(got.err.Error(), "the service server sets the variable API_KEY") {
+		t.Fatalf("error %v", got.err)
+	}
+
+	for name, content := range before {
+		if files[name] != content {
+			t.Errorf("%s changed:\n%s", name, files[name])
+		}
 	}
 }

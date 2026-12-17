@@ -538,8 +538,8 @@ func (m *migrator) checkLeftovers() {
 			Why: "the Compose file repeats secret files and ports that taito.yaml has too; the migration " +
 				"leaves it as it is, which keeps working",
 			Do: "Run '" + cliname.Command + " compose suggest' to see what compose.services can provide " +
-				"instead and which lines of the Compose file it replaces. Adopt as much of it as you like, " +
-				"or nothing, and mark this as done.",
+				"instead and which lines of the Compose file it replaces, and add --write to make the " +
+				"changes. Or keep the Compose file as it is. Then mark this as done.",
 			Guide: guideComposeServices,
 		})
 	}

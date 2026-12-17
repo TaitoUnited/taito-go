@@ -36,6 +36,10 @@ type ComposeRemoval struct {
 	Line, Last int
 	// What names the part, such as "the secret api-key of server".
 	What string
+	// Manual tells that the part shares its lines with something that
+	// stays, such as an entry of a list written on one line, so that only
+	// a person can remove it.
+	Manual bool
 }
 
 // imageVariables are the variables of the official database images that
@@ -143,8 +147,11 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 			service := services.Content[2*index+1]
 			current := entry(name)
 
-			if list := child(service, "secrets"); list != nil && list.Kind == yaml.SequenceNode {
-				for position, item := range list.Content {
+			if key, list := entryOf(service, "secrets"); list != nil &&
+				list.Kind == yaml.SequenceNode {
+				var moved []ComposeRemoval
+
+				for _, item := range list.Content {
 					source, target := secretOf(item)
 					alias, known := aliases[source]
 
@@ -160,11 +167,16 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 
 					current.SecretFiles[target] = alias
 					suggestion.Services[name] = current
-					suggestion.Removals = append(suggestion.Removals, ComposeRemoval{
-						File: file, Line: item.Line, Last: end(list.Content, position, last, item),
+					moved = append(moved, ComposeRemoval{
+						File: file, Line: item.Line, Last: lastLine(item, last),
 						What: fmt.Sprintf("the secret %s of the service %s", source, name),
 					})
 				}
+
+				suggestion.Removals = append(suggestion.Removals, listRemovals(
+					file, key, list, len(list.Content), moved,
+					"secrets of the service "+name+", which is left empty", last,
+				)...)
 			}
 
 			database := databaseOf(config, name)
@@ -199,22 +211,27 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 
 			suggestion.Services[name] = current
 
-			if ports := child(
-				service,
-				"ports",
-			); ports != nil &&
+			if key, ports := entryOf(service, "ports"); ports != nil &&
 				ports.Kind == yaml.SequenceNode {
-				for position, item := range ports.Content {
+				var moved []ComposeRemoval
+
+				for _, item := range ports.Content {
 					if publishedPort(item) == strconv.Itoa(published) {
-						suggestion.Removals = append(suggestion.Removals, ComposeRemoval{
-							File: file, Line: item.Line,
-							Last: end(ports.Content, position, last, item),
+						moved = append(moved, ComposeRemoval{
+							File: file, Line: item.Line, Last: lastLine(item, last),
 							What: fmt.Sprintf("the port %d of the service %s", published, name),
 						})
 					}
 				}
+
+				suggestion.Removals = append(suggestion.Removals, listRemovals(
+					file, key, ports, len(ports.Content), moved,
+					"ports of the service "+name+", which is left empty", last,
+				)...)
 			}
 		}
+
+		var moved []ComposeRemoval
 
 		for index, name := range keys(secrets) {
 			if _, moved := aliases[name]; !moved || used[name] {
@@ -228,12 +245,19 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 				stop = secrets.Content[2*index+2].Line - 1
 			}
 
-			suggestion.Removals = append(suggestion.Removals, ComposeRemoval{
+			moved = append(moved, ComposeRemoval{
 				File: file,
 				Line: key.Line,
 				Last: max(key.Line, lastLine(secrets.Content[2*index+1], stop)),
 				What: "the secret " + name + " under secrets",
 			})
+		}
+
+		if key, _ := entryOf(root, "secrets"); key != nil {
+			suggestion.Removals = append(suggestion.Removals, listRemovals(
+				file, key, secrets, len(keys(secrets)), moved,
+				"secrets, which is left empty", last,
+			)...)
 		}
 	}
 
@@ -272,19 +296,66 @@ func databaseOf(config project.Effective, service string) string {
 	return ""
 }
 
-// child returns the value of a key of a mapping node, or nil.
-func child(node *yaml.Node, key string) *yaml.Node {
+// entryOf returns the key and the value of an entry of a mapping node,
+// or nil.
+func entryOf(node *yaml.Node, key string) (*yaml.Node, *yaml.Node) {
 	if node == nil || node.Kind != yaml.MappingNode {
-		return nil
+		return nil, nil
 	}
 
 	for index := 0; index+1 < len(node.Content); index += 2 {
 		if node.Content[index].Value == key {
-			return node.Content[index+1]
+			return node.Content[index], node.Content[index+1]
 		}
 	}
 
-	return nil
+	return nil, nil
+}
+
+// child returns the value of a key of a mapping node, or nil.
+func child(node *yaml.Node, key string) *yaml.Node {
+	_, value := entryOf(node, key)
+
+	return value
+}
+
+// listRemovals completes the removals of moved, entries of the list or
+// mapping under key that has total entries. An entry of a collection that
+// is written on the lines of other entries, in the flow style, is one
+// that only a person can remove. When every entry goes, the key goes too,
+// as empty names what that leaves.
+func listRemovals(
+	file string,
+	key, collection *yaml.Node,
+	total int,
+	moved []ComposeRemoval,
+	empty string,
+	last int,
+) []ComposeRemoval {
+	if len(moved) == 0 {
+		return nil
+	}
+
+	flow := collection.Style&yaml.FlowStyle != 0
+	end := lastLine(collection, last)
+
+	switch {
+	case len(moved) < total:
+		for index := range moved {
+			moved[index].Manual = flow
+		}
+
+		return moved
+	case flow && end != key.Line:
+		// The closing bracket may be on a line of its own.
+		for index := range moved {
+			moved[index].Manual = true
+		}
+
+		return moved
+	}
+
+	return append(moved, ComposeRemoval{File: file, Line: key.Line, Last: key.Line, What: empty})
 }
 
 // keys are the keys of a mapping node, in the order of the file.
@@ -348,16 +419,6 @@ func publishedPort(item *yaml.Node) string {
 	}
 
 	return parts[len(parts)-2]
-}
-
-// end returns the last line of entry position of a list of a service:
-// the line before the next entry, or its own last line.
-func end(entries []*yaml.Node, position, last int, item *yaml.Node) int {
-	if position+1 < len(entries) {
-		return max(item.Line, entries[position+1].Line-1)
-	}
-
-	return lastLine(item, last)
 }
 
 // lastLine returns the last line that node has content on, at most limit.

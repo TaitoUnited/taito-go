@@ -99,7 +99,7 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 	if len(files) == 0 {
 		// Compose would read the files of COMPOSE_FILE, which Taito cannot
 		// put before its own file by name.
-		if os.Getenv("COMPOSE_FILE") != "" {
+		if os.Getenv("COMPOSE_FILE") != "" || dotEnvSets(config.Directory, "COMPOSE_FILE") {
 			return nil, errors.New(
 				"compose.services needs the Compose files by name, and COMPOSE_FILE selects them: " +
 					"list them under compose.files",
@@ -122,7 +122,14 @@ func ComposeGenerated(config project.Effective) (*ComposeAdditions, error) {
 
 		// Docker Compose reports a file that is missing.
 		if err == nil {
-			read = append(read, compose.File{Name: file, Data: data})
+			read = append(read, compose.File{
+				Name: file, Data: data,
+				// Compose resolves paths against the directory of its
+				// first file.
+				Directory: filepath.Dir(
+					filepath.Join(config.Directory, filepath.FromSlash(files[0])),
+				),
+			})
 		}
 	}
 
@@ -424,4 +431,24 @@ func ComposeServiceNotes(additions *ComposeAdditions) []string {
 	}
 
 	return notes
+}
+
+// dotEnvSets tells whether the .env file of directory, which Docker
+// Compose reads its own settings from, sets name.
+func dotEnvSets(directory, name string) bool {
+	data, err := os.ReadFile(filepath.Join(directory, ".env"))
+
+	if err != nil {
+		return false
+	}
+
+	for line := range strings.Lines(string(data)) {
+		key, value, assigned := strings.Cut(strings.TrimSpace(line), "=")
+
+		if assigned && strings.TrimSpace(key) == name && strings.TrimSpace(value) != "" {
+			return true
+		}
+	}
+
+	return false
 }

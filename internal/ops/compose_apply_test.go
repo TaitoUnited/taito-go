@@ -276,3 +276,115 @@ func TestComposeSuggestionChangesRemovesAListOnOneLine(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// suggested returns the suggestion for the files, and the Compose files
+// as its changes leave them, or the error of the changes.
+func suggested(
+	t *testing.T,
+	files map[string]string,
+) (ComposeSuggestion, map[string]string, error) {
+	t.Helper()
+
+	if files["taito.yaml"] == "" {
+		files["taito.yaml"] = "version: 1\ncompose: {}\n"
+	}
+
+	config := suggestProject(t, files)
+	suggestion, err := SuggestComposeServices(config)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	changes, err := suggestion.Changes(config)
+	after := map[string]string{}
+
+	for _, change := range changes {
+		after[change.Name] = string(change.After)
+	}
+
+	return suggestion, after, err
+}
+
+// The usual layout: one file defines the database, and the override
+// publishes its port.
+func TestComposeSuggestionReadsTheFilesTogether(t *testing.T) {
+	_, files, err := suggested(t, map[string]string{
+		"compose.yaml": "services:\n  db:\n    image: postgres\n  server:\n    image: app\n" +
+			"secrets:\n  db-password:\n    file: ./secrets/local/db-password\n",
+		"compose.override.yml": "services:\n  db:\n    ports:\n      - \"6000:5432\"\n" +
+			"  server:\n    secrets:\n      - db-password\n",
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "services:\n  db:\n    image: postgres\n  server:\n    image: app\n"; files["compose.yaml"] != want {
+		t.Errorf("compose.yaml:\n%s", files["compose.yaml"])
+	}
+
+	if want := "services:\n  db:\n  server:\n"; files["compose.override.yml"] != want {
+		t.Errorf("compose.override.yml:\n%s", files["compose.override.yml"])
+	}
+}
+
+// A secret that an image is built with keeps its top-level definition.
+func TestComposeSuggestionKeepsABuildSecret(t *testing.T) {
+	suggestion, files, err := suggested(t, map[string]string{
+		"compose.yaml": "services:\n  server:\n    build:\n      context: .\n      secrets:\n" +
+			"        - db-password\n    secrets:\n      - db-password\n" +
+			"secrets:\n  db-password:\n    file: ./secrets/local/db-password\n",
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(suggestion.Services) != 0 || len(files) != 0 {
+		t.Errorf("suggested %v, changed %v", suggestion.Services, files)
+	}
+}
+
+// The line of a service that is written on one line holds its image too.
+func TestComposeSuggestionLeavesAServiceOnOneLine(t *testing.T) {
+	_, _, err := suggested(t, map[string]string{
+		"compose.yaml": "services:\n  server: {image: app, secrets: [db-password]}\n" +
+			"secrets:\n  db-password:\n    file: ./secrets/local/db-password\n",
+	})
+
+	if err == nil || !strings.Contains(err.Error(), "compose.yaml:2 the secret db-password") {
+		t.Errorf("error %v", err)
+	}
+}
+
+func TestComposeSuggestionReadsEveryDocument(t *testing.T) {
+	_, files, err := suggested(t, map[string]string{
+		"compose.yaml": "services:\n  server:\n    image: app\n---\nservices:\n  server:\n" +
+			"    secrets:\n      - db-password\nsecrets:\n  db-password:\n" +
+			"    file: ./secrets/local/db-password\n",
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "services:\n  server:\n    image: app\n---\nservices:\n  server:\n"; files["compose.yaml"] != want {
+		t.Errorf("compose.yaml:\n%s", files["compose.yaml"])
+	}
+}
+
+func TestComposeSuggestionReadsAPortWithVariables(t *testing.T) {
+	_, files, err := suggested(t, map[string]string{
+		"compose.yaml": "services:\n  db:\n    image: postgres\n    ports:\n" +
+			"      - \"127.0.0.1:${DB_PORT:-6000}:5432\"\n",
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "services:\n  db:\n    image: postgres\n"; files["compose.yaml"] != want {
+		t.Errorf("compose.yaml:\n%s", files["compose.yaml"])
+	}
+}

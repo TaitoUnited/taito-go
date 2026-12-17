@@ -67,21 +67,15 @@ func (app *App) databaseLifecycleCommand(use, short, example string) *cobra.Comm
 				host, port := db.ClientEndpoint()
 				address := net.JoinHostPort(host, strconv.Itoa(port))
 
-				change := fmt.Sprintf("%s database %q at %s", cmd.Name(), db.Name, address)
+				// The address of a proxy is the same for every environment.
+				where := fmt.Sprintf("database %q at %s (%s)", db.Name, address, config.Environment)
+				change := cmd.Name() + " " + where
 
 				switch operation {
 				case "users":
-					change = fmt.Sprintf(
-						"create or update the users of database %q at %s",
-						db.Name,
-						address,
-					)
+					change = "create or update the users of " + where
 				case "drop-users":
-					change = fmt.Sprintf(
-						"drop the users of database %q at %s",
-						db.Name,
-						address,
-					)
+					change = "drop the users of " + where
 				}
 
 				if err := app.confirmChange(cmd, change); err != nil {

@@ -111,6 +111,8 @@ databases:
 	for _, args := range [][]string{
 		{"database", "drop", "--env", "local", "--yes", "app"},
 		{"database", "recreate", "--env", "local", "--yes", "app"},
+		// An import and a restore replace data.
+		{"database", "import", "--env", "local", "--yes", "app", "dump.sql"},
 	} {
 		out, forwarded = invokeProxy(true, args...)
 

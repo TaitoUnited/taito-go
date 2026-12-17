@@ -269,7 +269,9 @@ func clientCommand(
 			argv = append(argv, "-p")
 		}
 
-		argv = append(argv, "-h", host, "-P", port)
+		// Without the protocol the client takes the host localhost as its
+		// Unix socket and ignores the port: another server, or none.
+		argv = append(argv, "--protocol=TCP", "-h", host, "-P", port)
 
 		if operation == "dump" {
 			argv = append(argv, "-u", credentials.User)

@@ -33,11 +33,11 @@ func TestClientCommands(t *testing.T) {
 		{[]string{"postgres", "restore", "dump.pgdump"}, nil,
 			"pg_restore -h 127.0.0.1 -p 5432 -d app -U admin -- dump.pgdump", "PGPASSWORD=pw"},
 		{[]string{"mysql", "connect"}, &MySQLTLS{CA: "ca.pem"},
-			"mysql --ssl-ca=ca.pem -h 127.0.0.1 -P 5432 -D app -u admin", "MYSQL_PWD=pw"},
+			"mysql --ssl-ca=ca.pem --protocol=TCP -h 127.0.0.1 -P 5432 -D app -u admin", "MYSQL_PWD=pw"},
 		{[]string{"mysql", "connect", "admin", "-e", "SELECT 1"}, &MySQLTLS{Mode: "PREFERRED"},
-			"mysql --ssl-mode=PREFERRED -h 127.0.0.1 -P 5432 -D app -u admin -e 'SELECT 1'", "MYSQL_PWD=pw"},
+			"mysql --ssl-mode=PREFERRED --protocol=TCP -h 127.0.0.1 -P 5432 -D app -u admin -e 'SELECT 1'", "MYSQL_PWD=pw"},
 		{[]string{"mysql", "dump", "out.sql", "--", "--no-data"}, nil,
-			"mysqldump --single-transaction --quick --lock-tables=false -h 127.0.0.1 -P 5432 -u admin --no-data -- app", "MYSQL_PWD=pw"},
+			"mysqldump --single-transaction --quick --lock-tables=false --protocol=TCP -h 127.0.0.1 -P 5432 -u admin --no-data -- app", "MYSQL_PWD=pw"},
 	} {
 		request, err := Parse(test.args)
 

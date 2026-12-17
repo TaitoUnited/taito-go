@@ -690,7 +690,7 @@ func (app *App) checkPassedOptions(cmd *cobra.Command, args []string) error {
 
 			return usageErrorf(
 				cmd,
-				"%s is passed on to the command, not used by taito; put it before %s:\n  %s\n"+
+				"%s is passed on to the command, not used by "+rootName+"; put it before %s:\n  %s\n"+
 					"To pass it on to the command, put -- before %s.",
 				name,
 				args[0],

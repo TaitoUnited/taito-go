@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/spf13/cobra"
+
 	"github.com/TaitoUnited/taito-go/internal/extension"
 	"github.com/TaitoUnited/taito-go/internal/ops"
 	"github.com/TaitoUnited/taito-go/internal/process"
@@ -800,10 +802,31 @@ func (app *App) runTask(ctx context.Context, plan taskPlan) error {
 	return process.StatusOf(process.Use(app.Runner).Run(ctx, command, app.streams()))
 }
 
+// taskConfirmation returns what asks the confirm question of a task for
+// cmd: nothing with yes, and otherwise the person at the terminal.
+func (app *App) taskConfirmation(cmd *cobra.Command, yes bool) func(string) error {
+	return func(text string) error {
+		if yes {
+			return nil
+		}
+
+		agreed, err := app.ask(cmd, question{text: text, terminal: true})
+
+		if err == nil && !agreed {
+			err = errCancelled
+		}
+
+		return err
+	}
+}
+
 // execTask replaces taito with the task's process, or runs the task as a
-// child when taito has something to remove after it: see replaces.
+// child when taito has something to do after it: something to remove, see
+// replaces, or the hooks of plugins.
 func (app *App) execTask(ctx context.Context, plan taskPlan) error {
-	if !plan.replaces() {
+	// The hooks of plugins run around a child, never around a process
+	// that has taken the place of taito.
+	if !plan.replaces() || app.hooks.any() {
 		return app.runTask(ctx, plan)
 	}
 

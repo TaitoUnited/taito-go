@@ -173,7 +173,7 @@ func (request Request) Plan(terminal bool) ([]process.Command, error) {
 		command.Label = "docker compose " + args[0]
 		command.Files = slices.Clone(request.Project.Generated)
 
-		if CreatesContainers(args[0]) {
+		if NeedsSecrets(args[0]) {
 			command.SecretRefs = slices.Clone(request.Project.SecretRefs)
 		}
 
@@ -341,11 +341,13 @@ func (request Request) buildOption(rebuild bool) string {
 	return ""
 }
 
-// CreatesContainers tells whether a docker compose command may create a
-// container, which gets the values of its secrets then: up and run. The
-// others, such as start, exec and logs, use the containers that exist.
-func CreatesContainers(subcommand string) bool {
-	return subcommand == "up" || subcommand == "run"
+// NeedsSecrets tells whether a docker compose command needs the values of
+// the secrets of the services: up and run, which create containers, and
+// start, since Compose writes a secret from a variable into the container
+// each time that it starts it. The others, such as restart, exec and
+// logs, use the containers as they are.
+func NeedsSecrets(subcommand string) bool {
+	return subcommand == "up" || subcommand == "run" || subcommand == "start"
 }
 
 // Check returns the command that interpolates the Compose files with the

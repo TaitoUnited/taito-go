@@ -3,6 +3,8 @@ package docgen
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"path"
 	"reflect"
 	"slices"
 	"strconv"
@@ -21,7 +23,12 @@ type object = map[string]any
 // schemas builds JSON Schema definitions from configuration types. An
 // overlay definition describes an environment override: nothing is
 // required and null removes a setting.
-type schemas struct{ defs object }
+type schemas struct {
+	defs object
+	// named tells which type has a name in defs: two packages may have a
+	// type of one name.
+	named map[string]reflect.Type
+}
 
 // The schema files, besides those of taito.yaml and taito-plugin.yaml.
 const (
@@ -170,6 +177,23 @@ func (s *schemas) environment() object {
 
 func (s *schemas) ref(t reflect.Type, overlay bool) object {
 	name := definitionName(t, overlay)
+
+	// A type whose name another package took gets the name of its own
+	// package before it, such as ProjectStep.
+	if other, taken := s.named[name]; taken && other != t {
+		pkg := path.Base(t.PkgPath())
+		name = string(unicode.ToUpper(rune(pkg[0]))) + pkg[1:] + name
+
+		if other, taken := s.named[name]; taken && other != t {
+			panic(fmt.Sprintf("two types of the schema are named %s", name))
+		}
+	}
+
+	if s.named == nil {
+		s.named = map[string]reflect.Type{}
+	}
+
+	s.named[name] = t
 
 	if _, found := s.defs[name]; !found {
 		s.defs[name] = nil
@@ -414,7 +438,7 @@ func sentences(goName, doc string) string {
 const environmentsDoc = "Environments override the base configuration by environment name, such as dev or prod, " +
 	"or by pattern, such as pr-*, for environments that CI creates by name. " +
 	"Each entry is deep-merged onto the base settings: mappings merge key by key, null removes a setting, " +
-	"and lists and other values replace the base value. version, environments and zone cannot be overridden."
+	"and lists and other values replace the base value. An environment cannot set version, name, defaults, environments or zone."
 
 const extendsDoc = "The environment, by name, whose overrides this one starts from, before its own: " +
 	"a pattern such as pr-* that extends dev gets the settings of dev with its own changes."

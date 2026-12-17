@@ -966,3 +966,53 @@ func TestContainerPassesEachToolItsOwnVariables(t *testing.T) {
 		}
 	}
 }
+
+// kubectl cp names the file of this computer after the --, where an exec
+// has the command of the pod.
+func TestContainerMountsTheFilesOfKubectlCopy(t *testing.T) {
+	project, outside := t.TempDir(), t.TempDir()
+	local := filepath.Join(outside, "dump.sql")
+
+	if err := os.WriteFile(local, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	container := Container{
+		Runner:  Exec{},
+		Image:   func() (string, error) { return "tools:1", nil },
+		Project: func() string { return project },
+		Network: func() string { return HostNetwork },
+		Home:    t.TempDir(), UID: 1000, GID: 1000,
+	}
+
+	for name, test := range map[string]struct {
+		arguments []string
+		mounted   bool
+	}{
+		"copy to a pod": {
+			[]string{"--namespace", "n", "cp", "--retries=5", "--", local, "pod-1:/tmp/dump.sql"}, true,
+		},
+		"copy from a pod": {
+			[]string{"cp", "--", "pod-1:/tmp/dump.sql", filepath.Join(outside, "out.sql")}, true,
+		},
+		"exec": {
+			[]string{"--namespace", "cp", "exec", "pod-1", "--", "cat", local}, false,
+		},
+	} {
+		wrapped, err := container.Wrap(
+			New(project, "kubectl").With(test.arguments...),
+			false,
+			false,
+		)
+
+		if err != nil {
+			t.Fatal(name, err)
+		}
+
+		line := strings.Join(wrapped.Arguments, " ")
+
+		if got := strings.Contains(line, "source="+outside); got != test.mounted {
+			t.Errorf("%s: mounted %v, want %v: %s", name, got, test.mounted, line)
+		}
+	}
+}

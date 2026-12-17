@@ -43,6 +43,71 @@ func merge(base, overlay *yaml.Node) *yaml.Node {
 	return &merged
 }
 
+// expandMergeKeys writes the keys that a mapping takes from a YAML merge
+// key, '<<: *anchor', into the mapping itself, in node and everything
+// under it. The configuration is merged and checked key by key, where a
+// merge key would be one more key: an environment that takes the settings
+// of another with '<<' would lose them to the base settings, which a
+// decoder ranks above what a merge key brings. A key of the mapping itself
+// wins, and of several merged mappings the first that has the key.
+func expandMergeKeys(node *yaml.Node, seen map[*yaml.Node]bool) {
+	if node == nil || seen[node] {
+		return
+	}
+
+	seen[node] = true
+
+	if node.Kind == yaml.AliasNode {
+		expandMergeKeys(node.Alias, seen)
+		return
+	}
+
+	for _, child := range node.Content {
+		expandMergeKeys(child, seen)
+	}
+
+	if node.Kind != yaml.MappingNode {
+		return
+	}
+
+	var own, merged []*yaml.Node
+
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		key, value := node.Content[index], node.Content[index+1]
+
+		if key.Tag != "!!merge" {
+			own = append(own, key, value)
+			continue
+		}
+
+		sources := []*yaml.Node{value}
+
+		if value.Kind == yaml.SequenceNode {
+			sources = value.Content
+		}
+
+		for _, source := range sources {
+			if source = dereference(source); source.Kind == yaml.MappingNode {
+				merged = append(merged, source.Content...)
+			}
+		}
+	}
+
+	if len(own) == len(node.Content) {
+		return
+	}
+
+	content := &yaml.Node{Kind: yaml.MappingNode, Content: own}
+
+	for index := 0; index+1 < len(merged); index += 2 {
+		if keyIndex(content, merged[index].Value) < 0 {
+			content.Content = append(content.Content, merged[index], merged[index+1])
+		}
+	}
+
+	node.Content = content.Content
+}
+
 func keyIndex(mapping *yaml.Node, name string) int {
 	for index := 0; index+1 < len(mapping.Content); index += 2 {
 		if mapping.Content[index].Value == name {

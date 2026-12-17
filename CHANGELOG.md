@@ -26,6 +26,22 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 - **`config migrate` asks whether to split a large `taito.yaml`.** A `taito.yaml` of 150 lines or more adds the item "Decide whether to keep taito.yaml as one file or split it into parts" to the checklist, and the migration guide and its prompt tell an AI agent to ask the person.
 - **Breaking: Taito keeps its own files in `.taito/tmp/`**, not in `.taito/`, which now holds the parts of the configuration. Rendered values files are written to `.taito/tmp/rendered/`, and `config migrate` writes the checklist to `.taito/tmp/migration-checklist.md` and adds `/.taito/tmp/` to `.gitignore`. In a project that ignores all of `.taito`, as the earlier previews set it up, change the line `/.taito/` of `.gitignore` to `/.taito/tmp/`: `taito-go config validate` and `taito-go doctor` warn about the old line, and `config validate` fails when Git ignores a part. A `deployments` setting that names a file under `.taito/rendered` must name the new directory.
 
+### Fixed
+
+- **`compose recreate SERVICE` and `compose start SERVICE` give a service its secrets.** With `compose.services` and a secret that is not in a `file` store, the two commands failed with `environment variable "TAITO_SECRET_…" required by secret … is not set`.
+- **The steps of a `parallel` step start the hooks of plugins once.** They could run before the before hook, or run it twice. A task of one command now runs its hooks too; Taito used to replace itself with the task before they ran.
+- **A migration task asks the `confirm` question of its task.** `database migrate` with a task under `migrate` ran the task without the question. Every `database migrate` command now takes `--yes`.
+- **Ctrl-C stops a `parallel` step whose entries have `ignoreError`.** The task went on to the next step and could exit with status 0.
+- **Database confirmations name the environment**, as in `drop database "shop" at 127.0.0.1:6432 (prod)?`. Through a proxy the address is the same for every environment.
+- **`database import` and `database restore` do not use a port that is open already**, as the commands that drop a database do not: what listens there may be the proxy of another environment.
+- **YAML merge keys work in `taito.yaml`.** An environment written as `<<: *dev` gets the settings of `dev`; it used to get the base settings without an error.
+- **`compose suggest` reads the Compose files together.** It finds the port that an override file publishes and a secret that another file defines, leaves a secret that an image is built with, reads every YAML document of a file, and does not remove the line of a service that is written on one line.
+- **The check of `compose.services` finds more of what both set:** `POSTGRES_PASSWORD` next to the `POSTGRES_PASSWORD_FILE` that Taito sets, the variables of an `env_file`, a port written with variables, a volume mounted over a secret file, and the later YAML documents of a file. `COMPOSE_FILE` in the `.env` file of the project is refused as the one of the shell is.
+- **`kubernetes copy-to` and `copy-from` in container mode reach a file outside the project directory.** The directory was not mounted, so a copy to a pod failed and a copy from a pod was lost.
+- **The MySQL client connects over TCP** in `database connect`, `status`, `dump` and `import`, also when `host` is `localhost`, which the client took as its Unix socket.
+- **The schema of `taito-plugin.yaml` accepts the steps of a task.** It checked them as workflow steps.
+- **Three messages name the command `taito-go`**, among them `--plan is passed on to the command, not used by taito-go`.
+
 ## 1.0.0-preview.3
 
 The third preview. It adds two commands, `promote` and `auth`, and renames short forms to command aliases.

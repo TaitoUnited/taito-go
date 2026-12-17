@@ -1314,6 +1314,8 @@ func readDocument(input io.Reader) (*yaml.Node, error) {
 		return nil, err
 	}
 
+	expandMergeKeys(&document, map[*yaml.Node]bool{})
+
 	return dereference(document.Content[0]), nil
 }
 

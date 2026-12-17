@@ -222,6 +222,105 @@
       ],
       "type": "object"
     },
+    "ProjectStep": {
+      "additionalProperties": false,
+      "description": "Step is a step of the commands of a task: a command, another task, or steps that run at the same time.",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "description": "The command of the step, as a string or a list, like `command` of a task."
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Sets environment variables for the step, over those of the task. A task that the step runs with `task` gets them too.",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+          },
+          "type": "object"
+        },
+        "failFast": {
+          "description": "Stops the others of `parallel` when one of them fails.",
+          "type": "boolean"
+        },
+        "for": {
+          "description": "Runs the step once for each item of the list. The item is `${ITEM}` in `task`, `workingDirectory`, the values of `env` and a command given as a list, and the environment variable `ITEM` of the command.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "if": {
+          "description": "A shell command that decides whether the step runs: the step is skipped when it fails.",
+          "type": "string"
+        },
+        "ignoreError": {
+          "description": "Lets the task go on when the step fails.",
+          "type": "boolean"
+        },
+        "parallel": {
+          "description": "Commands and tasks that run at the same time, each written like a step. The step ends when all of them have ended, and fails when one of them failed. The output of each is prefixed with its name.",
+          "items": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "$ref": "#/$defs/Action"
+              }
+            ]
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "platforms": {
+          "description": "Limits the step to these operating systems; it is skipped on the others.",
+          "items": {
+            "pattern": "(?:^(?:darwin|linux|windows)$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "task": {
+          "description": "The name of another task to run in place of a command.",
+          "pattern": "(?:^(?:[A-Za-z0-9._-]|\\$\\{ITEM\\})+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Stops the step, and fails it, after this time, such as `90s` or `10m`.",
+          "pattern": "(?:^(?:[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h))+$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
+          "type": "string"
+        },
+        "workingDirectory": {
+          "description": "Where the step runs, relative to the project root.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Providers": {
       "additionalProperties": false,
       "description": "Providers are implementations of built-in interfaces, by name.",
@@ -435,7 +534,7 @@
                 "type": "array"
               },
               {
-                "$ref": "#/$defs/Step"
+                "$ref": "#/$defs/ProjectStep"
               }
             ]
           },

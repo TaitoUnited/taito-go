@@ -32,9 +32,11 @@ For Cloud Run services, see [Google Cloud Run](/providers/google-cloud-run/).
 
 ## Before you start
 
-Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) and
+In container mode Taito runs the tools in a container, and you install only
+Docker. In [host mode](/concepts/containers-and-tools/#tools-on-your-computer),
+install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) and
 the tools of the features you use: `kubectl` and `gke-gcloud-auth-plugin` for
-GKE, `cloud-sql-proxy` for Cloud SQL, Terraform, Helm and Docker.
+GKE, `cloud-sql-proxy` for Cloud SQL, Terraform and Helm.
 `taito-go doctor --env dev` lists the tools that your configuration needs.
 
 `taito-go auth --env dev` runs these for what the environment has in
@@ -176,9 +178,9 @@ Manager Secret Version Adder. Creating a secret also needs the
 Node pool operations such as `pool drain` and Cloud Storage buckets have no
 Go commands.
 
-- **`read Secret Manager secret "…" in project "…": secret not found`** The
-  secret or the project name is wrong, or you used `secret write` before the
-  secret existed. Write the first value with `secret write --create`.
+- **`write Secret Manager secret "…" in project "…": secret not found`** You
+  used `secret write` before the secret existed, or the secret or the project
+  name is wrong. Write the first value with `secret write --create`.
 - **`… permission denied`** The logged-in account lacks the Secret Manager
   role. Check `gcloud auth list`.
 - **`connection refused` from a database command.** The command started no

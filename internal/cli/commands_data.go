@@ -357,7 +357,14 @@ func (app *App) runDatabase(
 
 	request.Runner, request.Streams = app.Runner, process.Terminal(app.Stdout)
 
-	return app.throughProxy(cmd.Context(), config, alias, func(ctx context.Context) error {
+	ctx := cmd.Context()
+
+	// An import and a restore replace data, as a drop does.
+	if changesDatabase[cmd.Name()] {
+		ctx = destructive(ctx)
+	}
+
+	return app.throughProxy(ctx, config, alias, func(ctx context.Context) error {
 		return request.Run(ctx, connection)
 	})
 }
@@ -394,7 +401,7 @@ var proxyPortWait = 10 * time.Second
 type ownProxyOnly struct{}
 
 // destructive returns ctx for a command that drops a database or its
-// users.
+// users, or replaces its data.
 func destructive(ctx context.Context) context.Context {
 	return context.WithValue(ctx, ownProxyOnly{}, true)
 }
@@ -433,12 +440,12 @@ func (app *App) throughProxy(
 	// leads, so it says that it did not start it: a proxy of another
 	// environment that was left running on the same port leads there.
 	if listening(address) {
-		// What drops a database does not go where Taito cannot tell.
+		// What drops or replaces data does not go where Taito cannot tell.
 		if strict, _ := ctx.Value(ownProxyOnly{}).(bool); strict {
 			return fmt.Errorf(
 				"port %s is open already, and Taito did not open it: what listens there may be "+
-					"the proxy of another environment, and this command drops database %q of %s or "+
-					"its users. "+
+					"the proxy of another environment, and this command drops or replaces data of "+
+					"database %q of %s. "+
 					"Stop it and run the command again; Taito starts the proxy itself",
 				address, db.Name, config.Environment,
 			)
@@ -593,10 +600,14 @@ func (app *App) migrateCommand() *cobra.Command {
 			passthrough: true,
 			plan:        true,
 			flags: func(flags *pflag.FlagSet) {
+				usage := "answer yes to the confirm question of the task of migrate." + name
+
 				if removes {
-					flags.BoolVar(&yes, "yes", false,
-						"run the task of migrate."+name+" in a remote environment without asking")
+					usage = "run the task of migrate." + name + " in a remote environment without " +
+						"asking, and answer yes to its confirm question"
 				}
+
+				flags.BoolVar(&yes, "yes", false, usage)
 			},
 			targets: targetsWhere(
 				func(config project.Effective) map[string]project.Database { return config.Databases },
@@ -605,7 +616,7 @@ func (app *App) migrateCommand() *cobra.Command {
 				},
 			),
 			runConfig: func(cmd *cobra.Command, args []string, config project.Effective) error {
-				return app.runMigration(cmd, config, args[0], args[1:], !removes || yes)
+				return app.runMigration(cmd, config, args[0], args[1:], !removes || yes, yes)
 			},
 		})
 	}
@@ -710,7 +721,7 @@ func (app *App) runMigration(
 	config project.Effective,
 	alias string,
 	options []string,
-	confirmed bool,
+	confirmed, yes bool,
 ) error {
 	operation := cmd.Name()
 	db, ok := config.Databases[alias]
@@ -729,7 +740,7 @@ func (app *App) runMigration(
 			}
 		}
 
-		return app.runMigrationTask(cmd, config, alias, task, options)
+		return app.runMigrationTask(cmd, config, alias, task, options, yes)
 	}
 
 	if db.MigrationsDirectory == "" {
@@ -811,12 +822,15 @@ func (app *App) runMigrationTask(
 	config project.Effective,
 	alias, task string,
 	options []string,
+	yes bool,
 ) error {
 	plan, err := app.taskFor(config, append([]string{task}, options...))
 
 	if err != nil {
 		return fmt.Errorf("migrate.%s of database target %q: %w", cmd.Name(), alias, err)
 	}
+
+	plan.confirm = app.taskConfirmation(cmd, yes)
 
 	// Add writes files only, and connects to no database.
 	if cmd.Name() == "add" {

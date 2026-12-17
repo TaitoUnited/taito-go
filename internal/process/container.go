@@ -894,9 +894,17 @@ func (container Container) files(
 		paths = append(paths, path)
 	}
 
-	for _, argument := range command.Arguments[1:] {
+	copies := false
+
+	for index, argument := range command.Arguments[1:] {
+		// kubectl cp names its files, one of them of this computer,
+		// after the --. A context, namespace or container may have the
+		// name cp too.
+		previous := command.Arguments[index]
+		copies = copies || argument == "cp" && !strings.HasPrefix(previous, "-")
+
 		// What follows is a command for another computer.
-		if argument == "--" && command.Arguments[0] == "kubectl" {
+		if argument == "--" && command.Arguments[0] == "kubectl" && !copies {
 			break
 		}
 

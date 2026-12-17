@@ -636,7 +636,9 @@ func (runner *taskRunner) parallel(ctx context.Context, node taskNode, streams p
 			stdout.flush()
 			stderr.flush()
 
-			if err != nil && child.ignoreError {
+			// An interrupt stops the task, as it does between the steps
+			// of a sequence.
+			if err != nil && child.ignoreError && ctx.Err() == nil {
 				runner.note(own, ui.Warn, "failed and the task goes on: %v", err)
 				stderr.flush()
 

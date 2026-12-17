@@ -98,6 +98,23 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 		return project.ComposeService{}
 	}
 
+	// Compose resolves the paths of a file against the directory of the
+	// first one.
+	base := config.Directory
+
+	if len(files) > 0 {
+		base = filepath.Dir(filepath.Join(config.Directory, filepath.FromSlash(files[0])))
+	}
+
+	type document struct {
+		file string
+		data []byte
+		last int
+		root *yaml.Node
+	}
+
+	var documents []document
+
 	for _, file := range files {
 		data, err := os.ReadFile(filepath.Join(config.Directory, filepath.FromSlash(file)))
 
@@ -105,23 +122,25 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 			return suggestion, fmt.Errorf("read the Compose file %s: %w", file, err)
 		}
 
-		var document yaml.Node
+		roots, err := compose.Documents(data)
 
-		if err := yaml.Unmarshal(data, &document); err != nil {
+		if err != nil {
 			return suggestion, fmt.Errorf("read the Compose file %s: %w", file, err)
 		}
 
-		if len(document.Content) == 0 {
-			continue
+		for _, root := range roots {
+			documents = append(documents, document{
+				file: file, data: data, last: strings.Count(string(data), "\n") + 1, root: root,
+			})
 		}
+	}
 
-		root := document.Content[0]
-		last := strings.Count(string(data), "\n") + 1
-		services := child(root, "services")
-		secrets := child(root, "secrets")
+	// The top-level secrets whose file is that of a file secret, in any
+	// of the files: a service of one file may get a secret of another.
+	aliases := map[string]string{}
 
-		// The top-level secrets whose file is that of a file secret.
-		aliases := map[string]string{}
+	for _, document := range documents {
+		secrets := child(document.root, "secrets")
 
 		for index, name := range keys(secrets) {
 			source := child(secrets.Content[2*index+1], "file")
@@ -133,19 +152,49 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 			location := expandVariables(source.Value, variables)
 
 			if !filepath.IsAbs(location) {
-				location = filepath.Join(config.Directory, filepath.FromSlash(location))
+				location = filepath.Join(base, filepath.FromSlash(location))
 			}
 
 			if alias, found := stores[filepath.Clean(location)]; found {
 				aliases[name] = alias
+			} else {
+				delete(aliases, name)
 			}
 		}
+	}
 
-		used := map[string]bool{}
+	// An image is built with a secret under its name in the Compose file,
+	// so such a secret stays where it is.
+	for _, document := range documents {
+		services := child(document.root, "services")
+
+		for index := range keys(services) {
+			list := child(child(services.Content[2*index+1], "build"), "secrets")
+
+			if list == nil {
+				continue
+			}
+
+			for _, item := range list.Content {
+				source, _ := secretOf(item)
+				delete(aliases, source)
+			}
+		}
+	}
+
+	// The top-level secrets that something keeps using.
+	used := map[string]bool{}
+
+	for _, document := range documents {
+		file, last := document.file, document.last
+		services := child(document.root, "services")
 
 		for index, name := range keys(services) {
 			service := services.Content[2*index+1]
 			current := entry(name)
+			// The lines of a service that is written on one line hold
+			// more than the part to remove.
+			inline := service.Style&yaml.FlowStyle != 0
 
 			if key, list := entryOf(service, "secrets"); list != nil &&
 				list.Kind == yaml.SequenceNode {
@@ -156,7 +205,7 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 					alias, known := aliases[source]
 
 					if !known || target == "" {
-						// Another service keeps the top-level secret.
+						// The service keeps the top-level secret.
 						used[source] = true
 						continue
 					}
@@ -175,41 +224,43 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 
 				suggestion.Removals = append(suggestion.Removals, listRemovals(
 					file, key, list, len(list.Content), moved,
-					"secrets of the service "+name+", which is left empty", last,
+					"secrets of the service "+name+", which is left empty", last, inline,
 				)...)
 			}
 
 			database := databaseOf(config, name)
 
-			if database == "" || current.Database != "" {
+			// Another file may have given the service its database
+			// already, and publish the port in this one.
+			if database == "" || current.Database != "" && current.Database != database {
 				continue
 			}
 
 			db := config.Databases[database]
 			_, published := db.ClientEndpoint()
+			// taito.yaml may have the database of the service already.
+			configured := config.Compose.Services[name].Database == database
 			current.Database = database
 
-			if environment := child(service, "environment"); environment != nil {
-				var decoded any
+			if environment := child(service, "environment"); environment != nil && !configured {
+				generated := compose.Generated{Services: []compose.Addition{{
+					Service: name, Environment: imageVariableSet(),
+				}}}
+				problems, _ := generated.Overlap(
+					[]compose.File{{Name: file, Data: document.data}},
+					func(string) string { return "" },
+				)
 
-				if environment.Decode(&decoded) == nil {
-					generated := compose.Generated{Services: []compose.Addition{{
-						Service: name, Environment: imageVariableSet(),
-					}}}
-					problems, _ := generated.Overlap(
-						[]compose.File{{Name: file, Data: data}},
-						func(string) string { return "" },
-					)
-
-					// The file sets the variables of the image itself.
-					if len(problems) > 0 {
-						keep := false
-						current.DatabaseVariables = &keep
-					}
+				// The file sets the variables of the image itself.
+				if len(problems) > 0 {
+					keep := false
+					current.DatabaseVariables = &keep
 				}
 			}
 
-			suggestion.Services[name] = current
+			if !configured {
+				suggestion.Services[name] = current
+			}
 
 			if key, ports := entryOf(service, "ports"); ports != nil &&
 				ports.Kind == yaml.SequenceNode {
@@ -226,19 +277,24 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 
 				suggestion.Removals = append(suggestion.Removals, listRemovals(
 					file, key, ports, len(ports.Content), moved,
-					"ports of the service "+name+", which is left empty", last,
+					"ports of the service "+name+", which is left empty", last, inline,
 				)...)
 			}
 		}
+	}
+
+	for _, document := range documents {
+		file, last := document.file, document.last
+		key, secrets := entryOf(document.root, "secrets")
 
 		var moved []ComposeRemoval
 
 		for index, name := range keys(secrets) {
-			if _, moved := aliases[name]; !moved || used[name] {
+			if _, known := aliases[name]; !known || used[name] {
 				continue
 			}
 
-			key := secrets.Content[2*index]
+			name, value := secrets.Content[2*index], secrets.Content[2*index+1]
 			stop := last
 
 			if 2*index+2 < len(secrets.Content) {
@@ -247,16 +303,16 @@ func SuggestComposeServices(config project.Effective) (ComposeSuggestion, error)
 
 			moved = append(moved, ComposeRemoval{
 				File: file,
-				Line: key.Line,
-				Last: max(key.Line, lastLine(secrets.Content[2*index+1], stop)),
-				What: "the secret " + name + " under secrets",
+				Line: name.Line,
+				Last: max(name.Line, lastLine(value, stop)),
+				What: "the secret " + name.Value + " under secrets",
 			})
 		}
 
-		if key, _ := entryOf(root, "secrets"); key != nil {
+		if key != nil {
 			suggestion.Removals = append(suggestion.Removals, listRemovals(
 				file, key, secrets, len(keys(secrets)), moved,
-				"secrets, which is left empty", last,
+				"secrets, which is left empty", last, document.root.Style&yaml.FlowStyle != 0,
 			)...)
 		}
 	}
@@ -331,6 +387,7 @@ func listRemovals(
 	moved []ComposeRemoval,
 	empty string,
 	last int,
+	inline bool,
 ) []ComposeRemoval {
 	if len(moved) == 0 {
 		return nil
@@ -340,6 +397,14 @@ func listRemovals(
 	end := lastLine(collection, last)
 
 	switch {
+	case inline:
+		// The mapping that holds key is written on lines of its own
+		// entries.
+		for index := range moved {
+			moved[index].Manual = true
+		}
+
+		return moved
 	case len(moved) < total:
 		for index := range moved {
 			moved[index].Manual = flow
@@ -405,20 +470,19 @@ func secretOf(item *yaml.Node) (source, target string) {
 func publishedPort(item *yaml.Node) string {
 	if item.Kind == yaml.MappingNode {
 		if published := child(item, "published"); published != nil {
-			return published.Value
+			return compose.PortValue(published.Value)
 		}
 
 		return ""
 	}
 
-	text, _, _ := strings.Cut(item.Value, "/")
-	parts := strings.Split(text, ":")
+	parts := compose.PortParts(item.Value)
 
 	if len(parts) < 2 {
 		return ""
 	}
 
-	return parts[len(parts)-2]
+	return compose.PortValue(parts[len(parts)-2])
 }
 
 // lastLine returns the last line that node has content on, at most limit.

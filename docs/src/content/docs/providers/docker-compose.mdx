@@ -7,7 +7,9 @@ With Docker Compose you can start, stop, inspect and clean up the containers
 of a project with the `taito-go compose` commands. Without `--env` they run the
 local project on your computer. An environment that sets `compose.host` runs
 on that server instead, and `taito-go deploy` deploys it there; see
-[Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
+[Deploy to a server with Docker Compose](/guides/deploy/compose-server/). The
+server path is experimental, as [Linux hosts over SSH](/providers/linux-ssh/)
+says: it has not been verified against a real server.
 With `--env` of any other environment the commands fail, also with `--plan`.
 
 The `compose` section of `taito.yaml` names the Compose files, the Compose
@@ -180,35 +182,18 @@ secret. Keep the files out of Git with the line `/secrets/` in `.gitignore`;
 
 A Compose file often repeats what `taito.yaml` has: the path of each secret
 file, and the port of the local database. With `compose.services` you name
-them once. It is optional, and you can move one service at a time:
-
-```yaml title="taito.yaml"
-compose:
-  services:
-    database:
-      database: app
-    server:
-      secretFiles:
-        DATABASE_PASSWORD: db-password
-      secretRefs:
-        API_KEY: gemini-api-key
-```
-
-| Field               | Use                                                                                            |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `secretFiles`       | Secrets that the container reads as files: `/run/secrets/FILE`, by file name.                  |
-| `secretRefs`        | Secrets that the container gets as environment variables, by variable name.                    |
-| `database`          | The database under `databases` that the service runs. Taito publishes its port on `127.0.0.1`. |
-| `databaseVariables` | `false` keeps the variables of the database image, such as `POSTGRES_DB`, in the Compose file. |
+them once: `secretFiles` and `secretRefs` give a service its secrets, and
+`database` names the database that a service runs, whose port Taito then
+publishes. It is optional, and you can move one service at a time.
 
 Taito writes these to a Compose file of its own, passes it to Docker Compose
-after yours, and removes it when the command ends. The file holds names and
-paths, never a secret value. `--plan` lists what each service gets, and
-`taito-go compose config` prints the merged configuration.
+after yours, and removes it when the command ends. `--plan` lists what each
+service gets, and `taito-go compose config` prints the merged configuration.
 
 It applies in `local`. The Compose files of a server, in an environment with
 `host`, set their secrets and ports themselves. See
-[Configure Compose services from taito.yaml](/guides/local-development/compose-services/).
+[Configure Compose services from taito.yaml](/guides/local-development/compose-services/)
+for the settings and an example.
 
 ## Limits and troubleshooting
 

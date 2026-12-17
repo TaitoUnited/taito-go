@@ -1,9 +1,15 @@
 package compose
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -207,6 +213,9 @@ type File struct {
 	// Name is the path of the file as messages give it.
 	Name string
 	Data []byte
+	// Directory is where Compose resolves the paths of the file, for the
+	// env_file of a service. Without it no env_file is read.
+	Directory string
 }
 
 // Overlap compares the additions with the Compose files of the project,
@@ -225,11 +234,29 @@ func (generated Generated) Overlap(
 		Secrets  map[string]any            `yaml:"secrets"`
 	}
 
-	documents := make([]document, len(files))
+	// Compose merges every YAML document of a file, so each is read as
+	// a file of its own.
+	var documents []document
 
-	for index, file := range files {
-		if err := yaml.Unmarshal(file.Data, &documents[index]); err != nil {
+	all := files
+	files = nil
+
+	for _, file := range all {
+		roots, err := Documents(file.Data)
+
+		if err != nil {
 			return nil, fmt.Errorf("read the Compose file %s: %w", file.Name, err)
+		}
+
+		for _, root := range roots {
+			var decoded document
+
+			if err := root.Decode(&decoded); err != nil {
+				return nil, fmt.Errorf("read the Compose file %s: %w", file.Name, err)
+			}
+
+			documents = append(documents, decoded)
+			files = append(files, file)
 		}
 	}
 
@@ -266,6 +293,41 @@ func (generated Generated) Overlap(
 					problems = append(problems, fmt.Sprintf(
 						"%s sets the variable %s, which %s sets too: remove one of them",
 						where, name, own,
+					))
+				}
+
+				if other := exclusiveVariable(name); slices.Contains(addition.variables(), other) {
+					problems = append(problems, fmt.Sprintf(
+						"%s sets the variable %s, and %s sets %s: the image accepts only one of "+
+							"the two, so remove one of them",
+						where, name, own, other,
+					))
+				}
+			}
+
+			for _, source := range envFiles(service["env_file"]) {
+				for _, name := range envFileNames(file, source) {
+					if slices.Contains(addition.variables(), name) {
+						problems = append(problems, fmt.Sprintf(
+							"%s gets the variable %s from the env_file %s, which %s sets too: "+
+								"remove one of them",
+							where, name, source, own,
+						))
+					}
+				}
+			}
+
+			for _, target := range mountTargets(service["volumes"]) {
+				if path.Dir(target) != SecretsDirectory {
+					continue
+				}
+
+				if slices.ContainsFunc(addition.Secrets, func(secret ServiceSecret) bool {
+					return secret.Target == path.Base(target)
+				}) {
+					problems = append(problems, fmt.Sprintf(
+						"%s mounts a volume at %s, where %s adds a secret file: remove one of them",
+						where, target, own,
 					))
 				}
 			}
@@ -305,13 +367,174 @@ func (generated Generated) Overlap(
 }
 
 func fileNames(files []File) string {
-	names := make([]string, len(files))
+	var names []string
 
-	for index, file := range files {
-		names[index] = file.Name
+	for _, file := range files {
+		if !slices.Contains(names, file.Name) {
+			names = append(names, file.Name)
+		}
 	}
 
 	return strings.Join(names, ", ")
+}
+
+// Documents returns the root of each YAML document of a Compose file
+// that has content. Docker Compose merges them in their order, as it
+// merges files.
+func Documents(data []byte) ([]*yaml.Node, error) {
+	var roots []*yaml.Node
+
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+
+	for {
+		var document yaml.Node
+
+		err := decoder.Decode(&document)
+
+		if errors.Is(err, io.EOF) {
+			return roots, nil
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		if len(document.Content) > 0 {
+			roots = append(roots, document.Content[0])
+		}
+	}
+}
+
+// exclusivePrefixes start the names of the variables of the official
+// database images, which accept a value either in NAME or, as the path of
+// a file, in NAME_FILE.
+var exclusivePrefixes = []string{"POSTGRES_", "MYSQL_", "MARIADB_"}
+
+// exclusiveVariable returns the variable that a database image refuses
+// next to name: NAME_FILE for NAME and the reverse, or "" for a variable
+// of something else.
+func exclusiveVariable(name string) string {
+	if !slices.ContainsFunc(exclusivePrefixes, func(prefix string) bool {
+		return strings.HasPrefix(name, prefix)
+	}) {
+		return ""
+	}
+
+	if base, isFile := strings.CutSuffix(name, "_FILE"); isFile {
+		return base
+	}
+
+	return name + "_FILE"
+}
+
+// envFiles are the paths of the env_file of a service, in its forms: a
+// path, a list of paths, or a list of mappings with a path.
+func envFiles(setting any) []string {
+	var paths []string
+
+	switch entries := setting.(type) {
+	case string:
+		paths = append(paths, entries)
+	case []any:
+		for _, entry := range entries {
+			switch file := entry.(type) {
+			case string:
+				paths = append(paths, file)
+			case map[string]any:
+				if name, isText := file["path"].(string); isText {
+					paths = append(paths, name)
+				}
+			}
+		}
+	}
+
+	return paths
+}
+
+// envFileNames are the variables that the env_file source of a service of
+// file sets. A file that is missing, or whose path has a variable or
+// leaves the directory of the Compose files, sets none that is known.
+func envFileNames(file File, source string) []string {
+	if file.Directory == "" || strings.Contains(source, "$") || !filepath.IsLocal(source) {
+		return nil
+	}
+
+	data, err := os.ReadFile(filepath.Join(file.Directory, filepath.FromSlash(source)))
+
+	if err != nil {
+		return nil
+	}
+
+	var names []string
+
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimPrefix(strings.TrimSpace(line), "export ")
+		name, _, assigned := strings.Cut(line, "=")
+
+		if assigned && !strings.HasPrefix(line, "#") {
+			names = append(names, strings.TrimSpace(name))
+		}
+	}
+
+	return names
+}
+
+// mountTargets are the paths in the container of the volumes of a
+// service, in the short form SOURCE:TARGET[:MODE] or the long form.
+func mountTargets(volumes any) []string {
+	entries, _ := volumes.([]any)
+
+	var targets []string
+
+	for _, entry := range entries {
+		switch volume := entry.(type) {
+		case string:
+			if parts := PortParts(volume); len(parts) > 1 {
+				targets = append(targets, path.Clean(parts[1]))
+			}
+		case map[string]any:
+			if target, isText := volume["target"].(string); isText {
+				targets = append(targets, path.Clean(target))
+			}
+		}
+	}
+
+	return targets
+}
+
+// PortParts splits the short form of a port or a volume of a Compose file
+// at its colons, and leaves those inside a ${NAME:-default} whole.
+func PortParts(text string) []string {
+	var parts []string
+
+	depth, start := 0, 0
+
+	for index, character := range text {
+		switch {
+		case character == '{':
+			depth++
+		case character == '}' && depth > 0:
+			depth--
+		case character == ':' && depth == 0:
+			parts = append(parts, text[start:index])
+			start = index + 1
+		}
+	}
+
+	return append(parts, text[start:])
+}
+
+// defaulted matches a part that is one variable with a default value.
+var defaulted = regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*:?-([^}]*)\}$`)
+
+// PortValue returns a part of a port as a number is written: the default
+// of a part that is ${NAME:-default}, and the part itself otherwise.
+func PortValue(part string) string {
+	if match := defaulted.FindStringSubmatch(part); match != nil {
+		return match[1]
+	}
+
+	return part
 }
 
 // environmentNames are the variables of the environment of a service, in
@@ -377,14 +600,15 @@ func portTargets(ports any) []string {
 		case int:
 			targets = append(targets, strconv.Itoa(port))
 		case string:
-			target, _, _ := strings.Cut(port, "/")
-			targets = append(targets, target[strings.LastIndex(target, ":")+1:])
+			parts := PortParts(port)
+			target, _, _ := strings.Cut(parts[len(parts)-1], "/")
+			targets = append(targets, PortValue(target))
 		case map[string]any:
 			switch target := port["target"].(type) {
 			case int:
 				targets = append(targets, strconv.Itoa(target))
 			case string:
-				targets = append(targets, target)
+				targets = append(targets, PortValue(target))
 			}
 		}
 	}

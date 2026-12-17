@@ -194,7 +194,7 @@ func TestMySQLConnectPlanMatchesTheRun(t *testing.T) {
 		lines = append(lines, process.QuoteArgs(request.Command(connection).Arguments))
 	}
 
-	if lines[0] != lines[1] || strings.Contains(lines[0], "-p") {
+	if lines[0] != lines[1] || slices.Contains(strings.Fields(lines[0]), "-p") {
 		t.Fatalf("plan %q, run %q", lines[0], lines[1])
 	}
 }

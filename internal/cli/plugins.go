@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 
@@ -59,9 +60,11 @@ type commandPlugins struct {
 	before, after, services []plugins.Item
 	// dryRun runs no hooks, only the services.
 	dryRun bool
-	// started tells that the services started and the before hooks ran.
-	started bool
-	stop    func()
+	// started runs begin once, also for the steps of a task that run at
+	// the same time: the others wait for the first, and get its error.
+	started  sync.Once
+	beginErr error
+	stop     func()
 }
 
 // hookName is the name by which manifests name cmd: its path without
@@ -138,24 +141,25 @@ func (hooks *commandPlugins) any() bool {
 // begin starts the services and runs the before hooks, once. A dry run
 // starts the services only, and notes the hooks that it skips.
 func (hooks *commandPlugins) begin(ctx context.Context, stderr io.Writer) error {
-	if hooks == nil || hooks.started {
+	if hooks == nil {
 		return nil
 	}
 
-	hooks.started = true
-	stop, err := hooks.session.Start(ctx, hooks.services)
-	hooks.stop = stop
+	hooks.started.Do(func() {
+		stop, err := hooks.session.Start(ctx, hooks.services)
+		hooks.stop = stop
 
-	if err != nil {
-		return err
-	}
+		switch {
+		case err != nil:
+			hooks.beginErr = err
+		case hooks.dryRun:
+			hooks.skip(stderr, hooks.before)
+		default:
+			hooks.beginErr = hooks.session.RunAll(ctx, hooks.before)
+		}
+	})
 
-	if hooks.dryRun {
-		hooks.skip(stderr, hooks.before)
-		return nil
-	}
-
-	return hooks.session.RunAll(ctx, hooks.before)
+	return hooks.beginErr
 }
 
 // finish runs the after hooks, which run only when the command succeeded.

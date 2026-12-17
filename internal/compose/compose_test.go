@@ -203,3 +203,37 @@ something else
 		t.Errorf("none: %q", got)
 	}
 }
+
+// Compose writes a secret from a variable into a container when it starts
+// it, so start needs the values as up and run do, and the commands that
+// use the containers as they are get none.
+func TestPlanGivesSecretsToTheCommandsThatNeedThem(t *testing.T) {
+	project := Project{Directory: "/work", SecretRefs: []string{"TAITO_SECRET_TOKEN=token"}}
+
+	for action, want := range map[string]map[string]bool{
+		"clean":  {"stop": false, "rm": false, "up": true, "start": true},
+		"start":  {"start": true},
+		"stop":   {"stop": false},
+		"status": {"ps": false},
+	} {
+		plan, err := Request{Project: project, Action: action, Service: "api"}.Plan(false)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, command := range plan {
+			subcommand := strings.TrimPrefix(command.Label, "docker compose ")
+
+			if got := len(command.SecretRefs) > 0; got != want[subcommand] {
+				t.Errorf(
+					"%s: %s has secrets: %v, want %v",
+					action,
+					subcommand,
+					got,
+					want[subcommand],
+				)
+			}
+		}
+	}
+}

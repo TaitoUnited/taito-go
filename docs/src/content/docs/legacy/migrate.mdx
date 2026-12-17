@@ -1016,6 +1016,57 @@ into `taito.yaml`, so the project no longer depends on that file. To draft
 `~/.taito/defaults.yaml` from it, run
 `taito-go config migrate --user-defaults`.
 
+### Let taito.yaml configure the Compose services
+
+**"Optional: let taito.yaml give the Compose services their secrets and
+database port"**: the migration leaves `docker-compose.yaml` as it works
+today. The file keeps the paths of its secret files and the port of its
+database, which `taito.yaml` now has too. You can stop repeating them, now or
+later, with `compose.services`.
+
+Print what `compose.services` can provide instead, and the lines of the
+Compose file that it replaces. This changes no file:
+
+```bash
+taito-go compose suggest
+```
+
+To adopt the suggestion, commit the migration first and run the command with
+`--write`:
+
+```bash
+taito-go compose suggest --write
+```
+
+It adds the services under the `compose` section that the migration wrote,
+which is under `environments.local`, removes the lines from
+`docker-compose.yaml`, and checks the configuration:
+
+```yaml title="taito.yaml" {9-14}
+environments:
+  local:
+    compose:
+      files:
+        - docker-compose.yaml
+      targets:
+        database: orders-database
+        server: orders-server
+      services:
+        orders-database:
+          database: app
+        orders-server:
+          secretFiles:
+            DATABASE_PASSWORD: db-app.password
+```
+
+The entries under `services` are named after the services of the Compose
+file, here `orders-server`, not after the targets.
+
+Review the result with `git diff` and start the project. To move only a part,
+make the changes by hand from the printed suggestion. To keep the Compose
+file as it is, mark the item as done. See
+[Configure Compose services from taito.yaml](/guides/local-development/compose-services/).
+
 ### One file or parts
 
 **"Decide whether to keep taito.yaml as one file or split it into parts"**:
@@ -1574,51 +1625,6 @@ missing or has no services, or when `docker_compose_local_services` makes
 the Bash version run a copy of the file without some services. The plugin reads
 only `docker-compose.yaml`, never `compose.yaml` or `docker-compose.yml`, so
 neither does the migration.
-
-### Let taito.yaml configure the Compose services
-
-The migration leaves `docker-compose.yaml` as it works today: the file keeps
-the paths of its secret files and the port of its database, which `taito.yaml`
-now has too. You can stop repeating them, now or later, with
-`compose.services`. The checklist has the item "Optional: let taito.yaml give
-the Compose services their secrets and database port" for this decision.
-
-Print what `compose.services` can provide instead, and the lines of the
-Compose file that it replaces. This changes no file:
-
-```bash
-taito-go compose suggest
-```
-
-To adopt the suggestion, commit the migration first and run the command with
-`--write`:
-
-```bash
-taito-go compose suggest --write
-```
-
-It adds the services under the `compose` section that the migration wrote,
-which is under `environments.local`, removes the lines from
-`docker-compose.yaml`, and checks the configuration:
-
-```yaml title="taito.yaml" {7-11}
-environments:
-  local:
-    compose:
-      files:
-        - docker-compose.yaml
-      targets:
-        server: orders-server
-      services:
-        orders-server:
-          secretFiles:
-            DATABASE_PASSWORD: db-app.password
-```
-
-Review the result with `git diff` and start the project. To move only a part,
-make the changes by hand from the printed suggestion. To keep the Compose
-file as it is, mark the item as done. See
-[Configure Compose services from taito.yaml](/guides/local-development/compose-services/).
 
 ### Options of config migrate
 

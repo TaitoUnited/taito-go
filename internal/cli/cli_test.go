@@ -509,10 +509,10 @@ environments:
 	}{
 		{[]string{"status", "app"}, "psql -h db -p 5432 -d demo -U admin -X -v ON_ERROR_STOP=1 -c "},
 		{[]string{"dump", "app", "out.sql"}, "pg_dump -h db -p 5432 -d demo -U admin -f "},
-		{[]string{"dump", "shop", "out.sql"}, "mysqldump --single-transaction --quick --lock-tables=false -h db -P 3306 -u admin -- shop"},
+		{[]string{"dump", "shop", "out.sql"}, "mysqldump --single-transaction --quick --lock-tables=false --protocol=TCP -h db -P 3306 -u admin -- shop"},
 		// A plan asks for no confirmation outside the local environment.
 		{[]string{"import", "--env", "dev", "--single-transaction", "app", "fix.sql"}, "fix.sql --single-transaction"},
-		{[]string{"import", "shop", "fix.sql"}, "mysql -h db -P 3306 -D shop -u admin"},
+		{[]string{"import", "shop", "fix.sql"}, "mysql --protocol=TCP -h db -P 3306 -D shop -u admin"},
 		{[]string{"restore", "--env", "dev", "app", "backup.dump"}, "pg_restore -h db -p 5432 -d demo -U admin -- "},
 	} {
 		out := invoke(t, config, append([]string{"database", "--plan"}, test.args...)...)
@@ -932,7 +932,7 @@ databases:
 	out := invoke(t, config, "database", "drop", "app")
 
 	if !errors.Is(out.err, errCancelled) || len(out.runner.Calls) != 0 ||
-		!strings.Contains(out.stderr, `drop database "demo" at 127.0.0.1:15432?`) {
+		!strings.Contains(out.stderr, `drop database "demo" at 127.0.0.1:15432 (local)?`) {
 		t.Errorf("drop: %q, ran %q: %v", out.stderr, out.runner.Text(), out.err)
 	}
 }

@@ -318,19 +318,7 @@ func (app *App) taskCommand() *cobra.Command {
 					return err
 				}
 
-				plan.confirm = func(text string) error {
-					if yes {
-						return nil
-					}
-
-					agreed, err := app.ask(cmd, question{text: text, terminal: true})
-
-					if err == nil && !agreed {
-						err = errCancelled
-					}
-
-					return err
-				}
+				plan.confirm = app.taskConfirmation(cmd, yes)
 
 				if app.plan {
 					return app.writeTaskPlan(plan)

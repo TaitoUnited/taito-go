@@ -4995,7 +4995,7 @@
           }
         ]
       },
-      "description": "Environments override the base configuration by environment name, such as dev or prod, or by pattern, such as pr-*, for environments that CI creates by name. Each entry is deep-merged onto the base settings: mappings merge key by key, null removes a setting, and lists and other values replace the base value. version, environments and zone cannot be overridden.",
+      "description": "Environments override the base configuration by environment name, such as dev or prod, or by pattern, such as pr-*, for environments that CI creates by name. Each entry is deep-merged onto the base settings: mappings merge key by key, null removes a setting, and lists and other values replace the base value. An environment cannot set version, name, defaults, environments or zone.",
       "propertyNames": {
         "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$|^[a-zA-Z0-9][a-zA-Z0-9._-]*[-._]\\*$"
       },

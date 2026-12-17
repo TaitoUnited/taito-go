@@ -47,7 +47,7 @@ func pluginCommandClashes(root *cobra.Command, loaded []plugins.Plugin) []error 
 				problems = append(
 					problems,
 					fmt.Errorf(
-						"%s: command %q: %q is a built-in command of taito, which wins; rename the command",
+						"%s: command %q: %q is a built-in command of "+rootName+", which wins; rename the command",
 						plugin.Manifest.Path,
 						name,
 						first,

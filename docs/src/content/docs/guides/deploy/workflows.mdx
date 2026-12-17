@@ -18,9 +18,9 @@ server or a [project task](/extend/tasks/). The `taito-go environment` commands 
 workflows too, through `deployments.lifecycle`.
 
 `taito-go deploy` and the `taito-go environment` commands always need `--env`, also
-with `--plan` and `--dry-run`. Without it, they fail before they run anything
-and ask for one, so that a deployment never reaches an environment that you
-did not name. To deploy to a local cluster, pass `--env local`.
+with `--plan` and `--dry-run`, so that a deployment never reaches an
+environment that you did not name. To deploy to a local cluster, pass
+`--env local`.
 
 ## Before you start
 
@@ -119,6 +119,9 @@ Run the workflow, with the image tag to deploy:
 taito-go deploy --env dev --image-tag "$(git rev-parse HEAD)" app
 ```
 
+`--image-tag` passes the tag to the steps with `imageTagVariable` or
+`imageTagValue`; see [Versioning](/guides/build-and-release/versioning/).
+
 Taito runs the commands of the plan in order and streams the output of each
 tool. In a terminal, it prints a line before and after each command, so that
 you can see which one the output belongs to:
@@ -133,7 +136,8 @@ you can see which one the output belongs to:
 ```
 
 If a step fails, Taito exits with its status and runs none of the later
-steps. Earlier steps are not rolled back.
+steps. Earlier steps are not rolled back. Add `--verbose` to print each
+command before it runs.
 
 ## Step actions
 
@@ -147,9 +151,7 @@ default:
 | `task`      | none: a task step cannot set `action` |           |
 
 A `compose` step names its action as its value: `up`, `down` or `status`.
-`up` copies the secrets of `compose.secrets` to the server of `compose.host`,
-then pulls the images and starts the containers in the background; `down`
-removes the containers and asks for confirmation like a teardown step. See
+It runs on the server of `compose.host`; see
 [Deploy to a server with Docker Compose](/guides/deploy/compose-server/).
 
 A task step names a task of `tasks`, or a plugin task such as
@@ -161,16 +163,6 @@ A task step names a task of `tasks`, or a plugin task such as
   name, write it into the task's command, or define the task per environment
   with an [environment override](/guides/configure/environment-overrides/).
 </Aside>
-
-## Options of taito-go deploy
-
-| Option            | Effect                                                                                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--plan`, `-n`    | Print the commands and do nothing else.                                                                                                                          |
-| `--dry-run`       | Run `terraform plan` instead of `apply`, and `helm upgrade --dry-run=client --hide-secret`. Skips task and `compose: up` steps; not allowed with teardown steps. |
-| `--image-tag TAG` | Pass `TAG` to the steps with `imageTagVariable` or `imageTagValue`; see [Versioning](/guides/build-and-release/versioning/).                                     |
-| `--yes`           | Confirm a workflow that destroys resources without a prompt.                                                                                                     |
-| `--verbose`, `-v` | Print each command before it runs.                                                                                                                               |
 
 ## Run workflows with the environment commands
 
@@ -252,10 +244,6 @@ environments:
 
 - **`configure deployment workflow "app" in …/taito.yaml`** The workflow name
   is wrong, or the selected environment does not have it.
-- **`deployments.workflows entry "app" step 2 must select one Terraform module, Helm release, Compose action or task`**
-  A step sets none or several of `terraform`, `helm`, `compose` and `task`.
-- **`… refers to unknown Terraform module "app"`** The step names a module
-  that `deployments.terraform` does not define.
 - **`use --plan to preview workflow "teardown" with a teardown step`**
   `--dry-run` was combined with a `destroy` or `uninstall` step.
 - **Terraform waits for `Enter a value:`.** `terraform apply` asks for
@@ -264,6 +252,10 @@ environments:
   `destroyOptions` for destroy) to never have the prompt.
 - **`configure kubernetes.context and kubernetes.namespace in …`** A Helm step
   needs the `kubernetes` section.
+
+For a step that validation rejects, with `must select one …` or
+`refers to unknown Terraform module`, see
+[Fix a taito-go deploy workflow that fails](/kb/deploy-workflow-fails/).
 
 ## Next steps
 

@@ -210,10 +210,6 @@ The templates are still configured for Taito CLI (Bash), with a
 
 ## Troubleshooting
 
-- **`no taito.yaml found from DIR`** Run the command inside the project
-  directory or one of its subdirectories.
-- **`configure compose in …/taito.yaml to use the host Compose commands`**
-  `taito.yaml` has no `compose` section. Add one.
 - **`database target "database" requires environment variable QUICKSTART_DB_PASSWORD`**
   Export the variable in the same shell before you run
   `taito-go database connect`.
@@ -224,6 +220,12 @@ The templates are still configured for Taito CLI (Bash), with a
   and the `port` of the database or the link URL in `taito.yaml` to match.
 - **`Cannot connect to the Docker daemon`** Start Docker and run the command
   again.
+
+For `no taito.yaml found from DIR`, run the command inside the project
+directory. For other messages, see
+[Fix 'configure compose in taito.yaml'](/kb/configure-compose/),
+[Fix 'port is already allocated'](/kb/port-already-allocated/) and
+[Exit codes and errors](/reference/exit-codes/).
 
 ## Next steps
 

@@ -1,0 +1,84 @@
+---
+title: Find out which user a database command connects as
+description: See which database user and password taito-go database create, drop, recreate, kill and migrate connect with, and when the client asks for the password.
+---
+
+Most `taito-go database` commands connect as one user of the database target:
+`user`, or without it `roles.default.user`, then `roles.manager.user`, then
+the database name. `create`, `drop`, `recreate`, `kill` and the migrations can
+connect as another user, the manager or `masterUser`.
+
+To see the user of a command without running it, add `--plan`. A plan reads
+no password, and shows the user in the client command, after `-U` for `psql`:
+
+```sh
+taito-go database recreate --env dev --plan app
+```
+
+## The user of create, drop, recreate and kill
+
+- **PostgreSQL:** `user` when the database sets it, otherwise
+  `roles.manager.user`, the owner of the database, and without a manager
+  the user of the other database commands. A manager with `passwordEnv` or
+  `passwordSecret` comes before `user`. In `local`, a manager without
+  either gives way to the user of the other database commands: a local
+  database, such as the one that Docker Compose creates with
+  `POSTGRES_USER`, usually has only that user.
+- **MySQL:** the user of the other database commands, or `masterUser` when
+  `roles.manager` has a password setting.
+
+## With managed users
+
+A manager with `passwordEnv` or `passwordSecret` is managed: Taito creates
+it; see
+[Create the users with the database](/guides/databases/users-and-roles/#create-the-users-with-the-database).
+With a managed manager, `taito-go database drop`, `recreate` and `kill` connect
+as the manager for PostgreSQL, and `recreate` grants the privileges again. For
+MySQL they connect as `masterUser`, and the privileges of the users stay when
+the database is dropped.
+
+On PostgreSQL, an unmanaged manager, one with `roles.manager.user` but neither
+`passwordEnv` nor `passwordSecret`, still runs `taito-go database create`, `drop`,
+`recreate` and `kill` when the database has no `user`. Taito then creates no
+users, and the client asks for the password of the manager. In `local` the
+commands connect as the user of the other database commands instead, with its
+password.
+
+## The user of migrations
+
+Migrations connect as the manager when `roles.manager` names a user with a
+password setting (`passwordSecret`, `passwordEnv`, `connectPasswordSecret` or
+`connectPasswordEnv`). Otherwise they connect as the user of the other
+database commands.
+
+## The password of the user
+
+The password settings of the database (`passwordEnv`, `passwordSecret`)
+belong to its `user`. A command that connects as the manager uses the
+password setting of `roles.manager`.
+
+When Taito connects as a manager without `passwordEnv` or `passwordSecret`,
+outside `local`, the client asks for the password, or reads it from
+`PGPASSWORD`. To connect as a manager that exists without typing its
+password, give it a connect password; see
+[Connect as a manager that exists](/guides/databases/users-and-roles/#connect-as-a-manager-that-exists).
+
+A database without any password setting gets no password from Taito: `psql`
+and `pg_dump` use `~/.pgpass` or prompt, and `mysql` prompts.
+
+### MySQL option files
+
+`mysql` reads a password from `~/.my.cnf`, from `~/.mylogin.cnf`, which
+`mysql_config_editor` writes, or from `MYSQL_PWD`. When the database has no
+password setting and one of them exists, Taito leaves out `-p`, so that
+`mysql` uses the stored password instead of asking. In container mode, the
+container does not see your option files.
+
+## Next steps
+
+- [Database users and roles](/guides/databases/users-and-roles/): set the
+  user and the password, and let Taito create the users.
+- [Fix a database connection that fails](/kb/database-connection-fails/): when
+  the password is missing or rejected.
+- [`databases` settings](/reference/config/databases/): the reference of
+  `user` and `roles`.

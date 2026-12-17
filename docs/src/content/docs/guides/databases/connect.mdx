@@ -127,13 +127,9 @@ taito-go database connect --env dev app -- -c 'SELECT count(*) FROM orders'
 To connect as another user of the database, pass `--user`; see
 [Connect as another user](/guides/databases/users-and-roles/#connect-as-another-user).
 
-### MySQL option files
-
-`mysql` reads a password from `~/.my.cnf`, from `~/.mylogin.cnf`, which
-`mysql_config_editor` writes, or from `MYSQL_PWD`. When the database has no
-password setting and one of them exists, Taito leaves out `-p`, so that
-`mysql` uses the stored password instead of asking. In container mode, the
-container does not see your option files.
+Without a password setting, the client uses its own password file, such as
+`~/.pgpass` or a MySQL option file, or asks; see
+[Find out which user a database command connects as](/kb/database-command-user/#the-password-of-the-user).
 
 ## Pass --env for a remote database
 
@@ -148,37 +144,17 @@ Run 'taito-go database connect --help' for usage.
 ```
 
 A database with a `local` proxy, or with a direct connection, works without
-`--env`. When `local` inherits a direct connection to another computer from
-the base settings, and another environment uses the same database, the
-command refuses it too; see
-[Local inherits a remote secret or database](/kb/needs-an-environment/#local-inherits-a-remote-secret-or-database).
-A host name without a domain, such as the service name of a Docker Compose
-database, counts as local. Override `host` under `environments.local` when
-the base settings point elsewhere.
-`taito-go database migrate add` never connects, so it needs no `--env`.
+`--env`. So does `taito-go database migrate add`, which never connects. For a
+database that `local` inherits from the base settings, see
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/#you-meant-a-local-database).
 
 ## When a command starts the proxy
 
-These commands start the `cloudSQL`, `kubernetes` or `ssh` proxy of the
-database for the time the command runs, and stop it afterwards, also on an
-error and on Ctrl-C:
-
-- `taito-go database connect`, `status`, `dump`, `import`, `restore`, `create`,
-  `drop`, `recreate` and `kill`
-- `taito-go database migrate deploy`, `revert`, `rebase` and `log`
-
-They start no proxy when:
-
-- The port of the database (`host` and `port`, or `127.0.0.1` and
-  `proxy.ssh.port` for an SSH tunnel) already accepts connections, for example
-  because `taito-go database proxy` runs in another terminal.
-- The database has no `proxy`, or a `local` proxy.
-- `host` is not this computer: it is neither `localhost` nor a loopback
-  address.
-- The command runs under `taito-go database proxy TARGET -- COMMAND`.
-
-`--plan` shows the database command, and a `# Proxy` line that tells whether
-the command starts the proxy and where it listens:
+The database commands that connect, including `migrate deploy`, `revert`,
+`rebase` and `log`, start the `cloudSQL`, `kubernetes` or `ssh` proxy of the
+database for the time they run, and stop it afterwards, also on an error and
+on Ctrl-C. `--plan` shows a `# Proxy` line that tells whether the command
+starts the proxy and where it listens:
 
 ```text
 # Configuration  /home/me/acme/taito.yaml
@@ -187,33 +163,17 @@ the command starts the proxy and where it listens:
 psql -h 127.0.0.1 -p 5001 -d acme_dev -U acme_dev
 ```
 
-For an SSH tunnel, the line names the server and the address of the database
-on it:
-
-```text
-# Proxy          SSH tunnel through deploy@app1.example.com to 127.0.0.1:5432 on 127.0.0.1:6432, started unless the port is open
-```
-
-When `host` is not this computer, the line says that the proxy does not
-start, and the command connects to `host` directly:
-
-```text
-# Proxy          none: host acme-database is not this computer, so a Cloud SQL proxy does not start
-```
-
-When the port is open already, the command uses what listens there and says
-so on stderr. Taito cannot tell where an open port leads: stop a proxy of
-another environment before you run a command against this one, or give each
-environment a port of its own in `databases.NAME.port`.
+When the port is open already, for example because
+`taito-go database proxy` runs in another terminal, the command uses what
+listens there and says so on stderr. Taito cannot tell where an open port
+leads: stop a proxy of another environment before you run a command against
+this one, or give each environment a port of its own in
+`databases.NAME.port`.
 
 A command that drops a database or its users, or replaces its data, does not
-use a port that is open already: `database drop`, `database recreate`,
-`database import`, `database restore` and `environment destroy --databases`.
-It fails and asks you to stop what listens there, and starts the proxy
-itself.
-
-Run `taito-go database proxy --env dev --plan app` to see the proxy command
-itself.
+use a port that is open already: it fails and asks you to stop what listens
+there. For the commands and the other cases where no proxy starts, see
+[Check whether a database command starts the proxy](/kb/database-command-starts-proxy/).
 
 ## Keep a proxy open
 
@@ -300,7 +260,9 @@ Ctrl-C in an interactive client reaches only the client, not the proxy. A
 For PostgreSQL, `taito-go database status` shows the user, process ID, state,
 start time and how long the current query has run. For MySQL it shows the ID,
 user, host, command, state and time of each session from
-`information_schema.PROCESSLIST`, without the queries.
+`information_schema.PROCESSLIST`, without the queries. Seeing the sessions of
+other MySQL users needs the `PROCESS` privilege; without it, `status` shows
+only your own sessions.
 
 ```bash
 taito-go database status --env dev app
@@ -311,34 +273,22 @@ To disconnect them, see
 
 ## Troubleshooting
 
-- **`configure database target "app" in …/taito.yaml`**
-  The target is not under `databases`, or not in the selected environment.
 - **`database target "app" requires environment variable APP_DB_PASSWORD`**
   Export the variable that `passwordEnv` names.
-- **`configure a proxy for database target "app" in …/taito.yaml`**
-  Add a `proxy` to the database; see
-  [TLS and database proxies](/guides/databases/tls-and-proxies/).
 - **`database "app" is reached through a Cloud SQL proxy; pass --env to reach it, …`**
   Pass `--env`; see [Pass --env for a remote database](#pass-env-for-a-remote-database).
-- **`database proxy did not report readiness within 25s`**
-  The proxy could not reach the instance. Run it alone with `--verbose` to see
-  its output, and check your cloud credentials.
-- **`database proxy exited before it was ready`** with an ssh message, or
-  **`database proxy did not open 127.0.0.1:6432 within 25s`**
-  The SSH tunnel did not open; see the
-  [troubleshooting of proxies](/guides/databases/tls-and-proxies/#troubleshooting).
 - **`connection refused` on 127.0.0.1.** No proxy is running. A database
   command starts one only for a `cloudSQL`, `kubernetes` or `ssh` proxy. For
   another client, start `taito-go database proxy` and use its port.
-- **The client fails with `server closed the connection unexpectedly`
-  through an SSH tunnel.** The server cannot reach `host` and `port` of the
-  database. Run the command with `--verbose` to see the message of ssh, such
-  as `connect failed: Connection refused`.
-- **MySQL `status` shows only your own sessions.** Seeing the sessions of
-  other users needs the `PROCESS` privilege.
-- **The client asks for a password.** Neither `passwordEnv` nor
-  `passwordSecret` is set, so the client uses its own password file
-  (`~/.pgpass`) or prompts.
+- **`database proxy did not report readiness within 25s`**
+  The proxy could not reach the instance. Run it alone with `--verbose` to see
+  its output, and check your cloud credentials.
+
+For a database without a `proxy`, an SSH tunnel that does not open and a
+client that asks for a password, see
+[Fix a database connection that fails](/kb/database-connection-fails/). For
+`configure database target "app" in …/taito.yaml`, see
+[Fix 'configure database target "NAME" in taito.yaml'](/kb/target-not-configured/).
 
 ## Next steps
 

@@ -1,0 +1,83 @@
+---
+title: Fix a taito-go kubernetes command that fails
+description: Find the cause when a taito-go kubernetes command stops with an error about the environment, a target, a pod, a controller or the kubectl context.
+---
+
+The `taito-go kubernetes` commands run kubectl against the context and
+namespace of the `kubernetes` section, and find the pods of a target with its
+label selector. A message that starts with `error:` comes from kubectl; the
+others come from Taito, before kubectl runs.
+
+## 'kubernetes status needs an environment; pass --env, …'
+
+Pass `--env` before the target, or `--env local` for a local cluster, such as
+k3d or kind. See
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+
+## '--plan is passed on to the command, not used by taito-go'
+
+`exec` passes everything after `COMMAND` to the command in the pod. If
+`--plan`, or `--env` with an environment of `taito.yaml`, comes after the
+target, Taito runs nothing and shows the corrected command. For
+`taito-go kubernetes exec --env dev web --plan ls`:
+
+```text
+taito-go: --plan is passed on to the command, not used by taito-go; put it before web:
+  taito-go kubernetes exec --env=dev --plan web ls
+To pass it on to the command, put -- before web.
+```
+
+A misplaced option is reported before a missing `--env`, so fix the order
+first. See
+[Fix '--plan is passed on to the command, not used by taito-go'](/kb/option-passed-on/).
+
+## 'kubernetes target "api" is not configured'
+
+Add the target to `kubernetes.targets`. See
+[Fix 'configure database target "NAME" in taito.yaml'](/kb/target-not-configured/)
+for a target that another environment or another section has.
+
+## 'configure kubernetes.selector to use --all-namespaces'
+
+`status --all-namespaces` needs a project-wide selector, `kubernetes.selector`,
+to search every namespace. Without a selector, `status` lists everything in
+the namespace of the environment.
+
+## 'configure a controller for Kubernetes target "worker"'
+
+`show`, `edit`, `scale` and `wait` act on the controller of the target. Set
+`controller` to `deployment/NAME`, `statefulset/NAME` or `daemonset/NAME`:
+
+```yaml title="taito.yaml" {5}
+kubernetes:
+  targets:
+    worker:
+      selector: app=worker
+      controller: deployment/acme-worker
+```
+
+## 'no Kubernetes pod at index 1 for target "web" in namespace "acme-dev"'
+
+There are fewer pods than the index, which starts at zero. Check the labels
+in `selector` of the target, and the pods with
+`taito-go kubernetes status --env dev`.
+
+## 'invalid Kubernetes rollout timeout "5"'
+
+The timeout of `wait` is a Go duration. Add a unit, such as `90s`, `5m` or
+`1h`.
+
+## 'error: context "acme-cluster" does not exist'
+
+The kubeconfig has no context of that name. List them with
+`kubectl config get-contexts`, and set `kubernetes.context` to the one of the
+cluster.
+
+## Next steps
+
+- [Kubernetes operations](/guides/deploy/kubernetes/): configure the cluster
+  and the targets.
+- [Kubernetes](/providers/kubernetes/): everything Taito does with
+  Kubernetes.
+- [`taito-go kubernetes` commands](/reference/cli/kubernetes/) and
+  [`kubernetes` settings](/reference/config/kubernetes/): the reference.

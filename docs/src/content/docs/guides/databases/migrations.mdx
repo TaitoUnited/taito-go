@@ -134,19 +134,47 @@ latest change locally:
 taito-go database migrate rebase app --onto @HEAD^ -y
 ```
 
-When a task of `migrate` runs `revert` or `rebase`, Taito asks before it runs
-the task in a remote environment, because Sqitch is not there to ask. Pass
-`--yes` before the target to confirm in CI/CD:
-
-```bash
-taito-go database migrate revert --env dev --yes app
-```
-
 <Aside type="caution">
   A revert runs the revert scripts of the changes, which usually drop tables and
   their data. Check `--env` and the change that `--to` names before you pass
   `-y`.
 </Aside>
+
+## Pass options to Sqitch
+
+Put Taito options, such as `--env`, before the target. Everything after the
+target goes to Sqitch:
+
+```bash
+taito-go database migrate deploy --env dev app --to users
+```
+
+Taito refuses `--plan`, and `--env` with an environment name, after the
+target, because they are almost always misplaced; see
+[Fix '--plan is passed on to the command, not used by taito-go'](/kb/option-passed-on/).
+
+To see the Sqitch command without running it, put `--plan` before the target.
+A plan reads no password:
+
+```sh
+taito-go database migrate deploy --env dev --plan app
+```
+
+Taito runs `sqitch` in the migrations directory as:
+
+```text
+sqitch -h HOST -p PORT -d NAME -u USER ACTION [SQITCH OPTION ...]
+```
+
+`HOST`, `PORT`, `NAME` and `USER` come from the database settings of the
+selected environment, and the password is passed in `SQITCH_PASSWORD`. `add`
+gets no connection options. Sqitch reads everything else, such as its
+registry and target settings, from `sqitch.conf`, with two additions:
+
+- **MySQL.** Taito also passes `--registry NAME`, so the Sqitch registry lives
+  in the database itself, and the `mysqlTLS` certificates.
+- **PostgreSQL.** The `postgresTLS` settings reach Sqitch as `PGSSLMODE` and
+  the related variables.
 
 ## Migrate with your own tool
 
@@ -210,12 +238,19 @@ export default defineConfig({
 - **The password** is never an argument, and plans and traces do not show
   it. `--plan` reads no password, and shows the task, the variables and the
   proxy.
-- **The proxy.** For a remote database, `migrate` starts its `cloudSQL`,
-  `kubernetes` or `ssh` proxy for the time the task runs, and stops it
-  afterwards.
-- **Arguments** after the target are appended to the command of the task.
-- **The exit status** is that of the task.
+- **The proxy** of a remote database runs for the time the task runs, as it
+  does for Sqitch.
+- **Arguments** after the target are appended to the command of the task,
+  and the exit status is that of the task.
 - **`add`** connects to no database, so its task gets no connection.
+
+When a task of `migrate` runs `revert` or `rebase`, Taito asks before it runs
+the task in a remote environment, because Sqitch is not there to ask. Pass
+`--yes` before the target to confirm in CI/CD:
+
+```bash
+taito-go database migrate revert --env dev --yes app
+```
 
 A task that runs in a Compose service, with
 [`compose`](/extend/tasks/#run-a-task-in-a-compose-service), gets the `host`
@@ -244,43 +279,6 @@ Migrations connect as the manager, the owner of the database, when
 of the other database commands. So the application can connect as a user
 that may not change the schema; see
 [Database users and roles](/guides/databases/users-and-roles/).
-
-## Put options in the right place
-
-Put Taito options, such as `--env`, before the target. Everything after the
-target goes to Sqitch:
-
-```bash
-taito-go database migrate deploy --env dev app --to users
-```
-
-Taito refuses `--plan`, and `--env` with an environment name, after the
-target, because they are almost always misplaced.
-
-To see the Sqitch command without running it, put `--plan` before the target.
-A plan reads no password:
-
-```sh
-taito-go database migrate deploy --env dev --plan app
-```
-
-## How Taito runs Sqitch
-
-Taito runs `sqitch` in the migrations directory as:
-
-```text
-sqitch -h HOST -p PORT -d NAME -u USER ACTION [SQITCH OPTION ...]
-```
-
-- **Connection.** `HOST`, `PORT`, `NAME` and `USER` come from the database
-  settings of the selected environment. The password is passed in
-  `SQITCH_PASSWORD`.
-- **`add`** does not connect, so it gets no connection options and needs no
-  password.
-- **MySQL.** Taito also passes `--registry NAME`, so the Sqitch registry lives
-  in the database itself, and the `mysqlTLS` certificates.
-- **PostgreSQL.** The `postgresTLS` settings reach Sqitch as `PGSSLMODE` and
-  the related variables.
 
 ## Run migrations in a deployment workflow
 
@@ -323,16 +321,16 @@ migrationsDirectory, for Sqitch, for database target "app" in …/taito.yaml`**
 - **`inspect Sqitch configuration: … no such file or directory`**
   The directory has no `sqitch.conf`. Run `sqitch init` there.
 - **`--env is passed on to the command, not used by taito-go`**
-  `--env` (with an environment of `taito.yaml`) or `--plan` came after the
-  target, where options go to Sqitch. Taito refuses the command with exit
-  status 2 and prints the corrected command line. Write
-  `taito-go database migrate deploy --env dev app --to users`.
-- **Sqitch cannot connect.** Check `host`, `port` and the proxy of the
-  database with `taito-go config explain --env dev`. The command starts only a
-  `cloudSQL` or `kubernetes` proxy, and only when `host` is this computer.
+  `--env` or `--plan` came after the target. Taito refuses the command with
+  exit status 2 and prints the corrected command line; see
+  [Pass options to Sqitch](#pass-options-to-sqitch).
 - **The registry is in another schema or database than expected.** Sqitch
   reads its registry and target settings from `sqitch.conf`. Taito overrides
   only the host, port, database and user (and the MySQL registry).
+
+When Sqitch cannot connect, check `host`, `port` and the proxy of the
+database with `taito-go config explain --env dev`, and see
+[Fix a database connection that fails](/kb/database-connection-fails/).
 
 ## Next steps
 

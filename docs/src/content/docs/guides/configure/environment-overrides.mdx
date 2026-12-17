@@ -3,8 +3,6 @@ title: Environment overrides
 description: Give each environment, such as dev or prod, its own values by overriding only what differs.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
 Give each environment its own hosts, namespaces and credentials without
 repeating the rest of the configuration. The top-level sections of
 `taito.yaml` are the base settings, and Taito merges an entry under
@@ -89,20 +87,14 @@ a mistake in `prod` does not stop you from working in `dev`.
 
 ## How values merge
 
-- Mappings merge key by key.
-- Lists and plain values replace the base value.
-- `null` removes a key.
-- Plugin settings are overridden by plugin name, as in
-  `environments.dev.plugins.acme.settings`. See
-  [Plugin settings](/extend/plugin-settings/).
+Mappings merge key by key, lists and plain values replace the base value, and
+`null` removes a key. Plugin settings are overridden by plugin name, as in
+`environments.dev.plugins.acme.settings`; see
+[Plugin settings](/extend/plugin-settings/).
 
-<Aside>
-  An environment cannot set `version`, `name`, `defaults`, `environments` or
-  `zone`.
-</Aside>
-
-See [How overrides merge](/concepts/environments/#how-overrides-merge) for the
-details.
+An environment cannot set `version`, `name`, `defaults`, `environments` or
+`zone`. See [How overrides merge](/concepts/environments/#how-overrides-merge)
+for the details.
 
 ## Common setups
 
@@ -121,14 +113,9 @@ environments:
 
 `local` inherits every base setting that it does not override. When the base
 settings describe a remote environment, as in a project migrated from the
-Bash version, a command without `--env` still never reaches it: a command that
-would, such as `taito-go deploy app`, fails and asks for `--env`.
-
-With `--env local`, though, `local` reaches what it inherits, so turn off what
-it does not use. A migrated project already sets `kubernetes`, `cloudRun` and
-`deployments` to `null` under `local`; see
-[Add the other sections by hand](/legacy/migrate/#add-the-other-sections-by-hand).
-Override under `local` what it has of its own, such as a local database or a
+Bash version, a command without `--env` still never reaches it, but
+`--env local` reaches what `local` inherits. Turn off what `local` does not
+use, and override what it has of its own, such as a local database or a
 secret in a file:
 
 ```yaml title="taito.yaml"
@@ -144,6 +131,10 @@ environments:
         file:
           path: secrets/local/example-local-api-key.secret
 ```
+
+A migrated project already sets `kubernetes`, `cloudRun` and `deployments` to
+`null` under `local`; see
+[Add the other sections by hand](/legacy/migrate/#add-the-other-sections-by-hand).
 
 Taito cannot tell that a direct database connection without a proxy goes to
 a remote host, so check with `taito-go config explain` that `local` points at
@@ -211,17 +202,14 @@ environments:
   `environments`, even as `NAME: {}`, or a pattern that matches it.
 - **`patterns "A" and "B" both match names such as …`** Give each pattern a
   prefix that does not start with the other's, such as `pr-*` and `feat-*`.
-- **`${env.suffix} is only set in the settings of an environment pattern`** Use
-  `${env.name}` outside a pattern.
-- **`${project.name} needs the name of the project`** Add `name` at the top of
-  `taito.yaml`, such as `name: shop`.
-- **`config validate` warns that a 30-character name breaks a limit.** A long
-  real name, such as one from a branch, would fail. Shorten what you build from
-  `${env.name}`, or use `${env.suffix}`.
 - **`environment "NAME" cannot set version`** Remove `version` from the
   environment. Only the top level sets it.
 - **A value is not what you expect.** Run `taito-go config explain --env NAME`.
   Lists replace the base list instead of extending it.
+
+For an error about `${env.suffix}` or `${project.name}`, or a warning about a
+30-character name, see
+[Fix an error in an environment pattern or its variables](/kb/environment-pattern-errors/).
 
 ## Next steps
 

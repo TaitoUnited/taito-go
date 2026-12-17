@@ -76,20 +76,15 @@ taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env d
 Run 'taito-go deploy --help' for usage.
 ```
 
-The rule covers the built-in providers. Tasks, plugins, image builds and
-zone workflows run what the project wrote: a task that calls a cloud CLI, or
-a build that pushes to a registry, reaches that service without `--env` too.
+The rule covers the built-in providers, not what a task, a plugin or an image
+build of the project runs. `--env local` selects the same settings and may
+reach a provider, such as a local Kubernetes cluster. An environment that
+`taito.yaml` neither defines nor matches with a pattern, such as `pr-*`, is
+an error; see
+[Fix 'environment "NAME" is not defined'](/kb/environment-not-defined/).
 
-`--env local` selects the same settings and may reach a provider, such as a
-local Kubernetes cluster. Any other environment that `taito.yaml` neither
-defines nor matches with a pattern, such as `pr-*`, is an error:
-
-```text
-taito-go: environment "pr-123" is not defined
-defined environments: dev, prod; add a new one, or a pattern such as pr-*, under environments in taito.yaml
-```
-
-See [Environments and overrides](/concepts/environments/).
+See [Environments and overrides](/concepts/environments/) and
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 
 ## Command aliases
 
@@ -124,35 +119,16 @@ taito-go --plan db connect:dev
 taito-go: db connect:dev is short for taito-go database connect --env dev app
 ```
 
-The address follows these rules:
+The parts of the address tell themselves apart by their names:
 
 - **The environment** is the part that names an environment of `taito.yaml`,
   one that a pattern such as `pr-*` matches, or `local`. Without one the
-  command runs in `local`. An alias whose command needs `--env`, such as
-  `taito-go env apply`, needs the environment too.
-- **The target** is the other part. Without one, a command with an optional
-  target acts on all of them: `taito-go restart:prod` restarts every Cloud Run
-  service of `prod`.
-- **The platform** follows from the environment. `restart`, `status`, `logs`,
-  `shell` and `exec` run Docker Compose without an environment and in an
-  environment with `compose.host`, and otherwise the platform that has the
-  target: `kubernetes` first, then `cloudRun`.
-- **The database** may be left out when the project has one:
-  `taito-go db connect:dev`. With several, name it:
-  `taito-go db connect:reports:dev`. The same goes for the workflow of
-  `taito-go deploy:dev`.
+  command runs in `local`.
+- **The target** is the other part. You can leave the database out when the
+  project has one, as in `taito-go db connect:dev`, and the workflow of
+  `taito-go deploy:dev` likewise.
 - **A task** of the project runs by its name when no command or alias has
-  that name: `taito-go test`, `taito-go lint`, `taito-go seed:dev`. With a
-  target, Taito runs the task `TASK-TARGET` when the project has one, and
-  otherwise the task `TASK` with the target as its first argument. See
-  [Tasks](/extend/tasks/).
-- **Every command** takes the address after its last word:
-  `taito-go database connect:app:dev`, `taito-go config explain:dev`.
-- **A hyphen** may join the words of an alias: `taito-go db-deploy:dev` is
-  `taito-go db deploy:dev`.
-- **Arguments** after the command words are passed on as they are, with their
-  colons: `taito-go forward:web:dev 9000:8080`,
-  `taito-go exec:web:dev curl http://localhost:8080`.
+  that name: `taito-go test`, `taito-go lint`, `taito-go seed:dev`.
 
 Taito never guesses. A part that names both an environment and a target is
 refused, and the message shows both commands:
@@ -163,19 +139,12 @@ taito-go: "dev" in db connect:dev is both an environment and a database of the p
   taito-go database connect dev
 ```
 
-`taito-go config validate` refuses a Compose, Kubernetes or Cloud Run target
-and a database that is named like an environment, so that a project does not
-get there. `--env` together with an environment in the address is refused
-too.
-
 Use aliases at the prompt, and the full command in scripts, CI/CD workflows
-and documentation. The full command means the same whatever `taito.yaml`
-defines, while `restart:web:dev` depends on `dev` being an environment and
-`web` a target when it runs. It is also what plans, traces and error messages
-show.
+and documentation: the full command means the same whatever `taito.yaml`
+defines, and it is what plans, traces and error messages show.
 
-See [Command aliases](/reference/cli/command-aliases/) for every alias and the
-command that it runs.
+See [Command aliases](/reference/cli/command-aliases/) for every alias, the
+command that it runs, and the full rules of the address.
 
 ## Global options
 
@@ -215,22 +184,18 @@ taito-go compose exec web ls -la
 
 Taito refuses `--plan` after the target, and `--env` with `local` or an
 environment of `taito.yaml`, because the command would otherwise run for real
-or in the wrong environment. The error shows the corrected command line:
-
-```text
-taito-go: --plan is passed on to the command, not used by taito-go; put it before greet:
-  taito-go task run --plan greet World
-To pass it on to the command, put -- before greet.
-```
-
-Other `--env` and `--output` options after the target, such as
-`--env NAME=VALUE` of `docker run`, reach the program with a warning. Options
-with other names, such as `--env-file`, pass as they are.
+or in the wrong environment. The error shows the corrected command line.
+Options with other names, such as `--env-file`, pass as they are.
 
 A `--` ends the check: everything after it reaches the program unchanged.
 Before the target, as in `taito-go task run -- greet --plan`, Taito removes the
 `--`. After the target, as in `taito-go task run greet -- --plan`, the program
 gets the `--` too.
+
+See
+[Fix '--plan is passed on to the command, not used by taito-go'](/kb/option-passed-on/)
+for the error, and for the warning that other `--env` and `--output` options
+get.
 
 ## Plans and verbose output
 
@@ -271,29 +236,22 @@ In a terminal, Taito colors its own output and adds a few symbols:
   running it again does not bring back, such as `terraform destroy` or a
   `DROP DATABASE`. The comment keeps the line valid shell.
 
-In a locale that is not UTF-8, the symbols, tables and trees use ASCII
-characters.
+The colors are those of your terminal theme. Help texts are styled the same
+way, and `taito-go version` and `taito-go --help` show the name of Taito Go in
+large letters. The output of the tools that Taito runs is left as they print
+it.
 
-Help texts are styled the same way, and `taito-go version` and `taito-go --help`
-show the name of Taito Go in large letters. The output of the tools that
-Taito runs is left as they print it.
-
-The colors are those of your terminal theme. Output that goes to a pipe or a
-file has neither colors nor symbols, so scripts read the same text as before.
-
-Set [`NO_COLOR`](https://no-color.org/) to any value to turn the colors off in
-a terminal, and `CLICOLOR_FORCE=1` to keep them in a pipe.
+Output that goes to a pipe or a file has neither colors nor symbols, so
+scripts read plain text. See
+[Turn off colors and symbols in output](/kb/turn-off-colors/) for `NO_COLOR`,
+`CLICOLOR_FORCE` and ASCII symbols.
 
 ## JSON output
 
 `--output json` prints machine-readable output from the commands that support
-it: plans (`--plan --output json`), `doctor`, `config validate`,
-`config explain`, `task list`, `links`, `version`, `random`, `database proxy`,
-`environment output`, `environment info`, `zone status`, `zone doctor`,
-`extension run` and `ext database env`. Other commands answer
+it, such as plans (`--plan --output json`), `doctor`, `config validate`,
+`config explain`, `task list` and `links`. Other commands answer
 `does not support --output json`.
-
-For example:
 
 ```bash
 taito-go links --env dev --output json
@@ -301,34 +259,8 @@ taito-go compose start --plan --output json
 taito-go config validate --output json
 ```
 
-`config validate --output json` prints `{"valid": true, …}` or
-`{"valid": false, "error": "…"}`, and exits with status 1 for an invalid
-configuration without writing the error to stderr.
-
-A plan in JSON lists the steps with their directory and arguments. The
-environment is `local` without `--env`:
-
-```json
-{
-  "schemaVersion": 1,
-  "configPath": "/home/me/acme/taito.yaml",
-  "environment": "local",
-  "steps": [
-    {
-      "directory": "/home/me/acme",
-      "arguments": [
-        "docker",
-        "compose",
-        "--project-name",
-        "acme",
-        "-f",
-        "/home/me/acme/compose.yaml",
-        "up"
-      ]
-    }
-  ]
-}
-```
+See [Automation and scripting](/reference/automation/#get-json-with---output-json)
+for every command that has a JSON form and what each one prints.
 
 ## Help and completion
 

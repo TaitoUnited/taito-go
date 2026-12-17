@@ -191,9 +191,7 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
     For the database of an environment that runs on a server with
     [Docker Compose](/guides/deploy/compose-server/), use the server of
     `compose.host`, and publish the database port on `127.0.0.1` of the
-    server: ssh connects from the server itself, outside the Compose network,
-    where service names do not resolve. See
-    [Reach the database](/providers/linux-ssh/#reach-the-database).
+    server; see [Reach the database](/providers/linux-ssh/#reach-the-database).
 
   </TabItem>
   <TabItem label="Local">
@@ -215,11 +213,9 @@ A proxy has exactly one of `cloudSQL`, `kubernetes`, `ssh` and `local`.
     ```
 
     Here `host` and `port` are the address of the Compose service inside the
-    Compose network. The database commands run on your computer, or in a
-    tools container on its network, where the service name does not resolve,
-    so they connect to
-    `127.0.0.1:6000`. TLS settings apply unchanged. `proxy.local.port`
-    defaults to the port of the database.
+    Compose network, where only the containers resolve the service name, so
+    the database commands connect to `127.0.0.1:6000`. TLS settings apply
+    unchanged. `proxy.local.port` defaults to the port of the database.
 
   </TabItem>
 </Tabs>
@@ -333,28 +329,21 @@ database behind it usually needs no client TLS settings.
   A proxy sets none or several of `cloudSQL`, `kubernetes`, `ssh` and `local`. When
   an environment switches providers, remove the base one with `null`, for
   example `local: null`.
-- **`databases entry "app" needs a Cloud SQL project, region, and instance`**
-  Fill in all three.
-- **`database proxy "app" requires kubernetes.context and kubernetes.namespace`**
-  Add the `kubernetes` section, with the target that `proxy.kubernetes.target`
-  names.
-- **`databases entry "app" needs an SSH server as [USER@]HOST, …`**
-  `proxy.ssh.server` is empty, starts with `-`, or has a port, as in
-  `app1:2222`. Put the port in a `Host` of your `~/.ssh/config`.
 - **`database proxy exited before it was ready: exit status 255`**
-  ssh failed; the next lines are its message. `Permission denied (publickey)`
-  means that ssh found no usable key: add it with `ssh-add`.
-  `Host key verification failed` means that the server is not in your
-  `known_hosts`: connect once with `ssh SERVER` and check the key.
-  `Address already in use` means that the local port is taken.
+  ssh failed; the next lines are its message, such as
+  `Permission denied (publickey)`, `Host key verification failed` or
+  `Address already in use`. See
+  [The SSH tunnel does not open](/kb/database-connection-fails/#the-ssh-tunnel-does-not-open).
 - **`database proxy did not open 127.0.0.1:6432 within 25s`**
   ssh did not open the tunnel in time. Run `ssh -v SERVER` to see where it
   waits.
-- **`databases entry "app" needs valid PostgreSQL TLS paths`**
-  A path is not relative to the project root, or only one of `certificate` and
-  `key` is set.
-- **`databases entry "app" has an invalid PostgreSQL TLS mode`**
-  Use one of the six modes listed above.
+- **The client fails with `server closed the connection unexpectedly`
+  through an SSH tunnel.** The server cannot reach `host` and `port` of the
+  database. Run the command with `--verbose` to see the message of ssh, such
+  as `connect failed: Connection refused`.
+
+For the other messages about the proxy and TLS settings of a database, see
+[Fix a 'databases entry "NAME" …' error](/kb/databases-entry-rejected/).
 
 ## Next steps
 

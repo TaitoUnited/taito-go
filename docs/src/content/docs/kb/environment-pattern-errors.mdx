@@ -1,0 +1,58 @@
+---
+title: Fix an error in an environment pattern or its variables
+description: You see these errors and warnings when two patterns such as pr-* overlap, or when ${env.suffix}, ${env.name} or ${project.name} is used where it has no value or makes a name too long.
+---
+
+A pattern under `environments`, such as `pr-*`, defines the environments
+whose names CI chooses, and its settings build their names from
+`${env.name}`, `${env.suffix}` and `${project.name}`.
+`taito-go config validate` checks the patterns and the variables, and names
+the file and line of each problem.
+
+## Two patterns match the same names
+
+```text
+patterns "A" and "B" both match names such as …
+```
+
+Two patterns may not match the same names, so `pr-*` and `pr-x-*` cannot both
+be defined. Give each pattern a prefix that does not start with the other's,
+such as `pr-*` and `feat-*`.
+
+## `${env.suffix}` is used outside a pattern
+
+```text
+${env.suffix} is only set in the settings of an environment pattern
+```
+
+`${env.suffix}` is the part of the name that the `*` of a pattern matched, so
+only the settings of a pattern have it. Use `${env.name}` outside a pattern.
+
+## The project has no name
+
+```text
+${project.name} needs the name of the project
+```
+
+`taito.yaml`, or a defaults file that the project merges, uses
+`${project.name}`, and the project has no `name`. Add `name` at the top of
+`taito.yaml`, such as `name: shop`.
+
+## A 30-character name breaks a limit
+
+`taito-go config validate` warns when a pattern resolves with a short name,
+such as `pr-1`, but not with a 30-character one. A long real name, such as
+one from a branch, would fail. Shorten what you build from `${env.name}`, or
+use `${env.suffix}`.
+
+A warning does not make the configuration invalid.
+
+## Next steps
+
+- [Pull request and feature environments](/concepts/environments/#pull-request-and-feature-environments):
+  the rules of patterns and their variables.
+- [Environment overrides](/guides/configure/environment-overrides/): write a
+  pattern that extends another environment.
+- [Fix 'environment "NAME" is not defined'](/kb/environment-not-defined/): a
+  name that no entry or pattern matches.
+- [`environments` settings](/reference/config/environments/): the reference.

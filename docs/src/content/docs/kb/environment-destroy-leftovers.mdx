@@ -1,0 +1,79 @@
+---
+title: Fix a taito-go environment destroy that stopped halfway or left something behind
+description: Finish a teardown workflow that stopped at a failed step, and see why taito-go environment destroy kept a secret, a database or a database user.
+---
+
+`taito-go environment destroy` runs the steps of its teardown workflow in
+order and stops at the first failure. With `--secrets`, `--databases` and
+`--database-users` it also removes what `taito-go environment apply` created,
+and keeps what another environment uses.
+
+## The teardown stopped halfway
+
+`helm uninstall` fails for a release that does not exist, which stops the
+workflow. Check whether the release is already gone:
+
+```bash
+taito-go helm history --env dev app
+```
+
+To finish the teardown, add a workflow with only the remaining steps to the
+configuration:
+
+```yaml title="taito.yaml"
+deployments:
+  workflows:
+    destroy-infra:
+      - terraform: infra
+        action: destroy
+```
+
+Run it with `taito-go deploy`, which asks for the same confirmation:
+
+```bash
+taito-go deploy --env dev destroy-infra
+```
+
+## --dry-run is refused, or does little
+
+```text
+use --plan to preview workflow "teardown" with a teardown step
+```
+
+`--dry-run` cannot simulate teardown steps. Use `--plan`.
+
+With a destroy workflow that has no teardown step, `--dry-run` runs, and only
+names the databases and secrets that `--databases` and `--secrets` would
+remove.
+
+## Secrets remain
+
+Destroy keeps the secrets unless you pass `--secrets`, and `--secrets` keeps
+those that another environment has in the same store. Delete a shared secret
+by name with `taito-go secret remove`, or in Terraform if it created it.
+
+## An empty Kubernetes secret remains
+
+`--secrets` deletes the keys that Taito stores and leaves the Kubernetes
+secret itself, which may hold keys of others. Deleting the namespace removes
+it.
+
+## A database was kept
+
+`--databases` keeps a database that another environment reaches too, and says
+so. Two environments reach the same database when its name and its server are
+the same: the instance of a Cloud SQL proxy or the pod of a Kubernetes proxy,
+whatever local port each environment gives the proxy.
+
+For a pattern such as `pr-*`, Taito checks the environment that the name of
+the database would belong to: `shop_42` is also the database of `pr-42` when
+the pattern names its database `shop_${env.suffix}`.
+
+## Next steps
+
+- [Destroy an environment](/guides/environments/destroy/): the teardown
+  workflow and its options.
+- [Deployment workflows](/guides/deploy/workflows/): write a workflow with
+  only the remaining steps.
+- [`taito-go environment` commands](/reference/cli/environment/): the
+  reference.

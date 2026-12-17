@@ -1,0 +1,66 @@
+---
+title: Fix a taito-go image bake that fails
+description: Find the cause when taito-go image bake stops with an error about the image target, the Bake file, the image tag, the build cache or the registry.
+---
+
+`taito-go image bake TARGET` runs `docker buildx bake` with the Bake file and
+the Bake target of the image in `images`. A message that starts with `ERROR:`
+comes from Docker; the others come from Taito, before Docker runs.
+
+## 'configure image target "web" in …/taito.yaml'
+
+The target is not in `images`, or the selected environment removes it. Check
+the name with `taito-go config explain`. See
+[Fix 'configure database target "NAME" in taito.yaml'](/kb/target-not-configured/).
+
+## 'configure a Bake file for image target "web"'
+
+The target only has a `promote` section. Add `bakeFile` and `bakeTarget`:
+
+```yaml title="taito.yaml" {3-4}
+images:
+  web:
+    bakeFile: docker-bake.hcl
+    bakeTarget: runtime
+```
+
+## 'images entry "web" needs a relative Bake file and valid target'
+
+`bakeFile` must be a path inside the project, and `bakeTarget` is required
+whenever `bakeFile` or `builder` is set.
+
+## 'set images.web.imageTagVariable to the variable of … that holds the tag'
+
+`--image-tag` needs `imageTagVariable` on the image: the Bake variable that
+holds the tag, such as `TAG`.
+
+## 'docker-bake.hcl does not declare variable TAG, so Docker Bake would ignore --image-tag'
+
+Bake sets a variable from the environment only when the Bake file declares
+it. Add `variable "TAG" {}` to the Bake file, or set `imageTagVariable` to
+the variable that it declares. In a Compose file used as a Bake file, the
+file must use the variable, as in `${TAG}`.
+
+## 'ERROR: Cache export is not supported for the docker driver'
+
+The default `docker` driver cannot export caches. Create a builder with the
+`docker-container` driver and set it as `builder` of the image:
+
+```sh
+docker buildx create --name ci-builder --driver docker-container
+```
+
+## The push fails with 'unauthorized'
+
+Taito does not log in to the registry. Log in with the provider's credential
+helper before the build; see
+[Log in to the image registry](/guides/ci-cd/secrets-and-registries/#log-in-to-the-image-registry).
+
+## Next steps
+
+- [Build and bake images](/guides/build-and-release/build-images/): write the
+  Bake file and configure the image.
+- [CI secrets and image registries](/guides/ci-cd/secrets-and-registries/):
+  give the build its registry login.
+- [`taito-go image` commands](/reference/cli/image/) and
+  [`images` settings](/reference/config/images/): the reference.

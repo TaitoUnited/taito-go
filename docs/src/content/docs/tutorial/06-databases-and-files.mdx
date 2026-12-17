@@ -296,31 +296,11 @@ own.
 
 With a Cloud SQL instance, the
 [Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/postgres/sql-proxy)
-is the tunnel. Sign in with `gcloud auth application-default login`, and
-replace the `databases` block of the `dev` entry. A database has exactly one
-proxy, so remove the `kubernetes` proxy:
-
-```yaml title="taito.yaml" {9-13}
-environments:
-  dev:
-    databases:
-      database:
-        port: 6001
-        user: notebook_app
-        passwordEnv: null
-        passwordSecret: database-password
-        proxy:
-          cloudSQL:
-            project: acme-dev
-            region: europe-north1
-            instance: acme-dev-postgres
-```
-
-Create the database user `notebook_app` on the server first; see
-[Database users and roles](/guides/databases/users-and-roles/). The commands
-stay the same. See
-[TLS and database proxies](/guides/databases/tls-and-proxies/)
-for AWS, Azure and other servers.
+is the tunnel: a `cloudSQL` proxy takes the place of the `kubernetes` proxy,
+because a database has exactly one proxy, and the commands stay the same.
+[Chapter 11](/tutorial/11-zones/) moves `dev` to such a server. See
+[TLS and database proxies](/guides/databases/tls-and-proxies/) for the
+settings, and for AWS, Azure and other servers.
 
 ## Copy files to and from containers
 

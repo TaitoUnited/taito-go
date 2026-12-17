@@ -12,14 +12,10 @@ project uses.
 
 ## The problem it solves
 
-Every project tends to grow its own scripts for everyday tasks: start the
-containers, open a database shell on the dev server, read a secret, run the
-deployment. The scripts differ between projects, so you learn a new set of
-commands each time you move to another project. Many of the tasks also take
-several steps: to connect to a remote database, you find the host, start a
-proxy, fetch the password and start a client.
-
-[Why Taito](/start/why-taito/) makes the longer argument.
+Every project tends to grow its own scripts for everyday tasks, and the
+scripts differ between projects, so you learn a new set of commands each time
+you move to another project. [Why Taito](/start/why-taito/) makes the
+argument, and says who Taito is for.
 
 ## One command set, described in taito.yaml
 
@@ -66,13 +62,11 @@ taito-go deploy --env dev app       # run the app deployment workflow in dev
 - **Runs the tools you already use.** Taito runs `docker compose`, `psql`,
   `kubectl`, `helm`, `terraform` or `gcloud` with the right arguments. Add
   `--plan` to any command that supports it to see exactly what it would run.
+  You can stop using Taito at any time and keep the configuration files of
+  those tools.
 - **Extensible.** Project [tasks](/extend/tasks/) and
   [plugins](/extend/plugins/) add project-specific commands and steps without
   changing Taito itself.
-
-Taito does not lock you in. Everything it runs is an ordinary command that you
-could run yourself, so you can stop using Taito at any time and keep the
-configuration files of the underlying tools.
 
 ## Two generations
 
@@ -90,10 +84,9 @@ command of the Bash version is `taito` and that of the Go version is
 ## When not to use Taito
 
 Taito adds little to a single project that a short `Makefile` or a few
-`package.json` scripts already cover. It covers common operations, not every
-option of every tool, and it runs on macOS and Linux: on Windows, use WSL 2.
-See
-[When Taito is not the right tool](/start/why-taito/#when-taito-is-not-the-right-tool).
+`package.json` scripts already cover. See
+[When Taito is not the right tool](/start/why-taito/#when-taito-is-not-the-right-tool)
+for the other cases.
 
 ## Next steps
 

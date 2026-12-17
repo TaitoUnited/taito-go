@@ -111,35 +111,25 @@ taito-go: deploy needs an environment; pass --env, as in taito-go deploy --env d
 Run 'taito-go deploy --help' for usage.
 ```
 
-The error is a usage error with exit status 2.
-
-- **Always need `--env`**, because they always act on a remote environment:
-  `deploy`, `environment`, `terraform module`, `helm`, `cloud-run`,
-  `kubernetes`, `compose copy-secrets` and `image promote`.
-- **Need `--env` when the configuration makes them remote:** `secret` for a
-  secret in Google Secret Manager, AWS or a Kubernetes secret, the `database`
-  commands for a database with a Cloud SQL or Kubernetes proxy, an SSH tunnel
-  or a password in such a store, and `task run` for a task that needs such a
-  secret.
-
-An explicit `--env local` is allowed everywhere, such as to deploy to a local
-cluster.
+The error is a usage error with exit status 2. Commands that always act on a
+remote environment, such as `deploy`, `environment`, `helm` and `kubernetes`,
+always need `--env`. The `secret`, `database` and `task run` commands need it
+when their secret or database is remote. An explicit `--env local` is allowed
+everywhere, such as to deploy to a local cluster.
 
 The rule covers the built-in providers. Tasks, plugins, image builds and
 zone workflows run what the project wrote: a task that calls a cloud CLI, or
 a build that pushes to a registry, reaches that service without `--env` too.
 
 When the base settings describe a remote environment, as in a project
-[migrated from the Bash version](/legacy/migrate/), `local` inherits them, and
-the rule keeps it from acting on that environment by accident. Add a `local`
-entry that overrides what `local` has of its own, such as a local database
-or a [file store](/guides/secrets/secret-stores/) for its secrets.
+[migrated from the Bash version](/legacy/migrate/), `local` inherits them.
+Add a `local` entry that overrides what `local` has of its own, such as a
+local database or a [file store](/guides/secrets/secret-stores/) for its
+secrets. With or without `--env local`, `local` refuses a remote secret or
+database that it inherits and another environment has too.
 
-With or without `--env local`, `local` also refuses a remote secret or
-database that it inherits and another environment, or a pattern such as
-`pr-*`, has too, such as a database at a remote host; see
-[Remote secrets that local inherits](/concepts/secrets/#remote-secrets-that-local-inherits)
-and [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/) lists the
+commands that need `--env`, and shows each fix.
 
 ### Named remote environments
 

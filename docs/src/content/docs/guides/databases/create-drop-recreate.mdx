@@ -23,21 +23,12 @@ its server, and `taito-go database kill` disconnects its sessions.
 - The connection user may create and drop databases. In PostgreSQL it needs
   the `CREATEDB` privilege, and ownership of the database to drop it. In MySQL
   it needs the `CREATE` and `DROP` privileges.
-- You know which user Taito connects as; see
-  [Database users and roles](/guides/databases/users-and-roles/):
-  - **PostgreSQL:** `user` when the database sets it, otherwise
-    `roles.manager.user`, the owner of the database, and without a manager
-    the user of the other database commands. A manager with `passwordEnv` or
-    `passwordSecret` comes before `user`. In `local`, a manager without
-    either gives way to the user of the other database commands: a local
-    database, such as the one that Docker Compose creates with
-    `POSTGRES_USER`, usually has only that user.
-  - **MySQL:** the user of the other database commands, or `masterUser` when
-    `roles.manager` has a password setting.
-- You can give the password. The password settings of the database
-  (`passwordEnv`, `passwordSecret`) belong to its `user`. When Taito connects
-  as a manager without `passwordEnv` or `passwordSecret`, outside `local`, the
-  client asks for the password, or reads it from `PGPASSWORD`.
+- You know which user Taito connects as. For PostgreSQL it is `user` when
+  the database sets it, otherwise `roles.manager.user`; for MySQL the user of
+  the other database commands. Managed users and `local` change that, and a
+  manager without a password setting makes the client ask for the password;
+  see
+  [Find out which user a database command connects as](/kb/database-command-user/).
 
 ## Start over with an empty local database
 
@@ -77,6 +68,30 @@ its server, and `taito-go database kill` disconnects its sessions.
    ```
 
 </Steps>
+
+## Recreate a remote database
+
+Select the environment with `--env`:
+
+```bash
+taito-go database recreate --env dev app
+```
+
+This deletes all data of the `dev` database. The confirmation question names
+the database and its address, so read it before you answer.
+
+## Confirm in scripts and CI/CD
+
+`create`, `drop`, `recreate` and `kill` ask for confirmation. Without a
+terminal, for example in CI/CD, they fail with
+`pass --yes to confirm when stdin is not a terminal`. Confirm explicitly:
+
+```bash
+taito-go database recreate --yes app
+```
+
+`--yes` drops the database without a question, so check the target and
+`--env` of the command first.
 
 ## What each command does
 
@@ -132,30 +147,6 @@ updating the users of `roles` with a password setting. See
 [Secrets and databases](/guides/environments/create/#secrets-and-databases)
 and [Drop the databases too](/guides/environments/destroy/#drop-the-databases-too).
 
-## Confirm in scripts and CI/CD
-
-`create`, `drop`, `recreate` and `kill` ask for confirmation. Without a
-terminal, for example in CI/CD, they fail with
-`pass --yes to confirm when stdin is not a terminal`. Confirm explicitly:
-
-```bash
-taito-go database recreate --yes app
-```
-
-`--yes` drops the database without a question, so check the target and
-`--env` of the command first.
-
-## Recreate a remote database
-
-Select the environment with `--env`:
-
-```bash
-taito-go database recreate --env dev app
-```
-
-This deletes all data of the `dev` database. The confirmation question names
-the database and its address, so read it before you answer.
-
 ## Choose the maintenance database
 
 PostgreSQL cannot drop the database that it is connected to, so these commands
@@ -188,10 +179,9 @@ owner of thread`.** Ending the sessions of other users needs the
   A session reconnected between the disconnect and the drop, for example a
   running application. Stop the application (`taito-go compose stop web`), then
   run the command again.
-- **`choose a maintenance database other than "…"`**
-  `maintenanceDatabase` is the database itself. Name another one.
-- **`maintenanceDatabase` is rejected for MySQL.** The setting is
-  PostgreSQL-only.
+- **`maintenanceDatabase` is rejected.** The setting is PostgreSQL-only, and
+  it cannot be the database itself; see
+  [The maintenance database](/kb/databases-entry-rejected/#the-maintenance-database).
 
 ## Next steps
 

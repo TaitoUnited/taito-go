@@ -1,0 +1,97 @@
+---
+title: Fix a taito-go terraform module command that fails or warns
+description: Find the cause of an error or a deprecation note from taito-go terraform module plan or apply, or from a Terraform step of a deployment workflow.
+---
+
+`taito-go terraform module plan` and `apply`, and the Terraform steps of a
+deployment workflow, run `terraform init` and then Terraform in the module
+directory. A message that starts with `taito-go:` comes from Taito, before
+Terraform runs. One that starts with `Error:` or `Warning:` comes from
+Terraform.
+
+## 'needs an environment; pass --env'
+
+Pass `--env`, or `--env local` for a module that you try out with a local
+state file. See
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+
+## 'configure Terraform module "app" in …/taito.yaml'
+
+The module is not in `deployments.terraform` for the selected environment.
+
+## 'uses a flag managed by Taito'
+
+```text
+deployments.terraform entry "app" uses a flag managed by Taito: -state
+```
+
+Taito manages `-chdir`, `-state`, `-state-out` and `-backend-config` itself,
+so `initOptions`, `planOptions`, `applyOptions` and `destroyOptions` cannot
+contain them. Remove the flag from the option lists and use the matching
+field instead.
+
+## 'is read relative to the module directory, which is deprecated'
+
+```text
+taito-go: deployments.terraform.app: backend config dev.backend.tfvars is read relative to the module directory, which is deprecated
+```
+
+Earlier versions resolved `state` and `backendConfigs` relative to the module
+directory. A path that does not exist relative to the project root but does
+relative to the module directory is still used, with this note. Write the
+path relative to the project root, as the note says.
+
+A state file that does not exist yet is created relative to the project
+root.
+
+## 'Warning: Deprecated flag: -state'
+
+The module has a `state` file and declares no local backend. Taito then
+passes `-state=FILE` to each command, which Terraform has deprecated. Declare
+the backend in the module:
+
+```hcl title="infra/app/backend.tf"
+terraform {
+  backend "local" {}
+}
+```
+
+With the block, Taito gives the file to `terraform init` as the `path` of the
+backend (`-backend-config=path=FILE`). Taito finds the block by reading the
+`.tf` files of the module directory.
+
+`terraform output` runs without `init`, so it always reads the file with
+`-state`, which is not deprecated there.
+
+## 'Error: Backend initialization required'
+
+The backend changed. Taito always runs `init -reconfigure`; migrate existing
+state by hand with `terraform init -migrate-state` in the module directory.
+
+## 'refers to REGION, which is neither under variables in taito.yaml …'
+
+```text
+… refers to REGION, which is neither under variables in taito.yaml nor a TAITO_* value
+```
+
+A file of `render` reads `${REGION}`. Define the variable under `variables`,
+or write `$${REGION}` for a literal `${REGION}`.
+
+## 'Error: No value for required variable'
+
+The module declares a variable that nothing sets. Add it to `variables` of
+the module, or list the project variable in `projectVariables`.
+
+## 'Error: Failed to read variables file'
+
+The path of `-var-file` in the option lists is relative to the module
+directory, not to the project root.
+
+## Next steps
+
+- [Terraform modules](/guides/deploy/terraform/): configure a module, its
+  backend and its variables.
+- [Fix a taito-go deploy workflow that fails](/kb/deploy-workflow-fails/):
+  the errors of the workflow around a Terraform step.
+- [`deployments.terraform`](/reference/config/deployments/#deploymentsterraformname)
+  and [`taito-go terraform`](/reference/cli/terraform/): the reference.

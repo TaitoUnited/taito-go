@@ -1,0 +1,91 @@
+---
+title: Fix a plugin step or hook that does not run
+description: Find out why a step or hook of a plugin is skipped, never joins a workflow, or cannot read a secret or reach its secret store.
+---
+
+A step or hook of a plugin runs only when its manifest places it in a command
+that Taito runs, in an environment where the plugin is enabled. Taito says
+why in the plan of the command and in `taito-go config validate`:
+
+```sh
+taito-go config validate
+taito-go deploy --env dev --plan app
+```
+
+The plan names each plugin step and hook with its place among the commands.
+
+## The anchor of a step matches no step
+
+```text
+warning: plugins/notify/taito-plugin.yaml: steps[0]: "helm.app" matches no step of the workflows that "deploy" runs, so the step never runs; anchor it to terraform, helm, compose or task, or KIND.NAME such as helm.app
+```
+
+The `after` or `before` of the step names no step of the workflows that its
+command runs. An anchor that matches no step of a workflow leaves the step
+out of that workflow, and the plan says so. `taito-go config validate` warns
+when the step runs in no workflow at all.
+
+Check the plan and the names of the steps, such as `helm.web`, and fix the
+anchor. An anchor is a full step name, such as `helm.web`, or a kind alone,
+such as `helm`.
+
+## The hook names a command that does not exist
+
+```text
+is not a Go command or a command of a plugin, so the hook never runs
+```
+
+`commands` of a hook names the commands as you type them after `taito-go`.
+Fix the name, such as `environment apply` instead of `env apply`.
+
+## The command ran with `--dry-run`
+
+```text
+skipping plugin NAME …: plugin hooks and steps do not run in a dry run
+```
+
+`--dry-run` runs no plugin steps or hooks, and the command prints this note
+for each one that it skips. Service hooks start in a dry run. Use `--plan` to
+see where the steps and hooks run.
+
+## The step or hook is limited to other environments
+
+- **`when.environments`** of the step or hook limits it to the environments
+  that it lists.
+- **`environments` of the `plugins` entry** in `taito.yaml` limits the whole
+  plugin. See
+  [Limit a plugin to some environments](/extend/plugin-settings/#limit-a-plugin-to-some-environments).
+- **Zones and projects have their own workflows.** In a zone the
+  `environment` and `deploy` workflows join nothing, and in a project the
+  `zone` workflows join nothing.
+
+## The step cannot read a secret
+
+```text
+the command did not fetch secret "NAME", so VARIABLE is not set
+```
+
+The step reads a secret outside a workflow that passes it. Declare the secret
+in `secretEnv` of the step.
+
+```text
+unknown secret "NAME": declare it in the project configuration
+```
+
+Add the secret to `secrets` in `taito.yaml`, or fix the name in `secretEnv`.
+
+## No plugin has the secret store
+
+```text
+no plugin of … has the secret store "NAME"
+```
+
+No enabled plugin of the environment declares the store. Enable the plugin,
+or fix `secrets.NAME.plugin.store`.
+
+## Next steps
+
+- [Writing a plugin](/extend/plugins/): anchors, hooks and `secretEnv`.
+- [Testing a plugin](/extend/testing-plugins/): run a step on its own and
+  check where it lands.
+- [Plugin manifest](/reference/config/plugin-manifest/): the reference.

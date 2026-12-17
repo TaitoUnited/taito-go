@@ -137,15 +137,10 @@ taito-go environment destroy --env pr-123 --databases --secrets --plan
   see [Dump, import and restore](/guides/databases/dump-import-restore/).
 </Aside>
 
-It keeps a database that another environment reaches too, and says so. The
-confirmation names the databases that it drops.
-
-Two environments reach the same database when its name and its server are the
-same: the instance of a Cloud SQL proxy or the pod of a Kubernetes proxy,
-whatever local port each environment gives the proxy. For a pattern such as
-`pr-*`, Taito checks the environment that the name of the database would
-belong to: `shop_42` is also the database of `pr-42` when the pattern names
-its database `shop_${env.suffix}`.
+It keeps a database that another environment reaches too, and says so; see
+[A database was kept](/kb/environment-destroy-leftovers/#a-database-was-kept)
+for what counts as the same database. The confirmation names the databases
+that it drops.
 
 `--database-users` also drops the users of `roles` that Taito created, those
 with a `passwordEnv` or `passwordSecret`. It keeps the users that another
@@ -202,48 +197,21 @@ deployments:
       destroyOptions: [-auto-approve]
 ```
 
-## Finish a teardown that stopped halfway
-
-`helm uninstall` fails for a release that does not exist, which stops the
-workflow. Check whether the release is already gone:
-
-```bash
-taito-go helm history --env dev app
-```
-
-To finish the teardown, add a workflow with only the remaining steps to the
-configuration:
-
-```yaml title="taito.yaml"
-deployments:
-  workflows:
-    destroy-infra:
-      - terraform: infra
-        action: destroy
-```
-
-Run it with `taito-go deploy`, which asks for the same confirmation:
-
-```bash
-taito-go deploy --env dev destroy-infra
-```
-
 ## Troubleshooting
 
 - **`use --plan to preview workflow "teardown" with a teardown step`**
   `--dry-run` cannot simulate teardown steps. Use `--plan`.
-  With a destroy workflow that has no teardown step, `--dry-run` runs, and
-  only names the databases and secrets that `--databases` and `--secrets`
-  would remove.
 - **`configure deployments.lifecycle.destroy in …/taito.yaml`** Add the
   `destroy` key and a teardown workflow.
+- **The teardown stopped halfway.** `helm uninstall` fails for a release that
+  does not exist, which stops the workflow. Run the remaining steps as a
+  workflow of their own.
 - **Secrets remain.** Destroy keeps the secrets unless you pass `--secrets`,
   and `--secrets` keeps those that another environment has in the same store.
-  Delete a shared secret by name with `taito-go secret remove`, or in Terraform if
-  it created it.
-- **An empty Kubernetes secret remains.** `--secrets` deletes the keys that
-  Taito stores and leaves the Kubernetes secret itself, which may hold keys of
-  others. Deleting the namespace removes it.
+
+See
+[Fix a taito-go environment destroy that stopped halfway or left something behind](/kb/environment-destroy-leftovers/)
+for the steps.
 
 ## Next steps
 

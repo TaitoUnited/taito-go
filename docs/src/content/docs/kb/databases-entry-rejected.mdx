@@ -1,0 +1,84 @@
+---
+title: Fix a 'databases entry "NAME" …' error
+description: You see these errors when the password, role, proxy, TLS or maintenance database settings of a database in taito.yaml do not fit together.
+---
+
+Taito prints an error that starts with `databases entry "app"` when the
+settings of the database `app` under `databases` do not fit together. The
+rest of the message names the setting. Look at the settings that an
+environment ends up with:
+
+```sh
+taito-go config explain --env dev
+```
+
+## A password setting
+
+```text
+databases entry "app" needs a configured passwordSecret and no passwordEnv
+```
+
+The secret that `passwordSecret` names is not under `secrets`, or the
+database sets both `passwordSecret` and `passwordEnv`. A database can set
+only one of them. When an environment switches from one to the other, remove
+the base one with `null`, such as `passwordEnv: null`.
+
+## The roles
+
+```text
+databases entry "app" sets both a password and a connect password for roles.manager
+```
+
+Keep `passwordEnv` or `passwordSecret` to let Taito manage the user, or
+`connectPasswordEnv` or `connectPasswordSecret` to connect as an existing
+one.
+
+```text
+databases entry "app" needs a password for roles.manager, which creates the database, to create roles.app
+```
+
+`app` or `viewer` has a password setting but the manager has none. Give
+`roles.manager` a `passwordEnv` or `passwordSecret`.
+
+## The proxy
+
+```text
+databases entry "app" needs exactly one proxy provider
+```
+
+A proxy sets none or several of `cloudSQL`, `kubernetes`, `ssh` and `local`.
+When an environment switches providers, remove the base one with `null`, for
+example `local: null`.
+
+- **`databases entry "app" needs a Cloud SQL project, region, and instance`**
+  Fill in all three.
+- **`database proxy "app" requires kubernetes.context and kubernetes.namespace`**
+  Add the `kubernetes` section, with the target that `proxy.kubernetes.target`
+  names.
+- **`databases entry "app" needs an SSH server as [USER@]HOST, …`**
+  `proxy.ssh.server` is empty, starts with `-`, or has a port, as in
+  `app1:2222`. Put the port in a `Host` of your `~/.ssh/config`.
+
+## TLS
+
+- **`databases entry "app" needs valid PostgreSQL TLS paths`**
+  A path is not relative to the project root, or only one of `certificate` and
+  `key` is set.
+- **`databases entry "app" has an invalid PostgreSQL TLS mode`**
+  Use one of `disable`, `allow`, `prefer`, `require`, `verify-ca` and
+  `verify-full`.
+
+## The maintenance database
+
+- **`choose a maintenance database other than "…"`**
+  `maintenanceDatabase` is the database itself. Name another one.
+- **`maintenanceDatabase` is rejected for MySQL.** The setting is
+  PostgreSQL-only.
+
+## Next steps
+
+- [Database users and roles](/guides/databases/users-and-roles/): the
+  password and role settings.
+- [TLS and database proxies](/guides/databases/tls-and-proxies/): every proxy
+  provider and TLS setting.
+- [`databases` settings](/reference/config/databases/): the reference.

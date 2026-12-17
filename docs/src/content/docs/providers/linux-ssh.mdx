@@ -65,9 +65,8 @@ For more than one server, use [Kubernetes](/providers/kubernetes/) or
   reads your `~/.ssh/config`, and has no key management of its own.
 - `ssh` connects without a question: your key is in `ssh-agent` or has no
   passphrase, and the host key of the server is in your `known_hosts`. Taito
-  copies the secrets, opens database tunnels and checks the server before
-  the Docker calls with `ssh -o BatchMode=yes`, so that a deployment without
-  a terminal fails instead of waiting.
+  runs `ssh` with `BatchMode=yes`, so that a deployment without a terminal
+  fails instead of waiting.
 - The server has Docker with the Compose plugin, and the SSH user can run
   `docker` without `sudo`.
 
@@ -103,21 +102,18 @@ deployments:
       - compose: up
 ```
 
-`host` takes `ssh://[USER@]HOST[:PORT]` only; Taito refuses `tcp://`,
-`unix://` and other Docker hosts. `HOST` may be an alias of your
-`~/.ssh/config`, also one with `_`. Set it under an environment other than
-`local`: `local` always uses the Docker engine of your computer.
+`host` takes `ssh://[USER@]HOST[:PORT]` only, and `HOST` may be an alias of
+your `~/.ssh/config`. Set it under an environment other than `local`, which
+always uses the Docker engine of your computer.
 
-For images in a private registry, either `docker login` on your computer,
-whose credentials Compose sends with each pull, or set `compose.registry`
-with a secret that holds the password. See
-[Pull from a private registry](/guides/deploy/compose-server/#pull-from-a-private-registry).
+The guide explains the rest of the settings:
 
-Compose reads the Compose files on your computer, but paths of bind mounts
-are paths on the server. Use absolute server paths, such as
-`/srv/acme/secrets`, and images from a registry in the production Compose
-file. See
-[Know where the paths are](/guides/deploy/compose-server/#know-where-the-paths-are).
+- **A private registry:** `docker login` on your computer, or
+  `compose.registry` with a secret that holds the password. See
+  [Pull from a private registry](/guides/deploy/compose-server/#pull-from-a-private-registry).
+- **Paths:** Compose reads the Compose files on your computer, but paths of
+  bind mounts are paths on the server, so use absolute server paths. See
+  [Know where the paths are](/guides/deploy/compose-server/#know-where-the-paths-are).
 
 ## Everyday commands
 
@@ -137,35 +133,23 @@ taito-go compose restart --env prod
 ```
 
 `stop`, `down`, `recreate` and `--clean` change the running containers on the
-server, so they ask for confirmation unless you pass `--yes`; without a
-terminal, `--yes` is required. `restart` without `--clean` does not ask. See
+server, so they ask for confirmation unless you pass `--yes`. See
 [Work with the containers on the server](/guides/deploy/compose-server/#work-with-the-containers-on-the-server).
 
-Each Docker call opens a new SSH connection; Taito's own copy of the secrets
-uses one for all of them. To reuse one connection for the Docker calls too,
-turn on `ControlMaster` for the server in `~/.ssh/config`; see
+Each Docker call opens a new SSH connection. To reuse one, see
 [Speed up the SSH connections](/guides/deploy/compose-server/#speed-up-the-ssh-connections).
 
 ## Store secrets
 
 The secrets stay in their store, such as Google Secret Manager. Before `up`,
 `taito-go deploy` reads each secret of `compose.secrets` and writes it to
-`compose.secrets.directory` on the server, as a file named after the secret,
-with mode 0600 in a directory with mode 0700, owned by the SSH user. With
-`compose.secrets.group`, the group may read them too (0640 and 0750), for a
-container that runs as another user.
+`compose.secrets.directory` on the server, as a file named after the secret
+that only the SSH user can read, or also the group of
+`compose.secrets.group`. The values never appear in arguments, plans or
+logs.
 
-The values go to one `ssh` on its stdin and never appear in arguments, plans
-or logs. Mount the directory into the containers:
-
-```yaml title="compose.prod.yaml"
-services:
-  app:
-    volumes:
-      - /srv/acme/secrets:/run/secrets:ro
-```
-
-See [Mount the secrets](/guides/deploy/compose-server/#mount-the-secrets).
+Mount the directory into the containers that need it; see
+[Mount the secrets](/guides/deploy/compose-server/#mount-the-secrets).
 
 ## Reach the database
 
@@ -237,9 +221,8 @@ themselves and close it when they finish.
 
 </Steps>
 
-Taito does not take the server of the tunnel from `compose.host`: the
-database may run on another server, and the tunnel is a setting of the
-database, which every database command reads. Name the server in both.
+Name the server in both settings. Taito does not take the server of the
+tunnel from `compose.host`, because the database may run on another server.
 
 `proxy.ssh.server` takes `[USER@]HOST`, without a port. When `compose.host`
 has a port, such as `ssh://deploy@app1.example.com:2222`, give the server a
@@ -250,26 +233,23 @@ for everything the tunnel does.
 ## Limits and troubleshooting
 
 - There is no Go command for a shell on the server. Use `ssh` directly.
-- **`Host key verification failed.`** `ssh` does not know the server. Connect
-  once with `ssh` and check the fingerprint.
+- **`ssh cannot reach the Docker server … without asking for anything`,
+  `Permission denied (publickey)` or `Host key verification failed.`** Taito
+  runs `ssh` without questions, so a deployment or a database command fails
+  where `ssh` in your terminal would ask. Load your key with `ssh-add`,
+  connect once with `ssh` to accept the host key, and check that the SSH user
+  may run `docker`. See
+  [the knowledge base article](/kb/ssh-cannot-reach-docker-server/).
 - **`permission denied while trying to connect to the Docker daemon socket`**
   Add the SSH user to the `docker` group on the server.
 - **`pull access denied` or `no basic auth credentials`** Compose found no
   credentials for the registry on your computer. Run `docker login` there, or
   set `compose.registry`.
-- **`ssh cannot reach the Docker server … without asking for anything`** The
-  check before the Docker calls failed. Load your key with `ssh-add`, connect
-  once with `ssh` to accept the host key, and check that the SSH user may run
-  `docker`.
 - **`connect failed: Connection refused` from ssh, or `server closed the
 connection unexpectedly` from the client.** The server cannot reach `host`
   and `port` of the database: the Compose file does not publish the port on
   `127.0.0.1`, or the database container is not running. Check with
   `taito-go compose status --env prod`.
-- **`Permission denied (publickey)` or `Host key verification failed` from a
-  deployment or a database command.** Taito runs `ssh` without questions, so
-  it fails where `ssh` in your terminal would ask. Load your key with
-  `ssh-add`, and connect once with `ssh` to accept the host key.
 
 ## Next steps
 

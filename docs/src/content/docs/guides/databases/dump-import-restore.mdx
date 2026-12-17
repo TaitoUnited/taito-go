@@ -125,10 +125,16 @@ A file that manages transactions itself fails with `--single-transaction`. So
 does a file that runs statements that cannot run in a transaction, such as
 `CREATE DATABASE` or `VACUUM`.
 
+For MySQL the option fails with `--single-transaction is for PostgreSQL`:
+MySQL commits DDL statements such as `CREATE TABLE` at once, so it cannot
+roll an import back. Import into an empty or recreated database instead.
+
 ## Restore a PostgreSQL archive
 
 `taito-go database restore TARGET FILE` loads an archive made with
-`pg_dump --format=custom`, `directory` or `tar`. MySQL has no archive format.
+`pg_dump --format=custom`, `directory` or `tar`. MySQL has no archive format:
+the command fails with `db restore requires PostgreSQL`, so use `dump` and
+`import`.
 
 `taito-go database dump` always writes plain SQL, which you load with `import`
 instead. To make a custom-format archive, run `pg_dump` yourself while the
@@ -149,16 +155,11 @@ taito-go database restore app tmp/dev.dump
 
 ## Troubleshooting
 
-- **`db restore requires PostgreSQL`**
-  MySQL has no archive format. Use `dump` and `import`.
 - **`pg_dump: error: aborting because of server version mismatch`**
   Install a client at least as new as the server.
 - **`ERROR: relation "…" already exists` during import.** The target database
   is not empty, and the import stopped at that statement. Recreate the
   database first with `taito-go database recreate`, then import again.
-- **`--single-transaction is for PostgreSQL`**
-  MySQL commits DDL statements such as `CREATE TABLE` at once, so it cannot
-  roll an import back. Import into an empty or recreated database instead.
 - **`ERROR: role "…" does not exist`**
   The dump refers to users that the target server does not have, for example
   in `OWNER TO` or `GRANT` statements. Create the users, or edit the

@@ -1,0 +1,47 @@
+---
+title: Move your own settings from the Bash version
+description: Draft ~/.taito/defaults.yaml from the ~/.taito/taito-config.sh of Taito CLI (Bash) with taito-go config migrate --user-defaults, and move a taito-user-config.sh to taito.user.yaml.
+---
+
+Taito CLI (Bash) kept your defaults in `~/.taito/taito-config.sh`, and your
+own settings of one project in its `taito-user-config.sh`. The Go version
+reads `~/.taito/defaults.yaml` and `taito.user.yaml` instead. Only
+`taito-go config migrate` reads the files of the Bash version.
+
+## Draft ~/.taito/defaults.yaml
+
+`taito-go config migrate --user-defaults` runs `~/.taito/taito-config.sh` and
+prints a draft of `~/.taito/defaults.yaml`; `--write` writes it:
+
+```sh
+taito-go config migrate --user-defaults
+taito-go config migrate --user-defaults --write
+```
+
+The file of the Bash version also holds settings of its launcher
+(`taito_image`, `taito_global_plugins`), of project templates
+(`template_default_*`) and of single projects. None of them belong in the user
+defaults, so the draft lists each such setting, without its value, with what
+to do with it.
+
+## Migrate a project that used your user file
+
+`taito-go config migrate` of a project reads `~/.taito/taito-config.sh`
+before the project's `taito-config.sh`, as the Bash version does, and leaves
+out settings that only the user file sets. Use `--no-user-config` to ignore
+the user file.
+
+## Move a taito-user-config.sh
+
+No command reads the `taito-user-config.sh` of a project. Move its settings
+to `taito.user.yaml`, next to `taito.yaml`; see
+[Override local for yourself](/guides/configure/user-and-organization-defaults/#override-local-for-yourself).
+
+## Next steps
+
+- [User and organization defaults](/guides/configure/user-and-organization-defaults/):
+  what each file may set, and the order in which they merge.
+- [Migrate from the Bash version](/legacy/migrate/): move a project to
+  `taito.yaml`.
+- [`taito-go config migrate`](/reference/cli/config/#taito-go-config-migrate):
+  the reference.

@@ -288,6 +288,134 @@ taito-go task run release VERSION=1.4.0 CHANNEL=beta
 taito-go: task "release": CHANNEL is "nightly"; the values are stable, beta
 ```
 
+## The selected environment
+
+A task gets the name of the selected environment in the `TAITO_ENV`
+environment variable, also when it runs as a workflow step. Without `--env`
+the variable is `local`. When `taito.yaml` sets [`name`](/reference/config/name/),
+the task also gets it in `TAITO_PROJECT`. A task that runs in a Docker `image`
+gets both variables in the container.
+
+A task also gets the [variables](/concepts/variables/) of `taito.yaml` and
+the other
+[values that Taito provides](/concepts/variables/#values-that-taito-provides),
+such as `TAITO_DATABASE_APP_HOST`, as environment variables, on the host and
+in a container. They win over variables of the same name in your shell.
+
+A task command is not a shell command line, so start a shell to use the
+variable in arguments:
+
+```yaml title="taito.yaml"
+tasks:
+  migrate:
+    description: Deploy the database migrations of the selected environment
+    command: [sh, -c, 'taito-go database migrate deploy --env "$TAITO_ENV" app']
+```
+
+```sh
+taito-go task run --env dev migrate
+```
+
+## Override a task per environment
+
+You override a task in an environment block like any other setting:
+
+```yaml title="taito.yaml"
+environments:
+  dev:
+    tasks:
+      greet:
+        command: [printf, 'Hello from dev, %s\n']
+```
+
+```sh
+taito-go task run --env dev greet World
+```
+
+## Give a task a secret
+
+Bind an environment variable to a configured secret with `secretRefs`. Taito
+reads the value from the store of the secret when the task runs and passes it
+by name, also to tasks that run in a Docker `image`:
+
+```yaml title="taito.yaml" {11-12}
+secrets:
+  registry-token:
+    google:
+      project: example-project
+      name: example-registry-token
+
+tasks:
+  check-registry-token:
+    description: Check the registry token
+    command: [/bin/sh, -c, 'test -n "$REGISTRY_TOKEN"']
+    secretRefs:
+      REGISTRY_TOKEN: registry-token
+```
+
+`taito-go task run --env dev --plan check-registry-token` shows the bindings
+without reading any values:
+
+```text
+# Configuration  /home/me/example/taito.yaml
+# Environment    dev
+# Task           check-registry-token
+# Secret ref     REGISTRY_TOKEN → registry-token
+cd /home/me/example && /bin/sh -c 'test -n "$REGISTRY_TOKEN"'
+```
+
+A secret in Google Secret Manager or a Kubernetes secret is remote, so a task
+that needs one fails without `--env`, also with `--plan`; see
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/). A task
+whose secrets are in files of the project runs without `--env`.
+
+Use `secretEnv` instead when the caller already has the value, such as a
+CI/CD pipeline. It requires that the caller sets the variable, and the task
+fails before it starts when the variable is missing:
+
+```text
+taito-go: task "check-token" requires environment variable API_TOKEN
+```
+
+Taito removes the values of `secretRefs` and `secretEnv` from what the task
+writes to stderr, where they show as `[secret]`.
+
+## Give a task a secret as a file
+
+Some tools read a secret from a file: a service account key, a `.npmrc`, a
+Compose `secrets` entry. `secretFiles` maps file names to secrets. Before the
+task starts, Taito reads the secrets and writes each to its file in a new
+temporary directory, and removes the directory when the task ends, also
+when it fails or you interrupt it:
+
+```yaml title="taito.yaml" {5-6}
+tasks:
+  upload:
+    description: Upload the report to the bucket
+    command:
+      [
+        /bin/sh,
+        -c,
+        'gcloud auth activate-service-account --key-file "$TAITO_SECRET_FILES/key.json" && ./upload.sh',
+      ]
+    secretFiles:
+      key.json: uploader-key
+```
+
+- The task finds the directory in `TAITO_SECRET_FILES`. Only you can read
+  the directory (mode 0700) and its files (mode 0600).
+- The values never appear in arguments, plans or logs. `--plan` shows
+  `# Secret file  $TAITO_SECRET_FILES/key.json ← uploader-key` and writes
+  nothing.
+- In a container of `image`, the directory is mounted read-only at
+  `/run/secrets/taito`, and `TAITO_SECRET_FILES` names that path.
+- If Taito is killed with `kill -9`, the directory stays in the temporary
+  directory of your user. Remove `taito-secrets-*` there.
+
+To write secrets to files outside a task, for a tool that Taito does not
+start, see
+[Give a job secrets as files](/guides/ci-cd/secrets-and-registries/#give-a-job-secrets-as-files).
+
 ## Check before the task starts
 
 `preconditions` are commands that must succeed before the dependencies and
@@ -364,7 +492,20 @@ tasks:
         timeout: 5m
 ```
 
-## Other names and internal tasks
+Every field of a task and of a step, with its validation rules, is in the
+[`tasks` reference](/reference/config/tasks/).
+
+## Name a task
+
+- **Allowed characters.** Names are letters, digits, `.`, `_` and `-`,
+  starting with a letter or digit. Use lowercase words joined with `-`, such
+  as `seed-data` or `generate-client`.
+- **Name the result, not the tool.** Use `lint`, not `run-eslint`. Then the
+  same task name works across projects with different tools.
+- **Plugin tasks are named `PLUGIN.TASK`.** A project task cannot have the
+  name of a plugin task.
+
+A task can have other names, and can be hidden:
 
 ```yaml title="taito.yaml"
 tasks:
@@ -379,169 +520,6 @@ tasks:
 - **`aliases`** are other names of the task: `taito-go ut` runs `unit`.
 - **`internal: true`** hides the task from `taito-go task list` and refuses
   to run it by name. Other tasks run it, with `task` and `deps`.
-
-## Task fields
-
-| Field              | Meaning                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------- |
-| `command`          | What the task runs: a string, or a list of an executable and its arguments.                             |
-| `commands`         | The steps of a task with several, in place of `command`.                                                |
-| `deps`             | Tasks that run before the task, each once.                                                              |
-| `description`      | Shown by `taito-go task list`.                                                                          |
-| `workingDirectory` | A project-relative directory to run in. Defaults to the project root.                                   |
-| `env`              | Environment variables of the task.                                                                      |
-| `requires`         | Environment variables that must be set, with the values that they may have.                             |
-| `preconditions`    | Commands that must succeed before the task starts.                                                      |
-| `confirm`          | A question that is asked before the task runs.                                                          |
-| `finally`          | Steps that run after the task, also when it failed.                                                     |
-| `aliases`          | Other names of the task.                                                                                |
-| `internal`         | Hides the task, which other tasks run.                                                                  |
-| `image`            | Run with `docker run` in this image instead of on the host, with the project mounted at `/project`.     |
-| `compose`          | Run in a service of a Compose file, with `docker compose run` or `exec`, instead of on the host.        |
-| `secretEnv`        | Secret environment variables that must be set when the task runs; their values are passed on to it.     |
-| `secretRefs`       | Environment variables bound to secrets of the `secrets` section, which Taito reads when the task runs.  |
-| `secretFiles`      | Files that Taito writes from secrets for the time the task runs, in the directory `TAITO_SECRET_FILES`. |
-
-The full field reference, with validation rules, is
-[tasks](/reference/config/tasks/).
-
-## Name a task
-
-- **Allowed characters.** Names are letters, digits, `.`, `_` and `-`,
-  starting with a letter or digit. Use lowercase words joined with `-`, such
-  as `seed-data` or `generate-client`.
-- **Name the result, not the tool.** Use `lint`, not `run-eslint`. Then the
-  same task name works across projects with different tools.
-- **Plugin tasks are named `PLUGIN.TASK`.** A project task cannot have the
-  name of a plugin task.
-
-## Override a task per environment
-
-You override a task in an environment block like any other setting:
-
-```yaml title="taito.yaml"
-environments:
-  dev:
-    tasks:
-      greet:
-        command: [printf, 'Hello from dev, %s\n']
-```
-
-```sh
-taito-go task run --env dev greet World
-```
-
-## The selected environment
-
-A task gets the name of the selected environment in the `TAITO_ENV`
-environment variable, also when it runs as a workflow step. Without `--env`
-the variable is `local`. When `taito.yaml` sets [`name`](/reference/config/name/),
-the task also gets it in `TAITO_PROJECT`. A task that runs in a Docker `image`
-gets both variables in the container.
-
-A task also gets the [variables](/concepts/variables/) of `taito.yaml` and
-the other
-[values that Taito provides](/concepts/variables/#values-that-taito-provides),
-such as `TAITO_DATABASE_APP_HOST`, as environment variables, on the host and
-in a container. They win over variables of the same name in your shell.
-
-A task command is not a shell command line, so start a shell to use the
-variable in arguments:
-
-```yaml title="taito.yaml"
-tasks:
-  migrate:
-    description: Deploy the database migrations of the selected environment
-    command: [sh, -c, 'taito-go database migrate deploy --env "$TAITO_ENV" app']
-```
-
-```sh
-taito-go task run --env dev migrate
-```
-
-## Give a task a secret
-
-Bind an environment variable to a configured secret with `secretRefs`. Taito
-reads the value from the store of the secret when the task runs and passes it
-by name, also to tasks that run in a Docker `image`:
-
-```yaml title="taito.yaml" {11-12}
-secrets:
-  registry-token:
-    google:
-      project: example-project
-      name: example-registry-token
-
-tasks:
-  check-registry-token:
-    description: Check the registry token
-    command: [/bin/sh, -c, 'test -n "$REGISTRY_TOKEN"']
-    secretRefs:
-      REGISTRY_TOKEN: registry-token
-```
-
-`taito-go task run --env dev --plan check-registry-token` shows the bindings
-without reading any values:
-
-```text
-# Configuration  /home/me/example/taito.yaml
-# Environment    dev
-# Task           check-registry-token
-# Secret ref     REGISTRY_TOKEN → registry-token
-cd /home/me/example && /bin/sh -c 'test -n "$REGISTRY_TOKEN"'
-```
-
-A secret in Google Secret Manager or a Kubernetes secret is remote, so a task
-that needs one fails without `--env`, also with `--plan`, and asks for one:
-`resolve REGISTRY_TOKEN for task "check-registry-token": secret "registry-token" is stored in Google Secret Manager; pass --env to read it`.
-A task whose secrets are in files of the project runs without `--env`.
-
-Use `secretEnv` instead when the caller already has the value, such as a
-CI/CD pipeline. It requires that the caller sets the variable, and the task
-fails before it starts when the variable is missing:
-
-```text
-taito-go: task "check-token" requires environment variable API_TOKEN
-```
-
-Taito removes the values of `secretRefs` and `secretEnv` from what the task
-writes to stderr, where they show as `[secret]`.
-
-## Give a task a secret as a file
-
-Some tools read a secret from a file: a service account key, a `.npmrc`, a
-Compose `secrets` entry. `secretFiles` maps file names to secrets. Before the
-task starts, Taito reads the secrets and writes each to its file in a new
-temporary directory, and removes the directory when the task ends, also
-when it fails or you interrupt it:
-
-```yaml title="taito.yaml" {5-6}
-tasks:
-  upload:
-    description: Upload the report to the bucket
-    command:
-      [
-        /bin/sh,
-        -c,
-        'gcloud auth activate-service-account --key-file "$TAITO_SECRET_FILES/key.json" && ./upload.sh',
-      ]
-    secretFiles:
-      key.json: uploader-key
-```
-
-- The task finds the directory in `TAITO_SECRET_FILES`. Only you can read
-  the directory (mode 0700) and its files (mode 0600).
-- The values never appear in arguments, plans or logs. `--plan` shows
-  `# Secret file  $TAITO_SECRET_FILES/key.json ← uploader-key` and writes
-  nothing.
-- In a container of `image`, the directory is mounted read-only at
-  `/run/secrets/taito`, and `TAITO_SECRET_FILES` names that path.
-- If Taito is killed with `kill -9`, the directory stays in the temporary
-  directory of your user. Remove `taito-secrets-*` there.
-
-To write secrets to files outside a task, for a tool that Taito does not
-start, see
-[Give a job secrets as files](/guides/ci-cd/secrets-and-registries/#give-a-job-secrets-as-files).
 
 ## Run a task in a Compose service
 
@@ -571,23 +549,21 @@ taito-go task run db-migrate
 taito-go task run --env dev test-server --grep checkout
 ```
 
-| `compose` field | Meaning                                                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `service`       | The service to run in. Required.                                                                                                                    |
-| `files`         | The Compose files, relative to the project root. Defaults to the files of the `compose` section of the environment.                                 |
-| `projectName`   | The Compose project name. Defaults to that of the `compose` section; give a task with its own `files` its own name.                                 |
-| `exec`          | `true` runs the command in the running container of the service, with `docker compose exec`. It needs a `command`, and the service must be running. |
-
-- Without `exec`, the task runs in a new container, with
+- **A new container by default.** The task runs with
   `docker compose run --rm`: Compose starts the services that the service
   depends on, and removes the container afterwards. Without a `command`, the
   container runs the command of the service.
-- The arguments after the task name are appended to the command.
-- The container gets `TAITO_ENV`, `TAITO_PROJECT` and the variables of
-  `secretRefs` by name. The Compose file can read them too, as in
-  `BASE_URL: https://acme-${TAITO_ENV}.example.com`.
-- With `secretFiles`, the Compose file reads the directory from
-  `TAITO_SECRET_FILES`, for example in a `secrets` entry:
+- **`exec: true`** runs the command in the running container of the service,
+  with `docker compose exec`. It needs a `command`, and the service must be
+  running.
+- **`files` and `projectName`** default to those of the `compose` section of
+  the environment. Give a task with its own `files` its own `projectName`.
+  See [`tasks.NAME.compose`](/reference/config/tasks/#tasksnamecompose).
+- **Variables.** The container gets `TAITO_ENV`, `TAITO_PROJECT` and the
+  variables of `secretRefs` by name. The Compose file can read them too, as
+  in `BASE_URL: https://acme-${TAITO_ENV}.example.com`.
+- **Secret files.** With `secretFiles`, the Compose file reads the directory
+  from `TAITO_SECRET_FILES`, for example in a `secrets` entry:
 
   ```yaml title="docker-compose-test.yaml"
   services:
@@ -599,10 +575,6 @@ taito-go task run --env dev test-server --grep checkout
     api-key:
       file: ${TAITO_SECRET_FILES}/api-key
   ```
-
-- The exit status of the command is that of `taito-go task run`, so a failing
-  test suite fails the CI job.
-- `--plan` shows the `docker compose` command line without running it.
 
 A task named `test-TARGET` also runs as `taito-go test:TARGET` and
 `taito-go test:TARGET:ENV`.
@@ -659,12 +631,12 @@ plugin), run `taito-go config explain`.
 
 Taito CLI (Bash) ran `package.json` or `Makefile` scripts as custom commands
 through its `npm` and `make` plugins, and scripts named `taito-COMMAND`
-overrode built-in commands. In the Go version:
+overrode built-in commands. In the Go version, tasks replace them:
 
-- **Tasks replace custom scripts.** `taito-go config migrate` writes a task
-  for each `package.json` script that the Bash version ran as a command, and
-  the task runs what the script ran, or the script: `command: npm run db-seed --`.
-  Move a `Makefile` target to a task by hand.
+- **`taito-go config migrate` writes a task** for each `package.json` script
+  that the Bash version ran as a command; see
+  [Tasks from package.json](/legacy/migrate/#tasks-from-packagejson). Move a
+  `Makefile` target to a task by hand.
 - **A task does not override a built-in command.** `taito-go start` runs
   `compose start` also when the project has a task `start`; run that task
   with `taito-go task run start`. Other tasks run by their name, as in
@@ -672,34 +644,25 @@ overrode built-in commands. In the Go version:
 - **Tasks have no per-environment script names** such as `db-connect:dev`.
   Use an environment override instead.
 
-See [Migrate from the Bash version](/legacy/migrate/#tasks-from-packagejson)
-for the rest of the migration.
-
 ## Troubleshooting
 
 - **`--plan is passed on to the command, not used by taito-go; put it before NAME`**
   Run the corrected command that the error shows, with `--env` or `--plan`
-  before the task name. To pass the option on to the task, put `--` before
-  NAME.
-- **`… is passed on to the command; put it before NAME to use it as a taito-go option`**
-  A warning: the task got `--output`, or `--env` with a value that is not an
-  environment. Move it before the task name to use it as a Taito option.
+  before the task name. See
+  [Fix '--plan is passed on to the command'](/kb/option-passed-on/), also for
+  the warning about `--output` and other values of `--env`.
 - **`task "NAME" requires NAME: pass NAME=VALUE before the other arguments`**
   The task lists the value under `requires`. Give it as the message says, or
   set it in the environment.
-- **`the arguments would go to a step with parallel, which takes none`** The
-  last step of the task is `parallel`. Run the task without arguments, or
-  give it a last step that takes them.
-- **`task "NAME" has steps, dependencies or checks, and a workflow step runs a task of one command`**
-  A [workflow](/guides/deploy/workflows/) step runs a task of one command.
-  Give the workflow a task whose command is `taito-go task run NAME`.
 - **`task "NAME" requires environment variable VARIABLE`** Set the variable
   of the `secretEnv` entry, or use `secretRefs` to read it from a secret
   store.
-- **`task "PLUGIN.TASK" is from plugin PLUGIN, which is not enabled`** Run it
-  with `--env` set to an environment of the plugin entry.
-- **`task "NAME" references unknown secret "SECRET" for VARIABLE`** Add the
-  secret under `secrets`, or fix the name in `secretRefs`.
+- **`task "NAME" has steps, dependencies or checks, and a workflow step runs a task of one command`**
+  A [workflow](/guides/deploy/workflows/) step runs a task of one command.
+  Give the workflow a task whose command is `taito-go task run NAME`.
+
+For the other messages of `taito-go task run`, see
+[Fix a task that fails before it starts](/kb/task-fails-before-it-starts/).
 
 ## Next steps
 

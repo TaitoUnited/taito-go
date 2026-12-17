@@ -161,20 +161,12 @@ see [What plans show](/concepts/variables/#what-plans-show).
 
 Keep the secrets of your local environment in files of the project, with a
 `file` store under `secrets`. A file is local, so `taito-go secret` and the
-databases and tasks that use the secret work without `--env`:
-
-```yaml title="taito.yaml"
-secrets:
-  gemini-api-key:
-    file:
-      path: secrets/local/shop-local-gemini-api-key.secret
-```
+databases and tasks that use the secret work without `--env`; see
+[Secrets of your local environment](/concepts/secrets/#secrets-of-your-local-environment).
 
 Give the secret to a service with `compose.services`, as the next section
 shows, or let the Compose file read the same file itself, as a Compose
-secret. Keep the files out of Git with the line `/secrets/` in `.gitignore`;
-`taito-go config validate` warns when Git does not ignore one. See
-[Secret stores](/guides/secrets/secret-stores/).
+secret.
 
 ## Configure services from taito.yaml
 
@@ -184,12 +176,10 @@ them once: `secretFiles` and `secretRefs` give a service its secrets, and
 `database` names the database that a service runs, whose port Taito then
 publishes. It is optional, and you can move one service at a time.
 
-Taito writes these to a Compose file of its own, passes it to Docker Compose
-after yours, and removes it when the command ends. `--plan` lists what each
-service gets, and `taito-go compose config` prints the merged configuration.
-
 It applies in `local`. The Compose files of a server, in an environment with
-`host`, set their secrets and ports themselves. See
+`host`, set their secrets and ports themselves.
+
+See
 [Configure Compose services from taito.yaml](/guides/local-development/compose-services/)
 for the settings and an example.
 

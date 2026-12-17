@@ -1,0 +1,64 @@
+---
+title: Fix a Taito Go action step that fails in GitHub Actions
+description: Find the cause when the TaitoUnited/taito-go action fails to install taito-go or to run the command of its args input.
+---
+
+The Taito Go action downloads the `taito-go` release for the runner, checks
+it, puts it on `PATH`, and runs the command of `args` when you give one. This
+article covers the failures of that step. For a `taito-go` command that fails
+in a later step, see
+[GitHub Actions](/guides/ci-cd/github-actions/#troubleshooting).
+
+## 'checksum mismatch for taito-go\_…'
+
+The action downloads the release archive of the runner's operating system
+and architecture, and checks it against the SHA-256 checksum file of the
+release. When they differ, it stops the job without installing anything.
+
+Run the job again. If it fails again, report it.
+
+## '… has no published release that is not a pre-release'
+
+Without `version`, at a major tag, a commit SHA or a branch, the action
+installs the latest release: the newest one that is not a pre-release. A
+pre-release, such as `1.0.0-preview.1`, is installed only when `version`
+names it. Set `version` to the pre-release that you want:
+
+```yaml
+- uses: TaitoUnited/taito-go@v1.0.0-preview.5
+  with:
+    version: 1.0.0-preview.2
+```
+
+## 'Taito Go has no Windows release'
+
+Run the job on `ubuntu-latest` or another Linux or macOS runner, on x64 or
+arm64.
+
+## 'args: … is not supported; use a run step'
+
+`args` has shell syntax, such as `$(…)` or `>`. The action splits `args` into
+words without a shell, so nothing in it runs as code:
+
+- **Spaces separate words, and quotes group them.** For example,
+  `args: database import --env dev --yes app 'dumps/my file.sql'` runs `taito-go`
+  with seven arguments, the last one `dumps/my file.sql`.
+- **`$NAME` and `${NAME}` take the value of an environment variable**, such as
+  one from the step's `env` or `GITHUB_SHA`, except inside single quotes. The
+  value stays one word, even with spaces in it. A variable that is not set
+  fails the step.
+- **Nothing else expands.** `$(…)`, backticks and unquoted `;`, `&`, `|`,
+  `<`, `>`, `(` and `)` fail the step, and `*` and `~` are passed on as they
+  are.
+
+Move the command to a `run` step, which is the place for anything that needs
+a shell.
+
+## Next steps
+
+- [GitHub Actions](/guides/ci-cd/github-actions/): install the action, choose
+  the version and sign in to the cloud.
+- [Fix a missing tool or a wrong tool version](/kb/missing-tool/): when
+  `taito-go doctor --strict` fails the job.
+- [The action definition (action.yml)](https://github.com/TaitoUnited/taito-go/blob/main/action.yml):
+  the inputs of the action.

@@ -24,67 +24,30 @@ wrong.
 
 ## What Taito does about it
 
-### One command set for every project
+Taito defines the commands once, and each project describes in a `taito.yaml`
+what they act on. [What is Taito Go](/start/what-is-taito/) shows the smallest
+file and the commands that it gives you. The argument for it has five parts:
 
-Commands are grouped by what they act on, such as `compose`, `database`,
-`secret` and `deploy`, and they are the same in every project:
-
-```sh
-taito-go compose start --detach     # start the local containers
-taito-go database connect app       # open psql on the app database
-taito-go deploy --env dev app       # run the app deployment workflow in dev
-```
-
-A multi-step task is one command. For example, the `database` commands start
-the proxy of a remote database when it is not running. See
-[Core commands](/start/core-commands/) for the whole set.
-
-### One file that describes the project
-
-Each project has a `taito.yaml` that names what the commands act on: its
-containers, databases, workloads, secrets, images and deployment steps.
-
-```yaml title="taito.yaml"
-version: 1
-
-compose:
-  files: [compose.yaml]
-
-databases:
-  app:
-    dialect: postgres
-    host: 127.0.0.1
-    port: 5432
-    name: example
-    user: example_app
-    passwordEnv: APP_DB_PASSWORD
-```
-
-Environments share these settings, and each one overrides only what differs,
-such as the host or the namespace. Taito validates the file and reports errors
-with their line and column.
-
-### The tools you already use
-
-Taito does not implement databases, clusters or clouds. It runs
-`docker compose`, `psql`, `kubectl`, `helm`, `terraform` or `gcloud` with the
-right arguments, and leaves their output as they print it.
-
-### A plan before anything runs
-
-Add `--plan` to a command that supports it, and Taito prints the tool commands
-that it would run, and runs nothing:
-
-```sh
-taito-go compose start --plan
-```
-
-### No lock-in
-
-Everything that Taito runs is an ordinary command that you could run yourself.
-You can stop using Taito at any time and keep the configuration files of the
-underlying tools: the Compose files, Helm charts and Terraform modules stay as
-they are.
+- **One command set for every project.** The command that opens a database
+  shell is the same in each of them, and a multi-step task is one command.
+  For example, the `database` commands start the proxy of a remote database
+  when it is not running. See [Core commands](/start/core-commands/) for the
+  whole set.
+- **One file that describes the project.** `taito.yaml` names its containers,
+  databases, workloads, secrets, images and deployment steps. Environments
+  share these settings, and each one overrides only what differs, such as the
+  host or the namespace. Taito validates the file and reports errors with
+  their line and column.
+- **The tools you already use.** Taito does not implement databases, clusters
+  or clouds. It runs `docker compose`, `psql`, `kubectl`, `helm`, `terraform`
+  or `gcloud` with the right arguments, and leaves their output as they print
+  it.
+- **A plan before anything runs.** Add `--plan` to a command that supports
+  it, as in `taito-go compose start --plan`, and Taito prints the tool
+  commands that it would run, and runs nothing.
+- **No lock-in.** Everything that Taito runs is an ordinary command that you
+  could run yourself. You can stop using Taito at any time: the Compose files,
+  Helm charts and Terraform modules stay as they are.
 
 ## Who Taito is for
 
@@ -118,6 +81,8 @@ Tilt, Skaffold and the tools that it runs.
 
 ## Next steps
 
+- [What is Taito Go](/start/what-is-taito/): the definition and the smallest
+  example.
 - [Quick start](/start/quick-start/): run a project locally with Docker
   Compose.
 - [Core commands](/start/core-commands/): see the command groups at a glance.

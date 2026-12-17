@@ -111,29 +111,19 @@ often helps.
 
 ## Interrupted commands and cleanup
 
-Taito handles signals like a shell does. Press Ctrl-C to stop a command.
-
-- **Ctrl-C reaches the running tool directly.** An interactive tool, such as
-  `psql` or a shell, handles it and keeps running, as it does outside Taito.
-  Leave it the usual way, such as `\q` or `exit`. Other tools stop, and may
-  take the time they need to stop cleanly: Terraform, for example, finishes
-  writing its state.
-- **When the tool ends because of the signal,** Taito starts no further
-  steps, runs its own cleanup, and exits with status `128 + signal`, such as
-  130 for Ctrl-C.
-- **A signal sent to Taito itself,** such as `SIGTERM` when a CI/CD job is
-  cancelled, is passed on to the running tool. A second one sends the tool
-  `SIGTERM`, and `SIGKILL` after ten seconds. A third one kills it at once.
-
-Taito's own cleanup stops the database proxies and background services that
-it started for the command, and removes temporary files, such as generated
-secret files. It runs also when the command fails.
+Press Ctrl-C to stop a command. Taito starts no further steps, stops the
+database proxies and background services that it started, removes its
+temporary files, and exits with status 130.
 
 <Aside type="caution">
   A tool that is killed can leave its own state behind, such as a Terraform
   state lock or a Helm release in a pending state. The tool's next error message
   tells how to recover. Taito does not undo partial changes.
 </Aside>
+
+See
+[What happens when you press Ctrl-C or cancel a command](/kb/interrupt-a-command/)
+for interactive tools and cancelled CI/CD jobs.
 
 ## Report a bug
 

@@ -13,8 +13,7 @@ commands, `RELEASE` is the key of the entry in `deployments.helm`, not the
 Helm release name.
 
 The `taito-go helm` commands act on a cluster, so they need `--env`, also with
-`--plan`. Without it, they fail and ask for one. For a local cluster, such as
-k3d or kind, pass `--env local`.
+`--plan`. For a local cluster, such as k3d or kind, pass `--env local`.
 
 ## Before you start
 
@@ -225,17 +224,15 @@ Choose one:
   [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
 - **`configure kubernetes.context and kubernetes.namespace in …`** Add the
   `kubernetes` section. Helm commands use its context and namespace.
-- **`configure Helm release "web" in …`** The key is not in
-  `deployments.helm` for the selected environment.
-- **`invalid Helm revision "x"`** The revision is a positive number from
-  `helm history`.
 - **`Error: UPGRADE FAILED: "acme-web" has no deployed releases`** The release
   does not exist yet. Set `install: true`.
 - **`Error: UPGRADE FAILED: conflict occurred while applying object …`**
   Another tool owns a field that the chart sets; see
   [Deploy after scaling by hand](#deploy-after-scaling-by-hand).
-- **`Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress`**
-  An earlier run was interrupted. Roll back to the last deployed revision.
+
+For other messages, such as `configure Helm release "web"`,
+`invalid Helm revision` and `another operation … is in progress`, see
+[Fix a taito-go helm command that fails](/kb/helm-command-fails/).
 
 ## Next steps
 

@@ -1,0 +1,69 @@
+---
+title: Fix a taito-go environment apply that fails
+description: You see these errors when taito-go environment apply or init cannot store a secret or create a database user, meets a teardown step, needs a confirmation without a terminal, or runs Helm without a Kubernetes context.
+---
+
+`taito-go environment init` and `taito-go environment apply` run the workflows
+that `deployments.lifecycle` names, and stop at the first step that fails.
+Print the steps with `taito-go environment apply --env dev --plan` before you
+look for the cause.
+
+## A secret that you type needs a terminal
+
+A secret with `generate: { type: manual }` needs a terminal. Elsewhere apply
+fails before it stores anything. Store the value with `taito-go secret write`
+first, or pass `--skip-secrets`. See
+[Generate and rotate secrets](/guides/secrets/generated-secrets/).
+
+## The password of a database user is too short
+
+Outside `local`, the password of a user that Taito creates needs at least 20
+characters. Store a longer one, such as with `taito-go secret generate`. See
+[Users and roles](/guides/databases/users-and-roles/).
+
+## A secret or a database was left out
+
+A secret or database that `local` shares with the environment through the
+base settings is left out, with a note. Apply does not generate or create
+it.
+
+## --dry-run meets a teardown step
+
+```text
+use --plan to preview workflow "…" with a teardown step
+```
+
+`--dry-run` cannot simulate `destroy` or `uninstall` steps. Use `--plan`,
+which prints the commands of every step:
+
+```bash
+taito-go environment apply --env dev --plan
+```
+
+## The workflow needs a confirmation
+
+```text
+pass --yes to confirm when stdin is not a terminal
+```
+
+The workflow contains a `destroy` or `uninstall` step, which needs
+confirmation, and the command runs without a terminal. Check the workflow,
+then pass `--yes`.
+
+## Helm fails with a context error
+
+`kubernetes.context` must name a context in your kubeconfig. Check it with
+`kubectl config get-contexts`. For a GKE or EKS context that is missing,
+`taito-go auth --env dev` fetches the credentials of the cluster; see
+[Sign in to an environment](/guides/environments/sign-in/).
+
+## Next steps
+
+- [Create an environment](/guides/environments/create/): the workflows and
+  what apply prepares before them.
+- [Deployment workflows](/guides/deploy/workflows/): the steps and actions of
+  a workflow.
+- [Troubleshoot a command](/guides/troubleshooting/): find out which step
+  failed.
+- [`taito-go environment` commands](/reference/cli/environment/): the
+  reference.

@@ -240,8 +240,6 @@ resources. In CI/CD, or when stdin is not a terminal, pass `--yes`. See
 - **`configure deployments.lifecycle.apply in …/taito.yaml`** The
   `taito-go environment` action has no workflow. Map it under
   `deployments.lifecycle`.
-- **`environment "dev" is not defined`** Add `dev` under `environments`, even
-  as an empty mapping (`dev: {}`).
 - **`environment apply needs an environment; pass --env, …`** The command
   acts on a remote environment, so it needs `--env`, also with `--plan`. See
   [Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
@@ -252,8 +250,9 @@ resources. In CI/CD, or when stdin is not a terminal, pass `--yes`. See
   Sign in with `taito-go auth --env dev`, and check the context with
   `kubectl config get-contexts`. Run the command with `--verbose` to see
   the failing tool command.
-- **`pass --yes to confirm when stdin is not a terminal`** A destroying
-  workflow needs `--yes` in scripts and CI/CD.
+
+For `environment "dev" is not defined`, see
+[Fix 'environment "NAME" is not defined'](/kb/environment-not-defined/).
 
 ## Next steps
 

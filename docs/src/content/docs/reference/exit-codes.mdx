@@ -74,13 +74,10 @@ a query, is left to that program, and Taito keeps running.
 ## Confirmations
 
 Commands that change or delete something ask for confirmation, such as
-`taito-go environment destroy` or `taito-go database drop`.
-
-- Declining prints `Cancelled` and exits with status `130`.
-- Some confirmations need a terminal. Without one, the command fails with the
-  usage error `pass --yes to confirm when stdin is not a terminal`; pass
-  `--yes` where the command supports it.
-- With `taito_mode=ci`, questions take their default answers.
+`taito-go environment destroy` or `taito-go database drop`. Declining prints
+`Cancelled` and exits with status `130`. For confirmations without a
+terminal, `--yes` and `taito_mode=ci`, see
+[Run without a terminal](/reference/automation/#confirmations).
 
 ## Common error messages
 

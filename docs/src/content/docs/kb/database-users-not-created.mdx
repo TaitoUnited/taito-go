@@ -1,0 +1,71 @@
+---
+title: Fix database users that taito-go cannot create
+description: You see these errors when taito-go database create or taito-go database users cannot create the users of the roles of a database, or the users lack privileges.
+---
+
+`taito-go database create` and `taito-go database users` create the users of
+`roles` that have a password setting, when `roles.manager` has `passwordEnv`
+or `passwordSecret`. They fail when a password is too weak for a remote
+environment, when no role is managed, or when the user that they connect as
+may not create users.
+
+## A password is too short
+
+Outside `local`, `taito-go database create` and `taito-go database users` refuse a
+password of a managed user that has fewer than 20 characters, before they
+connect:
+
+```text
+the password of database user "example_app" has 12 characters; give it at least 20, such as with 'taito-go secret generate'
+```
+
+Store a longer password, such as with `taito-go secret generate --replace`.
+
+The rule is the same for PostgreSQL and MySQL, and stands in for the password
+policy that a server may or may not have. A MySQL server with the
+`validate_password` component also checks its own policy, which a random
+string of 20 characters or more passes by default. In `local`, any password
+that is not empty is accepted.
+
+## A PostgreSQL password has characters outside ASCII
+
+Taito sends the server a SCRAM-SHA-256 verifier of the password instead of
+the password. A PostgreSQL password with characters outside ASCII has no
+verifier that Taito can compute, so `database create` refuses it. The
+passwords of `secret generate` are ASCII.
+
+## The database has no users to create
+
+```text
+database target "app" has no users for taito-go to create
+```
+
+`taito-go database users` needs a managed manager. Give `roles.manager` a
+`passwordEnv` or `passwordSecret`.
+
+In a project migrated from the Bash version the users exist already, so the
+migration gives no role a `passwordSecret`; see
+[Databases](/legacy/migrate/#databases) in the migration guide.
+
+## The connection user may not create users
+
+`taito-go database create` fails with `role "example_app" does not exist`, or
+with an authentication error, when the user of the target is one that the
+command creates. Set `masterUser` to an administrator of the server.
+
+Without `masterUser`, the user of the database target creates the users, so
+it must exist already and be allowed to create users.
+
+## The application gets 'permission denied' on a table
+
+The table was created by another user than the manager, so the `app` got no
+privileges on it. Run migrations as the manager.
+
+## Next steps
+
+- [Database users and roles](/guides/databases/users-and-roles/): configure
+  the roles and their passwords.
+- [Fix a 'databases entry "NAME" …' error](/kb/databases-entry-rejected/):
+  when `taito.yaml` itself is rejected.
+- [`taito-go database` commands](/reference/cli/database/) and
+  [`databases` settings](/reference/config/databases/): the reference.

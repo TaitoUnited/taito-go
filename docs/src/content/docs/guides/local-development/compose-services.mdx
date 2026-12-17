@@ -273,50 +273,41 @@ with `--write`.
 
 ## See what Taito adds
 
-Taito writes what `compose.services` adds to a Compose file of its own,
-`.taito/tmp/rendered/compose-local.yaml`, passes it to Docker Compose after
-your files, and removes it when the command ends. The file holds names and
-paths, never a secret value. You have three ways to see it:
+Taito passes what `compose.services` adds to Docker Compose in a file of its
+own, after your files, and removes the file when the command ends. The file
+holds names and paths, never a secret value. `--plan` on any `compose`
+command names the file and lists what each service gets:
 
-- **`--plan`** on any `compose` command names the file and lists what each
-  service gets:
+```bash
+taito-go compose start --plan
+```
 
-  ```bash
-  taito-go compose start --plan
-  ```
+```text
+# Rendered         /home/me/shop/.taito/tmp/rendered/compose-local.yaml ← compose.services of taito.yaml (from step 1, removed afterwards)
+# Compose service  database: port 127.0.0.1:6000 → 5432; variables POSTGRES_DB, POSTGRES_PASSWORD_FILE, POSTGRES_USER; secret file /run/secrets/db-password ← db-password
+# Compose service  server: secret file /run/secrets/api-key ← api-key; secret file /run/secrets/db-password ← db-password
+```
 
-  ```text
-  # Rendered         /home/me/shop/.taito/tmp/rendered/compose-local.yaml ← compose.services of taito.yaml (from step 1, removed afterwards)
-  # Compose service  database: port 127.0.0.1:6000 → 5432; variables POSTGRES_DB, POSTGRES_PASSWORD_FILE, POSTGRES_USER; secret file /run/secrets/db-password ← db-password
-  # Compose service  server: secret file /run/secrets/api-key ← api-key; secret file /run/secrets/db-password ← db-password
-  ```
+`taito-go config explain` prints the same `Compose service` lines, and
+`taito-go compose config` prints the configuration that Docker Compose
+resolves from your files and the one of Taito together.
 
-- **`taito-go config explain`** prints the same `Compose service` lines.
-- **`taito-go compose config`** prints the configuration that Docker Compose
-  resolves from your files and the one of Taito together.
-
-## What you should know
+## Limits
 
 - **It applies in `local`.** An environment with `compose.host` runs Compose
   on a server and does not use `compose.services`: the Compose files of a
   server set their secrets, ports and variables themselves, as
   [Deploy to a server with Docker Compose](/guides/deploy/compose-server/)
   describes. `taito-go config validate` says so for each such environment.
+  `compose.secrets` is another setting, which copies secret files to that
+  server.
 - **Plain `docker compose` does not get the additions.** Run the project with
   the `taito-go compose` commands, which also give Compose the
-  [variables](/concepts/variables/) of `taito.yaml`.
-- **Taito names the Compose files.** Docker Compose looks for no file once it
-  gets one by name, so with `compose.services` Taito passes the files of
-  `compose.files`, or the ones that Compose would have found: the first of
-  `compose.yaml`, `compose.yml`, `docker-compose.yml` and
-  `docker-compose.yaml`, and the override file next to it.
+  [variables](/concepts/variables/) of `taito.yaml`. A task with `compose`
+  that runs in the Compose project of the environment gets the additions
+  too.
 - **A changed secret reaches a container when it is created.** After
   `taito-go secret write`, run `taito-go compose recreate SERVICE`.
-- **`compose.secrets` is another setting.** It copies secret files to a
-  server, in an environment with `compose.host`; see
-  [Deploy to a Compose server](/guides/deploy/compose-server/).
-- **Tasks get the same.** A task with `compose` that runs in the Compose
-  project of the environment gets the additions too.
 
 <Aside type="caution">
   A value in `taito.yaml` and the same thing in a Compose file is an error, not
@@ -334,17 +325,12 @@ computer in local`.** The database of `local` is the remote one of the base
   settings. Give `local` a database of its own under
   `environments.local.databases`, with the service name as `host` and a
   `local` proxy.
-- **`compose.services needs the Compose files by name, and COMPOSE_FILE
-selects them`.** List the files under `compose.files` instead of in
-  `COMPOSE_FILE`, whether your shell or the `.env` file of the project sets
-  it.
-- **`compose suggest --write changed nothing`.** The message tells why. A
-  list written on one line, such as `secrets: [a, b]`, cannot lose one entry
-  line by line, and neither can a `compose` section written as
-  `compose: {files: [...]}`. Write it with one entry on a line and run the
-  command again, or make the change by hand.
 - **A container does not see a new secret or port.** It was created before
   the change. Run `taito-go compose recreate SERVICE`.
+
+For `compose.services needs the Compose files by name, and COMPOSE_FILE
+selects them` and `compose suggest --write changed nothing`, see
+[Fix an error of compose.services or compose suggest](/kb/compose-services-errors/).
 
 ## Next steps
 

@@ -1,0 +1,75 @@
+---
+title: Check whether a database command starts the proxy
+description: See when a taito-go database command starts the proxy of a remote database itself, when it uses a port that is open already, and when it refuses one.
+---
+
+A `taito-go database` command starts the `cloudSQL`, `kubernetes` or `ssh` proxy
+of a remote database for the time the command runs, and stops it afterwards,
+also on an error and on Ctrl-C. These commands do so:
+
+- `taito-go database connect`, `status`, `dump`, `import`, `restore`, `create`,
+  `drop`, `recreate` and `kill`
+- `taito-go database migrate deploy`, `revert`, `rebase` and `log`
+
+## Read the Proxy line of a plan
+
+`--plan` shows the database command, and a `# Proxy` line that tells whether
+the command starts the proxy and where it listens:
+
+```text
+# Configuration  /home/me/acme/taito.yaml
+# Environment    dev
+# Proxy          Cloud SQL proxy of acme-dev:europe-north1:acme-dev on 127.0.0.1:5001, started unless the port is open
+psql -h 127.0.0.1 -p 5001 -d acme_dev -U acme_dev
+```
+
+For an SSH tunnel, the line names the server and the address of the database
+on it:
+
+```text
+# Proxy          SSH tunnel through deploy@app1.example.com to 127.0.0.1:5432 on 127.0.0.1:6432, started unless the port is open
+```
+
+Run `taito-go database proxy --env dev --plan app` to see the proxy command
+itself.
+
+## When a command starts no proxy
+
+A command starts no proxy when:
+
+- The port of the database (`host` and `port`, or `127.0.0.1` and
+  `proxy.ssh.port` for an SSH tunnel) already accepts connections, for example
+  because `taito-go database proxy` runs in another terminal.
+- The database has no `proxy`, or a `local` proxy.
+- `host` is not this computer: it is neither `localhost` nor a loopback
+  address.
+- The command runs under `taito-go database proxy TARGET -- COMMAND`.
+
+When `host` is not this computer, the plan says that the proxy does not
+start, and the command connects to `host` directly:
+
+```text
+# Proxy          none: host acme-database is not this computer, so a Cloud SQL proxy does not start
+```
+
+## The port is open already
+
+When the port is open already, the command uses what listens there and says
+so on stderr. Taito cannot tell where an open port leads: stop a proxy of
+another environment before you run a command against this one, or give each
+environment a port of its own in `databases.NAME.port`.
+
+A command that drops a database or its users, or replaces its data, does not
+use a port that is open already: `database drop`, `database recreate`,
+`database import`, `database restore` and `environment destroy --databases`.
+It fails and asks you to stop what listens there, and starts the proxy
+itself.
+
+## Next steps
+
+- [Connect and proxy](/guides/databases/connect/): connect to a database, or
+  keep its proxy open for other clients.
+- [Fix a database connection that fails](/kb/database-connection-fails/): when
+  the proxy does not become ready.
+- [`taito-go database` commands](/reference/cli/database/) and
+  [`databases` settings](/reference/config/databases/): the reference.

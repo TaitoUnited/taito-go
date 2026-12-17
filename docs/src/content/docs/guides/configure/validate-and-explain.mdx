@@ -61,18 +61,16 @@ taito-go: /home/me/example/taito.yaml:11:7: environment "dev": kubernetes.namesp
   `taito.user.yaml`. The output lists each file that it read, and a problem
   names the file that it is in.
 
-In a Git repository, `validate` also warns, on stderr and under `warnings` in
-its JSON output, when Git does not ignore the file of a secret with a `file`
-store, or `taito.user.yaml`:
+`validate` also prints warnings, on stderr and under `warnings` in its JSON
+output. A warning does not make the configuration invalid:
 
-```text
-Git does not ignore secrets/local/x.secret, the file of secret "x", so its value would be committed; add it to .gitignore, such as with the line /secrets/
-```
-
-It also warns when a pattern resolves with `pr-1` but not with a 30-character
-name, such as `pr-` and 27 digits, because a long real name would break a
-limit, such as the 53 characters of a Helm release name. A warning does not
-make the configuration invalid.
+- In a Git repository, when Git does not ignore `taito.user.yaml` or the file
+  of a secret with a `file` store. See
+  [Secret stores](/guides/secrets/secret-stores/).
+- When a pattern resolves with `pr-1` but not with a 30-character name, such
+  as `pr-` and 27 digits, because a long real name would break a limit, such
+  as the 53 characters of a Helm release name. See
+  [Fix an error in an environment pattern or its variables](/kb/environment-pattern-errors/).
 
 To check a defaults file by itself, outside a project, name it with
 `--defaults`. It checks the keys, types and variables of the file; the rest is
@@ -145,14 +143,8 @@ Pattern              pr-*
 ```
 
 When defaults files are merged with `taito.yaml`, a line names each file, and
-a `Sets` line under it lists the settings that it set. With `--output json`,
-`layers` lists the files and `origins` maps those settings to their file:
-
-```text
-Project              example
-User defaults        /home/me/.taito/defaults.yaml
-  Sets               links.handbook.url
-```
+a `Sets` line under it lists the settings that it set. See
+[Check where a value comes from](/guides/configure/user-and-organization-defaults/#check-where-a-value-comes-from).
 
 Without `--env`, the command explains `local`, as does `--env local`: the
 base settings with the overrides of `environments.local`, if it is defined,
@@ -198,15 +190,15 @@ taito-go config validate --output json
 taito-go config explain --env dev --output json
 ```
 
-- `config validate` prints `valid`, `configPath`, `parts` for a
-  [configuration in parts](/guides/configure/split-taito-yaml/) and, for an
-  invalid configuration, `error`. It exits with status 1 when the configuration is
-  invalid.
+- `config validate` exits with status 1 when the configuration is invalid,
+  with the problem under `error`.
 - `config explain` prints the resolved sections under `config`, with the
   field names of `taito.yaml` and without the `plugins` and `zone`
   sections. `localProxies` maps each database with a local proxy to the
   address that the database commands connect to, such as `127.0.0.1:7680`.
   `pattern` names the pattern that the environment matched, if any.
+
+See [`taito-go config`](/reference/cli/config/) for the other fields.
 
 ## Troubleshooting
 
@@ -217,7 +209,6 @@ taito-go config explain --env dev --output json
   base list.
 - **`environment "NAME" is not defined`** `--env` names an environment that is
   not under `environments`.
-- **`no taito.yaml found from DIR`** Run the command inside the project.
 - **Remote plugin errors.** Run `taito-go config validate --fetch`, or
   `taito-go extension fetch`, with network access and Git credentials. See
   [Remote plugins](/extend/remote-plugins/).

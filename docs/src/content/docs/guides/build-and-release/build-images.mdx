@@ -234,11 +234,6 @@ every month.
 - **`configure image target "web" in …/taito.yaml`** The target is not in
   `images`, or the selected environment removes it. Check the name with
   `taito-go config explain`.
-- **`configure a Bake file for image target "web"`** The target only has a
-  `promote` section. Add `bakeFile` and `bakeTarget`.
-- **`images entry "web" needs a relative Bake file and valid target`**
-  `bakeFile` must be a path inside the project, and `bakeTarget` is required
-  whenever `bakeFile` or `builder` is set.
 - **`set images.web.imageTagVariable to the variable of … that holds the tag`**
   `--image-tag` needs `imageTagVariable` on the image.
 - **`docker-bake.hcl does not declare variable TAG, so Docker Bake would ignore --image-tag`**
@@ -246,8 +241,10 @@ every month.
   variable that it declares.
 - **`ERROR: Cache export is not supported for the docker driver`** Create a
   builder with the `docker-container` driver and set it as `builder`.
-- **Push fails with `unauthorized`.** Log in to the registry with the
-  provider's credential helper.
+
+For other messages, such as `configure a Bake file for image target` and a
+push that fails with `unauthorized`, see
+[Fix a taito-go image bake that fails](/kb/image-bake-fails/).
 
 ## Next steps
 

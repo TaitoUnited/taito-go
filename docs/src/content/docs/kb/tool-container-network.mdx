@@ -1,0 +1,76 @@
+---
+title: Reach local ports from the tools in container mode
+description: See which network the tool containers use, how Taito bridges it to the ports of your computer, and how to set it with TAITO_TOOLS_NETWORK.
+---
+
+In container mode, a tool such as `psql` or `kubectl` runs in a container of
+the tools image. Read this when a tool there cannot reach a port of your
+computer, such as a database that Docker Compose publishes at `127.0.0.1` or
+a local Kubernetes cluster, or when another program cannot reach a port that
+a tool forwards.
+
+## Check which network the tools use
+
+A tool container uses the network of your computer where Docker lets it, so
+that tools work as they do from `PATH`. For example, `psql` reaches a database
+that Docker Compose publishes at `127.0.0.1`, and the ports of
+`taito-go kubernetes forward` and `taito-go database proxy` are ports of your
+computer.
+
+That is the case on Linux, with OrbStack, and with Docker Desktop once you
+enable host networking in **Settings > Resources > Network**.
+
+Taito checks this once for each Docker endpoint, by connecting from a
+container to a port that it listens on, and `taito-go doctor` shows the result:
+
+```text
+Tools                  container (image ghcr.io/taitounited/taito-tools:gcp-1.0.0-preview.5, host network)
+```
+
+## The tools use the default network of Docker
+
+Where the check fails, as with Docker Desktop by default, the tool containers
+use the default network of Docker, and Taito says so once. A container there
+has a loopback address of its own, so Taito bridges the two:
+
+- **Loopback hosts are rewritten.** A loopback host in the arguments and
+  settings of a tool, such as `--host 127.0.0.1` or `PGHOST=localhost`,
+  becomes `host.docker.internal`, the name of your computer in a container.
+  What runs elsewhere keeps its host: the command after `--` of `kubectl`, and
+  the SQL of `psql -c` and `mysql -e`.
+- **Forwarded ports are published.** The ports of `taito-go kubernetes forward`
+  and `taito-go database proxy` are published on your computer, and the tool
+  listens on every address of its container (`Forwarding from 0.0.0.0:8080`).
+
+## A kubeconfig of a local cluster does not work
+
+What a tool reads from a file is not changed. A kubeconfig of a local cluster
+at `127.0.0.1` therefore works only with the host network. Enable host
+networking in Docker Desktop, or run the tools from your computer with
+`TAITO_TOOLS=host`.
+
+## Set the network yourself
+
+You can set the network with `TAITO_TOOLS_NETWORK`: `host`, `bridge`, or the
+name of a Docker network, such as the one of a Compose project:
+
+```sh
+TAITO_TOOLS_NETWORK=host taito-go database connect app
+```
+
+To set it for every project, use `tools.network` in your settings file:
+
+```yaml title="~/.taito/settings.yaml"
+tools:
+  network: auto # or host, bridge, or the name of a Docker network
+```
+
+## Next steps
+
+- [Containers and tools](/concepts/containers-and-tools/): what a tool gets
+  in its container.
+- [Use Taito without installing the tools](/kb/use-taito-without-installing-tools/):
+  choose container mode and the image.
+- [Fix a database connection that fails](/kb/database-connection-fails/): the
+  other causes of a refused connection.
+- [`taito-go doctor`](/reference/cli/doctor/): the reference.

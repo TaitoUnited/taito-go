@@ -3,7 +3,7 @@ title: Using Taito with AI agents
 description: Help coding agents discover the commands of a Taito project and change its environments safely.
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
 Let a coding agent, such as Claude Code, Codex or Copilot, run Taito commands
 like any developer on your team. This page gives you a prompt and an
@@ -72,86 +72,57 @@ reads the whole configuration as one file with `taito-go config print`.
 
 ## How an agent discovers a project
 
-<Steps>
+The prompt tells the agent to run these commands, in the project root or any
+subdirectory of it:
 
-1. Find the project root: the nearest directory with `taito.yaml`. Taito
-   finds it from any subdirectory.
+```bash
+taito-go --help                                # every command
+taito-go database --help                       # the actions of a group
+taito-go database migrate deploy --help        # arguments, options and examples
+taito-go config explain                        # what the project resolves to
+taito-go config explain --env dev              # what an environment resolves to
+taito-go config validate                       # after every change to taito.yaml
+taito-go doctor --env dev                      # the tools that an environment needs
+taito-go task list                             # the project's own commands
+taito-go links --env dev --output json         # the project's links
+taito-go deploy --env dev --image-tag 1.4.2 --plan app                # the tool commands of a change
+taito-go deploy --env dev --image-tag 1.4.2 --plan --output json app  # the same as JSON
+```
 
-2. List the commands, and read the help of the one it needs. The help has
-   the arguments, options and examples:
+`config explain` shows the cluster and namespace, databases and proxies,
+deployment workflows, images, secrets (where they are stored, not their
+values) and tasks.
 
-   ```bash
-   taito-go --help
-   taito-go database --help
-   taito-go database migrate deploy --help
-   ```
-
-3. See what the project and an environment resolve to: the cluster and
-   namespace, databases and proxies, deployment workflows, images, secrets
-   (where they are stored, not their values) and tasks:
-
-   ```bash
-   taito-go config explain
-   taito-go config explain --env dev
-   ```
-
-4. Check the configuration after every change to `taito.yaml`, and the tools
-   that an environment needs:
-
-   ```bash
-   taito-go config validate
-   taito-go doctor --env dev
-   ```
-
-5. List the project's own commands and links:
-
-   ```bash
-   taito-go task list
-   taito-go links --env dev --output json
-   ```
-
-6. Before running a command that changes something, print its tool commands
-   with `--plan`. It skips the operation and reads no secrets. It can execute
-   the `plan` program of a plugin step, so review the plugins of a repository
-   that you do not know first:
-
-   ```bash
-   taito-go deploy --env dev --image-tag 1.4.2 --plan app
-   taito-go deploy --env dev --image-tag 1.4.2 --plan --output json app
-   ```
-
-</Steps>
+`--plan` skips the operation and reads no secrets. It can execute the `plan`
+program of a plugin step, so review the plugins of a repository that you do
+not know first. A few commands that run no tools, such as `links` and
+`doctor`, cannot plan and answer `does not support --plan`.
 
 `--output json` works for plans, `taito-go doctor`, `taito-go config validate`,
 `taito-go config explain`, `taito-go task list`, `taito-go links` and a few other
 commands. See [JSON output](/start/command-line-basics/#json-output).
 
-A few commands that run no tools, such as `links` and `doctor`, cannot plan
-and answer `does not support --plan`.
-
 ## Command-line rules that trip agents up
 
-- **Options go after the command words:** `taito-go links --env dev`. Only the
-  global options (`--env`, `--plan`, `--output`, `--verbose`) also work before
-  them. A command line that starts with any other option fails with exit
-  status 2.
+- **Options go after the command words:** `taito-go links --env dev`. A
+  command line that starts with an option other than `--env`, `--plan`,
+  `--output` or `--verbose` fails with exit status 2.
 - **For commands that pass arguments on, options go before the target:**
   `task run`, `compose exec`, `compose run`, `kubernetes exec` and the
   `database migrate` actions pass everything after the target to the tool, so
   write `taito-go task run --env dev smoke-test`, not
   `taito-go task run smoke-test --env dev`.
 - **Environments must be declared** under `environments` in `taito.yaml`,
-  by name or by a pattern such as `pr-*`; a name that neither defines fails
-  with `environment "NAME" is not defined`. `taito-go config explain --env NAME`
+  by name or by a pattern such as `pr-*`. `taito-go config explain --env NAME`
   shows which entry a name selects.
-- **Tools run in the tools image**, which needs Docker, or on the host in
-  host mode. There, a missing tool is reported by `taito-go doctor`, not
-  installed by Taito.
 - **Some commands are interactive**: `database connect`, `compose shell`,
   `kubernetes shell` and `cloud-run shell` open a session and need a terminal.
   Use `compose exec` or `kubernetes exec` with a command instead.
 
-See [Command-line basics](/start/command-line-basics/) for the full rules.
+See [Command-line basics](/start/command-line-basics/) for the full rules, and
+[Containers and tools](/concepts/containers-and-tools/) for where the tools
+run: Taito reports a missing tool with `taito-go doctor`, and does not install
+it.
 
 ## Know which commands change an environment
 
@@ -233,46 +204,35 @@ without the trailing slash, for Markdown; full text in `llms-full.txt`).
 ## Check taito.yaml against its schema
 
 `taito.yaml` and plugin manifests have JSON Schemas. Editors and agents that
-use the YAML language server check and complete the files when they start
-with a schema comment:
+use the YAML language server check and complete a file that starts with the
+schema comment:
 
 ```yaml title="taito.yaml" {1}
 # yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito.schema.json
 version: 1
 ```
 
-```yaml title="taito-plugin.yaml" {1}
-# yaml-language-server: $schema=https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json
-version: 1
-name: example
-```
-
-| Schema                                                                                               | For                                                                            |
-| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [`taito.schema.json`](https://taitounited.github.io/taito-go/schema/taito.schema.json)               | `taito.yaml`; see [the reference](/reference/config/)                          |
-| [`taito-plugin.schema.json`](https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json) | `taito-plugin.yaml`; see [Plugin manifest](/reference/config/plugin-manifest/) |
-
 The schema checks the structure. `taito-go config validate` also checks the
 rules across sections, such as Helm releases that need a `kubernetes`
 section, every environment, and the plugin manifests. Run it as the final
 check.
 
+A `taito-plugin.yaml` takes the comment of
+[`taito-plugin.schema.json`](https://taitounited.github.io/taito-go/schema/taito-plugin.schema.json)
+in the same way; see [Plugin manifest](/reference/config/plugin-manifest/).
+
 ## Give the agent these docs
 
-Every page of this site is also available as Markdown, and the whole site as
-[llms.txt](https://llmstxt.org/) files:
+Every page of this site is also available as Markdown, at its path with `.md`
+in place of the trailing slash, such as `/guides/ai-agents.md`. On each page,
+**Copy page** copies its Markdown to the clipboard, and **View as Markdown**
+opens it.
 
-| URL                                                                       | Contents                                                                   |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `/llms.txt`                                                               | An index of the documentation sets, with notes for agents                  |
-| `/llms-full.txt`                                                          | Every page except Contributing, reference included                         |
-| `/llms-small.txt`                                                         | The same, without notes, tips and other details, for small context windows |
-| `/_llms-txt/guides.txt`, `reference.txt`, `extending.txt`, `tutorial.txt` | One documentation set each                                                 |
-| `/PAGE.md`                                                                | The Markdown of one page, such as `/guides/ai-agents.md`                   |
-
-The paths are relative to the root of the site, such as
-`https://taitounited.github.io/taito-go/llms.txt`. On each page, **Copy page**
-copies its Markdown to the clipboard, and **View as Markdown** opens it.
+The whole site is available as [llms.txt](https://llmstxt.org/) files, which
+[Read these docs as Markdown](/reference/automation/#read-these-docs-as-markdown)
+lists. `/llms-small.txt` is for small context windows, and
+`/_llms-txt/guides.txt`, `reference.txt`, `extending.txt` and `tutorial.txt`
+hold one documentation set each.
 
 For a task in a project, point the agent at the guide for that task and the
 reference of the commands it uses, rather than the whole site.

@@ -1,0 +1,49 @@
+---
+title: What happens when you press Ctrl-C or cancel a command
+description: See how Taito passes Ctrl-C and SIGTERM on to the tool that it runs, what it cleans up afterwards, and what a killed tool can leave behind.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Taito handles signals like a shell does. Press Ctrl-C to stop a command. What
+happens next depends on the tool that is running, and on whether the signal
+goes to the tool or to Taito itself.
+
+## You press Ctrl-C in a terminal
+
+Ctrl-C reaches the running tool directly.
+
+- **An interactive tool,** such as `psql` or a shell, handles it and keeps
+  running, as it does outside Taito. Leave it the usual way, such as `\q` or
+  `exit`.
+- **Other tools stop,** and may take the time they need to stop cleanly:
+  Terraform, for example, finishes writing its state.
+
+When the tool ends because of the signal, Taito starts no further steps, runs
+its own cleanup, and exits with status `128 + signal`, such as 130 for Ctrl-C.
+
+## A CI/CD job is cancelled
+
+A signal sent to Taito itself, such as `SIGTERM` when a CI/CD job is
+cancelled, is passed on to the running tool. A second one sends the tool
+`SIGTERM`, and `SIGKILL` after ten seconds. A third one kills it at once.
+
+## What Taito cleans up
+
+Taito's own cleanup stops the database proxies and background services that
+it started for the command, and removes temporary files, such as generated
+secret files. It runs also when the command fails.
+
+<Aside type="caution">
+  A tool that is killed can leave its own state behind, such as a Terraform
+  state lock or a Helm release in a pending state. The tool's next error message
+  tells how to recover. Taito does not undo partial changes.
+</Aside>
+
+## Next steps
+
+- [Troubleshoot a command](/guides/troubleshooting/): find out which part of
+  a command failed.
+- [Automation and scripting](/reference/automation/): how commands behave
+  without a terminal.
+- [Exit codes and errors](/reference/exit-codes/): every exit status.

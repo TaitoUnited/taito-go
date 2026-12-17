@@ -123,13 +123,10 @@ See [Kubernetes operations](/guides/deploy/kubernetes/) and
   terminal, so Taito passed `-T`. Run the command directly in a terminal.
 - **`--plan is passed on to the command, not used by taito-go`** `--plan`, or
   `--env` with an environment of `taito.yaml`, came after the service name of
-  `exec` or `run`. Taito refuses the command with exit status 2 and prints the
-  corrected command line; nothing runs. Put the option before the service
-  name, as in `taito-go compose exec --plan web env`, or put `--` before the
-  service name to pass it on to the command unchanged.
-- **`taito-go: --env is passed on to the command`** This is a warning, not an
-  error. `--env NAME=VALUE` (or `--output`) after the service name goes to the
-  command in the container, which is usually what you want.
+  `exec` or `run`, and nothing ran. Put the option before the service name,
+  as in `taito-go compose exec --plan web env`. See
+  [the knowledge base article](/kb/option-passed-on/), also for the warning
+  `--env is passed on to the command`.
 
 ## Next steps
 

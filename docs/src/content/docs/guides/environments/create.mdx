@@ -217,13 +217,12 @@ on without asking.
   creates them.
 - **`--skip-databases`** leaves the databases out, for example when you
   cannot reach the database server from where you apply.
-- A secret that you type, with `generate: { type: manual }`, needs a
-  terminal. Elsewhere apply fails before it stores anything; store the value
-  with `taito-go secret write` first, or pass `--skip-secrets`.
-- A database without `create: true` is not touched. Outside `local`, the
-  password of a user that Taito creates needs at least 20 characters.
-- A secret or database that `local` shares with the environment through the
-  base settings is left out, with a note.
+- A database without `create: true` is not touched.
+
+A secret that you type needs a terminal, the password of a user that Taito
+creates needs at least 20 characters outside `local`, and what `local` shares
+with the environment is left out. See
+[Fix a taito-go environment apply that fails](/kb/environment-apply-fails/).
 
 See [Generate and rotate secrets](/guides/secrets/generated-secrets/) and
 [Users and roles](/guides/databases/users-and-roles/).
@@ -243,22 +242,9 @@ gets `--set-string image.tag=1.2.3`.
 ## Run a task in the workflow
 
 A workflow step can run a task of `tasks` or of a plugin, for example to seed
-data after the release is up. Tasks take no `action`. Add the task and the
-step to the configuration above:
-
-```yaml title="taito.yaml" {11}
-tasks:
-  seed:
-    description: Load the demo data
-    command: [npm, run, seed]
-
-deployments:
-  workflows:
-    provision:
-      - terraform: infra
-      - helm: app
-      - task: seed
-```
+data after the release is up: add a step such as `- task: seed` after the
+Helm step. Tasks take no `action`. See
+[Define a workflow](/guides/deploy/workflows/#define-a-workflow).
 
 `--dry-run` skips task steps; use `--plan` to preview them. The task gets the
 name of the selected environment in `TAITO_ENV`, and the
@@ -292,16 +278,13 @@ See [How CI pipelines call Taito](/guides/ci-cd/overview/).
   has no `apply` workflow, no secret with `generate` and no database with
   `create`, or the options skipped them. Without a workflow, apply only
   generates the secrets and creates the databases.
-- **`use --plan to preview workflow "…" with a teardown step`** `--dry-run`
-  cannot simulate `destroy` or `uninstall` steps. Use `--plan`.
-- **`pass --yes to confirm when stdin is not a terminal`** The workflow
-  contains a `destroy` or `uninstall` step, which needs confirmation. Check
-  the workflow, then pass `--yes`.
 - **Terraform cannot find a backend file.** `state` and `backendConfigs` are
   relative to the project root, such as `infra/app/dev.backend.tfvars`. See
   [Terraform modules](/guides/deploy/terraform/).
-- **Helm fails with a context error.** `kubernetes.context` must name a
-  context in your kubeconfig. Check it with `kubectl config get-contexts`.
+
+For a secret that you type, a short password, a workflow with a teardown
+step, a missing `--yes` or a Helm context error, see
+[Fix a taito-go environment apply that fails](/kb/environment-apply-fails/).
 
 ## Next steps
 

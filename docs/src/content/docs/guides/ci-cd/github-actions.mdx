@@ -71,21 +71,14 @@ jobs:
 
 The action does three things for the later steps of the job:
 
-- **It puts `taito-go` on `PATH`.** It downloads the release archive of the
-  runner's operating system and architecture, checks it against the SHA-256
-  checksum file of the release, and stops the job without installing anything
-  when they differ.
+- **It puts `taito-go` on `PATH`**, after checking the download against the
+  SHA-256 checksums of the release.
 - **It runs the tools from the runner.** It sets `TAITO_TOOLS=host`, so Taito
   runs `kubectl`, `helm` and the other tools from `PATH` instead of pulling the
   tools image.
 - **It sets `taito_mode=ci`**, unless the job sets it, so questions take
   their default answer; see
   [How Taito behaves in CI](/guides/ci-cd/overview/#how-taito-behaves-in-ci).
-
-Run `taito-go doctor --strict` first, with the `--env` of the job. It fails
-the job when a tool that the environment needs is missing or differs from
-`tools.versions`, so that the next steps do not fail halfway through a
-deployment because of a tool.
 
 `TAG` is a variable of the Bake file, which Bake reads from the environment.
 With `imageTagVariable: TAG` on the image,
@@ -123,9 +116,9 @@ names it.
 
 Pin the action to a release tag or to a full commit SHA, so that a change to
 the action cannot change your pipeline without notice. GitHub recommends a
-full commit SHA (`@` and 40 hexadecimal characters) for third-party actions,
-because a tag can be moved. At a commit SHA, also set `version`, so that the
-Taito Go version stays pinned too:
+full commit SHA for third-party actions, because a tag can be moved. At a
+commit SHA, also set `version`, so that the Taito Go version stays pinned
+too:
 
 ```yaml
 # Replace FULL_COMMIT_SHA with the commit of the v1.0.0-preview.5 tag
@@ -160,18 +153,10 @@ jobs:
 ```
 
 The action splits `args` into words without a shell, so nothing in it runs as
-code:
-
-- **Spaces separate words, and quotes group them.** For example,
-  `args: database import --env dev --yes app 'dumps/my file.sql'` runs `taito-go`
-  with seven arguments, the last one `dumps/my file.sql`.
-- **`$NAME` and `${NAME}` take the value of an environment variable**, such as
-  one from the step's `env` or `GITHUB_SHA`, except inside single quotes. The
-  value stays one word, even with spaces in it. A variable that is not set
-  fails the step.
-- **Nothing else expands.** `$(…)`, backticks and unquoted `;`, `&`, `|`,
-  `<`, `>`, `(` and `)` fail the step, and `*` and `~` are passed on as they
-  are. Use a `run` step for anything that needs a shell.
+code. Quotes group words, and `$NAME` takes the value of an environment
+variable, such as `GITHUB_SHA`. Shell syntax, such as `$(…)`, `|` or `>`,
+fails the step: use a `run` step for anything that needs a shell. See
+[the rules of `args`](/kb/github-action-step-fails/#args--is-not-supported-use-a-run-step).
 
 ### Keep untrusted values out of commands
 
@@ -208,15 +193,10 @@ tools image therefore pays for the pull only on its first run.
 
 ## When to use the tools image in CI
 
-The `taito-tools` image holds `taito-go` and the tools that its commands run.
-Use it as the job container when the tools of the runner do not do:
-
-- **The tool versions must match exactly**, such as a Terraform version that
-  a state file requires, and the runner image has another one. Each release
-  of the image has fixed versions.
-- **The runner is bare**, such as a self-hosted runner without the cloud
-  CLIs. On Google Cloud Build, GitLab CI, Bitbucket Pipelines and Jenkins, the
-  image is the usual way; see the guides of those services.
+The `taito-tools` image holds `taito-go` and the tools that its commands run,
+in fixed versions. Use it as the job container when the tool versions must
+match exactly, such as a Terraform version that a state file requires, or
+when the runner is bare, such as a self-hosted runner without the cloud CLIs.
 
 Pick the [variant](/guides/ci-cd/overview/#tools-in-ci) of your provider, with
 the tag of your Taito Go version, such as `gcp-1.0.0-preview.5`. `taito-go` in
@@ -349,11 +329,11 @@ branch names.
 
 ## Cache image layers
 
-The GitHub Actions cache (`type=gha` in the Bake file) needs
-`ACTIONS_RUNTIME_TOKEN` and `ACTIONS_CACHE_URL` or `ACTIONS_RESULTS_URL`,
-which GitHub gives only to actions. Expose them with
+The GitHub Actions cache (`type=gha` in the Bake file) needs variables that
+GitHub gives only to actions. Expose them with
 `crazy-max/ghaction-github-runtime@v3` before the bake step, or use a registry
-cache. See [Build and bake images](/guides/build-and-release/build-images/).
+cache. See
+[Layer caching on CI](/guides/build-and-release/build-images/#layer-caching-on-ci).
 
 <Aside type="caution">
   If production promotes images that branch builds produce, keep untrusted
@@ -380,15 +360,6 @@ name or by a pattern such as `pr-*`; see
   the runner, or its version differs from `tools.versions`. Install that
   version in a step before doctor, or run the job in the tools image; see
   [Fix a missing tool or a wrong tool version](/kb/missing-tool/).
-- **`checksum mismatch for taito-go_…`** The downloaded archive differs from
-  the checksum file of the release, and the action installed nothing. Run the
-  job again; if it fails again, report it.
-- **`… has no published release that is not a pre-release`** Set `version` to
-  the pre-release that you want.
-- **`Taito Go has no Windows release`** Run the job on `ubuntu-latest` or
-  another Linux or macOS runner.
-- **`args: … is not supported; use a run step`** `args` has shell syntax, such
-  as `$(…)` or `>`. Move the command to a `run` step.
 - **`pass --yes to confirm when stdin is not a terminal`** The command would
   destroy resources. Check it with `--plan`, then add `--yes`.
 - **`error: context "…" does not exist`** `kubernetes.context` does not match
@@ -398,6 +369,11 @@ name or by a pattern such as `pr-*`; see
   options before the target of `task run`, `database migrate` and the `exec`
   commands; see
   [Command-line basics](/start/command-line-basics/#options-of-commands-that-pass-arguments-on).
+
+When the step of the action itself fails, as with `checksum mismatch`,
+`has no published release that is not a pre-release`,
+`Taito Go has no Windows release` or `args: … is not supported`, see
+[Fix a Taito Go action step that fails in GitHub Actions](/kb/github-action-step-fails/).
 
 ## Next steps
 

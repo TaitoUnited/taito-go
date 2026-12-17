@@ -1,0 +1,60 @@
+---
+title: Fix an error of compose.services or compose suggest
+description: You see these errors when compose.services names a database that is not local, when COMPOSE_FILE selects the Compose files, or when taito-go compose suggest --write changes nothing.
+---
+
+`compose.services` in `taito.yaml` gives the services of your Compose files
+their secrets and the port of a database, and `taito-go compose suggest` moves
+an existing project to it. These are the problems of the two that are not an
+overlap with the Compose files; for those, see
+[Fix 'compose.services and the Compose files do not fit together'](/kb/compose-services-overlap/).
+
+## The database is not on this computer
+
+```text
+compose.services.NAME.database names "app", which is not on this computer in local
+```
+
+The database of `local` is the remote one of the base settings. Give `local`
+a database of its own under `environments.local.databases`, with the service
+name as `host` and a `local` proxy.
+
+## COMPOSE_FILE selects the Compose files
+
+```text
+compose.services needs the Compose files by name, and COMPOSE_FILE selects them
+```
+
+List the files under `compose.files` instead of in `COMPOSE_FILE`, whether
+your shell or the `.env` file of the project sets it.
+
+Taito needs the names because Docker Compose looks for no file once it gets
+one by name. With `compose.services`, Taito passes the files of
+`compose.files`, or the ones that Compose would have found: the first of
+`compose.yaml`, `compose.yml`, `docker-compose.yml` and
+`docker-compose.yaml`, and the override file next to it.
+
+## compose suggest --write changed nothing
+
+```text
+compose suggest --write changed nothing
+```
+
+The message tells why. A list written on one line, such as `secrets: [a, b]`,
+cannot lose one entry line by line, and neither can a `compose` section
+written as `compose: {files: [...]}`. Write it with one entry on a line and
+run the command again, or make the change by hand.
+
+## A container does not see a new secret or port
+
+The container was created before the change, and a changed secret reaches a
+container when it is created. Run `taito-go compose recreate SERVICE`.
+
+## Next steps
+
+- [Configure Compose services from taito.yaml](/guides/local-development/compose-services/):
+  how `compose.services` works.
+- [Recreate and clean up](/guides/local-development/recreate-and-clean-up/):
+  replace the container of one service.
+- [`compose` in taito.yaml](/reference/config/compose/#composeservicesname):
+  the reference of `compose.services`.

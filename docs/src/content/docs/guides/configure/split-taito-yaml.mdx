@@ -32,15 +32,13 @@ small project is easier to read as one file.
 
 </FileTree>
 
-- **`taito.yaml` stays in the project root.** Taito finds the project by it,
-  and `version`, `name` and `defaults` are set only there.
-- **A part is named after its section:** `.taito/databases.yaml` holds
-  `databases`. Any top-level section can be a part; see the
-  [list of sections](/reference/config/).
-- **Split as much as you like.** The sections that you leave in `taito.yaml`
-  work as before.
-- **A section is set in one file.** A section in both `taito.yaml` and a
-  part is an error, so there is no order of precedence to learn.
+`taito.yaml` stays in the project root, with `version`, `name` and
+`defaults`. A part is named after its section: `.taito/databases.yaml` holds
+`databases`. Any [top-level section](/reference/config/) can be a part, and
+the sections that you leave in `taito.yaml` work as before.
+
+A section is set in one file, so there is no order of precedence to learn.
+See [Rules](#rules) for what Taito refuses.
 
 ## Move a section to a part
 
@@ -216,9 +214,11 @@ Taito checks this for you:
 | Git does not ignore a part                             | `config validate` fails                  |
 | `.taito/tmp/` and other directories                    | They are ignored, except `environments`  |
 
-## Related
+## Next steps
 
-- [`taito-go config`](/reference/cli/config/)
-- [taito.yaml reference](/reference/config/)
-- [Environment overrides](/guides/configure/environment-overrides/)
-- [User and organization defaults](/guides/configure/user-and-organization-defaults/)
+- [Environment overrides](/guides/configure/environment-overrides/): what an
+  environment file may hold.
+- [User and organization defaults](/guides/configure/user-and-organization-defaults/):
+  share settings between projects.
+- [`taito-go config`](/reference/cli/config/) and the
+  [taito.yaml reference](/reference/config/): the reference.

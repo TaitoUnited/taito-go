@@ -20,13 +20,13 @@ onto the defaults, so a project sets only what differs.
 
 Taito reads these files, in this order. A later file overrides an earlier one:
 
-| Order | File                                        | Scope                                    | Read in CI/CD |
-| ----- | ------------------------------------------- | ---------------------------------------- | ------------- |
-| 1     | `~/.taito/defaults.yaml`                    | Your defaults for every project.         | No            |
-| 2     | The file that `defaults.organization` names | The defaults that the project chooses.   | Yes           |
-| 3     | `taito.yaml`, its base settings             | The project.                             | Yes           |
-| 4     | `taito.yaml`, `environments.NAME`           | One environment, with what it `extends`. | Yes           |
-| 5     | `taito.user.yaml` next to `taito.yaml`      | Your own settings for `local` only.      | No            |
+| Order | File                                        | Use it for                                                                                                                             | Read in CI/CD |
+| ----- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 1     | `~/.taito/defaults.yaml`                    | Your defaults for every project, for settings that no project or organization sets, such as a link to your team's handbook.            | No            |
+| 2     | The file that `defaults.organization` names | The settings that your projects share: tool versions, the tools image, the context and namespace pattern of a zone, links and plugins. | Yes           |
+| 3     | `taito.yaml`, its base settings             | The project.                                                                                                                           | Yes           |
+| 4     | `taito.yaml`, `environments.NAME`           | One environment, with what it `extends`.                                                                                               | Yes           |
+| 5     | `taito.user.yaml` next to `taito.yaml`      | Your own settings for `local` of one project only, such as the port of a local database.                                               | No            |
 
 They merge the way environments do: mappings merge key by key, `null` removes
 a setting, and lists, such as `plugins`, replace the earlier list. For example,
@@ -65,19 +65,9 @@ Variables, such as `${project.name}` and `${env.name}`, take the values of the
 project and the environment that is being resolved. Paths are relative to the
 project root, as in `taito.yaml`.
 
-## Choose the right file
-
-- **`~/.taito/settings.yaml`** says how Taito runs on your computer, not what a
-  project is: `tools.mode`, `tools.image` and `tools.network`. See
-  [Containers and tools](/concepts/containers-and-tools/).
-- **Organization defaults** hold project settings that your projects share:
-  tool versions, the tools image, the context and namespace pattern of a zone,
-  shared links and plugins. CI/CD reads them, so they are part of the project.
-- **`~/.taito/defaults.yaml`** holds your defaults for project settings that no
-  project or organization sets, such as a link to your team's handbook. CI/CD
-  does not read it.
-- **`taito.user.yaml`** changes `local` of one project for you, such as the
-  port of a local database.
+`~/.taito/settings.yaml` is not a defaults file. It says how Taito runs on
+your computer, not what a project is: `tools.mode`, `tools.image` and
+`tools.network`. See [Containers and tools](/concepts/containers-and-tools/).
 
 ## Share organization defaults
 
@@ -161,8 +151,8 @@ Set `TAITO_USER_DEFAULTS` to the path of another file to read that one
 instead, or to `none` to read none. If `TAITO_HOME` is set, Taito reads
 `.taito/defaults.yaml` there.
 
-To draft the file from the `~/.taito/taito-config.sh` of the Bash version,
-see [Draft your user defaults](#draft-your-user-defaults).
+To draft the file from the `~/.taito/taito-config.sh` of Taito CLI (Bash),
+see [Move your own settings from the Bash version](/kb/user-defaults-from-bash-config/).
 
 ## Override local for yourself
 
@@ -236,53 +226,33 @@ your computer:
 
 - **`local` stays local.** A database or secret of `local` that is remote only
   because of `~/.taito/defaults.yaml`, the organization defaults or
-  `taito.user.yaml`, such as one through a Cloud SQL proxy or in Google Secret
-  Manager, is an error that names the file and line. Set it for `local` in
-  `taito.yaml`, or use `--env`.
+  `taito.user.yaml` is an error that names the file and line. See
+  [Fix 'defaults never make local reach another computer'](/kb/defaults-make-local-remote/).
 - **`compose.host` is never in the base settings or `local`**, also not
   through a defaults file.
 - **A command without `--env` still runs in `local`**, and the rules for
   secrets and databases that `local` shares with other environments apply to
   the merged configuration.
 
+## Troubleshooting
+
 Problems in a defaults file name that file, such as
 `/home/me/.taito/defaults.yaml:3:3: field verions is not allowed here`.
-
-## Draft your user defaults
-
-Taito CLI (Bash) kept your defaults in `~/.taito/taito-config.sh`.
-`taito-go config migrate --user-defaults` runs that file and prints a draft
-of `~/.taito/defaults.yaml`; `--write` writes it.
-
-The file of the Bash version also holds settings of its launcher
-(`taito_image`, `taito_global_plugins`), of project templates
-(`template_default_*`) and of single projects. None of them belong in the user
-defaults, so the draft lists each such setting, without its value, with what
-to do with it.
-
-`taito-go config migrate` of a project reads `~/.taito/taito-config.sh`
-before the project's `taito-config.sh`, as the Bash version does, and leaves
-out settings that only the user file sets. Use `--no-user-config` to ignore
-the user file. No other command reads these files, nor a
-`taito-user-config.sh` of a project: move its settings to `taito.user.yaml`.
-
-## Troubleshooting
 
 - **`environments cannot be set in the user defaults; set it in taito.yaml`**
   A defaults file holds base settings only. Move environments to `taito.yaml`.
 - **`plugins cannot be set in the user defaults, which CI/CD does not read`**
   List the plugin in `taito.yaml` or in the organization defaults.
-- **`database "database" of local is remote (a Cloud SQL proxy), which the
-user defaults set`** See
-  [Fix "defaults never make local reach another computer"](/kb/defaults-make-local-remote/).
 - **`${project.name} needs the name of the project`** A defaults file uses the
   variable, and the project has no `name`. Add `name` to `taito.yaml`.
 - **A value differs between your computer and CI/CD.** Your
   `~/.taito/defaults.yaml` or `taito.user.yaml` sets it. Run
   `taito-go config explain` to see which file.
-- **`unknown output format "acme" (use text or json)`** `-o` is `--output`.
-  The Go version has no `-o ORGANIZATION`: the organization defaults come
-  from `defaults.organization` of `taito.yaml`.
+
+If `-o acme` fails with `unknown output format "acme" (use text or json)`,
+see
+[The value of --output is not a format](/kb/plan-or-json-not-supported/#the-value-of-output-is-not-a-format):
+the Go version has no `-o ORGANIZATION`.
 
 ## Next steps
 

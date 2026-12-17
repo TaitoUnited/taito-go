@@ -180,16 +180,8 @@ taito-go extension run --context plugins/notify/test/dev-context.json \
 ```
 
 `taito-go extension run` prints what the step prints, then its outputs as JSON
-lines:
-
-```text
-Notify #dev
-Would post to #dev about dev
-{"type":"value","name":"posted","value":"#dev"}
-```
-
-[Testing a plugin](/extend/testing-plugins/) shows how to write the context
-file.
+lines. [Testing a plugin](/extend/testing-plugins/#run-a-step-against-a-context-file)
+shows the output and how to write the context file.
 
 ## See where the step runs
 
@@ -289,19 +281,12 @@ prints its command line without running it.
 
 A step joins the deployment workflows of the command in `workflow`:
 
-| `workflow`            | The step joins                                                         |
-| --------------------- | ---------------------------------------------------------------------- |
-| `deploy`              | Every workflow of `deployments.workflows` that `taito-go deploy` runs. |
-| `environment apply`   | The workflow of `deployments.lifecycle.apply`.                         |
-| `environment down`    | The workflow of `deployments.lifecycle.down`.                          |
-| `environment destroy` | The workflow of `deployments.lifecycle.destroy`.                       |
-| `environment init`    | The workflow of `deployments.lifecycle.init`.                          |
-| `environment output`  | The workflow of `deployments.lifecycle.output`.                        |
-| `environment info`    | The workflow of `deployments.lifecycle.info`.                          |
-| `zone apply`          | In a zone, the workflow of `deployments.lifecycle.apply`.              |
-| `zone destroy`        | In a zone, the workflow of `deployments.lifecycle.destroy`.            |
-| `zone init`           | In a zone, the workflow of `deployments.lifecycle.init`.               |
-| `zone status`         | In a zone, the workflow of `deployments.lifecycle.info`.               |
+| `workflow`                                                       | The step joins                                                         |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `deploy`                                                         | Every workflow of `deployments.workflows` that `taito-go deploy` runs. |
+| `environment apply`, `down`, `destroy`, `init`, `output`, `info` | The workflow of `deployments.lifecycle` of the same name.              |
+| `zone apply`, `zone destroy`, `zone init`                        | In a zone, the workflow of `deployments.lifecycle` of the same name.   |
+| `zone status`                                                    | In a zone, the workflow of `deployments.lifecycle.info`.               |
 
 In a zone the `environment` and `deploy` workflows join nothing, and in a
 project the `zone` workflows join nothing. A step or hook of a zone command runs
@@ -319,12 +304,7 @@ The steps of a workflow are named by their kind and name: `terraform.app`,
 - **Without an anchor**, a step runs at the end of the workflow.
 - **An anchor that matches no step** of a workflow leaves the step out of that
   workflow. The plan says so, and `taito-go config validate` warns when the step
-  runs in no workflow at all:
-
-  ```text
-  warning: plugins/notify/taito-plugin.yaml: steps[0]: "helm.app" matches no step of the workflows that "deploy" runs, so the step never runs; anchor it to terraform, helm, compose or task, or KIND.NAME such as helm.app
-  ```
-
+  runs in no workflow at all.
 - **`when.environments`** limits the step to some environments.
 - **`plan`** is a command line that describes the step on one line for
   `--plan`; Taito runs it with `options.plan` set in the context and shows the
@@ -494,30 +474,11 @@ secrets:
 store counts as remote: commands need `--env` for it, and the `local`
 environment does not reach it.
 
-Taito runs the provider with the operation (`read`, `write` or `delete`) as
-its last argument and a request as JSON on stdin:
-
-```json
-{
-  "protocol": 1,
-  "name": "db.password",
-  "namespace": "my-project-dev",
-  "method": "random",
-  "location": "vault/my-project",
-  "project": "my-project",
-  "environment": "dev",
-  "value": "..."
-}
-```
-
-The provider answers on stdout with `{"value": "...", "found": true}`.
-
-- `found` is false when the secret does not exist, and a write answers true.
-- Values that are not UTF-8 text are base64-encoded and marked with
-  `"encoding": "base64"`, both ways.
-- Errors go to stderr with a non-zero exit status.
-- `location` comes from `secrets.NAME.plugin.location`.
-- The value travels only on stdin and stdout, never in arguments.
+The provider gets the operation (`read`, `write` or `delete`) as its last
+argument and a JSON request on stdin, and answers with JSON on stdout. In Go,
+`ext.ServeSecretStore` of the [SDK](/extend/sdk/#the-go-sdk) implements this.
+For other languages, see
+[Write a secret store provider for a plugin](/kb/write-a-secret-store-provider/).
 
 ## Troubleshooting
 
@@ -531,14 +492,10 @@ The provider answers on stdout with `{"value": "...", "found": true}`.
   `plugins` entry of `taito.yaml`.
 - **`unknown secret "NAME": declare it in the project configuration`** Add
   the secret to `secrets` in `taito.yaml`, or fix the name in `secretEnv`.
-- **`no plugin of … has the secret store "NAME"`** No enabled plugin of the
-  environment declares the store. Enable the plugin, or fix
-  `secrets.NAME.plugin.store`.
-- **`the command did not fetch secret "NAME", so VARIABLE is not set`** The
-  step reads a secret outside a workflow that passes it. Declare the secret
-  in `secretEnv` of the step.
-- **`skipping plugin NAME …: plugin hooks and steps do not run in a dry run`**
-  `--dry-run` skips them; use `--plan` to see them.
+
+For a step or hook that is skipped, a secret that is not set and a secret
+store that is not found, see
+[Fix a plugin step or hook that does not run](/kb/plugin-step-does-not-run/).
 
 ## Next steps
 

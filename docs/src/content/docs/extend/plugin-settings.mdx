@@ -96,6 +96,8 @@ plugin, and `taito-go task run` explains where the plugin is enabled:
 taito-go: task "notify.hello" is from plugin notify, which is not enabled in local; it is enabled in prod
 ```
 
+Run the task with `--env` set to an environment of the plugin entry.
+
 A command without `--env` runs in `local`, so plugins without `environments`
 apply there, and plugins whose `environments` list `local`. `local` needs no
 entry under `environments` to be listed. A
@@ -159,10 +161,9 @@ them in `settings` of the [context](/extend/plugins/#the-step-protocol).
   the plugin with `environments` and set it in those environments.
 - **`setting NAME: want a boolean, got a string`** Give a value of the
   setting's type. Quote only strings.
-- **`task "PLUGIN.TASK" is from plugin PLUGIN, which is not enabled in …`**
-  Run the task with `--env` set to an environment of the plugin entry.
 - **`environment "NAME" is not defined`** Add the environment under
-  `environments`.
+  `environments`. See
+  [Fix 'environment "NAME" is not defined'](/kb/environment-not-defined/).
 
 ## Next steps
 

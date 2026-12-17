@@ -1,0 +1,65 @@
+---
+title: Fix a taito-go deploy workflow that fails
+description: Find the cause when taito-go deploy or a taito-go environment command stops with an error about a workflow, one of its steps or a confirmation.
+---
+
+`taito-go deploy --env ENV WORKFLOW` and the `taito-go environment` commands
+run the steps of a workflow of `deployments.workflows` in order, and stop at
+the first step that fails. Earlier steps are not rolled back.
+
+## 'configure deployment workflow "app" in …/taito.yaml'
+
+The workflow name is wrong, or the selected environment does not have it.
+
+## 'configure deployments.lifecycle.init in …'
+
+An environment command has no entry in `deployments.lifecycle`. Map the
+command to a workflow; see
+[Run workflows with the environment commands](/guides/deploy/workflows/#run-workflows-with-the-environment-commands).
+
+## 'step 2 must select one Terraform module, Helm release, Compose action or task'
+
+```text
+deployments.workflows entry "app" step 2 must select one Terraform module, Helm release, Compose action or task
+```
+
+A step sets none or several of `terraform`, `helm`, `compose` and `task`.
+Give each step exactly one of them.
+
+## 'refers to unknown Terraform module "app"'
+
+The step names a module that `deployments.terraform` does not define. Add the
+module, or use the name that the section has.
+
+## 'configure kubernetes.context and kubernetes.namespace in …'
+
+A Helm step needs the `kubernetes` section, for the context and the
+namespace.
+
+## 'use --plan to preview workflow "teardown" with a teardown step'
+
+`--dry-run` was combined with a `destroy` or `uninstall` step, whose effects
+cannot be simulated. Use `--plan` to print the commands, or run the Terraform
+and Helm steps one at a time; see
+[Preview a deployment](/guides/deploy/workflows/#preview-a-deployment).
+
+## 'pass --yes to confirm when stdin is not a terminal'
+
+The workflow has a teardown step and the command cannot ask, for example in
+CI. Check the plan with `--plan`, then pass `--yes`.
+
+## Terraform waits for 'Enter a value:'
+
+`terraform apply` asks for approval. Pass `--yes` for unattended runs, which
+Taito passes on as `-auto-approve`, or add `applyOptions: [-auto-approve]`
+(and `destroyOptions` for destroy) to never have the prompt.
+
+## Next steps
+
+- [Deployment workflows](/guides/deploy/workflows/): define and run a
+  workflow.
+- [Fix a taito-go terraform module command that fails or warns](/kb/terraform-module-fails/)
+  and [Fix a taito-go helm command that fails](/kb/helm-command-fails/): the
+  errors of the steps themselves.
+- [`taito-go deploy`](/reference/cli/deploy/) and
+  [`deployments` settings](/reference/config/deployments/): the reference.

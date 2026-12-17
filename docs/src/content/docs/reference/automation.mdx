@@ -204,23 +204,18 @@ a script, use `taito-go version --output json`.
 
 ## Check the exit status
 
-| Status       | Meaning                                                                   |
-| ------------ | ------------------------------------------------------------------------- |
-| `0`          | The command succeeded.                                                    |
-| `1`          | The command failed, or a check such as `taito-go doctor --strict` failed. |
-| `2`          | Invalid arguments or options, or a missing `--env`.                       |
-| `130`        | You declined a confirmation, or pressed Ctrl-C.                           |
-| `128 + N`    | A signal ended Taito or the command it ran, such as `143` for SIGTERM.    |
-| Other values | An external command failed, and Taito exits with its status.              |
+Taito exits with `0` on success, `1` when the command or a check failed, `2`
+for invalid arguments or options or a missing `--env`, and `130` when you
+decline a confirmation or press Ctrl-C. When an external command fails, Taito
+exits with its status. [Exit codes and errors](/reference/exit-codes/) has
+every status, signals included, and the common error messages.
 
 `taito-go doctor` exits with status 0 even when tools are missing. Add `--strict`
 in CI/CD so that a missing or outdated tool fails the pipeline.
 
 To see which external command returned a status, add `--verbose` or set
 `TAITO_VERBOSE=1`. Taito then prints each tool command to stderr, prefixed
-with `+`, before it runs. See
-[Exit codes and errors](/reference/exit-codes/) for each status and the common
-error messages.
+with `+`, before it runs.
 
 ## Validate `taito.yaml` with the JSON Schemas
 

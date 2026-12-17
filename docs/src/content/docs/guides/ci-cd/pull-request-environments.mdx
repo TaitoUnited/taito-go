@@ -134,23 +134,10 @@ environment from running at the same time.
 ## Give each environment a database
 
 A shared `dev` database is the simplest choice. To give each pull request
-its own on the database server of `dev`, name it after the environment:
+its own on the database server of `dev`, name it after the environment, and
+set `create: true`:
 
-```yaml title="taito.yaml"
-environments:
-  'pr-*':
-    extends: dev
-    databases:
-      app:
-        name: acme_pr_${env.suffix}
-```
-
-With `create: true`, `taito-go environment apply` creates the database
-before its workflow when the server does not have it, and leaves it alone
-when it does, so the same step runs on every update of the pull request.
-`environment destroy --databases` drops it when the pull request closes:
-
-```yaml title="taito.yaml" {7}
+```yaml title="taito.yaml" {6-7}
 environments:
   'pr-*':
     extends: dev
@@ -159,6 +146,11 @@ environments:
         name: acme_pr_${env.suffix}
         create: true
 ```
+
+`taito-go environment apply` then creates the database before its workflow
+when the server does not have it, and leaves it alone when it does, so the
+same step runs on every update of the pull request.
+`environment destroy --databases` drops it when the pull request closes.
 
 Map `apply` to the deployment workflow too, with
 `lifecycle: { apply: app, destroy: teardown }`, and deploy with
@@ -175,10 +167,16 @@ Map `apply` to the deployment workflow too, with
 
 Apply connects as the user of `dev`, which needs the privilege to create
 databases. With managed users, `roles` with a `passwordSecret` named after
-the environment, it also creates the users of the pull request, and updates
-them on every apply; `--database-users` of destroy drops them. See
-[Users and roles](/guides/databases/users-and-roles/). Outside `local` their
-passwords need at least 20 characters.
+the environment, it also creates the users of the pull request, and
+`--database-users` of destroy drops them; see
+[Secrets and databases](/guides/environments/create/#secrets-and-databases)
+and [Drop the databases too](/guides/environments/destroy/#drop-the-databases-too).
+
+To keep the environment and only remove what is deployed, for example for a
+pull request that is set back to draft, run `taito-go environment down`; see
+[Take the deployment down](/guides/environments/destroy/#take-the-deployment-down-and-keep-the-environment).
+
+### Create the database without environment apply
 
 In a workflow that keeps `taito-go deploy`, which runs only its workflow,
 create and drop the database yourself.
@@ -191,10 +189,6 @@ pull request is opened:
 - if: github.event.action == 'closed'
   run: taito-go database drop --env "$ENV" --yes app
 ```
-
-To keep the environment and only remove what is deployed, for example for a
-pull request that is set back to draft, run `taito-go environment down`; see
-[Take the deployment down](/guides/environments/destroy/#take-the-deployment-down-and-keep-the-environment).
 
 ## Give each environment its own secrets
 
@@ -234,29 +228,23 @@ Remove the environment with its secrets when the pull request closes:
 ```
 
 `--secrets` deletes the secrets of `pr-123`, such as
-`acme-pr-123-session-key`, after the destroy workflow has succeeded. It keeps
-every secret that another environment has in the same store, such as the
-secrets of `dev` that `pr-123` inherits, and names each one that it keeps.
+`acme-pr-123-session-key`, and keeps the secrets of `dev` that `pr-123`
+inherits; see
+[Delete the secrets too](/guides/environments/destroy/#delete-the-secrets-too).
 Check what it would delete first:
 
 ```sh
 taito-go environment destroy --env pr-123 --secrets --plan
 ```
 
-`taito-go secret generate --all --replace` keeps the shared secrets in the same
-way; name a secret to replace its value for `dev` and every pull request.
-
 ## Troubleshooting
 
 - **`environment "pr-123" is not defined`** `taito.yaml` has no pattern that
   matches the name, or the pattern is on another branch. Add `'pr-*'` under
   `environments` on the target branch of the pull request.
-- **`patterns "pr-*" and "pr-x-*" both match names such as …`** Two patterns
-  overlap. Give each a prefix that does not start with the other's.
 - **`environment "pr--1" is not defined: pattern pr-* matches only names whose part after pr- starts with a letter or digit`**
-  `${env.suffix}` must start with a letter or digit, so that a setting that
-  starts with it is never an option or `..`. Use the number of the pull
-  request.
+  Use the number of the pull request as the suffix; see
+  [Fix 'environment "NAME" is not defined'](/kb/environment-not-defined/).
 - **`Kept secret "…", which dev, pr-* has in the same store.`** The secret is
   one of `dev`, which the pull request environment inherits. It stays, as it
   should; give the pattern a secret of its own to delete it with the
@@ -264,6 +252,9 @@ way; name a secret to replace its value for `dev` and every pull request.
 - **A setting fails validation only for some names**, such as a release name
   over 53 characters. `taito-go config validate` checks the pattern with the name
   `pr-1`; check a long name with `taito-go config explain --env NAME`.
+
+For two patterns that overlap, see
+[Fix an error in an environment pattern or its variables](/kb/environment-pattern-errors/).
 
 ## Next steps
 

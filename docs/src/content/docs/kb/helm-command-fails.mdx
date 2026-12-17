@@ -1,0 +1,59 @@
+---
+title: Fix a taito-go helm command that fails
+description: Find the cause when taito-go helm upgrade, history or rollback, or a Helm step of a deployment workflow, stops with an error.
+---
+
+The `taito-go helm` commands, and the Helm steps of a deployment workflow, run
+Helm for a release of `deployments.helm`, against the context and namespace
+of the `kubernetes` section. A message that starts with `Error:` comes from
+Helm; the others come from Taito, before Helm runs.
+
+## 'helm upgrade needs an environment; pass --env, …'
+
+Pass `--env`, or `--env local` for a local cluster. See
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+
+## 'configure kubernetes.context and kubernetes.namespace in …'
+
+Add the `kubernetes` section. Helm commands use its context and namespace.
+
+## 'configure Helm release "web" in …'
+
+The key is not in `deployments.helm` for the selected environment. In the
+commands, `RELEASE` is the key of the entry, not the Helm release name.
+
+## 'invalid Helm revision "x"'
+
+The revision of `taito-go helm rollback` is a positive number from
+`taito-go helm history`:
+
+```sh
+taito-go helm history --env prod web
+taito-go helm rollback --env prod web 2
+```
+
+## 'Error: UPGRADE FAILED: "acme-web" has no deployed releases'
+
+The release does not exist yet. Set `install: true` in its entry, so that
+`upgrade` creates a missing release.
+
+## 'Error: UPGRADE FAILED: conflict occurred while applying object …'
+
+Another tool owns a field that the chart sets, such as `replicas` after
+`taito-go kubernetes scale`. See
+[Deploy after scaling by hand](/guides/deploy/helm/#deploy-after-scaling-by-hand).
+
+## 'Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress'
+
+An earlier run was interrupted. Roll back to the last deployed revision,
+which `taito-go helm history` shows.
+
+## Next steps
+
+- [Helm releases](/guides/deploy/helm/): configure, upgrade and roll back a
+  release.
+- [Fix a taito-go deploy workflow that fails](/kb/deploy-workflow-fails/):
+  the errors of the workflow around a Helm step.
+- [`taito-go helm` commands](/reference/cli/helm/) and
+  [`deployments.helm`](/reference/config/deployments/#deploymentshelmname):
+  the reference.

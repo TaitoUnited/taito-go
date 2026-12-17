@@ -1,0 +1,104 @@
+---
+title: Fix a task that fails before it starts
+description: 'Find the fix when taito-go task run stops with a message such as ''task "NAME" requires …'' before the task runs anything.'
+---
+
+`taito-go task run` checks a task before it runs its first command: the
+values and secrets that it needs, the plugin that it comes from, and where
+its arguments go. When a check fails, nothing ran. Find your message below.
+
+Add `--plan` before the task name to see what a task would run:
+
+```sh
+taito-go task run --plan NAME
+```
+
+## A value of `requires` is missing or not allowed
+
+```text
+taito-go: task "NAME" requires NAME: pass NAME=VALUE before the other arguments
+taito-go: task "release": CHANNEL is "nightly"; the values are stable, beta
+```
+
+The task lists the value under `requires`. Give it as `NAME=value` before the
+other arguments, or set it in the environment, such as in CI/CD:
+
+```sh
+taito-go task run release VERSION=1.4.0 CHANNEL=beta
+```
+
+The check covers the tasks that the task runs too.
+
+## A `secretEnv` variable is not set
+
+```text
+taito-go: task "NAME" requires environment variable VARIABLE
+```
+
+The task lists the variable under `secretEnv`, so the caller has to set it.
+Set the variable, or use `secretRefs` in the task to read the value from a
+secret store.
+
+## A secret of the task is not in taito.yaml
+
+```text
+task "NAME" references unknown secret "SECRET" for VARIABLE
+```
+
+Add the secret under `secrets` in `taito.yaml`, or fix the name in
+`secretRefs`.
+
+## A secret of the task is remote and you gave no `--env`
+
+```text
+resolve REGISTRY_TOKEN for task "check-registry-token": secret "registry-token" is stored in Google Secret Manager; pass --env to read it
+```
+
+A secret in Google Secret Manager or a Kubernetes secret is remote, so a task
+that needs one fails without `--env`, also with `--plan`. Pass `--env` before
+the task name:
+
+```sh
+taito-go task run --env dev check-registry-token
+```
+
+A task whose secrets are in files of the project runs without `--env`. See
+[Fix 'needs an environment; pass --env'](/kb/needs-an-environment/).
+
+## The task is from a plugin that is not enabled here
+
+```text
+task "PLUGIN.TASK" is from plugin PLUGIN, which is not enabled
+```
+
+The `plugins` entry of the plugin limits it to some environments. Run the
+task with `--env` set to an environment of the plugin entry. See
+[Limit a plugin to some environments](/extend/plugin-settings/#limit-a-plugin-to-some-environments).
+
+## The arguments would go to a step with `parallel`
+
+```text
+the arguments would go to a step with parallel, which takes none
+```
+
+Arguments go to the last step of a task, and the last step of this task is
+`parallel`. Run the task without arguments, or give it a last step that takes
+them.
+
+## A workflow step runs a task with steps
+
+```text
+task "NAME" has steps, dependencies or checks, and a workflow step runs a task of one command
+```
+
+A [workflow](/guides/deploy/workflows/) step runs a task of one command. Give
+the workflow a task whose command is `taito-go task run NAME`.
+
+## Next steps
+
+- [Project tasks](/extend/tasks/): write tasks, their steps and their
+  secrets.
+- [Fix '--plan is passed on to the command'](/kb/option-passed-on/): when an
+  option after the task name reaches the task.
+- [`taito-go task` commands](/reference/cli/task/) and
+  [`tasks` settings](/reference/config/tasks/): the reference.

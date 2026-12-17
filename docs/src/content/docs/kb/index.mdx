@@ -87,6 +87,86 @@ diagnose any failing command.
     description="Another container already publishes a port of the Compose project."
     href="./port-already-allocated/"
   />
+  <LinkCard
+    title="Fix an error of compose.services or compose suggest"
+    description="You see these errors when compose.services names a database that is not local, when COMPOSE_FILE selects the Compose files, or when taito-go compose suggest --write changes nothing."
+    href="./compose-services-errors/"
+  />
+  <LinkCard
+    title="Fix database users that taito-go cannot create"
+    description="You see these errors when taito-go database create or taito-go database users cannot create the users of the roles of a database, or the users lack privileges."
+    href="./database-users-not-created/"
+  />
+  <LinkCard
+    title="Fix a 'databases entry &quot;NAME&quot; …' error"
+    description="You see these errors when the password, role, proxy, TLS or maintenance database settings of a database in taito.yaml do not fit together."
+    href="./databases-entry-rejected/"
+  />
+  <LinkCard
+    title="Fix a taito-go deploy workflow that fails"
+    description="Find the cause when taito-go deploy or a taito-go environment command stops with an error about a workflow, one of its steps or a confirmation."
+    href="./deploy-workflow-fails/"
+  />
+  <LinkCard
+    title="Fix a taito-go environment apply that fails"
+    description="You see these errors when taito-go environment apply or init cannot store a secret or create a database user, meets a teardown step, needs a confirmation without a terminal, or runs Helm without a Kubernetes context."
+    href="./environment-apply-fails/"
+  />
+  <LinkCard
+    title="Fix a taito-go environment destroy that stopped halfway or left something behind"
+    description="Finish a teardown workflow that stopped at a failed step, and see why taito-go environment destroy kept a secret, a database or a database user."
+    href="./environment-destroy-leftovers/"
+  />
+  <LinkCard
+    title="Fix an error in an environment pattern or its variables"
+    description="You see these errors and warnings when two patterns such as pr-* overlap, or when ${env.suffix}, ${env.name} or ${project.name} is used where it has no value or makes a name too long."
+    href="./environment-pattern-errors/"
+  />
+  <LinkCard
+    title="Fix a Taito Go action step that fails in GitHub Actions"
+    description="Find the cause when the TaitoUnited/taito-go action fails to install taito-go or to run the command of its args input."
+    href="./github-action-step-fails/"
+  />
+  <LinkCard
+    title="Fix a taito-go helm command that fails"
+    description="Find the cause when taito-go helm upgrade, history or rollback, or a Helm step of a deployment workflow, stops with an error."
+    href="./helm-command-fails/"
+  />
+  <LinkCard
+    title="Fix a taito-go image bake that fails"
+    description="Find the cause when taito-go image bake stops with an error about the image target, the Bake file, the image tag, the build cache or the registry."
+    href="./image-bake-fails/"
+  />
+  <LinkCard
+    title="Fix a taito-go kubernetes command that fails"
+    description="Find the cause when a taito-go kubernetes command stops with an error about the environment, a target, a pod, a controller or the kubectl context."
+    href="./kubernetes-command-fails/"
+  />
+  <LinkCard
+    title="Fix a plugin step or hook that does not run"
+    description="Find out why a step or hook of a plugin is skipped, never joins a workflow, or cannot read a secret or reach its secret store."
+    href="./plugin-step-does-not-run/"
+  />
+  <LinkCard
+    title="Fix a secret that cannot be generated or written"
+    description="You see these errors when taito-go secret generate or taito-go secret write cannot store a value, or when a stored value does not work."
+    href="./secret-cannot-be-stored/"
+  />
+  <LinkCard
+    title="Fix a 'secrets entry &quot;NAME&quot; …' error"
+    description="You see these errors when a secret in taito.yaml has no store, more than one store, or a store setting that is missing or not valid."
+    href="./secrets-entry-rejected/"
+  />
+  <LinkCard
+    title="Fix a task that fails before it starts"
+    description="Find the fix when taito-go task run stops with a message such as ''task &quot;NAME&quot; requires …'' before the task runs anything."
+    href="./task-fails-before-it-starts/"
+  />
+  <LinkCard
+    title="Fix a taito-go terraform module command that fails or warns"
+    description="Find the cause of an error or a deprecation note from taito-go terraform module plan or apply, or from a Terraform step of a deployment workflow."
+    href="./terraform-module-fails/"
+  />
 </CardGrid>
 
 ## How-to
@@ -111,6 +191,46 @@ diagnose any failing command.
     title="Turn off colors and symbols in output"
     description="Use NO_COLOR, a pipe or CLICOLOR_FORCE to control how output looks."
     href="./turn-off-colors/"
+  />
+  <LinkCard
+    title="How Taito copies secrets to a Docker Compose server"
+    description="See how taito-go deploy and compose copy-secrets write secrets to files on a server over SSH, and fix a copy that fails with a permission error."
+    href="./compose-server-secrets/"
+  />
+  <LinkCard
+    title="Check whether a database command starts the proxy"
+    description="See when a taito-go database command starts the proxy of a remote database itself, when it uses a port that is open already, and when it refuses one."
+    href="./database-command-starts-proxy/"
+  />
+  <LinkCard
+    title="Find out which user a database command connects as"
+    description="See which database user and password taito-go database create, drop, recreate, kill and migrate connect with, and when the client asks for the password."
+    href="./database-command-user/"
+  />
+  <LinkCard
+    title="What happens when you press Ctrl-C or cancel a command"
+    description="See how Taito passes Ctrl-C and SIGTERM on to the tool that it runs, what it cleans up afterwards, and what a killed tool can leave behind."
+    href="./interrupt-a-command/"
+  />
+  <LinkCard
+    title="Store a file, an htpasswd file or a certificate key as a secret"
+    description="Make a secret from a file, from user names and passwords for basic authentication, or from a new private key with its certificate signing request."
+    href="./secret-from-file-htpasswd-or-csr/"
+  />
+  <LinkCard
+    title="Reach local ports from the tools in container mode"
+    description="See which network the tool containers use, how Taito bridges it to the ports of your computer, and how to set it with TAITO_TOOLS_NETWORK."
+    href="./tool-container-network/"
+  />
+  <LinkCard
+    title="Move your own settings from the Bash version"
+    description="Draft ~/.taito/defaults.yaml from the ~/.taito/taito-config.sh of Taito CLI (Bash) with taito-go config migrate --user-defaults, and move a taito-user-config.sh to taito.user.yaml."
+    href="./user-defaults-from-bash-config/"
+  />
+  <LinkCard
+    title="Write a secret store provider for a plugin"
+    description="Implement the read, write and delete operations of a plugin secret store in any language, with JSON on stdin and stdout."
+    href="./write-a-secret-store-provider/"
   />
 </CardGrid>
 

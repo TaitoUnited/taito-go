@@ -4,7 +4,7 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
-## Unreleased
+## 1.0.0-preview.4
 
 ### Configuration
 
@@ -18,6 +18,7 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
   - `env` sets environment variables for a task and for a step.
   - `requires` lists the values that a task needs, with their allowed values, given as `NAME=value` before the other arguments or in the environment; `preconditions` are checks with a message.
   - `confirm` asks a question before the task runs (`--yes` answers it), `finally` holds steps that run also after a failure, `aliases` gives a task other names, and `internal` hides a task that other tasks run.
+  - A `database migrate` command that runs a task asks the `confirm` question of the task too, and takes `--yes`.
   - A step takes `workingDirectory`, `if`, `platforms`, `ignoreError` and `timeout`.
   - `task run --plan` prints every step of such a task, and `task list` shows the required values and the aliases.
   - In a terminal a task with several steps says which step starts, each entry of a `parallel` step has a colour of its own before its lines, and a list tells how each entry ended and how long it took. A pipe gets the plain output.
@@ -28,18 +29,12 @@ This project adheres to [Semantic Versioning](https://semver.org/). The Go versi
 
 ### Fixed
 
-- **`compose recreate SERVICE` and `compose start SERVICE` give a service its secrets.** With `compose.services` and a secret that is not in a `file` store, the two commands failed with `environment variable "TAITO_SECRET_…" required by secret … is not set`.
-- **The steps of a `parallel` step start the hooks of plugins once.** They could run before the before hook, or run it twice. A task of one command now runs its hooks too; Taito used to replace itself with the task before they ran.
-- **A migration task asks the `confirm` question of its task.** `database migrate` with a task under `migrate` ran the task without the question. Every `database migrate` command now takes `--yes`.
-- **Ctrl-C stops a `parallel` step whose entries have `ignoreError`.** The task went on to the next step and could exit with status 0.
+- **A task of one command runs the hooks of plugins.** Taito used to replace itself with the task before the hooks ran.
 - **Database confirmations name the environment**, as in `drop database "shop" at 127.0.0.1:6432 (prod)?`. Through a proxy the address is the same for every environment.
 - **`database import` and `database restore` do not use a port that is open already**, as the commands that drop a database do not: what listens there may be the proxy of another environment.
 - **YAML merge keys work in `taito.yaml`.** An environment written as `<<: *dev` gets the settings of `dev`; it used to get the base settings without an error.
-- **`compose suggest` reads the Compose files together.** It finds the port that an override file publishes and a secret that another file defines, leaves a secret that an image is built with, reads every YAML document of a file, and does not remove the line of a service that is written on one line.
-- **The check of `compose.services` finds more of what both set:** `POSTGRES_PASSWORD` next to the `POSTGRES_PASSWORD_FILE` that Taito sets, the variables of an `env_file`, a port written with variables, a volume mounted over a secret file, and the later YAML documents of a file. `COMPOSE_FILE` in the `.env` file of the project is refused as the one of the shell is.
 - **`kubernetes copy-to` and `copy-from` in container mode reach a file outside the project directory.** The directory was not mounted, so a copy to a pod failed and a copy from a pod was lost.
 - **The MySQL client connects over TCP** in `database connect`, `status`, `dump` and `import`, also when `host` is `localhost`, which the client took as its Unix socket.
-- **The schema of `taito-plugin.yaml` accepts the steps of a task.** It checked them as workflow steps.
 - **Three messages name the command `taito-go`**, among them `--plan is passed on to the command, not used by taito-go`.
 
 ## 1.0.0-preview.3

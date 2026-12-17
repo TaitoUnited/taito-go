@@ -4797,7 +4797,7 @@
       "description": "Tools tells which versions of the programs that Taito runs the project needs.",
       "properties": {
         "image": {
-          "description": "The tools image that Taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.3`: `variant` below, or the one that Taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is.",
+          "description": "The tools image that Taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.4`: `variant` below, or the one that Taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is.",
           "pattern": "(?:^[^\\s-]\\S*$)|\\$\\{(?:env\\.(?:name|suffix)|project\\.name|var\\.[a-zA-Z_][a-zA-Z0-9_]*|secret\\.(?:name|group|property))\\}",
           "type": "string"
         },
@@ -4852,7 +4852,7 @@
               "type": "null"
             }
           ],
-          "description": "The tools image that Taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.3`: `variant` below, or the one that Taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is."
+          "description": "The tools image that Taito runs the tools of the project in, such as an image of your organization with extra tools. A developer who chose host mode (`TAITO_TOOLS=host`) runs the tools from `PATH` instead. The environment variable `TAITO_TOOLS_IMAGE` overrides it.\n\n`{variant}` in the image stands for the variant of the `taito-tools` image that the project needs, such as `ghcr.io/acme/taito-tools:{variant}-1.0.0-preview.4`: `variant` below, or the one that Taito chooses from the clouds that the project uses. An image without `{variant}` is used as it is."
         },
         "variant": {
           "anyOf": [

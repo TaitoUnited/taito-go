@@ -101,7 +101,7 @@ jobs:
       ENV: pr-${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v4
-      - uses: TaitoUnited/taito-go@v1.0.0-preview.3
+      - uses: TaitoUnited/taito-go@v1.0.0-preview.4
       - run: taito-go doctor --strict --env "$ENV"
 
       - uses: google-github-actions/auth@v2

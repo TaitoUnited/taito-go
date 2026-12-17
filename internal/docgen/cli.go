@@ -302,6 +302,18 @@ var cliPages = []cliPage{
 		},
 	},
 	{
+		file:        "upgrade",
+		title:       rootName + " upgrade",
+		commands:    []string{"upgrade"},
+		description: "Install the latest release of Taito Go, or one version, and make it the " + rootName + " on PATH.",
+		intro: "`" + rootName + " upgrade` works anywhere, without a project, for a `" + rootName +
+			"` that was installed from a release.",
+		related: []link{
+			{"Installation", "start/installation/"},
+			{rootName + " version", "reference/cli/version/"},
+		},
+	},
+	{
 		file:        "version",
 		title:       rootName + " version",
 		commands:    []string{"version"},
@@ -1025,6 +1037,7 @@ var environmentVariables = [][2]string{
 // argumentDocs describes arguments by command path and argument, by group
 // and argument, or by argument alone.
 var argumentDocs = map[string]string{ //nolint:gosec // Documentation text, not credentials.
+	"upgrade [VERSION]":                       "The version to install, such as `1.0.0-preview.4` or `v1.0.0-preview.4`. Defaults to the latest release.",
 	"extension migrate DIR":                   "The extension directory, whose plugin directories have handler files.",
 	"extension run MANIFEST":                  "The taito-plugin.yaml of the plugin.",
 	"extension run STEP":                      "A step name, a command such as `\"vault login\"`, or `steps/N` or `hooks/N` for the Nth step or hook, starting at zero.",

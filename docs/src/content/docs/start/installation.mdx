@@ -6,12 +6,12 @@ description: Install the taito-go command on macOS or Linux, set up shell comple
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Install Taito Go before you run your first project. It is a single binary for
-macOS and Linux, and you install it from a preview archive or build it from a
-source checkout.
+macOS and Linux. You install it with one command, by hand from a preview
+archive, or by building it in a source checkout.
 
 Taito runs the tools that a project uses, such as `psql`, `kubectl` or `helm`,
-in a container of its tools image. With a preview archive you need to install
-only Docker and `taito-go`. A build from a source checkout runs the tools of
+in a container of its tools image. With a release you need to install only
+Docker and `taito-go`. A build from a source checkout runs the tools of
 your computer until you name an image; see the Source checkout tab below.
 
 <Aside type="note" title="The command is taito-go">
@@ -51,6 +51,45 @@ run the ones installed on your computer instead, choose host mode. See
 ## Install
 
 <Tabs syncKey="install">
+  <TabItem label="Install script">
+    Run the install script:
+
+    ```sh
+    curl -fsSL https://taitounited.github.io/taito-go/install.sh | bash
+    ```
+
+    ```text
+    Downloading Taito Go 1.0.0-preview.4 for darwin_arm64 from https://github.com/TaitoUnited/taito-go/releases/download/v1.0.0-preview.4
+    Checksum 03d480b8… matches taito-go_1.0.0-preview.4_SHA256SUMS
+    Activated Taito Go 1.0.0-preview.4 at /home/me/.local/bin/taito-go
+    ```
+
+    The script downloads the archive of your computer and the checksum file
+    of the release, checks the archive against it, extracts it into
+    `~/.local/share/taito` and links `taito-go` into `~/.local/bin`. It
+    installs nothing unless the checksum matches, asks for no password, and
+    tells you when `~/.local/bin` is not on `PATH`. It needs `curl` and
+    `tar`.
+
+    It installs the latest release, which is the newest preview while Taito
+    Go has no other release. To choose, set a variable before `bash`:
+
+    | Variable            | Use                                                           |
+    | ------------------- | ------------------------------------------------------------- |
+    | `TAITO_VERSION`     | The version to install, such as `1.0.0-preview.4`.            |
+    | `TAITO_PREVIEW`     | `true` installs the newest version, previews included.        |
+    | `TAITO_INSTALL_DIR` | Where the releases are kept. Default: `~/.local/share/taito`. |
+    | `TAITO_BIN_DIR`     | Where `taito-go` is linked. Default: `~/.local/bin`.          |
+
+    ```sh
+    curl -fsSL https://taitounited.github.io/taito-go/install.sh | TAITO_VERSION=1.0.0-preview.4 bash
+    ```
+
+    To read the script first, open
+    [install.sh](https://taitounited.github.io/taito-go/install.sh); it does
+    what the Preview archive tab does by hand.
+
+  </TabItem>
   <TabItem label="Preview archive">
     <Steps>
 
@@ -167,15 +206,19 @@ taito-go doctor
 Completion suggests the commands, their
 [aliases](/reference/cli/command-aliases/), and the targets and environments
 of the current project.
-The completion files are in the `support` directory of the extracted archive
-or the checkout.
+The completion files are in the `support` directory of the release or the
+checkout. `~/.local/share/taito/current` is a link to the active release,
+which the install script, `activate` and `taito-go upgrade` keep current, so
+the lines below need no change after an upgrade. A release before
+1.0.0-preview.5 makes no such link: name its directory instead, such as
+`taito-go_1.0.0-preview.4_darwin_arm64`.
 
 <Tabs syncKey="shell">
   <TabItem label="Bash">
     Add this line to `~/.bashrc`:
 
     ```sh
-    source ~/.local/share/taito/taito-go_VERSION_darwin_arm64/support/bash/complete
+    source ~/.local/share/taito/current/support/bash/complete
     ```
 
   </TabItem>
@@ -183,7 +226,7 @@ or the checkout.
     Add the directory to `fpath` in `~/.zshrc`, before `compinit` runs:
 
     ```sh
-    fpath=(~/.local/share/taito/taito-go_VERSION_darwin_arm64/support/zsh-completion $fpath)
+    fpath=(~/.local/share/taito/current/support/zsh-completion $fpath)
     autoload -Uz compinit && compinit
     ```
 
@@ -209,16 +252,36 @@ image. See [Tools in CI](/guides/ci-cd/overview/#tools-in-ci).
 
 ## Upgrade
 
-Extract the new archive next to the old one and activate it. The `taito-go`
-link moves to the new release:
+Run `taito-go upgrade`. It works for a `taito-go` that was installed with the
+install script or from an archive:
 
 ```sh
-release=~/.local/share/taito/taito-go_NEW_VERSION_darwin_arm64
-"$release/activate" "$release" ~/.local/bin
+taito-go upgrade
 ```
 
-To roll back, run the same commands with the previous directory. Update the
-completion path in your shell profile if it names a version.
+```text
+Downloading Taito Go 1.0.0-preview.4 for darwin_arm64 from https://github.com/TaitoUnited/taito-go
+Taito Go 1.0.0-preview.4 is now the taito-go in /home/me/.local/bin. It was 1.0.0-preview.3.
+'taito-go version --notes' prints what changed. To go back, run 'taito-go upgrade 1.0.0-preview.3'.
+```
+
+The command downloads the archive of the latest release, checks it against
+the checksum file of the release, extracts it next to the release that runs,
+and moves the `taito-go` link to it. The earlier releases stay on your
+computer.
+
+| Command                            | What it does                                                    |
+| ---------------------------------- | --------------------------------------------------------------- |
+| `taito-go upgrade --check`         | Tells whether another release is available. Changes nothing.    |
+| `taito-go upgrade 1.0.0-preview.3` | Installs that version, or goes back to it when it is installed. |
+| `taito-go upgrade --preview`       | Takes the newest version, previews included.                    |
+
+Releases before 1.0.0-preview.5 have no `upgrade` command: run the install
+script again to upgrade from one of them. A build of a source checkout is
+upgraded with `git pull` and `make build`.
+
+In a project that pins its tools image to a version, such as
+`gcp-1.0.0-preview.3` in a CI configuration, change that version too.
 
 ## Uninstall
 

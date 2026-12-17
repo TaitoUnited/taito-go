@@ -121,6 +121,9 @@ jobs:
       - name: Test the installation script
         run: test/github-action "${RUNNER_TEMP}/release" "${VERSION}"
 
+      - name: Test the install script of the docs site
+        run: test/install-script "${RUNNER_TEMP}/release" "${VERSION}"
+
       - name: Install taito-go with the action
         id: taito
         uses: ./

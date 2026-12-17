@@ -99,6 +99,7 @@ func newRoot(app *App) *cobra.Command {
 		app.extCommand(),
 		app.randomCommand(),
 		app.versionCommand(),
+		app.upgradeCommand(),
 		app.docsCommand(),
 	)
 	root.SetHelpFunc(func(cmd *cobra.Command, _ []string) {

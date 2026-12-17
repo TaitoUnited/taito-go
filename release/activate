@@ -34,4 +34,13 @@ scratch=$(mktemp -d "${bin}/.taito-activate.XXXXXX")
 trap 'rm -rf -- "${scratch}"' EXIT
 ln -s -- "${launcher}" "${scratch}/taito-go"
 mv -f -- "${scratch}/taito-go" "${link}"
+
+# The link current, next to the release, names the active release for what
+# reads its files, such as the shell completion. Anything else of that name
+# is left alone.
+current="$(dirname -- "${release}")/current"
+if [[ -L ${current} || ! -e ${current} ]]; then
+  ln -sfn -- "${release}" "${current}"
+fi
+
 printf 'Activated Taito Go %s at %s\n' "$(cat "${release}/VERSION")" "${link}"

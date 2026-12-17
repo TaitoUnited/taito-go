@@ -4,6 +4,14 @@ The notable changes of each release of Taito Go. `taito-go version --notes` prin
 
 This project adheres to [Semantic Versioning](https://semver.org/). The Go version has version numbers of its own, starting from 1.0.0; they do not continue the 0.x version numbers of the Bash version.
 
+## Unreleased
+
+### Installation
+
+- **An install script.** `curl -fsSL https://taitounited.github.io/taito-go/install.sh | bash` downloads the release of your computer, checks it against the checksum file of the release, extracts it into `~/.local/share/taito` and links `taito-go` into `~/.local/bin`. `TAITO_VERSION` selects a version. See [Installation](https://taitounited.github.io/taito-go/start/installation/).
+- **`taito-go upgrade` installs the latest release**, with the same checksum check, and moves the `taito-go` link to it. `taito-go upgrade VERSION` installs one version, or goes back to it when it is installed; `--check` tells whether another release is available. It works for a `taito-go` that was installed from a release.
+- **`~/.local/share/taito/current` is a link to the active release**, which `activate` keeps current, so that the shell completion needs no change after an upgrade.
+
 ## 1.0.0-preview.4
 
 ### Configuration

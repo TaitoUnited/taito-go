@@ -1,0 +1,109 @@
+#!/bin/bash
+# Tests docs/public/install.sh, the script that installs Taito Go on a
+# computer, against real release archives: a first installation, a second
+# run, an upgrade, and the checks that must fail closed.
+#
+#   ./test/install-script                   builds the archives with
+#                                           release/package (needs the
+#                                           Go of release/go-version)
+#   ./test/install-script DIRECTORY VERSION uses archives built before
+set -euo pipefail
+
+# bash 3.2, the one of macOS, does not stop at a [[ ]] that fails, so each
+# check names what follows a failure.
+failed() {
+  printf '%s: the check at line %s failed\n' "${0##*/}" "$1" >&2
+  exit 1
+}
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+script="${repo}/docs/public/install.sh"
+fixture=$(mktemp -d)
+trap 'rm -rf -- "${fixture}"' EXIT
+fixture=$(cd -- "${fixture}" && pwd -P)
+
+if [[ $# == 2 ]]; then
+  archives=$(cd -- "$1" && pwd -P)
+  version=$2
+elif [[ $# == 0 ]]; then
+  version=0.0.0-install.1
+  archives="${fixture}/archives"
+  "${repo}/release/package" "${version}" "${archives}" > /dev/null
+else
+  echo "Usage: test/install-script [DIRECTORY VERSION]" >&2
+  exit 2
+fi
+
+case "$(uname -s)_$(uname -m)" in
+  Linux_x86_64) target=linux_amd64 ;;
+  Linux_aarch64 | Linux_arm64) target=linux_arm64 ;;
+  Darwin_x86_64) target=darwin_amd64 ;;
+  Darwin_arm64) target=darwin_arm64 ;;
+  *) echo "no release archive for this computer" >&2; exit 1 ;;
+esac
+
+name="taito-go_${version}_${target}"
+root="${fixture}/share"
+bin="${fixture}/bin"
+
+install() {
+  TAITO_VERSION=${1} TAITO_RELEASE_URL=${2} TAITO_INSTALL_DIR=${root} TAITO_BIN_DIR=${bin} \
+    TAITO_PREVIEW="" bash "${script}"
+}
+
+# A first installation links the binary, and tells that bin is not on PATH.
+output=$(install "v${version}" "file://${archives}")
+grep -q "Checksum .* matches taito-go_${version}_SHA256SUMS" <<< "${output}" || failed "${LINENO}"
+grep -q "Activated Taito Go ${version} at ${bin}/taito-go" <<< "${output}" || failed "${LINENO}"
+grep -q "${bin} is not on PATH" <<< "${output}" || failed "${LINENO}"
+[[ $(readlink "${bin}/taito-go") == "${root}/${name}/bin/taito-go" ]] || failed "${LINENO}"
+[[ $(readlink "${root}/current") == "${root}/${name}" ]] || failed "${LINENO}"
+[[ -f ${root}/current/support/bash/complete ]] || failed "${LINENO}"
+"${bin}/taito-go" --version | grep -q "${version}" || failed "${LINENO}"
+[[ -z $(find "${root}" -maxdepth 1 -name '.install.*') ]] || failed "${LINENO}"
+
+# A second run downloads nothing, and says nothing of PATH when bin is on it.
+output=$(PATH="${bin}:${PATH}" install "${version}" "file://${fixture}/nowhere")
+grep -q "is in ${root}/${name} already" <<< "${output}" || failed "${LINENO}"
+if grep -q "is not on PATH" <<< "${output}"; then failed "${LINENO}"; fi
+
+# An archive that is not the one of the checksum file installs nothing.
+tampered="${fixture}/tampered"
+mkdir "${tampered}"
+cp "${archives}/taito-go_${version}_SHA256SUMS" "${tampered}/taito-go_9.9.9_SHA256SUMS"
+sed "s/${version}/9.9.9/g" "${tampered}/taito-go_9.9.9_SHA256SUMS" > "${tampered}/sums"
+mv "${tampered}/sums" "${tampered}/taito-go_9.9.9_SHA256SUMS"
+printf 'not the archive' > "${tampered}/taito-go_9.9.9_${target}.tar.gz"
+
+if output=$(install 9.9.9 "file://${tampered}" 2>&1); then failed "${LINENO}"; fi
+grep -q "checksum mismatch .* nothing was installed" <<< "${output}" || failed "${LINENO}"
+[[ ! -e ${root}/taito-go_9.9.9_${target} ]] || failed "${LINENO}"
+[[ -z $(find "${root}" -maxdepth 1 -name '.install.*') ]] || failed "${LINENO}"
+[[ $(readlink "${bin}/taito-go") == "${root}/${name}/bin/taito-go" ]] || failed "${LINENO}"
+
+# A release without a checksum for the archive, a version that is a path,
+# and a URL that is not allowed are refused.
+: > "${tampered}/taito-go_9.9.9_SHA256SUMS"
+if output=$(install 9.9.9 "file://${tampered}" 2>&1); then failed "${LINENO}"; fi
+grep -q "has no SHA-256 checksum" <<< "${output}" || failed "${LINENO}"
+
+if output=$(install ../../x "file://${archives}" 2>&1); then failed "${LINENO}"; fi
+grep -q "invalid version" <<< "${output}" || failed "${LINENO}"
+
+if output=$(install "${version}" "http://example.com/releases" 2>&1); then failed "${LINENO}"; fi
+grep -q "TAITO_RELEASE_URL must start with" <<< "${output}" || failed "${LINENO}"
+
+if output=$(install "" "file://${archives}" 2>&1); then failed "${LINENO}"; fi
+grep -q "set TAITO_VERSION" <<< "${output}" || failed "${LINENO}"
+
+# A taito-go that is not the link of a release is not replaced.
+other="${fixture}/other-bin"
+mkdir "${other}"
+printf 'mine' > "${other}/taito-go"
+
+if output=$(TAITO_VERSION=${version} TAITO_RELEASE_URL="file://${archives}" TAITO_INSTALL_DIR=${root} \
+  TAITO_BIN_DIR=${other} bash "${script}" 2>&1); then failed "${LINENO}"; fi
+grep -q "Existing path is not a link to a release of Taito Go" <<< "${output}" || failed "${LINENO}"
+[[ $(< "${other}/taito-go") == mine ]] || failed "${LINENO}"
+
+echo "Installation script tests passed."

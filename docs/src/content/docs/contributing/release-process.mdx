@@ -119,7 +119,16 @@ It refuses to replace a file or a symlink that does not point into another
 release bundle. A symlink left dangling by a deleted bundle (its target ends
 in `/bin/taito-go`) is replaced.
 
+It also points the link `current`, next to the release, at the release, for
+what reads its files, such as the shell completion.
+
 To roll back, activate the previous extracted directory again.
+
+Users install with `docs/public/install.sh`, which the docs site serves as
+`install.sh`, and upgrade with `taito-go upgrade` (`internal/selfupdate`).
+Both do these steps, and both find the latest release on GitHub: the latest
+release that is not a preview, or the newest preview while there is none.
+`./test/install-script` tests the script against the archives.
 
 ## Publish a release
 
